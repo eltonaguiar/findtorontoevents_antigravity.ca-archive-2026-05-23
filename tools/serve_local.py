@@ -37,6 +37,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 _WORKSPACE_ROOT = _SCRIPT_DIR.parent
 FAVCREATORS_DOCS_ROOT = _WORKSPACE_ROOT / "favcreators" / "docs"
 FAVCREATORS_CREATORS_JSON = _WORKSPACE_ROOT / "data" / "favcreators_creators.json"
+AUDIT_DOCS_ROOT = _WORKSPACE_ROOT / "audit_dashboard"
 
 def _send_json(handler, obj):
     out = json.dumps(obj).encode("utf-8")
@@ -259,6 +260,56 @@ class CORSRequestHandler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(index_html.read_bytes())
                 return
+
+        # Audit dashboard: mirror the live /audit/ route from local audit_dashboard/.
+        if raw_path == "/audit" or raw_path == "/audit/":
+            audit_index = AUDIT_DOCS_ROOT / "index.html"
+            if audit_index.is_file():
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(audit_index.read_bytes())
+                return
+        if raw_path.startswith("/audit/"):
+            sub = raw_path[len("/audit/"):].lstrip("/")
+            if sub and ".." not in sub:
+                candidate_roots = [AUDIT_DOCS_ROOT]
+                if sub.startswith("data/"):
+                    candidate_roots.extend([
+                        _WORKSPACE_ROOT / "audit_trail",
+                        _WORKSPACE_ROOT / "audit_dashboard",
+                    ])
+                for root in candidate_roots:
+                    try:
+                        local = (root / sub.replace("/", os.sep)).resolve()
+                        local.relative_to(root.resolve())
+                    except (ValueError, OSError):
+                        local = None
+                    if local and local.is_file():
+                        suffix = local.suffix.lower()
+                        ct = {
+                            ".html": "text/html; charset=utf-8",
+                            ".js": "application/javascript; charset=utf-8",
+                            ".css": "text/css; charset=utf-8",
+                            ".json": "application/json; charset=utf-8",
+                            ".svg": "image/svg+xml",
+                            ".ico": "image/x-icon",
+                            ".png": "image/png",
+                            ".jpg": "image/jpeg",
+                            ".jpeg": "image/jpeg",
+                            ".webp": "image/webp",
+                        }.get(suffix, "application/octet-stream")
+                        self.send_response(200)
+                        self.send_header("Content-Type", ct)
+                        self.end_headers()
+                        self.wfile.write(local.read_bytes())
+                        return
+                    if local and local.is_dir() and (local / "index.html").is_file():
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.end_headers()
+                        self.wfile.write((local / "index.html").read_bytes())
+                        return
 
         # FavCreators (built): serve from favcreators/docs at /fc/ and /favcreators/ for local
         docs_index = FAVCREATORS_DOCS_ROOT / "index.html"

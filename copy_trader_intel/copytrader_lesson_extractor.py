@@ -1,386 +1,902 @@
 """
-copytrader_lesson_extractor.py
+Evidence-backed copy trader lesson and mutation extractor.
 
-Extracts strategy lessons from copy trader consensus picks.
+This replaces the older proxy-scored version that leaned on trader-reported
+forward stats and unrealized dollar PnL. The new flow uses:
+  1. live agreement across direct/high-score/clone copy-trader picks
+  2. realized outcomes from highscore_pick_history.json
+  3. snapshot replay to test TP/SL mutations on recorded trade paths
 
-What it does:
-  1. Reads active_picks.json — finds consensus groups (same symbol+direction,
-     agreed by ≥2 UNIQUE traders).
-  2. Enriches each group with trader profile data from learned_strategies.json.
-  3. Reverse-engineers strategy parameters: TP/SL ratios, sessions, hold times.
-  4. Generates lightweight mutations: ±25% TP/SL, alternate sessions, leverage.
-  5. Scores each mutation with a proxy: consensus_strength × avg_forward_wr × pnl_sign.
-  6. Saves copytrader_lessons.json and strategy_mutations.json.
-
-Run directly:
-    python copy_trader_intel/copytrader_lesson_extractor.py
+Outputs:
+  - copytrader_lessons.json
+  - strategy_mutations.json
 """
 
 from __future__ import annotations
+
 import json
-import math
-import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
-# ─── Paths ───────────────────────────────────────────────────────────────────
-BASE_DIR = os.path.dirname(__file__)
-DATA_DIR = os.path.join(BASE_DIR, "data")
-ACTIVE_PICKS_PATH = os.path.join(DATA_DIR, "active_picks.json")
-LEARNED_STRATS_PATH = os.path.join(DATA_DIR, "learned_strategies.json")
-LESSONS_OUT = os.path.join(DATA_DIR, "copytrader_lessons.json")
-MUTATIONS_OUT = os.path.join(DATA_DIR, "strategy_mutations.json")
 
-MIN_CONSENSUS_TRADERS = 2   # minimum unique traders to count as consensus
-MUTATION_OFFSETS = [-0.25, -0.10, 0.10, 0.25]  # TP/SL ±10% and ±25%
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+
+SOURCE_FILES = [
+    ("copy_trader_intel", DATA_DIR / "active_picks.json"),
+    ("copy_trader_highscore", DATA_DIR / "highscore_active_picks.json"),
+    ("copy_trader_clones", DATA_DIR / "clone_active_picks.json"),
+]
+HISTORY_PATH = DATA_DIR / "highscore_pick_history.json"
+LEARNED_STRATS_PATH = DATA_DIR / "learned_strategies.json"
+LESSONS_OUT = DATA_DIR / "copytrader_lessons.json"
+MUTATIONS_OUT = DATA_DIR / "strategy_mutations.json"
+
+MIN_CONSENSUS_TRADERS = 2
+MUTATION_OFFSETS = (-0.25, -0.10, 0.10, 0.25)
 
 
-# ─── Helpers ─────────────────────────────────────────────────────────────────
+def safe_float(value: Any, default: float | None = None) -> float | None:
+    try:
+        if value is None or value == "":
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
 
-def _safe_avg(values: list[float]) -> float | None:
-    clean = [v for v in values if v is not None and not math.isnan(v)]
+
+def safe_avg(values: list[float]) -> float | None:
+    clean = [v for v in values if v is not None]
     return sum(clean) / len(clean) if clean else None
 
 
-def _rr_ratio(entry: float, tp: float, sl: float, direction: str) -> float | None:
-    """Risk:Reward ratio. Returns reward/risk (higher = better)."""
-    if not entry or not tp or not sl:
-        return None
-    if direction == "LONG":
-        reward = abs(tp - entry)
-        risk = abs(entry - sl)
-    else:
-        reward = abs(entry - tp)
-        risk = abs(sl - entry)
-    return round(reward / risk, 3) if risk > 0 else None
+def clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
 
 
-def _pnl_sign(avg_pnl: float | None) -> int:
-    if avg_pnl is None:
-        return 0
-    return 1 if avg_pnl > 500 else (-1 if avg_pnl < -500 else 0)
+def load_json(path: Path, default: Any) -> Any:
+    if not path.exists():
+        return default
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except Exception:
+        return default
 
 
-def _mutation_score(
-    consensus_count: int,
-    avg_forward_wr: float,
-    pnl_sign: int,
-    rr: float | None,
-) -> float:
-    """
-    Lightweight proxy score for a mutation:
-      base = consensus_count × forward_wr
-      pnl multiplier: +20% if currently winning, -15% if losing
-      rr bonus: +10% for each unit of R:R above 1.5
-    """
-    rr = rr or 1.0
-    base = consensus_count * avg_forward_wr
-    pnl_mult = 1.20 if pnl_sign > 0 else (0.85 if pnl_sign < 0 else 1.0)
-    rr_bonus = max(0.0, (rr - 1.5) * 0.10)
-    return round(base * pnl_mult * (1 + rr_bonus), 3)
+def normalize_direction(direction: Any) -> str:
+    raw = str(direction or "").strip().upper()
+    if raw in ("BUY", "LONG"):
+        return "LONG"
+    if raw in ("SELL", "SHORT"):
+        return "SHORT"
+    return raw
 
 
-# ─── Load data ────────────────────────────────────────────────────────────────
+def normalize_symbol(symbol: Any) -> str:
+    return str(symbol or "").strip().upper().replace("/", "").replace("-", "")
 
-def load_active_picks() -> list[dict]:
-    with open(ACTIVE_PICKS_PATH) as f:
-        data = json.load(f)
-    if isinstance(data, list):
-        return data
-    # Handle {picks: {active: [...]}} variant
-    return data.get("picks", {}).get("active", [])
+
+def extract_trader_label(strategy: Any = "", fallback: Any = "") -> str:
+    label = str(fallback or "").strip()
+    if label:
+        return label
+
+    strategy = str(strategy or "")
+    lower = strategy.lower()
+    for prefix in ("clone_hl_copy_", "copy_hl_", "hs_"):
+        if lower.startswith(prefix):
+            return strategy[len(prefix):]
+    return strategy
+
+
+def normalize_identity(
+    strategy: Any = "",
+    trader_label: Any = "",
+    trader_address: Any = "",
+) -> str:
+    label = extract_trader_label(strategy, trader_label)
+    label_key = " ".join(label.strip().lower().split())
+    if label_key:
+        return label_key
+
+    addr_key = " ".join(str(trader_address or "").strip().lower().split())
+    if addr_key:
+        return addr_key
+
+    return " ".join(str(strategy or "").strip().lower().split())
+
+
+def load_source_picks() -> list[dict]:
+    rows: list[dict] = []
+    seen_keys: set[str] = set()
+
+    for source_name, path in SOURCE_FILES:
+        data = load_json(path, [])
+        picks = data if isinstance(data, list) else data.get("picks", data.get("active_picks", []))
+        for pick in picks:
+            if not isinstance(pick, dict):
+                continue
+
+            row = dict(pick)
+            row["_source_name"] = source_name
+            row["_symbol"] = normalize_symbol(row.get("symbol"))
+            row["_direction"] = normalize_direction(row.get("direction", row.get("signal_type")))
+            row["_identity"] = normalize_identity(
+                row.get("strategy", ""),
+                row.get("trader_label", row.get("clone_source_trader", "")),
+                row.get("trader_address", ""),
+            )
+            row["_label"] = extract_trader_label(
+                row.get("strategy", ""),
+                row.get("trader_label", row.get("clone_source_trader", "")),
+            )
+
+            unique_key = (
+                row.get("id")
+                or f"{source_name}:{row.get('strategy')}:{row.get('_symbol')}:{row.get('_direction')}:"
+                f"{row.get('entry_price')}:{row.get('take_profit')}:{row.get('stop_loss')}"
+            )
+            if unique_key in seen_keys:
+                continue
+            seen_keys.add(unique_key)
+            rows.append(row)
+
+    return rows
 
 
 def load_learned_strategies() -> dict[str, dict]:
-    """Returns trader_label → coin_strategies dict."""
-    if not os.path.exists(LEARNED_STRATS_PATH):
-        return {}
-    with open(LEARNED_STRATS_PATH) as f:
-        data = json.load(f)
-    strategies_list = data.get("strategies", [])
-    return {s["trader_label"]: s for s in strategies_list if "trader_label" in s}
+    data = load_json(LEARNED_STRATS_PATH, {})
+    profiles = {}
+    for strategy in data.get("strategies", []):
+        key = normalize_identity(
+            trader_label=strategy.get("trader_label", ""),
+            trader_address=strategy.get("trader_address", ""),
+        )
+        if key:
+            profiles[key] = strategy
+    return profiles
 
 
-# ─── Consensus Detection ──────────────────────────────────────────────────────
+def sort_snapshots(snapshots: list[dict]) -> list[dict]:
+    def sort_key(item: dict) -> str:
+        return str(item.get("ts") or item.get("timestamp") or "")
 
-def find_consensus_groups(picks: list[dict]) -> list[dict]:
-    """
-    Groups picks by (symbol, direction) and returns groups with ≥2 unique traders,
-    sorted by unique trader count descending.
-    """
-    groups: dict[str, list[dict]] = defaultdict(list)
-    for p in picks:
-        key = f"{p['symbol']}_{p['direction']}"
-        groups[key].append(p)
-
-    result = []
-    for key, group in groups.items():
-        unique_traders = list({p["strategy"]: p for p in group}.values())
-        if len(unique_traders) < MIN_CONSENSUS_TRADERS:
-            continue
-
-        symbol, direction = key.rsplit("_", 1)
-        avg_pnl = _safe_avg([p.get("unrealized_pnl") for p in group])
-        avg_fwr = _safe_avg([p.get("forward_wr") for p in group if p.get("forward_wr") is not None])
-        avg_conf = _safe_avg([p.get("confidence") for p in group if p.get("confidence") is not None])
-        avg_entry = _safe_avg([p.get("entry_price") for p in group if p.get("entry_price")])
-        avg_tp = _safe_avg([p.get("take_profit") for p in group if p.get("take_profit")])
-        avg_sl = _safe_avg([p.get("stop_loss") for p in group if p.get("stop_loss")])
-        avg_elite = _safe_avg([p.get("elite_score") for p in group if p.get("elite_score")])
-
-        # Time since earliest entry
-        entry_dates = [p.get("detected_at") or p.get("timestamp") for p in group if p.get("detected_at") or p.get("timestamp")]
-        earliest_entry = min(entry_dates) if entry_dates else None
-
-        result.append({
-            "symbol": symbol,
-            "direction": direction,
-            "unique_trader_count": len(unique_traders),
-            "total_picks": len(group),
-            "traders": [p["strategy"] for p in unique_traders],
-            "avg_unrealized_pnl": round(avg_pnl, 2) if avg_pnl is not None else None,
-            "avg_forward_wr": round(avg_fwr, 4) if avg_fwr is not None else None,
-            "avg_confidence": round(avg_conf, 4) if avg_conf is not None else None,
-            "avg_entry_price": round(avg_entry, 6) if avg_entry is not None else None,
-            "avg_take_profit": round(avg_tp, 6) if avg_tp is not None else None,
-            "avg_stop_loss": round(avg_sl, 6) if avg_sl is not None else None,
-            "avg_elite_score": round(avg_elite, 1) if avg_elite is not None else None,
-            "earliest_entry": earliest_entry,
-            "rr_ratio": _rr_ratio(avg_entry, avg_tp, avg_sl, direction),
-            "pnl_sign": _pnl_sign(avg_pnl),
-        })
-
-    result.sort(key=lambda g: (g["unique_trader_count"], abs(g["avg_unrealized_pnl"] or 0)), reverse=True)
-    return result
+    return sorted((s for s in snapshots if isinstance(s, dict)), key=sort_key)
 
 
-# ─── Strategy Lesson Extraction ───────────────────────────────────────────────
+def summarize_pnls(pnls: list[float]) -> dict[str, float]:
+    if not pnls:
+        return {
+            "trades": 0,
+            "wins": 0,
+            "losses": 0,
+            "win_rate": 0.0,
+            "avg_pnl": 0.0,
+            "total_pnl": 0.0,
+            "best_pnl": 0.0,
+            "worst_pnl": 0.0,
+        }
 
-def extract_lesson(group: dict, trader_profiles: dict[str, dict]) -> dict:
-    """
-    Converts a consensus group into an actionable strategy lesson by enriching
-    with per-trader coin_strategy data from learned_strategies.json.
-    """
-    symbol_base = group["symbol"].replace("USDT", "").replace("PERP", "").upper()
-    direction = group["direction"]
-
-    # Collect per-trader coin strategy data for this symbol
-    tp_pcts, sl_pcts, hold_hours, sessions, leverages = [], [], [], [], []
-    trader_stats_summary = []
-
-    for trader_label_full in group["traders"]:
-        # Normalize: "copy_hl_whale_24.5M" → "whale_24.5M", "clone_hl_copy_whale_433roi" → "whale_433roi"
-        label = trader_label_full.replace("copy_hl_", "").replace("clone_hl_copy_", "")
-        profile = trader_profiles.get(label)
-        if not profile:
-            continue
-
-        coin_strat = profile.get("coin_strategies", {}).get(symbol_base)
-        if not coin_strat:
-            continue
-
-        if coin_strat.get("median_tp_pct"):
-            tp_pcts.append(coin_strat["median_tp_pct"])
-        if coin_strat.get("median_sl_pct"):
-            sl_pcts.append(coin_strat["median_sl_pct"])
-        if coin_strat.get("median_hold_hours"):
-            hold_hours.append(coin_strat["median_hold_hours"])
-        if coin_strat.get("best_session"):
-            sessions.append(coin_strat["best_session"])
-
-        ts = profile.get("trader_stats", {})
-        trader_stats_summary.append({
-            "trader": label,
-            "win_rate": ts.get("win_rate"),
-            "pnl": ts.get("pnl"),
-            "edge_score": ts.get("edge_score"),
-        })
-
-    consensus_tp = _safe_avg(tp_pcts)
-    consensus_sl = _safe_avg(sl_pcts)
-    consensus_hold = _safe_avg(hold_hours)
-    session_vote = max(set(sessions), key=sessions.count) if sessions else "ANY"
-
+    wins = sum(1 for pnl in pnls if pnl > 0)
     return {
-        "symbol": group["symbol"],
-        "direction": direction,
-        "consensus_strength": group["unique_trader_count"],
-        "lesson_source": "consensus_copy_trader",
-        "entry_signal": "multi_trader_agreement",
-        "entry_confidence_min": group.get("avg_confidence") or 0.80,
-        "tp_pct": round(consensus_tp, 3) if consensus_tp else None,
-        "sl_pct": round(consensus_sl, 3) if consensus_sl else None,
-        "tp_fallback_pct": 3.0 if direction == "LONG" else 3.0,
-        "sl_fallback_pct": 1.5,
-        "expected_hold_hours": round(consensus_hold, 1) if consensus_hold else None,
-        "preferred_session": session_vote,
-        "avg_forward_wr": group.get("avg_forward_wr"),
-        "avg_unrealized_pnl": group.get("avg_unrealized_pnl"),
-        "rr_ratio": group.get("rr_ratio"),
-        "pnl_sign": group.get("pnl_sign"),
-        "traders": group["traders"],
-        "trader_profiles": trader_stats_summary if trader_stats_summary else None,
-        "lesson_score": _mutation_score(
-            group["unique_trader_count"],
-            group.get("avg_forward_wr") or 0.65,
-            group.get("pnl_sign", 0),
-            group.get("rr_ratio"),
-        ),
+        "trades": len(pnls),
+        "wins": wins,
+        "losses": len(pnls) - wins,
+        "win_rate": wins / len(pnls),
+        "avg_pnl": sum(pnls) / len(pnls),
+        "total_pnl": sum(pnls),
+        "best_pnl": max(pnls),
+        "worst_pnl": min(pnls),
     }
 
 
-# ─── Mutation Engine ──────────────────────────────────────────────────────────
+def summarize_history_rows(rows: list[dict]) -> dict[str, float]:
+    pnls = [
+        safe_float(row.get("final_pnl", row.get("current_pnl")), 0.0) or 0.0
+        for row in rows
+    ]
+    summary = summarize_pnls(pnls)
 
-def generate_mutations(lesson: dict) -> list[dict]:
-    """
-    Creates parameter mutations from a base lesson.
-    Varies TP/SL ratios and scores each variant.
-    """
-    base_tp = lesson.get("tp_pct") or lesson["tp_fallback_pct"]
-    base_sl = lesson.get("sl_pct") or lesson["sl_fallback_pct"]
-    fwr = lesson.get("avg_forward_wr") or 0.65
-    pnl_sign = lesson.get("pnl_sign", 0)
-    consensus = lesson.get("consensus_strength", 1)
+    peaks = [safe_float(row.get("peak_pnl")) for row in rows]
+    mins = []
+    for row in rows:
+        snapshots = sort_snapshots(row.get("pnl_snapshots", []))
+        pnl_path = [safe_float(item.get("pnl")) for item in snapshots]
+        pnl_path = [p for p in pnl_path if p is not None]
+        if pnl_path:
+            mins.append(min(pnl_path))
+
+    summary["avg_peak_pnl"] = safe_avg([p for p in peaks if p is not None]) or 0.0
+    summary["avg_trough_pnl"] = safe_avg(mins) or 0.0
+    return summary
+
+
+def is_realized_history_row(row: dict[str, Any]) -> bool:
+    status = str(row.get("status") or "").strip().upper()
+    if status in {"CLOSED", "WON", "LOST", "TP_HIT", "SL_HIT"}:
+        return True
+    return bool(row.get("closed_at"))
+
+
+def load_history_rows() -> tuple[list[dict], dict]:
+    rows = load_json(HISTORY_PATH, [])
+    by_trader: dict[str, list[float]] = defaultdict(list)
+    by_symbol_direction: dict[str, list[dict]] = defaultdict(list)
+    by_trader_symbol_direction: dict[str, list[dict]] = defaultdict(list)
+
+    normalized_rows = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        norm = dict(row)
+        norm["_symbol"] = normalize_symbol(norm.get("symbol"))
+        norm["_direction"] = normalize_direction(norm.get("direction"))
+        norm["_identity"] = normalize_identity(norm.get("strategy", ""), norm.get("trader_label", ""))
+
+        if not is_realized_history_row(norm):
+            continue
+
+        pnl = safe_float(norm.get("final_pnl", norm.get("current_pnl")))
+        if pnl is None:
+            continue
+
+        normalized_rows.append(norm)
+        if norm["_identity"]:
+            by_trader[norm["_identity"]].append(pnl)
+
+        sym_key = f"{norm['_symbol']}::{norm['_direction']}"
+        by_symbol_direction[sym_key].append(norm)
+        if norm["_identity"]:
+            by_trader_symbol_direction[f"{norm['_identity']}::{sym_key}"].append(norm)
+
+    scorebook = {
+        "by_trader": {key: summarize_pnls(pnls) for key, pnls in by_trader.items() if pnls},
+        "by_symbol_direction": {
+            key: summarize_history_rows(group) for key, group in by_symbol_direction.items() if group
+        },
+        "rows_by_symbol_direction": dict(by_symbol_direction),
+        "rows_by_trader_symbol_direction": dict(by_trader_symbol_direction),
+    }
+    return normalized_rows, scorebook
+
+
+def aggregate_trader_stats(identities: list[str], scorebook: dict) -> dict[str, float]:
+    stats_rows = []
+    for identity in identities:
+        stats = scorebook["by_trader"].get(identity)
+        if stats and stats.get("trades", 0) > 0:
+            stats_rows.append(stats)
+
+    if not stats_rows:
+        return {
+            "trades": 0,
+            "wins": 0,
+            "losses": 0,
+            "win_rate": 0.0,
+            "avg_pnl": 0.0,
+            "total_pnl": 0.0,
+        }
+
+    trades = sum(int(stats["trades"]) for stats in stats_rows)
+    wins = sum(int(stats["wins"]) for stats in stats_rows)
+    total_pnl = sum(float(stats["total_pnl"]) for stats in stats_rows)
+    weighted_avg_pnl = total_pnl / trades if trades else 0.0
+    return {
+        "trades": trades,
+        "wins": wins,
+        "losses": trades - wins,
+        "win_rate": wins / trades if trades else 0.0,
+        "avg_pnl": weighted_avg_pnl,
+        "total_pnl": total_pnl,
+    }
+
+
+def extract_live_pnl_pct(pick: dict) -> float | None:
+    for key in ("pnl_pct", "current_pnl"):
+        value = safe_float(pick.get(key))
+        if value is not None:
+            return value
+    return None
+
+
+def derive_profile_parameters(
+    identities: list[str],
+    symbol: str,
+    learned_profiles: dict[str, dict],
+) -> dict[str, Any]:
+    symbol_base = symbol.replace("USDT", "").replace("USD", "")
+    tp_pcts: list[float] = []
+    sl_pcts: list[float] = []
+    hold_hours: list[float] = []
+    sessions: list[str] = []
+    leverages: list[float] = []
+    supporting_profiles = []
+
+    for identity in identities:
+        profile = learned_profiles.get(identity)
+        if not profile:
+            continue
+
+        coin_strategies = profile.get("coin_strategies", {})
+        coin_data = None
+        for coin_key, candidate in coin_strategies.items():
+            if normalize_symbol(coin_key).replace("USDT", "") == symbol_base:
+                coin_data = candidate
+                break
+            if normalize_symbol(candidate.get("coin", "")).replace("USDT", "") == symbol_base:
+                coin_data = candidate
+                break
+        if not coin_data:
+            continue
+
+        tp = safe_float(coin_data.get("median_tp_pct"))
+        sl = safe_float(coin_data.get("median_sl_pct"))
+        hold = safe_float(coin_data.get("median_hold_hours"))
+        lev = safe_float(coin_data.get("leverage"))
+        session = coin_data.get("best_session") or profile.get("learned_patterns", {}).get("preferred_session")
+
+        if tp and tp > 0:
+            tp_pcts.append(tp)
+        if sl and sl > 0:
+            sl_pcts.append(sl)
+        if hold and hold > 0:
+            hold_hours.append(hold)
+        if lev and lev > 0:
+            leverages.append(lev)
+        if session:
+            sessions.append(str(session))
+
+        trader_stats = profile.get("trader_stats", {})
+        supporting_profiles.append({
+            "trader": profile.get("trader_label", identity),
+            "win_rate": safe_float(trader_stats.get("win_rate")),
+            "pnl": safe_float(trader_stats.get("pnl")),
+            "edge_score": safe_float(trader_stats.get("edge_score")),
+        })
+
+    session_vote = "ANY"
+    if sessions:
+        session_vote = Counter(sessions).most_common(1)[0][0]
+
+    return {
+        "tp_pct": round(safe_avg(tp_pcts), 3) if safe_avg(tp_pcts) is not None else None,
+        "sl_pct": round(safe_avg(sl_pcts), 3) if safe_avg(sl_pcts) is not None else None,
+        "expected_hold_hours": round(safe_avg(hold_hours), 2) if safe_avg(hold_hours) is not None else None,
+        "preferred_session": session_vote,
+        "avg_leverage": round(safe_avg(leverages), 2) if safe_avg(leverages) is not None else None,
+        "trader_profiles": supporting_profiles,
+    }
+
+
+def history_points(stats: dict[str, float], max_points: float) -> float:
+    trades = int(stats.get("trades", 0) or 0)
+    if trades <= 0:
+        return 0.0
+
+    win_rate = float(stats.get("win_rate", 0) or 0)
+    avg_pnl = float(stats.get("avg_pnl", 0) or 0)
+    reliability = min(1.0, trades / 12.0)
+
+    if win_rate >= 0.70:
+        base = max_points * 0.95
+    elif win_rate >= 0.62:
+        base = max_points * 0.82
+    elif win_rate >= 0.55:
+        base = max_points * 0.66
+    elif win_rate >= 0.50:
+        base = max_points * 0.45
+    elif win_rate < 0.35 and avg_pnl < 0:
+        base = -max_points * 0.42
+    elif win_rate < 0.45 and avg_pnl < 0:
+        base = -max_points * 0.20
+    else:
+        base = 0.0
+
+    pnl_adjust = 0.0
+    if avg_pnl >= 2.0:
+        pnl_adjust = max_points * 0.10
+    elif avg_pnl >= 1.0:
+        pnl_adjust = max_points * 0.06
+    elif avg_pnl <= -1.0:
+        pnl_adjust = -max_points * 0.08
+
+    return round((base + pnl_adjust) * reliability, 2)
+
+
+def active_points(active_pnls: list[float]) -> float:
+    if not active_pnls:
+        return 0.0
+
+    avg_pnl = safe_avg(active_pnls) or 0.0
+    pos_rate = sum(1 for pnl in active_pnls if pnl > 0) / len(active_pnls)
+    if avg_pnl >= 1.0 and pos_rate >= 0.60:
+        return 8.0
+    if avg_pnl > 0 and pos_rate >= 0.50:
+        return 5.0
+    if avg_pnl <= -2.0 and pos_rate < 0.40:
+        return -4.0
+    if avg_pnl < 0:
+        return -2.0
+    return 1.0
+
+
+def consensus_points(num_traders: int) -> float:
+    if num_traders >= 7:
+        return 30.0
+    if num_traders == 6:
+        return 27.0
+    if num_traders == 5:
+        return 24.0
+    if num_traders == 4:
+        return 20.0
+    if num_traders == 3:
+        return 14.0
+    if num_traders == 2:
+        return 8.0
+    return 0.0
+
+
+def parameter_points(params: dict[str, Any]) -> float:
+    score = 0.0
+    if params.get("tp_pct"):
+        score += 1.5
+    if params.get("sl_pct"):
+        score += 1.5
+    if params.get("expected_hold_hours"):
+        score += 1.0
+    if params.get("preferred_session") and params.get("preferred_session") != "ANY":
+        score += 1.0
+    if params.get("avg_leverage"):
+        score += 1.0
+    return score
+
+
+def build_consensus_groups(
+    picks: list[dict],
+    learned_profiles: dict[str, dict],
+    scorebook: dict,
+) -> list[dict]:
+    grouped: dict[str, dict[str, Any]] = defaultdict(lambda: {"picks": [], "unique": {}})
+
+    for pick in picks:
+        symbol = pick.get("_symbol") or normalize_symbol(pick.get("symbol"))
+        direction = pick.get("_direction") or normalize_direction(pick.get("direction", pick.get("signal_type")))
+        identity = pick.get("_identity") or normalize_identity(
+            pick.get("strategy", ""),
+            pick.get("trader_label", pick.get("clone_source_trader", "")),
+            pick.get("trader_address", ""),
+        )
+        if not symbol or not direction or not identity:
+            continue
+
+        key = f"{symbol}::{direction}"
+        grouped[key]["picks"].append(pick)
+        if identity not in grouped[key]["unique"]:
+            grouped[key]["unique"][identity] = pick
+
+    lessons = []
+    for key, bucket in grouped.items():
+        unique = bucket["unique"]
+        if len(unique) < MIN_CONSENSUS_TRADERS:
+            continue
+
+        symbol, direction = key.split("::", 1)
+        supporting_identities = sorted(unique.keys())
+        supporting_labels = sorted({
+            unique[identity].get("_label")
+            or unique[identity].get("trader_label")
+            or identity
+            for identity in unique
+        })
+        source_names = sorted({
+            str(pick.get("_source_name") or pick.get("source_system") or "").lower()
+            for pick in bucket["picks"]
+            if pick.get("_source_name") or pick.get("source_system")
+        })
+
+        live_pnls = [
+            pnl for pick in bucket["picks"]
+            if (pnl := extract_live_pnl_pct(pick)) is not None
+        ]
+        entries = [safe_float(pick.get("entry_price")) for pick in bucket["picks"]]
+        tps = [safe_float(pick.get("take_profit")) for pick in bucket["picks"]]
+        sls = [safe_float(pick.get("stop_loss")) for pick in bucket["picks"]]
+        entries = [value for value in entries if value is not None and value > 0]
+        tps = [value for value in tps if value is not None and value > 0]
+        sls = [value for value in sls if value is not None and value > 0]
+
+        supporting_history_rows = []
+        for identity in supporting_identities:
+            supporting_history_rows.extend(
+                scorebook["rows_by_trader_symbol_direction"].get(f"{identity}::{key}", [])
+            )
+        symbol_history_rows = scorebook["rows_by_symbol_direction"].get(key, [])
+
+        supporting_closed = summarize_history_rows(supporting_history_rows)
+        symbol_closed = summarize_history_rows(symbol_history_rows)
+        trader_history = aggregate_trader_stats(supporting_identities, scorebook)
+
+        params = derive_profile_parameters(supporting_identities, symbol, learned_profiles)
+
+        breakdown = {
+            "consensus_pts": consensus_points(len(supporting_identities)),
+            "source_pts": min(6.0, len(source_names) * 2.0),
+            "trader_history_pts": history_points(trader_history, 24.0),
+            "supporting_history_pts": history_points(supporting_closed, 28.0),
+            "symbol_history_pts": history_points(symbol_closed, 12.0),
+            "active_pts": active_points(live_pnls),
+            "parameter_pts": parameter_points(params),
+        }
+
+        lesson_score = round(clamp(sum(breakdown.values()), 0.0, 100.0), 1)
+        avg_live_pnl = safe_avg(live_pnls)
+        active_summary = {
+            "tracked_positions": len(live_pnls),
+            "positive_rate": round(sum(1 for pnl in live_pnls if pnl > 0) / len(live_pnls), 4) if live_pnls else 0.0,
+            "avg_pnl_pct": round(avg_live_pnl, 4) if avg_live_pnl is not None else 0.0,
+            "best_pnl_pct": round(max(live_pnls), 4) if live_pnls else 0.0,
+            "worst_pnl_pct": round(min(live_pnls), 4) if live_pnls else 0.0,
+        }
+
+        lessons.append({
+            "symbol": symbol,
+            "direction": direction,
+            "consensus_strength": len(supporting_identities),
+            "supporting_traders": supporting_labels,
+            "supporting_sources": source_names,
+            "avg_entry_price": round(safe_avg(entries), 8) if entries else None,
+            "avg_take_profit": round(safe_avg(tps), 8) if tps else None,
+            "avg_stop_loss": round(safe_avg(sls), 8) if sls else None,
+            "active_support": active_summary,
+            "trader_history": {
+                "trades": int(trader_history["trades"]),
+                "win_rate": round(trader_history["win_rate"], 4),
+                "avg_pnl": round(trader_history["avg_pnl"], 4),
+                "total_pnl": round(trader_history["total_pnl"], 4),
+            },
+            "supporting_closed_history": {
+                "trades": int(supporting_closed["trades"]),
+                "win_rate": round(supporting_closed["win_rate"], 4),
+                "avg_pnl": round(supporting_closed["avg_pnl"], 4),
+                "total_pnl": round(supporting_closed["total_pnl"], 4),
+                "avg_peak_pnl": round(supporting_closed["avg_peak_pnl"], 4),
+                "avg_trough_pnl": round(supporting_closed["avg_trough_pnl"], 4),
+            },
+            "symbol_closed_history": {
+                "trades": int(symbol_closed["trades"]),
+                "win_rate": round(symbol_closed["win_rate"], 4),
+                "avg_pnl": round(symbol_closed["avg_pnl"], 4),
+                "total_pnl": round(symbol_closed["total_pnl"], 4),
+                "avg_peak_pnl": round(symbol_closed["avg_peak_pnl"], 4),
+                "avg_trough_pnl": round(symbol_closed["avg_trough_pnl"], 4),
+            },
+            "parameter_template": params,
+            "score_breakdown": breakdown,
+            "lesson_score": lesson_score,
+            "_simulation_basis": "supporting_symbol_history" if supporting_closed["trades"] else "symbol_history",
+            "_simulation_trades": int(
+                supporting_closed["trades"] if supporting_closed["trades"] else symbol_closed["trades"]
+            ),
+        })
+
+    lessons.sort(
+        key=lambda lesson: (
+            lesson["lesson_score"],
+            lesson["supporting_closed_history"]["trades"],
+            lesson["symbol_closed_history"]["trades"],
+            lesson["consensus_strength"],
+        ),
+        reverse=True,
+    )
+    return lessons
+
+
+def parse_ts(value: Any) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def simulate_trade_from_snapshots(row: dict, tp_pct: float, sl_pct: float) -> dict:
+    snapshots = sort_snapshots(row.get("pnl_snapshots", []))
+    pnl_path = []
+    for item in snapshots:
+        pnl = safe_float(item.get("pnl"))
+        ts = parse_ts(item.get("ts") or item.get("timestamp"))
+        if pnl is not None:
+            pnl_path.append((ts, pnl))
+
+    final_pnl = safe_float(row.get("final_pnl", row.get("current_pnl")), 0.0) or 0.0
+    closed_at = parse_ts(row.get("closed_at") or row.get("last_updated"))
+    if not pnl_path or pnl_path[-1][1] != final_pnl:
+        pnl_path.append((closed_at, final_pnl))
+
+    tp_hit = None
+    sl_hit = None
+    for ts, pnl in pnl_path:
+        if tp_hit is None and pnl >= tp_pct:
+            tp_hit = (ts, tp_pct)
+        if sl_hit is None and pnl <= -sl_pct:
+            sl_hit = (ts, -sl_pct)
+        if tp_hit or sl_hit:
+            break
+
+    max_dt = datetime.max.replace(tzinfo=timezone.utc)
+    if tp_hit and sl_hit:
+        exit_ts, exit_pnl, exit_reason = (
+            tp_hit[0], tp_hit[1], "TP_HIT"
+        ) if (tp_hit[0] or max_dt) <= (sl_hit[0] or max_dt) else (sl_hit[0], sl_hit[1], "SL_HIT")
+    elif tp_hit:
+        exit_ts, exit_pnl, exit_reason = tp_hit[0], tp_hit[1], "TP_HIT"
+    elif sl_hit:
+        exit_ts, exit_pnl, exit_reason = sl_hit[0], sl_hit[1], "SL_HIT"
+    else:
+        exit_ts, exit_pnl, exit_reason = pnl_path[-1][0], final_pnl, "NO_HIT_EXIT"
+
+    opened_at = parse_ts(row.get("entered_at") or row.get("discovered_at"))
+    exit_hours = None
+    if opened_at and exit_ts:
+        exit_hours = round((exit_ts - opened_at).total_seconds() / 3600.0, 3)
+
+    values = [pnl for _, pnl in pnl_path]
+    return {
+        "exit_reason": exit_reason,
+        "exit_pnl": round(exit_pnl, 4),
+        "peak_pnl": round(max(values), 4) if values else round(final_pnl, 4),
+        "trough_pnl": round(min(values), 4) if values else round(final_pnl, 4),
+        "exit_hours": exit_hours,
+        "is_win": exit_pnl > 0,
+    }
+
+
+def mutation_score(lesson_score: float, backtest: dict[str, Any], rr_ratio: float | None) -> float:
+    trades = int(backtest.get("trades", 0) or 0)
+    evidence_scale = min(1.0, trades / 10.0) if trades > 0 else 0.0
+    win_rate = float(backtest.get("win_rate", 0) or 0)
+    avg_pnl = float(backtest.get("avg_pnl", 0) or 0)
+    total_pnl = float(backtest.get("total_pnl", 0) or 0)
+
+    perf = 0.0
+    perf += max(-8.0, min(22.0, (win_rate - 0.45) * 70.0)) * evidence_scale
+    perf += max(-10.0, min(10.0, avg_pnl * 4.0)) * evidence_scale
+    if trades >= 5 and total_pnl > 0:
+        perf += 4.0
+    elif trades >= 5 and total_pnl < 0:
+        perf -= 3.0
+
+    rr_pts = 0.0
+    if rr_ratio is not None:
+        if 1.2 <= rr_ratio <= 3.0:
+            rr_pts = 6.0
+        elif 0.8 <= rr_ratio < 1.2 or 3.0 < rr_ratio <= 4.0:
+            rr_pts = 3.0
+        else:
+            rr_pts = -2.0
+
+    base = lesson_score * 0.70
+    return round(clamp(base + perf + rr_pts, 0.0, 100.0), 1)
+
+
+def evaluate_mutation(history_rows: list[dict], tp_pct: float, sl_pct: float) -> dict[str, Any]:
+    outcomes = [simulate_trade_from_snapshots(row, tp_pct, sl_pct) for row in history_rows]
+    pnls = [outcome["exit_pnl"] for outcome in outcomes]
+    summary = summarize_pnls(pnls)
+
+    exit_hours = [outcome["exit_hours"] for outcome in outcomes if outcome["exit_hours"] is not None]
+    avg_exit_hours = safe_avg(exit_hours)
+    summary["avg_exit_hours"] = round(avg_exit_hours, 3) if avg_exit_hours is not None else None
+    summary["tp_hits"] = sum(1 for outcome in outcomes if outcome["exit_reason"] == "TP_HIT")
+    summary["sl_hits"] = sum(1 for outcome in outcomes if outcome["exit_reason"] == "SL_HIT")
+    summary["no_hit_exits"] = sum(1 for outcome in outcomes if outcome["exit_reason"] == "NO_HIT_EXIT")
+    summary["avg_peak_pnl"] = round(
+        safe_avg([outcome["peak_pnl"] for outcome in outcomes]) or 0.0,
+        4,
+    )
+    summary["avg_trough_pnl"] = round(
+        safe_avg([outcome["trough_pnl"] for outcome in outcomes]) or 0.0,
+        4,
+    )
+    return summary
+
+
+def generate_mutations_for_lesson(lesson: dict, scorebook: dict) -> list[dict]:
+    params = lesson.get("parameter_template", {})
+    base_tp = safe_float(params.get("tp_pct"), 3.0) or 3.0
+    base_sl = safe_float(params.get("sl_pct"), 1.5) or 1.5
+
+    symbol_key = f"{lesson['symbol']}::{lesson['direction']}"
+    supporting_rows = []
+    for trader in lesson.get("supporting_traders", []):
+        identity = normalize_identity(trader_label=trader)
+        supporting_rows.extend(scorebook["rows_by_trader_symbol_direction"].get(f"{identity}::{symbol_key}", []))
+    history_rows = supporting_rows or scorebook["rows_by_symbol_direction"].get(symbol_key, [])
+
+    variants = [("base", base_tp, base_sl)]
+    for offset in MUTATION_OFFSETS:
+        variants.append((f"tp_{int(offset * 100):+d}pct", round(base_tp * (1 + offset), 3), base_sl))
+    for offset in MUTATION_OFFSETS:
+        variants.append((f"sl_{int(offset * 100):+d}pct", base_tp, round(base_sl * (1 + offset), 3)))
 
     mutations = []
+    for variant_name, tp_pct, sl_pct in variants:
+        if tp_pct <= 0 or sl_pct <= 0:
+            continue
 
-    # Base mutation (no change)
-    mutations.append({
-        "mutation_id": f"{lesson['symbol']}_{lesson['direction']}_base",
-        "symbol": lesson["symbol"],
-        "direction": lesson["direction"],
-        "tp_pct": round(base_tp, 3),
-        "sl_pct": round(base_sl, 3),
-        "rr_ratio": round(base_tp / base_sl, 3) if base_sl else None,
-        "session": lesson.get("preferred_session", "ANY"),
-        "mutation_type": "base",
-        "score": _mutation_score(consensus, fwr, pnl_sign, base_tp / base_sl if base_sl else 1.0),
-    })
+        rr_ratio = round(tp_pct / sl_pct, 3) if sl_pct > 0 else None
+        backtest = evaluate_mutation(history_rows, tp_pct, sl_pct) if history_rows else summarize_pnls([])
 
-    # TP variations (tighter and wider)
-    for offset in MUTATION_OFFSETS:
-        new_tp = round(base_tp * (1 + offset), 3)
-        rr = round(new_tp / base_sl, 3) if base_sl else None
-        mutations.append({
-            "mutation_id": f"{lesson['symbol']}_{lesson['direction']}_tp_{int(offset*100):+d}pct",
+        mutation = {
+            "mutation_id": f"{lesson['symbol']}_{lesson['direction']}_{variant_name}",
             "symbol": lesson["symbol"],
             "direction": lesson["direction"],
-            "tp_pct": new_tp,
-            "sl_pct": round(base_sl, 3),
-            "rr_ratio": rr,
-            "session": lesson.get("preferred_session", "ANY"),
-            "mutation_type": f"tp_{'wider' if offset > 0 else 'tighter'}",
-            "score": _mutation_score(consensus, fwr, pnl_sign, rr or 1.0),
-        })
+            "tp_pct": round(tp_pct, 3),
+            "sl_pct": round(sl_pct, 3),
+            "rr_ratio": rr_ratio,
+            "session": params.get("preferred_session", "ANY"),
+            "mutation_type": variant_name,
+            "source_lesson_score": lesson["lesson_score"],
+            "backtest": {
+                "trades": int(backtest.get("trades", 0) or 0),
+                "win_rate": round(backtest.get("win_rate", 0.0), 4),
+                "avg_pnl": round(backtest.get("avg_pnl", 0.0), 4),
+                "total_pnl": round(backtest.get("total_pnl", 0.0), 4),
+                "best_pnl": round(backtest.get("best_pnl", 0.0), 4),
+                "worst_pnl": round(backtest.get("worst_pnl", 0.0), 4),
+                "tp_hits": int(backtest.get("tp_hits", 0) or 0),
+                "sl_hits": int(backtest.get("sl_hits", 0) or 0),
+                "no_hit_exits": int(backtest.get("no_hit_exits", 0) or 0),
+                "avg_exit_hours": backtest.get("avg_exit_hours"),
+                "avg_peak_pnl": round(backtest.get("avg_peak_pnl", 0.0), 4),
+                "avg_trough_pnl": round(backtest.get("avg_trough_pnl", 0.0), 4),
+                "basis": "supporting_symbol_history" if supporting_rows else "symbol_history",
+            },
+        }
+        mutation["score"] = mutation_score(lesson["lesson_score"], mutation["backtest"], rr_ratio)
+        mutations.append(mutation)
 
-    # SL variations (tighter and wider)
-    for offset in MUTATION_OFFSETS:
-        new_sl = round(base_sl * (1 + offset), 3)
-        rr = round(base_tp / new_sl, 3) if new_sl > 0 else None
-        mutations.append({
-            "mutation_id": f"{lesson['symbol']}_{lesson['direction']}_sl_{int(offset*100):+d}pct",
-            "symbol": lesson["symbol"],
-            "direction": lesson["direction"],
-            "tp_pct": round(base_tp, 3),
-            "sl_pct": new_sl,
-            "rr_ratio": rr,
-            "session": lesson.get("preferred_session", "ANY"),
-            "mutation_type": f"sl_{'wider' if offset > 0 else 'tighter'}",
-            "score": _mutation_score(consensus, fwr, pnl_sign, rr or 1.0),
-        })
-
-    # Sort by score descending
-    mutations.sort(key=lambda m: m["score"], reverse=True)
+    mutations.sort(
+        key=lambda item: (
+            item["score"],
+            item["backtest"]["trades"],
+            item["backtest"]["avg_pnl"],
+        ),
+        reverse=True,
+    )
     return mutations
 
 
-# ─── Main ─────────────────────────────────────────────────────────────────────
+def mutation_boost_hint(lesson: dict, best_mutation: dict | None) -> int:
+    boost = 0.0
 
-def main() -> None:
-    print("=== Copy Trader Lesson Extractor ===")
-    print(f"Reading active picks from: {ACTIVE_PICKS_PATH}")
+    supporting = lesson.get("supporting_closed_history", {})
+    trades = int(supporting.get("trades", 0) or 0)
+    wr = float(supporting.get("win_rate", 0) or 0)
+    avg_pnl = float(supporting.get("avg_pnl", 0) or 0)
+    if trades >= 5 and wr >= 0.62 and avg_pnl > 0:
+        boost += 4
+    elif trades >= 3 and wr >= 0.55 and avg_pnl >= 0:
+        boost += 2
+    elif trades >= 3 and wr < 0.40 and avg_pnl < 0:
+        boost -= 2
 
-    picks = load_active_picks()
-    print(f"Loaded {len(picks)} active picks")
+    if best_mutation:
+        bt = best_mutation.get("backtest", {})
+        m_trades = int(bt.get("trades", 0) or 0)
+        m_wr = float(bt.get("win_rate", 0) or 0)
+        m_avg_pnl = float(bt.get("avg_pnl", 0) or 0)
+        if m_trades >= 5 and m_wr >= 0.65 and m_avg_pnl > 0:
+            boost += 3
+        elif m_trades >= 5 and m_wr < 0.40 and m_avg_pnl < 0:
+            boost -= 2
 
-    trader_profiles = load_learned_strategies()
-    print(f"Loaded {len(trader_profiles)} trader profiles from learned strategies")
+    active_avg = float(lesson.get("active_support", {}).get("avg_pnl_pct", 0) or 0)
+    if active_avg >= 1.0:
+        boost += 1
+    elif active_avg <= -1.0:
+        boost -= 1
 
-    # Find consensus groups
-    consensus_groups = find_consensus_groups(picks)
-    print(f"\nFound {len(consensus_groups)} consensus groups (≥{MIN_CONSENSUS_TRADERS} unique traders):")
-    for g in consensus_groups[:10]:
-        pnl_str = f"${g['avg_unrealized_pnl']:+,.0f}" if g["avg_unrealized_pnl"] is not None else "N/A"
-        print(f"  {g['symbol']} {g['direction']}: {g['unique_trader_count']} traders, "
-              f"avg PnL={pnl_str}, RR={g['rr_ratio']}")
+    return int(clamp(round(boost), -3, 8))
 
-    # Extract lessons
-    lessons = [extract_lesson(g, trader_profiles) for g in consensus_groups]
-    lessons.sort(key=lambda l: l["lesson_score"], reverse=True)
 
-    print(f"\nTop 5 lessons by score:")
-    for l in lessons[:5]:
-        print(f"  {l['symbol']} {l['direction']} — score={l['lesson_score']:.2f}, "
-              f"traders={l['consensus_strength']}, "
-              f"tp={l['tp_pct'] or l['tp_fallback_pct']}%, "
-              f"fwd_wr={l['avg_forward_wr']}")
+def build_lessons_and_mutations() -> dict[str, Any]:
+    picks = load_source_picks()
+    learned_profiles = load_learned_strategies()
+    _, scorebook = load_history_rows()
 
-    # Generate mutations for top 10 lessons
-    all_mutations: list[dict] = []
-    for lesson in lessons[:10]:
-        muts = generate_mutations(lesson)
-        all_mutations.extend(muts)
+    lessons = build_consensus_groups(picks, learned_profiles, scorebook)
 
-    all_mutations.sort(key=lambda m: m["score"], reverse=True)
+    all_mutations = []
+    for lesson in lessons:
+        mutations = generate_mutations_for_lesson(lesson, scorebook)
+        best_mutation = mutations[0] if mutations else None
+        lesson["best_mutation"] = best_mutation
+        lesson["score_boost_hint"] = mutation_boost_hint(lesson, best_mutation)
+        all_mutations.extend(mutations)
 
-    print(f"\nTop 5 mutations by score:")
-    for m in all_mutations[:5]:
-        print(f"  {m['mutation_id']}: score={m['score']:.2f}, "
-              f"tp={m['tp_pct']}%, sl={m['sl_pct']}%, rr={m['rr_ratio']}")
+    all_mutations.sort(
+        key=lambda item: (
+            item["score"],
+            item["backtest"]["trades"],
+            item["backtest"]["avg_pnl"],
+        ),
+        reverse=True,
+    )
 
-    # Save lessons
-    os.makedirs(DATA_DIR, exist_ok=True)
     lessons_output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "total_consensus_groups": len(consensus_groups),
+        "evidence_basis": [
+            "live_copy_trader_agreement",
+            "highscore_pick_history_realized_outcomes",
+            "snapshot_replay_backtests",
+        ],
+        "total_consensus_groups": len(lessons),
         "total_lessons": len(lessons),
         "min_consensus_traders": MIN_CONSENSUS_TRADERS,
         "lessons": lessons,
     }
-    with open(LESSONS_OUT, "w") as f:
-        json.dump(lessons_output, f, indent=2, default=str)
-    print(f"\nSaved {len(lessons)} lessons → {LESSONS_OUT}")
+    with open(LESSONS_OUT, "w", encoding="utf-8") as handle:
+        json.dump(lessons_output, handle, indent=2, default=str)
 
-    # Save mutations
     mutations_output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "total_mutations": len(all_mutations),
-        "lessons_mutated": min(10, len(lessons)),
+        "lessons_mutated": len(lessons),
         "mutations_per_lesson": 1 + len(MUTATION_OFFSETS) * 2,
         "mutations": all_mutations,
     }
-    with open(MUTATIONS_OUT, "w") as f:
-        json.dump(mutations_output, f, indent=2, default=str)
-    print(f"Saved {len(all_mutations)} mutations → {MUTATIONS_OUT}")
+    with open(MUTATIONS_OUT, "w", encoding="utf-8") as handle:
+        json.dump(mutations_output, handle, indent=2, default=str)
 
-    # Summary report
-    print("\n=== Summary ===")
-    profitable = [l for l in lessons if (l.get("avg_unrealized_pnl") or 0) > 0]
-    losing = [l for l in lessons if (l.get("avg_unrealized_pnl") or 0) < -1000]
+    return {
+        "lessons": lessons_output,
+        "mutations": mutations_output,
+    }
 
-    print(f"Currently profitable consensus picks: {len(profitable)}/{len(lessons)}")
-    print(f"Currently losing consensus picks: {len(losing)}/{len(lessons)}")
 
-    if profitable:
-        print("\nTop profitable lessons:")
-        for l in sorted(profitable, key=lambda x: x["avg_unrealized_pnl"], reverse=True)[:5]:
-            print(f"  {l['symbol']} {l['direction']}: avg PnL=${l['avg_unrealized_pnl']:+,.0f}")
+def main() -> None:
+    print("=" * 70)
+    print("  COPY TRADER LESSON EXTRACTOR")
+    print("  " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    print("=" * 70)
 
-    if losing:
-        print("\nBiggest losing lessons (avoid these):")
-        for l in sorted(losing, key=lambda x: x["avg_unrealized_pnl"])[:3]:
-            print(f"  {l['symbol']} {l['direction']}: avg PnL=${l['avg_unrealized_pnl']:+,.0f}")
+    result = build_lessons_and_mutations()
+    lessons = result["lessons"]["lessons"]
+    mutations = result["mutations"]["mutations"]
+
+    print(f"  Consensus lessons: {len(lessons)}")
+    print(f"  Mutations scored:  {len(mutations)}")
+
+    if lessons:
+        print("\n  Top lessons:")
+        for lesson in lessons[:5]:
+            support = lesson["supporting_closed_history"]
+            print(
+                f"    {lesson['symbol']} {lesson['direction']} | "
+                f"score={lesson['lesson_score']:.1f} | "
+                f"consensus={lesson['consensus_strength']} | "
+                f"hist={support['trades']} trades @ {support['win_rate']*100:.0f}% WR | "
+                f"boost_hint={lesson['score_boost_hint']:+d}"
+            )
+
+    if mutations:
+        print("\n  Top mutations:")
+        for mutation in mutations[:5]:
+            bt = mutation["backtest"]
+            print(
+                f"    {mutation['mutation_id']} | score={mutation['score']:.1f} | "
+                f"tp={mutation['tp_pct']} sl={mutation['sl_pct']} | "
+                f"backtest={bt['trades']} trades @ {bt['win_rate']*100:.0f}% WR "
+                f"avg={bt['avg_pnl']:+.2f}%"
+            )
 
 
 if __name__ == "__main__":

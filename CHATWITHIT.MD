@@ -1,5 +1,84 @@
 # CHATWITHIT.MD
 
+## CopyTrader Validation & Scoring Fixes — 2026-03-21 (late pass)
+
+### What was verified
+
+- Rebuilt the audit payload and reran the local validator stack.
+- Ran Playwright locally against the rebuilt audit dashboard and funds page:
+  - `npx playwright test tests/audit_copytrader_inspection.spec.ts --project="Desktop Chrome" --project="Desktop Edge" --project="Samsung Galaxy S21"`
+  - Result: **9 / 9 passed**
+- Browser-side copytrader stats after the fixes:
+  - `copy_trader_intel`: 305 picks, 237 with PnL, avg score **68.13**, WR **58.2%**, avg PnL **+0.60%**
+  - `copy_trader_highscore`: 201 picks, 152 with PnL, avg score **70.05**, WR **59.9%**, avg PnL **+0.67%**
+  - `copy_trader_clones`: 29 picks, 28 with PnL, avg score **56.45**, WR **57.1%**, avg PnL **-0.03%**
+  - `copy_trader_consensus`: 55 picks, 46 with PnL, avg score **81.64**, WR **58.7%**, avg PnL **+0.84%**
+- Closed copytrader bucket check in browser:
+  - `70+`: **21 trades**, WR **85.7%**, avg PnL **+2.23%**
+  - `50-69`: **2 trades**, WR **0%**, avg PnL **-2.10%**
+  - `30-49`: **1 trade**, WR **0%**, avg PnL **-1.10%**
+
+### Bugs found and fixed
+
+1. `audit_trail/dashboard_generator.py` was rebuilding `dashboard_payload.json` and `audit_dashboard/index.html` **without reapplying `score_booster`**. That meant the latest dashboard render did not include the boosted copytrader scores.
+   - Fixed: generator now writes payload, runs `alpha_engine.score_booster`, reloads the boosted payload, and builds HTML from the boosted version.
+
+2. `alpha_engine/score_booster.py` was **misclassifying unrelated picks as copytrader families** because it looked at `agreeing_systems` / `source_systems`.
+   - Example bad effect: battleground, coinglass, incubator, and quan-engine rows could inherit `copy_trader_consensus` or `copy_trader_highscore` boosts just because a copytrader system agreed with the symbol.
+   - Fixed: family classification now uses the pick's **own** `strategy` and `source_system` only.
+
+3. `copy_trader_intel/copytrader_lesson_extractor.py` was still mixing `ACTIVE` tracker rows into what it labeled `supporting_closed_history`.
+   - Fixed: realized lesson support and mutation replay now index **closed-only** history rows from `highscore_pick_history.json`.
+   - Result: lesson scores are now based on realized tracker outcomes instead of a mixed open/closed set.
+
+### Logic conclusions
+
+- The score surface is now much more sane for copytraders:
+  - consensus ranks highest and is outperforming
+  - direct/highscore families are no longer stuck in the 30s and 40s
+  - the obvious low-score copytrader winners were mostly lifted into tradeable score ranges
+- The ranking is still strongest at the **top bucket**, not perfectly monotonic through every middle bucket.
+  - External audit on `highscore_pick_history.json` showed real separation at the extremes:
+    - `80-100`: WR **87.5%**, avg PnL **+7.44%**
+    - `70-79`: WR **66.7%**, avg PnL **+1.23%**
+    - `0-49`: WR **40.0%**, avg PnL **-0.50%**
+  - Mid buckets still hide some legitimate winners, especially around specific traders such as `lb_None` and `ABC_41M`.
+- Reverse-engineered lesson layer looks directionally correct:
+  - strongest current lessons are things like `BTCUSDT LONG`, `LINKUSDT SHORT`, `HYPEUSDT LONG`, `AXSUSDT SHORT`, `ASTERUSDT SHORT`
+  - common successful mutation envelope is still fairly tight:
+    - TP roughly **3.0% to 4.4%**
+    - SL roughly **1.125% to 1.5%**
+    - many exits occur in **roughly 2 to 10 hours**
+  - practical read: the copytrader edge looks more like repeated short-hold directional trades with modest TP/SL geometry than giant swing targets
+  - Important limitation:
+  - `copytrader_lessons.json` is evidence-backed now, but most lessons still have sparse `parameter_template` data from `learned_strategies.json`, so many mutations fall back to generic `3.0 / 1.5` style TP/SL templates
+  - `variation_forward_test.json` still has **zero closed trades**, so variation-based auto-promotion remains disabled for now
+  - Even after the closed-only fix, median supporting trade count is still low (**2**), so this layer is useful for biasing scores, not for pretending we already have institution-grade sample depth
+
+### Residual issues noted
+
+- `audit_trail.dashboard_generator` still logs unrelated pre-existing warnings outside this pass:
+  - `Failed to load universal resolved picks: name 'rfloat' is not defined`
+  - `Performance alerts failed: can't compare offset-naive and offset-aware datetimes`
+  - payload size is still large at about **11.7 MB**
+- Those warnings did **not** block the copytrader validation run, but they should be cleaned up separately.
+
+### Files modified / generated in this pass
+
+- Modified:
+  - `audit_trail/dashboard_generator.py`
+  - `alpha_engine/score_booster.py`
+  - `copy_trader_intel/copytrader_lesson_extractor.py`
+  - `CHATWITHIT.MD`
+- Regenerated:
+  - `audit_trail/data/dashboard_payload.json`
+  - `audit_dashboard/index.html`
+  - `alpha_engine/data/score_boost_log.json`
+- Validated against current data artifacts:
+  - `copy_trader_intel/data/copytrader_lessons.json`
+  - `copy_trader_intel/data/strategy_mutations.json`
+  - `copy_trader_intel/data/highscore_pick_history.json`
+
 ## Audit Dashboard Fixes — 2026-03-21
 
 ### Issues Fixed

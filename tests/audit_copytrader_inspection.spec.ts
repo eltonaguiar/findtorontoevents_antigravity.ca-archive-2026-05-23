@@ -1,179 +1,168 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Audit Dashboard - Copy Trader Picks Inspection', () => {
+async function openAuditDashboard(page: any) {
+  await page.goto('/audit/', {
+    waitUntil: 'domcontentloaded',
+    timeout: 30000,
+  });
 
-  test('verify copy trader picks appear on active picks page', async ({ page }) => {
-    // Go to main audit dashboard
-    await page.goto('https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/', {
-      waitUntil: 'networkidle',
-      timeout: 30000
+  await page.waitForFunction(() => {
+    const data = (window as any).DASHBOARD_DATA;
+    return Boolean(data?.picks?.active?.length || data?.picks?.recent_closed?.length);
+  }, null, { timeout: 15000 });
+}
+
+test.describe('Audit Dashboard - Copy Trader Logic', () => {
+  test('copy trader families exist locally and their scores are not obviously under-ranked', async ({ page }) => {
+    await openAuditDashboard(page);
+
+    const familyStats = await page.evaluate(() => {
+      const data = (window as any).DASHBOARD_DATA;
+      const rows = [...(data?.picks?.active || []), ...(data?.picks?.recent_closed || [])];
+      const families = [
+        'copy_trader_intel',
+        'copy_trader_highscore',
+        'copy_trader_clones',
+        'copy_trader_consensus',
+        'copy_trader_variations',
+      ];
+
+      const summarize = (items: any[]) => {
+        const withPnl = items
+          .map((item) => Number(item?.pnl_pct || 0))
+          .filter((pnl) => pnl !== 0);
+        const avgScore = items.length
+          ? items.reduce((sum, item) => sum + Number(item?.score || 0), 0) / items.length
+          : 0;
+        const winRate = withPnl.length
+          ? withPnl.filter((pnl) => pnl > 0).length / withPnl.length
+          : 0;
+        const avgPnl = withPnl.length
+          ? withPnl.reduce((sum, pnl) => sum + pnl, 0) / withPnl.length
+          : 0;
+        return {
+          total: items.length,
+          withPnl: withPnl.length,
+          avgScore,
+          winRate,
+          avgPnl,
+        };
+      };
+
+      const result: Record<string, any> = {};
+      for (const family of families) {
+        result[family] = summarize(
+          rows.filter((item) => (item?.source_system || '').toLowerCase() === family),
+        );
+      }
+      return result;
     });
 
-    // Take screenshot of initial load
-    await page.screenshot({ path: 'tests/screenshots/audit_main_load.png', fullPage: false });
+    console.log(JSON.stringify(familyStats, null, 2));
 
-    // Check page loaded
-    const title = await page.title();
-    console.log('Page title:', title);
+    expect(familyStats.copy_trader_intel.total).toBeGreaterThan(0);
+    expect(familyStats.copy_trader_highscore.total).toBeGreaterThan(0);
+    expect(familyStats.copy_trader_clones.total).toBeGreaterThan(0);
 
-    // Look for active picks section
-    const bodyText = await page.textContent('body');
-
-    // Check for copy trader related content
-    const hasCopyTrader = bodyText?.includes('copy_hl_') ||
-                          bodyText?.includes('copy_trader') ||
-                          bodyText?.includes('Copy Trader') ||
-                          bodyText?.includes('copy trader');
-    console.log('Has copy trader content:', hasCopyTrader);
-
-    const hasClone = bodyText?.includes('clone_hl_') ||
-                     bodyText?.includes('clone_') ||
-                     bodyText?.includes('Clone') ||
-                     bodyText?.includes('reverse engineer');
-    console.log('Has clone/reverse-engineered content:', hasClone);
-
-    // Count pick cards or rows
-    const pickCards = await page.locator('[class*="pick"], [class*="card"], [class*="trade"], [class*="signal"]').count();
-    console.log('Pick/card elements found:', pickCards);
-
-    // Look for strategy names
-    const strategyElements = await page.locator('text=/copy_hl_|copy_okx|copy_bybit|clone_hl_/').count();
-    console.log('Copy trader strategy elements:', strategyElements);
-
-    // Look for symbols commonly traded by copy traders
-    const symbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'HYPEUSDT'];
-    for (const sym of symbols) {
-      const count = await page.locator(`text=${sym}`).count();
-      if (count > 0) console.log(`  ${sym}: ${count} occurrences`);
+    if (
+      familyStats.copy_trader_highscore.withPnl >= 10 &&
+      familyStats.copy_trader_highscore.winRate >= 0.5
+    ) {
+      expect(familyStats.copy_trader_highscore.avgScore).toBeGreaterThanOrEqual(35);
     }
 
-    // Check for system names in any system list/manifest
-    const systemNames = await page.locator('text=/copy_trader_intel|copy_trader_clones|copy_trader_highscore/').count();
-    console.log('Copy trader system entries:', systemNames);
-
-    // Take screenshot of active picks area
-    await page.screenshot({ path: 'tests/screenshots/audit_active_picks.png', fullPage: true });
-
-    // Log all visible text that mentions copy/clone for debugging
-    const allText = bodyText || '';
-    const copyMentions = allText.match(/copy[_\s]?(trader|hl_|okx|bybit|bitget|intel|clone)[^\n]{0,100}/gi);
-    if (copyMentions) {
-      console.log('Copy trader mentions found:');
-      for (const m of copyMentions.slice(0, 10)) {
-        console.log('  ', m.trim().substring(0, 120));
-      }
-    } else {
-      console.log('NO copy trader mentions found in page text');
+    if (
+      familyStats.copy_trader_clones.withPnl >= 10 &&
+      familyStats.copy_trader_clones.winRate >= 0.55
+    ) {
+      expect(familyStats.copy_trader_clones.avgScore).toBeGreaterThanOrEqual(30);
     }
 
-    const cloneMentions = allText.match(/clone[_\s]?(hl_|strategy|pick|reverse)[^\n]{0,100}/gi);
-    if (cloneMentions) {
-      console.log('Clone/reverse-engineer mentions found:');
-      for (const m of cloneMentions.slice(0, 10)) {
-        console.log('  ', m.trim().substring(0, 120));
-      }
+    if (familyStats.copy_trader_consensus.total > 0) {
+      expect(familyStats.copy_trader_consensus.avgScore).toBeGreaterThan(
+        familyStats.copy_trader_intel.avgScore,
+      );
     }
   });
 
-  test('check funds.html Copy Traders tab', async ({ page }) => {
-    await page.goto('https://findtorontoevents.ca/audit/funds.html', {
-      waitUntil: 'networkidle',
-      timeout: 30000
+  test('closed copy trader score buckets are not upside down', async ({ page }) => {
+    await openAuditDashboard(page);
+
+    const buckets = await page.evaluate(() => {
+      const data = (window as any).DASHBOARD_DATA;
+      const closed = data?.picks?.recent_closed || [];
+      const copyClosed = closed.filter((item: any) => {
+        const source = (item?.source_system || '').toLowerCase();
+        const strategy = (item?.strategy || '').toLowerCase();
+        const pnl = Number(item?.pnl_pct || 0);
+        return (
+          pnl !== 0 &&
+          (
+            source.includes('copy_trader') ||
+            strategy.startsWith('copy_hl_') ||
+            strategy.startsWith('clone_') ||
+            strategy.startsWith('hs_')
+          )
+        );
+      });
+
+      const summarize = (items: any[]) => {
+        const pnls = items.map((item) => Number(item?.pnl_pct || 0));
+        return {
+          count: items.length,
+          withPnl: pnls.length,
+          winRate: pnls.length ? pnls.filter((pnl) => pnl > 0).length / pnls.length : 0,
+          avgPnl: pnls.length ? pnls.reduce((sum, pnl) => sum + pnl, 0) / pnls.length : 0,
+        };
+      };
+
+      return {
+        '70+': summarize(copyClosed.filter((item: any) => Number(item?.score || 0) >= 70)),
+        '50-69': summarize(copyClosed.filter((item: any) => {
+          const score = Number(item?.score || 0);
+          return score >= 50 && score < 70;
+        })),
+        '30-49': summarize(copyClosed.filter((item: any) => {
+          const score = Number(item?.score || 0);
+          return score >= 30 && score < 50;
+        })),
+        '<30': summarize(copyClosed.filter((item: any) => Number(item?.score || 0) < 30)),
+      };
     });
 
-    await page.screenshot({ path: 'tests/screenshots/funds_initial.png', fullPage: false });
+    console.log(JSON.stringify(buckets, null, 2));
 
-    // Click Copy Traders tab if it exists
+    expect(buckets['50-69'].count + buckets['70+'].count).toBeGreaterThan(0);
+
+    if (buckets['70+'].withPnl >= 10 && buckets['<30'].withPnl >= 5) {
+      expect(buckets['70+'].avgPnl).toBeGreaterThan(buckets['<30'].avgPnl);
+    }
+  });
+
+  test('funds page renders the copy trader section with live local data', async ({ page }) => {
+    await page.goto('/audit/funds.html', {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
+    });
+
     const copyTab = page.locator('text=/Copy Trader/i').first();
     if (await copyTab.isVisible()) {
       await copyTab.click();
-      await page.waitForTimeout(3000);
-      await page.screenshot({ path: 'tests/screenshots/funds_copy_traders_tab.png', fullPage: true });
-      console.log('Copy Traders tab clicked and screenshot taken');
-
-      // Check for portfolio data
-      const tabContent = await page.textContent('body');
-      const hasPortfolio = tabContent?.includes('Hyperliquid') || tabContent?.includes('hyperliquid');
-      const hasOKX = tabContent?.includes('OKX');
-      const hasBybit = tabContent?.includes('Bybit');
-      console.log('Portfolio sources visible - HL:', hasPortfolio, 'OKX:', hasOKX, 'Bybit:', hasBybit);
-
-      // Check for "No copy trader data" message
-      const noData = tabContent?.includes('No copy trader data');
-      console.log('Shows "no data" message:', noData);
-
-      // Check for trade counts
-      const trades = tabContent?.match(/\d+ trades/g);
-      if (trades) console.log('Trade counts found:', trades.slice(0, 5));
-
-      // Check for high-score picks
-      const highScore = tabContent?.includes('high') && tabContent?.includes('score');
-      console.log('Has high-score section:', highScore);
-    } else {
-      console.log('Copy Traders tab NOT found');
-      // List all tabs
-      const tabs = await page.locator('[role="tab"], .tab, [class*="tab"]').allTextContents();
-      console.log('Available tabs:', tabs);
+      await page.waitForTimeout(1500);
     }
-  });
 
-  test('verify dashboard_payload.json has copy trader systems', async ({ page }) => {
-    const response = await page.goto(
-      'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json',
-      { timeout: 15000 }
-    );
+    const panel = page.locator('#tab-copytrader');
+    const panelText = await panel.textContent() || '';
+    const portfoliosText = await page.locator('#ct-portfolios').textContent().catch(() => '') || '';
+    const patternsText = await page.locator('#ct-patterns').textContent().catch(() => '') || '';
+    const combined = [panelText, portfoliosText, patternsText].join('\n');
 
-    const json = await response?.json();
-    if (json) {
-      const systems = json.systems || json.system_summary || {};
-      const copyTraderSystems = Object.keys(systems).filter(k =>
-        k.includes('copy_trader') || k.includes('clone')
-      );
-      console.log('Copy trader systems in payload:', copyTraderSystems);
+    console.log(combined.slice(0, 1200));
 
-      for (const sys of copyTraderSystems) {
-        const data = systems[sys];
-        console.log(`  ${sys}: ${data?.total_picks || data?.pick_count || '?'} picks, WR: ${data?.win_rate || '?'}%`);
-      }
-
-      // Check active picks
-      const activePicks = json.active_picks || [];
-      const copyPicks = activePicks.filter((p: any) =>
-        p?.strategy?.includes('copy_') || p?.strategy?.includes('clone_') ||
-        p?.source_system?.includes('copy_trader')
-      );
-      console.log(`Active picks total: ${activePicks.length}, Copy trader: ${copyPicks.length}`);
-    }
-  });
-
-  test('verify alpha engine active_picks.json has copy trader picks', async ({ page }) => {
-    const response = await page.goto(
-      'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json',
-      { timeout: 15000 }
-    );
-
-    const picks = await response?.json();
-    if (Array.isArray(picks)) {
-      const copy = picks.filter((p: any) => p?.strategy?.includes('copy_hl_'));
-      const clone = picks.filter((p: any) => p?.strategy?.includes('clone_'));
-      const alpha = picks.filter((p: any) => !p?.strategy?.includes('copy_') && !p?.strategy?.includes('clone_'));
-
-      console.log(`Alpha engine active_picks.json:`);
-      console.log(`  Total: ${picks.length}`);
-      console.log(`  Copy trader picks: ${copy.length}`);
-      console.log(`  Clone strategy picks: ${clone.length}`);
-      console.log(`  Alpha engine picks: ${alpha.length}`);
-
-      // Sample copy trader picks
-      for (const p of copy.slice(0, 3)) {
-        console.log(`  [COPY] ${p.symbol} ${p.direction} @ ${p.entry_price} | ${p.strategy}`);
-      }
-      for (const p of clone.slice(0, 3)) {
-        console.log(`  [CLONE] ${p.symbol} ${p.direction} @ ${p.entry_price} | ${p.strategy}`);
-      }
-
-      expect(copy.length).toBeGreaterThan(0);
-      expect(clone.length).toBeGreaterThan(0);
+    expect(combined).toMatch(/Copy Trader/i);
+    expect(combined).toMatch(/Hyperliquid|OKX|Bybit|BingX|Reverse|Consensus|Variation|FORWARD TEST/i);
+    if (panelText.includes('No copy trader data')) {
+      expect(portfoliosText || patternsText).toMatch(/Hyperliquid|OKX|Bybit|BingX|Consensus|Pattern/i);
     }
   });
 });

@@ -3660,12 +3660,17 @@ function renderPicks() {
         provenNames: provenOpposing.map(s => s.system),
       };
     }
-    // Clear any raw score from data to prevent stale values leaking before computation
-    p.score = undefined;
-    p._scoreBreakdown = undefined;
-    const result = computeScore(p);
-    p.score = result.score;
-    p._scoreBreakdown = result.breakdown;
+    // Preserve server-side elite scores when present. The browser fallback scorer
+    // exists for legacy pages that lack build-time scoring, but it should not
+    // overwrite already-validated copy trader scores from the payload.
+    const hasServerScore = Number.isFinite(Number(p.score));
+    const result = hasServerScore ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
+    if (!hasServerScore) {
+      p.score = result.score;
+    }
+    if (!p._scoreBreakdown) {
+      p._scoreBreakdown = result.breakdown;
+    }
     // System performance score (0-100)
     p.system_score = computeSystemScore(p);
     // Strategy performance score from breakdown (0-100)
@@ -7148,7 +7153,7 @@ function renderPerformance() {
     p.has_conflict = p.has_conflict ?? false;
     p.recent_pnl = p.recent_pnl ?? 0;
     p.recent_max_dd = p.recent_max_dd ?? 0;
-    const result = computeScore(p);
+    const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
     p._perfScore = result.score;
     p._perfScored = true;
   });
@@ -8307,7 +8312,7 @@ init();
         const t = new Date(p.timestamp).getTime();
         if (!isNaN(t)) p.age_hours = Math.max(0, (_now - t) / 3600000);
       }
-      const result = computeScore(p);
+      const result = Number.isFinite(Number(p.score)) ? { score: Number(p.score), breakdown: p._scoreBreakdown || {} } : computeScore(p);
       p._score = result.score;
     });
     // Take top N by score

@@ -55,6 +55,28 @@ DEFAULT_HOLD_HOURS = 6.0
 DEFAULT_LEVERAGE = 20
 
 
+def _normalize_tradeable_coin(raw_coin: str) -> str | None:
+    """Normalize learned strategy coin labels to tradeable Binance-style symbols."""
+    coin = str(raw_coin or "").strip().upper().replace("/", "").replace("-", "")
+    if not coin:
+        return None
+
+    # Learned-strategy files can include commodities/equities like XYZ:GOLD, XYZ:CL.
+    # Those are not tradeable in the crypto forward tester and would dead-end.
+    if ":" in coin or coin.startswith("@") or coin.startswith("KM:") or coin.startswith("HYNA:"):
+        return None
+
+    # Hyperliquid uses k-prefixed memecoins for some symbols.
+    if coin.startswith("K") and len(coin) > 5:
+        coin = coin[1:]
+
+    if coin.endswith("USDT"):
+        return coin
+    if coin.endswith("USD"):
+        return coin + "T"
+    return coin + "USDT"
+
+
 def _sanitize_label(label: str) -> str:
     """Create a filesystem/ID-safe label from a trader label."""
     safe = label.replace(" ", "_").replace("/", "_").replace(".", "")
@@ -73,6 +95,19 @@ def _flip_direction(direction: str) -> str:
     return direction
 
 
+def _direction_from_bias(coin_info: dict, patterns: dict) -> str:
+    bias = str(coin_info.get("direction_bias", "") or patterns.get("direction_bias", "")).upper()
+    better_direction = str(patterns.get("better_direction", "")).upper()
+    if bias in ("LONG_ONLY", "LONG_BIASED") or better_direction == "LONG":
+        return "LONG"
+    if bias in ("SHORT_ONLY", "SHORT_BIASED") or better_direction == "SHORT":
+        return "SHORT"
+
+    long_wr = coin_info.get("long_wr", patterns.get("long_win_rate", 0.5))
+    short_wr = coin_info.get("short_wr", patterns.get("short_win_rate", 0.5))
+    return "LONG" if long_wr >= short_wr else "SHORT"
+
+
 def _extract_coin_strategies(strategy: dict) -> list:
     """Extract per-coin strategy profiles from a learned strategy.
 
@@ -83,103 +118,81 @@ def _extract_coin_strategies(strategy: dict) -> list:
     metrics = strategy.get("overall_metrics", {})
     trader_label = strategy.get("trader_label", "unknown")
 
-    best_coins = patterns.get("best_coins", [])
-    if not best_coins:
+    best_coin_lookup = {
+        str(coin.get("coin", "")).upper(): coin
+        for coin in patterns.get("best_coins", [])
+        if isinstance(coin, dict)
+    }
+    coin_profiles = strategy.get("coin_strategies", {})
+    if not coin_profiles:
         return []
 
-    # Global defaults from the trader's patterns
     preferred_session = patterns.get("preferred_session", "US_SESSION")
-    entry_hours = patterns.get("entry_hours_utc", SESSIONS.get(preferred_session, [14, 15, 16]))
-    better_direction = patterns.get("better_direction", "EQUAL")
-    direction_bias = patterns.get("direction_bias", "BALANCED")
-    median_hold = patterns.get("median_hold_hours", DEFAULT_HOLD_HOURS)
-    avg_hold = patterns.get("avg_hold_hours", median_hold)
-
-    # Use hold percentiles to estimate TP/SL timing
-    p75_hold = patterns.get("hold_percentiles", {}).get("p75", median_hold * 1.5)
-
-    # Estimate TP/SL from win rate and hold style
+    default_entry_hours = patterns.get("entry_hours_utc", SESSIONS.get(preferred_session, [14, 15, 16]))
+    default_hold = patterns.get("median_hold_hours", DEFAULT_HOLD_HOURS) or DEFAULT_HOLD_HOURS
+    leverage_map = patterns.get("leverage_per_coin", {}) or {}
     overall_wr = metrics.get("win_rate", 0.5)
-    # Higher WR traders tend to have tighter targets
-    if overall_wr > 0.65:
-        base_tp = 2.5
-        base_sl = 1.2
-    elif overall_wr > 0.55:
-        base_tp = 3.0
-        base_sl = 1.5
-    else:
-        base_tp = 4.0
-        base_sl = 2.0
-
-    # Adjust by hold style
-    hold_style = patterns.get("hold_style", "DAY_TRADER")
-    if hold_style in ("SCALPER", "MICRO_SCALPER"):
-        base_tp *= 0.5
-        base_sl *= 0.5
-    elif hold_style in ("SWING", "POSITION"):
-        base_tp *= 1.5
-        base_sl *= 1.3
-
-    # Estimate leverage from notional and sizing patterns
-    avg_notional = patterns.get("leverage_info", {}).get("avg_notional_usd", 0)
-    avg_position = patterns.get("avg_position_usd", 0)
-    if avg_notional > 500_000:
-        leverage = 50
-    elif avg_notional > 100_000:
-        leverage = 30
-    elif avg_notional > 10_000:
-        leverage = 20
-    else:
-        leverage = DEFAULT_LEVERAGE
 
     coin_strategies = []
-
-    for coin_info in best_coins:
-        coin = coin_info.get("coin", "")
-        if not coin:
+    for coin_key, coin_info in coin_profiles.items():
+        if not isinstance(coin_info, dict):
             continue
 
-        coin_wr = coin_info.get("wr", overall_wr)
-        coin_trades = coin_info.get("trades", 0)
-        coin_avg_hold = coin_info.get("avg_hold_h", avg_hold)
+        coin = coin_info.get("coin", coin_key)
+        coin_symbol = _normalize_tradeable_coin(str(coin))
+        if not coin_symbol:
+            continue
 
-        # Skip coins with too few trades
+        coin_base = coin_symbol.replace("USDT", "")
+        best_coin = best_coin_lookup.get(str(coin).upper(), best_coin_lookup.get(coin_base, {}))
+        coin_trades = int(
+            coin_info.get("sample_size")
+            or best_coin.get("trades")
+            or 0
+        )
         if coin_trades < 3:
             continue
 
-        # Determine direction for this coin
-        if better_direction == "LONG" or direction_bias in ("LONG_ONLY", "LONG_BIASED"):
-            direction = "LONG"
-        elif better_direction == "SHORT" or direction_bias in ("SHORT_ONLY", "SHORT_BIASED"):
-            direction = "SHORT"
-        else:
-            # Use the better WR direction
-            long_wr = patterns.get("long_win_rate", 0.5)
-            short_wr = patterns.get("short_win_rate", 0.5)
-            direction = "LONG" if long_wr >= short_wr else "SHORT"
+        coin_wr = float(
+            coin_info.get("win_rate")
+            or best_coin.get("wr")
+            or overall_wr
+            or 0.0
+        )
+        direction = _direction_from_bias(coin_info, patterns)
 
-        # Adjust TP/SL based on coin-specific WR
-        coin_tp = base_tp
-        coin_sl = base_sl
-        if coin_wr > 0.7:
-            coin_tp *= 0.8  # Tighter TP for very high WR
-        elif coin_wr < 0.5:
-            coin_tp *= 1.3  # Wider TP to compensate
+        tp_pct = float(coin_info.get("median_tp_pct") or 0)
+        sl_pct = float(coin_info.get("median_sl_pct") or 0)
+        if tp_pct <= 0:
+            tp_pct = DEFAULT_TP_PCT
+        if sl_pct <= 0:
+            # Learned files often have zero recorded stop-loss for trader fills.
+            # Use a conservative fallback rather than generating impossible 0-stop setups.
+            sl_pct = max(DEFAULT_SL_PCT, round(tp_pct * 0.45, 2))
 
-        # Normalize coin name to USDT format
-        coin_symbol = coin.upper()
-        if not coin_symbol.endswith("USDT"):
-            coin_symbol = coin_symbol + "USDT"
+        hold_hours = float(
+            coin_info.get("median_hold_hours")
+            or best_coin.get("avg_hold_h")
+            or default_hold
+            or DEFAULT_HOLD_HOURS
+        )
+        entry_hours = coin_info.get("preferred_entry_hours_utc") or default_entry_hours
+        session = coin_info.get("best_session") or patterns.get("best_session_by_wr") or preferred_session
+        leverage = float(
+            coin_info.get("leverage")
+            or leverage_map.get(coin_base, DEFAULT_LEVERAGE)
+            or DEFAULT_LEVERAGE
+        )
 
         coin_strategies.append({
             "coin": coin_symbol,
             "direction": direction,
-            "tp_pct": round(coin_tp, 2),
-            "sl_pct": round(coin_sl, 2),
-            "max_hold_hours": round(coin_avg_hold if coin_avg_hold > 0 else median_hold, 2),
-            "leverage": leverage,
-            "entry_hours_utc": entry_hours[:4],  # Top 4 hours
-            "session": preferred_session,
+            "tp_pct": round(max(0.3, min(tp_pct, 20.0)), 2),
+            "sl_pct": round(max(0.2, min(sl_pct, 10.0)), 2),
+            "max_hold_hours": round(max(0.25, min(hold_hours, 168.0)), 2),
+            "leverage": round(max(1.0, min(leverage, 50.0)), 2),
+            "entry_hours_utc": list(entry_hours[:4]) if entry_hours else default_entry_hours[:4],
+            "session": session,
             "coin_wr": round(coin_wr, 3),
             "coin_trades": coin_trades,
         })

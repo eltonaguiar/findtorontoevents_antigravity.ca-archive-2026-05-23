@@ -79,18 +79,16 @@ BASELINE_BOOSTS = {
 
 
 def _classify_family(pick: dict) -> str | None:
-    """Classify a pick into a strategy family based on strategy name and source_system."""
+    """Classify a pick into a strategy family based on its own source/strategy.
+
+    Do not infer family ownership from agreeing_systems/source_systems. Those
+    fields describe cross-system overlap and were causing unrelated battleground,
+    coinglass, incubator, and other picks to inherit copy-trader boosts just
+    because a copy-trader consensus system also agreed with the symbol.
+    """
     strategy = (pick.get("strategy") or "").lower()
     source = (pick.get("source_system") or "").lower()
-    # Also check agreeing_systems and source_systems for copy trader affiliation
-    source_systems = pick.get("source_systems", [])
-    agreeing = pick.get("agreeing_systems", [])
-
     combined = strategy + "|" + source
-    for sys_name in source_systems:
-        combined += "|" + (sys_name or "").lower()
-    for ag in agreeing:
-        combined += "|" + (ag.get("system", "") or "").lower()
 
     for family, tags in FAMILY_TAGS:
         for tag in tags:
@@ -225,31 +223,46 @@ def _load_consensus_lessons() -> dict[str, dict]:
 
 def _position_health_adjustment(pick: dict, consensus_lessons: dict) -> int:
     """
-    Returns a small score delta based on whether the pick is currently
-    winning or losing in the context of consensus picks.
+    Returns a small score delta from the lesson extractor's evidence bundle.
 
-    Adjustments:
-      +5  : pick is in a consensus group where avg unrealized PnL > $50k
-      +2  : pick is in a profitable consensus group ($1k-$50k)
-       0  : neutral or no consensus data
-      -2  : pick is in a losing consensus group (-$1k to -$50k)
-      -5  : pick is in a heavily losing consensus group (< -$50k avg)
+    The old version only looked at large unrealized dollar PnL. The new lesson
+    extractor emits realized trader-history stats plus mutation backtests, so
+    we use those first and keep the live PnL signal small.
     """
     key = f"{pick.get('symbol', '')}_{pick.get('direction', '')}"
     lesson = consensus_lessons.get(key)
     if not lesson:
         return 0
 
-    avg_pnl = lesson.get("avg_unrealized_pnl") or 0
-    if avg_pnl >= 50_000:
-        return 5
-    elif avg_pnl >= 1_000:
-        return 2
-    elif avg_pnl <= -50_000:
-        return -5
-    elif avg_pnl <= -1_000:
-        return -2
-    return 0
+    adjustment = int(lesson.get("score_boost_hint", 0) or 0)
+
+    supporting = lesson.get("supporting_closed_history", {}) or {}
+    trades = int(supporting.get("trades", 0) or 0)
+    win_rate = float(supporting.get("win_rate", 0) or 0)
+    avg_pnl = float(supporting.get("avg_pnl", 0) or 0)
+    if trades >= 5 and win_rate >= 0.62 and avg_pnl > 0:
+        adjustment += 2
+    elif trades >= 5 and win_rate < 0.40 and avg_pnl < 0:
+        adjustment -= 2
+
+    best_mutation = lesson.get("best_mutation") or {}
+    backtest = best_mutation.get("backtest", {}) if isinstance(best_mutation, dict) else {}
+    m_trades = int(backtest.get("trades", 0) or 0)
+    m_wr = float(backtest.get("win_rate", 0) or 0)
+    m_avg_pnl = float(backtest.get("avg_pnl", 0) or 0)
+    if m_trades >= 5 and m_wr >= 0.65 and m_avg_pnl > 0:
+        adjustment += 2
+    elif m_trades >= 5 and m_wr < 0.40 and m_avg_pnl < 0:
+        adjustment -= 2
+
+    active_support = lesson.get("active_support", {}) or {}
+    active_avg_pnl = float(active_support.get("avg_pnl_pct", 0) or 0)
+    if active_avg_pnl >= 1.0:
+        adjustment += 1
+    elif active_avg_pnl <= -1.0:
+        adjustment -= 1
+
+    return max(-6, min(8, adjustment))
 
 
 def run_score_booster(payload_path: Path | None = None) -> dict:
@@ -275,9 +288,9 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     active_picks = payload.get("picks", {}).get("active", [])
     closed_picks = payload.get("picks", {}).get("recent_closed", [])
 
-    # Load lesson data for position health adjustments
+    # Load lesson data for consensus evidence adjustments
     consensus_lessons = _load_consensus_lessons()
-    log.info("Loaded %d consensus lessons for position health adjustments", len(consensus_lessons))
+    log.info("Loaded %d consensus lessons for evidence-aware adjustments", len(consensus_lessons))
 
     log.info("Active picks: %d, Closed picks: %d", len(active_picks), len(closed_picks))
 
@@ -310,7 +323,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         old_score = _float(pick.get("score", 0))
         boost_amount = stats["boost"]
 
-        # Position health: small ±5 pt adjustment from consensus lesson data
+        # Small lesson-based adjustment from realized copytrader evidence
         health_adj = _position_health_adjustment(pick, consensus_lessons)
         boost_amount += health_adj
 

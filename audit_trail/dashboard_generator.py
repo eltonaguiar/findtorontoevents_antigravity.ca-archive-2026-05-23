@@ -1248,6 +1248,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "symbol": str(symbol),
         "direction": direction,
         "entry_price": entry_val,
+        "current_price": _float(raw.get("current_price", raw.get("currentPrice", 0))) or None,
         "take_profit": tp_val,
         "stop_loss": sl_val,
         "confidence": conf_val,
@@ -1274,9 +1275,23 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "source_strategies": source_strategies if isinstance(source_strategies, dict) and source_strategies else {},
         # Entry reason & confluence data — needed for Excel export audit trail
         "reason": str(raw.get("reason", raw.get("signal_reason", raw.get("entry_reason", "")))) or "",
+        "notes": str(raw.get("notes", "")) or "",
         "confluence_strategies": raw.get("confluence_strategies", []) or [],
         "source_systems": raw.get("source_systems", []) or [],
         "agreement_count": raw.get("agreement_count", 0) or 0,
+        # Copy trader metadata — preserve these so downstream scoring and UI
+        # can reason about tracked history and true multi-trader agreement.
+        "trader_label": raw.get("trader_label"),
+        "type_label": raw.get("type_label"),
+        "consensus_count": raw.get("consensus_count"),
+        "consensus_traders": raw.get("consensus_traders", []) or [],
+        "agreeing_traders": raw.get("agreeing_traders", []) or [],
+        "agreeing_sources": raw.get("agreeing_sources", []) or [],
+        "history_trades": raw.get("history_trades"),
+        "history_wr": raw.get("history_wr"),
+        "history_avg_pnl": raw.get("history_avg_pnl"),
+        "history_basis": raw.get("history_basis"),
+        "history_bonus": raw.get("history_bonus"),
         # Forward validation data
         "forward_wr": raw.get("forward_wr") if raw.get("forward_wr") is not None else None,
         "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
@@ -4604,6 +4619,19 @@ def generate():
 
     payload_json = json.dumps(payload, indent=2, default=str)
     out_path.write_text(payload_json, encoding="utf-8")
+
+    # Reapply family/lesson-based score boosts to the freshly written payload.
+    # The HTML build must use the boosted copy so the browser matches the JSON.
+    try:
+        from alpha_engine.score_booster import run_score_booster
+
+        boost_summary = run_score_booster(out_path)
+        if "error" not in boost_summary:
+            payload = json.loads(out_path.read_text(encoding="utf-8"))
+            payload_json = json.dumps(payload, indent=2, default=str)
+    except Exception as e:
+        log.warning("Score booster failed (non-fatal): %s", e)
+
     size_kb = len(payload_json) / 1024
 
     if size_kb > PAYLOAD_SIZE_WARN_KB:

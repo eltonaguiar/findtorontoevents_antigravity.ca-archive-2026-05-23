@@ -63,6 +63,204 @@ def load_json(path):
         return None
 
 
+def normalize_copytrader_key(value):
+    """Normalize trader/strategy labels for history lookups."""
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def extract_copytrader_label(strategy="", fallback=""):
+    """Extract the underlying trader label from strategy naming conventions."""
+    if fallback:
+        return str(fallback)
+
+    strategy = str(strategy or "")
+    lower = strategy.lower()
+    for prefix in ("clone_hl_copy_", "copy_hl_", "hs_"):
+        if lower.startswith(prefix):
+            return strategy[len(prefix):]
+    return strategy
+
+
+def normalize_copytrader_identity(strategy="", trader_label="", trader_address=""):
+    """Collapse clone/high-score aliases down to a single underlying trader identity."""
+    label = trader_label or extract_copytrader_label(strategy)
+    label_key = normalize_copytrader_key(label)
+    if label_key:
+        return label_key
+
+    addr_key = normalize_copytrader_key(trader_address)
+    if addr_key:
+        return addr_key
+
+    return normalize_copytrader_key(strategy)
+
+
+def build_copytrader_consensus_maps(picks):
+    """Return symbol+direction -> unique underlying trader count and labels."""
+    grouped = {}
+    for pick in picks or []:
+        sym = str(pick.get("symbol", "") or "").strip().upper()
+        direction = str(pick.get("direction", "") or "").strip().upper()
+        if not sym or not direction:
+            continue
+
+        label = str(
+            pick.get("trader_label")
+            or pick.get("clone_source_trader")
+            or extract_copytrader_label(
+                pick.get("strategy", ""),
+                pick.get("clone_source_trader", ""),
+            )
+        ).strip()
+        identity = normalize_copytrader_identity(
+            strategy=pick.get("strategy", ""),
+            trader_label=label,
+            trader_address=pick.get("trader_address", ""),
+        )
+        if not identity:
+            continue
+
+        key = f"{sym}:{direction}"
+        grouped.setdefault(key, {})
+        grouped[key][identity] = label or identity
+
+    counts = {key: len(labels) for key, labels in grouped.items()}
+    labels = {
+        key: sorted(display for display in identities.values() if display)
+        for key, identities in grouped.items()
+    }
+    return counts, labels
+
+
+def _summarize_pnls(pnls):
+    if not pnls:
+        return None
+    wins = sum(1 for p in pnls if p > 0)
+    return {
+        "trades": len(pnls),
+        "wins": wins,
+        "losses": len(pnls) - wins,
+        "win_rate": wins / len(pnls),
+        "avg_pnl": sum(pnls) / len(pnls),
+    }
+
+
+def load_copytrader_history_scorebook():
+    """Build strategy/trader/type performance summaries from tracked picks."""
+    history_rows = load_json(CT_DATA / "highscore_pick_history.json") or []
+    by_strategy = {}
+    by_trader = {}
+    by_type = {}
+
+    strat_pnls = {}
+    trader_pnls = {}
+    type_pnls = {}
+
+    for row in history_rows:
+        pnl = row.get("final_pnl", row.get("current_pnl", 0))
+        try:
+            pnl = float(pnl or 0)
+        except (ValueError, TypeError):
+            continue
+
+        strategy = normalize_copytrader_key(row.get("strategy", ""))
+        trader = normalize_copytrader_key(
+            row.get("trader_label")
+            or extract_copytrader_label(row.get("strategy", ""))
+        )
+        type_label = normalize_copytrader_key(row.get("type_label", ""))
+
+        if strategy:
+            strat_pnls.setdefault(strategy, []).append(pnl)
+        if trader:
+            trader_pnls.setdefault(trader, []).append(pnl)
+        if type_label:
+            type_pnls.setdefault(type_label, []).append(pnl)
+
+    for key, pnls in strat_pnls.items():
+        summary = _summarize_pnls(pnls)
+        if summary:
+            by_strategy[key] = summary
+
+    for key, pnls in trader_pnls.items():
+        summary = _summarize_pnls(pnls)
+        if summary:
+            by_trader[key] = summary
+
+    for key, pnls in type_pnls.items():
+        summary = _summarize_pnls(pnls)
+        if summary:
+            by_type[key] = summary
+
+    return {
+        "by_strategy": by_strategy,
+        "by_trader": by_trader,
+        "by_type": by_type,
+    }
+
+
+def lookup_copytrader_history(scorebook, strategy="", trader_label="", type_label=""):
+    """Prefer exact strategy history, then trader, then family/type history."""
+    if not scorebook:
+        return None, None
+
+    strategy_key = normalize_copytrader_key(strategy)
+    trader_key = normalize_copytrader_key(trader_label or extract_copytrader_label(strategy))
+    type_key = normalize_copytrader_key(type_label)
+
+    if strategy_key and strategy_key in scorebook["by_strategy"]:
+        return scorebook["by_strategy"][strategy_key], "strategy"
+    if trader_key and trader_key in scorebook["by_trader"]:
+        return scorebook["by_trader"][trader_key], "trader"
+    if type_key and type_key in scorebook["by_type"]:
+        return scorebook["by_type"][type_key], "type"
+    return None, None
+
+
+def copytrader_history_bonus(stats):
+    """Translate tracked performance into a bounded score adjustment."""
+    if not stats:
+        return 0.0
+
+    trades = int(stats.get("trades", 0) or 0)
+    wr = float(stats.get("win_rate", 0) or 0)
+    avg_pnl = float(stats.get("avg_pnl", 0) or 0)
+
+    bonus = 0.0
+    if trades >= 20:
+        if wr >= 0.62 and avg_pnl > 0:
+            bonus += 10
+        elif wr >= 0.55 and avg_pnl > 0:
+            bonus += 7
+        elif wr >= 0.50 and avg_pnl > 0:
+            bonus += 4
+        elif wr < 0.35:
+            bonus -= 7
+    elif trades >= 5:
+        if wr >= 0.65 and avg_pnl >= 0:
+            bonus += 7
+        elif wr >= 0.55 and avg_pnl > 0:
+            bonus += 5
+        elif wr >= 0.50 and avg_pnl > 0:
+            bonus += 2
+        elif wr < 0.30:
+            bonus -= 5
+    elif trades >= 3:
+        if wr >= 0.67 and avg_pnl >= 0:
+            bonus += 4
+        elif wr < 0.25:
+            bonus -= 4
+
+    if avg_pnl >= 2:
+        bonus += 2
+    elif avg_pnl >= 1:
+        bonus += 1
+    elif avg_pnl <= -1:
+        bonus -= 2
+
+    return round(max(-8, min(12, bonus)), 1)
+
+
 # Aliases to match picks to sources — expanded to catch all naming patterns
 SOURCE_ALIASES = {
     "hyperliquid": ["hyperliquid", "hl_copy_", "copy_hl_", "_hl_", "clone_hl_"],
@@ -187,7 +385,7 @@ def compute_pick_score(pick, trader_profile, consensus_syms, current_pnl):
     return total, breakdown
 
 
-def compute_high_score_picks(picks, trader_profiles, qualified_traders):
+def compute_high_score_picks(picks, trader_profiles, qualified_traders, history_scorebook=None):
     """Build the ranked list of high-score picks from verified traders."""
     # Build trader lookup by label/address
     profile_by_label = {}
@@ -200,38 +398,8 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
         if addr:
             profile_by_addr[addr.lower()] = tp
 
-    # Build consensus map: sym:dir → count + trader labels
-    consensus = Counter()
-    consensus_labels = {}  # sym:dir → [trader_label, ...]
-    for p in picks:
-        sym = p.get("symbol", "")
-        d = p.get("direction", "").upper()
-        if sym and d:
-            key = f"{sym}:{d}"
-            consensus[key] += 1
-            # Find this pick's trader label
-            strat = p.get("strategy", "")
-            trader_label = ""
-            for pfx in ["copy_hl_", "clone_hl_copy_", "copy_"]:
-                if strat.startswith(pfx):
-                    lp = strat[len(pfx):]
-                    tp = profile_by_label.get(lp.lower())
-                    if tp:
-                        trader_label = tp.get("label", lp)
-                    else:
-                        trader_label = lp
-                    break
-            if not trader_label:
-                addr = p.get("trader_address", "")
-                if addr:
-                    tp = profile_by_addr.get(addr.lower())
-                    if tp:
-                        trader_label = tp.get("label", addr[:10])
-            if trader_label:
-                if key not in consensus_labels:
-                    consensus_labels[key] = []
-                if trader_label not in consensus_labels[key]:
-                    consensus_labels[key].append(trader_label)
+    # Build consensus map using underlying trader identity, not clone/high-score aliases.
+    consensus, consensus_labels = build_copytrader_consensus_maps(picks)
 
     high_score = []
     for p in picks:
@@ -359,15 +527,32 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             # Still show it but note the negative track record
             pass
 
+        ptype = classify_pick(p)
+        type_label = "OUR CLONE" if ptype == "our_clone" else "THEIR PICK"
+
         score, breakdown = compute_pick_score(p, profile, consensus, current_pnl)
+        history_stats, history_basis = lookup_copytrader_history(
+            history_scorebook,
+            strategy=strategy,
+            trader_label=profile.get("label", ""),
+            type_label=type_label,
+        )
+        history_bonus = copytrader_history_bonus(history_stats)
+        if history_bonus:
+            score = round(min(100, max(0, score + history_bonus)), 1)
+            breakdown["history_pts"] = history_bonus
+        if history_stats:
+            breakdown["history_trades"] = history_stats["trades"]
+            breakdown["history_wr"] = round(history_stats["win_rate"] * 100, 1)
+            breakdown["history_avg_pnl"] = round(history_stats["avg_pnl"], 2)
+            breakdown["history_basis"] = history_basis
         if score < 35:
             continue
         # Veto strong contrary enrichment signals unless pick scores very high
-        enrich_grade = (pick.get("enrichment") or {}).get("context_grade", "")
+        enrich_grade = (p.get("enrichment") or {}).get("context_grade", "")
         if enrich_grade == "STRONG_CONTRARY" and score < 65:
             continue
 
-        ptype = classify_pick(p)
         consensus_key = f"{sym}:{direction}"
 
         high_score.append({
@@ -392,29 +577,34 @@ def compute_high_score_picks(picks, trader_profiles, qualified_traders):
             "trader_losses": profile.get("losses", 0),
             "consensus_count": consensus.get(consensus_key, 1),
             "consensus_traders": consensus_labels.get(consensus_key, []),
+            "history_trades": history_stats["trades"] if history_stats else 0,
+            "history_wr": round(history_stats["win_rate"] * 100, 1) if history_stats else None,
+            "history_avg_pnl": round(history_stats["avg_pnl"], 2) if history_stats else None,
+            "history_basis": history_basis,
+            "history_bonus": history_bonus,
             "symbol_record": symbol_record,
             "type": ptype,
-            "type_label": "OUR CLONE" if ptype == "our_clone" else "THEIR PICK",
+            "type_label": type_label,
             "strategy": p.get("strategy", ""),
             "discovered_at": discovered_at,
             "avg_hold_hours": avg_hold_hours,
             "hours_since_entry": hours_since_entry,
             # Enrichment signal summary for dashboard display
-            "enrichment_grade": (pick.get("enrichment") or {}).get("context_grade", ""),
-            "enrichment_alignment": (pick.get("enrichment") or {}).get("alignment_score", 0),
-            "enrichment_contrary": (pick.get("enrichment") or {}).get("contrary_score", 0),
-            "enrichment_context": (pick.get("enrichment") or {}).get("context_summary", ""),
-            "nvt_signal": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("nvt_signal", ""),
-            "nvt_ratio": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("nvt_ratio"),
-            "weekly_momentum": ((pick.get("enrichment") or {}).get("supplemental") or {}).get("weekly_momentum", ""),
-            "ath_distance_pct": ((pick.get("enrichment") or {}).get("supplemental") or {}).get("ath_distance_pct"),
-            "btc_mempool_demand": ((pick.get("enrichment") or {}).get("mempool") or {}).get("btc_demand_signal", ""),
-            "btc_fee_sat_vb": ((pick.get("enrichment") or {}).get("mempool") or {}).get("btc_fee_fastest_sat_vb"),
-            "defi_cex_signal": ((pick.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_signal", ""),
-            "defi_cex_spread_pct": ((pick.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_spread_pct"),
-            "dex_liquidity_signal": ((pick.get("enrichment") or {}).get("dex_0x") or {}).get("dex_liquidity_signal", ""),
-            "active_addresses_24h": ((pick.get("enrichment") or {}).get("on_chain") or {}).get("active_addresses_24h"),
-            "confidence_adj_reasons": ((pick.get("enrichment") or {}).get("confidence_adjustment") or {}).get("reasons", []),
+            "enrichment_grade": (p.get("enrichment") or {}).get("context_grade", ""),
+            "enrichment_alignment": (p.get("enrichment") or {}).get("alignment_score", 0),
+            "enrichment_contrary": (p.get("enrichment") or {}).get("contrary_score", 0),
+            "enrichment_context": (p.get("enrichment") or {}).get("context_summary", ""),
+            "nvt_signal": ((p.get("enrichment") or {}).get("on_chain") or {}).get("nvt_signal", ""),
+            "nvt_ratio": ((p.get("enrichment") or {}).get("on_chain") or {}).get("nvt_ratio"),
+            "weekly_momentum": ((p.get("enrichment") or {}).get("supplemental") or {}).get("weekly_momentum", ""),
+            "ath_distance_pct": ((p.get("enrichment") or {}).get("supplemental") or {}).get("ath_distance_pct"),
+            "btc_mempool_demand": ((p.get("enrichment") or {}).get("mempool") or {}).get("btc_demand_signal", ""),
+            "btc_fee_sat_vb": ((p.get("enrichment") or {}).get("mempool") or {}).get("btc_fee_fastest_sat_vb"),
+            "defi_cex_signal": ((p.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_signal", ""),
+            "defi_cex_spread_pct": ((p.get("enrichment") or {}).get("dex_1inch") or {}).get("defi_cex_spread_pct"),
+            "dex_liquidity_signal": ((p.get("enrichment") or {}).get("dex_0x") or {}).get("dex_liquidity_signal", ""),
+            "active_addresses_24h": ((p.get("enrichment") or {}).get("on_chain") or {}).get("active_addresses_24h"),
+            "confidence_adj_reasons": ((p.get("enrichment") or {}).get("confidence_adjustment") or {}).get("reasons", []),
         })
 
     # Sort: ACTIVE first, then by score + enrichment grade bonus as tiebreaker
@@ -709,7 +899,9 @@ def main():
             portfolio["portfolios"].append(src_data)
 
     # Build high-score picks
-    high_score_picks = compute_high_score_picks(unique_picks, all_profiles, qualified)
+    history_scorebook = load_copytrader_history_scorebook()
+
+    high_score_picks = compute_high_score_picks(unique_picks, all_profiles, qualified, history_scorebook)
     portfolio["high_score_picks"] = high_score_picks
     print(f"  [SCORE] {len(high_score_picks)} high-score picks (score >= 50, profitable, WR >= 60%)")
 
@@ -730,6 +922,12 @@ def main():
             "timestamp": hs.get("discovered_at", datetime.now(timezone.utc).isoformat()),
             "notes": f"Score:{hs['score']} | Trader:{hs['trader_label']} WR:{hs['trader_wr']}% PF:{hs['trader_pf']} | {hs['consensus_count']}x consensus",
             "category": "crypto",
+            "trader_label": hs["trader_label"],
+            "consensus_count": hs["consensus_count"],
+            "history_trades": hs.get("history_trades", 0),
+            "history_wr": hs.get("history_wr"),
+            "history_avg_pnl": hs.get("history_avg_pnl"),
+            "type_label": hs.get("type_label"),
         })
     hs_path = CT_DATA / "highscore_active_picks.json"
     with open(hs_path, "w", encoding="utf-8") as f:
@@ -848,6 +1046,7 @@ def main():
     # Write reverse-engineered clone picks for audit dashboard
     # These get a LOWER confidence score until proven
     clone_audit_picks = []
+    clone_consensus, clone_consensus_labels = build_copytrader_consensus_maps(unique_picks)
     clone_picks_all = [p for p in unique_picks if classify_pick(p) == "our_clone"]
     for cp in clone_picks_all:
         sym = cp.get("symbol", "")
@@ -860,16 +1059,48 @@ def main():
         current_price = get_live_price(sym)
         pnl = calc_unrealized_pnl(entry, current_price, direction) if entry and current_price else 0
 
-        # Clone score is lower: base 30 + PnL bonus if profitable
-        clone_score = 30
+        trader_label = extract_copytrader_label(
+            cp.get("strategy", ""),
+            cp.get("clone_source_trader", ""),
+        )
+        history_stats, history_basis = lookup_copytrader_history(
+            history_scorebook,
+            strategy=cp.get("strategy", ""),
+            trader_label=trader_label,
+            type_label="OUR CLONE",
+        )
+        consensus_key = f"{sym}:{direction}"
+        consensus_count = clone_consensus.get(consensus_key, 1)
+        consensus_traders = clone_consensus_labels.get(consensus_key, [])
+
+        clone_score = 28
+        clone_score += copytrader_history_bonus(history_stats)
         if pnl > 0:
-            clone_score += min(pnl * 4, 20)  # up to +20 for profitable clones
-        clone_score = min(clone_score, 50)  # cap at 50 until proven
+            clone_score += min(pnl * 3, 10)
+        elif pnl < 0:
+            clone_score += max(pnl * 1.5, -6)
+
+        if history_stats and history_stats.get("trades", 0) >= 10:
+            max_clone_score = 70
+        elif history_stats and history_stats.get("trades", 0) >= 3:
+            max_clone_score = 60
+        else:
+            max_clone_score = 50
+        clone_score = max(10, min(clone_score, max_clone_score))
+
+        history_note = ""
+        if history_stats:
+            history_note = (
+                f" | Hist WR:{history_stats['win_rate']*100:.0f}%/"
+                f"{history_stats['trades']} Avg:{history_stats['avg_pnl']:+.2f}%"
+            )
 
         clone_audit_picks.append({
             "symbol": sym,
             "direction": direction,
             "entry_price": entry,
+            "current_price": current_price,
+            "pnl_pct": round(pnl, 2),
             "take_profit": cp.get("take_profit"),
             "stop_loss": cp.get("stop_loss"),
             "confidence": round(clone_score, 1),
@@ -877,8 +1108,16 @@ def main():
             "strategy": cp.get("strategy", "clone_unknown"),
             "status": "OPEN",
             "timestamp": cp.get("timestamp", datetime.now(timezone.utc).isoformat()),
-            "notes": f"Reverse-engineered clone | PnL:{pnl:+.2f}%",
+            "notes": f"Reverse-engineered clone | PnL:{pnl:+.2f}%{history_note}",
             "category": "crypto",
+            "trader_label": trader_label,
+            "consensus_count": consensus_count,
+            "consensus_traders": consensus_traders,
+            "history_trades": history_stats["trades"] if history_stats else 0,
+            "history_wr": round(history_stats["win_rate"] * 100, 1) if history_stats else None,
+            "history_avg_pnl": round(history_stats["avg_pnl"], 2) if history_stats else None,
+            "history_basis": history_basis,
+            "type_label": "OUR CLONE",
         })
     clone_path = CT_DATA / "clone_active_picks.json"
     with open(clone_path, "w", encoding="utf-8") as f:
@@ -1024,6 +1263,26 @@ def main():
     print(f"[OK] Wrote copy_trader_patterns.json ({patterns['total_picks_tracked']} picks, "
           f"{patterns.get('their_positions_count', 0)} their + {patterns.get('our_clones_count', 0)} clones, "
           f"{patterns['consensus_picks']} consensus)")
+
+    try:
+        from consensus_pick_builder import run as build_consensus_picks
+
+        consensus_output = build_consensus_picks()
+        print(f"[OK] Refreshed consensus_active_picks.json ({consensus_output.get('total_consensus_picks', 0)} picks)")
+    except Exception as e:
+        print(f"[WARN] Failed to refresh consensus_active_picks.json: {e}")
+
+    try:
+        from copytrader_lesson_extractor import build_lessons_and_mutations
+
+        lesson_output = build_lessons_and_mutations()
+        print(
+            f"[OK] Refreshed copytrader lessons "
+            f"({lesson_output['lessons'].get('total_lessons', 0)} lessons, "
+            f"{lesson_output['mutations'].get('total_mutations', 0)} mutations)"
+        )
+    except Exception as e:
+        print(f"[WARN] Failed to refresh copytrader lessons/mutations: {e}")
 
 
 if __name__ == "__main__":

@@ -175,10 +175,190 @@ def load_strategy_performance(data_dir: Optional[str | Path] = None) -> dict:
     return {}
 
 
+def _normalize_copytrader_key(value: object) -> str:
+    """Normalize copy trader strategy and trader labels for stable lookups."""
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _extract_copytrader_label(strategy_name: str) -> str:
+    strategy_name = str(strategy_name or "")
+    lower = strategy_name.lower()
+    for prefix in ("clone_hl_copy_", "copy_hl_", "hs_"):
+        if lower.startswith(prefix):
+            return strategy_name[len(prefix):]
+    return strategy_name
+
+
+def _summarize_pnls(pnls: list[float]) -> dict:
+    wins = sum(1 for pnl in pnls if pnl > 0)
+    return {
+        "trades": len(pnls),
+        "wins": wins,
+        "losses": len(pnls) - wins,
+        "win_rate": wins / len(pnls) if pnls else 0.0,
+        "avg_pnl": sum(pnls) / len(pnls) if pnls else 0.0,
+    }
+
+
+def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
+    """Load tracked copy trader outcomes to calibrate clones/highscores/consensus."""
+    if root_dir is None:
+        root_dir = Path(__file__).resolve().parent.parent
+    else:
+        root_dir = Path(root_dir)
+
+    ct_dir = root_dir / "copy_trader_intel" / "data"
+    scorebook = {
+        "by_strategy": {},
+        "by_trader": {},
+        "by_type": {},
+        "variation": {},
+    }
+
+    try:
+        history_path = ct_dir / "highscore_pick_history.json"
+        if history_path.exists():
+            with open(history_path, encoding="utf-8") as f:
+                history_rows = json.load(f)
+
+            strategy_pnls: dict[str, list[float]] = {}
+            trader_pnls: dict[str, list[float]] = {}
+            type_pnls: dict[str, list[float]] = {}
+
+            for row in history_rows:
+                try:
+                    pnl = float(row.get("final_pnl", row.get("current_pnl", 0)) or 0)
+                except (ValueError, TypeError):
+                    continue
+
+                strategy_key = _normalize_copytrader_key(row.get("strategy"))
+                trader_key = _normalize_copytrader_key(
+                    row.get("trader_label")
+                    or _extract_copytrader_label(str(row.get("strategy", "")))
+                )
+                type_key = _normalize_copytrader_key(row.get("type_label"))
+
+                if strategy_key:
+                    strategy_pnls.setdefault(strategy_key, []).append(pnl)
+                if trader_key:
+                    trader_pnls.setdefault(trader_key, []).append(pnl)
+                if type_key:
+                    type_pnls.setdefault(type_key, []).append(pnl)
+
+            scorebook["by_strategy"] = {
+                key: _summarize_pnls(pnls) for key, pnls in strategy_pnls.items() if pnls
+            }
+            scorebook["by_trader"] = {
+                key: _summarize_pnls(pnls) for key, pnls in trader_pnls.items() if pnls
+            }
+            scorebook["by_type"] = {
+                key: _summarize_pnls(pnls) for key, pnls in type_pnls.items() if pnls
+            }
+    except Exception as e:
+        print(f"  [ELITE] Copy trader history load warning: {e}")
+
+    try:
+        variation_path = ct_dir / "variation_forward_test.json"
+        if variation_path.exists():
+            with open(variation_path, encoding="utf-8") as f:
+                variation_data = json.load(f)
+
+            for var_id, state in variation_data.get("variations", {}).items():
+                stats = state.get("stats", {})
+                trades = int(stats.get("trades", 0) or 0)
+                if trades <= 0:
+                    continue
+                scorebook["variation"][_normalize_copytrader_key(var_id)] = {
+                    "trades": trades,
+                    "win_rate": float(stats.get("wr", 0) or 0),
+                    "avg_pnl": float(stats.get("avg_pnl_pct", 0) or 0),
+                    "pnl_pct": float(stats.get("pnl_pct", 0) or 0),
+                    "status": state.get("status", "ACTIVE"),
+                }
+    except Exception as e:
+        print(f"  [ELITE] Variation score load warning: {e}")
+
+    return scorebook
+
+
+def _lookup_copy_trader_history(pick: dict, scorebook: dict) -> tuple[Optional[dict], Optional[str]]:
+    """Prefer exact strategy history, then trader, then family history."""
+    if not scorebook:
+        return None, None
+
+    strategy_name = str(pick.get("strategy", "") or "")
+    source_sys = str(pick.get("source_system", "") or "").lower()
+    strategy_key = _normalize_copytrader_key(strategy_name)
+    trader_key = _normalize_copytrader_key(
+        pick.get("trader_label")
+        or _extract_copytrader_label(strategy_name)
+    )
+
+    type_label = _normalize_copytrader_key(pick.get("type_label"))
+    if not type_label:
+        if "copy_trader_clones" in source_sys or strategy_name.lower().startswith("clone_"):
+            type_label = "our clone"
+        else:
+            type_label = "their pick"
+
+    if strategy_key and strategy_key in scorebook["by_strategy"]:
+        return scorebook["by_strategy"][strategy_key], "strategy"
+    if trader_key and trader_key in scorebook["by_trader"]:
+        return scorebook["by_trader"][trader_key], "trader"
+    if type_label and type_label in scorebook["by_type"]:
+        return scorebook["by_type"][type_label], "type"
+    return None, None
+
+
+def _copy_trader_history_bonus(stats: Optional[dict]) -> float:
+    """Translate tracked copy trader performance into a bounded score bonus."""
+    if not stats:
+        return 0.0
+
+    trades = int(stats.get("trades", 0) or 0)
+    win_rate = float(stats.get("win_rate", 0) or 0)
+    avg_pnl = float(stats.get("avg_pnl", 0) or 0)
+
+    bonus = 0.0
+    if trades >= 20:
+        if win_rate >= 0.62 and avg_pnl > 0:
+            bonus += 8
+        elif win_rate >= 0.55 and avg_pnl > 0:
+            bonus += 6
+        elif win_rate >= 0.50 and avg_pnl > 0:
+            bonus += 4
+        elif win_rate < 0.35:
+            bonus -= 5
+    elif trades >= 5:
+        if win_rate >= 0.65 and avg_pnl >= 0:
+            bonus += 6
+        elif win_rate >= 0.55 and avg_pnl > 0:
+            bonus += 4
+        elif win_rate >= 0.50 and avg_pnl > 0:
+            bonus += 2
+        elif win_rate < 0.30:
+            bonus -= 4
+    elif trades >= 3:
+        if win_rate >= 0.67 and avg_pnl >= 0:
+            bonus += 3
+        elif win_rate < 0.25:
+            bonus -= 3
+
+    if avg_pnl >= 2:
+        bonus += 2
+    elif avg_pnl >= 1:
+        bonus += 1
+    elif avg_pnl <= -1:
+        bonus -= 2
+
+    return max(-6.0, min(10.0, bonus))
+
+
 def compute_elite_score(
     pick: dict,
     monte_carlo_results: Optional[dict] = None,
     strategy_perf: Optional[dict] = None,
+    copy_trader_scorebook: Optional[dict] = None,
 ) -> dict:
     """
     Compute elite quality score for a pick.
@@ -367,8 +547,9 @@ def compute_elite_score(
         # TIER 3b: Copy trader systems — unverified external trader stats
         # Score conservatively: trader WR is self-reported, not our forward test
         "copy_trader_intel": 5, "copy_trader_bitget": 5,
-        "copy_trader_okx": 5, "copy_trader_clones": 5,
-        "okx_futures_leaderboard": 5,
+        "copy_trader_okx": 5, "copy_trader_clones": 6,
+        "copy_trader_highscore": 8, "copy_trader_consensus": 10,
+        "copy_trader_variations": 3, "okx_futures_leaderboard": 5,
         # TIER 4: Known losers (< 30% WR)
         "alpha_engine_fast": 0, "stocks_competition": 0,
         "claude_gainer_ml_perf": 0,
@@ -748,6 +929,49 @@ def compute_elite_score(
     score += track_pts
 
     # =========================================================================
+    # 10d. Copy Trader Evidence Bonus (-6 to +12 points)
+    #      External trader stats stay conservative. The boost only comes from
+    #      our own tracked history (clone/highscore tracker) and CT consensus.
+    # =========================================================================
+    ct_edge_pts = 0.0
+    if _is_copy_trader:
+        if copy_trader_scorebook is None:
+            copy_trader_scorebook = load_copy_trader_scorebook()
+
+        ct_stats, ct_basis = _lookup_copy_trader_history(pick, copy_trader_scorebook)
+        ct_edge_pts += _copy_trader_history_bonus(ct_stats)
+
+        consensus_count = int(pick.get("consensus_count", 0) or 0)
+        if consensus_count >= 5:
+            ct_edge_pts += 6
+        elif consensus_count == 4:
+            ct_edge_pts += 4
+        elif consensus_count == 3:
+            ct_edge_pts += 2
+        elif consensus_count == 2:
+            ct_edge_pts += 1
+
+        if "copy_trader_variations" in source_sys or strategy_name.lower().startswith("variation_"):
+            variation_stats = copy_trader_scorebook.get("variation", {}).get(
+                _normalize_copytrader_key(strategy_name)
+            )
+            if variation_stats and variation_stats.get("trades", 0) >= 10:
+                if variation_stats.get("win_rate", 0) >= 0.60 and variation_stats.get("pnl_pct", 0) > 0:
+                    ct_edge_pts += 4
+                elif variation_stats.get("win_rate", 0) < 0.40:
+                    ct_edge_pts -= 3
+                breakdown["_variation_trades"] = variation_stats.get("trades", 0)
+
+        ct_edge_pts = max(-6.0, min(12.0, ct_edge_pts))
+        breakdown["copy_trader_edge"] = round(ct_edge_pts, 1)
+        if ct_stats:
+            breakdown["_copy_history_basis"] = ct_basis
+            breakdown["_copy_history_trades"] = ct_stats.get("trades", 0)
+            breakdown["_copy_history_wr"] = round(ct_stats.get("win_rate", 0) * 100, 1)
+            breakdown["_copy_history_avg_pnl"] = round(ct_stats.get("avg_pnl", 0), 2)
+        score += ct_edge_pts
+
+    # =========================================================================
     # 11. Risk-warning penalty (-3 points)
     #     Symbols flagged with risk_warning in config.py (low liquidity,
     #     micro-cap, extreme volatility) get a small penalty to naturally
@@ -844,10 +1068,11 @@ def enrich_picks_with_elite_score(
 
     mc_results = load_monte_carlo_results(data_dir)
     strat_perf = load_strategy_performance(data_dir)
+    copy_trader_scorebook = load_copy_trader_scorebook()
 
     scored_count = 0
     for pick in picks:
-        result = compute_elite_score(pick, mc_results, strat_perf)
+        result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
         pick["elite_score"] = result["elite_score"]
         pick["elite_breakdown"] = result["elite_breakdown"]
         pick["elite_grade"] = result["elite_grade"]
