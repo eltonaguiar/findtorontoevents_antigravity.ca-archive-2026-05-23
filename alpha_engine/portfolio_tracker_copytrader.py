@@ -31,16 +31,16 @@ PORTFOLIO_FILE = os.path.join(DATA_DIR, "portfolio_copytrader.json")
 ACTIVE_PICKS_FILE = os.path.join(DATA_DIR, "active_picks.json")
 COPY_TRADER_PICKS_FILE = os.path.join(os.path.dirname(__file__), "..", "copy_trader_intel", "data", "active_picks.json")
 
-LEVERAGE = 1
-BASE_POSITION_SIZE = 150  # $150 base per position, $10K portfolio
+LEVERAGE = 5  # 5x leverage — moderate risk, matches successful copy traders
+BASE_POSITION_SIZE = 500  # $500 base per position (5% of $10K portfolio)
 MIN_SCORE = 80  # Data-driven: scores below 80 have ~33% WR regardless. Only 80+ has 65.9% WR.
 MAX_TOTAL_POSITIONS = 10
 MAX_PER_CORRELATION_GROUP = 3
 
 # Copy trader-specific position sizing by consensus count
-CONSENSUS_SIZE_1 = 100   # 1 trader pattern match = $100
-CONSENSUS_SIZE_2 = 150   # 2 trader pattern matches = $150
-CONSENSUS_SIZE_3_PLUS = 200  # 3+ trader pattern matches = $200
+CONSENSUS_SIZE_1 = 500   # 1 trader pattern match = $500 (5% of portfolio)
+CONSENSUS_SIZE_2 = 750   # 2 trader pattern matches = $750 (7.5%)
+CONSENSUS_SIZE_3_PLUS = 1000  # 3+ trader pattern matches = $1000 (10%)
 
 # Strict copy trader exits (mimicking their discipline)
 MIN_HOLD_HOURS = 4       # Data-driven: exits before 1h have 13.3% WR. Hold at least 4h.
