@@ -212,6 +212,8 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       <option value="wr_desc">Win Rate (High to Low)</option>
       <option value="sharpe_desc">Sharpe (High to Low)</option>
       <option value="trades_desc">Trades (Most)</option>
+      <option value="lasttrade_desc">Last Trade (Recent)</option>
+      <option value="lasttrade_asc">Last Trade (Oldest)</option>
       <option value="resets_desc">Resets (Most)</option>
       <option value="name_asc">Name (A-Z)</option>
     </select>
@@ -799,6 +801,16 @@ function buildPortfolioCard(p, idx) {
   const closedCount = p.closed ? p.closed.length : 0;
   const openCount = (p.positions || []).length;
   const totalTrades = closedCount + openCount;
+  // Compute last trade timestamp (most recent entry or close across all trades)
+  let lastTradeTs = '';
+  (p.positions || []).forEach(pos => {
+    const ts = pos.entry_time || pos.timestamp || '';
+    if (ts && ts > lastTradeTs) lastTradeTs = ts;
+  });
+  (p.closed || []).forEach(t => {
+    const ts = t.close_time || t.closed_at || t.entry_time || t.timestamp || '';
+    if (ts && ts > lastTradeTs) lastTradeTs = ts;
+  });
   const wins = p.closed ? p.closed.filter(t => (t.net_pnl_usd !== undefined ? t.net_pnl_usd : (t.pnl_usd || 0)) > 0).length : 0;
   const wr = closedCount > 0 ? (wins / closedCount * 100) : (openCount > 0 ? '--' : '--');
   const sharpe = calcSharpe(p.equity_history);
@@ -837,7 +849,7 @@ function buildPortfolioCard(p, idx) {
   }
 
   return `
-    <div class="port-card" data-id="${p.id}" data-cat="${cat}" data-pnl="${pnlPct}" data-wr="${typeof wr === 'number' ? wr : -1}" data-sharpe="${sharpe || 0}" data-trades="${totalTrades}" data-resets="${p.resets}" data-name="${p.name}">
+    <div class="port-card" data-id="${p.id}" data-cat="${cat}" data-pnl="${pnlPct}" data-wr="${typeof wr === 'number' ? wr : -1}" data-sharpe="${sharpe || 0}" data-trades="${totalTrades}" data-resets="${p.resets}" data-name="${p.name}" data-lasttrade="${lastTradeTs || ''}">
       <div class="port-card-header" onclick="toggleCard('${p.id}')">
         <span class="port-name">${p.name}</span>
         ${badges}
@@ -861,6 +873,10 @@ function buildPortfolioCard(p, idx) {
           <div class="header-stat">
             <div class="hs-label">Trades</div>
             <div class="hs-val" title="${openCount} open, ${closedCount} closed">${totalTrades}</div>
+          </div>
+          <div class="header-stat">
+            <div class="hs-label" title="Most recent trade entry or close time (EST)">Last Trade</div>
+            <div class="hs-val" style="font-size:0.75rem;color:${lastTradeTs ? (((Date.now() - new Date(lastTradeTs).getTime()) / 3600000) > 48 ? 'var(--red)' : ((Date.now() - new Date(lastTradeTs).getTime()) / 3600000) > 24 ? 'var(--yellow)' : 'var(--green)') : 'var(--text-muted)'}">${lastTradeTs ? new Date(lastTradeTs).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/New_York'}).replace(',','') : '--'}</div>
           </div>
         </div>
         <span class="chevron">&#9660;</span>
@@ -1209,6 +1225,13 @@ function renderPortfolios() {
     return true;
   });
 
+  // Pre-compute last trade timestamps for sort
+  filtered.forEach(p => {
+    let lt = '';
+    (p.positions||[]).forEach(pos => { const ts = pos.entry_time||pos.timestamp||''; if (ts > lt) lt = ts; });
+    (p.closed||[]).forEach(t => { const ts = t.close_time||t.closed_at||t.entry_time||t.timestamp||''; if (ts > lt) lt = ts; });
+    p._lastTradeTs = lt;
+  });
   filtered.sort((a, b) => {
     const aEq = calcLiveEquity(a);
     const bEq = calcLiveEquity(b);
@@ -1226,6 +1249,14 @@ function renderPortfolios() {
       }
       case 'sharpe_desc': return (calcSharpe(b.equity_history)||0) - (calcSharpe(a.equity_history)||0);
       case 'trades_desc': return bTrades - aTrades;
+      case 'lasttrade_desc': {
+        const aLt = a._lastTradeTs || ''; const bLt = b._lastTradeTs || '';
+        return bLt.localeCompare(aLt);
+      }
+      case 'lasttrade_asc': {
+        const aLt2 = a._lastTradeTs || ''; const bLt2 = b._lastTradeTs || '';
+        return aLt2.localeCompare(bLt2) || -1;
+      }
       case 'resets_desc': return (b.resets||0) - (a.resets||0);
       case 'name_asc': return a.name.localeCompare(b.name);
       default: return bPnl - aPnl;
