@@ -659,7 +659,8 @@ def main():
     fresh_picks = []
     for p in deduped:
         our_entry = p.get("entry_price", 0)
-        trader_entry = p.get("trader_entry_price", p.get("original_entry_price", None))
+        trader_entry = p.get("trader_entry_price", p.get("original_entry_price",
+                        p.get("original_trader_entry", None)))
 
         if our_entry and trader_entry and trader_entry > 0:
             diff_pct = abs(our_entry - trader_entry) / trader_entry * 100

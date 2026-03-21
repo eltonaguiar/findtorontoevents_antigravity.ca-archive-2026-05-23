@@ -375,19 +375,49 @@ def generate_picks(profile: dict) -> list:
 
         # Check if position has already moved significantly from entry
         # If so, use current market price as "our entry" since we're detecting it now
-        current_pnl_pct = abs(upl) / (abs(pos.get("size", 1)) * entry) if entry > 0 else 0
-        position_is_stale = current_pnl_pct > 0.10  # >10% unrealized = old position
+        pos_value = abs(pos.get("size", 1)) * entry
+        current_pnl_pct = abs(upl) / pos_value if pos_value > 0 else 0
 
-        # For stale positions, fetch current price as our effective entry
+        # Also check unrealizedPnl vs positionValue ratio
+        position_value = pos.get("position_value", pos_value)
+        upl_ratio = abs(upl) / position_value if position_value > 0 else 0
+
+        position_is_stale = current_pnl_pct > 0.10 or upl_ratio > 0.50  # either trigger
+
+        # ALWAYS cross-validate entry against current market price (3+ exchange fallback)
         effective_entry = entry
-        if position_is_stale:
+        market_price = 0
+        binance_symbol = f"{coin}USDT"
+        price_apis = [
+            f"https://api.binance.com/api/v3/ticker/price?symbol={binance_symbol}",
+            f"https://api1.binance.com/api/v3/ticker/price?symbol={binance_symbol}",
+            f"https://api.coingecko.com/api/v3/simple/price?ids={coin.lower()}&vs_currencies=usd",
+        ]
+        for api_url in price_apis:
             try:
-                import requests as _req
-                _resp = _req.get(f"https://api.binance.com/api/v3/ticker/price?symbol={coin}USDT", timeout=3)
+                _resp = requests.get(api_url, timeout=3)
                 if _resp.status_code == 200:
-                    effective_entry = float(_resp.json().get("price", entry))
+                    _data = _resp.json()
+                    if "price" in _data:
+                        market_price = float(_data["price"])
+                    elif coin.lower() in _data:
+                        market_price = float(_data[coin.lower()].get("usd", 0))
+                    if market_price > 0:
+                        break
             except Exception:
-                pass
+                continue
+
+        if market_price > 0:
+            deviation = abs(entry - market_price) / market_price
+            if deviation > 0.50:  # Entry is >50% away from current price = definitely stale
+                print(f"  [STALE] {coin} entry ${entry:.4f} -> using market ${market_price:.4f} (deviation: {deviation*100:.0f}%)")
+                effective_entry = market_price
+                position_is_stale = True
+            elif position_is_stale:
+                print(f"  [STALE] {coin} entry ${entry:.4f} -> using market ${market_price:.4f} (PnL:{current_pnl_pct*100:.1f}%, UPL ratio:{upl_ratio*100:.1f}%)")
+                effective_entry = market_price
+        elif position_is_stale:
+            print(f"  [WARN] {coin} looks stale (PnL:{current_pnl_pct*100:.1f}%) but market price fetch failed -- using HL entry")
 
         # TP/SL: use 3% TP, 2% SL (1.5:1 R:R) from effective entry
         tp_pct = 0.03 if edge >= 60 else 0.025
