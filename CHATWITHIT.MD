@@ -1,75 +1,81 @@
-# CHATWITHIT.MD — Automated Scoring Feedback Loop
+# CHATWITHIT.MD
 
-## How This Works
-Every 30 minutes, the system checks active picks for HIGH PERFORMERS with LOW SCORES.
-When found, they are logged here as scoring anomalies that need investigation.
-Claude should check this file periodically and adjust scoring weights accordingly.
+## CopyTrader Research Summary
 
-## Current Scoring Anomalies (auto-updated)
+### Findings
 
-### HIGH PERFORMERS WITH LOW SCORES (need score BOOST)
-These picks are currently WINNING but have scores below 50 — the score is WRONG.
+- Strongest scalable crypto source found: **BingX Copy Trading**.
+  - Public source family is large enough for a 300+ crypto candidate pool.
+  - Browser-session extraction works.
+  - Plain direct requests are often blocked by challenge or signed-header requirements.
 
-| Symbol | PnL% | Score | Strategy | System | Why Score Is Wrong |
-|--------|-------|-------|----------|--------|--------------------|
-| WAXPUSDT | +15.31% | 34 | binance_smart_money | copy_trader_intel | Copy trader signals not scored properly |
-| FARTCOINUSDT | +14.44% | 32 | hs_NMTD_25M | copy_trader_highscore | Highscore system underweighted |
-| FETUSDT | +11.83% | 20 | clone_hl_copy_Auros_66M | copy_trader_intel | Clone picks scored too low |
-| SPXUSDT | +11.27% | 31 | copy_hl_whale_24.5M | copy_trader_intel | Whale copy signals not scored |
-| TRUMPUSDT | +9.88% | 29 | macd_crossover | rapid_fire | MACD winning despite low score |
-| WIFUSDT | +7.87% | 37 | stochrsi_macd_combo | rapid_fire | StochRSI+MACD combo underrated |
+- Strongest scalable forex source found: **MQL5 Signals**.
+  - Public source family is large enough for a 300+ forex candidate pool.
+  - Public pages expose enough quality and activity fields to score candidates.
+  - Bulk crawling is intermittently blocked by anti-bot.
 
-### RECOMMENDED SCORING CHANGES
-Based on 203 winning crypto picks with mean score 38 (median 31):
+- Useful secondary crypto source families:
+  - Bybit leaderboard
+  - Bitget copy trading
+  - OKX copy trading
+  - Gate.io
 
-1. **copy_trader_intel picks**: Currently scored 20-34. Should be 60-80 (65% WR on active picks)
-2. **copy_trader_highscore**: Currently scored 32. Should be 70+ (these are pre-filtered high-score picks)
-3. **copy_trader_clones**: Currently scored 12-17. Should be 50+ (following proven traders)
-4. **rapid_fire MACD/StochRSI**: Currently scored 29-37. Need evaluation — some are winning big
-5. **kimi_signal_tracking**: Currently scored 14-16. Needs boost if WR proves out
+- Useful secondary forex source families:
+  - Myfxbook
+  - ZuluTrade
+  - eToro
+  - Darwinex
 
-### WHAT-IF PORTFOLIO SCENARIOS
-If we traded ALL crypto picks (score>=0): 203 winners out of 551 = 36.9% WR
-If we traded score>=30: 115/304 = 37.8% WR
-If we traded score>=50: 48/109 = 44.0% WR (BUT misses 155 winners!)
-If we traded score>=70: 20/54 = 37.0% WR (score stops helping above 50)
+### Local Audit Findings
 
-**OPTIMAL**: score>=30 captures most winners while filtering worst noise.
-Current filter at score>=50 is TOO AGGRESSIVE — killing 76% of winning picks.
+- `copy_trader_intel/data/unified_trader_research.json` is badly stale / under-populated.
+  - Current snapshot shows `total_raw: 5`, `total_deduped: 1`.
+  - Source stats are effectively zero for Bybit, BingX, Bitget, Gate.io, and Hyperliquid.
 
-## Action Items
-- [ ] Boost copy_trader_intel base score from ~25 to 65
-- [ ] Boost copy_trader_highscore base score from ~32 to 75
-- [ ] Boost copy_trader_clones base score from ~15 to 55
-- [ ] Lower score threshold from 50 to 30 in default filter
-- [ ] Add strategy-family scoring weights to score calculation
+- `alpha_engine/data/unified_trader_research.json` has the same under-populated problem.
 
-### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 14:14:02 UTC
-**Low-score winners:** 133 picks with score <50 and PnL > 0
-**Total missed PnL:** +220.96%
+- `alpha_engine/data/portfolio_copytrader.json` is currently invalid JSON because it contains unresolved merge markers.
 
-| Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
-|-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 67 | +112.3% | 30 | +25 |
-| rapid_fire | 18 | +48.1% | 40 | +15 |
-| kimi_signal_tracking | 22 | +43.6% | 25 | +30 |
-| copy_trader_clones | 15 | +10.1% | 26 | +28 |
-| copy_trader_intel | 9 | +6.8% | 35 | +20 |
-| alpha_engine | 2 | +0.0% | 35 | - |
+- Practical conclusion:
+  - There is enough verified public source inventory to support a real **300 crypto + 300 forex** build.
+  - There is **not yet** a clean extracted 300/300 roster from this machine.
+  - The remaining work is hardened extraction, not more source discovery.
 
-**Top 10 hidden winners:**
+### Scraping Strategy Notes
 
-| Symbol | PnL% | Score | Family |
-|--------|-------|-------|--------|
-| WAXPUSDT | +17.29% | 46 | rapid_fire |
-| FARTCOINUSDT | +14.44% | 40 | copy_trader_highscore |
-| FIL-USD | +6.05% | 20 | kimi_signal_tracking |
-| XRP-USD | +5.95% | 18 | kimi_signal_tracking |
-| SOL-USD | +5.65% | 18 | kimi_signal_tracking |
-| WLDUSDT | +5.55% | 35 | copy_trader_highscore |
-| PENGUUSDT | +5.45% | 36 | rapid_fire |
-| PUMPUSDT | +5.15% | 36 | copy_trader_highscore |
-| ATOM-USD | +4.98% | 18 | kimi_signal_tracking |
-| WAXPUSDT | +4.79% | 36 | rapid_fire |
+- Preferred order for difficult sources:
+  1. direct/public endpoint
+  2. browser-session extraction
+  3. `scrapling` with anonymous / stealth features
 
+- Explicit user instruction:
+  - For sources we cannot directly scrape, consider `scrapling` and its anonymous / stealth scraping features.
+
+### Files Created / Modified In This Pass
+
+- **Modified**
+  - `memory/2026-03-21.md`
+
+- **Created**
+  - `tmp/mql5_forex_signal_crawler.py`
+  - `tmp/mql5_forex_signals.json`
+  - `tmp/mql5_forex_signals.csv`
+
+### Current State Of Created Files
+
+- `tmp/mql5_forex_signal_crawler.py`
+  - Standalone forex-focused MQL5 crawler scaffold.
+  - Includes quality gates for reliability, trades/week, weeks, latest-trade recency, and forex-symbol heuristics.
+
+- `tmp/mql5_forex_signals.json`
+  - Output file from the scaffolded crawler.
+  - Currently empty aside from blocker accounting because the run hit MQL5 blocking.
+
+- `tmp/mql5_forex_signals.csv`
+  - CSV companion output.
+  - Currently empty for the same reason.
+
+### Previous Intent Preserved
+
+- Earlier note: existing source families already seen in the repo included Bitget (`bitget_copy_*`), BingX (`bingx_copy_*`), and HL copy/clone variants (`copy_hl_*`, `clone_hl_*`).
+- Earlier note: Bitget copy trading was already identified as a live source family worth deeper collection.
