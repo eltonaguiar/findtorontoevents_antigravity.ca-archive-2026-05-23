@@ -354,29 +354,28 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 20:14:08 UTC
-**Low-score winners:** 15 picks with score <50 and PnL > 0
-**Total missed PnL:** +22.95%
+**Last scan:** 2026-03-21 21:17:52 UTC
+**Low-score winners:** 20 picks with score <50 and PnL > 0
+**Total missed PnL:** +7.57%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| alpha_engine | 1 | +16.0% | 41 | - |
-| copy_trader_highscore | 12 | +5.8% | 36 | +18 |
-| rapid_fire | 1 | +0.8% | 26 | - |
-| kimi_signal_tracking | 1 | +0.3% | 19 | - |
+| copy_trader_highscore | 14 | +6.1% | 32 | +23 |
+| rapid_fire | 1 | +0.8% | 30 | - |
+| kimi_signal_tracking | 5 | +0.7% | 24 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| ANIMEUSDT | +16.02% | 41 | alpha_engine |
-| ONDOUSDT | +1.50% | 24 | copy_trader_highscore |
-| BNBUSDT | +1.20% | 42 | copy_trader_highscore |
-| SOLUSDT | +0.97% | 29 | copy_trader_highscore |
-| RENDERUSDT | +0.83% | 26 | rapid_fire |
+| SOLUSDT | +1.37% | 29 | copy_trader_highscore |
+| BNBUSDT | +1.08% | 42 | copy_trader_highscore |
+| ADAUSDT | +0.83% | 19 | copy_trader_highscore |
+| ETHUSDT | +0.81% | 29 | copy_trader_highscore |
+| RENDERUSDT | +0.78% | 30 | rapid_fire |
 | UNIUSDT | +0.66% | 46 | copy_trader_highscore |
-| ETHUSDT | +0.61% | 29 | copy_trader_highscore |
 | LTCUSDT | +0.34% | 19 | kimi_signal_tracking |
+| ONDOUSDT | +0.23% | 24 | copy_trader_highscore |
+| HYPEUSDT | +0.22% | 42 | copy_trader_highscore |
 | AVAXUSDT | +0.21% | 49 | copy_trader_highscore |
-| DOGEUSDT | +0.16% | 35 | copy_trader_highscore |
 
