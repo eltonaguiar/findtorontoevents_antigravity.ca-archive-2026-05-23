@@ -12,6 +12,10 @@ on:
         default: '50'
         type: string
 
+concurrency:
+  group: active-picks-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

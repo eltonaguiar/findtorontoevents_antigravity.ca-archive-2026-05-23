@@ -13,6 +13,10 @@ on:
         type: choice
         options: [scan, retrain]
 
+concurrency:
+  group: active-picks-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

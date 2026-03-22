@@ -18,6 +18,10 @@ on:
           - report
           - train-ml
 
+concurrency:
+  group: active-picks-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
