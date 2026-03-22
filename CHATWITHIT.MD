@@ -354,29 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 15:17:51 UTC
-**Low-score winners:** 73 picks with score <50 and PnL > 0
-**Total missed PnL:** +174.10%
+**Last scan:** 2026-03-22 16:17:12 UTC
+**Low-score winners:** 82 picks with score <50 and PnL > 0
+**Total missed PnL:** +187.77%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 22 | +103.7% | 40 | +14 |
-| copy_trader_highscore | 39 | +58.3% | 36 | +19 |
-| kimi_signal_tracking | 10 | +6.9% | 28 | +27 |
-| copy_trader_clones | 2 | +5.1% | 30 | - |
+| rapid_fire | 24 | +118.8% | 40 | +14 |
+| copy_trader_highscore | 42 | +57.2% | 36 | +19 |
+| kimi_signal_tracking | 14 | +7.0% | 29 | +26 |
+| copy_trader_clones | 2 | +4.8% | 30 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +16.83% | 46 (boosted) | rapid_fire |
-| SIGNUSDT | +14.80% | 47 (boosted) | rapid_fire |
-| RDNTUSDT | +13.54% | 47 (boosted) | rapid_fire |
-| RDNTUSDT | +12.93% | 49 (boosted) | rapid_fire |
-| SIGNUSDT | +10.83% | 43 (boosted) | rapid_fire |
-| OPNUSDT | +7.54% | 40 (boosted) | rapid_fire |
-| GUNUSDT | +6.52% | 43 (boosted) | rapid_fire |
-| SUIUSDT | +4.50% | 49 (boosted) | copy_trader_highscore |
-| HBARUSDT | +4.49% | 49 (boosted) | copy_trader_highscore |
-| XPLUSDT | +4.26% | 40 (boosted) | copy_trader_highscore |
+| SIGNUSDT | +15.33% | 46 (boosted) | rapid_fire |
+| RDNTUSDT | +14.50% | 46 (boosted) | rapid_fire |
+| SIGNUSDT | +13.32% | 47 (boosted) | rapid_fire |
+| BARDUSDT | +12.86% | 48 (boosted) | rapid_fire |
+| GUNUSDT | +10.26% | 43 (boosted) | rapid_fire |
+| SIGNUSDT | +9.40% | 43 (boosted) | rapid_fire |
+| RDNTUSDT | +8.30% | 47 (boosted) | rapid_fire |
+| OPNUSDT | +8.29% | 40 (boosted) | rapid_fire |
+| RDNTUSDT | +7.72% | 49 (boosted) | rapid_fire |
+| RESOLVUSDT | +5.35% | 39 (boosted) | rapid_fire |
 
