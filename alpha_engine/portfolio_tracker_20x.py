@@ -248,6 +248,17 @@ def run_check():
         entry = pos["entry_price"]
         direction = pos["direction"]
 
+        # SANITY CHECK 1: Exit price must be within 50% of entry (catches data errors like TAO $272 -> $0.058)
+        if entry > 0 and current > 0:
+            price_change = abs(current - entry) / entry
+            if price_change > 0.50:  # >50% move is suspicious
+                print(f"  [SANITY] SUSPICIOUS exit for {pos['symbol']}: entry=${entry:.4f} exit=${current:.4f} ({price_change*100:.0f}% change)")
+                print(f"  [SANITY] Capping exit at entry +/- 20% to prevent phantom PnL")
+                if current > entry:
+                    current = entry * 1.20  # Cap at +20%
+                else:
+                    current = entry * 0.80  # Cap at -20%
+
         # Calculate spot PnL
         if direction in ("LONG", "BUY"):
             spot_pnl_pct = (current - entry) / entry
@@ -257,6 +268,13 @@ def run_check():
         leveraged_pnl_pct = spot_pnl_pct * LEVERAGE
         pos_size = pos.get("position_size", BASE_POSITION_SIZE)
         pnl_usdt = pos_size * leveraged_pnl_pct
+
+        # SANITY CHECK 3: PnL must be within reasonable bounds (500% at 20x = 25% spot move * 20)
+        max_pnl_pct = 5.0  # 500% max for 20x leverage
+        if abs(leveraged_pnl_pct) > max_pnl_pct:
+            print(f"  [SANITY] CAPPING PnL for {pos['symbol']}: {leveraged_pnl_pct*100:.1f}% exceeds max {max_pnl_pct*100:.0f}%")
+            leveraged_pnl_pct = max_pnl_pct if leveraged_pnl_pct > 0 else -max_pnl_pct
+            pnl_usdt = pos_size * leveraged_pnl_pct
 
         # Check liquidation (-95% of margin at 20x = -4.75% spot move)
         if leveraged_pnl_pct <= LIQUIDATION_THRESHOLD:
@@ -646,6 +664,14 @@ def run_check():
             if gap > 0.022:  # More than 2.2% from entry = stale for 20x
                 continue
 
+        # SANITY CHECK 2: Entry price must be within 10% of live market price
+        live_price = prices.get(norm_sym, 0)
+        if live_price > 0 and entry > 0:
+            entry_gap = abs(entry - live_price) / live_price
+            if entry_gap > 0.10:  # >10% stale
+                print(f"  [SANITY] STALE entry for {sym}: entry=${entry:.4f} vs live=${live_price:.4f} ({entry_gap*100:.0f}% gap)")
+                continue
+
         # Tighten stop for 20x: cap at MAX_STOP_DISTANCE_PCT
         if sl > 0 and entry > 0:
             stop_dist = abs(entry - sl) / entry
@@ -748,6 +774,12 @@ def run_check():
 
         position_size = max(10, round(position_size, 2))  # Min $10
 
+        # SANITY CHECK 4: Position size must not exceed portfolio limits
+        max_single = portfolio["current_balance"] * 0.15  # Max 15% per position
+        if position_size > max_single:
+            print(f"  [SANITY] CAPPING position size for {sym}: ${position_size:.0f} > ${max_single:.0f} (15% limit)")
+            position_size = max_single
+
         # Update correlation group count
         for grp, syms in CORRELATION_GROUPS.items():
             if sym in syms:
@@ -805,6 +837,14 @@ def run_check():
     # Keep last 500 snapshots
     if len(portfolio["snapshots"]) > 500:
         portfolio["snapshots"] = portfolio["snapshots"][-500:]
+
+    # SANITY CHECK 5: Balance should never go below 0 or above 3x starting
+    starting_balance = portfolio.get("starting_balance", 10000)
+    if portfolio["current_balance"] < 0:
+        print(f"  [SANITY] NEGATIVE BALANCE detected: ${portfolio['current_balance']:.2f} -- resetting to $0")
+        portfolio["current_balance"] = 0
+    if portfolio["current_balance"] > starting_balance * 3:
+        print(f"  [SANITY] SUSPICIOUS BALANCE: ${portfolio['current_balance']:.2f} > 3x starting -- possible data error")
 
     save_portfolio(portfolio)
 
