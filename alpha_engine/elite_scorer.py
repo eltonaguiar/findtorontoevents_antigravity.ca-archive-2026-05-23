@@ -735,7 +735,18 @@ def compute_elite_score(
     #     Transition = +1
     # =========================================================================
     regime_bonus = 0
-    _regime = (pick.get("regime_at_entry") or pick.get("market_regime") or "").lower().strip()
+    _regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
+               pick.get("regime_at_signal") or pick.get("btc_regime") or
+               pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
+    # Map non-standard regime values
+    _regime_map = {"momentum": "trending", "accumulation": "bullish", "distribution": "bearish",
+                   "recovery": "bullish", "correction": "bearish", "breakout": "trending",
+                   "consolidation": "ranging", "range": "ranging", "mean_reverting": "ranging"}
+    _regime = _regime_map.get(_regime, _regime)
+    _fg = float(pick.get("fear_greed_index", 50) or 50)
+    # If no regime AND no F&G, try to infer from regime_compatible
+    if not _regime and pick.get("regime_compatible") is True:
+        _regime = "neutral"  # At least compatible, give it neutral credit
     _direction = (pick.get("direction") or pick.get("side") or "").upper().strip()
 
     # Direction-aware scoring (best predictor when direction matches regime)
@@ -744,27 +755,51 @@ def compute_elite_score(
             regime_bonus = 5   # LONG in bull market = strong alignment
         elif _regime in ("ranging", "sideways", "range"):
             regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
-        elif _regime in ("bear", "bearish", "downtrend"):
+        elif _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
             regime_bonus = 0   # LONG in bear = counter-trend, no bonus
+        elif _regime in ("neutral",) and _fg > 50:
+            regime_bonus = 2   # Neutral but sentiment positive
+        elif _regime in ("choppy", "neutral"):
+            regime_bonus = 0
         elif _regime in ("transition", "transitional"):
             regime_bonus = 1
+        elif not _regime and _fg > 60:
+            regime_bonus = 2   # No regime data but sentiment is greedy
+        elif not _regime and _fg < 25:
+            regime_bonus = 0   # Extreme fear
     elif _direction in ("SHORT", "SELL"):
-        if _regime in ("bear", "bearish", "downtrend"):
+        if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
             regime_bonus = 5   # SHORT in bear market = strong alignment
         elif _regime in ("ranging", "sideways", "range"):
             regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
         elif _regime in ("bull", "trending", "bullish", "uptrend"):
             regime_bonus = -30  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
+        elif _regime in ("neutral",) and _fg < 50:
+            regime_bonus = 2   # Neutral but sentiment fearful = good for shorts
+        elif _regime in ("choppy", "neutral"):
+            regime_bonus = 0
         elif _regime in ("transition", "transitional"):
             regime_bonus = 1
+        elif not _regime and _fg < 25:
+            regime_bonus = 2   # No regime data but extreme fear = good for shorts
     else:
         # No direction info -- fall back to generic regime bonus
         if _regime in ("ranging", "sideways", "range"):
             regime_bonus = 15  # Ranging = 92.3% WR
         elif _regime in ("trending", "bull", "bullish"):
             regime_bonus = 3
+        elif _regime in ("neutral",) and _fg > 50:
+            regime_bonus = 2   # Neutral but sentiment positive
+        elif _regime in ("choppy", "neutral"):
+            regime_bonus = 0
+        elif _regime in ("bearish", "bear", "crash", "crisis"):
+            regime_bonus = 0   # No bonus in bearish
         elif _regime in ("transition", "transitional"):
             regime_bonus = 1
+        elif not _regime and _fg > 60:
+            regime_bonus = 2   # No regime data but sentiment is greedy
+        elif not _regime and _fg < 25:
+            regime_bonus = 0   # Extreme fear
 
     breakdown["regime_bonus"] = regime_bonus
     score += regime_bonus
@@ -870,7 +905,7 @@ def compute_elite_score(
     if fw_trades >= 10 and fw_wr >= 0.60:
         lev_pts += 4
 
-    lev_pts = min(10, lev_pts)  # Cap at 10 (was 20, caused 16+ inflation)
+    lev_pts = min(8, lev_pts)  # Cap at 8 (was 10, leverage safety outweighed ML+FWD)
     breakdown["leverage_safety"] = round(lev_pts, 1)
     score += lev_pts
 
@@ -1072,8 +1107,8 @@ def compute_elite_score(
                 track_pts = 10   # Proven winner in our system
             elif _sp_wr > 0.45:
                 track_pts = 5    # Decent track record
-            elif _sp_wr < 0.35:
-                track_pts = -5   # Proven loser -- penalize
+            elif _sp_wr < 0.35 and _sp_closed >= 10:
+                track_pts = -2   # Proven loser -- mild penalty (need 10+ trades)
             # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
 
     # Fallback: if no strategy-level data, use source_system-level stats as proxy
