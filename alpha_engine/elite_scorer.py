@@ -744,6 +744,27 @@ def compute_elite_score(
     _regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
                pick.get("regime_at_signal") or pick.get("btc_regime") or
                pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
+    # LIVE REGIME LOOKUP: if pick has no regime data, read from hmm_regime.json
+    if not _regime:
+        try:
+            import os as _os
+            _hmm_path = _os.path.join(_os.path.dirname(__file__), "data", "hmm_regime.json")
+            if _os.path.exists(_hmm_path):
+                import json as _json
+                with open(_hmm_path, encoding="utf-8") as _hf:
+                    _hmm = _json.load(_hf)
+                _agg = _hmm.get("aggregate", {})
+                _regime = str(_agg.get("market_regime", _hmm.get("market_regime", ""))).lower().strip()
+                if not _regime:
+                    _overview = _hmm.get("market_overview", {})
+                    _n_bear = _overview.get("bear_count", _hmm.get("n_bear", 0))
+                    _n_bull = _overview.get("bull_count", _hmm.get("n_bull", 0))
+                    if _n_bear > _n_bull * 1.5:
+                        _regime = "bear"
+                    elif _n_bull > _n_bear * 1.5:
+                        _regime = "bull"
+        except Exception:
+            pass
     # Map non-standard regime values
     _regime_map = {"momentum": "trending", "accumulation": "bullish", "distribution": "bearish",
                    "recovery": "bullish", "correction": "bearish", "breakout": "trending",
@@ -753,7 +774,12 @@ def compute_elite_score(
     # If no regime AND no F&G, try to infer from regime_compatible
     if not _regime and pick.get("regime_compatible") is True:
         _regime = "neutral"  # At least compatible, give it neutral credit
-    _direction = (pick.get("direction") or pick.get("side") or "").upper().strip()
+    _dir_raw = pick.get("direction", "") or ""
+    if _dir_raw in ("None", "none", "null", ""):
+        _dir_raw = pick.get("signal_type", "") or ""
+    if _dir_raw in ("None", "none", "null", ""):
+        _dir_raw = pick.get("side", "") or ""
+    _direction = str(_dir_raw).upper().strip()
 
     # Direction-aware scoring (best predictor when direction matches regime)
     if _direction in ("LONG", "BUY"):
@@ -775,7 +801,7 @@ def compute_elite_score(
             regime_bonus = 0   # Extreme fear
     elif _direction in ("SHORT", "SELL"):
         if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
-            regime_bonus = 5   # SHORT in bear market = strong alignment
+            regime_bonus = 15  # SHORT in bear = strong alignment (was +5, boosted: SHORTs 100% green in bear)
         elif _regime in ("ranging", "sideways", "range"):
             regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
         elif _regime in ("bull", "trending", "bullish", "uptrend"):
