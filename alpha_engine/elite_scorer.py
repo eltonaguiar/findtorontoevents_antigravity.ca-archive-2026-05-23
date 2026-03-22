@@ -770,6 +770,34 @@ def compute_elite_score(
     score += regime_bonus
 
     # =========================================================================
+    # Session bonus (0-5 points) — xBrat data: Asia 74% WR, NY 63% WR
+    # Crypto picks generated during Asia session get a bonus
+    # =========================================================================
+    session_pts = 0
+    try:
+        _ts = pick.get("timestamp", pick.get("generated_at", ""))
+        if _ts:
+            from datetime import datetime
+            _dt = datetime.fromisoformat(str(_ts).replace("Z", "+00:00"))
+            _hour = _dt.hour
+            if 0 <= _hour < 8:  # Asia
+                session_pts = 5
+            elif 8 <= _hour < 16:  # London
+                session_pts = 2
+            else:  # New York
+                session_pts = 0
+    except Exception:
+        pass
+
+    # Only apply to crypto
+    _cat = str(pick.get("category", "")).lower()
+    if _cat != "crypto":
+        session_pts = 0
+
+    breakdown["session_bonus"] = session_pts
+    score += session_pts
+
+    # =========================================================================
     # 4. Risk:Reward ratio (0-5 points) -- weak predictor per audit (+0.23 sep)
     # =========================================================================
     rr = pick.get("risk_reward", 0) or 0
@@ -1155,9 +1183,9 @@ def compute_elite_score(
     # can push score negative; floor at 0.
     # Normalize to 0-100 scale
     # Realistic achievable max is ~80 raw points (ML 35 + FWD 30 + proven 10 + leverage 10 + ...)
-    # Use 80 as divisor so a genuinely excellent pick scores 90-100
+    # Use 85 as divisor so a genuinely excellent pick scores 90-100
     raw_score = max(0, score)
-    final_score = round(raw_score * 100 / 80)
+    final_score = round(raw_score * 100 / 85)
     final_score = max(0, min(100, final_score))
 
     # =========================================================================

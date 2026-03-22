@@ -756,21 +756,31 @@ def run_check():
         sl = float(pick.get("stop_loss", 0) or 0)
         direction = str(pick.get("direction", pick.get("signal_type", "LONG"))).upper()
 
-        # LONG-ONLY MODE: Alpha Engine LONGs have 69.4% WR, SHORTs have 20.6%.
-        # Until SHORT WR exceeds 50%, skip all SHORT/SELL signals.
-        LONG_ONLY_MODE = True  # Flip to False when SHORT strategies improve
-        if LONG_ONLY_MODE and direction in ("SHORT", "SELL"):
-            continue
+        # REGIME-AWARE DIRECTION FILTER (replaces LONG_ONLY_MODE)
+        # xBrat data: crypto SHORTs 71% WR vs LONGs 64% in bearish regime
+        # Our data: LONGs 69.4% WR overall, but SHORTs work in bearish conditions
+        # Rule: Allow direction that matches the regime
+        _regime_dir = str(pick.get("regime_at_entry", "") or "").lower()
+        _fg_val = float(pick.get("fear_greed_index", 50) or 50)
 
-        # === REGIME GATE (SOFT): Tighten score threshold against trend ===
-        # In bearish regime, only allow LONGs with score >= 60 (not 50)
-        # In bullish regime, only allow SHORTs with score >= 60 (not 50)
-        if btc_regime == "bearish" and direction in ("LONG", "BUY") and score < 60:
-            print(f"  REGIME GATE: tightened LONG threshold on {sym} -- score {score:.0f} < 60 in bearish regime (BTC 4h: {btc_4h_change:+.2f}%)")
-            continue
-        if btc_regime == "bullish" and direction in ("SHORT", "SELL") and score < 60:
-            print(f"  REGIME GATE: tightened SHORT threshold on {sym} -- score {score:.0f} < 60 in bullish regime (BTC 4h: {btc_4h_change:+.2f}%)")
-            continue
+        # Determine market bias
+        if _regime_dir in ("bear", "bearish", "crash") or _fg_val < 25:
+            _market_bias = "BEARISH"
+        elif _regime_dir in ("bull", "bullish", "trending") or _fg_val > 60:
+            _market_bias = "BULLISH"
+        else:
+            _market_bias = "NEUTRAL"
+
+        # Direction filter based on regime
+        if _market_bias == "BEARISH" and direction in ("LONG", "BUY"):
+            # Allow LONGs only if score >= 75 (A/S tier proven winners)
+            if score < 75:
+                continue  # Block weak LONGs in bearish regime
+        elif _market_bias == "BULLISH" and direction in ("SHORT", "SELL"):
+            # Allow SHORTs only if score >= 75 (proven short strategies)
+            if score < 75:
+                continue  # Block weak SHORTs in bullish regime
+        # NEUTRAL: allow both directions at any score
 
         # STALE ENTRY GUARD: if last closed trade on this symbol had same entry price
         # and was a loss, skip -- the pick hasn't refreshed from the scanner
@@ -829,6 +839,28 @@ def run_check():
             entry_gap = abs(entry - live_price) / live_price
             if entry_gap > 0.10:  # >10% stale
                 print(f"  [SANITY] STALE entry for {sym}: entry=${entry:.4f} vs live=${live_price:.4f} ({entry_gap*100:.0f}% gap)")
+                continue
+
+        # STRICT CONFLUENCE MODE (xBrat approach: ALL lights must be green)
+        # Instead of composite scoring, require independent pass on each dimension
+        STRICT_CONFLUENCE = True
+        if STRICT_CONFLUENCE:
+            confluence_checks = {
+                "score_pass": score >= MIN_SCORE_1X,
+                "direction_match": True,  # Already filtered above by regime
+                "not_stale": True,  # Already filtered by staleness check
+                "rr_acceptable": float(pick.get("risk_reward", 0) or 0) >= 1.0,
+                "confidence_min": float(pick.get("confidence", 0) or 0) >= 0.55,
+                "not_meme_in_bear": not (
+                    sym.upper().replace("USDT","") in {"DOGE","SHIB","PEPE","BONK","FLOKI","WIF","FARTCOIN"}
+                    and _market_bias == "BEARISH"
+                    and direction in ("LONG", "BUY")
+                ),
+            }
+            failed = [k for k, v in confluence_checks.items() if not v]
+            if failed:
+                # Log first failure only to reduce noise
+                print(f"  [CONFLUENCE] {sym} blocked: {failed[0]} failed ({len(failed)} total)")
                 continue
 
         # Score-tiered position sizing
