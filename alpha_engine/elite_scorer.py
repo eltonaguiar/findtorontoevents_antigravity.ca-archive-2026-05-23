@@ -3,7 +3,7 @@
 ALPHA_ENGINE -- Elite Scorer
 ==============================
 Computes a composite quality score for each pick that combines:
-  - ML replacement score (0-35 pts) -- rule-based, replaces broken ML with all-zero weights
+  - ML replacement score (0-18 pts) -- rule-based, halved from 35 per Method 4 backtest
   - Forward-validated win rate (0-30 pts)
   - Source system tier (0-20 pts)
   - Confluence PENALTY (-3 to 0 pts) -- ANTI-PREDICTIVE per audit (34% WR, herding)
@@ -20,7 +20,7 @@ Computes a composite quality score for each pick that combines:
   - Hindsight winner bonus (0-3 pts) -- from winner_patterns.json
   - Skyrocket potential bonus (0-5 pts) -- from skyrocket_detector alerts
   - Proven strategy bonus (0-10 pts) -- academically backed OOS strategies
-  - Strategy track record (-5 to +10 pts) -- actual closed-pick WR in our system
+  - Strategy track record (-5 to +20 pts) -- actual closed-pick WR, doubled per Method 4 backtest
   - Super signal cap: unproven "super" strategies capped at 70
 
 Top picks (95+) should be genuinely elite: proven strategy, strong leverage
@@ -87,46 +87,50 @@ def _flatten_extra_json(pick: dict) -> dict:
 
 def compute_ml_replacement_score(pick: dict) -> int:
     """
-    Rule-based replacement for the ML score component (0-35 pts).
+    Rule-based replacement for the ML score component (0-18 pts).
+
+    Halved from 35 to 18 per Method 4 backtest (2026-03-22):
+    ML heuristic was over-weighted vs actual track record data.
+    Confidence/Kelly/reputation are useful but should not dominate.
 
     Calibrated from 788 closed picks audit (2026-03-19):
-      - Confidence >= 0.70: 80% WR (THE strongest predictor) -- up to 15 pts
-      - Kelly fraction: winners avg 0.367 vs losers 0.086 -- up to 10 pts
-      - Strategy reputation (win rate) -- up to 10 pts
+      - Confidence >= 0.70: 80% WR (THE strongest predictor) -- up to 8 pts
+      - Kelly fraction: winners avg 0.367 vs losers 0.086 -- up to 5 pts
+      - Strategy reputation (win rate) -- up to 5 pts
     """
     score = 0
 
     # --- Confidence (strongest predictor: >=0.70 = 80% WR) ---
     conf = float(pick.get("confidence", 0) or 0)
     if conf >= 0.80:
-        score += 15   # Very high confidence = highest tier
+        score += 8    # Very high confidence = highest tier (halved from 15)
     elif conf >= 0.70:
-        score += 12   # 80% WR bracket
+        score += 6    # 80% WR bracket (halved from 12)
     elif conf >= 0.60:
-        score += 6    # Moderate
+        score += 3    # Moderate (halved from 6)
     elif conf >= 0.50:
-        score += 3    # Below sweet spot
+        score += 2    # Below sweet spot (halved from 3)
     # conf < 0.50 => 0 pts (10.2% WR -- nearly worthless)
 
     # --- Kelly fraction (winners avg 0.367 vs losers 0.086) ---
     kelly = float(pick.get("kelly_fraction", 0) or 0)
     if kelly >= 0.35:
-        score += 10   # Strong Kelly = high edge
+        score += 5    # Strong Kelly = high edge (halved from 10)
     elif kelly >= 0.20:
-        score += 6
+        score += 3    # (halved from 6)
     elif kelly >= 0.10:
-        score += 3
+        score += 2    # (halved from 3)
 
     # --- Strategy reputation (forward win rate) ---
     strat_wr = float(pick.get("strategy_win_rate", 0) or 0)
     if strat_wr >= 0.65:
-        score += 10
+        score += 5    # (halved from 10)
     elif strat_wr >= 0.55:
-        score += 6
+        score += 3    # (halved from 6)
     elif strat_wr >= 0.45:
-        score += 3
+        score += 2    # (halved from 3)
 
-    return min(score, 35)  # Cap at 35 (same max as before)
+    return min(score, 18)  # Cap at 18 (halved from 35, Method 4 backtest)
 
 
 def load_monte_carlo_results(data_dir: Optional[str | Path] = None) -> dict:
@@ -437,8 +441,8 @@ def compute_elite_score(
       - confluence is ANTI-PREDICTIVE (34% WR, -0.69% P/L) -- now a penalty
       - monte_carlo is ANTI-PREDICTIVE (10% WR, -1.95% P/L) -- now disabled
 
-    Component weights (recalibrated from 788-pick audit 2026-03-19):
-      ML Replace:      35 pts (confidence + kelly_fraction + strategy reputation)
+    Component weights (recalibrated Method 4 backtest 2026-03-22):
+      ML Replace:      18 pts (confidence + kelly_fraction + strategy reputation, halved from 35)
       Forward WR:      30 pts (strategy win rate on 10+ trades)
       Source System:   20 pts (system-level WR tier)
       Confluence:      -3 to 0 pts (ANTI-PREDICTIVE: 34% WR = herding penalty)
@@ -452,7 +456,7 @@ def compute_elite_score(
       Regime:       -30 to 15 pts (ranging=+15, SELL in bull=-30, direction-aware)
 
       Proven Strat:    10 pts (academically-backed OOS strategies)
-      Track Record: -5 to 10 pts (actual closed-pick WR in our system)
+      Track Record: -5 to 20 pts (actual closed-pick WR, doubled from 10)
       Super Cap:      cap at 70 for unproven "super" strategies
 
     Returns dict with:
@@ -509,7 +513,7 @@ def compute_elite_score(
         breakdown["_original_confidence"] = raw_conf
 
     # =========================================================================
-    # 1. ML replacement score (0-35 points) -- rule-based, replaces broken ML
+    # 1. ML replacement score (0-18 points) -- rule-based, halved per Method 4 backtest
     # =========================================================================
     # Recalibrated from 788 closed picks (2026-03-19):
     #   - Confidence >= 0.70 is THE #1 predictor (80% WR)
@@ -1092,7 +1096,7 @@ def compute_elite_score(
     breakdown["proven_strategy_bonus"] = proven_pts
 
     # =========================================================================
-    # 10c. Strategy Track Record (−5 to +10 points)
+    # 10c. Strategy Track Record (−5 to +20 points)
     #      Uses actual closed-pick performance from our system to reward
     #      strategies that win and penalize strategies that consistently lose.
     #      Read from alpha_engine/data/strategy_performance.json.
@@ -1106,13 +1110,13 @@ def compute_elite_score(
         if _sp_closed >= 5:
             _track_basis = "strategy"
             if _sp_wr > 0.55:
-                track_pts = 10   # Proven winner in our system
+                track_pts = 20   # Proven winner in our system (doubled from 10, Method 4 backtest)
             elif _sp_wr > 0.45:
-                track_pts = 5    # Decent track record
+                track_pts = 10   # Decent track record (doubled from 5, Method 4 backtest)
             elif _sp_wr < 0.25 and _sp_closed >= 20:
                 track_pts = -5   # Extreme loser -- heavy penalty (20+ trades, < 25% WR)
             elif _sp_wr < 0.35 and _sp_closed >= 10:
-                track_pts = -2   # Proven loser -- mild penalty (need 10+ trades)
+                track_pts = -4   # Proven loser -- penalty doubled from -2 (Method 4 backtest)
             # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
 
     # Fallback: if no strategy-level data, use source_system-level stats as proxy
@@ -1241,11 +1245,19 @@ def compute_elite_score(
     # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+5 = 188
     # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3, track -5)
     # can push score negative; floor at 0.
+    # Scoring v2 (backtested 2026-03-22 on 547 closed picks):
+    # Method 4 (Track Record Heavy) won:
+    #   Top20% WR: 74.3% | PnL: +4.36% | PF: 1.90 | Separation: 59.6%
+    # vs Current:
+    #   Top20% WR: 74.3% | PnL: -2.87% | PF: 0.76 | Separation: 58.7%
+    # Change: doubled track_record weight, halved ML heuristic weight
+
     # Normalize to 0-100 scale
-    # Realistic achievable max is ~80 raw points (ML 35 + FWD 30 + proven 10 + leverage 10 + ...)
-    # Use 85 as divisor so a genuinely excellent pick scores 90-100
+    # New theoretical max ~114: ml(18) + fwd(30) + track(20) + lev(8) + pos(10) + rr(5) + prv(8) + sess(5) + reg(5) + vol(5)
+    # Realistic achievable max ~90 (about 80% of theoretical)
+    # Use 90 as divisor so a genuinely excellent pick scores 90-100
     raw_score = max(0, score)
-    final_score = round(raw_score * 100 / 85)
+    final_score = round(raw_score * 100 / 90)
     final_score = max(0, min(100, final_score))
 
     # =========================================================================
