@@ -2838,7 +2838,8 @@ function picksTable(picks, cols) {
         return `<td class="num" style="color:${confColor};cursor:help" title="${confTip}">${v != null ? fmt(v, 2) : '—'}</td>`;
       }
       if (c.key === 'rsi_at_entry') {
-        const rsi = v != null ? v : (p.rsi != null ? p.rsi : null);
+        let rsi = v != null ? v : (p.rsi != null ? p.rsi : (p.rsi_14 != null ? p.rsi_14 : null));
+        if (rsi == null && p.ml_features_at_entry) { try { rsi = JSON.parse(p.ml_features_at_entry).rsi_at_entry; } catch(e) {} }
         if (rsi == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const rsiInt = Math.round(rsi);
         const rsiColor = rsi > 70 ? 'var(--red)' : rsi < 30 ? 'var(--green)' : 'var(--text)';
@@ -2847,7 +2848,8 @@ function picksTable(picks, cols) {
         return `<td class="num" style="color:${rsiColor};cursor:help" title="${rsiTip}">${rsiInt}</td>`;
       }
       if (c.key === 'volume_ratio') {
-        const vr = v != null ? v : (p.volume_acceleration != null ? p.volume_acceleration : null);
+        let vr = v != null ? v : (p.vol_ratio != null ? p.vol_ratio : (p.volume_acceleration != null ? p.volume_acceleration : (p.vol_mult != null ? p.vol_mult : null)));
+        if (vr == null && p.ml_features_at_entry) { try { vr = JSON.parse(p.ml_features_at_entry).volume_ratio; } catch(e) {} }
         if (vr == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const vrColor = vr > 2.0 ? 'var(--green)' : vr >= 1.0 ? 'var(--text)' : 'var(--text-dim)';
         const vrWeight = vr > 2.0 ? 'font-weight:700;' : '';
@@ -2856,7 +2858,7 @@ function picksTable(picks, cols) {
         return `<td class="num" style="color:${vrColor};${vrWeight}cursor:help" title="${vrTip}">${vr.toFixed(1)}x</td>`;
       }
       if (c.key === 'regime_at_entry') {
-        const regime = v || p.regime_trend_direction || p.hmm_regime || null;
+        const regime = v || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || p.market_regime || (window._marketRegime && window._marketRegime !== 'UNKNOWN' ? window._marketRegime : null);
         if (!regime) return '<td style="color:var(--text-dim)">—</td>';
         const rLower = regime.toLowerCase();
         let rLetter, rColor, rBg;
@@ -3756,11 +3758,15 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
-  // ── Market Regime Detection (fixed: uses cleaned data + capped PnL + median) ──
-  // Detect regime from aggregate PnL of active crypto LONG picks.
-  // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
-  const _cryptoLongs = activePicks.filter(p => {
-    const d = (p.direction||'').toUpperCase();
+  // ── Market Regime Detection (fixed: uses ALL picks, not just filtered view) ──
+  // BUG FIX: Previously used the filtered `activePicks` which could have <5 LONGs after user filters.
+  // Now uses `_allPicksForRegime` (the full unfiltered set) so regime is always detectable.
+  const _allPicksForRegime = (window.DASHBOARD_DATA?.picks?.active || []).filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry < 1000000;
+  });
+  const _cryptoLongs = _allPicksForRegime.filter(p => {
+    const d = (p.direction||p.signal_type||'').toUpperCase();
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
@@ -3773,9 +3779,25 @@ function renderPicks() {
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
   // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
   const _regimePnl = _medianLongPnl ?? _avgLongPnl;
-  window._marketRegime = _regimePnl === null ? 'UNKNOWN'
+  // Determine regime from PnL data
+  let _detectedRegime = _regimePnl === null ? null
     : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
     : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+  // Fallback: use server-side HMM regime if PnL data insufficient
+  if (!_detectedRegime) {
+    const _serverRegime = (window.DASHBOARD_DATA?.summary?.regime_win_rates || {});
+    const _hmmRegime = window._hmmRegimeData?.aggregate?.market_regime;
+    if (_hmmRegime) {
+      _detectedRegime = _hmmRegime.toUpperCase() === 'BEAR' ? 'BEARISH'
+        : _hmmRegime.toUpperCase() === 'BULL' ? 'BULLISH' : 'CHOPPY';
+    }
+  }
+  // Final fallback: if F&G is extreme, use that
+  if (!_detectedRegime && window._fearGreedValue) {
+    _detectedRegime = window._fearGreedValue < 20 ? 'BEARISH'
+      : window._fearGreedValue > 70 ? 'BULLISH' : 'CHOPPY';
+  }
+  window._marketRegime = _detectedRegime || 'UNKNOWN';
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
@@ -4192,7 +4214,7 @@ function renderPicks() {
     : _marketRegime === 'UNKNOWN'
     ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span><button onclick="(async()=>{try{const r=await fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json');const d=await r.json();window._hmmRegimeData=d;const a=d.aggregate||{};const mr=a.market_regime||'';const ov=d.market_overview||{};const fg=window._fearGreedValue||50;let reg=mr==='bear'?'BEARISH':mr==='bull'?'BULLISH':'CHOPPY';window._marketRegime=reg;this.textContent='Updated: '+reg;this.style.color='#22c55e';setTimeout(()=>{if(typeof renderPicks==='function')renderPicks();},500)}catch(e){this.textContent='Error';this.style.color='#ef4444'}})()" style="margin-left:auto;background:${regimeColor}22;border:1px solid ${regimeColor}44;color:${regimeColor};border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;font-weight:600">Refresh Regime</button></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
   const _allRaw = (D.picks?.active || []);
@@ -8410,6 +8432,13 @@ async function tryFetchFreshData() {
 
 // ── Initial render ──
 async function init() {
+  // Fetch server-side regime data (non-blocking, for fallback when PnL-based detection has <5 picks)
+  try {
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json')
+      .then(r => r.json()).then(d => { window._hmmRegimeData = d; }).catch(() => {});
+    fetch('https://api.alternative.me/fng/?limit=1')
+      .then(r => r.json()).then(d => { window._fearGreedValue = parseInt(d?.data?.[0]?.value || 50); }).catch(() => {});
+  } catch(e) {}
   // Try to get freshest data from GitHub (non-blocking for embedded data)
   let freshLoaded = false;
   if (D.generated_at) {
