@@ -99,6 +99,12 @@ try:
 except ImportError:
     get_defi_composite_signal = None
 
+# Chi-squared validated technical features (7 indicators, 92.4% XGBoost accuracy)
+try:
+    from technical_features import compute_technical_features as _compute_tech_features
+except ImportError:
+    _compute_tech_features = None
+
 # Cross-sectional ranking features (Liu et al. 2022 JFE -- ranking > absolute forecasting)
 try:
     from cross_sectional import inject_cross_sectional_features
@@ -1394,6 +1400,21 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
             features.setdefault('funding_z_30d', 0.0)
             features.setdefault('funding_persistence', 0.0)
 
+        # --- Chi-squared validated technical features (7 indicators) ---
+        # Pure-Python computation from OHLCV arrays; injected onto signal dict
+        # for ML ranker consumption (mom30, rsi30, macd_hist_norm, stoch_k30,
+        # stoch_d30, cci20_norm, williams_r).
+        if _compute_tech_features is not None:
+            try:
+                _closes_list = [float(c) for c in close.tolist()]
+                _highs_list = [float(h) for h in high.tolist()]
+                _lows_list = [float(l) for l in low.tolist()]
+                _vols_list = [float(v) for v in volume.tolist()] if len(volume) > 0 else []
+                _tech = _compute_tech_features(_closes_list, _highs_list, _lows_list, _vols_list)
+                features.update(_tech)
+            except Exception:
+                pass
+
         # Sanitize: replace NaN/inf with None
         for k, v in list(features.items()):
             if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
@@ -1696,6 +1717,12 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 for s in signals:
                     sym = s.get("symbol", "")
                     s["ml_features_at_entry"] = compute_ml_features_at_entry(sym, data, s)
+                    # Promote chi-squared technical features to top-level for ML ranker
+                    _mf = s.get("ml_features_at_entry", {})
+                    for _tk in ("mom30", "rsi30", "macd_hist_norm", "stoch_k30",
+                                "stoch_d30", "cci20_norm", "williams_r"):
+                        if _tk in _mf and _mf[_tk] is not None:
+                            s[_tk] = _mf[_tk]
 
                 all_signals.extend(signals)
                 print(f"  [{name}] -> {len(signals)} signal(s)")

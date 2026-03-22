@@ -7,7 +7,8 @@ to predict win probability for new signals. CatBoost is optional (graceful
 skip if not installed) and uses ordered boosting (has_time=True) for
 time-series-aware gradient boosting without temporal leakage.
 
-Features: 41 engineered features per signal, pruned to ~15-20 via Boruta
+Features: 48 engineered features per signal (41 base + 7 chi-squared validated
+technical indicators from Phase 13), pruned to ~15-20 via Boruta
 feature selection (Phase 9). Boruta uses shadow features + Random Forest
 to identify truly predictive features (Kursa & Rudnicki, 2010). Results
 cached to data/boruta_selected_features.json (re-runs weekly or on change).
@@ -87,6 +88,18 @@ Phase 11 audit (2026-03-19) -- OVERFITTING FIX (AUC=1.0 -> realistic):
   Added purged time-series CV with 2% embargo (Lopez de Prado, AFML Ch.7)
   to prevent temporal leakage at fold boundaries.
   Added AUC > 0.90 sanity check warning.
+
+Phase 13 additions (2026-03-21) -- CHI-SQUARED VALIDATED TECHNICAL FEATURES:
+  7 indicators proven predictive via chi-squared test (92.4% XGBoost accuracy):
+    mom30 -- 30-period momentum [-0.5, 0.5] (default 0.0)
+    rsi30 -- 30-period RSI Wilder [0, 1] (default 0.5)
+    macd_hist_norm -- MACD histogram / price [-0.05, 0.05] (default 0.0)
+    stoch_k30 -- 30-period Stochastic %K [0, 1] (default 0.5)
+    stoch_d30 -- 3-period SMA of %K30 [0, 1] (default 0.5)
+    cci20_norm -- CCI 20 normalized [-1, 1] (default 0.0)
+    williams_r -- Williams %R 14 [-1, 0] (default -0.5)
+  Computed in technical_features.py (pure Python, no numpy). Injected by scanner
+  onto each signal from OHLCV data at signal time.
 
 Training is automatic: triggers when enough data accumulates.
 """
@@ -389,6 +402,14 @@ class MLSignalRanker:
         "garman_klass_vol",     # GK volatility: 0.5*ln(H/L)^2 - (2ln2-1)*ln(C/O)^2
         "fng_gradient",         # Fear & Greed rate of change (not absolute), default 0
         "risk_reward_raw",      # Raw risk-reward from strategy (capped at 10), default 1.5
+        # === Chi-squared validated technical features (Phase 13 -- 92.4% XGBoost accuracy) ===
+        "mom30",                # 30-period momentum [-0.5, 0.5], default 0.0
+        "rsi30",                # 30-period RSI (Wilder) [0, 1], default 0.5
+        "macd_hist_norm",       # MACD histogram / price [-0.05, 0.05], default 0.0
+        "stoch_k30",            # 30-period Stochastic %K [0, 1], default 0.5
+        "stoch_d30",            # 3-period SMA of %K30 [0, 1], default 0.5
+        "cci20_norm",           # CCI 20 normalized [-1, 1], default 0.0
+        "williams_r",           # Williams %R 14 [-1, 0], default -0.5
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -2373,6 +2394,14 @@ class MLSignalRanker:
                 _gk_vol,                                             # garman_klass_vol [0, 1]
                 _fng_gradient,                                       # fng_gradient [-1, 1]
                 _rr_raw,                                             # risk_reward_raw (capped at 10, normalized)
+                # === Chi-squared validated technical features (Phase 13) ===
+                max(-0.5, min(0.5, _safe(signal.get("mom30") or mf.get("mom30"), 0.0))),           # mom30 [-0.5, 0.5]
+                max(0.0, min(1.0, _safe(signal.get("rsi30") or mf.get("rsi30"), 0.5))),           # rsi30 [0, 1]
+                max(-0.05, min(0.05, _safe(signal.get("macd_hist_norm") or mf.get("macd_hist_norm"), 0.0))),  # macd_hist_norm
+                max(0.0, min(1.0, _safe(signal.get("stoch_k30") or mf.get("stoch_k30"), 0.5))),   # stoch_k30 [0, 1]
+                max(0.0, min(1.0, _safe(signal.get("stoch_d30") or mf.get("stoch_d30"), 0.5))),   # stoch_d30 [0, 1]
+                max(-1.0, min(1.0, _safe(signal.get("cci20_norm") or mf.get("cci20_norm"), 0.0))), # cci20_norm [-1, 1]
+                max(-1.0, min(0.0, _safe(signal.get("williams_r") or mf.get("williams_r"), -0.5))), # williams_r [-1, 0]
             ]
 
             arr = np.array(feat, dtype=np.float64)
