@@ -2584,7 +2584,7 @@ function picksTable(picks, cols) {
         const csrColor = b.csr != null ? (b.csr > 2 ? '#22c55e' : b.csr >= 1 ? '#eab308' : '#ef4444') : '#6b7280';
         const csrBarHtml = b.csrMult && b.csrMult !== 100 ? bar('CSR Mult', b.csrMult) : '';
         const allocTierHtml = p._allocTier ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${p._allocTier.color};font-weight:700">${p._allocTier.icon} ${p._allocTier.label}</span> <span style="color:#9ca3af">| Max alloc: ${(p._allocTier.allocation_max*100).toFixed(0)}% | Score: ${(p._allocTier.score_multiplier*100).toFixed(0)}%</span><br><span style="color:#a78bfa">${p._allocTier.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</span></div>` : '';
-        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Live PnL',b.livePnl||0)}${bar('Timeframe',b.timeframe||50)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy: FWD WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}${p._metaWinProb != null ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:#a78bfa;font-weight:700">META-MODEL</span> <span style="color:' + (p._metaWinProb >= 0.6 ? '#22c55e' : p._metaWinProb >= 0.4 ? '#eab308' : '#ef4444') + ';font-weight:600">' + (p._metaWinProb * 100).toFixed(0) + '% win prob</span> <span style="color:#6b7280">(Grade ' + p._metaGrade + ')</span><br><span style="color:#6b7280">Leak-free logistic regression trained on 1,526 trades (AUC 0.74)</span></div>' : ''}</div>`;
+        const tooltip = `<div style="min-width:200px">${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Live PnL',b.livePnl||0)}${bar('Timeframe',b.timeframe||50)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#9ca3af">Strategy Overall (all symbols): WR ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | PF ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}${/copy_hl_|copy_trader|^hs_/i.test(p.strategy||'') ? '<br><span style="color:#f97316">&#9888; Trader-reported stats, not verified by our system</span>' : ''}<br>This Symbol (${p.symbol}): — <span style="color:#64748b;font-style:italic">no per-symbol data yet</span><br>CSR: <span style="color:${csrColor};font-weight:600">${csrVal}</span> (WR\u00d7AvgWin / LR\u00d7AvgLoss)${b.csr != null ? (b.csr > 2 ? ' \u2605 Strong' : b.csr < 0.5 ? ' \u26a0 Weak' : '') : ''}<br>Consensus: ${(p.agreement_count||0)} other system${(p.agreement_count||0)!==1?'s':''} agree</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'}<br>Recent Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}${p._metaWinProb != null ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:#a78bfa;font-weight:700">META-MODEL</span> <span style="color:' + (p._metaWinProb >= 0.6 ? '#22c55e' : p._metaWinProb >= 0.4 ? '#eab308' : '#ef4444') + ';font-weight:600">' + (p._metaWinProb * 100).toFixed(0) + '% win prob</span> <span style="color:#6b7280">(Grade ' + p._metaGrade + ')</span><br><span style="color:#6b7280">Leak-free logistic regression trained on 1,526 trades (AUC 0.74)</span></div>' : ''}</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -9078,23 +9078,25 @@ init();
       html += `<div style="font-size:11px;color:#64748b;margin-bottom:6px">Per-system signals for ${p.symbol}:</div>`;
       html += `<table style="width:100%;font-size:11px;border-collapse:collapse">
         <thead><tr style="color:#64748b;border-bottom:1px solid #1e293b">
-          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th title="Strategy-specific forward-tested trade count (not system-wide)">Strat Trades</th><th title="Strategy-specific forward win rate (not system-wide). Based on closed trades for THIS strategy.">Strat WR</th>
+          <th style="text-align:left;padding:4px">System</th><th>Tier</th><th>Dir</th><th>Entry</th><th>Conf</th><th>Strategy</th><th title="Strategy-level trade count across ALL symbols (not specific to this coin)">Strat Trades (all symbols)</th><th title="Strategy-level win rate across ALL symbols (not specific to this coin)">Strat WR (all symbols)</th>
         </tr></thead><tbody>`;
       // Include the current pick's own system first
       const curSys = getSysStats(p.source_system || '');
       // Per-strategy WR: prefer strat_fwd_wr (enriched by generator), fallback to forward_wr on pick, then system WR
       const pStratTrades = p.strat_fwd_trades || p.forward_trades || null;
       const pStratWr = p.strat_fwd_wr ?? p.forward_wr ?? null;
-      const pStratWrDisplay = pStratWr != null ? `<span style="color:${pStratWr>=60?'#22c55e':pStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(pStratWr,1)}%</span>` : (curSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(curSys.win_rate,1)}%*</span>` : '—');
+      const pIsCopyTrader = /copy_hl_|copy_trader|^hs_/i.test(p.strategy || '');
+      const pSourceLabel = pIsCopyTrader ? '<span style="color:#f97316;font-size:9px" title="Stats reported by trader, not verified by our forward test">Trader-reported</span>' : '<span style="color:#22c55e;font-size:9px" title="Forward-tested by our system">Fwd tested</span>';
+      const pStratWrDisplay = pStratWr != null ? `<span style="color:${pIsCopyTrader?'#f97316':pStratWr>=60?'#22c55e':pStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(pStratWr,1)}%</span>` : (curSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(curSys.win_rate,1)}%*</span>` : '—');
       html += `<tr style="border-bottom:1px solid #1e293b22;background:#1e293b44">
         <td style="padding:4px;font-weight:600">${sysName} <span style="font-size:9px;color:#64748b">(this pick)</span></td>
         <td style="text-align:center"><span style="color:${tierColor(tier)};font-size:10px;font-weight:600">${tier}</span></td>
         <td style="text-align:center;color:${dir==='LONG'?'#22c55e':'#ef4444'}">${dir}</td>
         <td style="text-align:center">$${entry>1?fmt(entry,2):fmt(entry,6)}</td>
         <td style="text-align:center">${fmt(conf,2)}</td>
-        <td style="font-size:10px">${stratName}</td>
-        <td style="text-align:center">${pStratTrades || '—'}</td>
-        <td style="text-align:center">${pStratWrDisplay}</td>
+        <td style="font-size:10px">${stratName}${pIsCopyTrader ? ' <span style="color:#f97316;font-size:8px">&#9888; Trader-reported</span>' : ''}</td>
+        <td style="text-align:center" title="Across all symbols, not just ${p.symbol}">${pStratTrades || '—'}</td>
+        <td style="text-align:center">${pStratWrDisplay}<br>${pSourceLabel}</td>
       </tr>`;
       allRelated.slice(0, 15).forEach(r => {
         const rDir = (r.direction||'').toUpperCase();
@@ -9103,16 +9105,18 @@ init();
         // Per-strategy WR for related picks
         const rStratTrades = r.strat_fwd_trades || r.forward_trades || null;
         const rStratWr = r.strat_fwd_wr ?? r.forward_wr ?? null;
-        const rStratWrDisplay = rStratWr != null ? `<span style="color:${rStratWr>=60?'#22c55e':rStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(rStratWr,1)}%</span>` : (rSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(rSys.win_rate,1)}%*</span>` : '—');
+        const rIsCopyTrader = /copy_hl_|copy_trader|^hs_/i.test(r.strategy || '');
+        const rSourceLabel = rIsCopyTrader ? '<span style="color:#f97316;font-size:9px" title="Stats reported by trader, not verified by our forward test">Trader-reported</span>' : '<span style="color:#22c55e;font-size:9px" title="Forward-tested by our system">Fwd tested</span>';
+        const rStratWrDisplay = rStratWr != null ? `<span style="color:${rIsCopyTrader?'#f97316':rStratWr>=60?'#22c55e':rStratWr>=50?'#fbbf24':'#ef4444'};font-weight:600">${fmt(rStratWr,1)}%</span>` : (rSys ? `<span style="color:#64748b" title="System-wide WR (no strategy-specific data)">${fmt(rSys.win_rate,1)}%*</span>` : '—');
         html += `<tr style="border-bottom:1px solid #1e293b22;${isOpposing?'background:#ef444410':''}">
           <td style="padding:4px">${(r.source_system||'').replace(/_/g,' ')}</td>
           <td style="text-align:center"><span style="color:${tierColor(r.trust_tier||'SANDBOX')};font-size:10px;font-weight:600">${r.trust_tier||'SANDBOX'}</span></td>
           <td style="text-align:center;color:${rDir==='LONG'?'#22c55e':'#ef4444'}">${rDir}${isOpposing?' ⚠️':''}</td>
           <td style="text-align:center">${r.entry_price ? '$'+(parseFloat(r.entry_price)>1?fmt(parseFloat(r.entry_price),2):fmt(parseFloat(r.entry_price),6)) : '—'}</td>
           <td style="text-align:center">${fmt(r.confidence,2)}</td>
-          <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}</td>
-          <td style="text-align:center">${rStratTrades || '—'}</td>
-          <td style="text-align:center">${rStratWrDisplay}</td>
+          <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}${rIsCopyTrader ? ' <span style="color:#f97316;font-size:8px">&#9888; Trader-reported</span>' : ''}</td>
+          <td style="text-align:center" title="Across all symbols, not just ${p.symbol}">${rStratTrades || '—'}</td>
+          <td style="text-align:center">${rStratWrDisplay}<br>${rSourceLabel}</td>
         </tr>`;
       });
       html += `</tbody></table>`;
