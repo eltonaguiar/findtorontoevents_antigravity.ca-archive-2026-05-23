@@ -55,11 +55,11 @@
 
     <div class="stats-bar">
         <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">1</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">28496</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">28497</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.7%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">988</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">1947</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">37</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">1</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 22, 2026 11:44 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 22, 2026 11:58 AM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -80,14 +80,14 @@
             </tr></thead>
             <tbody><tr>
             <td>1</td>
-            <td><span class="symbol">TURBOUSDT</span></td>
+            <td><span class="symbol">RDNTUSDT</span></td>
             <td><span class="badge badge-active">LONG</span></td>
-            <td>volume_spike_breakout</td>
-            <td>$0.0012</td>
+            <td>rsi_bounce</td>
+            <td>$0.0056</td>
             <td><span style="color:#22c55e">+3.8%</span> / <span style="color:#ef4444">-2.5%</span></td>
             <td><span style="color:#22c55e">+5.0%</span> / <span style="color:#ef4444">-2.5%</span></td>
-            <td><span class="badge badge-high">78%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Volume spike 4.5x average. Price $0.0012 broke above $0.0012 (20-bar high).</td>
+            <td><span class="badge badge-medium">68%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">RSI bounced from 28.3 to 30.2. Volume 0.8x average.</td>
         </tr></tbody>
         </table>
     </div>
@@ -132,7 +132,7 @@
             <td class="pnl-neg">-8.41%</td>
         </tr><tr>
             <td>volume_spike_breakout</td>
-            <td>570</td>
+            <td>571</td>
             <td>19</td>
             <td>37</td>
             <td class="pnl-neg">33.9%</td>
@@ -271,6 +271,14 @@
                 <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
             </tr></thead>
             <tbody><tr style="">
+            <td>Mar 22 11:58 AM EST</td>
+            <td class="symbol">RDNTUSDT</td>
+            <td>rsi_bounce</td>
+            <td>$0.0056</td>
+            <td><span style="color:#888">pending</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="badge badge-medium">PENDING</span></td>
+        </tr><tr style="">
             <td>Mar 22 11:44 AM EST</td>
             <td class="symbol">TURBOUSDT</td>
             <td>volume_spike_breakout</td>
@@ -662,20 +670,12 @@
             <td><span style="color:#888">pending</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
             <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
-            <td>Mar 22 11:05 AM EST</td>
-            <td class="symbol">ETHUSDT</td>
-            <td>st_fear_greed_contrarian</td>
-            <td>$2,082.3800</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
         </tr></tbody>
         </table>
     </div>
 
     <div class="last-updated">
-        Scan: Mar 22, 2026 11:44 AM EST | Run ID: f9a48ace | Resolved: 37 picks |
+        Scan: Mar 22, 2026 11:58 AM EST | Run ID: 8af36e9e | Resolved: 1 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -690,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-03-22T16:44:29Z');
+    var scanUTC = new Date('2026-03-22T16:58:30Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
