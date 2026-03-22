@@ -440,9 +440,11 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
     """Generate actionable picks from precursor candidates.
 
     - entry_price = current close
-    - take_profit = entry * 1.06 (6% -- average ideal TP)
-    - stop_loss = entry * 0.975 (2.5% -- tight SL for momentum plays)
-    - R:R = 2.4
+    - take_profit = entry * 1.025 (2.5% -- calibrated to avg_mfe=2.8% from 84 closed picks)
+    - stop_loss = entry * 0.985 (1.5% -- tight SL for momentum plays)
+    - R:R = 1.67
+    NOTE: Original TP=6%/SL=2.5% was unrealistic -- avg_mfe=2.8% meant only 8%
+    of picks ever reached 6% TP, causing 64% TIME_EXPIRY exits.
 
     Regime awareness: In bearish regime, only emit SHORT picks or skip entirely.
     In bullish regime, emit normal BUY picks.
@@ -472,14 +474,17 @@ def generate_picks(candidates: list[dict]) -> list[dict]:
             continue
 
         entry = cand["current_price"]
-        tp = round(entry * 1.06, 6)
-        sl = round(entry * 0.975, 6)
+        # FIX: TP=6% was unreachable (avg_mfe=2.8%, only 8% of picks hit TP).
+        # Calibrated to 2.5% TP / 1.5% SL based on 84 closed picks.
+        tp = round(entry * 1.025, 6)
+        sl = round(entry * 0.985, 6)
         confidence = round(cand["score"] / 6.0, 3)
 
-        # Quality gate: require 5/6 precursors (conf >= 0.833)
-        # Data shows 4/6 picks (conf=0.667) have only 10% WR
-        if cand["score"] < 5:
-            log.info("  QUALITY GATE: skipping %s (score %d/6 < 5)", cand["symbol"], cand["score"])
+        # Quality gate: require 6/6 precursors (perfect score)
+        # Data: 84 closed picks at 5/6 threshold had only 20% WR (-$708 PnL).
+        # Raising to 6/6 to drastically reduce pick volume until WR improves.
+        if cand["score"] < 6:
+            log.info("  QUALITY GATE: skipping %s (score %d/6 < 6)", cand["symbol"], cand["score"])
             continue
 
         # Unique ID: strategy::symbol::date

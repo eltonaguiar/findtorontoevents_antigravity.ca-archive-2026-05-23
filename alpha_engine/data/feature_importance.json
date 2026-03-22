@@ -1,83 +1,128 @@
 {
-  "generated_at": "2026-03-21T15:41:15.629513+00:00",
-  "model_type": "random_forest",
-  "training_samples": 1663,
+  "generated_at": "2026-03-22T01:33:20.395029+00:00",
+  "model_type": "xgboost",
+  "training_samples": 1639,
   "all_zero_warning": false,
   "importances": {
-    "strategy_encoded": NaN,
-    "category_encoded": NaN,
-    "confidence": NaN,
-    "rsi_at_entry": NaN,
-    "volume_ratio": NaN,
-    "risk_reward": NaN,
-    "atr_at_entry": NaN,
-    "regime_encoded": NaN,
-    "direction_encoded": NaN,
-    "strategy_win_rate": NaN,
-    "strategy_sharpe": NaN,
-    "strategy_closed_picks": NaN,
-    "hour_utc": NaN,
-    "hour_sin": NaN,
-    "hour_cos": NaN
+    "sl_distance_pct": 0.386912,
+    "rr_asymmetry": 0.293203,
+    "atr_at_entry": 0.28593,
+    "tp_distance_pct": 0.033955,
+    "confidence": 0.0,
+    "rsi_at_entry": 0.0,
+    "volume_ratio": 0.0,
+    "risk_reward": 0.0,
+    "direction_encoded": 0.0,
+    "strategy_win_rate": 0.0,
+    "day_of_week": 0.0
   },
   "top_10": [
     {
-      "feature": "strategy_encoded",
-      "importance": NaN
+      "feature": "sl_distance_pct",
+      "importance": 0.386912
     },
     {
-      "feature": "category_encoded",
-      "importance": NaN
-    },
-    {
-      "feature": "confidence",
-      "importance": NaN
-    },
-    {
-      "feature": "rsi_at_entry",
-      "importance": NaN
-    },
-    {
-      "feature": "volume_ratio",
-      "importance": NaN
-    },
-    {
-      "feature": "risk_reward",
-      "importance": NaN
+      "feature": "rr_asymmetry",
+      "importance": 0.293203
     },
     {
       "feature": "atr_at_entry",
-      "importance": NaN
+      "importance": 0.28593
     },
     {
-      "feature": "regime_encoded",
-      "importance": NaN
+      "feature": "tp_distance_pct",
+      "importance": 0.033955
+    },
+    {
+      "feature": "confidence",
+      "importance": 0.0
+    },
+    {
+      "feature": "rsi_at_entry",
+      "importance": 0.0
+    },
+    {
+      "feature": "volume_ratio",
+      "importance": 0.0
+    },
+    {
+      "feature": "risk_reward",
+      "importance": 0.0
     },
     {
       "feature": "direction_encoded",
-      "importance": NaN
+      "importance": 0.0
     },
     {
       "feature": "strategy_win_rate",
-      "importance": NaN
+      "importance": 0.0
     }
   ],
-  "low_importance": [],
+  "low_importance": [
+    "confidence",
+    "rsi_at_entry",
+    "volume_ratio",
+    "risk_reward",
+    "direction_encoded",
+    "strategy_win_rate",
+    "day_of_week"
+  ],
   "redundant_pairs": [
     {
-      "feature_a": "volume_ratio",
-      "feature_b": "hour_cos",
-      "correlation": 1.0
+      "feature_a": "rsi_at_entry",
+      "feature_b": "volume_ratio",
+      "correlation": 0.8753
     }
   ],
   "drop_candidates": [
     "volume_ratio"
   ],
   "boruta_selection": {
-    "applied": false,
-    "selected_features": null,
-    "rejected_features": null,
-    "n_selected": 39,
+    "applied": true,
+    "selected_features": [
+      "confidence",
+      "rsi_at_entry",
+      "volume_ratio",
+      "risk_reward",
+      "atr_at_entry",
+      "direction_encoded",
+      "strategy_win_rate",
+      "day_of_week",
+      "sl_distance_pct",
+      "tp_distance_pct",
+      "rr_asymmetry"
+    ],
+    "rejected_features": [
+      "strategy_encoded",
+      "category_encoded",
+      "regime_encoded",
+      "strategy_sharpe",
+      "strategy_closed_picks",
+      "hour_utc",
+      "hour_sin",
+      "hour_cos",
+      "is_weekend",
+      "hour_x_vol",
+      "funding_rate_raw",
+      "funding_z_30d",
+      "funding_persistence",
+      "orderbook_imbalance",
+      "vpin_toxicity",
+      "funding_rate_norm",
+      "obi_delta_5",
+      "obi_delta_15",
+      "obi_acceleration",
+      "fear_greed_norm",
+      "cs_momentum_rank",
+      "cs_relative_strength",
+      "cs_dispersion",
+      "cs_leader_lag",
+      "close_to_vwap",
+      "garman_klass_vol",
+      "fng_gradient",
+      "risk_reward_raw"
+    ],
+    "n_selected": 11,
     "n_total": 39
   }
 }

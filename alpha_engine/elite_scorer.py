@@ -14,6 +14,8 @@ Computes a composite quality score for each pick that combines:
   - Volume confirmation (0-5 pts) -- enhanced thresholds
   - Signal quality (0-10 pts)
   - Regime bonus (0-5 pts) -- direction-aware (LONG in bull, SHORT in bear)
+  - Regime+misalignment cap: adverse regime + misaligned = max 65
+  - Directional concentration penalty (-5 pts if ALL picks same direction)
   - Meta-label (-5 to +3 pts)
   - Hindsight winner bonus (0-3 pts) -- from winner_patterns.json
   - Skyrocket potential bonus (0-5 pts) -- from skyrocket_detector alerts
@@ -1077,7 +1079,7 @@ def compute_elite_score(
         elif _strat_lower.startswith("strong consensus"):
             proven_pts = 6  # Consensus picks -- moderate evidence
         elif _strat_lower.startswith("winner_pattern_precursor"):
-            proven_pts = 6
+            proven_pts = 0  # DEMOTED: 20% WR over 84 picks, alpha=-0.49, no lookahead bias -- just a bad strategy
         elif "winner_pattern" in _strat_lower:
             proven_pts = 4  # Generic winner pattern -- needs more data
         elif any(tag in _strat_lower for tag in [
@@ -1107,6 +1109,8 @@ def compute_elite_score(
                 track_pts = 10   # Proven winner in our system
             elif _sp_wr > 0.45:
                 track_pts = 5    # Decent track record
+            elif _sp_wr < 0.25 and _sp_closed >= 20:
+                track_pts = -5   # Extreme loser -- heavy penalty (20+ trades, < 25% WR)
             elif _sp_wr < 0.35 and _sp_closed >= 10:
                 track_pts = -2   # Proven loser -- mild penalty (need 10+ trades)
             # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
@@ -1193,17 +1197,38 @@ def compute_elite_score(
     breakdown["risk_warning_penalty"] = risk_penalty
 
     # =========================================================================
-    # 12. Technical alignment gate (+5 / -10 points)
+    # 12. Technical alignment gate (+5 / -25 points)
     #     Multi-timeframe RSI/MACD/SMA confirmation from technical_analyzer.
     #     Aligned picks (2/3 timeframes agree with direction) get a bonus.
-    #     Misaligned picks get a penalty -- fighting the trend is costly.
+    #     Misaligned picks get a TIERED penalty based on how many timeframes
+    #     agree with the pick direction. Paper trade evidence: 6/8 misaligned
+    #     picks lost money; only technically aligned picks survived.
+    #
+    #     technical_buy_tfs / technical_sell_tfs = count of 1h/4h/1d timeframes
+    #     that signal BUY or SELL respectively (0-3 each).
     # =========================================================================
     tech_alignment = pick.get("technical_alignment")
     tech_pts = 0
     if tech_alignment is True:
-        tech_pts = 5   # Technicals confirm direction
+        tech_pts = 5   # Technicals confirm direction (2/3+ TFs agree)
     elif tech_alignment is False:
-        tech_pts = -10  # Technicals oppose direction -- strong penalty
+        # Tiered penalty based on how many timeframes agree with direction
+        _buy_tfs = int(pick.get("technical_buy_tfs", 0) or 0)
+        _sell_tfs = int(pick.get("technical_sell_tfs", 0) or 0)
+        # Count TFs agreeing with the pick's direction
+        if _direction in ("LONG", "BUY"):
+            _agreeing_tfs = _buy_tfs
+        elif _direction in ("SHORT", "SELL"):
+            _agreeing_tfs = _sell_tfs
+        else:
+            _agreeing_tfs = max(_buy_tfs, _sell_tfs)  # best guess
+        if _agreeing_tfs == 0:
+            tech_pts = -25  # 0/3 TFs agree -- catastrophic misalignment
+        elif _agreeing_tfs == 1:
+            tech_pts = -15  # 1/3 TFs agree -- strong misalignment
+        else:
+            tech_pts = -5   # 2/3 TFs agree but still flagged misaligned
+        breakdown["_technical_agreeing_tfs"] = _agreeing_tfs
     # else: no technical data available, no adjustment
     score += tech_pts
     breakdown["technical_alignment"] = tech_pts
@@ -1243,6 +1268,28 @@ def compute_elite_score(
         if _super_capped:
             final_score = min(final_score, 52)  # ~70/133 normalized
             breakdown["_super_signal_capped"] = True
+
+    # =========================================================================
+    # Regime + misalignment hard cap
+    # If regime is adverse for the pick direction AND technicals are misaligned,
+    # cap score at 65 -- below "conviction" threshold (70).
+    # Paper trade evidence: misaligned longs in choppy/bearish regimes were
+    # the worst performers (6/8 lost money).
+    # =========================================================================
+    if tech_alignment is False:
+        _regime_cap_applied = False
+        if _direction in ("LONG", "BUY") and _regime in (
+            "choppy", "bear", "bearish", "downtrend", "crash", "crisis"
+        ):
+            final_score = min(final_score, 65)
+            _regime_cap_applied = True
+        elif _direction in ("SHORT", "SELL") and _regime in (
+            "bull", "bullish", "trending", "uptrend"
+        ):
+            final_score = min(final_score, 65)
+            _regime_cap_applied = True
+        if _regime_cap_applied:
+            breakdown["_regime_misalign_cap"] = 65
 
     # Score health check: detect if scoring is broken
     # If ml_pts + sys_pts + fwd_pts are ALL zero, something is wrong with data
@@ -1300,6 +1347,32 @@ def enrich_picks_with_elite_score(
         pick["elite_breakdown"] = result["elite_breakdown"]
         pick["elite_grade"] = result["elite_grade"]
         scored_count += 1
+
+    # =========================================================================
+    # Directional diversity penalty (-5 pts)
+    # If ALL active picks are the same direction (all LONG or all SHORT),
+    # apply a concentration penalty to encourage directional balance.
+    # =========================================================================
+    if scored_count >= 2:
+        _dirs = []
+        for p in picks:
+            _d = (p.get("direction") or p.get("side") or "").upper().strip()
+            if _d in ("LONG", "BUY"):
+                _dirs.append("LONG")
+            elif _d in ("SHORT", "SELL"):
+                _dirs.append("SHORT")
+        _unique_dirs = set(_dirs)
+        if len(_dirs) >= 2 and len(_unique_dirs) == 1:
+            # All picks same direction -- apply concentration penalty
+            _conc_dir = list(_unique_dirs)[0]
+            for p in picks:
+                _p_score = p.get("elite_score", 0)
+                p["elite_score"] = max(0, _p_score - 5)
+                _bd = p.get("elite_breakdown", {})
+                _bd["_concentration_penalty"] = -5
+                _bd["_concentration_dir"] = _conc_dir
+                p["elite_breakdown"] = _bd
+            print(f"  [ELITE] Concentration penalty: all {len(_dirs)} picks are {_conc_dir}, -5 applied")
 
     if scored_count > 0:
         # Sort by elite_score descending

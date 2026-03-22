@@ -966,6 +966,8 @@ JSON_PICK_SOURCES = [
     ("copy_trader_consensus",        "copy_trader_intel/data/consensus_active_picks.json",                       None),
     # ── Proven Strategies (backtested, research-backed: RSI-BB, TSMOM, Forex RSI-2) ──
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
+    ("funding_rate_arb",             "alpha_engine/data/funding_rate_picks.json",                                None),
+    ("btc_breakout",                 "alpha_engine/data/btc_breakout_picks.json",                                None),
 
 ]
 

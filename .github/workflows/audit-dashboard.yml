@@ -45,6 +45,22 @@ jobs:
           python audit_trail/fetch_stock_prices.py || echo "Stock price fetch failed (non-fatal)"
         continue-on-error: true
 
+      - name: Run regime detection
+        run: python -m alpha_engine.regime_position_sizer || echo "Regime detection warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run funding rate scanner
+        run: python -m alpha_engine.funding_rate_arb || echo "Funding rate scanner warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run BTC breakout scanner
+        run: python -m alpha_engine.btc_breakout_strategy || echo "BTC breakout scanner warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run technical analyzer
+        run: python copy_trader_intel/technical_analyzer.py || echo "Technical analyzer warning (non-fatal)"
+        continue-on-error: true
+
       - name: Generate dashboard payload and build HTML
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
@@ -101,7 +117,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json
+          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json copy_trader_intel/data/technical_analysis.json
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash

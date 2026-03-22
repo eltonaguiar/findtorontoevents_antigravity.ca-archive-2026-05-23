@@ -87,6 +87,10 @@ jobs:
           python alpha_engine/portfolio_tracker_20x.py || true
         continue-on-error: true
 
+      - name: Run technical analysis on active picks
+        run: python copy_trader_intel/technical_analyzer.py || echo "Technical analyzer warning (non-fatal)"
+        continue-on-error: true
+
       - name: Commit all data changes
         run: |
           git config user.name "github-actions[bot]"
@@ -126,6 +130,7 @@ jobs:
           git add -f copy_trader_intel/data/trader_performance.json 2>/dev/null || true
           git add -f copy_trader_intel/data/trader_trust.json 2>/dev/null || true
           git add -f copy_trader_intel/data/high_water_marks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/technical_analysis.json 2>/dev/null || true
 
           # Add alpha engine data files
           git add -f alpha_engine/data/active_picks.json 2>/dev/null || true
