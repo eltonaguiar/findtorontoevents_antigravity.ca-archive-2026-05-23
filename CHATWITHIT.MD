@@ -354,29 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 12:24:29 UTC
-**Low-score winners:** 37 picks with score <50 and PnL > 0
-**Total missed PnL:** +63.88%
+**Last scan:** 2026-03-22 13:25:57 UTC
+**Low-score winners:** 115 picks with score <50 and PnL > 0
+**Total missed PnL:** +184.18%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 22 | +39.1% | 42 | +13 |
-| rapid_fire | 7 | +17.5% | 39 | +15 |
-| copy_trader_clones | 2 | +5.7% | 34 | - |
-| kimi_signal_tracking | 6 | +1.6% | 34 | - |
+| rapid_fire | 27 | +121.1% | 40 | +15 |
+| copy_trader_highscore | 67 | +51.5% | 30 | +25 |
+| kimi_signal_tracking | 18 | +6.8% | 31 | +23 |
+| copy_trader_clones | 2 | +4.0% | 30 | - |
+| alpha_engine | 1 | +0.6% | 19 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| OPNUSDT | +6.93% | 48 (boosted) | rapid_fire |
-| RESOLVUSDT | +6.12% | 47 (boosted) | rapid_fire |
-| XPLUSDT | +4.05% | 48 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +3.80% | 48 (boosted) | copy_trader_highscore |
-| PIXELUSDT | +3.54% | 40 (boosted) | rapid_fire |
-| ETHUSDT | +3.46% | 42 (boosted) | copy_trader_clones |
-| SOLUSDT | +3.33% | 31 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +3.25% | 48 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +2.95% | 27 | copy_trader_highscore |
-| RENDERUSDT | +2.92% | 44 (boosted) | copy_trader_highscore |
+| SIGNUSDT | +17.61% | 48 (boosted) | rapid_fire |
+| RDNTUSDT | +16.03% | 48 (boosted) | rapid_fire |
+| SIGNUSDT | +15.57% | 49 (boosted) | rapid_fire |
+| SIGNUSDT | +11.57% | 45 (boosted) | rapid_fire |
+| BARDUSDT | +11.31% | 49 (boosted) | rapid_fire |
+| RDNTUSDT | +9.75% | 42 | rapid_fire |
+| RDNTUSDT | +9.75% | 49 (boosted) | rapid_fire |
+| OPNUSDT | +7.29% | 42 (boosted) | rapid_fire |
+| PIXELUSDT | +4.50% | 33 (boosted) | rapid_fire |
+| FETUSDT | +4.11% | 49 (boosted) | copy_trader_highscore |
 
