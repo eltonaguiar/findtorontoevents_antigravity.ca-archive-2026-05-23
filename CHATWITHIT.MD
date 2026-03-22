@@ -354,29 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 21:16:44 UTC
-**Low-score winners:** 69 picks with score <50 and PnL > 0
-**Total missed PnL:** +177.04%
+**Last scan:** 2026-03-22 22:16:06 UTC
+**Low-score winners:** 145 picks with score <50 and PnL > 0
+**Total missed PnL:** +202.99%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 41 | +84.8% | 37 | +17 |
-| rapid_fire | 17 | +71.6% | 40 | +15 |
-| kimi_signal_tracking | 7 | +12.6% | 34 | +21 |
-| copy_trader_clones | 4 | +8.1% | 29 | +26 |
+| copy_trader_highscore | 88 | +101.8% | 29 | +26 |
+| rapid_fire | 18 | +77.7% | 42 | +13 |
+| kimi_signal_tracking | 37 | +17.2% | 18 | +36 |
+| copy_trader_clones | 2 | +6.2% | 33 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +16.95% | 47 (boosted) | rapid_fire |
-| GUNUSDT | +16.93% | 43 (boosted) | rapid_fire |
-| SIGNUSDT | +12.91% | 43 (boosted) | rapid_fire |
-| RDNTUSDT | +6.30% | 46 (boosted) | rapid_fire |
-| SUIUSDT | +6.06% | 49 (boosted) | copy_trader_highscore |
-| XPLUSDT | +5.72% | 40 (boosted) | copy_trader_highscore |
-| HBARUSDT | +5.12% | 49 (boosted) | copy_trader_highscore |
-| PEPEUSDT | +4.94% | 49 (boosted) | rapid_fire |
-| ADAUSDT | +4.88% | 49 (boosted) | copy_trader_highscore |
-| FETUSDT | +4.84% | 48 (boosted) | copy_trader_highscore |
+| SIGNUSDT | +16.69% | 47 (boosted) | rapid_fire |
+| GUNUSDT | +12.65% | 43 (boosted) | rapid_fire |
+| SIGNUSDT | +12.65% | 43 (boosted) | rapid_fire |
+| RDNTUSDT | +7.82% | 46 (boosted) | rapid_fire |
+| SUIUSDT | +6.55% | 49 (boosted) | copy_trader_highscore |
+| FETUSDT | +6.30% | 48 (boosted) | copy_trader_highscore |
+| XPLUSDT | +5.61% | 40 (boosted) | copy_trader_highscore |
+| HBARUSDT | +5.42% | 49 (boosted) | copy_trader_highscore |
+| PEPEUSDT | +5.23% | 49 (boosted) | rapid_fire |
+| ADAUSDT | +5.22% | 49 (boosted) | copy_trader_highscore |
 
