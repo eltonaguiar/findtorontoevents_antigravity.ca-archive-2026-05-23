@@ -31,26 +31,32 @@ def _http_json(url, timeout=8):
         return None
 
 def fetch_live_prices(symbols):
-    """Fetch prices with full failover: Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare."""
+    """Fetch all prices at once from Binance bulk endpoint, with full failover chain."""
     prices = {}
-    for base in SPOT_URLS:
-        data = _http_json(f"{base}/api/v3/ticker/price")
-        if isinstance(data, list):
-            lut = {d["symbol"]: float(d["price"]) for d in data}
-            for s in symbols:
-                if s in lut: prices[s] = lut[s]
-            break
+    sym_set = set(symbols)
+    # Binance bulk ticker — single request gets ALL symbols
+    for mirror in SPOT_URLS:
+        try:
+            data = _http_json(f"{mirror}/api/v3/ticker/price")
+            if isinstance(data, list):
+                for t in data:
+                    if t["symbol"] in sym_set:
+                        prices[t["symbol"]] = float(t["price"])
+                break
+        except Exception:
+            continue
+    # Fallback for missing: CoinGecko -> KuCoin -> CryptoCompare
     missing = [s for s in symbols if s not in prices]
-    for sym in list(missing):  # CoinGecko
+    for sym in list(missing):
         bc = sym.replace("USDT", "").replace("USD", "").lower()
         cg = _http_json(f"https://api.coingecko.com/api/v3/simple/price?ids={bc}&vs_currencies=usd")
         if isinstance(cg, dict) and bc in cg and cg[bc].get("usd"):
             prices[sym] = cg[bc]["usd"]; missing.remove(sym)
-    for sym in list(missing):  # KuCoin
+    for sym in list(missing):
         kc = _http_json(f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={sym.replace('USDT', '-USDT')}")
         if isinstance(kc, dict) and isinstance(kc.get("data"), dict) and kc["data"].get("price"):
             prices[sym] = float(kc["data"]["price"]); missing.remove(sym)
-    for sym in list(missing):  # CryptoCompare
+    for sym in list(missing):
         bc = sym.replace("USDT", "").replace("USD", "")
         cc = _http_json(f"https://min-api.cryptocompare.com/data/price?fsym={bc}&tsyms=USD")
         if isinstance(cc, dict) and "USD" in cc:
@@ -105,33 +111,47 @@ def score_pick(pick, live_price, regime_data, now):
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING ---
-    score, reasons = 0, []
+    score = 0
     # 1. Direction matches regime (40 pts)
     if (direction == "SHORT" and regime == "bear") or (direction == "LONG" and regime == "bull"):
-        d = 40; reasons.append(f"Direction matches {regime.upper()} regime (+40)")
+        direction_score = 40
     elif regime == "neutral":
-        d = 20; reasons.append(f"Neutral regime, either direction OK (+20)")
+        direction_score = 20
     else:
-        d = 0; reasons.append(f"Direction opposes {regime.upper()} regime (+0)")
-    score += d
-    # 2. Elite score (20 pts)
-    e = round(min(elite, 100) / 100 * 20); score += e
-    reasons.append(f"Quality score {elite} (+{e})")
+        direction_score = 0
+    score += direction_score
+    # 2. Elite/quality score (20 pts)
+    quality_score = round(min(elite, 100) / 100 * 20)
+    score += quality_score
     # 3. Freshness (15 pts)
-    f = 15 if age_h < 1 else 12 if age_h < 4 else 8 if age_h < 12 else 4 if age_h < 24 else 0
-    score += f; reasons.append(f"Signal {age_h:.1f}h ago (+{f})")
-    # 4. TP remaining (15 pts)
-    t = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
-    score += t; reasons.append(f"{tp_rem:.0f}% upside to TP (+{t})")
-    # 5. Currently winning (10 pts)
-    w = 10 if pnl_pct > 0 else 5 if pnl_pct == 0 else 0
-    score += w; reasons.append(f"Currently {pnl_pct:+.2f}% (+{w})")
+    freshness_score = 15 if age_h < 1 else 12 if age_h < 4 else 8 if age_h < 12 else 4 if age_h < 24 else 0
+    score += freshness_score
+    # 4. TP remaining / upside (15 pts)
+    upside_score = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
+    score += upside_score
+    # 5. Currently winning / momentum (10 pts)
+    momentum_score = 10 if pnl_pct > 0 else 5 if pnl_pct == 0 else 0
+    score += momentum_score
+
+    # Build concise explanation with only the strong factors
+    explanation_parts = []
+    if direction_score >= 30:
+        explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
+    if elite >= 60:
+        explanation_parts.append(f"High quality score {elite} (+{quality_score})")
+    if age_h < 4:
+        explanation_parts.append(f"Fresh signal {age_h:.1f}h ago (+{freshness_score})")
+    if tp_rem > 50:
+        explanation_parts.append(f"{tp_rem:.0f}% upside to TP (+{upside_score})")
+    if pnl_pct > 0:
+        explanation_parts.append(f"Currently winning +{pnl_pct:.2f}% (+{momentum_score})")
+    explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
     # Filters
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
-    if d == 0 and score < 70:
+    if direction_score == 0 and score < 70:
         filt = "wrong_direction"
 
     return {
@@ -140,7 +160,8 @@ def score_pick(pick, live_price, regime_data, now):
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
         "strategy": pick.get("strategy", ""),
-        "explanation": f"{sym} {direction} -- Smart Score {score}/100\nWhy: {', '.join(reasons)}.",
+        "timeframe": pick.get("timeframe", "SWING"),
+        "explanation": explanation,
         "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x." if sl else "No SL defined.",
         "regime": regime, "rr": rr, "_filter": filt,
     }
@@ -158,15 +179,23 @@ def run():
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
     agg_regime = regime_data.get("aggregate", {}).get("market_regime", "unknown")
 
-    fear_greed = 0
-    for p in picks:
-        fg = (p.get("enrichment") or {}).get("sentiment", {}).get("fear_greed_index")
-        if fg: fear_greed = fg; break
-
     symbols = list({p.get("symbol", "") for p in picks if p.get("symbol")})
     log.info("Fetching live prices for %d symbols...", len(symbols))
     prices = fetch_live_prices(symbols)
     log.info("Got prices for %d/%d symbols", len(prices), len(symbols))
+
+    # BTC price from bulk fetch
+    btc_price = prices.get("BTCUSDT", prices.get("BTCUSD", 0))
+
+    # Fear & Greed Index — direct from API, not from stale pick data
+    fear_greed = 0
+    try:
+        fg_data = _http_json("https://api.alternative.me/fng/?limit=1")
+        if fg_data and isinstance(fg_data.get("data"), list) and fg_data["data"]:
+            fear_greed = int(fg_data["data"][0]["value"])
+    except Exception:
+        fear_greed = 0
+    log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0}
@@ -191,14 +220,43 @@ def run():
         scored.append(result)
 
     scored.sort(key=lambda x: x["smart_score"], reverse=True)
-    top = scored[:10]
-    btc_price = prices.get("BTCUSDT", prices.get("BTCUSD", 0))
+
+    # --- Categorize into 3 tiers ---
+    scalp_picks, swing_picks, position_picks = [], [], []
+    for pick in scored:
+        tf = (pick.get("timeframe") or "SWING").upper()
+        age = pick.get("age_hours", 0)
+
+        if tf == "SCALP" or age < 2:
+            pick["tier"] = "SCALP"
+            scalp_picks.append(pick)
+        elif tf == "POSITION" or (age > 24 and pick["smart_score"] >= 60):
+            pick["tier"] = "POSITION"
+            position_picks.append(pick)
+        else:
+            pick["tier"] = "SWING"
+            swing_picks.append(pick)
+
+    # Top 3-4 per tier
+    top_scalp = sorted(scalp_picks, key=lambda x: -x["smart_score"])[:4]
+    top_swing = sorted(swing_picks, key=lambda x: -x["smart_score"])[:4]
+    top_position = sorted(position_picks, key=lambda x: -x["smart_score"])[:3]
+    top = top_scalp + top_swing + top_position
+
+    log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
+             len(scalp_picks), len(swing_picks), len(position_picks),
+             len(top_scalp), len(top_swing), len(top_position))
 
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
         "fear_greed": fear_greed, "btc_price": btc_price,
-        "method": "Direction + Quality + Freshness + Upside + Momentum",
-        "total_scored": len(scored), "picks": top, "excluded_reasons": excluded,
+        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier)",
+        "total_scored": len(scored),
+        "scalp_picks": top_scalp,
+        "swing_picks": top_swing,
+        "position_picks": top_position,
+        "picks": top,
+        "excluded_reasons": excluded,
     }
     out_path = _DATA / "smart_picks.json"
     out_path.write_text(json.dumps(output, indent=2), encoding="utf-8")
@@ -211,9 +269,14 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print(f"SMART PICKS | Regime: {result['regime']} | F&G: {result['fear_greed']} | BTC: ${result['btc_price']:,.0f}")
     print(f"{'='*60}")
-    for i, p in enumerate(result["picks"], 1):
-        print(f"\n#{i}  {p['symbol']} {p['direction']}  --  Score {p['smart_score']}/100")
-        print(f"     Entry: {p['entry']:.4g}  Live: {p['live']:.4g}  TP: {p['tp']:.4g}  SL: {p['sl']:.4g}")
-        print(f"     PnL: {p['pnl_pct']:+.2f}% | TP left: {p['tp_remaining_pct']:.0f}% | Age: {p['age_hours']:.1f}h | {p['risk_note']}")
+    for tier_key, tier_label in [("scalp_picks", "SCALP"), ("swing_picks", "SWING"), ("position_picks", "POSITION")]:
+        tier_list = result.get(tier_key, [])
+        if not tier_list: continue
+        print(f"\n--- {tier_label} ({len(tier_list)}) ---")
+        for i, p in enumerate(tier_list, 1):
+            print(f"  #{i}  {p['symbol']} {p['direction']}  --  Score {p['smart_score']}/100")
+            print(f"       Entry: {p['entry']:.4g}  Live: {p['live']:.4g}  TP: {p['tp']:.4g}  SL: {p['sl']:.4g}")
+            print(f"       PnL: {p['pnl_pct']:+.2f}% | TP left: {p['tp_remaining_pct']:.0f}% | Age: {p['age_hours']:.1f}h | {p['risk_note']}")
+            print(f"       {p['explanation']}")
     print(f"\nExcluded: {result['excluded_reasons']}")
-    print(f"Total scored: {result['total_scored']} | Showing top {len(result['picks'])}")
+    print(f"Total scored: {result['total_scored']} | Showing {len(result['picks'])} across 3 tiers")
