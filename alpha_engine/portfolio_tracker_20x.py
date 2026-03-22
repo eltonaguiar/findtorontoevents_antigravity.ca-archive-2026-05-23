@@ -25,9 +25,12 @@ MAX_RISK_PER_TRADE = 0.005  # 0.5% of equity risked per trade
 RESERVE_PCT = 0.20  # 20% stablecoin reserve -- never deploy full equity
 
 # Time-based exit parameters (tighter for 20x -- faster exits at leverage)
-OPTIMAL_HOLD_HOURS_20X = 6        # If profitable after 6h, close to lock in gains (top traders: 4-12h)
-MAX_HOLD_HOURS_CRYPTO_20X = 24    # Hard max hold time for crypto at 20x (24h -- no overnight leverage risk)
-MAX_HOLD_HOURS_FOREX_20X = 72     # Hard max hold time for forex at 20x (3 days)
+# 20x hold times: extended but shorter than 1x due to leverage risk
+# Research: 3-7D has best directional edge, but 20x amplifies drawdowns
+# Compromise: longer than before, trailing stops as primary exit
+OPTIMAL_HOLD_HOURS_20X = 12       # 12h -- lock profits (was 6h, closed winners too early)
+MAX_HOLD_HOURS_CRYPTO_20X = 72    # 3 days -- where directional edge starts (was 24h)
+MAX_HOLD_HOURS_FOREX_20X = 168    # 7 days -- peak directional accuracy (was 72h)
 
 # Trailing stop parameters (static fallback when ATR not available)
 TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) -- FETUSDT peaked at +0.5% but missed 0.8%

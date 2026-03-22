@@ -41,9 +41,13 @@ CONSECUTIVE_LOSS_PAUSE_HOURS = 1 # After 2 consecutive losses, pause for 1 hour
 CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 
 # Time-based exit parameters (mimicking top Bybit/Bitget copy traders' 4-12h hold patterns)
-OPTIMAL_HOLD_HOURS = 12          # If profitable after 12h, close to lock in gains
-MAX_HOLD_HOURS_CRYPTO = 48       # Hard max hold time for crypto positions
-MAX_HOLD_HOURS_FOREX = 168       # Hard max hold time for forex positions (1 week)
+# Hold times extended based on XGBoost directional accuracy research:
+# 1D: 50.8% (coin flip) → 3D: 55.3% (+5.3% edge) → 7D: 56.4% (+6.4% edge)
+# Longer holds capture more of the predictive edge.
+# Source: yingjeanne.pythonanywhere.com/results (5-year BTC backtest)
+OPTIMAL_HOLD_HOURS = 72          # 3 days — where directional edge starts (55.3%)
+MAX_HOLD_HOURS_CRYPTO = 168      # 7 days — peak directional accuracy (56.4%)
+MAX_HOLD_HOURS_FOREX = 336       # 14 days — forex trends are slower
 
 # Trailing stop parameters (spot-appropriate)
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot

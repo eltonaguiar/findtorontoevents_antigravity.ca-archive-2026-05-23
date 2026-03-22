@@ -44,8 +44,10 @@ CONSENSUS_SIZE_3_PLUS = 1000  # 3+ trader pattern matches = $1000 (10%)
 
 # Strict copy trader exits (mimicking their discipline)
 MIN_HOLD_HOURS = 4       # Data-driven: exits before 1h have 13.3% WR. Hold at least 4h.
-OPTIMAL_HOLD_HOURS = 8   # Between their 4-12h average -- close if profitable
-MAX_HOLD_HOURS = 24      # No multi-day holds -- strict 24h cutoff
+# Extended holds: directional edge peaks at 3-7 days per research
+# But copy traders typically hold shorter -- compromise at 2-3 days
+OPTIMAL_HOLD_HOURS = 24  # 1 day -- lock profits (was 8h, too aggressive)
+MAX_HOLD_HOURS = 72      # 3 days -- capture directional edge (was 24h)
 
 # Trailing stop parameters (tighter than 1x -- scalper-style)
 TRAILING_STOP_ACTIVATION = 0.015  # Activate at +1.5% (lock profits early)
