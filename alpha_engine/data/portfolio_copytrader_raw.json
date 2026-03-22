@@ -1,7 +1,7 @@
 {
   "created_at": "2026-03-21T08:48:06.066016+00:00",
   "starting_balance": 10000,
-  "current_balance": 9998.335707420883,
+  "current_balance": 9997.134772179279,
   "leverage": 1,
   "tracker_type": "copytrader_raw_ungated",
   "description": "UNGATED copy trader forward-test. Accepts ALL picks with NO safety gates (no min score, no blacklist, no correlation limits, no LONG-only, no cooldowns). Purpose: compare pure signals vs gated version to see if gates add value.",
@@ -89,29 +89,6 @@
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
       "ungated": true
-    },
-    "BTCUSDT_winner_pattern_precursor": {
-      "symbol": "BTCUSDT",
-      "strategy": "winner_pattern_precursor",
-      "direction": "BUY",
-      "entry_price": 70570.0,
-      "take_profit": 74901.243,
-      "stop_loss": 68895.01125,
-      "score": 19.0,
-      "position_size": 50.0,
-      "leverage": 1,
-      "opened_at": "2026-03-21T08:48:06.960285+00:00",
-      "current_pnl_pct": -2.3551084030041096,
-      "current_pnl_usdt": -1.1775542015020548,
-      "hwm_price": 70570.0,
-      "trailing_stop": 0,
-      "high_water_mark_pnl": 0.001417032733456143,
-      "ml_score_at_entry": 0.19,
-      "conformal_multiplier": 0.5,
-      "consensus_count": 1,
-      "ungated": true,
-      "current_price": 68908.0,
-      "last_checked": "2026-03-22T08:00:20.467913+00:00"
     },
     "USD1USDT_winner_pattern_precursor": {
       "symbol": "USD1USDT",
@@ -217,6 +194,27 @@
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
       "ungated": true
+    },
+    "SIRENUSDT_momentum_catcher": {
+      "symbol": "SIRENUSDT",
+      "strategy": "momentum_catcher",
+      "direction": "BUY",
+      "entry_price": 0.89346,
+      "take_profit": 0.9470676000000001,
+      "stop_loss": 0.8666562,
+      "score": 0.9,
+      "position_size": 32.0,
+      "leverage": 1,
+      "opened_at": "2026-03-22T08:18:58.336543+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 0.89346,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 0.009000000000000001,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true
     }
   },
   "closed_positions": [
@@ -248,6 +246,35 @@
       "pnl_pct": -3.328585158234372,
       "pnl_usdt": -1.664292579117186,
       "hours_held": 10.7
+    },
+    {
+      "symbol": "BTCUSDT",
+      "strategy": "winner_pattern_precursor",
+      "direction": "BUY",
+      "entry_price": 70570.0,
+      "take_profit": 74901.243,
+      "stop_loss": 68895.01125,
+      "score": 19.0,
+      "position_size": 50.0,
+      "leverage": 1,
+      "opened_at": "2026-03-21T08:48:06.960285+00:00",
+      "current_pnl_pct": -2.3551084030041096,
+      "current_pnl_usdt": -1.1775542015020548,
+      "hwm_price": 70570.0,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0.001417032733456143,
+      "ml_score_at_entry": 0.19,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true,
+      "current_price": 68908.0,
+      "last_checked": "2026-03-22T08:00:20.467913+00:00",
+      "close_reason": "SL_HIT",
+      "close_price": 68875.0,
+      "close_time": "2026-03-22T08:18:58.336543+00:00",
+      "pnl_pct": -2.401870483208162,
+      "pnl_usdt": -1.200935241604081,
+      "hours_held": 23.5
     }
   ],
   "snapshots": [
@@ -760,22 +787,32 @@
       "total_trades": 11,
       "wins": 0,
       "losses": 1
+    },
+    {
+      "time": "2026-03-22T08:18:58.336543+00:00",
+      "balance": 9997.134772179279,
+      "unrealized_pnl": 0,
+      "equity": 9997.134772179279,
+      "open_positions": 10,
+      "total_trades": 12,
+      "wins": 0,
+      "losses": 2
     }
   ],
   "stats": {
-    "total_trades": 11,
+    "total_trades": 12,
     "wins": 0,
-    "losses": 1,
+    "losses": 2,
     "tp_hits": 0,
-    "sl_hits": 1,
+    "sl_hits": 2,
     "trailing_stops": 0,
     "time_exits": 0,
-    "total_pnl_usdt": -1.664292579117186,
+    "total_pnl_usdt": -2.865227820721267,
     "best_trade_pnl": 0,
     "worst_trade_pnl": -1.664292579117186,
     "copytrader_metrics": {
-      "avg_hold_hours": 10.7,
-      "total_hold_hours": 10.7,
+      "avg_hold_hours": 17.1,
+      "total_hold_hours": 34.2,
       "hold_duration_buckets": {
         "0-4h": {
           "trades": 0,
@@ -788,9 +825,9 @@
           "pnl": -1.66
         },
         "12-24h": {
-          "trades": 0,
+          "trades": 1,
           "wins": 0,
-          "pnl": 0
+          "pnl": -1.2
         },
         "24h+": {
           "trades": 0,
@@ -800,9 +837,9 @@
       },
       "entry_hour_performance": {
         "8": {
-          "trades": 1,
+          "trades": 2,
           "wins": 0,
-          "pnl": -1.66
+          "pnl": -2.86
         }
       }
     }
