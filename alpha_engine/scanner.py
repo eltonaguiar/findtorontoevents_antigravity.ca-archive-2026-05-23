@@ -3573,6 +3573,19 @@ def main():
     except Exception as _exp_err:
         print(f"  [WARN] active_picks export failed: {_exp_err}")
 
+    # -- Recommended Portfolio: generate balanced portfolio from active picks --
+    try:
+        try:
+            from alpha_engine.generate_recommended_portfolio import generate_recommended_portfolio
+        except ImportError:
+            from generate_recommended_portfolio import generate_recommended_portfolio
+        generate_recommended_portfolio()
+        print("  [recommended_portfolio] generation completed")
+    except ImportError:
+        pass  # generate_recommended_portfolio module not available yet
+    except Exception as e:
+        print(f"  [recommended_portfolio] skipped: {e}")
+
     db.close()
     print(f"\nDone. Scan saved to {scan_path}")
 
