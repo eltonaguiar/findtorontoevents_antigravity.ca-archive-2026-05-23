@@ -354,30 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 06:30:44 UTC
-**Low-score winners:** 61 picks with score <50 and PnL > 0
-**Total missed PnL:** +81.97%
+**Last scan:** 2026-03-22 09:16:42 UTC
+**Low-score winners:** 66 picks with score <50 and PnL > 0
+**Total missed PnL:** +140.16%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 31 | +53.9% | 38 | +17 |
-| rapid_fire | 14 | +16.1% | 39 | +15 |
-| kimi_signal_tracking | 11 | +6.0% | 23 | +31 |
-| copy_trader_clones | 2 | +4.5% | 40 | - |
-| alpha_engine | 3 | +1.5% | 40 | - |
+| rapid_fire | 23 | +65.8% | 36 | +19 |
+| copy_trader_highscore | 33 | +64.4% | 40 | +15 |
+| incubator_gainer | 1 | +7.6% | 39 | - |
+| kimi_signal_tracking | 8 | +1.3% | 31 | - |
+| alpha_engine | 1 | +1.1% | 19 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| TIAUSDT | +7.35% | 2 | copy_trader_highscore |
-| ETHUSDT | +3.15% | 42 (boosted) | copy_trader_highscore |
-| PAXGUSDT | +2.99% | 45 (boosted) | copy_trader_highscore |
-| AVAXUSDT | +2.82% | 48 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +2.75% | 48 (boosted) | copy_trader_highscore |
-| ETHUSDT | +2.62% | 49 (boosted) | copy_trader_highscore |
-| TIA-USD | +2.61% | 23 (boosted) | copy_trader_highscore |
-| TIAUSDT | +2.61% | 41 | copy_trader_highscore |
-| TIAUSDT | +2.61% | 46 | copy_trader_highscore |
-| TAOUSDT | +2.44% | 29 | rapid_fire |
+| SIGNUSDT | +15.37% | 48 (boosted) | rapid_fire |
+| SIGNUSDT | +13.37% | 49 (boosted) | rapid_fire |
+| SIGNUSDT | +9.45% | 45 (boosted) | rapid_fire |
+| RDNTUSDT | +8.21% | 48 (boosted) | rapid_fire |
+| BANANAS31USDT | +7.61% | 39 | incubator_gainer |
+| WLDUSDT | +6.10% | 49 (boosted) | copy_trader_highscore |
+| JTOUSDT | +5.11% | 48 (boosted) | copy_trader_highscore |
+| OPNUSDT | +4.73% | 42 (boosted) | rapid_fire |
+| ETHUSDT | +3.86% | 49 (boosted) | copy_trader_highscore |
+| ETHUSDT | +3.86% | 44 (boosted) | copy_trader_highscore |
 
