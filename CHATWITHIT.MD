@@ -354,29 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 16:17:12 UTC
-**Low-score winners:** 82 picks with score <50 and PnL > 0
-**Total missed PnL:** +187.77%
+**Last scan:** 2026-03-22 17:16:43 UTC
+**Low-score winners:** 86 picks with score <50 and PnL > 0
+**Total missed PnL:** +167.46%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 24 | +118.8% | 40 | +14 |
-| copy_trader_highscore | 42 | +57.2% | 36 | +19 |
-| kimi_signal_tracking | 14 | +7.0% | 29 | +26 |
-| copy_trader_clones | 2 | +4.8% | 30 | - |
+| rapid_fire | 26 | +93.3% | 38 | +17 |
+| copy_trader_highscore | 46 | +56.8% | 34 | +20 |
+| kimi_signal_tracking | 12 | +12.7% | 32 | +22 |
+| copy_trader_clones | 2 | +4.7% | 30 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +15.33% | 46 (boosted) | rapid_fire |
-| RDNTUSDT | +14.50% | 46 (boosted) | rapid_fire |
-| SIGNUSDT | +13.32% | 47 (boosted) | rapid_fire |
-| BARDUSDT | +12.86% | 48 (boosted) | rapid_fire |
-| GUNUSDT | +10.26% | 43 (boosted) | rapid_fire |
-| SIGNUSDT | +9.40% | 43 (boosted) | rapid_fire |
-| RDNTUSDT | +8.30% | 47 (boosted) | rapid_fire |
-| OPNUSDT | +8.29% | 40 (boosted) | rapid_fire |
-| RDNTUSDT | +7.72% | 49 (boosted) | rapid_fire |
-| RESOLVUSDT | +5.35% | 39 (boosted) | rapid_fire |
+| SIGNUSDT | +16.56% | 46 (boosted) | rapid_fire |
+| SIGNUSDT | +14.53% | 47 (boosted) | rapid_fire |
+| BARDUSDT | +12.63% | 48 (boosted) | rapid_fire |
+| SIGNUSDT | +10.57% | 43 (boosted) | rapid_fire |
+| GUNUSDT | +10.41% | 43 (boosted) | rapid_fire |
+| RDNTUSDT | +6.49% | 46 (boosted) | rapid_fire |
+| HBARUSDT | +4.37% | 49 (boosted) | copy_trader_highscore |
+| SUIUSDT | +4.26% | 49 (boosted) | copy_trader_highscore |
+| XPLUSDT | +4.05% | 40 (boosted) | copy_trader_highscore |
+| RESOLVUSDT | +4.02% | 35 (boosted) | rapid_fire |
 
