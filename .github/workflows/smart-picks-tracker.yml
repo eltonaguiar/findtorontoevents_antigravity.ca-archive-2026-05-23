@@ -1,0 +1,46 @@
+name: Smart Picks Tracker
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: smart-picks-tracker
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run smart picks engine + tracker
+        run: |
+          cd alpha_engine
+          python smart_picks_engine.py || true
+          python smart_picks_tracker.py || true
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/smart_picks.json alpha_engine/data/smart_picks_history.json
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Smart picks batch $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null || (git rebase --abort 2>/dev/null; git pull --no-rebase origin main)
+            git push origin main && break
+            sleep $((i * 2))
+          done
