@@ -48,7 +48,7 @@ def fetch_live_prices(symbols):
             prices[sym] = cg[bc]["usd"]; missing.remove(sym)
     for sym in list(missing):  # KuCoin
         kc = _http_json(f"https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={sym.replace('USDT', '-USDT')}")
-        if isinstance(kc, dict) and kc.get("data", {}).get("price"):
+        if isinstance(kc, dict) and isinstance(kc.get("data"), dict) and kc["data"].get("price"):
             prices[sym] = float(kc["data"]["price"]); missing.remove(sym)
     for sym in list(missing):  # CryptoCompare
         bc = sym.replace("USDT", "").replace("USD", "")
@@ -79,7 +79,13 @@ def score_pick(pick, live_price, regime_data, now):
     if not live_price or not entry: return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
-    age_h = (now - open_ts).total_seconds() / 3600 if open_ts else 999
+    try:
+        if open_ts and open_ts.tzinfo is None:
+            from datetime import timezone as _tz
+            open_ts = open_ts.replace(tzinfo=_tz.utc)
+        age_h = (now - open_ts).total_seconds() / 3600 if open_ts else 999
+    except Exception:
+        age_h = 999
     if age_h > 48: return None
 
     pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
@@ -172,7 +178,13 @@ def run():
         result = score_pick(p, lp, regime_data, now)
         if result is None:
             ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))
-            age = (now - ts).total_seconds() / 3600 if ts else 999
+            try:
+                if ts and ts.tzinfo is None:
+                    from datetime import timezone as _tz2
+                    ts = ts.replace(tzinfo=_tz2.utc)
+                age = (now - ts).total_seconds() / 3600 if ts else 999
+            except Exception:
+                age = 999
             excluded["too_stale" if age > 48 else "near_tp"] += 1; continue
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
