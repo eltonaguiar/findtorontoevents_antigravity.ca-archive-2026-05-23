@@ -94,7 +94,13 @@ def _compute_risk_parity_sizes(basket_picks: list, target_risk: float = 1.0) -> 
         n = len(basket_picks)
         return [100.0 / n] * n
 
-    return [(iv / total_inv_atr) * 100.0 for iv in inv_atrs]
+    raw_pcts = [(iv / total_inv_atr) * 100.0 for iv in inv_atrs]
+    # Cap any single position at 40% to prevent concentration (PEPE 76% bug)
+    MAX_SINGLE = 40.0
+    capped = [min(p, MAX_SINGLE) for p in raw_pcts]
+    # Redistribute excess to others
+    total_capped = sum(capped)
+    return [p / total_capped * 100.0 for p in capped] if total_capped > 0 else raw_pcts
 
 
 def _compute_correlation_score(basket_picks: list) -> float:
@@ -223,8 +229,8 @@ def generate_balanced_basket(
     all_short = all(p.get("direction", "LONG").upper() == "SHORT" for p in selected)
 
     if require_hedge and selected:
-        # Check if any SHORT picks score above 50
-        good_shorts = [s for s in shorts if s.get("elite_score", 0) > 50
+        # Check if any SHORT picks score above 35 (lowered from 50 — SHORTs score lower but win in bear)
+        good_shorts = [s for s in shorts if s.get("elite_score", 0) > 35
                        and s not in selected]
 
         if all_long and good_shorts:
