@@ -3670,11 +3670,16 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
-  // ── Market Regime Detection (fixed: uses cleaned data + capped PnL + median) ──
+  // ── Market Regime Detection (fixed: uses FULL unfiltered picks, not direction-filtered activePicks) ──
   // Detect regime from aggregate PnL of active crypto LONG picks.
   // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
-  const _cryptoLongs = activePicks.filter(p => {
-    const d = (p.direction||'').toUpperCase();
+  // CRITICAL FIX: Use unfiltered picks so regime never shows UNKNOWN when user filters to SHORT direction.
+  const _allForRegime = (D.picks?.active || window.DASHBOARD_DATA?.picks?.active || []).filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry < 1000000;
+  });
+  const _cryptoLongs = _allForRegime.filter(p => {
+    const d = (p.direction||p.signal_type||'').toUpperCase();
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
@@ -3687,9 +3692,19 @@ function renderPicks() {
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
   // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
   const _regimePnl = _medianLongPnl ?? _avgLongPnl;
-  window._marketRegime = _regimePnl === null ? 'UNKNOWN'
+  let _detectedRegime = _regimePnl === null ? ''
     : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
     : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+  // Fallback to HMM regime data
+  if (!_detectedRegime && window._hmmRegimeData) {
+    const _hr = (window._hmmRegimeData.aggregate || {}).market_regime || '';
+    if (_hr) _detectedRegime = _hr.toUpperCase() === 'BEAR' ? 'BEARISH' : _hr.toUpperCase() === 'BULL' ? 'BULLISH' : 'CHOPPY';
+  }
+  // Fallback to Fear & Greed
+  if (!_detectedRegime && window._fearGreedValue) {
+    _detectedRegime = window._fearGreedValue < 20 ? 'BEARISH' : window._fearGreedValue > 70 ? 'BULLISH' : 'CHOPPY';
+  }
+  window._marketRegime = _detectedRegime || 'UNKNOWN';
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
@@ -4106,7 +4121,7 @@ function renderPicks() {
     : _marketRegime === 'UNKNOWN'
     ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
     : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span></div>`;
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span><button onclick="(async()=>{try{const[h,f]=await Promise.all([fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json').then(r=>r.json()).catch(()=>null),fetch('https://api.alternative.me/fng/?limit=1').then(r=>r.json()).catch(()=>null)]);if(h)window._hmmRegimeData=h;if(f)window._fearGreedValue=parseInt(f?.data?.[0]?.value||50);renderPicks();renderSummary();}catch(e){}})()" style="margin-left:auto;background:${regimeColor}33;color:${regimeColor};border:1px solid ${regimeColor}55;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;font-weight:600" title="Re-fetch HMM regime + Fear&Greed data and recalculate">Refresh Regime</button></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
   const _allRaw = (D.picks?.active || []);
@@ -5275,6 +5290,96 @@ function onFilterChange() { renderSummary(); renderPicks(); }
   el(id).addEventListener('change', onFilterChange);
 });
 el('f-search').addEventListener('input', onFilterChange);
+
+// ── Smart Picks button ──
+function applySmartPicks() {
+  var regime = window._marketRegime || 'UNKNOWN';
+  var isBearish = regime === 'BEARISH' || regime === 'CHOPPY';
+
+  var assetEl = document.getElementById('f-asset');
+  if (assetEl) assetEl.value = 'CRYPTO';
+  var dirEl = document.getElementById('f-dir');
+  if (dirEl) dirEl.value = isBearish ? 'SHORT' : 'LONG';
+  var ageEl = document.getElementById('f-age');
+  if (ageEl) ageEl.value = '24';
+  var sortEl = document.getElementById('f-sort');
+  if (sortEl) sortEl.value = 'score_desc';
+  var scoreTierEl = document.getElementById('f-score-tier');
+  if (scoreTierEl) scoreTierEl.value = 'trade';
+  var hnp = document.getElementById('f-hide-no-price');
+  if (hnp) hnp.checked = true;
+
+  if (typeof onFilterChange === 'function') onFilterChange();
+
+  var toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
+  toast.textContent = '\u{1F9E0} Smart Picks: Showing ' + (isBearish ? 'SHORT' : 'LONG') + ' picks in ' + regime + ' regime';
+  document.body.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 4000);
+}
+
+// ── Load Smart Picks data from JSON ──
+function loadSmartPicks() {
+  var container = document.getElementById('smart-picks-current');
+  var histContainer = document.getElementById('smart-picks-history');
+  var tsEl = document.getElementById('smart-picks-timestamp');
+  var regimeInfo = document.getElementById('smart-picks-regime-info');
+  if (!container) return;
+
+  fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks.json?' + Date.now())
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (tsEl) {
+        var dt = new Date(data.generated_at);
+        tsEl.textContent = 'Last updated: ' + dt.toLocaleString('en-US', {timeZone:'America/New_York', hour:'2-digit', minute:'2-digit', hour12:true}) + ' EST';
+      }
+      if (regimeInfo) {
+        regimeInfo.innerHTML = '<br>Current regime: <strong style="color:' + (data.regime === 'BEAR' ? '#ef4444' : '#22c55e') + '">' + (data.regime || 'UNKNOWN') + '</strong> | F&amp;G: ' + (data.fear_greed || '?') + ' | BTC: $' + (data.btc_price ? data.btc_price.toLocaleString() : '?');
+      }
+
+      var picks = data.picks || [];
+      if (picks.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
+        return;
+      }
+
+      var html = '<table style="width:100%;border-collapse:collapse;font-size:12px">';
+      html += '<thead><tr style="border-bottom:1px solid var(--border);color:var(--text-dim)">';
+      html += '<th style="padding:6px;text-align:left">SMART</th><th>SYMBOL</th><th>DIR</th><th>ENTRY</th><th>LIVE</th><th>PnL%</th><th>TP REM</th><th>AGE</th><th>STRATEGY</th><th>WHY</th>';
+      html += '</tr></thead><tbody>';
+
+      picks.forEach(function(p, i) {
+        var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
+        var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
+        html += '<tr style="border-bottom:1px solid var(--border)">';
+        html += '<td style="padding:6px"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
+        html += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+        html += '<td><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:600">' + (p.direction || '?') + '</span></td>';
+        html += '<td>$' + (p.entry ? p.entry.toFixed(4) : '?') + '</td>';
+        html += '<td>$' + (p.live ? p.live.toFixed(4) : '?') + '</td>';
+        html += '<td style="color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
+        html += '<td>' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
+        html += '<td>' + (p.age_hours || 0).toFixed(1) + 'h</td>';
+        html += '<td style="font-size:10px">' + (p.strategy || '?').substring(0, 25) + '</td>';
+        html += '<td style="font-size:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">\u{1F4A1} ' + (p.explanation || 'N/A').substring(0, 40) + '...</td>';
+        html += '</tr>';
+      });
+
+      html += '</tbody></table>';
+      html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
+      container.innerHTML = html;
+    })
+    .catch(function(err) {
+      container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Smart picks data not available yet. Run: python alpha_engine/smart_picks_engine.py</div>';
+    });
+}
+
+// Auto-load smart picks when tab is clicked
+document.addEventListener('click', function(e) {
+  if (e.target && e.target.dataset && e.target.dataset.tab === 'smartpicks') {
+    loadSmartPicks();
+  }
+});
 
 // ── Refresh button ──
 el('btn-refresh').addEventListener('click', () => {
@@ -8322,6 +8427,13 @@ async function tryFetchFreshData() {
 
 // ── Initial render ──
 async function init() {
+  // Pre-fetch HMM regime + Fear & Greed data (non-blocking, used as fallback for regime detection)
+  try {
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json')
+      .then(r => r.json()).then(d => { window._hmmRegimeData = d; }).catch(() => {});
+    fetch('https://api.alternative.me/fng/?limit=1')
+      .then(r => r.json()).then(d => { window._fearGreedValue = parseInt(d?.data?.[0]?.value || 50); }).catch(() => {});
+  } catch(e) {}
   // Try to get freshest data from GitHub (non-blocking for embedded data)
   let freshLoaded = false;
   if (D.generated_at) {
