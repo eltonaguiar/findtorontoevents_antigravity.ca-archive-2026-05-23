@@ -3953,6 +3953,8 @@ function renderPicks() {
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
+  const _hideNoPriceEl = document.getElementById('f-hide-no-price');
+  if (_hideNoPriceEl && _hideNoPriceEl.checked) activeFilters.push({name: 'Hide', val: 'No-Price'});
   const _scoreTierV = (el('f-score-tier') || {}).value || '';
   if (_scoreTierV === 'trade') activeFilters.push({name: 'Score', val: '\u2265 50'});
   else if (_scoreTierV === 'conviction') activeFilters.push({name: 'Score', val: '\u2265 70'});
