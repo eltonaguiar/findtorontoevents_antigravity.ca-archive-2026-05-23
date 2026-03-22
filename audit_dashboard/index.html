@@ -562,6 +562,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
+  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px">🧠 SMART PICKS</button>
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
     <option value="">All Scores (no filter)</option>
     <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
@@ -2526,7 +2527,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','rsi_at_entry','volume_ratio']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -2722,6 +2723,33 @@ function picksTable(picks, cols) {
         const confTip = `Signal confidence: ${pct != null ? pct+'%' : 'n/a'}. Based on indicator alignment (RSI, MACD, volume, multi-factor). Higher = more factors agree.`;
         return `<td class="num" style="color:${confColor};cursor:help" title="${confTip}">${v != null ? fmt(v, 2) : '—'}</td>`;
       }
+      if (c.key === 'rsi_at_entry') {
+        let rsi = p.rsi_at_entry || p.rsi || p.rsi_14 || null;
+        if (rsi == null) try { rsi = JSON.parse(p.ml_features_at_entry || '{}').rsi_at_entry; } catch(e) {}
+        if (rsi != null) {
+          const rsiColor = rsi > 70 ? '#ef4444' : rsi < 30 ? '#22c55e' : 'var(--text)';
+          return `<td class="num" style="color:${rsiColor}" title="RSI ${rsi > 70 ? '(Overbought)' : rsi < 30 ? '(Oversold)' : '(Neutral)'}">${Math.round(rsi)}</td>`;
+        }
+        return '<td class="num" style="color:var(--text-dim)">—</td>';
+      }
+      if (c.key === 'volume_ratio') {
+        let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
+        if (vol != null) {
+          const volColor = vol > 2 ? '#22c55e' : vol < 1 ? '#6b7280' : 'var(--text)';
+          const volWeight = vol > 2 ? 'font-weight:700' : '';
+          return `<td class="num" style="color:${volColor};${volWeight}" title="Volume ratio vs 20-period average">${parseFloat(vol).toFixed(1)}x</td>`;
+        }
+        return '<td class="num" style="color:var(--text-dim)">—</td>';
+      }
+      if (c.key === 'regime_at_entry') {
+        const regime = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
+        const r = regime.toLowerCase();
+        let badge = '—';
+        if (r.includes('bull') || r.includes('trend')) badge = '<span style="background:#22c55e33;color:#22c55e;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">B</span>';
+        else if (r.includes('bear') || r.includes('crash') || r.includes('crisis') || r === 'bearish') badge = '<span style="background:#ef444433;color:#ef4444;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">R</span>';
+        else if (r.includes('chop') || r.includes('rang') || r.includes('neutral')) badge = '<span style="background:#eab30833;color:#eab308;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">N</span>';
+        return `<td class="num">${badge}</td>`;
+      }
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       // Recent performance metrics for top 5‑10 picks
@@ -2884,6 +2912,9 @@ const allActiveCols = [
   {key:'take_profit',label:'TP', default:true},
   {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
+  {key:'rsi_at_entry',label:'RSI', default:true},
+  {key:'volume_ratio',label:'VOL', default:true},
+  {key:'regime_at_entry',label:'REGIME', default:true},
   {key:'_livePrice',label:'Price', default:true},
   {key:'pnl_pct',label:'PnL%', default:true},
   {key:'_pos_status',label:'POS', default:true},
@@ -5225,6 +5256,29 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 
 // ── Filter events ──
 function onFilterChange() { renderSummary(); renderPicks(); }
+
+function applySmartPicks() {
+  const regime = window._marketRegime || 'UNKNOWN';
+  const isBearish = regime === 'BEARISH' || regime === 'CHOPPY';
+  const assetEl = document.getElementById('f-asset');
+  if (assetEl) assetEl.value = 'CRYPTO';
+  const dirEl = document.getElementById('f-dir');
+  if (dirEl) dirEl.value = isBearish ? 'SHORT' : 'LONG';
+  const ageEl = document.getElementById('f-age');
+  if (ageEl) ageEl.value = '24';
+  const sortEl = document.getElementById('f-sort');
+  if (sortEl) sortEl.value = 'score_desc';
+  const scoreTierEl = document.getElementById('f-score-tier');
+  if (scoreTierEl) scoreTierEl.value = 'trade';
+  const hnp = document.getElementById('f-hide-no-price');
+  if (hnp) hnp.checked = true;
+  if (typeof onFilterChange === 'function') onFilterChange();
+  const toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
+  toast.textContent = '\uD83E\uDDE0 Smart Picks: ' + (isBearish ? 'SHORT' : 'LONG') + ' picks in ' + regime + ' regime, Score 50+, Fresh <24h';
+  document.body.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 4000);
+}
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
