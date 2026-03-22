@@ -2604,6 +2604,76 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     except Exception as e:
         print(f"  [WARN] Execution cost gate failed (non-fatal): {e}")
 
+    # -----------------------------------------------------------------------
+    # EMERGENCY REGIME GATE: Suppress low-score crypto LONGs in bearish regime
+    # Dashboard showed "68% of LONGs are losing" but scanner kept generating them.
+    # This gate reads hmm_regime.json + feargreed_cache.json DIRECTLY (context
+    # is not passed to rank_and_filter_signals) and suppresses crypto/meme LONGs
+    # with elite_score < 70 when regime is bearish or F&G < 25 (Extreme Fear).
+    # -----------------------------------------------------------------------
+    try:
+        _hmm_path = DATA_DIR / "hmm_regime.json"
+        _fg_path = DATA_DIR / "feargreed_cache.json"
+
+        _hmm_data = {}
+        _fg_value = 50
+        if _hmm_path.exists():
+            with open(_hmm_path) as _f:
+                _hmm_data = json.load(_f)
+            print(f"  [REGIME GATE] hmm_regime.json loaded: aggregate={_hmm_data.get('aggregate', {})}")
+        else:
+            print("  [REGIME GATE] hmm_regime.json NOT FOUND -- skipping regime gate")
+
+        if _fg_path.exists():
+            with open(_fg_path) as _f:
+                _fg_data_raw = json.load(_f)
+            _fg_value = float(_fg_data_raw.get("current", 50))
+            print(f"  [REGIME GATE] feargreed_cache.json loaded: F&G={_fg_value} ({_fg_data_raw.get('classification', '?')})")
+        else:
+            print("  [REGIME GATE] feargreed_cache.json NOT FOUND -- using default F&G=50")
+
+        _agg_regime = str(_hmm_data.get("aggregate", {}).get("market_regime", "")).lower()
+        _crypto_regime = str(_hmm_data.get("aggregate", {}).get("crypto_regime", "")).lower()
+        _overview = _hmm_data.get("market_overview", {})
+        _bear_count = _overview.get("bear_count", 0)
+        _bull_count = _overview.get("bull_count", 0)
+        _total = _overview.get("total_scanned", 1)
+
+        _is_bearish = (
+            _agg_regime in ("bear", "bearish", "crash", "crisis")
+            or _crypto_regime in ("bear", "bearish", "crash", "crisis")
+            or _fg_value < 25
+            or (_bear_count > 0 and _bear_count / max(_total, 1) > 0.50)
+        )
+
+        if _is_bearish:
+            _before_regime = len(diversified)
+            _regime_kept = []
+            for _s in diversified:
+                _dir = str(_s.get("direction", _s.get("signal_type", ""))).upper()
+                _cat = str(_s.get("category", "")).lower()
+                _score = float(_s.get("elite_score", _s.get("ml_score", _s.get("score", 0))) or 0)
+                if (_dir in ("LONG", "BUY")
+                        and _cat in ("crypto", "meme")
+                        and _score < 70):
+                    print(f"  [REGIME GATE] SUPPRESSED {_s.get('symbol','?')} {_s.get('strategy','?')} "
+                          f"dir={_dir} score={_score:.1f} (bearish regime, F&G={_fg_value}, "
+                          f"agg_regime={_agg_regime})")
+                    continue
+                _regime_kept.append(_s)
+            _suppressed = _before_regime - len(_regime_kept)
+            if _suppressed > 0:
+                print(f"  [REGIME GATE] BEARISH regime detected (regime={_agg_regime}, "
+                      f"F&G={_fg_value}, bears={_bear_count}/{_total}): "
+                      f"suppressed {_suppressed} low-score crypto/meme LONGs (kept score>=70 only)")
+            else:
+                print(f"  [REGIME GATE] BEARISH regime but no low-score crypto LONGs to suppress")
+            diversified = _regime_kept
+        else:
+            print(f"  [REGIME GATE] Regime not bearish (regime={_agg_regime}, F&G={_fg_value}) -- no suppression")
+    except Exception as _e:
+        print(f"  [REGIME GATE] Failed (non-fatal, no picks suppressed): {_e}")
+
     return diversified
 
 

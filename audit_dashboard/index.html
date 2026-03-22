@@ -1677,7 +1677,7 @@ async function fetchLivePrices(isAutoRefresh) {
     if (!symMultipliers[raw]) symMultipliers[raw] = normalizeCryptoSym(raw);
   }
   const cryptoSyms = [...new Set(Object.values(symMultipliers).map(v => v.apiSym))];
-  if (!cryptoSyms.length) { if (nonCryptoUpdated > 0) renderPicks(); return; }
+  if (!cryptoSyms.length) { if (nonCryptoUpdated > 0) { const _fs2 = _saveFilterState(); renderPicks(); _restoreFilterState(_fs2); } return; }
 
   let priceMap = {};
   let usedApi = null;
@@ -1790,10 +1790,12 @@ async function fetchLivePrices(isAutoRefresh) {
       _appendLivePnlCards(usedApi);
     }
     _updateLiveIndicator();
+    const _fs = _saveFilterState();
     renderPicks();
     renderAgreementMatrix();
     renderOverview();
     renderLeaderboard();
+    _restoreFilterState(_fs);
   }
 }
 
@@ -1885,6 +1887,7 @@ function showToast(msg, duration) {
     const secs = parseInt(metaRefresh.content, 10) || 300;
     metaRefresh.remove();
     setTimeout(() => {
+      _saveFilterStateToSession();
       showToast('Refreshing data...', 2500);
       setTimeout(() => { location.reload(); }, 2500);
     }, secs * 1000);
@@ -1937,6 +1940,66 @@ const dirBadge = (d) => `<span class="badge badge-${(d||'').toLowerCase()}">${d|
 const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
 
 function el(id) { return document.getElementById(id); }
+
+// ── Filter state preservation (survives auto-refresh + full page reload) ──
+function _saveFilterState() {
+  const state = {
+    asset: el('f-asset')?.value || '',
+    system: el('f-system')?.value || '',
+    status: el('f-status')?.value || '',
+    dir: el('f-dir')?.value || '',
+    search: el('f-search')?.value || '',
+    pnl: el('f-pnl')?.value || '',
+    conf: el('f-conf')?.value || '',
+    age: el('f-age')?.value || '',
+    sort: el('f-sort')?.value || '',
+    tpRem: el('f-tp-rem')?.value || '',
+    conflicts: el('f-conflicts')?.value || '',
+    timeframe: el('f-timeframe')?.value || '',
+    scoreTier: el('f-score-tier')?.value || '',
+    hideNoPrice: el('f-hide-no-price')?.checked ?? false,
+    scoreGate: window._scoreGateFilter || false,
+    provenOnly: window._provenOnlyFilter || false,
+    showTpHit: window._showTpHitPicks || false,
+    sortCol: sortCol,
+    sortAsc: sortAsc,
+    scrollY: window.scrollY,
+  };
+  return state;
+}
+function _restoreFilterState(state) {
+  if (!state) return;
+  const fieldMap = {
+    asset:'f-asset', system:'f-system', status:'f-status', dir:'f-dir',
+    search:'f-search', pnl:'f-pnl', conf:'f-conf', age:'f-age',
+    sort:'f-sort', tpRem:'f-tp-rem', conflicts:'f-conflicts',
+    timeframe:'f-timeframe', scoreTier:'f-score-tier',
+  };
+  for (const [key, elId] of Object.entries(fieldMap)) {
+    const elem = el(elId);
+    if (elem && state[key] !== undefined) elem.value = state[key];
+  }
+  if (state.hideNoPrice !== undefined) {
+    const cb = el('f-hide-no-price');
+    if (cb) cb.checked = state.hideNoPrice;
+  }
+  if (state.scoreGate !== undefined) window._scoreGateFilter = state.scoreGate;
+  if (state.provenOnly !== undefined) window._provenOnlyFilter = state.provenOnly;
+  if (state.showTpHit !== undefined) window._showTpHitPicks = state.showTpHit;
+  if (state.sortCol !== undefined) sortCol = state.sortCol;
+  if (state.sortAsc !== undefined) sortAsc = state.sortAsc;
+  if (state.scrollY) setTimeout(() => window.scrollTo(0, state.scrollY), 120);
+}
+function _saveFilterStateToSession() {
+  try { sessionStorage.setItem('_auditFilterState', JSON.stringify(_saveFilterState())); } catch(e) {}
+}
+function _restoreFilterStateFromSession() {
+  try {
+    const raw = sessionStorage.getItem('_auditFilterState');
+    if (raw) { _restoreFilterState(JSON.parse(raw)); sessionStorage.removeItem('_auditFilterState'); return true; }
+  } catch(e) {}
+  return false;
+}
 
 // ── Summary cards (filter-aware) ──
 function renderSummary() {
@@ -2405,6 +2468,20 @@ function sortPicks(picks, col) {
   if (!col) return picks;
   return [...picks].sort((a, b) => {
     let va = a[col], vb = b[col];
+    // POS column: computed from pnl_pct — map to numeric for sorting (WINNING=1, FLAT=0, LOSING=-1)
+    if (col === '_pos_status') {
+      const _posVal = (p) => {
+        if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') return 2;
+        if (p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT') return -2;
+        const pnl = p.pnl_pct;
+        if (pnl == null) return -0.5; // OPEN
+        if (pnl > 0) return 1;   // WINNING
+        if (pnl < 0) return -1;  // LOSING
+        return 0;                 // FLAT
+      };
+      va = _posVal(a); vb = _posVal(b);
+      return sortAsc ? va - vb : vb - va;
+    }
     if (typeof va === 'number' && typeof vb === 'number') return sortAsc ? va - vb : vb - va;
     va = String(va||''); vb = String(vb||'');
     return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
@@ -2540,6 +2617,9 @@ const colTips = {
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
   'recent_pnl': 'Recent PnL% = Sum of last 10 closed trades for this strategy. Click to see trade history. INSIGHT: Strategies with positive recent PnL AND gold insight badges are the highest-conviction picks.',
   'recent_max_dd': 'Recent Max DD% = Worst drawdown in last 10 trades. Lower = smoother returns. INSIGHT: The best battleground strategies have <5% max DD. Anything >10% indicates the strategy may be breaking down.',
+  'rsi_at_entry': 'RSI = Relative Strength Index at signal entry (0-100). RSI > 70 = overbought (red, caution for longs). RSI < 30 = oversold (green, potential bounce). 30-70 = neutral range. Uses 14-period RSI on the strategy timeframe.',
+  'volume_ratio': 'VOL = Volume ratio vs average. Shows how much higher/lower current volume is compared to the 20-period average. > 2.0x (green bold) = strong institutional interest confirming the move. < 1.0x (gray) = low conviction, higher failure rate.',
+  'regime_at_entry': 'Regime = Market regime at entry. B (green) = Bullish/Trending. R (red) = Bearish/Crash. N (yellow) = Neutral/Ranging/Choppy. Picks aligned with the regime (e.g., LONG in Bull) historically outperform counter-trend picks.',
 };
 
 // ── Meme / high-volatility coin warning ──
@@ -2558,7 +2638,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','rsi_at_entry','volume_ratio']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -2757,6 +2837,39 @@ function picksTable(picks, cols) {
         const confTip = `Signal confidence: ${pct != null ? pct+'%' : 'n/a'}. Based on indicator alignment (RSI, MACD, volume, multi-factor). Higher = more factors agree.`;
         return `<td class="num" style="color:${confColor};cursor:help" title="${confTip}">${v != null ? fmt(v, 2) : '—'}</td>`;
       }
+      if (c.key === 'rsi_at_entry') {
+        const rsi = v != null ? v : (p.rsi != null ? p.rsi : null);
+        if (rsi == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
+        const rsiInt = Math.round(rsi);
+        const rsiColor = rsi > 70 ? 'var(--red)' : rsi < 30 ? 'var(--green)' : 'var(--text)';
+        const rsiLabel = rsi > 70 ? 'Overbought' : rsi < 30 ? 'Oversold' : 'Neutral';
+        const rsiTip = `RSI at entry: ${rsiInt} (${rsiLabel}). RSI > 70 = overbought (caution for longs). RSI < 30 = oversold (potential bounce).`;
+        return `<td class="num" style="color:${rsiColor};cursor:help" title="${rsiTip}">${rsiInt}</td>`;
+      }
+      if (c.key === 'volume_ratio') {
+        const vr = v != null ? v : (p.volume_acceleration != null ? p.volume_acceleration : null);
+        if (vr == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
+        const vrColor = vr > 2.0 ? 'var(--green)' : vr >= 1.0 ? 'var(--text)' : 'var(--text-dim)';
+        const vrWeight = vr > 2.0 ? 'font-weight:700;' : '';
+        const vrLabel = vr > 2.0 ? 'High volume confirmation' : vr >= 1.0 ? 'Normal volume' : 'Low volume — weak conviction';
+        const vrTip = `Volume ratio: ${vr.toFixed(2)}x average. ${vrLabel}. > 2x = strong institutional interest.`;
+        return `<td class="num" style="color:${vrColor};${vrWeight}cursor:help" title="${vrTip}">${vr.toFixed(1)}x</td>`;
+      }
+      if (c.key === 'regime_at_entry') {
+        const regime = v || p.regime_trend_direction || p.hmm_regime || null;
+        if (!regime) return '<td style="color:var(--text-dim)">—</td>';
+        const rLower = regime.toLowerCase();
+        let rLetter, rColor, rBg;
+        if (['bull', 'bullish', 'trending', 'up', 'uptrend'].some(t => rLower.includes(t))) {
+          rLetter = 'B'; rColor = '#22c55e'; rBg = '#22c55e22';
+        } else if (['bear', 'bearish', 'crash', 'down', 'downtrend'].some(t => rLower.includes(t))) {
+          rLetter = 'R'; rColor = '#ef4444'; rBg = '#ef444422';
+        } else {
+          rLetter = 'N'; rColor = '#eab308'; rBg = '#eab30822';
+        }
+        const regimeTip = `Market regime at entry: ${regime}. B = Bullish/Trending, R = Bearish/Crash, N = Neutral/Ranging/Choppy.`;
+        return `<td style="text-align:center"><span style="display:inline-block;font-size:10px;font-weight:700;background:${rBg};color:${rColor};border:1px solid ${rColor}44;border-radius:3px;padding:0 5px;cursor:help" title="${regimeTip}">${rLetter}</span></td>`;
+      }
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       // Recent performance metrics for top 5‑10 picks
@@ -2922,6 +3035,9 @@ const allActiveCols = [
   {key:'take_profit',label:'TP', default:true},
   {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
+  {key:'rsi_at_entry',label:'RSI', default:true},
+  {key:'volume_ratio',label:'VOL', default:true},
+  {key:'regime_at_entry',label:'Regime', default:true},
   {key:'_livePrice',label:'Price', default:true},
   {key:'pnl_pct',label:'PnL%', default:true},
   {key:'_pos_status',label:'POS', default:true},
@@ -8318,9 +8434,14 @@ async function init() {
   el('f-asset').value = 'CRYPTO';
   window._scoreGateFilter = false;
 
+  // Restore filter state from sessionStorage if page was auto-refreshed
+  const _hadSavedFilters = _restoreFilterStateFromSession();
+
   renderAgreementMatrix();
   renderOverview();
   renderPicks();
+  // If filters were restored, re-render summary to match
+  if (_hadSavedFilters) { renderSummary(); renderPicks(); }
   // Fetch live prices and update PnL after initial render
   fetchLivePrices();
   renderPortfolios();

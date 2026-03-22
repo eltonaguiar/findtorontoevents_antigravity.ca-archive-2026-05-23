@@ -1486,6 +1486,57 @@ def main():
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
 
+    # 3b2. REGIME GATE: Suppress low-score crypto LONGs in bearish regime
+    # Safety net -- scanner.py should already filter these, but production_scanner
+    # also reads active_picks.json which may contain picks from prior scans.
+    try:
+        _hmm_path = DATA_DIR / "hmm_regime.json"
+        _fg_path = DATA_DIR / "feargreed_cache.json"
+        _hmm_data = {}
+        _fg_value = 50
+        if _hmm_path.exists():
+            with open(_hmm_path) as _f:
+                _hmm_data = json.load(_f)
+        if _fg_path.exists():
+            with open(_fg_path) as _f:
+                _fg_raw = json.load(_f)
+            _fg_value = float(_fg_raw.get("current", 50))
+
+        _agg_regime = str(_hmm_data.get("aggregate", {}).get("market_regime", "")).lower()
+        _crypto_regime = str(_hmm_data.get("aggregate", {}).get("crypto_regime", "")).lower()
+        _overview = _hmm_data.get("market_overview", {})
+        _bear_count = _overview.get("bear_count", 0)
+        _total = _overview.get("total_scanned", 1)
+
+        _is_bearish = (
+            _agg_regime in ("bear", "bearish", "crash", "crisis")
+            or _crypto_regime in ("bear", "bearish", "crash", "crisis")
+            or _fg_value < 25
+            or (_bear_count > 0 and _bear_count / max(_total, 1) > 0.50)
+        )
+
+        if _is_bearish:
+            _before = len(active)
+            _kept = []
+            for _p in active:
+                _dir = str(_p.get("signal_type", _p.get("direction", ""))).upper()
+                _cat = str(_p.get("category", "")).lower()
+                _score = float(_p.get("elite_score", _p.get("ml_score", _p.get("score", 0))) or 0)
+                if (_dir in ("LONG", "BUY")
+                        and _cat in ("crypto", "meme")
+                        and _score < 70):
+                    print(f"  [REGIME GATE] SUPPRESSED {_p.get('symbol','?')} "
+                          f"{_p.get('strategy','?')[:30]} dir={_dir} score={_score:.1f}")
+                    continue
+                _kept.append(_p)
+            _suppressed = _before - len(_kept)
+            if _suppressed > 0:
+                print(f"  [REGIME GATE] Bearish (regime={_agg_regime}, F&G={_fg_value}): "
+                      f"suppressed {_suppressed} low-score crypto/meme LONGs")
+            active = _kept
+    except Exception as _rg_err:
+        print(f"  [REGIME GATE] Failed (non-fatal): {_rg_err}")
+
     # 3c. Close stale picks (open >48h with no price updates)
     active, stale_closed = close_stale_picks(active)
     if stale_closed:
