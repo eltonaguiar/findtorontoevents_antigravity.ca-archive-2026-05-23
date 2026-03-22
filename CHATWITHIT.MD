@@ -354,31 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-21 23:13:31 UTC
-**Low-score winners:** 60 picks with score <50 and PnL > 0
-**Total missed PnL:** +79.78%
+**Last scan:** 2026-03-22 00:53:16 UTC
+**Low-score winners:** 56 picks with score <50 and PnL > 0
+**Total missed PnL:** +160.27%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 40 | +38.8% | 36 | +18 |
-| rapid_fire | 12 | +30.8% | 39 | +15 |
-| alpha_engine | 1 | +6.8% | 48 | - |
-| copy_trader_clones | 1 | +2.2% | 45 | - |
-| kimi_signal_tracking | 5 | +1.1% | 30 | - |
-| quan_engine | 1 | +0.0% | 31 | - |
+| copy_trader_highscore | 46 | +110.9% | 36 | +19 |
+| alpha_engine | 2 | +22.6% | 46 | - |
+| rapid_fire | 6 | +22.3% | 38 | +17 |
+| copy_trader_clones | 2 | +4.5% | 40 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| FETUSDT | +14.05% | 41 | rapid_fire |
+| ANIMEUSDT | +15.80% | 45 | alpha_engine |
+| FETUSDT | +11.02% | 41 | rapid_fire |
 | OPNUSDT | +7.01% | 36 | rapid_fire |
 | NIGHTUSDT | +6.80% | 48 | alpha_engine |
-| XRPUSDT | +5.71% | 41 | copy_trader_highscore |
+| NEARUSDT | +5.60% | 40 (boosted) | copy_trader_highscore |
+| NEARUSDT | +5.60% | 36 (boosted) | copy_trader_highscore |
 | SOL-USD | +5.56% | 42 (boosted) | copy_trader_highscore |
-| NEARUSDT | +2.80% | 46 (boosted) | copy_trader_highscore |
-| NEARUSDT | +2.80% | 43 (boosted) | copy_trader_highscore |
-| METISUSDT | +2.24% | 45 (boosted) | copy_trader_clones |
-| TAOUSDT | +2.04% | 39 | rapid_fire |
-| ETH-USD | +1.86% | 44 (boosted) | copy_trader_highscore |
+| AVAXUSDT | +4.38% | 38 (boosted) | copy_trader_highscore |
+| AVAXUSDT | +3.98% | 38 (boosted) | copy_trader_highscore |
+| AVAXUSDT | +3.98% | 37 (boosted) | copy_trader_highscore |
 
