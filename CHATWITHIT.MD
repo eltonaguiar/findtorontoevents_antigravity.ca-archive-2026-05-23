@@ -354,29 +354,28 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 10:17:37 UTC
-**Low-score winners:** 86 picks with score <50 and PnL > 0
-**Total missed PnL:** +140.90%
+**Last scan:** 2026-03-22 11:13:28 UTC
+**Low-score winners:** 53 picks with score <50 and PnL > 0
+**Total missed PnL:** +166.97%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 48 | +72.8% | 34 | +20 |
-| rapid_fire | 25 | +64.8% | 37 | +17 |
-| kimi_signal_tracking | 12 | +3.3% | 24 | - |
-| alpha_engine | 1 | +0.0% | 22 | - |
+| rapid_fire | 17 | +85.3% | 44 | +11 |
+| copy_trader_highscore | 35 | +81.2% | 40 | +14 |
+| kimi_signal_tracking | 1 | +0.4% | 39 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +15.99% | 47 (boosted) | rapid_fire |
-| SIGNUSDT | +11.97% | 43 (boosted) | rapid_fire |
-| WLDUSDT | +6.42% | 48 (boosted) | copy_trader_highscore |
-| OPNUSDT | +5.62% | 40 (boosted) | rapid_fire |
-| JTOUSDT | +4.82% | 48 (boosted) | copy_trader_highscore |
-| SUIUSDT | +3.98% | 49 (boosted) | copy_trader_highscore |
-| RDNTUSDT | +3.82% | 49 (boosted) | rapid_fire |
-| ETHUSDT | +3.82% | 49 (boosted) | copy_trader_highscore |
-| ETHUSDT | +3.82% | 44 (boosted) | copy_trader_highscore |
-| RDNTUSDT | +3.63% | 46 (boosted) | rapid_fire |
+| SIGNUSDT | +17.25% | 46 (boosted) | rapid_fire |
+| SIGNUSDT | +15.22% | 47 (boosted) | rapid_fire |
+| SIGNUSDT | +11.23% | 43 (boosted) | rapid_fire |
+| RDNTUSDT | +8.80% | 49 (boosted) | rapid_fire |
+| RDNTUSDT | +8.59% | 46 (boosted) | rapid_fire |
+| WLDUSDT | +6.87% | 48 (boosted) | copy_trader_highscore |
+| OPNUSDT | +6.72% | 40 (boosted) | rapid_fire |
+| SUIUSDT | +4.52% | 49 (boosted) | copy_trader_highscore |
+| PEPEUSDT | +4.36% | 49 (boosted) | rapid_fire |
+| HBARUSDT | +4.34% | 49 (boosted) | copy_trader_highscore |
 
