@@ -573,6 +573,8 @@ a:hover { text-decoration: underline; }
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
+  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="AI-curated picks: regime-matched direction, proven strategies, fresh entries with upside remaining">&#x1F9E0; SMART PICKS</button>
+  <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -593,6 +595,7 @@ a:hover { text-decoration: underline; }
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" data-tab="overview">Overview</button>
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
+  <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700">&#x1F9E0; Smart Picks</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios & Funds — 30 simulated portfolios, strategy funds, forward-test tracking">📊 Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
@@ -662,6 +665,19 @@ a:hover { text-decoration: underline; }
     <div id="st-equity-chart" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px;min-height:180px"></div>
     <h4 style="color:var(--text);margin-bottom:8px;font-size:14px">Snapshot History (newest first)</h4>
     <div id="st-timeline" style="max-height:600px;overflow-y:auto"></div>
+  </div>
+</div>
+<div id="tab-smartpicks" class="tab-content">
+  <div id="smart-picks-container" style="padding:8px 0">
+    <h2 style="margin-bottom:8px;color:#f59e0b">&#x1F9E0; Smart Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span></h2>
+    <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fbbf24">
+      <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 5 dimensions:
+      Direction matches regime (40%), Elite score quality (20%), Freshness (15%), TP upside remaining (15%), Currently winning (10%).
+      Only picks that pass ALL quality gates are shown. Forward-tested strategies get priority over backtest-only.
+      <span id="smart-picks-regime-info"></span>
+    </div>
+    <div id="smart-picks-history" style="margin-bottom:16px"></div>
+    <div id="smart-picks-current"></div>
   </div>
 </div>
 <div id="tab-mlhealth" class="tab-content"></div>
@@ -2529,6 +2545,9 @@ const colTips = {
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
   'recent_pnl': 'Recent PnL% = Sum of last 10 closed trades for this strategy. Click to see trade history. INSIGHT: Strategies with positive recent PnL AND gold insight badges are the highest-conviction picks.',
   'recent_max_dd': 'Recent Max DD% = Worst drawdown in last 10 trades. Lower = smoother returns. INSIGHT: The best battleground strategies have <5% max DD. Anything >10% indicates the strategy may be breaking down.',
+  'rsi_at_entry': 'RSI (Relative Strength Index) at entry. >70 = Overbought (consider SHORT), <30 = Oversold (consider LONG). Most effective at extremes.',
+  'volume_ratio': 'Volume vs 20-period average. >2x = strong confirmation, <1x = weak signal. High volume breakouts are more reliable.',
+  'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
 };
 
 // ── Meme / high-volatility coin warning ──
@@ -2547,7 +2566,7 @@ function isMeme(symbol) {
 }
 
 // ── Picks table ──
-const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
+const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','rsi_at_entry','volume_ratio','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice']);
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
   const stratLookup = buildStratLookup();
@@ -2743,6 +2762,31 @@ function picksTable(picks, cols) {
         const confTip = `Signal confidence: ${pct != null ? pct+'%' : 'n/a'}. Based on indicator alignment (RSI, MACD, volume, multi-factor). Higher = more factors agree.`;
         return `<td class="num" style="color:${confColor};cursor:help" title="${confTip}">${v != null ? fmt(v, 2) : '—'}</td>`;
       }
+      if (c.key === 'rsi_at_entry') {
+        let rsi = p.rsi_at_entry || p.rsi || p.rsi_14 || null;
+        if (rsi == null) try { rsi = JSON.parse(p.ml_features_at_entry || '{}').rsi_at_entry; } catch(e) {}
+        if (rsi != null) {
+          const rc = rsi > 70 ? '#ef4444' : rsi < 30 ? '#22c55e' : 'var(--text)';
+          return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsi) + ' (' + (rsi > 70 ? 'Overbought - consider SHORT' : rsi < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsi) + '</td>';
+        }
+        return '<td class="num" style="color:var(--text-dim)" title="RSI data not available for this pick">—</td>';
+      }
+      if (c.key === 'volume_ratio') {
+        let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
+        if (vol != null) {
+          const vc = vol > 2 ? '#22c55e' : vol < 1 ? '#6b7280' : 'var(--text)';
+          return '<td class="num" style="color:' + vc + ';' + (vol > 2 ? 'font-weight:700' : '') + '" title="Volume ratio vs 20-period average: ' + parseFloat(vol).toFixed(1) + 'x (' + (vol > 2 ? 'High volume confirmation' : vol < 1 ? 'Low volume - weak signal' : 'Normal volume') + ')">' + parseFloat(vol).toFixed(1) + 'x</td>';
+        }
+        return '<td class="num" style="color:var(--text-dim)" title="Volume data not available for this pick">—</td>';
+      }
+      if (c.key === 'regime_at_entry') {
+        const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
+        const r = reg.toLowerCase();
+        if (r.includes('bull') || r.includes('trend')) return '<td class="num" title="BULLISH regime - favor LONG positions"><span style="background:#22c55e33;color:#22c55e;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">BULL</span></td>';
+        if (r.includes('bear') || r.includes('crash') || r.includes('crisis')) return '<td class="num" title="BEARISH regime - favor SHORT positions, 81% of LONGs losing"><span style="background:#ef444433;color:#ef4444;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">BEAR</span></td>';
+        if (r.includes('chop') || r.includes('rang') || r.includes('neutral')) return '<td class="num" title="NEUTRAL/CHOPPY regime - reduce position sizes, both directions risky"><span style="background:#eab30833;color:#eab308;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">CHOP</span></td>';
+        return '<td class="num" style="color:var(--text-dim)" title="Market regime not detected">—</td>';
+      }
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
       // Recent performance metrics for top 5‑10 picks
@@ -2905,6 +2949,9 @@ const allActiveCols = [
   {key:'take_profit',label:'TP', default:true},
   {key:'stop_loss',label:'SL', default:true},
   {key:'confidence',label:'Conf', default:true},
+  {key:'rsi_at_entry', label:'RSI', default:true},
+  {key:'volume_ratio', label:'VOL', default:true},
+  {key:'regime_at_entry', label:'REGIME', default:true},
   {key:'_livePrice',label:'Price', default:true},
   {key:'pnl_pct',label:'PnL%', default:true},
   {key:'_pos_status',label:'POS', default:true},
