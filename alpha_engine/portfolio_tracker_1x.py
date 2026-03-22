@@ -55,6 +55,13 @@ TRAILING_STOP_DISTANCE = 0.015   # Trail by 1.5%
 MAX_STOP_DISTANCE_PCT = 0.05     # 5% max stop -- wider for 1x
 MIN_STOP_DISTANCE_PCT = 0.02     # 2% minimum stop -- crypto noise is 1-2%/hour
 
+# R:R backtest result (2026-03-21, 545 closed picks):
+# Current 2:1 R:R is optimal (PF=1.45, +0.34% expectancy, +532% total PnL).
+# Wider ratios (3:1, 3.5:1, 4:1 Qwen3-style) destroy WR faster than they grow avg win.
+# MFE data shows most winners barely reach current TP — widening causes net losses.
+# Factor of 1.0 = keep TP as-is. Increase only if MFE distribution shifts.
+TP_WIDEN_FACTOR = 1.0  # Multiply original TP distance by this (1.0 = no change, 1.5 = widen 50%)
+
 # Anti-Martingale position sizing (Category O18, +15-25% CAGR improvement)
 # Scale UP after wins, DOWN after losses (opposite of Martingale).
 # After a win streak, the edge is likely real -- press it.
@@ -369,8 +376,16 @@ def run_check():
             pnl_pct = max_pnl_pct if pnl_pct > 0 else -max_pnl_pct
             pnl_usdt = pos_size * pnl_pct
 
-        # Check TP hit
+        # Check TP hit (with optional TP_WIDEN_FACTOR from R:R backtest)
         tp = pos.get("take_profit", 0)
+        if tp > 0 and TP_WIDEN_FACTOR != 1.0 and entry > 0:
+            # Widen TP for better R:R (backtest-driven, see rr_backtest_results.json)
+            original_tp_dist = abs(tp - entry)
+            widened_dist = original_tp_dist * TP_WIDEN_FACTOR
+            if direction in ("LONG", "BUY"):
+                tp = entry + widened_dist
+            else:
+                tp = entry - widened_dist
         if tp > 0:
             tp_hit = False
             if direction in ("LONG", "BUY") and current >= tp:

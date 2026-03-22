@@ -55,6 +55,11 @@ TRAILING_STOP_DISTANCE = 0.008    # Trail by 0.8%
 MAX_STOP_DISTANCE_PCT = 0.03      # 3% max stop distance
 MIN_STOP_DISTANCE_PCT = 0.01      # 1% minimum stop distance
 
+# R:R backtest result (2026-03-21, 545 closed picks):
+# Current 2:1 R:R is optimal. Wider ratios destroy WR faster than they grow avg win.
+# Copy trader patterns confirm: tight TP + high WR > wide TP + low WR.
+TP_WIDEN_FACTOR = 1.0  # Multiply original TP distance by this (1.0 = no change)
+
 # SL grace period (shakeout protection)
 SL_GRACE_PERIOD_HOURS = 2        # Shorter grace for faster-paced strategies
 SL_WIDEN_PERIOD_HOURS = 1
@@ -416,8 +421,15 @@ def run_check():
         # SL hits still allowed through (capital protection), but TP/trailing/time exits delayed
         min_hold_met = hours_open >= MIN_HOLD_HOURS
 
-        # Check TP hit (only if minimum hold time met)
+        # Check TP hit (only if minimum hold time met, with optional R:R widen)
         tp = pos.get("take_profit", 0)
+        if tp > 0 and TP_WIDEN_FACTOR != 1.0 and entry > 0:
+            original_tp_dist = abs(tp - entry)
+            widened_dist = original_tp_dist * TP_WIDEN_FACTOR
+            if direction in ("LONG", "BUY"):
+                tp = entry + widened_dist
+            else:
+                tp = entry - widened_dist
         if tp > 0 and min_hold_met:
             tp_hit = False
             if direction in ("LONG", "BUY") and current >= tp:

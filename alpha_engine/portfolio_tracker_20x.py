@@ -37,6 +37,11 @@ TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) -- FETUSDT 
 TRAILING_STOP_DISTANCE = 0.003    # Trail by 0.3% (6% buffer at 20x)
 MAX_STOP_DISTANCE_PCT = 0.015     # Tightened: 1.5% max stop (was 2%) = 30% max loss at 20x
 
+# R:R backtest result (2026-03-21, 545 closed picks):
+# Current 2:1 R:R is optimal. Wider ratios destroy WR faster than they grow avg win.
+# At 20x leverage, conservative approach: keep TP as-is (factor 1.0).
+TP_WIDEN_FACTOR_20X = 1.0  # Multiply original TP distance by this (1.0 = no change)
+
 # ATR-based trailing stop multipliers (preferred when atr_at_entry available)
 ATR_TRAIL_MULT_20X = 0.5          # Trail distance = 0.5 * ATR (tighter for 20x leverage)
 ATR_ACTIVATION_MULT_20X = 0.3     # Activate trailing at 0.3 * ATR profit (spot terms)
@@ -292,8 +297,15 @@ def run_check():
             print(f"  LIQUIDATED: {pos['symbol']} {direction} entry={entry:.6f} now={current:.6f} spot={spot_pnl_pct*100:+.2f}% lev={leveraged_pnl_pct*100:+.1f}%")
             continue
 
-        # Check TP hit
+        # Check TP hit (with optional TP_WIDEN_FACTOR from R:R backtest)
         tp = pos.get("take_profit", 0)
+        if tp > 0 and TP_WIDEN_FACTOR_20X != 1.0 and entry > 0:
+            original_tp_dist = abs(tp - entry)
+            widened_dist = original_tp_dist * TP_WIDEN_FACTOR_20X
+            if direction in ("LONG", "BUY"):
+                tp = entry + widened_dist
+            else:
+                tp = entry - widened_dist
         if tp > 0:
             if direction in ("LONG", "BUY") and current >= tp:
                 pos["close_reason"] = "TP_HIT"
