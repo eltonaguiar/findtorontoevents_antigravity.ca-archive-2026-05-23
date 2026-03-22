@@ -839,6 +839,42 @@ def compute_elite_score(
     score += session_pts
 
     # =========================================================================
+    # 3d. Age-based score adjustment (-5 to +5 points)
+    #     Fresh picks get a boost, stale picks get penalized.
+    #     Strategies with proven late-entry durability get age immunity.
+    # =========================================================================
+    age_pts = 0
+    try:
+        _ts = pick.get("timestamp", pick.get("generated_at", ""))
+        if _ts:
+            from datetime import datetime, timezone
+            _dt = datetime.fromisoformat(str(_ts).replace("Z", "+00:00"))
+            _age_h = (datetime.now(timezone.utc) - _dt).total_seconds() / 3600
+
+            if _age_h < 1:
+                age_pts = 5    # Very fresh (< 1h) — strong entry timing
+            elif _age_h < 4:
+                age_pts = 3    # Fresh (1-4h) — good timing
+            elif _age_h < 12:
+                age_pts = 1    # Moderate (4-12h) — still OK
+            elif _age_h < 24:
+                age_pts = 0    # Getting stale (12-24h) — neutral
+            elif _age_h < 48:
+                age_pts = -3   # Stale (24-48h) — entry price likely drifted
+            else:
+                age_pts = -5   # Very stale (>48h) — should be refreshed
+
+            # Age immunity for long-duration strategies (swing, position)
+            _tf = str(pick.get("timeframe", "")).upper()
+            if _tf in ("SWING", "POSITION", "1D", "1W"):
+                age_pts = max(0, age_pts)  # Never penalize swing/position for age
+    except Exception:
+        pass
+
+    breakdown["age_freshness"] = age_pts
+    score += age_pts
+
+    # =========================================================================
     # 4. Risk:Reward ratio (0-5 points) -- weak predictor per audit (+0.23 sep)
     # =========================================================================
     rr = pick.get("risk_reward", 0) or 0
