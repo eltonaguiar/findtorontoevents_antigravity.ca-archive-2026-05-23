@@ -2200,7 +2200,7 @@ function renderSummary() {
       else if (scoreTierVal === 'conviction') tags.push('<span class="filter-tag" style="background:#f59e0b;color:#000">Score \u2265 70</span>');
       else if (scoreTierVal === 'paper') tags.push('<span class="filter-tag" style="background:#6b7280;color:#fff">Score 30-49</span>');
       else if (scoreTierVal === 'noise') tags.push('<span class="filter-tag" style="background:#ef4444;color:#fff">Score &lt; 30</span>');
-      indicator.innerHTML = '\u26a0\ufe0f <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + totalActive + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
+      indicator.innerHTML = '\u26a0\ufe0f <strong>Filtered view</strong> — metrics above reflect only: ' + tags.join(' ') + ' <span style="color:#6b7280;margin-left:6px">(showing ' + activePicks.length + ' of ' + (D.picks?.active||[]).length + ' total active picks)</span>';
       indicator.style.display = 'block';
     } else {
       indicator.style.display = 'none';
