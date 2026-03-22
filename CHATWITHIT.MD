@@ -354,29 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 03:14:20 UTC
-**Low-score winners:** 135 picks with score <50 and PnL > 0
-**Total missed PnL:** +191.62%
+**Last scan:** 2026-03-22 04:46:08 UTC
+**Low-score winners:** 105 picks with score <50 and PnL > 0
+**Total missed PnL:** +171.15%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 92 | +134.6% | 31 | +23 |
-| rapid_fire | 14 | +41.5% | 43 | +12 |
-| kimi_signal_tracking | 27 | +11.0% | 17 | +37 |
-| copy_trader_clones | 2 | +4.5% | 41 | - |
+| copy_trader_highscore | 68 | +132.2% | 38 | +17 |
+| rapid_fire | 17 | +24.7% | 41 | +13 |
+| kimi_signal_tracking | 14 | +6.8% | 30 | +25 |
+| copy_trader_clones | 2 | +4.5% | 40 | - |
+| alpha_engine | 4 | +3.0% | 42 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| FETUSDT | +11.37% | 41 | rapid_fire |
-| TIAUSDT | +8.08% | 3 | copy_trader_highscore |
-| OPNUSDT | +7.01% | 27 | rapid_fire |
-| WLDUSDT | +6.04% | 47 (boosted) | copy_trader_highscore |
-| DASHUSDT | +4.39% | 48 (boosted) | copy_trader_highscore |
-| KITEUSDT | +4.27% | 40 | rapid_fire |
-| KITEUSDT | +4.27% | 36 | rapid_fire |
-| XRPUSDT | +3.90% | 41 | copy_trader_highscore |
-| ETHUSDT | +3.55% | 36 (boosted) | copy_trader_highscore |
-| FILUSDT | +3.38% | 48 (boosted) | copy_trader_highscore |
+| TIAUSDT | +7.35% | 0 | copy_trader_highscore |
+| FILUSDT | +7.28% | 47 (boosted) | copy_trader_highscore |
+| FILUSDT | +6.88% | 44 (boosted) | copy_trader_highscore |
+| WLDUSDT | +5.38% | 42 (boosted) | copy_trader_highscore |
+| SUSDT | +4.53% | 46 (boosted) | copy_trader_highscore |
+| ADAUSDT | +4.41% | 46 (boosted) | copy_trader_highscore |
+| DASHUSDT | +3.90% | 44 (boosted) | copy_trader_highscore |
+| TAOUSDT | +3.65% | 41 | rapid_fire |
+| AVAXUSDT | +3.13% | 35 (boosted) | copy_trader_highscore |
+| ETHUSDT | +3.04% | 29 (boosted) | copy_trader_highscore |
 
