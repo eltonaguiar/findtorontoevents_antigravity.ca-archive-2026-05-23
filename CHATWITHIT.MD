@@ -354,30 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 04:46:08 UTC
-**Low-score winners:** 105 picks with score <50 and PnL > 0
-**Total missed PnL:** +171.15%
+**Last scan:** 2026-03-22 05:32:54 UTC
+**Low-score winners:** 111 picks with score <50 and PnL > 0
+**Total missed PnL:** +165.74%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 68 | +132.2% | 38 | +17 |
-| rapid_fire | 17 | +24.7% | 41 | +13 |
-| kimi_signal_tracking | 14 | +6.8% | 30 | +25 |
+| copy_trader_highscore | 71 | +125.9% | 38 | +17 |
+| rapid_fire | 17 | +22.4% | 41 | +13 |
+| kimi_signal_tracking | 16 | +8.9% | 26 | +28 |
 | copy_trader_clones | 2 | +4.5% | 40 | - |
-| alpha_engine | 4 | +3.0% | 42 | - |
+| alpha_engine | 5 | +4.0% | 43 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
 | TIAUSDT | +7.35% | 0 | copy_trader_highscore |
-| FILUSDT | +7.28% | 47 (boosted) | copy_trader_highscore |
-| FILUSDT | +6.88% | 44 (boosted) | copy_trader_highscore |
 | WLDUSDT | +5.38% | 42 (boosted) | copy_trader_highscore |
 | SUSDT | +4.53% | 46 (boosted) | copy_trader_highscore |
-| ADAUSDT | +4.41% | 46 (boosted) | copy_trader_highscore |
+| ADAUSDT | +4.48% | 46 (boosted) | copy_trader_highscore |
+| FILUSDT | +4.46% | 47 (boosted) | copy_trader_highscore |
+| FILUSDT | +4.04% | 44 (boosted) | copy_trader_highscore |
 | DASHUSDT | +3.90% | 44 (boosted) | copy_trader_highscore |
 | TAOUSDT | +3.65% | 41 | rapid_fire |
-| AVAXUSDT | +3.13% | 35 (boosted) | copy_trader_highscore |
-| ETHUSDT | +3.04% | 29 (boosted) | copy_trader_highscore |
+| PAXGUSDT | +2.99% | 45 (boosted) | copy_trader_highscore |
+| ETHUSDT | +2.87% | 29 (boosted) | copy_trader_highscore |
 
