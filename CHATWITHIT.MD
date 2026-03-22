@@ -354,30 +354,28 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 06:30:44 UTC
-**Low-score winners:** 61 picks with score <50 and PnL > 0
-**Total missed PnL:** +81.97%
+**Last scan:** 2026-03-22 08:17:36 UTC
+**Low-score winners:** 68 picks with score <50 and PnL > 0
+**Total missed PnL:** +118.90%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 31 | +53.9% | 38 | +17 |
-| rapid_fire | 14 | +16.1% | 39 | +15 |
-| kimi_signal_tracking | 11 | +6.0% | 23 | +31 |
-| copy_trader_clones | 2 | +4.5% | 40 | - |
-| alpha_engine | 3 | +1.5% | 40 | - |
+| rapid_fire | 26 | +61.1% | 40 | +14 |
+| copy_trader_highscore | 34 | +54.6% | 40 | +14 |
+| kimi_signal_tracking | 8 | +3.1% | 30 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| TIAUSDT | +7.35% | 2 | copy_trader_highscore |
-| ETHUSDT | +3.15% | 42 (boosted) | copy_trader_highscore |
-| PAXGUSDT | +2.99% | 45 (boosted) | copy_trader_highscore |
-| AVAXUSDT | +2.82% | 48 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +2.75% | 48 (boosted) | copy_trader_highscore |
-| ETHUSDT | +2.62% | 49 (boosted) | copy_trader_highscore |
-| TIA-USD | +2.61% | 23 (boosted) | copy_trader_highscore |
-| TIAUSDT | +2.61% | 41 | copy_trader_highscore |
-| TIAUSDT | +2.61% | 46 | copy_trader_highscore |
-| TAOUSDT | +2.44% | 29 | rapid_fire |
+| SIGNUSDT | +12.51% | 46 (boosted) | rapid_fire |
+| SIGNUSDT | +10.55% | 47 (boosted) | rapid_fire |
+| SIGNUSDT | +6.73% | 43 (boosted) | rapid_fire |
+| WLDUSDT | +5.95% | 48 (boosted) | copy_trader_highscore |
+| SAHARAUSDT | +4.98% | 49 (boosted) | rapid_fire |
+| OPNUSDT | +3.81% | 40 (boosted) | rapid_fire |
+| SUIUSDT | +3.39% | 49 (boosted) | copy_trader_highscore |
+| DOGEUSDT | +3.36% | 40 (boosted) | copy_trader_highscore |
+| PEPEUSDT | +3.20% | 49 (boosted) | rapid_fire |
+| ETHUSDT | +3.07% | 49 (boosted) | copy_trader_highscore |
 
