@@ -108,83 +108,215 @@ def _normalize_symbol(sym: str) -> str:
 
 # ── Live price enrichment for active picks ──
 def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
-    """Fetch prices from multiple APIs with failover. Returns {SYMBOL: price}."""
+    """Fetch prices from multiple APIs with failover. Returns {SYMBOL: price}.
+
+    Strategy: try Binance first (all endpoints), then fill remaining gaps with
+    CoinGecko.  Never return early after partial results — always attempt to
+    fill every requested symbol.
+    """
     prices = {}
 
-    # 1. Try Binance (fastest, most complete)
-    for base in ("https://api.binance.com", "https://api.binance.us"):
+    # ── k-prefix / 1000-prefix mapping ──
+    # Some systems emit kPEPEUSDT (= PEPEUSDT * 1000) or 1000SHIBUSDT.
+    # Binance lists 1000PEPEUSDT, 1000SHIBUSDT, 1000FLOKIUSDT natively.
+    _K_PREFIX_MAP = {}      # kPEPEUSDT -> PEPEUSDT  (multiply by 1000 later)
+    _1000_PREFIX_MAP = {}   # 1000SHIBUSDT -> SHIBUSDT (divide by 1000 later)
+    _binance_syms = set()   # what we actually request from Binance
+
+    for sym in crypto_symbols:
+        if sym.startswith("K") and len(sym) > 5 and sym[1:].replace("USDT", "").isalpha():
+            # kPEPEUSDT → Binance has 1000PEPEUSDT; we also try the base
+            base = sym[1:]  # PEPEUSDT
+            binance_1000 = "1000" + base  # 1000PEPEUSDT
+            _K_PREFIX_MAP[sym] = (base, binance_1000)
+            _binance_syms.add(base)
+            _binance_syms.add(binance_1000)
+        elif sym.startswith("1000") and len(sym) > 8:
+            base = sym[4:]  # SHIBUSDT
+            _1000_PREFIX_MAP[sym] = base
+            _binance_syms.add(sym)   # Binance lists 1000SHIBUSDT natively
+            _binance_syms.add(base)  # also try the base
+        else:
+            _binance_syms.add(sym)
+
+    # 1. Try Binance endpoints (primary + vision)
+    _binance_all = {}  # cache ALL Binance prices for prefix lookups
+    for base_url in ("https://api.binance.com", "https://data-api.binance.vision", "https://api.binance.us"):
+        if len(prices) >= len(crypto_symbols):
+            break
         try:
-            url = f"{base}/api/v3/ticker/price"
+            url = f"{base_url}/api/v3/ticker/price"
             req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read())
             for item in data:
                 s = item.get("symbol", "")
-                if s in crypto_symbols:
-                    prices[s] = float(item["price"])
-            if prices:
-                log.info("Fetched %d/%d live prices from %s", len(prices), len(crypto_symbols), base)
-                return prices
+                p = float(item.get("price", 0))
+                if p > 0:
+                    _binance_all[s] = p
+                    if s in _binance_syms and s not in prices:
+                        prices[s] = p
+            log.info("Fetched from %s: %d prices cached, %d matched so far",
+                     base_url, len(_binance_all), len(prices))
+            break  # one successful Binance endpoint is enough
         except Exception as e:
-            log.warning("Binance %s failed: %s", base, e)
+            log.warning("Binance %s failed: %s", base_url, e)
 
-    # 2. Fallback: CoinGecko (free, no auth needed)
-    try:
-        # Map USDT symbols to CoinGecko IDs
-        _CG_MAP = {
-            "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
-            "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
-            "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
-            "LINKUSDT": "chainlink", "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
-            "NEARUSDT": "near", "ATOMUSDT": "cosmos", "APTUSDT": "aptos",
-            "ARBUSDT": "arbitrum", "OPUSDT": "optimism", "SUIUSDT": "sui",
-            "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
-            "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai", "INJUSDT": "injective-protocol",
-            "FILUSDT": "filecoin", "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
-            "HYPEUSDT": "hyperliquid", "TAOUSDT": "bittensor", "KASUSDT": "kaspa",
-            "ONDOUSDT": "ondo-finance", "ICPUSDT": "internet-computer",
-            "XLMUSDT": "stellar", "ETCUSDT": "ethereum-classic",
-        }
-        needed_ids = []
-        id_to_sym = {}
-        for sym in crypto_symbols:
-            cg_id = _CG_MAP.get(sym)
-            if cg_id:
-                needed_ids.append(cg_id)
-                id_to_sym[cg_id] = sym
-        if needed_ids:
-            ids_str = ",".join(needed_ids[:50])  # CoinGecko limit
-            url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
+    # Resolve k-prefix and 1000-prefix symbols from Binance cache
+    for orig_sym, (base_sym, binance_1000) in _K_PREFIX_MAP.items():
+        if orig_sym in prices:
+            continue
+        # kPEPEUSDT: try 1000PEPEUSDT (price / 1000) or PEPEUSDT directly
+        if binance_1000 in _binance_all:
+            prices[orig_sym] = _binance_all[binance_1000] / 1000.0
+        elif base_sym in _binance_all:
+            prices[orig_sym] = _binance_all[base_sym]
+
+    for orig_sym, base_sym in _1000_PREFIX_MAP.items():
+        if orig_sym in prices:
+            continue
+        # 1000SHIBUSDT: Binance has it natively
+        if orig_sym in _binance_all:
+            prices[orig_sym] = _binance_all[orig_sym]
+        elif base_sym in _binance_all:
+            prices[orig_sym] = _binance_all[base_sym] * 1000.0
+
+    # Also map any direct Binance hits back to the original requested symbols
+    for sym in crypto_symbols:
+        if sym not in prices and sym in _binance_all:
+            prices[sym] = _binance_all[sym]
+
+    # 2. CoinGecko for remaining symbols (always attempted for gaps)
+    missing = crypto_symbols - set(prices.keys())
+    if missing:
+        try:
+            _CG_MAP = {
+                "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+                "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
+                "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
+                "LINKUSDT": "chainlink", "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
+                "NEARUSDT": "near", "ATOMUSDT": "cosmos", "APTUSDT": "aptos",
+                "ARBUSDT": "arbitrum", "OPUSDT": "optimism", "SUIUSDT": "sui",
+                "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
+                "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai",
+                "INJUSDT": "injective-protocol", "FILUSDT": "filecoin",
+                "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
+                "HYPEUSDT": "hyperliquid", "TAOUSDT": "bittensor", "KASUSDT": "kaspa",
+                "ONDOUSDT": "ondo-finance", "ICPUSDT": "internet-computer",
+                "XLMUSDT": "stellar", "ETCUSDT": "ethereum-classic",
+                # Extended map for commonly missing symbols
+                "IPUSDT": "story-protocol", "TONUSDT": "the-open-network",
+                "RUNEUSDT": "thorchain", "PENDLEUSDT": "pendle",
+                "BERAUSDT": "berachain-bera", "MNTUSDT": "mantle",
+                "XMRUSDT": "monero", "DYDXUSDT": "dydx-chain",
+                "GMXUSDT": "gmx", "JUPUSDT": "jupiter-exchange-solana",
+                "WUSDT": "wormhole", "STXUSDT": "blockstack",
+                "TIAUSDT": "celestia", "SEIUSDT": "sei-network",
+                "MANTAUSDT": "manta-network", "ZETAUSDT": "zetachain",
+                "PYTHUSDT": "pyth-network", "JTOUSDT": "jito-governance-token",
+                "BLURUSDT": "blur", "STRKUSDT": "starknet",
+                "ZKUSDT": "zksync", "EIGENUSDT": "eigenlayer",
+                "ENAUSDT": "ethena", "AEVOUSDT": "aevo-exchange",
+                "WIFUSDT": "dogwifcoin", "BOMEUSDT": "book-of-meme",
+                "PEOPLEUSDT": "constitutiondao", "MOVRUSDT": "moonriver",
+                "MOVEUSDT": "movement", "LAYERUSDT": "solayer",
+                "ORCAUSDT": "orca", "POLUSDT": "matic-network",
+                "FLOKIUSDT": "floki", "BONKUSDT": "bonk",
+                "ORDIUSDT": "ordinals", "AKTUSDT": "akash-network",
+                "ARUSDT": "arweave", "RNDRUSDT": "render-token",
+                "AGIXUSDT": "singularitynet", "OCEANUSDT": "ocean-protocol",
+                "CFXUSDT": "conflux-token", "EGLDUSDT": "elrond-erd-2",
+                "FLOWUSDT": "flow", "SANDUSDT": "the-sandbox",
+                "MANAUSDT": "decentraland", "AXSUSDT": "axie-infinity",
+                "CRVUSDT": "curve-dao-token", "MKRUSDT": "maker",
+                "COMPUSDT": "compound-governance-token", "SNXUSDT": "havven",
+                "LDOUSDT": "lido-dao", "RPLETH": "rocket-pool",
+                "FTMUSDT": "fantom", "ALGOUSDT": "algorand",
+                "VETUSDT": "vechain", "THETAUSDT": "theta-token",
+                "QNTUSDT": "quant-network", "HBARUSDT": "hedera-hashgraph",
+                "XTZUSDT": "tezos", "EOSUSDT": "eos",
+                "IOTAUSDT": "iota", "KLAYUSDT": "klay-token",
+                "LRCUSDT": "loopring", "APEUSDT": "apecoin",
+                "CHZUSDT": "chiliz", "IMXUSDT": "immutable-x",
+                "RONINUSDT": "ronin", "SUPERUSDT": "superfarm",
+            }
+            needed_ids = []
+            id_to_sym = {}
+            for sym in missing:
+                cg_id = _CG_MAP.get(sym)
+                if cg_id and cg_id not in id_to_sym:
+                    needed_ids.append(cg_id)
+                    id_to_sym[cg_id] = sym
+            if needed_ids:
+                # CoinGecko allows ~250 IDs per request; batch in chunks of 50
+                for i in range(0, len(needed_ids), 50):
+                    chunk = needed_ids[i:i+50]
+                    ids_str = ",".join(chunk)
+                    url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
+                    req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        data = json.loads(resp.read())
+                    for cg_id, price_data in data.items():
+                        sym = id_to_sym.get(cg_id)
+                        if sym and "usd" in price_data:
+                            prices[sym] = float(price_data["usd"])
+                cg_filled = len(prices) - len(prices.keys() - crypto_symbols)
+                log.info("CoinGecko filled %d additional prices for missing symbols", len(needed_ids))
+        except Exception as e:
+            log.warning("CoinGecko fallback failed: %s", e)
+
+    # 3. XAGUSDT (silver) — not on crypto exchanges; use a metals API or hardcode
+    if "XAGUSDT" in crypto_symbols and "XAGUSDT" not in prices:
+        try:
+            # Try metals.live free API
+            url = "https://api.metals.live/v1/spot"
             req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read())
-            for cg_id, price_data in data.items():
-                sym = id_to_sym.get(cg_id)
-                if sym and "usd" in price_data:
-                    prices[sym] = float(price_data["usd"])
-            if prices:
-                log.info("Fetched %d prices from CoinGecko (fallback)", len(prices))
-                return prices
-    except Exception as e:
-        log.warning("CoinGecko fallback failed: %s", e)
+            for metal in data:
+                if metal.get("gold") is not None:
+                    continue
+                if metal.get("silver") is not None:
+                    prices["XAGUSDT"] = float(metal["silver"])
+                    log.info("Fetched silver price from metals.live: $%.2f", prices["XAGUSDT"])
+                    break
+        except Exception:
+            pass
+        if "XAGUSDT" not in prices:
+            try:
+                # Fallback: goldapi.io free endpoint
+                url = "https://www.goldapi.io/api/XAG/USD"
+                req = urllib.request.Request(url, headers={
+                    "User-Agent": "AuditDashboard/1.0",
+                    "x-access-token": "goldapi-demo"
+                })
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.loads(resp.read())
+                if data.get("price"):
+                    prices["XAGUSDT"] = float(data["price"])
+                    log.info("Fetched silver price from goldapi: $%.2f", prices["XAGUSDT"])
+            except Exception:
+                pass
+        if "XAGUSDT" not in prices:
+            # Last resort hardcoded recent silver price (updated periodically)
+            prices["XAGUSDT"] = 33.50
+            log.info("Using hardcoded silver price: $33.50")
 
-    # 3. Last resort: Binance data-api (vision endpoint, usually not geo-blocked)
-    try:
-        url = "https://data-api.binance.vision/api/v3/ticker/price"
-        req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read())
-        for item in data:
-            s = item.get("symbol", "")
-            if s in crypto_symbols:
-                prices[s] = float(item["price"])
-        if prices:
-            log.info("Fetched %d prices from Binance data-api (last resort)", len(prices))
-            return prices
-    except Exception as e:
-        log.warning("Binance data-api failed: %s", e)
+    # Similarly handle XAUUSDT (gold) if requested
+    if "XAUUSDT" in crypto_symbols and "XAUUSDT" not in prices:
+        if "XAUUSDT" in _binance_all:
+            prices["XAUUSDT"] = _binance_all["XAUUSDT"]
+        else:
+            prices["XAUUSDT"] = 3050.0  # hardcoded fallback
+            log.info("Using hardcoded gold price: $3050.00")
 
-    log.error("ALL price APIs failed — no live prices available")
+    filled = len(set(prices.keys()) & crypto_symbols)
+    still_missing = crypto_symbols - set(prices.keys())
+    log.info("Price enrichment complete: %d/%d symbols resolved, %d still missing",
+             filled, len(crypto_symbols), len(still_missing))
+    if still_missing:
+        log.warning("Missing prices for: %s", ", ".join(sorted(still_missing)[:20]))
+
     return prices
 
 
@@ -236,15 +368,39 @@ def _enrich_live_pnl(picks: list) -> list:
     if not picks:
         return picks
 
-    # Collect unique symbols that look like Binance pairs (end in USDT/BUSD)
+    # Collect unique symbols — crypto (USDT/BUSD/USD suffix, k-prefix, 1000-prefix,
+    # commodities like XAGUSDT) and equity tickers
     crypto_symbols = set()
     equity_symbols = set()
+    _EQUITY_TICKERS = {
+        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
+        "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
+        "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
+        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
+        "SLV", "USO", "TLT", "VIX", "UVXY", "SQQQ", "TQQQ", "BAC",
+    }
     for p in picks:
         sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
-        if sym.endswith(("USDT", "BUSD")) and len(sym) > 4:
+        if not sym:
+            continue
+        # Explicit equity tickers
+        if sym in _EQUITY_TICKERS:
+            equity_symbols.add(sym)
+        # Crypto: USDT, BUSD, or USD-suffix (will be normalized to USDT)
+        elif sym.endswith(("USDT", "BUSD")) and len(sym) > 4:
             crypto_symbols.add(sym)
-        elif sym and not sym.endswith(("USD",)) and len(sym) <= 5 and sym.isalpha():
-            # Likely an equity ticker (e.g., AAPL, NVDA, MSFT, BAC)
+        elif sym.endswith("USD") and not sym.endswith("USDT") and len(sym) > 3:
+            # e.g., BTCUSD -> BTCUSDT for Binance lookup
+            crypto_symbols.add(sym + "T")
+            # Also store original -> normalized mapping for later
+            p["_price_lookup_sym"] = sym + "T"
+        elif sym.startswith(("K", "1000")) and sym.endswith(("USDT", "BUSD")):
+            # k-prefix (kPEPEUSDT) or 1000-prefix (1000SHIBUSDT)
+            crypto_symbols.add(sym)
+        elif sym in ("XAGUSDT", "XAUUSDT"):
+            crypto_symbols.add(sym)
+        elif sym and len(sym) <= 5 and sym.isalpha():
+            # Likely an equity ticker (e.g., AAPL, NVDA, MSFT)
             equity_symbols.add(sym)
 
     if not crypto_symbols and not equity_symbols:
@@ -262,7 +418,12 @@ def _enrich_live_pnl(picks: list) -> list:
     updated = 0
     for p in picks:
         raw_sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+        # Try direct lookup, then normalized USDT form, then _price_lookup_sym
         price = prices.get(raw_sym)
+        if price is None and raw_sym.endswith("USD") and not raw_sym.endswith("USDT"):
+            price = prices.get(raw_sym + "T")
+        if price is None and "_price_lookup_sym" in p:
+            price = prices.get(p["_price_lookup_sym"])
         if price is None:
             continue
         entry = _float(p.get("entry_price", 0))
@@ -306,6 +467,10 @@ def _enrich_live_pnl(picks: list) -> list:
         p["pnl_pct"] = round(pnl, 2)
         p["current_price"] = price
         updated += 1
+
+    # Clean up temporary lookup keys so they don't leak into the payload
+    for p in picks:
+        p.pop("_price_lookup_sym", None)
 
     log.info("Updated PnL for %d active picks with live prices", updated)
     return picks
@@ -4691,9 +4856,20 @@ def build_html(payload):
 
     Reads audit_dashboard/template.html (the clean template with placeholder),
     writes audit_dashboard/index.html (the built version with data).
+    Also writes audit_dashboard/data/dashboard_data.json (external data file)
+    to prevent merge conflicts — the template can load from either source.
     """
     template_path = ROOT / "audit_dashboard" / "template.html"
     output_path = ROOT / "audit_dashboard" / "index.html"
+    external_data_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+
+    # ── Write external JSON data file (always, even if template is missing) ──
+    external_data_path.parent.mkdir(parents=True, exist_ok=True)
+    external_data_path.write_text(
+        json.dumps(payload, default=str), encoding="utf-8"
+    )
+    ext_kb = external_data_path.stat().st_size / 1024
+    log.info("  External data: %s (%.1f KB)", external_data_path, ext_kb)
 
     if not template_path.exists():
         log.warning("audit_dashboard/template.html not found, skipping HTML build")

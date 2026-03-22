@@ -821,6 +821,22 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
 // __DASHBOARD_DATA_PLACEHOLDER__
+// If no embedded data, try loading from external JSON file (prevents merge conflicts)
+if (!window.DASHBOARD_DATA || !window.DASHBOARD_DATA.generated_at) {
+  (function() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'data/dashboard_data.json?' + Date.now(), false); // synchronous for initial load
+    try {
+      xhr.send();
+      if (xhr.status === 200) {
+        window.DASHBOARD_DATA = JSON.parse(xhr.responseText);
+        console.log('[Audit] Loaded external dashboard_data.json (' + (window.DASHBOARD_DATA.generated_at || 'unknown') + ')');
+      }
+    } catch(e) {
+      console.warn('[Audit] Failed to load external data/dashboard_data.json:', e.message);
+    }
+  })();
+}
 const D = window.DASHBOARD_DATA || {};
 
 const sysLinks = {
@@ -1106,8 +1122,28 @@ const PRICE_APIS = [
         VINE:'vine',MAVIA:'heroes-of-mavia',MORPHO:'morpho',PROMPT:'wayfinder',
         ZORA:'zora',MEGA:'megaeth',STABLE:'stable-protocol',MELANIA:'melania-meme',
         GRIFFIN:'griffain',ZEREBRO:'zerebro',CHILLGUY:'just-a-chill-guy',
-        AERO:'aerodrome-finance',CC:'lumi-credits',SKR:'sekiro',BRETT:'based-brett',
-        VVV:'venice-token',DOOD:'doodles-official',PURR:'purr',KASUSDT:'kaspa'};
+        AERO:'aerodrome-finance',CC:'lumi-credits',SKR:'sekiro',
+        VVV:'venice-token',DOOD:'doodles-official',PURR:'purr',KASUSDT:'kaspa',
+        GMX:'gmx',GMT:'stepn',MEME:'memecoin',ORDI:'ordinals',
+        SUPER:'superfarm',ACE:'fusionist',ALT:'altlayer',DYM:'dymension',
+        MANTA:'manta-network',UMA:'uma',W:'wormhole',STRK:'starknet',
+        BOME:'book-of-meme',ETHFI:'ether-fi',SAGA:'saga-2',IO:'io-net',
+        ZK:'zksync',HMSTR:'hamster-kombat',SCR:'scroll',BIO:'bio-protocol',
+        NIL:'nil',MOVE:'movement',USUAL:'usual',BANANA:'banana-gun',
+        TRB:'tellor',ARK:'ark',PEOPLE:'constitutiondao',XAI:'xai-blockchain',
+        YGG:'yield-guild-games',TNSR:'tensor',
+        REZ:'renzo',MINA:'mina-protocol',PENDLE:'pendle',
+        PYTH:'pyth-network',SYRUP:'maple',HEMI:'hemi',
+        LINEA:'linea',FOGO:'fogo',MET:'metis-token',
+        GRIFFAIN:'griffain',
+        NIGHT:'nights-watch',
+        BABY:'baby',WCT:'walletconnect',
+        HYPER:'hyperion',XPL:'xpl',RLUSD:'rlusd',USDE:'ethena',
+        FDUSD:'first-digital-usd',KITE:'kite-ai',
+        SIGN:'sign',DEGO:'dego-finance',COS:'contentos',
+        ROBO:'robo-global',BARD:'bard-ai',KAT:'kat',
+        PIXEL:'pixels',VANRY:'vanar-chain',
+        LUNC:'terra-luna',NEIRO:'neiro'};
       const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))];
       const ids = bases.map(b => idMap[b] || b.toLowerCase()).filter(Boolean).join(',');
       if (!ids) return {};
@@ -1126,7 +1162,7 @@ const PRICE_APIS = [
   {
     name: 'CryptoCompare',
     fetch: async (symbols) => {
-      const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))].slice(0,30);
+      const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))].slice(0,50);
       const r = await fetch(`https://min-api.cryptocompare.com/data/pricemulti?fsyms=${bases.join(',')}&tsyms=USD`);
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
