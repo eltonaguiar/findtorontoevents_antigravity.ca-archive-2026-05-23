@@ -2267,6 +2267,12 @@ function matchFilter(pick, f) {
   // Conflict filter
   if (f.conflicts === 'no-conflict' && _conflictSymbols.has(pick.symbol)) return false;
   if (f.conflicts === 'conflict-only' && !_conflictSymbols.has(pick.symbol)) return false;
+  // Hide No-Price filter: hide picks with no live price AND no current price
+  const _hnp = document.getElementById('f-hide-no-price');
+  if (_hnp && _hnp.checked) {
+    const hasPrice = pick._livePrice > 0 || pick._stalePriceFallback || parseFloat(pick.current_price) > 0 || parseFloat(pick.last_price) > 0;
+    if (!hasPrice) return false;
+  }
   return true;
 }
 
