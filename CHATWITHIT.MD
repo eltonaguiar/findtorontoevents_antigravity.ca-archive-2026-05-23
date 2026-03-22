@@ -354,28 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 11:13:28 UTC
-**Low-score winners:** 53 picks with score <50 and PnL > 0
-**Total missed PnL:** +166.97%
+**Last scan:** 2026-03-22 12:24:29 UTC
+**Low-score winners:** 37 picks with score <50 and PnL > 0
+**Total missed PnL:** +63.88%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 17 | +85.3% | 44 | +11 |
-| copy_trader_highscore | 35 | +81.2% | 40 | +14 |
-| kimi_signal_tracking | 1 | +0.4% | 39 | - |
+| copy_trader_highscore | 22 | +39.1% | 42 | +13 |
+| rapid_fire | 7 | +17.5% | 39 | +15 |
+| copy_trader_clones | 2 | +5.7% | 34 | - |
+| kimi_signal_tracking | 6 | +1.6% | 34 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +17.25% | 46 (boosted) | rapid_fire |
-| SIGNUSDT | +15.22% | 47 (boosted) | rapid_fire |
-| SIGNUSDT | +11.23% | 43 (boosted) | rapid_fire |
-| RDNTUSDT | +8.80% | 49 (boosted) | rapid_fire |
-| RDNTUSDT | +8.59% | 46 (boosted) | rapid_fire |
-| WLDUSDT | +6.87% | 48 (boosted) | copy_trader_highscore |
-| OPNUSDT | +6.72% | 40 (boosted) | rapid_fire |
-| SUIUSDT | +4.52% | 49 (boosted) | copy_trader_highscore |
-| PEPEUSDT | +4.36% | 49 (boosted) | rapid_fire |
-| HBARUSDT | +4.34% | 49 (boosted) | copy_trader_highscore |
+| OPNUSDT | +6.93% | 48 (boosted) | rapid_fire |
+| RESOLVUSDT | +6.12% | 47 (boosted) | rapid_fire |
+| XPLUSDT | +4.05% | 48 (boosted) | copy_trader_highscore |
+| DOGEUSDT | +3.80% | 48 (boosted) | copy_trader_highscore |
+| PIXELUSDT | +3.54% | 40 (boosted) | rapid_fire |
+| ETHUSDT | +3.46% | 42 (boosted) | copy_trader_clones |
+| SOLUSDT | +3.33% | 31 (boosted) | copy_trader_highscore |
+| DOGEUSDT | +3.25% | 48 (boosted) | copy_trader_highscore |
+| DOGEUSDT | +2.95% | 27 | copy_trader_highscore |
+| RENDERUSDT | +2.92% | 44 (boosted) | copy_trader_highscore |
 
