@@ -573,6 +573,7 @@ a:hover { text-decoration: underline; }
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
+  <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;cursor:pointer;font-size:11px;color:var(--text-dim);background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 10px;"><input type="checkbox" id="f-hide-no-price" checked style="accent-color:var(--purple);cursor:pointer;"> Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -1107,7 +1108,23 @@ const PRICE_APIS = [
         ZORA:'zora',MEGA:'megaeth',STABLE:'stable-protocol',MELANIA:'melania-meme',
         GRIFFIN:'griffain',ZEREBRO:'zerebro',CHILLGUY:'just-a-chill-guy',
         AERO:'aerodrome-finance',CC:'lumi-credits',SKR:'sekiro',BRETT:'based-brett',
-        VVV:'venice-token',DOOD:'doodles-official',PURR:'purr',KASUSDT:'kaspa'};
+        VVV:'venice-token',DOOD:'doodles-official',PURR:'purr',KASUSDT:'kaspa',
+        LTC:'litecoin',ETC:'ethereum-classic',FIL:'filecoin',ATOM:'cosmos',
+        ALGO:'algorand',VET:'vechain',ICP:'internet-computer',GRT:'the-graph',
+        SAND:'the-sandbox',AXS:'axie-infinity',THETA:'theta-token',FTM:'fantom',
+        CRV:'curve-dao-token',LDO:'lido-dao',RNDR:'render-token',IMX:'immutable-x',
+        GALA:'gala',ENS:'ethereum-name-service',COMP:'compound-governance-token',
+        SNX:'havven',MKR:'maker',SUSHI:'sushi',YFI:'yearn-finance',
+        ONE:'harmony',ZIL:'zilliqa',CELO:'celo',ROSE:'oasis-network',
+        EGLD:'elrond-erd-2',KAVA:'kava',CKB:'nervos-network',ORDI:'ordinals',
+        JUP:'jupiter-exchange-solana',W:'wormhole',ENA:'ethena',ONDO:'ondo-finance',
+        PYTH:'pyth-network',JTO:'jito-governance-token',STRK:'starknet',
+        ZRO:'layerzero',EIGEN:'eigenlayer',NEIRO:'first-neiro-on-ethereum',
+        TURBO:'turbo',PEOPLE:'constitutiondao',LUNC:'terra-luna',
+        NOT:'notcoin',DOGS:'dogs-2',HMSTR:'hamster-kombat',CATI:'catizen',
+        CYBER:'cyber-connect',BLUR:'blur',PIXEL:'pixels',PORTAL:'portal-2',
+        ACE:'fusionist',AI:'sleepless-ai',MANTA:'manta-network',DYM:'dymension',
+        ALT:'altlayer',SAGA:'saga-2',TNSR:'tensor',REZ:'renzo',BB:'bouncebit'};
       const bases = [...new Set(symbols.map(s => s.replace(/USDT$|USD$/,'')))];
       const ids = bases.map(b => idMap[b] || b.toLowerCase()).filter(Boolean).join(',');
       if (!ids) return {};
@@ -1744,6 +1761,27 @@ async function fetchLivePrices(isAutoRefresh) {
   }
 
   updated += nonCryptoUpdated; // Include forex/stock picks in count
+
+  // ── Stale price fallback: picks with no live price get entry_price as fallback ──
+  for (const p of picks) {
+    if (p._livePrice) continue; // Already has live price
+    const entry = parseFloat(p.entry_price) || 0;
+    if (!entry) continue;
+    const serverPrice = parseFloat(p.current_price) || 0;
+    // Use server-side current_price if available, otherwise fall back to entry_price
+    const fallbackPrice = (serverPrice > 0 && Math.abs(serverPrice - entry) / entry < 5) ? serverPrice : entry;
+    p._livePrice = fallbackPrice;
+    p._stalePriceFallback = true; // Flag so display can show visual indicator
+    p.current_price = fallbackPrice;
+    // Compute PnL from fallback (will be 0% if using entry_price)
+    if (p.direction === 'SHORT' || p.direction === 'SELL') {
+      p.pnl_pct = parseFloat(((entry - fallbackPrice) / entry * 100).toFixed(4));
+    } else {
+      p.pnl_pct = parseFloat(((fallbackPrice - entry) / entry * 100).toFixed(4));
+    }
+    if (Math.abs(p.pnl_pct) > 500) { p.pnl_pct = null; }
+  }
+
   _livePriceState = { api: usedApi || (nonCryptoUpdated > 0 ? 'server-side' : null), lastUpdate: new Date(), updated, total: picks.length, errors };
 
   if (updated > 0) {
@@ -2245,9 +2283,11 @@ function getFilters() {
     sort: el('f-sort').value,
     conflicts: el('f-conflicts').value,
     timeframe: el('f-timeframe') ? el('f-timeframe').value : '',
+    hideNoPrice: el('f-hide-no-price') ? el('f-hide-no-price').checked : false,
   };
 }
 function matchFilter(pick, f) {
+  if (f.hideNoPrice && !pick._livePrice && !pick._stalePriceFallback) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
   if (f.asset && pick.asset_class !== f.asset) return false;
   if (f.system && pick.source_system !== f.system) return false;
@@ -2663,7 +2703,10 @@ function picksTable(picks, cols) {
       if (c.key === '_livePrice') {
         const lp = p._livePrice || parseFloat(p.current_price) || parseFloat(p.live_price);
         if (!lp) return '<td class="num" style="color:var(--text-dim)">—</td>';
-        return `<td class="num" style="color:var(--cyan)">${Number(lp).toPrecision(6)}</td>`;
+        const isStale = p._stalePriceFallback;
+        const staleStyle = isStale ? 'color:#6b7280;text-decoration:line-through;opacity:0.7' : 'color:var(--cyan)';
+        const staleTip = isStale ? ' title="Stale — no live API price available"' : '';
+        return `<td class="num" style="${staleStyle}"${staleTip}>${Number(lp).toPrecision(6)}</td>`;
       }
       if (c.key === '_pos_status') {
         if (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT') {
@@ -2768,14 +2811,17 @@ function picksTable(picks, cols) {
         const lp = p._livePrice || p.current_price;
         if (!lp) return '<td class="num" style="color:var(--text-dim)">—</td>';
         const entry2 = parseFloat(p.entry_price) || 0;
-        const priceColor = entry2 ? (lp >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
-        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + ' — auto-refreshes every 30s">⚡</span>' : '';
+        const isStale = p._stalePriceFallback;
+        const priceColor = isStale ? '#6b7280' : entry2 ? (lp >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
+        const liveIcon = p._livePrice && !isStale ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + ' — auto-refreshes every 30s">⚡</span>' : '';
+        const staleIcon = isStale ? '<span style="color:#6b7280;font-size:9px" title="Price unavailable from APIs — showing last known/entry price (stale)">&#x23F8;</span>' : '';
+        const staleStyle = isStale ? 'text-decoration:line-through;opacity:0.7;' : '';
         let breachBadge = '';
         if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT ✅</span>';
         else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT ❌</span>';
         else if (p.status === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px">TP HIT</span>';
         else if (p.status === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border-radius:3px;padding:0 3px">SL HIT</span>';
-        return `<td class="num" style="color:${priceColor};font-weight:600">${liveIcon}${Number(lp).toPrecision(6)}${breachBadge}</td>`;
+        return `<td class="num" style="color:${priceColor};font-weight:600;${staleStyle}">${liveIcon}${staleIcon}${Number(lp).toPrecision(6)}${breachBadge}</td>`;
       }
       if (c.key === 'take_profit') return `<td class="num" style="color:var(--green)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
       if (c.key === 'stop_loss') return `<td class="num" style="color:var(--red)">${v ? Number(v).toPrecision(6) : '—'}</td>`;
@@ -5199,6 +5245,7 @@ function onFilterChange() { renderSummary(); renderPicks(); }
   el(id).addEventListener('change', onFilterChange);
 });
 el('f-search').addEventListener('input', onFilterChange);
+if (el('f-hide-no-price')) el('f-hide-no-price').addEventListener('change', onFilterChange);
 
 // ── Refresh button ──
 el('btn-refresh').addEventListener('click', () => {
@@ -5535,6 +5582,7 @@ el('btn-clear-filters').addEventListener('click', () => {
     el(id).value = '';
   });
   el('f-search').value = '';
+  if (el('f-hide-no-price')) el('f-hide-no-price').checked = true; // Reset to default (hide no-price)
   sortCol = null; sortAsc = true;
   renderSummary();
   renderPicks();
