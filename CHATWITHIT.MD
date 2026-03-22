@@ -354,28 +354,29 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-22 01:44:05 UTC
-**Low-score winners:** 46 picks with score <50 and PnL > 0
-**Total missed PnL:** +103.38%
+**Last scan:** 2026-03-22 03:14:20 UTC
+**Low-score winners:** 135 picks with score <50 and PnL > 0
+**Total missed PnL:** +191.62%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 30 | +72.7% | 39 | +15 |
-| rapid_fire | 7 | +28.7% | 39 | +15 |
-| kimi_signal_tracking | 9 | +2.0% | 26 | - |
+| copy_trader_highscore | 92 | +134.6% | 31 | +23 |
+| rapid_fire | 14 | +41.5% | 43 | +12 |
+| kimi_signal_tracking | 27 | +11.0% | 17 | +37 |
+| copy_trader_clones | 2 | +4.5% | 41 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| FETUSDT | +10.66% | 41 | rapid_fire |
-| TIAUSDT | +8.08% | 20 | copy_trader_highscore |
-| OPNUSDT | +7.01% | 36 | rapid_fire |
-| NIGHTUSDT | +6.80% | 48 | rapid_fire |
-| ETHUSDT | +4.34% | 44 (boosted) | copy_trader_highscore |
-| ETHUSDT | +3.82% | 49 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +3.59% | 38 (boosted) | copy_trader_highscore |
-| XRPUSDT | +3.53% | 41 | copy_trader_highscore |
-| AVAXUSDT | +3.44% | 38 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +3.04% | 38 (boosted) | copy_trader_highscore |
+| FETUSDT | +11.37% | 41 | rapid_fire |
+| TIAUSDT | +8.08% | 3 | copy_trader_highscore |
+| OPNUSDT | +7.01% | 27 | rapid_fire |
+| WLDUSDT | +6.04% | 47 (boosted) | copy_trader_highscore |
+| DASHUSDT | +4.39% | 48 (boosted) | copy_trader_highscore |
+| KITEUSDT | +4.27% | 40 | rapid_fire |
+| KITEUSDT | +4.27% | 36 | rapid_fire |
+| XRPUSDT | +3.90% | 41 | copy_trader_highscore |
+| ETHUSDT | +3.55% | 36 (boosted) | copy_trader_highscore |
+| FILUSDT | +3.38% | 48 (boosted) | copy_trader_highscore |
 
