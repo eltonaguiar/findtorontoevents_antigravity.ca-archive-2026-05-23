@@ -2046,7 +2046,8 @@ function renderSummary() {
     { label: 'Active Picks', value: totalActive, tip: cardTips.active,
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
-    { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' — Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
+    { label: hasFilters ? 'Filtered WR' : 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + (hasFilters ? '\n\n⚠️ This WR reflects FILTERED picks only, not the full system. Overall WR: ' + fmt(s.overall_win_rate || 0) + '%' : '') + ' — Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown',
+      sub: hasFilters ? `<span style="color:var(--text-dim);font-size:10px">Overall: ${fmt(s.overall_win_rate || 0)}%</span>` : '' },
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl,
       sub: cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '' },
     { label: 'Median Trade', value: medianPnl != null ? fmtPct(medianPnl) : '\u2014', cls: medianPnl != null ? (medianPnl >= 0 ? 'positive' : 'negative') : '', tip: 'Median PnL per trade. Unlike average, the median is NOT affected by outliers. If median is negative but total PnL is positive, a few big winners are masking many small losses. This is the most honest single metric.' },
@@ -3601,11 +3602,15 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
-  // ── Market Regime Detection (fixed: uses cleaned data + capped PnL + median) ──
-  // Detect regime from aggregate PnL of active crypto LONG picks.
-  // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
-  const _cryptoLongs = activePicks.filter(p => {
-    const d = (p.direction||'').toUpperCase();
+  // ── Market Regime Detection (FIXED: uses ALL picks, NOT filtered view) ──
+  // BUG FIX: Was using direction-filtered activePicks — switching to Dir=SHORT
+  // removed all LONGs → "UNKNOWN". Now uses full unfiltered pick set.
+  const _allForRegimeRP = (D.picks?.active || []).filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry < 1000000;
+  });
+  const _cryptoLongs = _allForRegimeRP.filter(p => {
+    const d = (p.direction||p.signal_type||'').toUpperCase();
     const ac = (p.asset_class||'').toUpperCase();
     return (d === 'LONG' || d === 'BUY') && (ac === 'CRYPTO' || (p.symbol||'').includes('USD'));
   });
@@ -3618,9 +3623,19 @@ function renderPicks() {
   const _pctLongsLosing = _longPnls.length >= 5 ? _longPnls.filter(v => v < 0).length / _longPnls.length : 0;
   // Regime uses median (outlier-resistant): BEARISH if >65% losing OR median < -2%, CHOPPY if >50% losing, else BULLISH
   const _regimePnl = _medianLongPnl ?? _avgLongPnl;
-  window._marketRegime = _regimePnl === null ? 'UNKNOWN'
+  let _rpRegime = _regimePnl === null ? null
     : _pctLongsLosing > 0.65 || _regimePnl < -2 ? 'BEARISH'
     : _pctLongsLosing > 0.50 || _regimePnl < -0.5 ? 'CHOPPY' : 'BULLISH';
+  // Fallback: HMM regime data from server
+  if (!_rpRegime && window._hmmRegimeData) {
+    const _hmmR = (window._hmmRegimeData.aggregate || {}).market_regime || '';
+    if (_hmmR) _rpRegime = _hmmR.toUpperCase() === 'BEAR' ? 'BEARISH' : _hmmR.toUpperCase() === 'BULL' ? 'BULLISH' : 'CHOPPY';
+  }
+  // Fallback: Fear & Greed
+  if (!_rpRegime && window._fearGreedValue) {
+    _rpRegime = window._fearGreedValue < 20 ? 'BEARISH' : window._fearGreedValue > 70 ? 'BULLISH' : 'CHOPPY';
+  }
+  window._marketRegime = _rpRegime || 'UNKNOWN';
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Proven-only filter: if the user clicked "★ Proven Only", only show picks from proven/reliable systems
@@ -4049,6 +4064,12 @@ function renderPicks() {
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
   el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + picksTable(activePicks, activeCols);
+  // Sync yellow banner count with Active Picks heading count
+  const _indicator = el('filter-active-indicator');
+  if (_indicator && _indicator.style.display !== 'none') {
+    const _countSpan = _indicator.querySelector('span[style*="color:#6b7280"]');
+    if (_countSpan) _countSpan.textContent = '(showing ' + activePicks.length + ' of ' + (D.picks?.active||[]).length + ' total active picks)';
+  }
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
