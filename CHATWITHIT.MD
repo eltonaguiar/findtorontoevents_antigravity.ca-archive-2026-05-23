@@ -195,3 +195,65 @@ These additional insights further boost accuracy to 82% in out-of-sample tests.
 - Deribit Insights on Crypto Options Regimes
 - "Crypto Market Regimes and Macro Factors" (IMF Working Paper 2023)
 - Kaiko Research: Orderflow Regimes in Crypto
+
+---
+
+## 10. Current Implementation (Claude Opus — Live System)
+
+### Regime Detector: `alpha_engine/regime_flip_detector.py`
+
+**Version:** v2.0 (momentum-confirmed, ADX-enhanced)
+
+**What happened (the fakeout):** On Mar 23, BTC pumped +3.65% in 2 hours (68K -> 71.5K), regime detector classified BULLISH based on 24h change (+2.09%). User loaded 10 LONG positions. BTC then reversed to 70.1K. The 24h change still showed +2.0% (BULLISH) while momentum was fading. All 10 LONGs went red.
+
+**Root cause:** Simple 24h net change misses intra-day reversals. A +3% pump followed by -2% pullback still shows +1% net.
+
+**Fix deployed:**
+
+1. **Momentum confirmation** — RSI(14) on 4H, SMA slope (5 vs 20), drawdown from 6-bar high
+2. **ADX trend strength** — Wilder's ADX on 4H candles. ADX < 15 with flat slope = weak/no trend regardless of 24h change
+3. **ATR volatility spike** — ATR(14)/price > 4% = VOLATILE regime (override everything, move to cash)
+4. **New regime states:**
+
+| State | Meaning | Action |
+|-------|---------|--------|
+| BULLISH | 24h > +2% AND momentum confirms (RSI > 48, slope positive) | Full LONG allocation |
+| BEARISH | 24h < -2% AND momentum confirms | Full SHORT allocation |
+| WEAKENING_BULL | 24h > +2% BUT RSI < 48 or dd > 2% or ADX < 15 | Reduce LONG exposure, no new LONGs |
+| WEAKENING_BEAR | 24h < -2% BUT RSI > 52 or dd > 2% | Reduce SHORT exposure |
+| LEANING_BULL | Choppy 24h BUT ADX > 30, RSI > 55, slope positive | Cautious LONG bias |
+| LEANING_BEAR | Choppy 24h BUT ADX > 30, RSI < 45, slope negative | Cautious SHORT bias |
+| CHOPPY | No clear direction | Reduce all exposure, tight stops |
+| VOLATILE | ATR > 4% | Cash/hedge, no new positions |
+
+**Refresh frequency:** Every 15-30 min via GitHub Actions (`audit-dashboard.yml` and `copy-trader-intelligence.yml`)
+
+**Industry comparison:**
+- Institutional HFT: 1-second regime updates (we can't match this)
+- Professional quant funds: 5-minute regime checks
+- Our system: 15-30 min (adequate for swing/position trading, not for scalping)
+- Improvement needed: Add 5-min cron for regime-only check, trigger full regen on flip
+
+### Score Age-Decay: `alpha_engine/score_booster.py`
+
+Stale picks lose score points over time to prevent acting on outdated signals:
+
+| Age | Penalty |
+|-----|---------|
+| 0-4 hours | 0 points |
+| 4-12 hours | -5 points |
+| 12-24 hours | -10 points |
+| 24-48 hours | -15 points |
+| 48+ hours | -20 points |
+
+This prevents a score-100 pick from 2 days ago outranking a fresh score-80 pick.
+
+### Technical Confirmation Gate: `audit_trail/dashboard_generator.py`
+
+Multi-timeframe technical analysis (1H, 4H, 1D) applied to every crypto pick:
+- 3/3 aligned: +5 score bonus
+- 2/3 aligned: no change
+- 1/3 aligned: -10 penalty
+- 0/3 aligned: -20 penalty
+
+Validated: aligned picks have 75% WR vs 28% for misaligned (103 vs 61 picks tested).

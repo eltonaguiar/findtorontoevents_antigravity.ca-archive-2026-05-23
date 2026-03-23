@@ -390,6 +390,32 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("Opposing-pick penalty: %d picks penalized (-20%%) across %d contested symbols",
                  opposing_penalized, sum(1 for d in symbol_dirs.values() if len(set(x[0] for x in d)) > 1))
 
+    # ── Age-decay penalty: stale picks lose score over time ──
+    # Fresh picks (< 4h) = no penalty. 4-12h = -5. 12-24h = -10. 24-48h = -15. >48h = -20.
+    # This prevents stale high-score picks from misleading traders after regime changes.
+    age_decayed = 0
+    for pick in active_picks:
+        age = _float(pick.get("age_hours"))
+        if age is None or age <= 0:
+            continue
+        if age <= 4:
+            decay = 0
+        elif age <= 12:
+            decay = 5
+        elif age <= 24:
+            decay = 10
+        elif age <= 48:
+            decay = 15
+        else:
+            decay = 20
+        if decay > 0:
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old - decay))
+            pick["_age_decay"] = decay
+            age_decayed += 1
+    if age_decayed:
+        log.info("Age-decay penalty: %d picks penalized (stale signals)", age_decayed)
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))

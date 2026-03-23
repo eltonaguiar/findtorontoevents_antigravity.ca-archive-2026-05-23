@@ -145,6 +145,8 @@ def fetch_btc_momentum() -> dict:
         url = f"{mirror}/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=30"
         data = _http_get_json(url)
         if data and isinstance(data, list) and len(data) >= 20:
+            highs = [float(c[2]) for c in data]
+            lows = [float(c[3]) for c in data]
             closes = [float(c[4]) for c in data]
 
             # RSI(14)
@@ -171,13 +173,57 @@ def fetch_btc_momentum() -> dict:
             current = closes[-1]
             dd = (current - high_6) / high_6 * 100
 
-            print(f"[regime_flip] Momentum: RSI={rsi_val:.1f} slope={slope:+.3f}% dd_from_high={dd:+.2f}%")
+            # ADX(14) — trend strength (per CHATWITHIT.MD recommendation)
+            adx_val = 20  # default: no trend
+            if len(highs) >= 16:
+                plus_dm, minus_dm, tr_list = [], [], []
+                for i in range(1, len(highs)):
+                    up = highs[i] - highs[i - 1]
+                    down = lows[i - 1] - lows[i]
+                    plus_dm.append(up if up > down and up > 0 else 0)
+                    minus_dm.append(down if down > up and down > 0 else 0)
+                    tr_list.append(max(
+                        highs[i] - lows[i],
+                        abs(highs[i] - closes[i - 1]),
+                        abs(lows[i] - closes[i - 1]),
+                    ))
+                # Smoothed averages (Wilder's smoothing, period=14)
+                p = 14
+                if len(tr_list) >= p:
+                    atr = sum(tr_list[:p]) / p
+                    pdm = sum(plus_dm[:p]) / p
+                    mdm = sum(minus_dm[:p]) / p
+                    for i in range(p, len(tr_list)):
+                        atr = (atr * (p - 1) + tr_list[i]) / p
+                        pdm = (pdm * (p - 1) + plus_dm[i]) / p
+                        mdm = (mdm * (p - 1) + minus_dm[i]) / p
+                    pdi = (pdm / atr * 100) if atr > 0 else 0
+                    mdi = (mdm / atr * 100) if atr > 0 else 0
+                    dx = abs(pdi - mdi) / (pdi + mdi) * 100 if (pdi + mdi) > 0 else 0
+                    adx_val = dx  # Simplified: single DX as ADX proxy
+
+            # ATR volatility (for spike detection)
+            atr_pct = 0
+            if len(highs) >= 15:
+                tr_vals = []
+                for i in range(1, len(highs)):
+                    tr_vals.append(max(
+                        highs[i] - lows[i],
+                        abs(highs[i] - closes[i - 1]),
+                        abs(lows[i] - closes[i - 1]),
+                    ))
+                atr_14 = sum(tr_vals[-14:]) / 14
+                atr_pct = (atr_14 / current * 100) if current > 0 else 0
+
+            print(f"[regime_flip] Momentum: RSI={rsi_val:.1f} slope={slope:+.3f}% dd={dd:+.2f}% ADX={adx_val:.1f} ATR%={atr_pct:.2f}%")
             return {
                 "rsi_4h": rsi_val,
                 "sma_slope": slope,
                 "drawdown_from_high": dd,
                 "price": current,
                 "high_6bar": high_6,
+                "adx": adx_val,
+                "atr_pct": atr_pct,
             }
     return {}
 
@@ -200,30 +246,45 @@ def classify_regime(btc_change_pct: float, momentum: dict | None = None) -> str:
     rsi = mom.get("rsi_4h", 50)
     slope = mom.get("sma_slope", 0)
     dd = mom.get("drawdown_from_high", 0)
+    adx = mom.get("adx", 20)
+    atr_pct = mom.get("atr_pct", 0)
+
+    # HIGH VOLATILITY SPIKE overrides everything (per CHATWITHIT.MD table)
+    if atr_pct > 4.0:
+        print(f"[regime_flip] VOLATILITY SPIKE: ATR={atr_pct:.1f}% — move to cash/hedge")
+        return "VOLATILE"
 
     if btc_change_pct > BULLISH_THRESHOLD:
         # 24h says bullish — but is momentum confirming?
         if rsi < 42 or dd < -2.0:
-            # Fakeout! 24h is positive but price is falling from high with weak RSI
-            print(f"[regime_flip] FAKEOUT DETECTED: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
+            print(f"[regime_flip] FAKEOUT: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
             return "WEAKENING_BULL"
         elif rsi < 48 and slope < -0.1:
-            # Momentum fading but not yet reversed
+            return "WEAKENING_BULL"
+        elif adx < 15 and abs(slope) < 0.1:
+            # ADX says no trend despite 24h change — likely mean reversion coming
+            print(f"[regime_flip] WEAK TREND: ADX={adx:.0f} despite 24h={btc_change_pct:+.1f}%")
             return "WEAKENING_BULL"
         else:
             return "BULLISH"
     elif btc_change_pct < BEARISH_THRESHOLD:
-        # 24h says bearish — but is momentum confirming?
         if rsi > 58 or dd > 2.0:
-            print(f"[regime_flip] FAKEOUT DETECTED: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
+            print(f"[regime_flip] FAKEOUT: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
             return "WEAKENING_BEAR"
         elif rsi > 52 and slope > 0.1:
+            return "WEAKENING_BEAR"
+        elif adx < 15 and abs(slope) < 0.1:
+            print(f"[regime_flip] WEAK TREND: ADX={adx:.0f} despite 24h={btc_change_pct:+.1f}%")
             return "WEAKENING_BEAR"
         else:
             return "BEARISH"
     else:
-        # Choppy range — but check if momentum is picking a direction
-        if rsi > 60 and slope > 0.2:
+        # Choppy range — check if momentum or ADX reveals a hidden trend
+        if adx > 30 and rsi > 55 and slope > 0.15:
+            return "LEANING_BULL"
+        elif adx > 30 and rsi < 45 and slope < -0.15:
+            return "LEANING_BEAR"
+        elif rsi > 60 and slope > 0.2:
             return "LEANING_BULL"
         elif rsi < 40 and slope < -0.2:
             return "LEANING_BEAR"
