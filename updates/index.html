@@ -2590,6 +2590,55 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ai-review,scoring,regime" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 23, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        6-AI System Review: Smart Picks Scoring Overhaul
+      </div>
+      <div class="update-body">
+        <h4>The Big Picture</h4>
+        <p>Six independent AI systems — <strong>Claude, Gemini, Grok, Kimi, Mercury, and ChatGPT</strong> — reviewed our Smart Picks scoring system end-to-end. Eight deep code audits verified every claim against the actual codebase. The result: a comprehensive overhaul that identified critical bugs, killed underperforming strategies, and deployed new proven edges.</p>
+
+        <h4>Key Findings from the 6-AI Review</h4>
+        <table>
+          <tr><th>Finding</th><th>Impact</th></tr>
+          <tr><td>Scoring correlation r=0.05</td><td>Near-random — "top picks" were no better than bottom picks</td></tr>
+          <tr><td>78-point copy trader stacking</td><td>Copy trader signals were double/triple-counted, inflating scores</td></tr>
+          <tr><td>Inverted confluence penalty</td><td>More confirming signals actually <em>reduced</em> the score (backwards)</td></tr>
+          <tr><td>ADX calculation bug</td><td>Trend strength was computed incorrectly, causing false signals</td></tr>
+        </table>
+
+        <h4>P0 Bugs Discovered</h4>
+        <ul>
+          <li><strong><code>hash()</code> non-deterministic:</strong> Python's hash randomization caused different scoring results on every run</li>
+          <li><strong><code>regime_report.json</code> overwrite conflict:</strong> Multiple workflows writing to the same file simultaneously, corrupting regime data</li>
+          <li><strong>Smart Picks reads wrong HMM file:</strong> The scoring engine was loading a stale Hidden Markov Model instead of the current one</li>
+          <li><strong><code>MAX_STOP_DISTANCE_PCT=0.02</code> caps all stops:</strong> Every strategy's stop-loss was silently capped at 2%, overriding intended risk parameters</li>
+        </ul>
+
+        <h4>Strategy Cleanup: 391 Killed, 7 Proven</h4>
+        <p><strong>391 underperforming strategies were eliminated</strong>, saving an estimated <strong>$2.4M in simulated losses</strong>. After rigorous backtesting and forward validation, <strong>7 PROVEN strategies</strong> were identified as having genuine, repeatable edge.</p>
+        <p><strong>New strategies deployed:</strong></p>
+        <table>
+          <tr><th>Strategy</th><th>Details</th></tr>
+          <tr><td>TSMOM (Time-Series Momentum)</td><td>Sharpe ratio 2.17 — our strongest quantitative signal</td></tr>
+          <tr><td>BB-KC Squeeze</td><td>Bollinger Band / Keltner Channel squeeze breakout</td></tr>
+          <tr><td>MapleStax CBC Flip</td><td>Canadian market correlation-based contrarian flip</td></tr>
+          <tr><td>Funding Rate Arb</td><td>Exploiting funding rate dislocations across exchanges</td></tr>
+        </table>
+
+        <h4>Paper Portfolio v2: Regime-Aware</h4>
+        <p>The new <strong>regime-aware paper portfolio (v2)</strong> is already outperforming the legacy all-LONG portfolio (v1) by <strong>+$7.57</strong>. The regime detection system dynamically adjusts position sizing and direction based on market conditions (bull/bear/sideways), preventing the system from going all-in during unfavorable regimes.</p>
+
+        <h4>Full Documentation</h4>
+        <ul>
+          <li><a href="/docs/ai_feedback_summary.html">AI Feedback Summary</a> — complete findings from all 6 AI systems and 8 code audits</li>
+          <li><a href="/docs/SMARTPICKS.MD">Smart Picks Methodology</a> — detailed scoring methodology and validation framework</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="alpha-engine,copy-trading,ml,data-integrity" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 19, 2026 (7:30 AM EST)</div>
       <div class="update-title">

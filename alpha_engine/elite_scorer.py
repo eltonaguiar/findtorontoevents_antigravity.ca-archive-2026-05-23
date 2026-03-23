@@ -676,11 +676,11 @@ def compute_elite_score(
     convergence = pick.get("convergence", 0) or 0
 
     confl_pts = 0.0
-    # Herding penalty: more systems agreeing = worse signal
-    if n_strategies >= 3 or convergence >= 3:
-        confl_pts = -3  # Strong herding -- penalize
+    # Audit data: 2-3 agreements = 42% WR (BEST), 4+ = 34.8% (herding), solo = 38%
+    if n_strategies >= 4 or convergence >= 4:
+        confl_pts = -3  # Strong herding -- penalize (4+ agreements = worse WR)
     elif n_strategies >= 2 or convergence >= 2:
-        confl_pts = -2  # Moderate herding
+        confl_pts = 2   # Sweet spot: 2-3 agreements = best WR per audit
     # Solo picks (0-1 strategies) get 0 -- no penalty, no bonus
 
     breakdown["confluence"] = round(confl_pts, 1)
@@ -986,7 +986,7 @@ def compute_elite_score(
     vr = float(pick.get("volume_ratio", 0) or 0)
     # Audit finding: volume_ratio < 5.0 = better WR than extreme spikes
     if vr >= 5.0:
-        vol_pts = -20  # Extreme volume spike -- PENALIZE (worse WR per audit)
+        vol_pts = -8   # Extreme volume spike -- penalize (proportional to +5 max)
     elif vr >= 3.0:
         vol_pts = 2   # High volume -- mild positive
     elif vr >= 1.5:
