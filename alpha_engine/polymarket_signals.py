@@ -45,6 +45,7 @@ CRYPTO_KEYWORDS = [
     "xrp", "ripple", "cardano", "ada", "dogecoin", "doge",
     "etf", "sec", "binance", "coinbase", "stablecoin",
     "defi", "nft", "blockchain", "altcoin", "memecoin",
+    "token", "web3", "usdt", "usdc", "coin", "price",
 ]
 
 # Probability thresholds for signal generation
@@ -109,60 +110,99 @@ def _fetch_json(url, params=None):
 # 1. Fetch crypto-related prediction markets
 # ---------------------------------------------------------------------------
 
+def _extract_items(result):
+    """Extract list of market dicts from a Polymarket API response."""
+    if result and isinstance(result, list):
+        return result
+    if result and isinstance(result, dict) and "data" in result:
+        return result["data"]
+    return []
+
+
+def _is_crypto_related(market):
+    """Return True if a raw market dict mentions crypto keywords."""
+    question = (market.get("question") or market.get("title") or "").lower()
+    description = (market.get("description") or "").lower()
+    text = question + " " + description
+    return any(kw in text for kw in CRYPTO_KEYWORDS)
+
+
+def _parse_end_date(raw_date):
+    """Parse an ISO-ish date string into a datetime (UTC). Returns None on failure."""
+    if not raw_date:
+        return None
+    # Strip trailing 'Z' and try common formats
+    s = raw_date.replace("Z", "+00:00").strip()
+    for fmt in (
+        "%Y-%m-%dT%H:%M:%S%z",
+        "%Y-%m-%dT%H:%M:%S.%f%z",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S.%f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d",
+    ):
+        try:
+            dt = datetime.strptime(s, fmt)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt
+        except ValueError:
+            continue
+    return None
+
+
+def _is_market_expired(market):
+    """Return True if the market's end/resolution date is in the past."""
+    raw = (
+        market.get("endDate")
+        or market.get("end_date_iso")
+        or market.get("resolutionDate")
+        or market.get("end_date")
+        or ""
+    )
+    end_dt = _parse_end_date(raw)
+    if end_dt is None:
+        # No parseable date — keep the market (benefit of the doubt)
+        return False
+    return end_dt < datetime.now(timezone.utc)
+
+
 def fetch_crypto_markets(limit=100):
     """
-    Fetch all active crypto-related prediction markets from Polymarket.
+    Fetch all active, non-expired crypto-related prediction markets from Polymarket.
 
     Returns a list of dicts with keys:
         id, question, probability, volume, end_date, slug, tag, active
+    Sorted by volume descending so most liquid markets come first.
     """
     markets = []
 
+    # Base parameters to ensure we only get open, non-closed markets
+    base_params = {"active": "true", "closed": "false", "limit": str(limit)}
+
     # Strategy A: Query with tag filter (Polymarket tags markets by topic)
     for tag in ["crypto", "bitcoin", "ethereum"]:
-        result = _fetch_json(f"{GAMMA_API_BASE}/markets", params={
-            "tag": tag,
-            "active": "true",
-            "limit": str(limit),
-        })
-        if result and isinstance(result, list):
-            markets.extend(result)
-        elif result and isinstance(result, dict) and "data" in result:
-            markets.extend(result["data"])
+        params = {**base_params, "tag": tag}
+        result = _fetch_json(f"{GAMMA_API_BASE}/markets", params=params)
+        markets.extend(_extract_items(result))
 
     # Strategy B: Fetch recent markets and filter by keyword
     if not markets:
         logger.info("Tag-based fetch returned nothing, trying keyword filter on all markets")
-        result = _fetch_json(f"{GAMMA_API_BASE}/markets", params={
-            "active": "true",
-            "limit": str(limit),
-            "order": "volume",
-            "ascending": "false",
-        })
-        raw = []
-        if result and isinstance(result, list):
-            raw = result
-        elif result and isinstance(result, dict) and "data" in result:
-            raw = result["data"]
-        for m in raw:
-            question = (m.get("question") or m.get("title") or "").lower()
-            description = (m.get("description") or "").lower()
-            text = question + " " + description
-            if any(kw in text for kw in CRYPTO_KEYWORDS):
+        params = {**base_params, "order": "volume", "ascending": "false"}
+        result = _fetch_json(f"{GAMMA_API_BASE}/markets", params=params)
+        for m in _extract_items(result):
+            if _is_crypto_related(m):
                 markets.append(m)
 
     # Strategy C: Try the events endpoint
     if not markets:
         logger.info("Markets endpoint returned nothing, trying events endpoint")
-        result = _fetch_json(f"{GAMMA_API_BASE}/events", params={
-            "active": "true",
-            "limit": str(limit),
-            "tag": "crypto",
-        })
-        if result and isinstance(result, list):
-            for event in result:
-                event_markets = event.get("markets") or []
-                markets.extend(event_markets)
+        params = {**base_params, "tag": "crypto"}
+        result = _fetch_json(f"{GAMMA_API_BASE}/events", params=params)
+        for event in _extract_items(result):
+            event_markets = event.get("markets") or []
+            markets.extend(event_markets)
 
     # Deduplicate by id
     seen = set()
@@ -173,11 +213,26 @@ def fetch_crypto_markets(limit=100):
             seen.add(mid)
             unique.append(m)
 
+    # Post-fetch filtering: drop expired markets and non-crypto markets
+    filtered = []
+    for m in unique:
+        if _is_market_expired(m):
+            q = (m.get("question") or m.get("title") or "")[:60]
+            logger.debug("Dropping expired market: %s", q)
+            continue
+        if not _is_crypto_related(m):
+            continue
+        filtered.append(m)
+
+    logger.info(
+        "Post-filter: %d markets kept out of %d fetched (dropped %d expired/irrelevant)",
+        len(filtered), len(unique), len(unique) - len(filtered),
+    )
+
     # Normalize into a consistent format
     normalized = []
-    for m in unique:
+    for m in filtered:
         question = m.get("question") or m.get("title") or ""
-        # Probability: try outcomePrices, then outcomes, then a direct field
         prob = _extract_probability(m)
         volume = _safe_float(m.get("volume") or m.get("volumeNum") or m.get("volume24hr") or 0)
         end_date = m.get("endDate") or m.get("end_date_iso") or m.get("resolutionDate") or ""
@@ -191,6 +246,9 @@ def fetch_crypto_markets(limit=100):
             "tag": m.get("tag") or m.get("tags") or "",
             "active": m.get("active", True),
         })
+
+    # Sort by volume descending — most liquid markets first
+    normalized.sort(key=lambda m: m.get("volume") or 0, reverse=True)
 
     logger.info("Fetched %d crypto-related prediction markets from Polymarket", len(normalized))
     return normalized

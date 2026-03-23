@@ -124,6 +124,14 @@ try:
 except ImportError:
     get_lunarcrush_scores_batch = None
     LUNARCRUSH_STRATEGIES = {}
+# Kill Switch: auto-halt signal generation on drawdown/SL spikes/win-rate collapse
+try:
+    from kill_switch import check_kill_conditions as _check_kill_conditions
+    _HAS_KILL_SWITCH = True
+except ImportError:
+    _check_kill_conditions = None
+    _HAS_KILL_SWITCH = False
+
 # Regime Sentinel: 4-state on-chain cycle classifier (MVRV + F&G + funding)
 try:
     from regime_sentinel import get_regime_sentinel
@@ -3213,6 +3221,36 @@ def main():
     print(f"  Regime detection: ENABLED (ADX-based, Action 3.1)")
     print()
 
+    # -- Kill Switch: check portfolio health before generating new picks ----
+    _kill_switch_status = {
+        "is_killed": False, "kill_reason": None, "severity": "ok",
+        "recommended_action": "none", "conditions": [], "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if _HAS_KILL_SWITCH:
+        try:
+            _kill_switch_status = _check_kill_conditions()
+            _ks_sev = _kill_switch_status.get("severity", "ok")
+            _ks_action = _kill_switch_status.get("recommended_action", "none")
+            if _kill_switch_status.get("is_killed"):
+                print(f"  [KILL SWITCH] TRIGGERED: severity={_ks_sev}, action={_ks_action}")
+                print(f"  [KILL SWITCH] Reason: {_kill_switch_status.get('kill_reason', 'unknown')}")
+                if _ks_action in ("close_all", "pause_new_entries"):
+                    print(f"  [KILL SWITCH] Skipping new pick generation (action={_ks_action})")
+            elif _ks_sev == "warning":
+                print(f"  [KILL SWITCH] WARNING: {_kill_switch_status.get('kill_reason', 'see conditions')}")
+            else:
+                print(f"  [KILL SWITCH] OK: no conditions triggered")
+        except Exception as _ks_err:
+            print(f"  [KILL SWITCH] Check failed (non-fatal): {_ks_err}")
+    else:
+        print("  [KILL SWITCH] Module not available (skipped)")
+
+    # If kill switch says close_all or pause_new_entries, skip the entire scan
+    _kill_switch_halt = (
+        _kill_switch_status.get("is_killed", False)
+        and _kill_switch_status.get("recommended_action") in ("close_all", "pause_new_entries")
+    )
+
     # Step 0: Auto-train ML model if stale (>24h) or missing
     # Uses smart_train() which does incremental training by default
     # and falls back to full retrain on drift or >100 new picks.
@@ -3293,9 +3331,14 @@ def main():
         print(f"  Closed {len(closed)} pick(s)")
 
     # Step 4: Run strategies (with regime annotation - Action 3.1)
-    print(f"[4/5] Running {strategy_filter} strategies (regime-aware)...")
-    signals = run_strategies(data, context, strategy_filter)
-    print(f"  Total raw signals: {len(signals)}")
+    # If kill switch halted, skip new signal generation entirely
+    if _kill_switch_halt:
+        print(f"[4/5] SKIPPED -- kill switch active (action={_kill_switch_status.get('recommended_action')})")
+        signals = []
+    else:
+        print(f"[4/5] Running {strategy_filter} strategies (regime-aware)...")
+        signals = run_strategies(data, context, strategy_filter)
+        print(f"  Total raw signals: {len(signals)}")
 
     # -- Dynamic Gainer Momentum: inject picks from top gainers tracker ---
     try:
@@ -3542,6 +3585,14 @@ def main():
             ),
             "regime_sentinel": context.get("regime_sentinel", {}),
         },
+        "kill_switch_status": {
+            "is_killed": _kill_switch_status.get("is_killed", False),
+            "severity": _kill_switch_status.get("severity", "ok"),
+            "recommended_action": _kill_switch_status.get("recommended_action", "none"),
+            "kill_reason": _kill_switch_status.get("kill_reason"),
+            "conditions_count": len(_kill_switch_status.get("conditions", [])),
+            "checked_at": _kill_switch_status.get("checked_at", ""),
+        },
         "transaction_costs": {
             "enabled": True,
             "position_sizing": "risk_based",
@@ -3636,10 +3687,17 @@ def main():
                 except Exception:
                     pd["regime_at_entry"] = "UNKNOWN"
             active_export.append(pd)
+        # Stamp kill switch status onto each active pick for downstream consumers
+        _ks_active = _kill_switch_status.get("is_killed", False)
+        _ks_severity = _kill_switch_status.get("severity", "ok")
+        for _ap in active_export:
+            _ap["kill_switch_active"] = _ks_active
+            _ap["kill_switch_severity"] = _ks_severity
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:
             json.dump(active_export, f, indent=2, ensure_ascii=False, default=str)
-        print(f"  Exported {len(active_export)} open picks to active_picks.json")
+        print(f"  Exported {len(active_export)} open picks to active_picks.json"
+              f"{' [KILL SWITCH ACTIVE]' if _ks_active else ''}")
     except Exception as _exp_err:
         print(f"  [WARN] active_picks export failed: {_exp_err}")
 
@@ -3655,6 +3713,20 @@ def main():
         pass  # generate_recommended_portfolio module not available yet
     except Exception as e:
         print(f"  [recommended_portfolio] skipped: {e}")
+
+    # -- Equity Tracker: record portfolio snapshot for equity curve --
+    try:
+        try:
+            from alpha_engine.equity_tracker import record_snapshot as _eq_snapshot
+        except ImportError:
+            from equity_tracker import record_snapshot as _eq_snapshot
+        _eq_result = _eq_snapshot()
+        if _eq_result:
+            print(f"  [equity_tracker] snapshot recorded: ${_eq_result['equity']:,.2f} (dd: {_eq_result['drawdown_pct']:+.2f}%)")
+        else:
+            print("  [equity_tracker] skipped: no portfolio files found")
+    except Exception as _eq_err:
+        print(f"  [equity_tracker] skipped: {_eq_err}")
 
     db.close()
     print(f"\nDone. Scan saved to {scan_path}")

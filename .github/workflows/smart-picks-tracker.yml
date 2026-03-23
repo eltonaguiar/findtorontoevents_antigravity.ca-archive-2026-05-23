@@ -39,8 +39,13 @@ jobs:
           git add alpha_engine/data/smart_picks.json alpha_engine/data/smart_picks_history.json 2>/dev/null || git add alpha_engine/data/smart_picks.json
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Smart picks batch $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
-          for i in 1 2 3; do
-            git pull --rebase origin main 2>/dev/null || (git rebase --abort 2>/dev/null; git pull --no-rebase origin main)
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main 2>/dev/null || {
+              git rebase --abort 2>/dev/null
+              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+              git add alpha_engine/data/ 2>/dev/null
+              git pull --no-rebase -X theirs origin main 2>/dev/null || true
+            }
             git push origin main && break
-            sleep $((i * 2))
+            sleep $((i * 3))
           done

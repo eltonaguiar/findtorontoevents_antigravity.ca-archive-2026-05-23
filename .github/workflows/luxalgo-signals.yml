@@ -41,13 +41,24 @@ jobs:
           git add battleground/data/luxalgo_active_picks.json battleground/data/luxalgo_closed_picks.json
           git diff --cached --quiet && echo "No changes" && exit 0
           git stash
-          git pull --rebase origin main || (git rebase --abort && git pull --no-rebase origin main)
+          git pull --rebase -X theirs origin main 2>/dev/null || {
+            git rebase --abort 2>/dev/null
+            git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+            git add alpha_engine/data/ 2>/dev/null
+            git pull --no-rebase -X theirs origin main 2>/dev/null || true
+          }
           git stash pop || true
           git add battleground/data/luxalgo_active_picks.json battleground/data/luxalgo_closed_picks.json
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "LuxAlgo signals: $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
-          for i in 1 2 3; do
-            git pull --rebase origin main 2>/dev/null && git push origin main && echo "Pushed" && break
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main 2>/dev/null || {
+              git rebase --abort 2>/dev/null
+              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+              git add alpha_engine/data/ 2>/dev/null
+              git pull --no-rebase -X theirs origin main 2>/dev/null || true
+            }
+            git push origin main && echo "Pushed" && break
             echo "Retry $i..."
-            sleep 5
+            sleep $((i * 3))
           done

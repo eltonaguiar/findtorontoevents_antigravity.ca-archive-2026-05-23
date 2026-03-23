@@ -85,10 +85,12 @@ jobs:
         for i in 1 2 3 4 5; do
           # Stash any remaining unstaged changes before pull
           git stash --include-untracked 2>/dev/null || true
-          git pull --rebase origin main || {
+          git pull --rebase -X theirs origin main 2>/dev/null || {
             echo "Rebase conflict on attempt $i, aborting rebase and merging..."
             git rebase --abort 2>/dev/null || true
-            git pull --no-rebase -X ours origin main || true
+            git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+            git add alpha_engine/data/ 2>/dev/null
+            git pull --no-rebase -X theirs origin main 2>/dev/null || true
           }
           git stash pop 2>/dev/null || true
           git push && echo "Push succeeded on attempt $i" && exit 0
