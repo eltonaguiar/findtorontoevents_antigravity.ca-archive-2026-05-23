@@ -157,16 +157,18 @@ jobs:
           git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
-          for i in 1 2 3 4 5; do
+          backoff=3
+          for i in 1 2 3 4 5 6 7; do
             git pull --rebase -X theirs origin main 2>/dev/null || {
               git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
-              git add alpha_engine/data/ 2>/dev/null
+              git checkout --theirs -- alpha_engine/data/ audit_trail/data/ audit_dashboard/ 2>/dev/null
+              git add alpha_engine/data/ audit_trail/data/ audit_dashboard/ 2>/dev/null
               git pull --no-rebase -X theirs origin main 2>/dev/null || true
             }
-            git push origin main && echo "Pushed successfully" && break
-            echo "Push attempt $i failed, retrying..."
-            sleep $((i * 3))
+            git push origin main && echo "Pushed successfully on attempt $i" && break
+            echo "Push attempt $i failed, backing off ${backoff}s..."
+            sleep $backoff
+            backoff=$((backoff * 2))
           done
 
       - name: Deploy to findtorontoevents.ca via FTP
