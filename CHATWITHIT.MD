@@ -354,30 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-23 00:53:21 UTC
-**Low-score winners:** 164 picks with score <50 and PnL > 0
-**Total missed PnL:** +200.69%
+**Last scan:** 2026-03-23 01:47:03 UTC
+**Low-score winners:** 157 picks with score <50 and PnL > 0
+**Total missed PnL:** +208.18%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 101 | +107.5% | 28 | +26 |
-| rapid_fire | 21 | +63.5% | 39 | +16 |
-| kimi_signal_tracking | 38 | +23.4% | 18 | +37 |
-| copy_trader_clones | 2 | +5.6% | 33 | - |
-| super_signals | 2 | +0.7% | 30 | - |
+| copy_trader_highscore | 91 | +96.2% | 27 | +27 |
+| rapid_fire | 23 | +69.2% | 35 | +20 |
+| kimi_signal_tracking | 39 | +33.4% | 18 | +37 |
+| copy_trader_clones | 2 | +5.8% | 35 | - |
+| super_signals | 2 | +3.5% | 30 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +16.29% | 47 (boosted) | rapid_fire |
-| SIGNUSDT | +12.27% | 43 (boosted) | rapid_fire |
-| FETUSDT | +6.35% | 48 (boosted) | copy_trader_highscore |
-| SUIUSDT | +6.34% | 49 (boosted) | copy_trader_highscore |
-| XPLUSDT | +5.51% | 40 (boosted) | copy_trader_highscore |
-| ADAUSDT | +5.22% | 49 (boosted) | copy_trader_highscore |
-| HBARUSDT | +5.12% | 49 (boosted) | copy_trader_highscore |
-| ETHFIUSDT | +4.94% | 41 (boosted) | copy_trader_highscore |
-| DOGEUSDT | +4.88% | 40 (boosted) | copy_trader_highscore |
-| PEPEUSDT | +4.65% | 49 (boosted) | rapid_fire |
+| SIGNUSDT | +16.20% | 49 (boosted) | rapid_fire |
+| SIGNUSDT | +12.18% | 45 (boosted) | rapid_fire |
+| BARDUSDT | +10.08% | 49 (boosted) | rapid_fire |
+| XPLUSDT | +5.41% | 42 (boosted) | copy_trader_highscore |
+| DASHUSDT | +5.27% | 27 (boosted) | rapid_fire |
+| RESOLVUSDT | +5.16% | 36 (boosted) | rapid_fire |
+| FETUSDT | +4.52% | 49 (boosted) | copy_trader_highscore |
+| DOGEUSDT | +4.47% | 42 (boosted) | copy_trader_highscore |
+| ETHUSDT | +4.47% | 36 (boosted) | copy_trader_clones |
+| SOLUSDT | +4.33% | 24 (boosted) | copy_trader_highscore |
 
