@@ -127,7 +127,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json
+          for f in audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json; do
+            git add "$f" 2>/dev/null || true
+          done
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           # Soft-reset to avoid rebase conflicts on auto-generated files
           git stash
