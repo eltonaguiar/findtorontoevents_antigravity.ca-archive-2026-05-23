@@ -2829,10 +2829,16 @@ function picksTable(picks, cols) {
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
         const r = reg.toLowerCase();
+        // Granular regime states from regime_flip_detector
+        if (r === 'weakening_bull') return '<td class="num" title="WEAKENING BULL — momentum fading, tighten stops on LONGs"><span style="background:#eab30833;color:#eab308;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">W.BULL</span></td>';
+        if (r === 'weakening_bear') return '<td class="num" title="WEAKENING BEAR — bear losing steam, reduce SHORT conviction"><span style="background:#f9731633;color:#f97316;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">W.BEAR</span></td>';
+        if (r === 'leaning_bull') return '<td class="num" title="LEANING BULL — early bullish signals, favor LONG with smaller size"><span style="background:#86efac33;color:#86efac;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">L.BULL</span></td>';
+        if (r === 'leaning_bear') return '<td class="num" title="LEANING BEAR — early bearish signals, favor SHORT with smaller size"><span style="background:#fca5a533;color:#fca5a5;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">L.BEAR</span></td>';
+        // Legacy regime states
         if (r.includes('bull') || r.includes('trend')) return '<td class="num" title="BULLISH regime - favor LONG positions"><span style="background:#22c55e33;color:#22c55e;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">BULL</span></td>';
         if (r.includes('bear') || r.includes('crash') || r.includes('crisis')) return '<td class="num" title="BEARISH regime - favor SHORT positions, 81% of LONGs losing"><span style="background:#ef444433;color:#ef4444;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">BEAR</span></td>';
         if (r.includes('chop') || r.includes('rang') || r.includes('neutral')) return '<td class="num" title="NEUTRAL/CHOPPY regime - reduce position sizes, both directions risky"><span style="background:#eab30833;color:#eab308;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700">CHOP</span></td>';
-        return '<td class="num" style="color:var(--text-dim)" title="Market regime not detected">—</td>';
+        return '<td class="num" style="color:var(--text-dim)" title="Market regime not detected">\u2014</td>';
       }
       if (c.key === 'bt_win_rate') return `<td class="num">${v != null ? fmt(v,1)+'%' : '—'}</td>`;
       if (c.key === 'bt_profit_factor') return `<td class="num">${v != null ? fmt(v,2) : '—'}</td>`;
@@ -3474,17 +3480,35 @@ function computeScore(p) {
   let dirPenalty = 1.0;
   if (typeof _marketRegime !== 'undefined') {
     const dir = (p.direction || '').toUpperCase();
-    if (_marketRegime === 'BULLISH' && (dir === 'SHORT' || dir === 'SELL')) {
+    const isLongDir = dir === 'LONG' || dir === 'BUY';
+    const isShortDir = dir === 'SHORT' || dir === 'SELL';
+    if (_marketRegime === 'BULLISH' && isShortDir) {
       dirPenalty = 0.30; // 70% penalty for shorts in bullish regime (data: 20.9% WR, -0.95% avg on 397 trades)
-    } else if (_marketRegime === 'BULLISH' && (dir === 'LONG' || dir === 'BUY')) {
+    } else if (_marketRegime === 'BULLISH' && isLongDir) {
       dirPenalty = 1.10; // 10% bonus for longs in bullish regime (LONGs 81.1% WR)
-    } else if (_marketRegime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) {
+    } else if (_marketRegime === 'LEANING_BULL' && isLongDir) {
+      dirPenalty = 1.05; // 5% bonus for longs — early bullish signal
+    } else if (_marketRegime === 'LEANING_BULL' && isShortDir) {
+      dirPenalty = 0.60; // 40% penalty for shorts — leaning bullish
+    } else if (_marketRegime === 'WEAKENING_BULL' && isLongDir) {
+      dirPenalty = 0.90; // 10% penalty for longs — bull losing momentum, tighten stops
+    } else if (_marketRegime === 'WEAKENING_BULL' && isShortDir) {
+      dirPenalty = 0.80; // 20% penalty for shorts — still bullish trend, not confirmed reversal
+    } else if (_marketRegime === 'BEARISH' && isLongDir) {
       dirPenalty = 0.65; // 35% penalty for longs in bearish regime
-    } else if (_marketRegime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) {
+    } else if (_marketRegime === 'BEARISH' && isShortDir) {
       dirPenalty = 1.10; // 10% bonus for shorts in bearish regime
-    } else if (_marketRegime === 'CHOPPY' && (dir === 'LONG' || dir === 'BUY')) {
+    } else if (_marketRegime === 'LEANING_BEAR' && isShortDir) {
+      dirPenalty = 1.05; // 5% bonus for shorts — early bearish signal
+    } else if (_marketRegime === 'LEANING_BEAR' && isLongDir) {
+      dirPenalty = 0.80; // 20% penalty for longs — leaning bearish
+    } else if (_marketRegime === 'WEAKENING_BEAR' && isShortDir) {
+      dirPenalty = 0.90; // 10% penalty for shorts — bear losing momentum
+    } else if (_marketRegime === 'WEAKENING_BEAR' && isLongDir) {
+      dirPenalty = 0.80; // 20% penalty for longs — still bearish, not confirmed reversal
+    } else if (_marketRegime === 'CHOPPY' && isLongDir) {
       dirPenalty = 0.90; // 10% penalty for longs in choppy regime
-    } else if (_marketRegime === 'CHOPPY' && (dir === 'SHORT' || dir === 'SELL')) {
+    } else if (_marketRegime === 'CHOPPY' && isShortDir) {
       dirPenalty = 0.85; // 15% penalty for shorts in choppy regime (shorts underperform overall)
     }
   }
@@ -3761,6 +3785,13 @@ function renderPicks() {
   // Fallback to Fear & Greed
   if (!_detectedRegime && window._fearGreedValue) {
     _detectedRegime = window._fearGreedValue < 20 ? 'BEARISH' : window._fearGreedValue > 70 ? 'BULLISH' : 'CHOPPY';
+  }
+  // Override with regime_flip_detector.py output (authoritative: uses momentum, ADX, hysteresis)
+  if (window._regimeFlipData && window._regimeFlipData.regime) {
+    const _flipRegime = window._regimeFlipData.regime.toUpperCase();
+    // regime_flip_detector outputs: BULLISH, BEARISH, CHOPPY, WEAKENING_BULL, WEAKENING_BEAR, LEANING_BULL, LEANING_BEAR
+    _detectedRegime = _flipRegime;
+    window._regimeFlipRaw = window._regimeFlipData; // store full report for tooltips
   }
   window._marketRegime = _detectedRegime || 'UNKNOWN';
   // Filter out BLOCKED systems — proven losers that should never appear as recommendations
@@ -4169,17 +4200,37 @@ function renderPicks() {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Regime banner
-  const regimeColor = _marketRegime === 'BEARISH' ? '#ef4444' : _marketRegime === 'CHOPPY' ? '#f59e0b' : _marketRegime === 'UNKNOWN' ? '#6b7280' : '#22c55e';
-  const regimeIcon = _marketRegime === 'BEARISH' ? '🔴' : _marketRegime === 'CHOPPY' ? '🟡' : _marketRegime === 'UNKNOWN' ? '⚪' : '🟢';
+  // Regime banner colors: support WEAKENING_BULL, WEAKENING_BEAR, LEANING_BULL, LEANING_BEAR + legacy BULLISH/BEARISH/CHOPPY
+  const _regimeColorMap = {
+    'BEARISH': '#ef4444', 'WEAKENING_BEAR': '#f97316', 'LEANING_BEAR': '#fca5a5',
+    'BULLISH': '#22c55e', 'WEAKENING_BULL': '#eab308', 'LEANING_BULL': '#86efac',
+    'CHOPPY': '#f59e0b', 'UNKNOWN': '#6b7280'
+  };
+  const _regimeIconMap = {
+    'BEARISH': '\u{1F534}', 'WEAKENING_BEAR': '\u{1F7E0}', 'LEANING_BEAR': '\u{1F7E1}',
+    'BULLISH': '\u{1F7E2}', 'WEAKENING_BULL': '\u{1F7E1}', 'LEANING_BULL': '\u{1F7E2}',
+    'CHOPPY': '\u{1F7E1}', 'UNKNOWN': '\u26AA'
+  };
+  const regimeColor = _regimeColorMap[_marketRegime] || '#6b7280';
+  const regimeIcon = _regimeIconMap[_marketRegime] || '\u26AA';
   const _displayPnl = (_regimePnl??0).toFixed(2);
+  const _flipExtra = window._regimeFlipRaw ? ` | ADX: ${window._regimeFlipRaw.adx ?? '?'} | RSI 4H: ${window._regimeFlipRaw.rsi_4h ?? '?'} | BTC 24h: ${(window._regimeFlipRaw.btc_24h_change_pct ?? 0).toFixed(1)}%` : '';
   const regimeTip = _marketRegime === 'BEARISH'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -30%. Consider SHORT or cash.`
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -30%. Consider SHORT or cash.${_flipExtra}`
+    : _marketRegime === 'WEAKENING_BEAR'
+    ? `Bear trend losing steam — momentum fading but still bearish. Reduce SHORT conviction.${_flipExtra}`
+    : _marketRegime === 'LEANING_BEAR'
+    ? `Slightly bearish bias — early signs of weakness. Favor SHORT with smaller size.${_flipExtra}`
     : _marketRegime === 'CHOPPY'
-    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -15%. Mixed signals.`
+    ? `${_pctLongsLosing > 0 ? Math.round(_pctLongsLosing*100) : 0}% of LONGs are losing (median ${_displayPnl}%). LONG picks penalized -15%. Mixed signals.${_flipExtra}`
+    : _marketRegime === 'WEAKENING_BULL'
+    ? `Bull trend losing momentum — ADX/RSI divergence detected. Tighten stops on LONGs.${_flipExtra}`
+    : _marketRegime === 'LEANING_BULL'
+    ? `Slightly bullish bias — early signs of strength. Favor LONG with smaller size.${_flipExtra}`
     : _marketRegime === 'UNKNOWN'
-    ? `Insufficient data — need ≥5 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
-    : `LONGs performing well (median ${_displayPnl}%). Trending bullish.`;
-  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">— ${regimeTip}</span><button onclick="(async()=>{try{const[h,f]=await Promise.all([fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json').then(r=>r.json()).catch(()=>null),fetch('https://api.alternative.me/fng/?limit=1').then(r=>r.json()).catch(()=>null)]);if(h)window._hmmRegimeData=h;if(f)window._fearGreedValue=parseInt(f?.data?.[0]?.value||50);renderPicks();renderSummary();}catch(e){}})()" style="margin-left:auto;background:${regimeColor}33;color:${regimeColor};border:1px solid ${regimeColor}55;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;font-weight:600" title="Re-fetch HMM regime + Fear&Greed data and recalculate">Refresh Regime</button></div>`;
+    ? `Insufficient data — need \u22655 active LONG picks with non-zero PnL to detect regime. No scoring penalty applied.`
+    : `LONGs performing well (median ${_displayPnl}%). Trending bullish.${_flipExtra}`;
+  const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">\u2014 ${regimeTip}</span><button onclick="(async()=>{try{const[r,h,f]=await Promise.all([fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/regime_report.json?'+Date.now()).then(r=>r.json()).catch(()=>null),fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json').then(r=>r.json()).catch(()=>null),fetch('https://api.alternative.me/fng/?limit=1').then(r=>r.json()).catch(()=>null)]);if(r)window._regimeFlipData=r;if(h)window._hmmRegimeData=h;if(f)window._fearGreedValue=parseInt(f?.data?.[0]?.value||50);renderPicks();renderSummary();}catch(e){}})()" style="margin-left:auto;background:${regimeColor}33;color:${regimeColor};border:1px solid ${regimeColor}55;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;font-weight:600" title="Re-fetch regime data (flip detector + HMM + Fear&amp;Greed) and recalculate">Refresh Regime</button></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
   const _allRaw = (D.picks?.active || []);
@@ -4793,7 +4844,7 @@ function renderClaudePortfolios() {
       let html = `
         <div style="margin-top:40px;padding-top:20px;border-top:2px solid rgba(139,92,246,0.3)">
           <h2 style="color:var(--cyan);margin-bottom:5px">Claude's AI Portfolios <span style="font-size:12px;color:#888">(4-AI Consensus Firewall)</span></h2>
-          <p style="color:#888;font-size:12px;margin-bottom:15px">15 simulated portfolios with 2-stage scoring, trailing stops, concentration limits. Regime: <b style="color:${regime==='BULLISH'?'var(--green)':regime==='BEARISH'?'var(--red)':'#f59e0b'}">${regime}</b> | Updated: ${genAt}</p>
+          <p style="color:#888;font-size:12px;margin-bottom:15px">15 simulated portfolios with 2-stage scoring, trailing stops, concentration limits. Regime: <b style="color:${{BULLISH:'var(--green)',LEANING_BULL:'#86efac',WEAKENING_BULL:'#eab308',BEARISH:'var(--red)',LEANING_BEAR:'#fca5a5',WEAKENING_BEAR:'#f97316',CHOPPY:'#f59e0b'}[regime]||'#f59e0b'}">${regime}</b> | Updated: ${genAt}</p>
           <div class="stat-row" style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:20px">
             <div class="stat-card" style="background:rgba(255,255,255,0.03);padding:12px 18px;border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
               <div style="color:#888;font-size:11px">Total Equity</div>
@@ -5352,7 +5403,7 @@ el('f-search').addEventListener('input', onFilterChange);
 // ── Smart Picks button ──
 function applySmartPicks() {
   var regime = window._marketRegime || 'UNKNOWN';
-  var isBearish = regime === 'BEARISH' || regime === 'CHOPPY';
+  var isBearish = regime === 'BEARISH' || regime === 'WEAKENING_BEAR' || regime === 'LEANING_BEAR' || regime === 'CHOPPY';
 
   var assetEl = document.getElementById('f-asset');
   if (assetEl) assetEl.value = 'CRYPTO';
@@ -6190,9 +6241,17 @@ function _buildDirectionReason(p) {
   const regime = typeof _marketRegime !== 'undefined' ? _marketRegime : '';
   if (regime) {
     if (regime === 'BULLISH' && (dir === 'LONG' || dir === 'BUY')) parts.push('Direction aligns with BULLISH market regime (+10% boost)');
-    else if (regime === 'BULLISH' && (dir === 'SHORT' || dir === 'SELL')) parts.push('WARNING: Shorting in BULLISH regime (-40% penalty)');
+    else if (regime === 'BULLISH' && (dir === 'SHORT' || dir === 'SELL')) parts.push('WARNING: Shorting in BULLISH regime (-70% penalty)');
+    else if (regime === 'LEANING_BULL' && (dir === 'LONG' || dir === 'BUY')) parts.push('LEANING BULL regime — early bullish signals, LONG favored (+5%)');
+    else if (regime === 'LEANING_BULL' && (dir === 'SHORT' || dir === 'SELL')) parts.push('WARNING: Shorting in LEANING BULL regime (-40% penalty)');
+    else if (regime === 'WEAKENING_BULL' && (dir === 'LONG' || dir === 'BUY')) parts.push('WEAKENING BULL — bull losing momentum, LONGs penalized -10%. Tighten stops.');
+    else if (regime === 'WEAKENING_BULL' && (dir === 'SHORT' || dir === 'SELL')) parts.push('WEAKENING BULL — not yet confirmed reversal, SHORTs penalized -20%');
     else if (regime === 'BEARISH' && (dir === 'LONG' || dir === 'BUY')) parts.push('WARNING: Longing in BEARISH regime (-35% penalty)');
     else if (regime === 'BEARISH' && (dir === 'SHORT' || dir === 'SELL')) parts.push('Direction aligns with BEARISH market regime (+10% boost)');
+    else if (regime === 'LEANING_BEAR' && (dir === 'SHORT' || dir === 'SELL')) parts.push('LEANING BEAR regime — early bearish signals, SHORT favored (+5%)');
+    else if (regime === 'LEANING_BEAR' && (dir === 'LONG' || dir === 'BUY')) parts.push('WARNING: Longing in LEANING BEAR regime (-20% penalty)');
+    else if (regime === 'WEAKENING_BEAR' && (dir === 'SHORT' || dir === 'SELL')) parts.push('WEAKENING BEAR — bear losing momentum, SHORTs penalized -10%');
+    else if (regime === 'WEAKENING_BEAR' && (dir === 'LONG' || dir === 'BUY')) parts.push('WEAKENING BEAR — not yet confirmed reversal, LONGs penalized -20%');
     else if (regime === 'CHOPPY') parts.push('CHOPPY regime — reduced conviction either direction');
   }
   return parts.join('; ') || `${dir} — direction set by strategy signal (no detailed criteria available)`;
@@ -8703,8 +8762,10 @@ async function tryFetchFreshData() {
 
 // ── Initial render ──
 async function init() {
-  // Pre-fetch HMM regime + Fear & Greed data (non-blocking, used as fallback for regime detection)
+  // Pre-fetch regime_flip_detector report + HMM regime + Fear & Greed data (non-blocking)
   try {
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/regime_report.json?' + Date.now())
+      .then(r => r.json()).then(d => { window._regimeFlipData = d; }).catch(() => {});
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json')
       .then(r => r.json()).then(d => { window._hmmRegimeData = d; }).catch(() => {});
     fetch('https://api.alternative.me/fng/?limit=1')
@@ -9587,8 +9648,11 @@ init();
 
     // Market Context
     const regime = typeof _marketRegime !== 'undefined' ? _marketRegime : 'UNKNOWN';
-    const regimeColor = regime === 'BULLISH' ? '#22c55e' : regime === 'BEARISH' ? '#ef4444' : '#eab308';
-    const directionMismatch = (regime === 'BEARISH' && dir === 'LONG') || (regime === 'BULLISH' && dir === 'SHORT');
+    const _popupRegimeColors = {'BULLISH':'#22c55e','LEANING_BULL':'#86efac','WEAKENING_BULL':'#eab308','BEARISH':'#ef4444','LEANING_BEAR':'#fca5a5','WEAKENING_BEAR':'#f97316','CHOPPY':'#eab308','UNKNOWN':'#6b7280'};
+    const regimeColor = _popupRegimeColors[regime] || '#eab308';
+    const _bearishRegimes = ['BEARISH','LEANING_BEAR','WEAKENING_BEAR'];
+    const _bullishRegimes = ['BULLISH','LEANING_BULL','WEAKENING_BULL'];
+    const directionMismatch = (_bearishRegimes.includes(regime) && dir === 'LONG') || (_bullishRegimes.includes(regime) && dir === 'SHORT');
     html += `<div style="padding:16px 20px;border-bottom:1px solid #1e293b">
       <div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Market Context</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">

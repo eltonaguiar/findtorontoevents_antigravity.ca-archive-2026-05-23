@@ -416,6 +416,56 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if age_decayed:
         log.info("Age-decay penalty: %d picks penalized (stale signals)", age_decayed)
 
+    # ── Low WR System penalty: -10 for picks from systems with poor forward WR ──
+    # Matches the "Low WR System" warning badge shown in the audit dashboard template.
+    # Triggers on: forward_status starting with "low_wr", or source_system in WEAK_SYSTEMS.
+    WEAK_SYSTEMS_SET = {"luxalgo_filters", "crypto_winners"}
+    low_wr_penalized = 0
+    for pick in active_picks:
+        fwd_status = str(pick.get("forward_status", "")).lower()
+        src_sys = str(pick.get("source_system", "")).lower()
+        is_low_wr = fwd_status.startswith("low_wr") or src_sys in WEAK_SYSTEMS_SET
+        if is_low_wr:
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old - 10))
+            pick["_low_wr_penalty"] = True
+            low_wr_penalized += 1
+    if low_wr_penalized:
+        log.info("Low WR System penalty: %d picks penalized (-10 score)", low_wr_penalized)
+
+    # ── Per-symbol deduplication: keep only best pick per symbol+direction ──
+    # Prevents concentration risk (e.g. XRPUSDT x3, SUIUSDT x3 → Gini 0.51).
+    # For each symbol+direction combo, the highest-scored pick is kept as-is.
+    # Lower-scored duplicates get flagged and penalized -20 score.
+    _sym_dir_best: dict[tuple, list] = defaultdict(list)
+    for pick in active_picks:
+        sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+        d = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+        if d in ("BUY",):
+            d = "LONG"
+        elif d in ("SELL",):
+            d = "SHORT"
+        _sym_dir_best[(sym, d)].append(pick)
+
+    dedup_penalized = 0
+    for (sym, d), group in _sym_dir_best.items():
+        if len(group) <= 1:
+            continue
+        # Sort by score descending — best pick first
+        group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
+        for i, pick in enumerate(group):
+            if i == 0:
+                continue  # Keep the best pick untouched
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old - 20))
+            pick["deduplicated"] = True
+            pick["_dedup_kept_symbol"] = sym
+            pick["_dedup_rank"] = i + 1  # 2nd, 3rd, etc.
+            dedup_penalized += 1
+    if dedup_penalized:
+        log.info("Symbol dedup penalty: %d duplicate picks penalized (-20 score) across %d contested symbol+direction combos",
+                 dedup_penalized, sum(1 for g in _sym_dir_best.values() if len(g) > 1))
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))
@@ -448,6 +498,9 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             for fam, s in family_stats.items()
         },
         "top_boosts": sorted(boost_details, key=lambda x: x["pnl_pct"], reverse=True)[:20],
+        "low_wr_penalized": low_wr_penalized,
+        "dedup_penalized": dedup_penalized,
+        "opposing_penalized": opposing_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
