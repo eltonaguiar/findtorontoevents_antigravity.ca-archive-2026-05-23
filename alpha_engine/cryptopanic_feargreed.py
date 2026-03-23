@@ -53,7 +53,7 @@ _FG_CACHE_FILE = _DATA_DIR / "feargreed_cache.json"
 # 12h = 2 calls/day x 30 = 60/month (well within limit).
 # Backup: alternative.me Fear & Greed (free, unlimited) provides the
 # most actionable sentiment signal. CoinGecko trending is free backup for headlines.
-_CP_CACHE_TTL = 12 * 3600  # 12 hours (was 8h, extended to conserve quota)
+_CP_CACHE_TTL = 24 * 3600  # 24 hours — GH Actions runners are ephemeral so cache must be committed to repo
 _FG_CACHE_TTL = 2 * 3600  # 2 hours (free, can refresh more often)
 
 _CP_API_KEY = os.environ.get("CRYPTOPANIC_API_KEY", "")
