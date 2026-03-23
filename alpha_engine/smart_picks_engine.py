@@ -185,8 +185,14 @@ def run():
     prices = fetch_live_prices(symbols)
     log.info("Got prices for %d/%d symbols", len(prices), len(symbols))
 
-    # BTC price from bulk fetch
+    # BTC price from bulk fetch, fallback to pick data
     btc_price = prices.get("BTCUSDT", prices.get("BTCUSD", 0))
+    if not btc_price:
+        # Fallback: find BTC price from any BTC pick's current_price
+        for p in picks:
+            if "BTC" in str(p.get("symbol", "")).upper():
+                btc_price = float(p.get("current_price", 0) or 0)
+                if btc_price > 0: break
 
     # Fear & Greed Index — direct from API, not from stale pick data
     fear_greed = 0
@@ -207,8 +213,13 @@ def run():
         cat = str(p.get("category", "")).lower()
         if cat in ("equity", "stock", "bond", "commodity") or "=" in sym:
             continue
+        # Use live price if available, otherwise fall back to pick's current_price or entry_price
         lp = prices.get(sym)
-        if not lp: excluded["no_price"] += 1; continue
+        if not lp:
+            # Fallback: use the price already on the pick (from scanner which has Binance access)
+            lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
+        if not lp:
+            excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now)
         if result is None:
             ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))
