@@ -7,7 +7,7 @@ to predict win probability for new signals. CatBoost is optional (graceful
 skip if not installed) and uses ordered boosting (has_time=True) for
 time-series-aware gradient boosting without temporal leakage.
 
-Features: 48 engineered features per signal (41 base + 7 chi-squared validated
+Features: 39 engineered features per signal (32 base + 7 chi-squared validated
 technical indicators from Phase 13), pruned to ~15-20 via Boruta
 feature selection (Phase 9). Boruta uses shadow features + Random Forest
 to identify truly predictive features (Kursa & Rudnicki, 2010). Results
@@ -76,7 +76,7 @@ Phase 9 additions (2026-03-18) -- BORUTA FEATURE SELECTION:
   Boruta algorithm (Kursa & Rudnicki, 2010) identifies truly important features
   by comparing real feature importances against shadow (permuted) copies.
   select_features(): runs Boruta with RF estimator, caches results for 7 days.
-  Reduces 41 features to ~15-20, improving sample:feature ratio from 1:26 to 1:50+.
+  Reduces 39 features to ~15-20, improving sample:feature ratio from 1:26 to 1:50+.
   Toggle: USE_BORUTA_SELECTION = True (default). Graceful fallback if boruta
   package not installed. Cache: data/boruta_selected_features.json.
 
@@ -350,13 +350,13 @@ class MLSignalRanker:
     FEATURES = [
         # === Core features (populated in 342/342 closed picks) ===
         "strategy_encoded",     # hash-based strategy ID: hash(name) % 100 / 100
-        "category_encoded",     # crypto/forex/stock/penny/meme -> int
+        # category_encoded DROPPED (Phase 14): zero importance, Boruta-rejected
         "confidence",           # strategy's raw confidence
-        "rsi_at_entry",         # RSI at signal time (58/342, rest imputed to 50)
+        # rsi_at_entry DROPPED (Phase 14): zero importance, only 17% real data
         "volume_ratio",         # volume vs 20d average (22/342, rest imputed to 1.0)
         "risk_reward",          # TP/SL ratio (342/342)
-        "atr_at_entry",         # normalized ATR (18/342, rest imputed to 0)
-        "regime_encoded",       # bull=1, neutral=0, bear=-1
+        # atr_at_entry DROPPED (Phase 14): redundant (corr=1.0 with hour_x_vol)
+        # regime_encoded DROPPED (Phase 14): zero importance, Boruta-rejected
         "direction_encoded",    # LONG=1, SHORT=-1 (NEW -- 342/342)
         # === Strategy performance features (from compute_strategy_stats) ===
         "strategy_win_rate",    # strategy's historical win rate
@@ -365,9 +365,9 @@ class MLSignalRanker:
         # === Time-of-day features (Task 2 -- from timestamp, 342/342) ===
         "hour_utc",             # hour of signal (0-23 normalized to 0-1)
         "hour_sin",             # sin(2*pi*hour/24) -- cyclic encoding
-        "hour_cos",             # cos(2*pi*hour/24) -- cyclic encoding
-        "day_of_week",          # 0=Mon..6=Sun normalized to 0-1
-        "is_weekend",           # 1 if Sat/Sun, 0 otherwise
+        # hour_cos DROPPED (Phase 14): zero importance, Boruta-rejected
+        # day_of_week DROPPED (Phase 14): zero importance, Boruta-rejected
+        # is_weekend DROPPED (Phase 14): zero importance, Boruta-rejected
         "hour_x_vol",           # hour_sin * atr_pct (time-volatility interaction)
         # === Volatility/trade structure features (Task 3 -- from entry/TP/SL) ===
         "sl_distance_pct",      # stop-loss distance as % of entry (342/342)
@@ -667,8 +667,8 @@ class MLSignalRanker:
             print(f"  [ML] All {X.shape[1]} features have sufficient non-zero data")
 
         # --- Boruta Feature Selection (Phase 9) ---
-        # Prune features from 41 down to ~15-20 to fix overfitting
-        # (41 features / 1082 samples = 1:26 ratio; optimal is 1:50+).
+        # Prune features from 39 down to ~15-20 to fix overfitting
+        # (39 features / 1082 samples = 1:28 ratio; optimal is 1:50+).
         _boruta_applied = False
         _boruta_feature_names = list(_active_features)  # track active feature names
         if USE_BORUTA_SELECTION:
@@ -2339,13 +2339,13 @@ class MLSignalRanker:
             feat = [
                 # === Core features ===
                 hash(strat) % 100 / 100.0,  # hash-based encoding: stable for unseen strategies
-                self.CATEGORY_MAP.get(cat, 2),
+                # category_encoded DROPPED (Phase 14)
                 float(signal.get("confidence", 0.5) or 0.5),
-                _rsi_norm,
+                # rsi_at_entry DROPPED (Phase 14)
                 _vol_ratio_norm,
                 min(float(signal.get("risk_reward", 1.5) or 1.5), 5.0) / 5.0,
-                min(atr_pct, 0.2),  # ATR capped at 20%
-                _regime_raw,  # regime_encoded (Phase 12: uses fallback chain)
+                # atr_at_entry DROPPED (Phase 14): redundant with hour_x_vol
+                # regime_encoded DROPPED (Phase 14)
                 self.DIRECTION_MAP.get(direction, 0),  # direction_encoded
                 # === Strategy performance features (Phase 12: _SYSTEM_STATS fallback) ===
                 _strat_wr,
@@ -2354,9 +2354,9 @@ class MLSignalRanker:
                 # === Time-of-day features (Task 2) ===
                 hour / 23.0,                                       # hour_utc
                 math.sin(2 * math.pi * hour / 24.0),              # hour_sin
-                math.cos(2 * math.pi * hour / 24.0),              # hour_cos
-                dow / 6.0,                                         # day_of_week
-                1.0 if dow >= 5 else 0.0,                          # is_weekend
+                # hour_cos DROPPED (Phase 14)
+                # day_of_week DROPPED (Phase 14)
+                # is_weekend DROPPED (Phase 14)
                 math.sin(2 * math.pi * hour / 24.0) * atr_pct,   # hour_x_vol
                 # === Volatility/trade structure (Task 3) ===
                 min(sl_dist_pct, 0.2),                             # sl_distance_pct
@@ -2466,7 +2466,7 @@ class MLSignalRanker:
             feat = self._signal_to_features(signal, strategy_stats)
             if feat is not None:
                 # Feature alignment check: warn if feature count drifts from training
-                # When Boruta is active, feat has full FEATURES length (41) but
+                # When Boruta is active, feat has full FEATURES length (39) but
                 # trained_feature_names has the reduced count. Compare against
                 # the full feature list in that case.
                 _expected_len = len(self.FEATURES) if self.selected_feature_indices is not None else len(self.trained_feature_names)
