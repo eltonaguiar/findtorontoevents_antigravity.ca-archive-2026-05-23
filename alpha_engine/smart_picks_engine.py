@@ -92,6 +92,15 @@ def score_pick(pick, live_price, regime_data, now):
     elite = pick.get("elite_score", 0) or 0
     if not live_price or not entry: return None
 
+    # Check if TP or SL already hit
+    if tp and sl:
+        if direction == 'LONG':
+            if live_price >= tp: return None  # TP already hit
+            if live_price <= sl: return None  # SL already hit
+        elif direction == 'SHORT':
+            if live_price <= tp: return None  # TP already hit
+            if live_price >= sl: return None  # SL already hit
+
     non_crypto = _is_non_crypto(pick)
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
@@ -121,6 +130,8 @@ def score_pick(pick, live_price, regime_data, now):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
+    if rr < 1.2:
+        return None  # Block unfavorable risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING ---
@@ -238,7 +249,7 @@ def run():
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
 
-    regime_path = _DATA / "hmm_regime.json"
+    regime_path = _DATA / "hmm_regime_state.json"
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
     agg_regime = regime_data.get("aggregate", {}).get("market_regime", "unknown")
 

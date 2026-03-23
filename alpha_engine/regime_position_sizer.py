@@ -40,7 +40,7 @@ if sys.platform == "win32":
 # ---------------------------------------------------------------------------
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-REGIME_REPORT_PATH = DATA_DIR / "regime_report.json"
+REGIME_REPORT_PATH = DATA_DIR / "regime_position_sizing.json"
 
 # 3+ API failover chain (NEVER use single Binance API)
 BINANCE_MIRRORS = [

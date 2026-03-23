@@ -44,7 +44,7 @@ CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-MAX_STOP_DISTANCE_PCT = 0.02       # 2% hard cap (20x safety)
+MAX_STOP_DISTANCE_PCT = 0.12       # 12% hard cap (allows ATR-based stops to work)
 MIN_TRADES_FOR_CALIBRATION = 30    # Need >= 30 closed trades for <15% CI width (KIMI review)
 MIN_TRADES_PARENT_FALLBACK = 10    # Absolute minimum for parent-bucket fallback
 MAE_PERCENTILE = 90                # Set SL at 90th percentile of winner MAE

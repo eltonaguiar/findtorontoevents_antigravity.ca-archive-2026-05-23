@@ -2386,7 +2386,7 @@ class MLSignalRanker:
 
             feat = [
                 # === Core features ===
-                hash(strat) % 100 / 100.0,  # hash-based encoding: stable for unseen strategies
+                sum(ord(c) for c in str(strat)) % 100 / 100.0,  # deterministic encoding: stable across Python sessions
                 # category_encoded DROPPED (Phase 14)
                 float(signal.get("confidence", 0.5) or 0.5),
                 # rsi_at_entry DROPPED (Phase 14)
