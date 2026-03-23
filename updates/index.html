@@ -118,6 +118,80 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 22, 2026 - Smart Picks + Regime Revolution -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="smart-picks,regime,scoring,copy-trading,ml,portfolio,strategies" data-category="trading" data-types="feature,improvement,milestone">
+      <div class="update-date">Mar 22, 2026 &mdash; 05:00 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Smart Picks System + Regime Revolution + First Verified Win
+      </div>
+      <div class="update-body">
+        <h4>Smart Picks: AI-Curated Trading Recommendations</h4>
+        <p>Launched the <strong>Smart Picks</strong> system &mdash; AI-curated picks scored on 5 dimensions: regime alignment (40%), quality (20%), freshness (15%), upside remaining (15%), and momentum (10%). Three tiers: <code>SCALP</code> (1-4h), <code>SWING</code> (4-48h), <code>POSITION</code> (2-7d). Each batch is versioned (SP-v001+) and tracked every 20 minutes with full P&amp;L snapshots.</p>
+
+        <h4>First Verified Win: GMX SHORT +3.04%</h4>
+        <p>GMXUSDT SHORT (score 94, copy_hl_whale_20.7M strategy) hit TP at +3.04%. Entry $6.52, exit $6.32. Regime-aligned pick in BEARISH market &mdash; direction matching is the #1 factor.</p>
+
+        <h4>Scoring v2: Backtested PF 0.76 &rarr; 1.90</h4>
+        <table>
+          <tr><th>Change</th><th>Before</th><th>After</th><th>Evidence</th></tr>
+          <tr><td>Track record weight</td><td>+10 pts</td><td style="color:#22c55e"><strong>+20 pts</strong></td><td>Doubled &mdash; actual performance matters most</td></tr>
+          <tr><td>ML heuristic weight</td><td>35 pts max</td><td style="color:#eab308"><strong>18 pts max</strong></td><td>Halved &mdash; heuristic was inflating scores</td></tr>
+          <tr><td>Top quintile PF</td><td style="color:#ef4444">0.76</td><td style="color:#22c55e"><strong>1.90</strong></td><td>A/B tested 5 methods on 547 picks</td></tr>
+          <tr><td>Regime direction</td><td>LONG-only</td><td style="color:#22c55e"><strong>Smart matching</strong></td><td>SHORTs 100% green in bearish</td></tr>
+        </table>
+
+        <h4>Regime Detection (Never UNKNOWN Again)</h4>
+        <p>3-layer fallback: PnL-based detection &rarr; HMM regime data &rarr; Fear &amp; Greed Index. Works regardless of user filters. Refresh button in banner. RSI/VOL/REGIME columns added to pick table with BULL/BEAR/CHOP badges.</p>
+
+        <h4>Copy Trader Intelligence Pipeline</h4>
+        <ul>
+          <li><strong>whale_433roi verified on-chain:</strong> 97.6% WR, 989 trades, $537K profit (Hyperliquid API)</li>
+          <li><strong>20-Win-Streak debunked:</strong> Claimed 100% WR, actually 56.3% and -$30K</li>
+          <li>Scrapers: Hyperliquid, OKX, Bitget, BingX, Gate &mdash; 200+ picks flowing</li>
+          <li>Strategy reverse-engineer classifies trader styles from on-chain fills</li>
+        </ul>
+
+        <h4>Risk Management Overhaul</h4>
+        <ul>
+          <li><strong>Basket generator:</strong> Max 4 positions, 1 per correlation group, hedge required. Backtested PF 1.43 &rarr; 2.45</li>
+          <li><strong>5 sanity checks:</strong> Exit price cap (&plusmn;20%), entry staleness, PnL bounds, position size (15% max), balance guard</li>
+          <li><strong>TAO phantom profit bug fixed:</strong> $499 fake profit from scraper reading funding rate as exit price</li>
+          <li><strong>Anti-chase rule:</strong> No re-entry at worse price after SL hit</li>
+        </ul>
+
+        <h4>ML &amp; Feature Engineering</h4>
+        <ul>
+          <li>7 chi-squared features added (MOM30, RSI30, MACD, Stochastic, CCI, Williams%R) &mdash; coverage 21% &rarr; 85%</li>
+          <li>LSTM price predictor (temporal gating features)</li>
+          <li>Boruta auto-selects 11/46 features, XGBoost retrained</li>
+          <li>Incremental training + drift detection</li>
+          <li>Conformal prediction for uncertainty-based position sizing</li>
+        </ul>
+
+        <h4>4 New DNA-Mutated Strategies</h4>
+        <table>
+          <tr><th>Strategy</th><th>Based On</th><th>R:R</th></tr>
+          <tr><td><code>rsi_overbought_fade_short</code></td><td>SHORTs 100% green tonight</td><td>1.67</td></tr>
+          <tr><td><code>asia_session_momentum</code></td><td>xBrat Asia 74% WR</td><td>2.00</td></tr>
+          <tr><td><code>whale_consensus_follow</code></td><td>2+ whales agree = high conviction</td><td>2.00</td></tr>
+          <tr><td><code>regime_reversal_detector</code></td><td>Early entry on F&amp;G regime shift</td><td>2.00</td></tr>
+        </table>
+
+        <h4>Dashboard Cleanup</h4>
+        <p>Menu reduced from 20 tabs to 10. Removed: Claude Top Picks, KIMI Top Picks, 4-AI Battle, Bundles, duplicate Portfolios, standalone BT vs Forward. Added: Smart Picks tab, RSI/VOL/REGIME columns, Refresh Regime button.</p>
+
+        <h4>What&rsquo;s Next</h4>
+        <ul>
+          <li>Polymarket prediction market signals (leading indicators for crypto)</li>
+          <li>Cross-strategy agreement matrix (which strategy combos predict winners)</li>
+          <li>ML Health overhaul (ELI5 per model, accuracy tracking)</li>
+          <li>Hot streak tracking (flame icons for 3+ consecutive wins)</li>
+          <li>Smart Picks historical performance dashboard</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Update: March 19, 2026 - ML Overhaul + Strategy Performance -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="ml,scoring,strategies,forward-testing,picks,audit,skyrocket,portfolio" data-category="trading" data-types="feature,improvement,milestone">
       <div class="update-date">Mar 19, 2026 &mdash; 02:00 AM EST</div>
