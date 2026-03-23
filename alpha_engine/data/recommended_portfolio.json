@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-23T03:44:08.675124+00:00",
+  "generated_at": "2026-03-23T12:57:01.882797+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 8,
@@ -16,11 +16,28 @@
         "tp": 84.221429,
         "sl": 87.036431,
         "rr": 1.33,
-        "size_pct": 37.7,
+        "size_pct": 24.2,
         "conviction": "MEDIUM",
         "strategy": "cta_tsmom_blend",
         "group": "other_TLT",
         "reason": "TSMOM blended: 1m=-3.9%, 3m=-1.2%, 12m=-1.6%. Signal=-1.00 (SHORT). Vol-sized: 1.29x. Hurst/Ooi/Pedersen (2017): Sharpe "
+      },
+      {
+        "symbol": "GBPJPY=X",
+        "direction": "SHORT",
+        "score": 51,
+        "grade": "C",
+        "entry": 212.720001,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 211.126315,
+        "sl": 213.783601,
+        "rr": 1.5,
+        "size_pct": 48.0,
+        "conviction": "MEDIUM",
+        "strategy": "forex_rsi2_mean_reversion",
+        "group": "other_GBPJPY=X",
+        "reason": "RSI(2)=100.0 overbought, RSI(14)=62.3. Backtest: 57.6% WR, +32% PnL on 118 trades."
       },
       {
         "symbol": "SPY",
@@ -33,33 +50,16 @@
         "tp": 627.785435,
         "sl": 664.158437,
         "rr": 1.33,
-        "size_pct": 22.0,
+        "size_pct": 14.2,
         "conviction": "MEDIUM",
         "strategy": "cta_tsmom_blend",
         "group": "other_SPY",
         "reason": "TSMOM blended: 1m=-5.0%, 3m=-2.9%, 12m=+16.0%. Signal=-0.33 (SHORT). Vol-sized: 1.14x. Hurst/Ooi/Pedersen (2017): Sharpe"
       },
       {
-        "symbol": "QQQ",
-        "direction": "SHORT",
-        "score": 50,
-        "grade": "C",
-        "entry": 582.059998,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 560.475717,
-        "sl": 598.248208,
-        "rr": 1.33,
-        "size_pct": 19.1,
-        "conviction": "MEDIUM",
-        "strategy": "cta_tsmom_blend",
-        "group": "other_QQQ",
-        "reason": "TSMOM blended: 1m=-3.5%, 3m=-2.9%, 12m=+21.7%. Signal=-0.33 (SHORT). Vol-sized: 1.14x. Hurst/Ooi/Pedersen (2017): Sharpe"
-      },
-      {
         "symbol": "IPUSDT",
         "direction": "LONG",
-        "score": 47,
+        "score": 43,
         "grade": "C",
         "entry": 0.65701,
         "live": 0,
@@ -67,7 +67,7 @@
         "tp": 0.68986,
         "sl": 0.640585,
         "rr": 2.0,
-        "size_pct": 21.2,
+        "size_pct": 13.6,
         "conviction": "LOW",
         "strategy": "hl_mean_reversion",
         "group": "other_IP",
@@ -77,10 +77,19 @@
     "hedge": null,
     "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 21.2,
-    "short_pct": 78.8
+    "long_pct": 13.6,
+    "short_pct": 86.4
   },
   "watchlist": [
+    {
+      "symbol": "QQQ",
+      "score": 50,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.33,
+      "conviction": "MEDIUM",
+      "reason": "TSMOM blended: 1m=-3.5%, 3m=-2.9%, 12m=+21.7%. Signal=-0.33 (SHORT). Vol-sized: 1.14x. Hurst/Ooi/Ped"
+    },
     {
       "symbol": "AUDUSD=X",
       "score": 50,
@@ -88,16 +97,7 @@
       "direction": "SHORT",
       "rr": 1.2,
       "conviction": "MEDIUM",
-      "reason": "Cross-Asset TSMOM: own 1m=-1.1% (signal=-1), cross=Risk sentiment SPY 1m=-5.0%. Blended=-0.72 -> SHO"
-    },
-    {
-      "symbol": "GBPJPY=X",
-      "score": 49,
-      "grade": "C",
-      "direction": "SHORT",
-      "rr": 1.47,
-      "conviction": "LOW",
-      "reason": "RSI(2)=100.0 overbought, RSI(14)=61.3. Backtest: 57.6% WR, +32% PnL on 118 trades."
+      "reason": "Cross-Asset TSMOM: own 1m=-0.3% (signal=-1), cross=Risk sentiment SPY 1m=-5.0%. Blended=-0.72 -> SHO"
     },
     {
       "symbol": "GC=F",
@@ -106,7 +106,7 @@
       "direction": "SHORT",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "20d momentum=-15.1%, below 50d SMA, volume 16.0x avg. Gold."
+      "reason": "20d momentum=-13.9%, below 50d SMA, volume 18.7x avg. Gold."
     },
     {
       "symbol": "SI=F",
@@ -115,7 +115,7 @@
       "direction": "SHORT",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "20d momentum=-24.8%, below 50d SMA, volume 4.6x avg. Silver."
+      "reason": "20d momentum=-21.1%, below 50d SMA, volume 10.3x avg. Silver."
     },
     {
       "symbol": "HG=F",
@@ -124,7 +124,7 @@
       "direction": "SHORT",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "20d momentum=-10.0%, below 50d SMA, volume 4.4x avg. Copper."
+      "reason": "20d momentum=-8.3%, below 50d SMA, volume 9.7x avg. Copper."
     }
   ],
   "warnings": [
