@@ -140,16 +140,15 @@ jobs:
           git add -f alpha_engine/data/portfolio_1x.json 2>/dev/null || true
           git add -f alpha_engine/data/portfolio_20x.json 2>/dev/null || true
 
-          # Only commit if there are changes
-          if git diff --staged --quiet; then
-            echo "No changes to commit"
-          else
-            TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
-            git commit -m "Copy trader intelligence scan ${TIMESTAMP} [skip ci]"
-
-            # Retry push up to 3 times (Antigravity may push concurrently)
-            for i in 1 2 3; do
-              git pull --rebase origin main 2>/dev/null || git rebase --abort 2>/dev/null
-              git push origin main && break || sleep 5
-            done
-          fi
+          # Reset staging so safe_commit_push.sh can handle it
+          git diff --staged --quiet && echo "No changes to commit" && exit 0
+          git reset HEAD
+          bash .github/scripts/safe_commit_push.sh \
+            "Copy trader intelligence scan $(date -u +'%Y-%m-%d %H:%M') UTC [skip ci]" \
+            copy_trader_intel/data/ \
+            alpha_engine/data/active_picks.json \
+            alpha_engine/data/portfolio_copytrader.json \
+            alpha_engine/data/portfolio_copytrader_dashboard.json \
+            alpha_engine/data/copy_trader_patterns.json \
+            alpha_engine/data/portfolio_1x.json \
+            alpha_engine/data/portfolio_20x.json

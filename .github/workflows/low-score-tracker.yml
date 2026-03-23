@@ -31,40 +31,7 @@ jobs:
 
       - name: Commit tracking data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/data/low_score_tracking.json
-          git add docs/CHATWITHIT.md 2>/dev/null || true
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git stash
-          git pull --rebase -X theirs origin main 2>/dev/null || {
-            git rebase --abort 2>/dev/null
-            git checkout --theirs -- alpha_engine/data/ 2>/dev/null
-            git add alpha_engine/data/ 2>/dev/null
-            git pull --no-rebase -X theirs origin main 2>/dev/null || true
-          }
-          git stash pop || {
-            echo "Stash pop conflict -- keeping generated files"
-            git checkout --theirs -- alpha_engine/data/low_score_tracking.json 2>/dev/null || true
-            git checkout --theirs -- docs/CHATWITHIT.md 2>/dev/null || true
-            git add alpha_engine/data/low_score_tracking.json
-            git add docs/CHATWITHIT.md 2>/dev/null || true
-            git diff --name-only --diff-filter=U | xargs -r git checkout --theirs
-            git diff --name-only --diff-filter=U | xargs -r git add
-            git stash drop 2>/dev/null || true
-          }
-          git add alpha_engine/data/low_score_tracking.json
-          git add docs/CHATWITHIT.md 2>/dev/null || true
-          git diff --cached --quiet && echo "No changes after pull" && exit 0
-          git commit -m "chore(low-score-tracker): hourly snapshot [skip ci]"
-          for i in 1 2 3 4 5; do
-            git pull --rebase -X theirs origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
-              git add alpha_engine/data/ 2>/dev/null
-              git pull --no-rebase -X theirs origin main 2>/dev/null || true
-            }
-            git push origin main && echo "Pushed successfully" && break
-            echo "Push attempt $i failed, retrying..."
-            sleep $((i * 3))
-          done
+          bash .github/scripts/safe_commit_push.sh \
+            "chore(low-score-tracker): hourly snapshot [skip ci]" \
+            alpha_engine/data/low_score_tracking.json \
+            docs/CHATWITHIT.md

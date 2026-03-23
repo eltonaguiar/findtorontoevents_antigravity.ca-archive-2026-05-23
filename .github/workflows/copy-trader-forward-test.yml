@@ -48,20 +48,8 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          cd $GITHUB_WORKSPACE
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Stage all changed data files first, then use safe push
           git add -A
           git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "Auto-update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
-          for i in 1 2 3 4 5; do
-            git pull --rebase -X theirs origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
-              git add alpha_engine/data/ 2>/dev/null
-              git pull --no-rebase -X theirs origin main 2>/dev/null || true
-            }
-            git push origin main && break
-            echo "Push attempt $i failed, retrying..."
-            sleep $((i * 3))
-          done
+          git reset HEAD  # unstage so the script can re-add
+          bash .github/scripts/safe_commit_push.sh "Auto-update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" alpha_engine/data/ copy_trader_intel/data/ battleground/data/
