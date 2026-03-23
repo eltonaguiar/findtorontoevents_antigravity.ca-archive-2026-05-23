@@ -49,8 +49,11 @@ _DATA_DIR = Path(__file__).resolve().parent / "data"
 _CACHE_FILE = _DATA_DIR / "cryptopanic_cache.json"
 _FG_CACHE_FILE = _DATA_DIR / "feargreed_cache.json"
 
-# CryptoPanic: 100 req/month = ~3/day. Cache for 8 hours minimum.
-_CP_CACHE_TTL = 8 * 3600  # 8 hours
+# CryptoPanic: 100 req/month. At 80% usage (Mar 23), extend cache to 12h.
+# 12h = 2 calls/day x 30 = 60/month (well within limit).
+# Backup: alternative.me Fear & Greed (free, unlimited) provides the
+# most actionable sentiment signal. CoinGecko trending is free backup for headlines.
+_CP_CACHE_TTL = 12 * 3600  # 12 hours (was 8h, extended to conserve quota)
 _FG_CACHE_TTL = 2 * 3600  # 2 hours (free, can refresh more often)
 
 _CP_API_KEY = os.environ.get("CRYPTOPANIC_API_KEY", "")
