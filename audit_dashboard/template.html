@@ -5343,25 +5343,62 @@ function loadSmartPicks() {
         return;
       }
 
-      var html = '<table style="width:100%;border-collapse:collapse;font-size:12px">';
-      html += '<thead><tr style="border-bottom:1px solid var(--border);color:var(--text-dim)">';
-      html += '<th style="padding:6px;text-align:left">SMART</th><th>SYMBOL</th><th>DIR</th><th>ENTRY</th><th>LIVE</th><th>PnL%</th><th>TP REM</th><th>AGE</th><th>STRATEGY</th><th>WHY</th>';
+      var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">';
+      html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text-dim);text-align:right">';
+      html += '<th style="padding:6px 4px;text-align:center">SCORE</th>';
+      html += '<th style="text-align:left">SYMBOL</th>';
+      html += '<th style="text-align:center">DIR</th>';
+      html += '<th style="text-align:center">TIER</th>';
+      html += '<th>ENTRY</th>';
+      html += '<th>TP</th>';
+      html += '<th>SL</th>';
+      html += '<th style="text-align:center">R:R</th>';
+      html += '<th>LIVE</th>';
+      html += '<th style="text-align:center">PnL%</th>';
+      html += '<th style="text-align:center">TO TP</th>';
+      html += '<th style="text-align:left">STRATEGY</th>';
+      html += '<th style="text-align:left">SIGNAL TIME (EST)</th>';
+      html += '<th style="text-align:left">WHY</th>';
       html += '</tr></thead><tbody>';
 
       picks.forEach(function(p, i) {
         var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
         var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
-        html += '<tr style="border-bottom:1px solid var(--border)">';
-        html += '<td style="padding:6px"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
-        html += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
-        html += '<td><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:600">' + (p.direction || '?') + '</span></td>';
-        html += '<td>$' + (p.entry ? p.entry.toFixed(4) : '?') + '</td>';
-        html += '<td>$' + (p.live ? p.live.toFixed(4) : '?') + '</td>';
-        html += '<td style="color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
-        html += '<td>' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
-        html += '<td>' + (p.age_hours || 0).toFixed(1) + 'h</td>';
-        html += '<td style="font-size:10px">' + (p.strategy || '?').substring(0, 25) + '</td>';
-        html += '<td style="font-size:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">\u{1F4A1} ' + (p.explanation || 'N/A').substring(0, 40) + '...</td>';
+        var tierColor = p.tier === 'SCALP' ? '#f59e0b' : p.tier === 'POSITION' ? '#8b5cf6' : '#3b82f6';
+        var rr = p.rr || 0;
+        var rrColor = rr >= 2 ? '#22c55e' : rr >= 1.5 ? '#eab308' : '#ef4444';
+        // Format signal time in EST
+        var signalTime = '—';
+        if (p.signal_time || p.timestamp || p.generated_at) {
+          try {
+            var dt = new Date(p.signal_time || p.timestamp || p.generated_at);
+            signalTime = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
+          } catch(e) { signalTime = (p.age_hours || 0).toFixed(1) + 'h ago'; }
+        } else {
+          signalTime = (p.age_hours || 0).toFixed(1) + 'h ago';
+        }
+        // Format prices smartly (fewer decimals for big numbers)
+        function fmtPrice(v) {
+          if (!v || v === 0) return '—';
+          if (v >= 1000) return '$' + v.toFixed(1);
+          if (v >= 1) return '$' + v.toFixed(4);
+          return '$' + v.toFixed(6);
+        }
+        html += '<tr style="border-bottom:1px solid var(--border);' + (i % 2 === 0 ? 'background:rgba(255,255,255,0.02)' : '') + '">';
+        html += '<td style="padding:6px 4px;text-align:center"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
+        html += '<td style="font-weight:600;text-align:left">' + (p.symbol || '?') + '</td>';
+        html += '<td style="text-align:center"><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + (p.direction || '?') + '</span></td>';
+        html += '<td style="text-align:center"><span style="color:' + tierColor + ';font-size:9px;font-weight:600">' + (p.tier || '?') + '</span></td>';
+        html += '<td style="text-align:right">' + fmtPrice(p.entry) + '</td>';
+        html += '<td style="text-align:right;color:#22c55e">' + fmtPrice(p.tp) + '</td>';
+        html += '<td style="text-align:right;color:#ef4444">' + fmtPrice(p.sl) + '</td>';
+        html += '<td style="text-align:center;color:' + rrColor + ';font-weight:600">' + (rr > 0 ? rr.toFixed(1) + 'x' : '—') + '</td>';
+        html += '<td style="text-align:right;font-weight:600">' + fmtPrice(p.live) + '</td>';
+        html += '<td style="text-align:center;color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
+        html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
+        html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
+        html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
+        html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '—').substring(0, 35) + '</td>';
         html += '</tr>';
       });
 
