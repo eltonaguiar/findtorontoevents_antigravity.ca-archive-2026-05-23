@@ -341,6 +341,16 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "risk_warning": "BSC DeFi micro-cap, extreme volatility, +12% 1h swings common"},
     "HIFI-USD":     {"name": "Hifi Finance","tier": "defi", "cat": "crypto", "binance": "HIFIUSDT",
                      "risk_warning": "Sub-$1M volume, fixed-rate lending protocol, illiquid"},
+
+    # -- Tier 7: Top Gainers Discovery (Mar 23, 2026) --
+    "KITE-USD":     {"name": "Kite",       "tier": "alt", "cat": "crypto", "binance": "KITEUSDT", "yf_skip": True},
+    "XDC-USD":      {"name": "XDC Network","tier": "alt", "cat": "crypto", "binance": "XDCUSDT"},
+    "NEXO-USD":     {"name": "Nexo",       "tier": "alt", "cat": "crypto", "binance": "NEXOUSDT"},
+    "BGB-USD":      {"name": "Bitget Token","tier": "alt", "cat": "crypto", "binance": "BGBUSDT", "yf_skip": True},
+    "AERO-USD":     {"name": "Aerodrome",  "tier": "defi", "cat": "crypto", "binance": "AEROUSDT", "yf_skip": True},
+    "HNT-USD":      {"name": "Helium",     "tier": "alt", "cat": "crypto", "binance": "HNTUSDT"},
+    "KAITO-USD":    {"name": "Kaito",      "tier": "alt", "cat": "crypto", "binance": "KAITOUSDT", "yf_skip": True},
+    "PEAQ-USD":     {"name": "peaq",       "tier": "alt", "cat": "crypto", "binance": "PEAQUSDT", "yf_skip": True},
 }
 
 # -- Forex (yfinance tickers) --

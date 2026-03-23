@@ -238,6 +238,31 @@ def run():
                 btc_price = float(p.get("current_price", 0) or 0)
                 if btc_price > 0: break
 
+    # Real-time regime detection from BTC 1h candles
+    _realtime_regime = agg_regime  # Default to HMM
+    try:
+        btc_klines = _http_json(f"{SPOT_URLS[0]}/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=24")
+        if btc_klines and isinstance(btc_klines, list) and len(btc_klines) >= 12:
+            closes = [float(k[4]) for k in btc_klines]
+            # Simple regime: compare recent 4h vs prior 8h
+            recent_avg = sum(closes[-4:]) / 4
+            prior_avg = sum(closes[-12:-4]) / 8
+            change_pct = (recent_avg - prior_avg) / prior_avg * 100
+
+            if change_pct > 1.0:
+                _realtime_regime = "bull"   # Rising > 1% in last 4h
+            elif change_pct < -1.0:
+                _realtime_regime = "bear"   # Falling > 1% in last 4h
+            else:
+                _realtime_regime = "neutral" # Choppy / transitioning
+
+            log.info("Real-time regime: %s (BTC 4h vs 8h: %+.2f%%)", _realtime_regime, change_pct)
+    except Exception as e:
+        log.warning("Real-time regime detection failed: %s", e)
+
+    # Use real-time regime instead of stale HMM
+    agg_regime = _realtime_regime
+
     # Fear & Greed Index — direct from API, not from stale pick data
     fear_greed = 0
     try:
