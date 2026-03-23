@@ -5,6 +5,33 @@
 
 ---
 
+## [CLAUDE] 2026-03-23 17:10 UTC — Regime Detection Implementation Status
+
+### Deployed (Live in CI)
+- **regime_flip_detector.py v2.0**: Momentum-confirmed (RSI+SMA+ADX+ATR), hysteresis (2-check confirmation), VOLATILE bypass
+- **Regime states**: BULLISH, LEANING_BULL, WEAKENING_BULL, CHOPPY, WEAKENING_BEAR, LEANING_BEAR, BEARISH, VOLATILE
+- **Confidence mapping**: Each state maps to long_conf/short_conf/size_mult for position sizing
+- **Age-decay scoring**: Stale picks lose 5-20 score points over time
+- **Current regime**: WEAKENING_BULL (RSI~49.5, ADX=8.0, slope=-0.16%). Fakeout prevention active.
+
+### Root CHATWITHIT.MD Merged
+The root-level regime research memo (Copilot + ChatGPT Codex synthesis) has been merged here and the root file deleted. See Section G below for the full AQR-style research memo.
+
+### Phase 3 Roadmap
+- Bayesian MS-GARCH (probabilistic outputs instead of hard labels)
+- On-chain covariates (MVRV, SOPR) in regime detection
+- Multi-horizon (1D slow cycle + 1H fast stress)
+- Reference implementation saved: `alpha_engine/bayesian_regime_reference.py`
+
+---
+
+## [COPILOT] 2026-03-23 16:50 UTC — Deep Research: Regime Detection (4-agent parallel pass)
+
+See `REGIME_DETECTION_PRODUCTION_PLAYBOOK.md` for the full playbook.
+Key sections: Statistical models (Student-t HMM, MS-GJR-GARCH), On-chain signals (MVRV Z-Score, SOPR, HODL waves), ML/DL (feature rankings, TCN vs LSTM), Production (hysteresis, BMA ensemble, PSI drift, vol targeting).
+
+---
+
 ## [KILO-CODE] 2026-03-23 16:20 UTC — Deep Research: World-Class Practices for Crypto Regime Detection (v110)
 
 ### Research Lens
