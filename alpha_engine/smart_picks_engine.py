@@ -15,9 +15,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
 # -- Binance 3+ mirror failover (per API failover rule) + CoinGecko/KuCoin/CryptoCompare
-SPOT_URLS = ["https://api.binance.com", "https://api1.binance.com",
-             "https://api2.binance.com", "https://api3.binance.com",
-             "https://data-api.binance.vision", "https://api.binance.us"]
+# data-api.binance.vision first — works from GitHub Actions (not geo-blocked)
+SPOT_URLS = ["https://data-api.binance.vision", "https://api.binance.com",
+             "https://api1.binance.com", "https://api2.binance.com",
+             "https://api3.binance.com", "https://api.binance.us"]
 _HDR = {"User-Agent": "AlphaEngine/1.0"}
 MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
                "BRETT", "TURBO", "NEIRO", "BABYDOGE", "MYRO", "BOME", "MEW"}
@@ -202,6 +203,10 @@ def run():
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         sym = p.get("symbol", "")
+        # Skip non-crypto picks (stocks like META, AAPL get bogus pricing)
+        cat = str(p.get("category", "")).lower()
+        if cat in ("equity", "stock", "bond", "commodity") or "=" in sym:
+            continue
         lp = prices.get(sym)
         if not lp: excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now)
