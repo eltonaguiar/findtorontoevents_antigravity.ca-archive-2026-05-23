@@ -93,7 +93,10 @@ def score_pick(pick, live_price, regime_data, now):
         age_h = (now - open_ts).total_seconds() / 3600 if open_ts else 999
     except Exception:
         age_h = 999
-    if age_h > 48: return None
+    # Copy trader picks can be older (whales hold positions for days)
+    is_copy = "copy" in pick.get("strategy", "").lower() or "whale" in pick.get("strategy", "").lower()
+    max_age = 168 if is_copy else 48  # 7 days for copy traders, 48h for others
+    if age_h > max_age: return None
 
     pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
 
