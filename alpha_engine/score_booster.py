@@ -466,6 +466,122 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("Symbol dedup penalty: %d duplicate picks penalized (-20 score) across %d contested symbol+direction combos",
                  dedup_penalized, sum(1 for g in _sym_dir_best.values() if len(g) > 1))
 
+    # ── Mercury 2: ATR-scaled TP/SL flagging ──
+    # Loads optimal_tp_sl.json and flags picks with suboptimal TP/SL or low R:R
+    optimal_tp_sl_path = ROOT / "alpha_engine" / "data" / "optimal_tp_sl.json"
+    tp_sl_flagged = 0
+    rr_penalized = 0
+    if optimal_tp_sl_path.exists():
+        try:
+            with open(optimal_tp_sl_path, "r", encoding="utf-8") as f:
+                tp_sl_data = json.load(f)
+            by_asset = tp_sl_data.get("by_asset_class", {})
+            by_dir = tp_sl_data.get("by_direction", {})
+
+            for pick in active_picks:
+                asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+                direction = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+                if direction in ("BUY",):
+                    direction = "LONG"
+                elif direction in ("SELL",):
+                    direction = "SHORT"
+
+                # Look up optimal SL for this asset class (primary) and direction (secondary)
+                optimal_info = None
+                if asset_class in by_asset:
+                    optimal_info = by_asset[asset_class].get("optimal")
+                if not optimal_info and direction in by_dir:
+                    optimal_info = by_dir[direction].get("optimal")
+                if not optimal_info:
+                    continue
+
+                optimal_sl = _float(optimal_info.get("sl_recommended_pct", 0))
+                pick_sl = _float(pick.get("stop_loss_pct", pick.get("sl_pct", 0)))
+                pick_tp = _float(pick.get("take_profit_pct", pick.get("tp_pct", 0)))
+
+                # Flag if SL is too tight (< 80% of optimal)
+                if optimal_sl > 0 and pick_sl > 0 and pick_sl < optimal_sl * 0.8:
+                    pick["tp_sl_suboptimal"] = True
+                    tp_sl_flagged += 1
+
+                # Penalize if R:R < 1.5
+                if pick_sl > 0 and pick_tp > 0:
+                    rr = pick_tp / pick_sl
+                    if rr < 1.5:
+                        old = _float(pick.get("score", 0))
+                        pick["score"] = max(0, int(old - 5))
+                        pick["_rr_penalty"] = True
+                        rr_penalized += 1
+        except Exception as e:
+            log.warning("Could not load optimal_tp_sl.json: %s", e)
+    if tp_sl_flagged or rr_penalized:
+        log.info("TP/SL check: %d picks flagged suboptimal SL, %d picks penalized for R:R < 1.5",
+                 tp_sl_flagged, rr_penalized)
+
+    # ── Mercury 2: Max 3 picks per symbol (hard cap) ──
+    # Stricter than the -20 dedup penalty above. Combines all directions.
+    _sym_all: dict[str, list] = defaultdict(list)
+    for pick in active_picks:
+        sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+        if sym:
+            _sym_all[sym].append(pick)
+
+    symbol_capped_count = 0
+    for sym, group in _sym_all.items():
+        if len(group) <= 3:
+            continue
+        # Sort by score descending — keep top 3
+        group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
+        for i, pick in enumerate(group):
+            if i < 3:
+                continue  # Keep top 3
+            pick["symbol_capped"] = True
+            pick["score"] = 0
+            symbol_capped_count += 1
+    if symbol_capped_count:
+        log.info("Symbol hard cap: %d excess picks zeroed (max 3 per symbol)",
+                 symbol_capped_count)
+
+    # ── Mercury 2: Liquidity-aware penalty ──
+    # Penalizes picks on low-volume symbols to prevent high scores on illiquid micro-caps.
+    # Top 50 symbols by Binance 24h volume (static list, updated periodically)
+    TOP50_SYMBOLS = {
+        "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+        "ADAUSDT", "AVAXUSDT", "DOTUSDT", "TRXUSDT", "LINKUSDT", "MATICUSDT",
+        "SHIBUSDT", "LTCUSDT", "BCHUSDT", "NEARUSDT", "UNIUSDT", "APTUSDT",
+        "ICPUSDT", "FILUSDT", "ETCUSDT", "ATOMUSDT", "STXUSDT", "IMXUSDT",
+        "HBARUSDT", "MANAUSDT", "SANDUSDT", "AAVEUSDT", "GRTUSDT", "ALGOUSDT",
+        "FTMUSDT", "THETAUSDT", "AXSUSDT", "EGLDUSDT", "FLOWUSDT", "CHZUSDT",
+        "EOSUSDT", "MKRUSDT", "SNXUSDT", "CRVUSDT", "LDOUSDT", "RNDRUSDT",
+        "INJUSDT", "SUIUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "WIFUSDT",
+        "PENDLEUSDT", "ONDOUSDT",
+    }
+    liquidity_penalized = 0
+    for pick in active_picks:
+        sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+        vol_ratio = _float(pick.get("volume_ratio", pick.get("volume_24h_ratio", 0)))
+        penalty = 0
+
+        # Low volume ratio penalty
+        if vol_ratio > 0 and vol_ratio < 0.5:
+            penalty += 5
+
+        # Not in top 50 penalty (only for crypto)
+        asset_class = str(pick.get("asset_class", "")).upper()
+        if asset_class in ("CRYPTO", "") and sym and sym not in TOP50_SYMBOLS:
+            # Only apply if we can confirm it's crypto or unknown
+            if asset_class == "CRYPTO" or sym.endswith("USDT"):
+                penalty += 3
+
+        if penalty > 0:
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old - penalty))
+            pick["_liquidity_penalty"] = penalty
+            liquidity_penalized += 1
+    if liquidity_penalized:
+        log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
+                 liquidity_penalized)
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))
@@ -501,6 +617,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "low_wr_penalized": low_wr_penalized,
         "dedup_penalized": dedup_penalized,
         "opposing_penalized": opposing_penalized,
+        "tp_sl_flagged": tp_sl_flagged,
+        "rr_penalized": rr_penalized,
+        "symbol_capped": symbol_capped_count,
+        "liquidity_penalized": liquidity_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
