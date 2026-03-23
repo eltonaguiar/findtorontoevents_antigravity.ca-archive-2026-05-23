@@ -2016,9 +2016,11 @@ function renderSummary() {
   const losses = closedPicks.filter(p => (p.pnl_pct || 0) < 0).length;
   const resolved = wins + losses;
   const winRate = resolved > 0 ? (wins / resolved * 100) : (hasFilters ? 0 : s.overall_win_rate);
-  const totalPnl = closedPicks.length > 0 ? closedPicks.reduce((sum, p) => sum + (p.pnl_pct || 0), 0) : (hasFilters ? 0 : s.total_pnl_pct);
-  const winPnl = closedPicks.filter(p => (p.pnl_pct||0) > 0).reduce((sum, p) => sum + p.pnl_pct, 0);
-  const lossPnl = Math.abs(closedPicks.filter(p => (p.pnl_pct||0) < 0).reduce((sum, p) => sum + p.pnl_pct, 0));
+  // Apply 500% per-trade cap to match backend summary methodology (line 4173 of dashboard_generator.py)
+  const _capPnl = v => Math.max(-500, Math.min(500, v || 0));
+  const totalPnl = closedPicks.length > 0 ? closedPicks.reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0) : (hasFilters ? 0 : s.total_pnl_pct);
+  const winPnl = closedPicks.filter(p => (p.pnl_pct||0) > 0).reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0);
+  const lossPnl = Math.abs(closedPicks.filter(p => (p.pnl_pct||0) < 0).reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0));
   const profitFactor = lossPnl > 0 ? winPnl / lossPnl : (winPnl > 0 ? Infinity : 0);
   const avgWin = wins > 0 ? winPnl / wins : 0;
   const avgLoss = losses > 0 ? lossPnl / losses : 0;
@@ -2100,8 +2102,8 @@ function renderSummary() {
           window._smartWrFetching = true;
           fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks_history.json?' + Date.now())
             .then(function(r) { return r.json(); })
-            .then(function(d) { window._smartPicksHistory = d; window._smartWrFetching = false; if (typeof renderOverview === 'function') renderOverview(); })
-            .catch(function() { window._smartWrFetching = false; });
+            .then(function(d) { window._smartPicksHistory = d; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); })
+            .catch(function() { window._smartPicksHistory = { batches: [] }; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); });
         }
         return { label: '\u{1F9E0} Smart WR', value: '...', cls: '', tip: 'Smart Picks win rate — loading...' };
       }
@@ -2110,8 +2112,11 @@ function renderSummary() {
       var allPicks = [];
       var scalpWins = 0, scalpTotal = 0, swingWins = 0, swingTotal = 0, posWins = 0, posTotal = 0;
       resolved.forEach(function(b) {
-        (b.picks || []).forEach(function(p) {
-          var won = (p.final_pnl || p.pnl_pct || 0) > 0;
+        var lastSnap = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
+        var snapPnls = lastSnap ? (lastSnap.picks_pnl || []) : [];
+        (b.picks || []).forEach(function(p, idx) {
+          var pnl = p.final_pnl || p.pnl_pct || (idx < snapPnls.length ? snapPnls[idx] : 0) || 0;
+          var won = pnl > 0;
           allPicks.push(won);
           var tier = (p.tier || 'SWING').toUpperCase();
           if (tier === 'SCALP') { scalpTotal++; if (won) scalpWins++; }
@@ -2133,7 +2138,7 @@ function renderSummary() {
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
-    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl,
+    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
       sub: cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '' },
     { label: 'Median Trade', value: medianPnl != null ? fmtPct(medianPnl) : '\u2014', cls: medianPnl != null ? (medianPnl >= 0 ? 'positive' : 'negative') : '', tip: 'Median PnL per trade. Unlike average, the median is NOT affected by outliers. If median is negative but total PnL is positive, a few big winners are masking many small losses. This is the most honest single metric.' },
     { label: 'Profit Factor', value: displayPF === Infinity ? '\u221e' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
