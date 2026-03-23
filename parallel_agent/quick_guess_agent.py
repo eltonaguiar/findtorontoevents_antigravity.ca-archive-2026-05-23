@@ -1011,6 +1011,21 @@ class QuickGuessAgent:
                     if _flip:
                         prob_up = 1.0 - prob_up  # flip -- model is anti-correlated
 
+                    # ----- Momentum mutation (v3.1 -- "mutate before kill") -----
+                    # Bias prediction by recent 5-candle return direction.
+                    # If price is trending up over last 5 candles, nudge prob_up +0.1.
+                    # If trending down, nudge -0.1. Clamped to [0.01, 0.99].
+                    try:
+                        _closes = df['close'].values
+                        if len(_closes) >= 6:
+                            _ret5 = (_closes[-1] - _closes[-6]) / _closes[-6]
+                            if _ret5 > 0:
+                                prob_up = min(0.99, prob_up + 0.1)
+                            elif _ret5 < 0:
+                                prob_up = max(0.01, prob_up - 0.1)
+                    except Exception:
+                        pass  # momentum mutation is best-effort
+
                     direction = 'UP' if prob_up >= 0.5 else 'DOWN'
                     confidence = max(prob_up, 1 - prob_up)
 

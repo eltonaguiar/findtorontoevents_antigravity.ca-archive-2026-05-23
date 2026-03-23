@@ -2159,14 +2159,23 @@ class MLSignalRanker:
 
             # Phase 12 fix: RSI fallback chain (mf -> signal -> extra -> default 50)
             # Previously only 23% of picks had RSI; now ~60% with extra dict fallback
+            # Phase 15 fix: added extra.rsi_14, extra.rsi_at_entry to chain
             _extra_dict = signal.get("extra", {}) if isinstance(signal.get("extra"), dict) else {}
             rsi_val = mf.get("rsi_14") if mf.get("rsi_14") is not None else (
-                signal.get("rsi_at_entry") or _extra_dict.get("rsi") or 50
+                signal.get("rsi_at_entry")
+                or _extra_dict.get("rsi")
+                or _extra_dict.get("rsi_14")
+                or _extra_dict.get("rsi_at_entry")
+                or 50
             )
             # Phase 12 fix: volume_ratio fallback chain (mf -> signal -> extra -> default 1.0)
             # Previously only 19% of picks had volume_ratio; now ~55% with extra dict fallback
+            # Phase 15 fix: added extra.volume_ratio to chain
             vol_ratio_val = mf.get("volume_ratio") if mf.get("volume_ratio") is not None else (
-                signal.get("volume_ratio") or _extra_dict.get("vol_ratio") or 1.0
+                signal.get("volume_ratio")
+                or _extra_dict.get("vol_ratio")
+                or _extra_dict.get("volume_ratio")
+                or 1.0
             )
 
             # --- SL/TP distance as % of entry ---
@@ -2253,10 +2262,19 @@ class MLSignalRanker:
             if not isinstance(_extra, dict):
                 _extra = {}
 
+            # Phase 15 fix: expanded funding_rate_raw fallback chain
+            # mf -> extra_json -> extra dict -> signal-level fields -> default 0.0
             _funding_raw = (
                 mf.get("funding_rate_raw")
                 if mf.get("funding_rate_raw") is not None
-                else _extra.get("funding_rate", signal.get("funding_rate", 0.0))
+                else (
+                    _extra.get("funding_rate")
+                    or _extra.get("funding_rate_raw")
+                    or _extra_dict.get("funding_rate")
+                    or _extra_dict.get("funding")
+                    or _extra_dict.get("funding_rate_raw")
+                    or signal.get("funding_rate", 0.0)
+                )
             )
             _funding_raw = float(_funding_raw or 0.0)
             # Clamp to [-0.01, 0.01] (extreme funding beyond 1% is outlier)
@@ -2282,8 +2300,16 @@ class MLSignalRanker:
 
             # --- Live microstructure features (Phase 7 -- from scanner injection) ---
             # OBI: orderbook imbalance from L2 depth, range [-1, +1], default 0
-            _obi = float(signal.get("orderbook_imbalance", 0) or 0)
-            _obi = max(-1.0, min(1.0, _obi))
+            # Phase 15 fix: expanded OBI fallback chain (signal -> extra_dict -> mf -> default 0)
+            _obi = _safe(
+                signal.get("orderbook_imbalance")
+                or _extra_dict.get("obi")
+                or _extra_dict.get("orderbook_imbalance")
+                or _extra_dict.get("ob_imbalance")
+                or mf.get("orderbook_imbalance"),
+                0.0
+            )
+            _obi = max(-1.0, min(1.0, float(_obi)))
 
             # VPIN: volume-sync probability of informed trading, range [0, 1], default 0.5
             _vpin_raw = signal.get("vpin")
@@ -2329,7 +2355,29 @@ class MLSignalRanker:
             _gk_vol = _safe(_extra_dict.get("gk_vol") or signal.get("gk_vol"), 0.0)
             _gk_vol = max(0.0, min(1.0, _gk_vol))
 
-            _fng_val = _safe(signal.get("fear_greed") or _extra_dict.get("fear_greed"), 50)
+            # Phase 15 fix: expanded fear_greed fallback chain
+            # signal -> extra_dict (multiple keys) -> fear_greed_cache.json -> default 50
+            _fng_val = _safe(
+                signal.get("fear_greed")
+                or _extra_dict.get("fear_greed")
+                or _extra_dict.get("fng")
+                or _extra_dict.get("market_fear_greed")
+                or signal.get("fear_greed_index")
+                or signal.get("fng"),
+                None
+            )
+            if _fng_val is None or _fng_val == 0.0:
+                # Try loading from cache file as last resort
+                try:
+                    _fng_cache_path = DATA_DIR / "fear_greed_cache.json"
+                    if _fng_cache_path.exists():
+                        with open(_fng_cache_path) as _fng_f:
+                            _fng_cache = json.load(_fng_f)
+                        _fng_val = float(_fng_cache.get("value") or _fng_cache.get("fear_greed") or 50)
+                    else:
+                        _fng_val = 50.0
+                except Exception:
+                    _fng_val = 50.0
             _fng_gradient = _safe(_extra_dict.get("fng_gradient") or signal.get("fng_gradient"), 0.0)
             _fng_gradient = max(-1.0, min(1.0, _fng_gradient))
 
@@ -2383,7 +2431,8 @@ class MLSignalRanker:
                 _obi_d15,                                          # obi_delta_15 [-1, +1]
                 _obi_accel,                                        # obi_acceleration [-1, +1]
                 # === Market sentiment (Fear & Greed) ===
-                min(max(float(signal.get("fear_greed_index", 50) or 50), 0.0), 100.0) / 100.0,  # fear_greed_norm [0, 1]
+                # Phase 15 fix: use _fng_val (expanded fallback chain + cache file)
+                min(max(float(_fng_val or 50), 0.0), 100.0) / 100.0,  # fear_greed_norm [0, 1]
                 # === Cross-sectional ranking features (Phase 10 -- from scanner injection) ===
                 _safe(signal.get("cs_momentum_rank"), 0.5),         # cs_momentum_rank [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cs_relative_strength"), 0.0))),  # cs_relative_strength [-1, 1]

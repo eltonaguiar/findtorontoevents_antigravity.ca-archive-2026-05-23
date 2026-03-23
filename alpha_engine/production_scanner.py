@@ -1130,6 +1130,14 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
             reject_reason = (f"unvalidated strategy (forward_validated=false, "
                              f"forward_trades=0, conf={conf:.2f} < 0.80)")
 
+        # Gate 7: BTC quality gate (5.56% WR = 1W/17L -- requires high conviction)
+        # BTC picks only pass if both confidence >= 0.85 AND ml_score >= 0.70
+        elif (pick.get("symbol", "") or "").replace("-", "").upper() in ("BTCUSD", "BTCUSDT", "BTC-USD"):
+            if conf < 0.85 or ml_score < 0.70:
+                reject_reason = (f"[BTC GATE] Blocked {pick.get('symbol')} "
+                                 f"(BTC WR=5.56%, requires conf>=0.85 + ml>=0.70, "
+                                 f"got conf={conf:.2f} ml={ml_score:.2f})")
+
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
             rejected.append(pick)
