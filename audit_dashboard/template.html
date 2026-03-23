@@ -2095,12 +2095,15 @@ function renderSummary() {
     (function() {
       var spData = window._smartPicksHistory || null;
       if (!spData) {
-        // Async fetch (non-blocking) — will show on next render
-        fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks_history.json?' + Date.now())
-          .then(function(r) { return r.json(); })
-          .then(function(d) { window._smartPicksHistory = d; })
-          .catch(function() {});
-        return { label: '\u{1F9E0} Smart WR', value: '...', cls: '', tip: 'Smart Picks win rate — loading historical data...' };
+        // Async fetch — re-render overview cards when data arrives
+        if (!window._smartWrFetching) {
+          window._smartWrFetching = true;
+          fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks_history.json?' + Date.now())
+            .then(function(r) { return r.json(); })
+            .then(function(d) { window._smartPicksHistory = d; window._smartWrFetching = false; if (typeof renderOverview === 'function') renderOverview(); })
+            .catch(function() { window._smartWrFetching = false; });
+        }
+        return { label: '\u{1F9E0} Smart WR', value: '...', cls: '', tip: 'Smart Picks win rate — loading...' };
       }
       var batches = spData.batches || [];
       var resolved = batches.filter(function(b) { return b.resolved; });
@@ -2939,10 +2942,21 @@ function picksTable(picks, cols) {
         return `<td class="num" style="color:${color}">${distPct >= 0 ? '+' : ''}${distPct.toFixed(2)}%</td>`;
       }
       if (c.key === 'age_hours') {
-        if (v == null) return '<td class="num" style="color:var(--text-dim)">—</td>';
+        if (v == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
         const color = v <= 4 ? 'var(--green)' : v <= 24 ? 'var(--yellow)' : v <= 48 ? 'var(--orange)' : 'var(--red)';
         const label = v < 1 ? Math.round(v*60)+'m' : v < 24 ? fmt(v,1)+'h' : fmt(v/24,1)+'d';
-        return `<td class="num" style="color:${color}">${label}</td>`;
+        return `<td class="num" style="color:${color}" title="${p.timestamp || ''}">${label}</td>`;
+      }
+      if (c.key === 'timestamp') {
+        if (!v) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        try {
+          let ts = String(v).trim();
+          if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
+          const d = new Date(ts);
+          if (isNaN(d.getTime())) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+          const est = d.toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+          return `<td class="num" style="color:var(--text-dim);font-size:10px;white-space:nowrap">${est}</td>`;
+        } catch(e) { return `<td class="num" style="color:var(--text-dim);font-size:10px">${String(v).slice(0,16)}</td>`; }
       }
       return `<td>${v || '—'}</td>`;
     }).join('');

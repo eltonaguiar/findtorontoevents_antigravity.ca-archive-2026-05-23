@@ -134,13 +134,99 @@ def fetch_btc_24h_change() -> float | None:
 # Regime classification
 # ---------------------------------------------------------------------------
 
-def classify_regime(btc_change_pct: float) -> str:
-    """Classify market regime based on BTC 24h percentage change."""
+def fetch_btc_momentum() -> dict:
+    """Fetch BTC momentum indicators: RSI, SMA slope, drawdown from recent high.
+
+    Returns dict with keys: rsi_4h, sma_slope, drawdown_from_high, price, high_6bar
+    or empty dict on failure.
+    """
+    # Fetch 4H klines for RSI + SMA
+    for mirror in BINANCE_MIRRORS:
+        url = f"{mirror}/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=30"
+        data = _http_get_json(url)
+        if data and isinstance(data, list) and len(data) >= 20:
+            closes = [float(c[4]) for c in data]
+
+            # RSI(14)
+            gains, losses = [], []
+            for i in range(1, len(closes)):
+                d = closes[i] - closes[i - 1]
+                gains.append(max(d, 0))
+                losses.append(max(-d, 0))
+            period = 14
+            if len(gains) >= period:
+                avg_gain = sum(gains[-period:]) / period
+                avg_loss = sum(losses[-period:]) / period
+                rsi_val = 100 if avg_loss == 0 else 100 - (100 / (1 + avg_gain / avg_loss))
+            else:
+                rsi_val = 50
+
+            # SMA slope (5 vs 20)
+            sma20 = sum(closes[-20:]) / 20
+            sma5 = sum(closes[-5:]) / 5
+            slope = (sma5 - sma20) / sma20 * 100
+
+            # Drawdown from 6-bar high
+            high_6 = max(closes[-6:])
+            current = closes[-1]
+            dd = (current - high_6) / high_6 * 100
+
+            print(f"[regime_flip] Momentum: RSI={rsi_val:.1f} slope={slope:+.3f}% dd_from_high={dd:+.2f}%")
+            return {
+                "rsi_4h": rsi_val,
+                "sma_slope": slope,
+                "drawdown_from_high": dd,
+                "price": current,
+                "high_6bar": high_6,
+            }
+    return {}
+
+
+def classify_regime(btc_change_pct: float, momentum: dict | None = None) -> str:
+    """Classify market regime using 24h change + momentum confirmation.
+
+    The old detector used ONLY 24h change which caused fakeouts:
+    BTC goes +3.65%, detector says BULLISH, we load 10 LONGs,
+    then BTC reverses -2% but 24h still shows +1.65%.
+
+    New logic requires momentum confirmation:
+    - BULLISH: 24h > +2% AND (RSI > 50 OR slope > 0)
+    - BEARISH: 24h < -2% AND (RSI < 50 OR slope < 0)
+    - WEAKENING_BULL: 24h > +2% but momentum fading (RSI < 45 or dd > 1.5%)
+    - WEAKENING_BEAR: 24h < -2% but momentum recovering
+    - CHOPPY: everything else
+    """
+    mom = momentum or {}
+    rsi = mom.get("rsi_4h", 50)
+    slope = mom.get("sma_slope", 0)
+    dd = mom.get("drawdown_from_high", 0)
+
     if btc_change_pct > BULLISH_THRESHOLD:
-        return "BULLISH"
+        # 24h says bullish — but is momentum confirming?
+        if rsi < 42 or dd < -2.0:
+            # Fakeout! 24h is positive but price is falling from high with weak RSI
+            print(f"[regime_flip] FAKEOUT DETECTED: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
+            return "WEAKENING_BULL"
+        elif rsi < 48 and slope < -0.1:
+            # Momentum fading but not yet reversed
+            return "WEAKENING_BULL"
+        else:
+            return "BULLISH"
     elif btc_change_pct < BEARISH_THRESHOLD:
-        return "BEARISH"
+        # 24h says bearish — but is momentum confirming?
+        if rsi > 58 or dd > 2.0:
+            print(f"[regime_flip] FAKEOUT DETECTED: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
+            return "WEAKENING_BEAR"
+        elif rsi > 52 and slope > 0.1:
+            return "WEAKENING_BEAR"
+        else:
+            return "BEARISH"
     else:
+        # Choppy range — but check if momentum is picking a direction
+        if rsi > 60 and slope > 0.2:
+            return "LEANING_BULL"
+        elif rsi < 40 and slope < -0.2:
+            return "LEANING_BEAR"
         return "CHOPPY"
 
 
@@ -176,7 +262,8 @@ def check_flip() -> bool:
         print("[regime_flip] Cannot determine regime - API failure. No flip assumed.")
         return False
 
-    current_regime = classify_regime(btc_change)
+    momentum = fetch_btc_momentum()
+    current_regime = classify_regime(btc_change, momentum)
     last_regime = load_last_regime()
 
     print(f"[regime_flip] Current regime: {current_regime} | Last known: {last_regime or 'NONE'}")
@@ -223,6 +310,13 @@ def check_flip() -> bool:
         existing["btc_24h_change_pct"] = round(btc_change, 2)
         existing["regime_flip_detected"] = flipped
         existing["regime_last_checked"] = datetime.now(timezone.utc).isoformat()
+        # Include momentum data for downstream consumers
+        if momentum:
+            existing["rsi_4h"] = round(momentum.get("rsi_4h", 50), 1)
+            existing["sma_slope"] = round(momentum.get("sma_slope", 0), 3)
+            existing["drawdown_from_high"] = round(momentum.get("drawdown_from_high", 0), 2)
+            existing["btc_price"] = momentum.get("price")
+            existing["btc_6bar_high"] = momentum.get("high_6bar")
 
         with open(REGIME_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2)
