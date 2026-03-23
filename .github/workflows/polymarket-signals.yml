@@ -1,0 +1,59 @@
+name: Polymarket Prediction Market Signals
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: polymarket-signals
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  polymarket-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests pandas numpy
+
+      - name: Run Polymarket signal scanner
+        working-directory: alpha_engine
+        run: |
+          echo "============================================"
+          echo "  POLYMARKET - Prediction Market Signals"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python polymarket_signals.py
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add alpha_engine/data/polymarket_signals.json 2>/dev/null || true
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Polymarket signals $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Committed and pushed" && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 5
+            done
+          fi
