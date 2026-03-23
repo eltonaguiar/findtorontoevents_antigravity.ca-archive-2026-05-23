@@ -354,30 +354,30 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-23 12:30:20 UTC
-**Low-score winners:** 150 picks with score <50 and PnL > 0
-**Total missed PnL:** +419.43%
+**Last scan:** 2026-03-23 13:42:45 UTC
+**Low-score winners:** 123 picks with score <50 and PnL > 0
+**Total missed PnL:** +297.05%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| copy_trader_highscore | 73 | +212.2% | 30 | +25 |
-| kimi_signal_tracking | 40 | +108.9% | 21 | +34 |
-| rapid_fire | 34 | +93.4% | 37 | +18 |
-| super_signals | 1 | +3.7% | 29 | - |
-| copy_trader_clones | 2 | +1.2% | 31 | - |
+| copy_trader_highscore | 61 | +126.9% | 33 | +21 |
+| rapid_fire | 32 | +123.7% | 37 | +18 |
+| kimi_signal_tracking | 26 | +43.4% | 26 | +28 |
+| alpha_engine | 3 | +3.0% | 31 | - |
+| copy_trader_clones | 1 | +0.1% | 34 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +14.20% | 43 (boosted) | rapid_fire |
-| DASHUSDT | +8.18% | 25 (boosted) | rapid_fire |
-| RDNTUSDT | +7.25% | 46 (boosted) | rapid_fire |
-| KITEUSDT | +6.47% | 27 (boosted) | rapid_fire |
-| KITEUSDT | +5.78% | 23 (boosted) | rapid_fire |
-| KITEUSDT | +5.78% | 22 (boosted) | rapid_fire |
-| SIGNUSDT | +5.68% | 49 (boosted) | rapid_fire |
-| RESOLVUSDT | +5.16% | 35 (boosted) | rapid_fire |
-| ETHUSDT | +4.96% | 46 | copy_trader_highscore |
-| AVAXUSDT | +4.93% | 40 | kimi_signal_tracking |
+| SIGNUSDT | +17.50% | 47 (boosted) | rapid_fire |
+| SIGNUSDT | +13.44% | 43 (boosted) | rapid_fire |
+| DASHUSDT | +10.83% | 25 (boosted) | rapid_fire |
+| BANANAS31USDT | +7.38% | 45 (boosted) | rapid_fire |
+| RDNTUSDT | +5.34% | 46 (boosted) | rapid_fire |
+| AVAX-USD | +5.30% | 22 | kimi_signal_tracking |
+| BANANAS31USDT | +5.27% | 48 (boosted) | rapid_fire |
+| TAOUSDT | +5.26% | 30 (boosted) | rapid_fire |
+| SOLUSDT | +5.09% | 17 | copy_trader_highscore |
+| BNBUSDT | +4.98% | 31 | copy_trader_highscore |
 
