@@ -78,12 +78,21 @@ def _parse_ts(ts_str):
     try: return datetime.strptime(ts_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     except Exception: return None
 
+def _is_non_crypto(pick):
+    """Return True if pick is forex, equity, commodity, or bond (non-crypto asset)."""
+    cat = str(pick.get("category", "")).lower()
+    sym = pick.get("symbol", "")
+    return cat in ("equity", "stock", "bond", "commodity", "forex", "fx") or "=" in sym
+
+
 def score_pick(pick, live_price, regime_data, now):
     """Score a single pick 0-100. Returns dict or None if filtered."""
     sym, direction = pick.get("symbol", ""), pick.get("direction", "LONG").upper()
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
     elite = pick.get("elite_score", 0) or 0
     if not live_price or not entry: return None
+
+    non_crypto = _is_non_crypto(pick)
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -115,17 +124,26 @@ def score_pick(pick, live_price, regime_data, now):
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING ---
+    # Non-crypto assets use adjusted weights: crypto regime is less relevant,
+    # strategy quality matters more for forex/equity/commodity picks.
+    if non_crypto:
+        regime_max = 20   # down from 40 — crypto regime doesn't drive forex/equity
+        quality_max = 30  # up from 20 — track record matters more
+    else:
+        regime_max = 40
+        quality_max = 20
+
     score = 0
-    # 1. Direction matches regime (40 pts)
+    # 1. Direction matches regime
     if (direction == "SHORT" and regime == "bear") or (direction == "LONG" and regime == "bull"):
-        direction_score = 40
+        direction_score = regime_max
     elif regime == "neutral":
-        direction_score = 20
+        direction_score = regime_max // 2
     else:
         direction_score = 0
     score += direction_score
-    # 2. Elite/quality score (20 pts)
-    quality_score = round(min(elite, 100) / 100 * 20)
+    # 2. Elite/quality score
+    quality_score = round(min(elite, 100) / 100 * quality_max)
     score += quality_score
     # 3. Freshness (15 pts)
     freshness_score = 15 if age_h < 1 else 12 if age_h < 4 else 8 if age_h < 12 else 4 if age_h < 24 else 0
@@ -139,7 +157,7 @@ def score_pick(pick, live_price, regime_data, now):
 
     # Build concise explanation with only the strong factors
     explanation_parts = []
-    if direction_score >= 30:
+    if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
         explanation_parts.append(f"High quality score {elite} (+{quality_score})")
@@ -278,16 +296,17 @@ def run():
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         sym = p.get("symbol", "")
-        # Skip non-crypto picks (stocks like META, AAPL get bogus pricing)
-        cat = str(p.get("category", "")).lower()
-        if cat in ("equity", "stock", "bond", "commodity") or "=" in sym:
-            continue
+        non_crypto = _is_non_crypto(p)
         # Use live price if available, otherwise fall back to pick's current_price or entry_price
         lp = prices.get(sym)
         if not lp:
             # Fallback: use the price already on the pick (from scanner which has Binance access)
             lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
         if not lp:
+            excluded["no_price"] += 1; continue
+        # Non-crypto picks require a valid live price (not just entry fallback)
+        # This gates them until the price enricher is wired in for their asset class
+        if non_crypto and not prices.get(sym):
             excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now)
         if result is None:
@@ -307,12 +326,33 @@ def run():
     scored.sort(key=lambda x: x["smart_score"], reverse=True)
 
     # --- Categorize into 3 tiers ---
+    # Non-crypto picks get category-based tier defaults:
+    #   forex -> SCALP (1-4h holds, TP <1%)
+    #   equity/commodity -> SWING (4-48h, TP 1-5%)
+    #   macro/bond -> POSITION (2-7d)
     scalp_picks, swing_picks, position_picks = [], [], []
     for pick in scored:
         tf = (pick.get("timeframe") or "SWING").upper()
         age = pick.get("age_hours", 0)
+        cat = str(pick.get("strategy", "")).lower()
+        # Retrieve original category from the source pick data
+        orig_cat = ""
+        for p in picks:
+            if p.get("symbol") == pick["symbol"] and p.get("strategy") == pick["strategy"]:
+                orig_cat = str(p.get("category", "")).lower()
+                break
 
-        if tf == "SCALP" or age < 2:
+        # Non-crypto tier defaults based on asset class
+        if orig_cat in ("forex", "fx") or "=" in pick["symbol"]:
+            pick["tier"] = "SCALP"
+            scalp_picks.append(pick)
+        elif orig_cat in ("bond",) or tf == "POSITION" or "macro" in cat:
+            pick["tier"] = "POSITION"
+            position_picks.append(pick)
+        elif orig_cat in ("equity", "stock", "commodity"):
+            pick["tier"] = "SWING"
+            swing_picks.append(pick)
+        elif tf == "SCALP" or age < 2:
             pick["tier"] = "SCALP"
             scalp_picks.append(pick)
         elif tf == "POSITION" or (age > 24 and pick["smart_score"] >= 60):

@@ -89,6 +89,12 @@ jobs:
         working-directory: alpha_engine
         run: python ml_predictor_merger.py || echo "ML Predictor merger failed (non-fatal)"
 
+      # ── Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) ──
+      - name: Universal Price Enricher
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python universal_price_enricher.py || echo "Universal price enricher failed (non-fatal)"
+
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'

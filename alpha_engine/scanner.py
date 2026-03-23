@@ -374,8 +374,16 @@ try:
 except ImportError:
     WAVE456_STRATEGIES = {}
 
+# On-Chain & Macro Tier 1: MVRV Z-Score, SOPR, NVT, SSR, DXY, Yield Curve
+# Mahmudov & Puell (2018), Shirakashi (2019), Woo (2017), Estrella & Mishkin (1996)
+try:
+    from onchain_macro_strategies import generate_macro_picks, ONCHAIN_MACRO_STRATEGIES
+except ImportError:
+    generate_macro_picks = None
+    ONCHAIN_MACRO_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -3389,6 +3397,97 @@ def main():
         pass  # copy_trader_bridge module not available yet
     except Exception as e:
         print(f"  [COPY TRADER BRIDGE] skipped: {e}")
+
+    # -- On-Chain & Macro Confluence: inject macro regime picks (6 indicators) --
+    if generate_macro_picks is not None:
+        try:
+            macro_picks = generate_macro_picks()
+            if macro_picks:
+                signals.extend(macro_picks)
+                print(f"  [MACRO ONCHAIN] {len(macro_picks)} macro confluence pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [MACRO ONCHAIN] skipped: {e}")
+
+    # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
+    # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
+    # commodity-scale ATR multipliers on ETFs, etc.)
+    _TP_SL_MAX = {
+        # category -> (max_tp_pct, max_sl_pct)
+        "crypto": (15.0, 8.0),
+        "meme": (15.0, 8.0),
+        "forex": (1.0, 0.5),
+        "equity": (5.0, 3.0),
+        "stocks": (5.0, 3.0),
+        "stock": (5.0, 3.0),
+        "penny": (8.0, 5.0),
+        "commodity": (5.0, 3.0),
+        "futures": (5.0, 3.0),
+        "index": (3.0, 2.0),
+        "etf": (4.0, 2.5),
+        "bond": (3.0, 2.0),
+    }
+    _DEFAULT_TP_SL_MAX = (5.0, 3.0)
+
+    # ETF symbols that should use tighter caps even if categorised as "equity"
+    _ETF_SYMBOLS = {"SPY", "QQQ", "IWM", "EFA", "EEM", "TLT", "IEF", "DIA",
+                     "XLF", "XLE", "XLK", "XLV", "XLI", "GLD", "SLV", "USO",
+                     "VTI", "VOO", "ARKK", "ARKG", "SOXL", "TQQQ"}
+
+    _tp_sl_clamped = 0
+    if signals:
+        for sig in signals:
+            entry = sig.get("entry_price", 0)
+            tp = sig.get("take_profit", 0)
+            sl = sig.get("stop_loss", 0)
+            if not entry or entry <= 0:
+                continue
+
+            cat = str(sig.get("category", "")).lower()
+            sym = sig.get("symbol", "")
+
+            # Override category for known ETFs
+            if sym in _ETF_SYMBOLS:
+                cat = "etf"
+
+            max_tp_pct, max_sl_pct = _TP_SL_MAX.get(cat, _DEFAULT_TP_SL_MAX)
+
+            # Calculate current TP/SL percentages
+            tp_pct = abs(tp - entry) / entry * 100
+            sl_pct = abs(sl - entry) / entry * 100
+
+            clamped = False
+            if tp_pct > max_tp_pct:
+                # Clamp TP to max percentage
+                if tp > entry:
+                    sig["take_profit"] = round(entry * (1 + max_tp_pct / 100), 6)
+                else:
+                    sig["take_profit"] = round(entry * (1 - max_tp_pct / 100), 6)
+                clamped = True
+
+            if sl_pct > max_sl_pct:
+                # Clamp SL to max percentage
+                if sl < entry:
+                    sig["stop_loss"] = round(entry * (1 - max_sl_pct / 100), 6)
+                else:
+                    sig["stop_loss"] = round(entry * (1 + max_sl_pct / 100), 6)
+                clamped = True
+
+            if clamped:
+                _tp_sl_clamped += 1
+                # Recalculate risk/reward after clamping
+                new_tp = sig["take_profit"]
+                new_sl = sig["stop_loss"]
+                direction = sig.get("direction", sig.get("signal_type", "LONG")).upper()
+                if direction in ("LONG", "BUY"):
+                    rr = (new_tp - entry) / (entry - new_sl) if entry > new_sl else 0
+                else:
+                    rr = (entry - new_tp) / (new_sl - entry) if new_sl > entry else 0
+                sig["risk_reward"] = round(rr, 2)
+
+        if _tp_sl_clamped > 0:
+            print(f"  [TP/SL SANITY] Clamped {_tp_sl_clamped} signals with out-of-range targets")
 
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:

@@ -267,18 +267,31 @@ def tsmom_blended(data: pd.DataFrame, symbol: str) -> Optional[dict]:
     meta = CTA_UNIVERSE.get(symbol, {})
     asset_cls = meta.get("class", "equity")
 
-    # TP/SL based on asset class
+    # TP/SL based on asset class with percentage caps
     if asset_cls == "forex":
         tp_mult, sl_mult = 1.2, 1.0
+        max_tp_pct, max_sl_pct = 0.01, 0.005  # 1% / 0.5% for forex
+    elif asset_cls == "equity":
+        tp_mult, sl_mult = 2.0, 1.5
+        max_tp_pct, max_sl_pct = 0.04, 0.025  # 4% / 2.5% for ETFs
+    elif asset_cls == "commodity":
+        tp_mult, sl_mult = 2.0, 1.5
+        max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for commodities
+    elif asset_cls == "bond":
+        tp_mult, sl_mult = 1.5, 1.2
+        max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2% for bonds
     else:
         tp_mult, sl_mult = 2.0, 1.5
+        max_tp_pct, max_sl_pct = 0.05, 0.03  # default
 
+    tp_dist = min(tp_mult * atr_val, entry * max_tp_pct)
+    sl_dist = min(sl_mult * atr_val, entry * max_sl_pct)
     if direction == "LONG":
-        tp = entry + tp_mult * atr_val
-        sl = entry - sl_mult * atr_val
+        tp = entry + tp_dist
+        sl = entry - sl_dist
     else:
-        tp = entry - tp_mult * atr_val
-        sl = entry + sl_mult * atr_val
+        tp = entry - tp_dist
+        sl = entry + sl_dist
 
     # Volatility-targeted position sizing
     rvol = _realized_vol(data, 20)
@@ -837,20 +850,31 @@ def cross_asset_tsmom(all_data: dict) -> list:
         if atr_val <= 0 or np.isnan(atr_val):
             continue
 
-        # TP/SL scaled by asset class
+        # TP/SL scaled by asset class with percentage caps
         if asset_cls == "forex":
             tp_mult, sl_mult = 1.2, 1.0
+            max_tp_pct, max_sl_pct = 0.01, 0.005  # 1% / 0.5%
         elif asset_cls == "bond":
             tp_mult, sl_mult = 1.5, 1.2
+            max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2%
+        elif asset_cls == "equity":
+            tp_mult, sl_mult = 2.0, 1.5
+            max_tp_pct, max_sl_pct = 0.04, 0.025  # 4% / 2.5% for ETFs
+        elif asset_cls == "commodity":
+            tp_mult, sl_mult = 2.0, 1.5
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3%
         else:
             tp_mult, sl_mult = 2.0, 1.5
+            max_tp_pct, max_sl_pct = 0.05, 0.03
 
+        tp_dist = min(tp_mult * atr_val, current * max_tp_pct)
+        sl_dist = min(sl_mult * atr_val, current * max_sl_pct)
         if direction == "LONG":
-            tp = current + tp_mult * atr_val
-            sl = current - sl_mult * atr_val
+            tp = current + tp_dist
+            sl = current - sl_dist
         else:
-            tp = current - tp_mult * atr_val
-            sl = current + sl_mult * atr_val
+            tp = current - tp_dist
+            sl = current + sl_dist
 
         rvol = _realized_vol(data, 20)
         pos_size = _vol_position_size(symbol, rvol)

@@ -1567,7 +1567,11 @@ def main():
     active = enrich_picks(active)
 
     # 4a. Enrich forex/stock picks with yfinance prices (Binance doesn't cover these)
-    active = enrich_forex_stock_picks(active)
+    try:
+        active = enrich_forex_stock_picks(active)
+    except Exception as e:
+        print(f"  [WARN] enrich_forex_stock_picks failed: {e}")
+        print(f"  [WARN] Non-crypto picks will have null prices until universal_price_enricher runs")
 
     # 4b. Sanity check: detect & fix corrupted entry prices (yfinance BTC-denomination bug)
     active = sanity_check_entry_prices(active)

@@ -849,14 +849,25 @@ def scan_futures_trend_follow(data_cache):
         rsi14 = _compute_rsi(closes, 14)
         atr_val = _compute_atr(highs, lows, closes, 14)
 
+        # Category-based TP/SL percentage caps
+        cat = info.get("category", "futures")
+        if cat == "index":
+            max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2% for index futures
+        elif cat == "commodity":
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for commodities
+        else:
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # default
+
         if ema9 > ema21 > ema50 > ema200 and rsi14 < 70:
             # Full bullish EMA stack -> LONG
-            tp = current + 5.0 * atr_val
-            sl = current - 2.5 * atr_val
+            tp_dist = min(5.0 * atr_val, current * max_tp_pct)
+            sl_dist = min(2.5 * atr_val, current * max_sl_pct)
+            tp = current + tp_dist
+            sl = current - sl_dist
             conf = 0.65
             picks.append(_make_pick(
                 "futures_ema_stack_momentum", symbol,
-                info.get("category", "futures"), "FUTURES",
+                cat, "FUTURES",
                 "LONG", current, tp, sl, conf,
                 f"EMA 9>21>50>200 bullish stack aligned, RSI={rsi14:.0f}. {info['name']}.",
                 extra={"ema9": round(ema9, 4), "ema21": round(ema21, 4),
@@ -865,12 +876,14 @@ def scan_futures_trend_follow(data_cache):
 
         elif ema9 < ema21 < ema50 < ema200 and rsi14 > 30:
             # Full bearish EMA stack -> SHORT
-            tp = current - 5.0 * atr_val
-            sl = current + 2.5 * atr_val
+            tp_dist = min(5.0 * atr_val, current * max_tp_pct)
+            sl_dist = min(2.5 * atr_val, current * max_sl_pct)
+            tp = current - tp_dist
+            sl = current + sl_dist
             conf = 0.65
             picks.append(_make_pick(
                 "futures_ema_stack_momentum", symbol,
-                info.get("category", "futures"), "FUTURES",
+                cat, "FUTURES",
                 "SHORT", current, tp, sl, conf,
                 f"EMA 9<21<50<200 bearish stack aligned, RSI={rsi14:.0f}. {info['name']}.",
                 extra={"ema9": round(ema9, 4), "ema21": round(ema21, 4),
@@ -934,19 +947,30 @@ def scrape_futures_momentum(data_cache):
             continue
 
         is_index = info.get("category") == "index"
+        fut_cat = info.get("category", "futures")
+
+        # Category-based percentage caps
+        if is_index:
+            max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2% for index futures
+        elif fut_cat == "commodity":
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for commodities
+        else:
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # default
 
         if mom_20d > 0.02 and current > sma_50:
             # Bullish momentum + above SMA + volume confirmed
             if is_index:
-                tp = current + 1.5 * atr_val
-                sl = current - 1.0 * atr_val
+                tp_dist = min(1.5 * atr_val, current * max_tp_pct)
+                sl_dist = min(1.0 * atr_val, current * max_sl_pct)
             else:
-                tp = current + 2.5 * atr_val
-                sl = current - 1.5 * atr_val
+                tp_dist = min(2.5 * atr_val, current * max_tp_pct)
+                sl_dist = min(1.5 * atr_val, current * max_sl_pct)
+            tp = current + tp_dist
+            sl = current - sl_dist
 
             conf = min(0.75, 0.55 + abs(mom_20d) * 2 + (0.05 if vol_confirmed else 0))
             picks.append(_make_pick(
-                "futures_momentum", symbol, info.get("category", "futures"), "FUTURES",
+                "futures_momentum", symbol, fut_cat, "FUTURES",
                 "LONG", current, tp, sl, conf,
                 f"20d momentum={mom_20d * 100:.1f}%, above 50d SMA, "
                 f"volume {current_vol / avg_vol_20:.1f}x avg. {info['name']}.",
@@ -958,15 +982,17 @@ def scrape_futures_momentum(data_cache):
         elif mom_20d < -0.02 and current < sma_50:
             # Bearish momentum + below SMA + volume confirmed
             if is_index:
-                tp = current - 1.5 * atr_val
-                sl = current + 1.0 * atr_val
+                tp_dist = min(1.5 * atr_val, current * max_tp_pct)
+                sl_dist = min(1.0 * atr_val, current * max_sl_pct)
             else:
-                tp = current - 2.5 * atr_val
-                sl = current + 1.5 * atr_val
+                tp_dist = min(2.5 * atr_val, current * max_tp_pct)
+                sl_dist = min(1.5 * atr_val, current * max_sl_pct)
+            tp = current - tp_dist
+            sl = current + sl_dist
 
             conf = min(0.75, 0.55 + abs(mom_20d) * 2 + (0.05 if vol_confirmed else 0))
             picks.append(_make_pick(
-                "futures_momentum", symbol, info.get("category", "futures"), "FUTURES",
+                "futures_momentum", symbol, fut_cat, "FUTURES",
                 "SHORT", current, tp, sl, conf,
                 f"20d momentum={mom_20d * 100:.1f}%, below 50d SMA, "
                 f"volume {current_vol / avg_vol_20:.1f}x avg. {info['name']}.",
@@ -1177,7 +1203,8 @@ def scrape_yahoo_finance_analysts():
     - recommendationKey in ('buy', 'strongBuy', 'strong_buy')
     - targetMeanPrice / currentPrice > 1.15 (>15% upside)
     - numberOfAnalystOpinions >= 5
-    TP = targetMeanPrice, SL = currentPrice * 0.93 (7% stop).
+    TP = ATR-based (capped at 5%), SL = ATR-based (capped at 3%).
+    Analyst target stored in extra['analyst_target_mean'] for tooltip display.
     Confidence = 0.65 + (upside_pct * 0.3) capped at 0.85.
     """
     if yf is None:
@@ -1213,23 +1240,47 @@ def scrape_yahoo_finance_analysts():
             if num_analysts < 5:
                 continue
 
-            tp = target_mean
-            sl = current_price * 0.93  # 7% stop loss
+            # ATR-based TP/SL instead of analyst target (analyst targets are
+            # 12-month projections, way too wide for swing trading timeframe).
+            # Fetch recent OHLCV for ATR calculation.
+            try:
+                hist = ticker.history(period="1mo")
+                if len(hist) >= 14:
+                    tr = []
+                    for i in range(1, len(hist)):
+                        h = float(hist["High"].iloc[i])
+                        l = float(hist["Low"].iloc[i])
+                        pc = float(hist["Close"].iloc[i - 1])
+                        tr.append(max(h - l, abs(h - pc), abs(l - pc)))
+                    atr_val = sum(tr[-14:]) / min(14, len(tr[-14:]))
+                else:
+                    atr_val = current_price * 0.015  # fallback: ~1.5% of price
+            except Exception:
+                atr_val = current_price * 0.015  # fallback
+
+            # TP = 3x ATR, SL = 1.5x ATR, hard-capped at 5% / 3%
+            tp_distance = min(3.0 * atr_val, current_price * 0.05)
+            sl_distance = min(1.5 * atr_val, current_price * 0.03)
+            tp = current_price + tp_distance
+            sl = current_price - sl_distance
+
             confidence = min(0.85, 0.65 + upside_pct * 0.3)
 
             picks.append(_make_pick(
                 "yahoo_analyst_consensus", symbol, "stocks", "EQUITY",
                 "LONG", current_price, tp, sl, confidence,
                 f"Analyst consensus: {rec_key} ({num_analysts} analysts), "
-                f"target ${target_mean:.2f} ({upside_pct * 100:.1f}% upside).",
+                f"target ${target_mean:.2f} ({upside_pct * 100:.1f}% upside). "
+                f"TP capped at ATR-based swing target.",
                 source_system="multi_asset_yahoo_analysts",
                 extra={
                     "recommendation": rec_key,
-                    "target_mean": round(target_mean, 2),
-                    "target_low": info.get("targetLowPrice"),
-                    "target_high": info.get("targetHighPrice"),
+                    "analyst_target_mean": round(target_mean, 2),
+                    "analyst_target_low": info.get("targetLowPrice"),
+                    "analyst_target_high": info.get("targetHighPrice"),
                     "num_analysts": num_analysts,
-                    "upside_pct": round(upside_pct * 100, 1),
+                    "analyst_upside_pct": round(upside_pct * 100, 1),
+                    "tp_method": "atr_capped_5pct",
                 }
             ))
 
