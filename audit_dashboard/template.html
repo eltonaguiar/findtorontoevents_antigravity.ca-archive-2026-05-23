@@ -5794,6 +5794,187 @@ window.showWrDrillDown = function() {
   renderDD(0, modal);
 };
 
+// ── PnL Drill-Down Modal ──
+window.showPnlDrillDown = function() {
+  const allClosed = (D.picks||{}).recent_closed || [];
+  const s = D.summary || {};
+  const cm = s.clean_metrics || {};
+  if (!allClosed.length) return;
+
+  const capPnl = v => Math.max(-500, Math.min(500, parseFloat(v || 0)));
+  const pnlClr = v => v >= 0 ? '#22c55e' : '#ef4444';
+  const fmtP = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+
+  // Build sorted list of trades by PnL
+  const resolved = allClosed.filter(p => !p.expired_no_pnl && parseFloat(p.pnl_pct || 0) !== 0);
+  const sorted = resolved.map(p => ({
+    symbol: p.symbol || '?',
+    system: (p.source_system || 'unknown').replace(/_/g, ' '),
+    strategy: p.strategy || p.signal_type || 'default',
+    pnl: parseFloat(p.pnl_pct || 0),
+    pnlCapped: capPnl(p.pnl_pct),
+    timestamp: p.timestamp || '',
+    direction: p.direction || p.side || '?',
+    entry: p.entry_price || '?'
+  })).sort((a, b) => b.pnl - a.pnl);
+
+  const top5Win = sorted.filter(t => t.pnl > 0).slice(0, 5);
+  const top5Loss = sorted.filter(t => t.pnl < 0).slice(-5).reverse();
+  const top10 = [...top5Win, ...top5Loss];
+
+  // Total PnL (500% capped, matching backend)
+  const totalPnlCapped = resolved.reduce((s, p) => s + capPnl(p.pnl_pct), 0);
+  const top10Pnl = top10.reduce((s, t) => s + t.pnlCapped, 0);
+  const top10PctOfTotal = totalPnlCapped !== 0 ? Math.abs(top10Pnl / totalPnlCapped * 100) : 0;
+
+  // By-symbol aggregation
+  const symMap = {};
+  resolved.forEach(p => {
+    const sym = p.symbol || '?';
+    if (!symMap[sym]) symMap[sym] = { symbol: sym, pnl: 0, trades: 0 };
+    symMap[sym].pnl += capPnl(p.pnl_pct);
+    symMap[sym].trades++;
+  });
+  const symArr = Object.values(symMap).sort((a, b) => b.pnl - a.pnl);
+  const top5Sym = symArr.slice(0, 5);
+  const bot5Sym = symArr.slice(-5).reverse();
+
+  // Concentration: any single trade > 10% of total
+  const concAlerts = sorted.filter(t => totalPnlCapped !== 0 && Math.abs(t.pnlCapped / totalPnlCapped * 100) > 10);
+
+  const thS = 'text-align:right;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:11px';
+  const thSL = 'text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:11px';
+  const tdS = 'text-align:right;padding:5px 8px;font-size:11px';
+  const tdSL = 'text-align:left;padding:5px 8px;font-size:11px';
+
+  function tradeRow(t) {
+    const pctOfTotal = totalPnlCapped !== 0 ? (t.pnlCapped / totalPnlCapped * 100).toFixed(1) : '0.0';
+    const flagged = Math.abs(parseFloat(pctOfTotal)) > 10;
+    return '<tr style="border-bottom:1px solid var(--border)">'
+      + '<td style="' + tdSL + '">' + t.symbol + '</td>'
+      + '<td style="' + tdSL + ';color:var(--text-dim);max-width:150px;overflow:hidden;text-overflow:ellipsis">' + t.system + '</td>'
+      + '<td style="' + tdS + ';color:' + pnlClr(t.pnl) + ';font-weight:700">' + fmtP(t.pnl) + '</td>'
+      + '<td style="' + tdS + ';color:' + pnlClr(t.pnlCapped) + '">' + fmtP(t.pnlCapped) + '</td>'
+      + '<td style="' + tdS + (flagged ? ';color:#f59e0b;font-weight:700' : ';color:var(--text-dim)') + '">' + pctOfTotal + '%' + (flagged ? ' \u26a0' : '') + '</td>'
+      + '<td style="' + tdS + ';color:var(--text-dim)">' + (t.timestamp ? t.timestamp.substring(0, 10) : '\u2014') + '</td>'
+      + '</tr>';
+  }
+
+  function symRow(s) {
+    const pctOfTotal = totalPnlCapped !== 0 ? (s.pnl / totalPnlCapped * 100).toFixed(1) : '0.0';
+    const flagged = Math.abs(parseFloat(pctOfTotal)) > 25;
+    return '<tr style="border-bottom:1px solid var(--border)">'
+      + '<td style="' + tdSL + ';font-weight:600">' + s.symbol + '</td>'
+      + '<td style="' + tdS + '">' + s.trades + '</td>'
+      + '<td style="' + tdS + ';color:' + pnlClr(s.pnl) + ';font-weight:700">' + fmtP(s.pnl) + '</td>'
+      + '<td style="' + tdS + (flagged ? ';color:#f59e0b;font-weight:700' : ';color:var(--text-dim)') + '">' + pctOfTotal + '%' + (flagged ? ' \u26a0' : '') + '</td>'
+      + '</tr>';
+  }
+
+  // Institutional metrics from clean_metrics
+  const instRaw = cm.total_pnl_raw || totalPnlCapped;
+  const instCapped = cm.total_pnl_capped;
+  const instMedian = cm.median_trade_pnl;
+  const instSharpe = cm.sharpe_per_trade;
+
+  let h = '<div class="trade-modal" style="max-width:1000px">';
+  h += '<button class="trade-modal-close" onclick="this.closest(\'.trade-modal-overlay\').remove()">&times;</button>';
+  h += '<h3 style="color:var(--cyan);margin-bottom:12px">\ud83d\udcb0 Total PnL Drill-Down</h3>';
+
+  // Summary header
+  h += '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border);margin-bottom:12px">';
+  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Raw Total (500% cap)</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(totalPnlCapped) + '">' + fmtP(totalPnlCapped) + '</div></div>';
+  if (instCapped != null) {
+    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Institutional (10% cap)</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(instCapped) + '">' + fmtP(instCapped) + '</div></div>';
+  }
+  if (instMedian != null) {
+    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Median Trade</div><div style="font-size:22px;font-weight:700;color:' + pnlClr(instMedian) + '">' + fmtP(instMedian) + '</div></div>';
+  }
+  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Resolved Trades</div><div style="font-size:22px;font-weight:700;color:var(--text)">' + resolved.length.toLocaleString() + '</div></div>';
+  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Top 10 % of Total</div><div style="font-size:22px;font-weight:700;color:' + (top10PctOfTotal > 50 ? '#f59e0b' : 'var(--text)') + '">' + top10PctOfTotal.toFixed(1) + '%</div></div>';
+  h += '</div>';
+
+  // Warning banner
+  const concWarn = cm.concentration_warning;
+  if (concWarn) {
+    h += '<div style="padding:10px 14px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);border-radius:6px;margin-bottom:12px;font-size:12px;color:#f59e0b;font-weight:600">\u26a0 ' + concWarn + '</div>';
+  }
+  if (instCapped != null && instCapped < 0 && totalPnlCapped > 0) {
+    h += '<div style="padding:10px 14px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);border-radius:6px;margin-bottom:12px;font-size:12px;color:#ef4444;font-weight:600">\u26a0 MISLEADING PnL: With institutional 10% per-trade cap, total PnL flips from ' + fmtP(totalPnlCapped) + ' to ' + fmtP(instCapped) + '. The positive total is entirely driven by a few extreme outlier trades.</div>';
+  }
+
+  h += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:14px">\u2139 "Raw" = each trade capped at \u00b1500%. "Institutional" = capped at \u00b110% per trade (hedge fund standard). "% of Total" shows how much each trade/symbol contributes to the 500%-capped total.</div>';
+
+  // Top 5 Winners table
+  h += '<h4 style="color:#22c55e;margin:16px 0 6px;font-size:13px">\ud83c\udfc6 Top 5 Biggest Winners</h4>';
+  h += '<table style="width:100%;border-collapse:collapse"><thead><tr>';
+  h += '<th style="' + thSL + '">Symbol</th><th style="' + thSL + '">System</th><th style="' + thS + '">Raw PnL</th><th style="' + thS + '">Capped</th><th style="' + thS + '">% of Total</th><th style="' + thS + '">Date</th>';
+  h += '</tr></thead><tbody>';
+  top5Win.forEach(t => { h += tradeRow(t); });
+  if (!top5Win.length) h += '<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:10px">No winning trades</td></tr>';
+  h += '</tbody></table>';
+
+  // Top 5 Losers table
+  h += '<h4 style="color:#ef4444;margin:16px 0 6px;font-size:13px">\ud83d\udcc9 Top 5 Biggest Losers</h4>';
+  h += '<table style="width:100%;border-collapse:collapse"><thead><tr>';
+  h += '<th style="' + thSL + '">Symbol</th><th style="' + thSL + '">System</th><th style="' + thS + '">Raw PnL</th><th style="' + thS + '">Capped</th><th style="' + thS + '">% of Total</th><th style="' + thS + '">Date</th>';
+  h += '</tr></thead><tbody>';
+  top5Loss.forEach(t => { h += tradeRow(t); });
+  if (!top5Loss.length) h += '<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:10px">No losing trades</td></tr>';
+  h += '</tbody></table>';
+
+  // Concentration by Symbol
+  h += '<h4 style="color:var(--cyan);margin:16px 0 6px;font-size:13px">\ud83c\udfaf Concentration by Symbol (Top 5 winners + losers)</h4>';
+  h += '<div style="display:flex;gap:16px;flex-wrap:wrap">';
+
+  // Top winning symbols
+  h += '<div style="flex:1;min-width:280px">';
+  h += '<div style="font-size:11px;color:#22c55e;font-weight:600;margin-bottom:4px">Top Winning Symbols</div>';
+  h += '<table style="width:100%;border-collapse:collapse"><thead><tr>';
+  h += '<th style="' + thSL + '">Symbol</th><th style="' + thS + '">Trades</th><th style="' + thS + '">Total PnL</th><th style="' + thS + '">% of Total</th>';
+  h += '</tr></thead><tbody>';
+  top5Sym.forEach(s => { h += symRow(s); });
+  h += '</tbody></table></div>';
+
+  // Top losing symbols
+  h += '<div style="flex:1;min-width:280px">';
+  h += '<div style="font-size:11px;color:#ef4444;font-weight:600;margin-bottom:4px">Top Losing Symbols</div>';
+  h += '<table style="width:100%;border-collapse:collapse"><thead><tr>';
+  h += '<th style="' + thSL + '">Symbol</th><th style="' + thS + '">Trades</th><th style="' + thS + '">Total PnL</th><th style="' + thS + '">% of Total</th>';
+  h += '</tr></thead><tbody>';
+  bot5Sym.forEach(s => { h += symRow(s); });
+  h += '</tbody></table></div>';
+  h += '</div>';
+
+  // Single-trade concentration alerts
+  if (concAlerts.length > 0) {
+    h += '<h4 style="color:#f59e0b;margin:16px 0 6px;font-size:13px">\u26a0 Single-Trade Concentration Alerts (>10% of total)</h4>';
+    h += '<table style="width:100%;border-collapse:collapse"><thead><tr>';
+    h += '<th style="' + thSL + '">Symbol</th><th style="' + thSL + '">System</th><th style="' + thS + '">PnL</th><th style="' + thS + '">% of Total</th><th style="' + thS + '">Date</th>';
+    h += '</tr></thead><tbody>';
+    concAlerts.slice(0, 10).forEach(t => {
+      const pctOfTotal = (t.pnlCapped / totalPnlCapped * 100).toFixed(1);
+      h += '<tr style="border-bottom:1px solid var(--border)">';
+      h += '<td style="' + tdSL + '">' + t.symbol + '</td>';
+      h += '<td style="' + tdSL + ';color:var(--text-dim)">' + t.system + '</td>';
+      h += '<td style="' + tdS + ';color:' + pnlClr(t.pnl) + ';font-weight:700">' + fmtP(t.pnl) + '</td>';
+      h += '<td style="' + tdS + ';color:#f59e0b;font-weight:700">' + pctOfTotal + '%</td>';
+      h += '<td style="' + tdS + ';color:var(--text-dim)">' + (t.timestamp ? t.timestamp.substring(0, 10) : '\u2014') + '</td>';
+      h += '</tr>';
+    });
+    if (concAlerts.length > 10) h += '<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:6px;font-size:11px">... and ' + (concAlerts.length - 10) + ' more</td></tr>';
+    h += '</tbody></table>';
+  }
+
+  h += '</div>';
+
+  const modal = document.createElement('div');
+  modal.className = 'trade-modal-overlay active';
+  modal.innerHTML = h;
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
+};
+
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
   window._provenOnlyFilter = false;

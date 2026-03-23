@@ -4159,10 +4159,12 @@ def generate():
     except Exception as e:
         log.warning("Permutation MySQL sync skipped: %s", e)
 
-    # Summary stats — exclude auto-expired picks with no PnL from resolved counts
+    # Summary stats — exclude auto-expired picks with no PnL and paper-only
+    # picks (frozen research portfolios) from resolved counts, matching
+    # collect_system_stats methodology (line ~2356).
     total_active = len(active)
     total_closed = len(closed)
-    resolved_closed = [p for p in closed if not p.get("expired_no_pnl")]
+    resolved_closed = [p for p in closed if not p.get("expired_no_pnl") and not p.get("paper_trade")]
     wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
     zero_pnl_count = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) == 0)
