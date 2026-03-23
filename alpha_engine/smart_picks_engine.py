@@ -169,12 +169,53 @@ def score_pick(pick, live_price, regime_data, now):
 
 def run():
     now = datetime.now(timezone.utc)
+    # Load picks from MULTIPLE sources to maximize coverage
+    picks = []
+    # Source 1: Alpha Engine active picks
     picks_path = _DATA / "active_picks.json"
-    if not picks_path.exists():
-        log.error("active_picks.json not found"); return {}
-    picks = json.loads(picks_path.read_text(encoding="utf-8"))
-    if not isinstance(picks, list): picks = []
-    log.info("Loaded %d active picks", len(picks))
+    if picks_path.exists():
+        try:
+            ap = json.loads(picks_path.read_text(encoding="utf-8"))
+            if isinstance(ap, list): picks.extend(ap)
+        except Exception: pass
+    # Source 2: Copy Trader Intel picks (has SHORTs from whale trackers)
+    ct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
+    if ct_path.exists():
+        try:
+            cp = json.loads(ct_path.read_text(encoding="utf-8"))
+            if isinstance(cp, list):
+                for p in cp:
+                    if isinstance(p, dict):
+                        p.setdefault("source_system", "copy_trader_intel")
+                        picks.append(p)
+        except Exception: pass
+    # Source 3: Dashboard payload active picks (aggregated from ALL systems)
+    dp_path = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+    if dp_path.exists():
+        try:
+            raw = dp_path.read_text(encoding="utf-8")
+            if "<<<<<<" not in raw:
+                dp = json.loads(raw)
+                dp_picks = dp.get("picks", {}).get("active", [])
+                # Only add picks not already present (by symbol+strategy dedup)
+                existing = {(p.get("symbol",""), p.get("strategy","")) for p in picks}
+                for p in dp_picks:
+                    if isinstance(p, dict) and (p.get("symbol",""), p.get("strategy","")) not in existing:
+                        picks.append(p)
+        except Exception: pass
+    # Dedup by symbol+strategy
+    seen = set()
+    unique = []
+    for p in picks:
+        if not isinstance(p, dict): continue
+        key = (p.get("symbol",""), p.get("strategy",""), str(p.get("direction", p.get("signal_type",""))))
+        if key not in seen:
+            seen.add(key)
+            unique.append(p)
+    picks = unique
+    if not picks:
+        log.error("No picks found from any source"); return {}
+    log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
 
     regime_path = _DATA / "hmm_regime.json"
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
