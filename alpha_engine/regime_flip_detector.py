@@ -291,6 +291,32 @@ def classify_regime(btc_change_pct: float, momentum: dict | None = None) -> str:
         return "CHOPPY"
 
 
+# Regime -> approximate directional confidence mapping
+# Inspired by Mercury 2's "size = base * bull_prob" pattern
+# These are deterministic approximations of Bayesian posterior probabilities
+REGIME_CONFIDENCE = {
+    "BULLISH": {"long_conf": 0.85, "short_conf": 0.15, "size_mult": 1.0},
+    "LEANING_BULL": {"long_conf": 0.65, "short_conf": 0.35, "size_mult": 0.7},
+    "WEAKENING_BULL": {"long_conf": 0.45, "short_conf": 0.55, "size_mult": 0.3},
+    "CHOPPY": {"long_conf": 0.50, "short_conf": 0.50, "size_mult": 0.5},
+    "WEAKENING_BEAR": {"long_conf": 0.55, "short_conf": 0.45, "size_mult": 0.3},
+    "LEANING_BEAR": {"long_conf": 0.35, "short_conf": 0.65, "size_mult": 0.7},
+    "BEARISH": {"long_conf": 0.15, "short_conf": 0.85, "size_mult": 1.0},
+    "VOLATILE": {"long_conf": 0.50, "short_conf": 0.50, "size_mult": 0.2},
+}
+
+
+def get_regime_confidence(regime: str | None = None) -> dict:
+    """Get confidence levels for the current or specified regime.
+
+    Returns dict with long_conf, short_conf, size_mult.
+    Downstream consumers can use: position_size = base_size * size_mult
+    """
+    if regime is None:
+        regime = load_last_regime() or "CHOPPY"
+    return REGIME_CONFIDENCE.get(regime, REGIME_CONFIDENCE["CHOPPY"])
+
+
 def load_last_regime() -> str | None:
     """Load the last known regime from regime_report.json."""
     try:
@@ -437,6 +463,11 @@ def check_flip() -> bool:
             existing["btc_6bar_high"] = momentum.get("high_6bar")
             existing["adx"] = round(momentum.get("adx", 20), 1)
             existing["atr_pct"] = round(momentum.get("atr_pct", 0), 2)
+        # Add confidence mapping for downstream position sizing
+        conf = get_regime_confidence(current_regime)
+        existing["long_confidence"] = conf["long_conf"]
+        existing["short_confidence"] = conf["short_conf"]
+        existing["size_multiplier"] = conf["size_mult"]
 
         with open(REGIME_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2)
