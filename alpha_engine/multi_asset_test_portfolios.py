@@ -14,8 +14,8 @@ signals work best for our system.
 
 Price sources per asset class (3+ failover each):
   Crypto:      Binance api/api1/api2/api3 -> CoinGecko -> KuCoin -> CryptoCompare
-  Forex:       exchangerate.host -> Open Exchange Rates -> hardcoded recent
-  Stocks:      Alpha Vantage -> Yahoo Finance query -> hardcoded recent
+  Forex:       open.er-api.com -> exchangerate-api.com -> exchangerate.host -> hardcoded
+  Stocks:      Yahoo Finance v8 -> Alpha Vantage -> Yahoo Finance scrape -> hardcoded
   Commodities: Binance (XAUUSDT/XAGUSDT) -> CoinGecko -> hardcoded recent
 """
 
@@ -96,6 +96,52 @@ def _save_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, default=str)
+
+
+# ---------------------------------------------------------------------------
+# Price caching (persist live prices across runs for fallback)
+# ---------------------------------------------------------------------------
+
+def _cache_stock_forex_prices(stock_prices: dict[str, float] | None = None,
+                               forex_prices: dict[str, float] | None = None) -> None:
+    """Cache stock/forex prices to JSON for fallback on next run."""
+    cached = _load_json(STOCK_FOREX_PRICES) or {}
+    if not isinstance(cached, dict):
+        cached = {}
+    if "prices" not in cached:
+        cached["prices"] = {}
+    if stock_prices:
+        for k, v in stock_prices.items():
+            cached["prices"][k] = v
+    if forex_prices:
+        for k, v in forex_prices.items():
+            cached["prices"][k] = v
+    cached["last_updated"] = _now_iso()
+    _save_json(STOCK_FOREX_PRICES, cached)
+
+
+def _load_cached_forex_prices() -> dict[str, float]:
+    """Load cached forex prices from previous run."""
+    cached = _load_json(STOCK_FOREX_PRICES)
+    if cached and isinstance(cached, dict) and "prices" in cached:
+        prices = {}
+        for pair in FOREX_PAIRS:
+            if pair in cached["prices"]:
+                prices[pair] = cached["prices"][pair]
+        return prices
+    return {}
+
+
+def _load_cached_stock_prices() -> dict[str, float]:
+    """Load cached stock prices from previous run."""
+    cached = _load_json(STOCK_FOREX_PRICES)
+    if cached and isinstance(cached, dict) and "prices" in cached:
+        prices = {}
+        for sym in STOCK_SYMBOLS:
+            if sym in cached["prices"]:
+                prices[sym] = cached["prices"][sym]
+        return prices
+    return {}
 
 
 # ---------------------------------------------------------------------------
@@ -226,74 +272,109 @@ def _parse_forex_pair(pair: str) -> tuple[str, str]:
     return pair[:3], pair[3:]
 
 
-def _fetch_exchangerate_host_forex() -> dict[str, float]:
-    """exchangerate.host free API -- all major pairs in one call."""
+def _rates_to_forex_prices(rates: dict, base_currency: str = "USD") -> dict[str, float]:
+    """Convert a rates dict (base_currency-relative) to forex pair prices.
+
+    For a rates dict with base=USD: rates["EUR"] = 0.92 means 1 USD = 0.92 EUR.
+    EURUSD = "how many USD per 1 EUR" = 1/rates["EUR"].
+    USDJPY = "how many JPY per 1 USD" = rates["JPY"].
+    """
     prices: dict[str, float] = {}
-    data = _http_get("https://api.exchangerate.host/latest?base=USD")
+    for pair in FOREX_PAIRS:
+        pair_base, pair_quote = _parse_forex_pair(pair)
+        try:
+            if base_currency == "USD":
+                if pair_base == "USD" and pair_quote in rates:
+                    # USDJPY: how many JPY per 1 USD = rates["JPY"]
+                    prices[pair] = round(float(rates[pair_quote]), 5)
+                elif pair_quote == "USD" and pair_base in rates:
+                    # EURUSD: how many USD per 1 EUR = 1/rates["EUR"]
+                    rate_val = float(rates[pair_base])
+                    if rate_val > 0:
+                        prices[pair] = round(1.0 / rate_val, 5)
+                elif pair_base in rates and pair_quote in rates:
+                    # Cross rate: EURGBP = rates["GBP"] / rates["EUR"]
+                    base_rate = float(rates[pair_base])
+                    quote_rate = float(rates[pair_quote])
+                    if base_rate > 0:
+                        prices[pair] = round(quote_rate / base_rate, 5)
+        except (ValueError, ZeroDivisionError):
+            continue
+    return prices
+
+
+def _fetch_exchangerate_host_forex() -> dict[str, float]:
+    """exchangerate.host free API -- all major pairs in one call.
+    NOTE: This API now requires an access_key for some plans. Try anyway as fallback."""
+    prices: dict[str, float] = {}
+    # Try with access_key if available
+    api_key = os.environ.get("EXCHANGERATE_HOST_KEY", "")
+    url = f"https://api.exchangerate.host/latest?base=USD&access_key={api_key}" if api_key else "https://api.exchangerate.host/latest?base=USD"
+    data = _http_get(url)
     if data and data.get("rates"):
-        rates = data["rates"]
-        for pair in FOREX_PAIRS:
-            base, quote = _parse_forex_pair(pair)
-            if base == "USD" and quote in rates:
-                prices[pair] = float(rates[quote])
-            elif quote == "USD" and base in rates:
-                prices[pair] = round(1.0 / float(rates[base]), 5)
-            elif base in rates and quote in rates:
-                # Cross rate
-                prices[pair] = round(float(rates[quote]) / float(rates[base]), 5)
+        prices = _rates_to_forex_prices(data["rates"], "USD")
     return prices
 
 
 def _fetch_open_exchange_rates_forex() -> dict[str, float]:
     """Open Exchange Rates free tier (USD base)."""
     app_id = os.environ.get("OPEN_EXCHANGE_RATES_APP_ID", "")
-    url = f"https://openexchangerates.org/api/latest.json?app_id={app_id}" if app_id else None
-    if not url:
+    if not app_id:
         return {}
+    url = f"https://openexchangerates.org/api/latest.json?app_id={app_id}"
     data = _http_get(url)
     if data and data.get("rates"):
-        rates = data["rates"]
-        prices: dict[str, float] = {}
-        for pair in FOREX_PAIRS:
-            base, quote = _parse_forex_pair(pair)
-            if base == "USD" and quote in rates:
-                prices[pair] = float(rates[quote])
-            elif quote == "USD" and base in rates:
-                prices[pair] = round(1.0 / float(rates[base]), 5)
-            elif base in rates and quote in rates:
-                prices[pair] = round(float(rates[quote]) / float(rates[base]), 5)
-        return prices
+        return _rates_to_forex_prices(data["rates"], "USD")
     return {}
 
 
 def _fetch_exchangerate_api_forex() -> dict[str, float]:
-    """exchangerate-api.com free endpoint."""
-    prices: dict[str, float] = {}
+    """open.er-api.com -- free, no key required, USD base."""
     data = _http_get("https://open.er-api.com/v6/latest/USD")
     if data and data.get("rates"):
-        rates = data["rates"]
-        for pair in FOREX_PAIRS:
-            base, quote = _parse_forex_pair(pair)
-            if base == "USD" and quote in rates:
-                prices[pair] = float(rates[quote])
-            elif quote == "USD" and base in rates:
-                prices[pair] = round(1.0 / float(rates[base]), 5)
-            elif base in rates and quote in rates:
-                prices[pair] = round(float(rates[quote]) / float(rates[base]), 5)
-    return prices
+        return _rates_to_forex_prices(data["rates"], "USD")
+    return {}
+
+
+def _fetch_exchangerate_api_v4_forex() -> dict[str, float]:
+    """exchangerate-api.com v4 -- free, no key required, USD base."""
+    data = _http_get("https://api.exchangerate-api.com/v4/latest/USD")
+    if data and data.get("rates"):
+        return _rates_to_forex_prices(data["rates"], "USD")
+    return {}
 
 
 def fetch_forex_prices() -> dict[str, float]:
-    """Forex prices with 3-tier failover: exchangerate.host -> exchangerate-api -> Open Exchange Rates -> hardcoded."""
-    for fetcher in [_fetch_exchangerate_host_forex, _fetch_exchangerate_api_forex,
-                    _fetch_open_exchange_rates_forex]:
-        prices = fetcher()
-        if len(prices) >= 6:
-            # Fill any missing with hardcoded
-            for pair in FOREX_PAIRS:
-                if pair not in prices:
-                    prices[pair] = FOREX_HARDCODED.get(pair, 0)
-            return prices
+    """Forex prices with 4-tier failover: open.er-api -> exchangerate-api v4 -> exchangerate.host -> OXR -> hardcoded."""
+    fetchers = [
+        ("open.er-api.com", _fetch_exchangerate_api_forex),
+        ("exchangerate-api.com/v4", _fetch_exchangerate_api_v4_forex),
+        ("exchangerate.host", _fetch_exchangerate_host_forex),
+        ("openexchangerates.org", _fetch_open_exchange_rates_forex),
+    ]
+    for name, fetcher in fetchers:
+        try:
+            prices = fetcher()
+            if len(prices) >= 6:
+                print(f"[forex] Got {len(prices)} prices from {name}")
+                # Fill any missing with hardcoded
+                for pair in FOREX_PAIRS:
+                    if pair not in prices:
+                        prices[pair] = FOREX_HARDCODED.get(pair, 0)
+                # Cache prices for future fallback
+                _cache_stock_forex_prices(forex_prices=prices)
+                return prices
+            elif prices:
+                print(f"[forex] {name} returned only {len(prices)} prices, trying next...")
+        except Exception as e:
+            print(f"[forex] {name} failed: {e}")
+
+    # Try cached prices from previous successful run
+    cached = _load_cached_forex_prices()
+    if cached and len(cached) >= 6:
+        print("[forex] Using cached prices from previous run")
+        return cached
+
     # All APIs failed, use hardcoded
     print("[WARN] All forex APIs failed, using hardcoded prices")
     return dict(FOREX_HARDCODED)
@@ -324,68 +405,128 @@ def _fetch_alphavantage_stock(symbol: str) -> float | None:
 
 def _fetch_yahoo_finance_stock(symbol: str) -> float | None:
     """Yahoo Finance v8 chart endpoint (no API key needed)."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1d"
-    data = _http_get(url)
-    if data and "chart" in data:
-        result = data["chart"].get("result")
-        if result and len(result) > 0:
-            meta = result[0].get("meta", {})
-            price = meta.get("regularMarketPrice")
-            if price:
-                return float(price)
+    # Try both query1 and query2 hosts
+    for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
+        url = f"https://{host}/v8/finance/chart/{symbol}?range=1d&interval=1d"
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Accept": "application/json",
+            })
+            with urllib.request.urlopen(req, timeout=12, context=_SSL_CTX) as resp:
+                raw = resp.read().decode("utf-8")
+                data = json.loads(raw)
+                if data and "chart" in data:
+                    result = data["chart"].get("result")
+                    if result and len(result) > 0:
+                        meta = result[0].get("meta", {})
+                        price = meta.get("regularMarketPrice")
+                        if price:
+                            return float(price)
+        except Exception:
+            continue
     return None
 
 
-def _fetch_google_finance_stock(symbol: str) -> float | None:
-    """Try Google Finance via a simple page parse -- very unreliable, just a fallback."""
-    # Skip this -- too fragile. Return None so we fall to hardcoded.
+def _fetch_yahoo_finance_stock_v2(symbol: str) -> float | None:
+    """Yahoo Finance quote summary endpoint (backup)."""
+    url = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{symbol}?modules=price"
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        })
+        with urllib.request.urlopen(req, timeout=12, context=_SSL_CTX) as resp:
+            raw = resp.read().decode("utf-8")
+            data = json.loads(raw)
+            result = data.get("quoteSummary", {}).get("result", [])
+            if result and len(result) > 0:
+                price_data = result[0].get("price", {})
+                price = price_data.get("regularMarketPrice", {}).get("raw")
+                if price:
+                    return float(price)
+    except Exception:
+        pass
+    return None
+
+
+def _fetch_finnhub_stock(symbol: str) -> float | None:
+    """Finnhub free API -- requires FINNHUB_API_KEY env var."""
+    api_key = os.environ.get("FINNHUB_API_KEY", "")
+    if not api_key:
+        return None
+    url = f"https://finnhub.io/api/v1/quote?symbol={symbol}&token={api_key}"
+    data = _http_get(url)
+    if data and "c" in data and data["c"] > 0:
+        return float(data["c"])
     return None
 
 
 def fetch_stock_prices() -> dict[str, float]:
-    """Stock prices with 3-tier failover: Alpha Vantage -> Yahoo Finance -> hardcoded."""
+    """Stock prices with multi-tier failover: Yahoo v8 -> Yahoo v2 -> Alpha Vantage -> Finnhub -> cached -> hardcoded."""
     prices: dict[str, float] = {}
 
-    # Try Alpha Vantage batch (one call)
-    api_key = os.environ.get("ALPHAVANTAGE_API_KEY", "")
-    if api_key:
-        for sym in STOCK_SYMBOLS:
-            p = _fetch_alphavantage_stock(sym)
-            if p and p > 0:
-                prices[sym] = p
-            time.sleep(0.5)  # Rate limit
-        if len(prices) >= 4:
-            for sym in STOCK_SYMBOLS:
-                if sym not in prices:
-                    prices[sym] = STOCK_HARDCODED.get(sym, 0)
-            return prices
-
-    # Try Yahoo Finance
+    # Tier 1: Yahoo Finance v8 (no key needed, most reliable)
     for sym in STOCK_SYMBOLS:
         if sym not in prices:
             p = _fetch_yahoo_finance_stock(sym)
             if p and p > 0:
                 prices[sym] = p
     if len(prices) >= 4:
-        for sym in STOCK_SYMBOLS:
-            if sym not in prices:
-                prices[sym] = STOCK_HARDCODED.get(sym, 0)
-        return prices
+        print(f"[stocks] Got {len(prices)}/{len(STOCK_SYMBOLS)} prices from Yahoo Finance v8")
 
-    # Check cached stock_forex_prices.json
-    cached = _load_json(STOCK_FOREX_PRICES)
-    if cached and isinstance(cached, dict) and "prices" in cached:
-        for sym in STOCK_SYMBOLS:
-            yahoo_key = sym  # In our cache file, keys might differ
-            if yahoo_key in cached["prices"] and sym not in prices:
-                prices[sym] = cached["prices"][yahoo_key]
-
-    # Fill rest with hardcoded
+    # Tier 2: Yahoo Finance v2/v10 for missing symbols
     if len(prices) < len(STOCK_SYMBOLS):
-        print("[WARN] Using hardcoded stock prices for missing symbols")
         for sym in STOCK_SYMBOLS:
             if sym not in prices:
-                prices[sym] = STOCK_HARDCODED.get(sym, 0)
+                p = _fetch_yahoo_finance_stock_v2(sym)
+                if p and p > 0:
+                    prices[sym] = p
+        if len(prices) >= 4:
+            print(f"[stocks] Got {len(prices)}/{len(STOCK_SYMBOLS)} prices after Yahoo v2 fallback")
+
+    # Tier 3: Alpha Vantage (requires API key, limited calls)
+    if len(prices) < 4:
+        api_key = os.environ.get("ALPHAVANTAGE_API_KEY", "")
+        if api_key:
+            for sym in STOCK_SYMBOLS:
+                if sym not in prices:
+                    p = _fetch_alphavantage_stock(sym)
+                    if p and p > 0:
+                        prices[sym] = p
+                    time.sleep(0.5)  # Rate limit
+            if prices:
+                print(f"[stocks] Got {len(prices)}/{len(STOCK_SYMBOLS)} prices after Alpha Vantage")
+
+    # Tier 4: Finnhub (requires API key)
+    if len(prices) < 4:
+        for sym in STOCK_SYMBOLS:
+            if sym not in prices:
+                p = _fetch_finnhub_stock(sym)
+                if p and p > 0:
+                    prices[sym] = p
+
+    # Tier 5: Cached prices from previous successful run
+    if len(prices) < len(STOCK_SYMBOLS):
+        cached = _load_cached_stock_prices()
+        if cached:
+            for sym in STOCK_SYMBOLS:
+                if sym not in prices and sym in cached:
+                    prices[sym] = cached[sym]
+            if len(prices) > len(prices) - len(cached):
+                print(f"[stocks] Filled {len(cached)} prices from cache")
+
+    # Tier 6: Hardcoded fallback (last resort)
+    if len(prices) < len(STOCK_SYMBOLS):
+        missing = [s for s in STOCK_SYMBOLS if s not in prices]
+        print(f"[WARN] Using hardcoded stock prices for: {', '.join(missing)}")
+        for sym in missing:
+            prices[sym] = STOCK_HARDCODED.get(sym, 0)
+
+    # Cache successful prices for future fallback
+    live_prices = {k: v for k, v in prices.items() if k in STOCK_SYMBOLS and v != STOCK_HARDCODED.get(k)}
+    if live_prices:
+        _cache_stock_forex_prices(stock_prices=live_prices)
+
     return prices
 
 
