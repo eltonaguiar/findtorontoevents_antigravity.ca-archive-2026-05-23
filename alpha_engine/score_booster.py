@@ -68,7 +68,11 @@ FAMILY_TAGS = [
 # compute a live boost. Format: (min_boost, max_boost, baseline_wr).
 # ──────────────────────────────────────────────────────────────────────
 BASELINE_BOOSTS = {
-    "copy_trader_consensus": {"boost": 45, "known_wr": 0.72, "known_pnl": 180.0},
+    # 2026-03-23: copy_trader_consensus boost reduced from 45 → 5.
+    # consensus_accuracy.json (strong consensus 4-7 traders) shows 34.8% WR, -0.14% avg PnL.
+    # Contradicts original 72% assumption. Formula: max(0, (wr - 0.35) * 100) = ~0.
+    # Keeping +5 as a minor tip to preserve family classification benefits.
+    "copy_trader_consensus": {"boost": 5,  "known_wr": 0.348, "known_pnl": -0.14},
     "copy_trader_intel":     {"boost": 35, "known_wr": 0.65, "known_pnl": 135.0},
     "copy_trader_highscore": {"boost": 35, "known_wr": 0.70, "known_pnl": 57.0},
     "copy_trader_clones":    {"boost": 40, "known_wr": 0.55, "known_pnl": 30.0},

@@ -339,8 +339,14 @@ def run():
                 gross_p = sum(p for p in last_pnl if p > 0)
                 gross_l = abs(sum(p for p in last_pnl if p < 0))
                 pf = round(gross_p / gross_l, 1) if gross_l > 0 else 99.0
-                print(f"  {version}: {winners}/{total} picks winning, avg {avg:+.1f}%, PF {pf}")
+                # 2026-03-23: Label as "snapshot" not "WR" — only SP-v001 resolved shows true WR.
+                # Snapshot WR counts picks with unrealized PnL > 0; picks can reverse to SL hits later.
+                snap_wr_pct = round(winners / len(last_pnl) * 100) if last_pnl else 0
+                batch["snapshot_wr"] = snap_wr_pct
+                batch["is_resolved"] = False
+                print(f"  {version}: {winners}/{total} snapshot winning ({snap_wr_pct}% snapshot WR, NOT final), avg {avg:+.1f}%, PF {pf}")
             else:
+                batch.setdefault("is_resolved", False)
                 print(f"  {version}: {total} picks — awaiting first snapshot")
 
     save_history(history)

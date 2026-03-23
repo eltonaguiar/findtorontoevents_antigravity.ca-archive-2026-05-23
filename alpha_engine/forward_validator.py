@@ -377,6 +377,19 @@ def apply_winner_filter(signal: dict) -> tuple[bool, str]:
             rr = float(rr)
         except (ValueError, TypeError):
             rr = None
+    # If R:R field is missing (common for clone/copy-trader picks), compute from TP/SL/entry.
+    # Without this, clone_hl_copy_* picks bypass the filter entirely (bug: ETHUSDT R:R=0.4x slipping through).
+    if rr is None or rr <= 0:
+        try:
+            ep = float(signal.get("entry_price") or 0)
+            tp = float(signal.get("take_profit") or 0)
+            sl = float(signal.get("stop_loss") or 0)
+            if ep > 0 and tp > 0 and sl > 0 and abs(ep - sl) > 0:
+                rr = abs(tp - ep) / abs(ep - sl)
+            else:
+                rr = None
+        except (TypeError, ValueError, ZeroDivisionError):
+            rr = None
     if rr is not None and rr > 0:
         if rr < cfg["rr_min"]:
             WINNER_FILTER_STATS["blocked_rr"] += 1
