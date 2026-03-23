@@ -303,6 +303,21 @@ def load_last_regime() -> str | None:
     return None
 
 
+def load_pending_regime() -> tuple[str | None, int]:
+    """Load pending regime change and its confirmation count.
+
+    Returns (pending_regime, confirm_count). If no pending change, returns (None, 0).
+    """
+    try:
+        if REGIME_REPORT_PATH.exists():
+            with open(REGIME_REPORT_PATH, "r", encoding="utf-8") as f:
+                report = json.load(f)
+            return report.get("_pending_regime"), report.get("_pending_count", 0)
+    except Exception:
+        pass
+    return None, 0
+
+
 # ---------------------------------------------------------------------------
 # Core logic
 # ---------------------------------------------------------------------------
@@ -324,12 +339,50 @@ def check_flip() -> bool:
         return False
 
     momentum = fetch_btc_momentum()
-    current_regime = classify_regime(btc_change, momentum)
+    raw_regime = classify_regime(btc_change, momentum)
     last_regime = load_last_regime()
+    pending_regime, pending_count = load_pending_regime()
 
-    print(f"[regime_flip] Current regime: {current_regime} | Last known: {last_regime or 'NONE'}")
+    # Hysteresis: require 2 consecutive confirmations before flipping
+    # (Practice #8 from CHATWITHIT.MD: "Force persistence")
+    # Exception: VOLATILE always takes effect immediately (emergency)
+    CONFIRM_THRESHOLD = 2
 
-    # Determine if a flip occurred
+    if last_regime is None:
+        # First run — accept immediately
+        current_regime = raw_regime
+    elif raw_regime == last_regime:
+        # No change — clear any pending flip
+        current_regime = raw_regime
+        pending_regime = None
+        pending_count = 0
+    elif raw_regime == "VOLATILE":
+        # Emergency — bypass hysteresis
+        current_regime = raw_regime
+        pending_regime = None
+        pending_count = 0
+        print(f"[regime_flip] VOLATILE override — bypassing hysteresis")
+    elif raw_regime == pending_regime:
+        # Same pending regime seen again — increment confirmation
+        pending_count += 1
+        if pending_count >= CONFIRM_THRESHOLD:
+            current_regime = raw_regime
+            pending_regime = None
+            pending_count = 0
+            print(f"[regime_flip] Regime change CONFIRMED after {CONFIRM_THRESHOLD} consecutive checks")
+        else:
+            current_regime = last_regime  # Hold old regime
+            print(f"[regime_flip] Pending flip {last_regime}->{raw_regime} ({pending_count}/{CONFIRM_THRESHOLD} confirmations)")
+    else:
+        # New different regime — start pending counter
+        current_regime = last_regime  # Hold old regime
+        pending_regime = raw_regime
+        pending_count = 1
+        print(f"[regime_flip] New pending flip {last_regime}->{raw_regime} (1/{CONFIRM_THRESHOLD} confirmations)")
+
+    print(f"[regime_flip] Raw: {raw_regime} | Confirmed: {current_regime} | Last: {last_regime or 'NONE'}")
+
+    # Determine if a confirmed flip occurred
     flipped = False
     if last_regime is not None and last_regime != current_regime:
         flipped = True
@@ -368,9 +421,13 @@ def check_flip() -> bool:
                 existing = {}
 
         existing["regime"] = current_regime
+        existing["regime_raw"] = raw_regime
         existing["btc_24h_change_pct"] = round(btc_change, 2)
         existing["regime_flip_detected"] = flipped
         existing["regime_last_checked"] = datetime.now(timezone.utc).isoformat()
+        # Hysteresis state
+        existing["_pending_regime"] = pending_regime
+        existing["_pending_count"] = pending_count
         # Include momentum data for downstream consumers
         if momentum:
             existing["rsi_4h"] = round(momentum.get("rsi_4h", 50), 1)
@@ -378,6 +435,8 @@ def check_flip() -> bool:
             existing["drawdown_from_high"] = round(momentum.get("drawdown_from_high", 0), 2)
             existing["btc_price"] = momentum.get("price")
             existing["btc_6bar_high"] = momentum.get("high_6bar")
+            existing["adx"] = round(momentum.get("adx", 20), 1)
+            existing["atr_pct"] = round(momentum.get("atr_pct", 0), 2)
 
         with open(REGIME_REPORT_PATH, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2)
