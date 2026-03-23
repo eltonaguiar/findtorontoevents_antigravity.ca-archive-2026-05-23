@@ -257,3 +257,12 @@ Multi-timeframe technical analysis (1H, 4H, 1D) applied to every crypto pick:
 - 0/3 aligned: -20 penalty
 
 Validated: aligned picks have 75% WR vs 28% for misaligned (103 vs 61 picks tested).
+
+### Phase 3 Roadmap: Probabilistic Regime (HMM/Bayesian)
+
+Per Zhou, Kumar & Wang (2024) "Dynamic Regime-Switching Models for Cryptocurrency Markets" (JFDS Vol.15 No.2):
+- Replace hard thresholds (RSI < 50 = weakening) with probabilistic outputs ("bullish probability = 0.78")
+- Integrate on-chain metrics (hashrate, active addresses) as exogenous covariates
+- 30% reduction in false-positive bullish alerts vs standard HMM
+- Requires: `hmmlearn`, `arch` (GARCH), walk-forward validation suite
+- Status: **Not yet implemented** — current system uses deterministic momentum confirmation

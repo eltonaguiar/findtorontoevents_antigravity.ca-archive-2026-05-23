@@ -259,7 +259,7 @@ def classify_regime(btc_change_pct: float, momentum: dict | None = None) -> str:
         if rsi < 42 or dd < -2.0:
             print(f"[regime_flip] FAKEOUT: 24h={btc_change_pct:+.1f}% but RSI={rsi:.0f}, dd={dd:+.1f}%")
             return "WEAKENING_BULL"
-        elif rsi < 48 and slope < -0.1:
+        elif rsi < 50 and slope < -0.1:
             return "WEAKENING_BULL"
         elif adx < 15 and abs(slope) < 0.1:
             # ADX says no trend despite 24h change — likely mean reversion coming
