@@ -75,8 +75,12 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Only commit if HEAD doesn't already have our message (avoid duplicate commits)
     git diff --cached --quiet || git commit -m "$commit_msg" 2>/dev/null || true
 
-    # Push
-    if git push origin main 2>&1; then
+    # Push (disable set -e for this command so retry loop continues)
+    set +e
+    git push origin main 2>/dev/null
+    push_rc=$?
+    set -e
+    if [ $push_rc -eq 0 ]; then
         echo "Pushed successfully on attempt $attempt"
         exit 0
     fi
