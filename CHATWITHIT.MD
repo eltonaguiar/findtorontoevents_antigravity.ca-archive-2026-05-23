@@ -354,31 +354,31 @@ TSMOM Blend (Sharpe 1.31), Cross-Asset TSMOM (1.84), FX Multi-Factor (0.95), Don
 | `copy_trader_intel/data/quality_backtest_results.json` | Full quality grades, strategies, and backtest output (1,071 lines) |
 
 ### LOW-SCORE TRACKER SNAPSHOT (auto-updated)
-**Last scan:** 2026-03-23 04:54:01 UTC
-**Low-score winners:** 127 picks with score <50 and PnL > 0
-**Total missed PnL:** +205.81%
+**Last scan:** 2026-03-23 05:40:12 UTC
+**Low-score winners:** 112 picks with score <50 and PnL > 0
+**Total missed PnL:** +212.19%
 
 | Strategy Family | Winners | Total PnL% | Avg Score | Recommended Boost |
 |-----------------|---------|------------|-----------|-------------------|
-| rapid_fire | 26 | +105.9% | 36 | +19 |
-| copy_trader_highscore | 72 | +78.4% | 28 | +26 |
-| kimi_signal_tracking | 24 | +14.6% | 20 | +34 |
-| copy_trader_clones | 2 | +4.7% | 35 | - |
-| super_signals | 1 | +1.2% | 29 | - |
-| incubator_gainer | 2 | +0.9% | 39 | - |
+| rapid_fire | 31 | +111.6% | 36 | +19 |
+| copy_trader_highscore | 62 | +83.0% | 33 | +21 |
+| kimi_signal_tracking | 14 | +8.5% | 28 | +27 |
+| copy_trader_clones | 2 | +4.2% | 33 | - |
+| incubator_gainer | 2 | +3.6% | 39 | - |
+| super_signals | 1 | +1.2% | 31 | - |
 
 **Top 10 hidden winners:**
 
 | Symbol | PnL% | Score | Family |
 |--------|-------|-------|--------|
-| SIGNUSDT | +16.64% | 49 (boosted) | rapid_fire |
-| SIGNUSDT | +12.61% | 45 (boosted) | rapid_fire |
-| BARDUSDT | +10.99% | 49 (boosted) | rapid_fire |
-| RDNTUSDT | +9.54% | 48 (boosted) | rapid_fire |
-| KITEUSDT | +8.71% | 29 (boosted) | rapid_fire |
-| KITEUSDT | +8.01% | 25 (boosted) | rapid_fire |
-| KITEUSDT | +8.01% | 24 (boosted) | rapid_fire |
-| KITEUSDT | +7.81% | 29 (boosted) | rapid_fire |
-| RESOLVUSDT | +6.88% | 36 (boosted) | rapid_fire |
-| DASHUSDT | +6.36% | 27 (boosted) | rapid_fire |
+| SIGNUSDT | +16.53% | 47 (boosted) | rapid_fire |
+| SIGNUSDT | +12.50% | 43 (boosted) | rapid_fire |
+| RDNTUSDT | +8.59% | 46 (boosted) | rapid_fire |
+| KITEUSDT | +8.15% | 27 (boosted) | rapid_fire |
+| DASHUSDT | +8.05% | 25 (boosted) | rapid_fire |
+| RESOLVUSDT | +7.46% | 35 (boosted) | rapid_fire |
+| KITEUSDT | +7.45% | 23 (boosted) | rapid_fire |
+| KITEUSDT | +7.45% | 22 (boosted) | rapid_fire |
+| KITEUSDT | +7.25% | 27 (boosted) | rapid_fire |
+| ETHFIUSDT | +5.29% | 41 (boosted) | copy_trader_highscore |
 
