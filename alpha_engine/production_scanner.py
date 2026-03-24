@@ -194,6 +194,34 @@ except ImportError:
     _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
+# ML-composite ranking — replaces elite_score as primary ranker.
+# Weights from Spearman correlation with realised PnL:
+#   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
+#   elite_score r=-0.001 (noise — kept for dashboard display only)
+# ---------------------------------------------------------------------------
+
+def _compute_ml_composite(pick: dict) -> tuple[float, str]:
+    """Return (ranking_score, ranking_method) for a pick."""
+    ml = pick.get("ml_score")
+    conf = float(pick.get("confidence", 0) or 0)
+    fwd_wr = float(pick.get("forward_wr", pick.get("strat_fwd_wr", 0)) or 0)
+    if fwd_wr > 1.0:
+        fwd_wr = fwd_wr / 100.0
+    if ml is not None and float(ml) > 0:
+        ml_val = float(ml)
+        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
+        return (round(score, 4), "ml_composite")
+    else:
+        score = conf * 0.8
+        return (round(score, 4), "confidence_fallback")
+
+
+def _ml_composite_key(pick: dict) -> float:
+    """Sort key: ml_composite score (higher = better)."""
+    return _compute_ml_composite(pick)[0]
+
+
+# ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 PREMIUM_SIGNALS_PATH = DATA_DIR / "premium_signals.json"
@@ -306,7 +334,8 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
 def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dict]) -> list[dict]:
     """Hard cap on total active picks to prevent over-exposure.
 
-    Keeps only the top N new picks by elite_score when portfolio is near capacity.
+    Keeps only the top N new picks by ml_composite (ml_score*0.6 + confidence*0.3 + forward_wr*0.1).
+    elite_score has r=-0.001 with PnL and is no longer used for selection.
     """
     current_count = len(existing_active_picks)
     available_slots = MAX_ACTIVE_PICKS - current_count
@@ -315,10 +344,10 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
         return []
     if len(new_picks) <= available_slots:
         return new_picks
-    # Keep only the top N by elite_score
-    sorted_picks = sorted(new_picks, key=lambda p: p.get('elite_score', 0), reverse=True)
+    # Keep only the top N by ml_composite ranking
+    sorted_picks = sorted(new_picks, key=_ml_composite_key, reverse=True)
     kept = sorted_picks[:available_slots]
-    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total)")
+    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks by ml_composite (max {MAX_ACTIVE_PICKS} total)")
     return kept
 
 
@@ -326,8 +355,8 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
     """Penalize over-concentrated sector picks to prevent correlated losses.
 
     For each sector (except exempt ones like btc/eth/forex), keeps only the
-    top MAX_PICKS_PER_SECTOR picks by elite_score.  Excess picks get their
-    confidence multiplied by 0.3 (soft penalty, not hard kill).
+    top MAX_PICKS_PER_SECTOR picks by ml_composite ranking.  Excess picks get
+    their sizing_multiplier reduced by 0.3 (soft penalty, not hard kill).
     """
     try:
         from config import SECTOR_MAP, MAX_PICKS_PER_SECTOR, SECTOR_CAP_EXEMPT
@@ -356,10 +385,10 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
         if len(indices) <= MAX_PICKS_PER_SECTOR:
             continue
 
-        # Sort indices by elite_score descending -- keep top N, penalize rest
+        # Sort indices by ml_composite descending -- keep top N, penalize rest
         indices_sorted = sorted(
             indices,
-            key=lambda i: picks[i].get("elite_score", 0),
+            key=lambda i: _ml_composite_key(picks[i]),
             reverse=True,
         )
         excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
@@ -1612,6 +1641,7 @@ def assign_tiers(picks: list[dict]) -> list[dict]:
 
     tier_order = {"HIGH": 0, "MEDIUM": 1, "WATCH": 2}
     picks.sort(key=lambda p: (tier_order.get(p["tier"], 9),
+                               -_ml_composite_key(p),
                                -(p.get("confidence") or 0)))
     return picks
 
@@ -2102,10 +2132,11 @@ def main():
             for _p in active:
                 _dir = str(_p.get("signal_type", _p.get("direction", ""))).upper()
                 _cat = str(_p.get("category", "")).lower()
-                _score = float(_p.get("elite_score", _p.get("ml_score", _p.get("score", 0))) or 0)
+                _score = _ml_composite_key(_p)
+                # ml_composite is 0-1 scale; 0.5 ~ "decent pick"
                 if (_dir in ("LONG", "BUY")
                         and _cat in ("crypto", "meme")
-                        and _score < 70):
+                        and _score < 0.5):
                     print(f"  [REGIME GATE] SUPPRESSED {_p.get('symbol','?')} "
                           f"{_p.get('strategy','?')[:30]} dir={_dir} score={_score:.1f}")
                     continue
@@ -2966,6 +2997,23 @@ def main():
                 print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
             except Exception as _esn_err:
                 print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
+
+    # 6n-post. Tag every pick with ml_composite ranking for audit trail
+    #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).
+    #   elite_score is kept in the pick for dashboard display but NOT used for selection.
+    if active:
+        _ml_tagged = 0
+        _fallback_tagged = 0
+        for _p in active:
+            _mc, _rm = _compute_ml_composite(_p)
+            _p["ml_composite"] = _mc
+            _p["ranking_method"] = _rm
+            if _rm == "ml_composite":
+                _ml_tagged += 1
+            else:
+                _fallback_tagged += 1
+        print(f"  [ML COMPOSITE] Tagged {len(active)} picks: "
+              f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
