@@ -41,10 +41,10 @@ ASSET_CAPS = {
 
 # Default ATR % for non-crypto assets (when we can't fetch klines)
 DEFAULT_ATR_PCT = {
-    "forex":     0.3,
-    "equity":    1.5,
-    "commodity": 2.0,
-    "crypto":    3.0,  # fallback if Binance fails
+    "forex":     0.5,   # ~0.5% daily ATR for major pairs (was 0.3% -- too tight for multi-day holds)
+    "equity":    2.0,   # ~2% for swing trades (was 1.5% -- TP too close for 2-week holds)
+    "commodity": 2.5,   # ~2.5% for commodities (was 2.0%)
+    "crypto":    3.0,   # fallback if Binance fails
 }
 
 # Binance mirror failover chain (per CLAUDE.md)
