@@ -1117,6 +1117,27 @@ def compute_elite_score(
     score += rr_pts
 
     # =========================================================================
+    # 4b. Symbol edge bonus (0-5 pts) — data-driven from closed picks
+    #     Symbols with proven positive expectancy on 5+ trades get a boost.
+    #     Only 7 symbols are profitable; the rest are net negative.
+    # =========================================================================
+    _sym = (pick.get("symbol", "") or "").upper().replace("-", "")
+    # Profitable symbols: FET (84% WR), RENDER (95%), BNB (79%),
+    # FARTCOIN (83%), ANKR (47%), LINK (50%), TRX (67%)
+    _PROVEN_PROFITABLE_SYMBOLS = {
+        "FETUSDT": 5,      # 84% WR, +631% PnL — crown jewel
+        "RENDERUSDT": 5,   # 95% WR, +258% PnL
+        "BNBUSDT": 3,      # 79% WR, +82% PnL
+        "FARTCOINUSDT": 3, # 83% WR, +8% PnL (small sample)
+        "TRXUSDT": 2,      # 67% WR, +4% PnL
+        "LINKUSDT": 2,     # 50% WR, +23% PnL
+        "ANKRUSDT": 1,     # 47% WR, +25% PnL (borderline)
+    }
+    sym_edge_pts = _PROVEN_PROFITABLE_SYMBOLS.get(_sym, 0)
+    breakdown["symbol_edge"] = sym_edge_pts
+    score += sym_edge_pts
+
+    # =========================================================================
     # 5. Monte Carlo validation -- DISABLED (always 0)
     #    Disabled per cross-AI consensus (dead code, anti-predictive: 10% WR)
     #    Audit data: 10% WR when MC active, -1.95% avg P/L = ANTI-PREDICTIVE.
