@@ -2467,9 +2467,52 @@ def main():
             _p["position_multiplier"] = round(_cur_mult * _anomaly_sizing, 2)
         print(f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks")
 
-    # 6l. Write enriched active picks back to active_picks.json
-    #     This ensures strong_signal tags, ensemble_agreement, VaR, slippage,
-    #     correlation penalties, and all other enrichments persist for the dashboard.
+    # 6m. FINAL KILL LIST ENFORCEMENT -- runs AFTER all pick sources are merged.
+    #     save_active_picks() filters for disk, but the local `active` variable
+    #     still holds killed strategies.  This is the safety net that guarantees
+    #     no killed strategy ever reaches premium_signals.json or Discord alerts.
+    try:
+        import fnmatch as _fnmatch
+        _wl_path = DATA_DIR / "core_whitelist.json"
+        if _wl_path.exists():
+            with open(_wl_path) as _wl_f:
+                _wl_data = json.load(_wl_f)
+            _kill_set = {s.lower() for s in _wl_data.get("kill_list", [])}
+            _kill_patterns = [p.lower() for p in _wl_data.get("kill_patterns", [])]
+
+            _pre_kill = len(active)
+            _killed_strats = {}
+            _surviving = []
+            for _p in active:
+                _strat = (_p.get("strategy") or _p.get("strategy_name") or "").lower()
+                _is_killed = _strat in _kill_set
+                if not _is_killed:
+                    for _kpat in _kill_patterns:
+                        if _fnmatch.fnmatch(_strat, _kpat):
+                            _is_killed = True
+                            break
+                if _is_killed:
+                    _killed_strats[_strat] = _killed_strats.get(_strat, 0) + 1
+                else:
+                    _surviving.append(_p)
+
+            _total_killed = _pre_kill - len(_surviving)
+            if _total_killed > 0:
+                print(f"\n  [KILL LIST ENFORCEMENT] Removed {_total_killed} picks "
+                      f"from {len(_killed_strats)} killed strategies:")
+                for _ks, _kc in sorted(_killed_strats.items(), key=lambda x: -x[1]):
+                    print(f"    {_ks}: {_kc} picks removed")
+                active = _surviving
+            else:
+                print(f"  [KILL LIST ENFORCEMENT] All {_pre_kill} picks passed "
+                      f"({len(_kill_set)} strategies on kill list)")
+        else:
+            print("  [KILL LIST ENFORCEMENT] core_whitelist.json not found -- skipping")
+    except Exception as _kl_err:
+        print(f"  [KILL LIST ENFORCEMENT] Failed (non-fatal): {_kl_err}")
+
+    # 6n. Write enriched active picks back to active_picks.json
+    #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
     if active:
         try:
             from forward_validator import save_active_picks
