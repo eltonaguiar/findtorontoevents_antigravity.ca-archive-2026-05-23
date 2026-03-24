@@ -2233,6 +2233,8 @@ def main():
         "obi_delta_5", "obi_delta_15", "obi_acceleration",
         "market_fear_greed", "risk_reward",
         "forward_wr", "forward_trades", "forward_validated",
+        "hurst_exponent",
+        "wavelet_trend_strength", "wavelet_momentum",
         "ml_features_at_entry",
     ]
     if active:
