@@ -1973,9 +1973,13 @@ def main():
     # 4f2. Causal inference: BTC lead-lag enrichment (Granger causality)
     if _HAS_CAUSAL_FILTER:
         try:
+            print(f"  [CAUSAL FILTER] Running BTC lead-lag enrichment on {len(active)} picks...")
             active = enrich_picks_with_btc_lead(active)
+            print(f"  [CAUSAL FILTER] Done -- {len(active)} picks enriched with BTC lead-lag signals")
         except Exception as e:
             print(f"  [WARN] Causal filter enrichment failed: {e}")
+    else:
+        print("  [CAUSAL FILTER] Module not available (import failed)")
 
     # 4g. Market modifiers (BTC dominance, treasury boost, supply change)
     if _HAS_MARKET_MODIFIERS:
@@ -2027,18 +2031,28 @@ def main():
     #     Catches picks loaded from active_picks.json that may lack features
     #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
     #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
-    if _HAS_FEATURE_POPULATOR and active:
+    if _HAS_FEATURE_POPULATOR:
         try:
-            active = _populate_features_batch(active)
+            print(f"  [FEATURE POPULATOR] Running on {len(active)} picks...")
+            if active:
+                active = _populate_features_batch(active)
+            print(f"  [FEATURE POPULATOR] Done -- {len(active)} picks have OHLCV features")
         except Exception as _fp_err:
             print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
+    else:
+        print("  [FEATURE POPULATOR] Module not available (import failed)")
 
     # 4j. Data Coverage Enforcer: backfill inline features, measure coverage, penalize low-coverage picks
-    if _HAS_COVERAGE_ENFORCER and active:
+    if _HAS_COVERAGE_ENFORCER:
         try:
-            active = _enforce_coverage(active)
+            print(f"  [COVERAGE ENFORCER] Running on {len(active)} picks...")
+            if active:
+                active = _enforce_coverage(active)
+            print(f"  [COVERAGE ENFORCER] Done -- {len(active)} picks coverage-checked")
         except Exception as _ce_err:
             print(f"  [COVERAGE ENFORCER] Failed (non-fatal): {_ce_err}")
+    else:
+        print("  [COVERAGE ENFORCER] Module not available (import failed)")
 
     # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
     #   The feature_populator (4i) and coverage enforcer (4j) compute real values for
@@ -2407,15 +2421,23 @@ def main():
     # 6h2. VaR Enforcement + Stress Testing (Phase 3 hedge fund roadmap)
     try:
         from var_enforcer import apply_var_enforcement
+        print(f"  [VAR] Running VaR enforcement on {len(active)} picks...")
         active = apply_var_enforcement(active)
+        print(f"  [VAR] Done -- {len(active)} picks VaR-checked")
+    except ImportError:
+        print("  [VAR] Module not available (import failed)")
     except Exception as e:
         print(f"  [VAR] VaR enforcement skipped (non-fatal): {e}")
 
     # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
     try:
         from slippage_model import apply_slippage_and_vol_sizing
+        print(f"  [SLIPPAGE] Running slippage model on {len(active)} picks...")
         portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         active = apply_slippage_and_vol_sizing(active, portfolio_value=portfolio_val)
+        print(f"  [SLIPPAGE] Done -- {len(active)} picks slippage-checked")
+    except ImportError:
+        print("  [SLIPPAGE] Module not available (import failed)")
     except Exception as e:
         print(f"  [SLIPPAGE] Slippage model skipped (non-fatal): {e}")
 
@@ -2430,7 +2452,22 @@ def main():
     except Exception as e:
         print(f"  [CORR] Correlation penalty skipped (non-fatal): {e}")
 
-    # 6k. Write enriched active picks back to active_picks.json
+    # 6k. Anomaly OOD penalties -- penalize out-of-distribution picks
+    if _HAS_ANOMALY_DETECTOR and active:
+        try:
+            active = apply_ood_penalties(active)
+            print(f"  [ANOMALY] Applied OOD penalties to {len(active)} picks")
+        except Exception as _ood_err:
+            print(f"  [ANOMALY] OOD penalties failed (non-fatal): {_ood_err}")
+
+    # Apply anomaly sizing multiplier (computed at startup in step -0.5)
+    if _anomaly_sizing < 1.0 and active:
+        for _p in active:
+            _cur_mult = _p.get("position_multiplier", 1.0)
+            _p["position_multiplier"] = round(_cur_mult * _anomaly_sizing, 2)
+        print(f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks")
+
+    # 6l. Write enriched active picks back to active_picks.json
     #     This ensures strong_signal tags, ensemble_agreement, VaR, slippage,
     #     correlation penalties, and all other enrichments persist for the dashboard.
     if active:

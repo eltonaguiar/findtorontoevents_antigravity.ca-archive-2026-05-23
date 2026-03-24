@@ -68,6 +68,14 @@ STRAT_MIN_WR_HIGH = 0.45
 STRAT_MIN_TRADES_LOW = 5
 STRAT_MIN_WR_LOW = 0.55
 
+# ---------------------------------------------------------------------------
+# Correlation / concentration caps (Filter 6)
+# ---------------------------------------------------------------------------
+CORR_HIGH_THRESHOLD = 0.70
+CORR_EXTREME_THRESHOLD = 0.85
+MAX_PICKS_SAME_SECTOR_DIR = 2
+CORR_SCORE_PENALTY = -10
+
 # Banned strategies (auto-kill list from smart_picks_engine)
 BANNED_SYSTEMS = {
     "volume_spike_backfill",

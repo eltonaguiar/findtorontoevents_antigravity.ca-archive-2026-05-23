@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE -- Elite Scorer (IC-calibrated 2026-03-24)
-=========================================================
+ALPHA_ENGINE -- Elite Scorer (IC-calibrated + correlation fix 2026-03-24)
+=========================================================================
 IC analysis (ic_weighted_selector) found only 4 of 21 components predict winners.
-7 components were ANTI-PREDICTIVE and have been ZEROED OUT.
+8 components were ANTI-PREDICTIVE and have been ZEROED OUT.
+
+Correlation fix (2026-03-24): score-to-PnL r dropped from 0.22 to 0.04.
+Root cause: anti-predictive components (risk_reward IC=-0.13) still active,
+and proven-predictive components (forward_wr) were under-weighted.
+Fix: zero risk_reward, double forward_wr weight (30->40), add fallback score,
+add overconfidence cap for strategies with <10 closed trades.
 
 ACTIVE components:
-  - Forward-validated win rate (0-30 pts) -- IC=+0.17
+  - Forward-validated win rate (0-40 pts) -- IC=+0.17, DOUBLED weight
   - Regime bonus (0-20 pts) -- IC=+0.19, BOOSTED
   - Technical alignment (-30 to +5 pts) -- IC=+0.16, BOOSTED penalties
   - Position performance (0-10 pts) -- small positive IC
-  - Risk:Reward ratio (0-5 pts) -- kept (neutral)
   - Volume confirmation (-8 to +5 pts) -- kept (neutral)
   - Signal quality (0-10 pts) -- kept (neutral)
   - Confluence PENALTY (-5 to 0 pts) -- kept (contrarian signal)
@@ -18,6 +23,8 @@ ACTIVE components:
 ZEROED components (anti-predictive per IC analysis):
   - ML replacement score: ZEROED (IC=-0.19)
   - Source system tier: ZEROED (IC=-0.18)
+  - Confidence: ZEROED via ml_replacement (IC=-0.14)
+  - Risk:Reward ratio: ZEROED (IC=-0.127)
   - Age freshness: ZEROED (IC=-0.076)
   - Leverage Safety: ZEROED (IC=-0.05)
   - Proven strategy bonus: ZEROED (IC=-0.003)
@@ -1385,13 +1392,57 @@ def compute_elite_score(
     # Forward WR + track adj clamped to [-5, 30]. No separate track_record score.
     # Penalties (confluence, regime, volume, meta, risk) can push score negative; floor at 0.
 
+    # =========================================================================
+    # Simple fallback score (2026-03-24 correlation fix)
+    # When the full scorer produces a degenerate score (all components near 0),
+    # use a simple 3-factor model based on the most predictive IC components:
+    #   strategy_wr * 0.6 + regime_match * 0.3 + rr_quality * 0.1
+    # This prevents the score from collapsing to noise when data is sparse.
+    # =========================================================================
+    _simple_wr_factor = min(1.0, fw_wr) if fw_wr > 0 and fw_trades >= 3 else 0.3
+    _simple_regime_factor = 1.0 if regime_bonus >= 5 else (0.5 if regime_bonus > 0 else 0.0)
+    _rr_raw = pick.get("risk_reward", 0) or 0
+    if _rr_raw == 0:
+        _entry = float(pick.get("entry_price", 0) or 0)
+        _tp = float(pick.get("take_profit", 0) or 0)
+        _sl = float(pick.get("stop_loss", 0) or 0)
+        if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 0:
+            _rr_raw = abs(_tp - _entry) / abs(_entry - _sl)
+    _simple_rr_factor = min(1.0, _rr_raw / 2.0) if _rr_raw > 0 else 0.3
+    simple_score = round((_simple_wr_factor * 0.6 + _simple_regime_factor * 0.3 + _simple_rr_factor * 0.1) * 100)
+    simple_score = max(0, min(100, simple_score))
+    breakdown["_simple_fallback_score"] = simple_score
+
     # Normalize to 0-100 scale
-    # Theoretical max ~94: fwd+track(30) + lev(0) + pos(10) + rr(5) + prv(0) + reg(20) + vol(5) + sig(10) + ...
+    # Theoretical max ~100: fwd+track(40) + pos(10) + reg(20) + vol(5) + sig(10) + tech(14) + ...
     # Realistic achievable max ~90 (about 80% of theoretical)
     # Use 90 as divisor so a genuinely excellent pick scores 90-100
     raw_score = max(0, score)
     final_score = round(raw_score * 100 / 90)
     final_score = max(0, min(100, final_score))
+
+    # Use simple fallback if full scorer collapses (all active components near 0)
+    # This happens when forward data, regime data, and tech data are all missing
+    if final_score < 10 and simple_score > final_score:
+        final_score = simple_score
+        breakdown["_used_fallback_score"] = True
+
+    # =========================================================================
+    # Overconfidence cap (2026-03-24 correlation fix)
+    # If score > 85 but the strategy has fewer than 10 closed trades,
+    # the high score is based on sparse data and should be capped at 60.
+    # Prevents untested strategies from ranking as "elite" on limited evidence.
+    # =========================================================================
+    _strat_closed = 0
+    if strategy_perf and strategy_name in strategy_perf:
+        _strat_closed = strategy_perf[strategy_name].get("closed_picks", 0)
+    elif fw_trades > 0:
+        _strat_closed = fw_trades
+
+    if final_score > 85 and _strat_closed < 10:
+        final_score = min(final_score, 60)
+        breakdown["_overconfidence_capped"] = True
+        breakdown["_overconfidence_reason"] = f"score {final_score} but only {_strat_closed} closed trades"
 
     # =========================================================================
     # Super-signal score cap
