@@ -602,7 +602,7 @@ a:hover { text-decoration: underline; }
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
   <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
-  <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Best available picks — highest score, recent, good confidence">🔥 Best Picks</button>
+  <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">🔥 Best Score</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
@@ -616,7 +616,7 @@ a:hover { text-decoration: underline; }
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
-  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="AI-curated picks: regime-matched direction, proven strategies, fresh entries with upside remaining">&#x1F9E0; SMART PICKS</button>
+  <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
@@ -719,6 +719,7 @@ a:hover { text-decoration: underline; }
       Only picks that pass ALL quality gates are shown. Forward-tested strategies get priority over backtest-only. Banned systems (volume_spike_backfill, winner_pattern_precursor, momentum_catcher, hl_funding_fade) are auto-excluded.
       <span id="smart-picks-regime-info"></span>
     </div>
+    <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
 
     <!-- ═══════════════════════════════════════════════════════════════════
          WHAT MAKES A WINNER — Decile Test Results (2026-03-24)
@@ -2885,6 +2886,7 @@ function getFilters() {
   };
 }
 function matchFilter(pick, f) {
+  if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
   if (f.asset && pick.asset_class !== f.asset) return false;
   if (f.system && pick.source_system !== f.system) return false;
@@ -6053,31 +6055,102 @@ function onFilterChange() { renderSummary(); renderPicks(); }
 });
 el('f-search').addEventListener('input', onFilterChange);
 
+const _smartPickState = { active: false, keySet: null, liveRows: [], rowMap: null, raw: null };
+
+function smartPickKey(pick) {
+  return [
+    (pick.symbol || '').toUpperCase(),
+    (pick.direction || pick.signal_type || '').toUpperCase(),
+    pick.strategy || ''
+  ].join('|');
+}
+
+function smartPickNum(v, fallback) {
+  var n = parseFloat(v);
+  return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
+}
+
+function resolveLiveSmartPicks(data) {
+  const rawPicks = (data && data.picks) || [];
+  const active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
+  const activeMap = new Map();
+  active.forEach(function(p) { activeMap.set(smartPickKey(p), p); });
+
+  const liveRows = [];
+  const staleRows = [];
+  rawPicks.forEach(function(sp) {
+    const ap = activeMap.get(smartPickKey(sp));
+    if (!ap) {
+      staleRows.push(sp);
+      return;
+    }
+    const merged = Object.assign({}, sp, ap);
+    merged.smart_score = smartPickNum(sp.smart_score, smartPickNum(merged.smart_score, 0));
+    merged.validated_score = sp.validated_score != null ? smartPickNum(sp.validated_score, null) : (ap.score != null ? smartPickNum(ap.score, null) : null);
+    merged.score = ap.score != null ? smartPickNum(ap.score, 0) : (merged.validated_score != null ? smartPickNum(merged.validated_score, 0) : smartPickNum(merged.score, 0));
+    merged.entry = smartPickNum(ap.entry_price || ap.entry || sp.entry, 0);
+    merged.tp = smartPickNum(ap.take_profit || ap.tp || sp.tp, 0);
+    merged.sl = smartPickNum(ap.stop_loss || ap.sl || sp.sl, 0);
+    merged.live = smartPickNum(ap.current_price || ap.last_price || sp.live, 0);
+    merged.pnl_pct = ap.pnl_pct != null ? smartPickNum(ap.pnl_pct, 0) : smartPickNum(sp.pnl_pct, 0);
+    merged.age_hours = ap.age_hours != null ? smartPickNum(ap.age_hours, 999) : smartPickNum(sp.age_hours, 999);
+    merged.tp_remaining_pct = ap.tp_remaining_pct != null ? smartPickNum(ap.tp_remaining_pct, 0) : smartPickNum(sp.tp_remaining_pct, 0);
+    merged.explanation = sp.explanation || merged.explanation || '';
+    merged.risk_note = sp.risk_note || merged.risk_note || '';
+    merged.tier = sp.tier || merged.tier || '';
+    merged.regime = sp.regime || merged.regime || '';
+    merged.rr = sp.rr != null ? smartPickNum(sp.rr, 0) : smartPickNum(merged.rr, 0);
+    liveRows.push(merged);
+  });
+
+  liveRows.sort(function(a, b) {
+    const sa = parseFloat(a.smart_score || 0);
+    const sb = parseFloat(b.smart_score || 0);
+    if (sb !== sa) return sb - sa;
+    return (parseFloat(a.age_hours || 999) - parseFloat(b.age_hours || 999));
+  });
+
+  return { liveRows: liveRows, staleRows: staleRows, rowMap: new Map(liveRows.map(function(p) { return [smartPickKey(p), p]; })) };
+}
+
 // ── Smart Picks button ──
 function applySmartPicks() {
-  var regime = window._marketRegime || 'UNKNOWN';
-  var isBearish = regime === 'BEARISH' || regime === 'WEAKENING_BEAR' || regime === 'LEANING_BEAR' || regime === 'CHOPPY';
+  fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks.json?' + Date.now())
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var resolved = resolveLiveSmartPicks(data);
+      _smartPickState.active = true;
+      _smartPickState.raw = data;
+      _smartPickState.liveRows = resolved.liveRows;
+      _smartPickState.rowMap = resolved.rowMap;
+      _smartPickState.keySet = new Set(resolved.liveRows.map(smartPickKey));
 
-  var assetEl = document.getElementById('f-asset');
-  if (assetEl) assetEl.value = 'CRYPTO';
-  var dirEl = document.getElementById('f-dir');
-  if (dirEl) dirEl.value = isBearish ? 'SHORT' : 'LONG';
-  var ageEl = document.getElementById('f-age');
-  if (ageEl) ageEl.value = '24';
-  var sortEl = document.getElementById('f-sort');
-  if (sortEl) sortEl.value = 'score_desc';
-  var scoreTierEl = document.getElementById('f-score-tier');
-  if (scoreTierEl) scoreTierEl.value = 'trade';
-  var hnp = document.getElementById('f-hide-no-price');
-  if (hnp) hnp.checked = true;
+      var assetEl = document.getElementById('f-asset');
+      if (assetEl) assetEl.value = 'CRYPTO';
+      var dirEl = document.getElementById('f-dir');
+      if (dirEl) dirEl.value = '';
+      var ageEl = document.getElementById('f-age');
+      if (ageEl) ageEl.value = '';
+      var sortEl = document.getElementById('f-sort');
+      if (sortEl) sortEl.value = 'score_desc';
+      var scoreTierEl = document.getElementById('f-score-tier');
+      if (scoreTierEl) scoreTierEl.value = '';
+      var hnp = document.getElementById('f-hide-no-price');
+      if (hnp) hnp.checked = true;
 
-  if (typeof onFilterChange === 'function') onFilterChange();
+      if (typeof onFilterChange === 'function') onFilterChange();
 
-  var toast = document.createElement('div');
-  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
-  toast.textContent = '\u{1F9E0} Smart Picks: Showing ' + (isBearish ? 'SHORT' : 'LONG') + ' picks in ' + regime + ' regime';
-  document.body.appendChild(toast);
-  setTimeout(function() { toast.remove(); }, 4000);
+      var toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
+      toast.textContent = '\u{1F9E0} Smart Picks: showing ' + resolved.liveRows.length + ' live curated picks in Active Picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '');
+      document.body.appendChild(toast);
+      setTimeout(function() { toast.remove(); }, 4000);
+    })
+    .catch(function() {
+      _smartPickState.active = false;
+      _smartPickState.keySet = null;
+      _smartPickState.rowMap = null;
+    });
 }
 
 // ── Load Smart Picks data from JSON ──
@@ -6115,7 +6188,10 @@ function loadSmartPicks() {
         regimeInfo.innerHTML = '<br>Current regime: <strong style="color:' + (data.regime === 'BEAR' ? '#ef4444' : '#22c55e') + '">' + (data.regime || 'UNKNOWN') + '</strong> | F&amp;G: ' + (data.fear_greed || '?') + ' | BTC: $' + (data.btc_price ? data.btc_price.toLocaleString() : '?');
       }
 
-      var picks = data.picks || [];
+      var resolved = resolveLiveSmartPicks(data);
+      _smartPickState.raw = data;
+      _smartPickState.liveRows = resolved.liveRows;
+      var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
       if (picks.length === 0) {
         container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
         return;
@@ -6181,6 +6257,9 @@ function loadSmartPicks() {
       });
 
       html += '</tbody></table>';
+      if (resolved.staleRows.length) {
+        html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Hidden from current tab: ' + resolved.staleRows.length + ' smart-pick rows no longer present in the live active-picks set.</div>';
+      }
       html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
       container.innerHTML = html;
     })
@@ -6702,6 +6781,10 @@ el('btn-clear-filters').addEventListener('click', () => {
   window._showTpHitPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
+  _smartPickState.active = false;
+  _smartPickState.keySet = null;
+  _smartPickState.liveRows = [];
+  _smartPickState.raw = null;
   el('f-score-tier').value = '';
   const leverageLabel = el('score-tier-leverage-label');
   leverageLabel.innerHTML = '📊 All Scores — No Filter';
