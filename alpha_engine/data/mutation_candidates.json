@@ -1,0 +1,47 @@
+{
+  "strategies": [
+    {
+      "name": "hl_funding_fade",
+      "wr": 20.0,
+      "trades": 20,
+      "reason": "WR<30% on 20+ trades",
+      "needs_mutation": true,
+      "suggested_mutations": [
+        "inverse_hl_funding_fade",
+        "hl_funding_follow"
+      ]
+    },
+    {
+      "name": "cg_whale_divergence",
+      "wr": 0.0,
+      "trades": 4,
+      "reason": "No evidence of edge, insufficient data",
+      "needs_mutation": true,
+      "suggested_mutations": [
+        "cg_whale_convergence"
+      ]
+    },
+    {
+      "name": "futures_ema_stack_momentum",
+      "wr": 0.0,
+      "trades": 1,
+      "reason": "No evidence of edge",
+      "needs_mutation": true,
+      "suggested_mutations": [
+        "futures_ema_stack_reversion"
+      ]
+    },
+    {
+      "name": "hl_momentum_continuation",
+      "wr": 20.0,
+      "trades": 5,
+      "reason": "WR<30%",
+      "needs_mutation": true,
+      "suggested_mutations": [
+        "hl_momentum_reversal"
+      ]
+    }
+  ],
+  "policy": "mutate_before_kill",
+  "updated": "2026-03-24T05:45:00Z"
+}

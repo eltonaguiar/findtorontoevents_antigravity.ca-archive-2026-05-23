@@ -967,6 +967,11 @@ def main():
                         and "copy_hl_" not in p.get("strategy", "")
                         and "copy_okx_" not in p.get("strategy", "")
                         and "clone_" not in p.get("strategy", "")]
+            # Normalize confidence before merge (hs_* picks report raw scores 0-100)
+            for _p in ct_all:
+                _conf = _p.get("confidence")
+                if _conf is not None and _conf > 1.0:
+                    _p["confidence"] = round(min(_conf / 100.0, 0.95), 4)
             ae_picks.extend(ct_all)
 
             # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol
@@ -1002,6 +1007,20 @@ def main():
             ae_picks = final_merged
             if merge_conflicts:
                 print(f"  [MERGE-CONFLICT] Resolved {merge_conflicts} LONG/SHORT conflicts after merge")
+
+            # Score all picks with elite_scorer (copy trader picks were unscored)
+            try:
+                import sys as _sys
+                _ae_dir = str(Path(__file__).parent.parent / "alpha_engine")
+                if _ae_dir not in _sys.path:
+                    _sys.path.insert(0, _ae_dir)
+                from elite_scorer import enrich_picks_with_elite_score
+                _unscored = [p for p in ae_picks if p.get("elite_score") is None]
+                if _unscored:
+                    enrich_picks_with_elite_score(ae_picks, str(Path(ae_file).parent))
+                    print(f"  [MERGE] Elite-scored {len(_unscored)} previously unscored picks")
+            except Exception as _es_err:
+                print(f"  [MERGE] Elite scoring failed (non-fatal): {_es_err}")
 
             with open(ae_file, "w", encoding="utf-8") as f:
                 json.dump(ae_picks, f, indent=2)
