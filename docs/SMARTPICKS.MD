@@ -1,6 +1,6 @@
 # Smart Picks System -- Comprehensive Methodology & Live Data
 
-**Generated:** 2026-03-23 16:10 EST (21:10 UTC) | **BTC:** $70,968 | **Fear & Greed:** 8 (Extreme Fear) | **Regime:** NEUTRAL
+**Generated:** 2026-03-23 16:10 EST (21:10 UTC) | **BTC:** $70,968 | **Fear & Greed:** 8 (Extreme Fear) | **Regime:** NEUTRAL | **Strategies:** 120+
 
 ---
 
@@ -9,12 +9,59 @@
 ### Full Pipeline Flow
 
 ```
+                   +--------------------------------+
+                   | KILL SWITCH CHECK              |
+                   | kill_switch.py                 |
+                   | - Drawdown spike (2x 95th pct) |
+                   | - SL hit rate >60% of last 10  |
+                   | - Win rate collapse (<25% R20) |
+                   | - 5+ consecutive losses        |
+                   | Severity: warning / critical / |
+                   |   emergency (halts all entries) |
+                   +----------------+---------------+
+                                    |
+                         if not killed
+                                    |
+                                    v
                         +--------------------------+
                         |   RAW SIGNAL GENERATION  |
-                        |   ~100 Strategy Files    |
+                        |   120+ Strategy Files    |
                         +-----------+--------------+
                                     |
+             +------+------+-------+-------+------+------+
+             |      |      |       |       |      |      |
+             v      v      v       v       v      v      v
+          Crypto  Forex  Equity  Commod  On-Ch  Quant  Special
+          75 stg  11stg  14stg   8 stg   6 stg  8+stg  (below)
+             |      |      |       |       |      |      |
+             |      |      |       |       |      |      |
+             v      v      v       v       v      v      v
+          +--------------------------------------------+
+          | Special modules:                           |
+          | - Alligator (4 variants: std/scalp/swing/  |
+          |   daily -- Bill Williams)                   |
+          | - Polymarket prediction market signals      |
+          | - Statistical strategies (10 RenTech-style) |
+          | - TTM Squeeze (standard + triple)           |
+          | - COT Positioning (CFTC data)               |
+          | - Cyclical/seasonal momentum                |
+          +--------------------------------------------+
+                                    |
                     generates signals for all symbols
+                                    |
+                                    v
+                   +--------------------------------+
+                   | GLOBAL TP/SL SANITY CHECK      |
+                   | scanner.py (post-generation)    |
+                   | Caps per asset class:           |
+                   |   crypto/meme: 15%/8%           |
+                   |   forex:       1%/0.5%          |
+                   |   equity:      5%/3%            |
+                   |   commodity:   5%/3%            |
+                   |   etf:         4%/2.5%          |
+                   |   bond/index:  3%/2%            |
+                   |   penny:       8%/5%            |
+                   +----------------+---------------+
                                     |
                                     v
                    +--------------------------------+
@@ -34,9 +81,21 @@
                                     |
                                     v
                    +--------------------------------+
+                   | UNIVERSAL PRICE ENRICHER       |
+                   | universal_price_enricher.py     |
+                   | - Binance batch (crypto ~80%)   |
+                   | - yfinance fallback (stocks,    |
+                   |   forex, commodities, ETFs)     |
+                   | - Fills current_price for ALL   |
+                   |   picks (was 175/191 missing)   |
+                   | - Updates pnl_pct, checks TP/SL |
+                   +----------------+---------------+
+                                    |
+                                    v
+                   +--------------------------------+
                    | ELITE SCORER                   |
                    | elite_scorer.py                |
-                   | 15+ component scoring (0-100)  |
+                   | 21 component scoring (0-100)   |
                    | Produces elite_score per pick  |
                    +----------------+---------------+
                                     |
@@ -62,7 +121,7 @@
             |   1. alpha_engine/data/active_picks.json     |
             |   2. copy_trader_intel/data/active_picks.json|
             |   3. audit_trail/data/dashboard_payload.json |
-            |   4. alpha_engine/data/hmm_regime.json       |
+            |   4. alpha_engine/data/hmm_regime_state.json |
             |   5. Live prices (Binance 6 mirrors +        |
             |      CoinGecko + KuCoin + CryptoCompare)     |
             |   6. Fear & Greed Index API                  |
@@ -73,6 +132,7 @@
             |   - Filter: status=OPEN only                 |
             |   - Filter: age < 48h (168h for copy/whale)  |
             |   - Filter: TP remaining >= 10%              |
+            |   - Filter: R:R >= 1.2 (risk/reward gate)    |
             |   - Score each pick 0-100 (5 dimensions)     |
             |   - Filter: meme LONG in bear excluded       |
             |   - Filter: wrong direction + score<70       |
@@ -96,11 +156,34 @@
             |                                              |
             | Output: smart_picks_history.json (max 50)    |
             +----------------------------------------------+
+                                   |
+                                   v
+            +----------------------------------------------+
+            | EQUITY TRACKER                               |
+            | equity_tracker.py                            |
+            |                                              |
+            | - Records portfolio equity snapshots         |
+            | - Tracks drawdown percentage                 |
+            | - Runs after each scan cycle                 |
+            +----------------------------------------------+
+                                   |
+                                   v
+            +----------------------------------------------+
+            | MULTI-TIMEFRAME GATE (being built)           |
+            | mtf_gate.py                                  |
+            |                                              |
+            | - Checks 1H / 4H / 1D trend alignment       |
+            | - EMA-9 vs EMA-20, Price vs SMA-50, MACD    |
+            | - 3/3 agree: +10, 2/3: +5, 1/3: -10,       |
+            |   0/3: -25 (optionally reject)              |
+            | - Expected WR boost: 42% -> 55-62%           |
+            | - Not yet wired into scanner pipeline        |
+            +----------------------------------------------+
 ```
 
-### Upstream: Elite Scorer -- Exact Formula (15 Components)
+### Upstream: Elite Scorer -- Exact Formula (21 Components)
 
-The `elite_scorer.py` computes a composite quality score for each pick. Raw score is normalized to 0-100 via `final_score = raw_score * 100 / 90`.
+The `elite_scorer.py` computes a composite quality score for each pick across 21 components. Raw score is normalized to 0-100 via `final_score = raw_score * 100 / 90`.
 
 | # | Component | Range | Weight Logic |
 |---|-----------|-------|-------------|
@@ -188,11 +271,12 @@ The system has ~572 active picks at any time. Only 10-11 become "Smart Picks" pe
 2. **Must have live price** -- no price = excluded (151 picks excluded this cycle)
 3. **Must be fresh** -- >48h old excluded (44 excluded), copy/whale trades get 168h grace
 4. **Must have upside** -- TP remaining <10% excluded (16 excluded)
-5. **Must not oppose regime** -- wrong direction + score<70 excluded (197 excluded this cycle)
-6. **No meme LONGs in bear** -- DOGE, SHIB, PEPE, etc. can't go LONG in bear regime
-7. **Scored and ranked** -- remaining picks scored 0-100, sorted descending
-8. **3-tier classification** -- SCALP (<2h age or forex), SWING (default), POSITION (>24h age or macro)
-9. **Top 3-4 per tier** -- max 4 SCALP, 4 SWING, 3 POSITION = up to 11 picks per batch
+5. **Must have favorable R:R** -- R:R < 1.2 excluded (unfavorable risk/reward)
+6. **Must not oppose regime** -- wrong direction + score<70 excluded (197 excluded this cycle)
+7. **No meme LONGs in bear** -- DOGE, SHIB, PEPE, etc. can't go LONG in bear regime
+8. **Scored and ranked** -- remaining picks scored 0-100, sorted descending
+9. **3-tier classification** -- SCALP (<2h age or forex), SWING (default), POSITION (>24h age or macro)
+10. **Top 3-4 per tier** -- max 4 SCALP, 4 SWING, 3 POSITION = up to 11 picks per batch
 
 This cycle: 572 active picks --> 84 scored --> 11 Smart Picks selected.
 
@@ -408,23 +492,33 @@ Across all 15 Smart Picks batches:
 
 ## Data Sources & Signal Generation
 
-Signals feeding into Smart Picks originate from these strategy files:
+Signals feeding into Smart Picks originate from these strategy files (120+ total strategies):
 
 | Strategy Category | File(s) | Strategies | Asset |
 |-------------------|---------|------------|-------|
 | Core crypto | `real_time_scanner.py`, `crypto_strategies.py` | 33 core | Crypto |
-| On-chain | `onchain_strategies.py` | 10 | Crypto |
-| Quant | `quant_strategies.py` | 4 | Crypto |
+| On-chain (original) | `onchain_strategies.py` | 10 | Crypto |
+| On-chain macro | `onchain_macro_strategies.py` | 6 (MVRV, SOPR, NVT, SSR, DXY inverse, yield curve) | Crypto/Macro |
+| Quant (original) | `quant_strategies.py` | 4 (TSMOM, pairs, momentum blend, OI divergence) | Crypto |
+| Quant research (statistical) | `statistical_strategies.py` | 10 (multi-sigma, O-U, variance ratio, Hurst, BB-KC squeeze, autocorrelation, volume profile, half-life, CVD, multi-factor composite) | Multi |
+| TTM Squeeze | `ttm_squeeze.py` | 2 (standard + triple compression) | Multi |
+| Alligator | `alligator_strategies.py` | 4 (standard 4h, scalp 1h, swing 4h, daily 1d) | Crypto |
 | Event-driven | `event_strategies.py` | 8 | Crypto |
 | Advanced | `advanced_strategies.py` | 8 | Crypto |
 | Community/spike | various | 12 | Crypto |
+| Polymarket | `polymarket_signals.py` | Prediction market probability signals | Crypto |
+| COT Positioning | `cot_positioning.py` | CFTC commitment of traders data | Commodities/Forex |
+| Cyclical/seasonal | `cyclical_strategies.py`, `cyclic_momentum_strategy.py` | Seasonal and cycle-based | Multi |
 | Forex | `forex_strategies.py` | 11 | Forex |
 | Equity | `equity_strategies.py` | 14 | Equity |
+| Commodities | `commodities_strategies.py` | 8 (seasonal, macro, mean-reversion, spread, momentum, divergence) | Commodities |
 | TradingView | `tradingview_strategies*.py` | 14 Pine Script | Multi |
 | Copy trader | `copy_trader_intel/` | Whale/clone/consensus scrapers | Crypto |
 | Incubator | `incubator/` | Permutation engine | Crypto |
 | Rapid fire | `rapid_fire/` | macd_crossover, rsi_overbought, volume_spike | Crypto |
 | Battleground | `battleground/` | Aggregated signals | Multi |
+
+**Strategy count breakdown:** ~75 crypto core + 8 quant research + 6 on-chain/macro + 4 alligator + polymarket + 2 TTM squeeze + 11 forex + 14 equity + 8 commodities + COT + cyclical + copy traders + TradingView = **120+ strategies**
 
 ---
 
@@ -446,7 +540,21 @@ Signals feeding into Smart Picks originate from these strategy files:
 | `.github/workflows/smart-picks-tracker.yml` | GitHub Actions workflow (*/20 cron) |
 | `audit_dashboard/template.html` | Dashboard with Smart Picks tab |
 | `alpha_engine/regime_flip_detector.py` | Momentum-confirmed regime detector |
+| `alpha_engine/kill_switch.py` | Auto kill switch (drawdown/SL rate/WR/consecutive loss monitoring) |
+| `alpha_engine/universal_price_enricher.py` | Fills prices for all asset classes (Binance + yfinance) |
+| `alpha_engine/equity_tracker.py` | Portfolio equity curve snapshots after each scan |
+| `alpha_engine/mtf_gate.py` | Multi-timeframe confirmation gate (1H/4H/1D -- being wired in) |
+| `alpha_engine/onchain_macro_strategies.py` | MVRV, SOPR, NVT, SSR, DXY inverse, yield curve (6 strategies) |
+| `alpha_engine/alligator_strategies.py` | Bill Williams Alligator (4 variants: std/scalp/swing/daily) |
+| `alpha_engine/polymarket_signals.py` | Polymarket prediction market probability signals |
+| `alpha_engine/commodities_strategies.py` | 8 commodity strategies (seasonal, macro, spread, momentum) |
+| `alpha_engine/statistical_strategies.py` | 10 RenTech-inspired statistical strategies (Wave 7) |
+| `alpha_engine/ttm_squeeze.py` | TTM Squeeze breakout (standard + triple compression) |
+| `alpha_engine/cot_positioning.py` | CFTC Commitment of Traders positioning signals |
+| `alpha_engine/cyclical_strategies.py` | Seasonal/cyclical momentum strategies |
 | `alpha_engine/data/regime_report.json` | Current regime state + momentum data |
+| `alpha_engine/data/kill_switch_status.json` | Kill switch current state and severity |
+| `alpha_engine/data/polymarket_signals.json` | Polymarket prediction market signal output |
 | `alpha_engine/data/optimal_tp_sl.json` | Data-driven TP/SL recommendations |
 | `alpha_engine/data/strategy_kill_list.json` | 391 killed strategies |
 | `alpha_engine/data/strategy_tiers.json` | PROVEN/ACTIVE/PROBATION/KILL tiers |
@@ -528,7 +636,71 @@ Uses BTC 24h change + 4H candle momentum confirmation:
 
 ---
 
-## 9. Technical Indicators Used Across Strategies
+## 9. Non-Crypto Assets in Smart Picks
+
+Previously, Smart Picks only selected crypto picks. Non-crypto assets (forex, equity, commodity, bond, ETF) are now included with adjusted scoring and tier assignments.
+
+### Why Non-Crypto Was Excluded Before
+
+The forward validator's Winner Filter originally hard-blocked non-crypto assets because their historical WR was low (equity 35.7%, forex 31.4%). However, these poor results were caused by two issues:
+1. **No live prices** -- 175 of 191 non-crypto picks showed "---" on the dashboard because only Binance-listed symbols got price updates.
+2. **Regime mismatch** -- crypto regime (BTC-based) was being applied at full weight (40%) to forex and equity picks, penalizing picks that had nothing to do with BTC direction.
+
+### How Non-Crypto Scoring Works Now
+
+The `smart_picks_engine.py` detects non-crypto picks via category field or `=` in symbol (e.g., `GBPJPY=X`, `CT=F`) and applies adjusted weights:
+
+| Dimension | Crypto Max Pts | Non-Crypto Max Pts | Rationale |
+|-----------|---------------|-------------------|-----------|
+| Direction/Regime Match | 40 | 20 | Crypto regime (BTC-based) is less relevant for forex/equity |
+| Elite/Quality Score | 20 | 30 | Strategy track record matters more without reliable regime data |
+| Freshness | 15 | 15 | Same for all assets |
+| TP Remaining Upside | 15 | 15 | Same for all assets |
+| Currently Winning | 10 | 10 | Same for all assets |
+
+### Non-Crypto Tier Assignments
+
+Instead of purely age-based tiers, non-crypto picks get category-based tier defaults:
+
+| Asset Class | Default Tier | Typical Hold | TP Range |
+|------------|-------------|-------------|----------|
+| Forex (`forex`, `fx`, or `=` in symbol) | SCALP | 1-4h | < 1% |
+| Equity / Commodity | SWING | 4-48h | 1-5% |
+| Bond / Macro | POSITION | 2-7d | > 1% |
+
+### Universal Price Enricher
+
+The `universal_price_enricher.py` module runs after the scanner to fill prices for all non-crypto picks:
+1. **Binance batch endpoint** -- covers ~80% of crypto symbols in one API call
+2. **yfinance fallback** -- fetches stocks, forex pairs, commodities, ETFs
+3. Updates `current_price`, `last_checked`, `pnl_pct`, and checks TP/SL hits
+
+This runs as part of the GitHub Actions workflow (`alpha-engine-live.yml`) after the main scan.
+
+Non-crypto picks that still lack a live price after enrichment are excluded from Smart Picks (`no_price` filter).
+
+---
+
+## 10. Global TP/SL Sanity Check (Asset Class Caps)
+
+After signal generation, `scanner.py` enforces maximum TP/SL percentages per asset class. This prevents unrealistic targets (e.g., 30-172% TP on equities from analyst targets, commodity-scale ATR multipliers on ETFs).
+
+| Asset Class | Max TP % | Max SL % | Notes |
+|------------|---------|---------|-------|
+| `crypto` / `meme` | 15.0% | 8.0% | Standard crypto volatility range |
+| `forex` | 1.0% | 0.5% | Tight for low-volatility FX pairs |
+| `equity` / `stocks` / `stock` | 5.0% | 3.0% | Standard equity swing range |
+| `commodity` / `futures` | 5.0% | 3.0% | Commodity futures range |
+| `penny` | 8.0% | 5.0% | Higher caps for penny stocks |
+| `etf` | 4.0% | 2.5% | Tighter than individual equities |
+| `bond` / `index` | 3.0% | 2.0% | Most conservative |
+| **Default** (unclassified) | 5.0% | 3.0% | Fallback for unknown categories |
+
+Any pick whose TP or SL exceeds these caps has its targets clamped to the maximum. This is applied globally before the forward validator processes picks.
+
+---
+
+## 11. Technical Indicators Used Across Strategies
 
 ### In Elite Scorer (upstream quality)
 | Indicator | Usage | Weight in Score |
@@ -563,14 +735,14 @@ Uses BTC 24h change + 4H candle momentum confirmation:
 
 ---
 
-## 10. What Makes a "Smart Pick" vs a "Regular Pick"
+## 12. What Makes a "Smart Pick" vs a "Regular Pick"
 
 | Attribute | Regular Pick | Smart Pick |
 |---|---|---|
-| **Source** | Any of 100+ strategy files | Filtered from regular picks by smart_picks_engine.py |
+| **Source** | Any of 120+ strategy files | Filtered from regular picks by smart_picks_engine.py |
 | **Scoring** | Elite score (0-123 pts) + score booster | Additional 5-dimension scoring on top of elite score |
 | **Regime alignment** | Soft penalty only (-10 to -35%) | **40% of Smart Pick score** — hard filter |
-| **Minimum quality** | Must pass 13 forward validator gates | Must ALSO pass: confidence >= 0.50, not from banned system, not in death zone (losing >10%), valid TP/SL with R:R >= 1.0 |
+| **Minimum quality** | Must pass 13 forward validator gates | Must ALSO pass: confidence >= 0.50, not from banned system, not in death zone (losing >10%), valid TP/SL with R:R >= 1.2, TP within asset-class cap |
 | **Freshness** | No requirement | **15% of score** — newer picks preferred |
 | **Currently winning** | No bonus | **10% of score** — picks already in profit boosted |
 | **TP upside** | No requirement | **15% of score** — picks with room to run preferred |
@@ -578,14 +750,24 @@ Uses BTC 24h change + 4H candle momentum confirmation:
 | **Batch tracking** | Individual | Grouped into versioned batches (SP-v001, etc.) with PnL snapshots |
 | **Resolution** | TP/SL hit or expiry | Batch resolves after 24h with aggregate WR/PnL |
 
-### The Smart Pick Score Formula (crypto):
+### The Smart Pick Score Formula:
 ```
+# Crypto picks:
 smart_score = (
     regime_match * 0.40 +      # Does direction match current regime?
     elite_quality * 0.20 +     # Normalized elite score (0-100)
     freshness * 0.15 +         # Age decay (newer = better)
     tp_upside * 0.15 +         # Distance to TP as % of range
     currently_winning * 0.10   # Is unrealized PnL positive?
+) * 100
+
+# Non-crypto picks (forex, equity, commodity, bond):
+smart_score = (
+    regime_match * 0.20 +      # Reduced -- crypto regime less relevant
+    elite_quality * 0.30 +     # Increased -- track record matters more
+    freshness * 0.15 +         # Same
+    tp_upside * 0.15 +         # Same
+    currently_winning * 0.10   # Same
 ) * 100
 ```
 
@@ -594,7 +776,7 @@ Systems with historically poor performance are excluded from Smart Pick candidac
 
 ---
 
-## 11. Known Issues & Improvement Roadmap
+## 13. Known Issues & Improvement Roadmap
 
 ### Current Issues (as of Mar 23, 2026)
 1. **ML Champion awaiting retrain** — scoring falls back to heuristic (AUC 0.51 = random)
@@ -603,6 +785,7 @@ Systems with historically poor performance are excluded from Smart Pick candidac
 4. **391 strategies killed** but kill list may not be fully enforced until next CI cycle
 5. **FETUSDT concentration** — 149% of total PnL from one symbol
 6. **SL too tight** — 1.5% default is in crypto shakeout zone (optimal: 2.0-2.1%)
+7. **MTF gate not yet wired in** — `mtf_gate.py` exists and is tested but not connected to the scanner pipeline yet (expected WR boost: 42% to 55-62%)
 
 ### Improvements Deployed This Session
 1. Momentum-confirmed regime detector (catches fakeouts)
@@ -615,8 +798,20 @@ Systems with historically poor performance are excluded from Smart Pick candidac
 8. Regime ensemble (different signal weights per market state)
 9. Per-symbol dedup (-20 score for duplicates)
 10. Low WR System penalty (-10 for known weak systems)
+11. Kill switch (auto-halts signal generation on drawdown spikes, SL rate >60%, WR collapse, 5+ consecutive losses)
+12. Non-crypto Smart Picks (forex, equity, commodity now scored with adjusted weights)
+13. Global TP/SL sanity check (asset-class caps prevent unrealistic targets)
+14. Universal price enricher (fills prices for non-crypto via yfinance)
+15. Equity tracker (records portfolio snapshots after each scan)
+16. On-chain macro strategies (MVRV, SOPR, NVT, SSR, DXY, yield curve)
+17. Alligator strategies (4 Bill Williams variants: standard, scalp, swing, daily)
+18. Polymarket prediction market signals
+19. Commodities strategies (8 strategies across precious metals, energy, agriculture)
+20. Statistical strategies (10 RenTech-inspired: O-U process, variance ratio, Hurst, multi-factor composite)
+21. TTM Squeeze (standard + triple compression breakout)
+22. R:R >= 1.2 gate in Smart Picks (blocks unfavorable risk/reward picks)
 
 ---
 
-*Document version: 1.0 | Last updated: Mar 23, 2026 5:30 PM EST*
+*Document version: 2.0 | Last updated: Mar 23, 2026*
 *For questions, see the ML Blueprint at `docs/ML_BLUEPRINT_2026-03-16.md` for the full technical specification.*
