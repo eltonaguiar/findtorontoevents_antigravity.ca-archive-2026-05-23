@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strong Signals Engine -- 5-filter pipeline with scoring and Kelly position sizing.
+Strong Signals Engine -- 6-filter pipeline with scoring and Kelly position sizing.
 
 Wraps around existing smart picks to identify the highest-conviction trades.
 Based on STRONG_SIGNALS_BLUEPRINT.md analysis:
@@ -349,6 +349,40 @@ def _filter5_stop_distance(pick):
     return True, f"stop {sd:.1%} acceptable", 0
 
 
+# Volume-percentile liquidity thresholds
+VOL_RATIO_VERY_LOW = 0.3    # below 30% of 20-period avg = dangerously illiquid
+VOL_RATIO_LOW = 0.5          # below 50% of 20-period avg = low liquidity
+VOL_RATIO_HIGH = 2.0         # above 200% = high volume confirmation
+
+
+def _filter5b_volume_liquidity(pick):
+    """Filter 5b: Volume Liquidity Gate (Soft Gate).
+
+    Low volume = unreliable fills = slippage = losses.
+    volume_ratio is current volume / 20-period average volume.
+      < 0.3: very low liquidity -- heavy penalty (-8 pts)
+      < 0.5: low liquidity -- moderate penalty (-5 pts)
+      > 2.0: high volume confirmation -- bonus (+3 pts)
+    Never hard-blocks (confidence penalty in production_scanner handles that),
+    but heavily penalizes score so low-vol picks rank last.
+    """
+    vr = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio")
+    if vr is None:
+        return True, "volume_ratio not available (no penalty)", 0
+    try:
+        vr = float(vr)
+    except (TypeError, ValueError):
+        return True, "volume_ratio not numeric (no penalty)", 0
+
+    if vr < VOL_RATIO_VERY_LOW:
+        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_VERY_LOW} (very low liquidity)", -8
+    if vr < VOL_RATIO_LOW:
+        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_LOW} (low liquidity)", -5
+    if vr > VOL_RATIO_HIGH:
+        return True, f"volume_ratio {vr:.2f} > {VOL_RATIO_HIGH} (high volume confirmation)", 3
+    return True, f"volume_ratio {vr:.2f} normal", 0
+
+
 def _load_correlation_matrix():
     """Load correlation matrix from data/correlation_report.json.
 
@@ -543,6 +577,11 @@ def filter_strong_signals(picks, regime, closed_picks):
             passed, reason, adj5 = _filter5_stop_distance(pick)
             filters_passed.append({"filter": "stop_distance", "passed": passed, "reason": reason})
 
+        # Filter 5b: Volume liquidity (soft gate -- never blocks, penalizes score)
+        if not blocked:
+            passed, reason, adj5b = _filter5b_volume_liquidity(pick)
+            filters_passed.append({"filter": "volume_liquidity", "passed": passed, "reason": reason})
+
         if not blocked:
             filter_counts["passed"] += 1
             survivors.append((pick, filters_passed, strategy_stats))
@@ -555,7 +594,38 @@ def filter_strong_signals(picks, regime, closed_picks):
         filter_counts["banned_blocked"],
     )
 
-    return survivors, filter_counts, strategy_stats
+    # --- Filter 6: Correlation & Concentration (post-scoring pass) ---
+    # We need scored picks first so filter6 can sort by score; score them now.
+    pre_f6_picks = []
+    for pick, filter_details, _ in survivors:
+        strong_score = score_strong_signal(pick, regime, strategy_stats)
+        pick["strong_score"] = strong_score
+        pick["_filter_details_pre6"] = filter_details
+        pre_f6_picks.append(pick)
+
+    accepted_picks, corr_blocked = _filter6_correlation_concentration(
+        pre_f6_picks, correlation_matrix
+    )
+    filter_counts["correlation_blocked"] = corr_blocked
+    filter_counts["passed"] = len(accepted_picks)
+
+    log.info(
+        "6-filter: %d after F1-F5 -> %d after F6 (corr_blocked=%d)",
+        len(pre_f6_picks), len(accepted_picks), corr_blocked,
+    )
+
+    # Rebuild survivors list in the expected format
+    final_survivors = []
+    for pick in accepted_picks:
+        fd = pick.pop("_filter_details_pre6", [])
+        fd.append({
+            "filter": "correlation_concentration",
+            "passed": True,
+            "reason": pick.get("_corr_reason", "passed correlation check"),
+        })
+        final_survivors.append((pick, fd, strategy_stats))
+
+    return final_survivors, filter_counts, strategy_stats
 
 
 # ---------------------------------------------------------------------------
@@ -570,6 +640,7 @@ def score_strong_signal(pick, regime, strategy_stats):
     - Strategy track record: 20 pts max (WR * closed_count weighted)
     - Confidence sweet spot: 8 pts max (0.60-0.70 = max)
     - Stop distance: 7 pts max (1.5-3% = max)
+    - Volume liquidity: -8 to +3 pts (penalty for illiquid, bonus for high vol)
     """
     score = 0
     direction = _pick_direction(pick)
@@ -802,15 +873,16 @@ def generate_strong_picks(active_picks_path=None, closed_picks_path=None, regime
     regime = regime.upper()
     log.info("Regime for filtering: %s", regime)
 
-    # Run 5-filter pipeline
+    # Run 6-filter pipeline (includes scoring for filter 6 sort order)
     survivors, filter_counts, strategy_stats = filter_strong_signals(
         active_picks, regime, closed_picks
     )
 
-    # Score and size each survivor
+    # Size each survivor (score already computed by filter pipeline + filter 6 penalties)
     scored_picks = []
     for pick, filter_details, _ in survivors:
-        strong_score = score_strong_signal(pick, regime, strategy_stats)
+        # strong_score already set by filter pipeline (with F6 penalties applied)
+        strong_score = pick.get("strong_score", score_strong_signal(pick, regime, strategy_stats))
         sizing = size_position_kelly(pick, strategy_stats)
 
         # Build output pick in same format as active_picks.json + extra fields
@@ -839,7 +911,7 @@ def generate_strong_picks(active_picks_path=None, closed_picks_path=None, regime
         "generated_at": now.isoformat(),
         "regime": regime,
         "version": "1.0",
-        "filter_system": "strong_signals_5filter_v1",
+        "filter_system": "strong_signals_6filter_v1",
         "filter_stats": filter_counts,
         "strategy_stats_summary": {
             strat: {"total": s["total"], "wr": round(s["wr"], 3)}

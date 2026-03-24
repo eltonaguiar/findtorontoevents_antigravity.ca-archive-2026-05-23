@@ -17,6 +17,7 @@ import os
 import time
 import urllib.request
 import urllib.error
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +46,17 @@ LOW_CONFIDENCE_STRATEGIES: dict[str, str] = {
     "futures_ema_stack_momentum": "0% WR on 2 closed picks",
     # 16% WR on 96 picks -- statistically confirmed poor performer
     "winner_pattern_precursor": "16% WR on 96 closed picks",
+}
+
+# ---------------------------------------------------------------------------
+# HARD_KILL_STRATEGIES -- confirmed 0% or near-0% WR with enough sample size.
+# These strategies are force-closed immediately and blocked from generating.
+# ---------------------------------------------------------------------------
+HARD_KILL_STRATEGIES: set = {
+    "yahoo_analyst_consensus",
+    "winner_pattern_precursor",
+    "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+    "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
 }
 
 # Funding rate cache: {symbol: (rate, timestamp)}
@@ -98,6 +110,80 @@ def get_funding_rate(symbol: str) -> float | None:
 
     logger.warning("Failed to fetch funding rate for %s from all Binance mirrors", symbol)
     return None
+
+
+def force_close_toxic_picks(active_picks_path=None, closed_picks_path=None):
+    """Move all picks from HARD_KILL strategies to closed_picks.
+
+    Sets exit_price = entry_price (flat close) to avoid phantom PnL.
+    Returns number of force-closed picks.
+    """
+    data_dir = Path(__file__).resolve().parent / "data"
+    if active_picks_path is None:
+        active_picks_path = data_dir / "active_picks.json"
+    else:
+        active_picks_path = Path(active_picks_path)
+    if closed_picks_path is None:
+        closed_picks_path = data_dir / "closed_picks.json"
+    else:
+        closed_picks_path = Path(closed_picks_path)
+
+    if not active_picks_path.exists():
+        logger.info("No active_picks.json found -- nothing to force-close")
+        return 0
+
+    try:
+        active_picks = json.loads(active_picks_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.error("Failed to load active_picks.json: %s", exc)
+        return 0
+
+    toxic_picks = []
+    clean_picks = []
+    for pick in active_picks:
+        if pick.get("strategy", "") in HARD_KILL_STRATEGIES:
+            toxic_picks.append(pick)
+        else:
+            clean_picks.append(pick)
+
+    if not toxic_picks:
+        logger.info("No toxic picks found in active_picks.json")
+        return 0
+
+    now_str = datetime.now(timezone.utc).isoformat()
+    for pick in toxic_picks:
+        pick["exit_price"] = pick.get("entry_price", 0)
+        pick["exit_date"] = now_str
+        pick["exit_reason"] = "FORCE_CLOSED_TOXIC"
+        pick["pnl_pct"] = 0.0
+        pick["pnl_dollar"] = 0.0
+        pick["status"] = "CLOSED"
+
+    closed_picks = []
+    if closed_picks_path.exists():
+        try:
+            closed_picks = json.loads(closed_picks_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            closed_picks = []
+
+    closed_picks.extend(toxic_picks)
+
+    active_picks_path.write_text(
+        json.dumps(clean_picks, indent=2, default=str), encoding="utf-8"
+    )
+    closed_picks_path.write_text(
+        json.dumps(closed_picks, indent=2, default=str), encoding="utf-8"
+    )
+
+    strategy_counts = Counter(p.get("strategy", "unknown") for p in toxic_picks)
+    for strat, count in strategy_counts.most_common():
+        logger.warning("FORCE_CLOSED %d picks from toxic strategy: %s", count, strat)
+        print("  [FORCE_CLOSE] %d picks closed from %s" % (count, strat))
+
+    total = len(toxic_picks)
+    print("  [FORCE_CLOSE] Total: %d toxic picks force-closed, "
+          "%d clean picks remain" % (total, len(clean_picks)))
+    return total
 
 
 def apply_crypto_gates(
