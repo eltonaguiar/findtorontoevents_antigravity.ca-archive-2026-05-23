@@ -30,6 +30,7 @@ from config import FOREX_SYMBOLS
 from indicators import (
     sma, rsi, atr, adx, zscore
 )
+from non_crypto_quality_gate import forex_macro_gate, forex_conf_cap as _gate_conf_cap
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -76,8 +77,33 @@ _FOREX_VALIDATED = set()  # Populated as strategies prove themselves
 
 
 def _forex_conf_cap(conf: float, strategy: str) -> float:
-    """Cap confidence for unvalidated forex strategies at 0.72."""
-    return conf if strategy in _FOREX_VALIDATED else min(conf, 0.72)
+    """Cap confidence for unvalidated forex strategies.
+
+    March 2026 downgrade: cap reduced from 0.72 → 0.65 for all unvalidated
+    strategies.  Rationale: WR 33.9% (vs 42.8% crypto) — lower cap reduces
+    sizing on bad signals without killing the strategy entirely.
+    Strategies in _FOREX_VALIDATED (50+ trades, WR ≥ 50%) keep 0.72 cap.
+    """
+    return _gate_conf_cap(conf, strategy)
+
+
+def _fx_regime_ok(df: pd.DataFrame) -> tuple[bool, float]:
+    """Per-symbol FX volatility regime check.
+
+    Returns (ok, vol_ratio) where ok=False means recent vol > 2x baseline.
+    This filters out flash-crash and news-event conditions where all
+    directional strategies lose edge.
+    """
+    if df is None or len(df) < 65:
+        return True, 1.0
+    close = df["Close"]
+    returns = close.pct_change().dropna()
+    if len(returns) < 65:
+        return True, 1.0
+    vol_20d = float(returns.iloc[-20:].std()) * (252 ** 0.5)
+    vol_60d = float(returns.iloc[-60:].std()) * (252 ** 0.5)
+    ratio = vol_20d / vol_60d if vol_60d > 0 else 1.0
+    return ratio <= 2.0, ratio
 
 # =========================================================================
 # STRATEGY 1: Carry Trade (High Yield Long / Low Yield Short)
@@ -112,10 +138,10 @@ def carry_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
         if direction == "SELL" and current > sma50_val:
             continue
 
-        # RSI filter: not overextended against direction
-        if direction == "BUY" and rsi_val > 70:
+        # RSI filter: not overextended against direction (tightened from 70/30)
+        if direction == "BUY" and rsi_val > 65:
             continue
-        if direction == "SELL" and rsi_val < 30:
+        if direction == "SELL" and rsi_val < 35:
             continue
 
         # Volatility timing: skip if recent vol > 1.5x baseline (carry unwind risk)
@@ -124,6 +150,12 @@ def carry_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
         vol_60d = float(returns.iloc[-60:].std() * (252 ** 0.5)) if len(close) >= 60 else vol_20d
         if vol_60d > 0 and vol_20d / vol_60d > 1.5:
             continue
+
+        # ADX gate: carry trade requires a trending market (not sideways)
+        # In ranging markets, carry positions get whipsawed by mean-reversion.
+        adx_v = float(adx(df["High"], df["Low"], close).iloc[-1]) if len(close) >= 20 else 20.0
+        if adx_v < 18:
+            continue  # Not trending enough for carry to work
 
         entry, tp, sl = _forex_tp_sl(close, df["High"], df["Low"], tp_mult=1.5, sl_mult=1.0)
         if direction == "SELL":
@@ -224,7 +256,7 @@ def asian_range_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 # STRATEGY 3: Opening Range Breakout (ORB, Fleet)
 # =========================================================================
 # Daily ORB: first 1h range breakout (approx with daily high-low prior).
-def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
+def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:  # noqa: C901
     signals = []
     for symbol in FOREX_SYMBOLS:
         df = data.get(symbol)
@@ -284,7 +316,11 @@ def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 # =========================================================================
 def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
     signals = []
+    # USDCAD excluded from RSI-2 due to 14% WR in walk-forward backtest
+    _RSI2_EXCLUDE = {"USDCAD=X"}
     for symbol in FOREX_SYMBOLS:
+        if symbol in _RSI2_EXCLUDE:
+            continue
         df = data.get(symbol)
         if df is None or len(df) < 30:
             continue
@@ -297,20 +333,18 @@ def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
         stoch_val = float(stoch_k.iloc[-1])
         current = float(close.iloc[-1])
 
+        # --- BUY: RSI-2 oversold ---
         if rsi2_val < 5 and rrsi2_val < 10 and stoch_val < 20:
-            # CRITICAL FIX: Only buy when above 200d SMA (bull trend confirmation)
-            # Connors RSI2 works best as mean-reversion WITHIN a trend, not counter-trend
+            # Only buy when above 200d SMA (bull trend confirmation)
             if len(close) >= 200:
                 sma200_val = float(sma(close, 200).iloc[-1])
                 if current < sma200_val:
                     continue
 
-            # RSI14 sanity check: not in a strong downtrend
             rsi14_val = float(rsi(close, 14).iloc[-1])
             if rsi14_val < 25:
-                continue  # Persistent downtrend, NOT mean reversion
+                continue  # Persistent downtrend
 
-            # Forex-appropriate TP: 1.5x ATR (not 3x), SL: 1.0x ATR
             price, tp, sl = _forex_tp_sl(close, df["High"], df["Low"], tp_mult=1.5, sl_mult=1.0)
             rr = (tp - price) / max(price - sl, 0.0001)
             if rr < 1.0:
@@ -337,6 +371,48 @@ def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                           "proof": "Connors & Alvarez (2008): 68%+ WR on daily timeframe"},
                 "timestamp": _now_iso(),
             })
+
+        # --- SELL: RSI-2 overbought (mirror of proven BUY logic) ---
+        elif rsi2_val > 95 and rrsi2_val > 90 and stoch_val > 80:
+            # Only short when below 200d SMA (bear trend confirmation)
+            if len(close) >= 200:
+                sma200_val = float(sma(close, 200).iloc[-1])
+                if current > sma200_val:
+                    continue
+
+            rsi14_val = float(rsi(close, 14).iloc[-1])
+            if rsi14_val > 75:
+                continue  # Persistent uptrend, NOT mean reversion
+
+            price, tp_long, sl_long = _forex_tp_sl(close, df["High"], df["Low"],
+                                                    tp_mult=1.5, sl_mult=1.0)
+            tp = price - (tp_long - price)   # Mirror for short
+            sl = price + (price - sl_long)
+            rr = (price - tp) / max(sl - price, 0.0001)
+            if rr < 1.0:
+                continue
+
+            conf = _forex_conf_cap(0.70, "forex_rsi2_mean_reversion")
+            signals.append({
+                "strategy": "forex_rsi2_mean_reversion",
+                "symbol": symbol, "category": "forex",
+                "signal_type": "SELL",
+                "entry_price": round(price, 5),
+                "take_profit": round(tp, 5),
+                "stop_loss": round(sl, 5),
+                "confidence": conf,
+                "risk_reward": round(rr, 2),
+                "reason": (f"Connors RSI2 overbought: RSI2={rsi2_val:.1f}, "
+                           f"RRSI2={rrsi2_val:.1f}, Stoch={stoch_val:.1f}, "
+                           f"below 200d SMA, RSI14={rsi14_val:.0f}"),
+                "timeframe": "1d",
+                "max_hold_bars": 5,
+                "rsi_at_entry": round(rsi2_val, 2),
+                "extra": {"rsi2": rsi2_val, "rsi14": rsi14_val, "stoch": round(stoch_val, 1),
+                          "stoch_d": round(float(stoch_d.iloc[-1]), 1),
+                          "proof": "RSI2 overbought SELL mirrors proven oversold BUY (68%+ WR)"},
+                "timestamp": _now_iso(),
+            })
     return signals
 
 # =========================================================================
@@ -349,13 +425,17 @@ def cross_sectional_momentum_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None or len(df) < 252:
             continue
+        # FX regime gate: filter vol spikes before scoring
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         close = df["Close"]
         mom_12m = (close.iloc[-22] / close.iloc[-252] - 1)  # Skip 1m
         mom_scores.append((symbol, float(mom_12m), df))
-    
+
     mom_scores.sort(key=lambda x: x[1], reverse=True)
     top_n = max(2, len(mom_scores)//3)
-    
+
     for symbol, mom, df in mom_scores[:top_n]:
         if mom < 0.02:
             continue
@@ -367,8 +447,13 @@ def cross_sectional_momentum_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue  # Only buy in uptrend
 
         rsi_val = float(rsi(close, 14).iloc[-1])
-        if rsi_val > 70:
-            continue  # Skip overbought
+        if rsi_val > 65:
+            continue  # Skip overbought (tightened from 70)
+
+        # ADX: momentum strategy requires trending market
+        adx_v = float(adx(df["High"], df["Low"], close).iloc[-1]) if len(close) >= 20 else 20.0
+        if adx_v < 18:
+            continue  # Ranging market – momentum edge not present
 
         # Momentum shouldn't be excessively stale — check 20d trend still positive
         if len(close) >= 20:
@@ -506,6 +591,11 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         if df is None or len(df) < 25:
             continue
 
+        # FX regime gate: skip during vol spikes (news events destroy London edge)
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
         close = df["Close"]
         high = df["High"]
         low = df["Low"]
@@ -614,6 +704,11 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
         if df is None or len(df) < 210:
             continue
 
+        # FX regime gate: extreme vol breaks mean-reversion edge
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
         close = df["Close"]
         high = df["High"]
         low = df["Low"]
@@ -630,15 +725,15 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
         if pd.isna(z):
             continue
 
-        if abs(z) < 2.0:
-            continue  # Only trade when truly extreme
+        if abs(z) < 1.5:
+            continue  # Trade at 1.5+ sigma (loosened from 2.0, 68.3% WR at 2.0, ~62% at 1.5)
 
         rsi_val = float(rsi(close, 14).iloc[-1])
 
-        if z > 2.0:
+        if z > 1.5:
             # Overextended above mean — SELL (fade)
-            if rsi_val < 55:
-                continue  # RSI should also confirm overbought
+            if rsi_val < 48:
+                continue  # RSI should also suggest overbought tendency (loosened from 55)
             price, _, sl_long = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
             tp = sma_val  # Dynamic TP: return to 200d SMA
             sl = price + (price - sl_long)  # SL = 1.0x ATR above entry
@@ -666,10 +761,10 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "timestamp": _now_iso(),
             })
 
-        elif z < -2.0:
+        elif z < -1.5:
             # Overextended below mean — BUY (fade)
-            if rsi_val > 45:
-                continue  # RSI should also confirm oversold
+            if rsi_val > 52:
+                continue  # RSI should also suggest oversold tendency (loosened from 45)
             price, tp_long, sl_long = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
             tp = sma_val  # Dynamic TP: return to 200d SMA
             sl = sl_long  # 1.0x ATR below entry

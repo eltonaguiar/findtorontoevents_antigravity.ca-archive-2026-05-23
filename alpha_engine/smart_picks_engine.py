@@ -11,6 +11,15 @@ from pathlib import Path
 
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
+
+try:
+    from alpha_engine.non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
+except ImportError:
+    try:
+        from non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
+    except ImportError:
+        def _clamp_tp_sl(pick):
+            return pick
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
@@ -549,6 +558,9 @@ def run():
             if block_reason:
                 excluded["non_crypto_probation"] += 1
                 continue
+            # Enforce asset-class TP/SL caps on every non-crypto pick
+            _clamp_tp_sl(p)
+            _clamp_tp_sl(result)
         scored.append(result)
 
     scored.sort(key=lambda x: x["smart_score"], reverse=True)

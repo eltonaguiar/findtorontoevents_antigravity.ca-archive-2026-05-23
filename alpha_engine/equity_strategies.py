@@ -23,6 +23,7 @@ from indicators import (
     volume_ratio, zscore, rolling_beta,
     detect_support_resistance,
 )
+from non_crypto_quality_gate import equity_macro_gate, vix_confidence_adj
 
 
 def _now_iso() -> str:
@@ -45,6 +46,15 @@ def _get_cat(symbol: str) -> str:
 def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy stocks with strongest 12-month momentum (skip last month)."""
     signals = []
+
+    # MACRO GATE: SPY must be in uptrend; VIX must be manageable
+    gate_ok, gate_reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []  # Bear market / crash — no momentum longs
+    vix_adj = vix_confidence_adj(data, "momentum_factor_12m")
+    if vix_adj == 0.0:
+        return []  # VIX > 30 panic zone — momentum longs destroy capital
+
     momentum_scores = []
 
     for symbol in EQUITY_SYMBOLS:
@@ -74,8 +84,8 @@ def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         rsi_val = float(rsi(close, 14).iloc[-1])
 
-        if rsi_val > 80:
-            continue  # Overextended
+        if rsi_val > 70:
+            continue  # Overextended (tightened from 80)
 
         # Trend confirmation: above 50d SMA
         sma_50 = float(sma(close, 50).iloc[-1])
@@ -99,7 +109,7 @@ def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(min(0.80, 0.50 + mom * 0.5), 2),
+            "confidence": round(min(0.78, 0.50 + mom * 0.5) * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Top momentum (12m return={mom*100:.1f}%), "
                        f"above 50d SMA, RSI={rsi_val:.0f}"),
@@ -123,6 +133,15 @@ def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy penny stocks on volume breakout above 20d high."""
     signals = []
+
+    # MACRO GATE: Penny stocks are hyper-sensitive to market regime
+    gate_ok, _reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []
+    vix_adj = vix_confidence_adj(data, "penny_volume_breakout")
+    if vix_adj == 0.0:
+        return []  # VIX > 30: penny stocks get crushed in panic
+
     penny_symbols = [s for s, info in EQUITY_SYMBOLS.items() if info.get("cat") == "penny"]
 
     for symbol in penny_symbols:
@@ -167,7 +186,7 @@ def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(min(0.70, 0.40 + vol_r * 0.03), 2),
+            "confidence": round(min(0.68, 0.40 + vol_r * 0.03) * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"20d breakout ({high_20d:.2f}->{current:.2f}), "
                        f"vol spike {vol_r:.1f}x, RSI={rsi_val:.0f}"),
@@ -192,6 +211,15 @@ def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 def meme_social_velocity(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy meme stocks on volume acceleration + breakout."""
     signals = []
+
+    # MACRO GATE: meme stocks are extreme risk—never buy in bear markets
+    gate_ok, _reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []
+    vix_adj = vix_confidence_adj(data, "meme_social_velocity")
+    if vix_adj == 0.0:
+        return []  # VIX > 30: meme stocks implode during panic
+
     meme_symbols = [s for s, info in EQUITY_SYMBOLS.items() if info.get("cat") == "meme"]
 
     for symbol in meme_symbols:
@@ -241,7 +269,7 @@ def meme_social_velocity(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(min(0.65, 0.35 + vol_r * 0.03), 2),
+            "confidence": round(min(0.62, 0.35 + vol_r * 0.03) * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Volume accelerating (3d consecutive increase), "
                        f"vol={vol_r:.1f}x, 10d breakout, RSI={rsi_val:.0f}"),
@@ -265,6 +293,13 @@ def meme_social_velocity(data: dict[str, pd.DataFrame]) -> list[dict]:
 def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy high-quality stocks at reasonable valuations."""
     signals = []
+
+    # MACRO GATE: quality-momentum collapses in bear markets
+    gate_ok, _reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []
+    vix_adj = vix_confidence_adj(data, "quality_value_composite")
+
     stock_symbols = [s for s, info in EQUITY_SYMBOLS.items() if info.get("cat") == "stock"]
 
     scores = []
@@ -339,7 +374,7 @@ def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(min(0.80, 0.45 + score * 0.1), 2),
+            "confidence": round(min(0.78, 0.45 + score * 0.1) * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Quality-value composite score={score:.2f}, "
                        f"above 200d SMA, RSI={rsi_val:.0f}"),
@@ -363,6 +398,15 @@ def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
 def intermarket_risk_on(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy high-beta stocks when intermarket signals confirm risk-on."""
     signals = []
+
+    # MACRO GATE: intermarket risk-on strategy is inherently a macro-dependent strategy
+    # If SPY is below SMA200, the intermarket signal is a false positive
+    gate_ok, _reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []
+    vix_adj = vix_confidence_adj(data, "intermarket_risk_on")
+    if vix_adj == 0.0:
+        return []  # VIX > 30: risk-on signals in panic = contrarian indicator
 
     spy = data.get("SPY")
     qqq = data.get("QQQ")
@@ -421,7 +465,7 @@ def intermarket_risk_on(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(0.65, 2),
+            "confidence": round(0.62 * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Risk-on confirmed (SPY+QQQ above 20d SMA, vol declining), "
                        f"RSI={rsi_val:.0f}"),
@@ -444,6 +488,13 @@ def intermarket_risk_on(data: dict[str, pd.DataFrame]) -> list[dict]:
 def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Buy at support levels with volume confirmation."""
     signals = []
+
+    # MACRO GATE: S/R bounces are long trades; fail in systematic bear markets
+    gate_ok, _reason = equity_macro_gate(data)
+    if not gate_ok:
+        return []
+    vix_adj = vix_confidence_adj(data, "support_resistance_bounce")
+
     for symbol in EQUITY_SYMBOLS:
         df = data.get(symbol)
         if df is None or len(df) < 65:
@@ -494,7 +545,7 @@ def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
             "entry_price": round(current, 2),
             "take_profit": round(tp_target, 2),
             "stop_loss": round(sl, 2),
-            "confidence": round(min(0.72, 0.50 + vol_r * 0.04), 2),
+            "confidence": round(min(0.68, 0.50 + vol_r * 0.04) * vix_adj, 2),
             "risk_reward": round(rr, 2),
             "reason": (f"Bouncing off support ({nearest_support:.2f}), "
                        f"distance={distance_pct*100:.1f}%, vol={vol_r:.1f}x"),
@@ -520,6 +571,10 @@ def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     """RSI-2 < 5 + above 200 SMA → BUY. Published 73% WR, our backtest 75.7% SPY p=6e-6."""
     signals = []
+    # NOTE: VIX-EXEMPT — this strategy BENEFITS from high VIX (more oversold conditions)
+    # Do NOT apply equity_macro_gate here. SPY > 200d SMA is already required below.
+    # VIX adjustment: apply mild downscale (not hard block) to avoid firing in true crashes
+    vix_adj = vix_confidence_adj(data, "connors_rsi2_scanner")  # Returns 1.0 (exempt)
     targets = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMD", "AMZN",
                "TSLA", "META", "GOOGL", "COIN", "MSTR",
                "ES=F", "NQ=F"]  # Futures: ES/NQ track SPY/QQQ (proven 75%+ WR)
@@ -586,6 +641,8 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 def triple_rsi_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Three-timeframe RSI confluence. Published 90% WR, PF=5.0 (QuantifiedStrategies 20yr)."""
     signals = []
+    # VIX-EXEMPT: triple RSI fires when market is most oversold; VIX > 25 is a tailwind.
+    # SPY > 200d SMA is already enforced below.
     targets = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD"]
     for symbol in targets:
         df = data.get(symbol)

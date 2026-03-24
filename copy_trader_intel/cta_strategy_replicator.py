@@ -273,7 +273,7 @@ def tsmom_blended(data: pd.DataFrame, symbol: str) -> Optional[dict]:
         max_tp_pct, max_sl_pct = 0.01, 0.005  # 1% / 0.5% for forex
     elif asset_cls == "equity":
         tp_mult, sl_mult = 2.0, 1.5
-        max_tp_pct, max_sl_pct = 0.04, 0.025  # 4% / 2.5% for ETFs
+        max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for equity/ETFs
     elif asset_cls == "commodity":
         tp_mult, sl_mult = 2.0, 1.5
         max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for commodities
@@ -859,7 +859,7 @@ def cross_asset_tsmom(all_data: dict) -> list:
             max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2%
         elif asset_cls == "equity":
             tp_mult, sl_mult = 2.0, 1.5
-            max_tp_pct, max_sl_pct = 0.04, 0.025  # 4% / 2.5% for ETFs
+            max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for equity/ETFs
         elif asset_cls == "commodity":
             tp_mult, sl_mult = 2.0, 1.5
             max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3%

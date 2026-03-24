@@ -406,8 +406,14 @@ except ImportError:
     generate_quant_picks = None
     QUANT_RESEARCH_STRATEGIES = {}
 
+# CTA Bridge: 6 academic CTA strategies (TSMOM, Donchian, Golden Cross, FX Multi, Commodity Mom, X-Asset)
+try:
+    from cta_bridge import CTA_BRIDGE_STRATEGIES
+except ImportError:
+    CTA_BRIDGE_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -845,6 +851,16 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "grid_range_scalper":                ["ranging", "mean_reverting"],
     "squeeze_range_fade":                ["ranging", "mean_reverting"],
     "intraday_seasonality":              ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # CTA BRIDGE STRATEGIES (6) -- academic CTA replication
+    # =====================================================================
+    "cta_tsmom_blend":                   ["trending"],
+    "cta_donchian_55":                   ["trending"],
+    "cta_golden_cross":                  ["trending"],
+    "cta_fx_multifactor":                ["trending", "ranging", "transitional"],
+    "cta_commodity_momentum":            ["trending"],
+    "cta_cross_asset_tsmom":             ["trending", "ranging", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1642,6 +1658,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Wave 4/5/6: Coinlore, Blockchain.info, Solana, Gemini, DefiLlama
     if strategy_filter in ("all", "crypto") and WAVE456_STRATEGIES:
         strategies.update(WAVE456_STRATEGIES)
+    # CTA Bridge: academic CTA strategies across forex, equity, commodity
+    if strategy_filter in ("all", "forex", "equity") and CTA_BRIDGE_STRATEGIES:
+        strategies.update(CTA_BRIDGE_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
