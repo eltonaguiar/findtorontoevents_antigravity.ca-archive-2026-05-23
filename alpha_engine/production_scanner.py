@@ -1977,6 +1977,13 @@ def main():
         except Exception as _fp_err:
             print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
 
+    # 4j. Data Coverage Enforcer: backfill inline features, measure coverage, penalize low-coverage picks
+    if _HAS_COVERAGE_ENFORCER and active:
+        try:
+            active = _enforce_coverage(active)
+        except Exception as _ce_err:
+            print(f"  [COVERAGE ENFORCER] Failed (non-fatal): {_ce_err}")
+
     # 5. Assign confidence tiers
     active = assign_tiers(active)
 
