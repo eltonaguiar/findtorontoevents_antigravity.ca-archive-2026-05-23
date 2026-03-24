@@ -884,7 +884,7 @@
       }
     },
     {
-      "symbol": "BAC",
+      "symbol": "MSFT",
       "direction": "LONG",
       "confidence": 0.73,
       "raw_confidence": 0.65,
@@ -920,9 +920,9 @@
   ],
   "symbol_breakdown": {
     "BTCUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 9,
-      "long": 5,
+      "dominant_direction": "SHORT",
+      "system_agreement": 8,
+      "long": 4,
       "short": 4,
       "systems": [
         "alpha_engine",
@@ -931,7 +931,6 @@
         "breakout_b",
         "ml_crypto_pred",
         "paper_trading",
-        "quan_engine",
         "luxalgo_filters",
         "chatgpt_combined"
       ],
@@ -977,13 +976,6 @@
           "strategy": "leap_elliott_impulse",
           "trust_tier": "UNTRUSTED",
           "vote_weight": 0.3
-        },
-        {
-          "system": "quan_engine",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
         },
         {
           "system": "luxalgo_filters",
@@ -1584,8 +1576,8 @@
     "RENDERUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 3,
-      "long": 2,
-      "short": 1,
+      "long": 3,
+      "short": 0,
       "systems": [
         "alpha_engine",
         "ml_crypto_pred",
@@ -1608,7 +1600,7 @@
         },
         {
           "system": "luxalgo_filters",
-          "direction": "SHORT",
+          "direction": "LONG",
           "strategy": "luxalgo_confluence",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
@@ -1906,6 +1898,32 @@
           "strategy": "luxalgo_confluence",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
+        }
+      ]
+    },
+    "MSFT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "smart_money"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "yahoo_analyst_consensus",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "smart_money",
+          "direction": "LONG",
+          "strategy": "smart_money_consensus",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
         }
       ]
     },
@@ -2940,16 +2958,16 @@
     "V": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
-      "long": 1,
-      "short": 0,
+      "long": 0,
+      "short": 1,
       "systems": [
         "alpha_engine"
       ],
       "system_details": [
         {
           "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "yahoo_analyst_consensus",
+          "direction": "SHORT",
+          "strategy": "ig_contrarian_sentiment",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3780,13 +3798,6 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "RENDERUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
       "ZROUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
@@ -3816,6 +3827,13 @@
         "warnings_count": 0
       },
       "TRXUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "MSFT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
