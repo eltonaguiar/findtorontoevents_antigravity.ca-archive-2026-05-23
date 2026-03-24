@@ -2592,6 +2592,75 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,scoring,ml,infrastructure,forex" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 24, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Multi-Agent Marathon: 5 Agents Deploy 12+ Modules, Fix Scoring, Unblock Forex
+      </div>
+      <div class="update-body">
+        <h4>The Scoring Truth: Independent Verification</h4>
+        <p>Three independent agents verified the real scoring effectiveness using Spearman rank correlation on 452 closed picks:</p>
+        <table>
+          <tr><th>Test</th><th>Spearman rho</th><th>Meaning</th></tr>
+          <tr><td>elite_score vs PnL</td><td style="color:#ef4444"><strong>0.026</strong></td><td>Near random &mdash; score doesn't predict profits</td></tr>
+          <tr><td>ml_score vs outcome</td><td style="color:#22c55e"><strong>+0.33</strong></td><td>Best single predictor (60% WR in top quintile)</td></tr>
+          <tr><td>confidence vs outcome</td><td style="color:#22c55e"><strong>+0.27</strong></td><td>Second-best predictor</td></tr>
+        </table>
+        <p><strong>Critical finding:</strong> Unscored ML picks (elite_score=0) had <strong>70.7% WR and +9.54% avg PnL</strong> &mdash; the best performers in the entire system. The highest-scored picks (Q1) had only 45.6% WR with <strong>negative</strong> avg PnL. The scoring was literally inverted.</p>
+
+        <h4>New Quality Gates (5 Added Today)</h4>
+        <table>
+          <tr><th>Gate</th><th>Rule</th><th>Data Basis</th></tr>
+          <tr><td>R:R Hard Gate</td><td>Block picks with Risk:Reward &lt; 1.0</td><td>Negative expectancy by definition</td></tr>
+          <tr><td>Neg Expectancy Gate</td><td>Block strategies with avg PnL &lt; -0.5% on 15+ trades</td><td>Proven money losers at scale</td></tr>
+          <tr><td>Expectancy Scorer</td><td>-5 to +8 pts based on strategy avg PnL per trade</td><td>452 closed picks analysis</td></tr>
+          <tr><td>Forex Deadlock Fix</td><td>Let forex through when &lt;10 trades (was permanently blocked)</td><td>Catch-22: needed data but blocked data collection</td></tr>
+          <tr><td>Smart Picks Tracker</td><td>Auto-resolve pick batches via live prices after 24h</td><td>239 picks were never tracked to WON/LOST</td></tr>
+        </table>
+
+        <h4>New Quantitative Modules</h4>
+        <table>
+          <tr><th>Module</th><th>Purpose</th><th>Agent</th></tr>
+          <tr><td><code>wavelet_trend.py</code></td><td>Wavelet transform denoised price analysis</td><td>Agent 3</td></tr>
+          <tr><td><code>hurst_exponent.py</code></td><td>Long-range dependence + regime detection</td><td>Agent 3</td></tr>
+          <tr><td><code>regime_router.py</code></td><td>Strategy-regime affinity routing</td><td>Agent 3</td></tr>
+          <tr><td><code>adaptive_tp_sl.py</code></td><td>MFE/MAE-based optimal exit levels</td><td>Agent 2</td></tr>
+          <tr><td><code>circuit_breaker.py</code></td><td>Pauses strategies after consecutive losses</td><td>Agent 2</td></tr>
+          <tr><td><code>drawdown_tracker.py</code></td><td>Per-strategy + portfolio max drawdown monitoring</td><td>Agent 1</td></tr>
+          <tr><td><code>institutional_scorecard.py</code></td><td>250-point hedge fund signal quality scorecard</td><td>Agent 1</td></tr>
+          <tr><td><code>cycle_metrics_runner.py</code></td><td>Runs all institutional metrics each scan cycle</td><td>Coordinator</td></tr>
+        </table>
+
+        <h4>Real Profit Engine Identified</h4>
+        <p>Deep analysis of 452 closed trades revealed the actual money makers:</p>
+        <table>
+          <tr><th>Strategy</th><th>WR</th><th>Total PnL</th><th>% of All Profits</th></tr>
+          <tr style="color:#22c55e"><td>ml_enhanced_FETUSDT</td><td><strong>93.75%</strong></td><td>+$6,075</td><td>52%</td></tr>
+          <tr style="color:#22c55e"><td>ml_enhanced_RENDERUSDT</td><td><strong>93.33%</strong></td><td>+$1,727</td><td>15%</td></tr>
+          <tr style="color:#22c55e"><td>ml_enhanced_BNBUSDT</td><td><strong>93.75%</strong></td><td>+$1,031</td><td>9%</td></tr>
+          <tr><td>copy_hl_NMTD_25M</td><td>81.25%</td><td>+$320</td><td>3%</td></tr>
+          <tr><td>binance_smart_money</td><td>55.00%</td><td>+$300</td><td>3%</td></tr>
+        </table>
+        <p><strong>Warning:</strong> FETUSDT alone = 52% of all profits. Concentration risk is being addressed with symbol caps.</p>
+
+        <h4>Forex Revived</h4>
+        <p>Forex was permanently blocked by a deadlock gate: needed 10+ trades to pass, but couldn't accumulate trades because the gate blocked all picks. Fixed: forex now passes through when insufficient data, only blocked if 10+ trades prove WR &lt; 30%. Three agents are building improved forex strategies (carry trade, Connors RSI2, Asian range breakout).</p>
+
+        <h4>Infrastructure</h4>
+        <ul>
+          <li><strong>1,325+ copy trader profiles</strong> scanned across 10 exchanges (Binance, Bitget, Bybit, OKX, dYdX, GMX, Drift, etc.)</li>
+          <li><strong>130+ total strategies</strong> across crypto, forex, equity, commodities, on-chain</li>
+          <li><strong>11 quality gates</strong> now active in production (was 6)</li>
+          <li><strong>27 toxic picks force-closed</strong> (yahoo_analyst_consensus strategy purged)</li>
+          <li><strong>Pylance OOM fix</strong> &mdash; VSCode language server was crashing on 2,700+ file workspace</li>
+        </ul>
+
+        <h4>Session Stats</h4>
+        <p>5 Claude Code agents + 2 external agents (Kilo Code/Grok, ChatGPT Codex). 50+ commits. 12+ new modules deployed. Full session report: <code>docs/SESSION_SUMMARY_2026_03_24.md</code></p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="trading,risk,scoring,infrastructure" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 24, 2026</div>
       <div class="update-title">
