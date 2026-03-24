@@ -725,3 +725,460 @@ def build_strategy_watchlist(
         "rehabilitation_candidates": underperformers[:10],
         "leaders": outperformers[:10],
     }
+
+
+def load_history() -> list[dict[str, Any]]:
+    payload = _load_json(HISTORY_PATH, [])
+    if isinstance(payload, list):
+        return payload
+    return []
+
+
+def generate_alerts(
+    sections: dict[str, Any],
+    previous_snapshot: dict[str, Any] | None,
+    config: dict[str, Any],
+) -> list[dict[str, Any]]:
+    alerts: list[dict[str, Any]] = []
+
+    peer_stale_limit = _safe_float(config["peer_stale_minutes"], 45.0) or 45.0
+    for peer_name, peer_status in sections["peer_status"].items():
+        age = _safe_float(peer_status.get("age_minutes"))
+        if age is not None and age > peer_stale_limit:
+            alerts.append({
+                "severity": "HIGH",
+                "code": "PEER_STALE",
+                "summary": f"{peer_name} data is stale ({age:.1f}m old)",
+                "details": {"peer": peer_name, "age_minutes": age},
+            })
+
+    coverage_pct = _safe_float(sections["price_status"].get("coverage_pct"), 100.0) or 100.0
+    if coverage_pct < (_safe_float(config["price_coverage_floor_pct"], 80.0) or 80.0):
+        alerts.append({
+            "severity": "HIGH",
+            "code": "PRICE_COVERAGE_GAP",
+            "summary": f"Price coverage dropped to {coverage_pct:.1f}%",
+            "details": {"missing_symbols": sections["price_status"].get("missing_symbols", [])[:10]},
+        })
+
+    alpha_win_rate = _normalize_win_rate(sections["alpha_summary"]["summary"].get("win_rate"))
+    win_rate_floor = _safe_float(config["directional_correctness_floor_pct"], 45.0) or 45.0
+    if alpha_win_rate is not None and alpha_win_rate < win_rate_floor:
+        alerts.append({
+            "severity": "HIGH",
+            "code": "REALIZED_WIN_RATE_BREACH",
+            "summary": f"Alpha engine realized win rate is {alpha_win_rate:.1f}%",
+            "details": {"win_rate_pct": alpha_win_rate},
+        })
+
+    worst_drawdown = _safe_float(sections["paper_trading"].get("worst_drawdown_pct"))
+    dd_limit = _safe_float(config["portfolio_drawdown_limit_pct"], 8.0) or 8.0
+    if worst_drawdown is not None and worst_drawdown > dd_limit:
+        alerts.append({
+            "severity": "CRITICAL",
+            "code": "PORTFOLIO_DRAWDOWN_BREACH",
+            "summary": (
+                f"Paper portfolio {sections['paper_trading'].get('worst_portfolio')} "
+                f"hit {worst_drawdown:.2f}% drawdown"
+            ),
+            "details": {"drawdown_pct": worst_drawdown},
+        })
+
+    confidence_metrics = sections["by_confidence"]
+    high_conf = confidence_metrics.get("HIGH", {})
+    low_conf = confidence_metrics.get("LOW", {})
+    high_correct = _safe_float(high_conf.get("directional_correctness_pct"))
+    low_correct = _safe_float(low_conf.get("directional_correctness_pct"))
+    inversion_gap = _safe_float(config["confidence_inversion_gap_pct"], 10.0) or 10.0
+    if high_correct is not None and low_correct is not None and (high_correct + inversion_gap) < low_correct:
+        alerts.append({
+            "severity": "HIGH",
+            "code": "CONFIDENCE_INVERSION",
+            "summary": (
+                f"High-confidence picks are underperforming low-confidence picks "
+                f"({high_correct:.1f}% vs {low_correct:.1f}%)"
+            ),
+            "details": {"high_conf_pct": high_correct, "low_conf_pct": low_correct},
+        })
+
+    benchmark_alpha = _safe_float(sections["benchmark"].get("alpha_generated_pct"))
+    benchmark_floor = _safe_float(config["benchmark_alpha_floor_pct"], 0.0) or 0.0
+    if benchmark_alpha is not None and benchmark_alpha < benchmark_floor:
+        alerts.append({
+            "severity": "HIGH",
+            "code": "BENCHMARK_LAG",
+            "summary": f"System alpha vs BTC benchmark is {benchmark_alpha:.2f}%",
+            "details": sections["benchmark"],
+        })
+
+    if sections["peer_consensus"].get("conflict_count", 0) > 0:
+        top_conflict = sections["peer_consensus"]["conflicts"][0]
+        alerts.append({
+            "severity": "MEDIUM",
+            "code": "PEER_DIRECTION_CONFLICT",
+            "summary": (
+                f"Peer systems disagree on {top_conflict['symbol']} "
+                f"({top_conflict['direction_counts']})"
+            ),
+            "details": top_conflict,
+        })
+
+    rehab_candidates = sections["strategy_watchlist"]["rehabilitation_candidates"]
+    if rehab_candidates:
+        worst = rehab_candidates[0]
+        alerts.append({
+            "severity": "HIGH",
+            "code": "STRATEGY_DECAY",
+            "summary": (
+                f"{worst['strategy']} is a rehabilitation candidate "
+                f"(WR {worst['win_rate_pct']}%, PF {worst['profit_factor']}, Sharpe {worst['sharpe']})"
+            ),
+            "details": worst,
+        })
+
+    if previous_snapshot:
+        prev_regime = previous_snapshot.get("regime")
+        current_regime = sections["regime_context"]["regime"].get("regime")
+        prev_open_pnl = _safe_float(previous_snapshot.get("open_avg_pnl_pct"))
+        current_open_pnl = _safe_float(sections["topline"].get("open_avg_pnl_pct"))
+        pnl_drop_limit = _safe_float(config["regime_change_pnl_drop_pct"], 1.5) or 1.5
+        if prev_regime and current_regime and prev_regime != current_regime:
+            summary = f"Regime changed {prev_regime} -> {current_regime}"
+            severity = "MEDIUM"
+            if (
+                prev_open_pnl is not None
+                and current_open_pnl is not None
+                and (prev_open_pnl - current_open_pnl) > pnl_drop_limit
+            ):
+                severity = "HIGH"
+                summary += f" while open PnL fell from {prev_open_pnl:.2f}% to {current_open_pnl:.2f}%"
+            alerts.append({
+                "severity": severity,
+                "code": "REGIME_SHIFT",
+                "summary": summary,
+                "details": {
+                    "previous_regime": prev_regime,
+                    "current_regime": current_regime,
+                    "previous_open_pnl_pct": prev_open_pnl,
+                    "current_open_pnl_pct": current_open_pnl,
+                },
+            })
+
+    severity_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    alerts.sort(key=lambda item: (severity_rank.get(item["severity"], 99), item["code"]))
+    return alerts
+
+
+def build_recommendations(sections: dict[str, Any], alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    recommendations: list[dict[str, Any]] = []
+    alert_codes = {alert["code"] for alert in alerts}
+    regime_name = str(sections["regime_context"]["regime"].get("regime") or "")
+
+    if "PORTFOLIO_DRAWDOWN_BREACH" in alert_codes or regime_name.upper() == "CHOPPY":
+        recommendations.append({
+            "category": "risk",
+            "action": "tighten_risk_and_reduce_gross_exposure",
+            "rationale": "Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.",
+            "command": None,
+        })
+
+    if "PRICE_COVERAGE_GAP" in alert_codes or "PEER_STALE" in alert_codes:
+        recommendations.append({
+            "category": "observability",
+            "action": "refresh_local_monitors",
+            "rationale": "Data freshness or pricing gaps need a local refresh cycle before acting on signals.",
+            "command": "refresh_kpis",
+        })
+
+    if "CONFIDENCE_INVERSION" in alert_codes:
+        recommendations.append({
+            "category": "model",
+            "action": "audit_confidence_calibration",
+            "rationale": "High-confidence picks are not earning their weight; calibration likely drifted.",
+            "command": "refresh_pick_quality",
+        })
+
+    if "STRATEGY_DECAY" in alert_codes:
+        for candidate in sections["strategy_watchlist"]["rehabilitation_candidates"][:3]:
+            recommendations.append({
+                "category": "rehabilitation",
+                "action": f"route_{candidate['strategy']}_to_mutation_or_inverse",
+                "rationale": (
+                    f"{candidate['strategy']} is under threshold. Follow the repo policy: mutate or invert before kill."
+                ),
+                "command": candidate["mutation_action"],
+            })
+
+    if "PEER_DIRECTION_CONFLICT" in alert_codes:
+        recommendations.append({
+            "category": "consensus",
+            "action": "review_symbol_level_peer_conflicts",
+            "rationale": "Conflicting peer directions can indicate regime disagreement or stale assumptions.",
+            "command": "refresh_portfolio_monitor",
+        })
+
+    leaders = sections["strategy_watchlist"]["leaders"]
+    if leaders:
+        leader_names = ", ".join(leader["strategy"] for leader in leaders[:3])
+        recommendations.append({
+            "category": "allocation",
+            "action": "prefer_validated_leaders_for_next_cycle",
+            "rationale": f"Current leaders are {leader_names}. Bias new risk toward proven survivors.",
+            "command": None,
+        })
+
+    deduped: list[dict[str, Any]] = []
+    seen = set()
+    for rec in recommendations:
+        key = (rec["action"], rec["command"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(rec)
+    return deduped
+
+
+def run_actions(
+    recommendations: list[dict[str, Any]],
+    run_safe_actions: bool = False,
+    run_mutation_actions: bool = False,
+) -> list[dict[str, Any]]:
+    executed: list[dict[str, Any]] = []
+    for rec in recommendations:
+        command_key = rec.get("command")
+        if not command_key:
+            continue
+        if command_key in SAFE_ACTIONS and not run_safe_actions:
+            continue
+        if command_key in MUTATION_ACTIONS and not run_mutation_actions:
+            continue
+
+        argv = SAFE_ACTIONS.get(command_key) or MUTATION_ACTIONS.get(command_key)
+        if not argv:
+            continue
+
+        try:
+            completed = subprocess.run(
+                argv,
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+                timeout=600,
+                check=False,
+            )
+            executed.append({
+                "command": command_key,
+                "returncode": completed.returncode,
+                "stdout_tail": completed.stdout[-400:],
+                "stderr_tail": completed.stderr[-400:],
+            })
+        except Exception as exc:  # pragma: no cover
+            executed.append({"command": command_key, "returncode": -1, "error": str(exc)})
+    return executed
+
+
+def build_topline(picks: list[dict[str, Any]], price_status: dict[str, Any]) -> dict[str, Any]:
+    priced_pnls = [pick["current_pnl_pct"] for pick in picks if pick.get("current_pnl_pct") is not None]
+    correct = [pick for pick in picks if pick.get("current_pnl_pct") is not None]
+    winners = sum(1 for pick in correct if pick["current_pnl_pct"] > 0)
+    return {
+        "open_positions": len(picks),
+        "priced_positions": price_status["priced_positions"],
+        "price_coverage_pct": price_status["coverage_pct"],
+        "open_avg_pnl_pct": round(statistics.mean(priced_pnls), 4) if priced_pnls else None,
+        "open_median_pnl_pct": _median(priced_pnls),
+        "directional_correctness_pct": round((winners / len(correct) * 100.0), 2) if correct else None,
+    }
+
+
+def snapshot_for_history(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "timestamp": report["generated_at"],
+        "regime": report["regime_context"]["regime"].get("regime"),
+        "open_avg_pnl_pct": report["topline"].get("open_avg_pnl_pct"),
+        "directional_correctness_pct": report["topline"].get("directional_correctness_pct"),
+        "price_coverage_pct": report["topline"].get("price_coverage_pct"),
+        "alert_count": len(report.get("alerts", [])),
+    }
+
+
+def write_markdown_report(report: dict[str, Any]) -> None:
+    lines = [
+        "# Continuous Improvement Report",
+        "",
+        f"Generated: {report['generated_at']}",
+        "",
+        "## Topline",
+        f"- Open positions: {report['topline']['open_positions']}",
+        f"- Price coverage: {report['topline']['price_coverage_pct']}%",
+        f"- Open average PnL: {report['topline']['open_avg_pnl_pct']}%",
+        f"- Directional correctness: {report['topline']['directional_correctness_pct']}%",
+        f"- Regime: {report['regime_context']['regime'].get('regime')}",
+        "",
+        "## Alerts",
+    ]
+    if report["alerts"]:
+        for alert in report["alerts"]:
+            lines.append(f"- [{alert['severity']}] {alert['code']}: {alert['summary']}")
+    else:
+        lines.append("- None")
+    lines.extend(["", "## Recommendations"])
+    if report["recommendations"]:
+        for rec in report["recommendations"]:
+            suffix = f" (`{rec['command']}`)" if rec.get("command") else ""
+            lines.append(f"- {rec['action']}: {rec['rationale']}{suffix}")
+    else:
+        lines.append("- None")
+    REPORT_MD_PATH.write_text("\n".join(lines), encoding="utf-8")
+
+
+def run_cycle(
+    config: dict[str, Any],
+    skip_live_benchmark: bool = False,
+    run_safe_actions: bool = False,
+    run_mutation_actions: bool = False,
+) -> dict[str, Any]:
+    picks = load_open_picks()
+    price_status = enrich_prices(picks)
+    annotate_open_positions(picks)
+
+    history = load_history()
+    previous_snapshot = history[-1] if history else None
+
+    sections = {
+        "topline": build_topline(picks, price_status),
+        "price_status": price_status,
+        "peer_status": load_peer_status(),
+        "alpha_summary": load_alpha_summary(),
+        "paper_trading": load_paper_trading_summary(),
+        "copytrader": load_copytrader_summary(),
+        "benchmark": load_benchmark_context(skip_live_benchmark=skip_live_benchmark),
+        "regime_context": load_regime_context(),
+        "by_asset_class": aggregate_positions(picks, "asset_class"),
+        "by_monitor_bucket": aggregate_positions(picks, "monitor_bucket"),
+        "by_peer": aggregate_positions(picks, "peer"),
+        "by_confidence": aggregate_positions(picks, "confidence_bucket"),
+        "peer_consensus": build_peer_consensus(picks),
+    }
+    sections["strategy_watchlist"] = build_strategy_watchlist(
+        picks=picks,
+        strategy_metrics=load_strategy_metrics(),
+        config=config,
+    )
+
+    alerts = generate_alerts(sections=sections, previous_snapshot=previous_snapshot, config=config)
+    recommendations = build_recommendations(sections, alerts)
+    executed_actions = run_actions(
+        recommendations=recommendations,
+        run_safe_actions=run_safe_actions,
+        run_mutation_actions=run_mutation_actions,
+    )
+
+    report = {
+        "generated_at": _now_iso(),
+        "reference_style": "hedge-fund risk desk + SRE observability",
+        "topline": sections["topline"],
+        "peer_status": sections["peer_status"],
+        "alpha_summary": sections["alpha_summary"],
+        "paper_trading": sections["paper_trading"],
+        "copytrader": sections["copytrader"],
+        "benchmark": sections["benchmark"],
+        "regime_context": sections["regime_context"],
+        "by_asset_class": sections["by_asset_class"],
+        "by_monitor_bucket": sections["by_monitor_bucket"],
+        "by_peer": sections["by_peer"],
+        "by_confidence": sections["by_confidence"],
+        "peer_consensus": sections["peer_consensus"],
+        "strategy_watchlist": sections["strategy_watchlist"],
+        "alerts": alerts,
+        "recommendations": recommendations,
+        "executed_actions": executed_actions,
+        "policy": {
+            "disable_strategies": False,
+            "rehabilitation_policy": "mutate_or_inverse_before_kill",
+        },
+    }
+
+    _write_json(REPORT_PATH, report)
+    write_markdown_report(report)
+
+    history.append(snapshot_for_history(report))
+    history = history[-_safe_int(config["history_limit"], 720):]
+    _write_json(HISTORY_PATH, history)
+    return report
+
+
+def print_report_summary(report: dict[str, Any]) -> None:
+    print("=" * 78)
+    print("CONTINUOUS IMPROVEMENT MONITOR")
+    print(report["generated_at"])
+    print("=" * 78)
+    topline = report["topline"]
+    print(
+        f"Open {topline['open_positions']} | "
+        f"Coverage {topline['price_coverage_pct']}% | "
+        f"Avg PnL {topline['open_avg_pnl_pct']}% | "
+        f"Correct {topline['directional_correctness_pct']}%"
+    )
+    regime = report["regime_context"]["regime"]
+    print(
+        f"Regime {regime.get('regime')} | BTC {regime.get('btc_price')} | "
+        f"Recommendation: {regime.get('recommendation')}"
+    )
+    if report["alerts"]:
+        print("\nAlerts:")
+        for alert in report["alerts"][:8]:
+            print(f"  [{alert['severity']}] {alert['code']}: {alert['summary']}")
+    else:
+        print("\nAlerts: none")
+    if report["recommendations"]:
+        print("\nRecommendations:")
+        for rec in report["recommendations"][:8]:
+            suffix = f" -> {rec['command']}" if rec.get("command") else ""
+            print(f"  - {rec['action']}{suffix}")
+    print()
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Cross-system continuous improvement monitor.")
+    parser.add_argument("--loop", action="store_true", help="Run continuously.")
+    parser.add_argument("--interval-seconds", type=int, default=None, help="Loop cadence in seconds.")
+    parser.add_argument("--cycles", type=int, default=None, help="Stop after N cycles when looping.")
+    parser.add_argument("--skip-live-benchmark", action="store_true", help="Do not fetch live benchmark data.")
+    parser.add_argument("--run-safe-actions", action="store_true", help="Execute local non-mutation refresh actions.")
+    parser.add_argument("--run-mutation-actions", action="store_true", help="Execute mutation/inverse actions from recommendations.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    config = load_config()
+    interval_seconds = args.interval_seconds or _safe_int(config["full_cycle_seconds"], 1200)
+
+    if not args.loop:
+        report = run_cycle(
+            config=config,
+            skip_live_benchmark=args.skip_live_benchmark,
+            run_safe_actions=args.run_safe_actions,
+            run_mutation_actions=args.run_mutation_actions,
+        )
+        print_report_summary(report)
+        return 0
+
+    completed_cycles = 0
+    while True:
+        report = run_cycle(
+            config=config,
+            skip_live_benchmark=args.skip_live_benchmark,
+            run_safe_actions=args.run_safe_actions,
+            run_mutation_actions=args.run_mutation_actions,
+        )
+        print_report_summary(report)
+        completed_cycles += 1
+        if args.cycles is not None and completed_cycles >= args.cycles:
+            return 0
+        time.sleep(max(1, interval_seconds))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
