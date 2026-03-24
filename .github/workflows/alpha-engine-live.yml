@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Full cycle every 10 minutes (catch fresh entries before gap widens)
-    - cron: '*/10 * * * *'
+    # Full cycle every 30 minutes (reduced from 10min to avoid runner saturation)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -20,7 +20,7 @@ on:
 
 concurrency:
   group: alpha-engine-scanner
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write

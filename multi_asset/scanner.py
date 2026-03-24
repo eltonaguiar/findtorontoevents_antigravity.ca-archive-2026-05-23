@@ -46,6 +46,23 @@ except ImportError:
     print("ERROR: yfinance required. pip install yfinance")
     sys.exit(1)
 
+# Non-crypto macro/regime gates (import gracefully so scanner still runs without alpha_engine)
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "alpha_engine"))
+    from non_crypto_quality_gate import (
+        equity_macro_gate,
+        forex_macro_gate,
+        vix_confidence_adj,
+        INVERSE_PENDING_STRATEGIES as _INVERSE_PENDING,
+    )
+    _MACRO_GATES_AVAILABLE = True
+except ImportError:
+    _MACRO_GATES_AVAILABLE = False
+    def equity_macro_gate(data): return True, "gates unavailable"
+    def forex_macro_gate(data, symbol): return True, "gates unavailable"
+    def vix_confidence_adj(data, strategy_name=""): return 1.0
+    _INVERSE_PENDING = frozenset()
+
 # ---------------------------------------------------------------------------
 # Paths & constants
 # ---------------------------------------------------------------------------
@@ -2014,6 +2031,16 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     killed = killed_strategies or set()
 
+    # Build macro gate data dict once (gates need SPY + VIX + symbol frames)
+    gate_data = dict(data)
+    if vix_data is not None:
+        gate_data["^VIX"] = vix_data
+
+    # Pre-compute equity macro gate for the whole scan pass
+    equity_gate_ok, equity_gate_reason = equity_macro_gate(gate_data) if _MACRO_GATES_AVAILABLE else (True, "gates unavailable")
+    if not equity_gate_ok:
+        print(f"  [EQUITY MACRO GATE] Blocking all equity LONG signals: {equity_gate_reason}")
+
     for symbol, info in symbols.items():
         df = data.get(symbol)
         if df is None:
@@ -2022,9 +2049,19 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
         cat = info.get("cat", "stock")
         asset_class = _CAT_TO_ASSET_CLASS.get(cat, "EQUITY")
 
+        # Per-symbol forex macro gate
+        if cat == "forex" and _MACRO_GATES_AVAILABLE:
+            fx_gate_ok, fx_gate_reason = forex_macro_gate(gate_data, symbol)
+            if not fx_gate_ok:
+                print(f"  [FOREX MACRO GATE] {symbol} blocked: {fx_gate_reason}")
+                continue
+
         for strat_name, strat_fn in STRATEGIES.items():
             # --- WR kill-switch ---
             if strat_name in killed:
+                continue
+            # --- Inverse-pending: skip entirely (confidence halved at source, but scanner respects kill) ---
+            if strat_name in _INVERSE_PENDING:
                 continue
             # --- Regime / asset-class filters ---
             # macd_divergence: disable for forex (0/3 winning, no edge)
@@ -2041,6 +2078,18 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
                 if strat_name == "ema_stack_momentum" and cat == "penny":
                     signals = [s for s in signals if s.get("direction") != "SHORT"]
                 for sig in signals:
+                    # --- Equity macro gate: block LONG equity entries in bear market ---
+                    if cat in ("stock", "etf") and sig.get("direction") == "LONG" and not equity_gate_ok:
+                        continue
+
+                    # --- VIX confidence adjustment (non-crypto only) ---
+                    if cat != "crypto" and _MACRO_GATES_AVAILABLE:
+                        vix_mult = vix_confidence_adj(gate_data, strategy_name=strat_name)
+                        if vix_mult <= 0.0:
+                            continue  # Hard block (should not happen post-relaxation, safety net)
+                        if "confidence" in sig:
+                            sig["confidence"] = round(sig["confidence"] * vix_mult, 3)
+
                     sig["id"] = _pick_id(sig["strategy"], symbol, today)
                     sig["timestamp"] = now_iso
                     sig["created_at"] = now_iso
