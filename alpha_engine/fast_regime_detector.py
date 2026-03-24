@@ -34,28 +34,39 @@ _log = logging.getLogger("alpha_engine.fast_regime")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    from config import (
-        FAPI_BASES, SPOT_BASES, COINGECKO_BASE,
-        BYBIT_BASE, fetch_binance_json, DATA_DIR,
+    from config import DATA_DIR
+except ImportError:
+    DATA_DIR = Path(__file__).resolve().parent / "data"
+
+# Shared API failover (Binance -> Bybit -> CoinGecko -> KuCoin -> CryptoCompare)
+try:
+    from api_failover import (
+        fetch_klines as _failover_fetch_klines,
+        fetch_price as _failover_fetch_price,
+        fetch_funding_rate as _failover_fetch_funding,
     )
 except ImportError:
-    # Minimal fallback if config isn't available
-    FAPI_BASES = [
-        "https://fapi.binance.com",
-        "https://fapi1.binance.com",
-        "https://fapi2.binance.com",
-    ]
-    SPOT_BASES = [
-        "https://api.binance.com",
-        "https://api1.binance.com",
-        "https://api2.binance.com",
-        "https://api3.binance.com",
-        "https://data-api.binance.vision",
-    ]
-    COINGECKO_BASE = "https://api.coingecko.com/api/v3"
-    BYBIT_BASE = "https://api.bybit.com"
-    fetch_binance_json = None
-    DATA_DIR = Path(__file__).resolve().parent / "data"
+    from alpha_engine.api_failover import (
+        fetch_klines as _failover_fetch_klines,
+        fetch_price as _failover_fetch_price,
+        fetch_funding_rate as _failover_fetch_funding,
+    )
+
+# Keep these for backward compatibility with existing code in this file
+FAPI_BASES = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+SPOT_BASES = [
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://data-api.binance.vision",
+]
+COINGECKO_BASE = "https://api.coingecko.com/api/v3"
+BYBIT_BASE = "https://api.bybit.com"
 
 # ---------------------------------------------------------------------------
 # Cache -- 5 minute TTL (not 30 min!)
