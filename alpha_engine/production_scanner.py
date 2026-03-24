@@ -194,10 +194,28 @@ except ImportError:
     _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
+# Copy trader detection — 58% WR (ONLY profitable crypto approach) vs 37% non-copy.
+# Used for priority boost in ranking and portfolio slot allocation.
+# ---------------------------------------------------------------------------
+_COPY_TRADER_STRATEGY_TAGS = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
+
+def _is_copy_trader_pick(pick: dict) -> bool:
+    """Return True if pick originates from a copy trader source."""
+    strat = str(pick.get("strategy") or "").lower()
+    source = str(pick.get("source_system") or "").lower()
+    if "copy_trader" in source:
+        return True
+    for tag in _COPY_TRADER_STRATEGY_TAGS:
+        if tag in strat:
+            return True
+    return False
+
+# ---------------------------------------------------------------------------
 # ML-composite ranking — replaces elite_score as primary ranker.
 # Weights from Spearman correlation with realised PnL:
 #   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
 #   elite_score r=-0.001 (noise — kept for dashboard display only)
+# Copy trader premium: +0.15 boost (58% WR vs 37% non-copy, empirically justified)
 # ---------------------------------------------------------------------------
 
 def _compute_ml_composite(pick: dict) -> tuple[float, str]:
@@ -210,10 +228,16 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     if ml is not None and float(ml) > 0:
         ml_val = float(ml)
         score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
-        return (round(score, 4), "ml_composite")
+        method = "ml_composite"
     else:
         score = conf * 0.8
-        return (round(score, 4), "confidence_fallback")
+        method = "confidence_fallback"
+    # Copy trader priority boost: +0.15 to ranking score
+    # Empirical: copy trader 58% WR vs 37% non-copy crypto
+    if _is_copy_trader_pick(pick):
+        score += 0.15
+        method += "+copy_boost"
+    return (round(score, 4), method)
 
 
 def _ml_composite_key(pick: dict) -> float:
@@ -336,6 +360,9 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
 
     Keeps only the top N new picks by ml_composite (ml_score*0.6 + confidence*0.3 + forward_wr*0.1).
     elite_score has r=-0.001 with PnL and is no longer used for selection.
+
+    Copy trader quota: minimum 50% of slots go to copy trader picks (when available).
+    Empirical: copy trader 58% WR vs 37% non-copy crypto.
     """
     current_count = len(existing_active_picks)
     available_slots = MAX_ACTIVE_PICKS - current_count
@@ -344,10 +371,35 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
         return []
     if len(new_picks) <= available_slots:
         return new_picks
-    # Keep only the top N by ml_composite ranking
-    sorted_picks = sorted(new_picks, key=_ml_composite_key, reverse=True)
-    kept = sorted_picks[:available_slots]
-    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks by ml_composite (max {MAX_ACTIVE_PICKS} total)")
+
+    # Split into copy trader vs non-copy, each sorted by ml_composite
+    copy_picks = sorted([p for p in new_picks if _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
+    non_copy_picks = sorted([p for p in new_picks if not _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
+
+    # Minimum 50% of slots reserved for copy traders (when available)
+    copy_quota = max(available_slots // 2, 1)  # at least 1 slot for copy traders
+    non_copy_quota = available_slots - copy_quota
+
+    # Fill copy trader slots first (they have 58% WR)
+    kept_copy = copy_picks[:copy_quota]
+    kept_non_copy = non_copy_picks[:non_copy_quota]
+
+    # If copy traders didn't fill their quota, give remaining slots to non-copy
+    unused_copy_slots = copy_quota - len(kept_copy)
+    if unused_copy_slots > 0:
+        kept_non_copy = non_copy_picks[:non_copy_quota + unused_copy_slots]
+
+    # If non-copy didn't fill their quota, give remaining slots to copy traders
+    unused_non_copy_slots = non_copy_quota - len(kept_non_copy)
+    if unused_non_copy_slots > 0:
+        kept_copy = copy_picks[:copy_quota + unused_non_copy_slots]
+
+    kept = kept_copy + kept_non_copy
+    # Final safety: ensure we don't exceed available_slots
+    kept = kept[:available_slots]
+
+    ct_count = len([p for p in kept if _is_copy_trader_pick(p)])
+    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total) -- {ct_count} copy trader, {len(kept) - ct_count} non-copy")
     return kept
 
 
