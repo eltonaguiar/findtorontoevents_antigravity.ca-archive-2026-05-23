@@ -665,23 +665,23 @@ def compute_elite_score(
     score += sys_pts
 
     # =========================================================================
-    # 3. Confluence PENALTY (-3 to 0 points) -- ANTI-PREDICTIVE per audit
+    # 3. Confluence PENALTY (-5 to 0 points) -- CONTRARIAN SIGNAL
+    #    Flipped per cross-AI consensus (6/6 agree: consensus = contrarian signal)
+    #    In crypto, herding is anti-predictive. More agreement = more penalty.
     #    Audit data: 34% WR when confluence active, -0.69% avg P/L.
-    #    Multiple systems agreeing = herding signal, NOT confirmation.
-    #    When everyone agrees, the move is already priced in.
-    #    Penalize confluence; solo conviction picks perform better.
+    #    Solo conviction picks perform best.
     # =========================================================================
     confluence_strategies = pick.get("confluence_strategies", [])
     n_strategies = len(confluence_strategies)
     convergence = pick.get("convergence", 0) or 0
 
     confl_pts = 0.0
-    # Audit data: 2-3 agreements = 42% WR (BEST), 4+ = 34.8% (herding), solo = 38%
+    # Flipped per cross-AI consensus: ALL agreement is now a penalty (contrarian signal)
     if n_strategies >= 4 or convergence >= 4:
-        confl_pts = -3  # Strong herding -- penalize (4+ agreements = worse WR)
+        confl_pts = -5  # Strong herding -- maximum penalty
     elif n_strategies >= 2 or convergence >= 2:
-        confl_pts = 2   # Sweet spot: 2-3 agreements = best WR per audit
-    # Solo picks (0-1 strategies) get 0 -- no penalty, no bonus
+        confl_pts = -2  # Moderate herding -- still penalize (was +2, now -2)
+    # Solo picks (0-1 strategies) get 0 -- no penalty (best performers)
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts
@@ -837,32 +837,11 @@ def compute_elite_score(
     score += regime_bonus
 
     # =========================================================================
-    # Session bonus (0-5 points) — xBrat data: Asia 74% WR, NY 63% WR
-    # Crypto picks generated during Asia session get a bonus
+    # Session bonus -- DISABLED per cross-AI consensus (Kimi audit: no edge)
+    # Was 0-5 points based on Asia/London/NY session. xBrat data unvalidated.
     # =========================================================================
-    session_pts = 0
-    try:
-        _ts = pick.get("timestamp", pick.get("generated_at", ""))
-        if _ts:
-            from datetime import datetime
-            _dt = datetime.fromisoformat(str(_ts).replace("Z", "+00:00"))
-            _hour = _dt.hour
-            if 0 <= _hour < 8:  # Asia
-                session_pts = 5
-            elif 8 <= _hour < 16:  # London
-                session_pts = 2
-            else:  # New York
-                session_pts = 0
-    except Exception:
-        pass
-
-    # Only apply to crypto
-    _cat = str(pick.get("category", "")).lower()
-    if _cat != "crypto":
-        session_pts = 0
-
-    breakdown["session_bonus"] = session_pts
-    score += session_pts
+    session_pts = 0  # Disabled per cross-AI consensus (Kimi audit: no edge)
+    breakdown["session_bonus"] = 0
 
     # =========================================================================
     # 3d. Age-based score adjustment (-5 to +5 points)
@@ -932,11 +911,12 @@ def compute_elite_score(
 
     # =========================================================================
     # 5. Monte Carlo validation -- DISABLED (always 0)
+    #    Disabled per cross-AI consensus (dead code, anti-predictive: 10% WR)
     #    Audit data: 10% WR when MC active, -1.95% avg P/L = ANTI-PREDICTIVE.
     #    MC "PROVEN" strategies actually performed WORSE than unvalidated ones.
     #    Zeroed out to stop rewarding statistical noise.
     # =========================================================================
-    mc_pts = 0.0
+    mc_pts = 0.0  # Disabled per cross-AI consensus (dead code, anti-predictive: 10% WR)
     breakdown["monte_carlo"] = 0
     # score += 0  # intentionally no contribution
 
@@ -1040,73 +1020,29 @@ def compute_elite_score(
     breakdown["signal_quality"] = sq_pts
 
     # =========================================================================
-    # 8. Meta-Label Score (-5 to +3 points)
-    #    P(profitable) from meta-labeler ML model (Lopez de Prado 2018).
-    #    High conviction (>0.7) = signal is likely profitable -> +3
-    #    Low conviction (<0.3) = signal is likely unprofitable -> -5
+    # 8. Meta-Label Score -- DISABLED per cross-AI consensus (same as broken ML)
+    #    Was -5 to +3 points from meta-labeler ML model.
+    #    ML model not trained on sufficient data; same broken pipeline as MC.
     # =========================================================================
-    meta_label = pick.get("meta_label_score")
-    meta_pts = 0
-    if meta_label is not None:
-        try:
-            meta_label = float(meta_label)
-            if meta_label > 0.7:
-                meta_pts = 3   # high P(profitable) -- boost
-            elif meta_label < 0.3:
-                meta_pts = -5  # low P(profitable) -- likely unprofitable, penalize
-        except (ValueError, TypeError):
-            pass
-    score += meta_pts
-    breakdown["meta_label"] = meta_pts
+    meta_pts = 0  # Disabled per cross-AI consensus (same as broken ML)
+    breakdown["meta_label"] = 0
 
     # =========================================================================
-    # 9. Hindsight winner bonus (0-3 points)
-    #    If the pick's symbol appears in winner_patterns.json as a frequently-
-    #    winning symbol, give a small bonus. These symbols have historically
-    #    won more often than average.
+    # 9. Hindsight winner bonus -- DISABLED per cross-AI consensus (survivorship bias)
+    #    Was 0-3 points from winner_patterns.json. Pure survivorship bias:
+    #    rewarding symbols that already won doesn't predict future winners.
     # =========================================================================
-    hindsight_pts = 0
+    hindsight_pts = 0  # Disabled per cross-AI consensus (survivorship bias)
     pick_symbol = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
-    try:
-        _wp_path = Path(__file__).resolve().parent / "data" / "winner_patterns.json"
-        if _wp_path.exists():
-            with open(_wp_path) as _wpf:
-                _wp_data = json.load(_wpf)
-            if _wp_data.get("status") == "active":
-                _freq_winners = _wp_data.get("most_frequent_winners", {})
-                if pick_symbol in _freq_winners or pick_symbol.replace("USDT", "") in _freq_winners:
-                    hindsight_pts = 3
-    except Exception:
-        pass
-    score += hindsight_pts
-    breakdown["hindsight_winner"] = hindsight_pts
+    breakdown["hindsight_winner"] = 0
 
     # =========================================================================
-    # 10. Skyrocket potential bonus (0-5 points)
-    #     If skyrocket_detector has flagged this symbol with prob >= 0.65,
-    #     it has strong momentum/breakout potential worth a scoring boost.
+    # 10. Skyrocket potential bonus -- DISABLED per cross-AI consensus (unvalidated)
+    #     Was 0-5 points from skyrocket_detector alerts. No forward-test
+    #     validation exists for this signal; pure hype detection.
     # =========================================================================
-    skyrocket_pts = 0
-    try:
-        _sky_path = Path(__file__).resolve().parent.parent / "skyrocket_detector" / "data" / "alerts.json"
-        if _sky_path.exists():
-            with open(_sky_path) as _sf:
-                _sky_data = json.load(_sf)
-            # alerts.json expected format: list of {symbol, probability, ...} or dict keyed by symbol
-            if isinstance(_sky_data, list):
-                for alert in _sky_data:
-                    _alert_sym = (alert.get("symbol") or "").upper()
-                    if _alert_sym == pick_symbol and float(alert.get("probability", alert.get("prob", 0))) >= 0.65:
-                        skyrocket_pts = 5
-                        break
-            elif isinstance(_sky_data, dict):
-                _sky_entry = _sky_data.get(pick_symbol, {})
-                if float(_sky_entry.get("probability", _sky_entry.get("prob", 0))) >= 0.65:
-                    skyrocket_pts = 5
-    except Exception:
-        pass
-    score += skyrocket_pts
-    breakdown["skyrocket_potential"] = skyrocket_pts
+    skyrocket_pts = 0  # Disabled per cross-AI consensus (unvalidated)
+    breakdown["skyrocket_potential"] = 0
 
     # =========================================================================
     # 10b. Proven Strategy Bonus (0-10 points)

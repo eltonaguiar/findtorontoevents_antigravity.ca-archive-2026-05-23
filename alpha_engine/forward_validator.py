@@ -278,7 +278,7 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
 # "unvalidated" mode so they can eventually graduate.
 # ---------------------------------------------------------------------------
 
-FORWARD_GATE_MIN_TRADES = 4   # Lowered from 15 -- new strategies validate faster, 225 signals were dying at this gate
+FORWARD_GATE_MIN_TRADES = 50  # Raised per cross-AI consensus (Kimi: 4 trades is noise, need 50+)
 FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 -- 45% WR is still above random for crypto
 
 # ---------------------------------------------------------------------------
@@ -310,11 +310,11 @@ WINNER_FILTER_CONFIG = {
         "forex_dxy_correlation", "intermarket_rotation",
     },
 
-    # Time gate: UTC 13:00-16:00 is the death zone (11-21% WR)
-    # SOFT penalty instead of hard block -- subtract score points
-    "death_zone_start_utc": 13,
-    "death_zone_end_utc": 16,
-    "death_zone_penalty": 10,  # score penalty during death hours
+    # Time gate: Fixed per cross-AI consensus (Kimi: UTC 13-16 is highest volume, not death zone)
+    # Real low-volume hours are UTC 21:00-00:00 (post-NY close, pre-Asia open)
+    "death_zone_start_utc": 21,
+    "death_zone_end_utc": 24,  # 21 <= hour < 24 captures hours 21,22,23
+    "death_zone_penalty": 10,  # score penalty during actual low-volume hours
 }
 
 WINNER_FILTER_STATS = {
