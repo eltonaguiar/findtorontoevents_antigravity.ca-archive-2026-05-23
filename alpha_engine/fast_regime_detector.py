@@ -342,6 +342,59 @@ def _fetch_price_momentum(symbol: str = "BTCUSDT") -> dict:
 _SIGNAL_TO_SCORE = {"BULLISH": 1, "NEUTRAL": 0, "BEARISH": -1}
 
 
+# ---------------------------------------------------------------------------
+# Fear & Greed Override: align regime with extreme sentiment
+# ---------------------------------------------------------------------------
+def _fetch_fear_greed_value() -> int | None:
+    """Fetch current Fear & Greed index value (0-100). Returns None on failure."""
+    try:
+        import urllib.request
+        req = urllib.request.Request(
+            "https://api.alternative.me/fng/?limit=1",
+            headers={"User-Agent": "AlphaEngine/2.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read())
+        if data and isinstance(data.get("data"), list) and data["data"]:
+            return int(data["data"][0]["value"])
+    except Exception as e:
+        _log.debug("Fear & Greed fetch failed: %s", e)
+    return None
+
+
+def apply_fgi_override(regime: str, fgi: int | None) -> tuple[str, str | None]:
+    """Override regime when Fear & Greed is at extremes.
+
+    Prevents dangerous misalignment where price regime says NEUTRAL/RANGING
+    but sentiment is at extremes (e.g., FGI=11 Extreme Fear).
+
+    Returns: (adjusted_regime, override_reason or None)
+
+    Thresholds:
+      FGI < 15 (Extreme Fear)  -> force BEAR regardless of price regime
+      FGI > 85 (Extreme Greed) -> force BULL regardless of price regime
+      FGI 15-25 -> if regime is neutral/choppy/ranging, downgrade to BEAR
+      FGI 75-85 -> if regime is neutral/choppy/ranging, upgrade to BULL
+    """
+    if fgi is None:
+        return regime, None
+
+    neutral_regimes = {"CHOPPY", "RANGING", "NEUTRAL"}
+
+    if fgi < 15:
+        if regime not in ("BEAR", "STRONG_BEAR"):
+            return "BEAR", f"FGI override: {fgi} (Extreme Fear) forced {regime}->BEAR"
+    elif fgi > 85:
+        if regime not in ("BULL", "STRONG_BULL"):
+            return "BULL", f"FGI override: {fgi} (Extreme Greed) forced {regime}->BULL"
+    elif fgi < 25 and regime in neutral_regimes:
+        return "BEAR", f"FGI override: {fgi} (Fear) downgraded {regime}->BEAR"
+    elif fgi > 75 and regime in neutral_regimes:
+        return "BULL", f"FGI override: {fgi} (Greed) upgraded {regime}->BULL"
+
+    return regime, None
+
+
 def _combine_signals(funding: dict, premium: dict, momentum: dict) -> dict:
     """Combine 3 microstructure signals into a single regime classification.
 
@@ -425,6 +478,21 @@ def get_fast_regime(symbol: str = "BTCUSDT", force_refresh: bool = False) -> dic
     # Combine into regime
     ensemble = _combine_signals(funding, premium, momentum)
 
+    # Apply Fear & Greed override for crypto symbols
+    fgi_value = None
+    fgi_override_reason = None
+    if symbol.endswith("USDT"):
+        fgi_value = _fetch_fear_greed_value()
+        if fgi_value is not None:
+            adjusted_regime, fgi_override_reason = apply_fgi_override(
+                ensemble["regime"], fgi_value
+            )
+            if fgi_override_reason:
+                _log.info("FGI override applied: %s", fgi_override_reason)
+                print(f"  [FAST REGIME] {fgi_override_reason}")
+                ensemble["regime"] = adjusted_regime
+                ensemble["confidence"] = max(ensemble["confidence"], 0.70)
+
     result = {
         "regime": ensemble["regime"],
         "confidence": ensemble["confidence"],
@@ -435,6 +503,8 @@ def get_fast_regime(symbol: str = "BTCUSDT", force_refresh: bool = False) -> dic
             "momentum": momentum,
         },
         "component_scores": ensemble["component_scores"],
+        "fgi": fgi_value,
+        "fgi_override": fgi_override_reason,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "symbol": symbol,
         "fetch_time_ms": round(fetch_time * 1000, 1),
@@ -452,7 +522,8 @@ def get_fast_regime(symbol: str = "BTCUSDT", force_refresh: bool = False) -> dic
     print(f"  [FAST REGIME] {symbol}: {ensemble['regime']} "
           f"(score={ensemble['score']}, conf={ensemble['confidence']:.0%}) "
           f"funding={funding['signal']} premium={premium['signal']} "
-          f"momentum={momentum['signal']} [{fetch_time*1000:.0f}ms]")
+          f"momentum={momentum['signal']} "
+          f"fgi={fgi_value or '?'} [{fetch_time*1000:.0f}ms]")
 
     return result
 

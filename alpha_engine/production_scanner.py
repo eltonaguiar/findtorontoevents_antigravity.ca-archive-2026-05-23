@@ -698,16 +698,35 @@ def _fetch_btc_dominance() -> float | None:
 
 
 def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
-    """Simple regime label based on BTC 24h change and Fear & Greed."""
+    """Simple regime label based on BTC 24h change and Fear & Greed.
+
+    F&G extremes override price-based regime to prevent dangerous misalignment
+    (e.g., reporting 'consolidation' while F&G=11 Extreme Fear).
+    """
     if btc_change is None:
         return "unknown"
     fg_val = fg["value"] if fg else 50
+
+    # F&G extreme overrides -- sentiment extremes dominate price regime
+    if fg_val < 15:
+        return "capitulation"  # Extreme Fear always = capitulation
+    if fg_val > 85:
+        return "risk-on"       # Extreme Greed always = risk-on
+
     if btc_change > 3 and fg_val > 60:
         return "risk-on"
     if btc_change < -3 and fg_val < 30:
         return "capitulation"
+
+    # F&G Fear overrides consolidation -- don't call it "consolidation"
+    # when sentiment is fearful, that's misleadingly calm
     if abs(btc_change) < 1:
+        if fg_val < 25:
+            return "bearish"   # Price flat + Fear = bearish, not consolidation
+        if fg_val > 75:
+            return "bullish"   # Price flat + Greed = bullish
         return "consolidation"
+
     if btc_change > 0:
         return "bullish"
     return "bearish"
