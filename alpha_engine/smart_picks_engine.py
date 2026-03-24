@@ -389,9 +389,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
-    # ── STALE COPY TRADER CHECK ─────────────────────────────────────
-    # If pick is from a copy trader, verify the trader still holds the position.
-    # Whale exits aren't detected until next scan — we could be holding exit liquidity.
+    # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
+    # Check if ANY copy trader still holds this symbol in same direction.
+    # Previous version checked exact strategy name which was too strict
+    # (copy_trader_intel refreshes names each scan cycle).
     if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
         try:
             import pathlib as _pl
@@ -401,13 +402,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                     _ct_picks = __import__("json").load(_cf)
                 _still_held = any(
                     str(cp.get("symbol", "")).upper() == sym.upper()
-                    and str(cp.get("strategy", "")).lower() == strat_name.lower()
+                    and str(cp.get("direction", "")).upper()[:1] == direction[:1]
                     for cp in _ct_picks
                 )
+                # Only filter if NO trader holds this symbol+direction AND pick is > 24h old
                 if not _still_held:
-                    return None  # Trader closed position — stale pick
+                    _age = pick.get("age_hours", 0) or 0
+                    if _age > 24:
+                        return None  # Old + no trader holds = truly stale
+                    # Young picks get benefit of doubt (trader may have just entered)
         except Exception:
-            pass  # Fail-open: don't block if check fails
+            pass  # Fail-open
 
     # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
@@ -454,8 +459,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 1.2:
-        return None  # Block unfavorable risk/reward
+    if rr < 0.8 and rr > 0:
+        return None  # Block truly terrible risk/reward (lowered from 1.2 — was killing copy trader picks)
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -557,8 +562,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             filt = "hard_block_long_in_fear"
         elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
             filt = "hard_block_short_in_greed"
-    if direction_score == 0 and score < 70:
-        filt = "wrong_direction"
+    if direction_score == 0 and score < 45:
+        filt = "wrong_direction"  # Lowered from 70: ML-composite handles ranking now
 
     # MTF soft scoring (crypto only): boost MTF-confirmed picks, penalize misaligned
     # Score adjustments from mtf_gate: STRONG +10, MODERATE +5, WEAK -10, BLOCKED -25
@@ -770,7 +775,8 @@ def run():
                             "low_validated_score": 0,
                             "symbol_conflict": 0}
     for p in picks:
-        if p.get("status", "").upper() != "OPEN": continue
+        _st = p.get("status", "").upper()
+        if _st not in ("OPEN", "ACTIVE", ""): continue  # Accept OPEN and ACTIVE
         # Skip banned systems (auto-kill list)
         strat = p.get("strategy", "").lower().strip()
         if strat in BANNED_SYSTEMS:
@@ -802,7 +808,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 50:
+        if validated_score is not None and validated_score < 30:  # Lowered from 50: was too aggressive
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:
@@ -917,6 +923,26 @@ def run():
                      ", ".join(p["symbol"] for p in nc_to_add))
 
     top = top_scalp + top_swing + top_position
+
+    # ── SAFETY NET: Always output 5-11 picks ──────────────────────────
+    # If tier-based selection yields fewer than 5 picks, fill from the
+    # full scored pool (best by ml_composite) regardless of tier assignment.
+    # This prevents the dashboard from showing 0-1 picks when filters are
+    # too aggressive or when most picks land in the same tier.
+    MIN_SMART_PICKS = 5
+    MAX_SMART_PICKS = 11
+    if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
+        top_symbols = {p["symbol"] for p in top}
+        backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
+        backfill_candidates.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True)
+        needed = MIN_SMART_PICKS - len(top)
+        backfill = backfill_candidates[:needed]
+        for p in backfill:
+            p["tier"] = p.get("tier", "SWING")
+            p["_backfill"] = True
+        top.extend(backfill)
+        log.info("Safety net: backfilled %d picks to reach minimum %d (total now %d)",
+                 len(backfill), MIN_SMART_PICKS, len(top))
 
     log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
              len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),
