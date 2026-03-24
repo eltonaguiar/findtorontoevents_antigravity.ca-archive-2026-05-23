@@ -111,6 +111,15 @@ try:
 except ImportError:
     _HAS_MARKET_MODIFIERS = False
 
+# Feature populator: compute real OHLCV-derived features at pick creation time
+# (Phase 16 -- kills 25 dead ML features by wiring real data into every pick)
+try:
+    from feature_populator import populate_batch as _populate_features_batch
+    _HAS_FEATURE_POPULATOR = True
+except ImportError:
+    _populate_features_batch = None
+    _HAS_FEATURE_POPULATOR = False
+
 # Missed opportunity analyzer: add symbols we keep missing
 try:
     from missed_opportunity_analyzer import get_universe_additions
@@ -1949,6 +1958,16 @@ def main():
                   f"BUY_ONLY={OPTIMAL_ENTRY_BUY_ONLY} -- adjusted {opt_adjusted}, filtered {opt_filtered} shorts")
         except Exception as e:
             print(f"  [WARN] Optimal entry override failed: {e}")
+
+    # 4i. Feature populator: populate real OHLCV-derived ML features on every pick.
+    #     Catches picks loaded from active_picks.json that may lack features
+    #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
+    #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
+    if _HAS_FEATURE_POPULATOR and active:
+        try:
+            active = _populate_features_batch(active)
+        except Exception as _fp_err:
+            print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
 
     # 5. Assign confidence tiers
     active = assign_tiers(active)

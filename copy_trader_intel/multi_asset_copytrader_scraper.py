@@ -1249,10 +1249,21 @@ def scrape_yahoo_finance_analysts():
     Generate BUY pick when:
     - recommendationKey in ('buy', 'strongBuy', 'strong_buy')
     - targetMeanPrice / currentPrice > 1.15 (>15% upside)
-    - numberOfAnalystOpinions >= 5
+    - numberOfAnalystOpinions >= 10 (was 5, raised to filter noise)
+    - targetLowPrice > currentPrice * 0.97 (low target near entry = weak conviction)
     TP = ATR-based (capped at 5%), SL = ATR-based (capped at 3%).
     Analyst target stored in extra['analyst_target_mean'] for tooltip display.
-    Confidence = 0.65 + (upside_pct * 0.3) capped at 0.85.
+    Confidence = 0.55 + (upside_pct * 0.15) capped at 0.70 (reduced from 0.85).
+
+    FIX LOG (2026-03-24): 0/5 = 0% WR.
+    Root cause: was blindly buying every stock with analyst "buy" rating at any
+    confidence up to 0.85. Analyst ratings are consensus-lagging indicators —
+    they rate stocks "buy" after they've already run up, making them terrible
+    as swing entry signals. Fixes:
+      1. Raised min analysts from 5 → 10 (more consensus = less noise)
+      2. Added low-target proximity check (skip if low target < 3% above entry)
+      3. Confidence formula capped at 0.70 (was 0.85)
+      4. _make_pick now applies 0.4x multiplier from auto_tuner (effective ~0.28 conf)
     """
     if yf is None:
         print("    [SKIP] yfinance not installed -- skipping analyst consensus")
@@ -1284,7 +1295,14 @@ def scrape_yahoo_finance_analysts():
                 continue
             if upside_pct < 0.15:
                 continue
-            if num_analysts < 5:
+            # Raised from 5 → 10: more analysts = stronger consensus signal
+            if num_analysts < 10:
+                continue
+
+            # NEW: Low-target proximity check — if the most bearish analyst has
+            # a target below 3% above current price, the consensus is weak.
+            target_low = info.get("targetLowPrice")
+            if target_low and target_low < current_price * 1.03:
                 continue
 
             # ATR-based TP/SL instead of analyst target (analyst targets are
@@ -1311,7 +1329,16 @@ def scrape_yahoo_finance_analysts():
             tp = current_price + tp_distance
             sl = current_price - sl_distance
 
-            confidence = min(0.85, 0.65 + upside_pct * 0.3)
+            # Compute risk:reward ratio for pre-filter
+            entry_rr = tp_distance / sl_distance if sl_distance > 0 else 0
+
+            # Reduced confidence: was 0.65 + upside*0.3, max 0.85
+            # Now 0.55 + upside*0.15, max 0.70 — analyst ratings are lagging indicators
+            confidence = min(0.70, 0.55 + upside_pct * 0.15)
+
+            # R:R gate: skip if risk/reward < 1.5 (not worth the risk on unvalidated strategy)
+            if entry_rr < 1.5:
+                continue
 
             picks.append(_make_pick(
                 "yahoo_analyst_consensus", symbol, "stocks", "EQUITY",

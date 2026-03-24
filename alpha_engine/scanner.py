@@ -427,8 +427,14 @@ except ImportError:
     generate_quant_algorithm_picks = None
     QUANT_ALGORITHM_STRATEGIES = {}
 
+# High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter Trend (65-72% WR)
+try:
+    from high_accuracy_strategies import HIGH_ACCURACY_STRATEGIES
+except ImportError:
+    HIGH_ACCURACY_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -876,6 +882,13 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "cta_fx_multifactor":                ["trending", "ranging", "transitional"],
     "cta_commodity_momentum":            ["trending"],
     "cta_cross_asset_tsmom":             ["trending", "ranging", "transitional"],
+
+    # =====================================================================
+    # HIGH-ACCURACY PHASE 1 (3 strategies, 65-72% WR)
+    # =====================================================================
+    "kama_volatility_adaptive":          ["trending", "transitional"],
+    "rsi_macd_vol_confluence":           ["ranging", "transitional"],
+    "kalman_filter_trend":               ["trending"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
@@ -1676,6 +1689,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # CTA Bridge: academic CTA strategies across forex, equity, commodity
     if strategy_filter in ("all", "forex", "equity") and CTA_BRIDGE_STRATEGIES:
         strategies.update(CTA_BRIDGE_STRATEGIES)
+    # High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter (65-72% WR)
+    if strategy_filter in ("all", "crypto") and HIGH_ACCURACY_STRATEGIES:
+        strategies.update(HIGH_ACCURACY_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -3531,6 +3547,18 @@ def main():
             pass
         except Exception as e:
             print(f"  [QUANT RESEARCH] skipped: {e}")
+
+    # -- Quant Algorithms: Kalman, Bayesian, GARCH, Cointegration, Gaussian, Adaptive BB, Z-Score, Poly Reg --
+    if generate_quant_algorithm_picks is not None:
+        try:
+            qa_picks = generate_quant_algorithm_picks()
+            if qa_picks:
+                signals.extend(qa_picks)
+                print(f"  [QUANT ALGORITHMS] {len(qa_picks)} quant algorithm pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [QUANT ALGORITHMS] skipped: {e}")
 
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
