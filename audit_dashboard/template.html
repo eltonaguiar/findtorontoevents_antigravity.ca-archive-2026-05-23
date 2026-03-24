@@ -578,7 +578,7 @@ a:hover { text-decoration: underline; }
 
 <div class="filter-bar" id="filter-bar">
   <label>Asset:</label>
-  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option></select>
+  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option><option value="COMMODITY">Commodity</option><option value="FUTURES">Futures</option><option value="BOND">Bond</option><option value="ETF">ETF</option><option value="STOCK">Stock</option></select>
   <label>System:</label>
   <select id="f-system"><option value="">All</option></select>
   <label>Status:</label>
@@ -2554,11 +2554,27 @@ function renderSummary() {
       if (scalpTotal > 0) subParts.push('\u{1F525} Scalp: ' + (scalpTotal > 0 ? Math.round(scalpWins/scalpTotal*100) : 0) + '% (' + scalpTotal + ')');
       if (swingTotal > 0) subParts.push('\u{26A1} Swing: ' + (swingTotal > 0 ? Math.round(swingWins/swingTotal*100) : 0) + '% (' + swingTotal + ')');
       if (posTotal > 0) subParts.push('\u{1F3AF} Pos: ' + (posTotal > 0 ? Math.round(posWins/posTotal*100) : 0) + '% (' + posTotal + ')');
+      // Last 3 batches trend for tooltip
+      var last3 = resolved.slice(-3).reverse();
+      var last3Parts = last3.map(function(b, idx) {
+        var bNum = b.batch_id || b.batch_number || (resolved.length - idx);
+        var bWins = 0, bTotal = 0;
+        var lastSnap2 = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
+        var snapPnls2 = lastSnap2 ? (lastSnap2.picks_pnl || []) : [];
+        (b.picks || []).forEach(function(p, i) {
+          var pnl2 = p.final_pnl || p.pnl_pct || (i < snapPnls2.length ? snapPnls2[i] : 0) || 0;
+          bTotal++;
+          if (pnl2 > 0) bWins++;
+        });
+        var bWr = bTotal > 0 ? Math.round(bWins / bTotal * 100) : 0;
+        return 'Batch ' + bNum + ': ' + bWr + '% (' + bWins + '/' + bTotal + ')';
+      });
+      var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR',
         value: allPicks.length > 0 ? fmt(wr) + '%' : 'N/A',
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.',
+        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
@@ -9012,7 +9028,7 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Score:</label><select id="pf-score" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="20">&gt; 20</option><option value="40">&gt; 40</option><option value="60">&gt; 60</option><option value="80">&gt; 80</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
-  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="EQUITY">EQUITY</option><option value="FOREX">FOREX</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="FOREX">FOREX</option><option value="EQUITY">EQUITY</option><option value="COMMODITY">COMMODITY</option><option value="FUTURES">FUTURES</option><option value="BOND">BOND</option><option value="ETF">ETF</option><option value="STOCK">STOCK</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
   allSystems6.forEach(s => { s6Html += `<option value="${s}">${s.replace(/_/g,' ')}</option>`; });
