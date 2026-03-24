@@ -58,7 +58,7 @@ SEED_WALLETS = [
     ("0xe4c6ae25959d7fc66cf2dd5965fb78c5e09c4048", "whale_433roi"),              # $14M PnL, 433% ROI
     ("0x023a3d058020fb76cca98f01b3c48c8938a22355", "Auros_66M"),                  # Auros -- $66M PnL, 389% ROI
     ("0xad8be12a452b5b8f9ad9883f6e8e67536627db4b", "whale_1225roi"),             # $10.5M PnL, 1225% ROI
-    ("0xdcac85ecae7148886029c20e661d848a4de99ce2", "whale_22M"),                  # $22M PnL, 70% ROI
+    ("0xdcac85ecae7148886029c20e661d848a4de99ce2", "whale_22M"),                  # $22M PnL, 70% ROI | 70.1% WR, $9K realized PnL
     ("0x0ddf9bae2af4b874b96d287a5ad42eb47138a902", "PensionFund_24M"),            # "Pension Fund" $24M PnL
     ("0x31dea2516beee92135b96f464eeec3cf292a13f2", "whale_17M_196roi"),           # $17M PnL, 196% ROI
     ("0xec326a384ae965647d87e1f85db46d2efa15ae82", "whale_168roi_monthly"),       # $3.3M PnL, 168% ROI, 146% monthly!
@@ -72,7 +72,7 @@ SEED_WALLETS = [
     ("0x7fdafde5cfb5465924316eced2d3715494c517d1", "BobbyBigSize_161M"),          # "BobbyBigSize" $161M PnL, 260% ROI
     ("0xdfc24b077bc1425ad1dea75bcb6f8158e10df303", "whale_440M_acct"),            # $139M PnL, $440M acct -- institutional size
     ("0xb83de012dba672c76a7dbbbf3e459cb59d7d6e36", "whale_123M_87roi"),           # $123M PnL, 87% ROI, consistent monthly
-    ("0x880ac484a1743862989a441d6d867238c7aa311c", "x35767_113M"),                # "x35767" $113M PnL, 164% ROI, +$3.2M month
+    ("0x880ac484a1743862989a441d6d867238c7aa311c", "x35767_113M"),                # "x35767" $113M PnL, 164% ROI, +$3.2M month | 88.3% WR, $218K realized PnL
     ("0x716bd8d3337972db99995dda5c4b34d954a61d95", "whale_94M_monthly"),          # $94M PnL, $54.5M acct, +$13.8M this month!
 
     # ===== NEW: High ROI + Consistent performers =====
@@ -86,11 +86,11 @@ SEED_WALLETS = [
 
     # ===== NEW: Large accounts with proven edge =====
     ("0x010461c14e146ac35fe42271bdc1134ee31c703a", "whale_135M_acct"),            # $47M PnL, $135M acct -- institutional
-    ("0xcfdb74a8c080bb7b4360ed6fe21f895c653efff4", "whale_59M_252roi"),           # $59M PnL, 252% ROI, +$8.6M month
+    ("0xcfdb74a8c080bb7b4360ed6fe21f895c653efff4", "whale_59M_252roi"),           # $59M PnL, 252% ROI, +$8.6M month | 93.8% WR, $756K realized PnL
     ("0x35d1151ef1aab579cbb3109e69fa82f94ff5acb1", "whale_58M_287roi"),           # $58M PnL, 287% ROI, $22.4M acct
     ("0x1419e75330c71ce463102e6a1eb62fe80b412d5f", "whale_35M_313roi"),           # $35M PnL, 313% ROI, +$7.6M month
     ("0x82d8dc80190e6bc1d92b048f9fc7e85e5e1e32ff", "whale_34M_129roi"),           # $34M PnL, 129% ROI, +$5.7M month
-    ("0x0e8bf301805df4e6ba7151297e5f7dfedc1eaab9", "whale_32M_1168roi"),          # $32M PnL, 1168% ROI, +$6.1M month
+    ("0x0e8bf301805df4e6ba7151297e5f7dfedc1eaab9", "whale_32M_1168roi"),          # $32M PnL, 1168% ROI, +$6.1M month | 82.5% WR, $1.1M realized PnL
 
     # ===== NEW: Notable named/tracked traders + leaderboard entries =====
     ("0xfc667adba8d4837586078f4fdcdc29804337ca06", "whale_77M_acct"),             # $77M acct, high daily volume
@@ -111,7 +111,7 @@ SEED_WALLETS = [
     ("0xe86b057f5eb764c9738d6b0d38170befd0723664", "whale_24.5M"),               # $10.75M acct, $24.56M PnL, 103% ROI
     ("0x7717a7a245d9f950e586822b8c9b46863ed7bd7e", "whale_20.7M"),               # $5.66M acct, $20.75M PnL, 102% ROI
     ("0xd4c1f7e8d876c4749228d515473d36f919583d1d", "whale_29.5M"),               # $8.94M acct, $29.58M PnL, 212% ROI
-    ("0x2025137a136bea7446deba681cbfc7cf1970840e", "whale_12.5M_391roi"),        # $8.25M acct, $12.49M PnL, 391% ROI
+    ("0x2025137a136bea7446deba681cbfc7cf1970840e", "whale_12.5M_391roi"),        # $8.25M acct, $12.49M PnL, 391% ROI | 75.5% WR, $19K realized PnL
     ("0xf517639a8872e756ac98d3c65507d2ebc25cc032", "NMTD_25M"),                  # $4.29M acct, $25.74M PnL, 3465% ROI!
     ("0x049bdc370620beab340b01072fa580fd57745e7d", "spades_4.4M"),               # $5.29M acct, $4.36M PnL, 180% ROI, 170% monthly
 
@@ -121,7 +121,7 @@ SEED_WALLETS = [
     ("0x0c46eb73fae2816f219fcf11f50d6d3c59b5819e", "Outcome.Market"),             # $7.9M PnL, 66% ROI, $20M acct, $4.5M/mo
     ("0x071d9fe61ce306aef04b7889780f889f444d7bf7", "milady"),                     # $8.7M PnL, 954% ROI!!! $5.2M acct, $1.2M/mo
     ("0xa906355beaf1d69a5fe73ce55899c49c6e67916c", "ricecooker"),                 # $5M PnL, 66% ROI, $11.4M acct, $2.3M/mo
-    ("0x94dac1facdc4afd2614c3119447187b4143bc449", "thank_you_efee"),              # $9.7M PnL, 133% ROI, $6.3M acct, $1.4M/mo
+    ("0x94dac1facdc4afd2614c3119447187b4143bc449", "thank_you_efee"),              # $9.7M PnL, 133% ROI, $6.3M acct, $1.4M/mo | 87.7% WR, $76K realized PnL
     ("0xfb941d2344b72ea9101400392b818173772d0ddf", "RTB_2"),                      # $2.3M PnL, 65% ROI, $5.4M acct, $1.5M/mo
     ("0x4d470e0a241c3d7321b4b6c6f23f214db85bfa47", "meowwww"),                   # $7.2M PnL, 109% ROI, $12.3M acct, $1.2M/mo
     ("0x9cd0a696c7cbb9d44de99268194cb08e5684e5fe", "whale_3M_highmo"),            # $3.2M PnL, $3M acct, $2.1M/mo

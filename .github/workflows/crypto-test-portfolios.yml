@@ -1,0 +1,66 @@
+name: Crypto Test Portfolios
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: false
+        default: 'update'
+        type: choice
+        options:
+          - update
+          - report
+
+concurrency:
+  group: crypto-test-portfolios
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  portfolio-tracker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests numpy
+
+      - name: Run portfolio tracker
+        working-directory: alpha_engine
+        run: |
+          echo "============================================"
+          echo "  CRYPTO TEST PORTFOLIOS"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          if [ "${{ inputs.mode }}" = "report" ]; then
+            python crypto_test_portfolios.py --report
+          else
+            python crypto_test_portfolios.py
+          fi
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/crypto_portfolio_state.json alpha_engine/data/crypto_portfolio_results.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Auto-update crypto test portfolios $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git pull --rebase origin main
+            git push
+          fi
