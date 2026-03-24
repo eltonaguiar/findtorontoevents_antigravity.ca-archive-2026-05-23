@@ -442,6 +442,45 @@ def backfill_direction_and_timestamp(picks: list[dict]) -> list[dict]:
     return picks
 
 
+def resolve_direction_conflicts(picks: list[dict]) -> list[dict]:
+    """When same symbol has both LONG and SHORT picks, keep the dominant direction.
+
+    Sums confidence across ALL picks per direction to determine which side
+    has stronger consensus.  Prevents capital waste from hedged positions
+    sourced by different copy-traders / strategies.
+    """
+    from collections import defaultdict
+
+    by_symbol: dict[str, list[dict]] = defaultdict(list)
+    for p in picks:
+        by_symbol[p.get("symbol", "")].append(p)
+
+    resolved: list[dict] = []
+    for symbol, sym_picks in by_symbol.items():
+        longs = [p for p in sym_picks
+                 if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+                 in ("BUY", "LONG")]
+        shorts = [p for p in sym_picks
+                  if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+                  in ("SELL", "SHORT")]
+
+        if longs and shorts:
+            long_conf = sum(float(p.get("confidence", 0) or 0) for p in longs)
+            short_conf = sum(float(p.get("confidence", 0) or 0) for p in shorts)
+            if long_conf >= short_conf:
+                kept_dir, kept = "LONG", longs
+            else:
+                kept_dir, kept = "SHORT", shorts
+            n_long, n_short = len(longs), len(shorts)
+            print(f"  [DIRECTION CONFLICT] {symbol}: had {n_long} LONG "
+                  f"(conf={long_conf:.2f}) + {n_short} SHORT "
+                  f"(conf={short_conf:.2f}), kept {kept_dir}")
+            resolved.extend(kept)
+        else:
+            resolved.extend(sym_picks)
+    return resolved
+
+
 def deduplicate_picks(picks: list[dict]) -> list[dict]:
     """Keep only the highest-confidence pick per symbol+direction.
 
@@ -1710,6 +1749,7 @@ def main():
     active = filter_bad_symbols(active)
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
+    active = resolve_direction_conflicts(active)
 
     # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
     #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.
