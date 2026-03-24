@@ -118,6 +118,15 @@ import pandas as pd
 
 from config import DATA_DIR, ML_MODEL_PATH, ML_WEIGHTS_PATH
 
+# ---------------------------------------------------------------------------
+# Dynamic ensemble weighting (backwards-compatible import)
+# ---------------------------------------------------------------------------
+try:
+    from dynamic_ensemble import DynamicEnsemble
+    _HAS_DYNAMIC_ENSEMBLE = True
+except ImportError:
+    _HAS_DYNAMIC_ENSEMBLE = False
+
 # Path for prediction history (drift detection)
 PREDICTION_HISTORY_PATH = DATA_DIR / "prediction_history.json"
 PREDICTION_HISTORY_MAX = 500
@@ -432,6 +441,13 @@ class MLSignalRanker:
         self._is_regression_model: bool = False  # Phase 9: set True when regression model loaded/trained
         self._secondary_rf = None       # Stacked ensemble: secondary RandomForest
         self._secondary_catboost = None  # Stacked ensemble: secondary CatBoost (optional)
+        # Dynamic ensemble weighting (graceful fallback to fixed weights)
+        self._dynamic_ensemble = None
+        if _HAS_DYNAMIC_ENSEMBLE:
+            try:
+                self._dynamic_ensemble = DynamicEnsemble()
+            except Exception as _de_err:
+                print(f"  [ML] Dynamic ensemble init failed: {_de_err}, using fixed weights")
         self._load_model()
 
         # Auto-train from closed_picks.json if no model on disk and data available.

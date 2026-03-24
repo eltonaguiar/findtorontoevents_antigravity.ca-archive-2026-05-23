@@ -1560,6 +1560,17 @@ def main():
     start = time.time()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+    # -0. MODEL CALIBRATION: Drift detection at startup
+    #     Checks if ML predictions have degraded since last calibration.
+    #     Non-fatal -- scanner continues even if drift is detected.
+    try:
+        from model_calibration import run_calibration_diagnostics
+        run_calibration_diagnostics(DATA_DIR)
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  [CALIBRATION] Startup diagnostics failed (non-fatal): {e}")
+
     # -1. RISK CONTROLS: Pre-generation safety check (circuit breaker + daily limit)
     #     This is the FIRST check, before any signal generation.
     if _HAS_RISK_CONTROLS:
@@ -1577,6 +1588,20 @@ def main():
                 # Allow rest of pipeline to run for monitoring, but flag it
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
+
+    # -0.5. ANOMALY DETECTION: Check for model degradation, drift, herding
+    #        Runs at startup to flag issues BEFORE generating new picks.
+    _anomaly_sizing = 1.0
+    if _HAS_ANOMALY_DETECTOR:
+        try:
+            print("\n[ANOMALY] Running prediction anomaly detector...")
+            anomaly_alerts = check_all_anomalies()
+            _anomaly_sizing = get_sizing_multiplier()
+            if _anomaly_sizing < 1.0:
+                print(f"  [ANOMALY] Sizing multiplier = {_anomaly_sizing} "
+                      f"(CRITICAL alerts active)")
+        except Exception as e:
+            print(f"  [ANOMALY] Detection failed (non-fatal): {e}")
 
     # 0. Dynamic universe rotation (swap stale low-vol symbols for trending)
     if _HAS_UNIVERSE_MGR:
@@ -1932,6 +1957,15 @@ def main():
     except Exception as e:
         print(f"  [ELITE] Scoring failed (non-fatal): {e}")
 
+    # 6d2. Model calibration -- add calibrated probability + uncertainty to picks
+    try:
+        from model_calibration import apply_calibration_to_picks
+        active = apply_calibration_to_picks(active, DATA_DIR)
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  [CALIBRATION] Pick enrichment failed (non-fatal): {e}")
+
     # 6e. Dynamic risk sizing -- ATR-based TP/SL + half-Kelly position sizing
     try:
         from dynamic_risk import enrich_picks_with_dynamic_risk
@@ -2066,6 +2100,21 @@ def main():
         active = apply_kelly_sizing(active, portfolio_value=portfolio_val)
     except Exception as e:
         print(f"  [KELLY] Position sizing skipped (non-fatal): {e}")
+
+    # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
+    try:
+        from slippage_model import apply_slippage_and_vol_sizing
+        portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
+        active = apply_slippage_and_vol_sizing(active, portfolio_value=portfolio_val)
+    except Exception as e:
+        print(f"  [SLIPPAGE] Slippage model skipped (non-fatal): {e}")
+
+    # 6j. Cross-asset correlation penalty (data-driven replacement for binary corr penalty)
+    try:
+        from correlation_monitor import apply_correlation_penalties
+        active = apply_correlation_penalties(active)
+    except Exception as e:
+        print(f"  [CORR] Correlation penalty skipped (non-fatal): {e}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)

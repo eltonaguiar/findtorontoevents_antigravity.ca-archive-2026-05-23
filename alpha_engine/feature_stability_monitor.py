@@ -46,6 +46,15 @@ DISCOVERY_MIN_ABS_CORR = 0.10
 DISCOVERY_P_THRESHOLD = 0.05
 DEAD_CONSECUTIVE_THRESHOLD = 3  # reports where feature is >80% missing
 
+# Extra keys that leak future info (they correlate perfectly with pnl but
+# ARE the outcome). Exclude from discovery candidates.
+LEAKY_EXTRA_KEYS = {
+    "gross_pnl_pct", "net_pnl_pct", "pnl_pct", "pnl_dollar",
+    "exit_price", "exit_date", "exit_reason", "closed_at",
+    "hold_duration_hours", "mfe_pct", "mae_pct", "entry_vs_optimal",
+    "status", "high_water_mark",
+}
+
 
 # ===========================================================================
 # Math helpers (pure Python -- no scipy/numpy)
@@ -540,6 +549,8 @@ def discover_candidate_features():
         if len(pairs) < DISCOVERY_MIN_PICKS:
             continue
         if key in current_features:
+            continue
+        if key in LEAKY_EXTRA_KEYS:
             continue
 
         xs = [p[0] for p in pairs]

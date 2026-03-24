@@ -1455,6 +1455,22 @@ def compute_elite_score(
         breakdown["_tech_conf_detail"] = tech_conf_detail
 
     # =========================================================================
+    # 12c. Prediction Uncertainty bonus/penalty (-3 to +3)
+    #      High ensemble agreement = +3, high disagreement = -3
+    #      From model_calibration.py (backwards-compatible: 0 if unavailable)
+    # =========================================================================
+    uncertainty_adj = 0
+    try:
+        from model_calibration import get_uncertainty_elite_adjustment
+        uncertainty_adj = get_uncertainty_elite_adjustment(pick)
+    except ImportError:
+        pass
+    except Exception:
+        pass
+    score += uncertainty_adj
+    breakdown["uncertainty_adjustment"] = uncertainty_adj
+
+    # =========================================================================
     # Final score and grade
     # =========================================================================
     # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+5 = 188
