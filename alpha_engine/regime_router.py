@@ -1,14 +1,20 @@
 """
-ALPHA_ENGINE -- 2D Regime Routing Matrix
-========================================
-Classifies market state on two dimensions (trend + volatility) and routes
-signals to the optimal strategy type for the current regime.
+ALPHA_ENGINE -- Regime-Specialist Strategy Router
+===================================================
+Two layers of regime routing:
 
-Dimension 1 - Trend State:  BULL | BEAR | NEUTRAL
-Dimension 2 - Volatility:   EXPANSION | COMPRESSION | NORMAL
+LAYER 1 -- Composite Market Regime (stdlib-only, JSON-based)
+  Combines regime_report.json + Fear & Greed + Hurst to produce a
+  market-wide composite: RISK_ON / RISK_OFF / NEUTRAL / VOLATILE.
+  Maps each strategy *family* (from config.STRATEGY_FAMILIES) to a
+  sizing_multiplier boost/penalty [0.3, 1.5].
+  Applied in production_scanner.py AFTER feature population, BEFORE quality gates.
 
-The 3x3 matrix produces 9 regime cells, each mapping to recommended
-strategy types with confidence modifiers.
+LAYER 2 -- 2D Per-Symbol Regime Matrix (pandas/numpy, OHLCV-based)
+  Classifies each symbol on two axes (trend + volatility) into a 3x3
+  matrix (BULL/BEAR/NEUTRAL x EXPANSION/COMPRESSION/NORMAL).
+  Maps each strategy *type* to recommended regime cells.
+  Used by scanner.py for per-symbol signal filtering.
 
 References:
   - Hamilton (1989): Markov-switching models for regime detection
@@ -19,16 +25,467 @@ References:
 
 from __future__ import annotations
 
-from typing import Optional
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
 
-import numpy as np
-import pandas as pd
+# Layer 2 dependencies (pandas/numpy/indicators) -- deferred import
+# Layer 1 functions (detect_current_regime, apply_regime_routing) are stdlib-only.
+# Layer 2 (RegimeRouter class) requires numpy + pandas + indicators.
+try:
+    import numpy as np
+    import pandas as pd
+    from indicators import (
+        rsi, ema, sma, atr, adx, bollinger_bands, keltner_channels,
+        bollinger_squeeze, macd,
+    )
+    _HAS_LAYER2_DEPS = True
+except ImportError:
+    np = None  # type: ignore[assignment]
+    pd = None  # type: ignore[assignment]
+    _HAS_LAYER2_DEPS = False
 
-from indicators import (
-    rsi, ema, sma, atr, adx, bollinger_bands, keltner_channels,
-    bollinger_squeeze, macd,
-)
+# ---------------------------------------------------------------------------
+# Paths (Layer 1)
+# ---------------------------------------------------------------------------
+_ENGINE_DIR = Path(__file__).resolve().parent
+_DATA_DIR = _ENGINE_DIR / "data"
+_REGIME_REPORT_PATH = _DATA_DIR / "regime_report.json"
 
+# ---------------------------------------------------------------------------
+# Composite regime constants (Layer 1)
+# ---------------------------------------------------------------------------
+RISK_ON = "RISK_ON"
+RISK_OFF = "RISK_OFF"
+COMPOSITE_NEUTRAL = "NEUTRAL"     # prefixed to avoid clash with per-symbol "NEUTRAL"
+COMPOSITE_VOLATILE = "VOLATILE"
+
+# ---------------------------------------------------------------------------
+# Strategy family -> regime affinity mapping (Layer 1)
+# ---------------------------------------------------------------------------
+# Families from config.STRATEGY_FAMILIES values:
+#   trend, momentum, sentiment, structure, volume, volatility,
+#   on_chain, carry
+
+FAMILY_REGIME_AFFINITY: dict[str, dict[str, Any]] = {
+    "trend": {
+        "best_regime": RISK_ON,
+        "worst_regime": RISK_OFF,
+        "neutral_performance": 1.0,
+        "description": "Trend-following works in persistent directional markets",
+    },
+    "momentum": {
+        "best_regime": RISK_ON,
+        "worst_regime": COMPOSITE_NEUTRAL,
+        "neutral_performance": 0.9,
+        "description": "Momentum thrives in bull markets with strong trends",
+    },
+    "sentiment": {
+        "best_regime": RISK_OFF,
+        "worst_regime": COMPOSITE_NEUTRAL,
+        "neutral_performance": 0.85,
+        "description": "Sentiment-contrarian signals strongest at fear/greed extremes",
+    },
+    "structure": {
+        "best_regime": COMPOSITE_VOLATILE,
+        "worst_regime": RISK_ON,
+        "neutral_performance": 1.0,
+        "description": "Market structure (SFP, BOS) works in volatile/ranging markets",
+    },
+    "volume": {
+        "best_regime": COMPOSITE_VOLATILE,
+        "worst_regime": COMPOSITE_NEUTRAL,
+        "neutral_performance": 0.95,
+        "description": "Volume signals strongest during high-activity regimes",
+    },
+    "volatility": {
+        "best_regime": COMPOSITE_VOLATILE,
+        "worst_regime": RISK_ON,
+        "neutral_performance": 1.0,
+        "description": "Mean-reversion and squeeze strategies need volatility",
+    },
+    "on_chain": {
+        "best_regime": RISK_OFF,
+        "worst_regime": RISK_ON,
+        "neutral_performance": 0.9,
+        "description": "On-chain metrics best at cycle extremes (accumulation zones)",
+    },
+    "carry": {
+        "best_regime": COMPOSITE_NEUTRAL,
+        "worst_regime": COMPOSITE_VOLATILE,
+        "neutral_performance": 1.1,
+        "description": "Carry/basis trades need stable funding rate differentials",
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Regime boost matrix (Layer 1): (family, composite_regime) -> multiplier
+# Range: [0.3, 1.5]
+# ---------------------------------------------------------------------------
+_FAMILY_BOOST_MATRIX: dict[tuple[str, str], float] = {
+    # -- trend family --
+    ("trend", RISK_ON):            1.4,
+    ("trend", COMPOSITE_NEUTRAL):  1.0,
+    ("trend", COMPOSITE_VOLATILE): 0.8,
+    ("trend", RISK_OFF):           0.5,
+
+    # -- momentum family --
+    ("momentum", RISK_ON):            1.5,
+    ("momentum", COMPOSITE_NEUTRAL):  0.8,
+    ("momentum", COMPOSITE_VOLATILE): 0.9,
+    ("momentum", RISK_OFF):           0.4,
+
+    # -- sentiment family (contrarian -- loves extremes) --
+    ("sentiment", RISK_OFF):           1.4,
+    ("sentiment", RISK_ON):            0.7,
+    ("sentiment", COMPOSITE_VOLATILE): 1.2,
+    ("sentiment", COMPOSITE_NEUTRAL):  0.7,
+
+    # -- structure family --
+    ("structure", COMPOSITE_VOLATILE): 1.3,
+    ("structure", RISK_OFF):           1.1,
+    ("structure", COMPOSITE_NEUTRAL):  1.0,
+    ("structure", RISK_ON):            0.7,
+
+    # -- volume family --
+    ("volume", COMPOSITE_VOLATILE): 1.3,
+    ("volume", RISK_ON):            1.1,
+    ("volume", RISK_OFF):           0.9,
+    ("volume", COMPOSITE_NEUTRAL):  0.7,
+
+    # -- volatility family (mean-reversion, squeezes) --
+    ("volatility", COMPOSITE_VOLATILE): 1.4,
+    ("volatility", RISK_OFF):           1.1,
+    ("volatility", COMPOSITE_NEUTRAL):  0.9,
+    ("volatility", RISK_ON):            0.6,
+
+    # -- on_chain family --
+    ("on_chain", RISK_OFF):           1.3,
+    ("on_chain", COMPOSITE_NEUTRAL):  1.0,
+    ("on_chain", COMPOSITE_VOLATILE): 1.0,
+    ("on_chain", RISK_ON):            0.7,
+
+    # -- carry family --
+    ("carry", COMPOSITE_NEUTRAL):  1.3,
+    ("carry", RISK_ON):            1.0,
+    ("carry", RISK_OFF):           0.7,
+    ("carry", COMPOSITE_VOLATILE): 0.3,
+}
+
+
+# ===================================================================
+# LAYER 1 -- Composite Market Regime (stdlib-only, production_scanner)
+# ===================================================================
+
+def _load_regime_report() -> dict | None:
+    """Load regime_report.json from data directory."""
+    try:
+        if _REGIME_REPORT_PATH.exists():
+            with open(_REGIME_REPORT_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except Exception:
+        pass
+    return None
+
+
+def _load_strategy_families() -> dict[str, str]:
+    """Load STRATEGY_FAMILIES from config.py with graceful fallback."""
+    try:
+        from config import STRATEGY_FAMILIES
+        return STRATEGY_FAMILIES
+    except ImportError:
+        pass
+    try:
+        from alpha_engine.config import STRATEGY_FAMILIES
+        return STRATEGY_FAMILIES
+    except ImportError:
+        pass
+    return {}
+
+
+def detect_current_regime(market_ctx: dict | None = None) -> dict[str, Any]:
+    """Detect composite market regime from multiple signals.
+
+    Sources:
+      - regime_report.json: BTC macro regime (BULLISH/BEARISH/NEUTRAL)
+      - market_ctx['fear_greed']: Fear & Greed Index
+      - regime_report volatility_pct and ADX
+
+    Returns:
+        {
+            "regime": RISK_ON | RISK_OFF | NEUTRAL | VOLATILE,
+            "confidence": float [0, 1],
+            "components": {
+                "btc_regime": str,
+                "fear_greed_value": int | None,
+                "fear_greed_label": str | None,
+                "volatility_pct": float | None,
+                "rsi": float | None,
+                "adx": float | None,
+                "fast_regime": str | None,
+            },
+            "votes": dict,
+            "timestamp": str (ISO),
+        }
+    """
+    market_ctx = market_ctx or {}
+
+    # -- Component 1: BTC macro regime from regime_report.json --
+    btc_regime = "NEUTRAL"
+    volatility_pct = None
+    rsi_val = None
+    adx_val = None
+    report = _load_regime_report()
+    if report:
+        btc_regime = (report.get("regime") or report.get("regime_raw") or "NEUTRAL").upper()
+        volatility_pct = report.get("volatility_pct")
+        rsi_val = report.get("rsi_4h") or report.get("btc_rsi")
+        adx_val = report.get("adx")
+
+    # -- Component 2: Fear & Greed --
+    fg = market_ctx.get("fear_greed") or {}
+    fg_value = fg.get("value") if isinstance(fg, dict) else None
+    fg_label = fg.get("label") if isinstance(fg, dict) else None
+
+    # -- Component 3: Fast regime --
+    fast_regime = (market_ctx.get("fast_regime") or "").upper()
+
+    # -- Scoring: map each component to a regime vote --
+    votes: dict[str, float] = {
+        RISK_ON: 0.0,
+        RISK_OFF: 0.0,
+        COMPOSITE_NEUTRAL: 0.0,
+        COMPOSITE_VOLATILE: 0.0,
+    }
+
+    # BTC regime vote (weight: 0.35)
+    if btc_regime in ("BULLISH", "STRONG_BULL"):
+        votes[RISK_ON] += 0.35
+    elif btc_regime in ("BEARISH", "STRONG_BEAR"):
+        votes[RISK_OFF] += 0.35
+    elif btc_regime == "VOLATILE":
+        votes[COMPOSITE_VOLATILE] += 0.35
+    else:
+        votes[COMPOSITE_NEUTRAL] += 0.35
+
+    # Fear & Greed vote (weight: 0.30)
+    if fg_value is not None:
+        try:
+            fgv = int(fg_value)
+        except (TypeError, ValueError):
+            fgv = 50
+        if fgv >= 75:
+            votes[RISK_ON] += 0.30
+        elif fgv >= 55:
+            votes[RISK_ON] += 0.15
+            votes[COMPOSITE_NEUTRAL] += 0.15
+        elif fgv <= 25:
+            votes[RISK_OFF] += 0.30
+        elif fgv <= 45:
+            votes[RISK_OFF] += 0.15
+            votes[COMPOSITE_NEUTRAL] += 0.15
+        else:
+            votes[COMPOSITE_NEUTRAL] += 0.30
+    else:
+        votes[COMPOSITE_NEUTRAL] += 0.15
+        if btc_regime in ("BULLISH", "STRONG_BULL"):
+            votes[RISK_ON] += 0.15
+        elif btc_regime in ("BEARISH", "STRONG_BEAR"):
+            votes[RISK_OFF] += 0.15
+        else:
+            votes[COMPOSITE_NEUTRAL] += 0.15
+
+    # Volatility vote (weight: 0.20)
+    if volatility_pct is not None:
+        try:
+            vol = float(volatility_pct)
+        except (TypeError, ValueError):
+            vol = 1.5
+        if vol > 3.0:
+            votes[COMPOSITE_VOLATILE] += 0.20
+        elif vol > 2.0:
+            votes[COMPOSITE_VOLATILE] += 0.10
+            votes[COMPOSITE_NEUTRAL] += 0.10
+        else:
+            votes[COMPOSITE_NEUTRAL] += 0.10
+            if btc_regime in ("BULLISH", "STRONG_BULL"):
+                votes[RISK_ON] += 0.10
+            elif btc_regime in ("BEARISH", "STRONG_BEAR"):
+                votes[RISK_OFF] += 0.10
+            else:
+                votes[COMPOSITE_NEUTRAL] += 0.10
+    else:
+        votes[COMPOSITE_NEUTRAL] += 0.20
+
+    # ADX tiebreaker (weight: 0.15)
+    if adx_val is not None:
+        try:
+            adx_f = float(adx_val)
+        except (TypeError, ValueError):
+            adx_f = 20.0
+        if adx_f > 40:
+            if btc_regime in ("BULLISH", "STRONG_BULL"):
+                votes[RISK_ON] += 0.15
+            elif btc_regime in ("BEARISH", "STRONG_BEAR"):
+                votes[RISK_OFF] += 0.15
+            else:
+                votes[COMPOSITE_VOLATILE] += 0.15
+        elif adx_f > 25:
+            if btc_regime in ("BULLISH", "STRONG_BULL"):
+                votes[RISK_ON] += 0.10
+                votes[COMPOSITE_NEUTRAL] += 0.05
+            elif btc_regime in ("BEARISH", "STRONG_BEAR"):
+                votes[RISK_OFF] += 0.10
+                votes[COMPOSITE_NEUTRAL] += 0.05
+            else:
+                votes[COMPOSITE_NEUTRAL] += 0.15
+        else:
+            votes[COMPOSITE_NEUTRAL] += 0.10
+            votes[COMPOSITE_VOLATILE] += 0.05
+    else:
+        votes[COMPOSITE_NEUTRAL] += 0.15
+
+    # -- Determine winner --
+    composite = max(votes, key=lambda k: votes[k])
+    total_weight = sum(votes.values())
+    confidence = votes[composite] / total_weight if total_weight > 0 else 0.0
+
+    return {
+        "regime": composite,
+        "confidence": round(confidence, 4),
+        "components": {
+            "btc_regime": btc_regime,
+            "fear_greed_value": fg_value,
+            "fear_greed_label": fg_label,
+            "volatility_pct": volatility_pct,
+            "rsi": rsi_val,
+            "adx": adx_val,
+            "fast_regime": fast_regime or None,
+        },
+        "votes": {k: round(v, 4) for k, v in votes.items()},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def get_strategy_regime_affinity() -> dict[str, dict[str, Any]]:
+    """Return the regime affinity map for all strategy families.
+
+    Returns:
+        {family: {best_regime, worst_regime, neutral_performance, description}}
+    """
+    return dict(FAMILY_REGIME_AFFINITY)
+
+
+def compute_regime_boost(strategy_family: str, current_regime: str) -> float:
+    """Compute sizing multiplier boost/penalty for a strategy in current regime.
+
+    Args:
+        strategy_family: One of: trend, momentum, sentiment, structure,
+                        volume, volatility, on_chain, carry
+        current_regime: One of: RISK_ON, RISK_OFF, NEUTRAL, VOLATILE
+
+    Returns:
+        Multiplier in [0.3, 1.5].
+    """
+    family = strategy_family.lower().strip()
+    regime = current_regime.upper().strip()
+
+    key = (family, regime)
+    if key in _FAMILY_BOOST_MATRIX:
+        return _FAMILY_BOOST_MATRIX[key]
+
+    return 1.0
+
+
+def apply_regime_routing(
+    picks: list[dict],
+    market_ctx: dict | None = None,
+    strategy_families: dict[str, str] | None = None,
+) -> list[dict]:
+    """Apply regime-based sizing boost/penalty to all picks.
+
+    For each pick:
+      1. Look up its strategy family from STRATEGY_FAMILIES
+      2. Compute regime boost based on family-regime alignment
+      3. Apply to sizing_multiplier (NOT confidence -- per C1 fix)
+      4. Tag with regime_alignment metadata for dashboard
+
+    Args:
+        picks: List of pick dicts (must have 'strategy' key).
+        market_ctx: Market context dict (passed to detect_current_regime).
+        strategy_families: Strategy->family mapping (defaults to config.STRATEGY_FAMILIES).
+
+    Returns:
+        The same picks list, mutated with regime routing metadata.
+    """
+    if not picks:
+        return picks
+
+    if strategy_families is None:
+        strategy_families = _load_strategy_families()
+
+    regime_info = detect_current_regime(market_ctx)
+    current_regime = regime_info["regime"]
+    regime_confidence = regime_info["confidence"]
+
+    boosted = 0
+    penalized = 0
+    unchanged = 0
+
+    for pick in picks:
+        strategy_name = pick.get("strategy", "")
+        family = strategy_families.get(strategy_name, "unknown")
+
+        raw_boost = compute_regime_boost(family, current_regime)
+
+        # Scale boost by regime confidence -- low confidence dampens toward 1.0
+        if regime_confidence < 0.5:
+            dampen_factor = regime_confidence / 0.5
+            effective_boost = 1.0 + (raw_boost - 1.0) * dampen_factor
+        else:
+            effective_boost = raw_boost
+
+        effective_boost = max(0.3, min(1.5, effective_boost))
+
+        # C1 fix: apply to sizing_multiplier, never confidence
+        existing_mult = float(pick.get("sizing_multiplier", 1.0) or 1.0)
+        new_mult = round(existing_mult * effective_boost, 4)
+        new_mult = max(0.1, min(2.0, new_mult))
+        pick["sizing_multiplier"] = new_mult
+
+        # Tag with regime metadata for dashboard
+        pick["regime_alignment"] = round(effective_boost, 4)
+        pick["regime_current"] = current_regime
+        pick["regime_family"] = family
+        pick["regime_confidence"] = regime_confidence
+
+        if effective_boost >= 1.2:
+            pick["regime_alignment_label"] = "STRONG_MATCH"
+            boosted += 1
+        elif effective_boost >= 0.9:
+            pick["regime_alignment_label"] = "NEUTRAL"
+            unchanged += 1
+        else:
+            pick["regime_alignment_label"] = "MISMATCH"
+            penalized += 1
+
+    print(f"  [REGIME ROUTER] Regime={current_regime} (confidence={regime_confidence:.2f})")
+    print(f"  [REGIME ROUTER] Boosted={boosted}, Neutral={unchanged}, "
+          f"Penalized={penalized} / {len(picks)} picks")
+    if regime_info.get("components"):
+        comps = regime_info["components"]
+        print(f"  [REGIME ROUTER] Components: BTC={comps.get('btc_regime')}, "
+              f"F&G={comps.get('fear_greed_value')}, "
+              f"Vol={comps.get('volatility_pct')}, ADX={comps.get('adx')}")
+
+    return picks
+
+
+# ===================================================================
+# LAYER 2 -- 2D Per-Symbol Regime Matrix (requires pandas/numpy)
+# ===================================================================
 
 # ---------------------------------------------------------------------------
 # Strategy type classification
