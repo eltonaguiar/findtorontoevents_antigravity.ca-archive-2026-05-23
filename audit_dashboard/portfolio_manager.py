@@ -27,9 +27,12 @@ STATE_FILE = DATA_DIR / "claudes_test_state.json"
 PAYLOAD_FILE = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
 
 # ── Broker Costs (Simulated) ──
-COMMISSION_CRYPTO_PCT = 0.0005   # 0.05% per side (0.1% RT)
-COMMISSION_EQUITY_MIN = 1.00
-COMMISSION_EQUITY_PER_SHARE = 0.01 # $0.01/share
+COMMISSION_CRYPTO_PCT  = 0.0005   # 0.05% per side (0.1% RT)
+COMMISSION_EQUITY_MIN  = 1.00
+COMMISSION_EQUITY_PER_SHARE = 0.01  # $0.01/share
+COMMISSION_FUTURES_PCT = 0.0005   # 0.05%/side — approx futures broker fee on notional
+COMMISSION_COMMODITY_PCT = 0.0004 # 0.04%/side — commodity futures (slightly lower than index)
+COMMISSION_FOREX_PCT   = 0.0002   # 0.02%/side — tight FX spread (2 pips on $10k)
 SLIPPAGE_PCT = 0.0005            # 0.05% slippage per side
 
 MEME_COINS = {
@@ -1481,6 +1484,12 @@ def calc_commission(asset_class, size_usd, price):
     if asset_class == "EQUITY":
         shares = int(size_usd / price) if price > 0 else 0
         return max(COMMISSION_EQUITY_MIN, shares * COMMISSION_EQUITY_PER_SHARE)
+    elif asset_class == "FUTURES":
+        return size_usd * COMMISSION_FUTURES_PCT
+    elif asset_class in ("COMMODITY", "COMMODITIES"):
+        return size_usd * COMMISSION_COMMODITY_PCT
+    elif asset_class == "FOREX":
+        return size_usd * COMMISSION_FOREX_PCT
     return size_usd * COMMISSION_CRYPTO_PCT
 
 
@@ -3237,6 +3246,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         # net_pnl for reporting: all costs (entry comm+slippage already deducted from cash at open)
         net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm - exit_slip
         pos["net_pnl_usd"] = net_pnl
+        # net_pnl_pct: post-commission return % — used by frontend for accurate W/L display
+        size_usd = pos.get("size_usd", 1) or 1
+        pos["net_pnl_pct"] = round((net_pnl / size_usd) * 100, 4)
         port["total_commission"] += exit_comm
         port["total_slippage"] += exit_slip
         # Return size + raw pnl - exit costs only (entry costs already deducted from cash at open)
