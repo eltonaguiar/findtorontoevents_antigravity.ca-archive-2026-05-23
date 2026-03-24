@@ -4041,6 +4041,42 @@ def main():
         except Exception as _lb_err:
             print(f"  [LEADERBOARD] Warning: {_lb_err}")
 
+    # -- Hard WR Gate: block strategies with <25% WR on 10+ closed trades --
+    # This is a last-resort gate that catches any toxic strategy not already
+    # in LOW_CONFIDENCE_STRATEGIES or HARD_KILL_STRATEGIES.
+    if ranked and db:
+        try:
+            _wr_gate_closed = db.get_closed_picks(limit=5000)
+            from collections import defaultdict as _dd_wrg
+            _wr_gate_stats: dict[str, dict[str, int]] = _dd_wrg(lambda: {"won": 0, "total": 0})
+            for _cp_wrg in _wr_gate_closed:
+                _sn_wrg = _cp_wrg.get("strategy", "")
+                if _sn_wrg:
+                    _wr_gate_stats[_sn_wrg]["total"] += 1
+                    if _cp_wrg.get("status") == "WON":
+                        _wr_gate_stats[_sn_wrg]["won"] += 1
+            _pre_wr_gate = len(ranked)
+            _wr_blocked = []
+            _wr_passed = []
+            for _sig_wrg in ranked:
+                _strat_wrg = _sig_wrg.get("strategy", "")
+                _st_wrg = _wr_gate_stats.get(_strat_wrg, {})
+                _total_wrg = _st_wrg.get("total", 0)
+                if _total_wrg >= 10:
+                    _wr_wrg = _st_wrg.get("won", 0) / _total_wrg
+                    if _wr_wrg < 0.25:
+                        _wr_blocked.append((_strat_wrg, _wr_wrg, _total_wrg))
+                        continue
+                _wr_passed.append(_sig_wrg)
+            ranked = _wr_passed
+            for _bname, _bwr, _btotal in _wr_blocked:
+                print(f"  [HARD KILL] Blocked {_bname} -- {_bwr:.0%} WR on {_btotal} trades")
+                logger.info("[HARD KILL] Blocked %s -- %.0f%% WR on %d trades", _bname, _bwr * 100, _btotal)
+            if _pre_wr_gate > len(ranked):
+                print(f"  [HARD WR GATE] {_pre_wr_gate - len(ranked)} picks blocked ({len(ranked)} remaining)")
+        except Exception as _e_wrg:
+            print(f"  [HARD WR GATE] Warning: could not apply WR gate: {_e_wrg}")
+
     opened = []
     if not args.dry_run and ranked:
         opened = open_new_picks(ranked, db, market_data=data, context=context)
