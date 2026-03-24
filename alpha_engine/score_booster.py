@@ -717,7 +717,11 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         except ImportError:
             _HAS_ENSEMBLE_GATE = False
 
-    if _HAS_ENSEMBLE_GATE:
+    # Skip ensemble gate in CI — it makes 100+ Binance futures API calls per symbol
+    # that always fail from GitHub Actions (geo-blocked), wasting 3+ minutes.
+    import os
+    _in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
+    if _HAS_ENSEMBLE_GATE and not _in_ci:
         for pick in active_picks:
             asset_class = str(pick.get("asset_class", "")).upper()
             if asset_class and asset_class != "CRYPTO":
