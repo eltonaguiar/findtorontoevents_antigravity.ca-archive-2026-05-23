@@ -44,26 +44,17 @@ logger = logging.getLogger(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
-# -- Binance API mirrors (3+ failover per CLAUDE.md rule) --
-BINANCE_MIRRORS = [
-    "https://api.binance.com",
-    "https://api1.binance.com",
-    "https://api2.binance.com",
-    "https://api3.binance.com",
-    "https://data-api.binance.vision",
-]
-
-# In GitHub Actions, prefer non-geo-blocked endpoints first
-if os.environ.get("GITHUB_ACTIONS"):
-    _preferred = ["https://data-api.binance.vision", "https://api.binance.us"]
-    BINANCE_MIRRORS = _preferred + [
-        u for u in BINANCE_MIRRORS if u not in _preferred
-    ]
-
-# Non-Binance fallbacks (3+ chain per API failover rule)
-COINGECKO_BASE = "https://api.coingecko.com/api/v3"
-KUCOIN_BASE = "https://api.kucoin.com"
-CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
+# -- Shared API failover (Binance -> Bybit -> CoinGecko -> KuCoin -> CryptoCompare) --
+try:
+    from api_failover import (
+        fetch_klines as _failover_fetch_klines,
+        fetch_ticker_24h as _failover_fetch_ticker_24h,
+    )
+except ImportError:
+    from alpha_engine.api_failover import (
+        fetch_klines as _failover_fetch_klines,
+        fetch_ticker_24h as _failover_fetch_ticker_24h,
+    )
 
 # -- Strategy parameters --
 UNIVERSE_SIZE = 30              # Top 30 by volume
@@ -114,92 +105,9 @@ def _today_str():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
-def _fetch_json(url, timeout=15):
-    """Fetch JSON from a URL with user-agent header."""
-    req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read())
-
-
-def _fetch_binance_json(path, timeout=15):
-    """Fetch from Binance with 3+ mirror failover."""
-    last_err = None
-    for base in BINANCE_MIRRORS:
-        try:
-            return _fetch_json(f"{base}{path}", timeout=timeout)
-        except Exception as e:
-            last_err = e
-            continue
-    raise RuntimeError(f"All Binance mirrors failed: {last_err}")
-
-
 def _fetch_klines_with_failover(symbol, interval="1d", limit=10):
-    """Fetch klines from Binance with 3+ mirror failover + CryptoCompare fallback."""
-    path = f"/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-
-    # Try Binance mirrors
-    last_err = None
-    for base in BINANCE_MIRRORS:
-        try:
-            return _fetch_json(f"{base}{path}", timeout=20)
-        except Exception as e:
-            last_err = e
-            continue
-
-    # Fallback: CryptoCompare
-    try:
-        pair = symbol.replace("USDT", "")
-        cc_url = (
-            f"{CRYPTOCOMPARE_BASE}/v2/histoday"
-            f"?fsym={pair}&tsym=USD&limit={limit}&api_key=free"
-        )
-        data = _fetch_json(cc_url, timeout=20)
-        if data and data.get("Data", {}).get("Data"):
-            rows = data["Data"]["Data"]
-            return [
-                [
-                    r["time"] * 1000,
-                    str(r["open"]),
-                    str(r["high"]),
-                    str(r["low"]),
-                    str(r["close"]),
-                    str(r["volumeto"]),
-                ]
-                for r in rows if r.get("close", 0) > 0
-            ]
-    except Exception:
-        pass
-
-    # Fallback: KuCoin
-    try:
-        kc_symbol = symbol.replace("USDT", "-USDT")
-        end_at = int(time.time())
-        start_at = end_at - (limit + 2) * 86400
-        kc_url = (
-            f"{KUCOIN_BASE}/api/v1/market/candles"
-            f"?type=1day&symbol={kc_symbol}&startAt={start_at}&endAt={end_at}"
-        )
-        resp = _fetch_json(kc_url, timeout=20)
-        if resp and resp.get("data"):
-            rows = resp["data"]
-            # KuCoin returns newest first, reverse
-            rows = list(reversed(rows))
-            return [
-                [
-                    int(r[0]) * 1000,
-                    str(r[1]),  # open
-                    str(r[3]),  # high
-                    str(r[4]),  # low
-                    str(r[2]),  # close
-                    str(r[5]),  # volume
-                ]
-                for r in rows[-limit:]
-            ]
-    except Exception:
-        pass
-
-    logger.warning("All API mirrors failed for %s: %s", symbol, last_err)
-    return None
+    """Fetch klines via shared api_failover (5-source failover chain)."""
+    return _failover_fetch_klines(symbol, interval=interval, limit=limit)
 
 
 # ---------------------------------------------------------------------------
@@ -207,11 +115,13 @@ def _fetch_klines_with_failover(symbol, interval="1d", limit=10):
 # ---------------------------------------------------------------------------
 
 def _get_top_volume_symbols(n=UNIVERSE_SIZE):
-    """Fetch top N USDT pairs by 24h quote volume from Binance ticker."""
+    """Fetch top N USDT pairs by 24h quote volume via api_failover."""
     try:
-        tickers = _fetch_binance_json("/api/v3/ticker/24hr", timeout=20)
+        tickers = _failover_fetch_ticker_24h("")
     except Exception as e:
         logger.warning("Failed to fetch ticker data: %s", e)
+        return []
+    if not tickers or not isinstance(tickers, list):
         return []
 
     # Filter USDT pairs, exclude stablecoins and leveraged tokens

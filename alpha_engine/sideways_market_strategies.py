@@ -81,30 +81,12 @@ def _get_category(symbol: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Binance 4H klines fetcher with 3+ mirror failover
+# Shared API failover for kline fetching
 # ---------------------------------------------------------------------------
-
-_BINANCE_KLINE_BASES = [
-    "https://api.binance.com/api/v3/klines",
-    "https://api1.binance.com/api/v3/klines",
-    "https://api2.binance.com/api/v3/klines",
-    "https://api3.binance.com/api/v3/klines",
-    "https://api4.binance.com/api/v3/klines",
-]
-
-_COINGECKO_BASE = "https://api.coingecko.com/api/v3"
-
-_BYBIT_KLINE_URL = "https://api.bybit.com/v5/market/kline"
-_OKX_KLINE_URL = "https://www.okx.com/api/v5/market/candles"
-
-
-def _fetch_json_raw(url: str, timeout: int = 10) -> Optional[list | dict]:
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read())
-    except Exception:
-        return None
+try:
+    from api_failover import fetch_klines as _failover_fetch_klines, fetch_ticker_24h as _failover_fetch_ticker_24h
+except ImportError:
+    from alpha_engine.api_failover import fetch_klines as _failover_fetch_klines, fetch_ticker_24h as _failover_fetch_ticker_24h
 
 
 def _yf_to_binance(symbol: str) -> str:
@@ -114,76 +96,26 @@ def _yf_to_binance(symbol: str) -> str:
 
 def _fetch_4h_klines(symbol: str, limit: int = 48) -> Optional[pd.DataFrame]:
     """
-    Fetch 4H OHLCV klines with 3+ Binance mirror failover
-    + Bybit + OKX + CoinGecko fallback.
+    Fetch 4H OHLCV klines via shared api_failover (5-source failover chain).
     Returns DataFrame with Open, High, Low, Close, Volume columns.
     """
     binance_sym = _yf_to_binance(symbol)
-
-    # Binance mirrors
-    for base in _BINANCE_KLINE_BASES:
-        url = f"{base}?symbol={binance_sym}&interval=4h&limit={limit}"
-        data = _fetch_json_raw(url)
-        if data and isinstance(data, list) and len(data) > 10:
-            rows = [
-                [float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5])]
-                for k in data
-            ]
-            df = pd.DataFrame(rows, columns=["Open", "High", "Low", "Close", "Volume"])
-            return df
-        time.sleep(0.2)
-
-    # Bybit fallback
-    try:
-        url = (f"{_BYBIT_KLINE_URL}?category=linear&symbol={binance_sym}"
-               f"&interval=240&limit={limit}")
-        data = _fetch_json_raw(url)
-        if data and data.get("result", {}).get("list"):
-            rows = []
-            for k in reversed(data["result"]["list"]):
+    data = _failover_fetch_klines(binance_sym, interval="4h", limit=limit)
+    if data and isinstance(data, list) and len(data) > 10:
+        rows = []
+        for k in data:
+            try:
                 rows.append([float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5])])
-            if len(rows) > 10:
-                return pd.DataFrame(rows, columns=["Open", "High", "Low", "Close", "Volume"])
-    except Exception:
-        pass
-
-    # OKX fallback
-    try:
-        okx_sym = binance_sym.replace("USDT", "-USDT")
-        url = f"{_OKX_KLINE_URL}?instId={okx_sym}&bar=4H&limit={limit}"
-        data = _fetch_json_raw(url)
-        if data and data.get("data"):
-            rows = []
-            for k in reversed(data["data"]):
-                rows.append([float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5])])
-            if len(rows) > 10:
-                return pd.DataFrame(rows, columns=["Open", "High", "Low", "Close", "Volume"])
-    except Exception:
-        pass
-
-    # CoinGecko fallback (OHLC, no volume)
-    cg_map = {
-        "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
-        "BNBUSDT": "binancecoin", "AVAXUSDT": "avalanche-2",
-        "LINKUSDT": "chainlink", "DOGEUSDT": "dogecoin", "XRPUSDT": "ripple",
-        "ADAUSDT": "cardano", "NEARUSDT": "near", "DOTUSDT": "polkadot",
-        "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
-        "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
-    }
-    cg_id = cg_map.get(binance_sym)
-    if cg_id:
-        url = f"{_COINGECKO_BASE}/coins/{cg_id}/ohlc?vs_currency=usd&days=10"
-        data = _fetch_json_raw(url)
-        if data and isinstance(data, list) and len(data) > 10:
-            rows = [[float(k[1]), float(k[2]), float(k[3]), float(k[4]), 0.0] for k in data]
+            except (IndexError, ValueError, TypeError):
+                continue
+        if rows:
             return pd.DataFrame(rows, columns=["Open", "High", "Low", "Close", "Volume"])
-
     return None
 
 
 def _get_top_symbols_by_volume(n: int = 15) -> list[str]:
     """Get top N crypto symbols by 24h volume from Binance (with failover)."""
-    data = fetch_binance_json("/api/v3/ticker/24hr")
+    data = _failover_fetch_ticker_24h("")
     if not data or not isinstance(data, list):
         # Fallback: use hardcoded large-cap list
         return [
@@ -505,7 +437,7 @@ def intraday_seasonality(data: dict[str, pd.DataFrame], context: dict = None) ->
             else:
                 # Fetch from Binance
                 binance_sym = _yf_to_binance(symbol)
-                ticker = fetch_binance_json(f"/api/v3/ticker/price?symbol={binance_sym}")
+                ticker = _failover_fetch_ticker_24h(binance_sym)
                 if not ticker or "price" not in ticker:
                     continue
                 price = float(ticker["price"])
