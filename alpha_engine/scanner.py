@@ -440,6 +440,30 @@ try:
 except ImportError:
     HIGH_ACCURACY_STRATEGIES = {}
 
+# Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
+try:
+    from crypto_ml_tuner import should_force_retrain as _should_force_retrain
+    _HAS_CRYPTO_ML_TUNER = True
+except ImportError:
+    _should_force_retrain = None
+    _HAS_CRYPTO_ML_TUNER = False
+
+# Crypto Risk Gates: funding rate, regime, concentration, staleness, portfolio heat
+try:
+    from crypto_risk_gates import (
+        apply_crypto_gates as _apply_crypto_gates,
+        LOW_CONFIDENCE_STRATEGIES as _LOW_CONFIDENCE_STRATEGIES,
+        compute_portfolio_heat as _compute_portfolio_heat,
+        is_portfolio_overheated as _is_portfolio_overheated,
+    )
+    _HAS_CRYPTO_RISK_GATES = True
+except ImportError:
+    _apply_crypto_gates = None
+    _LOW_CONFIDENCE_STRATEGIES = {}
+    _compute_portfolio_heat = None
+    _is_portfolio_overheated = None
+    _HAS_CRYPTO_RISK_GATES = False
+
 VERSION = "2.0"
 STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES)
 
@@ -2513,6 +2537,19 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                 signal["ml_score"] = round(signal["ml_score"] * 0.80, 3)
                 signal["volume_warning"] = f"Low volume ({vol_ratio:.1f}x avg) for breakout strategy"
 
+    # LOW_CONFIDENCE_STRATEGIES penalty: known 0% WR strategies get 0.4x ml_score
+    if _HAS_CRYPTO_RISK_GATES and _LOW_CONFIDENCE_STRATEGIES:
+        _lc_penalized = 0
+        for s in signals:
+            if s.get("strategy", "") in _LOW_CONFIDENCE_STRATEGIES:
+                s["ml_score_pre_lowconf"] = s.get("ml_score", 0)
+                s["ml_score"] = round(s.get("ml_score", 0) * 0.40, 3)
+                s["low_confidence_strategy"] = True
+                s["low_confidence_reason"] = _LOW_CONFIDENCE_STRATEGIES[s["strategy"]]
+                _lc_penalized += 1
+        if _lc_penalized:
+            print(f"  [FILTER] Low-confidence strategy penalty: {_lc_penalized} signals penalized (0.4x)")
+
     # Repeat-loser cooldown: penalize symbols with 2+ recent SL hits across ALL strategies
     try:
         from datetime import datetime, timezone, timedelta
@@ -3732,6 +3769,68 @@ def main():
     if ranked:
         print(f"  [FORWARD GATE] {n_validated}/{len(ranked)} from validated strategies "
               f"({n_unvalidated} unvalidated -- still tracked, not blocked)")
+
+    # -- Crypto Risk Gates: funding rate, regime, concentration, LOW_CONFIDENCE --
+    if _HAS_CRYPTO_RISK_GATES and ranked:
+        _pre_gate = len(ranked)
+        _regime_info = context.get("regime", {}) if context else {}
+        _open_picks_for_heat = db.get_open_picks() if db else []
+        # Check portfolio heat before opening new picks
+        if _is_portfolio_overheated and _is_portfolio_overheated(_open_picks_for_heat):
+            print(f"  [CRYPTO GATE] Portfolio overheated ({_compute_portfolio_heat(_open_picks_for_heat):.1f}%) -- blocking new crypto picks")
+            ranked = [s for s in ranked if s.get("category", "stock") not in ("crypto", "meme")]
+        else:
+            # Build strategy stats for gate decisions
+            _strat_stats_for_gate = {}
+            try:
+                _all_closed_for_gate = db.get_closed_picks(limit=5000) if db else []
+                from collections import defaultdict as _ddfg
+                _ss_fg = _ddfg(lambda: {"won": 0, "total": 0})
+                for _cp_fg in _all_closed_for_gate:
+                    _sn = _cp_fg.get("strategy", "")
+                    _ss_fg[_sn]["total"] += 1
+                    if _cp_fg.get("status") == "WON":
+                        _ss_fg[_sn]["won"] += 1
+                for _sn, _sv in _ss_fg.items():
+                    _strat_stats_for_gate[_sn] = {
+                        "closed_count": _sv["total"],
+                        "win_rate": _sv["won"] / max(_sv["total"], 1),
+                    }
+            except Exception as _e_fg:
+                print(f"  [CRYPTO GATE] Warning: could not build strategy stats: {_e_fg}")
+
+            _gated = []
+            _blocked = 0
+            for _sig in ranked:
+                result = _apply_crypto_gates(
+                    _sig,
+                    regime_data=_regime_info,
+                    funding_data=None,  # auto-fetch from Binance
+                    active_picks=_open_picks_for_heat,
+                    strategy_stats=_strat_stats_for_gate,
+                )
+                if result is not None:
+                    _gated.append(result)
+                else:
+                    _blocked += 1
+            ranked = _gated
+        _post_gate = len(ranked)
+        if _pre_gate > _post_gate:
+            print(f"  [CRYPTO GATE] {_pre_gate - _post_gate} picks blocked/filtered ({_post_gate} remaining)")
+
+    # -- Crypto ML Tuner: check if retrain is needed --
+    if _HAS_CRYPTO_ML_TUNER and _should_force_retrain:
+        try:
+            _ml_meta_path = DATA_DIR / "meta_learner_model.json"
+            _ml_meta = {}
+            if _ml_meta_path.exists():
+                with open(_ml_meta_path) as _f:
+                    _ml_meta = json.load(_f)
+            _closed_for_retrain = db.get_closed_picks(limit=5000) if db else []
+            if _should_force_retrain(_ml_meta, _closed_for_retrain):
+                print("  [ML TUNER] Force retrain recommended: model may be stale or underperforming")
+        except Exception as _e_rt:
+            print(f"  [ML TUNER] Warning: retrain check failed: {_e_rt}")
 
     opened = []
     if not args.dry_run and ranked:
