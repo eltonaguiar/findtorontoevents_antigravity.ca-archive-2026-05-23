@@ -383,6 +383,7 @@ def generate_pick(candidate, score, regime="neutral", btc_4h_change=0.0):
         "symbol": symbol,
         "category": "crypto",
         "signal_type": "BUY",
+        "direction": "LONG",
         "entry_price": entry,
         "entry_date": now.strftime("%Y-%m-%d"),
         "take_profit": round(entry * (1 + TP_PCT), 6),
