@@ -2418,6 +2418,7 @@ def run_generation():
             # OBI velocity features (Priority 1)
             "obi_velocity_score": signal.get("obi_velocity_score"),
             "obi_delta_5": signal.get("obi_delta_5"),
+            "obi_delta_15": signal.get("obi_delta_15"),
             "obi_acceleration": signal.get("obi_acceleration"),
             "obi_note": signal.get("obi_note"),
             # Winner filter time penalty (if applied during death zone)

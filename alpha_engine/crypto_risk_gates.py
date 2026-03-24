@@ -145,6 +145,29 @@ def apply_crypto_gates(
     regime = (regime_data or {}).get("regime", "neutral")
     gate_notes = []
 
+    # --- Gate 0: Extreme Fear + low-confidence LONG block ---
+    # When FGI < 20 and direction is LONG with confidence < 0.65, block.
+    # Prevents low-conviction LONGs during extreme fear regimes.
+    _fgi_value = (regime_data or {}).get("fgi", None)
+    if _fgi_value is None:
+        _fg_cache_path = Path(__file__).resolve().parent / "data" / "feargreed_cache.json"
+        try:
+            if _fg_cache_path.exists():
+                _fg_raw = json.loads(_fg_cache_path.read_text(encoding="utf-8"))
+                _fgi_value = int(_fg_raw.get("current", 50))
+            else:
+                _fgi_value = 50
+        except Exception:
+            _fgi_value = 50
+
+    if _fgi_value < 20 and direction == "BUY" and confidence < 0.65:
+        logger.info(
+            "BLOCKED %s %s: FGI=%d (Extreme Fear) + confidence %.2f < 0.65 "
+            "(low-conviction LONG)",
+            strategy, symbol, _fgi_value, confidence,
+        )
+        return None
+
     # --- Gate 1: Funding rate ---
     funding_rate = None
     if funding_data and "funding_rate" in funding_data:
@@ -317,10 +340,12 @@ def is_portfolio_overheated(active_picks: list[dict], max_heat: float = 15.0) ->
 
 def build_low_confidence_from_closed(closed_picks: list[dict],
                                       min_trades: int = 2,
-                                      max_wr: float = 0.0) -> dict[str, str]:
+                                      max_wr: float = 0.0) -> dict[str, tuple[float, str]]:
     """Dynamically build LOW_CONFIDENCE_STRATEGIES from closed picks data.
 
-    Identifies strategies with 0% WR and at least `min_trades` closed picks.
+    Identifies strategies with poor WR and at least ``min_trades`` closed picks.
+    Strategies with 10+ trades and <25% WR get a 0.0 multiplier (hard kill).
+    Others get a 0.4 multiplier (soft penalty).
 
     Args:
         closed_picks: List of closed pick dicts with 'strategy' and 'status'.
@@ -328,7 +353,7 @@ def build_low_confidence_from_closed(closed_picks: list[dict],
         max_wr: Maximum win rate to flag (default 0.0 = only 0% WR).
 
     Returns:
-        Dict mapping strategy name to reason string.
+        Dict mapping strategy name to (multiplier, reason) tuple.
     """
     from collections import defaultdict
     stats: dict[str, dict[str, int]] = defaultdict(lambda: {"won": 0, "total": 0})
@@ -341,11 +366,14 @@ def build_low_confidence_from_closed(closed_picks: list[dict],
         if pick.get("status") == "WON":
             stats[strategy]["won"] += 1
 
-    result = {}
+    result: dict[str, tuple[float, str]] = {}
     for name, st in stats.items():
         if st["total"] >= min_trades:
             wr = st["won"] / st["total"]
             if wr <= max_wr:
-                result[name] = f"{wr:.0%} WR on {st['total']} closed picks"
+                reason = f"{wr:.0%} WR on {st['total']} closed picks"
+                # Hard kill if enough sample size confirms no edge
+                multiplier = 0.0 if st["total"] >= 10 and wr < 0.25 else 0.4
+                result[name] = (multiplier, reason)
 
     return result

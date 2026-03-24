@@ -149,6 +149,14 @@ except ImportError:
     _check_kill_conditions = None
     _HAS_KILL_SWITCH = False
 
+# Direction Balance Guard: cap LONG/SHORT ratio by Fear & Greed regime
+try:
+    from direction_balance_guard import enforce_direction_balance as _enforce_direction_balance
+    _HAS_DIRECTION_GUARD = True
+except ImportError:
+    _enforce_direction_balance = None
+    _HAS_DIRECTION_GUARD = False
+
 # Regime Sentinel: 4-state on-chain cycle classifier (MVRV + F&G + funding)
 try:
     from regime_sentinel import get_regime_sentinel
@@ -4076,6 +4084,30 @@ def main():
                 print(f"  [HARD WR GATE] {_pre_wr_gate - len(ranked)} picks blocked ({len(ranked)} remaining)")
         except Exception as _e_wrg:
             print(f"  [HARD WR GATE] Warning: could not apply WR gate: {_e_wrg}")
+
+    # -- Direction Balance Guard: cap LONG/SHORT ratio by Fear & Greed regime --
+    if _HAS_DIRECTION_GUARD and ranked:
+        try:
+            _open_picks_for_dir = db.get_open_picks() if db else []
+            _fg_for_dir = {}
+            # Reuse FGI from context if available
+            try:
+                _fg_ctx = context.get("fear_greed", {}).get("data", [{}])
+                _fg_val = int(_fg_ctx[0].get("value", 50)) if _fg_ctx else 50
+                _fg_for_dir = {"fgi": _fg_val}
+            except (ValueError, TypeError, IndexError, AttributeError):
+                pass  # enforce_direction_balance will fetch its own
+            _pre_dir = len(ranked)
+            ranked = _enforce_direction_balance(
+                ranked,
+                active_picks=_open_picks_for_dir,
+                regime_data=_fg_for_dir,
+            )
+            _dir_capped = _pre_dir - len(ranked)
+            if _dir_capped > 0:
+                print(f"  [DIRECTION] {_dir_capped} picks capped by direction balance guard ({len(ranked)} remaining)")
+        except Exception as _e_dir:
+            print(f"  [DIRECTION] Warning: direction balance guard failed (non-fatal): {_e_dir}")
 
     opened = []
     if not args.dry_run and ranked:
