@@ -44,7 +44,7 @@ jobs:
           if [ -f findstocks/portfolio2/data/penny_picks_latest.json ]; then
             git add findstocks/portfolio2/data/penny_picks_latest.json
             git diff --cached --quiet || git commit -m "Update penny stock picks - $(date -u '+%Y-%m-%d %H:%M') UTC"
-            git push || echo "Push failed, continuing..."
+            bash .github/scripts/safe_push.sh
           fi
 
   # Track existing picks with current prices (runs after picks)

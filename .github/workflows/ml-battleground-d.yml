@@ -50,7 +50,7 @@ jobs:
           else
             git commit -m "System D Carry Trade: auto-update $(date -u '+%Y-%m-%d %H:%M UTC')"
             git pull --rebase origin main || true
-            for i in 1 2 3; do git push origin main && break || sleep 5; done
+            bash .github/scripts/safe_push.sh
           fi
 
       - name: Notify sandbox on failure

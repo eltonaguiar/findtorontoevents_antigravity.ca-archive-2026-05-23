@@ -75,7 +75,7 @@ jobs:
             for i in 1 2 3; do
               # Stash unstaged .db changes so git pull --rebase can proceed
               git stash --include-untracked 2>/dev/null || true
-              git pull --rebase origin main && git push && { git stash pop 2>/dev/null || true; echo "Committed and pushed"; break; }
+              bash .github/scripts/safe_push.sh && break
               git stash pop 2>/dev/null || true
               echo "Push attempt $i failed, retrying..."
               sleep 5

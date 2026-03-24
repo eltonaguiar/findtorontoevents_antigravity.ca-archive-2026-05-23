@@ -171,7 +171,7 @@ jobs:
           fi
           git commit -m "Hourly update with ML enhancement: $(date +%H:%M)"
           for i in 1 2 3; do
-            git pull --rebase origin main && git push && exit 0
+            bash .github/scripts/safe_push.sh
             echo "Push retry $i failed"
             sleep $((i * 4))
           done
@@ -324,7 +324,7 @@ jobs:
           git config --local user.name "GitHub Actions"
           git add -A
           git diff --quiet && git diff --staged --quiet || git commit -m "Daily update: $(date +%Y-%m-%d)"
-          git push || echo "No changes"
+          bash .github/scripts/safe_push.sh
 
   # ========== WEEKLY SUNDAY ==========
   weekly-tasks:
@@ -372,4 +372,4 @@ jobs:
           git config --local user.name "GitHub Actions"
           git add -A
           git diff --quiet && git diff --staged --quiet || git commit -m "Weekly update: $(date +%Y-%m-%d)"
-          git push || echo "No changes"
+          bash .github/scripts/safe_push.sh

@@ -231,7 +231,7 @@ jobs:
           git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
-            git pull --rebase origin main && git stash pop 2>/dev/null; git push && exit 0
+            bash .github/scripts/safe_push.sh
             git stash pop 2>/dev/null || true
             echo "Push retry $i failed"
             sleep $((i * 4))

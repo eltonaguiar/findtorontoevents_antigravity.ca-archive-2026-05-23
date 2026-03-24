@@ -121,7 +121,7 @@ jobs:
           git add crypto_ml_edge/data/active_picks.json
           git add data/audit_trail.db 2>/dev/null || true
           git diff --cached --quiet || git commit -m "GSD Edge Engine: auto-update picks $(date -u +%Y-%m-%d\ %H:%M\ UTC)"
-          git push || echo "Push failed, will retry next cycle"
+          bash .github/scripts/safe_push.sh
 
       - name: Notify ML channel on failure
         if: failure()

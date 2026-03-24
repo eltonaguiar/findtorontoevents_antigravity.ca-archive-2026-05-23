@@ -69,7 +69,7 @@ jobs:
           else
             git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break
+              bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying..."
               sleep 5
             done

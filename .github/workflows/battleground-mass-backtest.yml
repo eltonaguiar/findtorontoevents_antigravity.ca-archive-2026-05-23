@@ -93,7 +93,7 @@ jobs:
 
             # Try rebase first
             if git rebase origin/main 2>/dev/null; then
-              git push origin main && echo "Push succeeded!" && break
+              bash .github/scripts/safe_push.sh && break
             fi
 
             # If rebase fails due to conflicts, abort and use merge with ours strategy
@@ -110,7 +110,7 @@ jobs:
             git stash pop 2>/dev/null || true
             git add incubator/backtest_results/*.json battleground/data/*.json incubator/config/*.json 2>/dev/null || true
             git commit -m "backtest: mass sweep results [$TIMESTAMP]" 2>/dev/null || true
-            git push origin main && echo "Push succeeded!" && break
+            bash .github/scripts/safe_push.sh && break
 
             echo "Attempt $i failed, retrying in 10s..."
             sleep 10

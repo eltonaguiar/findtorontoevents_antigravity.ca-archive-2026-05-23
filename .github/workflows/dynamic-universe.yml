@@ -41,5 +41,5 @@ jobs:
             SYMBOLS=$(python -c "import json; d=json.load(open('alpha_engine/data/dynamic_universe.json')); print(f\"{d['dynamic_count']} dynamic + {d['core_count']} core = {d['total_unique']} total\")" 2>/dev/null || echo "universe updated")
             git commit -m "Dynamic universe update: $SYMBOLS"
             git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi

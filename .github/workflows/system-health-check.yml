@@ -277,7 +277,7 @@ jobs:
           
           git add reports/health/ 2>/dev/null || true
           git diff --cached --quiet || git commit -m "🏥 Health check report [skip ci]"
-          git push || echo "No changes"
+          bash .github/scripts/safe_push.sh
       
       - name: Upload health artifacts
         uses: actions/upload-artifact@v4

@@ -77,5 +77,5 @@ jobs:
           else
             git commit -m "DARWIN ENGINE: Hourly DNA evolution cycle $(date -u +'%Y-%m-%d %H:%M UTC')"
             git pull --rebase origin main || true
-            git push origin main || echo "Push failed - will retry next cycle"
+            bash .github/scripts/safe_push.sh
           fi

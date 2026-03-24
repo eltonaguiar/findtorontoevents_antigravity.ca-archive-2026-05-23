@@ -64,5 +64,5 @@ jobs:
           else
             git commit -m "chore: backfill OHLCV features for closed picks"
             git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
