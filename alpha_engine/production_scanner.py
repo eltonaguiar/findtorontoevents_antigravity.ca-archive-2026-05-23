@@ -1451,20 +1451,32 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
             # When < min trades: PASS through so forex picks can accumulate data
 
-        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: near-total block)
-        # SHORT/SELL overall WR = 15% -- catastrophic. Block 95%+ of shorts.
-        # Requirements: conf >= 0.90 AND ml_score >= 0.80 AND regime BEARISH/STRONG_BEAR
+        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: TOTAL BLOCK)
+        # SHORT/SELL overall WR = 25.1% with -618% total PnL -- catastrophic.
+        # Requirements: conf >= 0.95 AND ml_score >= 0.85 AND regime BEARISH+
+        #   AND strategy must be in _PROVEN_SHORT_STRATEGIES (min 3 strategies required)
+        # If fewer than 3 proven short strategies exist, ALL SHORTS ARE BLOCKED.
         elif signal_type in ("SELL", "SHORT"):
             _regime_lower = regime.lower() if regime else "neutral"
-            if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
+            _strat_name = pick.get("strategy", "")
+            _has_proven_shorts = (len(_PROVEN_SHORT_STRATEGIES) >= 3)
+            if not _has_proven_shorts:
+                reject_reason = (f"SHORT blocked: ALL SHORTS DISABLED — only "
+                                 f"{len(_PROVEN_SHORT_STRATEGIES)} proven short strategies "
+                                 f"(need >=3). SHORT WR=25.1%, PnL=-618%")
+            elif _strat_name not in _PROVEN_SHORT_STRATEGIES:
+                reject_reason = (f"SHORT blocked: strategy '{_strat_name}' not in "
+                                 f"_PROVEN_SHORT_STRATEGIES ({len(_PROVEN_SHORT_STRATEGIES)} proven). "
+                                 f"SHORT WR=25.1%, PnL=-618%")
+            elif _regime_lower not in ("bearish", "strong_bear", "capitulation"):
                 reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
-                                 f"(SHORT WR=15%, emergency block)")
-            elif gate_conf < 0.90:
-                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.90 "
-                                 f"(emergency threshold, SHORT WR=15%){conf_suffix}")
-            elif ml_score < 0.80:
-                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.80 "
-                                 f"(emergency threshold, SHORT WR=15%)")
+                                 f"(SHORT WR=25.1%, emergency block)")
+            elif gate_conf < 0.95:
+                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.95 "
+                                 f"(hardened threshold, SHORT WR=25.1%){conf_suffix}")
+            elif ml_score < 0.85:
+                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.85 "
+                                 f"(hardened threshold, SHORT WR=25.1%)")
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
