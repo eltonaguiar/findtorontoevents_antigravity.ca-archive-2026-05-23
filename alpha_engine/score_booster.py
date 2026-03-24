@@ -88,7 +88,7 @@ BASELINE_BOOSTS = {
     "copy_trader_highscore": {"boost": 35, "known_wr": 0.70, "known_pnl": 57.0},
     "copy_trader_clones":    {"boost": 40, "known_wr": 0.55, "known_pnl": 30.0},
     "kimi_signal_tracking":  {"boost": 35, "known_wr": 0.57, "known_pnl": 42.0},
-    "rapid_fire":            {"boost": 20, "known_wr": 0.55, "known_pnl": 25.0},
+    "rapid_fire":            {"boost": -30, "known_wr": 0.25, "known_pnl": -429.0},  # 150 trades, 25% WR, -96% PnL — biggest alpha destroyer
     "binance_smart_money":   {"boost": 15, "known_wr": 0.46, "known_pnl": 10.0},
 }
 
@@ -706,7 +706,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     SYSTEM_SCORE_CAPS = {
         "baby_strats_forward": 52,   # 39.8% WR — keep in Q3-Q4
         "claude_gainer_st": 45,      # 28.3% WR — keep in Q2-Q3
-        "rapid_fire": 30,            # Known weak — keep in Q1-Q2
+        "rapid_fire": 10,            # 25% WR, -429% PnL — force to bottom quintile
         "aggregated_picks": 50,      # 14.3% WR per gap analysis
     }
     sys_capped = 0
