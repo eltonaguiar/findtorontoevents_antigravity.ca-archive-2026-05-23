@@ -6218,6 +6218,131 @@ function applySmartPicks() {
     });
 }
 
+// ── Smart Picks sort state ──
+var _spSort = { key: 'smart_score', dir: 'desc' };
+var _spPicksCache = null; // cached picks array for re-sorting
+var _spStaleCache = null;
+var _spDataCache = null;
+
+function sortSmartPicks(key) {
+  if (_spSort.key === key) {
+    _spSort.dir = _spSort.dir === 'desc' ? 'asc' : 'desc';
+  } else {
+    _spSort.key = key;
+    // Default direction per column type
+    var descByDefault = ['smart_score','rr','pnl_pct','tp_remaining_pct','signal_time'];
+    _spSort.dir = descByDefault.indexOf(key) !== -1 ? 'desc' : 'asc';
+  }
+  if (_spPicksCache) renderSmartPicksTable(_spPicksCache, _spStaleCache, _spDataCache);
+}
+
+function renderSmartPicksTable(picks, staleRows, data) {
+  var container = document.getElementById('smart-picks-current');
+  if (!container || !picks) return;
+  _spPicksCache = picks;
+  _spStaleCache = staleRows || [];
+  _spDataCache = data || {};
+
+  // Sort the picks
+  var sorted = picks.slice();
+  var sk = _spSort.key;
+  var sd = _spSort.dir === 'asc' ? 1 : -1;
+  var tierOrder = { 'SCALP': 3, 'SWING': 2, 'POSITION': 1 };
+  sorted.sort(function(a, b) {
+    var av, bv;
+    if (sk === 'smart_score') { av = a.smart_score || 0; bv = b.smart_score || 0; }
+    else if (sk === 'symbol') { av = (a.symbol || '').toUpperCase(); bv = (b.symbol || '').toUpperCase(); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'direction') { av = (a.direction || ''); bv = (b.direction || ''); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'tier') { av = tierOrder[a.tier] || 0; bv = tierOrder[b.tier] || 0; }
+    else if (sk === 'rr') { av = a.rr || 0; bv = b.rr || 0; }
+    else if (sk === 'pnl_pct') { av = a.pnl_pct || 0; bv = b.pnl_pct || 0; }
+    else if (sk === 'tp_remaining_pct') { av = a.tp_remaining_pct || 0; bv = b.tp_remaining_pct || 0; }
+    else if (sk === 'strategy') { av = (a.strategy || '').toUpperCase(); bv = (b.strategy || '').toUpperCase(); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'signal_time') {
+      var at = a.signal_time || a.timestamp || a.generated_at || '';
+      var bt = b.signal_time || b.timestamp || b.generated_at || '';
+      av = at ? new Date(at).getTime() : 0; bv = bt ? new Date(bt).getTime() : 0;
+    }
+    else if (sk === 'entry') { av = a.entry || 0; bv = b.entry || 0; }
+    else if (sk === 'tp') { av = a.tp || 0; bv = b.tp || 0; }
+    else if (sk === 'sl') { av = a.sl || 0; bv = b.sl || 0; }
+    else if (sk === 'live') { av = a.live || 0; bv = b.live || 0; }
+    else { av = 0; bv = 0; }
+    if (typeof av === 'number') return (av - bv) * sd;
+    return 0;
+  });
+
+  function spSortTh(label, key, align) {
+    var arrow = '';
+    if (_spSort.key === key) arrow = ' <span style="font-size:9px">' + (_spSort.dir === 'asc' ? '\u25B2' : '\u25BC') + '</span>';
+    return '<th style="padding:6px 4px;text-align:' + align + ';cursor:pointer;user-select:none;white-space:nowrap" onclick="sortSmartPicks(\'' + key + '\')">' + label + arrow + '</th>';
+  }
+
+  var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">';
+  html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text-dim);text-align:right">';
+  html += spSortTh('SCORE', 'smart_score', 'center');
+  html += spSortTh('SYMBOL', 'symbol', 'left');
+  html += spSortTh('DIR', 'direction', 'center');
+  html += spSortTh('TIER', 'tier', 'center');
+  html += spSortTh('ENTRY', 'entry', 'right');
+  html += spSortTh('TP', 'tp', 'right');
+  html += spSortTh('SL', 'sl', 'right');
+  html += spSortTh('R:R', 'rr', 'center');
+  html += spSortTh('LIVE', 'live', 'right');
+  html += spSortTh('PnL%', 'pnl_pct', 'center');
+  html += spSortTh('TO TP', 'tp_remaining_pct', 'center');
+  html += spSortTh('STRATEGY', 'strategy', 'left');
+  html += spSortTh('SIGNAL TIME (EST)', 'signal_time', 'left');
+  html += '<th style="padding:6px 4px;text-align:left">WHY</th>';
+  html += '</tr></thead><tbody>';
+
+  sorted.forEach(function(p, i) {
+    var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
+    var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
+    var tierColor = p.tier === 'SCALP' ? '#f59e0b' : p.tier === 'POSITION' ? '#8b5cf6' : '#3b82f6';
+    var rr = p.rr || 0;
+    var rrColor = rr >= 2 ? '#22c55e' : rr >= 1.5 ? '#eab308' : '#ef4444';
+    var signalTime = '\u2014';
+    if (p.signal_time || p.timestamp || p.generated_at) {
+      try {
+        var dt = new Date(p.signal_time || p.timestamp || p.generated_at);
+        signalTime = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
+      } catch(e) { signalTime = (p.age_hours || 0).toFixed(1) + 'h ago'; }
+    } else {
+      signalTime = (p.age_hours || 0).toFixed(1) + 'h ago';
+    }
+    function fmtPrice(v) {
+      if (!v || v === 0) return '\u2014';
+      if (v >= 1000) return '$' + v.toFixed(1);
+      if (v >= 1) return '$' + v.toFixed(4);
+      return '$' + v.toFixed(6);
+    }
+    html += '<tr style="border-bottom:1px solid var(--border);' + (i % 2 === 0 ? 'background:rgba(255,255,255,0.02)' : '') + '">';
+    html += '<td style="padding:6px 4px;text-align:center"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
+    html += '<td style="font-weight:600;text-align:left">' + (p.symbol || '?') + '</td>';
+    html += '<td style="text-align:center"><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + (p.direction || '?') + '</span></td>';
+    html += '<td style="text-align:center"><span style="color:' + tierColor + ';font-size:9px;font-weight:600">' + (p.tier || '?') + '</span></td>';
+    html += '<td style="text-align:right">' + fmtPrice(p.entry) + '</td>';
+    html += '<td style="text-align:right;color:#22c55e">' + fmtPrice(p.tp) + '</td>';
+    html += '<td style="text-align:right;color:#ef4444">' + fmtPrice(p.sl) + '</td>';
+    html += '<td style="text-align:center;color:' + rrColor + ';font-weight:600">' + (rr > 0 ? rr.toFixed(1) + 'x' : '\u2014') + '</td>';
+    html += '<td style="text-align:right;font-weight:600">' + fmtPrice(p.live) + '</td>';
+    html += '<td style="text-align:center;color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
+    html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
+    html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
+    html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
+    html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '\u2014').substring(0, 35) + '</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  if (staleRows && staleRows.length) {
+    html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Hidden from current tab: ' + staleRows.length + ' smart-pick rows no longer present in the live active-picks set.</div>';
+  }
+  html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data && data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
+  container.innerHTML = html;
+}
+
 // ── Load Smart Picks data from JSON ──
 function loadSmartPicks() {
   var container = document.getElementById('smart-picks-current');
@@ -6311,71 +6436,7 @@ function loadSmartPicks() {
         return;
       }
 
-      var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">';
-      html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text-dim);text-align:right">';
-      html += '<th style="padding:6px 4px;text-align:center">SCORE</th>';
-      html += '<th style="text-align:left">SYMBOL</th>';
-      html += '<th style="text-align:center">DIR</th>';
-      html += '<th style="text-align:center">TIER</th>';
-      html += '<th>ENTRY</th>';
-      html += '<th>TP</th>';
-      html += '<th>SL</th>';
-      html += '<th style="text-align:center">R:R</th>';
-      html += '<th>LIVE</th>';
-      html += '<th style="text-align:center">PnL%</th>';
-      html += '<th style="text-align:center">TO TP</th>';
-      html += '<th style="text-align:left">STRATEGY</th>';
-      html += '<th style="text-align:left">SIGNAL TIME (EST)</th>';
-      html += '<th style="text-align:left">WHY</th>';
-      html += '</tr></thead><tbody>';
-
-      picks.forEach(function(p, i) {
-        var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
-        var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
-        var tierColor = p.tier === 'SCALP' ? '#f59e0b' : p.tier === 'POSITION' ? '#8b5cf6' : '#3b82f6';
-        var rr = p.rr || 0;
-        var rrColor = rr >= 2 ? '#22c55e' : rr >= 1.5 ? '#eab308' : '#ef4444';
-        // Format signal time in EST
-        var signalTime = '—';
-        if (p.signal_time || p.timestamp || p.generated_at) {
-          try {
-            var dt = new Date(p.signal_time || p.timestamp || p.generated_at);
-            signalTime = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
-          } catch(e) { signalTime = (p.age_hours || 0).toFixed(1) + 'h ago'; }
-        } else {
-          signalTime = (p.age_hours || 0).toFixed(1) + 'h ago';
-        }
-        // Format prices smartly (fewer decimals for big numbers)
-        function fmtPrice(v) {
-          if (!v || v === 0) return '—';
-          if (v >= 1000) return '$' + v.toFixed(1);
-          if (v >= 1) return '$' + v.toFixed(4);
-          return '$' + v.toFixed(6);
-        }
-        html += '<tr style="border-bottom:1px solid var(--border);' + (i % 2 === 0 ? 'background:rgba(255,255,255,0.02)' : '') + '">';
-        html += '<td style="padding:6px 4px;text-align:center"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
-        html += '<td style="font-weight:600;text-align:left">' + (p.symbol || '?') + '</td>';
-        html += '<td style="text-align:center"><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + (p.direction || '?') + '</span></td>';
-        html += '<td style="text-align:center"><span style="color:' + tierColor + ';font-size:9px;font-weight:600">' + (p.tier || '?') + '</span></td>';
-        html += '<td style="text-align:right">' + fmtPrice(p.entry) + '</td>';
-        html += '<td style="text-align:right;color:#22c55e">' + fmtPrice(p.tp) + '</td>';
-        html += '<td style="text-align:right;color:#ef4444">' + fmtPrice(p.sl) + '</td>';
-        html += '<td style="text-align:center;color:' + rrColor + ';font-weight:600">' + (rr > 0 ? rr.toFixed(1) + 'x' : '—') + '</td>';
-        html += '<td style="text-align:right;font-weight:600">' + fmtPrice(p.live) + '</td>';
-        html += '<td style="text-align:center;color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
-        html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
-        html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
-        html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
-        html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '—').substring(0, 35) + '</td>';
-        html += '</tr>';
-      });
-
-      html += '</tbody></table>';
-      if (resolved.staleRows.length) {
-        html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Hidden from current tab: ' + resolved.staleRows.length + ' smart-pick rows no longer present in the live active-picks set.</div>';
-      }
-      html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
-      container.innerHTML = html;
+      renderSmartPicksTable(picks, resolved.staleRows, data);
     })
     .catch(function(err) {
       container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Smart picks data not available yet. Run: python alpha_engine/smart_picks_engine.py</div>';
