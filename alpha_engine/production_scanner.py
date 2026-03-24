@@ -1909,6 +1909,21 @@ def main():
     active = deduplicate_picks(active)
     active = resolve_direction_conflicts(active)
 
+    # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
+    # to avoid wasting API calls on picks that will be filtered at the end anyway.
+    try:
+        _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
+        with open(_wl_path) as _wf:
+            _wl_early = json.load(_wf)
+        _kill_early = {s.lower() for s in _wl_early.get("kill_list", [])}
+        _before_kill = len(active)
+        active = [p for p in active if p.get("strategy", "").lower() not in _kill_early]
+        _killed_early = _before_kill - len(active)
+        if _killed_early:
+            print(f"  [EARLY KILL] Removed {_killed_early} picks from killed strategies (before enrichment)")
+    except Exception as _e:
+        print(f"  [EARLY KILL] Skipped (non-fatal): {_e}")
+
     # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
     #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.
     _risk_report = {}
