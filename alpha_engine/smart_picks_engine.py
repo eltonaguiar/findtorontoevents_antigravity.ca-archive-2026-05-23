@@ -32,6 +32,86 @@ BANNED_SYSTEMS = {
     "hl_funding_fade",         # Funding rate fade has negative expectancy
 }
 
+FOREX_CODES = {
+    "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
+    "SEK", "NOK", "DKK", "SGD", "HKD", "CNH", "CNY", "MXN",
+    "ZAR", "TRY", "INR",
+}
+ETF_SYMBOLS = {
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
+    "GLD", "SLV", "USO", "TLT", "IEF", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
+}
+EQUITY_SYMBOLS = {
+    "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD",
+    "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA", "PYPL", "SQ", "COIN",
+    "MSTR", "RIOT", "MARA", "HUT", "BITF", "BAC", "COST", "PFE", "JNJ",
+    "ABBV", "AVGO", "HD", "LLY", "TMO", "ORCL",
+}
+CRYPTO_SOURCE_HINTS = (
+    "claude_gainer", "copy_trader", "coinglass", "crypto", "binance", "bybit",
+    "hyperliquid", "okx", "gmx", "drift", "dex", "dune", "copin", "onchain",
+)
+CRYPTO_STRATEGY_HINTS = (
+    "copy_hl_", "ct_consensus_", "cg_whale", "funding", "skyrocket", "onchain",
+)
+NON_CRYPTO_POLICY = {
+    "forex": {
+        "allowlist": {"cta_tsmom_blend", "forex_rsi2_mean_reversion"},
+        "min_trades": 50,
+        "min_wr": 50.0,
+        "min_pf": 1.10,
+        "min_score": 75,
+        "min_rr": 1.20,
+        "min_conf": 0.55,
+        "max_conf": 0.75,
+        "allowed_trust": {"PROVEN"},
+    },
+    "equity": {
+        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
+        "min_trades": 20,
+        "min_wr": 50.0,
+        "min_pf": 1.10,
+        "min_score": 70,
+        "min_rr": 1.20,
+        "min_conf": 0.55,
+        "max_conf": 0.80,
+        "allowed_trust": {"PROVEN", "RELIABLE"},
+    },
+    "etf": {
+        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning"},
+        "min_trades": 20,
+        "min_wr": 50.0,
+        "min_pf": 1.10,
+        "min_score": 68,
+        "min_rr": 1.20,
+        "min_conf": 0.55,
+        "max_conf": 0.80,
+        "allowed_trust": {"PROVEN", "RELIABLE"},
+    },
+    "bond": {
+        "allowlist": {"cta_tsmom_blend", "cot_positioning"},
+        "min_trades": 20,
+        "min_wr": 50.0,
+        "min_pf": 1.05,
+        "min_score": 68,
+        "min_rr": 1.10,
+        "min_conf": 0.55,
+        "max_conf": 0.80,
+        "allowed_trust": {"PROVEN", "RELIABLE"},
+    },
+    "futures": {
+        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term", "futures_momentum", "futures_ema_stack_momentum"},
+        "min_trades": 10,
+        "min_wr": 45.0,
+        "min_pf": 1.05,
+        "min_score": 68,
+        "min_rr": 1.20,
+        "min_conf": 0.55,
+        "max_conf": 0.80,
+        "allowed_trust": {"PROVEN", "RELIABLE"},
+    },
+}
+
 def _http_json(url, timeout=8):
     try:
         req = urllib.request.Request(url, headers=_HDR)
@@ -87,11 +167,108 @@ def _parse_ts(ts_str):
     try: return datetime.strptime(ts_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     except Exception: return None
 
+def _as_float(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+def _as_pct(value):
+    val = _as_float(value, default=0.0)
+    if 0 < val <= 1:
+        return val * 100.0
+    return val
+
+def _normalized_asset_class(pick):
+    raw_cat = str(pick.get("category") or pick.get("asset_class") or "").strip().lower()
+    strategy = str(pick.get("strategy") or "").lower()
+    source = str(pick.get("source_system") or "").lower()
+    sym = str(pick.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+    sym_no_suffix = sym[:-2] if sym.endswith("=X") else sym
+
+    if sym.endswith("=F"):
+        return "futures"
+    if sym.endswith("=X"):
+        return "forex"
+    if sym_no_suffix.endswith(("USDT", "BUSD", "USDC")):
+        return "crypto"
+    if len(sym_no_suffix) == 6:
+        base, quote = sym_no_suffix[:3], sym_no_suffix[3:]
+        if base in FOREX_CODES and quote in FOREX_CODES:
+            return "forex"
+    if sym_no_suffix in ETF_SYMBOLS:
+        return "etf"
+    if sym_no_suffix in EQUITY_SYMBOLS:
+        return "equity"
+    if any(tag in source for tag in CRYPTO_SOURCE_HINTS) or any(tag in strategy for tag in CRYPTO_STRATEGY_HINTS):
+        return "crypto"
+
+    if raw_cat in {"crypto", "meme"}:
+        return "crypto"
+    if raw_cat in {"forex", "fx"}:
+        return "forex"
+    if raw_cat in {"etf"}:
+        return "etf"
+    if raw_cat in {"bond"}:
+        return "bond"
+    if raw_cat in {"commodity", "futures"}:
+        return "futures"
+    if raw_cat in {"equity", "stock", "penny"}:
+        return "equity"
+    return "equity"
+
 def _is_non_crypto(pick):
-    """Return True if pick is forex, equity, commodity, or bond (non-crypto asset)."""
-    cat = str(pick.get("category", "")).lower()
-    sym = pick.get("symbol", "")
-    return cat in ("equity", "stock", "bond", "commodity", "forex", "fx") or "=" in sym
+    """Return True if pick is forex/equity/ETF/futures/bond rather than crypto."""
+    return _normalized_asset_class(pick) != "crypto"
+
+def _non_crypto_policy_block_reason(source_pick, scored_pick):
+    asset_class = _normalized_asset_class(source_pick)
+    policy = NON_CRYPTO_POLICY.get(asset_class)
+    if not policy:
+        return f"unsupported_asset_class:{asset_class}"
+
+    strategy = str(source_pick.get("strategy") or "").strip().lower()
+    if strategy not in policy["allowlist"]:
+        return f"allowlist:{asset_class}"
+
+    conf = _as_float(source_pick.get("confidence"), default=0.0)
+    if conf < policy["min_conf"] or conf > policy["max_conf"]:
+        return f"confidence:{conf:.2f}"
+
+    rr = _as_float(scored_pick.get("rr"), default=0.0)
+    if rr < policy["min_rr"]:
+        return f"rr:{rr:.2f}"
+
+    elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
+    if elite < policy["min_score"]:
+        return f"score:{elite:.1f}"
+
+    trades = max(
+        int(_as_float(source_pick.get("strat_fwd_trades"), default=0)),
+        int(_as_float(source_pick.get("forward_trades"), default=0)),
+        int(_as_float(source_pick.get("history_trades"), default=0)),
+    )
+    wr = max(
+        _as_pct(source_pick.get("strat_fwd_wr")),
+        _as_pct(source_pick.get("forward_wr")),
+        _as_pct(source_pick.get("history_wr")),
+    )
+    pf = max(
+        _as_float(source_pick.get("strat_fwd_pf"), default=0.0),
+        _as_float(source_pick.get("profit_factor"), default=0.0),
+        _as_float(source_pick.get("bt_profit_factor"), default=0.0),
+    )
+    trust = str(source_pick.get("trust_tier") or "").strip().upper()
+
+    if trust and trust not in policy["allowed_trust"]:
+        return f"trust:{trust}"
+    if trades < policy["min_trades"]:
+        return f"trades:{trades}"
+    if wr < policy["min_wr"]:
+        return f"wr:{wr:.1f}"
+    if pf < policy["min_pf"]:
+        return f"pf:{pf:.2f}"
+    return None
 
 
 def score_pick(pick, live_price, regime_data, now):
@@ -100,6 +277,8 @@ def score_pick(pick, live_price, regime_data, now):
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
     elite = pick.get("elite_score", 0) or 0
     if not live_price or not entry: return None
+
+    asset_class = _normalized_asset_class(pick)
 
     # Check if TP or SL already hit
     if tp and sl:
@@ -110,7 +289,7 @@ def score_pick(pick, live_price, regime_data, now):
             if live_price <= tp: return None  # TP already hit
             if live_price >= sl: return None  # SL already hit
 
-    non_crypto = _is_non_crypto(pick)
+    non_crypto = asset_class != "crypto"
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -221,6 +400,7 @@ def score_pick(pick, live_price, regime_data, now):
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
         "strategy": pick.get("strategy", ""),
         "timeframe": pick.get("timeframe", "SWING"),
+        "asset_class": asset_class.upper(),
         "explanation": explanation,
         "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x." if sl else "No SL defined.",
         "regime": regime, "rr": rr, "_filter": filt,
@@ -330,7 +510,8 @@ def run():
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
-                            "near_tp": 0, "meme_long_bear": 0, "banned_system": 0}
+                            "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
+                            "non_crypto_probation": 0}
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         # Skip banned systems (auto-kill list)
@@ -363,6 +544,11 @@ def run():
             excluded["too_stale" if age > 48 else "near_tp"] += 1; continue
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
+        if non_crypto:
+            block_reason = _non_crypto_policy_block_reason(p, result)
+            if block_reason:
+                excluded["non_crypto_probation"] += 1
+                continue
         scored.append(result)
 
     scored.sort(key=lambda x: x["smart_score"], reverse=True)
@@ -377,21 +563,16 @@ def run():
         tf = (pick.get("timeframe") or "SWING").upper()
         age = pick.get("age_hours", 0)
         cat = str(pick.get("strategy", "")).lower()
-        # Retrieve original category from the source pick data
-        orig_cat = ""
-        for p in picks:
-            if p.get("symbol") == pick["symbol"] and p.get("strategy") == pick["strategy"]:
-                orig_cat = str(p.get("category", "")).lower()
-                break
+        asset_class = str(pick.get("asset_class", "")).lower()
 
         # Non-crypto tier defaults based on asset class
-        if orig_cat in ("forex", "fx") or "=" in pick["symbol"]:
+        if asset_class == "forex":
             pick["tier"] = "SCALP"
             scalp_picks.append(pick)
-        elif orig_cat in ("bond",) or tf == "POSITION" or "macro" in cat:
+        elif asset_class == "bond" or tf == "POSITION" or "macro" in cat:
             pick["tier"] = "POSITION"
             position_picks.append(pick)
-        elif orig_cat in ("equity", "stock", "commodity"):
+        elif asset_class in ("equity", "etf", "futures"):
             pick["tier"] = "SWING"
             swing_picks.append(pick)
         elif tf == "SCALP" or age < 2:
