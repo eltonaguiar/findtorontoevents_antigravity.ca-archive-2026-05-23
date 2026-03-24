@@ -1,146 +1,155 @@
 {
-  "generated_at": "2026-03-24T00:00:17.729123+00:00",
-  "scanner": "rocket_v2_final",
-  "methodology": "Pattern analysis of winning trades (8-13% movers) -> scan top 120 USDT pairs -> backtest with 3%/5% TP targets -> rank by WR*return composite -> cross-ref copy trader consensus",
-  "backtest_period": "30 days of 1H candles (720 bars)",
-  "total_scanned": 120,
-  "total_candidates": 32,
-  "total_validated": 21,
-  "selection_criteria": "Top 5 by (WR * avg_return + signal_score * 0.3) composite",
+  "generated_at": "2026-03-24T04:51:43.412800+00:00",
+  "scanner_version": "rocket_v1.0",
+  "total_scanned": 100,
+  "total_candidates": 19,
+  "total_validated": 10,
+  "target": "60%+ WR, 3%+ avg move, 4-24h horizon",
   "picks": [
     {
       "rank": 1,
-      "symbol": "XLMUSDT",
+      "symbol": "TAOUSDT",
       "direction": "LONG",
-      "entry_price": 0.1671,
-      "take_profit": 0.172113,
-      "stop_loss": 0.163758,
-      "tp_pct": 3.0,
-      "sl_pct": 2.0,
-      "risk_reward": 1.5,
-      "confidence_wr": 61.9,
-      "avg_return_per_trade": 0.987,
-      "avg_max_favorable_excursion": 3.91,
-      "avg_max_adverse_excursion": -2.35,
-      "signal_score": 30,
-      "signals": [
-        "accumulation(high_up_vol)",
-        "ema_stack_bullish"
-      ],
-      "reason": "Highest backtest WR (61.9%) and return (+0.99%). Whale accumulation pattern with bullish EMA stack. Historically, this pattern on XLM yields best risk/reward of all candidates.",
-      "time_horizon": "4-24h swing",
+      "entry_price": 309.0,
+      "take_profit": 315.18,
+      "stop_loss": 297.02316,
+      "confidence": 52.5,
+      "composite_score": 92.9,
+      "signal_score": 65,
+      "reason": "stochrsi_macd_combo (EMA aligned, vol 1.6x) + whale_accumulation (up_vol 3.6x down) + momentum_continuation (4h +3.8%, 12h +8.3%) + ema_stack_bullish",
+      "time_horizon": "2-8h (momentum continuation)",
+      "technicals": {
+        "rsi": 72.2,
+        "macd_hist": 2.238818,
+        "vol_ratio": 1.59,
+        "vol_spike_4h": 1.8,
+        "ema_aligned": true,
+        "bb_squeeze": false,
+        "mom_4h": 3.83,
+        "mom_12h": 8.35
+      },
+      "backtest": {
+        "win_rate": 52.5,
+        "avg_return": 0.336,
+        "num_trades": 61
+      },
       "copy_trader_consensus": null
     },
     {
       "rank": 2,
-      "symbol": "AVAXUSDT",
-      "direction": "LONG",
-      "entry_price": 9.57,
-      "take_profit": 9.8571,
-      "stop_loss": 9.3786,
-      "tp_pct": 3.0,
-      "sl_pct": 2.0,
-      "risk_reward": 1.5,
-      "confidence_wr": 51.4,
-      "avg_return_per_trade": 0.566,
-      "avg_max_favorable_excursion": 3.86,
-      "avg_max_adverse_excursion": -2.27,
-      "signal_score": 90,
-      "signals": [
-        "accumulation(1.7x)",
-        "ema_stack_bullish",
-        "WHALE_CONSENSUS(4_traders)"
-      ],
-      "reason": "4 whale copy traders agree (auros_66m, binance_smart_money, lb_none, pensionfund_24m). Volume accumulation pattern + all EMAs aligned. Strong multi-signal confluence.",
-      "time_horizon": "4-12h swing",
-      "copy_trader_consensus": {
-        "count": 4,
-        "traders": [
-          "auros_66m",
-          "binance_smart_money",
-          "lb_none",
-          "pensionfund_24m"
-        ]
-      }
+      "symbol": "CFGUSDT",
+      "direction": "SHORT",
+      "entry_price": 0.128,
+      "take_profit": 0.12544,
+      "stop_loss": 0.13108,
+      "confidence": 100.0,
+      "composite_score": 88.3,
+      "signal_score": 30,
+      "reason": "distribution (down_vol 3.1x up) + ema_stack_bearish",
+      "time_horizon": "4-24h (swing)",
+      "technicals": {
+        "rsi": 38.0,
+        "macd_hist": -0.000359,
+        "vol_ratio": 0.76,
+        "vol_spike_4h": 1.38,
+        "ema_aligned": true,
+        "bb_squeeze": false,
+        "mom_4h": -1.46,
+        "mom_12h": -3.61
+      },
+      "backtest": {
+        "win_rate": 100.0,
+        "avg_return": 1.656,
+        "num_trades": 3
+      },
+      "copy_trader_consensus": null
     },
     {
       "rank": 3,
-      "symbol": "FETUSDT",
+      "symbol": "SUNUSDT",
       "direction": "LONG",
-      "entry_price": 0.2278,
-      "take_profit": 0.24126298,
-      "stop_loss": 0.22241025,
-      "tp_pct": 5.91,
-      "sl_pct": 2.37,
-      "risk_reward": 2.5,
-      "confidence_wr": 50.7,
-      "avg_return_per_trade": 0.523,
-      "avg_max_favorable_excursion": 7.88,
-      "avg_max_adverse_excursion": -3.38,
-      "signal_score": 30,
-      "signals": [
-        "whale_accumulation(3.1x_up_vol)",
-        "ema_stack_bullish",
-        "momentum(+4.9%_4h)"
-      ],
-      "reason": "Massive avg MFE of 7.88% - when this pattern works it runs hard. AI/DePIN narrative coin with strong accumulation. 50.7% WR with high payoff ratio.",
-      "time_horizon": "2-12h momentum",
+      "entry_price": 0.01943,
+      "take_profit": 0.019819,
+      "stop_loss": 0.018997,
+      "confidence": 56.9,
+      "composite_score": 85.2,
+      "signal_score": 55,
+      "reason": "volume_spike_breakout (vol 2.5x, mom4h +2.5%) + whale_accumulation (up_vol 5.0x down) + ema_stack_bullish",
+      "time_horizon": "1-6h (volume spike)",
+      "technicals": {
+        "rsi": 70.0,
+        "macd_hist": 8.8e-05,
+        "vol_ratio": 1.11,
+        "vol_spike_4h": 2.46,
+        "ema_aligned": true,
+        "bb_squeeze": false,
+        "mom_4h": 2.53,
+        "mom_12h": 4.97
+      },
+      "backtest": {
+        "win_rate": 56.9,
+        "avg_return": 0.353,
+        "num_trades": 51
+      },
       "copy_trader_consensus": null
     },
     {
       "rank": 4,
-      "symbol": "ETHFIUSDT",
-      "direction": "SHORT",
-      "entry_price": 0.531,
-      "take_profit": 0.51507,
-      "stop_loss": 0.54590517,
-      "tp_pct": 3.0,
-      "sl_pct": 2.81,
-      "risk_reward": 1.07,
-      "confidence_wr": 51.5,
-      "avg_return_per_trade": 0.482,
-      "avg_max_favorable_excursion": 3.21,
-      "avg_max_adverse_excursion": -4.01,
-      "signal_score": 30,
-      "signals": [
-        "distribution_pattern",
-        "ema_stack_bearish",
-        "macd_negative"
-      ],
-      "reason": "Best SHORT candidate. Distribution detected with bearish EMA stack. 51.5% WR on shorts is strong. Counter-trend play on ETH staking derivative.",
-      "time_horizon": "4-24h swing short",
+      "symbol": "TONUSDT",
+      "direction": "LONG",
+      "entry_price": 1.327,
+      "take_profit": 1.35354,
+      "stop_loss": 1.310439,
+      "confidence": 51.7,
+      "composite_score": 77.4,
+      "signal_score": 50,
+      "reason": "stochrsi_macd_combo (EMA aligned, vol 1.4x) + whale_accumulation (up_vol 3.7x down) + ema_stack_bullish",
+      "time_horizon": "4-24h (swing)",
+      "technicals": {
+        "rsi": 71.4,
+        "macd_hist": 0.001439,
+        "vol_ratio": 1.43,
+        "vol_spike_4h": 1.43,
+        "ema_aligned": true,
+        "bb_squeeze": false,
+        "mom_4h": 0.53,
+        "mom_12h": 2.23
+      },
+      "backtest": {
+        "win_rate": 51.7,
+        "avg_return": 0.303,
+        "num_trades": 29
+      },
       "copy_trader_consensus": null
     },
     {
       "rank": 5,
-      "symbol": "ONDOUSDT",
-      "direction": "LONG",
-      "entry_price": 0.2547,
-      "take_profit": 0.262341,
-      "stop_loss": 0.24936913,
-      "tp_pct": 3.0,
-      "sl_pct": 2.09,
-      "risk_reward": 1.43,
-      "confidence_wr": 50.0,
-      "avg_return_per_trade": 0.531,
-      "avg_max_favorable_excursion": 3.9,
-      "avg_max_adverse_excursion": -2.99,
+      "symbol": "ETHFIUSDT",
+      "direction": "SHORT",
+      "entry_price": 0.515,
+      "take_profit": 0.5047,
+      "stop_loss": 0.526835,
+      "confidence": 69.6,
+      "composite_score": 69.8,
       "signal_score": 30,
-      "signals": [
-        "accumulation",
-        "ema_aligned",
-        "whale_consensus(3_traders)"
-      ],
-      "reason": "3 whale copy traders aligned (auros_66m, lb_none, pensionfund_24m). RWA narrative token with accumulation pattern. 50% WR with positive expectancy.",
-      "time_horizon": "4-24h swing",
-      "copy_trader_consensus": {
-        "count": 3,
-        "traders": [
-          "auros_66m",
-          "lb_none",
-          "pensionfund_24m"
-        ]
-      }
+      "reason": "distribution (down_vol 3.6x up) + ema_stack_bearish",
+      "time_horizon": "4-24h (swing)",
+      "technicals": {
+        "rsi": 28.7,
+        "macd_hist": -0.001776,
+        "vol_ratio": 0.69,
+        "vol_spike_4h": 1.34,
+        "ema_aligned": true,
+        "bb_squeeze": false,
+        "mom_4h": -3.01,
+        "mom_12h": -5.68
+      },
+      "backtest": {
+        "win_rate": 69.6,
+        "avg_return": 0.999,
+        "num_trades": 23
+      },
+      "copy_trader_consensus": null
     }
   ]
 }
