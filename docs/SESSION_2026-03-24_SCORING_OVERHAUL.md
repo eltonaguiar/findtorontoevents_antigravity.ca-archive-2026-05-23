@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-**16 commits pushed** addressing all P0 and most P1 items from a 57-item audit across 12 documentation files. The scoring system was fundamentally broken — inverted curves, dead strategies comprising 54% of picks, ML fully offline, herding rewarded, shorts at 14.8% WR unpenalized. This session corrected the core issues.
+**28+ commits pushed** addressing all P0, P1, and key P2 items from a 57-item audit across 12 documentation files. The scoring system was fundamentally broken — inverted curves, dead strategies comprising 54% of picks, ML fully offline, herding rewarded, shorts at 14.8% WR unpenalized. This session corrected the core issues, passed code review, and deployed 3 advanced quant modules (wavelet, Hurst, PCA). ML features: 1 → 35 alive.
 
 ---
 

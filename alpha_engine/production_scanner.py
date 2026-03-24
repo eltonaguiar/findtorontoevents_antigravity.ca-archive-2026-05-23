@@ -249,7 +249,9 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
         if conf is not None and conf > 1.0:
             p['confidence'] = round(min(conf / 100.0, 0.95), 4)
             _normalized += 1
-        elif conf is not None and conf > 0.95:
+        # S2 FIX: separate if (not elif) to also cap values in (0.95, 1.0]
+        # e.g. 96/100 = 0.96 needs capping too
+        if conf is not None and 0.95 < (p.get('confidence') or 0) <= 1.0:
             p['confidence'] = 0.95
             _normalized += 1
     if _normalized:
@@ -1907,6 +1909,21 @@ def main():
     active = deduplicate_picks(active)
     active = resolve_direction_conflicts(active)
 
+    # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
+    # to avoid wasting API calls on picks that will be filtered at the end anyway.
+    try:
+        _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
+        with open(_wl_path) as _wf:
+            _wl_early = json.load(_wf)
+        _kill_early = {s.lower() for s in _wl_early.get("kill_list", [])}
+        _before_kill = len(active)
+        active = [p for p in active if p.get("strategy", "").lower() not in _kill_early]
+        _killed_early = _before_kill - len(active)
+        if _killed_early:
+            print(f"  [EARLY KILL] Removed {_killed_early} picks from killed strategies (before enrichment)")
+    except Exception as _e:
+        print(f"  [EARLY KILL] Skipped (non-fatal): {_e}")
+
     # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
     #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.
     _risk_report = {}
@@ -2233,6 +2250,9 @@ def main():
         "obi_delta_5", "obi_delta_15", "obi_acceleration",
         "market_fear_greed", "risk_reward",
         "forward_wr", "forward_trades", "forward_validated",
+        "hurst_exponent",
+        "wavelet_trend_strength", "wavelet_momentum",
+        "pca_market_exposure", "pca_diversification",
         "ml_features_at_entry",
     ]
     if active:
