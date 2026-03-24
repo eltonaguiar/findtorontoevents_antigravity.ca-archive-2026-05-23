@@ -120,7 +120,21 @@ EXCLUDE_SYMBOLS = {
     "USDCUSDT", "BUSDUSDT", "TUSDUSDT", "DAIUSDT", "FDUSDUSDT",
     "USDPUSDT", "EURUSDT", "GBPUSDT", "AEURUSDT", "USTCUSDT",
     "WBTCUSDT", "WBETHUSDT",
+    # Extended stablecoin blocklist (Mar 2026)
+    "UUSDT", "USD1USDT", "USDEUSDT", "XUSDUSDT", "STABLEUSDT",
+    "RLUSDUSDT", "BFUSDUSDT", "PYUSDUSDT", "GUSDUSDT", "FRAXUSDT",
 }
+
+
+def _is_stablecoin_by_pattern(symbol: str, price: float | None = None) -> bool:
+    """Detect stablecoins by naming pattern or price heuristic."""
+    if symbol in EXCLUDE_SYMBOLS:
+        return True
+    if symbol.endswith("USDUSDT") or symbol.endswith("USDTUSDT"):
+        return True
+    if price is not None and 0.99 <= price <= 1.01:
+        return True
+    return False
 SKIP_TAGS = ("UP", "DOWN", "BEAR", "BULL")
 
 # Portfolio A/B testing
