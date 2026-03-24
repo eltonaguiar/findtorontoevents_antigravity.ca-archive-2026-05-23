@@ -331,6 +331,13 @@ jobs:
           echo "Running Strong Signals 5-filter pipeline..."
           python -c "from strong_signals import generate_strong_picks; generate_strong_picks()" || echo "Strong signals filter failed (non-fatal)"
 
+      # ── Smart Picks Tracker: resolve batches to WON/LOST via live prices ──
+      - name: Track Smart Picks performance
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python smart_picks_tracker.py || echo "Smart picks tracker failed (non-fatal)"
+        continue-on-error: true
+
       # ── Institutional metrics: Sortino, drawdown, scorecard, overfit check ──
       - name: Compute institutional cycle metrics
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
