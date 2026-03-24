@@ -268,6 +268,16 @@ a:hover { text-decoration: underline; }
 .nc-card .nc-lbl { color: var(--text-dim); }
 .nc-card .nc-val { font-weight: 600; font-variant-numeric: tabular-nums; }
 .nc-card .nc-nodata { color: var(--text-dim); font-size: 12px; font-style: italic; text-align: center; padding: 8px 0; }
+.nc-drill-btn:hover { background: rgba(255,255,255,0.08) !important; transform: scale(1.15); }
+.nc-drill-tbl { width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px }
+.nc-drill-tbl th { text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px }
+.nc-drill-tbl th.r { text-align:right }
+.nc-drill-tbl td { padding:5px 8px;border-bottom:1px solid rgba(255,255,255,0.05);white-space:nowrap }
+.nc-drill-tbl td.r { text-align:right }
+.nc-drill-tbl tr:hover { background:rgba(255,255,255,0.03) }
+.nc-drill-stat { display:inline-flex;flex-direction:column;align-items:center;padding:8px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;min-width:90px }
+.nc-drill-stat .nc-ds-label { font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:2px }
+.nc-drill-stat .nc-ds-val { font-size:20px;font-weight:700;font-variant-numeric:tabular-nums }
 
 /* Asset class mini-badges for picks table */
 .ac-mini { display: inline-block; font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 3px; margin-left: 4px; vertical-align: middle; letter-spacing: 0.5px; white-space: nowrap; }
@@ -578,7 +588,7 @@ a:hover { text-decoration: underline; }
 
 <div class="filter-bar" id="filter-bar">
   <label>Asset:</label>
-  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option></select>
+  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option><option value="COMMODITY">Commodity</option><option value="FUTURES">Futures</option><option value="BOND">Bond</option><option value="ETF">ETF</option><option value="STOCK">Stock</option></select>
   <label>System:</label>
   <select id="f-system"><option value="">All</option></select>
   <label>Status:</label>
@@ -2489,16 +2499,43 @@ function renderSummary() {
   const displayLosses = hasFilters ? losses : (s.losses || 0);
   const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
 
-  // ── Institutional clean metrics ──
+  // ── Institutional clean metrics (filter-aware) ──
   const cm = s.clean_metrics || {};
-  const cappedPnl = cm.total_pnl_capped;
-  const medianPnl = cm.median_trade_pnl;
-  const outlierCount = cm.outlier_count || 0;
-  const topSymbol = cm.top_symbol;
-  const topSymbolPct = cm.top_symbol_pnl_pct || 0;
-  const concWarning = cm.concentration_warning;
-  const sharpePerTrade = cm.sharpe_per_trade;
-  const winLossRatio = cm.win_loss_ratio;
+  // Recompute clean metrics from filtered data when filters are active
+  let cappedPnl, medianPnl, outlierCount, topSymbol, topSymbolPct, concWarning, sharpePerTrade, winLossRatio;
+  if (hasFilters && closedPicks.length > 0) {
+    // Capped PnL (10% per-trade cap)
+    const _capPnl10 = v => Math.max(-10, Math.min(10, v || 0));
+    const cappedPnls = closedPicks.map(p => _capPnl10(p.pnl_pct));
+    cappedPnl = cappedPnls.reduce((a, b) => a + b, 0);
+    outlierCount = closedPicks.filter(p => Math.abs(p.pnl_pct || 0) > 10).length;
+    // Median trade PnL
+    const sortedPnls = closedPicks.map(p => p.pnl_pct || 0).sort((a, b) => a - b);
+    medianPnl = sortedPnls.length > 0 ? (sortedPnls.length % 2 === 1 ? sortedPnls[Math.floor(sortedPnls.length / 2)] : (sortedPnls[sortedPnls.length / 2 - 1] + sortedPnls[sortedPnls.length / 2]) / 2) : null;
+    // Win/Loss ratio
+    winLossRatio = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? Infinity : 0);
+    // Sharpe per trade (on capped returns)
+    const cappedMean = cappedPnls.length > 0 ? cappedPnls.reduce((a, b) => a + b, 0) / cappedPnls.length : 0;
+    const cappedStd = cappedPnls.length > 1 ? Math.sqrt(cappedPnls.reduce((s, v) => s + (v - cappedMean) ** 2, 0) / (cappedPnls.length - 1)) : 0;
+    sharpePerTrade = cappedStd > 0 ? cappedMean / cappedStd : null;
+    // Top symbol concentration
+    const symPnls = {};
+    closedPicks.forEach(p => { const sym = p.symbol || '?'; symPnls[sym] = (symPnls[sym] || 0) + _capPnl(p.pnl_pct); });
+    const totalAbsPnl = Math.abs(totalPnl) || 1;
+    const symEntries = Object.entries(symPnls).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    topSymbol = symEntries.length > 0 ? symEntries[0][0] : null;
+    topSymbolPct = topSymbol ? Math.abs(symPnls[topSymbol] / totalAbsPnl * 100) : 0;
+    concWarning = topSymbolPct > 25 ? `Top symbol ${topSymbol} contributes ${topSymbolPct.toFixed(0)}% of total PnL (filtered).` : null;
+  } else {
+    cappedPnl = cm.total_pnl_capped;
+    medianPnl = cm.median_trade_pnl;
+    outlierCount = cm.outlier_count || 0;
+    topSymbol = cm.top_symbol;
+    topSymbolPct = cm.top_symbol_pnl_pct || 0;
+    concWarning = cm.concentration_warning;
+    sharpePerTrade = cm.sharpe_per_trade;
+    winLossRatio = cm.win_loss_ratio;
+  }
 
   const cardTips = {
     active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n───── PROVEN BREAKDOWN ─────\n${provenBreakdownHtml}`,
@@ -2554,11 +2591,27 @@ function renderSummary() {
       if (scalpTotal > 0) subParts.push('\u{1F525} Scalp: ' + (scalpTotal > 0 ? Math.round(scalpWins/scalpTotal*100) : 0) + '% (' + scalpTotal + ')');
       if (swingTotal > 0) subParts.push('\u{26A1} Swing: ' + (swingTotal > 0 ? Math.round(swingWins/swingTotal*100) : 0) + '% (' + swingTotal + ')');
       if (posTotal > 0) subParts.push('\u{1F3AF} Pos: ' + (posTotal > 0 ? Math.round(posWins/posTotal*100) : 0) + '% (' + posTotal + ')');
+      // Last 3 batches trend for tooltip
+      var last3 = resolved.slice(-3).reverse();
+      var last3Parts = last3.map(function(b, idx) {
+        var bNum = b.batch_id || b.batch_number || (resolved.length - idx);
+        var bWins = 0, bTotal = 0;
+        var lastSnap2 = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
+        var snapPnls2 = lastSnap2 ? (lastSnap2.picks_pnl || []) : [];
+        (b.picks || []).forEach(function(p, i) {
+          var pnl2 = p.final_pnl || p.pnl_pct || (i < snapPnls2.length ? snapPnls2[i] : 0) || 0;
+          bTotal++;
+          if (pnl2 > 0) bWins++;
+        });
+        var bWr = bTotal > 0 ? Math.round(bWins / bTotal * 100) : 0;
+        return 'Batch ' + bNum + ': ' + bWr + '% (' + bWins + '/' + bTotal + ')';
+      });
+      var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR',
         value: allPicks.length > 0 ? fmt(wr) + '%' : 'N/A',
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.',
+        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
@@ -2574,7 +2627,7 @@ function renderSummary() {
   ];
 
   // ── Concentration Warning Badge ──
-  if (concWarning && !hasFilters) {
+  if (concWarning) {
     cards.push({
       label: 'Concentration Risk',
       value: topSymbol ? topSymbol + ' ' + fmt(topSymbolPct, 0) + '%' : 'OK',
@@ -2584,41 +2637,72 @@ function renderSummary() {
     });
   }
 
-  // ── Mercury Validation Metrics ──
-  const mDailyVol = s.daily_volatility_pct;
-  const mNetSharpe = s.net_sharpe;
-  const mNetSharpeAnnual = s.net_sharpe_annual;
-  const mRolling30dDD = s.rolling_30d_max_dd;
-  const mSignalToTrade = s.signal_to_trade_pct;
-  const mRegimeWR = s.regime_win_rates;
+  // ── Mercury Validation Metrics (filter-aware) ──
   const mDays = s.daily_pnl_days || 0;
+  const _mercuryFiltered = hasFilters && closedPicks.length > 0;
+
+  let mDailyVol, mNetSharpe, mNetSharpeAnnual, mRolling30dDD, mSignalToTrade;
+  let mSortino, mSortinoAnnual, mCalmar;
+  if (_mercuryFiltered) {
+    const _fPnls = closedPicks.map(p => _capPnl(p.pnl_pct));
+    const _fMean = _fPnls.length > 0 ? _fPnls.reduce((a, b) => a + b, 0) / _fPnls.length : 0;
+    const _fStd = _fPnls.length > 1 ? Math.sqrt(_fPnls.reduce((s, v) => s + (v - _fMean) ** 2, 0) / (_fPnls.length - 1)) : 0;
+    mDailyVol = _fStd;
+    const _fFee = 0.02;
+    const _fNetMean = _fMean - _fFee;
+    mNetSharpe = _fStd > 0 ? _fNetMean / _fStd : null;
+    mNetSharpeAnnual = mNetSharpe != null ? mNetSharpe * Math.sqrt(252) : null;
+    const _fDownPnls = _fPnls.filter(v => v < 0);
+    const _fDownDev = _fDownPnls.length > 1 ? Math.sqrt(_fDownPnls.reduce((s, v) => s + v * v, 0) / _fDownPnls.length) : 0;
+    mSortino = _fDownDev > 0 ? _fNetMean / _fDownDev : null;
+    mSortinoAnnual = mSortino != null ? mSortino * Math.sqrt(252) : null;
+    mRolling30dDD = null;
+    mCalmar = null;
+    const _fSystems = [...new Set(closedPicks.map(p => p.source_system))];
+    const _fTotalSignals = _fSystems.reduce((sum, sys) => {
+      const sysData = (D.systems || []).find(s => s.name === sys);
+      return sum + (sysData ? (sysData.total_signals || sysData.total_trades || 0) : 0);
+    }, 0);
+    mSignalToTrade = _fTotalSignals > 0 ? (closedPicks.length / _fTotalSignals * 100) : null;
+  } else {
+    mDailyVol = s.daily_volatility_pct;
+    mNetSharpe = s.net_sharpe;
+    mNetSharpeAnnual = s.net_sharpe_annual;
+    mRolling30dDD = s.rolling_30d_max_dd;
+    mSignalToTrade = s.signal_to_trade_pct;
+    mSortino = s.sortino_ratio;
+    mSortinoAnnual = s.sortino_ratio_annual;
+    mCalmar = s.calmar_ratio;
+  }
+  const mRegimeWR = s.regime_win_rates;
+  const _mFilterNote = _mercuryFiltered ? ' (filtered)' : '';
 
   const mercuryCards = [];
   mercuryCards.push({
-    label: 'Daily Vol',
+    label: 'Daily Vol' + (_mercuryFiltered ? ' *' : ''),
     value: mDailyVol != null ? fmt(mDailyVol, 2) + '%' : '\u2014',
     cls: mDailyVol != null && mDailyVol <= 1.5 ? 'positive' : 'negative',
-    tip: 'Daily Vol = How bumpy your daily returns are. ELI5: If your account balance jumps around a lot each day, this number is high. If it grows steadily, this is low. Target: <=1.5%. Lower = smoother ride. Computed from ' + mDays + ' trading days.'
+    tip: (_mercuryFiltered ? '[Filtered: per-trade volatility proxy from ' + closedPicks.length + ' trades] ' : '') + 'Daily Vol = How bumpy your returns are. Target: <=1.5%. Computed from ' + (_mercuryFiltered ? closedPicks.length + ' filtered trades' : mDays + ' trading days') + '.'
   });
   mercuryCards.push({
-    label: 'Net Sharpe',
+    label: 'Net Sharpe' + (_mercuryFiltered ? ' *' : ''),
     value: mNetSharpe != null ? fmt(mNetSharpe, 4) + (mNetSharpeAnnual != null ? ' (' + fmt(mNetSharpeAnnual, 2) + ' ann.)' : '') : '\u2014',
     cls: mNetSharpe != null && mNetSharpe > 0 ? 'positive' : 'negative',
-    tip: 'Net Sharpe = How much profit you make per unit of risk, AFTER fees. ELI5: Imagine you get paid $1 for every $1 of stress your account goes through. Sharpe 1.0 = breaking even on the stress. Sharpe 2.0 = getting $2 per $1 of stress. Higher = better deal. We subtract 0.02% per trade for real-world costs. Target: >1.0 annualized.'
+    tip: (_mercuryFiltered ? '[Filtered: computed from ' + closedPicks.length + ' trades] ' : '') + 'Net Sharpe = Profit per unit of risk, AFTER fees. Target: >1.0 annualized.'
   });
   mercuryCards.push({
     label: 'Rolling 30d DD',
-    value: mRolling30dDD != null ? fmt(mRolling30dDD, 2) + '%' : (mDays < 30 ? '<' + mDays + 'd data' : '\u2014'),
-    cls: mRolling30dDD != null && mRolling30dDD <= 5 ? 'positive' : 'negative',
-    tip: 'Rolling 30d DD = The worst losing streak in any 30-day period. ELI5: If your account was at $10,000 and dropped to $9,500 before recovering, that is a 5% drawdown. This shows the worst such dip in any month. Target: <5%. ' + (mDays < 30 ? 'Need 30+ days of data.' : 'Lower = you sleep better at night.')
+    value: _mercuryFiltered ? 'N/A' + _mFilterNote : (mRolling30dDD != null ? fmt(mRolling30dDD, 2) + '%' : (mDays < 30 ? '<' + mDays + 'd data' : '\u2014')),
+    cls: _mercuryFiltered ? '' : (mRolling30dDD != null && mRolling30dDD <= 5 ? 'positive' : 'negative'),
+    tip: (_mercuryFiltered ? '[Requires daily time-series — unavailable when filtered] ' : '') + 'Rolling 30d DD = Worst losing streak in any 30-day window. Target: <5%.'
   });
   mercuryCards.push({
     label: 'Sig-to-Trade',
     value: mSignalToTrade != null ? fmt(mSignalToTrade, 1) + '%' : '\u2014',
     cls: '',
-    tip: 'Sig-to-Trade = What percentage of signals actually turned into completed trades. ELI5: If the system generates 100 alerts but only 30 become real trades with results, that is 30%. The regime filter should block ~30% of bad signals. Lower = pickier system (good, as long as the ones it keeps are winners).'
+    tip: 'Sig-to-Trade = Percentage of signals that became completed trades.' + (_mercuryFiltered ? ' Computed from filtered systems.' : '')
   });
-  if (mRegimeWR && Object.keys(mRegimeWR).length > 0) {
+  if (mRegimeWR && Object.keys(mRegimeWR).length > 0 && !_mercuryFiltered) {
     const regimeParts = Object.entries(mRegimeWR).map(function(e) { return e[0] + ': ' + fmt(e[1].win_rate, 1) + '% (' + e[1].trades + ' trades)'; }).join(' | ');
     mercuryCards.push({
       label: 'Regime WR',
@@ -2629,43 +2713,42 @@ function renderSummary() {
   }
 
   // ── Sortino Ratio card ──
-  const mSortino = s.sortino_ratio;
-  const mSortinoAnnual = s.sortino_ratio_annual;
   mercuryCards.push({
-    label: 'Sortino',
+    label: 'Sortino' + (_mercuryFiltered ? ' *' : ''),
     value: mSortino != null ? fmt(mSortino, 4) + (mSortinoAnnual != null ? ' (' + fmt(mSortinoAnnual, 2) + ' ann.)' : '') : '\u2014',
     cls: mSortinoAnnual != null ? (mSortinoAnnual >= 1.5 ? 'positive' : (mSortinoAnnual >= 1.0 ? '' : 'negative')) : '',
-    tip: 'Sortino = Like Sharpe but smarter. ELI5: Sharpe penalizes ALL volatility, even when your account goes UP fast. Sortino only penalizes the BAD kind (when it goes DOWN). Perfect for crypto where big upward moves are what you WANT. Think of it as: "How much do I profit vs how much do I lose?" Ignoring the good surprises. >1.0 good, >1.5 excellent. Used by hedge funds. KIMI Claw weights this at 20%.'
+    tip: (_mercuryFiltered ? '[Filtered: computed from ' + closedPicks.length + ' trades] ' : '') + 'Sortino = Like Sharpe but only penalizes downside volatility. >1.0 good, >1.5 excellent.'
   });
 
   // ── Calmar Ratio card ──
-  const mCalmar = s.calmar_ratio;
   mercuryCards.push({
     label: 'Calmar',
-    value: mCalmar != null ? fmt(mCalmar, 2) : '\u2014',
-    cls: mCalmar != null ? (mCalmar >= 3.0 ? 'positive' : (mCalmar >= 1.0 ? '' : 'negative')) : '',
-    tip: 'Calmar = Your annual profit divided by your worst dip. ELI5: If you made 30% this year but your account dropped 10% at one point, your Calmar is 3.0 (30/10). It answers: "Is the profit worth the stomach-churning drops?" Calmar 1.0 = barely worth it. Calmar 3.0+ = great returns with manageable pain. Target for world-class: 3.0+.'
+    value: _mercuryFiltered ? 'N/A' + _mFilterNote : (mCalmar != null ? fmt(mCalmar, 2) : '\u2014'),
+    cls: _mercuryFiltered ? '' : (mCalmar != null ? (mCalmar >= 3.0 ? 'positive' : (mCalmar >= 1.0 ? '' : 'negative')) : ''),
+    tip: (_mercuryFiltered ? '[Requires daily time-series — unavailable when filtered] ' : '') + 'Calmar = Annual profit / worst drawdown. Target: 3.0+.'
   });
 
-  // ── Per-Trade Sharpe card (from stats cleaner) ──
+  // ── Per-Trade Sharpe card ──
   if (sharpePerTrade != null) {
     mercuryCards.push({
       label: 'Sharpe (per-trade)',
       value: fmt(sharpePerTrade, 4),
       cls: sharpePerTrade > 0 ? 'positive' : 'negative',
-      tip: 'Per-trade Sharpe Ratio computed on capped (+/-10%) returns. Unlike daily Sharpe, this measures risk-adjusted return per individual trade. Positive = on average, each trade adds more return than risk. Computed from ' + (cm.total_resolved || 0) + ' resolved trades with outliers capped.'
+      tip: 'Per-trade Sharpe Ratio computed on capped (+/-10%) returns.' + (_mercuryFiltered ? ' Computed from ' + closedPicks.length + ' filtered trades.' : ' Computed from ' + (cm.total_resolved || 0) + ' resolved trades.')
     });
   }
 
   // ── Backtest-Forward Correlation card ──
-  const mBtFwdCorr = s.bt_fwd_correlation;
-  const mBtFwdN = s.bt_fwd_correlation_n || 0;
-  mercuryCards.push({
-    label: 'BT/FWD Corr',
-    value: mBtFwdCorr != null ? fmt(mBtFwdCorr, 3) + ' (n=' + mBtFwdN + ')' : (mBtFwdN < 3 ? '<3 strats' : '\u2014'),
-    cls: mBtFwdCorr != null ? (mBtFwdCorr >= 0.5 ? 'positive' : 'negative') : 'negative',
-    tip: 'BT/FWD Correlation = Do backtest results actually predict real performance? ELI5: If a strategy looked amazing in practice mode (backtest) but terrible with real money (forward), the correlation is low or NEGATIVE. Our data shows r=-0.91 meaning strategies with the BEST backtests had the WORST real results! This is the #1 reason not to trust backtest numbers. Only trust the gold-badge strategies that passed walk-forward validation. Across ' + mBtFwdN + ' strategies, backtest predicts ' + (mBtFwdCorr != null ? Math.round(Math.abs(mBtFwdCorr * mBtFwdCorr) * 100) + '%' : '?%') + ' of forward performance.'
-  });
+  const mBtFwdCorr = _mercuryFiltered ? null : s.bt_fwd_correlation;
+  const mBtFwdN = _mercuryFiltered ? 0 : (s.bt_fwd_correlation_n || 0);
+  if (!_mercuryFiltered) {
+    mercuryCards.push({
+      label: 'BT/FWD Corr',
+      value: mBtFwdCorr != null ? fmt(mBtFwdCorr, 3) + ' (n=' + mBtFwdN + ')' : (mBtFwdN < 3 ? '<3 strats' : '\u2014'),
+      cls: mBtFwdCorr != null ? (mBtFwdCorr >= 0.5 ? 'positive' : 'negative') : 'negative',
+      tip: 'BT/FWD Correlation = Do backtest results predict real performance? Across ' + mBtFwdN + ' strategies.'
+    });
+  }
 
   var mercuryHtml = '';
   if (mercuryCards.length > 0) {
@@ -2782,9 +2865,12 @@ function renderNonCryptoPanel() {
     cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
     cardsHtml += '<div class="nc-header">';
     cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + '</span>';
+    cardsHtml += '<span style="display:flex;align-items:center;gap:8px">';
     if (resolved > 0) {
       cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + '</span>';
     }
+    cardsHtml += '<button class="nc-drill-btn" data-catkey="' + cat.key + '" title="Drill down into ' + cat.label + ' trades" style="background:none;border:1px solid ' + cat.borderColor + ';color:' + cat.color + ';cursor:pointer;border-radius:5px;padding:2px 6px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;transition:all 0.2s">&#128269;</button>';
+    cardsHtml += '</span>';
     cardsHtml += '</div>';
 
     if (resolved === 0 && catActive.length > 0) {
@@ -2833,6 +2919,211 @@ function renderNonCryptoPanel() {
     '</h3>' +
     '<div class="nc-grid">' + cardsHtml + '</div>' +
     '</div>';
+
+  // Wire drill-down buttons
+  container.querySelectorAll('.nc-drill-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      showNcDrillDown(btn.getAttribute('data-catkey'));
+    });
+  });
+}
+
+// ── Non-Crypto Drill-Down Modal ──
+function showNcDrillDown(catKey) {
+  var activePicks = (D.picks && D.picks.active) || [];
+  var closedPicks = (D.picks && D.picks.recent_closed) || [];
+  activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+  closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+
+  var categories = {
+    FOREX: { label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)' },
+    EQUITY: { label: 'Equities', icon: '\u{1F4C8}', color: 'var(--cyan)' },
+    COMMODITY: { label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)' },
+    FUTURES: { label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)' },
+    BOND: { label: 'Bonds', icon: '\u{1F3E6}', color: '#aaa' },
+    ETF: { label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)' }
+  };
+  var catMeta = categories[catKey] || { label: catKey, icon: '', color: 'var(--text)' };
+
+  // Reuse matchCategory from renderNonCryptoPanel
+  function matchCat(pick) {
+    var ac = ((pick.asset_class || '') + '').toUpperCase();
+    var cat = ((pick.category || '') + '').toUpperCase();
+    var sym = ((pick.symbol || '') + '').toUpperCase();
+    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X') || (sym.length === 6 && /^[A-Z]{6}$/.test(sym) && !sym.endsWith('USDT'));
+    if (catKey === 'EQUITY') return ac === 'EQUITY' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
+    if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
+    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
+    if (catKey === 'BOND') return ac === 'BOND' || cat === 'BOND' || cat === 'BONDS';
+    if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
+    return false;
+  }
+
+  var catActive = activePicks.filter(matchCat);
+  var catClosed = closedPicks.filter(matchCat);
+
+  var capPnl = function(v) { return Math.max(-500, Math.min(500, parseFloat(v || 0))); };
+  var pnlClr = function(v) { return v > 0 ? '#22c55e' : v < 0 ? '#ef4444' : 'var(--text-dim)'; };
+  var fmtP = function(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; };
+  var getPnl = function(p) { return p.net_pnl_pct != null ? parseFloat(p.net_pnl_pct) : parseFloat(p.pnl_pct || 0); };
+
+  // ── Summary stats ──
+  var wins = catClosed.filter(function(p) { return getPnl(p) > 0; }).length;
+  var losses = catClosed.filter(function(p) { return getPnl(p) < 0; }).length;
+  var flat = catClosed.filter(function(p) { return getPnl(p) === 0; }).length;
+  var resolved = wins + losses;
+  var wr = resolved > 0 ? (wins / resolved * 100) : null;
+  var totalPnl = catClosed.reduce(function(s, p) { return s + capPnl(p.pnl_pct); }, 0);
+
+  // Unrealized PnL from active picks
+  var unrealizedPnl = catActive.reduce(function(s, p) { return s + parseFloat(p.pnl_pct || 0); }, 0);
+
+  // Best / worst trade
+  var bestTrade = null, worstTrade = null;
+  catClosed.forEach(function(p) {
+    var pnl = getPnl(p);
+    if (!bestTrade || pnl > getPnl(bestTrade)) bestTrade = p;
+    if (!worstTrade || pnl < getPnl(worstTrade)) worstTrade = p;
+  });
+
+  // Avg hold duration
+  var totalDurationH = 0, durationCount = 0;
+  catClosed.forEach(function(p) {
+    var opened = p.timestamp || '';
+    var closed = p.closed_at || p.resolved_at || '';
+    if (opened && closed) {
+      var ms = new Date(closed).getTime() - new Date(opened).getTime();
+      if (!isNaN(ms) && ms > 0) { totalDurationH += ms / 3600000; durationCount++; }
+    }
+  });
+  var avgDurationH = durationCount > 0 ? totalDurationH / durationCount : null;
+
+  // Most used strategy
+  var stratCounts = {};
+  catClosed.concat(catActive).forEach(function(p) {
+    var s = p.strategy || p.signal_type || 'default';
+    stratCounts[s] = (stratCounts[s] || 0) + 1;
+  });
+  var topStrat = null, topStratCount = 0;
+  Object.keys(stratCounts).forEach(function(s) {
+    if (stratCounts[s] > topStratCount) { topStrat = s; topStratCount = stratCounts[s]; }
+  });
+
+  // Duration helper
+  function fmtDuration(openTs, closeTs) {
+    if (!openTs || !closeTs) return '\u2014';
+    var ms = new Date(closeTs).getTime() - new Date(openTs).getTime();
+    if (isNaN(ms) || ms <= 0) return '\u2014';
+    var h = ms / 3600000;
+    if (h < 1) return Math.round(h * 60) + 'm';
+    if (h < 48) return h.toFixed(1) + 'h';
+    return (h / 24).toFixed(1) + 'd';
+  }
+
+  function fmtDurationH(h) {
+    if (h == null) return '\u2014';
+    if (h < 1) return Math.round(h * 60) + 'm';
+    if (h < 48) return h.toFixed(1) + 'h';
+    return (h / 24).toFixed(1) + 'd';
+  }
+
+  // ── Build HTML ──
+  var h = '<div class="trade-modal" style="max-width:1100px">';
+  h += '<button class="trade-modal-close" onclick="this.closest(\'.trade-modal-overlay\').remove()">&times;</button>';
+  h += '<h3 style="color:' + catMeta.color + ';margin-bottom:14px">' + catMeta.icon + ' ' + catMeta.label + ' \u2014 Full Drill-Down</h3>';
+
+  // Summary stat cards
+  h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
+  // W/L + WR
+  var wrColor = wr === null ? 'var(--text-dim)' : wr >= 50 ? '#22c55e' : wr >= 40 ? 'var(--yellow)' : '#ef4444';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">Win Rate</span><span class="nc-ds-val" style="color:' + wrColor + '">' + (wr !== null ? wr.toFixed(1) + '%' : 'N/A') + '</span></div>';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">W / L</span><span class="nc-ds-val" style="font-size:16px"><span style="color:#22c55e">' + wins + '</span> / <span style="color:#ef4444">' + losses + '</span>' + (flat > 0 ? ' / <span style="color:var(--text-dim)">' + flat + '</span>' : '') + '</span></div>';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">Realized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(totalPnl) + '">' + fmtP(totalPnl) + '</span></div>';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">Unrealized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(unrealizedPnl) + ';font-size:16px">' + fmtP(unrealizedPnl) + '</span></div>';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">Avg Duration</span><span class="nc-ds-val" style="color:var(--text);font-size:16px">' + fmtDurationH(avgDurationH) + '</span></div>';
+  if (bestTrade) {
+    h += '<div class="nc-drill-stat"><span class="nc-ds-label">Best Trade</span><span class="nc-ds-val" style="color:#22c55e;font-size:14px">' + (bestTrade.symbol || '?') + ' ' + fmtP(getPnl(bestTrade)) + '</span></div>';
+  }
+  if (worstTrade && getPnl(worstTrade) < 0) {
+    h += '<div class="nc-drill-stat"><span class="nc-ds-label">Worst Trade</span><span class="nc-ds-val" style="color:#ef4444;font-size:14px">' + (worstTrade.symbol || '?') + ' ' + fmtP(getPnl(worstTrade)) + '</span></div>';
+  }
+  if (topStrat) {
+    h += '<div class="nc-drill-stat"><span class="nc-ds-label">Top Strategy</span><span class="nc-ds-val" style="color:var(--cyan);font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + topStrat + ' (' + topStratCount + ' trades)">' + topStrat + '</span></div>';
+  }
+  h += '</div>';
+
+  // ── Closed Trades Table ──
+  h += '<h4 style="color:#22c55e;margin:12px 0 6px;font-size:13px">Closed Trades (' + catClosed.length + ')</h4>';
+  if (catClosed.length > 0) {
+    var sortedClosed = catClosed.slice().sort(function(a, b) {
+      return (b.closed_at || b.resolved_at || b.timestamp || '').localeCompare(a.closed_at || a.resolved_at || a.timestamp || '');
+    });
+    h += '<div style="max-height:40vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
+    h += '<table class="nc-drill-tbl"><thead><tr>';
+    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">PnL%</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Exit Reason</th><th>Duration</th>';
+    h += '</tr></thead><tbody>';
+    sortedClosed.forEach(function(p) {
+      var pnl = getPnl(p);
+      var openTs = p.timestamp || '';
+      var closeTs = p.closed_at || p.resolved_at || '';
+      h += '<tr>';
+      h += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+      h += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
+      h += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+      h += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+      h += '<td class="r">' + (p.exit_price ? parseFloat(p.exit_price).toPrecision(6) : '\u2014') + '</td>';
+      h += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
+      h += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
+      h += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
+      h += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
+      h += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+  } else {
+    h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No closed trades for ' + catMeta.label + '</div>';
+  }
+
+  // ── Active Picks Table ──
+  h += '<h4 style="color:var(--cyan);margin:16px 0 6px;font-size:13px">Active Picks (' + catActive.length + ')</h4>';
+  if (catActive.length > 0) {
+    var sortedActive = catActive.slice().sort(function(a, b) {
+      return (b.timestamp || '').localeCompare(a.timestamp || '');
+    });
+    h += '<div style="max-height:40vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
+    h += '<table class="nc-drill-tbl"><thead><tr>';
+    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Current</th><th class="r">Unreal. PnL%</th><th>Opened (EST)</th><th>Age</th><th class="r">Confidence</th><th class="r">Score</th>';
+    h += '</tr></thead><tbody>';
+    sortedActive.forEach(function(p) {
+      var pnl = parseFloat(p.pnl_pct || 0);
+      var ageH = p.age_hours;
+      var ageStr = ageH != null ? fmtDurationH(ageH) : '\u2014';
+      h += '<tr>';
+      h += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+      h += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
+      h += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+      h += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+      h += '<td class="r">' + (p.current_price ? parseFloat(p.current_price).toPrecision(6) : '\u2014') + '</td>';
+      h += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
+      h += '<td style="font-size:10px">' + toEST(p.timestamp) + '</td>';
+      h += '<td>' + ageStr + '</td>';
+      h += '<td class="r">' + (p.confidence != null ? p.confidence + '%' : '\u2014') + '</td>';
+      h += '<td class="r" style="font-weight:600;color:' + ((p.score || 0) >= 50 ? '#22c55e' : (p.score || 0) >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '">' + (p.score || '\u2014') + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+  } else {
+    h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No active picks for ' + catMeta.label + '</div>';
+  }
+
+  h += '</div>';
+
+  var modal = document.createElement('div');
+  modal.className = 'trade-modal-overlay active';
+  modal.innerHTML = h;
+  modal.addEventListener('click', function(e) { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
 }
 
 // Helper: get asset class mini-badge for non-crypto picks
@@ -3147,7 +3438,7 @@ const colTips = {
   'volume_ratio': 'Volume vs 20-period average. >2x = strong confirmation, <1x = weak signal. High volume breakouts are more reliable.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) — #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
-  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows strategy forward-tested win rate. Green >=55%, Yellow 45-55%, Red <45%, Gray = insufficient data (<10 trades).',
+  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows SYMBOL-SPECIFIC win rate when 3+ trades exist for this strategy+symbol combo (bold). Falls back to strategy-wide WR (italic) when 5+ strategy trades but <3 symbol trades. Green >=55%, Yellow 45-55%, Red <45%, Gray dash = no data.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) — #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
   '_ic_strong': 'STRONG SIGNAL — Pick passed the 5-filter institutional quality gate: regime alignment, R:R >= 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.',
 };
@@ -3212,10 +3503,11 @@ function picksTable(picks, cols) {
         const b = p._scoreBreakdown || {};
         const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         const grade = s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'F';
-        const bar = (label, val) => {
+        const bar = (label, val, opts) => {
           const w = Math.min(100, Math.max(0, val));
-          const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
-          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
+          const c2 = opts && opts.color ? opts.color : (w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444');
+          const tip = opts && opts.tooltip ? ` title="${opts.tooltip.replace(/"/g, '&quot;')}" style="width:70px;text-align:right;color:#9ca3af;cursor:help;text-decoration:underline dotted"` : ` style="width:70px;text-align:right;color:#9ca3af"`;
+          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span${tip}>${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
         };
         // Build conflict section for tooltip
         let conflictHtml = '';
@@ -3263,6 +3555,8 @@ function picksTable(picks, cols) {
         // Build winner predictor tooltip
         const _fwr = p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a';
         const _fwt = p.strat_fwd_trades || 0;
+        const _trkLvl = p.track_level || 'none';
+        const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
         const _htfB = (p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
@@ -3274,7 +3568,7 @@ function picksTable(picks, cols) {
         const _volR = p.volume_ratio || p.vol_ratio || null;
         const _volLabel = _volR != null ? parseFloat(_volR).toFixed(1) + 'x' : 'n/a';
         const _confSrc = ((p.strategy||'').toLowerCase().includes('copy_') || (p.strategy||'').toLowerCase().includes('clone_') || (p.strategy||'').toLowerCase().includes('hl_') || (p.source_system||'').toLowerCase().includes('copy')) ? 'copy_trader' : 'strategy';
-        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strategy_wr:</span><span style="font-weight:600">${_fwr} on ${_fwt} trades</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
+        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600">${_fwr}${_trkTag} (${_fwt} trades)</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
         if (aligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-ok">\u2713</span>${_tipHtml}</span></td>`;
         if (misaligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-bad">\u2717</span>${_tipHtml}</span></td>`;
         return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-neutral">\u2014</span>${_tipHtml}</span></td>`;
@@ -3282,9 +3576,15 @@ function picksTable(picks, cols) {
       if (c.key === '_ic_track') {
         const fwdWr = p.strat_fwd_wr;
         const fwdTrades = p.strat_fwd_trades || 0;
-        if (fwdWr == null || fwdTrades < 10) return `<td class="num" style="color:#6b7280" title="Insufficient data: ${fwdTrades} forward trades (need 10+)">\u2014</td>`;
+        const trackLevel = p.track_level || 'none';
+        if (fwdWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${fwdTrades} trades)">\u2014</td>`;
         const wrColor = fwdWr >= 55 ? 'var(--green)' : fwdWr >= 45 ? 'var(--yellow)' : 'var(--red)';
-        return `<td class="num" style="color:${wrColor};font-weight:600" title="Strategy forward WR: ${fwdWr.toFixed(1)}% on ${fwdTrades} trades (IC=0.173)">${fwdWr.toFixed(0)}%</td>`;
+        const symName = p.symbol || '?';
+        if (trackLevel === 'symbol') {
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${fwdWr.toFixed(1)}% WR on ${symName} (${fwdTrades} trades)">${fwdWr.toFixed(0)}%</td>`;
+        }
+        // strategy-level fallback
+        return `<td class="num" style="color:${wrColor}" title="${fwdWr.toFixed(1)}% WR strategy-wide (${fwdTrades} trades, no ${symName} data)"><i>${fwdWr.toFixed(0)}%</i></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
@@ -9012,7 +9312,7 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Score:</label><select id="pf-score" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="20">&gt; 20</option><option value="40">&gt; 40</option><option value="60">&gt; 60</option><option value="80">&gt; 80</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
-  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="EQUITY">EQUITY</option><option value="FOREX">FOREX</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="FOREX">FOREX</option><option value="EQUITY">EQUITY</option><option value="COMMODITY">COMMODITY</option><option value="FUTURES">FUTURES</option><option value="BOND">BOND</option><option value="ETF">ETF</option><option value="STOCK">STOCK</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
   allSystems6.forEach(s => { s6Html += `<option value="${s}">${s.replace(/_/g,' ')}</option>`; });

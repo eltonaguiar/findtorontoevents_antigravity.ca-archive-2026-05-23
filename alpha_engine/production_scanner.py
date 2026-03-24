@@ -1571,17 +1571,17 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                              f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})")
 
         # Gate 7: Toxic symbol gate — symbols with proven negative expectancy
-        # Require high conviction (conf>=0.85 + ml>=0.70) to override
+        # Require very high conviction (conf>=0.95 + ml>=0.85) to override
         elif (pick.get("symbol", "") or "").replace("-", "").upper() in (
-            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR (1W/17L), -97.66% PnL
-            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR (2W/16L), -121.78% PnL
+            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR (1W/16L), -97.66% PnL
+            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR (2W/14L), -121.78% PnL
             "BCHUSDT", "BCH-USD", "BCHUSD",     # 0% WR (0W/5L), -55.99% PnL
             "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR (0W/4L), -36.97% PnL
         ):
             sym = (pick.get("symbol", "") or "").upper()
-            if gate_conf < 0.85 or ml_score < 0.70:
+            if gate_conf < 0.95 or ml_score < 0.85:
                 reject_reason = (f"[TOXIC SYMBOL] Blocked {sym} "
-                                 f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
+                                 f"(proven negative expectancy, requires conf>=0.95 + ml>=0.85, "
                                  f"got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix})")
 
         # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
@@ -2117,6 +2117,26 @@ def main():
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
     active = resolve_direction_conflicts(active)
+
+    # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
+    #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
+    #   Must run BEFORE enrichment so breached picks don't waste API calls.
+    try:
+        from force_close_breached import force_close_all
+        _fc_summary = force_close_all()
+        _fc_closed = _fc_summary.get("total_closed", 0)
+        if _fc_closed:
+            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
+                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
+                  f"SL={_fc_summary.get('sl_closed', 0)}, "
+                  f"stale={_fc_summary.get('stale_closed', 0)})")
+            # Reload active picks after force-close modified them
+            active = load_active_picks()
+            closed = load_closed_picks()
+        else:
+            print("\n[FORCE CLOSE] No breached picks found")
+    except Exception as _fc_err:
+        print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
 
     # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
     # to avoid wasting API calls on picks that will be filtered at the end anyway.
@@ -3068,10 +3088,7 @@ def main():
               f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
     # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
-    try:
-        _regime_label = fast_regime_str or regime or "UNKNOWN"
-    except NameError:
-        _regime_label = regime if 'regime' in dir() else "UNKNOWN"
+    _regime_label = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
     if active:
         for _p in active:
             _p["regime"] = _regime_label
@@ -3085,17 +3102,55 @@ def main():
             _strat_perf = load_strategy_performance()
         except Exception:
             _strat_perf = {}
+        # Build symbol-specific WR lookup from closed picks: {(strategy, symbol): {"wins": N, "total": N}}
+        _sym_wr_map = {}
+        for _cp in (closed or []):
+            _cp_strat = _cp.get("strategy", "")
+            _cp_sym = _cp.get("symbol", "")
+            if _cp_strat and _cp_sym:
+                _key = (_cp_strat, _cp_sym)
+                if _key not in _sym_wr_map:
+                    _sym_wr_map[_key] = {"wins": 0, "total": 0}
+                _sym_wr_map[_key]["total"] += 1
+                if (_cp.get("pnl_pct") or 0) > 0:
+                    _sym_wr_map[_key]["wins"] += 1
+
         _enriched_count = 0
         for _p in active:
             _changed = False
-            # Track: strategy forward win rate from strategy_performance.json
+            # Track: symbol-specific WR from closed picks, fallback to strategy-level
             _strat_name = _p.get("strategy", "")
-            if _strat_name and _strat_name in _strat_perf:
+            _sym_name = _p.get("symbol", "")
+            _sym_key = (_strat_name, _sym_name)
+            _sym_stats = _sym_wr_map.get(_sym_key)
+
+            if _sym_stats and _sym_stats["total"] >= 3:
+                # Symbol-specific WR: 3+ trades for this strategy+symbol combo
+                _sym_wr = (_sym_stats["wins"] / _sym_stats["total"]) * 100
+                _p["strat_fwd_wr"] = round(_sym_wr, 1)
+                _p["strat_fwd_trades"] = _sym_stats["total"]
+                _p["track_level"] = "symbol"
+                _changed = True
+            elif _strat_name and _strat_name in _strat_perf:
                 _sp = _strat_perf[_strat_name]
-                _sp_wr = _sp.get("win_rate", 0)
-                # win_rate is stored as decimal (0-1), convert to percentage for dashboard
-                _p["strat_fwd_wr"] = round(_sp_wr * 100, 1) if _sp_wr <= 1 else round(_sp_wr, 1)
-                _p["strat_fwd_trades"] = _sp.get("closed_picks", 0)
+                _sp_closed = _sp.get("closed_picks", 0)
+                if _sp_closed >= 5:
+                    # Strategy-level WR: 5+ trades overall but <3 for this symbol
+                    _sp_wr = _sp.get("win_rate", 0)
+                    _p["strat_fwd_wr"] = round(_sp_wr * 100, 1) if _sp_wr <= 1 else round(_sp_wr, 1)
+                    _p["strat_fwd_trades"] = _sp_closed
+                    _p["track_level"] = "strategy"
+                    _changed = True
+                else:
+                    # Not enough data at any level
+                    _p["strat_fwd_wr"] = None
+                    _p["strat_fwd_trades"] = _sp_closed
+                    _p["track_level"] = "none"
+                    _changed = True
+            else:
+                _p["strat_fwd_wr"] = None
+                _p["strat_fwd_trades"] = 0
+                _p["track_level"] = "none"
                 _changed = True
 
             # HTF: ensure htf_bias exists (fallback from extra dict or regime)

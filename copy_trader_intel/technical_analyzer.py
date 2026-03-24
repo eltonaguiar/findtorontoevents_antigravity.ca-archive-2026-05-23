@@ -7,6 +7,7 @@ if os.name == 'nt':
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BINANCE_URLS = [
     'https://data-api.binance.vision',
@@ -130,11 +131,68 @@ def run():
     unique_syms = sorted(sym_best.keys(), key=lambda s: -(sym_best[s].get('score', 0) or 0))
     print(f'[TECH] Analyzing {len(unique_syms)} unique crypto symbols...')
 
+    # --- GITHUB_ACTIONS connectivity check: skip if Binance unreachable ---
+    if os.environ.get('GITHUB_ACTIONS'):
+        reachable = False
+        for base in BINANCE_URLS:
+            try:
+                urllib.request.urlopen(f'{base}/api/v3/ping', timeout=5)
+                reachable = True
+                break
+            except Exception:
+                continue
+        if not reachable:
+            print('[TECH] Binance unreachable (geo-block?) — skipping technical analysis')
+            return
+
+    # --- Parallel fetch: 10 workers, circuit breaker on first 3 failures ---
+    ta_results = {}  # sym -> analyze_symbol result
+    early_failures = []
+
+    def _worker(sym):
+        return sym, analyze_symbol(sym)
+
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        futures = {pool.submit(_worker, sym): sym for sym in unique_syms}
+        circuit_broken = False
+        for fut in as_completed(futures):
+            sym = futures[fut]
+            try:
+                _, ta = fut.result()
+                ta_results[sym] = ta
+                # Circuit breaker: track first 3 symbols submitted (by order)
+                if len(ta_results) + len(early_failures) <= 3:
+                    if not ta:
+                        early_failures.append(sym)
+                    if len(early_failures) >= 3:
+                        circuit_broken = True
+                        print('[TECH] Circuit breaker: first 3 symbols all failed — Binance likely blocked')
+                        pool.shutdown(wait=False, cancel_futures=True)
+                        break
+            except Exception:
+                if len(ta_results) + len(early_failures) <= 3:
+                    early_failures.append(sym)
+                    if len(early_failures) >= 3:
+                        circuit_broken = True
+                        print('[TECH] Circuit breaker: first 3 symbols all failed — Binance likely blocked')
+                        pool.shutdown(wait=False, cancel_futures=True)
+                        break
+
+    if circuit_broken:
+        return
+
+    elapsed = time.time() - t0
+    print(f'[TECH] Fetched {len(ta_results)} symbols in {elapsed:.1f}s (parallel)')
+
+    # --- Build results from parallel data ---
     results_all = []
-    for i, sym in enumerate(unique_syms):
+    for sym in unique_syms:
+        ta = ta_results.get(sym, {})
+        if not ta:
+            continue
         p = sym_best[sym]
         try:
-            ta = analyze_symbol(sym)
             if not ta.get('1h') and not ta.get('4h'):
                 continue
 
@@ -170,10 +228,7 @@ def run():
                 'v_1d': ta.get('1d', {}).get('verdict', '?') if ta.get('1d') else '?',
                 'buy_tfs': buy_tfs, 'sell_tfs': sell_tfs,
             })
-
-            if (i + 1) % 15 == 0:
-                time.sleep(1)
-        except:
+        except Exception:
             continue
 
     results_all.sort(key=lambda x: (-x['aligned'], -x['score']))

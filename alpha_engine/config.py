@@ -329,7 +329,8 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "FETUSDT"},
 
     # -- Added 2026-03-18 Wave 40: Expanded to full top-100 coverage --
-    "FTM-USD":      {"name": "Fantom",     "tier": "alt", "cat": "crypto", "binance": "FTMUSDT"},
+    "FTM-USD":      {"name": "Fantom/Sonic","tier": "alt", "cat": "crypto", "binance": "FTMUSDT",
+                     "yf_ticker": "S-USD"},  # Fantom rebranded to Sonic; FTM-USD delisted on yfinance
     "THETA-USD":    {"name": "Theta",      "tier": "alt", "cat": "crypto", "binance": "THETAUSDT"},
     "VET-USD":      {"name": "VeChain",    "tier": "alt", "cat": "crypto", "binance": "VETUSDT"},
     "EOS-USD":      {"name": "EOS",        "tier": "alt", "cat": "crypto", "binance": "EOSUSDT"},
@@ -341,14 +342,16 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "RUNE-USD":     {"name": "THORChain",  "tier": "defi", "cat": "crypto", "binance": "RUNEUSDT"},
     "LDO-USD":      {"name": "Lido",       "tier": "defi", "cat": "crypto", "binance": "LDOUSDT"},
     "MKR-USD":      {"name": "Maker",      "tier": "defi", "cat": "crypto", "binance": "MKRUSDT"},
-    "COMP-USD":     {"name": "Compound",   "tier": "defi", "cat": "crypto", "binance": "COMPUSDT"},
+    "COMP-USD":     {"name": "Compound",   "tier": "defi", "cat": "crypto", "binance": "COMPUSDT",
+                     "yf_skip": True},  # COMP-USD delisted on yfinance; use Binance fallback
     "SNX-USD":      {"name": "Synthetix",  "tier": "defi", "cat": "crypto", "binance": "SNXUSDT"},
     "ENS-USD":      {"name": "ENS",        "tier": "alt", "cat": "crypto", "binance": "ENSUSDT"},
     "1INCH-USD":    {"name": "1inch",      "tier": "defi", "cat": "crypto", "binance": "1INCHUSDT"},
     "SUSHI-USD":    {"name": "SushiSwap",  "tier": "defi", "cat": "crypto", "binance": "SUSHIUSDT"},
     "BAT-USD":      {"name": "Basic Attention","tier": "alt", "cat": "crypto", "binance": "BATUSDT"},
     "ZRX-USD":      {"name": "0x",         "tier": "defi", "cat": "crypto", "binance": "ZRXUSDT"},
-    "IMX-USD":      {"name": "ImmutableX", "tier": "alt", "cat": "crypto", "binance": "IMXUSDT"},
+    "IMX-USD":      {"name": "ImmutableX", "tier": "alt", "cat": "crypto", "binance": "IMXUSDT",
+                     "yf_skip": True},  # IMX-USD delisted on yfinance; use Binance fallback
     "EGLD-USD":     {"name": "MultiversX", "tier": "alt", "cat": "crypto", "binance": "EGLDUSDT"},
     "FLOW-USD":     {"name": "Flow",       "tier": "alt", "cat": "crypto", "binance": "FLOWUSDT"},
     "MINA-USD":     {"name": "Mina",       "tier": "alt", "cat": "crypto", "binance": "MINAUSDT"},
@@ -357,14 +360,17 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "YFI-USD":      {"name": "Yearn",      "tier": "defi", "cat": "crypto", "binance": "YFIUSDT"},
     "BLUR-USD":     {"name": "Blur",       "tier": "alt", "cat": "crypto", "binance": "BLURUSDT"},
     "JASMY-USD":    {"name": "JasmyCoin",  "tier": "alt", "cat": "crypto", "binance": "JASMYUSDT"},
-    "POPCAT-USD":   {"name": "Popcat",     "tier": "meme", "cat": "meme", "binance": "POPCATUSDT"},
-    "MEW-USD":      {"name": "cat in a dogs world","tier": "meme", "cat": "meme", "binance": "MEWUSDT"},
+    "POPCAT-USD":   {"name": "Popcat",     "tier": "meme", "cat": "meme", "binance": "POPCATUSDT",
+                     "yf_skip": True},  # POPCAT-USD delisted on yfinance; use Binance fallback
+    "MEW-USD":      {"name": "cat in a dogs world","tier": "meme", "cat": "meme", "binance": "MEWUSDT",
+                     "yf_skip": True},  # MEW-USD not on yfinance; use Binance fallback
     "NEIRO-USD":    {"name": "Neiro",      "tier": "meme", "cat": "meme", "binance": "NEIROUSDT"},
     "PYTH-USD":     {"name": "Pyth",       "tier": "alt", "cat": "crypto", "binance": "PYTHUSDT"},
 
     # -- Added 2026-03-19: Hindsight learner most-missed symbols (17 evals) --
     "ROBO-USD":     {"name": "Robo",       "tier": "alt", "cat": "crypto", "binance": "ROBOUSDT", "yf_skip": True},
-    "JTO-USD2":     {"name": "Jito2",      "tier": "alt", "cat": "crypto", "binance": "JTOUSDT"},
+    "JTO-USD2":     {"name": "Jito",       "tier": "alt", "cat": "crypto", "binance": "JTOUSDT",
+                     "yf_skip": True},  # Duplicate of JTO-USD (workaround key); Binance-only
     "PIXEL-USD":    {"name": "Pixels",     "tier": "alt", "cat": "crypto", "binance": "PIXELUSDT", "yf_skip": True},
     "DEGO-USD":     {"name": "Dego",       "tier": "alt", "cat": "crypto", "binance": "DEGOUSDT", "yf_skip": True},
     "ENJ-USD":      {"name": "Enjin",      "tier": "alt", "cat": "crypto", "binance": "ENJUSDT"},
@@ -392,7 +398,8 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "BAKE-USD":     {"name": "BakerySwap", "tier": "defi", "cat": "crypto", "binance": "BAKEUSDT",
                      "risk_warning": "BSC DeFi micro-cap, extreme volatility, +12% 1h swings common"},
     "HIFI-USD":     {"name": "Hifi Finance","tier": "defi", "cat": "crypto", "binance": "HIFIUSDT",
-                     "risk_warning": "Sub-$1M volume, fixed-rate lending protocol, illiquid"},
+                     "risk_warning": "Sub-$1M volume, fixed-rate lending protocol, illiquid",
+                     "yf_skip": True},  # HIFI-USD not on yfinance; use Binance fallback
 
     # -- Tier 7: Top Gainers Discovery (Mar 23, 2026) --
     "KITE-USD":     {"name": "Kite",       "tier": "alt", "cat": "crypto", "binance": "KITEUSDT", "yf_skip": True},
@@ -511,6 +518,47 @@ ALL_SYMBOLS: dict[str, dict] = {
     **CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMBOLS,
     **COMMODITY_SYMBOLS, **FUTURES_SYMBOLS, **ETF_SYMBOLS,
 }
+
+
+# ---------------------------------------------------------------------------
+# yfinance ticker resolution
+# ---------------------------------------------------------------------------
+# Many crypto keys (e.g. "RNDR-USD") don't match the actual yfinance ticker
+# (e.g. "RENDER-USD").  Symbols with "yf_ticker" use a remapped ticker;
+# symbols with "yf_skip" are fetched exclusively via Binance/exchange APIs.
+# This helper builds (yf_download_list, yf_to_key_map) so the scanner can:
+#   1. Download using the correct yfinance tickers
+#   2. Map the returned data back to the canonical dict keys
+# ---------------------------------------------------------------------------
+
+def resolve_yf_symbols(symbol_keys: list[str],
+                       symbol_defs: dict[str, dict] | None = None,
+                       ) -> tuple[list[str], dict[str, str], list[str]]:
+    """Resolve canonical symbol keys into actual yfinance tickers.
+
+    Returns:
+        yf_tickers:   list of tickers to send to yfinance (excludes yf_skip)
+        yf_to_key:    dict mapping yfinance ticker -> canonical key
+        binance_only: list of canonical keys that are yf_skip (Binance fallback)
+    """
+    if symbol_defs is None:
+        symbol_defs = ALL_SYMBOLS
+
+    yf_tickers: list[str] = []
+    yf_to_key: dict[str, str] = {}
+    binance_only: list[str] = []
+
+    for key in symbol_keys:
+        meta = symbol_defs.get(key, {})
+        if meta.get("yf_skip"):
+            binance_only.append(key)
+            continue
+        yf_t = meta.get("yf_ticker", key)  # default: use the key itself
+        yf_tickers.append(yf_t)
+        yf_to_key[yf_t] = key
+
+    return yf_tickers, yf_to_key, binance_only
+
 
 # ---------------------------------------------------------------------------
 # External API endpoints (public, no auth)

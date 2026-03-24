@@ -2325,9 +2325,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         cc_picks = generate_contrarian_consensus_picks(data=data, all_signals=all_signals)
         if cc_picks:
             all_signals.extend(cc_picks)
-            print(f"  [contrarian_consensus_flip] -> {len(cc_picks)} contrarian pick(s)")
+            try:
+                print(f"  [contrarian_consensus_flip] -> {len(cc_picks)} contrarian pick(s)")
+            except ValueError:
+                pass
     except Exception as e:
-        print(f"  [contrarian_consensus_flip] skipped: {e}")
+        try:
+            print(f"  [contrarian_consensus_flip] skipped: {e}")
+        except ValueError:
+            pass
 
     # Inverse Strategies: mutation-validated direction flips (winner_pattern_precursor_inverse, etc.)
     # Reads active_picks.json, flips direction of strategies whose inverse was PASS in mutation_backtest
@@ -2336,9 +2342,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         inverse_picks = run_inverse_strategies()
         if inverse_picks:
             all_signals.extend(inverse_picks)
-            print(f"  [inverse_strategies] -> {len(inverse_picks)} mutation-validated inverse pick(s)")
+            try:
+                print(f"  [inverse_strategies] -> {len(inverse_picks)} mutation-validated inverse pick(s)")
+            except ValueError:
+                pass
     except Exception as e:
-        print(f"  [inverse_strategies] skipped: {e}")
+        try:
+            print(f"  [inverse_strategies] skipped: {e}")
+        except ValueError:
+            pass
 
     return all_signals
 

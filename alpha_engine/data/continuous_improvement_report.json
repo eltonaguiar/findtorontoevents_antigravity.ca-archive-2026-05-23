@@ -258,7 +258,7 @@
   },
   "regime_context": {
     "regime": {
-      "regime": "BULLISH",
+      "regime": "CHOPPY",
       "btc_rsi": 56.5,
       "btc_trend": "FLAT",
       "sma_slope": 1.775,
@@ -281,9 +281,9 @@
       "btc_6bar_high": 71291.7,
       "adx": 24.7,
       "atr_pct": 1.68,
-      "long_confidence": 0.85,
-      "short_confidence": 0.15,
-      "size_multiplier": 1.0
+      "long_confidence": 0.5,
+      "short_confidence": 0.5,
+      "size_multiplier": 0.5
     },
     "risk": {
       "generated_at": "2026-03-23T17:32:13.525958+00:00",
@@ -851,6 +851,15 @@
     },
     {
       "severity": "HIGH",
+      "code": "CONFIDENCE_INVERSION",
+      "summary": "High-confidence picks are underperforming low-confidence picks (62.5% vs 100.0%)",
+      "details": {
+        "high_conf_pct": 62.5,
+        "low_conf_pct": 100.0
+      }
+    },
+    {
+      "severity": "HIGH",
       "code": "PEER_STALE",
       "summary": "alpha_engine data is stale (1060.7m old)",
       "details": {
@@ -922,6 +931,17 @@
           "clone_hl_copy_lb_None",
           "leap_elliott_impulse"
         ]
+      }
+    },
+    {
+      "severity": "MEDIUM",
+      "code": "REGIME_SHIFT",
+      "summary": "Regime changed BULLISH -> CHOPPY",
+      "details": {
+        "previous_regime": "BULLISH",
+        "current_regime": "CHOPPY",
+        "previous_open_pnl_pct": 21.9515,
+        "current_open_pnl_pct": 21.7722
       }
     }
   ],
