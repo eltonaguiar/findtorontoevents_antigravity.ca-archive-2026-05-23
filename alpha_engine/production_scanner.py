@@ -1293,6 +1293,16 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
                                  f"got conf={conf:.2f} ml={ml_score:.2f})")
 
+        # Gate 8: Friday confidence raise (29% WR on Fridays vs 49% avg)
+        # Institutional position-closing creates selling pressure on Fridays.
+        # Require higher conviction for Friday entries.
+        if not reject_reason:
+            from datetime import datetime, timezone
+            now_utc = datetime.now(timezone.utc)
+            if now_utc.weekday() == 4 and conf < 0.80:  # Friday
+                reject_reason = (f"[FRIDAY GATE] conf={conf:.2f} < 0.80 "
+                                 f"(Friday WR=29% vs 49% avg, higher bar required)")
+
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
             rejected.append(pick)
