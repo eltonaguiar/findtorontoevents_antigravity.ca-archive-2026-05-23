@@ -64,8 +64,11 @@ except ImportError:
 # Once an inverse variant accumulates 20+ trades, the original can be re-evaluated.
 
 INVERSE_PENDING_STRATEGIES: frozenset[str] = frozenset({
-    "claude_gainer_ml",          # 11.1% WR, -27.10% PnL (30 trades) — inverse: inv_claude_gainer_ml
-    "claude_gainer_ml_perf",     # Same system, alternate key
+    "claude_gainer_ml",                        # 11.1% WR, -27.10% PnL (30 trades) — inverse: inv_claude_gainer_ml
+    "claude_gainer_ml_perf",                   # Same system, alternate key
+    "yahoo_analyst_consensus",                 # 0W/5L — uses 12-month analyst TPs, unreachable in 10d window
+    "community_london_breakout_v2_forex",      # 0W/6L — requires intraday tick data, daily bars kill it
+    "forex_logistic_direction",                # 0W, 100% SL rate — anti-predictive; confidence halved pending inverse
 })
 # Alias: signals still flow but with halved confidence
 KILLED_STRATEGIES = INVERSE_PENDING_STRATEGIES  # backward-compat alias — NOT a hard block
@@ -196,11 +199,11 @@ def vix_confidence_adj(
 
         vix = float(vix_df["Close"].iloc[-1])
         if vix > 30:
-            return 0.0   # Hard block for panic zone
+            return 0.30  # Heavily penalized but not zeroed — high-VIX MR opportunities still exist
         elif vix > 25:
-            return 0.75
+            return 0.60  # 40% reduction — significant penalty for elevated vol
         elif vix > 20:
-            return 0.90
+            return 0.85  # 15% reduction — approaching elevated vol
         return 1.0
     except Exception:
         return 1.0
