@@ -152,8 +152,21 @@ HARD_DISABLED_PATTERNS = [
 HARD_DISABLED_CATEGORIES = set()  # was {"forex"} -- re-enabled with proper parameters
 
 
+def _load_dynamic_kill_list() -> set:
+    """Load auto-kill list from strategy_priority.py's kill list JSON."""
+    kill_path = DATA_DIR / "strategy_kill_list.json"
+    if not kill_path.exists():
+        return set()
+    try:
+        with open(kill_path) as f:
+            data = json.load(f)
+        return set(data.get("auto_kill_strategies", []))
+    except (json.JSONDecodeError, IOError):
+        return set()
+
+
 def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
-    """Check if a strategy is disabled by name, pattern, or category.
+    """Check if a strategy is disabled by name, pattern, category, or auto-kill.
 
     Returns True if the strategy should be blocked from generating signals.
     """
@@ -166,6 +179,9 @@ def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
             return True
     # Category match (e.g., forex)
     if category.lower() in HARD_DISABLED_CATEGORIES:
+        return True
+    # Dynamic auto-kill from strategy_priority.py (20+ trades, WR < 30%)
+    if strategy_name in _load_dynamic_kill_list():
         return True
     return False
 

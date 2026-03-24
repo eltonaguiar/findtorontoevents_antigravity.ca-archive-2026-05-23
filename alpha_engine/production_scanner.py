@@ -67,6 +67,18 @@ try:
 except ImportError:
     _HAS_UNIVERSE_MGR = False
 
+# Strategy Priority Tier System (cross-AI consensus: "simplify to survive")
+# ELITE (top 5) -> 3x sizing | PROVEN (next 10) -> 1x | EXPERIMENTAL -> 0.5x
+try:
+    from strategy_priority import (
+        apply_tier_gates, should_trade_now,
+        compute_portfolio_stress_multiplier,
+        save_kill_list, save_tier_report, refresh_tiers,
+    )
+    _HAS_STRATEGY_PRIORITY = True
+except ImportError:
+    _HAS_STRATEGY_PRIORITY = False
+
 # ---------------------------------------------------------------------------
 # Data source integrations (all optional, fail-safe)
 # ---------------------------------------------------------------------------
@@ -98,6 +110,16 @@ try:
     _HAS_MISSED_OPP = True
 except ImportError:
     _HAS_MISSED_OPP = False
+
+# Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
+try:
+    from fast_regime_detector import (
+        get_fast_regime, get_regime_for_symbol, is_strategy_allowed,
+        regime_to_numeric, load_cached_regime,
+    )
+    _HAS_FAST_REGIME = True
+except ImportError:
+    _HAS_FAST_REGIME = False
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -567,6 +589,16 @@ def fetch_market_context() -> dict:
     regime = _determine_regime(btc_change, fg)
     cyclical = _compute_cyclical_context(dom)
 
+    # Fast microstructure regime (5-min cache, sub-minute fetch)
+    fast_regime_data = None
+    fast_regime_str = None
+    if _HAS_FAST_REGIME:
+        try:
+            fast_regime_data = get_fast_regime("BTCUSDT")
+            fast_regime_str = fast_regime_data.get("regime", "CHOPPY")
+        except Exception as e:
+            print(f"  [FAST REGIME] Failed (non-fatal): {e}")
+
     ctx = {
         "btc_price": btc["price"] if btc else None,
         "btc_24h_change": btc_change,
@@ -574,12 +606,15 @@ def fetch_market_context() -> dict:
         "eth_24h_change": eth["change_pct"] if eth else None,
         "fear_greed": fg,
         "market_regime": regime,
+        "fast_regime": fast_regime_str,
+        "fast_regime_data": fast_regime_data,
         "top_funding": funding,
         "btc_dominance": dom,
         "cyclical": cyclical,
     }
     print(f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
-          f"F&G={fg['value'] if fg else '?'}  Regime={regime}")
+          f"F&G={fg['value'] if fg else '?'}  Regime={regime}"
+          f"  FastRegime={fast_regime_str or '?'}")
     print(f"  Cycle: {cyclical.get('halving_phase')}  "
           f"Season: {cyclical.get('monthly_bias')}  "
           f"DOW: {cyclical.get('day_of_week_bias')}")
@@ -1756,6 +1791,57 @@ def main():
     for r in rejected:
         print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
 
+    # 6f2. Strategy Priority Tier System (cross-AI consensus: "simplify to survive")
+    #   ELITE (top 5) -> 3x sizing, conf >= 0.65
+    #   PROVEN (next 10) -> 1x sizing, standard gates
+    #   EXPERIMENTAL -> 0.5x sizing, conf >= 0.80
+    #   Auto-kill: 20+ trades, WR < 30% -> rejected
+    #   "Don't trade": fewer than 3 strategies -> 0 picks
+    #   Portfolio stress: >5% unrealized loss -> halve positions
+    if _HAS_STRATEGY_PRIORITY:
+        try:
+            # Refresh tiers from latest closed picks
+            refresh_tiers()
+
+            # Save kill list + tier report for audit
+            save_kill_list()
+            save_tier_report()
+
+            # Apply tier-specific gates (auto-kill + confidence thresholds)
+            active, tier_rejected = apply_tier_gates(active)
+            print(f"  [PRIORITY TIERS] Passed: {len(active)}, Tier-rejected: {len(tier_rejected)}")
+            for r in tier_rejected:
+                print(f"    TIER REJECTED: {r.get('symbol')} {r.get('strategy')} -- "
+                      f"{r.get('_tier_rejected')}")
+
+            # "Don't trade" gate: if fewer than 3 strategies have signals, market is unclear
+            if not should_trade_now(active):
+                print(f"  [PRIORITY] HALTING: market unclear -- suppressing all {len(active)} picks")
+                active = []
+
+            # Portfolio stress multiplier: halve new positions if portfolio is losing >5%
+            if active:
+                stress_mult = compute_portfolio_stress_multiplier(active)
+                if stress_mult < 1.0:
+                    for p in active:
+                        current_mult = p.get("position_multiplier", 1.0)
+                        p["position_multiplier"] = round(current_mult * stress_mult, 2)
+                    print(f"  [PRIORITY] Applied stress multiplier {stress_mult}x to all positions")
+
+            # Log tier distribution
+            tier_counts = {"ELITE": 0, "PROVEN": 0, "EXPERIMENTAL": 0}
+            for p in active:
+                t = p.get("tier_priority", "EXPERIMENTAL")
+                tier_counts[t] = tier_counts.get(t, 0) + 1
+            print(f"  [PRIORITY] Tier distribution: "
+                  f"ELITE={tier_counts['ELITE']}, "
+                  f"PROVEN={tier_counts['PROVEN']}, "
+                  f"EXPERIMENTAL={tier_counts['EXPERIMENTAL']}")
+        except Exception as e:
+            print(f"  [PRIORITY] Tier system failed (non-fatal): {e}")
+    else:
+        print("  [PRIORITY] strategy_priority module not available -- skipping tier gates")
+
     # 6g. Adaptive Trust Tuner -- adjust confidence based on forward performance
     try:
         from adaptive_trust_tuner import apply_trust_adjustments, get_adjustment_reason
@@ -1777,6 +1863,14 @@ def main():
             print(f"  [TRUST] No adjustments applied (trust_adjustments.json may be empty)")
     except Exception as e:
         print(f"  [TRUST] Adaptive tuner skipped (non-fatal): {e}")
+
+    # 6h. Kelly Criterion Position Sizing (Half-Kelly + vol scaling + correlation penalty)
+    try:
+        from kelly_position_sizer import apply_kelly_sizing
+        portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
+        active = apply_kelly_sizing(active, portfolio_value=portfolio_val)
+    except Exception as e:
+        print(f"  [KELLY] Position sizing skipped (non-fatal): {e}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
