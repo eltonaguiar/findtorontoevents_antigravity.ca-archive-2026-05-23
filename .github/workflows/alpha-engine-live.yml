@@ -95,6 +95,12 @@ jobs:
         working-directory: alpha_engine
         run: python universal_price_enricher.py || echo "Universal price enricher failed (non-fatal)"
 
+      # ── TP/SL Filler: add ATR-based TP/SL to picks missing them ──
+      - name: Fill missing TP/SL (ATR-based)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python tp_sl_filler.py || echo "TP/SL filler failed (non-fatal)"
+
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
