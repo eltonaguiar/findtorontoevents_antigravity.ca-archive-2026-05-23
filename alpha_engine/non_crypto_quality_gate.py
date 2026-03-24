@@ -276,3 +276,31 @@ def forex_conf_cap(conf: float, strategy: str) -> float:
     if strategy in _FOREX_VALIDATED_STRATEGIES:
         return min(conf, 0.72)
     return min(conf, 0.65)
+
+
+# ---------------------------------------------------------------------------
+# EQUITY CONFIDENCE CAP  (mirrors forex_conf_cap for stocks/ETFs)
+# ---------------------------------------------------------------------------
+# Any equity strategy with < 5 forward trades is unvalidated.
+# Validated: cap at 0.75. Unvalidated: cap at 0.70 (requires >= 0.75 with
+# additional quality gates to go live).
+# Zero-WR strategies (0% on 4+ trades): hard cap at 0.55.
+_EQUITY_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
+
+_EQUITY_ZERO_WR_STRATEGIES: frozenset[str] = frozenset({
+    "yahoo_analyst_consensus",  # 0/5 = 0% WR as of 2026-03-24
+})
+
+
+def equity_conf_cap(conf: float, strategy: str) -> float:
+    """Cap equity confidence based on strategy validation status.
+
+    Zero-WR (0% on 4+ trades): cap at 0.55
+    Validated (50+ trades, WR ≥ 50%): cap at 0.75
+    Unvalidated (< 5 trades): cap at 0.70
+    """
+    if strategy in _EQUITY_ZERO_WR_STRATEGIES:
+        return min(conf, 0.55)
+    if strategy in _EQUITY_VALIDATED_STRATEGIES:
+        return min(conf, 0.75)
+    return min(conf, 0.70)

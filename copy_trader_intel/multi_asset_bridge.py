@@ -46,6 +46,15 @@ AUDIT_FOREX_FILE = os.path.join(REPO_ROOT, "audit_dashboard", "data", "forex_fut
 # Source system prefixes we manage (used for stale-pick removal)
 MANAGED_SOURCES = ("multi_asset_", "cta_", "copytrader_dna")
 
+# Import confidence multiplier from auto_tuner (applies 0.4x to LOW_CONFIDENCE strategies)
+try:
+    sys.path.insert(0, os.path.join(REPO_ROOT, "alpha_engine"))
+    from auto_tuner import get_strategy_confidence_multiplier as _get_conf_mult
+    sys.path.pop(0)
+except Exception:
+    def _get_conf_mult(strategy_name):
+        return 1.0
+
 
 def load_json(path):
     """Load JSON file, return None if missing or invalid."""
@@ -98,9 +107,14 @@ def normalize_pick(raw, source_system):
     if confidence is None:
         confidence = 0.5
 
+    # Apply auto_tuner confidence multiplier (0.4x for LOW_CONFIDENCE strategies)
+    strategy_name = raw.get("strategy", "unknown")
+    multiplier = _get_conf_mult(strategy_name)
+    confidence = float(confidence) * multiplier
+
     pick = {
         "id": raw.get("id", f"{source_system}::{raw.get('symbol', 'UNK')}::{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H%M')}"),
-        "strategy": raw.get("strategy", "unknown"),
+        "strategy": strategy_name,
         "symbol": raw.get("symbol", ""),
         "category": category,
         "signal_type": raw.get("signal_type", "BUY"),
@@ -110,8 +124,8 @@ def normalize_pick(raw, source_system):
         "timestamp": raw.get("timestamp", now_iso),
         "take_profit": raw.get("take_profit"),
         "stop_loss": raw.get("stop_loss"),
-        "confidence": float(confidence),
-        "ml_score": float(raw.get("ml_score", confidence)),
+        "confidence": round(confidence, 3),
+        "ml_score": round(float(raw.get("ml_score", confidence)) * multiplier, 3),
         "risk_reward": float(raw.get("risk_reward", 0) or 0),
         "reason": raw.get("reason", ""),
         "status": raw.get("status", "OPEN"),

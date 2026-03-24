@@ -1,0 +1,320 @@
+{
+  "latest": {
+    "timestamp": "2026-03-24T04:37:26.757259+00:00",
+    "health_score": 32,
+    "trend": "insufficient_data",
+    "breakdown": {
+      "score_pnl_spearman": {
+        "value": 0,
+        "threshold": ">0.10",
+        "points": 0,
+        "max": 20
+      },
+      "decile_monotonicity": {
+        "d1_wr": 28.95,
+        "d10_wr": 28.27,
+        "monotonic": false,
+        "points": 0,
+        "max": 15
+      },
+      "top_trader_wr": {
+        "value": 0,
+        "threshold": ">60%",
+        "points": 0,
+        "max": 15
+      },
+      "regime_confidence": {
+        "regime": "CHOPPY",
+        "confidence": 0.5,
+        "threshold": ">0.7",
+        "points": 7,
+        "max": 10
+      },
+      "forward_portfolios_positive": {
+        "positive": 0,
+        "total": 0,
+        "pct_positive": 0,
+        "points": 0,
+        "max": 15
+      },
+      "github_actions": {
+        "failed_count": 0,
+        "points": 10,
+        "max": 10
+      },
+      "feature_population": {
+        "value_pct": 37.5,
+        "threshold": ">30%",
+        "points": 15,
+        "max": 15
+      }
+    },
+    "errors": {
+      "forward_portfolios": {
+        "error": "can't subtract offset-naive and offset-aware datetimes",
+        "traceback": " _open_new_positions(portfolio, pdef, candidates)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\findtorontoevents_antigravity.ca\\alpha_engine\\forward_test_portfolios.py\", line 803, in _open_new_positions\n    age = _age_hours(pick.get(\"timestamp\", \"\"))\n  File \"E:\\findtorontoevents_antigravity.ca\\alpha_engine\\forward_test_portfolios.py\", line 255, in _age_hours\n    delta = _utcnow() - dt\n            ~~~~~~~~~~^~~~\nTypeError: can't subtract offset-naive and offset-aware datetimes\n"
+      }
+    },
+    "summary": [
+      "[+] Strong: github_actions, feature_population",
+      "[!] Needs attention: score_pnl_spearman \u2014 0/20 pts",
+      "[!] Needs attention: decile_monotonicity \u2014 0/15 pts",
+      "[!] Needs attention: top_trader_wr \u2014 0/15 pts",
+      "[!] Needs attention: forward_portfolios_positive \u2014 0/15 pts",
+      "    -> Score-PnL Spearman=0.0000, target >0.10. Review scoring weights.",
+      "    -> D10 WR <= D1 WR: score is NOT separating winners. Run ic_weighted_selector to find anti-predictive components."
+    ]
+  },
+  "history": [
+    {
+      "timestamp": "2026-03-24T04:37:26.757259+00:00",
+      "health_score": 32,
+      "trend": "insufficient_data",
+      "breakdown": {
+        "score_pnl_spearman": {
+          "value": 0,
+          "threshold": ">0.10",
+          "points": 0,
+          "max": 20
+        },
+        "decile_monotonicity": {
+          "d1_wr": 28.95,
+          "d10_wr": 28.27,
+          "monotonic": false,
+          "points": 0,
+          "max": 15
+        },
+        "top_trader_wr": {
+          "value": 0,
+          "threshold": ">60%",
+          "points": 0,
+          "max": 15
+        },
+        "regime_confidence": {
+          "regime": "CHOPPY",
+          "confidence": 0.5,
+          "threshold": ">0.7",
+          "points": 7,
+          "max": 10
+        },
+        "forward_portfolios_positive": {
+          "positive": 0,
+          "total": 0,
+          "pct_positive": 0,
+          "points": 0,
+          "max": 15
+        },
+        "github_actions": {
+          "failed_count": 0,
+          "points": 10,
+          "max": 10
+        },
+        "feature_population": {
+          "value_pct": 37.5,
+          "threshold": ">30%",
+          "points": 15,
+          "max": 15
+        }
+      },
+      "errors": {
+        "forward_portfolios": {
+          "error": "can't subtract offset-naive and offset-aware datetimes",
+          "traceback": " _open_new_positions(portfolio, pdef, candidates)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\findtorontoevents_antigravity.ca\\alpha_engine\\forward_test_portfolios.py\", line 803, in _open_new_positions\n    age = _age_hours(pick.get(\"timestamp\", \"\"))\n  File \"E:\\findtorontoevents_antigravity.ca\\alpha_engine\\forward_test_portfolios.py\", line 255, in _age_hours\n    delta = _utcnow() - dt\n            ~~~~~~~~~~^~~~\nTypeError: can't subtract offset-naive and offset-aware datetimes\n"
+        }
+      },
+      "summary": [
+        "[+] Strong: github_actions, feature_population",
+        "[!] Needs attention: score_pnl_spearman \u2014 0/20 pts",
+        "[!] Needs attention: decile_monotonicity \u2014 0/15 pts",
+        "[!] Needs attention: top_trader_wr \u2014 0/15 pts",
+        "[!] Needs attention: forward_portfolios_positive \u2014 0/15 pts",
+        "    -> Score-PnL Spearman=0.0000, target >0.10. Review scoring weights.",
+        "    -> D10 WR <= D1 WR: score is NOT separating winners. Run ic_weighted_selector to find anti-predictive components."
+      ]
+    }
+  ],
+  "metrics_snapshot": {
+    "check_active_picks": {
+      "timestamp": "2026-03-24T04:37:24.386080+00:00",
+      "score_pnl_correlation": "<dict, len=7>",
+      "regime_performance": {
+        "current_regime": "RANGING",
+        "regime_win_rates": {
+          "RANGING": {
+            "win_rate": 41.9,
+            "wins": 4619,
+            "losses": 6405,
+            "trades": 11024
+          }
+        },
+        "smart_picks_wr": 0,
+        "smart_picks_total": 0
+      },
+      "top_gainers": "<dict, len=6>",
+      "loser_patterns": "<dict, len=4>",
+      "strategy_dna": "<dict, len=5>",
+      "summary": {
+        "health_score": 62,
+        "grade": "C - Average",
+        "components": {
+          "score_pnl_correlation": 10,
+          "win_rate": 10,
+          "catching_gainers": 20,
+          "strategy_quality": 20,
+          "smart_picks": 2
+        },
+        "overall_wr": 41.9,
+        "profit_factor": 1.19,
+        "expectancy": 0.27
+      }
+    },
+    "decile_test": {
+      "generated_at": "2026-03-24T04:37:24.480824+00:00",
+      "test": "Decile Separation Test v1.0",
+      "total_picks_analyzed": 1906,
+      "overall": "<dict, len=10>",
+      "segments": "<dict, len=10>",
+      "cross_validation": {
+        "prior_Q4_wr": 75.3,
+        "prior_Q1_wr": 50.7,
+        "actual_Q4_wr": 35.22,
+        "actual_Q1_wr": 33.61,
+        "prior_score_pnl_r": 0.0425,
+        "actual_score_pnl_spearman": 0.1394
+      }
+    },
+    "ic_weights": {
+      "generated_at": "2026-03-24T04:37:24.601718+00:00",
+      "total_picks_analyzed": 1927,
+      "strategy_ic": "<dict, len=27>",
+      "component_ic": "<dict, len=21>",
+      "recommended_promotions": [
+        {
+          "strategy": "crypto_bayesian_regime_transition_momentum_v1",
+          "ic": 0.1174,
+          "n_trades": 34,
+          "avg_pnl": 0.2903,
+          "win_rate": 58.8,
+          "source_system": "baby_strats_forward"
+        }
+      ],
+      "recommended_kills": [
+        {
+          "strategy": "atr_regime_rsi",
+          "ic": -0.2129,
+          "n_trades": 28,
+          "avg_pnl": -0.2916,
+          "source_system": "baby_strats_forward"
+        },
+        {
+          "strategy": "funding_momentum",
+          "ic": -0.0674,
+          "n_trades": 108,
+          "avg_pnl": 0.194,
+          "source_system": "baby_strats_forward"
+        }
+      ],
+      "anti_predictive_components": [
+        {
+          "component": "proven_strategy_bonus",
+          "ic": -0.0032,
+          "n_samples": 1927,
+          "mean_value": 0.2709,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "leverage_safety",
+          "ic": -0.0539,
+          "n_samples": 1927,
+          "mean_value": 6.6715,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "age_freshness",
+          "ic": -0.0755,
+          "n_samples": 1927,
+          "mean_value": -1.3793,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "risk_reward",
+          "ic": -0.1271,
+          "n_samples": 1927,
+          "mean_value": 3.494,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "confidence",
+          "ic": -0.1401,
+          "n_samples": 1927,
+          "mean_value": 0.6448,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "source_system",
+          "ic": -0.1806,
+          "n_samples": 1927,
+          "mean_value": 14.6969,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "ml_score",
+          "ic": -0.1938,
+          "n_samples": 1927,
+          "mean_value": 3.8085,
+          "status": "anti_predictive"
+        }
+      ],
+      "ranked_strategies": "<list, len=27>",
+      "ranked_components": "<list, len=21>"
+    },
+    "regime": {
+      "regime": "CHOPPY",
+      "flipped": false,
+      "confidence": {
+        "long_conf": 0.5,
+        "short_conf": 0.5,
+        "size_mult": 0.5
+      }
+    },
+    "forward_portfolios": {
+      "error": "can't subtract offset-naive and offset-aware datetimes"
+    },
+    "github_actions": {
+      "total_checked": 20,
+      "failed_count": 0,
+      "failed_runs": []
+    },
+    "feature_health": {
+      "generated_at": "2026-03-24T04:37:26.738194+00:00",
+      "total_features": 32,
+      "alive_features": 12,
+      "dead_features": 20,
+      "health_score": 0.375,
+      "health_stage": "alpha",
+      "health_thresholds": {
+        "max_dead_features": 10,
+        "max_constant_pct": 0.2,
+        "min_expectancy_pct": 0.0,
+        "min_health_score": 0.3,
+        "correlation_threshold": 0.85
+      },
+      "total_picks_analyzed": 601,
+      "picks_with_features": 601,
+      "features": "<dict, len=32>",
+      "activation_summary": {
+        "alive": 1,
+        "weak": 4,
+        "dead": 27
+      },
+      "correlation_audit": {
+        "correlated_pairs": [],
+        "correlation_health": "insufficient_data",
+        "n_features_checked": 0,
+        "drop_candidates": []
+      },
+      "data_quality": "<dict, len=5>",
+      "recommendations": "<list, len=31>"
+    }
+  }
+}
