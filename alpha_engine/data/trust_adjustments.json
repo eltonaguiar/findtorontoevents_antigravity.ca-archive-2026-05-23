@@ -1,40 +1,40 @@
 {
   "strategy_adjustments": {
-    "rsi_bounce_backfill": {
-      "boost": -0.05,
-      "reason": "50% WR but PF=0.99 < 1.0, avg_pnl=-0.00% (losing money despite wins)",
-      "total_trades": 12,
+    "volume_spike_backfill": {
+      "boost": 0.05,
+      "reason": "50% WR over last 10 trades",
+      "total_trades": 50,
       "wr_last10": 0.5,
-      "wr_last20": 0.4167,
-      "profit_factor": 0.99,
-      "avg_pnl": -0.0002
+      "wr_last20": 0.45,
+      "profit_factor": 1.48,
+      "avg_pnl": -0.0025
     },
     "ema_crossover_backfill": {
-      "boost": 0.1,
-      "reason": "60% WR over last 10 trades",
-      "total_trades": 25,
-      "wr_last10": 0.6,
-      "wr_last20": 0.55,
-      "profit_factor": 1.83,
-      "avg_pnl": 0.0104
+      "boost": 0.15,
+      "reason": "70% WR over last 10 trades",
+      "total_trades": 19,
+      "wr_last10": 0.7,
+      "wr_last20": 0.5789,
+      "profit_factor": 2.06,
+      "avg_pnl": 0.0116
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 15,
+      "total_trades": 16,
       "wr_last10": 1.0,
-      "wr_last20": 0.9333,
-      "profit_factor": 455.56,
-      "avg_pnl": 0.0667
+      "wr_last20": 0.9375,
+      "profit_factor": 469.64,
+      "avg_pnl": 0.0644
     },
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
       "boost": 0.15,
       "reason": "100% WR over last 10 trades",
-      "total_trades": 14,
+      "total_trades": 15,
       "wr_last10": 1.0,
       "wr_last20": 1.0,
       "profit_factor": 99.0,
-      "avg_pnl": 0.4016
+      "avg_pnl": 0.4058
     },
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": {
       "boost": -0.15,
@@ -57,11 +57,11 @@
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "boost": 0.15,
       "reason": "90% WR over last 10 trades",
-      "total_trades": 13,
+      "total_trades": 15,
       "wr_last10": 0.9,
-      "wr_last20": 0.9231,
-      "profit_factor": 48.37,
-      "avg_pnl": 0.1271
+      "wr_last20": 0.9333,
+      "profit_factor": 50.51,
+      "avg_pnl": 0.1151
     },
     "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": {
       "boost": 0.05,
@@ -93,11 +93,11 @@
     "binance_smart_money": {
       "boost": 0.15,
       "reason": "70% WR over last 10 trades",
-      "total_trades": 18,
+      "total_trades": 20,
       "wr_last10": 0.7,
-      "wr_last20": 0.5556,
-      "profit_factor": 3.4,
-      "avg_pnl": 0.0154
+      "wr_last20": 0.55,
+      "profit_factor": 3.05,
+      "avg_pnl": 0.015
     },
     "hl_funding_fade": {
       "boost": 0.05,
@@ -107,14 +107,19 @@
       "wr_last20": 0.5,
       "profit_factor": 1.91,
       "avg_pnl": 0.0118
+    },
+    "cta_tsmom_blend": {
+      "boost": -0.05,
+      "reason": "60% WR but PF=0.00 < 1.0, avg_pnl=-0.01% (losing money despite wins)",
+      "total_trades": 5,
+      "wr_last10": 0.6,
+      "wr_last20": 0.6,
+      "profit_factor": 0.0,
+      "avg_pnl": -0.0062
     }
   },
   "symbol_adjustments": {
     "volume_spike_backfill": {
-      "SAHARAUSDT": {
-        "boost": -0.1,
-        "reason": "27% WR (33 trades)"
-      },
       "ANKRUSDT": {
         "boost": -0.1,
         "reason": "29% WR (21 trades)"
@@ -129,13 +134,13 @@
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "BNBUSDT": {
         "boost": 0.08,
-        "reason": "93% WR (15 trades)"
+        "reason": "94% WR (16 trades)"
       }
     },
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
       "FETUSDT": {
         "boost": 0.08,
-        "reason": "100% WR (14 trades)"
+        "reason": "100% WR (15 trades)"
       }
     },
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": {
@@ -153,7 +158,7 @@
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "RENDERUSDT": {
         "boost": 0.08,
-        "reason": "92% WR (13 trades)"
+        "reason": "93% WR (15 trades)"
       }
     },
     "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": {
@@ -170,10 +175,10 @@
     }
   },
   "meta": {
-    "total_closed_analyzed": 484,
-    "strategies_analyzed": 161,
-    "strategies_boosted": 8,
+    "total_closed_analyzed": 452,
+    "strategies_analyzed": 163,
+    "strategies_boosted": 9,
     "strategies_penalized": 4
   },
-  "last_updated": "2026-03-24T00:51:17.452486+00:00"
+  "last_updated": "2026-03-24T13:21:48.221985+00:00"
 }
