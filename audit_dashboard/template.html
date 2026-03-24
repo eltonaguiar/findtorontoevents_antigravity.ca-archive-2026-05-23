@@ -6419,12 +6419,24 @@ function loadSmartPicks() {
           'Smart Picks = curated backend. Best Score = dashboard-score preset.<br>' +
           '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">' +
             '<div style="flex:1;min-width:220px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase">Smart Picks Live Basket</div>' +
+              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase;cursor:help" title="Smart Picks Live Basket: Top picks selected by the backend AI engine (ml_composite ranking). These are the validated, highest-conviction picks. Updated every scan cycle (~30 min).">Smart Picks Live Basket' +
+                (function() {
+                  var spTs = data.generated_at || data.updated_at || '';
+                  if (spTs) {
+                    var spDt = new Date(spTs);
+                    if (!isNaN(spDt.getTime())) {
+                      var estLabel = spDt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+                      return ' <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:6px" title="Basket symbols: ' + picks.map(function(p) { return p.symbol || ''; }).filter(Boolean).join(', ') + '">(' + estLabel + ')</span>';
+                    }
+                  }
+                  return '';
+                })() +
+              '</div>' +
               '<div style="font-size:13px;font-weight:700;color:' + (smartAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (smartAvgPnl >= 0 ? '+' : '') + smartAvgPnl.toFixed(2) + '%</div>' +
               '<div style="font-size:11px;color:var(--text-dim)">' + smartPos + '/' + picks.length + ' green | avg validated score ' + smartAvgScore.toFixed(1) + '</div>' +
             '</div>' +
             '<div style="flex:1;min-width:220px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.20);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase">Best Score Preset</div>' +
+              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase;cursor:help" title="Best Score Preset: Top 15 picks ranked by the dashboard&#39;s computed score (combines strategy track record, signal freshness, regime alignment, and consensus). Updated in real-time in your browser.">Best Score Preset</div>' +
               '<div style="font-size:13px;font-weight:700;color:' + (bestAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (bestAvgPnl >= 0 ? '+' : '') + bestAvgPnl.toFixed(2) + '%</div>' +
               '<div style="font-size:11px;color:var(--text-dim)">' + bestPos + '/' + bestRows.length + ' green | avg dashboard score ' + bestAvgScore.toFixed(1) + '</div>' +
             '</div>' +
