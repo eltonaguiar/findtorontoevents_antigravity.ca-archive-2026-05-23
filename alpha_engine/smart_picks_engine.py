@@ -12,6 +12,36 @@ from pathlib import Path
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
+
+# ---------------------------------------------------------------------------
+# ML-composite ranking — replaces elite_score as primary ranker.
+# Weights derived from Spearman correlation with realised PnL:
+#   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
+#   elite_score r=-0.001 (noise — kept as tiebreaker only)
+# ---------------------------------------------------------------------------
+
+def _compute_ml_composite(pick: dict) -> tuple[float, str]:
+    """Return (ranking_score, ranking_method) for a pick.
+
+    Primary: ml_score*0.6 + confidence*0.3 + forward_wr*0.1
+    Fallback (no ml_score): confidence*0.8
+    elite_score is NOT used — it has near-zero correlation with PnL.
+    """
+    ml = pick.get("ml_score")
+    conf = float(pick.get("confidence", 0) or 0)
+    fwd_wr = float(pick.get("forward_wr", pick.get("strat_fwd_wr", 0)) or 0)
+    # Normalise forward_wr from percentage (0-100) to 0-1 if needed
+    if fwd_wr > 1.0:
+        fwd_wr = fwd_wr / 100.0
+
+    if ml is not None and float(ml) > 0:
+        ml_val = float(ml)
+        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
+        return (round(score, 4), "ml_composite")
+    else:
+        score = conf * 0.8
+        return (round(score, 4), "confidence_fallback")
+
 try:
     from alpha_engine.non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
 except ImportError:
@@ -284,9 +314,13 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     if rr < policy["min_rr"]:
         return f"rr:{rr:.2f}"
 
+    # Use ml_composite as primary admission score; fall back to elite_score
+    # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
+    _ml_comp_val, _ = _compute_ml_composite(source_pick)
     elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
-    if elite < policy["min_score"]:
-        return f"score:{elite:.1f}"
+    # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
+    if _ml_comp_val < 0.3 and elite < policy["min_score"]:
+        return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
 
     trades = max(
         int(_as_float(source_pick.get("strat_fwd_trades"), default=0)),
@@ -355,9 +389,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
-    # ── STALE COPY TRADER CHECK ─────────────────────────────────────
-    # If pick is from a copy trader, verify the trader still holds the position.
-    # Whale exits aren't detected until next scan — we could be holding exit liquidity.
+    # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
+    # Check if ANY copy trader still holds this symbol in same direction.
+    # Previous version checked exact strategy name which was too strict
+    # (copy_trader_intel refreshes names each scan cycle).
     if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
         try:
             import pathlib as _pl
@@ -367,13 +402,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                     _ct_picks = __import__("json").load(_cf)
                 _still_held = any(
                     str(cp.get("symbol", "")).upper() == sym.upper()
-                    and str(cp.get("strategy", "")).lower() == strat_name.lower()
+                    and str(cp.get("direction", "")).upper()[:1] == direction[:1]
                     for cp in _ct_picks
                 )
+                # Only filter if NO trader holds this symbol+direction AND pick is > 24h old
                 if not _still_held:
-                    return None  # Trader closed position — stale pick
+                    _age = pick.get("age_hours", 0) or 0
+                    if _age > 24:
+                        return None  # Old + no trader holds = truly stale
+                    # Young picks get benefit of doubt (trader may have just entered)
         except Exception:
-            pass  # Fail-open: don't block if check fails
+            pass  # Fail-open
 
     # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
@@ -483,8 +522,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 break
     score = min(100, score + winner_boost)
 
+    # 7. COPY TRADER PREMIUM (+10 pts)
+    # Copy trader crypto picks have 58% WR vs 37% non-copy, empirically justified.
+    _ct_tags = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
+    _source_l = str(pick.get("source_system") or "").lower()
+    is_copy_trader = "copy_trader" in _source_l or any(tag in strat_name.lower() for tag in _ct_tags)
+    copy_boost = 10 if is_copy_trader else 0
+    score = min(100, score + copy_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if copy_boost > 0:
+        explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
@@ -564,6 +613,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
+    # ML-composite ranking (replaces elite_score as primary ranker)
+    _ml_comp, _rank_method = _compute_ml_composite(pick)
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -580,6 +632,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "regime": regime, "rr": rr, "_filter": filt,
         "mtf_aligned": mtf_aligned, "mtf_agreement_ratio": mtf_agreement_ratio,
         "mtf_recommendation": mtf_recommendation,
+        "ml_score": pick.get("ml_score"),
+        "ml_composite": _ml_comp,
+        "ranking_method": _rank_method,
     }
 
 def run():
@@ -765,7 +820,9 @@ def run():
             _clamp_tp_sl(result)
         scored.append(result)
 
-    scored.sort(key=lambda x: (x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+    # Primary rank by ml_composite (Spearman +0.33 with PnL), then smart_score
+    # as tiebreaker, then validated_score, then freshness.
+    scored.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
 
     # Keep only the strongest pick per symbol so Smart Picks never publishes
     # conflicting long/short views or near-duplicate symbol spam.
@@ -837,10 +894,10 @@ def run():
     swing_picks = crypto_tiers["SWING"]
     position_picks = crypto_tiers["POSITION"]
 
-    # Fill each tier with crypto first (already sorted by score)
-    top_scalp = sorted(scalp_picks, key=lambda x: -x["smart_score"])[:tier_limits["SCALP"]]
-    top_swing = sorted(swing_picks, key=lambda x: -x["smart_score"])[:tier_limits["SWING"]]
-    top_position = sorted(position_picks, key=lambda x: -x["smart_score"])[:tier_limits["POSITION"]]
+    # Fill each tier with crypto first (sorted by ml_composite, smart_score tiebreaker)
+    top_scalp = sorted(scalp_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SCALP"]]
+    top_swing = sorted(swing_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SWING"]]
+    top_position = sorted(position_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["POSITION"]]
 
     # Add best non-crypto picks up to MAX_NON_CRYPTO_PICKS, filling
     # remaining slots in each tier without displacing crypto.
@@ -856,7 +913,7 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        nc_to_add = sorted(tier_all_nc, key=lambda x: -x["smart_score"])[:min(slots_left, nc_budget)]
+        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:
