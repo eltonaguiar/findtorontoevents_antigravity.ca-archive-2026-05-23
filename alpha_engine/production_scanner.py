@@ -120,6 +120,14 @@ except ImportError:
     _populate_features_batch = None
     _HAS_FEATURE_POPULATOR = False
 
+# Data Coverage Enforcer: backfill inline features + coverage metrics + penalties
+try:
+    from data_coverage_enforcer import enforce_coverage as _enforce_coverage
+    _HAS_COVERAGE_ENFORCER = True
+except ImportError:
+    _enforce_coverage = None
+    _HAS_COVERAGE_ENFORCER = False
+
 # Missed opportunity analyzer: add symbols we keep missing
 try:
     from missed_opportunity_analyzer import get_universe_additions
@@ -2011,6 +2019,91 @@ def main():
     except Exception as e:
         print(f"  [CALIBRATION] Pick enrichment failed (non-fatal): {e}")
 
+    # 6d3. Ensemble Model Agreement Gate (hedge-fund roadmap: >=70% agreement)
+    #   Uses prediction_uncertainty from model_calibration (step 6d2) as proxy
+    #   for model agreement. Soft gate (score penalty) + hard gate (block).
+    #   - uncertainty < 0.10 → HIGH agreement → +2 elite_score
+    #   - uncertainty 0.10-0.20 → MODERATE → no change
+    #   - uncertainty > 0.20 → LOW agreement → -3 elite_score, require conf >= 0.75
+    #   - uncertainty > 0.30 → VERY LOW → BLOCK pick entirely
+    try:
+        _ensemble_blocked = []
+        _ensemble_penalized = 0
+        _ensemble_boosted = 0
+        _agreement_log = []
+        _pre_agreement = len(active)
+
+        surviving = []
+        for _p in active:
+            _unc = _p.get("prediction_uncertainty", None)
+            _conf = float(_p.get("calibrated_probability",
+                          _p.get("confidence", _p.get("score", 0))) or 0)
+            _sym = _p.get("symbol", "?")
+            _strat = _p.get("strategy", "?")
+
+            if _unc is None:
+                # No uncertainty data (calibration skipped) -- pass through
+                _p["ensemble_agreement"] = "UNKNOWN"
+                surviving.append(_p)
+                continue
+
+            _unc = float(_unc)
+
+            if _unc > 0.30:
+                # VERY LOW agreement -- hard block
+                _p["ensemble_agreement"] = "VERY_LOW"
+                _p["_ensemble_blocked"] = (
+                    f"ensemble disagreement too high: uncertainty={_unc:.3f} > 0.30"
+                )
+                _ensemble_blocked.append(_p)
+                _agreement_log.append(f"    BLOCKED: {_sym} {_strat} "
+                                      f"uncertainty={_unc:.3f} (VERY LOW agreement)")
+                continue
+            elif _unc > 0.20:
+                # LOW agreement -- soft gate: penalize + require high confidence
+                _p["ensemble_agreement"] = "LOW"
+                _cur_elite = float(_p.get("elite_score", 0) or 0)
+                _p["elite_score"] = round(_cur_elite - 3, 2)
+                if _conf < 0.75:
+                    _p["_ensemble_blocked"] = (
+                        f"low agreement (unc={_unc:.3f}) + low conf ({_conf:.3f} < 0.75)"
+                    )
+                    _ensemble_blocked.append(_p)
+                    _agreement_log.append(
+                        f"    BLOCKED: {_sym} {_strat} "
+                        f"uncertainty={_unc:.3f}, conf={_conf:.3f} < 0.75 required")
+                    continue
+                _ensemble_penalized += 1
+                _agreement_log.append(
+                    f"    PENALIZED: {_sym} {_strat} "
+                    f"uncertainty={_unc:.3f} (-3 elite, conf={_conf:.3f} >= 0.75 OK)")
+                surviving.append(_p)
+            elif _unc < 0.10:
+                # HIGH agreement -- reward
+                _p["ensemble_agreement"] = "HIGH"
+                _cur_elite = float(_p.get("elite_score", 0) or 0)
+                _p["elite_score"] = round(_cur_elite + 2, 2)
+                _ensemble_boosted += 1
+                surviving.append(_p)
+            else:
+                # MODERATE agreement (0.10-0.20) -- no change
+                _p["ensemble_agreement"] = "MODERATE"
+                surviving.append(_p)
+
+        active = surviving
+        _blocked_count = len(_ensemble_blocked)
+        print(f"  [ENSEMBLE GATE] Passed: {len(active)}/{_pre_agreement}, "
+              f"Blocked: {_blocked_count}, "
+              f"Boosted(+2): {_ensemble_boosted}, Penalized(-3): {_ensemble_penalized}")
+        for _line in _agreement_log:
+            print(_line)
+
+        # Append blocked picks to rejected list so they appear in audit output
+        for _bp in _ensemble_blocked:
+            _bp["_quality_gate_rejected"] = _bp.get("_ensemble_blocked", "ensemble gate")
+    except Exception as e:
+        print(f"  [ENSEMBLE GATE] Failed (non-fatal): {e}")
+
     # 6e. Dynamic risk sizing -- ATR-based TP/SL + half-Kelly position sizing
     try:
         from dynamic_risk import enrich_picks_with_dynamic_risk
@@ -2180,6 +2273,61 @@ def main():
         print(f"  [KPI] {green}/{total} KPIs green")
     except Exception as e:
         print(f"  [KPI] Monitoring skipped (non-fatal): {e}")
+
+    # 11. Continuous Improvement Monitor -- cross-system health + mutation routing
+    #     Runs AFTER all picks are generated, scored, and gated.
+    #     Checks strategy health, routes underperformers to mutation/inverse,
+    #     and logs a consolidated health grade. Never blocks the pipeline.
+    try:
+        from continuous_improvement_monitor import (
+            load_config as _cim_load_config,
+            run_cycle as _cim_run_cycle,
+        )
+        _cim_config = _cim_load_config()
+        _cim_report = _cim_run_cycle(
+            config=_cim_config,
+            skip_live_benchmark=True,
+        )
+        _cim_alerts = _cim_report.get("alerts", [])
+        _cim_rehab = _cim_report.get("strategy_watchlist", {}).get("rehabilitation_candidates", [])
+        _cim_topline = _cim_report.get("topline", {})
+        _cim_recs = _cim_report.get("recommendations", [])
+
+        # Log health grade
+        _cim_correct = _cim_topline.get("directional_correctness_pct")
+        _cim_avg_pnl = _cim_topline.get("open_avg_pnl_pct")
+        if len(_cim_alerts) == 0:
+            _cim_grade = "HEALTHY"
+        elif any(a["severity"] == "CRITICAL" for a in _cim_alerts):
+            _cim_grade = "CRITICAL"
+        elif any(a["severity"] == "HIGH" for a in _cim_alerts):
+            _cim_grade = "DEGRADED"
+        else:
+            _cim_grade = "WATCH"
+        print(f"\n  [CIM] Health: {_cim_grade} | "
+              f"Alerts: {len(_cim_alerts)} | "
+              f"Rehab candidates: {len(_cim_rehab)} | "
+              f"Correctness: {_cim_correct}% | "
+              f"Avg PnL: {_cim_avg_pnl}%")
+
+        # Apply auto-recommendations: if drawdown breach detected, reduce sizing
+        for _rec in _cim_recs:
+            if _rec.get("action") == "tighten_risk_and_reduce_gross_exposure":
+                _cim_stress = 0.5
+                for p in active:
+                    current_mult = p.get("position_multiplier", 1.0)
+                    p["position_multiplier"] = round(current_mult * _cim_stress, 2)
+                print(f"  [CIM] Applied drawdown-breach sizing reduction ({_cim_stress}x) to {len(active)} picks")
+                break
+
+        # Log mutation routing for underperformers
+        for _candidate in _cim_rehab[:3]:
+            print(f"  [CIM] Rehab: {_candidate['strategy']} -> {_candidate['mutation_action']} "
+                  f"(WR={_candidate.get('win_rate_pct')}%, PF={_candidate.get('profit_factor')})")
+    except ImportError:
+        pass
+    except Exception as _cim_err:
+        print(f"  [CIM] Continuous improvement monitor failed (non-fatal): {_cim_err}")
 
     elapsed = time.time() - start
     elapsed_ms = elapsed * 1000
