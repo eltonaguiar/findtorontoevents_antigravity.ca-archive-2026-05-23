@@ -1172,6 +1172,9 @@ def ape_wisdom_social_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         "DOGE": "DOGE-USD", "SHIB": "SHIB-USD", "PEPE": "PEPE-USD",
         "ATOM": "ATOM-USD", "INJ": "INJ-USD", "NEAR": "NEAR-USD",
         "SUI": "SUI-USD", "WIF": "WIF-USD", "BONK": "BONK-USD",
+        "TAO": "TAO-USD", "XLM": "XLM-USD", "ARB": "ARB11841-USD",
+        "KAS": "KAS-USD", "ETC": "ETC-USD", "FIL": "FIL-USD",
+        "ZEC": "ZEC-USD", "BAT": "BAT-USD", "QNT": "QNT-USD",
     }
 
     for item in raw["results"][:20]:  # Top 20 by rank
@@ -1463,6 +1466,15 @@ def connors_rsi2_crypto(data: dict[str, pd.DataFrame]) -> list[dict]:
         ("XRP-USD", "crypto"),
         ("ADA-USD", "crypto"),
         ("NEAR-USD", "crypto"),
+        ("TAO-USD", "crypto"),
+        ("XLM-USD", "crypto"),
+        ("ARB11841-USD", "crypto"),
+        ("KAS-USD", "crypto"),
+        ("ETC-USD", "crypto"),
+        ("FIL-USD", "crypto"),
+        ("ZEC-USD", "crypto"),
+        ("BAT-USD", "crypto"),
+        ("QNT-USD", "crypto"),
     ]
 
     for symbol, cat in targets:
@@ -3476,6 +3488,15 @@ def cumulative_rsi_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
         ("XRP-USD", "crypto"),
         ("ADA-USD", "crypto"),
         ("NEAR-USD", "crypto"),
+        ("TAO-USD", "crypto"),
+        ("XLM-USD", "crypto"),
+        ("ARB11841-USD", "crypto"),
+        ("KAS-USD", "crypto"),
+        ("ETC-USD", "crypto"),
+        ("FIL-USD", "crypto"),
+        ("ZEC-USD", "crypto"),
+        ("BAT-USD", "crypto"),
+        ("QNT-USD", "crypto"),
     ]
 
     cum_periods = 3  # Number of periods to sum RSI(2) over
@@ -3585,6 +3606,15 @@ def williams_r_sma_signal(data: dict[str, pd.DataFrame]) -> list[dict]:
         ("XRP-USD", "crypto"),
         ("ADA-USD", "crypto"),
         ("NEAR-USD", "crypto"),
+        ("TAO-USD", "crypto"),
+        ("XLM-USD", "crypto"),
+        ("ARB11841-USD", "crypto"),
+        ("KAS-USD", "crypto"),
+        ("ETC-USD", "crypto"),
+        ("FIL-USD", "crypto"),
+        ("ZEC-USD", "crypto"),
+        ("BAT-USD", "crypto"),
+        ("QNT-USD", "crypto"),
     ]
 
     wr_period = 14
