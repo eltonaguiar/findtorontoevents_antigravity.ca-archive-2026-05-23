@@ -183,6 +183,26 @@ from transaction_costs import (
     get_cost_model,
 )
 
+# Non-Crypto Quality Gate: macro filters for equity/forex picks (VIX, SPY SMA200, FX vol regime)
+try:
+    from non_crypto_quality_gate import (
+        equity_macro_gate as _equity_macro_gate,
+        forex_macro_gate as _forex_macro_gate,
+        vix_confidence_adj as _vix_confidence_adj,
+        is_killed as _nc_is_killed,
+        forex_conf_cap as _forex_conf_cap,
+        equity_conf_cap as _equity_conf_cap,
+    )
+    _HAS_NC_QUALITY_GATE = True
+except ImportError:
+    _equity_macro_gate = None
+    _forex_macro_gate = None
+    _vix_confidence_adj = None
+    _nc_is_killed = None
+    _forex_conf_cap = None
+    _equity_conf_cap = None
+    _HAS_NC_QUALITY_GATE = False
+
 # Dynamic Universe: hot symbols from Binance Futures ranked by momentum/volume/volatility
 try:
     from dynamic_universe import load_dynamic_symbols, load_dynamic_symbol_meta
@@ -2197,6 +2217,75 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         all_signals = _apply_htf(all_signals)
     except Exception as e:
         print(f"  [htf_confirmation] skipped: {e}")
+
+    # ── Non-Crypto Quality Gate: filter equity/forex signals through macro gates ──
+    # Previously these gates existed but were never called from scanner.py,
+    # meaning 78+ non-crypto picks fired with zero macro filtering.
+    if _HAS_NC_QUALITY_GATE and all_signals:
+        try:
+            from indicators import sma as _sma_fn
+        except ImportError:
+            _sma_fn = None
+
+        nc_blocked = 0
+        nc_adjusted = 0
+        nc_killed = 0
+        cleaned_signals = []
+
+        for sig in all_signals:
+            sym = sig.get("symbol", "")
+            strat = sig.get("strategy", "")
+            cat = sig.get("category", sig.get("asset_class", "")).upper()
+
+            # Skip crypto signals — they have their own gates
+            if cat in ("CRYPTO", "MEME", "") or sym.endswith("USDT") or sym.endswith("-USDT"):
+                cleaned_signals.append(sig)
+                continue
+
+            # Kill check: halve confidence for killed strategies
+            if _nc_is_killed and _nc_is_killed(strat):
+                old_conf = sig.get("confidence", 0.5)
+                sig["confidence"] = round(old_conf * 0.5, 4)
+                sig["_nc_gate"] = "killed_halved"
+                nc_killed += 1
+
+            # Equity macro gate (SPY SMA200, crash, trend break)
+            if cat in ("EQUITY", "STOCK", "ETF") and _equity_macro_gate:
+                gate_ok, gate_reason = _equity_macro_gate(data, "SPY", _sma_fn)
+                if not gate_ok:
+                    sig["_nc_gate"] = gate_reason
+                    sig["confidence"] = round(sig.get("confidence", 0.5) * 0.3, 4)
+                    nc_blocked += 1
+
+            # Forex macro gate (vol regime)
+            if cat == "FOREX" and _forex_macro_gate:
+                gate_ok, gate_reason = _forex_macro_gate(data, sym)
+                if not gate_ok:
+                    sig["_nc_gate"] = gate_reason
+                    sig["confidence"] = round(sig.get("confidence", 0.5) * 0.3, 4)
+                    nc_blocked += 1
+
+            # VIX confidence adjustment
+            if _vix_confidence_adj and cat in ("EQUITY", "STOCK", "ETF", "FUTURES", "COMMODITY"):
+                vix_mult = _vix_confidence_adj(data, strat)
+                if vix_mult < 1.0:
+                    old_conf = sig.get("confidence", 0.5)
+                    sig["confidence"] = round(old_conf * vix_mult, 4)
+                    sig["_vix_adj"] = vix_mult
+                    nc_adjusted += 1
+
+            # Confidence caps per asset class
+            if cat == "FOREX" and _forex_conf_cap:
+                sig["confidence"] = _forex_conf_cap(sig.get("confidence", 0.5), strat)
+            elif cat in ("EQUITY", "STOCK", "ETF") and _equity_conf_cap:
+                sig["confidence"] = _equity_conf_cap(sig.get("confidence", 0.5), strat)
+
+            cleaned_signals.append(sig)
+
+        all_signals = cleaned_signals
+        if nc_blocked or nc_adjusted or nc_killed:
+            print(f"  [nc_quality_gate] blocked={nc_blocked}, vix_adj={nc_adjusted}, killed={nc_killed}")
+
 
     # On-chain metrics from CoinMetrics + Mempool
     try:
