@@ -640,7 +640,10 @@ def _compute_stats(trades: list[dict], strategy: str, symbol: str) -> BacktestRe
     # Binomial p-value: is WR significantly above 50%?
     p_val = 1.0
     if scipy_stats is not None and n_trades >= 5:
-        p_val = float(scipy_stats.binom_test(wins, n_trades, 0.5, alternative="greater"))
+        try:
+            p_val = float(scipy_stats.binomtest(wins, n_trades, 0.5, alternative="greater").pvalue)
+        except AttributeError:
+            p_val = float(scipy_stats.binom_test(wins, n_trades, 0.5, alternative="greater"))
 
     return BacktestResult(
         strategy=strategy, symbol=symbol, trades=n_trades,

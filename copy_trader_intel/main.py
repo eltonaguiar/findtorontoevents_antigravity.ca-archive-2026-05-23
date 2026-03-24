@@ -1008,6 +1008,20 @@ def main():
             if merge_conflicts:
                 print(f"  [MERGE-CONFLICT] Resolved {merge_conflicts} LONG/SHORT conflicts after merge")
 
+            # Score all picks with elite_scorer (copy trader picks were unscored)
+            try:
+                import sys as _sys
+                _ae_dir = str(Path(__file__).parent.parent / "alpha_engine")
+                if _ae_dir not in _sys.path:
+                    _sys.path.insert(0, _ae_dir)
+                from elite_scorer import enrich_picks_with_elite_score
+                _unscored = [p for p in ae_picks if p.get("elite_score") is None]
+                if _unscored:
+                    enrich_picks_with_elite_score(ae_picks, str(Path(ae_file).parent))
+                    print(f"  [MERGE] Elite-scored {len(_unscored)} previously unscored picks")
+            except Exception as _es_err:
+                print(f"  [MERGE] Elite scoring failed (non-fatal): {_es_err}")
+
             with open(ae_file, "w", encoding="utf-8") as f:
                 json.dump(ae_picks, f, indent=2)
             print(f"  [MERGE] {len(ct_all)} copy trader picks merged into alpha engine ({len(ae_picks)} total)")
