@@ -438,6 +438,8 @@ except ImportError:
     QUANT_ALGORITHM_STRATEGIES = {}
 
 # Volume & Microstructure: OBV Trend, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg Channels (6 strategies, stdlib only)
+# NOTE: VOLUME_MICRO_STRATEGIES is metadata (dicts), NOT callables.
+# Picks are generated via generate_volume_micro_picks() -- do NOT merge into strategies dict.
 try:
     from volume_microstructure_strategies import generate_volume_micro_picks, VOLUME_MICRO_STRATEGIES
 except ImportError:
@@ -1816,8 +1818,8 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if strategy_filter in ("all", "crypto") and HIGH_ACCURACY_STRATEGIES:
         strategies.update(HIGH_ACCURACY_STRATEGIES)
     # Volume & Microstructure: OBV, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg
-    if strategy_filter in ("all", "crypto") and VOLUME_MICRO_STRATEGIES:
-        strategies.update(VOLUME_MICRO_STRATEGIES)
+    # NOTE: These use metadata dicts, not callables. Picks come from generate_volume_micro_picks()
+    # called separately below. Do NOT merge VOLUME_MICRO_STRATEGIES into strategies dict.
     # Advanced Quant: Beta-Neutral Arb, Vol Arb, Corr Breakdown, KDE Bands, Poisson Events
     if strategy_filter in ("all", "crypto") and ADVANCED_QUANT_STRATEGIES:
         strategies.update(ADVANCED_QUANT_STRATEGIES)
