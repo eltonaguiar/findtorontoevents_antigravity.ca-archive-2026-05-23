@@ -635,6 +635,55 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     else:
         log.info("MTF gate: skipped (mtf_gate module not available)")
 
+    # ── Ensemble gate: 2-of-3 independent signal confirmation (crypto only) ──
+    ens_boosted = 0
+    ens_penalized = 0
+    try:
+        from alpha_engine.ensemble_gate import check_ensemble as _check_ensemble
+        _HAS_ENSEMBLE_GATE = True
+    except ImportError:
+        try:
+            from ensemble_gate import check_ensemble as _check_ensemble
+            _HAS_ENSEMBLE_GATE = True
+        except ImportError:
+            _HAS_ENSEMBLE_GATE = False
+
+    if _HAS_ENSEMBLE_GATE:
+        for pick in active_picks:
+            asset_class = str(pick.get("asset_class", "")).upper()
+            if asset_class and asset_class != "CRYPTO":
+                continue  # Only apply to crypto picks
+            sym = (pick.get("symbol") or "").upper()
+            if not asset_class and not sym.endswith("USDT"):
+                continue
+            direction = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+            if direction in ("BUY", "LONG"):
+                ens_dir = "LONG"
+            elif direction in ("SELL", "SHORT"):
+                ens_dir = "SHORT"
+            else:
+                continue
+            try:
+                ens_result = _check_ensemble(sym, ens_dir)
+                aligned = ens_result.get("signals_aligned", 0)
+                old = _float(pick.get("score", 0))
+                if aligned >= 3:
+                    pick["score"] = int(old + 5)
+                    ens_boosted += 1
+                elif aligned == 1:
+                    pick["score"] = max(0, int(old - 10))
+                    ens_penalized += 1
+                elif aligned == 0:
+                    pick["score"] = max(0, int(old - 20))
+                    ens_penalized += 1
+                pick["ensemble_aligned"] = aligned
+            except Exception as exc:
+                log.debug("Ensemble gate failed for %s: %s", sym, exc)
+                pick["ensemble_aligned"] = -1  # Error marker
+        log.info("Ensemble gate: %d picks boosted (+5), %d picks penalized (crypto only)", ens_boosted, ens_penalized)
+    else:
+        log.info("Ensemble gate: skipped (ensemble_gate module not available)")
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))
@@ -676,6 +725,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "liquidity_penalized": liquidity_penalized,
         "mtf_boosted": mtf_boosted,
         "mtf_penalized": mtf_penalized,
+        "ensemble_boosted": ens_boosted,
+        "ensemble_penalized": ens_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)

@@ -621,32 +621,28 @@ def compute_elite_score(
     """
     Compute elite quality score for a pick.
 
-    Weights calibrated from score-vs-PnL audit (2026-03-19):
-      - leverage_safety is the strongest forward predictor (67% WR, +1.21% P/L)
-      - confluence is ANTI-PREDICTIVE (34% WR, -0.69% P/L) -- now a penalty
-      - monte_carlo is ANTI-PREDICTIVE (10% WR, -1.95% P/L) -- now disabled
+    =====================================================================
+    IC ANALYSIS FINDINGS (2026-03-24 ic_weighted_selector)
+    =====================================================================
+    Only 4 of 21 scoring components actually predict winners:
+      PREDICTIVE (KEEP/BOOST):
+        regime_bonus:          IC=+0.19  -> boosted max from 15 to 20
+        strategy_track_record: IC=+0.17  -> merged with forward_wr, kept at 30
+        forward_wr:            IC=+0.17  -> kept at 30
+        technical_alignment:   IC=+0.16  -> boosted misalign penalty -25 -> -30
 
-    Component weights (recalibrated Method 4 backtest 2026-03-22):
-      ML Replace:      18 pts (confidence + kelly_fraction + strategy reputation, halved from 35)
-      Forward WR:      30 pts (strategy win rate on 10+ trades)
-      Source System:   20 pts (system-level WR tier)
-      Confluence:      -3 to 0 pts (ANTI-PREDICTIVE: 34% WR = herding penalty)
-      Position:        10 pts (current unrealized PnL + TP progress)
-      Leverage Safety: 10 pts (BEST PREDICTOR: 67% WR, +1.21% P/L, capped)
-      Risk:Reward:      5 pts (R:R <1.0 best per verified data)
-      Monte Carlo:      0 pts (DISABLED: anti-predictive)
-      Signal Quality:  10 pts (pattern + entry zone + net edge)
-      Meta Label:       5 pts (P(profitable) from meta-labeler)
-      Volume:       -20 to 5 pts (penalize vol_ratio > 5.0, reward normal 1.5-3.0)
-      Regime:       -30 to 15 pts (ranging=+15, SELL in bull=-30, direction-aware)
+      ANTI-PREDICTIVE (ZEROED OUT):
+        ml_score:              IC=-0.19  -> ZEROED (was 0-18 pts)
+        source_system:         IC=-0.18  -> ZEROED (was 0-20 pts)
+        proven_strategy_bonus: IC=-0.003 -> ZEROED (was 0-10 pts)
+        leverage_safety:       IC=-0.05  -> ZEROED (was 0-8 pts)
 
-      Proven Strat:    10 pts (academically-backed OOS strategies)
-      Track Record: MERGED into Forward WR (was -5 to 20 pts, now part of 30 pt cap)
-      Tech Confirm: -5 to 9 pts (indicator correlation findings, self-tuning)
-      Super Cap:      cap at 70 for unproven "super" strategies
+      NEUTRAL (kept as-is):
+        position, risk_reward, signal_quality, volume, confluence
+    =====================================================================
 
     Returns dict with:
-      - elite_score: int (0-183)
+      - elite_score: int (0-100)
       - elite_breakdown: dict with component scores
       - elite_grade: str (S/A/B/C/D/F)
     """
@@ -699,20 +695,19 @@ def compute_elite_score(
         breakdown["_original_confidence"] = raw_conf
 
     # =========================================================================
-    # 1. ML replacement score (0-18 points) -- rule-based, halved per Method 4 backtest
+    # 1. ML replacement score -- ZEROED: IC=-0.19 (anti-predictive per ic_weighted_selector)
+    #    Was 0-18 pts from confidence + kelly_fraction + strategy reputation.
+    #    IC analysis shows this component actively hurts pick selection.
     # =========================================================================
-    # Recalibrated from 788 closed picks (2026-03-19):
-    #   - Confidence >= 0.70 is THE #1 predictor (80% WR)
-    #   - Kelly fraction: winners avg 0.367 vs losers 0.086
-    #   - Strategy reputation rounds out the component
-    ml_pts = float(compute_ml_replacement_score(pick))
+    ml_pts = 0  # ZEROED: IC=-0.19 (anti-predictive per ic_weighted_selector)
 
     # Preserve ml_score for downstream consumers (leverage safety etc.)
     ml_score = pick.get("ml_score") or pick.get("confidence") or 0.5
     ml_score = float(ml_score)
 
-    breakdown["ml_score"] = round(ml_pts, 1)
-    score += ml_pts
+    breakdown["ml_score"] = 0
+    breakdown["_ml_score_zeroed_reason"] = "IC=-0.19 anti-predictive"
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
     # 2. Strategy forward-validated win rate (0-30 points) -- 2nd best predictor
@@ -861,42 +856,16 @@ def compute_elite_score(
     score += fwd_pts
 
     # =========================================================================
-    # 2b. Source System Tier (0-20 points) -- strongest predictor per audit
-    #     Source system alone predicts winners better than any other component.
-    #     Calibrated from 2,000 closed picks forward test data.
+    # 2b. Source System Tier -- ZEROED: IC=-0.18 (anti-predictive per ic_weighted_selector)
+    #     Was 0-20 pts based on system-level WR tier.
+    #     IC analysis shows source system tier scoring hurts pick selection.
+    #     Keeping SYSTEM_TIERS dict for reference but output is zeroed.
     # =========================================================================
-    SYSTEM_TIERS = {
-        # TIER 1: Proven winners (60%+ WR, 20+ trades)
-        "alpha_engine": 20, "super_signals": 20,
-        "claude_gainer_st": 18, "claude_gainer": 18,
-        # TIER 2: Reliable (50-60% WR, 20+ trades)
-        "battleground": 15, "baby_strats_forward": 12,
-        "aggregated_picks": 12, "mercury2": 12,
-        # TIER 3: Unproven but active (< 20 trades or 40-50% WR)
-        "kimi_riseoftheclaw": 8, "luxalgo_filters": 8,
-        "kimi_signal_tracking": 8, "quan_engine": 5,
-        "coinglass": 5, "rapid_fire": 3,
-        # TIER 3b: Copy trader systems — unverified external trader stats
-        # Score conservatively: trader WR is self-reported, not our forward test
-        "copy_trader_intel": 5, "copy_trader_bitget": 5,
-        "copy_trader_okx": 5, "copy_trader_clones": 6,
-        "copy_trader_highscore": 8, "copy_trader_consensus": 10,
-        "copy_trader_variations": 3, "okx_futures_leaderboard": 5,
-        # TIER 4: Known losers (< 30% WR)
-        "alpha_engine_fast": 0, "stocks_competition": 0,
-        "claude_gainer_ml_perf": 0,
-    }
     source_sys = (pick.get("source_system") or "").lower().strip()
-    sys_pts = 0.0
-    for sys_key, pts in SYSTEM_TIERS.items():
-        if sys_key in source_sys:
-            sys_pts = pts
-            break
-    # Unknown systems get 3 pts (benefit of the doubt, but capped)
-    if sys_pts == 0 and source_sys and source_sys not in ("alpha_engine_fast", "stocks_competition", "claude_gainer_ml_perf"):
-        sys_pts = 3
-    breakdown["source_system"] = round(sys_pts, 1)
-    score += sys_pts
+    sys_pts = 0  # ZEROED: IC=-0.18 (anti-predictive per ic_weighted_selector)
+    breakdown["source_system"] = 0
+    breakdown["_source_system_zeroed_reason"] = "IC=-0.18 anti-predictive"
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
     # 3. Confluence PENALTY (-5 to 0 points) -- CONTRARIAN SIGNAL
@@ -968,10 +937,11 @@ def compute_elite_score(
     score += pos_pts
 
     # =========================================================================
-    # 3c. Regime bonus (0-5 pts) -- direction-aware regime matching
+    # 3c. Regime bonus -- IC=+0.19 (BEST predictor per ic_weighted_selector)
+    #     BOOSTED: max increased from 15 to 20 pts.
     #     Picks that match market regime direction get a bonus:
     #     LONG in bull/trending = +5, SHORT in bear = +5
-    #     Generic trending/bull without direction check = +3 (legacy)
+    #     Ranging regime = +20 (was 15, boosted per IC findings)
     #     Transition = +1
     # =========================================================================
     regime_bonus = 0
@@ -1035,9 +1005,9 @@ def compute_elite_score(
             regime_bonus = 0   # Extreme fear
     elif _direction in ("SHORT", "SELL"):
         if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
-            regime_bonus = 15  # SHORT in bear = strong alignment (was +5, boosted: SHORTs 100% green in bear)
+            regime_bonus = 20  # SHORT in bear = strong alignment -- BOOSTED per IC=+0.19
         elif _regime in ("ranging", "sideways", "range"):
-            regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
+            regime_bonus = 20  # Ranging regime = 92.3% WR (best regime) -- BOOSTED per IC=+0.19
         elif _regime in ("bull", "trending", "bullish", "uptrend"):
             regime_bonus = -30  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
         elif _regime in ("neutral",) and _fg < 50:

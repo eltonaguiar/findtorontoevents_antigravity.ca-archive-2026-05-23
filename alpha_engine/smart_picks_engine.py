@@ -429,6 +429,22 @@ def score_pick(pick, live_price, regime_data, now):
             mtf_aligned = True  # Don't block on errors
             mtf_agreement_ratio = "ERROR"
 
+    # Ensemble gate (crypto only): 2-of-3 independent signals must agree
+    ensemble_aligned = 0
+    if asset_class == "crypto" and not filt:
+        try:
+            from alpha_engine.ensemble_gate import check_ensemble as _check_ensemble
+            ens_dir = direction if direction in ("LONG", "SHORT") else ("LONG" if direction == "BUY" else "SHORT")
+            ens = _check_ensemble(sym, ens_dir)
+            ensemble_aligned = ens.get("signals_aligned", 0)
+            if not ens.get("passes", True) and score < 65:
+                # 2-of-3 signals don't agree AND score is mediocre
+                filt = "ensemble_not_aligned"
+            if ensemble_aligned >= 3:
+                score += 5  # all 3 signal categories agree — bonus
+        except Exception:
+            pass  # fail-open
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -548,7 +564,8 @@ def run():
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
-                            "non_crypto_probation": 0, "mtf_not_aligned": 0}
+                            "non_crypto_probation": 0, "mtf_not_aligned": 0,
+                            "ensemble_not_aligned": 0}
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         # Skip banned systems (auto-kill list)
