@@ -277,24 +277,26 @@ def compute_ml_replacement_score(pick: dict) -> int:
     ML heuristic was over-weighted vs actual track record data.
     Confidence/Kelly/reputation are useful but should not dominate.
 
-    Calibrated from 788 closed picks audit (2026-03-19):
-      - Confidence >= 0.70: 80% WR (THE strongest predictor) -- up to 8 pts
+    Calibrated from empirical WR data:
+      - Confidence 0.60-0.70: 61% WR (BEST range -- sweet spot)
+      - Confidence >= 0.70: overconfident, WR drops
+      - Confidence < 0.55: underconfident, low WR
       - Kelly fraction: winners avg 0.367 vs losers 0.086 -- up to 5 pts
       - Strategy reputation (win rate) -- up to 5 pts
     """
     score = 0
 
-    # --- Confidence (strongest predictor: >=0.70 = 80% WR) ---
+    # --- Confidence (empirical: 0.60-0.70 = 61% WR sweet spot) ---
     conf = float(pick.get("confidence", 0) or 0)
-    if conf >= 0.80:
-        score += 8    # Very high confidence = highest tier (halved from 15)
+    if 0.60 <= conf < 0.70:
+        score += 8    # Sweet spot: 61% WR -- best empirical range
+    elif 0.55 <= conf < 0.60:
+        score += 5    # Near sweet spot, still decent
     elif conf >= 0.70:
-        score += 6    # 80% WR bracket (halved from 12)
-    elif conf >= 0.60:
-        score += 3    # Moderate (halved from 6)
+        score += 3    # Overconfident -- WR drops above 0.70
     elif conf >= 0.50:
-        score += 2    # Below sweet spot (halved from 3)
-    # conf < 0.50 => 0 pts (10.2% WR -- nearly worthless)
+        score += 2    # Below sweet spot
+    # conf < 0.50 => 0 pts (underconfident -- nearly worthless)
 
     # --- Kelly fraction (winners avg 0.367 vs losers 0.086) ---
     kelly = float(pick.get("kelly_fraction", 0) or 0)

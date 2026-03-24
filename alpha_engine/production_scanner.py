@@ -203,6 +203,9 @@ OPTIMAL_ENTRY_TP_PCT = 0.03   # 3%
 OPTIMAL_ENTRY_SL_PCT = 0.02   # 2%
 OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
 
+# Minimum Risk:Reward ratio -- picks below this are rejected (Issue 5 hard gate)
+MIN_RISK_REWARD = 1.0
+
 # Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
 MAX_ACTIVE_PICKS = 20
 
@@ -2134,6 +2137,22 @@ def main():
         active = enrich_picks_with_pump_risk(active)
     except Exception as e:
         print(f"  [PUMP_GUARD] Skipped: {e}")
+
+    # 6e3. Risk:Reward hard gate -- reject any pick with R:R < MIN_RISK_REWARD
+    _rr_before = len(active)
+    _rr_passed = []
+    for _p in active:
+        _rr_val = float(_p.get("risk_reward", 0) or 0)
+        if _rr_val < MIN_RISK_REWARD and _rr_val > 0:
+            print(f"  [R:R GATE] REJECTED {_p.get('symbol','?')} "
+                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {MIN_RISK_REWARD}")
+            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {MIN_RISK_REWARD} minimum"
+            continue
+        _rr_passed.append(_p)
+    _rr_rejected = _rr_before - len(_rr_passed)
+    if _rr_rejected > 0:
+        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R < {MIN_RISK_REWARD}")
+    active = _rr_passed
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")

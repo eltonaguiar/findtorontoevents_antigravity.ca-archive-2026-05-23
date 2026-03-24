@@ -212,10 +212,22 @@ def compute_boost(family: str, live_stats: dict, closed_stats: dict) -> int:
                  family, boost, wr * 100, closed_stats["count"])
         return boost
 
-    # Fall back to baseline (known performance from research)
-    log.info("  %s: BASELINE boost=%d (known wr=%.0f%%)",
-             family, base_boost, baseline["known_wr"] * 100)
-    return base_boost
+    # Fall back to baseline — but scale by known WR so low-performing
+    # families don't get an outsized boost.  Formula:
+    #   scale = min(known_wr / 0.50, 1.5)
+    # This means: 50% WR → 1.0x, 65% → 1.3x (capped at 1.5x),
+    #             35% → 0.70x, 18% → 0.36x.
+    # If known_wr is missing or zero, use conservative 0.5x multiplier.
+    known_wr = baseline.get("known_wr", 0)
+    if known_wr and known_wr > 0:
+        scale = min(known_wr / 0.50, 1.5)
+    else:
+        scale = 0.5  # conservative default when no WR data
+
+    scaled_boost = max(0, int(base_boost * scale))
+    log.info("  %s: BASELINE boost=%d (base=%d, scale=%.2f, known wr=%.0f%%)",
+             family, scaled_boost, base_boost, scale, (known_wr or 0) * 100)
+    return scaled_boost
 
 
 def _load_consensus_lessons() -> dict[str, dict]:
