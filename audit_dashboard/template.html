@@ -606,13 +606,13 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
-    <option value="" selected>All Scores (no filter)</option>
+    <option value="">All Scores (no filter)</option>
     <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
     <option value="paper">📋 30-49 — Paper Trade Zone (35% WR, -0.65% avg)</option>
-    <option value="trade">💰 50+ — Trade Entry 1x (53% WR)</option>
+    <option value="trade" selected>💰 50+ — Trade Entry 1x (53% WR)</option>
     <option value="conviction">⚡ 70+ — High Conviction 2x Max (82% WR)</option>
   </select>
-  <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(167,139,250,0.15);color:#a78bfa;border:1px solid rgba(167,139,250,0.3);">📊 All Scores — No Filter</span>
+  <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);">💰 1x — No Leverage</span>
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">📊 Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">📋 Export Closed (CSV)</button>
@@ -2400,7 +2400,10 @@ function renderSummary() {
   }).filter(p => {
     const age = p.age_hours ?? 999;
     const pnl = p.pnl_pct ?? 0;
-    return !(age > 48 && Math.abs(pnl) < 1);
+    const ac = ((p.asset_class || '') + '').toUpperCase();
+    const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
+    const maxAge = isNonCrypto ? 336 : 48; // 14 days for non-crypto (designed for 10-14d holds), 48h for crypto
+    return !(age > maxAge && Math.abs(pnl) < 1);
   });
 
   if (hasFilters) {
@@ -2762,11 +2765,11 @@ function renderNonCryptoPanel() {
     var cat = categories[i];
     var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
-    var wins = catClosed.filter(function(p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct || 0); return v > 0; }).length;
-    var losses = catClosed.filter(function(p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct || 0); return v < 0; }).length;
+    var wins = catClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct || 0)) > 0; }).length;
+    var losses = catClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct || 0)) < 0; }).length;
     var resolved = wins + losses;
     var wr = resolved > 0 ? (wins / resolved * 100) : null;
-    var totalPnl = catClosed.reduce(function(sum, p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct || 0); return sum + Math.max(-500, Math.min(500, v)); }, 0);
+    var totalPnl = catClosed.reduce(function(sum, p) { return sum + Math.max(-500, Math.min(500, p.pnl_pct || 0)); }, 0);
 
     if (catActive.length === 0 && catClosed.length === 0) continue;
     hasAnyData = true;
@@ -2806,11 +2809,11 @@ function renderNonCryptoPanel() {
   // Compute aggregate non-crypto stats
   var allNcActive = activePicks.filter(function(p) { var ac = ((p.asset_class||'')+'').toUpperCase(); return ac !== 'CRYPTO' && ac !== ''; });
   var allNcClosed = closedPicks.filter(function(p) { var ac = ((p.asset_class||'')+'').toUpperCase(); return ac !== 'CRYPTO' && ac !== ''; });
-  var ncWins = allNcClosed.filter(function(p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct||0); return v > 0; }).length;
-  var ncLosses = allNcClosed.filter(function(p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct||0); return v < 0; }).length;
+  var ncWins = allNcClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct||0)) > 0; }).length;
+  var ncLosses = allNcClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct||0)) < 0; }).length;
   var ncResolved = ncWins + ncLosses;
   var ncWr = ncResolved > 0 ? (ncWins / ncResolved * 100) : null;
-  var ncPnl = allNcClosed.reduce(function(sum, p) { var v = p.net_pnl_pct !== undefined ? p.net_pnl_pct : (p.pnl_pct || 0); return sum + Math.max(-500, Math.min(500, v)); }, 0);
+  var ncPnl = allNcClosed.reduce(function(sum, p) { return sum + Math.max(-500, Math.min(500, p.pnl_pct || 0)); }, 0);
   var ncWrColor = ncWr === null ? 'var(--text-dim)' : ncWr > 50 ? 'var(--green)' : ncWr >= 40 ? 'var(--yellow)' : 'var(--red)';
 
   var headerStats = '';
@@ -4427,11 +4430,14 @@ function renderPicks() {
       } catch(e) {}
     }
   });
-  // Auto-remove stale low-impact picks: hide picks older than 48h unless significant PnL (>1%).
+  // Auto-remove stale low-impact picks: asset-class-aware staleness (48h crypto, 336h non-crypto).
   activePicks = activePicks.filter(p => {
     const age = p.age_hours ?? 999;
     const pnl = p.pnl_pct ?? 0;
-    if (age > 48 && Math.abs(pnl) < 1) return false;
+    const ac = ((p.asset_class || '') + '').toUpperCase();
+    const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
+    const maxAge = isNonCrypto ? 336 : 48;
+    if (age > maxAge && Math.abs(pnl) < 1) return false;
     return true;
   });
   // Filter out picks with garbage entry prices BEFORE regime detection (prevents outlier skew)
@@ -4443,10 +4449,6 @@ function renderPicks() {
   });
   if (_smartPickState.active && _smartPickState.rowMap) {
     activePicks = activePicks.map(p => Object.assign({}, p, _smartPickState.rowMap.get(smartPickKey(p)) || _smartPickState.rowMap.get(smartPickLooseKey(p)) || {}));
-    var _existingLoose = new Set(activePicks.map(smartPickLooseKey));
-    _smartPickState.liveRows.forEach(function(sp) {
-      if (sp._standalone_smart_pick && !_existingLoose.has(smartPickLooseKey(sp))) { activePicks.push(sp); }
-    });
   }
   // ── Market Regime Detection (fixed: uses FULL unfiltered picks, not direction-filtered activePicks) ──
   // Detect regime from aggregate PnL of active crypto LONG picks.
@@ -6132,41 +6134,18 @@ function smartPickNum(v, fallback) {
   return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
 }
 
-function smartPickLooseKey(pick) {
-  return [(pick.symbol || '').toUpperCase(), (pick.direction || pick.signal_type || '').toUpperCase()].join('|');
-}
-
 function resolveLiveSmartPicks(data) {
   const rawPicks = (data && data.picks) || [];
   const active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
   const activeMap = new Map();
-  const activeLooseMap = new Map();
-  active.forEach(function(p) {
-    activeMap.set(smartPickKey(p), p);
-    var lk = smartPickLooseKey(p);
-    if (!activeLooseMap.has(lk)) activeLooseMap.set(lk, p);
-  });
+  active.forEach(function(p) { activeMap.set(smartPickKey(p), p); });
 
   const liveRows = [];
   const staleRows = [];
   rawPicks.forEach(function(sp) {
-    var ap = activeMap.get(smartPickKey(sp)) || activeLooseMap.get(smartPickLooseKey(sp));
+    const ap = activeMap.get(smartPickKey(sp));
     if (!ap) {
-      var standalone = Object.assign({}, sp);
-      standalone.entry = smartPickNum(sp.entry, 0);
-      standalone.tp = smartPickNum(sp.tp, 0);
-      standalone.sl = smartPickNum(sp.sl, 0);
-      standalone.live = smartPickNum(sp.live, 0);
-      standalone.entry_price = standalone.entry;
-      standalone.take_profit = standalone.tp;
-      standalone.stop_loss = standalone.sl;
-      standalone.current_price = standalone.live;
-      standalone.pnl_pct = smartPickNum(sp.pnl_pct, 0);
-      standalone.score = smartPickNum(sp.validated_score, smartPickNum(sp.elite_score, smartPickNum(sp.smart_score, 0)));
-      standalone.status = 'OPEN';
-      standalone.category = (sp.asset_class || 'CRYPTO').toLowerCase();
-      standalone._standalone_smart_pick = true;
-      if (standalone.entry > 0) { liveRows.push(standalone); } else { staleRows.push(sp); }
+      staleRows.push(sp);
       return;
     }
     const merged = Object.assign({}, sp, ap);
@@ -6195,9 +6174,7 @@ function resolveLiveSmartPicks(data) {
     return (parseFloat(a.age_hours || 999) - parseFloat(b.age_hours || 999));
   });
 
-  var rowMapEntries = [];
-  liveRows.forEach(function(p) { rowMapEntries.push([smartPickKey(p), p]); rowMapEntries.push([smartPickLooseKey(p), p]); });
-  return { liveRows: liveRows, staleRows: staleRows, rowMap: new Map(rowMapEntries) };
+  return { liveRows: liveRows, staleRows: staleRows, rowMap: new Map(liveRows.map(function(p) { return [smartPickKey(p), p]; })) };
 }
 
 // ── Smart Picks button ──
@@ -7217,7 +7194,7 @@ el('btn-export-excel').addEventListener('click', () => {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
     }
   });
-  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; if (age > 48 && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   picks = picks.filter(p => !isBlockedSystem(p.source_system));
   if (!picks.length) { alert('No active picks match current filters.'); return; }
   const headers = [
