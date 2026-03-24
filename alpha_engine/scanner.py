@@ -111,6 +111,13 @@ try:
 except ImportError:
     inject_cross_sectional_features = None
 
+# Feature populator: compute real OHLCV-derived features at pick creation time
+# (Phase 16 -- kills 25 dead features by wiring real data into every pick)
+try:
+    from feature_populator import populate_batch as populate_features_batch
+except ImportError:
+    populate_features_batch = None
+
 # VPIN: Volume-Synchronized Probability of Informed Trading (Easley et al. 2012)
 try:
     from vpin_signal import get_vpin_scores_batch, VPIN_STRATEGIES
@@ -3606,6 +3613,15 @@ def main():
             signals = inject_cross_sectional_features(signals, data)
         except Exception as _cs_err:
             print(f"  [CROSS-SECTIONAL] Failed (non-fatal): {_cs_err}")
+
+    # Phase 16: Populate real OHLCV-derived features on every signal BEFORE ML scoring.
+    # This kills 25 dead features by fetching Binance klines and computing RSI, ATR,
+    # MACD, Stochastic, CCI, Williams %R, VWAP deviation, Garman-Klass vol, etc.
+    if signals and populate_features_batch is not None:
+        try:
+            signals = populate_features_batch(signals)
+        except Exception as _fp_err:
+            print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
 
     # Confluence filtering: require 2+ indicator families to agree (feature-flagged)
     use_confluence = os.environ.get("ALPHA_CONFLUENCE", "0") == "1"

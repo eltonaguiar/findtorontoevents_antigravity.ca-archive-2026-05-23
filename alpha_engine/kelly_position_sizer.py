@@ -270,6 +270,22 @@ def apply_kelly_sizing(picks: list[dict],
 
         pick["position_size"] = pos_size
         pick["kelly_fraction"] = round(kf, 4)
+
+        # Confidence-adjusted sizing via model calibration (uncertainty penalty)
+        # If model_calibration is available, reduce size by (1 - uncertainty)
+        try:
+            from model_calibration import get_calibrated_confidence
+            cal_info = get_calibrated_confidence(pick)
+            sizing_mult = cal_info.get("sizing_multiplier", 1.0)
+            if sizing_mult < 1.0:
+                pick["position_size"] = round(pos_size * sizing_mult, 2)
+                pick["sizing_multiplier"] = round(sizing_mult, 4)
+                pick["calibrated_probability"] = cal_info.get("calibrated_probability")
+        except ImportError:
+            pass
+        except Exception:
+            pass
+
         sized_count += 1
 
     total_allocated = sum(p.get("position_size", 0) for p in picks)

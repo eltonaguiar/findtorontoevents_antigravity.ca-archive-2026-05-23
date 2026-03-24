@@ -2562,11 +2562,11 @@ class MLSignalRanker:
                         win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
 
                         # --- Heterogeneous ensemble blending ---
-                        # Average predictions from primary + secondary models.
-                        # Weights: primary 50%, secondaries split remaining 50%.
+                        # Dynamic weights from ensemble_weights.json (performance-adaptive),
+                        # with fixed 50/25/25 fallback if dynamic_ensemble unavailable.
                         # Secondary models were trained on scaled data, so we must
                         # apply the pipeline's scaler before passing features to them.
-                        _ensemble_probas = [win_prob]
+                        _ensemble_preds = {"primary": win_prob}
                         _feat_2d = _feat.reshape(1, -1)
                         _has_secondaries = (
                             getattr(self, '_secondary_rf', None) is not None
@@ -2581,23 +2581,47 @@ class MLSignalRanker:
                         if getattr(self, '_secondary_rf', None) is not None:
                             try:
                                 _rf_p = self._secondary_rf.predict_proba(_feat_scaled)[0]
-                                _ensemble_probas.append(float(_rf_p[1]) if len(_rf_p) > 1 else float(_rf_p[0]))
+                                _ensemble_preds["rf"] = float(_rf_p[1]) if len(_rf_p) > 1 else float(_rf_p[0])
                             except Exception:
                                 pass
                         if getattr(self, '_secondary_catboost', None) is not None:
                             try:
                                 _cb_p = self._secondary_catboost.predict_proba(_feat_scaled)[0]
-                                _ensemble_probas.append(float(_cb_p[1]) if len(_cb_p) > 1 else float(_cb_p[0]))
+                                _ensemble_preds["catboost"] = float(_cb_p[1]) if len(_cb_p) > 1 else float(_cb_p[0])
                             except Exception:
                                 pass
-                        if len(_ensemble_probas) > 1:
-                            # Weighted blend: primary 50%, secondaries split 50%
-                            n_sec = len(_ensemble_probas) - 1
-                            w_primary = 0.50
-                            w_each_sec = 0.50 / n_sec
-                            win_prob = w_primary * _ensemble_probas[0] + sum(
-                                w_each_sec * p for p in _ensemble_probas[1:]
+                        if len(_ensemble_preds) > 1:
+                            # Dynamic ensemble weighting (fallback: fixed 50/25/25)
+                            _regime_str = (
+                                signal.get("regime_at_entry")
+                                or signal.get("market_regime")
+                                or signal.get("regime")
                             )
+                            if self._dynamic_ensemble is not None:
+                                try:
+                                    _dyn_w = self._dynamic_ensemble.get_weights(
+                                        regime=_regime_str,
+                                        available_models=list(_ensemble_preds.keys()),
+                                    )
+                                    win_prob = sum(
+                                        _dyn_w.get(m, 0) * p for m, p in _ensemble_preds.items()
+                                    )
+                                except Exception:
+                                    # Fallback to fixed weights on any error
+                                    n_sec = len(_ensemble_preds) - 1
+                                    w_primary = 0.50
+                                    w_each_sec = 0.50 / n_sec
+                                    win_prob = w_primary * _ensemble_preds["primary"] + sum(
+                                        w_each_sec * p for m, p in _ensemble_preds.items() if m != "primary"
+                                    )
+                            else:
+                                # No dynamic ensemble -- fixed weights
+                                n_sec = len(_ensemble_preds) - 1
+                                w_primary = 0.50
+                                w_each_sec = 0.50 / n_sec
+                                win_prob = w_primary * _ensemble_preds["primary"] + sum(
+                                    w_each_sec * p for m, p in _ensemble_preds.items() if m != "primary"
+                                )
 
                         # Apply Isotonic Regression calibration only if it doesn't
                         # collapse probabilities (known issue with small val sets).
