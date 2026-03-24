@@ -112,6 +112,8 @@ _VIX_EXEMPT: frozenset[str] = frozenset({
 
 def equity_macro_gate(
     data: dict[str, pd.DataFrame],
+    *args,  # Accept extra args gracefully (some callers pass symbol, regime)
+    **kwargs,
 ) -> tuple[bool, str]:
     """Check whether macro conditions allow new equity LONG signals.
 
