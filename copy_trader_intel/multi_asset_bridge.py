@@ -42,6 +42,9 @@ CTA_FILE = os.path.join(DATA_DIR, "cta_picks.json")
 TEST_PORTFOLIOS_FILE = os.path.join(DATA_DIR, "copytrader_test_portfolios.json")
 ACTIVE_PICKS_FILE = os.path.join(REPO_ROOT, "alpha_engine", "data", "active_picks.json")
 AUDIT_FOREX_FILE = os.path.join(REPO_ROOT, "audit_dashboard", "data", "forex_futures_picks.json")
+# Mirror non-crypto picks to multi_asset/data/ so dashboard_generator's multi_asset source stays fresh
+MULTI_ASSET_MIRROR_FILE = os.path.join(REPO_ROOT, "multi_asset", "data", "active_picks.json")
+MULTI_ASSET_PICKS_MIRROR = os.path.join(REPO_ROOT, "multi_asset", "data", "multi_asset_picks.json")
 
 # Source system prefixes we manage (used for stale-pick removal)
 MANAGED_SOURCES = ("multi_asset_", "cta_", "copytrader_dna")
@@ -322,6 +325,14 @@ def run_bridge():
     print("\n[2/4] Merging into active_picks.json...")
     merged, stats = merge_into_active_picks(valid_new)
     save_json(ACTIVE_PICKS_FILE, merged)
+
+    # Mirror non-crypto picks to multi_asset/data/ so dashboard_generator's 'multi_asset' source
+    # stays fresh (the v1 scanner was disabled 2026-03-16; this bridge is the replacement)
+    non_crypto_picks = [p for p in valid_new if str(p.get("asset_class", "") or p.get("category", "")).lower()
+                        not in ("crypto", "")]
+    save_json(MULTI_ASSET_MIRROR_FILE, non_crypto_picks)
+    save_json(MULTI_ASSET_PICKS_MIRROR, non_crypto_picks)
+    print(f"  Mirrored {len(non_crypto_picks)} non-crypto picks to multi_asset/data/")
 
     print(f"  Before: {stats['existing_before']} picks")
     print(f"  Stale removed: {stats['stale_removed']}")

@@ -2080,9 +2080,14 @@ def collect_all_picks():
 
     log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
 
-    # ── Auto-expire stale picks (>72h old) ──
+    # ── Auto-expire stale picks (asset-class-aware cutoffs) ──
+    # Crypto: 72h (fast-moving, short hold times)
+    # Non-crypto: 240h / 10 days (forex/equity/futures designed to hold 10-14 days)
     from datetime import datetime, timedelta, timezone
-    max_age = timedelta(hours=72)
+    _CRYPTO_MAX_AGE = timedelta(hours=72)
+    _NON_CRYPTO_MAX_AGE = timedelta(hours=240)
+    _NON_CRYPTO_CLASSES = {"equity", "equities", "forex", "futures", "commodity",
+                           "commodities", "bond", "bonds", "etf", "stock", "stocks"}
     now = datetime.now(timezone.utc)
     _tz_map = {"EST": "-05:00", "EDT": "-04:00", "CST": "-06:00",
                "CDT": "-05:00", "PST": "-08:00", "PDT": "-07:00", "UTC": "+00:00"}
@@ -2090,6 +2095,8 @@ def collect_all_picks():
     expired_count = 0
     for p in active:
         ts = p.get("timestamp", "")
+        asset_cls = str(p.get("asset_class") or p.get("category") or "").lower().strip()
+        max_age = _NON_CRYPTO_MAX_AGE if asset_cls in _NON_CRYPTO_CLASSES else _CRYPTO_MAX_AGE
         if ts:
             try:
                 # Strip timezone abbreviations and replace with offset
@@ -2104,9 +2111,10 @@ def collect_all_picks():
                 dt = datetime.fromisoformat(ts_clean)
                 if dt.tzinfo is None:
                     dt = dt.replace(tzinfo=timezone.utc)
+                age_h = int((now - dt).total_seconds() / 3600)
                 if now - dt > max_age:
                     p["status"] = "EXPIRED"
-                    p["exit_reason"] = "STALE (auto-expired >72h)"
+                    p["exit_reason"] = f"STALE (auto-expired >{age_h}h)"
                     # Mark expired picks with no PnL data so stats excludes them
                     # from win/loss calculations (they aren't real resolved trades)
                     pnl_val = _float(float(p.get("pnl_pct", 0) or 0))
@@ -2119,7 +2127,7 @@ def collect_all_picks():
                 pass
         fresh_active.append(p)
     if expired_count:
-        log.info("  Auto-expired %d stale picks (>72h old)", expired_count)
+        log.info("  Auto-expired %d stale picks (crypto >72h, non-crypto >240h)", expired_count)
     active = fresh_active
 
     # ── Separate auto-expired picks from real closed picks ──
