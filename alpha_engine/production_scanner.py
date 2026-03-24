@@ -83,6 +83,13 @@ except ImportError:
 # Data source integrations (all optional, fail-safe)
 # ---------------------------------------------------------------------------
 
+# Adaptive TP/SL: MFE/MAE-driven optimal take-profit / stop-loss
+try:
+    from adaptive_tp_sl import apply_adaptive_tp_sl, refresh_adaptive_levels
+    _HAS_ADAPTIVE_TP_SL = True
+except ImportError:
+    _HAS_ADAPTIVE_TP_SL = False
+
 # CoinMetrics: MVRV, NVT, active addresses (free API, no key)
 try:
     from coinmetrics_signal import get_onchain_features
@@ -195,10 +202,32 @@ HTTP_TIMEOUT = 10
 
 # Stablecoin symbols that should never be traded (pegged to $1, can't hit TP)
 STABLECOIN_SYMBOLS = {
-    "USD1USDT", "UUSDT", "USDCUSDT", "DAIUSDT", "TUSDUSDT", "BUSDUSDT",
-    "FDUSDUSDT", "USD1-USD", "USDT-USD", "USDC-USD", "DAI-USD", "TUSD-USD",
+    "USDCUSDT", "DAIUSDT", "UUSDT", "USD1USDT", "USDEUSDT", "XUSDUSDT",
+    "STABLEUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "RLUSDUSDT",
+    "BFUSDUSDT", "EURUSDT", "PYUSDUSDT", "USDPUSDT", "GUSDUSDT", "FRAXUSDT",
+    # Non-USDT quote variants
+    "USD1-USD", "USDT-USD", "USDC-USD", "DAI-USD", "TUSD-USD",
     "BUSD-USD", "FDUSD-USD",
 }
+
+
+def is_stablecoin(symbol: str, price: float | None = None) -> bool:
+    """Detect stablecoins by symbol pattern and/or price heuristic.
+
+    Returns True if:
+      - symbol is in STABLECOIN_SYMBOLS blocklist
+      - symbol ends with 'USDUSDT' or 'USDTUSDT' (USD-pegged token vs USDT)
+      - price is between $0.99 and $1.01 (pegged to $1)
+    """
+    if symbol in STABLECOIN_SYMBOLS:
+        return True
+    # Pattern heuristic: *USDUSDT or *USDTUSDT = USD-pegged token quoted in USDT
+    if symbol.endswith("USDUSDT") or symbol.endswith("USDTUSDT"):
+        return True
+    # Price heuristic: if price sits at $1 peg, it's almost certainly a stablecoin
+    if price is not None and 0.99 <= price <= 1.01:
+        return True
+    return False
 
 # Known stock/ETF symbols that must NOT be categorized as "crypto"
 _STOCK_CATEGORY_OVERRIDES = {
@@ -371,6 +400,9 @@ BAD_SYMBOLS = {
     "kPEPEUSDT", "kBONKUSDT", "kSHIBUSDT", "kFLOKIUSDT", "kDOGEUSDT",
     "0GUSDT", "2ZUSDT",
     "STABLEUSDT", "USD1USDT", "UUSDT", "USDEUSDT", "XUSDUSDT",
+    "RLUSDUSDT", "BFUSDUSDT", "USDCUSDT", "DAIUSDT", "FDUSDUSDT",
+    "TUSDUSDT", "BUSDUSDT", "EURUSDT", "PYUSDUSDT", "USDPUSDT",
+    "GUSDUSDT", "FRAXUSDT",
     "WLFIUSDT", "BEATUSDT", "VVVUSDT", "OPNUSDT", "BARDUSDT",
     "XPLUSDT",
 }
@@ -384,18 +416,20 @@ STALE_HOURS_THRESHOLD = 48
 
 
 def filter_bad_symbols(picks: list[dict]) -> list[dict]:
-    """Remove picks with known bad symbols or non-standard naming.
+    """Remove picks with known bad symbols, non-standard naming, or stablecoins.
 
     Rejects:
       - Symbols in the BAD_SYMBOLS set
       - Symbols starting with a lowercase letter (Hyperliquid 'k' prefix tokens)
       - Symbols starting with a digit followed by non-digit (e.g. '2ZUSDT')
         Exception: '1000' prefix is valid Binance naming (e.g. 1000PEPEUSDT)
+      - Stablecoins detected by is_stablecoin() (symbol pattern + price heuristic)
     """
     clean = []
     removed = 0
     for pick in picks:
         sym = pick.get("symbol", "")
+        price = pick.get("entry_price") or pick.get("current_price")
         reject_reason = None
 
         if sym in BAD_SYMBOLS:
@@ -404,6 +438,8 @@ def filter_bad_symbols(picks: list[dict]) -> list[dict]:
             reject_reason = f"starts with lowercase '{sym[0]}' (non-Binance)"
         elif sym and sym[0].isdigit() and not sym.startswith("1000"):
             reject_reason = f"starts with digit '{sym[0]}' (non-standard)"
+        elif is_stablecoin(sym, price):
+            reject_reason = f"stablecoin (pegged to $1, price={price})"
 
         if reject_reason:
             print(f"  [BAD_SYMBOL] Removing {sym} ({pick.get('strategy', '')}): {reject_reason}")
@@ -2179,6 +2215,18 @@ def main():
 
     # 4d. Cap TP targets (ML sometimes sets unrealistic 31% targets)
     active = cap_tp_targets(active)
+
+    # 4d2. Adaptive TP/SL -- MFE/MAE-driven optimal levels per strategy/symbol
+    #   Overrides static TP/SL with data-driven levels from closed trade analysis.
+    #   R:R 1.0-1.5 has 52.5% WR (best) vs R:R 2.0+ at 28.4% (TPs unreachable).
+    #   Only overrides when per-strategy or per-symbol data exists (>= 10 trades).
+    if _HAS_ADAPTIVE_TP_SL:
+        try:
+            active = apply_adaptive_tp_sl(active, closed_picks=closed)
+        except Exception as _adaptive_err:
+            print(f"  [ADAPTIVE_TP_SL] Failed (non-fatal): {_adaptive_err}")
+    else:
+        print("  [ADAPTIVE_TP_SL] Module not available -- using static TP/SL")
 
     # 4e. CoinMetrics on-chain enrichment (MVRV, NVT, active addresses)
     if _HAS_COINMETRICS:
