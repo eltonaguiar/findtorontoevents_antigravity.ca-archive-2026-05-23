@@ -127,7 +127,7 @@ jobs:
           git commit -m "chore: refresh real forward baby picks"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
-            git pull --rebase origin main && git push origin main && { git stash pop 2>/dev/null || true; break; }
+            bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying in ${i}0s..."
             git rebase --abort 2>/dev/null || true
             git stash pop 2>/dev/null || true

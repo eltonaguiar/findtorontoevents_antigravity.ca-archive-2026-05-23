@@ -103,7 +103,7 @@ jobs:
         Run #${{ github.run_number }}" || echo "No changes"
         
         git pull --rebase origin main || true
-        git push || echo "Push failed"
+        bash .github/scripts/safe_push.sh
         
     - name: 🔔 Summary
       run: |

@@ -92,7 +92,7 @@ jobs:
             for i in 1 2 3 4 5 6 7; do
               echo "--- Push attempt $i/7 ---"
               if git pull --rebase origin main; then
-                if git push origin main; then
+                if bash .github/scripts/safe_push.sh; then
                   echo "Push succeeded on attempt $i"
                   PUSH_SUCCESS=true
                   break

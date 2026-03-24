@@ -165,7 +165,7 @@ jobs:
 
         Run #${{ github.run_number }}" || echo "No changes"
         
-        git push || echo "Push failed"
+        bash .github/scripts/safe_push.sh
         
     - name: 🔔 Final Summary
       run: |

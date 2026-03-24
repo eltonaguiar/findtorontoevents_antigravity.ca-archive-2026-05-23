@@ -366,14 +366,14 @@ jobs:
 
               # Try rebase first (clean history)
               if git pull --rebase origin main 2>/dev/null; then
-                git push origin main && echo "Committed and pushed" && break
+                bash .github/scripts/safe_push.sh && break
               else
                 echo "Rebase failed (likely JSON conflict), falling back to merge..."
                 git rebase --abort 2>/dev/null || true
 
                 # Merge strategy: keep our version of data files (we just generated them)
                 git pull origin main --no-rebase -X ours 2>/dev/null || true
-                git push origin main && echo "Committed and pushed (merge)" && break
+                bash .github/scripts/safe_push.sh && break
               fi
 
               echo "Push attempt $i failed, retrying..."

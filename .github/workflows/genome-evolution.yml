@@ -85,7 +85,7 @@ jobs:
               else: print('no results')
           else: print('no files')
           ")"
-          git push || echo "Push failed — will retry next run"
+          bash .github/scripts/safe_push.sh
 
       - name: Notify sandbox on failure
         if: failure()

@@ -41,32 +41,12 @@ except ImportError:
     np = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
-# Binance 4-mirror failover (per MEMORY.md API Failover Rule)
+# Shared API failover (Binance -> Bybit -> CoinGecko -> KuCoin -> CryptoCompare)
 # ---------------------------------------------------------------------------
-
-BINANCE_MIRRORS = [
-    "https://api.binance.com",
-    "https://api1.binance.com",
-    "https://api2.binance.com",
-    "https://api3.binance.com",
-]
-
-RATE_LIMIT_SECONDS = 0.5  # 500ms between API calls
-_last_api_call = 0.0
-
-# CoinGecko symbol -> id mapping (fallback when Binance returns 451 geo-block)
-_COINGECKO_IDS: dict[str, str] = {
-    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
-    "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
-    "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink", "DOTUSDT": "polkadot",
-    "ATOMUSDT": "cosmos", "NEARUSDT": "near", "MATICUSDT": "matic-network",
-    "DOGEUSDT": "dogecoin", "SHIBUSDT": "shiba-inu", "LTCUSDT": "litecoin",
-    "TRXUSDT": "tron", "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
-    "FILUSDT": "filecoin", "APTUSDT": "aptos", "SUIUSDT": "sui",
-    "INJUSDT": "injective-protocol", "FETUSDT": "fetch-ai",
-    "RENDERUSDT": "render-token", "PEPEUSDT": "pepe", "WIFUSDT": "dogwifhat",
-    "ETCUSDT": "ethereum-classic",
-}
+try:
+    from api_failover import fetch_klines as _failover_fetch_klines
+except ImportError:
+    from alpha_engine.api_failover import fetch_klines as _failover_fetch_klines
 
 # ---------------------------------------------------------------------------
 # 1-hour in-memory cache

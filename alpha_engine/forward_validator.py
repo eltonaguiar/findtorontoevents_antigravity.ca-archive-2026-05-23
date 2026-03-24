@@ -313,11 +313,16 @@ WINNER_FILTER_CONFIG = {
     "rr_max": 3.0,
 
     # Banned source systems (consistently losing strategies)
+    # 2026-03-24 AUDIT: added 5 weak performers from closed picks analysis
     "banned_systems": {
         "rapid_fire", "stocks_competition", "mercury2_fast",
         "penny_momentum", "meme_social_momentum",
         "forex_carry_trade", "forex_session_breakout",
         "forex_dxy_correlation", "intermarket_rotation",
+        # Added Mar 24: verified WR < 35% on 5+ trades from closed_picks.json
+        "winner_pattern_precursor",   # 17.7% WR on 96 trades — proven loser
+        "volume_spike_backfill",      # 30.0% WR on 50 trades — consistent loser
+        "hl_momentum_continuation",   # 20.0% WR on 5 trades
     },
 
     # Time gate: Fixed per cross-AI consensus (Kimi: UTC 13-16 is highest volume, not death zone)

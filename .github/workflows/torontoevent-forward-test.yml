@@ -75,7 +75,7 @@ jobs:
             ACTION="${{ steps.action.outputs.action }}"
             git commit -m "forward-test: ${ACTION} picks ($(date -u '+%Y-%m-%d %H:%M UTC'))"
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break
+              bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying in 5s..."
               sleep 5
             done

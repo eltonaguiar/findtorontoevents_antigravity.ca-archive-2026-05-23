@@ -93,7 +93,7 @@ jobs:
             git pull --no-rebase -X theirs origin main 2>/dev/null || true
           }
           git stash pop 2>/dev/null || true
-          git push && echo "Push succeeded on attempt $i" && exit 0
+          bash .github/scripts/safe_push.sh
           echo "Push attempt $i failed, retrying in 10s..."
           sleep 10
         done

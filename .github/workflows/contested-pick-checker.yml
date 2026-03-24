@@ -37,4 +37,4 @@ jobs:
           git add cross_aggregation/data/contested_picks_tracker.json docs/CHATWITHIT.md
           git diff --cached --quiet || git commit -m "Contested pick hourly check $(date -u +'%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
-          git push origin main
+          bash .github/scripts/safe_push.sh

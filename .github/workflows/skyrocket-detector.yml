@@ -64,4 +64,4 @@ jobs:
               git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [retry]"
             }
           done
-          for i in 1 2 3; do git push origin main && break || sleep 5; done
+          bash .github/scripts/safe_push.sh

@@ -114,7 +114,7 @@ jobs:
         Run #${{ github.run_number }}"
         
         git commit -m "$COMMIT_MSG" || echo "No changes to commit"
-        git push || echo "Push failed"
+        bash .github/scripts/safe_push.sh
         
     - name: 🔔 Final Status
       run: |

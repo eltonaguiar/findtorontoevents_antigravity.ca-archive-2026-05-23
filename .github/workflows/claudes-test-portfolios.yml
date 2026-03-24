@@ -58,7 +58,7 @@ jobs:
               git add alpha_engine/data/ 2>/dev/null
               git pull --no-rebase -X theirs origin main 2>/dev/null || true
             }
-            git push origin main && echo "Pushed" && break
+            bash .github/scripts/safe_push.sh && break
             echo "Retry $i..."
             sleep $((i * 3))
           done

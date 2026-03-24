@@ -68,7 +68,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore: update movie/TV fetch log (GitHub Actions)"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+            bash .github/scripts/safe_push.sh "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           fi
 
       - name: Restore workspace for checkout post

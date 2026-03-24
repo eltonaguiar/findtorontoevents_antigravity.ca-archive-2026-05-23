@@ -97,5 +97,5 @@ jobs:
           else
             SYMS=$(git diff --cached --stat | head -1)
             git commit -m "Proven strategies scan $(date -u '+%Y-%m-%d %H:%M') UTC"
-            for i in 1 2 3; do git pull --rebase origin main && git push origin main && break || sleep 5; done
+            bash .github/scripts/safe_push.sh
           fi

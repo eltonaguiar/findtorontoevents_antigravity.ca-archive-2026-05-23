@@ -53,7 +53,7 @@ jobs:
             git commit -m "Pick monitor + price validation $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
             for i in 1 2 3; do
               git pull --rebase origin main && \
-              git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && \
+              bash .github/scripts/safe_push.sh "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
               echo "Pushed successfully" && break
               echo "Push attempt $i failed, retrying..."
               sleep 5
