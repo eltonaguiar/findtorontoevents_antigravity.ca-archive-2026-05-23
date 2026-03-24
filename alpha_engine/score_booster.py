@@ -687,6 +687,31 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     else:
         log.info("Ensemble gate: skipped (ensemble_gate module not available)")
 
+    # ── System-level score caps (prevent weak systems from reaching Q5) ──
+    # IC analysis + Q5 investigation (2026-03-24): baby_strats_forward (39.8% WR)
+    # and claude_gainer_st (28.3% WR) get inflated scores. Cap them to prevent
+    # high-scoring losers from dragging Q5 below Q4.
+    SYSTEM_SCORE_CAPS = {
+        "baby_strats_forward": 52,   # 39.8% WR — keep in Q3-Q4
+        "claude_gainer_st": 45,      # 28.3% WR — keep in Q2-Q3
+        "rapid_fire": 30,            # Known weak — keep in Q1-Q2
+        "aggregated_picks": 50,      # 14.3% WR per gap analysis
+    }
+    sys_capped = 0
+    for pick in active_picks:
+        src = str(pick.get("source_system", "") or "").lower()
+        for sys_name, cap_val in SYSTEM_SCORE_CAPS.items():
+            if sys_name in src:
+                s = _float(pick.get("score", 0))
+                if s > cap_val:
+                    pick["score"] = cap_val
+                    pick["_system_score_capped"] = True
+                    pick["_system_cap_from"] = s
+                    sys_capped += 1
+                break
+    if sys_capped:
+        log.info("System score cap: %d picks capped to prevent Q5 inversion", sys_capped)
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))
