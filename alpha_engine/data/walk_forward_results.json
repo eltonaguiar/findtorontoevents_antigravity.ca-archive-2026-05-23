@@ -18,7 +18,7 @@
     },
     "binance_smart_money": {
       "strategy": "binance_smart_money",
-      "n_picks": 18,
+      "n_picks": 20,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -34,6 +34,22 @@
     },
     "cg_taker_aggression": {
       "strategy": "cg_taker_aggression",
+      "n_picks": 1,
+      "n_folds": 0,
+      "train_window": 0,
+      "test_window": 0,
+      "step_size": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "worst_degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA",
+      "reason": "too_few_trades",
+      "folds": []
+    },
+    "cg_whale_divergence": {
+      "strategy": "cg_whale_divergence",
       "n_picks": 1,
       "n_folds": 0,
       "train_window": 0,
@@ -194,7 +210,7 @@
     },
     "cta_tsmom_blend": {
       "strategy": "cta_tsmom_blend",
-      "n_picks": 4,
+      "n_picks": 5,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -274,7 +290,7 @@
     },
     "ema_crossover_backfill": {
       "strategy": "ema_crossover_backfill",
-      "n_picks": 25,
+      "n_picks": 19,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -370,7 +386,7 @@
     },
     "futures_ema_stack_momentum": {
       "strategy": "futures_ema_stack_momentum",
-      "n_picks": 1,
+      "n_picks": 2,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -994,7 +1010,7 @@
     },
     "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
       "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-      "n_picks": 15,
+      "n_picks": 16,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -1394,7 +1410,7 @@
     },
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "n_picks": 14,
+      "n_picks": 16,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -1906,7 +1922,7 @@
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
       "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "n_picks": 14,
+      "n_picks": 15,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2624,6 +2640,22 @@
       "reason": "too_few_trades",
       "folds": []
     },
+    "okx_futures_dot": {
+      "strategy": "okx_futures_dot",
+      "n_picks": 1,
+      "n_folds": 0,
+      "train_window": 0,
+      "test_window": 0,
+      "step_size": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "worst_degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA",
+      "reason": "too_few_trades",
+      "folds": []
+    },
     "proven_triple_ema_pullback": {
       "strategy": "proven_triple_ema_pullback",
       "n_picks": 1,
@@ -2674,7 +2706,7 @@
     },
     "rsi_bounce_backfill": {
       "strategy": "rsi_bounce_backfill",
-      "n_picks": 12,
+      "n_picks": 5,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2738,91 +2770,19 @@
     },
     "volume_spike_backfill": {
       "strategy": "volume_spike_backfill",
-      "n_picks": 83,
-      "n_folds": 4,
-      "train_window": 30,
-      "test_window": 15,
-      "step_size": 10,
-      "train_wr_avg": 0.25,
-      "test_wr_avg": 0.25,
+      "n_picks": 50,
+      "n_folds": 1,
+      "train_window": 0,
+      "test_window": 0,
+      "step_size": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
       "degradation": 0.0,
-      "worst_degradation": 0.1333,
-      "consistency": 1.0,
-      "verdict": "VALIDATED",
-      "folds": [
-        {
-          "fold": 1,
-          "train_range": [
-            0,
-            30
-          ],
-          "test_range": [
-            30,
-            45
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.2667,
-          "test_wr": 0.2,
-          "wr_degradation": 0.0667,
-          "train_avg_pnl": -0.004,
-          "test_avg_pnl": -0.007
-        },
-        {
-          "fold": 2,
-          "train_range": [
-            10,
-            40
-          ],
-          "test_range": [
-            40,
-            55
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.2667,
-          "test_wr": 0.1333,
-          "wr_degradation": 0.1333,
-          "train_avg_pnl": -0.004,
-          "test_avg_pnl": -0.01
-        },
-        {
-          "fold": 3,
-          "train_range": [
-            20,
-            50
-          ],
-          "test_range": [
-            50,
-            65
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.2,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.1333,
-          "train_avg_pnl": -0.007,
-          "test_avg_pnl": -0.001
-        },
-        {
-          "fold": 4,
-          "train_range": [
-            30,
-            60
-          ],
-          "test_range": [
-            60,
-            75
-          ],
-          "train_size": 30,
-          "test_size": 15,
-          "train_wr": 0.2667,
-          "test_wr": 0.3333,
-          "wr_degradation": -0.0667,
-          "train_avg_pnl": -0.004,
-          "test_avg_pnl": -0.001
-        }
-      ]
+      "worst_degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA",
+      "reason": "too_few_folds",
+      "folds": []
     },
     "winner_pattern_precursor": {
       "strategy": "winner_pattern_precursor",
@@ -2914,7 +2874,7 @@
     },
     "yahoo_analyst_consensus": {
       "strategy": "yahoo_analyst_consensus",
-      "n_picks": 1,
+      "n_picks": 5,
       "n_folds": 0,
       "train_window": 0,
       "test_window": 0,
@@ -2930,16 +2890,6 @@
     }
   },
   "strategy_rankings": [
-    {
-      "strategy": "volume_spike_backfill",
-      "n_picks": 83,
-      "n_folds": 4,
-      "train_wr_avg": 0.25,
-      "test_wr_avg": 0.25,
-      "degradation": 0.0,
-      "consistency": 1.0,
-      "verdict": "VALIDATED"
-    },
     {
       "strategy": "winner_pattern_precursor",
       "n_picks": 75,
@@ -2962,7 +2912,7 @@
     },
     {
       "strategy": "binance_smart_money",
-      "n_picks": 18,
+      "n_picks": 20,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -2972,6 +2922,16 @@
     },
     {
       "strategy": "cg_taker_aggression",
+      "n_picks": 1,
+      "n_folds": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA"
+    },
+    {
+      "strategy": "cg_whale_divergence",
       "n_picks": 1,
       "n_folds": 0,
       "train_wr_avg": 0.0,
@@ -3072,7 +3032,7 @@
     },
     {
       "strategy": "cta_tsmom_blend",
-      "n_picks": 4,
+      "n_picks": 5,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -3122,7 +3082,7 @@
     },
     {
       "strategy": "ema_crossover_backfill",
-      "n_picks": 25,
+      "n_picks": 19,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -3182,7 +3142,7 @@
     },
     {
       "strategy": "futures_ema_stack_momentum",
-      "n_picks": 1,
+      "n_picks": 2,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -3572,7 +3532,7 @@
     },
     {
       "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-      "n_picks": 15,
+      "n_picks": 16,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -3822,7 +3782,7 @@
     },
     {
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "n_picks": 14,
+      "n_picks": 16,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4142,7 +4102,7 @@
     },
     {
       "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "n_picks": 14,
+      "n_picks": 15,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4591,6 +4551,16 @@
       "verdict": "INSUFFICIENT_DATA"
     },
     {
+      "strategy": "okx_futures_dot",
+      "n_picks": 1,
+      "n_folds": 0,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA"
+    },
+    {
       "strategy": "proven_triple_ema_pullback",
       "n_picks": 1,
       "n_folds": 0,
@@ -4622,7 +4592,7 @@
     },
     {
       "strategy": "rsi_bounce_backfill",
-      "n_picks": 12,
+      "n_picks": 5,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4661,8 +4631,18 @@
       "verdict": "INSUFFICIENT_DATA"
     },
     {
+      "strategy": "volume_spike_backfill",
+      "n_picks": 50,
+      "n_folds": 1,
+      "train_wr_avg": 0.0,
+      "test_wr_avg": 0.0,
+      "degradation": 0.0,
+      "consistency": 0.0,
+      "verdict": "INSUFFICIENT_DATA"
+    },
+    {
       "strategy": "yahoo_analyst_consensus",
-      "n_picks": 1,
+      "n_picks": 5,
       "n_folds": 0,
       "train_wr_avg": 0.0,
       "test_wr_avg": 0.0,
@@ -4671,12 +4651,12 @@
       "verdict": "INSUFFICIENT_DATA"
     }
   ],
-  "total_strategies": 174,
-  "total_picks_analyzed": 499,
-  "validated_count": 1,
+  "total_strategies": 176,
+  "total_picks_analyzed": 467,
+  "validated_count": 0,
   "marginal_count": 0,
   "overfitted_count": 1,
-  "insufficient_data_count": 172,
-  "timestamp": "2026-03-24T03:48:09.785763+00:00",
+  "insufficient_data_count": 175,
+  "timestamp": "2026-03-24T05:13:27.359416+00:00",
   "elapsed_seconds": 0.0
 }
