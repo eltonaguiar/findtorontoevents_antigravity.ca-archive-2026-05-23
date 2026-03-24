@@ -1932,6 +1932,32 @@
         }
       ]
     },
+    "BAC": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "smart_money"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "yahoo_analyst_consensus",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "smart_money",
+          "direction": "LONG",
+          "strategy": "smart_money_consensus",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
     "IWM": {
       "dominant_direction": "SHORT",
       "system_agreement": 2,
@@ -2857,16 +2883,16 @@
     "MSTR": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
-      "long": 1,
-      "short": 0,
+      "long": 0,
+      "short": 1,
       "systems": [
         "alpha_engine"
       ],
       "system_details": [
         {
           "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "yahoo_analyst_consensus",
+          "direction": "SHORT",
+          "strategy": "ig_contrarian_sentiment",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3769,6 +3795,13 @@
         "warnings_count": 0
       },
       "MSFT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "BAC": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
