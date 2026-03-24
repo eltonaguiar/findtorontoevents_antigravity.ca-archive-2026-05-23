@@ -44,8 +44,8 @@ CONF_NOISE_FLOOR = 0.55
 CONF_MARGINAL_CEIL = 0.60
 CONF_BEST_LOW = 0.60
 CONF_BEST_HIGH = 0.70
-CONF_GOOD_HIGH = 0.80
-CONF_OVERFIT_FLOOR = 0.80
+CONF_GOOD_HIGH = 0.95      # Widened from 0.80 — legitimate high-conf picks were blocked
+CONF_OVERFIT_FLOOR = 0.95   # Only flag >0.95 as overconfidence (was 0.80)
 
 # Stop distance thresholds (as fraction of entry price)
 STOP_SHAKEOUT = 0.01       # < 1% = shakeout risk
@@ -246,11 +246,14 @@ def _filter4_confidence(pick: dict) -> tuple[bool, str, int]:
     if CONF_BEST_LOW <= conf <= CONF_BEST_HIGH:
         return True, f"confidence {conf:.2f} in sweet spot 0.60-0.70 (61% WR)", 8
 
-    if CONF_BEST_HIGH < conf <= CONF_GOOD_HIGH:
+    if CONF_BEST_HIGH < conf <= 0.80:
         return True, f"confidence {conf:.2f} good zone 0.70-0.80 (55% WR)", 6
 
-    # conf > 0.80
-    return True, f"confidence {conf:.2f} > 0.80 (overconfidence, 49% WR)", 2
+    if 0.80 < conf <= CONF_GOOD_HIGH:
+        return True, f"confidence {conf:.2f} high-confidence zone 0.80-0.95", 4
+
+    # conf > 0.95
+    return True, f"confidence {conf:.2f} > 0.95 (possible overconfidence)", 2
 
 
 def _filter5_stop_distance(pick: dict) -> tuple[bool, str, int]:

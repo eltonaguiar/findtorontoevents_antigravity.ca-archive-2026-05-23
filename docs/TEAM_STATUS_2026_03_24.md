@@ -118,8 +118,8 @@
 | Metric | Value | Target | Gap |
 |--------|-------|--------|-----|
 | System WR (all picks) | 37.1% | >55% | -17.9pp |
-| ML strategy WR | 93%+ | >55% | Exceeds |
-| Copy trader WR | 58% | >55% | Meets |
+| ML strategy WR (3 symbols) | 93%+ (UNRELIABLE) | >55% | See caveat below |
+| Copy trader WR | 58% | >55% | Meets (most reliable edge) |
 | Smart Picks WR | Unknown (0 resolved) | >60% | Tracker just wired |
 | Spearman (score→PnL) | 0.026 | >0.15 | -0.124 |
 | Profit Factor | 1.19 | >1.5 | -0.31 |
@@ -128,6 +128,24 @@
 | Quality gates active | 11 | — | — |
 | Active picks | ~115 | — | — |
 | Closed picks analyzed | 452 | — | — |
+
+---
+
+## CAVEAT: "93% ML WR" Is Misleading
+
+The 93%+ win rate for ML strategies comes from only 3 symbol-specific models on 15-16 trades each:
+- ml_enhanced_FETUSDT (16 trades, 94% WR) — FETUSDT alone = 52% of all portfolio profits
+- ml_enhanced_RENDERUSDT (15 trades, 93% WR)
+- ml_enhanced_BNBUSDT (16 trades, 94% WR)
+
+**Why this is NOT a real 93% edge:**
+1. **Tiny samples** — 15-16 trades is not statistically significant. Need 50+ for confidence
+2. **Survivorship bias** — other ML strategies (ADA, BTC 15m ensembles) have 0% WR on 10 trades each
+3. **Single-symbol concentration** — FETUSDT having a good run inflated everything
+4. **No fees/slippage** — raw PnL, not realistic returns
+5. **OUTLIER_SYMBOLS exclusion** — the scoring system itself excludes FETUSDT/RENDERUSDT from metrics because they distort stats
+
+**Honest assessment:** Copy trader at 58% WR on 34 trades is the most reliable proven edge. The ML strategies had a hot streak on specific symbols, not a repeatable systematic advantage. Do not allocate capital based on the 93% figure.
 
 ---
 
