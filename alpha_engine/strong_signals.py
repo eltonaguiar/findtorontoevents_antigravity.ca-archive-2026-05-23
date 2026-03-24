@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strong Signals Engine -- 5-filter pipeline with scoring and Kelly position sizing.
+Strong Signals Engine -- 6-filter pipeline with scoring and Kelly position sizing.
 
 Wraps around existing smart picks to identify the highest-conviction trades.
 Based on STRONG_SIGNALS_BLUEPRINT.md analysis:
@@ -555,7 +555,38 @@ def filter_strong_signals(picks, regime, closed_picks):
         filter_counts["banned_blocked"],
     )
 
-    return survivors, filter_counts, strategy_stats
+    # --- Filter 6: Correlation & Concentration (post-scoring pass) ---
+    # We need scored picks first so filter6 can sort by score; score them now.
+    pre_f6_picks = []
+    for pick, filter_details, _ in survivors:
+        strong_score = score_strong_signal(pick, regime, strategy_stats)
+        pick["strong_score"] = strong_score
+        pick["_filter_details_pre6"] = filter_details
+        pre_f6_picks.append(pick)
+
+    accepted_picks, corr_blocked = _filter6_correlation_concentration(
+        pre_f6_picks, correlation_matrix
+    )
+    filter_counts["correlation_blocked"] = corr_blocked
+    filter_counts["passed"] = len(accepted_picks)
+
+    log.info(
+        "6-filter: %d after F1-F5 -> %d after F6 (corr_blocked=%d)",
+        len(pre_f6_picks), len(accepted_picks), corr_blocked,
+    )
+
+    # Rebuild survivors list in the expected format
+    final_survivors = []
+    for pick in accepted_picks:
+        fd = pick.pop("_filter_details_pre6", [])
+        fd.append({
+            "filter": "correlation_concentration",
+            "passed": True,
+            "reason": pick.get("_corr_reason", "passed correlation check"),
+        })
+        final_survivors.append((pick, fd, strategy_stats))
+
+    return final_survivors, filter_counts, strategy_stats
 
 
 # ---------------------------------------------------------------------------
@@ -802,15 +833,16 @@ def generate_strong_picks(active_picks_path=None, closed_picks_path=None, regime
     regime = regime.upper()
     log.info("Regime for filtering: %s", regime)
 
-    # Run 5-filter pipeline
+    # Run 6-filter pipeline (includes scoring for filter 6 sort order)
     survivors, filter_counts, strategy_stats = filter_strong_signals(
         active_picks, regime, closed_picks
     )
 
-    # Score and size each survivor
+    # Size each survivor (score already computed by filter pipeline + filter 6 penalties)
     scored_picks = []
     for pick, filter_details, _ in survivors:
-        strong_score = score_strong_signal(pick, regime, strategy_stats)
+        # strong_score already set by filter pipeline (with F6 penalties applied)
+        strong_score = pick.get("strong_score", score_strong_signal(pick, regime, strategy_stats))
         sizing = size_position_kelly(pick, strategy_stats)
 
         # Build output pick in same format as active_picks.json + extra fields
@@ -839,7 +871,7 @@ def generate_strong_picks(active_picks_path=None, closed_picks_path=None, regime
         "generated_at": now.isoformat(),
         "regime": regime,
         "version": "1.0",
-        "filter_system": "strong_signals_5filter_v1",
+        "filter_system": "strong_signals_6filter_v1",
         "filter_stats": filter_counts,
         "strategy_stats_summary": {
             strat: {"total": s["total"], "wr": round(s["wr"], 3)}
