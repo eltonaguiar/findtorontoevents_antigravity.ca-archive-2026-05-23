@@ -349,8 +349,102 @@ def _filter5_stop_distance(pick):
     return True, f"stop {sd:.1%} acceptable", 0
 
 
+def _load_correlation_matrix():
+    """Load correlation matrix from data/correlation_report.json.
+
+    Returns dict-of-dicts: {symbol: {symbol: corr_float, ...}, ...}.
+    Returns empty dict if file is missing or unreadable.
+    """
+    path = _DATA / "correlation_report.json"
+    if not path.exists():
+        log.info("correlation_report.json not found -- skipping correlation filter")
+        return {}
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        matrix = report.get("correlation_matrix", {})
+        if isinstance(matrix, dict):
+            return matrix
+    except Exception as e:
+        log.warning("Failed to load correlation_report.json: %s", e)
+    return {}
+
+
+def _filter6_correlation_concentration(candidates, correlation_matrix):
+    """Filter 6: Correlation & Concentration Caps.
+
+    Iterates candidates sorted by strong_score descending.  For each candidate:
+      - Duplicate symbol already accepted -> HARD BLOCK
+      - Extreme correlation (>0.85) with any accepted pick -> HARD BLOCK
+      - High correlation (>0.70) with any accepted pick -> PASS with penalty & flag
+      - More than MAX_PICKS_SAME_SECTOR_DIR in same sector+direction -> penalty
+
+    Mutates candidate dicts in-place (adds flags, adjusts strong_score).
+    Returns (accepted, blocked_count).
+    """
+    # Sort by score descending so best picks get priority
+    candidates.sort(key=lambda c: c.get("strong_score", 0), reverse=True)
+
+    accepted = []
+    blocked_count = 0
+    # Track sector+direction counts among accepted picks
+    sector_dir_counts = {}  # (sector, direction) -> count
+
+    for pick in candidates:
+        symbol = (pick.get("symbol") or "").upper()
+        direction = _pick_direction(pick)
+        sector = (pick.get("category") or pick.get("asset_class") or "crypto").lower()
+        sector_dir_key = (sector, direction)
+
+        # --- Duplicate symbol check ---
+        accepted_symbols = {(p.get("symbol") or "").upper() for p in accepted}
+        if symbol in accepted_symbols:
+            pick["_corr_blocked"] = True
+            pick["_corr_reason"] = f"duplicate symbol {symbol}"
+            blocked_count += 1
+            continue
+
+        # --- Extreme correlation check ---
+        extreme_blocked = False
+        high_corr_flag = False
+        if correlation_matrix and symbol in correlation_matrix:
+            sym_corrs = correlation_matrix[symbol]
+            for acc in accepted:
+                acc_sym = (acc.get("symbol") or "").upper()
+                corr_val = abs(_as_float(sym_corrs.get(acc_sym, 0.0)))
+                if corr_val > CORR_EXTREME_THRESHOLD:
+                    pick["_corr_blocked"] = True
+                    pick["_corr_reason"] = (
+                        f"extreme correlation {corr_val:.2f} with {acc_sym}"
+                    )
+                    blocked_count += 1
+                    extreme_blocked = True
+                    break
+                if corr_val > CORR_HIGH_THRESHOLD:
+                    high_corr_flag = True
+
+        if extreme_blocked:
+            continue
+
+        # --- High correlation penalty ---
+        if high_corr_flag:
+            pick["correlated_risk"] = True
+            pick["strong_score"] = max(0, pick.get("strong_score", 0) + CORR_SCORE_PENALTY)
+
+        # --- Sector + direction concentration ---
+        count = sector_dir_counts.get(sector_dir_key, 0)
+        if count >= MAX_PICKS_SAME_SECTOR_DIR:
+            pick["sector_overflow"] = True
+            pick["strong_score"] = max(0, pick.get("strong_score", 0) + CORR_SCORE_PENALTY)
+
+        # Accept this pick
+        accepted.append(pick)
+        sector_dir_counts[sector_dir_key] = count + 1
+
+    return accepted, blocked_count
+
+
 def filter_strong_signals(picks, regime, closed_picks):
-    """5-filter pipeline. Returns only picks that pass ALL hard gates.
+    """6-filter pipeline. Returns only picks that pass ALL hard gates.
 
     Filter 1: Regime Alignment (Hard Gate)
       - LONG only in BULLISH/LEANING_BULL
@@ -375,8 +469,15 @@ def filter_strong_signals(picks, regime, closed_picks):
       - Optimal: 1.5-3% (bonus)
       - < 1% = shakeout risk (penalize)
       - > 4% = poor risk management (penalize)
+
+    Filter 6: Correlation & Concentration (Hard/Soft Gate)
+      - Duplicate symbol -> HARD BLOCK
+      - Extreme correlation >0.85 with accepted -> HARD BLOCK
+      - High correlation >0.70 -> pass with penalty & correlated_risk flag
+      - Max 2 same sector+direction -> penalize overflow
     """
     strategy_stats = compute_strategy_stats(closed_picks)
+    correlation_matrix = _load_correlation_matrix()
 
     filter_counts = {
         "input": len(picks),
@@ -385,6 +486,7 @@ def filter_strong_signals(picks, regime, closed_picks):
         "strategy_blocked": 0,
         "confidence_blocked": 0,
         "banned_blocked": 0,
+        "correlation_blocked": 0,
         "passed": 0,
     }
 
