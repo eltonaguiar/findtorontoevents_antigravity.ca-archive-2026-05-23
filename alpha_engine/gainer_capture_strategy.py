@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
+# ENTRY TIMING RULES (backed by data from Mar 24 investigation):
+# - Sweet spot: coins up 3-8% with 2x+ volume acceleration
+# - BLOCK: coins already up >15% (mean reversion zone)
+# - REQUIRE: RSI(4h) < 65 (not overbought)
+# - REQUIRE: price within 2% of session high (still making new highs)
 """
 ALPHA ENGINE -- Gainer Capture Strategy
 ========================================
-Three complementary strategies to catch coins pumping 20-100%+ BEFORE they peak.
+Three complementary strategies to catch coins at the START of their pump.
+
+CRITICAL FIX (Mar 24 2026): Changed from chasing finished pumps (10-30% up)
+to early entry (3-8% up with volume building). Previous version entered AFTER
+coins already pumped 7-44%, resulting in 2W/8L from mean reversion.
 
 Strategy 1: Early Momentum Rider
-  - Find coins up 10-30% in 24h with accelerating hourly volume (>2x)
-  - Entry when RSI(4H) < 75 (not yet overbought)
+  - Find coins up 3-8% in 24h with accelerating hourly volume (>2x)
+  - BLOCK coins already up >15% (mean reversion imminent)
+  - Entry when RSI(4H) < 65 (not yet overbought)
+  - REQUIRE: price within 2% of 24h high (still making new highs)
   - Trailing TP at 5% from high, SL at -8%
 
 Strategy 2: Breakout Continuation
@@ -16,6 +27,7 @@ Strategy 2: Breakout Continuation
 
 Strategy 3: Gainer Momentum Portfolio
   - Rank ALL Binance coins by (24h_gain * volume_ratio * momentum_score)
+  - BLOCK coins already up >15% (mean reversion zone)
   - Take TOP 3, hold 24-48h max
   - Drop when hourly gain turns negative for 2 consecutive hours
 
@@ -92,11 +104,13 @@ KUCOIN_BASE = "https://api.kucoin.com"
 REQUEST_TIMEOUT = 12
 RSI_PERIOD = 14
 
-# Strategy 1: Early Momentum Rider
-EMR_MIN_GAIN_24H = 10.0       # Minimum 24h gain %
-EMR_MAX_GAIN_24H = 30.0       # Maximum 24h gain % (above this = maybe too late)
+# Strategy 1: Early Momentum Rider (FIXED Mar 24: early entry, not chasing)
+EMR_MIN_GAIN_24H = 3.0        # Minimum 24h gain % (was 10% -- too late)
+EMR_MAX_GAIN_24H = 8.0        # Maximum 24h gain % (was 30% -- way too late)
+EMR_BLOCK_GAIN_24H = 15.0     # HARD BLOCK: coins already up >15% (mean reversion zone)
 EMR_VOL_ACCEL_MIN = 2.0       # Current hour vol / previous hour vol
-EMR_RSI_4H_MAX = 75.0         # RSI(4H) must be below this
+EMR_RSI_4H_MAX = 65.0         # RSI(4H) must be below this (was 75 -- too overbought)
+EMR_NEAR_HIGH_PCT = 2.0       # Price must be within 2% of 24h high
 EMR_MIN_VOLUME_USD = 2_000_000
 EMR_TP_TRAIL_PCT = 5.0        # Trailing stop from high
 EMR_SL_PCT = 8.0              # Wider stop for volatile movers
@@ -513,17 +527,19 @@ def strategy_early_momentum_rider(
     tickers: List[Dict],
     existing_symbols: set = None,
 ) -> List[Dict]:
-    """Find coins up 10-30% in 24h with accelerating volume.
+    """Find coins up 3-8% in 24h with accelerating volume.
 
-    These are coins STARTING a big move, not ones that peaked.
-    Entry: gain 10-30% AND hourly volume acceleration > 2x AND RSI(4H) < 75
+    FIXED Mar 24: Catch coins at START of pump, not after.
+    Entry: gain 3-8% AND hourly volume acceleration > 2x AND RSI(4H) < 65
+    BLOCK: coins already up >15% (mean reversion zone)
+    REQUIRE: price within 2% of 24h high (still making new highs)
     TP: Trailing 5% from high
     SL: -8% from entry
     """
     if existing_symbols is None:
         existing_symbols = set()
 
-    # Filter candidates: 10-30% gain, sufficient volume
+    # Filter candidates: 3-8% gain sweet spot, BLOCK >15%
     candidates = []
     for t in tickers:
         sym = t["symbol"]
@@ -532,17 +548,29 @@ def strategy_early_momentum_rider(
 
         if sym in existing_symbols:
             continue
+        # HARD BLOCK: coins already up >15% are in mean reversion zone
+        if gain > EMR_BLOCK_GAIN_24H:
+            continue
         if not (EMR_MIN_GAIN_24H <= gain <= EMR_MAX_GAIN_24H):
             continue
         if vol < EMR_MIN_VOLUME_USD:
             continue
+
+        # "Near session high" filter: price must be within 2% of 24h high
+        price = t.get("last_price", 0)
+        high_24h = t.get("high_24h", 0)
+        if price > 0 and high_24h > 0:
+            dist_from_high_pct = ((high_24h - price) / high_24h) * 100
+            if dist_from_high_pct > EMR_NEAR_HIGH_PCT:
+                continue  # Price pulling back, not making new highs
+
         candidates.append(t)
 
     if not candidates:
         return []
 
-    # Sort by gain (prefer middle of range -- 15-25% sweet spot)
-    candidates.sort(key=lambda x: -abs(x["price_change_pct"] - 20.0))
+    # Sort by gain (prefer middle of 3-8% range -- 5-6% sweet spot)
+    candidates.sort(key=lambda x: -abs(x["price_change_pct"] - 5.5))
 
     picks = []
     for c in candidates[:8]:  # Check top 8 candidates
@@ -588,7 +616,7 @@ def strategy_early_momentum_rider(
             "category": "crypto",
             "timeframe": "1h-4h",
             "rationale": (
-                f"Early momentum: +{c['price_change_pct']:.1f}% 24h, "
+                f"Early entry: +{c['price_change_pct']:.1f}% 24h (sweet spot), "
                 f"vol accel {vol_accel:.1f}x, "
                 f"RSI(4H) {rsi_4h:.0f}" if rsi_4h else f"vol accel {vol_accel:.1f}x"
             ),
@@ -617,10 +645,10 @@ def _emr_confidence(gain_pct: float, vol_accel: float, rsi_4h: Optional[float], 
     elif vol_accel >= 3.0:
         score += 0.03
 
-    # Gain sweet spot bonus (15-25% is ideal -- 0-0.05)
-    if 15 <= gain_pct <= 25:
+    # Gain sweet spot bonus (4-7% is ideal for early entry -- 0-0.05)
+    if 4 <= gain_pct <= 7:
         score += 0.05
-    elif 10 <= gain_pct < 15:
+    elif 3 <= gain_pct < 4:
         score += 0.02
 
     # RSI room bonus (lower RSI = more room to run -- 0-0.03)
@@ -791,10 +819,10 @@ def strategy_momentum_portfolio(
     if existing_symbols is None:
         existing_symbols = set()
 
-    # Filter: positive gain, good volume
+    # Filter: positive gain, good volume, BLOCK >15% (mean reversion zone)
     candidates = [
         t for t in tickers
-        if t["price_change_pct"] > 3.0  # At least 3% gain
+        if 3.0 <= t["price_change_pct"] <= 15.0  # 3-15% gain; BLOCK >15%
         and t["volume_usdt"] >= GMP_MIN_VOLUME_USD
         and t["symbol"] not in existing_symbols
     ]
@@ -1175,7 +1203,7 @@ GAINER_CAPTURE_STRATEGIES = {
         "category": "crypto",
         "signal_type": "BUY",
         "timeframe": "1h-4h",
-        "description": "Coins up 10-30% with accelerating volume, RSI(4H)<75",
+        "description": "Coins up 3-8% with accelerating volume, RSI(4H)<65, near session high",
         "expected_wr": 0.55,
         "expected_rr": 1.6,
         "tp_pct": EMR_TP_TRAIL_PCT,
@@ -1201,7 +1229,7 @@ GAINER_CAPTURE_STRATEGIES = {
         "category": "crypto",
         "signal_type": "BUY",
         "timeframe": "1h",
-        "description": "Top 3 coins by composite momentum score (gain * vol * price mom)",
+        "description": "Top 3 coins by composite momentum score (3-15% gain, blocks >15%)",
         "expected_wr": 0.52,
         "expected_rr": 2.0,
         "tp_pct": GMP_TP_PCT,
