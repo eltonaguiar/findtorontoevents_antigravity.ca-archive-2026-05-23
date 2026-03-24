@@ -2563,7 +2563,10 @@ def collect_system_stats(active, closed):
                 strat["symbols"][symbol] = {"wins": 0, "losses": 0, "pnl": 0.0}
             strat["symbols"][symbol]["pnl"] += pnl
             direction = pick.get("direction", "LONG")
-            if pnl > 0:
+            # Minimum PnL threshold: trades with |pnl| < 0.01% are effectively flat
+            # (e.g., +0.0001% forex trades that expired at entry price)
+            _MIN_PNL_THRESHOLD = 0.01  # 0.01% minimum to count as win/loss
+            if pnl > _MIN_PNL_THRESHOLD:
                 s["wins"] += 1
                 strat["wins"] += 1
                 strat["symbols"][symbol]["wins"] += 1
@@ -2574,7 +2577,7 @@ def collect_system_stats(active, closed):
                 else:
                     s["long_wins"] += 1
                     strat["long_wins"] += 1
-            elif pnl < 0:
+            elif pnl < -_MIN_PNL_THRESHOLD:
                 s["losses"] += 1
                 strat["losses"] += 1
                 strat["symbols"][symbol]["losses"] += 1
@@ -4352,9 +4355,11 @@ def generate():
     total_closed = len(closed)
     resolved_closed = _filter_valid_resolved_picks(closed)
     invalid_closed_count = total_closed - len(resolved_closed)
-    wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
-    losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
-    zero_pnl_count = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) == 0)
+    # Minimum threshold: |pnl| < 0.01% = effectively flat (not a real win/loss)
+    _SUMMARY_MIN_PNL = 0.01
+    wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > _SUMMARY_MIN_PNL)
+    losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < -_SUMMARY_MIN_PNL)
+    zero_pnl_count = sum(1 for p in resolved_closed if abs(float(p.get("pnl_pct", 0) or 0)) <= _SUMMARY_MIN_PNL)
     total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
     overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
     # Apply same MAX_PNL cap (500%) as system-level aggregation to avoid summary inflation
