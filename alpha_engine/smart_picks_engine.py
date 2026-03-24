@@ -924,6 +924,26 @@ def run():
 
     top = top_scalp + top_swing + top_position
 
+    # ── SAFETY NET: Always output 5-11 picks ──────────────────────────
+    # If tier-based selection yields fewer than 5 picks, fill from the
+    # full scored pool (best by ml_composite) regardless of tier assignment.
+    # This prevents the dashboard from showing 0-1 picks when filters are
+    # too aggressive or when most picks land in the same tier.
+    MIN_SMART_PICKS = 5
+    MAX_SMART_PICKS = 11
+    if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
+        top_symbols = {p["symbol"] for p in top}
+        backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
+        backfill_candidates.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True)
+        needed = MIN_SMART_PICKS - len(top)
+        backfill = backfill_candidates[:needed]
+        for p in backfill:
+            p["tier"] = p.get("tier", "SWING")
+            p["_backfill"] = True
+        top.extend(backfill)
+        log.info("Safety net: backfilled %d picks to reach minimum %d (total now %d)",
+                 len(backfill), MIN_SMART_PICKS, len(top))
+
     log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
              len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),
              len(crypto_tiers["SWING"]) + len(nc_tiers["SWING"]),
