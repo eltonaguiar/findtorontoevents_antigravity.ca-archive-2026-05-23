@@ -642,6 +642,9 @@ PAIRS_PICK_STRATEGIES = {
     "cointegration_pairs": cointegration_pairs_dynamic,
 }
 
+# Backward-compatible alias for scanner.py's existing registry name.
+COINTEGRATION_STRATEGIES = PAIRS_PICK_STRATEGIES
+
 
 # ---------------------------------------------------------------------------
 # CLI entry point

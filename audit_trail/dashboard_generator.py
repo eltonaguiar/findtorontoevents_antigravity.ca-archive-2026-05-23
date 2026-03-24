@@ -1324,6 +1324,45 @@ def _is_auto_expired_pick(pick: dict) -> bool:
 
     return False
 
+
+def _is_valid_resolved_pick(pick: dict) -> bool:
+    """Return True only for picks that should count in performance metrics.
+
+    The dashboard displays many kinds of "closed" rows from different source
+    systems. Some are legitimate realized outcomes; others are stale/snapshot
+    rows that should not feed win rate, profit factor, or total PnL.
+    """
+    if not isinstance(pick, dict):
+        return False
+    if pick.get("paper_trade") or pick.get("expired_no_pnl") or pick.get("_auto_expired"):
+        return False
+
+    pnl_raw = pick.get("pnl_pct")
+    if pnl_raw is None:
+        return False
+
+    exit_reason = str(pick.get("exit_reason", "") or "").upper().strip()
+    if exit_reason.startswith("STALE") or exit_reason == "INVALID_ENTRY":
+        return False
+
+    if exit_reason in ("", "UNKNOWN"):
+        close_markers = (
+            pick.get("closed_at")
+            or pick.get("exit_timestamp")
+            or pick.get("exit_time_est")
+            or pick.get("exit_date")
+        )
+        terminal_status = str(pick.get("status", "") or "").upper().strip()
+        if not close_markers and terminal_status not in {"WON", "LOST", "EXPIRED", "CLOSED"}:
+            return False
+
+    return True
+
+
+def _filter_valid_resolved_picks(picks):
+    """Filter a pick list down to realized, metric-safe resolved trades."""
+    return [pick for pick in picks if _is_valid_resolved_pick(pick)]
+
 def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
@@ -2468,16 +2507,11 @@ def collect_system_stats(active, closed):
             s["unrealized_pnl"] += unrealized
         else:
             s["closed"] += 1
+            if not _is_valid_resolved_pick(pick):
+                s["zero_pnl"] += 1
+                continue
+
             pnl = pick.get("pnl_pct", 0)
-            # Skip expired picks with no PnL data from win/loss stats —
-            # they aren't real resolved trades, just stale auto-expires
-            if pick.get("expired_no_pnl"):
-                s["zero_pnl"] += 1
-                continue
-            # Skip paper-only picks (frozen research portfolios) from forward-tested metrics
-            if pick.get("paper_trade"):
-                s["zero_pnl"] += 1
-                continue
             # Guard: cap per-pick PnL at ±500% — anything beyond is almost
             # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
             # Log and clamp rather than discard so the trade still counts in W/L.
@@ -2497,17 +2531,6 @@ def collect_system_stats(active, closed):
                 strat["symbols"][symbol] = {"wins": 0, "losses": 0, "pnl": 0.0}
             strat["symbols"][symbol]["pnl"] += pnl
             direction = pick.get("direction", "LONG")
-            # DATA INTEGRITY FIX (2026-03-24): Skip picks with EMPTY exit_reason
-            # AND stale auto-expires from W/L stats. These are unrealized snapshots
-            # not real trade outcomes. Real WR is ~37% (916 valid), not 60% (inflated).
-            # Keep picks from external systems that have closed_at but no exit_reason.
-            _exit_r = str(pick.get("exit_reason", "") or "").upper().strip()
-            if _exit_r in ("", "UNKNOWN") and not pick.get("closed_at"):
-                s["zero_pnl"] = s.get("zero_pnl", 0) + 1
-                continue  # No exit reason AND no close timestamp = snapshot, skip
-            if _exit_r.startswith("STALE") or _exit_r == "INVALID_ENTRY":
-                s["zero_pnl"] = s.get("zero_pnl", 0) + 1
-                continue  # Auto-expired stale picks (1% WR) = noise
             if pnl > 0:
                 s["wins"] += 1
                 strat["wins"] += 1
@@ -2552,7 +2575,7 @@ def collect_system_stats(active, closed):
             continue
         total = s["wins"] + s["losses"]
         wr = (s["wins"] / total * 100) if total > 0 else 0
-        avg_pnl = (s["total_pnl"] / s["closed"]) if s["closed"] > 0 else 0
+        avg_pnl = (s["total_pnl"] / total) if total > 0 else 0
         avg_win = round(s["win_pnl"] / s["wins"], 2) if s["wins"] > 0 else 0
         avg_loss = round(abs(s["loss_pnl"]) / s["losses"], 2) if s["losses"] > 0 else 0
         pf = round(s["win_pnl"] / abs(s["loss_pnl"]), 2) if s["loss_pnl"] < 0 else None
