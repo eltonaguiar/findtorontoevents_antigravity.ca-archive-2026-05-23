@@ -249,7 +249,9 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
         if conf is not None and conf > 1.0:
             p['confidence'] = round(min(conf / 100.0, 0.95), 4)
             _normalized += 1
-        elif conf is not None and conf > 0.95:
+        # S2 FIX: separate if (not elif) to also cap values in (0.95, 1.0]
+        # e.g. 96/100 = 0.96 needs capping too
+        if conf is not None and 0.95 < (p.get('confidence') or 0) <= 1.0:
             p['confidence'] = 0.95
             _normalized += 1
     if _normalized:
