@@ -562,8 +562,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             filt = "hard_block_long_in_fear"
         elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
             filt = "hard_block_short_in_greed"
-    if direction_score == 0 and score < 70:
-        filt = "wrong_direction"
+    if direction_score == 0 and score < 45:
+        filt = "wrong_direction"  # Lowered from 70: ML-composite handles ranking now
 
     # MTF soft scoring (crypto only): boost MTF-confirmed picks, penalize misaligned
     # Score adjustments from mtf_gate: STRONG +10, MODERATE +5, WEAK -10, BLOCKED -25
@@ -775,7 +775,8 @@ def run():
                             "low_validated_score": 0,
                             "symbol_conflict": 0}
     for p in picks:
-        if p.get("status", "").upper() != "OPEN": continue
+        _st = p.get("status", "").upper()
+        if _st not in ("OPEN", "ACTIVE", ""): continue  # Accept OPEN and ACTIVE
         # Skip banned systems (auto-kill list)
         strat = p.get("strategy", "").lower().strip()
         if strat in BANNED_SYSTEMS:
@@ -807,7 +808,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 50:
+        if validated_score is not None and validated_score < 30:  # Lowered from 50: was too aggressive
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:
