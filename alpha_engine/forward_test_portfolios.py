@@ -448,7 +448,16 @@ def filter_picks_for_portfolio(
         if portfolio_name == "GOLDEN_FILTER":
             if ac != "CRYPTO":
                 continue
-            if not _matches_golden_trader(p["trader_label"]):
+            # Check trader_label OR strategy name for golden trader match
+            trader_match = _matches_golden_trader(p.get("trader_label", ""))
+            if not trader_match:
+                # Also check strategy name (e.g. "copy_hl_whale_123M_87roi")
+                strat = p.get("strategy", "")
+                trader_match = any(
+                    prefix.lower() in strat.lower()
+                    for prefix in GOLDEN_FILTER_PREFIXES
+                )
+            if not trader_match:
                 continue
             if p["entry_score"] < 70:
                 continue
