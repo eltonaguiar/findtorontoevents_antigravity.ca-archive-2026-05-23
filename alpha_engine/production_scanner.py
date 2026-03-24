@@ -820,7 +820,8 @@ def enrich_forex_stock_picks(picks: list[dict]) -> list[dict]:
     for p in picks:
         cat = (p.get("category") or "").lower()
         sym = p.get("symbol", "")
-        if cat in ("forex", "stocks", "stock", "etf", "futures", "penny"):
+        if cat in ("forex", "stocks", "stock", "equity", "etf", "futures",
+                   "commodity", "bond", "penny", "index"):
             non_crypto.append(p)
         elif "=X" in sym or "=F" in sym:
             non_crypto.append(p)
@@ -1808,7 +1809,9 @@ def main():
     try:
         active = enrich_forex_stock_picks(active)
     except Exception as e:
+        import traceback
         print(f"  [WARN] enrich_forex_stock_picks failed: {e}")
+        traceback.print_exc()
         print(f"  [WARN] Non-crypto picks will have null prices until universal_price_enricher runs")
 
     # 4b. Sanity check: detect & fix corrupted entry prices (yfinance BTC-denomination bug)
