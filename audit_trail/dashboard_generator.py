@@ -321,18 +321,45 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
 
 
 def _fetch_equity_prices(equity_symbols: set) -> dict:
-    """Fetch stock/equity prices via yfinance with FMP fallback. Returns {SYMBOL: price}."""
+    """Fetch stock/equity prices via pre-cached stock_prices.json, yfinance batch, or FMP fallback.
+
+    Priority:
+      0. Read audit_trail/data/stock_prices.json (written by fetch_stock_prices.py in CI)
+      1. yfinance batch download for any symbols not found in cache
+      2. FMP free API for remaining misses
+    Returns {SYMBOL: price}.
+    """
     prices = {}
     if not equity_symbols:
         return prices
 
-    # 1. Try yfinance batch download (single HTTP call for all symbols)
+    # 0. Read pre-cached stock prices (fetch_stock_prices.py writes this before us in CI)
+    stock_prices_path = ROOT / "audit_trail" / "data" / "stock_prices.json"
+    try:
+        if stock_prices_path.exists():
+            with open(stock_prices_path) as f:
+                cached = json.load(f)
+            cached_prices = cached.get("prices", {})
+            for sym in equity_symbols:
+                if sym in cached_prices and cached_prices[sym] and cached_prices[sym] > 0:
+                    prices[sym] = float(cached_prices[sym])
+            if prices:
+                log.info("Loaded %d/%d equity prices from stock_prices.json cache", len(prices), len(equity_symbols))
+    except Exception as e:
+        log.warning("Failed to read stock_prices.json cache: %s", e)
+
+    # If all symbols resolved from cache, skip network calls entirely
+    remaining = equity_symbols - set(prices.keys())
+    if not remaining:
+        return prices
+
+    # 1. Try yfinance batch download for remaining symbols (threads=True for parallel fetching)
     try:
         import yfinance as yf
-        syms_list = list(equity_symbols)
+        syms_list = list(remaining)
         try:
             # Batch download: one HTTP call for all symbols — much faster than per-symbol
-            data = yf.download(syms_list, period="1d", progress=False, threads=False)
+            data = yf.download(syms_list, period="1d", progress=False, threads=True)
             if data is not None and not data.empty:
                 close = data.get("Close", data)
                 if hasattr(close, "columns"):
@@ -351,24 +378,25 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
                         prices[sym] = float(close.dropna().iloc[-1])
         except Exception:
             pass
-        # Fall back to per-symbol for any missed
-        for sym in equity_symbols:
-            if sym not in prices:
-                try:
-                    ticker = yf.Ticker(sym)
-                    hist = ticker.history(period="1d")
-                    if not hist.empty:
-                        prices[sym] = float(hist['Close'].iloc[-1])
-                except Exception:
-                    continue
-        if prices:
-            log.info("Fetched %d/%d equity prices from yfinance", len(prices), len(equity_symbols))
+        # Fall back to per-symbol for any missed from the batch
+        still_missing = remaining - set(prices.keys())
+        for sym in still_missing:
+            try:
+                ticker = yf.Ticker(sym)
+                hist = ticker.history(period="1d")
+                if not hist.empty:
+                    prices[sym] = float(hist['Close'].iloc[-1])
+            except Exception:
+                continue
+        yf_count = len(remaining & set(prices.keys()))
+        if yf_count:
+            log.info("Fetched %d/%d equity prices from yfinance (batch+fallback)", yf_count, len(remaining))
     except ImportError:
         log.warning("yfinance not installed — trying FMP fallback")
     except Exception as e:
         log.warning("yfinance failed: %s", e)
 
-    # 2. Fallback: FMP free API for any symbols yfinance missed
+    # 2. Fallback: FMP free API for any symbols still missing
     missing = equity_symbols - set(prices.keys())
     if missing:
         for sym in missing:

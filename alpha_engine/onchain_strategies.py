@@ -55,6 +55,11 @@ from config import (
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
+# Circuit breaker for CoinMetrics community API (403 Forbidden waste prevention)
+_COINMETRICS_FAIL_COUNT = 0
+_COINMETRICS_DISABLED = False
+
+
 # -- Helpers (reuse from crypto_strategies) ----------------------------
 
 def _now_iso() -> str:
@@ -213,6 +218,9 @@ def _fetch_nupl() -> Optional[float]:
 
     Returns latest NUPL value, or None on failure.
     """
+    global _COINMETRICS_FAIL_COUNT, _COINMETRICS_DISABLED
+    if _COINMETRICS_DISABLED:
+        return None
     try:
         req = urllib.request.Request(
             _COINMETRICS_NUPL_URL,
@@ -220,6 +228,7 @@ def _fetch_nupl() -> Optional[float]:
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             raw = json.loads(resp.read().decode())
+        _COINMETRICS_FAIL_COUNT = 0  # Reset on success
         rows = raw.get("data", [])
         if not rows:
             return None
@@ -234,6 +243,13 @@ def _fetch_nupl() -> Optional[float]:
                     return (mcap_f - rcap_f) / mcap_f
         return None
     except Exception:
+        _COINMETRICS_FAIL_COUNT += 1
+        if _COINMETRICS_FAIL_COUNT >= 3 and not _COINMETRICS_DISABLED:
+            _COINMETRICS_DISABLED = True
+            try:
+                print(f"  [onchain] CoinMetrics CIRCUIT BREAKER: disabled after {_COINMETRICS_FAIL_COUNT} failures")
+            except ValueError:
+                pass
         return None
 
 
