@@ -22,7 +22,7 @@ permissions:
 jobs:
   generate-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20  # Increased from 10: technical analyzer + generator + FTP deploy needs ~15 min
 
     steps:
       - name: Checkout
