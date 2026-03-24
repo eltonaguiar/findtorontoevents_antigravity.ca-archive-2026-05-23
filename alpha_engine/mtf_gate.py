@@ -84,6 +84,24 @@ _BINANCE_BLOCKED = False
 _binance_consecutive_failures = 0
 _BINANCE_FAILURE_THRESHOLD = 3  # Give up after 3 consecutive 451/block failures
 
+# Pre-check: test Binance availability once at module load (saves 50s+ if geo-blocked)
+def _ping_binance() -> bool:
+    """Quick ping to check if Binance is reachable. Timeout 3s."""
+    import urllib.request
+    try:
+        req = urllib.request.Request("https://data-api.binance.vision/api/v3/ping",
+                                     headers={"User-Agent": "AlphaEngine/2.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+# Run ping at import time — if Binance is down, skip everything immediately
+if not _ping_binance():
+    _BINANCE_BLOCKED = True
+    import logging
+    logging.getLogger("mtf_gate").warning("Binance ping failed at startup — MTF gate disabled for this session")
+
 
 # ---------------------------------------------------------------------------
 # SSL context (some CI environments lack certs)
