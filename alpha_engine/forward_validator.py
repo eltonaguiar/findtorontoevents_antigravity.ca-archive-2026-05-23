@@ -162,6 +162,15 @@ except ImportError:
     resolve_shadow_outcomes = None
     get_gate_shadow_stats = None
 
+# --- Fast Regime Detector (sub-minute microstructure ensemble) ---
+try:
+    from fast_regime_detector import (
+        get_fast_regime, get_regime_for_symbol, regime_to_numeric,
+    )
+    _HAS_FAST_REGIME = True
+except ImportError:
+    _HAS_FAST_REGIME = False
+
 # ---------------------------------------------------------------------------
 # File paths (JSON -- persisted in git)
 # ---------------------------------------------------------------------------
@@ -584,6 +593,20 @@ def load_closed_picks() -> list[dict]:
         for p in picks:
             if not p.get("closed_at") and p.get("last_checked"):
                 p["closed_at"] = p["last_checked"]
+                dirty = True
+        # Normalize pnl_pct: some strategies write percentages (e.g. -62.18)
+        # instead of decimals (e.g. -0.6218). Standardize to decimal format.
+        for p in picks:
+            pnl = p.get('pnl_pct')
+            if pnl is not None and abs(pnl) > 1.0:
+                p['pnl_pct'] = round(pnl / 100.0, 6)
+                dirty = True
+        # Normalize confidence: some strategies write percentages (e.g. 62.7)
+        # instead of decimals (e.g. 0.627). Standardize to 0.0-1.0.
+        for p in picks:
+            conf = p.get('confidence', 0)
+            if conf is not None and conf > 1.0:
+                p['confidence'] = round(conf / 100.0, 4)
                 dirty = True
         if dirty:
             with open(CLOSED_PICKS_PATH, "w") as f:
@@ -1714,6 +1737,15 @@ def run_generation():
                 "confluence_strategies": signal.get("confluence_strategies", []),
                 "ensemble_only": signal.get("ensemble_only", False),
             }
+            # Tag with fast regime at entry time (feeds ML regime feature)
+            if _HAS_FAST_REGIME:
+                try:
+                    _sym = signal.get("symbol", "BTCUSDT")
+                    _fr = get_regime_for_symbol(_sym)
+                    pick["entry_fast_regime"] = _fr
+                    pick["entry_fast_regime_numeric"] = regime_to_numeric(_fr)
+                except Exception:
+                    pass
             new_picks.append(pick)
             existing.add(signal["symbol"])
             active_symbols_by_strategy[strategy] = existing
@@ -2304,6 +2336,16 @@ def run_generation():
             # Winner filter time penalty (if applied during death zone)
             "winner_filter_time_penalty": signal.get("winner_filter_time_penalty", 0),
         }
+
+        # Tag with fast regime at entry time (feeds ML regime feature)
+        if _HAS_FAST_REGIME:
+            try:
+                _sym = signal.get("symbol", "BTCUSDT")
+                _fr = get_regime_for_symbol(_sym)
+                pick["entry_fast_regime"] = _fr
+                pick["entry_fast_regime_numeric"] = regime_to_numeric(_fr)
+            except Exception:
+                pass
 
         # --- Trade-worthy and Leverage-worthy tags (Task 2) ---
         # These tags are read by the dashboard for portfolio allocation.

@@ -23,6 +23,15 @@ _HDR = {"User-Agent": "AlphaEngine/1.0"}
 MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
                "BRETT", "TURBO", "NEIRO", "BABYDOGE", "MYRO", "BOME", "MEW"}
 
+# Banned systems — auto-kill list. Picks from these strategies are always excluded.
+# Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
+BANNED_SYSTEMS = {
+    "volume_spike_backfill",   # Backfills false volume signals
+    "winner_pattern_precursor",  # Survivorship bias — only sees past winners
+    "momentum_catcher",        # Chases already-extended moves
+    "hl_funding_fade",         # Funding rate fade has negative expectancy
+}
+
 def _http_json(url, timeout=8):
     try:
         req = urllib.request.Request(url, headers=_HDR)
@@ -134,18 +143,22 @@ def score_pick(pick, live_price, regime_data, now):
         return None  # Block unfavorable risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
-    # --- SCORING ---
-    # Non-crypto assets use adjusted weights: crypto regime is less relevant,
-    # strategy quality matters more for forex/equity/commodity picks.
+    # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
+    # Removed "currently_winning" (survivorship bias / positive feedback loop).
+    # Reduced regime_match from 40% to 25% (fast_regime_detector is new/unproven).
+    # Increased elite_quality to 35% (track record is the most proven predictor).
+    # Added htf_alignment at 10% (higher-timeframe confirmation from htf_confirmation.py).
+    #
+    # New weights: regime 25, elite 35, freshness 15, tp_upside 15, htf_alignment 10 = 100
     if non_crypto:
-        regime_max = 20   # down from 40 — crypto regime doesn't drive forex/equity
-        quality_max = 30  # up from 20 — track record matters more
+        regime_max = 15   # down further — crypto regime doesn't drive forex/equity
+        quality_max = 40  # track record matters even more for non-crypto
     else:
-        regime_max = 40
-        quality_max = 20
+        regime_max = 25
+        quality_max = 35
 
     score = 0
-    # 1. Direction matches regime
+    # 1. Direction matches regime (25 pts max, was 40)
     if (direction == "SHORT" and regime == "bear") or (direction == "LONG" and regime == "bull"):
         direction_score = regime_max
     elif regime == "neutral":
@@ -153,18 +166,30 @@ def score_pick(pick, live_price, regime_data, now):
     else:
         direction_score = 0
     score += direction_score
-    # 2. Elite/quality score
+    # 2. Elite/quality score (35 pts max, was 20)
     quality_score = round(min(elite, 100) / 100 * quality_max)
     score += quality_score
-    # 3. Freshness (15 pts)
+    # 3. Freshness (15 pts — unchanged)
     freshness_score = 15 if age_h < 1 else 12 if age_h < 4 else 8 if age_h < 12 else 4 if age_h < 24 else 0
     score += freshness_score
-    # 4. TP remaining / upside (15 pts)
+    # 4. TP remaining / upside (15 pts — unchanged)
     upside_score = 15 if tp_rem > 70 else 10 if tp_rem > 50 else 5 if tp_rem > 30 else 0
     score += upside_score
-    # 5. Currently winning / momentum (10 pts)
-    momentum_score = 10 if pnl_pct > 0 else 5 if pnl_pct == 0 else 0
-    score += momentum_score
+    # 5. HTF alignment (10 pts — replaces currently_winning)
+    # Uses htf_bias from htf_confirmation.py stored in pick's extra dict.
+    extra = pick.get("extra", {})
+    htf_bias = extra.get("htf_bias", "")
+    if htf_bias and htf_bias not in ("N/A", "NEUTRAL", ""):
+        # HTF bias matches pick direction → full points
+        if (direction == "LONG" and htf_bias == "BULLISH") or (direction == "SHORT" and htf_bias == "BEARISH"):
+            htf_score = 10
+        else:
+            # HTF bias contradicts pick direction → 0 points
+            htf_score = 0
+    else:
+        # No HTF data or neutral → 5 pts (don't penalize missing data)
+        htf_score = 5
+    score += htf_score
 
     # Build concise explanation with only the strong factors
     explanation_parts = []
@@ -176,8 +201,10 @@ def score_pick(pick, live_price, regime_data, now):
         explanation_parts.append(f"Fresh signal {age_h:.1f}h ago (+{freshness_score})")
     if tp_rem > 50:
         explanation_parts.append(f"{tp_rem:.0f}% upside to TP (+{upside_score})")
-    if pnl_pct > 0:
-        explanation_parts.append(f"Currently winning +{pnl_pct:.2f}% (+{momentum_score})")
+    if htf_score == 10:
+        explanation_parts.append(f"HTF confirms {direction} (+{htf_score})")
+    elif htf_score == 0:
+        explanation_parts.append(f"HTF contradicts {direction} (+0)")
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
     # Filters
@@ -303,9 +330,13 @@ def run():
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
-                            "near_tp": 0, "meme_long_bear": 0}
+                            "near_tp": 0, "meme_long_bear": 0, "banned_system": 0}
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
+        # Skip banned systems (auto-kill list)
+        strat = p.get("strategy", "").lower().strip()
+        if strat in BANNED_SYSTEMS:
+            excluded["banned_system"] += 1; continue
         sym = p.get("symbol", "")
         non_crypto = _is_non_crypto(p)
         # Use live price if available, otherwise fall back to pick's current_price or entry_price

@@ -160,6 +160,56 @@ OPTIMAL_ENTRY_TP_PCT = 0.03   # 3%
 OPTIMAL_ENTRY_SL_PCT = 0.02   # 2%
 OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
 
+# Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
+MAX_ACTIVE_PICKS = 20
+
+
+def normalize_pnl_format(picks: list[dict]) -> list[dict]:
+    """Ensure pnl_pct is always in decimal format (0.05 = 5%, not 5.0).
+
+    Some strategies write pnl_pct as percentages (e.g., -62.18 meaning -62.18%)
+    while others use decimals (e.g., -0.026 meaning -2.6%). This normalizes all
+    to decimal format at load time.
+    """
+    for p in picks:
+        pnl = p.get('pnl_pct')
+        if pnl is not None and abs(pnl) > 1.0:
+            # Likely percentage format, convert to decimal
+            p['pnl_pct'] = round(pnl / 100.0, 6)
+    return picks
+
+
+def normalize_confidence(picks: list[dict]) -> list[dict]:
+    """Ensure confidence is always 0.0-1.0 decimal.
+
+    Some strategies emit confidence as percentages (62.7 instead of 0.627).
+    Values > 1.0 are divided by 100 to normalize.
+    """
+    for p in picks:
+        conf = p.get('confidence', 0)
+        if conf is not None and conf > 1.0:
+            p['confidence'] = round(conf / 100.0, 4)
+    return picks
+
+
+def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dict]) -> list[dict]:
+    """Hard cap on total active picks to prevent over-exposure.
+
+    Keeps only the top N new picks by elite_score when portfolio is near capacity.
+    """
+    current_count = len(existing_active_picks)
+    available_slots = MAX_ACTIVE_PICKS - current_count
+    if available_slots <= 0:
+        print(f"[PORTFOLIO CAP] {current_count} active picks >= {MAX_ACTIVE_PICKS} max, blocking all new picks")
+        return []
+    if len(new_picks) <= available_slots:
+        return new_picks
+    # Keep only the top N by elite_score
+    sorted_picks = sorted(new_picks, key=lambda p: p.get('elite_score', 0), reverse=True)
+    kept = sorted_picks[:available_slots]
+    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total)")
+    return kept
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -1092,7 +1142,10 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 QUALITY_GATE_MIN_CONFIDENCE = 0.70
 QUALITY_GATE_MIN_ML_SCORE = 0.50
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
-QUALITY_GATE_BLOCKED_CATEGORIES = {"forex"}  # 0% WR on 17 trades
+# Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
+# This prevents auto_tuner from re-enabling forex while forward WR is still terrible
+QUALITY_GATE_FOREX_MIN_WR = 0.30   # forex must have >= 30% WR on 10+ trades to pass
+QUALITY_GATE_FOREX_MIN_TRADES = 10  # minimum trades before data-driven decision
 
 # Import the short trade validator for sophisticated short gating
 try:
@@ -1104,14 +1157,17 @@ except Exception:
     _SHORT_VALIDATOR_AVAILABLE = False
 
 
-def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
+def apply_quality_gates(picks: list[dict], regime: str = "neutral",
+                        closed_picks: list[dict] | None = None):
     """Filter picks through data-driven quality gates.
 
     Returns (passed, rejected) tuple.
     Based on analysis of 788 forward-tested closed picks.
+    closed_picks is used for data-driven forex gate (Gate 3).
     """
     passed = []
     rejected = []
+    _forex_gate_closed_picks = closed_picks or []
 
     for pick in picks:
         conf = pick.get("confidence", 0) or 0
@@ -1132,9 +1188,21 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral"):
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
             reject_reason = f"ml_score={ml_score:.2f} < 0.50 (23.5% WR)"
 
-        # Gate 3: Block forex (0% WR on 17 trades)
-        elif category in QUALITY_GATE_BLOCKED_CATEGORIES:
-            reject_reason = f"category={category} (0% forward WR)"
+        # Gate 3: Data-driven forex gate (authoritative -- ignores auto_tuner config)
+        # Block forex if WR < 30% on 10+ closed trades. This uses DATA not config.
+        elif category == "forex":
+            forex_closed = [c for c in _forex_gate_closed_picks
+                            if (c.get("category") or "").lower() == "forex"
+                            and c.get("status") in ("WON", "LOST")]
+            forex_total = len(forex_closed)
+            forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
+            forex_wr = forex_wins / forex_total if forex_total > 0 else 0.0
+            if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
+                reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
+                                 f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
+            elif forex_total < QUALITY_GATE_FOREX_MIN_TRADES:
+                reject_reason = (f"forex data gate: only {forex_total} trades "
+                                 f"(need {QUALITY_GATE_FOREX_MIN_TRADES}+ for data-driven pass)")
 
         # Gate 4: SHORT/SELL quality gate (Criterion 6 -- replaces blanket regime block)
         # Uses short_trade_validator.py for data-driven decisions:
@@ -1523,6 +1591,12 @@ def main():
     if not perf:
         perf = load_strategy_performance()
 
+    # 3a. Data format normalization (fix mixed pnl_pct and confidence formats)
+    active = normalize_pnl_format(active)
+    closed = normalize_pnl_format(closed)
+    active = normalize_confidence(active)
+    closed = normalize_confidence(closed)
+
     # 3b. Data quality fixes
     active = sanitize_symbols(active)
     active = filter_bad_symbols(active)
@@ -1597,6 +1671,42 @@ def main():
             closed.extend(stale_closed)
         except Exception as e:
             print(f"  [STALE] Could not persist stale closures: {e}")
+
+    # 3d. FAST REGIME: Tag each pick + strategy routing
+    if _HAS_FAST_REGIME and market_ctx.get("fast_regime"):
+        try:
+            _fr = market_ctx["fast_regime"]
+            _fr_data = market_ctx.get("fast_regime_data") or {}
+            _fr_score = _fr_data.get("score", 0)
+            _fr_conf = _fr_data.get("confidence", 0)
+            _blocked_count = 0
+            _tagged = 0
+            _kept_fr = []
+            for _p in active:
+                # Tag every pick with fast regime data
+                _extra = _p.get("extra", {}) or {}
+                _extra["fast_regime"] = _fr
+                _extra["fast_regime_score"] = _fr_score
+                _extra["fast_regime_confidence"] = _fr_conf
+                _p["extra"] = _extra
+                _p["fast_regime"] = _fr
+                _tagged += 1
+
+                # Strategy routing: block mismatched strategies
+                _strat = _p.get("strategy", "")
+                if not is_strategy_allowed(_strat, _fr):
+                    print(f"  [FAST REGIME ROUTE] Blocked {_p.get('symbol','?')} "
+                          f"{_strat[:30]} in {_fr} regime")
+                    _blocked_count += 1
+                    continue
+                _kept_fr.append(_p)
+
+            if _blocked_count:
+                print(f"  [FAST REGIME] Blocked {_blocked_count} picks mismatched with {_fr} regime")
+            active = _kept_fr
+            print(f"  [FAST REGIME] Tagged {_tagged} picks with regime={_fr} score={_fr_score}")
+        except Exception as _fr_err:
+            print(f"  [FAST REGIME] Enrichment failed (non-fatal): {_fr_err}")
 
     # 4. Enrich with live Binance prices
     active = enrich_picks(active)
@@ -1786,7 +1896,7 @@ def main():
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
-    active, rejected = apply_quality_gates(active, regime=regime)
+    active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
     print(f"  [QUALITY GATES] Passed: {len(active)}, Rejected: {len(rejected)}")
     for r in rejected:
         print(f"    REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_quality_gate_rejected')}")
@@ -1841,6 +1951,12 @@ def main():
             print(f"  [PRIORITY] Tier system failed (non-fatal): {e}")
     else:
         print("  [PRIORITY] strategy_priority module not available -- skipping tier gates")
+
+    # 6f3. Portfolio cap -- hard limit on total active picks
+    before_cap = len(active)
+    active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
+    if len(active) < before_cap:
+        print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
 
     # 6g. Adaptive Trust Tuner -- adjust confidence based on forward performance
     try:
