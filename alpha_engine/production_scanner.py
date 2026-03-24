@@ -209,8 +209,9 @@ MIN_RISK_REWARD = 1.0
 # Even EXEMPT_FROM_SAFETY_GATES picks must meet this floor (R:R=0.07 is insane)
 MINIMUM_RR_EVEN_EXEMPT = 0.5
 
-# Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
-MAX_ACTIVE_PICKS = 20
+# Hard cap on total active picks (EMERGENCY Mar 24 2026: reduced from 20 to 10)
+# Forces system to keep only TOP 10 picks, cutting low-quality tail
+MAX_ACTIVE_PICKS = 10
 
 
 def normalize_pnl_format(picks: list[dict]) -> list[dict]:
@@ -229,15 +230,23 @@ def normalize_pnl_format(picks: list[dict]) -> list[dict]:
 
 
 def normalize_confidence(picks: list[dict]) -> list[dict]:
-    """Ensure confidence is always 0.0-1.0 decimal.
+    """Ensure confidence is always 0.0-0.95 decimal.
 
     Some strategies emit confidence as percentages (62.7 instead of 0.627).
-    Values > 1.0 are divided by 100 to normalize.
+    Values > 1.0 are divided by 100 to normalize, then capped at 0.95.
+    This fixes hs_* highscore picks that report values like 62.7 -> 0.627.
     """
+    _normalized = 0
     for p in picks:
         conf = p.get('confidence', 0)
         if conf is not None and conf > 1.0:
-            p['confidence'] = round(conf / 100.0, 4)
+            p['confidence'] = round(min(conf / 100.0, 0.95), 4)
+            _normalized += 1
+        elif conf is not None and conf > 0.95:
+            p['confidence'] = 0.95
+            _normalized += 1
+    if _normalized:
+        print(f"  [NORMALIZE] Fixed {_normalized} picks with out-of-range confidence")
     return picks
 
 
@@ -1295,23 +1304,20 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
             # When < min trades: PASS through so forex picks can accumulate data
 
-        # Gate 4: SHORT/SELL quality gate (Criterion 6 -- replaces blanket regime block)
-        # Uses short_trade_validator.py for data-driven decisions:
-        #   - Proven strategies (WR>50% on 3+ trades) always pass
-        #   - Toxic strategies/symbols (0% WR) always blocked
-        #   - Others need conf>=0.80 + bearish/capitulation/consolidation regime
+        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: near-total block)
+        # SHORT/SELL overall WR = 15% -- catastrophic. Block 95%+ of shorts.
+        # Requirements: conf >= 0.90 AND ml_score >= 0.80 AND regime BEARISH/STRONG_BEAR
         elif signal_type in ("SELL", "SHORT"):
-            if _SHORT_VALIDATOR_AVAILABLE:
-                allowed, reason = should_allow_short(
-                    pick, regime=regime, proven_strategies=_PROVEN_SHORT_STRATEGIES)
-                if not allowed:
-                    reject_reason = f"SHORT gate: {reason}"
-            else:
-                # Fallback: original blanket regime block if validator unavailable
-                if regime.lower() not in ("bearish", "capitulation", "consolidation", "ranging"):
-                    reject_reason = f"SELL in {regime} regime (30.1% WR, validator unavailable)"
-                elif conf < 0.80:
-                    reject_reason = f"SHORT conf={conf:.2f} < 0.80 (higher bar for shorts)"
+            _regime_lower = regime.lower() if regime else "neutral"
+            if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
+                reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
+                                 f"(SHORT WR=15%, emergency block)")
+            elif conf < 0.90:
+                reject_reason = (f"SHORT blocked: conf={conf:.2f} < 0.90 "
+                                 f"(emergency threshold, SHORT WR=15%)")
+            elif ml_score < 0.80:
+                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.80 "
+                                 f"(emergency threshold, SHORT WR=15%)")
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -1338,7 +1344,45 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
                                  f"got conf={conf:.2f} ml={ml_score:.2f})")
 
-        # Gate 8: Friday confidence raise (29% WR on Fridays vs 49% avg)
+        # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
+        # Algorithmic strategies: 19% WR -- catastrophic.
+        # Only copy_trader (53%) and ml_enhanced (52%) are near-breakeven.
+        # Require conf >= 0.80 + 10 closed trades at >= 45% WR for all others.
+        if not reject_reason:
+            _strat_name = (pick.get("strategy") or "").lower()
+            _source_sys = (pick.get("source_system") or "").lower()
+            _is_copy_or_ml = (
+                "copy_trader" in _strat_name or "copy_hl_" in _strat_name
+                or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
+                or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
+                or "copy_trader" in _source_sys
+                or "ml_enhanced" in _strat_name
+            )
+            if not _is_copy_or_ml:
+                # Algorithmic strategy -- apply probation rules
+                if conf < 0.80:
+                    reject_reason = (f"[ALGO PROBATION] conf={conf:.2f} < 0.80 "
+                                     f"(algorithmic WR=19%, raised threshold)")
+                else:
+                    # Check strategy track record from strategy_performance
+                    try:
+                        _sp_data = load_strategy_performance()
+                        _strat_orig = pick.get("strategy", "")
+                        _sp_entry = _sp_data.get(_strat_orig, {})
+                        _sp_closed = _sp_entry.get("closed_picks", 0)
+                        _sp_wr = _sp_entry.get("win_rate", 0)
+                        if _sp_closed < 10 or _sp_wr < 0.45:
+                            reject_reason = (
+                                f"[ALGO PROBATION] {_strat_orig}: "
+                                f"{_sp_closed} closed trades, {_sp_wr:.0%} WR "
+                                f"(need 10+ trades at >= 45% WR)")
+                    except Exception:
+                        reject_reason = (f"[ALGO PROBATION] cannot verify track record "
+                                         f"for {pick.get('strategy', 'unknown')}")
+                if reject_reason and "ALGO PROBATION" in reject_reason:
+                    pick["algorithmic_probation"] = True
+
+        # Gate 9: Friday confidence raise (29% WR on Fridays vs 49% avg)
         # Institutional position-closing creates selling pressure on Fridays.
         # Require higher conviction for Friday entries.
         if not reject_reason:
