@@ -37,6 +37,17 @@ if sys.platform == "win32":
         pass
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# ── MTF gate (optional import — must not crash pipeline) ──
+try:
+    from alpha_engine.mtf_gate import check_mtf_alignment as _check_mtf
+    _HAS_MTF_GATE = True
+except ImportError:
+    try:
+        from mtf_gate import check_mtf_alignment as _check_mtf
+        _HAS_MTF_GATE = True
+    except ImportError:
+        _HAS_MTF_GATE = False
 PAYLOAD_PATH = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
 BOOST_LOG_PATH = ROOT / "alpha_engine" / "data" / "score_boost_log.json"
 
@@ -586,6 +597,44 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
                  liquidity_penalized)
 
+    # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
+    mtf_boosted = 0
+    mtf_penalized = 0
+    if _HAS_MTF_GATE:
+        for pick in active_picks:
+            asset_class = str(pick.get("asset_class", "")).upper()
+            if asset_class and asset_class != "CRYPTO":
+                continue  # Only apply to crypto picks
+            # Infer crypto if asset_class is empty and symbol ends with USDT
+            sym = (pick.get("symbol") or "").upper()
+            if not asset_class and not sym.endswith("USDT"):
+                continue
+            direction = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+            if direction in ("BUY", "LONG"):
+                mtf_dir = "BULL"
+            elif direction in ("SELL", "SHORT"):
+                mtf_dir = "BEAR"
+            else:
+                continue
+            try:
+                mtf_result = _check_mtf(sym, mtf_dir)
+                adj = int(mtf_result.get("score_adjustment", 0))
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old + adj))
+                pick["mtf_aligned"] = bool(mtf_result.get("aligned", True))
+                pick["mtf_agreement_ratio"] = mtf_result.get("agreement", "N/A")
+                if adj > 0:
+                    mtf_boosted += 1
+                elif adj < 0:
+                    mtf_penalized += 1
+            except Exception as exc:
+                log.debug("MTF gate failed for %s: %s", sym, exc)
+                pick["mtf_aligned"] = True  # Don't block on errors
+                pick["mtf_agreement_ratio"] = "ERROR"
+        log.info("MTF gate: %d picks boosted, %d picks penalized (crypto only)", mtf_boosted, mtf_penalized)
+    else:
+        log.info("MTF gate: skipped (mtf_gate module not available)")
+
     # ── Cap all scores at 100 (safety net) ──
     for pick in active_picks:
         s = _float(pick.get("score", 0))
@@ -625,6 +674,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "rr_penalized": rr_penalized,
         "symbol_capped": symbol_capped_count,
         "liquidity_penalized": liquidity_penalized,
+        "mtf_boosted": mtf_boosted,
+        "mtf_penalized": mtf_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)

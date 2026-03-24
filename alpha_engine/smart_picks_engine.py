@@ -20,6 +20,17 @@ except ImportError:
     except ImportError:
         def _clamp_tp_sl(pick):
             return pick
+
+# MTF gate — optional import, must not crash the pipeline
+try:
+    from alpha_engine.mtf_gate import check_mtf_alignment as _check_mtf
+    _HAS_MTF_GATE = True
+except ImportError:
+    try:
+        from mtf_gate import check_mtf_alignment as _check_mtf
+        _HAS_MTF_GATE = True
+    except ImportError:
+        _HAS_MTF_GATE = False
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
@@ -402,6 +413,22 @@ def score_pick(pick, live_price, regime_data, now):
     if direction_score == 0 and score < 70:
         filt = "wrong_direction"
 
+    # MTF mandatory gate (crypto only): low-score picks MUST have MTF alignment
+    mtf_aligned = True
+    mtf_agreement_ratio = "N/A"
+    if _HAS_MTF_GATE and asset_class == "crypto":
+        try:
+            mtf_dir = "BULL" if direction in ("LONG", "BUY") else "BEAR"
+            mtf_result = _check_mtf(sym, mtf_dir)
+            mtf_aligned = bool(mtf_result.get("aligned", True))
+            mtf_agreement_ratio = mtf_result.get("agreement", "N/A")
+            # Mandatory filter: if NOT aligned AND score < 70, reject the pick
+            if not mtf_aligned and score < 70:
+                filt = "mtf_not_aligned"
+        except Exception:
+            mtf_aligned = True  # Don't block on errors
+            mtf_agreement_ratio = "ERROR"
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -413,6 +440,7 @@ def score_pick(pick, live_price, regime_data, now):
         "explanation": explanation,
         "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x." if sl else "No SL defined.",
         "regime": regime, "rr": rr, "_filter": filt,
+        "mtf_aligned": mtf_aligned, "mtf_agreement_ratio": mtf_agreement_ratio,
     }
 
 def run():
@@ -520,7 +548,7 @@ def run():
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
-                            "non_crypto_probation": 0}
+                            "non_crypto_probation": 0, "mtf_not_aligned": 0}
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         # Skip banned systems (auto-kill list)
