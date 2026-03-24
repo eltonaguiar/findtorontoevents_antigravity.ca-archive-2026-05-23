@@ -1261,12 +1261,18 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             reject_reason = (f"unvalidated strategy (forward_validated=false, "
                              f"forward_trades=0, conf={conf:.2f} < 0.80)")
 
-        # Gate 7: BTC quality gate (5.56% WR = 1W/17L -- requires high conviction)
-        # BTC picks only pass if both confidence >= 0.85 AND ml_score >= 0.70
-        elif (pick.get("symbol", "") or "").replace("-", "").upper() in ("BTCUSD", "BTCUSDT", "BTC-USD"):
+        # Gate 7: Toxic symbol gate — symbols with proven negative expectancy
+        # Require high conviction (conf>=0.85 + ml>=0.70) to override
+        elif (pick.get("symbol", "") or "").replace("-", "").upper() in (
+            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR (1W/17L), -97.66% PnL
+            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR (2W/16L), -121.78% PnL
+            "BCHUSDT", "BCH-USD", "BCHUSD",     # 0% WR (0W/5L), -55.99% PnL
+            "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR (0W/4L), -36.97% PnL
+        ):
+            sym = (pick.get("symbol", "") or "").upper()
             if conf < 0.85 or ml_score < 0.70:
-                reject_reason = (f"[BTC GATE] Blocked {pick.get('symbol')} "
-                                 f"(BTC WR=5.56%, requires conf>=0.85 + ml>=0.70, "
+                reject_reason = (f"[TOXIC SYMBOL] Blocked {sym} "
+                                 f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
                                  f"got conf={conf:.2f} ml={ml_score:.2f})")
 
         if reject_reason:
