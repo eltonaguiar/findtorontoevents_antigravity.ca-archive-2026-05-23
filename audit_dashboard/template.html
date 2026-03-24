@@ -2887,7 +2887,7 @@ function getFilters() {
   };
 }
 function matchFilter(pick, f) {
-  if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick))) return false;
+  if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
   if (f.asset && pick.asset_class !== f.asset) return false;
   if (f.system && pick.source_system !== f.system) return false;
@@ -4442,7 +4442,11 @@ function renderPicks() {
     return true;
   });
   if (_smartPickState.active && _smartPickState.rowMap) {
-    activePicks = activePicks.map(p => Object.assign({}, p, _smartPickState.rowMap.get(smartPickKey(p)) || {}));
+    activePicks = activePicks.map(p => Object.assign({}, p, _smartPickState.rowMap.get(smartPickKey(p)) || _smartPickState.rowMap.get(smartPickLooseKey(p)) || {}));
+    var _existingLoose = new Set(activePicks.map(smartPickLooseKey));
+    _smartPickState.liveRows.forEach(function(sp) {
+      if (sp._standalone_smart_pick && !_existingLoose.has(smartPickLooseKey(sp))) { activePicks.push(sp); }
+    });
   }
   // ── Market Regime Detection (fixed: uses FULL unfiltered picks, not direction-filtered activePicks) ──
   // Detect regime from aggregate PnL of active crypto LONG picks.
@@ -6128,18 +6132,41 @@ function smartPickNum(v, fallback) {
   return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
 }
 
+function smartPickLooseKey(pick) {
+  return [(pick.symbol || '').toUpperCase(), (pick.direction || pick.signal_type || '').toUpperCase()].join('|');
+}
+
 function resolveLiveSmartPicks(data) {
   const rawPicks = (data && data.picks) || [];
   const active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
   const activeMap = new Map();
-  active.forEach(function(p) { activeMap.set(smartPickKey(p), p); });
+  const activeLooseMap = new Map();
+  active.forEach(function(p) {
+    activeMap.set(smartPickKey(p), p);
+    var lk = smartPickLooseKey(p);
+    if (!activeLooseMap.has(lk)) activeLooseMap.set(lk, p);
+  });
 
   const liveRows = [];
   const staleRows = [];
   rawPicks.forEach(function(sp) {
-    const ap = activeMap.get(smartPickKey(sp));
+    var ap = activeMap.get(smartPickKey(sp)) || activeLooseMap.get(smartPickLooseKey(sp));
     if (!ap) {
-      staleRows.push(sp);
+      var standalone = Object.assign({}, sp);
+      standalone.entry = smartPickNum(sp.entry, 0);
+      standalone.tp = smartPickNum(sp.tp, 0);
+      standalone.sl = smartPickNum(sp.sl, 0);
+      standalone.live = smartPickNum(sp.live, 0);
+      standalone.entry_price = standalone.entry;
+      standalone.take_profit = standalone.tp;
+      standalone.stop_loss = standalone.sl;
+      standalone.current_price = standalone.live;
+      standalone.pnl_pct = smartPickNum(sp.pnl_pct, 0);
+      standalone.score = smartPickNum(sp.validated_score, smartPickNum(sp.elite_score, smartPickNum(sp.smart_score, 0)));
+      standalone.status = 'OPEN';
+      standalone.category = (sp.asset_class || 'CRYPTO').toLowerCase();
+      standalone._standalone_smart_pick = true;
+      if (standalone.entry > 0) { liveRows.push(standalone); } else { staleRows.push(sp); }
       return;
     }
     const merged = Object.assign({}, sp, ap);
@@ -6168,7 +6195,9 @@ function resolveLiveSmartPicks(data) {
     return (parseFloat(a.age_hours || 999) - parseFloat(b.age_hours || 999));
   });
 
-  return { liveRows: liveRows, staleRows: staleRows, rowMap: new Map(liveRows.map(function(p) { return [smartPickKey(p), p]; })) };
+  var rowMapEntries = [];
+  liveRows.forEach(function(p) { rowMapEntries.push([smartPickKey(p), p]); rowMapEntries.push([smartPickLooseKey(p), p]); });
+  return { liveRows: liveRows, staleRows: staleRows, rowMap: new Map(rowMapEntries) };
 }
 
 // ── Smart Picks button ──
@@ -6181,7 +6210,8 @@ function applySmartPicks() {
       _smartPickState.raw = data;
       _smartPickState.liveRows = resolved.liveRows;
       _smartPickState.rowMap = resolved.rowMap;
-      _smartPickState.keySet = new Set(resolved.liveRows.map(smartPickKey));
+      var spKeyArr = resolved.liveRows.map(smartPickKey).concat(resolved.liveRows.map(smartPickLooseKey));
+      _smartPickState.keySet = new Set(spKeyArr);
 
       var assetEl = document.getElementById('f-asset');
       if (assetEl) assetEl.value = 'CRYPTO';
