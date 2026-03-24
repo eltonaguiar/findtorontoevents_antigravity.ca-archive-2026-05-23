@@ -15,7 +15,7 @@ ACTIVE components:
   - Forward-validated win rate (0-40 pts) -- IC=+0.17, DOUBLED weight
   - Regime bonus (0-20 pts) -- IC=+0.19, BOOSTED
   - Technical alignment (-30 to +5 pts) -- IC=+0.16, BOOSTED penalties
-  - Position performance (0-10 pts) -- small positive IC
+  - Position performance -- ZEROED (P1-05: backward-looking momentum, not predictive; was double-counted with smart_picks)
   - Volume confirmation (-8 to +5 pts) -- kept (neutral)
   - Signal quality (0-10 pts) -- kept (neutral)
   - Confluence PENALTY (-5 to 0 pts) -- kept (contrarian signal)
@@ -882,70 +882,41 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 3. Confluence PENALTY (-5 to 0 points) -- CONTRARIAN SIGNAL
-    #    Flipped per cross-AI consensus (6/6 agree: consensus = contrarian signal)
-    #    In crypto, herding is anti-predictive. More agreement = more penalty.
-    #    Audit data: 34% WR when confluence active, -0.69% avg P/L.
-    #    Solo conviction picks perform best.
+    # 3. Confluence scoring (-20 to +5 points) -- HERDING PENALTY
+    #    Empirical data (P2-03 audit):
+    #      2-3 systems agreeing = 42% WR (sweet spot, mild conviction bonus)
+    #      4-7 systems agreeing = 34.8% WR (herding, anti-predictive)
+    #    Old penalty was only -5 max, letting 4+ consensus picks pass easily.
+    #    New tiered schedule penalizes herding much more aggressively.
     # =========================================================================
     confluence_strategies = pick.get("confluence_strategies", [])
     n_strategies = len(confluence_strategies)
     convergence = pick.get("convergence", 0) or 0
+    _agreement = max(n_strategies, convergence)
 
     confl_pts = 0.0
-    # Flipped per cross-AI consensus: ALL agreement is now a penalty (contrarian signal)
-    if n_strategies >= 4 or convergence >= 4:
-        confl_pts = -5  # Strong herding -- maximum penalty
-    elif n_strategies >= 2 or convergence >= 2:
-        confl_pts = -2  # Moderate herding -- still penalize (was +2, now -2)
-    # Solo picks (0-1 strategies) get 0 -- no penalty (best performers)
+    if _agreement >= 7:
+        confl_pts = -20  # Extreme herding -- nearly always wrong
+    elif _agreement >= 5:
+        confl_pts = -10  # Heavy herding -- 34.8% WR empirically
+    elif _agreement == 4:
+        confl_pts = 0    # Neutral -- starting to herd, no bonus
+    elif _agreement >= 2:
+        confl_pts = +5   # Sweet spot -- 42% WR, best empirical bucket
+    # Solo picks (0-1 strategies) get 0 -- no data edge either way
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts
 
     # =========================================================================
-    # 3b. Position performance (0-10 points)
-    #     Market validation: picks that are actively profitable deserve credit.
-    #     A pick +1% unrealized with TP progress > 50% is clearly working.
-    #     This component ensures "WINNING" picks score higher than "FLAT" ones.
+    # 3b. Position performance -- ZEROED (P1-05)
+    #     Position performance is backward-looking momentum, not predictive.
+    #     It rewarded picks already winning (up to 10 pts) -- momentum-chasing
+    #     bias. Was also double-counted with "Currently Winning" in
+    #     smart_picks_engine (since removed there too). Combined 20 pts from
+    #     backward-looking signals distorted ranking toward recent winners.
     # =========================================================================
-    pos_pts = 0.0
-    unrealized_pnl = pick.get("unrealized_pnl_pct", 0) or 0
-    # Normalize to fraction: if magnitude >= 1.0, treat as percentage and convert
-    # e.g. 111 (meaning 111%) -> 1.11; 0.05 (meaning 5%) stays 0.05
-    if abs(unrealized_pnl) >= 1.0:
-        pnl_frac = unrealized_pnl / 100.0
-    else:
-        pnl_frac = unrealized_pnl
-
-    tp_progress = pick.get("tp_progress_pct", 0) or 0
-
-    # Position PnL scoring (fraction-based, centered at 5/10 for neutral)
-    # +100% = 10, +50% = 9, +20% = 8, +5% = 7, 0% = 5, -5% = 3, -20% = 1
-    if pnl_frac >= 1.00:
-        pos_pts = 10  # 100%+ -- exceptional
-    elif pnl_frac >= 0.50:
-        pos_pts = 9   # 50%+ -- outstanding
-    elif pnl_frac >= 0.20:
-        pos_pts = 8   # 20%+ -- strongly profitable
-    elif pnl_frac >= 0.05:
-        pos_pts = 7   # 5%+ -- mildly profitable
-    elif pnl_frac >= 0:
-        pos_pts = 5   # 0% -- neutral (breakeven)
-    elif pnl_frac >= -0.05:
-        pos_pts = 3   # -5% -- slightly losing
-    elif pnl_frac >= -0.20:
-        pos_pts = 1   # -20% -- losing significantly
-    else:
-        pos_pts = 0   # < -20% -- deep loss, no credit
-
-    # TP progress bonus: if price is >50% toward TP, thesis is confirmed
-    if tp_progress >= 80:
-        pos_pts = min(10, pos_pts + 3)
-    elif tp_progress >= 50:
-        pos_pts = min(10, pos_pts + 2)
-    elif tp_progress >= 25:
-        pos_pts = min(10, pos_pts + 1)
+    pos_pts = 0
 
     breakdown["position"] = round(pos_pts, 1)
     score += pos_pts
@@ -1245,15 +1216,20 @@ def compute_elite_score(
         ct_stats, ct_basis = _lookup_copy_trader_history(pick, copy_trader_scorebook)
         ct_edge_pts += _copy_trader_history_bonus(ct_stats)
 
+        # Consensus herding penalty (P2-03 audit):
+        #   2-3 traders agreeing = 42% WR (sweet spot)
+        #   4+ traders agreeing  = 34.8% WR (herding, anti-predictive)
         consensus_count = int(pick.get("consensus_count", 0) or 0)
-        if consensus_count >= 5:
-            ct_edge_pts += 6
+        if consensus_count >= 7:
+            ct_edge_pts -= 6   # Extreme herding
+        elif consensus_count >= 5:
+            ct_edge_pts -= 4   # Heavy herding
         elif consensus_count == 4:
-            ct_edge_pts += 4
+            ct_edge_pts += 0   # Neutral -- starting to herd
         elif consensus_count == 3:
-            ct_edge_pts += 2
+            ct_edge_pts += 2   # Sweet spot
         elif consensus_count == 2:
-            ct_edge_pts += 1
+            ct_edge_pts += 1   # Mild conviction
 
         if "copy_trader_variations" in source_sys or strategy_name.lower().startswith("variation_"):
             variation_stats = copy_trader_scorebook.get("variation", {}).get(
