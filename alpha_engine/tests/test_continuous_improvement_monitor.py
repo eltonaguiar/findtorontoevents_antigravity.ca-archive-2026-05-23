@@ -1,4 +1,8 @@
-from alpha_engine.continuous_improvement_monitor import build_peer_consensus, generate_alerts
+from alpha_engine.continuous_improvement_monitor import (
+    build_peer_consensus,
+    build_recommendations,
+    generate_alerts,
+)
 
 
 def test_build_peer_consensus_detects_conflicts_and_alignment():
@@ -74,3 +78,26 @@ def test_generate_alerts_routes_decay_to_rehabilitation_signals():
     assert "PEER_DIRECTION_CONFLICT" in codes
     assert "STRATEGY_DECAY" in codes
     assert "REGIME_SHIFT" in codes
+
+
+def test_recommendations_use_mutation_language_not_kill_language():
+    sections = {
+        "regime_context": {"regime": {"regime": "CHOPPY"}},
+        "strategy_watchlist": {
+            "rehabilitation_candidates": [
+                {"strategy": "winner_pattern_precursor", "mutation_action": "kimi_inverse_scan"}
+            ],
+            "leaders": [],
+        },
+    }
+    alerts = [
+        {"code": "STRATEGY_DECAY", "severity": "HIGH"},
+        {"code": "PORTFOLIO_DRAWDOWN_BREACH", "severity": "CRITICAL"},
+    ]
+
+    recommendations = build_recommendations(sections, alerts)
+    serialized = str(recommendations).lower()
+
+    assert "kill" not in serialized
+    assert "disable" not in serialized
+    assert "mutate" in serialized or "invert" in serialized

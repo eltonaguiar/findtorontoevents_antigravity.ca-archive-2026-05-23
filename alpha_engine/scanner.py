@@ -4426,6 +4426,17 @@ def main():
                         pd["regime_timestamp"] = _hmm.get("generated_at", "")
                 except Exception:
                     pd["regime_at_entry"] = "UNKNOWN"
+            # --- MINIMUM SCORE GATE (v2024.03.24) ---
+            # Prevent unscored/low-quality picks from reaching paper trading.
+            # Score tier analysis shows: 0-24 = 11% WR, 25-49 = 14% WR.
+            # Only picks with elite_score >= 25 should be tracked.
+            _pick_score = float(pd.get("elite_score", pd.get("score", 0)) or 0)
+            if _pick_score < 25:
+                logger.info(
+                    "BLOCKED %s %s from active export: score %.0f < 25 minimum",
+                    pd.get("strategy", "?"), pd.get("symbol", "?"), _pick_score,
+                )
+                continue
             active_export.append(pd)
         # Stamp kill switch status onto each active pick for downstream consumers
         _ks_active = _kill_switch_status.get("is_killed", False)

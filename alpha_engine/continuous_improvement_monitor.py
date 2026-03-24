@@ -904,7 +904,7 @@ def build_recommendations(sections: dict[str, Any], alerts: list[dict[str, Any]]
                 "category": "rehabilitation",
                 "action": f"route_{candidate['strategy']}_to_mutation_or_inverse",
                 "rationale": (
-                    f"{candidate['strategy']} is under threshold. Follow the repo policy: mutate or invert before kill."
+                    f"{candidate['strategy']} is under threshold. Follow the repo policy: mutate or invert instead of disabling."
                 ),
                 "command": candidate["mutation_action"],
             })
