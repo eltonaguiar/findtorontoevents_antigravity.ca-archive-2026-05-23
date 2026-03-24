@@ -255,8 +255,13 @@ def _check_kill_conditions_impl(
     # Condition 4: Win rate collapse (rolling 20-trade WR < 25%)
     # =====================================================================
     try:
-        if recent_trades and len(recent_trades) >= 20:
-            last_20 = recent_trades[-20:]
+        # Exclude force-closed toxic picks and stale-data exits from kill switch WR calc
+        _real_trades = [
+            t for t in (recent_trades or [])
+            if (t.get("exit_reason") or "") not in ("FORCE_CLOSED_TOXIC", "STALE_DATA_NO_PRICE", "UNSCORED_CLEANUP")
+        ]
+        if _real_trades and len(_real_trades) >= 20:
+            last_20 = _real_trades[-20:]
             wins = sum(
                 1 for t in last_20
                 if (t.get("status") or "").upper() == "WON"
