@@ -97,6 +97,13 @@ try:
 except ImportError:
     _HAS_MEMPOOL = False
 
+# Causal inference: BTC lead-lag signals + Granger causality
+try:
+    from causal_filter import enrich_picks_with_btc_lead, get_btc_lead_boost
+    _HAS_CAUSAL_FILTER = True
+except ImportError:
+    _HAS_CAUSAL_FILTER = False
+
 # Market modifiers: BTC dominance, treasury boost, supply change
 try:
     from market_modifiers import apply_all_modifiers
@@ -1877,6 +1884,13 @@ def main():
                 print(f"  [MEMPOOL] No data returned")
         except Exception as e:
             print(f"  [WARN] Mempool enrichment failed: {e}")
+
+    # 4f2. Causal inference: BTC lead-lag enrichment (Granger causality)
+    if _HAS_CAUSAL_FILTER:
+        try:
+            active = enrich_picks_with_btc_lead(active)
+        except Exception as e:
+            print(f"  [WARN] Causal filter enrichment failed: {e}")
 
     # 4g. Market modifiers (BTC dominance, treasury boost, supply change)
     if _HAS_MARKET_MODIFIERS:

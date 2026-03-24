@@ -1455,6 +1455,24 @@ def compute_elite_score(
         breakdown["_tech_conf_detail"] = tech_conf_detail
 
     # =========================================================================
+    # 12b2. BTC Lead-Lag Causal Signal (+3 / -5 pts)
+    #       From Granger causality tests: if BTC Granger-causes this alt,
+    #       BTC's recent return predicts alt direction.
+    #       +3 if BTC direction aligns with pick, -5 if opposing.
+    #       Backwards-compatible: 0 if causal_filter not available.
+    # =========================================================================
+    btc_lead_pts = 0
+    try:
+        _extra_cf = pick.get("extra", {}) or {}
+        btc_lead_pts = int(_extra_cf.get("btc_lead_boost", 0))
+        # Clamp to [-5, +3] range
+        btc_lead_pts = max(-5, min(3, btc_lead_pts))
+    except (ValueError, TypeError):
+        btc_lead_pts = 0
+    score += btc_lead_pts
+    breakdown["btc_lead_causal"] = btc_lead_pts
+
+    # =========================================================================
     # 12c. Prediction Uncertainty bonus/penalty (-3 to +3)
     #      High ensemble agreement = +3, high disagreement = -3
     #      From model_calibration.py (backwards-compatible: 0 if unavailable)
