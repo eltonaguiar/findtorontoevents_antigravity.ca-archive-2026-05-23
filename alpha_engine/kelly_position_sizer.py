@@ -223,6 +223,12 @@ def compute_position_size(pick: dict, strategy_stats: dict,
     symbol = pick.get("symbol", "")
     sized = correlation_adjusted_size(sized, symbol, active_picks)
 
+    # Apply sizing_multiplier from soft gates (drawdown, volume, sector concentration)
+    # These gates write sizing_multiplier instead of modifying confidence (C1 fix)
+    _sizing_mult = float(pick.get("sizing_multiplier", 1.0) or 1.0)
+    if _sizing_mult < 1.0:
+        sized = sized * _sizing_mult
+
     # Hard limits: min $50 (meaningful trade), max 2% of portfolio (hard cap per IC audit)
     # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
     return round(max(50, min(portfolio_value * 0.02, sized)), 2)

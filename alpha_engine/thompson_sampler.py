@@ -20,6 +20,12 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATE_FILE = DATA_DIR / "thompson_state.json"
 
+# Import outlier symbols to exclude inflated FET/RENDER trades from Bayesian updates
+try:
+    from elite_scorer import OUTLIER_SYMBOLS
+except ImportError:
+    OUTLIER_SYMBOLS = {"FETUSDT", "RENDERUSDT"}
+
 # Decay factor: 0.95/week = old wins/losses fade, adapts to regime changes
 WEEKLY_DECAY = 0.95
 DECAY_PER_TRADE = WEEKLY_DECAY ** (1.0 / 50)  # ~50 trades/week estimate
@@ -40,8 +46,17 @@ def save_state(state):
         json.dump(state, f, indent=2)
 
 
-def update_after_trade(strategy: str, won: bool, state: dict = None):
-    """Update Beta distribution after a trade resolves."""
+def update_after_trade(strategy: str, won: bool, state: dict = None, symbol: str = ""):
+    """Update Beta distribution after a trade resolves.
+
+    Skips update for OUTLIER_SYMBOLS (FET/RENDER) whose inflated PnL
+    distorts Bayesian allocation toward strategies that happened to
+    hold those tokens during a pump.
+    """
+    # Skip outlier symbols — their inflated PnL distorts allocation
+    if symbol and str(symbol).upper() in OUTLIER_SYMBOLS:
+        return state if state is not None else load_state()
+
     if state is None:
         state = load_state()
 
@@ -130,12 +145,20 @@ def initialize_from_closed_picks(closed_picks_path=None):
         return {}
 
     state = {}
+    skipped_outlier = 0
     for p in picks:
         if not isinstance(p, dict):
             continue
         strat = p.get("strategy", "")
         if not strat:
             continue
+
+        # Skip outlier symbols to prevent inflated PnL from distorting priors
+        symbol = str(p.get("symbol", "") or "").upper()
+        if symbol in OUTLIER_SYMBOLS:
+            skipped_outlier += 1
+            continue
+
         pnl = p.get("pnl_pct")
         status = str(p.get("status", "")).upper()
 
@@ -154,7 +177,8 @@ def initialize_from_closed_picks(closed_picks_path=None):
     save_state(state)
     n_strats = len(state)
     avg_wr = sum(s["alpha"] / (s["alpha"] + s["beta"]) for s in state.values()) / max(n_strats, 1)
-    print(f"[Thompson] Initialized {n_strats} strategies from closed picks (avg posterior WR: {avg_wr:.1%})")
+    print(f"[Thompson] Initialized {n_strats} strategies from closed picks (avg posterior WR: {avg_wr:.1%})"
+          f" | skipped {skipped_outlier} outlier-symbol trades ({', '.join(sorted(OUTLIER_SYMBOLS))})")
     return state
 
 
