@@ -42,7 +42,21 @@ EXCLUDE_SYMBOLS = {
     "USDCUSDT", "BUSDUSDT", "TUSDUSDT", "DAIUSDT", "FDUSDUSDT",
     "USDPUSDT", "EURUSDT", "GBPUSDT", "AEURUSDT", "USTCUSDT",
     "WBTCUSDT", "WBETHUSDT",
+    # Extended stablecoin blocklist (Mar 2026)
+    "UUSDT", "USD1USDT", "USDEUSDT", "XUSDUSDT", "STABLEUSDT",
+    "RLUSDUSDT", "BFUSDUSDT", "PYUSDUSDT", "GUSDUSDT", "FRAXUSDT",
 }
+
+
+def _is_stablecoin_by_pattern(symbol: str, price: float | None = None) -> bool:
+    """Detect stablecoins by naming pattern or price heuristic."""
+    if symbol in EXCLUDE_SYMBOLS:
+        return True
+    if symbol.endswith("USDUSDT") or symbol.endswith("USDTUSDT"):
+        return True
+    if price is not None and 0.99 <= price <= 1.01:
+        return True
+    return False
 
 TIMEOUT = 15  # seconds per API call
 
@@ -86,7 +100,11 @@ def fetch_binance_tickers():
                 sym = t.get("symbol", "")
                 if not sym.endswith("USDT"):
                     continue
-                if sym in EXCLUDE_SYMBOLS:
+                try:
+                    last_price = float(t.get("lastPrice", 0))
+                except (ValueError, TypeError):
+                    last_price = 0
+                if _is_stablecoin_by_pattern(sym, last_price):
                     continue
                 try:
                     pct = float(t.get("priceChangePercent", 0))
@@ -96,7 +114,7 @@ def fetch_binance_tickers():
                     "symbol": sym,
                     "price_change_pct": pct,
                     "volume_usdt": float(t.get("quoteVolume", 0)),
-                    "last_price": float(t.get("lastPrice", 0)),
+                    "last_price": last_price,
                 })
             if usdt_pairs:
                 return usdt_pairs, "binance"
