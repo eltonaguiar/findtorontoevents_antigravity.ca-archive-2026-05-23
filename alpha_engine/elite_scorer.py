@@ -1,30 +1,29 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE -- Elite Scorer
-==============================
-Computes a composite quality score for each pick that combines:
-  - ML replacement score (0-18 pts) -- rule-based, halved from 35 per Method 4 backtest
-  - Forward-validated win rate (0-30 pts)
-  - Source system tier (0-20 pts)
-  - Confluence PENALTY (-3 to 0 pts) -- ANTI-PREDICTIVE per audit (34% WR, herding)
-  - Position performance (0-10 pts)
-  - Risk:Reward ratio (0-5 pts)
-  - Monte Carlo: DISABLED (always 0) -- ANTI-PREDICTIVE per audit (10% WR)
-  - Leverage Safety (0-10 pts) -- BEST PREDICTOR (67% WR, +1.21% P/L), capped at 10
-  - Volume confirmation (0-5 pts) -- enhanced thresholds
-  - Signal quality (0-10 pts)
-  - Regime bonus (0-5 pts) -- direction-aware (LONG in bull, SHORT in bear)
-  - Regime+misalignment cap: adverse regime + misaligned = max 65
-  - Directional concentration penalty (-5 pts if ALL picks same direction)
-  - Meta-label (-5 to +3 pts)
-  - Hindsight winner bonus (0-3 pts) -- from winner_patterns.json
-  - Skyrocket potential bonus (0-5 pts) -- from skyrocket_detector alerts
-  - Proven strategy bonus (0-10 pts) -- academically backed OOS strategies
-  - Strategy track record (-5 to +20 pts) -- actual closed-pick WR, doubled per Method 4 backtest
-  - Super signal cap: unproven "super" strategies capped at 70
+ALPHA_ENGINE -- Elite Scorer (IC-calibrated 2026-03-24)
+=========================================================
+IC analysis (ic_weighted_selector) found only 4 of 21 components predict winners.
+7 components were ANTI-PREDICTIVE and have been ZEROED OUT.
 
-Top picks (95+) should be genuinely elite: proven strategy, strong leverage
-safety profile, good forward win rate.
+ACTIVE components:
+  - Forward-validated win rate (0-30 pts) -- IC=+0.17
+  - Regime bonus (0-20 pts) -- IC=+0.19, BOOSTED
+  - Technical alignment (-30 to +5 pts) -- IC=+0.16, BOOSTED penalties
+  - Position performance (0-10 pts) -- small positive IC
+  - Risk:Reward ratio (0-5 pts) -- kept (neutral)
+  - Volume confirmation (-8 to +5 pts) -- kept (neutral)
+  - Signal quality (0-10 pts) -- kept (neutral)
+  - Confluence PENALTY (-5 to 0 pts) -- kept (contrarian signal)
+
+ZEROED components (anti-predictive per IC analysis):
+  - ML replacement score: ZEROED (IC=-0.19)
+  - Source system tier: ZEROED (IC=-0.18)
+  - Leverage Safety: ZEROED (IC=-0.05)
+  - Proven strategy bonus: ZEROED (IC=-0.003)
+  - Monte Carlo: ZEROED (IC anti-predictive, disabled earlier)
+  - Meta-label: ZEROED (disabled earlier)
+  - Hindsight winner: ZEROED (disabled earlier)
+  - Skyrocket potential: ZEROED (disabled earlier)
 
 Usage:
   from elite_scorer import compute_elite_score, enrich_picks_with_elite_score
@@ -1021,7 +1020,7 @@ def compute_elite_score(
     else:
         # No direction info -- fall back to generic regime bonus
         if _regime in ("ranging", "sideways", "range"):
-            regime_bonus = 15  # Ranging = 92.3% WR
+            regime_bonus = 20  # Ranging = 92.3% WR -- BOOSTED per IC=+0.19
         elif _regime in ("trending", "bull", "bullish"):
             regime_bonus = 3
         elif _regime in ("neutral",) and _fg > 50:
@@ -1129,41 +1128,14 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 5b. Leverage Safety (0-10 points) -- BEST PREDICTOR per audit
-    #     Audit data: 67% WR when high, +1.21% avg P/L.
-    #     Tight stops + low volatility + high ML confidence = safer for leverage.
-    #     Capped at 10 pts max to prevent inflation (was 20, could reach 16+).
+    # 5b. Leverage Safety -- ZEROED: IC=-0.05 (anti-predictive per ic_weighted_selector)
+    #     Was 0-8 pts. Previously claimed "BEST PREDICTOR" but IC analysis
+    #     shows it has negative information coefficient. Zeroed out.
     # =========================================================================
-    lev_pts = 0.0
-    entry = float(pick.get("entry_price", 0) or 0)
-    sl_price = float(pick.get("stop_loss", 0) or 0)
-
-    # Recalibrated from 2,000 closed picks:
-    # <1% stops = 39% WR (shaken out), 1-2% = 57.8% WR, 2-3% = 63.4% WR (sweet spot)
-    if entry > 0 and sl_price > 0:
-        stop_pct = abs(entry - sl_price) / entry
-        if 0.015 <= stop_pct <= 0.030:
-            lev_pts += 10   # 1.5-3% stop -- sweet spot for leverage (doubled)
-        elif 0.010 <= stop_pct < 0.015:
-            lev_pts += 6    # 1-1.5% -- tight but ok (doubled)
-        elif 0.030 < stop_pct <= 0.040:
-            lev_pts += 4    # 3-4% -- wider but still safe (doubled)
-        elif stop_pct < 0.010:
-            lev_pts += 2    # Too tight -- gets shaken out (39% WR)
-
-    # High ML confidence bonus (doubled)
-    if ml_score >= 0.80:
-        lev_pts += 6
-    elif ml_score >= 0.70:
-        lev_pts += 2
-
-    # Forward-validated bonus (doubled)
-    if fw_trades >= 10 and fw_wr >= 0.60:
-        lev_pts += 4
-
-    lev_pts = min(8, lev_pts)  # Cap at 8 (was 10, leverage safety outweighed ML+FWD)
-    breakdown["leverage_safety"] = round(lev_pts, 1)
-    score += lev_pts
+    lev_pts = 0  # ZEROED: IC=-0.05 (anti-predictive per ic_weighted_selector)
+    breakdown["leverage_safety"] = 0
+    breakdown["_leverage_safety_zeroed_reason"] = "IC=-0.05 anti-predictive"
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
     # 6. Volume confirmation (0-5 points) -- enhanced with surge detection
@@ -1253,53 +1225,14 @@ def compute_elite_score(
     breakdown["skyrocket_potential"] = 0
 
     # =========================================================================
-    # 10b. Proven Strategy Bonus (0-10 points)
-    #      Academically-backed strategies with out-of-sample (OOS) evidence
-    #      deserve a score boost independent of our forward data (which may
-    #      have too few picks yet). These WRs/CAGRs are from published
-    #      research and verified OOS backtests.
+    # 10b. Proven Strategy Bonus -- ZEROED: IC=-0.003 (anti-predictive per ic_weighted_selector)
+    #      Was 0-10 pts for academically-backed strategies.
+    #      IC analysis shows no predictive value. Zeroed out.
     # =========================================================================
-    PROVEN_STRATEGY_BONUSES = {
-        # +10: 75% OOS WR (Keltner compression)
-        "keltner_compression_btc": 10,
-        "keltner_compression_sol": 10,
-        # +8: 122% CAGR proven / 35% OOS / Sharpe 1.42
-        "rsi5_momentum_btc": 8,
-        "btc_overnight_session": 8,
-        "weekly_momentum_rotation": 8,
-        # +6: proven pattern / Sharpe 1.8-3.5
-        "connors_rsi2_crypto": 6,
-        "funding_rate_carry": 6,
-        "funding_rate_scalp": 6,
-    }
-    proven_pts = PROVEN_STRATEGY_BONUSES.get(strategy_name, 0)
-
-    # Active strategy pattern matching -- these families are actively producing picks
-    if proven_pts == 0:
-        _strat_lower = strategy_name.lower()
-        if any(_strat_lower.startswith(pfx) for pfx in [
-            "bitget_copy_", "hs_nmtd_", "copy_hl_",
-            "ml_enhanced_",
-        ]):
-            proven_pts = 8  # Proven active strategy families
-        elif _strat_lower.startswith("binance_smart_money"):
-            proven_pts = 8
-        elif _strat_lower.startswith("copy_trader_consensus"):
-            proven_pts = 8
-        elif _strat_lower.startswith("strong consensus"):
-            proven_pts = 6  # Consensus picks -- moderate evidence
-        elif _strat_lower.startswith("winner_pattern_precursor"):
-            proven_pts = 0  # DEMOTED: 20% WR over 84 picks, alpha=-0.49, no lookahead bias -- just a bad strategy
-        elif "winner_pattern" in _strat_lower:
-            proven_pts = 4  # Generic winner pattern -- needs more data
-        elif any(tag in _strat_lower for tag in [
-            "copy_hl_", "hs_nmtd", "bitget_copy", "okx_copy",
-            "bybit_copy", "copy_trader",
-        ]):
-            proven_pts = 6  # Other copy trader systems
-
-    score += proven_pts
-    breakdown["proven_strategy_bonus"] = proven_pts
+    proven_pts = 0  # ZEROED: IC=-0.003 (anti-predictive per ic_weighted_selector)
+    breakdown["proven_strategy_bonus"] = 0
+    breakdown["_proven_strategy_zeroed_reason"] = "IC=-0.003 anti-predictive"
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
     # 10c. Strategy Track Record -- MERGED into Forward WR (section 2)
@@ -1371,7 +1304,8 @@ def compute_elite_score(
     breakdown["risk_warning_penalty"] = risk_penalty
 
     # =========================================================================
-    # 12. Technical alignment gate (+5 / -25 points)
+    # 12. Technical alignment gate -- IC=+0.16 (predictive per ic_weighted_selector)
+    #     BOOSTED: misalignment penalty increased from -25 to -30.
     #     Multi-timeframe RSI/MACD/SMA confirmation from technical_analyzer.
     #     Aligned picks (2/3 timeframes agree with direction) get a bonus.
     #     Misaligned picks get a TIERED penalty based on how many timeframes
@@ -1397,9 +1331,9 @@ def compute_elite_score(
         else:
             _agreeing_tfs = max(_buy_tfs, _sell_tfs)  # best guess
         if _agreeing_tfs == 0:
-            tech_pts = -25  # 0/3 TFs agree -- catastrophic misalignment
+            tech_pts = -30  # 0/3 TFs agree -- catastrophic misalignment (BOOSTED per IC=+0.16)
         elif _agreeing_tfs == 1:
-            tech_pts = -15  # 1/3 TFs agree -- strong misalignment
+            tech_pts = -20  # 1/3 TFs agree -- strong misalignment (BOOSTED per IC=+0.16)
         else:
             tech_pts = -5   # 2/3 TFs agree but still flagged misaligned
         breakdown["_technical_agreeing_tfs"] = _agreeing_tfs
@@ -1523,12 +1457,10 @@ def compute_elite_score(
             breakdown["_regime_misalign_cap"] = 65
 
     # Score health check: detect if scoring is broken
-    # If ml_pts + sys_pts + fwd_pts are ALL zero, something is wrong with data
+    # ml_pts and sys_pts are now ZEROED (IC anti-predictive), so only check fwd_pts
     score_health = "OK"
-    if ml_pts == 0 and sys_pts == 0 and fwd_pts == 0:
-        score_health = "DATA_MISSING"  # No ML, no system tier, no forward data
-    elif ml_pts == 0 and ml_score == 0.5:
-        score_health = "ML_FALLBACK"  # Using default confidence, no real ML score
+    if fwd_pts == 0 and regime_bonus == 0 and tech_pts == 0:
+        score_health = "DATA_MISSING"  # No forward data, no regime, no technical data
     breakdown["_health"] = score_health
 
     # Grade thresholds on 0-100 normalized scale:

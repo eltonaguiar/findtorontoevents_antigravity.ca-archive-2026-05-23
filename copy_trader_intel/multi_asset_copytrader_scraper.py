@@ -71,6 +71,30 @@ DATA_DIR.mkdir(exist_ok=True)
 
 RATE_LIMIT_SEC = 0.3
 
+# ---------------------------------------------------------------------------
+# EQUITY QUALITY GATE — imported from auto_tuner + non_crypto_quality_gate
+# ---------------------------------------------------------------------------
+# Strategies with 0% WR on 4+ trades are LOW_CONFIDENCE (0.4x multiplier).
+# Unvalidated equity strategies (< 5 forward trades) are capped at conf 0.70.
+try:
+    _REPO_ROOT = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(_REPO_ROOT / "alpha_engine"))
+    from auto_tuner import get_strategy_confidence_multiplier as _get_conf_mult
+    sys.path.pop(0)
+except Exception:
+    def _get_conf_mult(strategy_name: str) -> float:
+        # Hardcoded fallback for known 0% WR strategies
+        _KNOWN_BAD = {"yahoo_analyst_consensus"}
+        return 0.4 if strategy_name in _KNOWN_BAD else 1.0
+
+# Maximum confidence for unvalidated equity strategies (< 5 closed trades)
+_EQUITY_UNVALIDATED_CONF_CAP = 0.70
+# Strategies with confirmed 0% WR on 4+ trades — hard cap at 0.55
+_EQUITY_ZERO_WR_CONF_CAP = 0.55
+_EQUITY_ZERO_WR_STRATEGIES = frozenset({
+    "yahoo_analyst_consensus",  # 0/5 = 0% WR as of 2026-03-24
+})
+
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -354,13 +378,36 @@ def fetch_ohlcv_with_retry(symbol, period="1y", interval="1d", retries=2):
 def _make_pick(strategy, symbol, category, asset_class, direction,
                entry_price, tp, sl, confidence, reason, source_system="multi_asset_copytrader",
                extra=None):
-    """Create a standardized pick dict matching the audit pipeline format."""
+    """Create a standardized pick dict matching the audit pipeline format.
+
+    Applies equity quality gates:
+      1. auto_tuner LOW_CONFIDENCE_STRATEGIES → 0.4x confidence multiplier
+      2. Zero-WR strategies (0% on 4+ trades) → hard cap at 0.55
+      3. Unvalidated equity strategies (< 5 forward trades) → cap at 0.70
+    """
     now = datetime.now(timezone.utc)
     rr = 0
     if direction in ("LONG", "BUY"):
         rr = (tp - entry_price) / (entry_price - sl) if entry_price > sl else 0
     else:
         rr = (entry_price - tp) / (sl - entry_price) if sl > entry_price else 0
+
+    # --- Equity quality gate: apply confidence adjustments ---
+    adj_conf = min(confidence, 0.95)
+
+    # Gate 1: auto_tuner LOW_CONFIDENCE multiplier (0.4x for known bad strategies)
+    multiplier = _get_conf_mult(strategy)
+    adj_conf = adj_conf * multiplier
+
+    # Gate 2: Zero-WR strategies hard cap
+    if strategy in _EQUITY_ZERO_WR_STRATEGIES:
+        adj_conf = min(adj_conf, _EQUITY_ZERO_WR_CONF_CAP)
+
+    # Gate 3: Unvalidated equity strategies cap (< 5 closed trades)
+    if asset_class == "EQUITY":
+        adj_conf = min(adj_conf, _EQUITY_UNVALIDATED_CONF_CAP)
+
+    adj_conf = round(adj_conf, 3)
 
     return {
         "id": f"multi_asset_{strategy}::{symbol}::{now.strftime('%Y-%m-%d_%H%M')}",
@@ -374,8 +421,8 @@ def _make_pick(strategy, symbol, category, asset_class, direction,
         "entry_date": now.strftime("%Y-%m-%d"),
         "take_profit": round(tp, 6),
         "stop_loss": round(sl, 6),
-        "confidence": round(min(confidence, 0.95), 3),
-        "ml_score": round(min(confidence, 0.95), 3),
+        "confidence": adj_conf,
+        "ml_score": adj_conf,
         "risk_reward": round(rr, 2),
         "reason": reason,
         "status": "OPEN",
