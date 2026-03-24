@@ -1069,7 +1069,8 @@ def adjust_confidence(pick: dict) -> dict:
     # Apply adjustment
     new_confidence = round(max(0.0, min(0.95, original_confidence + adjustment)), 3)
     pick["confidence"] = new_confidence
-    pick["ml_score"] = new_confidence
+    # FIX: ml_score must come from real ML model, not confidence adjustments
+    # pick["ml_score"] = new_confidence  # REMOVED: was fake ML
 
     # Record adjustment metadata
     enrichment["confidence_adjustment"] = {

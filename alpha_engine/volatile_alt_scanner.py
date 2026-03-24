@@ -442,6 +442,41 @@ def dedup_signals(signals: List[dict], existing: List[dict]) -> List[dict]:
     return new
 
 
+def _inline_quality_gate(picks: List[dict], existing: List[dict]) -> List[dict]:
+    """Inline quality gates: confidence floor, stablecoin filter, kill list, dedup."""
+    STABLES = {"USDCUSDT", "USDTUSDT", "BUSDUSDT", "DAIUSDT", "FDUSDUSDT", "TUSDUSDT"}
+    MIN_CONF = 0.70
+    # Load kill list (best-effort)
+    kill_list = set()
+    try:
+        kl_path = DATA_DIR / "core_whitelist.json"
+        if kl_path.exists():
+            import json as _j
+            wl = _j.loads(kl_path.read_text(encoding="utf-8"))
+            kill_list = {s.lower() for s in wl.get("kill_list", [])}
+    except Exception:
+        pass
+    existing_ids = {p.get("id", "") for p in existing}
+    filtered = []
+    for p in picks:
+        sym = p.get("symbol", "")
+        strat = (p.get("strategy") or "").lower()
+        conf = float(p.get("confidence", 0) or 0)
+        if conf < MIN_CONF:
+            print(f"  [QUALITY GATE] Rejected {sym}: conf={conf:.2f} < {MIN_CONF}")
+            continue
+        if sym in STABLES:
+            print(f"  [QUALITY GATE] Rejected {sym}: stablecoin")
+            continue
+        if strat in kill_list:
+            print(f"  [QUALITY GATE] Rejected {sym}: strategy '{strat}' in kill list")
+            continue
+        if p.get("id", "") in existing_ids:
+            continue
+        filtered.append(p)
+    return filtered
+
+
 def merge_into_active_picks(new_picks: List[dict]) -> int:
     """Merge new volatile alt picks into the main active_picks.json.
     Returns count of picks actually added.
@@ -457,6 +492,12 @@ def merge_into_active_picks(new_picks: List[dict]) -> int:
                 existing = json.load(f)
         except Exception:
             existing = []
+
+    # Apply quality gates before merge
+    new_picks = _inline_quality_gate(new_picks, existing)
+    if not new_picks:
+        print("[QUALITY GATE] All picks rejected by quality gates")
+        return 0
 
     # Count current volatile alt picks
     current_va = [p for p in existing if p.get("source_system") == "volatile_alt_scanner"
