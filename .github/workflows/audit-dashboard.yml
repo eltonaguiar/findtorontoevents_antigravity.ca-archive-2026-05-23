@@ -43,9 +43,12 @@ jobs:
 
       - name: Fetch stock prices (server-side)
         run: |
+          # Quick batch fetch — dashboard_generator also fetches equity prices,
+          # but this pre-populates data/stock_prices.json for other consumers.
           pip install yfinance -q
-          python audit_trail/fetch_stock_prices.py || echo "Stock price fetch failed (non-fatal)"
+          timeout 60 python audit_trail/fetch_stock_prices.py || echo "Stock price fetch skipped (timeout/error)"
         continue-on-error: true
+        timeout-minutes: 2
 
       - name: Check for regime flip
         id: regime_check
@@ -63,7 +66,11 @@ jobs:
         continue-on-error: true
 
       - name: Run funding rate scanner
-        run: python -m alpha_engine.funding_rate_arb || echo "Funding rate scanner warning (non-fatal)"
+        run: |
+          # Skip if Binance Futures is geo-blocked (always is from GH Actions)
+          python -c "import urllib.request; urllib.request.urlopen('https://fapi.binance.com/fapi/v1/ping', timeout=3)" 2>/dev/null \
+            && python -m alpha_engine.funding_rate_arb \
+            || echo "Funding rate scanner skipped (Binance Futures unreachable)"
         continue-on-error: true
 
       - name: Run BTC breakout scanner
