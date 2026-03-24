@@ -415,8 +415,9 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
     # excluded here so that a single lucky trade doesn't inflate the
     # win rate / profit factor used for scoring every strategy.
+    # Also track outcomes in order for momentum/streak computation.
     strategy_pnls: dict[str, list[float]] = {}
-    strategy_outcomes: dict[str, list[str]] = {}
+    strategy_outcomes: dict[str, list[str]] = {}  # ordered WON/LOST list
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
@@ -424,7 +425,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         symbol = str(pick.get("symbol", "") or "").upper()
         status = pick.get("status", "")
         if symbol in OUTLIER_SYMBOLS:
-            continue
+            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
@@ -443,6 +444,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         gross_profit = sum(wins) if wins else 0.0
         gross_loss = abs(sum(losses)) if losses else 0.0
         profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (10.0 if gross_profit > 0 else 0.0)
+        # Compute win/loss streak from ordered outcomes
         outcomes = strategy_outcomes.get(strat, [])
         last_outcome = outcomes[-1] if outcomes else ""
         win_streak = 0
@@ -451,6 +453,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
                 win_streak += 1
             else:
                 break
+
         performance[strat] = {
             "closed_picks": len(pnls),
             "win_rate": round(len(wins) / len(pnls), 4),
