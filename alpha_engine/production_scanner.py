@@ -2393,6 +2393,43 @@ def main():
     else:
         print("  [DRAWDOWN GATE] Module not available (import failed)")
 
+    # 6e5. Volume-percentile liquidity gate (P0 FIX -- low-liquidity slippage filter)
+    #   Low volume = unreliable fills = slippage = losses.
+    #   volume_ratio is current volume / 20-period average volume.
+    #   < 0.3 = dangerously illiquid (conf *= 0.2, nearly block)
+    #   < 0.5 = low liquidity (conf *= 0.5, significant penalty)
+    #   > 2.0 = high volume confirmation (conf *= 1.1, capped at 0.95)
+    _vol_penalized = 0
+    _vol_boosted = 0
+    for _p in active:
+        _vr = _p.get("volume_ratio") or (_p.get("extra", {}) or {}).get("vol_ratio")
+        if _vr is None:
+            continue
+        try:
+            _vr = float(_vr)
+        except (TypeError, ValueError):
+            continue
+        _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+        if _vr < 0.3:
+            _new_conf = round(_old_conf * 0.2, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.8
+            _p["volume_ratio_gate"] = f"very_low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr < 0.5:
+            _new_conf = round(_old_conf * 0.5, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.5
+            _p["volume_ratio_gate"] = f"low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr > 2.0:
+            _new_conf = round(min(_old_conf * 1.1, 0.95), 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_boost"] = 0.1
+            _p["volume_ratio_gate"] = f"high ({_vr:.2f})"
+            _vol_boosted += 1
+    print(f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks")
+
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
