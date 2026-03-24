@@ -15,7 +15,7 @@ ACTIVE components:
   - Forward-validated win rate (0-40 pts) -- IC=+0.17, DOUBLED weight
   - Regime bonus (0-20 pts) -- IC=+0.19, BOOSTED
   - Technical alignment (-30 to +5 pts) -- IC=+0.16, BOOSTED penalties
-  - Position performance (0-10 pts) -- small positive IC
+  - Position performance -- ZEROED (P1-05: backward-looking momentum, not predictive; was double-counted with smart_picks)
   - Volume confirmation (-8 to +5 pts) -- kept (neutral)
   - Signal quality (0-10 pts) -- kept (neutral)
   - Confluence PENALTY (-5 to 0 pts) -- kept (contrarian signal)
@@ -44,6 +44,15 @@ import os
 import time
 from pathlib import Path
 from typing import Optional
+
+# ---------------------------------------------------------------------------
+# Outlier symbols excluded from strategy performance stats.
+# These symbols had outsized PnL (e.g. FETUSDT = 153.6% of total PnL) that
+# inflates win rates and profit factors, masking the true system performance
+# of -1,582% PnL.  Trades on these symbols are still EXECUTED -- they are
+# only excluded from the metrics used for scoring and auto-tuning.
+# ---------------------------------------------------------------------------
+OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
 
 # ---------------------------------------------------------------------------
 # Risk-warning symbol lookup (built once from config.CRYPTO_SYMBOLS)
@@ -402,12 +411,18 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     if not isinstance(closed_picks, list):
         return {}
 
-    # Group PnLs by strategy
+    # Group PnLs by strategy, excluding outlier symbols from stats.
+    # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
+    # excluded here so that a single lucky trade doesn't inflate the
+    # win rate / profit factor used for scoring every strategy.
     strategy_pnls: dict[str, list[float]] = {}
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
             continue
+        symbol = str(pick.get("symbol", "") or "").upper()
+        if symbol in OUTLIER_SYMBOLS:
+            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
@@ -492,6 +507,9 @@ def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
             type_pnls: dict[str, list[float]] = {}
 
             for row in history_rows:
+                # Skip outlier symbols for honest metrics
+                if str(row.get("symbol", "") or "").upper() in OUTLIER_SYMBOLS:
+                    continue
                 try:
                     pnl = float(row.get("final_pnl", row.get("current_pnl", 0)) or 0)
                 except (ValueError, TypeError):
@@ -692,8 +710,8 @@ def compute_elite_score(
     _ct_source = (pick.get("source_system") or "").lower()
     _is_copy_pick = any(tag in _ct_strategy for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
-        "okx_copy", "okx_futures_",
-    ]) or "copy_trader" in _ct_source
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
+    ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy
     if _is_copy_pick:
         raw_conf = float(pick.get("confidence", 0) or 0)
         # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
@@ -738,7 +756,7 @@ def compute_elite_score(
     # =========================================================================
     _is_copy_trader = any(tag in strategy_name.lower() for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
-        "okx_copy", "okx_futures_",
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
     ]) or "copy_trader" in (pick.get("source_system") or "").lower()
 
     if _is_copy_trader:
@@ -882,70 +900,41 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 3. Confluence PENALTY (-5 to 0 points) -- CONTRARIAN SIGNAL
-    #    Flipped per cross-AI consensus (6/6 agree: consensus = contrarian signal)
-    #    In crypto, herding is anti-predictive. More agreement = more penalty.
-    #    Audit data: 34% WR when confluence active, -0.69% avg P/L.
-    #    Solo conviction picks perform best.
+    # 3. Confluence scoring (-20 to +5 points) -- HERDING PENALTY
+    #    Empirical data (P2-03 audit):
+    #      2-3 systems agreeing = 42% WR (sweet spot, mild conviction bonus)
+    #      4-7 systems agreeing = 34.8% WR (herding, anti-predictive)
+    #    Old penalty was only -5 max, letting 4+ consensus picks pass easily.
+    #    New tiered schedule penalizes herding much more aggressively.
     # =========================================================================
     confluence_strategies = pick.get("confluence_strategies", [])
     n_strategies = len(confluence_strategies)
     convergence = pick.get("convergence", 0) or 0
+    _agreement = max(n_strategies, convergence)
 
     confl_pts = 0.0
-    # Flipped per cross-AI consensus: ALL agreement is now a penalty (contrarian signal)
-    if n_strategies >= 4 or convergence >= 4:
-        confl_pts = -5  # Strong herding -- maximum penalty
-    elif n_strategies >= 2 or convergence >= 2:
-        confl_pts = -2  # Moderate herding -- still penalize (was +2, now -2)
-    # Solo picks (0-1 strategies) get 0 -- no penalty (best performers)
+    if _agreement >= 7:
+        confl_pts = -20  # Extreme herding -- nearly always wrong
+    elif _agreement >= 5:
+        confl_pts = -10  # Heavy herding -- 34.8% WR empirically
+    elif _agreement == 4:
+        confl_pts = 0    # Neutral -- starting to herd, no bonus
+    elif _agreement >= 2:
+        confl_pts = +5   # Sweet spot -- 42% WR, best empirical bucket
+    # Solo picks (0-1 strategies) get 0 -- no data edge either way
 
     breakdown["confluence"] = round(confl_pts, 1)
     score += confl_pts
 
     # =========================================================================
-    # 3b. Position performance (0-10 points)
-    #     Market validation: picks that are actively profitable deserve credit.
-    #     A pick +1% unrealized with TP progress > 50% is clearly working.
-    #     This component ensures "WINNING" picks score higher than "FLAT" ones.
+    # 3b. Position performance -- ZEROED (P1-05)
+    #     Position performance is backward-looking momentum, not predictive.
+    #     It rewarded picks already winning (up to 10 pts) -- momentum-chasing
+    #     bias. Was also double-counted with "Currently Winning" in
+    #     smart_picks_engine (since removed there too). Combined 20 pts from
+    #     backward-looking signals distorted ranking toward recent winners.
     # =========================================================================
-    pos_pts = 0.0
-    unrealized_pnl = pick.get("unrealized_pnl_pct", 0) or 0
-    # Normalize to fraction: if magnitude >= 1.0, treat as percentage and convert
-    # e.g. 111 (meaning 111%) -> 1.11; 0.05 (meaning 5%) stays 0.05
-    if abs(unrealized_pnl) >= 1.0:
-        pnl_frac = unrealized_pnl / 100.0
-    else:
-        pnl_frac = unrealized_pnl
-
-    tp_progress = pick.get("tp_progress_pct", 0) or 0
-
-    # Position PnL scoring (fraction-based, centered at 5/10 for neutral)
-    # +100% = 10, +50% = 9, +20% = 8, +5% = 7, 0% = 5, -5% = 3, -20% = 1
-    if pnl_frac >= 1.00:
-        pos_pts = 10  # 100%+ -- exceptional
-    elif pnl_frac >= 0.50:
-        pos_pts = 9   # 50%+ -- outstanding
-    elif pnl_frac >= 0.20:
-        pos_pts = 8   # 20%+ -- strongly profitable
-    elif pnl_frac >= 0.05:
-        pos_pts = 7   # 5%+ -- mildly profitable
-    elif pnl_frac >= 0:
-        pos_pts = 5   # 0% -- neutral (breakeven)
-    elif pnl_frac >= -0.05:
-        pos_pts = 3   # -5% -- slightly losing
-    elif pnl_frac >= -0.20:
-        pos_pts = 1   # -20% -- losing significantly
-    else:
-        pos_pts = 0   # < -20% -- deep loss, no credit
-
-    # TP progress bonus: if price is >50% toward TP, thesis is confirmed
-    if tp_progress >= 80:
-        pos_pts = min(10, pos_pts + 3)
-    elif tp_progress >= 50:
-        pos_pts = min(10, pos_pts + 2)
-    elif tp_progress >= 25:
-        pos_pts = min(10, pos_pts + 1)
+    pos_pts = 0
 
     breakdown["position"] = round(pos_pts, 1)
     score += pos_pts
@@ -1104,6 +1093,38 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
+    # 4c. Strategy momentum bonus (0-3 pts)
+    #     After WIN = 65.6% WR, after LOSS = 24.1% WR (500 closed picks).
+    # =========================================================================
+    _strat_name = (pick.get("strategy") or "").lower()
+    _strat_perf = (strategy_perf or {}).get(_strat_name, {})
+    _last_outcome = _strat_perf.get("last_outcome", "")
+    _strat_streak = int(_strat_perf.get("win_streak", 0) or 0)
+    momentum_pts = 0
+    if _last_outcome == "WON":
+        momentum_pts = 3 if _strat_streak >= 3 else 2
+    elif _last_outcome == "LOST":
+        momentum_pts = -2
+    breakdown["strategy_momentum"] = momentum_pts
+    score += momentum_pts
+
+    # =========================================================================
+    # 4d. Time-of-day bonus (-2 to +3 pts)
+    #     Hour 1 UTC = 80% WR, Hour 2 = 67%, Hour 7/14/16 = 60%
+    #     Hour 21 = 0%, Hour 19 = 0%, Hour 10 = 0%, Hour 15 = 17%
+    #     Based on 500 closed picks by entry hour.
+    # =========================================================================
+    from datetime import datetime, timezone
+    _now_hour = datetime.now(timezone.utc).hour
+    _HOUR_BONUS = {
+        1: 3, 2: 2, 7: 2, 14: 2, 16: 2,   # Best hours (60-80% WR)
+        21: -2, 19: -2, 10: -2, 15: -1,     # Worst hours (0-17% WR)
+    }
+    hour_pts = _HOUR_BONUS.get(_now_hour, 0)
+    breakdown["time_of_day"] = hour_pts
+    score += hour_pts
+
+    # =========================================================================
     # 5. Monte Carlo validation -- DISABLED (always 0)
     #    Disabled per cross-AI consensus (dead code, anti-predictive: 10% WR)
     #    Audit data: 10% WR when MC active, -1.95% avg P/L = ANTI-PREDICTIVE.
@@ -1245,15 +1266,20 @@ def compute_elite_score(
         ct_stats, ct_basis = _lookup_copy_trader_history(pick, copy_trader_scorebook)
         ct_edge_pts += _copy_trader_history_bonus(ct_stats)
 
+        # Consensus herding penalty (P2-03 audit):
+        #   2-3 traders agreeing = 42% WR (sweet spot)
+        #   4+ traders agreeing  = 34.8% WR (herding, anti-predictive)
         consensus_count = int(pick.get("consensus_count", 0) or 0)
-        if consensus_count >= 5:
-            ct_edge_pts += 6
+        if consensus_count >= 7:
+            ct_edge_pts -= 6   # Extreme herding
+        elif consensus_count >= 5:
+            ct_edge_pts -= 4   # Heavy herding
         elif consensus_count == 4:
-            ct_edge_pts += 4
+            ct_edge_pts += 0   # Neutral -- starting to herd
         elif consensus_count == 3:
-            ct_edge_pts += 2
+            ct_edge_pts += 2   # Sweet spot
         elif consensus_count == 2:
-            ct_edge_pts += 1
+            ct_edge_pts += 1   # Mild conviction
 
         if "copy_trader_variations" in source_sys or strategy_name.lower().startswith("variation_"):
             variation_stats = copy_trader_scorebook.get("variation", {}).get(
@@ -1487,6 +1513,18 @@ def compute_elite_score(
         if _regime_cap_applied:
             breakdown["_regime_misalign_cap"] = 65
 
+    # =========================================================================
+    # Copy trader hard cap (2026-03-24 fix: bitget_copy scores 100, should max 70)
+    # Copy trader picks must never exceed 70 regardless of other scoring.
+    # Their forward_wr/forward_trades come from trader self-reports, not our
+    # verified forward testing. Even with strategy_perf real data, the underlying
+    # signal quality is unproven (we're copying, not predicting).
+    # =========================================================================
+    if _is_copy_trader and final_score > 70:
+        breakdown["_copy_trader_capped"] = True
+        breakdown["_copy_trader_pre_cap_score"] = final_score
+        final_score = 70
+
     # Score health check: detect if scoring is broken
     # ml_pts and sys_pts are now ZEROED (IC anti-predictive), so only check fwd_pts
     score_health = "OK"
@@ -1535,12 +1573,50 @@ def enrich_picks_with_elite_score(
     copy_trader_scorebook = load_copy_trader_scorebook()
 
     scored_count = 0
+    rr_computed = 0
     for pick in picks:
+        # --- Compute risk_reward from TP/SL/entry if missing (Problem 1 fix) ---
+        # Many picks (copy trader, volatile alt, hl_funding_fade) lack risk_reward
+        # because the generating strategy doesn't set it. Compute from TP/SL/entry.
+        _rr = pick.get("risk_reward")
+        if not _rr or _rr == 0:
+            _entry = float(pick.get("entry_price", 0) or 0)
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            _cat = (pick.get("category") or "").lower()
+
+            # Set default TP/SL if missing entirely
+            if _entry > 0 and _tp == 0:
+                if _cat in ("crypto", "meme"):
+                    _tp = _entry * 1.03  # 3% TP default for crypto
+                else:
+                    _tp = _entry * 1.02  # 2% TP default for forex/stocks
+                pick["take_profit"] = round(_tp, 8)
+                pick["_tp_default"] = True
+            if _entry > 0 and _sl == 0:
+                if _cat in ("crypto", "meme"):
+                    _sl = _entry * 0.98  # 2% SL default for crypto
+                else:
+                    _sl = _entry * 0.99  # 1% SL default for forex/stocks
+                pick["stop_loss"] = round(_sl, 8)
+                pick["_sl_default"] = True
+
+            # Recompute after defaults
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 1e-12:
+                _computed_rr = round(abs(_tp - _entry) / abs(_entry - _sl), 2)
+                pick["risk_reward"] = _computed_rr
+                rr_computed += 1
+
         result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
         pick["elite_score"] = result["elite_score"]
         pick["elite_breakdown"] = result["elite_breakdown"]
         pick["elite_grade"] = result["elite_grade"]
         scored_count += 1
+
+    if rr_computed > 0:
+        print(f"  [ELITE] Computed missing risk_reward for {rr_computed} picks from TP/SL/entry")
 
     # =========================================================================
     # Directional diversity penalty (-5 pts)

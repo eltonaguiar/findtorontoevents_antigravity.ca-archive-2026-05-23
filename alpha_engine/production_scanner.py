@@ -164,6 +164,13 @@ try:
 except ImportError:
     _HAS_ANOMALY_DETECTOR = False
 
+# Drawdown Tracker -- per-strategy drawdown + loss streak penalties
+try:
+    from drawdown_tracker import compute_all_drawdowns
+    _HAS_DRAWDOWN_TRACKER = True
+except ImportError:
+    _HAS_DRAWDOWN_TRACKER = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -209,8 +216,9 @@ MIN_RISK_REWARD = 1.0
 # Even EXEMPT_FROM_SAFETY_GATES picks must meet this floor (R:R=0.07 is insane)
 MINIMUM_RR_EVEN_EXEMPT = 0.5
 
-# Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
-MAX_ACTIVE_PICKS = 20
+# Hard cap on total active picks (EMERGENCY Mar 24 2026: reduced from 20 to 10)
+# Forces system to keep only TOP 10 picks, cutting low-quality tail
+MAX_ACTIVE_PICKS = 10
 
 
 def normalize_pnl_format(picks: list[dict]) -> list[dict]:
@@ -229,15 +237,23 @@ def normalize_pnl_format(picks: list[dict]) -> list[dict]:
 
 
 def normalize_confidence(picks: list[dict]) -> list[dict]:
-    """Ensure confidence is always 0.0-1.0 decimal.
+    """Ensure confidence is always 0.0-0.95 decimal.
 
     Some strategies emit confidence as percentages (62.7 instead of 0.627).
-    Values > 1.0 are divided by 100 to normalize.
+    Values > 1.0 are divided by 100 to normalize, then capped at 0.95.
+    This fixes hs_* highscore picks that report values like 62.7 -> 0.627.
     """
+    _normalized = 0
     for p in picks:
         conf = p.get('confidence', 0)
         if conf is not None and conf > 1.0:
-            p['confidence'] = round(conf / 100.0, 4)
+            p['confidence'] = round(min(conf / 100.0, 0.95), 4)
+            _normalized += 1
+        elif conf is not None and conf > 0.95:
+            p['confidence'] = 0.95
+            _normalized += 1
+    if _normalized:
+        print(f"  [NORMALIZE] Fixed {_normalized} picks with out-of-range confidence")
     return picks
 
 
@@ -258,6 +274,68 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
     kept = sorted_picks[:available_slots]
     print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total)")
     return kept
+
+
+def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
+    """Penalize over-concentrated sector picks to prevent correlated losses.
+
+    For each sector (except exempt ones like btc/eth/forex), keeps only the
+    top MAX_PICKS_PER_SECTOR picks by elite_score.  Excess picks get their
+    confidence multiplied by 0.3 (soft penalty, not hard kill).
+    """
+    try:
+        from config import SECTOR_MAP, MAX_PICKS_PER_SECTOR, SECTOR_CAP_EXEMPT
+    except ImportError:
+        print("  [SECTOR CAP] config.py missing sector constants -- skipping")
+        return picks
+
+    def _get_sector(symbol: str) -> str:
+        s = (symbol or "").upper().strip()
+        return SECTOR_MAP.get(s, "other")
+
+    # Group picks by sector
+    from collections import defaultdict
+    sector_buckets: dict[str, list[int]] = defaultdict(list)
+    for idx, p in enumerate(picks):
+        sector = _get_sector(p.get("symbol", ""))
+        p["_sector"] = sector  # tag for dashboards
+        sector_buckets[sector].append(idx)
+
+    penalized_count = 0
+    sector_details = []
+
+    for sector, indices in sector_buckets.items():
+        if sector in SECTOR_CAP_EXEMPT:
+            continue
+        if len(indices) <= MAX_PICKS_PER_SECTOR:
+            continue
+
+        # Sort indices by elite_score descending -- keep top N, penalize rest
+        indices_sorted = sorted(
+            indices,
+            key=lambda i: picks[i].get("elite_score", 0),
+            reverse=True,
+        )
+        excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
+        for i in excess:
+            old_conf = picks[i].get("confidence", 0.5)
+            picks[i]["confidence"] = round(old_conf * 0.3, 4)
+            picks[i]["_sector_penalized"] = True
+            penalized_count += 1
+
+        sector_details.append(
+            f"{sector}={len(indices)} (kept {MAX_PICKS_PER_SECTOR}, "
+            f"penalized {len(excess)})"
+        )
+
+    if penalized_count > 0:
+        print(f"  [SECTOR CAP] Penalized {penalized_count} over-concentrated picks "
+              f"(max {MAX_PICKS_PER_SECTOR}/sector): {', '.join(sector_details)}")
+    else:
+        sector_summary = {s: len(idxs) for s, idxs in sector_buckets.items() if len(idxs) > 1}
+        print(f"  [SECTOR CAP] All sectors within limits. Counts: {sector_summary or 'all <=1'}")
+
+    return picks
 
 
 def _now_iso() -> str:
@@ -620,16 +698,35 @@ def _fetch_btc_dominance() -> float | None:
 
 
 def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
-    """Simple regime label based on BTC 24h change and Fear & Greed."""
+    """Simple regime label based on BTC 24h change and Fear & Greed.
+
+    F&G extremes override price-based regime to prevent dangerous misalignment
+    (e.g., reporting 'consolidation' while F&G=11 Extreme Fear).
+    """
     if btc_change is None:
         return "unknown"
     fg_val = fg["value"] if fg else 50
+
+    # F&G extreme overrides -- sentiment extremes dominate price regime
+    if fg_val < 15:
+        return "capitulation"  # Extreme Fear always = capitulation
+    if fg_val > 85:
+        return "risk-on"       # Extreme Greed always = risk-on
+
     if btc_change > 3 and fg_val > 60:
         return "risk-on"
     if btc_change < -3 and fg_val < 30:
         return "capitulation"
+
+    # F&G Fear overrides consolidation -- don't call it "consolidation"
+    # when sentiment is fearful, that's misleadingly calm
     if abs(btc_change) < 1:
+        if fg_val < 25:
+            return "bearish"   # Price flat + Fear = bearish, not consolidation
+        if fg_val > 75:
+            return "bullish"   # Price flat + Greed = bullish
         return "consolidation"
+
     if btc_change > 0:
         return "bullish"
     return "bearish"
@@ -1228,7 +1325,7 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 #   - Shorts in ranging/consolidation: 60-92% WR -- best regime for shorts
 # ---------------------------------------------------------------------------
 
-QUALITY_GATE_MIN_CONFIDENCE = 0.70
+QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
 QUALITY_GATE_MIN_ML_SCORE = 0.50
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
@@ -1259,7 +1356,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
     _forex_gate_closed_picks = closed_picks or []
 
     for pick in picks:
-        conf = pick.get("confidence", 0) or 0
+        conf = float(pick.get("confidence", 0) or 0)
+        gate_conf = float(pick.get("_quality_gate_confidence", conf) or conf)
         ml_score = pick.get("ml_score") or pick.get("_ml_score") or 0.5
         category = (pick.get("category") or "crypto").lower()
         # Normalize stock/etf/bond → equity for consistent gating
@@ -1271,10 +1369,14 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             vol_ratio = 1.0
 
         reject_reason = None
+        conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
 
-        # Gate 1: Confidence cliff (10.2% vs 80% WR at 0.70 threshold)
-        if conf < QUALITY_GATE_MIN_CONFIDENCE:
-            reject_reason = f"conf={conf:.2f} < 0.70 (10.2% WR below threshold)"
+        # Gate 1: Confidence floor based on the raw model signal.
+        # Drawdown/volume penalties are soft portfolio controls and should not
+        # silently become hard rejects by mutating confidence before this gate.
+        if gate_conf < QUALITY_GATE_MIN_CONFIDENCE:
+            reject_reason = (f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
+                             f"(below quality floor){conf_suffix}")
 
         # Gate 2: ML score floor (23.5% WR below 0.50)
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
@@ -1295,23 +1397,20 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
             # When < min trades: PASS through so forex picks can accumulate data
 
-        # Gate 4: SHORT/SELL quality gate (Criterion 6 -- replaces blanket regime block)
-        # Uses short_trade_validator.py for data-driven decisions:
-        #   - Proven strategies (WR>50% on 3+ trades) always pass
-        #   - Toxic strategies/symbols (0% WR) always blocked
-        #   - Others need conf>=0.80 + bearish/capitulation/consolidation regime
+        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: near-total block)
+        # SHORT/SELL overall WR = 15% -- catastrophic. Block 95%+ of shorts.
+        # Requirements: conf >= 0.90 AND ml_score >= 0.80 AND regime BEARISH/STRONG_BEAR
         elif signal_type in ("SELL", "SHORT"):
-            if _SHORT_VALIDATOR_AVAILABLE:
-                allowed, reason = should_allow_short(
-                    pick, regime=regime, proven_strategies=_PROVEN_SHORT_STRATEGIES)
-                if not allowed:
-                    reject_reason = f"SHORT gate: {reason}"
-            else:
-                # Fallback: original blanket regime block if validator unavailable
-                if regime.lower() not in ("bearish", "capitulation", "consolidation", "ranging"):
-                    reject_reason = f"SELL in {regime} regime (30.1% WR, validator unavailable)"
-                elif conf < 0.80:
-                    reject_reason = f"SHORT conf={conf:.2f} < 0.80 (higher bar for shorts)"
+            _regime_lower = regime.lower() if regime else "neutral"
+            if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
+                reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
+                                 f"(SHORT WR=15%, emergency block)")
+            elif gate_conf < 0.90:
+                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.90 "
+                                 f"(emergency threshold, SHORT WR=15%){conf_suffix}")
+            elif ml_score < 0.80:
+                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.80 "
+                                 f"(emergency threshold, SHORT WR=15%)")
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -1320,9 +1419,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Gate 6: Block unvalidated strategies with 0 forward trades and low confidence
         elif (not pick.get("forward_validated", True)
               and (pick.get("forward_trades", 1) or 0) == 0
-              and conf < 0.80):
+              and gate_conf < 0.80):
             reject_reason = (f"unvalidated strategy (forward_validated=false, "
-                             f"forward_trades=0, conf={conf:.2f} < 0.80)")
+                             f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})")
 
         # Gate 7: Toxic symbol gate — symbols with proven negative expectancy
         # Require high conviction (conf>=0.85 + ml>=0.70) to override
@@ -1333,20 +1432,58 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR (0W/4L), -36.97% PnL
         ):
             sym = (pick.get("symbol", "") or "").upper()
-            if conf < 0.85 or ml_score < 0.70:
+            if gate_conf < 0.85 or ml_score < 0.70:
                 reject_reason = (f"[TOXIC SYMBOL] Blocked {sym} "
                                  f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
-                                 f"got conf={conf:.2f} ml={ml_score:.2f})")
+                                 f"got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix})")
 
-        # Gate 8: Friday confidence raise (29% WR on Fridays vs 49% avg)
+        # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
+        # Algorithmic strategies: 19% WR -- catastrophic.
+        # Only copy_trader (53%) and ml_enhanced (52%) are near-breakeven.
+        # Require conf >= 0.80 + 10 closed trades at >= 45% WR for all others.
+        if not reject_reason:
+            _strat_name = (pick.get("strategy") or "").lower()
+            _source_sys = (pick.get("source_system") or "").lower()
+            _is_copy_or_ml = (
+                "copy_trader" in _strat_name or "copy_hl_" in _strat_name
+                or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
+                or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
+                or "copy_trader" in _source_sys
+                or "ml_enhanced" in _strat_name
+            )
+            if not _is_copy_or_ml:
+                # Algorithmic strategy -- apply probation rules
+                if gate_conf < 0.80:
+                    reject_reason = (f"[ALGO PROBATION] conf={gate_conf:.2f} < 0.80 "
+                                     f"(algorithmic WR=19%, raised threshold){conf_suffix}")
+                else:
+                    # Check strategy track record from strategy_performance
+                    try:
+                        _sp_data = load_strategy_performance()
+                        _strat_orig = pick.get("strategy", "")
+                        _sp_entry = _sp_data.get(_strat_orig, {})
+                        _sp_closed = _sp_entry.get("closed_picks", 0)
+                        _sp_wr = _sp_entry.get("win_rate", 0)
+                        if _sp_closed < 10 or _sp_wr < 0.45:
+                            reject_reason = (
+                                f"[ALGO PROBATION] {_strat_orig}: "
+                                f"{_sp_closed} closed trades, {_sp_wr:.0%} WR "
+                                f"(need 10+ trades at >= 45% WR)")
+                    except Exception:
+                        reject_reason = (f"[ALGO PROBATION] cannot verify track record "
+                                         f"for {pick.get('strategy', 'unknown')}")
+                if reject_reason and "ALGO PROBATION" in reject_reason:
+                    pick["algorithmic_probation"] = True
+
+        # Gate 9: Friday confidence raise (29% WR on Fridays vs 49% avg)
         # Institutional position-closing creates selling pressure on Fridays.
         # Require higher conviction for Friday entries.
         if not reject_reason:
             from datetime import datetime, timezone
             now_utc = datetime.now(timezone.utc)
-            if now_utc.weekday() == 4 and conf < 0.80:  # Friday
-                reject_reason = (f"[FRIDAY GATE] conf={conf:.2f} < 0.80 "
-                                 f"(Friday WR=29% vs 49% avg, higher bar required)")
+            if now_utc.weekday() == 4 and gate_conf < 0.80:  # Friday
+                reject_reason = (f"[FRIDAY GATE] conf={gate_conf:.2f} < 0.80 "
+                                 f"(Friday WR=29% vs 49% avg, higher bar required){conf_suffix}")
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
@@ -1677,6 +1814,15 @@ def main():
                 # Allow rest of pipeline to run for monitoring, but flag it
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
+
+    # -0.8. FORCE-CLOSE TOXIC STRATEGIES: Remove confirmed 0% WR picks immediately
+    try:
+        from crypto_risk_gates import force_close_toxic_picks
+        n_closed = force_close_toxic_picks()
+        if n_closed:
+            print(f"\n[TOXIC] Force-closed {n_closed} picks from hard-kill strategies")
+    except Exception as e:
+        print(f"  [TOXIC] Force-close failed (non-fatal): {e}")
 
     # -0.5. ANOMALY DETECTION: Check for model degradation, drift, herding
     #        Runs at startup to flag issues BEFORE generating new picks.
@@ -2027,7 +2173,16 @@ def main():
         except Exception as e:
             print(f"  [WARN] Optimal entry override failed: {e}")
 
-    # 4i. Feature populator: populate real OHLCV-derived ML features on every pick.
+    # 4i. Inject btc_24h_change from market_ctx into each pick (Phase 17).
+    #     This is the strongest missing predictor per ML_BLUEPRINT Section 9.
+    #     Done before feature_populator so it can skip re-computing from klines.
+    _btc_24h = market_ctx.get("btc_24h_change")
+    if _btc_24h is not None:
+        for _sig in (active or []):
+            if "btc_24h_change" not in _sig or _sig["btc_24h_change"] is None:
+                _sig["btc_24h_change"] = _btc_24h
+
+    # 4i-b. Feature populator: populate real OHLCV-derived ML features on every pick.
     #     Catches picks loaded from active_picks.json that may lack features
     #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
     #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
@@ -2297,6 +2452,99 @@ def main():
         print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
     active = _rr_passed
 
+    # Preserve the raw pre-penalty confidence for later hard-gate checks.
+    # Drawdown and liquidity adjustments below are soft portfolio controls and
+    # should affect ranking/sizing, not silently rewrite the admission floor.
+    for _p in active:
+        if "_quality_gate_confidence" in _p:
+            continue
+        try:
+            _p["_quality_gate_confidence"] = round(float(_p.get("confidence", 0.5) or 0.5), 4)
+        except (TypeError, ValueError):
+            _p["_quality_gate_confidence"] = 0.5
+
+    # 6e4. Drawdown-based confidence penalty (soft gate -- no hard blocks)
+    #   Strategy in deep drawdown or long loss streak gets confidence reduced
+    #   for ranking/sizing without converting this into an implicit hard reject.
+    #   -50% DD → 0.5x conf | -100% DD → 0.2x conf | loss streak >=10 → 0.3x conf
+    if _HAS_DRAWDOWN_TRACKER:
+        try:
+            _dd_report = compute_all_drawdowns()
+            _dd_per_strategy = _dd_report.get("per_strategy", {})
+            _dd_penalized = 0
+            for _p in active:
+                _strat_name = _p.get("strategy", "")
+                _dd_metrics = _dd_per_strategy.get(_strat_name)
+                if not _dd_metrics:
+                    continue
+
+                _cur_dd_pct = _dd_metrics.get("current_drawdown_pct", 0.0)
+                _loss_streak = _dd_metrics.get("longest_losing_streak", 0)
+                _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+                _dd_mult = 1.0
+
+                # Drawdown penalty tiers (current_drawdown_pct is positive, e.g. 50 = -50%)
+                if _cur_dd_pct >= 100.0:
+                    _dd_mult = min(_dd_mult, 0.2)
+                elif _cur_dd_pct >= 50.0:
+                    _dd_mult = min(_dd_mult, 0.5)
+
+                # Loss streak penalty
+                if _loss_streak >= 10:
+                    _dd_mult = min(_dd_mult, 0.3)
+
+                if _dd_mult < 1.0:
+                    _new_conf = round(_old_conf * _dd_mult, 4)
+                    _p["confidence"] = _new_conf
+                    _p["drawdown_penalty"] = round(1.0 - _dd_mult, 2)
+                    _p["drawdown_pct"] = round(_cur_dd_pct, 2)
+                    _p["loss_streak"] = _loss_streak
+                    _dd_penalized += 1
+
+            print(f"  [DRAWDOWN GATE] Penalized {_dd_penalized}/{len(active)} picks "
+                  f"(strategies: {len(_dd_per_strategy)} tracked)")
+        except Exception as e:
+            print(f"  [DRAWDOWN GATE] Failed (non-fatal): {e}")
+    else:
+        print("  [DRAWDOWN GATE] Module not available (import failed)")
+
+    # 6e5. Volume-percentile liquidity gate (P0 FIX -- low-liquidity slippage filter)
+    #   Low volume = unreliable fills = slippage = losses.
+    #   volume_ratio is current volume / 20-period average volume.
+    #   < 0.3 = dangerously illiquid (conf *= 0.2, nearly block)
+    #   < 0.5 = low liquidity (conf *= 0.5, significant penalty)
+    #   > 2.0 = high volume confirmation (conf *= 1.1, capped at 0.95)
+    _vol_penalized = 0
+    _vol_boosted = 0
+    for _p in active:
+        _vr = _p.get("volume_ratio") or (_p.get("extra", {}) or {}).get("vol_ratio")
+        if _vr is None:
+            continue
+        try:
+            _vr = float(_vr)
+        except (TypeError, ValueError):
+            continue
+        _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+        if _vr < 0.3:
+            _new_conf = round(_old_conf * 0.2, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.8
+            _p["volume_ratio_gate"] = f"very_low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr < 0.5:
+            _new_conf = round(_old_conf * 0.5, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.5
+            _p["volume_ratio_gate"] = f"low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr > 2.0:
+            _new_conf = round(min(_old_conf * 1.1, 0.95), 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_boost"] = 0.1
+            _p["volume_ratio_gate"] = f"high ({_vr:.2f})"
+            _vol_boosted += 1
+    print(f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks")
+
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
@@ -2360,6 +2608,15 @@ def main():
     active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
     if len(active) < before_cap:
         print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
+
+    # 6f3b. Sector concentration cap -- penalize correlated same-sector picks
+    #   Runs AFTER portfolio cap so we only look at surviving picks.
+    #   Soft penalty (confidence *= 0.3) rather than hard kill.
+    if active:
+        try:
+            active = enforce_sector_concentration_cap(active)
+        except Exception as _sec_err:
+            print(f"  [SECTOR CAP] Failed (non-fatal): {_sec_err}")
 
     # 6f4. Strong Signal 5-Filter System (A/B test vs main pipeline)
     #   Tags every pick with strong_signal: true/false and strong_signal_score: 0-100
@@ -2510,6 +2767,22 @@ def main():
             print("  [KILL LIST ENFORCEMENT] core_whitelist.json not found -- skipping")
     except Exception as _kl_err:
         print(f"  [KILL LIST ENFORCEMENT] Failed (non-fatal): {_kl_err}")
+
+    # 6n-pre. Final elite scoring pass: catch any picks missing elite_score
+    #   Various modules (volatile_alt_scanner, ml_predictor_merger, tp_sl_filler)
+    #   may add picks AFTER the initial elite scoring. This safety net ensures
+    #   ALL active picks have elite_score + risk_reward before writeback.
+    if active:
+        _unscored = [p for p in active if p.get("elite_score") is None]
+        if _unscored:
+            print(f"  [ELITE SAFETY NET] {len(_unscored)} picks missing elite_score, scoring now...")
+            try:
+                from elite_scorer import enrich_picks_with_elite_score
+                enrich_picks_with_elite_score(active, DATA_DIR)
+                _still_unscored = sum(1 for p in active if p.get("elite_score") is None)
+                print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
+            except Exception as _esn_err:
+                print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.

@@ -123,6 +123,11 @@ except ImportError:
     compute_entry_timing_score = None
 
 try:
+    from hold_duration_optimizer import adjust_risk_for_duration as _adjust_risk_for_duration
+except ImportError:
+    _adjust_risk_for_duration = None
+
+try:
     from smart_entry import SmartEntryDetector
     _smart_entry_detector = SmartEntryDetector()
 except ImportError:
@@ -257,13 +262,18 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
     except Exception:
         return {}
 
-    # Group returns by strategy
+    # Group returns by strategy (excluding outlier symbols for honest metrics)
     from collections import defaultdict
+    try:
+        from elite_scorer import OUTLIER_SYMBOLS
+    except ImportError:
+        OUTLIER_SYMBOLS = {"FETUSDT", "RENDERUSDT"}
     strat_returns: dict[str, list[float]] = defaultdict(list)
     for p in picks:
         strat = p.get("strategy", "")
         pnl = p.get("pnl_pct")
-        if strat and pnl is not None:
+        symbol = str(p.get("symbol", "") or "").upper()
+        if strat and pnl is not None and symbol not in OUTLIER_SYMBOLS:
             strat_returns[strat].append(float(pnl) / 100.0)
 
     n_strategies_tested = max(len(strat_returns), 1)
@@ -844,6 +854,27 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             _pick_age_hours = None
         _in_sl_grace = (_pick_age_hours is not None and _pick_age_hours < SL_GRACE_HOURS)
 
+        # Hold duration optimizer: adjust SL/trailing based on pick age
+        # 0-24h: widen SL 1.5x (breathing room), 24-72h: early trail at 2%,
+        # 72h+: tighten SL 0.75x + 5% trail (lock gains)
+        _adj_sl = sl
+        _adj_trail_pct = TRAILING_STOP.get(category, 0.10)
+        _adj_trail_activate = TRAIL_ACTIVATE_PCT
+        if _pick_age_hours is not None and _adjust_risk_for_duration is not None:
+            try:
+                _dur_adj = _adjust_risk_for_duration(pick, _pick_age_hours)
+                if _dur_adj:
+                    _sl_mult = _dur_adj.get("sl_multiplier", 1.0)
+                    if sl and _sl_mult != 1.0:
+                        # SL is an absolute price; adjust distance from entry
+                        _sl_dist = abs(entry_price - sl)
+                        _new_dist = _sl_dist * _sl_mult
+                        _adj_sl = (entry_price - _new_dist) if signal_type == "BUY" else (entry_price + _new_dist)
+                    _adj_trail_pct = _dur_adj.get("trail_pct", _adj_trail_pct)
+                    _adj_trail_activate = _dur_adj.get("trail_activate", _adj_trail_activate)
+            except Exception:
+                pass
+
         # Check exit conditions
         # Uses BOTH current price AND daily extremes (hybrid approach)
         # - Current price catches real-time moves
@@ -863,37 +894,37 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             if tp and (current_price >= tp * (1 - SL_BUFFER) or day_high >= tp):
                 exit_reason = "TP_HIT"
                 exit_price = tp * (1 - TP_SLIPPAGE)  # LONG TP fills slightly below target
-            # SL hit: current price near SL OR day low breached SL
-            # SL grace period: skip SL check if pick < 4h old (let trades breathe)
-            elif sl and (current_price <= sl * (1 + SL_BUFFER) or day_low <= sl):
+            # SL hit: uses _adj_sl from hold_duration_optimizer (wider early, tighter late)
+            elif _adj_sl and (current_price <= _adj_sl * (1 + SL_BUFFER) or day_low <= _adj_sl):
                 if _in_sl_grace:
                     print(f"  [SL GRACE] SL grace period: {pick.get('symbol', '?')} only "
                           f"{_pick_age_hours:.1f}h old, skipping SL check "
                           f"(grace={SL_GRACE_HOURS}h)")
                 else:
                     exit_reason = "SL_HIT"
-                    exit_price = sl * (1 - SL_SLIPPAGE)  # LONG SL fills slightly below stop
-            # Trailing stop
-            elif TRAILING_STOP.get(category):
+                    exit_price = _adj_sl * (1 - SL_SLIPPAGE)
+            # Trailing stop: uses _adj_trail_pct and _adj_trail_activate from optimizer
+            elif _adj_trail_pct > 0:
                 profit_pct = (hwm - entry_price) / entry_price
-                if profit_pct > TRAIL_ACTIVATE_PCT:
-                    trail_level = hwm * (1 - TRAILING_STOP[category])
+                if profit_pct > _adj_trail_activate:
+                    trail_level = hwm * (1 - _adj_trail_pct)
                     if current_price <= trail_level * (1 + SL_BUFFER) or day_low <= trail_level:
                         exit_reason = "TRAILING_STOP"
-                        exit_price = trail_level * (1 - SL_SLIPPAGE)  # Trailing stops slip like SL
+                        exit_price = trail_level * (1 - SL_SLIPPAGE)
 
         elif signal_type == "SELL":
             if tp and (current_price <= tp * (1 + SL_BUFFER) or day_low <= tp):
                 exit_reason = "TP_HIT"
                 exit_price = tp * (1 + TP_SLIPPAGE)  # SHORT TP fills slightly above target
-            elif sl and (current_price >= sl * (1 - SL_BUFFER) or day_high >= sl):
+            # SL hit (SHORT): uses _adj_sl from hold_duration_optimizer
+            elif _adj_sl and (current_price >= _adj_sl * (1 - SL_BUFFER) or day_high >= _adj_sl):
                 if _in_sl_grace:
                     print(f"  [SL GRACE] SL grace period: {pick.get('symbol', '?')} only "
                           f"{_pick_age_hours:.1f}h old, skipping SL check "
                           f"(grace={SL_GRACE_HOURS}h)")
                 else:
                     exit_reason = "SL_HIT"
-                    exit_price = sl * (1 + SL_SLIPPAGE)  # SHORT SL fills slightly above stop
+                    exit_price = _adj_sl * (1 + SL_SLIPPAGE)
 
         # Max hold time -- score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
