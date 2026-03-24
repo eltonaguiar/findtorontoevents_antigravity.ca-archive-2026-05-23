@@ -191,38 +191,43 @@ def _filter2_risk_reward(pick: dict) -> tuple[bool, str, int]:
 
 
 def _filter3_strategy_validation(pick: dict, strategy_stats: dict[str, dict]) -> tuple[bool, str, int]:
-    """Filter 3: Strategy Validation (HARD gate).
+    """Filter 3: Strategy Validation (SOFT gate for unproven, HARD gate for proven losers).
 
-    Requires 10+ closed trades at >= 45% WR, or 5+ at >= 55% WR.
+    Validated: 10+ closed trades at >= 45% WR, or 5+ at >= 55% WR -> full bonus.
+    Unproven (< 5 trades or 0 trades) -> pass with penalty (can't validate yet).
+    Proven losers (5+ trades failing WR thresholds) -> HARD block.
+
     Returns (passed, reason, score_adjustment).
     """
     strat = pick.get("strategy", "")
     stats = strategy_stats.get(strat)
 
     if not stats:
-        # No data -- block as unvalidated
-        return False, f"strategy '{strat}' has 0 closed trades", 0
+        # No data -- allow with penalty (strategy hasn't had a chance to prove itself)
+        return True, f"strategy '{strat}' unvalidated (0 trades, penalty)", -10
 
     total = stats["total"]
     wr = stats["wr"]
 
-    # Path 1: 10+ trades at >= 45% WR
+    # Path 1: 10+ trades at >= 45% WR -> validated
     if total >= STRAT_MIN_TRADES_HIGH and wr >= STRAT_MIN_WR_HIGH:
         bonus = 8 if wr >= 0.55 else 4
         return True, f"strategy validated: {total} trades, {wr:.0%} WR", bonus
 
-    # Path 2: 5+ trades at >= 55% WR
+    # Path 2: 5+ trades at >= 55% WR -> early-validated
     if total >= STRAT_MIN_TRADES_LOW and wr >= STRAT_MIN_WR_LOW:
         return True, f"strategy early-validated: {total} trades, {wr:.0%} WR", 6
 
-    # Has trades but doesn't meet thresholds
+    # Proven losers: 10+ trades below 45% WR -> HARD block
     if total >= STRAT_MIN_TRADES_HIGH and wr < STRAT_MIN_WR_HIGH:
         return False, f"strategy failing: {total} trades, {wr:.0%} WR < {STRAT_MIN_WR_HIGH:.0%}", 0
+
+    # 5-9 trades below 55% WR -> HARD block (enough data to know it's underperforming)
     if total >= STRAT_MIN_TRADES_LOW and wr < STRAT_MIN_WR_LOW:
         return False, f"strategy weak: {total} trades, {wr:.0%} WR < {STRAT_MIN_WR_LOW:.0%}", 0
 
-    # Too few trades
-    return False, f"strategy unproven: only {total} trades (need {STRAT_MIN_TRADES_LOW}+)", 0
+    # < 5 trades -- unproven, allow with penalty
+    return True, f"strategy unproven: {total} trades (penalty)", -5
 
 
 def _filter4_confidence(pick: dict) -> tuple[bool, str, int]:
