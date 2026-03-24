@@ -629,8 +629,8 @@ def compute_elite_score(
     Only 4 of 21 scoring components actually predict winners:
       PREDICTIVE (KEEP/BOOST):
         regime_bonus:          IC=+0.19  -> boosted max from 15 to 20
-        strategy_track_record: IC=+0.17  -> merged with forward_wr, kept at 30
-        forward_wr:            IC=+0.17  -> kept at 30
+        forward_wr+track_record: IC=+0.17  -> MERGED into single component, max 30 pts
+                                            (P1-03 fix: was 50 pts combined, now 30 capped)
         technical_alignment:   IC=+0.16  -> boosted misalign penalty -25 -> -30
 
       ANTI-PREDICTIVE (ZEROED OUT):
@@ -1241,7 +1241,8 @@ def compute_elite_score(
     #      Kept as 0 in breakdown for backward compatibility with dashboards.
     # =========================================================================
     breakdown["strategy_track_record"] = 0  # Merged into forward_wr
-    breakdown["_track_record_basis"] = "merged_into_forward_wr"
+    # NOTE: _track_record_basis is set in section 2 (forward WR) where the
+    # actual track record adjustment is computed. Do NOT overwrite it here.
 
     # =========================================================================
     # 10d. Copy Trader Evidence Bonus (-6 to +12 points)
@@ -1394,18 +1395,17 @@ def compute_elite_score(
     # =========================================================================
     # Final score and grade
     # =========================================================================
-    # Max theoretical: 35+30+20+0+10+15+5+0+20+5+10+5+3+5+10+10+5 = 188
-    # But penalties (confluence -3, regime -30, volume -20, meta -5, risk -3, track -5)
-    # can push score negative; floor at 0.
     # Scoring v2 (backtested 2026-03-22 on 547 closed picks):
     # Method 4 (Track Record Heavy) won:
     #   Top20% WR: 74.3% | PnL: +4.36% | PF: 1.90 | Separation: 59.6%
-    # vs Current:
-    #   Top20% WR: 74.3% | PnL: -2.87% | PF: 0.76 | Separation: 58.7%
     # Change: doubled track_record weight, halved ML heuristic weight
+    #
+    # 2026-03-24: Track Record MERGED into Forward WR (P1-03 fix).
+    # Forward WR + track adj clamped to [-5, 30]. No separate track_record score.
+    # Penalties (confluence, regime, volume, meta, risk) can push score negative; floor at 0.
 
     # Normalize to 0-100 scale
-    # New theoretical max ~114: ml(18) + fwd(30) + track(20) + lev(8) + pos(10) + rr(5) + prv(8) + sess(5) + reg(5) + vol(5)
+    # Theoretical max ~94: fwd+track(30) + lev(0) + pos(10) + rr(5) + prv(0) + reg(20) + vol(5) + sig(10) + ...
     # Realistic achievable max ~90 (about 80% of theoretical)
     # Use 90 as divisor so a genuinely excellent pick scores 90-100
     raw_score = max(0, score)
