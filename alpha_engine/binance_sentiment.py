@@ -434,6 +434,10 @@ def binance_sentiment_contrarian(data: dict, symbol: str) -> list:
     """
     signals = []
 
+    # Skip non-crypto symbols — Binance sentiment only applies to USDT pairs
+    if not symbol.endswith("USDT"):
+        return signals
+
     # Get current price from data
     price = None
     if isinstance(data, dict):
