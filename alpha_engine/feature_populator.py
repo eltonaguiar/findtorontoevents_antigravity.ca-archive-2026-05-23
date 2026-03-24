@@ -17,7 +17,7 @@ INTEGRATION POINT (scanner.py):
   from the signal dict, including: rsi_at_entry, volume_ratio, atr_at_entry,
   regime_encoded, close_to_vwap, garman_klass_vol, fear_greed_norm, funding_rate_raw,
   mom30, rsi30, macd_hist_norm, stoch_k30, stoch_d30, cci20_norm, williams_r,
-  cs_momentum_rank, orderbook_imbalance, and more.
+  cs_momentum_rank, orderbook_imbalance, btc_correlation, btc_24h_change, and more.
 
 Stdlib only (math, urllib, json) -- NO numpy/pandas.
 Windows UTF-8 safe.
@@ -552,15 +552,72 @@ def _compute_cs_momentum_rank(symbol: str, closes_map: dict[str, list[float]]) -
 
 
 # ---------------------------------------------------------------------------
+# BTC correlation & change features (Phase 17 -- strongest missing predictor)
+# ---------------------------------------------------------------------------
+
+def compute_btc_correlation(closes: list[float], btc_closes: Optional[list[float]],
+                            period: int = 30) -> float:
+    """Compute Pearson correlation between symbol's returns and BTC returns.
+
+    Uses last `period` hourly returns from 1H closes.
+    Returns correlation in [-1.0, 1.0]. Default 0.8 if insufficient data.
+    Most alts have 0.6-0.9 correlation with BTC; this is the strongest
+    missing predictor per ML_BLUEPRINT Section 9.
+    """
+    if not btc_closes or len(btc_closes) < period + 1 or len(closes) < period + 1:
+        return 0.8  # typical alt-BTC correlation
+
+    # Use last (period+1) closes to get `period` returns
+    n = min(len(closes), len(btc_closes), period + 1)
+    sym_returns = []
+    btc_returns = []
+    for i in range(1, n):
+        if closes[-(n - i) - 1] != 0 and btc_closes[-(n - i) - 1] != 0:
+            sym_returns.append((closes[-(n - i)] / closes[-(n - i) - 1]) - 1.0)
+            btc_returns.append((btc_closes[-(n - i)] / btc_closes[-(n - i) - 1]) - 1.0)
+
+    if len(sym_returns) < 10:
+        return 0.8
+
+    k = len(sym_returns)
+    mean_s = sum(sym_returns) / k
+    mean_b = sum(btc_returns) / k
+    cov = sum((s - mean_s) * (b - mean_b) for s, b in zip(sym_returns, btc_returns)) / k
+    std_s = math.sqrt(sum((s - mean_s) ** 2 for s in sym_returns) / k)
+    std_b = math.sqrt(sum((b - mean_b) ** 2 for b in btc_returns) / k)
+
+    if std_s == 0 or std_b == 0:
+        return 0.8
+
+    corr = cov / (std_s * std_b)
+    return max(-1.0, min(1.0, corr))
+
+
+def _compute_btc_24h_change(btc_closes: Optional[list[float]]) -> Optional[float]:
+    """Compute BTC 24h percentage change from hourly closes.
+
+    Uses close[-1] vs close[-25] (24 bars back on 1H data).
+    Returns percentage change or None if data unavailable.
+    """
+    if not btc_closes or len(btc_closes) < 25:
+        return None
+    if btc_closes[-25] == 0:
+        return None
+    return ((btc_closes[-1] / btc_closes[-25]) - 1.0) * 100.0
+
+
+# ---------------------------------------------------------------------------
 # Main feature population functions
 # ---------------------------------------------------------------------------
 
-def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] = None) -> dict:
+def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] = None,
+                      btc_closes: Optional[list[float]] = None) -> dict:
     """Populate all ML features on a pick dict.
 
     Args:
         pick: signal/pick dict with at least 'symbol' key
         closes_map: optional {symbol: closes_list} for cross-sectional features
+        btc_closes: optional BTC close prices for correlation computation
 
     Returns:
         The same pick dict with features added/updated.
@@ -701,6 +758,24 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     except Exception:
         pass
 
+    # --- BTC correlation (30-period rolling Pearson with BTCUSDT returns) ---
+    try:
+        btc_corr = compute_btc_correlation(closes, btc_closes)
+        pick["btc_correlation"] = round(btc_corr, 4)
+    except Exception:
+        # Default 0.8: most alts are highly correlated with BTC
+        if "btc_correlation" not in pick:
+            pick["btc_correlation"] = 0.8
+
+    # --- BTC 24h change (injected by scanner from market_ctx, or computed here) ---
+    try:
+        if "btc_24h_change" not in pick or pick["btc_24h_change"] is None:
+            btc_chg = _compute_btc_24h_change(btc_closes)
+            if btc_chg is not None:
+                pick["btc_24h_change"] = round(btc_chg, 4)
+    except Exception:
+        pass
+
     # --- Also populate ml_features_at_entry for the preferred fallback path ---
     mf = pick.get("ml_features_at_entry") or {}
     mf["rsi_14"] = pick.get("rsi_at_entry", mf.get("rsi_14"))
@@ -715,6 +790,8 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     mf["williams_r"] = pick.get("williams_r", mf.get("williams_r"))
     mf["funding_rate_raw"] = pick.get("funding_rate_raw", mf.get("funding_rate_raw"))
     mf["orderbook_imbalance"] = pick.get("orderbook_imbalance", mf.get("orderbook_imbalance"))
+    mf["btc_correlation"] = pick.get("btc_correlation", mf.get("btc_correlation"))
+    mf["btc_24h_change"] = pick.get("btc_24h_change", mf.get("btc_24h_change"))
     pick["ml_features_at_entry"] = mf
 
     return pick
@@ -766,11 +843,20 @@ def populate_batch(picks: list[dict]) -> list[dict]:
                 if closes:
                     closes_map[sym] = closes
 
+    # Pre-fetch BTC closes for correlation computation (shared across all picks)
+    btc_closes = closes_map.get("BTCUSDT")
+    if btc_closes is None:
+        btc_klines = fetch_klines("BTCUSDT")
+        if btc_klines:
+            _, _, _, btc_closes, _ = _extract_ohlcv(btc_klines)
+            if btc_closes:
+                closes_map["BTCUSDT"] = btc_closes
+
     # Populate each pick
     populated = 0
     for pick in picks:
         try:
-            populate_features(pick, closes_map)
+            populate_features(pick, closes_map, btc_closes=btc_closes)
             populated += 1
         except Exception as e:
             logger.debug("Feature population failed for %s: %s", pick.get("symbol"), e)

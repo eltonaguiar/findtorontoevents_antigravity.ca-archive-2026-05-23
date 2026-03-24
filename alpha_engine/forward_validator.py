@@ -257,13 +257,18 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
     except Exception:
         return {}
 
-    # Group returns by strategy
+    # Group returns by strategy (excluding outlier symbols for honest metrics)
     from collections import defaultdict
+    try:
+        from elite_scorer import OUTLIER_SYMBOLS
+    except ImportError:
+        OUTLIER_SYMBOLS = {"FETUSDT", "RENDERUSDT"}
     strat_returns: dict[str, list[float]] = defaultdict(list)
     for p in picks:
         strat = p.get("strategy", "")
         pnl = p.get("pnl_pct")
-        if strat and pnl is not None:
+        symbol = str(p.get("symbol", "") or "").upper()
+        if strat and pnl is not None and symbol not in OUTLIER_SYMBOLS:
             strat_returns[strat].append(float(pnl) / 100.0)
 
     n_strategies_tested = max(len(strat_returns), 1)

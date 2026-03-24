@@ -95,6 +95,12 @@ jobs:
         working-directory: alpha_engine
         run: python universal_price_enricher.py || echo "Universal price enricher failed (non-fatal)"
 
+      # ── TP/SL Filler: add ATR-based TP/SL to picks missing them ──
+      - name: Fill missing TP/SL (ATR-based)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python tp_sl_filler.py || echo "TP/SL filler failed (non-fatal)"
+
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
@@ -326,6 +332,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add alpha_engine/data/
+          # Force-add trained ML model so it persists across CI runs
+          git add -f alpha_engine/data/rf_model.pkl 2>/dev/null || true
           git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true
           git add ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true

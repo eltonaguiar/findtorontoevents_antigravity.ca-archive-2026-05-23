@@ -469,7 +469,7 @@ except ImportError:
 # Crypto Enhancement Pack: 5 combo strategies (funding+sentiment, whale+regime, options+momentum, MTF confluence, liquidation reversal)
 try:
     from crypto_enhancement_pack import generate_enhancement_picks, CRYPTO_ENHANCEMENT_STRATEGIES
-except ImportError:
+except Exception:
     generate_enhancement_picks = None
     CRYPTO_ENHANCEMENT_STRATEGIES = {}
 
@@ -2612,6 +2612,14 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         ml_score = ranker.score_signal(signal, strategy_stats, convergence)
         signal["ml_score"] = round(ml_score, 3)
         signal["convergence"] = convergence
+
+        # FWLS: context-weighted blend of ml_score + confidence (optional boost)
+        if _fwls_blend is not None:
+            _conf_raw = float(signal.get("confidence", 0.5) or 0.5)
+            _fwls_out = _fwls_blend(signal, ml_score, _conf_raw)
+            if abs(_fwls_out - ml_score) > 0.001:
+                signal["ml_score_pre_fwls"] = signal["ml_score"]
+                signal["ml_score"] = round(_fwls_out, 3)
 
         # Conformal prediction: attach interval width as confidence metric
         if _conformal_sizer is not None:
