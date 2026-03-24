@@ -5027,11 +5027,13 @@ function renderPicks() {
         ['Forward Trades',  0.01565400, 0.45674967, 5.20136119],
         ['tf_INTRADAY',    -0.00841595, 0.30865007, 0.46193636],
       ];
-      let z = 1.52863942; // intercept
+      let z = 0.0; // intercept — changed from 1.529 (biased everything to 95-100%) to 0.0 (neutral prior)
       for (const [name, coef, mean, std] of M) {
         z += coef * ((metaFeatures[name] || 0) - mean) / (std || 1);
       }
       p._metaWinProb = 1.0 / (1.0 + Math.exp(-z));
+      // Cap displayed probability at 85% max — logistic model lacks calibration data above this
+      if (p._metaWinProb > 0.85) p._metaWinProb = 0.85;
       p._metaGrade = p._metaWinProb >= 0.80 ? 'A' : p._metaWinProb >= 0.65 ? 'B' : p._metaWinProb >= 0.50 ? 'C' : p._metaWinProb >= 0.35 ? 'D' : 'F';
     }
 

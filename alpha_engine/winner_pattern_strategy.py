@@ -594,9 +594,33 @@ def merge_into_active_picks(picks: list[dict]) -> int:
         except Exception:
             active = []
 
+    # --- Inline quality gates ---
+    STABLES = {"USDCUSDT", "USDTUSDT", "BUSDUSDT", "DAIUSDT", "FDUSDUSDT", "TUSDUSDT"}
+    MIN_CONF = 0.70
+    kill_list: set[str] = set()
+    try:
+        kl_path = DATA_DIR / "core_whitelist.json"
+        if kl_path.exists():
+            wl = json.loads(kl_path.read_text(encoding="utf-8"))
+            kill_list = {s.lower() for s in wl.get("kill_list", [])}
+    except Exception:
+        pass
+
     existing_ids = {p.get("id", "") for p in active}
     added = 0
     for pick in picks:
+        sym = pick.get("symbol", "")
+        strat = (pick.get("strategy") or "").lower()
+        conf = float(pick.get("confidence", 0) or 0)
+        if conf < MIN_CONF:
+            log.info("  [QUALITY GATE] Rejected %s: conf=%.2f < %.2f", sym, conf, MIN_CONF)
+            continue
+        if sym in STABLES:
+            log.info("  [QUALITY GATE] Rejected %s: stablecoin", sym)
+            continue
+        if strat in kill_list:
+            log.info("  [QUALITY GATE] Rejected %s: strategy '%s' in kill list", sym, strat)
+            continue
         if pick["id"] not in existing_ids:
             active.append(pick)
             existing_ids.add(pick["id"])

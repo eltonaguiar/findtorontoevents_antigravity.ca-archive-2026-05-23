@@ -550,8 +550,45 @@ def merge_into_active_picks(inverse_picks):
     existing = [p for p in existing if p.get("strategy", "") != "kimi_inverse"
                 and not p.get("strategy", "").startswith("inverse_")]
 
-    # Add new inverse picks (format for pick_monitor)
+    # --- Inline quality gates ---
+    STABLES = {"USDCUSDT", "USDTUSDT", "BUSDUSDT", "DAIUSDT", "FDUSDUSDT", "TUSDUSDT"}
+    MIN_CONF = 0.70
+    kill_list = set()
+    try:
+        kl_path = os.path.join(OUTPUT_DIR, "core_whitelist.json")
+        if os.path.exists(kl_path):
+            with open(kl_path, encoding="utf-8") as kf:
+                wl = json.load(kf)
+            kill_list = {s.lower() for s in wl.get("kill_list", [])}
+    except Exception:
+        pass
+    existing_syms_dirs = {f"{p.get('symbol','')}_{p.get('direction', p.get('signal',''))}" for p in existing}
+
+    gated_picks = []
     for p in inverse_picks:
+        sym = p.get("symbol", "").replace("-USD", "USDT").replace("-", "")
+        strat = (p.get("strategy") or "").lower()
+        conf = float(p.get("confidence", 0) or 0)
+        # Normalize confidence from percentage to decimal if needed
+        if conf > 1.0:
+            conf = conf / 100.0
+        if conf < MIN_CONF:
+            print(f"  [QUALITY GATE] Rejected {sym}: conf={conf:.2f} < {MIN_CONF}")
+            continue
+        if sym in STABLES:
+            print(f"  [QUALITY GATE] Rejected {sym}: stablecoin")
+            continue
+        if strat in kill_list:
+            print(f"  [QUALITY GATE] Rejected {sym}: strategy '{strat}' in kill list")
+            continue
+        dedup_key = f"{p.get('symbol','')}_{p.get('direction', p.get('signal',''))}"
+        if dedup_key in existing_syms_dirs:
+            continue
+        existing_syms_dirs.add(dedup_key)
+        gated_picks.append(p)
+
+    # Add gated inverse picks (format for pick_monitor)
+    for p in gated_picks:
         existing.append({
             "symbol": p["symbol"],
             "signal": p["signal"],
@@ -566,7 +603,7 @@ def merge_into_active_picks(inverse_picks):
 
     with open(active_path, "w", encoding="utf-8") as f:
         json.dump(existing, f, indent=2, ensure_ascii=False)
-    print(f"  Merged {len(inverse_picks)} inverse picks into active_picks.json (total: {len(existing)})")
+    print(f"  Merged {len(gated_picks)} inverse picks into active_picks.json (total: {len(existing)})")
 
 
 if __name__ == "__main__":
