@@ -55,6 +55,10 @@ except Exception:
 
 _REQUEST_TIMEOUT = 15  # seconds
 
+# Circuit breaker for CoinMetrics community API (403 Forbidden waste prevention)
+_COINMETRICS_FAIL_COUNT = 0
+_COINMETRICS_DISABLED = False
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -62,11 +66,26 @@ def _now_iso() -> str:
 
 def _fetch_json(url: str, timeout: int = _REQUEST_TIMEOUT) -> Optional[Any]:
     """Fetch JSON from URL with error handling. Returns None on failure."""
+    global _COINMETRICS_FAIL_COUNT, _COINMETRICS_DISABLED
+    # Circuit breaker: skip CoinMetrics after 3 consecutive failures
+    if _COINMETRICS_DISABLED and "coinmetrics.io" in url:
+        return None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/2.0"})
         with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            data = json.loads(resp.read().decode("utf-8"))
+        if "coinmetrics.io" in url:
+            _COINMETRICS_FAIL_COUNT = 0  # Reset on success
+        return data
     except Exception:
+        if "coinmetrics.io" in url:
+            _COINMETRICS_FAIL_COUNT += 1
+            if _COINMETRICS_FAIL_COUNT >= 3 and not _COINMETRICS_DISABLED:
+                _COINMETRICS_DISABLED = True
+                try:
+                    print(f"  [onchain_macro] CoinMetrics CIRCUIT BREAKER: disabled after {_COINMETRICS_FAIL_COUNT} failures")
+                except ValueError:
+                    pass
         return None
 
 
