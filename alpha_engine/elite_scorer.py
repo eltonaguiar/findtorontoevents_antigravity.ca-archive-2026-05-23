@@ -777,21 +777,25 @@ def compute_elite_score(
                 profit_factor = sp_data.get("profit_factor", 0) or 0
                 break
 
+    # 2026-03-24 FIX: Forward WR + track record DOUBLED from 30 to 40 max pts.
+    # This is the 2nd-best predictor (IC=+0.17) and was under-weighted relative
+    # to anti-predictive components that have now been zeroed. Increasing its
+    # contribution restores score separation between proven and unproven strategies.
     fwd_pts = 0.0
     if fw_trades >= 10 and fw_wr > 0.55:
-        # Scale: 40% WR = 0 pts, 65%+ WR = 30 pts
-        fwd_pts = min(30, (fw_wr - 0.40) * 120)
+        # Scale: 40% WR = 0 pts, 65%+ WR = 40 pts (was 30)
+        fwd_pts = min(40, (fw_wr - 0.40) * 160)
         # Bonus for strong profit factor
         if profit_factor >= 2.0:
-            fwd_pts = min(30, fwd_pts * 1.15)
+            fwd_pts = min(40, fwd_pts * 1.15)
     elif fw_trades >= 5 and fw_wr > 0.45:
-        fwd_pts = min(22, (fw_wr - 0.35) * 73)
+        fwd_pts = min(30, (fw_wr - 0.35) * 100)
         if profit_factor >= 1.5:
-            fwd_pts = min(22, fwd_pts * 1.1)
+            fwd_pts = min(30, fwd_pts * 1.1)
     elif fw_trades >= 3 and fw_wr > 0.40:
-        fwd_pts = min(12, (fw_wr - 0.30) * 48)
+        fwd_pts = min(18, (fw_wr - 0.30) * 60)
     elif fw_trades >= 1:
-        fwd_pts = min(6, fw_wr * 12)
+        fwd_pts = min(8, fw_wr * 16)
 
     # Unvalidated strategies: give baseline pts -- shouldn't be punished for being new
     if fw_trades == 0 and fwd_pts == 0:
@@ -849,10 +853,10 @@ def compute_elite_score(
             if _sys_wr > 0.55:
                 _track_adj = 1
 
-    # Combine Forward WR + Track Record, clamp to [-5, 30]
-    fwd_pts = max(-5, min(30, fwd_pts + _track_adj))
+    # Combine Forward WR + Track Record, clamp to [-5, 40] (doubled from 30)
+    fwd_pts = max(-5, min(40, fwd_pts + _track_adj))
 
-    breakdown["forward_wr"] = round(max(-5, fwd_pts), 1)
+    breakdown["forward_wr"] = round(max(-5, min(40, fwd_pts)), 1)
     breakdown["_forward_wr_includes_track_record"] = True
     breakdown["_track_record_adj"] = _track_adj
     breakdown["_track_record_basis"] = _track_basis
@@ -1061,38 +1065,15 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 4. Risk:Reward ratio (0-5 points) -- weak predictor per audit (+0.23 sep)
+    # 4. Risk:Reward ratio -- ZEROED: IC=-0.127 (anti-predictive per ic_weighted_selector)
+    #    Was 0-5 pts. IC analysis on 1927 picks shows R:R is anti-predictive.
+    #    Higher R:R picks have LOWER win rates (R:R 3.0+ = 0% WR).
+    #    Zeroed out to stop penalizing good picks with modest R:R.
     # =========================================================================
-    rr = pick.get("risk_reward", 0) or 0
-    # Also compute from entry/tp/sl if not provided
-    if rr == 0:
-        entry = float(pick.get("entry_price", 0) or 0)
-        tp = float(pick.get("take_profit", 0) or 0)
-        sl = float(pick.get("stop_loss", 0) or 0)
-        if entry > 0 and tp > 0 and sl > 0 and abs(entry - sl) > 0:
-            rr = abs(tp - entry) / abs(entry - sl)
-
-    # 2026-03-24: R:R weights recalibrated from verified data (8 code audits).
-    # R:R 2.0-2.5 was 26% WR not 73.7% as previously claimed.
-    # R:R <1.0 = 87.5% WR (best, small sample), 1.0-1.5 = 52.2%, 1.5-2.0 = 36.7%,
-    # 2.0-2.5 = 26.0% (WORST bucket), 2.5-3.0 = 14.3%, 3.0+ = 0% (never hits TP)
-    if rr < 1.0 and rr > 0:
-        rr_pts = 5  # 87.5% WR -- best bucket (small sample)
-    elif 1.0 <= rr < 1.5:
-        rr_pts = 4  # 52.2% WR -- good
-    elif 1.5 <= rr < 2.0:
-        rr_pts = 3  # 36.7% WR -- decent
-    elif 2.0 <= rr < 2.5:
-        rr_pts = 1  # 26.0% WR -- worst bucket (was wrongly scored 5)
-    elif 2.5 <= rr < 3.0:
-        rr_pts = 0  # 14.3% WR -- terrible
-    elif rr >= 3.0:
-        rr_pts = 0  # 0% WR -- TP never reached
-    else:
-        rr_pts = 0
-
-    breakdown["risk_reward"] = rr_pts
-    score += rr_pts
+    rr_pts = 0  # ZEROED: IC=-0.127 (anti-predictive per ic_weighted_selector)
+    breakdown["risk_reward"] = 0
+    breakdown["_risk_reward_zeroed_reason"] = "IC=-0.127 anti-predictive"
+    # score += 0  # intentionally no contribution
 
     # =========================================================================
     # 4b. Symbol edge bonus (0-5 pts) — data-driven from closed picks

@@ -2040,6 +2040,66 @@ def main():
         except Exception as _ce_err:
             print(f"  [COVERAGE ENFORCER] Failed (non-fatal): {_ce_err}")
 
+    # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
+    #   The feature_populator (4i) and coverage enforcer (4j) compute real values for
+    #   funding_rate, fear_greed, orderbook_imbalance, ema_position, rsi_at_entry, etc.
+    #   But these enriched values were ONLY written to premium_signals.json, never back
+    #   to active_picks.json. When forward_validator closes picks, it reads from
+    #   active_picks.json — so closed_picks.json (and thus ML training data) had all
+    #   zeros for these features. This write-back fixes that data flow gap.
+    #   Source: ML_DATA_FLOW_AUDIT Recommendation 1, ML_BLUEPRINT Section 9.
+    _ML_FEATURE_KEYS = [
+        "funding_rate", "funding_rate_raw", "fear_greed", "fear_greed_norm",
+        "orderbook_imbalance", "ema_position", "spread_pct", "wick_ratio",
+        "entry_distance_vwap", "bb_pct_b", "vpin", "galaxy_score",
+        "hma_slope", "rsi_1h", "rsi_4h", "rsi_at_entry", "volume_ratio",
+        "atr_at_entry", "regime_encoded", "convergence",
+        "obi_delta_5", "obi_delta_15", "obi_acceleration",
+        "market_fear_greed", "risk_reward",
+        "forward_wr", "forward_trades", "forward_validated",
+        "ml_features_at_entry",
+    ]
+    if active:
+        try:
+            _fv_active_path = DATA_DIR / "active_picks.json"
+            if _fv_active_path.exists():
+                with open(_fv_active_path, "r", encoding="utf-8") as _fv_f:
+                    _fv_picks = json.load(_fv_f)
+
+                # Build lookup: id -> enriched pick
+                _enriched_lookup = {}
+                for _ep in active:
+                    _eid = _ep.get("id")
+                    if _eid:
+                        _enriched_lookup[_eid] = _ep
+
+                # Merge enriched features into the on-disk picks
+                _ml_backfill_count = 0
+                for _fp in _fv_picks:
+                    _fid = _fp.get("id")
+                    _src = _enriched_lookup.get(_fid)
+                    if not _src:
+                        continue
+                    _any_filled = False
+                    for _fk in _ML_FEATURE_KEYS:
+                        _src_val = _src.get(_fk)
+                        if _src_val is not None and _fp.get(_fk) is None:
+                            _fp[_fk] = _src_val
+                            _any_filled = True
+                    if _any_filled:
+                        _ml_backfill_count += 1
+
+                if _ml_backfill_count > 0:
+                    with open(_fv_active_path, "w", encoding="utf-8") as _fv_f:
+                        json.dump(_sanitize_for_json(_fv_picks), _fv_f, indent=2,
+                                  ensure_ascii=False, default=str)
+                    print(f"  [ML PERSIST] Wrote {_ml_backfill_count} enriched picks "
+                          f"back to active_picks.json ({len(_ML_FEATURE_KEYS)} feature keys)")
+                else:
+                    print(f"  [ML PERSIST] All active picks already have ML features")
+        except Exception as _mlp_err:
+            print(f"  [ML PERSIST] Write-back failed (non-fatal): {_mlp_err}")
+
     # 5. Assign confidence tiers
     active = assign_tiers(active)
 
@@ -2182,19 +2242,45 @@ def main():
         print(f"  [PUMP_GUARD] Skipped: {e}")
 
     # 6e3. Risk:Reward hard gate -- reject any pick with R:R < MIN_RISK_REWARD
+    #   Also computes R:R from TP/SL/entry when missing (clone/copy-trader picks often lack it).
+    #   EXEMPT_FROM_SAFETY_GATES picks still must meet MINIMUM_RR_EVEN_EXEMPT (0.5).
     _rr_before = len(active)
     _rr_passed = []
+    _rr_computed = 0
     for _p in active:
         _rr_val = float(_p.get("risk_reward", 0) or 0)
-        if _rr_val < MIN_RISK_REWARD and _rr_val > 0:
+
+        # Compute R:R from TP/SL/entry if missing (fixes clone/copy-trader bypass)
+        if _rr_val == 0:
+            _entry = float(_p.get("entry_price", 0) or 0)
+            _tp = float(_p.get("take_profit", 0) or 0)
+            _sl = float(_p.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0:
+                _tp_dist = abs(_tp - _entry)
+                _sl_dist = abs(_sl - _entry)
+                if _sl_dist > 0:
+                    _rr_val = round(_tp_dist / _sl_dist, 2)
+                    _p["risk_reward"] = _rr_val
+                    _rr_computed += 1
+
+        # Determine effective minimum R:R based on safety mode
+        _safety_mode = _p.get("clone_safety_mode", "")
+        _is_exempt = (_safety_mode == "EXEMPT_FROM_SAFETY_GATES"
+                      or "exempt_from_safety_gates" in (_p.get("tags") or []))
+        _effective_min_rr = MINIMUM_RR_EVEN_EXEMPT if _is_exempt else MIN_RISK_REWARD
+
+        if _rr_val > 0 and _rr_val < _effective_min_rr:
+            _exempt_label = " (EXEMPT override)" if _is_exempt else ""
             print(f"  [R:R GATE] REJECTED {_p.get('symbol','?')} "
-                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {MIN_RISK_REWARD}")
-            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {MIN_RISK_REWARD} minimum"
+                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {_effective_min_rr}{_exempt_label}")
+            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {_effective_min_rr} minimum"
             continue
         _rr_passed.append(_p)
     _rr_rejected = _rr_before - len(_rr_passed)
+    if _rr_computed > 0:
+        print(f"  [R:R GATE] Computed missing R:R for {_rr_computed} picks from TP/SL/entry")
     if _rr_rejected > 0:
-        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R < {MIN_RISK_REWARD}")
+        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
     active = _rr_passed
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
