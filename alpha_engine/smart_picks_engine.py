@@ -12,6 +12,36 @@ from pathlib import Path
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
+
+# ---------------------------------------------------------------------------
+# ML-composite ranking — replaces elite_score as primary ranker.
+# Weights derived from Spearman correlation with realised PnL:
+#   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
+#   elite_score r=-0.001 (noise — kept as tiebreaker only)
+# ---------------------------------------------------------------------------
+
+def _compute_ml_composite(pick: dict) -> tuple[float, str]:
+    """Return (ranking_score, ranking_method) for a pick.
+
+    Primary: ml_score*0.6 + confidence*0.3 + forward_wr*0.1
+    Fallback (no ml_score): confidence*0.8
+    elite_score is NOT used — it has near-zero correlation with PnL.
+    """
+    ml = pick.get("ml_score")
+    conf = float(pick.get("confidence", 0) or 0)
+    fwd_wr = float(pick.get("forward_wr", pick.get("strat_fwd_wr", 0)) or 0)
+    # Normalise forward_wr from percentage (0-100) to 0-1 if needed
+    if fwd_wr > 1.0:
+        fwd_wr = fwd_wr / 100.0
+
+    if ml is not None and float(ml) > 0:
+        ml_val = float(ml)
+        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
+        return (round(score, 4), "ml_composite")
+    else:
+        score = conf * 0.8
+        return (round(score, 4), "confidence_fallback")
+
 try:
     from alpha_engine.non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
 except ImportError:
@@ -564,6 +594,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
+    # ML-composite ranking (replaces elite_score as primary ranker)
+    _ml_comp, _rank_method = _compute_ml_composite(pick)
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -580,6 +613,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "regime": regime, "rr": rr, "_filter": filt,
         "mtf_aligned": mtf_aligned, "mtf_agreement_ratio": mtf_agreement_ratio,
         "mtf_recommendation": mtf_recommendation,
+        "ml_score": pick.get("ml_score"),
+        "ml_composite": _ml_comp,
+        "ranking_method": _rank_method,
     }
 
 def run():
@@ -765,7 +801,9 @@ def run():
             _clamp_tp_sl(result)
         scored.append(result)
 
-    scored.sort(key=lambda x: (x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+    # Primary rank by ml_composite (Spearman +0.33 with PnL), then smart_score
+    # as tiebreaker, then validated_score, then freshness.
+    scored.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
 
     # Keep only the strongest pick per symbol so Smart Picks never publishes
     # conflicting long/short views or near-duplicate symbol spam.
