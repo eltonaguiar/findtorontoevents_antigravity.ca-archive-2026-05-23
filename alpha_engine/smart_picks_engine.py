@@ -389,9 +389,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
-    # ── STALE COPY TRADER CHECK ─────────────────────────────────────
-    # If pick is from a copy trader, verify the trader still holds the position.
-    # Whale exits aren't detected until next scan — we could be holding exit liquidity.
+    # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
+    # Check if ANY copy trader still holds this symbol in same direction.
+    # Previous version checked exact strategy name which was too strict
+    # (copy_trader_intel refreshes names each scan cycle).
     if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
         try:
             import pathlib as _pl
@@ -401,13 +402,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                     _ct_picks = __import__("json").load(_cf)
                 _still_held = any(
                     str(cp.get("symbol", "")).upper() == sym.upper()
-                    and str(cp.get("strategy", "")).lower() == strat_name.lower()
+                    and str(cp.get("direction", "")).upper()[:1] == direction[:1]
                     for cp in _ct_picks
                 )
+                # Only filter if NO trader holds this symbol+direction AND pick is > 24h old
                 if not _still_held:
-                    return None  # Trader closed position — stale pick
+                    _age = pick.get("age_hours", 0) or 0
+                    if _age > 24:
+                        return None  # Old + no trader holds = truly stale
+                    # Young picks get benefit of doubt (trader may have just entered)
         except Exception:
-            pass  # Fail-open: don't block if check fails
+            pass  # Fail-open
 
     # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
