@@ -783,7 +783,7 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "stop_loss": round(sl, 5),
                 "confidence": conf,
                 "risk_reward": round(rr, 2),
-                "reason": (f"Z-score={z:.2f} (<-2.0 sigma below 200d SMA={sma_val:.5f}), "
+                "reason": (f"Z-score={z:.2f} (<-1.5 sigma below 200d SMA={sma_val:.5f}), "
                            f"RSI={rsi_val:.0f}. Poterba & Summers (1988) FX anchor."),
                 "timeframe": "1d",
                 "max_hold_bars": 14,

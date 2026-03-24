@@ -32,6 +32,7 @@ import math
 import os
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -434,14 +435,44 @@ except ImportError:
     generate_volume_micro_picks = None
     VOLUME_MICRO_STRATEGIES = {}
 
+# Advanced Quant: Beta-Neutral Arbitrage, Volatility Arbitrage, Correlation Breakdown, KDE Bands, Poisson Event (5 strategies)
+try:
+    from advanced_quant_strategies import ADVANCED_QUANT_STRATEGIES
+except ImportError:
+    ADVANCED_QUANT_STRATEGIES = {}
+
 # High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter Trend (65-72% WR)
 try:
     from high_accuracy_strategies import HIGH_ACCURACY_STRATEGIES
 except ImportError:
     HIGH_ACCURACY_STRATEGIES = {}
 
+# Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
+try:
+    from crypto_ml_tuner import should_force_retrain as _should_force_retrain
+    _HAS_CRYPTO_ML_TUNER = True
+except ImportError:
+    _should_force_retrain = None
+    _HAS_CRYPTO_ML_TUNER = False
+
+# Crypto Risk Gates: funding rate, regime, concentration, staleness, portfolio heat
+try:
+    from crypto_risk_gates import (
+        apply_crypto_gates as _apply_crypto_gates,
+        LOW_CONFIDENCE_STRATEGIES as _LOW_CONFIDENCE_STRATEGIES,
+        compute_portfolio_heat as _compute_portfolio_heat,
+        is_portfolio_overheated as _is_portfolio_overheated,
+    )
+    _HAS_CRYPTO_RISK_GATES = True
+except ImportError:
+    _apply_crypto_gates = None
+    _LOW_CONFIDENCE_STRATEGIES = {}
+    _compute_portfolio_heat = None
+    _is_portfolio_overheated = None
+    _HAS_CRYPTO_RISK_GATES = False
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1052,10 +1083,60 @@ def fetch_market_data(symbols: list[str], period: str = YF_PERIOD_DAILY,
                     _bsym = _sym.upper().replace('-USD', 'USDT').replace('-', '')
                     if not _bsym.endswith('USDT') and 'USD' in _bsym:
                         _bsym = _bsym.replace('USD', 'USDT')
-                    _kurl = f"https://api.binance.com/api/v3/klines?symbol={_bsym}&interval=1d&limit=200"
                     import urllib.request as _ur
-                    _kreq = _ur.Request(_kurl, headers={"User-Agent": "Mozilla/5.0"})
-                    _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
+                    _kdata = None
+                    # Binance mirrors + CoinGecko/KuCoin/CryptoCompare failover (API rule)
+                    for _kbase in [
+                        "https://api.binance.com",
+                        "https://api1.binance.com",
+                        "https://api2.binance.com",
+                        "https://api3.binance.com",
+                        "https://data-api.binance.vision",
+                    ]:
+                        try:
+                            _kurl = f"{_kbase}/api/v3/klines?symbol={_bsym}&interval=1d&limit=200"
+                            _kreq = _ur.Request(_kurl, headers={"User-Agent": "Mozilla/5.0"})
+                            _kdata = json.loads(_ur.urlopen(_kreq, timeout=10).read())
+                            if _kdata:
+                                break
+                        except Exception:
+                            continue
+                    # CoinGecko fallback
+                    if not _kdata:
+                        try:
+                            _cg_id = _bsym.replace("USDT", "").lower()
+                            _cg_url = f"https://api.coingecko.com/api/v3/coins/{_cg_id}/ohlc?vs_currency=usd&days=200"
+                            _cg_req = _ur.Request(_cg_url, headers={"User-Agent": "Mozilla/5.0"})
+                            _cg_raw = json.loads(_ur.urlopen(_cg_req, timeout=10).read())
+                            if _cg_raw and len(_cg_raw) >= 10:
+                                _kdata = [[r[0], r[1], r[2], r[3], r[4], 0, 0, 0, 0, 0, 0, 0] for r in _cg_raw]
+                        except Exception:
+                            pass
+                    # KuCoin fallback
+                    if not _kdata:
+                        try:
+                            _kc_sym = _bsym.replace("USDT", "-USDT")
+                            _kc_url = f"https://api.kucoin.com/api/v1/market/candles?type=1day&symbol={_kc_sym}"
+                            _kc_req = _ur.Request(_kc_url, headers={"User-Agent": "Mozilla/5.0"})
+                            _kc_raw = json.loads(_ur.urlopen(_kc_req, timeout=10).read())
+                            _kc_candles = _kc_raw.get("data", []) if isinstance(_kc_raw, dict) else []
+                            if _kc_candles and len(_kc_candles) >= 10:
+                                _kdata = [[int(c[0])*1000, c[1], c[3], c[4], c[2], c[5], 0, 0, 0, 0, 0, 0] for c in _kc_candles]
+                                _kdata.reverse()
+                        except Exception:
+                            pass
+                    # CryptoCompare fallback
+                    if not _kdata:
+                        try:
+                            _cc_fsym = _bsym.replace("USDT", "")
+                            _cc_url = f"https://min-api.cryptocompare.com/data/v2/histoday?fsym={_cc_fsym}&tsym=USDT&limit=200"
+                            _cc_req = _ur.Request(_cc_url, headers={"User-Agent": "Mozilla/5.0"})
+                            _cc_raw = json.loads(_ur.urlopen(_cc_req, timeout=10).read())
+                            _cc_data = _cc_raw.get("Data", {}).get("Data", []) if isinstance(_cc_raw, dict) else []
+                            if _cc_data and len(_cc_data) >= 10:
+                                _kdata = [[d["time"]*1000, d["open"], d["high"], d["low"], d["close"], d.get("volumeto", 0), 0, 0, 0, 0, 0, 0] for d in _cc_data]
+                        except Exception:
+                            pass
                     if _kdata and len(_kdata) >= 10:
                         import pandas as _pd
                         _kdf = _pd.DataFrame(_kdata, columns=['ts','Open','High','Low','Close','Volume','ct','qv','tr','tbv','tbq','ig'])
@@ -1460,10 +1541,36 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
             _sym_upper = symbol.upper().replace("-", "").replace("/", "")
             if not _sym_upper.endswith("USDT"):
                 _sym_upper = _sym_upper.replace("USD", "") + "USDT"
-            funding_url = f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={_sym_upper}&limit=30'
-            _freq = urllib.request.Request(funding_url)
-            _freq.add_header('User-Agent', 'Mozilla/5.0')
-            _fresp = json.loads(urllib.request.urlopen(_freq, timeout=5).read())
+            # Binance Futures mirrors failover (API rule)
+            _fresp = None
+            for _fbase in [
+                "https://fapi.binance.com",
+                "https://fapi1.binance.com",
+                "https://fapi2.binance.com",
+            ]:
+                try:
+                    funding_url = f'{_fbase}/fapi/v1/fundingRate?symbol={_sym_upper}&limit=30'
+                    _freq = urllib.request.Request(funding_url)
+                    _freq.add_header('User-Agent', 'Mozilla/5.0')
+                    _fresp = json.loads(urllib.request.urlopen(_freq, timeout=5).read())
+                    if _fresp:
+                        break
+                except Exception:
+                    continue
+            # CoinGecko funding rate fallback (not directly available, skip gracefully)
+            # KuCoin funding rate fallback
+            if not _fresp:
+                try:
+                    _kc_fsym = _sym_upper.replace("USDT", "-USDT")
+                    _kc_furl = f"https://api-futures.kucoin.com/api/v1/funding-rate/{_kc_fsym}/current"
+                    _kc_freq = urllib.request.Request(_kc_furl)
+                    _kc_freq.add_header('User-Agent', 'Mozilla/5.0')
+                    _kc_fraw = json.loads(urllib.request.urlopen(_kc_freq, timeout=5).read())
+                    _kc_fdata = _kc_fraw.get("data", {}) if isinstance(_kc_fraw, dict) else {}
+                    if _kc_fdata and "value" in _kc_fdata:
+                        _fresp = [{"fundingRate": str(_kc_fdata["value"])}]
+                except Exception:
+                    pass
             if _fresp and isinstance(_fresp, list):
                 features['funding_rate_raw'] = float(_fresp[-1].get('fundingRate', 0))
 
@@ -1702,6 +1809,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Volume & Microstructure: OBV, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg
     if strategy_filter in ("all", "crypto") and VOLUME_MICRO_STRATEGIES:
         strategies.update(VOLUME_MICRO_STRATEGIES)
+    # Advanced Quant: Beta-Neutral Arb, Vol Arb, Corr Breakdown, KDE Bands, Poisson Events
+    if strategy_filter in ("all", "crypto") and ADVANCED_QUANT_STRATEGIES:
+        strategies.update(ADVANCED_QUANT_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -2512,6 +2622,19 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                 signal["ml_score_pre_volume"] = signal["ml_score"]
                 signal["ml_score"] = round(signal["ml_score"] * 0.80, 3)
                 signal["volume_warning"] = f"Low volume ({vol_ratio:.1f}x avg) for breakout strategy"
+
+    # LOW_CONFIDENCE_STRATEGIES penalty: known 0% WR strategies get 0.4x ml_score
+    if _HAS_CRYPTO_RISK_GATES and _LOW_CONFIDENCE_STRATEGIES:
+        _lc_penalized = 0
+        for s in signals:
+            if s.get("strategy", "") in _LOW_CONFIDENCE_STRATEGIES:
+                s["ml_score_pre_lowconf"] = s.get("ml_score", 0)
+                s["ml_score"] = round(s.get("ml_score", 0) * 0.40, 3)
+                s["low_confidence_strategy"] = True
+                s["low_confidence_reason"] = _LOW_CONFIDENCE_STRATEGIES[s["strategy"]]
+                _lc_penalized += 1
+        if _lc_penalized:
+            print(f"  [FILTER] Low-confidence strategy penalty: {_lc_penalized} signals penalized (0.4x)")
 
     # Repeat-loser cooldown: penalize symbols with 2+ recent SL hits across ALL strategies
     try:
@@ -3582,6 +3705,91 @@ def main():
         except Exception as e:
             print(f"  [VOLUME MICRO] skipped: {e}")
 
+    # -- Crypto Enhancement Pack: 5 high-WR combo strategies (Funding+Sentiment, Whale+Regime, Options+Momentum, MTF, Liquidation) --
+    if generate_enhancement_picks is not None:
+        try:
+            ce_picks = generate_enhancement_picks()
+            if ce_picks:
+                # Enrich each pick with crypto ML features from the feature pipeline
+                if _HAS_CRYPTO_FEATURE_PIPELINE and _compute_crypto_features is not None:
+                    for p in ce_picks:
+                        try:
+                            sym = p.get("symbol", "")
+                            # Fetch minimal OHLCV for feature computation
+                            _ce_klines = None
+                            # Binance mirrors + CoinGecko/KuCoin/CryptoCompare failover (API rule)
+                            for _ce_base in [
+                                "https://api.binance.com",
+                                "https://api1.binance.com",
+                                "https://api2.binance.com",
+                                "https://api3.binance.com",
+                                "https://data-api.binance.vision",
+                            ]:
+                                try:
+                                    _ce_url = f"{_ce_base}/api/v3/klines?symbol={sym}&interval=4h&limit=70"
+                                    _ce_req = urllib.request.Request(_ce_url, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    with urllib.request.urlopen(_ce_req, timeout=8) as _ce_resp:
+                                        _ce_klines = json.loads(_ce_resp.read())
+                                    break
+                                except Exception:
+                                    continue
+                            # CoinGecko fallback
+                            if not _ce_klines:
+                                try:
+                                    _ce_cg_id = sym.replace("USDT", "").lower()
+                                    _ce_cg_url = f"https://api.coingecko.com/api/v3/coins/{_ce_cg_id}/ohlc?vs_currency=usd&days=12"
+                                    _ce_cg_req = urllib.request.Request(_ce_cg_url, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    with urllib.request.urlopen(_ce_cg_req, timeout=8) as _ce_cg_resp:
+                                        _ce_cg_raw = json.loads(_ce_cg_resp.read())
+                                    if _ce_cg_raw and len(_ce_cg_raw) >= 10:
+                                        _ce_klines = [[r[0], r[1], r[2], r[3], r[4], 0, 0, 0, 0, 0, 0, 0] for r in _ce_cg_raw]
+                                except Exception:
+                                    pass
+                            # KuCoin fallback
+                            if not _ce_klines:
+                                try:
+                                    _ce_kc_sym = sym.replace("USDT", "-USDT")
+                                    _ce_kc_url = f"https://api.kucoin.com/api/v1/market/candles?type=4hour&symbol={_ce_kc_sym}"
+                                    _ce_kc_req = urllib.request.Request(_ce_kc_url, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    with urllib.request.urlopen(_ce_kc_req, timeout=8) as _ce_kc_resp:
+                                        _ce_kc_raw = json.loads(_ce_kc_resp.read())
+                                    _ce_kc_candles = _ce_kc_raw.get("data", []) if isinstance(_ce_kc_raw, dict) else []
+                                    if _ce_kc_candles and len(_ce_kc_candles) >= 10:
+                                        _ce_klines = [[int(c[0])*1000, c[1], c[3], c[4], c[2], c[5], 0, 0, 0, 0, 0, 0] for c in _ce_kc_candles]
+                                        _ce_klines.reverse()
+                                except Exception:
+                                    pass
+                            # CryptoCompare fallback
+                            if not _ce_klines:
+                                try:
+                                    _ce_cc_fsym = sym.replace("USDT", "")
+                                    _ce_cc_url = f"https://min-api.cryptocompare.com/data/v2/histohour?fsym={_ce_cc_fsym}&tsym=USDT&limit=70&aggregate=4"
+                                    _ce_cc_req = urllib.request.Request(_ce_cc_url, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    with urllib.request.urlopen(_ce_cc_req, timeout=8) as _ce_cc_resp:
+                                        _ce_cc_raw = json.loads(_ce_cc_resp.read())
+                                    _ce_cc_data = _ce_cc_raw.get("Data", {}).get("Data", []) if isinstance(_ce_cc_raw, dict) else []
+                                    if _ce_cc_data and len(_ce_cc_data) >= 10:
+                                        _ce_klines = [[d["time"]*1000, d["open"], d["high"], d["low"], d["close"], d.get("volumeto", 0), 0, 0, 0, 0, 0, 0] for d in _ce_cc_data]
+                                except Exception:
+                                    pass
+                            if _ce_klines:
+                                _ce_ohlcv = {
+                                    "open": [float(k[1]) for k in _ce_klines],
+                                    "high": [float(k[2]) for k in _ce_klines],
+                                    "low": [float(k[3]) for k in _ce_klines],
+                                    "close": [float(k[4]) for k in _ce_klines],
+                                    "volume": [float(k[5]) for k in _ce_klines],
+                                }
+                                p["ml_features"] = _compute_crypto_features(sym, _ce_ohlcv)
+                        except Exception:
+                            pass  # Feature enrichment is best-effort
+                signals.extend(ce_picks)
+                print(f"  [CRYPTO ENHANCEMENT] {len(ce_picks)} combo pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [CRYPTO ENHANCEMENT] skipped: {e}")
+
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
     # commodity-scale ATR multipliers on ETFs, etc.)
@@ -3733,6 +3941,68 @@ def main():
         print(f"  [FORWARD GATE] {n_validated}/{len(ranked)} from validated strategies "
               f"({n_unvalidated} unvalidated -- still tracked, not blocked)")
 
+    # -- Crypto Risk Gates: funding rate, regime, concentration, LOW_CONFIDENCE --
+    if _HAS_CRYPTO_RISK_GATES and ranked:
+        _pre_gate = len(ranked)
+        _regime_info = context.get("regime", {}) if context else {}
+        _open_picks_for_heat = db.get_open_picks() if db else []
+        # Check portfolio heat before opening new picks
+        if _is_portfolio_overheated and _is_portfolio_overheated(_open_picks_for_heat):
+            print(f"  [CRYPTO GATE] Portfolio overheated ({_compute_portfolio_heat(_open_picks_for_heat):.1f}%) -- blocking new crypto picks")
+            ranked = [s for s in ranked if s.get("category", "stock") not in ("crypto", "meme")]
+        else:
+            # Build strategy stats for gate decisions
+            _strat_stats_for_gate = {}
+            try:
+                _all_closed_for_gate = db.get_closed_picks(limit=5000) if db else []
+                from collections import defaultdict as _ddfg
+                _ss_fg = _ddfg(lambda: {"won": 0, "total": 0})
+                for _cp_fg in _all_closed_for_gate:
+                    _sn = _cp_fg.get("strategy", "")
+                    _ss_fg[_sn]["total"] += 1
+                    if _cp_fg.get("status") == "WON":
+                        _ss_fg[_sn]["won"] += 1
+                for _sn, _sv in _ss_fg.items():
+                    _strat_stats_for_gate[_sn] = {
+                        "closed_count": _sv["total"],
+                        "win_rate": _sv["won"] / max(_sv["total"], 1),
+                    }
+            except Exception as _e_fg:
+                print(f"  [CRYPTO GATE] Warning: could not build strategy stats: {_e_fg}")
+
+            _gated = []
+            _blocked = 0
+            for _sig in ranked:
+                result = _apply_crypto_gates(
+                    _sig,
+                    regime_data=_regime_info,
+                    funding_data=None,  # auto-fetch from Binance
+                    active_picks=_open_picks_for_heat,
+                    strategy_stats=_strat_stats_for_gate,
+                )
+                if result is not None:
+                    _gated.append(result)
+                else:
+                    _blocked += 1
+            ranked = _gated
+        _post_gate = len(ranked)
+        if _pre_gate > _post_gate:
+            print(f"  [CRYPTO GATE] {_pre_gate - _post_gate} picks blocked/filtered ({_post_gate} remaining)")
+
+    # -- Crypto ML Tuner: check if retrain is needed --
+    if _HAS_CRYPTO_ML_TUNER and _should_force_retrain:
+        try:
+            _ml_meta_path = DATA_DIR / "meta_learner_model.json"
+            _ml_meta = {}
+            if _ml_meta_path.exists():
+                with open(_ml_meta_path) as _f:
+                    _ml_meta = json.load(_f)
+            _closed_for_retrain = db.get_closed_picks(limit=5000) if db else []
+            if _should_force_retrain(_ml_meta, _closed_for_retrain):
+                print("  [ML TUNER] Force retrain recommended: model may be stale or underperforming")
+        except Exception as _e_rt:
+            print(f"  [ML TUNER] Warning: retrain check failed: {_e_rt}")
+
     opened = []
     if not args.dry_run and ranked:
         opened = open_new_picks(ranked, db, market_data=data, context=context)
@@ -3772,7 +4042,7 @@ def main():
         print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

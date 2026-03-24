@@ -139,6 +139,8 @@ LOW_CONFIDENCE_STRATEGIES = {
     # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
     # --- Added Mar 24 2026: 0% WR on 5+ closed trades ---
     "yahoo_analyst_consensus",          # 0/5=0% WR -- uses 12-month analyst TPs as swing targets (unreachable)
+    # --- Added Mar 24 2026: catastrophic loss sizing despite ok WR ---
+    "momentum_catcher",                 # 3/7=43% WR but -131% PnL -- wins tiny, losses massive
 }
 
 # Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
@@ -188,7 +190,10 @@ def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
     # Category match
     if category.lower() in HARD_DISABLED_CATEGORIES:
         return True
-    # Dynamic auto-kill from strategy_priority.py (20+ trades, WR < 30%)
+    # Dynamic auto-kill from strategy_priority.py's kill list JSON.
+    # As of Mar 2026, strategy_priority.py enforces MUTATE-BEFORE-KILL:
+    # only strategies where mutation was attempted AND also failed appear in this list.
+    # Strategies needing mutation go to mutation_candidates.json instead.
     if strategy_name in _load_dynamic_kill_list():
         return True
     return False

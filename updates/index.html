@@ -2590,6 +2590,51 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ml,scoring,audit" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 24, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Score-PnL Breakthrough: Spearman 0.003 → 0.616 + 4 P0 Bug Fixes
+      </div>
+      <div class="update-body">
+        <h4>IC Analysis Revolution</h4>
+        <p>Deep Information Coefficient analysis revealed that only <strong>4 out of 21</strong> scoring components actually predict winners. Worse, <strong>7 components were anti-predictive</strong> — they were actively hurting performance by steering the system toward losers. After zeroing out the harmful components and re-weighting the predictive ones, the Score-PnL Spearman correlation jumped from <strong>0.003</strong> (effectively random) to <strong>0.616</strong> (strong positive). High scores now genuinely predict high returns.</p>
+
+        <h4>4 P0 Bugs Fixed</h4>
+        <table>
+          <tr><th>Bug</th><th>Impact</th></tr>
+          <tr><td><code>hash(strat)</code> non-deterministic</td><td>Python's hash randomization produced different scoring results across sessions — A/B tests were meaningless</td></tr>
+          <tr><td><code>regime_report.json</code> overwrite conflict</td><td>Two modules writing to the same file simultaneously, corrupting regime data mid-run</td></tr>
+          <tr><td>Smart Picks reads wrong HMM file</td><td>Scoring engine loaded a stale Hidden Markov Model instead of the current one, misclassifying regimes</td></tr>
+          <tr><td><code>MAX_STOP_DISTANCE_PCT</code> silently caps stops</td><td>All strategies had stop-losses capped at 2%, overriding intended risk parameters and killing wider-stop strategies</td></tr>
+        </table>
+
+        <h4>8 Deep Code Audits</h4>
+        <p>Every claim from <strong>6 independent AI reviewers</strong> (Claude, Gemini, Grok, Kimi, Mercury, ChatGPT) was verified against actual source code. Result: <strong>50% of external claims were WRONG</strong> — hallucinated bugs, misread logic, or outdated assumptions. The real bugs we found through line-by-line verification were far more impactful than the ones the AIs flagged.</p>
+
+        <h4>New Modules Deployed</h4>
+        <table>
+          <tr><th>Module</th><th>Purpose</th></tr>
+          <tr><td>MTF Gate + Ensemble Gate</td><td>Multi-timeframe and ensemble confirmation before entry</td></tr>
+          <tr><td>Heikin-Ashi Filter</td><td>Smoothed candle trend confirmation to reduce noise</td></tr>
+          <tr><td>Feature Populator</td><td>17 OHLCV-derived features for IC analysis and ML training</td></tr>
+          <tr><td>IC-Weighted Selector</td><td>Selects strategies based on proven Information Coefficient scores</td></tr>
+          <tr><td>Rocket Scanner</td><td>High-momentum breakout detection</td></tr>
+          <tr><td>TSMOM / BB-KC Squeeze / CBC Flip</td><td>Time-series momentum, Bollinger-Keltner squeeze, and correlation-based contrarian strategies</td></tr>
+          <tr><td>Forward-Test Portfolios</td><td>Paper trading v1 (legacy) vs v2 (regime-aware) for live validation</td></tr>
+        </table>
+
+        <h4>Copy Trader Intelligence</h4>
+        <p>Now scanning <strong>10+ exchanges</strong> (OKX, Bitget, Bybit, Binance, Hyperliquid, GMX, dYdX, Drift, and more) with <strong>49 Hyperliquid wallets</strong> tracked on-chain. The <strong>Golden Filter</strong> — requiring consensus from top 5 traders AND a score ≥ 70 — delivers a <strong>75.4% win rate</strong> in forward testing.</p>
+
+        <h4>Full Documentation</h4>
+        <ul>
+          <li><a href="/docs/ai_feedback_summary.html">AI Feedback Summary</a> — complete findings from all 6 AI systems and 8 code audits</li>
+          <li><a href="/docs/SMARTPICKS.MD">Smart Picks Methodology</a> — scoring methodology, IC analysis, and validation framework</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ai-review,scoring,regime" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 23, 2026</div>
       <div class="update-title">

@@ -45,6 +45,15 @@ try:
 except ImportError:
     sma = rsi = atr = adx = None  # graceful degradation in tests
 
+try:
+    from walk_forward_gate import is_strategy_validated, get_validation_status
+except ImportError:
+    # Graceful fallback if walk_forward_gate not available
+    def is_strategy_validated(name: str) -> bool:
+        return False
+    def get_validation_status() -> dict:
+        return {"strategies": {}}
+
 
 # ---------------------------------------------------------------------------
 # INVERSE PENDING STRATEGIES — policy: never kill, always mutate or invert

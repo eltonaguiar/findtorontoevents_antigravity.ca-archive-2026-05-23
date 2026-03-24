@@ -252,8 +252,14 @@ def _age_hours(ts_str: str) -> float:
     dt = _parse_iso(ts_str)
     if dt is None:
         return 9999.0
-    delta = _utcnow() - dt
-    return delta.total_seconds() / 3600.0
+    now = _utcnow()
+    # Ensure both are tz-aware or both naive to avoid TypeError
+    if dt.tzinfo is not None and now.tzinfo is None:
+        now = now.replace(tzinfo=dt.tzinfo)
+    elif dt.tzinfo is None and now.tzinfo is not None:
+        dt = dt.replace(tzinfo=now.tzinfo)
+    delta = now - dt
+    return max(0.0, delta.total_seconds() / 3600.0)
 
 
 def _load_json(path: Path) -> Any:

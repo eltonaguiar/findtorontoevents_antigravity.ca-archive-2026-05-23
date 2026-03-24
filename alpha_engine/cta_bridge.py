@@ -27,6 +27,14 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+# Quality gates -- same as forex_strategies.py / proven_forex_strategies.py
+try:
+    from non_crypto_quality_gate import forex_conf_cap as _gate_conf_cap
+    _HAS_CONF_CAP = True
+except ImportError:
+    _gate_conf_cap = None
+    _HAS_CONF_CAP = False
+
 # Import CTA replicator strategies
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "copy_trader_intel"))
 
@@ -56,8 +64,45 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _cta_pick_to_signal(pick: dict) -> dict:
-    """Convert a CTA replicator pick dict to the alpha engine signal format."""
+def _fx_regime_ok(df: pd.DataFrame) -> tuple[bool, float]:
+    """Per-symbol FX volatility regime check (mirrors forex_strategies._fx_regime_ok).
+
+    Returns (ok, vol_ratio) where ok=False means recent vol > 2x baseline.
+    This filters out flash-crash and news-event conditions where directional
+    strategies lose edge.
+    """
+    if df is None or len(df) < 65:
+        return True, 1.0
+    close = df["Close"]
+    returns = close.pct_change().dropna()
+    if len(returns) < 65:
+        return True, 1.0
+    vol_20d = float(returns.iloc[-20:].std()) * (252 ** 0.5)
+    vol_60d = float(returns.iloc[-60:].std()) * (252 ** 0.5)
+    ratio = vol_20d / vol_60d if vol_60d > 0 else 1.0
+    return ratio <= 2.0, ratio
+
+
+def _cta_conf_cap(conf: float, strategy: str) -> float:
+    """Apply forex/CTA confidence cap.
+
+    CTA strategies are unvalidated in forward testing, so they get the same
+    cap as unvalidated forex strategies (0.65) via the central gate.
+    Falls back to a hardcoded 0.65 cap if the gate module isn't available.
+    """
+    if _HAS_CONF_CAP and _gate_conf_cap is not None:
+        return _gate_conf_cap(conf, strategy)
+    return min(conf, 0.65)
+
+
+def _cta_pick_to_signal(pick: dict, strategy_name: str = "") -> dict:
+    """Convert a CTA replicator pick dict to the alpha engine signal format.
+
+    Applies forex_conf_cap to keep CTA picks at parity with other
+    unvalidated forex/macro strategies (cap 0.65 unless validated).
+    """
+    raw_conf = pick.get("confidence", 0.6)
+    capped_conf = _cta_conf_cap(raw_conf, strategy_name or pick.get("strategy", "cta_unknown"))
     return {
         "strategy": pick.get("strategy", "cta_unknown"),
         "symbol": pick["symbol"],
@@ -67,7 +112,7 @@ def _cta_pick_to_signal(pick: dict) -> dict:
         "entry_price": round(pick["entry_price"], 6),
         "take_profit": round(pick["take_profit"], 6),
         "stop_loss": round(pick["stop_loss"], 6),
-        "confidence": round(pick.get("confidence", 0.6), 3),
+        "confidence": round(capped_conf, 3),
         "risk_reward": pick.get("risk_reward", 1.0),
         "reason": pick.get("reason", "CTA academic strategy"),
         "timeframe": "1d",
@@ -136,10 +181,14 @@ def cta_tsmom_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        # Volatility regime gate (same as forex_strategies)
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = tsmom_blended(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_tsmom_blend")
                 sig["strategy"] = "cta_tsmom_blend"
                 signals.append(sig)
         except Exception:
@@ -156,10 +205,13 @@ def cta_donchian_55(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = donchian_breakout_55(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_donchian_55")
                 sig["strategy"] = "cta_donchian_55"
                 signals.append(sig)
         except Exception:
@@ -176,10 +228,13 @@ def cta_golden_cross(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = golden_cross_200(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_golden_cross")
                 sig["strategy"] = "cta_golden_cross"
                 signals.append(sig)
         except Exception:
@@ -196,10 +251,13 @@ def cta_fx_multifactor(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = fx_multifactor(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_fx_multifactor")
                 sig["strategy"] = "cta_fx_multifactor"
                 sig["category"] = "forex"
                 signals.append(sig)
@@ -214,10 +272,15 @@ def cta_commodity_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         return []
     signals = []
     for symbol in COMMODITY_SYMBOLS:
+        df = data.get(symbol)
+        if df is not None:
+            regime_ok, _vr = _fx_regime_ok(df)
+            if not regime_ok:
+                continue
         try:
             pick = commodity_momentum_term(data, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_commodity_momentum")
                 sig["strategy"] = "cta_commodity_momentum"
                 sig["category"] = "commodity"
                 signals.append(sig)
@@ -235,7 +298,14 @@ def cta_cross_asset_tsmom(data: dict[str, pd.DataFrame]) -> list[dict]:
         signals = []
         for pick in picks:
             if pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                # Vol regime gate per symbol
+                sym = pick.get("symbol", "")
+                df = data.get(sym)
+                if df is not None:
+                    regime_ok, _vr = _fx_regime_ok(df)
+                    if not regime_ok:
+                        continue
+                sig = _cta_pick_to_signal(pick, "cta_cross_asset_tsmom")
                 sig["strategy"] = "cta_cross_asset_tsmom"
                 signals.append(sig)
         return signals

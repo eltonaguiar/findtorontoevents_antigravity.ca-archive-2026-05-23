@@ -13,8 +13,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: audit-dashboard-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: audit-dashboard
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -157,26 +159,38 @@ jobs:
           git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
-          backoff=3
           push_ok=false
-          for i in 1 2 3 4 5 6 7; do
-            git pull --rebase -X theirs origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ audit_trail/data/ audit_dashboard/ 2>/dev/null
-              git add alpha_engine/data/ audit_trail/data/ audit_dashboard/ 2>/dev/null
-              git pull --no-rebase -X theirs origin main 2>/dev/null || true
+          for i in 1 2 3 4 5; do
+            # Fresh pull before each push attempt
+            git pull --rebase -X theirs origin main || {
+              echo "Rebase failed on attempt $i, falling back to merge"
+              git rebase --abort 2>/dev/null || true
+              git reset --hard HEAD 2>/dev/null || true
+              git pull --no-rebase -X theirs origin main || true
+              # Re-apply our commit if it was lost
+              if git diff --cached --quiet && git diff --quiet; then
+                echo "Changes lost during conflict resolution, re-generating"
+                python -m audit_trail.dashboard_generator 2>/dev/null || true
+                python -m audit_dashboard.blueprint_generator 2>/dev/null || true
+                for f in audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json; do
+                  git add "$f" 2>/dev/null || true
+                done
+                git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break
+                git commit -m "chore(audit-dashboard): refresh payload [skip ci]"
+              fi
             }
-            if git push origin main 2>/dev/null; then
+            if git push origin main; then
               echo "Pushed successfully on attempt $i"
               push_ok=true
               break
             fi
-            echo "Push attempt $i failed, backing off ${backoff}s..."
-            sleep $backoff
-            backoff=$((backoff * 2))
+            # Random backoff: base delay + jitter to avoid thundering herd
+            delay=$((i * 10 + RANDOM % 15))
+            echo "Push attempt $i failed, retrying in ${delay}s..."
+            sleep "$delay"
           done
           if [ "$push_ok" = false ]; then
-            echo "ERROR: All 7 push attempts failed"
+            echo "ERROR: All push attempts failed — another workflow likely has the lock"
             exit 1
           fi
 

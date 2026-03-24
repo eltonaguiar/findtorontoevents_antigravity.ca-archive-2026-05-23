@@ -12,6 +12,8 @@ Tiers:
   EXPERIMENTAL (rest):  0.5x position sizing, stricter gates (confidence >= 0.80)
 
 Auto-kill: Any strategy with 20+ trades and WR < 30% -> HARD_DISABLED
+  BUT ONLY if mutation was already attempted (mutate-before-kill rule).
+  If no mutation tried yet, strategy goes to MUTATION_CANDIDATES instead.
 
 "Don't trade" states (ChatGPT):
   - Fewer than 3 strategies generate signals -> output 0 picks (market unclear)
@@ -30,6 +32,7 @@ from __future__ import annotations
 import json
 import math
 import statistics
+from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -73,6 +76,7 @@ W_PNL = 0.3
 # Kill list output path
 KILL_LIST_PATH = DATA_DIR / "strategy_kill_list.json"
 TIER_REPORT_PATH = DATA_DIR / "strategy_tiers.json"
+MUTATION_CANDIDATES_PATH = DATA_DIR / "mutation_candidates.json"
 
 
 # ---------------------------------------------------------------------------
@@ -193,14 +197,181 @@ def _compute_composite_scores(stats: dict[str, dict]) -> dict[str, float]:
     return scores
 
 
+def _load_mutation_records() -> dict:
+    """Load mutation data from multiple sources to check if mutation was attempted.
+
+    Checks:
+      1. dna_mutation_report.json -- super_losers with mutations_created
+      2. dna_mutation_tracker.json -- tracked mutation stats
+      3. strategy_mutations.json -- mutation suggestions (NOT proof of attempt)
+
+    Returns dict of strategy_name -> {
+        "mutation_attempted": bool,
+        "inverse_attempted": bool,
+        "parameter_mutation_attempted": bool,
+        "mutation_variants": [str, ...],
+        "mutation_results": {...} or None,
+    }
+    """
+    records: dict[str, dict] = {}
+
+    # Source 1: dna_mutation_report.json -- concrete mutations that were created
+    report_path = DATA_DIR / "dna_mutation_report.json"
+    if report_path.exists():
+        try:
+            with open(report_path) as f:
+                report = json.load(f)
+            for entry in report.get("super_losers", []):
+                strat = entry.get("strategy", "")
+                if not strat:
+                    continue
+                variants = entry.get("mutations_created", [])
+                rec = records.setdefault(strat, {
+                    "mutation_attempted": False,
+                    "inverse_attempted": False,
+                    "parameter_mutation_attempted": False,
+                    "mutation_variants": [],
+                    "mutation_results": None,
+                })
+                rec["mutation_variants"].extend(variants)
+                if variants:
+                    rec["mutation_attempted"] = True
+                for v in variants:
+                    if v.startswith("inverse_"):
+                        rec["inverse_attempted"] = True
+                    if v.endswith("_tight") or v.endswith("_wide"):
+                        rec["parameter_mutation_attempted"] = True
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    # Source 2: dna_mutation_tracker.json -- tracked mutation performance
+    tracker_path = DATA_DIR / "dna_mutation_tracker.json"
+    if tracker_path.exists():
+        try:
+            with open(tracker_path) as f:
+                tracker = json.load(f)
+            for variant_name, variant_stats in tracker.get("mutation_stats", {}).items():
+                # Find parent strategy from variant name
+                # Variants are named like: inverse_<parent>_tight, inverse_<parent>_wide
+                parent = variant_stats.get("parent_strategy", "")
+                # Also try to derive parent from variant name
+                for prefix in ("inverse_",):
+                    if variant_name.startswith(prefix):
+                        base = variant_name[len(prefix):]
+                        # Strip _tight/_wide suffix to get original
+                        for suffix in ("_tight", "_wide"):
+                            if base.endswith(suffix):
+                                base = base[:-len(suffix)]
+                                break
+                        if base and base not in records:
+                            records.setdefault(base, {
+                                "mutation_attempted": True,
+                                "inverse_attempted": True,
+                                "parameter_mutation_attempted": False,
+                                "mutation_variants": [variant_name],
+                                "mutation_results": None,
+                            })
+                        elif base:
+                            rec = records[base]
+                            rec["mutation_attempted"] = True
+                            rec["inverse_attempted"] = True
+                            if variant_name not in rec["mutation_variants"]:
+                                rec["mutation_variants"].append(variant_name)
+
+                # Attach results if available
+                if parent:
+                    for suffix in ("_tight", "_wide"):
+                        if parent.endswith(suffix):
+                            parent = parent[:-len(suffix)]
+                            break
+                    if parent.startswith("inverse_"):
+                        parent = parent[len("inverse_"):]
+                    if parent in records:
+                        records[parent]["mutation_results"] = variant_stats
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    # Source 3: Check closed_picks for inverse_ variants (proof they actually ran)
+    closed_path = DATA_DIR / "closed_picks.json"
+    if closed_path.exists():
+        try:
+            with open(closed_path) as f:
+                closed = json.load(f)
+            inverse_strategies_seen = set()
+            for pick in closed:
+                strat = pick.get("strategy", "")
+                if strat.startswith("inverse_"):
+                    inverse_strategies_seen.add(strat)
+
+            # Map inverse picks back to parent
+            for inv_strat in inverse_strategies_seen:
+                base = inv_strat[len("inverse_"):]
+                for suffix in ("_tight", "_wide"):
+                    if base.endswith(suffix):
+                        base = base[:-len(suffix)]
+                        break
+                rec = records.setdefault(base, {
+                    "mutation_attempted": True,
+                    "inverse_attempted": True,
+                    "parameter_mutation_attempted": False,
+                    "mutation_variants": [],
+                    "mutation_results": None,
+                })
+                rec["mutation_attempted"] = True
+                rec["inverse_attempted"] = True
+                if inv_strat not in rec["mutation_variants"]:
+                    rec["mutation_variants"].append(inv_strat)
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    return records
+
+
+def _check_mutation_variant_failed(strategy_name: str, mutation_records: dict,
+                                    stats: dict[str, dict]) -> bool:
+    """Check if a strategy's mutation variants also failed (WR < 30%).
+
+    Returns True if mutation was attempted AND all variants also failed.
+    """
+    rec = mutation_records.get(strategy_name)
+    if not rec or not rec.get("mutation_attempted"):
+        return False  # No mutation attempted
+
+    variants = rec.get("mutation_variants", [])
+    if not variants:
+        return False  # Mutation record exists but no variants created
+
+    # Check each variant's performance in closed picks stats
+    for variant in variants:
+        variant_stats = stats.get(variant)
+        if variant_stats is None:
+            # Variant exists but hasn't accumulated enough trades yet -- give it time
+            return False
+        if variant_stats["trades"] < MIN_TRADES_FOR_KILL:
+            # Not enough trades to evaluate yet -- don't kill parent
+            return False
+        if variant_stats["wr"] >= AUTO_KILL_WR_THRESHOLD:
+            # At least one variant is working -- don't kill parent (variant lives on)
+            return False
+
+    # All variants have enough trades and all failed
+    return True
+
+
 def build_tiers(closed_picks: list[dict] | None = None) -> dict:
     """Build the full tier system from closed picks data.
+
+    Enforces the MUTATE-BEFORE-KILL rule:
+      - Strategies with WR < 30% on 20+ trades are NOT auto-killed unless
+        a mutation (inverse/parameter variant) was already attempted and also failed.
+      - Unmutated failing strategies go to "mutation_candidates" instead.
 
     Returns {
         "elite": [str, ...],       # top 5 strategy names
         "proven": [str, ...],      # next 10
         "experimental": [str, ...], # everything else (with some trades)
-        "auto_kill": [str, ...],   # strategies to hard-disable
+        "auto_kill": [str, ...],   # strategies to hard-disable (mutation tried & failed)
+        "mutation_candidates": [str, ...],  # need mutation before any kill decision
         "stats": {strategy -> stats_dict},
         "scores": {strategy -> composite_score},
     }
@@ -211,24 +382,53 @@ def build_tiers(closed_picks: list[dict] | None = None) -> dict:
     stats = _compute_strategy_stats(closed_picks)
     scores = _compute_composite_scores(stats)
 
-    # Auto-kill: 20+ trades and WR < 30%
+    # Load mutation records to enforce mutate-before-kill
+    mutation_records = _load_mutation_records()
+
+    # Separate failing strategies into auto_kill vs mutation_candidates
     auto_kill = []
+    mutation_candidates = []
+
     for strat, v in stats.items():
         if v["trades"] >= MIN_TRADES_FOR_KILL and v["wr"] < AUTO_KILL_WR_THRESHOLD:
-            auto_kill.append(strat)
+            rec = mutation_records.get(strat)
+            mutation_attempted = rec and rec.get("mutation_attempted", False)
+
+            if not mutation_attempted:
+                # MUTATE-BEFORE-KILL: no mutation tried yet -> candidate, not kill
+                mutation_candidates.append(strat)
+                print(f"  [PRIORITY] MUTATE-BEFORE-KILL: {strat} "
+                      f"(WR={v['wr']:.1%}, {v['trades']} trades) -> mutation candidate "
+                      f"(no mutation attempted yet)")
+            elif _check_mutation_variant_failed(strat, mutation_records, stats):
+                # Mutation was tried AND all variants also failed -> OK to kill
+                auto_kill.append(strat)
+                variants = rec.get("mutation_variants", []) if rec else []
+                print(f"  [PRIORITY] AUTO-KILL (mutation exhausted): {strat} "
+                      f"(WR={v['wr']:.1%}, {v['trades']} trades) -- "
+                      f"variants tried: {variants}")
+            else:
+                # Mutation attempted but variants still running or haven't accumulated
+                # enough trades -- keep as candidate, don't kill yet
+                mutation_candidates.append(strat)
+                variants = rec.get("mutation_variants", []) if rec else []
+                print(f"  [PRIORITY] MUTATE-BEFORE-KILL: {strat} "
+                      f"(WR={v['wr']:.1%}, {v['trades']} trades) -> mutation candidate "
+                      f"(variants still being evaluated: {variants})")
 
     # Rank eligible strategies by composite score (descending)
     ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
-    # Remove auto-killed strategies from ranking
-    ranked = [(s, sc) for s, sc in ranked if s not in auto_kill]
+    # Remove auto-killed AND mutation candidate strategies from ranking
+    excluded = set(auto_kill) | set(mutation_candidates)
+    ranked = [(s, sc) for s, sc in ranked if s not in excluded]
 
     # Assign tiers
     elite = [s for s, _ in ranked[:ELITE_SIZE]]
     proven = [s for s, _ in ranked[ELITE_SIZE:ELITE_SIZE + PROVEN_SIZE]]
 
-    # Experimental: everything that has at least 1 trade but is not elite/proven/killed
-    top_set = set(elite) | set(proven) | set(auto_kill)
+    # Experimental: everything that has at least 1 trade but is not elite/proven/killed/candidate
+    top_set = set(elite) | set(proven) | excluded
     experimental = [s for s in stats if s not in top_set]
 
     return {
@@ -236,6 +436,7 @@ def build_tiers(closed_picks: list[dict] | None = None) -> dict:
         "proven": proven,
         "experimental": experimental,
         "auto_kill": auto_kill,
+        "mutation_candidates": mutation_candidates,
         "stats": stats,
         "scores": scores,
     }
@@ -298,9 +499,23 @@ def get_confidence_gate(strategy_name: str) -> float:
 
 
 def get_auto_kill_list() -> list[str]:
-    """Return list of strategies that should be HARD_DISABLED (20+ trades, WR < 30%)."""
+    """Return list of strategies that should be HARD_DISABLED.
+
+    Only includes strategies where mutation was attempted and also failed.
+    Strategies needing mutation first are in get_mutation_candidates().
+    """
     tiers = _get_tiers()
     return list(tiers["auto_kill"])
+
+
+def get_mutation_candidates() -> list[str]:
+    """Return list of strategies that need mutation before any kill decision.
+
+    These strategies have WR < 30% on 20+ trades but NO mutation was attempted yet,
+    or mutation variants are still being evaluated.
+    """
+    tiers = _get_tiers()
+    return list(tiers.get("mutation_candidates", []))
 
 
 def should_trade_now(active_picks: list[dict]) -> bool:
@@ -377,6 +592,7 @@ def apply_tier_gates(picks: list[dict]) -> tuple[list[dict], list[dict]]:
     """
     tiers = _get_tiers()
     kill_set = set(tiers["auto_kill"])
+    mutation_set = set(tiers.get("mutation_candidates", []))
 
     passed = []
     rejected = []
@@ -385,10 +601,19 @@ def apply_tier_gates(picks: list[dict]) -> tuple[list[dict], list[dict]]:
         strat = pick.get("strategy", "")
         conf = pick.get("confidence", 0) or 0
 
-        # Auto-kill gate
+        # Auto-kill gate (mutation was tried and failed)
         if strat in kill_set:
             pick["_tier_rejected"] = (
-                f"AUTO-KILL: {strat} has 20+ trades with WR < 30%"
+                f"AUTO-KILL: {strat} -- mutation attempted & failed, WR < 30%"
+            )
+            rejected.append(pick)
+            continue
+
+        # Mutation candidate gate (needs mutation before kill, but still paused)
+        if strat in mutation_set:
+            pick["_tier_rejected"] = (
+                f"MUTATION-PENDING: {strat} -- WR < 30%, awaiting mutation "
+                f"(inverse/parameter variant). Original paused."
             )
             rejected.append(pick)
             continue
@@ -420,24 +645,35 @@ def apply_tier_gates(picks: list[dict]) -> tuple[list[dict], list[dict]]:
 def save_kill_list() -> list[str]:
     """Compute and save auto-kill list to strategy_kill_list.json.
 
+    Also saves mutation_candidates.json for strategies needing mutation first.
     Returns the kill list.
     """
     tiers = _get_tiers()
     kill_list = tiers["auto_kill"]
+    mutation_candidates = tiers.get("mutation_candidates", [])
+    mutation_records = _load_mutation_records()
 
+    # --- Save kill list (only mutation-exhausted strategies) ---
     kill_data = {
         "auto_kill_strategies": kill_list,
-        "criteria": f"WR < {AUTO_KILL_WR_THRESHOLD:.0%} on {MIN_TRADES_FOR_KILL}+ trades",
+        "criteria": (f"WR < {AUTO_KILL_WR_THRESHOLD:.0%} on {MIN_TRADES_FOR_KILL}+ trades "
+                     f"AND mutation attempted & failed"),
         "details": {},
     }
 
     for strat in kill_list:
         st = tiers["stats"].get(strat, {})
+        rec = mutation_records.get(strat, {})
         kill_data["details"][strat] = {
             "trades": st.get("trades", 0),
             "wr": st.get("wr", 0),
             "avg_pnl": st.get("avg_pnl", 0),
             "total_pnl": st.get("total_pnl", 0),
+            "mutation_history": {
+                "variants_tried": rec.get("mutation_variants", []),
+                "inverse_attempted": rec.get("inverse_attempted", False),
+                "parameter_mutation_attempted": rec.get("parameter_mutation_attempted", False),
+            },
         }
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -445,7 +681,49 @@ def save_kill_list() -> list[str]:
         json.dump(kill_data, f, indent=2)
 
     print(f"  [PRIORITY] Saved kill list ({len(kill_list)} strategies) to {KILL_LIST_PATH.name}")
+
+    # --- Save mutation candidates ---
+    _save_mutation_candidates(tiers, mutation_records)
+
     return kill_list
+
+
+def _save_mutation_candidates(tiers: dict, mutation_records: dict) -> None:
+    """Save mutation_candidates.json for the Codex monitor's mutation loop."""
+    candidates = tiers.get("mutation_candidates", [])
+
+    candidate_data = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "mutation_candidates": [],
+        "criteria": (f"WR < {AUTO_KILL_WR_THRESHOLD:.0%} on {MIN_TRADES_FOR_KILL}+ trades "
+                     f"but mutation not yet attempted or still evaluating"),
+    }
+
+    for strat in candidates:
+        st = tiers["stats"].get(strat, {})
+        rec = mutation_records.get(strat, {})
+        entry = {
+            "strategy": strat,
+            "needs_mutation": True,
+            "mutation_reason": (f"WR {st.get('wr', 0):.1%} < {AUTO_KILL_WR_THRESHOLD:.0%} "
+                                f"on {st.get('trades', 0)} trades"),
+            "trades": st.get("trades", 0),
+            "wr": st.get("wr", 0),
+            "avg_pnl": st.get("avg_pnl", 0),
+            "total_pnl": st.get("total_pnl", 0),
+            "existing_mutations": rec.get("mutation_variants", []),
+            "inverse_attempted": rec.get("inverse_attempted", False),
+            "parameter_mutation_attempted": rec.get("parameter_mutation_attempted", False),
+        }
+        candidate_data["mutation_candidates"].append(entry)
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with open(MUTATION_CANDIDATES_PATH, "w") as f:
+        json.dump(candidate_data, f, indent=2)
+
+    if candidates:
+        print(f"  [PRIORITY] Saved {len(candidates)} mutation candidates to "
+              f"{MUTATION_CANDIDATES_PATH.name} (mutate-before-kill rule)")
 
 
 def save_tier_report() -> None:
@@ -457,6 +735,7 @@ def save_tier_report() -> None:
         "proven": tiers["proven"],
         "experimental_count": len(tiers["experimental"]),
         "auto_kill": tiers["auto_kill"],
+        "mutation_candidates": tiers.get("mutation_candidates", []),
         "composite_scores": tiers["scores"],
         "strategy_stats": {},
     }
@@ -474,7 +753,8 @@ def save_tier_report() -> None:
     print(f"    ELITE ({len(tiers['elite'])}): {', '.join(tiers['elite']) or 'none'}")
     print(f"    PROVEN ({len(tiers['proven'])}): {', '.join(tiers['proven']) or 'none'}")
     print(f"    EXPERIMENTAL: {len(tiers['experimental'])} strategies")
-    print(f"    AUTO-KILL: {len(tiers['auto_kill'])} strategies")
+    print(f"    MUTATION CANDIDATES: {len(tiers.get('mutation_candidates', []))} strategies (need mutation first)")
+    print(f"    AUTO-KILL: {len(tiers['auto_kill'])} strategies (mutation exhausted)")
 
 
 # ---------------------------------------------------------------------------
@@ -508,7 +788,14 @@ if __name__ == "__main__":
 
     print(f"\nEXPERIMENTAL ({len(tiers['experimental'])} strategies -- 0.5x sizing, conf >= {EXPERIMENTAL_MIN_CONFIDENCE})")
 
-    print(f"\nAUTO-KILL ({len(tiers['auto_kill'])} strategies -- WR < {AUTO_KILL_WR_THRESHOLD:.0%} on {MIN_TRADES_FOR_KILL}+ trades):")
+    print(f"\nMUTATION CANDIDATES ({len(tiers.get('mutation_candidates', []))} strategies -- need mutation before kill):")
+    for strat in tiers.get("mutation_candidates", []):
+        st = tiers["stats"].get(strat, {})
+        print(f"  - {strat}: {st.get('trades',0)} trades, "
+              f"WR={st.get('wr',0):.1%}, avg_pnl={st.get('avg_pnl',0):.3%}")
+
+    print(f"\nAUTO-KILL ({len(tiers['auto_kill'])} strategies -- mutation tried & failed, "
+          f"WR < {AUTO_KILL_WR_THRESHOLD:.0%} on {MIN_TRADES_FOR_KILL}+ trades):")
     for strat in tiers["auto_kill"]:
         st = tiers["stats"].get(strat, {})
         print(f"  - {strat}: {st.get('trades',0)} trades, "
