@@ -27,6 +27,14 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+# Quality gates -- same as forex_strategies.py / proven_forex_strategies.py
+try:
+    from non_crypto_quality_gate import forex_conf_cap as _gate_conf_cap
+    _HAS_CONF_CAP = True
+except ImportError:
+    _gate_conf_cap = None
+    _HAS_CONF_CAP = False
+
 # Import CTA replicator strategies
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "copy_trader_intel"))
 
@@ -54,6 +62,37 @@ MIN_RISK_REWARD = 1.0
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _fx_regime_ok(df: pd.DataFrame) -> tuple[bool, float]:
+    """Per-symbol FX volatility regime check (mirrors forex_strategies._fx_regime_ok).
+
+    Returns (ok, vol_ratio) where ok=False means recent vol > 2x baseline.
+    This filters out flash-crash and news-event conditions where directional
+    strategies lose edge.
+    """
+    if df is None or len(df) < 65:
+        return True, 1.0
+    close = df["Close"]
+    returns = close.pct_change().dropna()
+    if len(returns) < 65:
+        return True, 1.0
+    vol_20d = float(returns.iloc[-20:].std()) * (252 ** 0.5)
+    vol_60d = float(returns.iloc[-60:].std()) * (252 ** 0.5)
+    ratio = vol_20d / vol_60d if vol_60d > 0 else 1.0
+    return ratio <= 2.0, ratio
+
+
+def _cta_conf_cap(conf: float, strategy: str) -> float:
+    """Apply forex/CTA confidence cap.
+
+    CTA strategies are unvalidated in forward testing, so they get the same
+    cap as unvalidated forex strategies (0.65) via the central gate.
+    Falls back to a hardcoded 0.65 cap if the gate module isn't available.
+    """
+    if _HAS_CONF_CAP and _gate_conf_cap is not None:
+        return _gate_conf_cap(conf, strategy)
+    return min(conf, 0.65)
 
 
 def _cta_pick_to_signal(pick: dict) -> dict:
