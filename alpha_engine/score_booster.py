@@ -434,7 +434,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     # ── Low WR System penalty: -10 for picks from systems with poor forward WR ──
     # Matches the "Low WR System" warning badge shown in the audit dashboard template.
     # Triggers on: forward_status starting with "low_wr", or source_system in WEAK_SYSTEMS.
-    WEAK_SYSTEMS_SET = {"luxalgo_filters", "crypto_winners"}
+    # 2026-03-24: Added baby_strats_forward (39.8% WR, 150 Q5 losers) and
+    # claude_gainer_st (28.3% WR, 104 Q5 losers). These systems get high scores
+    # but lose consistently, dragging Q5 performance below Q4.
+    WEAK_SYSTEMS_SET = {"luxalgo_filters", "crypto_winners", "baby_strats_forward", "claude_gainer_st"}
     low_wr_penalized = 0
     for pick in active_picks:
         fwd_status = str(pick.get("forward_status", "")).lower()
