@@ -633,7 +633,7 @@ def compute_elite_score(
       Confluence:      -3 to 0 pts (ANTI-PREDICTIVE: 34% WR = herding penalty)
       Position:        10 pts (current unrealized PnL + TP progress)
       Leverage Safety: 10 pts (BEST PREDICTOR: 67% WR, +1.21% P/L, capped)
-      Risk:Reward:      5 pts (R:R 2.0-2.5 sweet spot)
+      Risk:Reward:      5 pts (R:R <1.0 best per verified data)
       Monte Carlo:      0 pts (DISABLED: anti-predictive)
       Signal Quality:  10 pts (pattern + entry zone + net edge)
       Meta Label:       5 pts (P(profitable) from meta-labeler)
@@ -1077,18 +1077,22 @@ def compute_elite_score(
         if entry > 0 and tp > 0 and sl > 0 and abs(entry - sl) > 0:
             rr = abs(tp - entry) / abs(entry - sl)
 
-    # Recalibrated from 2,000 closed picks:
-    # R:R 2.0-2.5 = 73.7% WR (sweet spot), R:R 3.0+ = 13.6% WR (TP too ambitious)
-    if 2.0 <= rr < 2.5:
-        rr_pts = 5  # Sweet spot: highest WR
-    elif 1.5 <= rr < 2.0:
-        rr_pts = 3
-    elif 2.5 <= rr < 3.0:
-        rr_pts = 2  # Ambitious but ok
+    # 2026-03-24: R:R weights recalibrated from verified data (8 code audits).
+    # R:R 2.0-2.5 was 26% WR not 73.7% as previously claimed.
+    # R:R <1.0 = 87.5% WR (best, small sample), 1.0-1.5 = 52.2%, 1.5-2.0 = 36.7%,
+    # 2.0-2.5 = 26.0% (WORST bucket), 2.5-3.0 = 14.3%, 3.0+ = 0% (never hits TP)
+    if rr < 1.0 and rr > 0:
+        rr_pts = 5  # 87.5% WR -- best bucket (small sample)
     elif 1.0 <= rr < 1.5:
-        rr_pts = 1
+        rr_pts = 4  # 52.2% WR -- good
+    elif 1.5 <= rr < 2.0:
+        rr_pts = 3  # 36.7% WR -- decent
+    elif 2.0 <= rr < 2.5:
+        rr_pts = 1  # 26.0% WR -- worst bucket (was wrongly scored 5)
+    elif 2.5 <= rr < 3.0:
+        rr_pts = 0  # 14.3% WR -- terrible
     elif rr >= 3.0:
-        rr_pts = 1  # Too ambitious -- TP rarely reached
+        rr_pts = 0  # 0% WR -- TP never reached
     else:
         rr_pts = 0
 

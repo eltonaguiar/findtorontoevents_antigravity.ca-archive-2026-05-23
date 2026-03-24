@@ -303,9 +303,10 @@ WINNER_FILTER_CONFIG = {
     # Asset class: only crypto has proven edge (equity 35.7% WR, forex 31.4% WR)
     "allowed_asset_classes": ["crypto", "meme"],  # meme = crypto subcategory
 
-    # Confidence sweet spot: below 0.55 = noise, above 0.75 = overfit (drops to 49% WR)
+    # 2026-03-24: Confidence cap raised from 0.75 to 0.85. Data shows
+    # 0.75-0.80 = 79.2% WR (best bucket). Only >0.85 shows overfit (9.1% WR).
     "confidence_min": 0.55,
-    "confidence_max": 0.75,
+    "confidence_max": 0.85,
 
     # R:R ratio: below 1.5 = bad risk, above 3.0 = unreachable TP (29.7% WR)
     "rr_min": 1.5,
