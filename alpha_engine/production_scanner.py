@@ -2168,7 +2168,16 @@ def main():
         except Exception as e:
             print(f"  [WARN] Optimal entry override failed: {e}")
 
-    # 4i. Feature populator: populate real OHLCV-derived ML features on every pick.
+    # 4i. Inject btc_24h_change from market_ctx into each pick (Phase 17).
+    #     This is the strongest missing predictor per ML_BLUEPRINT Section 9.
+    #     Done before feature_populator so it can skip re-computing from klines.
+    _btc_24h = market_ctx.get("btc_24h_change")
+    if _btc_24h is not None:
+        for _sig in (active or []):
+            if "btc_24h_change" not in _sig or _sig["btc_24h_change"] is None:
+                _sig["btc_24h_change"] = _btc_24h
+
+    # 4i-b. Feature populator: populate real OHLCV-derived ML features on every pick.
     #     Catches picks loaded from active_picks.json that may lack features
     #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
     #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
