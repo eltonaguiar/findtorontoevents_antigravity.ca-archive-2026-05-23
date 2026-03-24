@@ -1478,7 +1478,41 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 if reject_reason and "ALGO PROBATION" in reject_reason:
                     pick["algorithmic_probation"] = True
 
-        # Gate 9: Friday confidence raise (29% WR on Fridays vs 49% avg)
+        # Gate 9: R:R hard gate (73.7% WR at R:R 2.0-2.5 vs 39% below 1.5)
+        # Data from Strong Signals Blueprint analysis. Picks with R:R < 1.0
+        # have negative expectancy by definition. R:R < 1.2 rarely profitable.
+        if not reject_reason:
+            _entry = float(pick.get("entry_price", 0) or 0)
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0 and _sl != _entry:
+                _reward = abs(_tp - _entry)
+                _risk = abs(_sl - _entry)
+                _rr = _reward / _risk if _risk > 0 else 0
+                if _rr < 1.0:
+                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.0 "
+                                     f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
+                # Tag the R:R for downstream use
+                pick["_computed_rr"] = round(_rr, 3)
+
+        # Gate 10: Strategy negative expectancy gate
+        # Block picks from strategies with avg PnL < 0 on 15+ closed trades.
+        # These strategies are proven money losers at scale.
+        if not reject_reason:
+            try:
+                _sp_data2 = load_strategy_performance()
+                _strat2 = pick.get("strategy", "")
+                _sp2 = _sp_data2.get(_strat2, {})
+                _sp2_closed = _sp2.get("closed_picks", 0)
+                _sp2_avg_pnl = _sp2.get("avg_pnl", 0) or 0
+                _sp2_wr = _sp2.get("win_rate", 0)
+                if _sp2_closed >= 15 and _sp2_avg_pnl < -0.005 and _sp2_wr < 0.30:
+                    reject_reason = (f"[NEG EXPECTANCY] {_strat2}: avg_pnl={_sp2_avg_pnl:.4f} "
+                                     f"WR={_sp2_wr:.0%} on {_sp2_closed} trades (proven loser)")
+            except Exception:
+                pass
+
+        # Gate 11: Friday confidence raise (29% WR on Fridays vs 49% avg)
         # Institutional position-closing creates selling pressure on Fridays.
         # Require higher conviction for Friday entries.
         if not reject_reason:
