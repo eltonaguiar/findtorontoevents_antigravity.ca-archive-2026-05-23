@@ -3068,7 +3068,10 @@ def main():
               f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
     # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
-    _regime_label = fast_regime_str or regime or "UNKNOWN"
+    try:
+        _regime_label = fast_regime_str or regime or "UNKNOWN"
+    except NameError:
+        _regime_label = regime if 'regime' in dir() else "UNKNOWN"
     if active:
         for _p in active:
             _p["regime"] = _regime_label

@@ -1,64 +1,28 @@
 {
   "alerts": [
     {
-      "type": "PREDICTION_DRIFT",
-      "severity": "WARNING",
-      "message": "Mean ml_score shifted by 0.154 (baseline=0.599, current=0.753)",
-      "timestamp": "2026-03-24T04:48:37.085126+00:00"
-    },
-    {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0085 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-03-24T04:48:37.085126+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 3.754 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-24T04:48:37.085126+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_BTCUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
-      "streak": 10,
-      "timestamp": "2026-03-24T04:48:37.216120+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'ml_enhanced_ADAUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
-      "streak": 10,
-      "timestamp": "2026-03-24T04:48:37.216137+00:00"
-    },
-    {
-      "type": "HERDING_BEHAVIOR",
-      "severity": "WARNING",
-      "message": "12 consecutive LONG trades system-wide -- possible herding / directional bias",
-      "direction": "LONG",
-      "streak": 12,
-      "timestamp": "2026-03-24T04:48:37.216305+00:00"
+      "message": "PSI = 3.611 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-24T22:28:53.103718+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 6,
-    "critical": 3,
-    "warning": 3,
+    "total_alerts": 1,
+    "critical": 1,
+    "warning": 0,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.3,
-    "center_line": 0.3869
+    "status": "ERROR",
+    "rolling_wr": null,
+    "center_line": null
   },
   "prediction_dist": {
-    "psi": 3.7541,
-    "mean_shift": 0.1538,
-    "current_var": 0.0085
+    "psi": 3.6113,
+    "mean_shift": 0.0251,
+    "current_var": 0.054
   },
-  "updated_at": "2026-03-24T04:48:37.085126+00:00"
+  "updated_at": "2026-03-24T22:28:53.103718+00:00"
 }

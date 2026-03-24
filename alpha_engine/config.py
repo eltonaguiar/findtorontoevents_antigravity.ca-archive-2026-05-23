@@ -541,6 +541,25 @@ COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
 
+# ── Global CI API flags ──
+# Set DISABLE_BINANCE_FUTURES=1 to skip ALL Binance Futures API calls (OI, funding, premium).
+# Set DISABLE_BINANCE=1 to skip ALL Binance API calls entirely.
+# These are auto-detected from CI environment but can be overridden.
+BINANCE_FUTURES_DISABLED = os.environ.get("DISABLE_BINANCE_FUTURES") == "1"
+BINANCE_DISABLED = os.environ.get("DISABLE_BINANCE") == "1"
+
+# Auto-detect: if GITHUB_ACTIONS and Binance Futures ping fails, disable futures
+if os.environ.get("GITHUB_ACTIONS") and not BINANCE_FUTURES_DISABLED:
+    try:
+        import urllib.request as _ur
+        _ur.urlopen(_ur.Request("https://fapi.binance.com/fapi/v1/ping",
+                                headers={"User-Agent": "AlphaEngine/2.0"}), timeout=3)
+    except Exception:
+        BINANCE_FUTURES_DISABLED = True
+        import logging
+        logging.getLogger("alpha_engine.config").warning(
+            "Binance Futures ping failed — BINANCE_FUTURES_DISABLED=True for this session")
+
 # Consolidated base URL lists for failover iteration
 # Every module should use these instead of BINANCE_BASE directly
 SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
@@ -567,6 +586,11 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
         data = fetch_binance_json("/fapi/v1/premiumIndex", futures=True)
     """
     import urllib.request
+    # Global disable flags — skip immediately without any network calls
+    if BINANCE_DISABLED:
+        return None
+    if futures and BINANCE_FUTURES_DISABLED:
+        return None
     # Circuit breaker: extract endpoint prefix (e.g., "/fapi/v1/openInterest")
     _ep = path.split("?")[0]
     if _CIRCUIT_BREAKER.get(_ep, 0) >= _CIRCUIT_BREAKER_THRESHOLD:
