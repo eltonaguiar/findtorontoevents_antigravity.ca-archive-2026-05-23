@@ -131,6 +131,15 @@ try:
 except ImportError:
     _HAS_RISK_CONTROLS = False
 
+# Prediction Anomaly Detector -- SPC, drift, OOD, herding, alert system
+try:
+    from prediction_anomaly_detector import (
+        check_all_anomalies, get_sizing_multiplier, apply_ood_penalties,
+    )
+    _HAS_ANOMALY_DETECTOR = True
+except ImportError:
+    _HAS_ANOMALY_DETECTOR = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
