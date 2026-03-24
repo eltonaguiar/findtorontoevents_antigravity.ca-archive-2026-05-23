@@ -427,6 +427,13 @@ except ImportError:
     generate_quant_algorithm_picks = None
     QUANT_ALGORITHM_STRATEGIES = {}
 
+# Volume & Microstructure: OBV Trend, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg Channels (6 strategies, stdlib only)
+try:
+    from volume_microstructure_strategies import generate_volume_micro_picks, VOLUME_MICRO_STRATEGIES
+except ImportError:
+    generate_volume_micro_picks = None
+    VOLUME_MICRO_STRATEGIES = {}
+
 # High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter Trend (65-72% WR)
 try:
     from high_accuracy_strategies import HIGH_ACCURACY_STRATEGIES
@@ -434,7 +441,7 @@ except ImportError:
     HIGH_ACCURACY_STRATEGIES = {}
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1692,6 +1699,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter (65-72% WR)
     if strategy_filter in ("all", "crypto") and HIGH_ACCURACY_STRATEGIES:
         strategies.update(HIGH_ACCURACY_STRATEGIES)
+    # Volume & Microstructure: OBV, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg
+    if strategy_filter in ("all", "crypto") and VOLUME_MICRO_STRATEGIES:
+        strategies.update(VOLUME_MICRO_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -3559,6 +3569,18 @@ def main():
             pass
         except Exception as e:
             print(f"  [QUANT ALGORITHMS] skipped: {e}")
+
+    # -- Volume & Microstructure: OBV, Volume Profile, MFI, Williams %R, Vol-MA Cross, LinReg Channels --
+    if generate_volume_micro_picks is not None:
+        try:
+            vm_picks = generate_volume_micro_picks()
+            if vm_picks:
+                signals.extend(vm_picks)
+                print(f"  [VOLUME MICRO] {len(vm_picks)} volume/microstructure pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [VOLUME MICRO] skipped: {e}")
 
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,

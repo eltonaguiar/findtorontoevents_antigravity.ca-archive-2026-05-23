@@ -65,7 +65,7 @@ def take_screenshot() -> str:
 
 def execute_computer_action(action: str, params: dict, scale_x: float, scale_y: float):
     """Translate Claude's computer use actions into pyautogui calls."""
-    print(f"  ▸ Action: {action}", end="")
+    print(f"  > Action: {action}", end="")
 
     if action == "screenshot":
         print(" (capturing screen)")
@@ -179,7 +179,7 @@ def execute_computer_action(action: str, params: dict, scale_x: float, scale_y: 
 # ── Agent Loop ───────────────────────────────────────────────────────────────
 
 def run_computer_use_agent(task: str):
-    """Main agentic loop: Claude sees screen → requests actions → we execute → repeat."""
+    """Main agentic loop: Claude sees screen -> requests actions -> we execute -> repeat."""
 
     api_key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTR")
     if not api_key:
@@ -195,7 +195,7 @@ def run_computer_use_agent(task: str):
     scale_x = SCREEN_WIDTH / img_w
     scale_y = SCREEN_HEIGHT / img_h
 
-    print(f"Screen: {SCREEN_WIDTH}x{SCREEN_HEIGHT} → Claude sees: {img_w}x{img_h}")
+    print(f"Screen: {SCREEN_WIDTH}x{SCREEN_HEIGHT} -> Claude sees: {img_w}x{img_h}")
     print(f"Scale factors: x={scale_x:.2f}, y={scale_y:.2f}")
     print(f"Task: {task}\n")
 
