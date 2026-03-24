@@ -326,17 +326,41 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
     if not equity_symbols:
         return prices
 
-    # 1. Try yfinance (no API key needed)
+    # 1. Try yfinance batch download (single HTTP call for all symbols)
     try:
         import yfinance as yf
+        syms_list = list(equity_symbols)
+        try:
+            # Batch download: one HTTP call for all symbols — much faster than per-symbol
+            data = yf.download(syms_list, period="1d", progress=False, threads=False)
+            if data is not None and not data.empty:
+                close = data.get("Close", data)
+                if hasattr(close, "columns"):
+                    # Multi-ticker: columns are symbol names
+                    for sym in syms_list:
+                        try:
+                            col = close[sym] if sym in close.columns else None
+                            if col is not None and not col.dropna().empty:
+                                prices[sym] = float(col.dropna().iloc[-1])
+                        except Exception:
+                            continue
+                else:
+                    # Single-ticker: flat Series
+                    sym = syms_list[0]
+                    if not close.dropna().empty:
+                        prices[sym] = float(close.dropna().iloc[-1])
+        except Exception:
+            pass
+        # Fall back to per-symbol for any missed
         for sym in equity_symbols:
-            try:
-                ticker = yf.Ticker(sym)
-                hist = ticker.history(period="1d")
-                if not hist.empty:
-                    prices[sym] = float(hist['Close'].iloc[-1])
-            except Exception:
-                continue
+            if sym not in prices:
+                try:
+                    ticker = yf.Ticker(sym)
+                    hist = ticker.history(period="1d")
+                    if not hist.empty:
+                        prices[sym] = float(hist['Close'].iloc[-1])
+                except Exception:
+                    continue
         if prices:
             log.info("Fetched %d/%d equity prices from yfinance", len(prices), len(equity_symbols))
     except ImportError:
