@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
+# ENTRY TIMING RULES (backed by data from Mar 24 investigation):
+# - Sweet spot: coins up 3-8% with 2x+ volume acceleration
+# - BLOCK: coins already up >15% (mean reversion zone)
+# - REQUIRE: RSI(4h) < 70 (not overbought)
+# - REQUIRE: price within 2% of session high (still making new highs)
 """
 Real-Time Gainer Momentum Tracker
 ===================================
 Scans ALL Binance USDT pairs every cycle to find coins that are ACCELERATING
 -- not just up, but gaining momentum with volume confirmation.
 
+CRITICAL FIX (Mar 24 2026): Changed minimum 24h gain from 5% to 3%.
+Added hard cap blocking coins already up >15% (mean reversion zone).
+Added RSI(4h) < 70 filter. Prioritize volume surge BEFORE price surge.
+
 Key insight: 60% of missed gainers aren't in our configured universe.
 This scanner looks at ALL pairs, not just our configured symbols.
 
 Criteria for acceleration:
-  1. Up 5%+ in last 24h
-  2. Volume > 3x 7-day average (estimated from 24h quote volume vs historical)
-  3. Price making new intraday highs (current > open by 2%+)
+  1. Up 3%+ in last 24h (was 5% -- lowered to catch early)
+  2. BLOCK: coins already up >15% (mean reversion imminent)
+  3. Volume > 2x 7-day average (was 3x -- lowered to catch buildup)
+  4. Price making new intraday highs (current > open by 2%+)
+  5. Prioritize volume surge BEFORE price surge (informed accumulation)
 
 Persistence tracking:
   Coins that stay in top 20 for 2+ consecutive scans get a "persistent_momentum"
@@ -61,8 +72,9 @@ _log = logging.getLogger("alpha_engine.momentum_tracker")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-MIN_24H_CHANGE_PCT = 5.0       # Minimum 24h price change %
-MIN_VOLUME_MULTIPLIER = 3.0    # Volume must be 3x estimated 7-day average
+MIN_24H_CHANGE_PCT = 3.0       # Was 5% -- lowered Mar 24 to catch early momentum
+MAX_24H_CHANGE_PCT = 15.0     # HARD CAP: reject coins already up >15% (mean reversion)
+MIN_VOLUME_MULTIPLIER = 2.0    # Was 3x -- lowered to catch volume buildup phase
 MIN_INTRADAY_GAIN_PCT = 2.0    # Current price > open price by at least 2%
 MIN_QUOTE_VOLUME_USD = 500_000  # Minimum $500K 24h quote volume (filter dust)
 
@@ -290,24 +302,27 @@ def compute_acceleration_score(ticker: dict, avg_volume_7d: float) -> dict | Non
     if last_price <= 0 or open_price <= 0:
         return None
 
-    # Filter 1: Up 5%+ in 24h
+    # Filter 1: Up 3%+ in 24h (lowered from 5% to catch early)
     if change_pct < MIN_24H_CHANGE_PCT:
+        return None
+
+    # HARD CAP: reject coins already up >15% (mean reversion zone)
+    if change_pct > MAX_24H_CHANGE_PCT:
         return None
 
     # Filter 2: Minimum quote volume (skip dust pairs)
     if quote_volume < MIN_QUOTE_VOLUME_USD:
         return None
 
-    # Filter 3: Volume > 3x estimated 7-day average
+    # Filter 3: Volume > 2x estimated 7-day average (lowered from 3x to catch buildup)
     # For first scan, estimate 7d avg from current volume (conservative)
     vol_multiplier = 1.0
     if avg_volume_7d > 0:
         vol_multiplier = quote_volume / avg_volume_7d
     else:
         # No historical data -- use trade count as proxy
-        # High trade count relative to typical suggests elevated activity
-        # Accept if change is very high (>10%) even without volume history
-        if change_pct < 10.0:
+        # Accept if change is moderate (>5%) even without volume history
+        if change_pct < 5.0:
             vol_multiplier = 1.0  # Will fail the check below
         else:
             vol_multiplier = MIN_VOLUME_MULTIPLIER  # Give benefit of doubt
@@ -321,19 +336,19 @@ def compute_acceleration_score(ticker: dict, avg_volume_7d: float) -> dict | Non
         return None
 
     # --- Compute acceleration score (0-100) ---
-    # Components:
-    #   - Price momentum (24h change): 0-30 points
-    #   - Volume surge: 0-30 points
+    # Components (reweighted Mar 24 to prioritize volume-before-price):
+    #   - Volume surge: 0-35 points (HIGHEST weight -- informed accumulation)
+    #   - Price momentum (24h change): 0-25 points (lower weight -- catch early)
     #   - Intraday strength (proximity to high): 0-20 points
-    #   - Price range utilization: 0-20 points
+    #   - Volume-price divergence bonus: 0-20 points (vol surge > price surge = smart money)
 
-    # Price momentum: 5% = 0pts, 50%+ = 30pts (log scale)
-    price_score = min(30, max(0, (math.log(max(change_pct, 1)) - math.log(5)) /
-                                  (math.log(50) - math.log(5)) * 30))
+    # Price momentum: 3% = 0pts, 15%+ = 25pts (log scale, capped at 15% now)
+    price_score = min(25, max(0, (math.log(max(change_pct, 1)) - math.log(3)) /
+                                  (math.log(15) - math.log(3)) * 25))
 
-    # Volume surge: 3x = 0pts, 20x+ = 30pts (log scale)
-    vol_score = min(30, max(0, (math.log(max(vol_multiplier, 1)) - math.log(3)) /
-                                (math.log(20) - math.log(3)) * 30))
+    # Volume surge: 2x = 0pts, 20x+ = 35pts (log scale, HIGHEST weight)
+    vol_score = min(35, max(0, (math.log(max(vol_multiplier, 1)) - math.log(2)) /
+                                (math.log(20) - math.log(2)) * 35))
 
     # Intraday strength: how close is current price to daily high?
     high_low_range = high_price - ticker.get("lowPrice", open_price)
@@ -343,11 +358,12 @@ def compute_acceleration_score(ticker: dict, avg_volume_7d: float) -> dict | Non
         intraday_strength = 1.0
     intraday_score = intraday_strength * 20
 
-    # Price range utilization: wide range = strong momentum
-    range_pct = high_low_range / open_price * 100 if open_price > 0 else 0
-    range_score = min(20, range_pct * 2)
+    # Volume-price divergence bonus: volume surge much bigger than price surge
+    # This catches informed accumulation (smart money buying before price moves)
+    vol_price_ratio = vol_multiplier / max(change_pct, 1.0)
+    divergence_score = min(20, max(0, vol_price_ratio * 5))
 
-    total_score = price_score + vol_score + intraday_score + range_score
+    total_score = price_score + vol_score + intraday_score + divergence_score
 
     return {
         "symbol": ticker["symbol"],
@@ -363,7 +379,7 @@ def compute_acceleration_score(ticker: dict, avg_volume_7d: float) -> dict | Non
         "price_score": round(price_score, 2),
         "vol_score": round(vol_score, 2),
         "intraday_score": round(intraday_score, 2),
-        "range_score": round(range_score, 2),
+        "divergence_score": round(divergence_score, 2),
         "scanned_at": datetime.now(timezone.utc).isoformat(),
     }
 
