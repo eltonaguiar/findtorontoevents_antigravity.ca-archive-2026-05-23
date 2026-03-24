@@ -3067,6 +3067,12 @@ def main():
         print(f"  [ML COMPOSITE] Tagged {len(active)} picks: "
               f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
+    # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
+    _regime_label = fast_regime_str or regime or "UNKNOWN"
+    if active:
+        for _p in active:
+            _p["regime"] = _regime_label
+
     # 6n-dashboard. Enrich picks with dashboard column fields (Track/HTF/Strong/RSI/VOL)
     #   These fields are required by audit_dashboard/template.html columns:
     #   _ic_track (strat_fwd_wr, strat_fwd_trades), _ic_htf (htf_bias),

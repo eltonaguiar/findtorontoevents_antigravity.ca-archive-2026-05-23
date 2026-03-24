@@ -79,6 +79,29 @@ _CACHE_TTL = 600  # 10 minutes
 _last_api_call = 0.0
 _RATE_LIMIT_DELAY = 0.1  # 100 ms between API calls
 
+# Circuit-breaker: if Binance returns HTTP 451 (geo-block), skip all remaining calls
+_BINANCE_BLOCKED = False
+_binance_consecutive_failures = 0
+_BINANCE_FAILURE_THRESHOLD = 3  # Give up after 3 consecutive 451/block failures
+
+# Pre-check: test Binance availability once at module load (saves 50s+ if geo-blocked)
+def _ping_binance() -> bool:
+    """Quick ping to check if Binance is reachable. Timeout 3s."""
+    import urllib.request
+    try:
+        req = urllib.request.Request("https://data-api.binance.vision/api/v3/ping",
+                                     headers={"User-Agent": "AlphaEngine/2.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+# Run ping at import time — if Binance is down, skip everything immediately
+if not _ping_binance():
+    _BINANCE_BLOCKED = True
+    import logging
+    logging.getLogger("mtf_gate").warning("Binance ping failed at startup — MTF gate disabled for this session")
+
 
 # ---------------------------------------------------------------------------
 # SSL context (some CI environments lack certs)
@@ -113,6 +136,12 @@ def _fetch_klines(symbol: str, interval: str, limit: int = 50) -> list:
     Fetch kline/candlestick data from Binance with 5-mirror failover.
     Returns list of [open_time, open, high, low, close, volume, ...].
     """
+    global _BINANCE_BLOCKED, _binance_consecutive_failures
+
+    # Circuit-breaker: if geo-blocked (HTTP 451) or repeated failures, bail immediately
+    if _BINANCE_BLOCKED:
+        return []
+
     cache_key = (symbol.upper(), interval)
     now = time.time()
 
@@ -134,11 +163,26 @@ def _fetch_klines(symbol: str, interval: str, limit: int = 50) -> list:
                 data = json.loads(resp.read().decode("utf-8"))
             if isinstance(data, list) and len(data) > 0:
                 _kline_cache[cache_key] = (now, data)
+                _binance_consecutive_failures = 0  # Reset on success
                 return data
+        except urllib.error.HTTPError as exc:
+            last_err = exc
+            if exc.code == 451:
+                # Geo-blocked — trip circuit breaker immediately, don't waste time on remaining mirrors
+                _BINANCE_BLOCKED = True
+                logger.warning("Binance geo-blocked (HTTP 451) — disabling all Binance kline fetches for this session")
+                return []
+            logger.debug("Mirror %s failed for %s %s: %s", mirror, symbol, interval, exc)
+            continue
         except Exception as exc:
             last_err = exc
             logger.debug("Mirror %s failed for %s %s: %s", mirror, symbol, interval, exc)
             continue
+
+    _binance_consecutive_failures += 1
+    if _binance_consecutive_failures >= _BINANCE_FAILURE_THRESHOLD:
+        _BINANCE_BLOCKED = True
+        logger.warning("Binance unreachable after %d consecutive failures — disabling kline fetches", _binance_consecutive_failures)
 
     logger.warning("All Binance mirrors failed for %s %s: %s", symbol, interval, last_err)
     return []

@@ -19,10 +19,10 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     echo "=== Push attempt $attempt/$MAX_RETRIES ==="
 
     # Pull latest before push
-    git pull --rebase origin main 2>/dev/null || {
+    git pull --rebase --no-recurse-submodules origin main 2>/dev/null || {
         echo "Rebase failed, trying merge strategy..."
         git rebase --abort 2>/dev/null || true
-        git pull --no-rebase -X theirs origin main 2>/dev/null || true
+        git pull --no-rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || true
     }
 
     # Attempt push

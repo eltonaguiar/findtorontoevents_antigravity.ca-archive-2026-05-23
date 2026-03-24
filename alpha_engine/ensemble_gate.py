@@ -125,6 +125,13 @@ def _fetch_json(mirrors: List[str], path: str, params: str = "",
             if now - ts < _CACHE_TTL:
                 return data
 
+    # Circuit breaker: after 3 consecutive failures for same endpoint, skip all future calls
+    _ep = path.split("?")[0]
+    if not hasattr(_fetch_json, '_cb'):
+        _fetch_json._cb = {}
+    if _fetch_json._cb.get(_ep, 0) >= 3:
+        return None  # Circuit open — endpoint confirmed dead
+
     last_err = None
     for mirror in mirrors:
         url = f"{mirror}{path}"
@@ -139,13 +146,18 @@ def _fetch_json(mirrors: List[str], path: str, params: str = "",
             if data is not None:
                 if cache_key:
                     _cache[cache_key] = (time.time(), data)
+                _fetch_json._cb[_ep] = 0  # Reset on success
                 return data
         except Exception as exc:
             last_err = exc
             logger.debug("Mirror %s%s failed: %s", mirror, path, exc)
             continue
 
-    logger.warning("All mirrors failed for %s: %s", path, last_err)
+    _fetch_json._cb[_ep] = _fetch_json._cb.get(_ep, 0) + 1
+    if _fetch_json._cb[_ep] == 3:
+        logger.warning("CIRCUIT BREAKER: %s failed 3 times — skipping all future calls", _ep)
+    else:
+        logger.warning("All mirrors failed for %s: %s", path, last_err)
     return None
 
 

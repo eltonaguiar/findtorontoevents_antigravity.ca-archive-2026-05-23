@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Full cycle every 30 minutes (reduced from 10min to avoid runner saturation)
-    - cron: '*/30 * * * *'
+    # Full cycle every 45 minutes — runs take 20-30min, */30 caused cancellations
+    - cron: '0,45 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -27,8 +27,8 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: self-hosted
+    timeout-minutes: 45  # Self-hosted: no geo-block, all Binance APIs work, ~15-20 min expected
 
     steps:
       - name: Checkout repository

@@ -2257,7 +2257,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
 
             # Equity macro gate (SPY SMA200, crash, trend break)
             if cat in ("EQUITY", "STOCK", "ETF") and _equity_macro_gate:
-                gate_ok, gate_reason = _equity_macro_gate(data, "SPY", _sma_fn)
+                gate_ok, gate_reason = _equity_macro_gate(data)
                 if not gate_ok:
                     sig["_nc_gate"] = gate_reason
                     sig["confidence"] = round(sig.get("confidence", 0.5) * 0.3, 4)
