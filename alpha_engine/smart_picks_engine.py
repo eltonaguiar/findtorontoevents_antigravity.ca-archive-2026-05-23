@@ -52,10 +52,29 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
 BANNED_SYSTEMS = {
-    "volume_spike_backfill",   # Backfills false volume signals
-    "winner_pattern_precursor",  # Survivorship bias — only sees past winners
-    "momentum_catcher",        # Chases already-extended moves
-    "hl_funding_fade",         # Funding rate fade has negative expectancy
+    "volume_spike_backfill",
+    "winner_pattern_precursor",
+    "momentum_catcher",
+    "hl_funding_fade",
+    "yahoo_analyst_consensus",
+    "quality_value_composite",
+    "cyclic_momentum_stack",
+    "autocorrelation_exploiter",
+    "swing_structure",
+}
+
+# Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
+PROVEN_WINNERS = {
+    "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack":{"boost": 15, "wr": 93.3},
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack":{"boost": 15, "wr": 85.7},
+    "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
+    "binance_smart_money":                      {"boost": 10, "wr": 55.0},
+    "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
+}
+PROVEN_PREFIXES = {
+    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10, "clone_hl_copy_": 5,
 }
 
 FOREX_CODES = {
@@ -333,6 +352,23 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if live_price >= sl: return None  # SL already hit
 
     non_crypto = asset_class != "crypto"
+    strat_name = pick.get("strategy", "")
+    conf = _as_float(pick.get("confidence"), default=0.0)
+
+    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
+    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
+    # Shorts are toxic — only allow from proven strategies or copy traders
+    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
+        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
+            return None
+
+    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
+    # Conf 0.80+ = 60.2% WR | 0.70-0.80 = 60.9% WR
+    # Conf 0.60-0.70 = 23.0% WR | <0.60 = 35.8% WR
+    # Below 0.70 is worse than random — block for unproven strategies
+    if asset_class == "crypto" and 0 < conf < 0.70:
+        if strat_name not in PROVEN_WINNERS:
+            return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -416,8 +452,21 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         htf_score = 5
     score += htf_score
 
+    # 6. PROVEN WINNER BOOST (0-15 pts)
+    winner_boost = 0
+    if strat_name in PROVEN_WINNERS:
+        winner_boost = PROVEN_WINNERS[strat_name]["boost"]
+    else:
+        for prefix, boost in PROVEN_PREFIXES.items():
+            if strat_name.startswith(prefix):
+                winner_boost = max(winner_boost, boost)
+                break
+    score = min(100, score + winner_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if winner_boost > 0:
+        explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -435,16 +484,14 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
-    # --- HARD DIRECTION GATE (v2024.03.24) ---
-    # Data: Tab was 1W/7L (-6% PnL) because LONGs leaked through in CHOPPY/FGI=11.
-    # The 25% regime weight is too soft — high-score LONGs bypass it.
-    # Fix: In extreme sentiment, HARD BLOCK counter-regime direction.
-    #   FGI < 25 (Fear/Extreme Fear) → block all LONGs (crypto only)
-    #   FGI > 75 (Greed/Extreme Greed) → block all SHORTs (crypto only)
+    # --- HARD DIRECTION GATE ---
+    # Only hard-block when sentiment EXTREME and the momentum regime already
+    # points the same way. Extreme fear alone is not enough to auto-ban LONGs.
     if not non_crypto:  # Only apply to crypto — forex/equity have their own regimes
-        if fear_greed > 0 and fear_greed < 25 and direction in ("LONG", "BUY"):
+        regime_l = str(regime).lower()
+        if fear_greed > 0 and fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis") and direction in ("LONG", "BUY"):
             filt = "hard_block_long_in_fear"
-        elif fear_greed > 75 and direction in ("SHORT", "SELL"):
+        elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
             filt = "hard_block_short_in_greed"
     if direction_score == 0 and score < 70:
         filt = "wrong_direction"
@@ -526,6 +573,15 @@ def run():
             ap = json.loads(picks_path.read_text(encoding="utf-8"))
             if isinstance(ap, list): picks.extend(ap)
         except Exception: pass
+    # Source 4: Gainer Momentum Interceptor (real-time top gainers)
+    try:
+        from alpha_engine.gainer_interceptor import scan_gainers
+        gainer_signals = scan_gainers()
+        if gainer_signals:
+            picks.extend(gainer_signals)
+            log.info("Gainer interceptor: added %d momentum signals", len(gainer_signals))
+    except Exception as e:
+        log.warning("Gainer interceptor failed: %s", e)
     # Source 2: Copy Trader Intel picks (has SHORTs from whale trackers)
     ct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
     if ct_path.exists():
@@ -615,27 +671,23 @@ def run():
         fear_greed = 0
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
-    # F&G Override: align regime with extreme sentiment to prevent
-    # dangerous misalignment (e.g., regime=NEUTRAL while FGI=11)
+    # F&G Override: sentiment can confirm a strong regime, but it should not
+    # bulldoze a neutral momentum read into full bear/bull mode by itself.
+    # Otherwise Smart Picks collapses into one-sided lists (e.g. all SHORTs)
+    # while live active-pick flow is still favoring the other direction.
     _fgi_override_reason = None
     if fear_greed > 0:
-        _neutral_regimes = {"neutral", "choppy", "ranging"}
-        if fear_greed < 15 and agg_regime.lower() not in ("bear", "bearish", "crash", "crisis"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Fear) "
-                                    f"forced {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 85 and agg_regime.lower() not in ("bull", "bullish"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Greed) "
-                                    f"forced {agg_regime}->bull")
-            agg_regime = "bull"
-        elif fear_greed < 25 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Fear) "
-                                    f"downgraded {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 75 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Greed) "
-                                    f"upgraded {agg_regime}->bull")
-            agg_regime = "bull"
+        regime_l = agg_regime.lower()
+        if fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis"):
+            _fgi_override_reason = f"FGI confirms bear regime ({fear_greed})"
+        elif fear_greed > 85 and regime_l in ("bull", "bullish"):
+            _fgi_override_reason = f"FGI confirms bull regime ({fear_greed})"
+        elif fear_greed < 15 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme fear ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
+        elif fear_greed > 85 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme greed ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
