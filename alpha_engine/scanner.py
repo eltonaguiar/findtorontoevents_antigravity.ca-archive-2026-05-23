@@ -287,9 +287,12 @@ except ImportError:
 
 # Cointegration Pairs: statistical arbitrage on cointegrated crypto/forex pairs
 try:
-    from cointegration_pairs import COINTEGRATION_STRATEGIES
+    from pairs_pick_generator import COINTEGRATION_STRATEGIES
 except ImportError:
-    COINTEGRATION_STRATEGIES = {}
+    try:
+        from cointegration_pairs import COINTEGRATION_STRATEGIES
+    except ImportError:
+        COINTEGRATION_STRATEGIES = {}
 
 # Candlestick Patterns: classic reversal/continuation patterns (hammer, engulfing, doji, etc.)
 try:
@@ -460,11 +463,24 @@ try:
 except ImportError:
     ADVANCED_QUANT_STRATEGIES = {}
 
+
+# Advanced Statistical: Fractal Dimension, DFA Timer, PCA Factor Rotation (3 strategies)
+try:
+    from advanced_statistical_strategies import ADVANCED_STATISTICAL_STRATEGIES
+except ImportError:
+    ADVANCED_STATISTICAL_STRATEGIES = {}
+
 # High-Accuracy Phase 1: KAMA Adaptive, RSI-MACD-Vol Confluence, Kalman Filter Trend (65-72% WR)
 try:
     from high_accuracy_strategies import HIGH_ACCURACY_STRATEGIES
 except ImportError:
     HIGH_ACCURACY_STRATEGIES = {}
+
+# Wavelet Transform + Cycle Detection: Haar wavelet multi-scale trend, DFT periodogram timing (2 strategies)
+try:
+    from wavelet_cycle_strategies import WAVELET_CYCLE_STRATEGIES
+except ImportError:
+    WAVELET_CYCLE_STRATEGIES = {}
 
 # Crypto Enhancement Pack: 5 combo strategies (funding+sentiment, whale+regime, options+momentum, MTF confluence, liquidation reversal)
 try:
@@ -472,6 +488,29 @@ try:
 except Exception:
     generate_enhancement_picks = None
     CRYPTO_ENHANCEMENT_STRATEGIES = {}
+
+# Gainer Capture: 3 strategies to catch 20-100%+ pumps early
+# Early Momentum Rider, Breakout Continuation, Momentum Portfolio
+try:
+    from gainer_capture_strategy import generate_gainer_picks, GAINER_CAPTURE_STRATEGIES
+except ImportError:
+    generate_gainer_picks = None
+    GAINER_CAPTURE_STRATEGIES = {}
+
+# Sustained Gainer: 5-condition confluence (20d high + volume + MA cross + RSI + MACD)
+# Jegadeesh & Titman (1993), trailing stop portfolio, 48h time stop
+try:
+    from sustained_gainer_algorithm import generate_sustained_gainer_picks, SUSTAINED_GAINER_STRATEGIES
+except ImportError:
+    generate_sustained_gainer_picks = None
+    SUSTAINED_GAINER_STRATEGIES = {}
+
+# Multi-Signal Confluence: 4-layer confirmation (mean reversion + volume + EMA + MACD)
+# 3 A/B variants: 3of4, 4of4, weighted (Elder 2002, Kaufman 1998)
+try:
+    from multi_signal_confluence import CONFLUENCE_STRATEGIES
+except ImportError:
+    CONFLUENCE_STRATEGIES = {}
 
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
@@ -498,7 +537,7 @@ except ImportError:
     _HAS_CRYPTO_RISK_GATES = False
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1838,6 +1877,18 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Advanced Quant: Beta-Neutral Arb, Vol Arb, Corr Breakdown, KDE Bands, Poisson Events
     if strategy_filter in ("all", "crypto") and ADVANCED_QUANT_STRATEGIES:
         strategies.update(ADVANCED_QUANT_STRATEGIES)
+    # Advanced Statistical: Fractal Dimension, DFA Timer, PCA Factor Rotation
+    if strategy_filter in ("all", "crypto") and ADVANCED_STATISTICAL_STRATEGIES:
+        strategies.update(ADVANCED_STATISTICAL_STRATEGIES)
+    # Gainer Capture: early momentum, breakout continuation, momentum portfolio
+    if strategy_filter in ("all", "crypto") and GAINER_CAPTURE_STRATEGIES:
+        strategies.update(GAINER_CAPTURE_STRATEGIES)
+    # Multi-Signal Confluence: 4-layer confirmation (3of4, 4of4, weighted variants)
+    if strategy_filter in ("all", "crypto") and CONFLUENCE_STRATEGIES:
+        strategies.update(CONFLUENCE_STRATEGIES)
+    # Wavelet Transform + Cycle Detection: Haar multi-scale trend, DFT periodogram timing
+    if strategy_filter in ("all", "crypto") and WAVELET_CYCLE_STRATEGIES:
+        strategies.update(WAVELET_CYCLE_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -3824,6 +3875,31 @@ def main():
         except Exception as e:
             print(f"  [CRYPTO ENHANCEMENT] skipped: {e}")
 
+    # -- Sustained Gainer Confluence: 5-condition momentum breakout with trailing stop portfolio --
+    if generate_sustained_gainer_picks is not None:
+        try:
+            sg_picks = generate_sustained_gainer_picks()
+            if sg_picks:
+                signals.extend(sg_picks)
+                print(f"  [SUSTAINED GAINER] {len(sg_picks)} confluence pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [SUSTAINED GAINER] skipped: {e}")
+
+    # -- Gainer Capture: 3 strategies scanning ALL Binance for big movers --
+    if generate_gainer_picks is not None:
+        try:
+            existing_syms = {s.get("symbol", "") for s in signals}
+            gc_picks = generate_gainer_picks(data=data, existing_symbols=existing_syms)
+            if gc_picks:
+                signals.extend(gc_picks)
+                print(f"  [GAINER CAPTURE] {len(gc_picks)} gainer pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [GAINER CAPTURE] skipped: {e}")
+
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
     # commodity-scale ATR multipliers on ETFs, etc.)
@@ -4156,7 +4232,7 @@ def main():
         print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys()) | set(ADVANCED_STATISTICAL_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

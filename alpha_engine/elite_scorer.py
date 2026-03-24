@@ -710,8 +710,8 @@ def compute_elite_score(
     _ct_source = (pick.get("source_system") or "").lower()
     _is_copy_pick = any(tag in _ct_strategy for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
-        "okx_copy", "okx_futures_",
-    ]) or "copy_trader" in _ct_source
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
+    ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy
     if _is_copy_pick:
         raw_conf = float(pick.get("confidence", 0) or 0)
         # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
@@ -756,7 +756,7 @@ def compute_elite_score(
     # =========================================================================
     _is_copy_trader = any(tag in strategy_name.lower() for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
-        "okx_copy", "okx_futures_",
+        "okx_copy", "okx_futures_", "hs_", "binance_smart",
     ]) or "copy_trader" in (pick.get("source_system") or "").lower()
 
     if _is_copy_trader:
@@ -1513,6 +1513,18 @@ def compute_elite_score(
         if _regime_cap_applied:
             breakdown["_regime_misalign_cap"] = 65
 
+    # =========================================================================
+    # Copy trader hard cap (2026-03-24 fix: bitget_copy scores 100, should max 70)
+    # Copy trader picks must never exceed 70 regardless of other scoring.
+    # Their forward_wr/forward_trades come from trader self-reports, not our
+    # verified forward testing. Even with strategy_perf real data, the underlying
+    # signal quality is unproven (we're copying, not predicting).
+    # =========================================================================
+    if _is_copy_trader and final_score > 70:
+        breakdown["_copy_trader_capped"] = True
+        breakdown["_copy_trader_pre_cap_score"] = final_score
+        final_score = 70
+
     # Score health check: detect if scoring is broken
     # ml_pts and sys_pts are now ZEROED (IC anti-predictive), so only check fwd_pts
     score_health = "OK"
@@ -1561,12 +1573,50 @@ def enrich_picks_with_elite_score(
     copy_trader_scorebook = load_copy_trader_scorebook()
 
     scored_count = 0
+    rr_computed = 0
     for pick in picks:
+        # --- Compute risk_reward from TP/SL/entry if missing (Problem 1 fix) ---
+        # Many picks (copy trader, volatile alt, hl_funding_fade) lack risk_reward
+        # because the generating strategy doesn't set it. Compute from TP/SL/entry.
+        _rr = pick.get("risk_reward")
+        if not _rr or _rr == 0:
+            _entry = float(pick.get("entry_price", 0) or 0)
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            _cat = (pick.get("category") or "").lower()
+
+            # Set default TP/SL if missing entirely
+            if _entry > 0 and _tp == 0:
+                if _cat in ("crypto", "meme"):
+                    _tp = _entry * 1.03  # 3% TP default for crypto
+                else:
+                    _tp = _entry * 1.02  # 2% TP default for forex/stocks
+                pick["take_profit"] = round(_tp, 8)
+                pick["_tp_default"] = True
+            if _entry > 0 and _sl == 0:
+                if _cat in ("crypto", "meme"):
+                    _sl = _entry * 0.98  # 2% SL default for crypto
+                else:
+                    _sl = _entry * 0.99  # 1% SL default for forex/stocks
+                pick["stop_loss"] = round(_sl, 8)
+                pick["_sl_default"] = True
+
+            # Recompute after defaults
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 1e-12:
+                _computed_rr = round(abs(_tp - _entry) / abs(_entry - _sl), 2)
+                pick["risk_reward"] = _computed_rr
+                rr_computed += 1
+
         result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
         pick["elite_score"] = result["elite_score"]
         pick["elite_breakdown"] = result["elite_breakdown"]
         pick["elite_grade"] = result["elite_grade"]
         scored_count += 1
+
+    if rr_computed > 0:
+        print(f"  [ELITE] Computed missing risk_reward for {rr_computed} picks from TP/SL/entry")
 
     # =========================================================================
     # Directional diversity penalty (-5 pts)

@@ -1325,7 +1325,7 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 #   - Shorts in ranging/consolidation: 60-92% WR -- best regime for shorts
 # ---------------------------------------------------------------------------
 
-QUALITY_GATE_MIN_CONFIDENCE = 0.70
+QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
 QUALITY_GATE_MIN_ML_SCORE = 0.50
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
@@ -1356,7 +1356,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
     _forex_gate_closed_picks = closed_picks or []
 
     for pick in picks:
-        conf = pick.get("confidence", 0) or 0
+        conf = float(pick.get("confidence", 0) or 0)
+        gate_conf = float(pick.get("_quality_gate_confidence", conf) or conf)
         ml_score = pick.get("ml_score") or pick.get("_ml_score") or 0.5
         category = (pick.get("category") or "crypto").lower()
         # Normalize stock/etf/bond → equity for consistent gating
@@ -1368,10 +1369,14 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             vol_ratio = 1.0
 
         reject_reason = None
+        conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
 
-        # Gate 1: Confidence cliff (10.2% vs 80% WR at 0.70 threshold)
-        if conf < QUALITY_GATE_MIN_CONFIDENCE:
-            reject_reason = f"conf={conf:.2f} < 0.70 (10.2% WR below threshold)"
+        # Gate 1: Confidence floor based on the raw model signal.
+        # Drawdown/volume penalties are soft portfolio controls and should not
+        # silently become hard rejects by mutating confidence before this gate.
+        if gate_conf < QUALITY_GATE_MIN_CONFIDENCE:
+            reject_reason = (f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
+                             f"(below quality floor){conf_suffix}")
 
         # Gate 2: ML score floor (23.5% WR below 0.50)
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
@@ -1400,9 +1405,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
                 reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
                                  f"(SHORT WR=15%, emergency block)")
-            elif conf < 0.90:
-                reject_reason = (f"SHORT blocked: conf={conf:.2f} < 0.90 "
-                                 f"(emergency threshold, SHORT WR=15%)")
+            elif gate_conf < 0.90:
+                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.90 "
+                                 f"(emergency threshold, SHORT WR=15%){conf_suffix}")
             elif ml_score < 0.80:
                 reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.80 "
                                  f"(emergency threshold, SHORT WR=15%)")
@@ -1414,9 +1419,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Gate 6: Block unvalidated strategies with 0 forward trades and low confidence
         elif (not pick.get("forward_validated", True)
               and (pick.get("forward_trades", 1) or 0) == 0
-              and conf < 0.80):
+              and gate_conf < 0.80):
             reject_reason = (f"unvalidated strategy (forward_validated=false, "
-                             f"forward_trades=0, conf={conf:.2f} < 0.80)")
+                             f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})")
 
         # Gate 7: Toxic symbol gate — symbols with proven negative expectancy
         # Require high conviction (conf>=0.85 + ml>=0.70) to override
@@ -1427,10 +1432,10 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR (0W/4L), -36.97% PnL
         ):
             sym = (pick.get("symbol", "") or "").upper()
-            if conf < 0.85 or ml_score < 0.70:
+            if gate_conf < 0.85 or ml_score < 0.70:
                 reject_reason = (f"[TOXIC SYMBOL] Blocked {sym} "
                                  f"(proven negative expectancy, requires conf>=0.85 + ml>=0.70, "
-                                 f"got conf={conf:.2f} ml={ml_score:.2f})")
+                                 f"got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix})")
 
         # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
         # Algorithmic strategies: 19% WR -- catastrophic.
@@ -1448,9 +1453,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             )
             if not _is_copy_or_ml:
                 # Algorithmic strategy -- apply probation rules
-                if conf < 0.80:
-                    reject_reason = (f"[ALGO PROBATION] conf={conf:.2f} < 0.80 "
-                                     f"(algorithmic WR=19%, raised threshold)")
+                if gate_conf < 0.80:
+                    reject_reason = (f"[ALGO PROBATION] conf={gate_conf:.2f} < 0.80 "
+                                     f"(algorithmic WR=19%, raised threshold){conf_suffix}")
                 else:
                     # Check strategy track record from strategy_performance
                     try:
@@ -1476,9 +1481,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         if not reject_reason:
             from datetime import datetime, timezone
             now_utc = datetime.now(timezone.utc)
-            if now_utc.weekday() == 4 and conf < 0.80:  # Friday
-                reject_reason = (f"[FRIDAY GATE] conf={conf:.2f} < 0.80 "
-                                 f"(Friday WR=29% vs 49% avg, higher bar required)")
+            if now_utc.weekday() == 4 and gate_conf < 0.80:  # Friday
+                reject_reason = (f"[FRIDAY GATE] conf={gate_conf:.2f} < 0.80 "
+                                 f"(Friday WR=29% vs 49% avg, higher bar required){conf_suffix}")
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
@@ -2447,9 +2452,20 @@ def main():
         print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
     active = _rr_passed
 
+    # Preserve the raw pre-penalty confidence for later hard-gate checks.
+    # Drawdown and liquidity adjustments below are soft portfolio controls and
+    # should affect ranking/sizing, not silently rewrite the admission floor.
+    for _p in active:
+        if "_quality_gate_confidence" in _p:
+            continue
+        try:
+            _p["_quality_gate_confidence"] = round(float(_p.get("confidence", 0.5) or 0.5), 4)
+        except (TypeError, ValueError):
+            _p["_quality_gate_confidence"] = 0.5
+
     # 6e4. Drawdown-based confidence penalty (soft gate -- no hard blocks)
     #   Strategy in deep drawdown or long loss streak gets confidence reduced
-    #   so quality gates downstream are more likely to filter it out.
+    #   for ranking/sizing without converting this into an implicit hard reject.
     #   -50% DD → 0.5x conf | -100% DD → 0.2x conf | loss streak >=10 → 0.3x conf
     if _HAS_DRAWDOWN_TRACKER:
         try:
@@ -2751,6 +2767,22 @@ def main():
             print("  [KILL LIST ENFORCEMENT] core_whitelist.json not found -- skipping")
     except Exception as _kl_err:
         print(f"  [KILL LIST ENFORCEMENT] Failed (non-fatal): {_kl_err}")
+
+    # 6n-pre. Final elite scoring pass: catch any picks missing elite_score
+    #   Various modules (volatile_alt_scanner, ml_predictor_merger, tp_sl_filler)
+    #   may add picks AFTER the initial elite scoring. This safety net ensures
+    #   ALL active picks have elite_score + risk_reward before writeback.
+    if active:
+        _unscored = [p for p in active if p.get("elite_score") is None]
+        if _unscored:
+            print(f"  [ELITE SAFETY NET] {len(_unscored)} picks missing elite_score, scoring now...")
+            try:
+                from elite_scorer import enrich_picks_with_elite_score
+                enrich_picks_with_elite_score(active, DATA_DIR)
+                _still_unscored = sum(1 for p in active if p.get("elite_score") is None)
+                print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
+            except Exception as _esn_err:
+                print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.

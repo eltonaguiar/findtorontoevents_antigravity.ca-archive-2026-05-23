@@ -474,6 +474,15 @@ def merge_into_active_picks(new_picks: List[dict]) -> int:
 
     if to_add:
         existing.extend(to_add)
+
+        # Score new picks with elite_scorer so they don't ship without elite_score
+        try:
+            from elite_scorer import enrich_picks_with_elite_score
+            enrich_picks_with_elite_score(to_add, str(DATA_DIR))
+            print(f"[Merge] Elite-scored {len(to_add)} new volatile alt picks")
+        except Exception as _es_err:
+            print(f"[Merge] Elite scoring failed (non-fatal): {_es_err}")
+
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with open(ACTIVE_PICKS_FILE, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2, default=str)
