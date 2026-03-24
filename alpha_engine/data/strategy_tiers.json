@@ -1,38 +1,34 @@
 {
   "elite": [
     "ml_enhanced_FETUSDT_1d_B_lightgbm",
-    "copy_hl_NMTD_25M",
     "ml_enhanced_BNBUSDT_15m_B_lightgbm",
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-    "binance_smart_money"
+    "copy_hl_NMTD_25M",
+    "ema_crossover_backfill"
   ],
   "proven": [
-    "ema_crossover_backfill",
-    "rsi_bounce_backfill",
+    "binance_smart_money",
+    "volume_spike_backfill",
+    "hl_funding_fade",
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
     "ml_enhanced_ADAUSDT_15m_D_ensemble_stack"
   ],
-  "experimental_count": 166,
+  "experimental_count": 169,
   "auto_kill": [
-    "volume_spike_backfill",
-    "momentum_catcher",
-    "winner_pattern_precursor",
-    "hl_funding_fade"
+    "winner_pattern_precursor"
   ],
   "composite_scores": {
-    "ema_crossover_backfill": 0.578643,
-    "volume_spike_backfill": 0.435079,
-    "rsi_bounce_backfill": 0.493571,
-    "momentum_catcher": 0.060006,
-    "winner_pattern_precursor": 0.349717,
-    "copy_hl_NMTD_25M": 0.805135,
-    "binance_smart_money": 0.621707,
-    "hl_funding_fade": 0.326162,
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm": 0.660513,
-    "ml_enhanced_FETUSDT_1d_B_lightgbm": 1.0,
-    "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": 0.296727,
-    "ml_enhanced_ADAUSDT_15m_D_ensemble_stack": 0.296514,
-    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": 0.637591
+    "ema_crossover_backfill": 0.312632,
+    "volume_spike_backfill": 0.186732,
+    "winner_pattern_precursor": 0.124784,
+    "copy_hl_NMTD_25M": 0.408261,
+    "binance_smart_money": 0.287439,
+    "hl_funding_fade": 0.161891,
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm": 0.48614,
+    "ml_enhanced_FETUSDT_1d_B_lightgbm": 0.706585,
+    "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": 0.018334,
+    "ml_enhanced_ADAUSDT_15m_D_ensemble_stack": 0.0,
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": 0.484934
   },
   "strategy_stats": {
     "ml_enhanced_FETUSDT_1d_B_lightgbm": {
@@ -45,6 +41,26 @@
       "total_pnl": 5.622466,
       "sharpe_proxy": 7.1594
     },
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
+      "trades": 15,
+      "wins": 14,
+      "losses": 1,
+      "wr": 0.9333,
+      "pf": 455.5564,
+      "avg_pnl": 0.066668,
+      "total_pnl": 1.000024,
+      "sharpe_proxy": 1.7468
+    },
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
+      "trades": 14,
+      "wins": 12,
+      "losses": 2,
+      "wr": 0.8571,
+      "pf": 37.1546,
+      "avg_pnl": 0.11727,
+      "total_pnl": 1.641781,
+      "sharpe_proxy": 0.857
+    },
     "copy_hl_NMTD_25M": {
       "trades": 16,
       "wins": 13,
@@ -55,55 +71,45 @@
       "total_pnl": 0.320365,
       "sharpe_proxy": 0.9843
     },
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm": {
-      "trades": 16,
-      "wins": 14,
-      "losses": 2,
-      "wr": 0.875,
-      "pf": 0.4571,
-      "avg_pnl": -0.074405,
-      "total_pnl": -1.190476,
-      "sharpe_proxy": -0.1316
-    },
-    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
-      "trades": 15,
-      "wins": 12,
-      "losses": 3,
-      "wr": 0.8,
-      "pf": 0.6878,
-      "avg_pnl": -0.051048,
-      "total_pnl": -0.765719,
-      "sharpe_proxy": -0.0768
+    "ema_crossover_backfill": {
+      "trades": 22,
+      "wins": 13,
+      "losses": 9,
+      "wr": 0.5909,
+      "pf": 2.1667,
+      "avg_pnl": 0.012409,
+      "total_pnl": 0.273,
+      "sharpe_proxy": 0.3794
     },
     "binance_smart_money": {
-      "trades": 18,
+      "trades": 19,
       "wins": 10,
+      "losses": 9,
+      "wr": 0.5263,
+      "pf": 2.6815,
+      "avg_pnl": 0.01294,
+      "total_pnl": 0.245853,
+      "sharpe_proxy": 0.3814
+    },
+    "volume_spike_backfill": {
+      "trades": 50,
+      "wins": 15,
+      "losses": 35,
+      "wr": 0.3,
+      "pf": 0.7768,
+      "avg_pnl": -0.0025,
+      "total_pnl": -0.125,
+      "sharpe_proxy": -0.12
+    },
+    "hl_funding_fade": {
+      "trades": 11,
+      "wins": 3,
       "losses": 8,
-      "wr": 0.5556,
-      "pf": 3.4021,
-      "avg_pnl": 0.015379,
-      "total_pnl": 0.276823,
-      "sharpe_proxy": 0.4638
-    },
-    "ema_crossover_backfill": {
-      "trades": 25,
-      "wins": 14,
-      "losses": 11,
-      "wr": 0.56,
-      "pf": 1.9091,
-      "avg_pnl": 0.0104,
-      "total_pnl": 0.26,
-      "sharpe_proxy": 0.3158
-    },
-    "rsi_bounce_backfill": {
-      "trades": 12,
-      "wins": 5,
-      "losses": 7,
-      "wr": 0.4167,
-      "pf": 0.9864,
-      "avg_pnl": -0.000167,
-      "total_pnl": -0.002,
-      "sharpe_proxy": -0.0065
+      "wr": 0.2727,
+      "pf": 0.2565,
+      "avg_pnl": -0.025972,
+      "total_pnl": -0.285693,
+      "sharpe_proxy": -0.272
     },
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": {
       "trades": 10,
