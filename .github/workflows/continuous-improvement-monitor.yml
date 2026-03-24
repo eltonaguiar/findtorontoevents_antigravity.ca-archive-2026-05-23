@@ -1,0 +1,57 @@
+name: Continuous Improvement Monitor
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: continuous-improvement-monitor
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Continuous Improvement Monitor
+        run: |
+          echo "============================================"
+          echo "  Continuous Improvement Monitor"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python -m alpha_engine.continuous_improvement_monitor --skip-live-benchmark
+
+      - name: Commit report files
+        run: |
+          bash .github/scripts/safe_commit_push.sh \
+            "Auto-update continuous improvement report $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]" \
+            alpha_engine/data/continuous_improvement_report.json \
+            alpha_engine/data/continuous_improvement_report.md \
+            alpha_engine/data/continuous_improvement_history.json
+
+      - name: Print summary
+        if: always()
+        run: |
+          if [ -f alpha_engine/data/continuous_improvement_report.md ]; then
+            echo ""
+            cat alpha_engine/data/continuous_improvement_report.md
+          else
+            echo "No report generated"
+          fi
