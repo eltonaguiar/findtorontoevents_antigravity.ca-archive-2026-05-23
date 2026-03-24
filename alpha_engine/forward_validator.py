@@ -1051,8 +1051,8 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
         profit_factor = gross_profit / gross_loss if gross_loss > 0 else float("inf")
 
         # MFE/MAE analysis (for TP/SL tweaking)
-        mfes = [p.get("mfe", 0) for p in picks if "mfe" in p]
-        maes = [p.get("mae", 0) for p in picks if "mae" in p]
+        mfes = [float(p.get("mfe") or 0) for p in picks if p.get("mfe") is not None]
+        maes = [float(p.get("mae") or 0) for p in picks if p.get("mae") is not None]
         avg_mfe = float(np.mean(mfes)) if mfes else 0
         avg_mae = float(np.mean(maes)) if maes else 0
 
@@ -1063,7 +1063,7 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
             exit_reasons[reason] = exit_reasons.get(reason, 0) + 1
 
         # Hold time analysis
-        hold_days = [p.get("hold_days", 0) for p in picks if "hold_days" in p]
+        hold_days = [float(p.get("hold_days") or 0) for p in picks if p.get("hold_days") is not None]
         avg_hold = float(np.mean(hold_days)) if hold_days else 0
 
         # By-symbol breakdown
