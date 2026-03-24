@@ -469,7 +469,7 @@ except ImportError:
 # Crypto Enhancement Pack: 5 combo strategies (funding+sentiment, whale+regime, options+momentum, MTF confluence, liquidation reversal)
 try:
     from crypto_enhancement_pack import generate_enhancement_picks, CRYPTO_ENHANCEMENT_STRATEGIES
-except ImportError:
+except Exception:
     generate_enhancement_picks = None
     CRYPTO_ENHANCEMENT_STRATEGIES = {}
 
