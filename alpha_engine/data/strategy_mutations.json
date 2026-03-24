@@ -1,17 +1,39 @@
 {
-  "timestamp": "2026-03-24T03:54:28.080079+00:00",
-  "total_strategies_analysed": 13,
+  "timestamp": "2026-03-24T10:06:39.538283+00:00",
+  "total_strategies_analysed": 11,
   "top_5": [
     {
+      "name": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+      "closed_picks": 16,
+      "win_rate": 0.9375,
+      "avg_pnl": 0,
+      "profit_factor": 99.99,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 57.5
+    },
+    {
       "name": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "closed_picks": 14,
-      "win_rate": 1.0,
+      "closed_picks": 16,
+      "win_rate": 0.9375,
       "avg_pnl": 0,
       "profit_factor": 99.99,
       "sharpe": 0,
       "max_consec_wins": 1,
       "max_consec_losses": 0,
-      "composite_score": 60.0
+      "composite_score": 57.5
+    },
+    {
+      "name": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+      "closed_picks": 15,
+      "win_rate": 0.9333,
+      "avg_pnl": 0,
+      "profit_factor": 50.507,
+      "sharpe": 0,
+      "max_consec_wins": 1,
+      "max_consec_losses": 0,
+      "composite_score": 57.33
     },
     {
       "name": "copy_hl_NMTD_25M",
@@ -25,72 +47,50 @@
       "composite_score": 55.17
     },
     {
-      "name": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-      "closed_picks": 16,
-      "win_rate": 0.875,
-      "avg_pnl": 0,
-      "profit_factor": 41.577,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 0,
-      "composite_score": 55.0
-    },
-    {
-      "name": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "closed_picks": 15,
-      "win_rate": 0.8,
-      "avg_pnl": 0,
-      "profit_factor": 24.281,
-      "sharpe": 0,
-      "max_consec_wins": 1,
-      "max_consec_losses": 0,
-      "composite_score": 52.0
-    },
-    {
       "name": "binance_smart_money",
-      "closed_picks": 19,
-      "win_rate": 0.5263,
+      "closed_picks": 20,
+      "win_rate": 0.55,
       "avg_pnl": 0,
-      "profit_factor": 2.681,
+      "profit_factor": 3.054,
       "sharpe": 0,
       "max_consec_wins": 1,
       "max_consec_losses": 0,
-      "composite_score": 31.78
+      "composite_score": 34.22
     }
   ],
   "bottom_5": [
     {
       "name": "hl_funding_fade",
-      "closed_picks": 20,
-      "win_rate": 0.2,
+      "closed_picks": 11,
+      "win_rate": 0.3636,
       "avg_pnl": 0,
-      "profit_factor": 0.205,
+      "profit_factor": 0.436,
       "sharpe": 0.193,
       "max_consec_wins": 1,
       "max_consec_losses": 1,
-      "composite_score": 10.75
+      "composite_score": 18.22
+    },
+    {
+      "name": "volume_spike_backfill",
+      "closed_picks": 50,
+      "win_rate": 0.3,
+      "avg_pnl": 0,
+      "profit_factor": 0.777,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 15.11
     },
     {
       "name": "winner_pattern_precursor",
-      "closed_picks": 104,
-      "win_rate": 0.1635,
+      "closed_picks": 96,
+      "win_rate": 0.1771,
       "avg_pnl": 0,
-      "profit_factor": 0.325,
+      "profit_factor": 0.379,
       "sharpe": 0.259,
       "max_consec_wins": 5,
       "max_consec_losses": 4,
-      "composite_score": 10.43
-    },
-    {
-      "name": "momentum_catcher",
-      "closed_picks": 20,
-      "win_rate": 0.15,
-      "avg_pnl": 0,
-      "profit_factor": 0.014,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 2,
-      "composite_score": 6.06
+      "composite_score": 11.19
     },
     {
       "name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
@@ -118,10 +118,21 @@
   "mutations": [
     {
       "strategy": "hl_funding_fade",
-      "current_wr": 0.2,
-      "current_pf": 0.205,
+      "current_wr": 0.3636,
+      "current_pf": 0.436,
       "current_avg_pnl": 0,
-      "closed_picks": 20,
+      "closed_picks": 11,
+      "mutations": [
+        "Tighten SL by 20% (cut losses faster)",
+        "Try different timeframe (4H instead of 1H, or vice versa)"
+      ]
+    },
+    {
+      "strategy": "volume_spike_backfill",
+      "current_wr": 0.3,
+      "current_pf": 0.777,
+      "current_avg_pnl": 0,
+      "closed_picks": 50,
       "mutations": [
         "Try INVERSE direction (if WR < 35%, opposite may work)",
         "Tighten SL by 20% (cut losses faster)",
@@ -130,22 +141,10 @@
     },
     {
       "strategy": "winner_pattern_precursor",
-      "current_wr": 0.1635,
-      "current_pf": 0.325,
+      "current_wr": 0.1771,
+      "current_pf": 0.379,
       "current_avg_pnl": 0,
-      "closed_picks": 104,
-      "mutations": [
-        "Try INVERSE direction (if WR < 35%, opposite may work)",
-        "Tighten SL by 20% (cut losses faster)",
-        "Try different timeframe (4H instead of 1H, or vice versa)"
-      ]
-    },
-    {
-      "strategy": "momentum_catcher",
-      "current_wr": 0.15,
-      "current_pf": 0.014,
-      "current_avg_pnl": 0,
-      "closed_picks": 20,
+      "closed_picks": 96,
       "mutations": [
         "Try INVERSE direction (if WR < 35%, opposite may work)",
         "Tighten SL by 20% (cut losses faster)",
@@ -173,28 +172,6 @@
         "Try INVERSE direction (if WR < 35%, opposite may work)",
         "Tighten SL by 20% (cut losses faster)"
       ]
-    }
-  ],
-  "active_inverse_variants": [
-    {
-      "original_strategy": "winner_pattern_precursor",
-      "variant_name": "winner_pattern_precursor_INVERSE",
-      "mutation_type": "direction_flip",
-      "description": "Flip BUY->SELL, SELL->BUY. With 16% WR on 104 trades, the original is a reliable anti-indicator. The inverse tests whether fading its signals is profitable (expected ~84% WR if truly anti-correlated).",
-      "original_wr": 0.1635,
-      "original_pnl": -91.9,
-      "original_closed_picks": 104,
-      "rules": {
-        "BUY_becomes": "SELL",
-        "SELL_becomes": "BUY",
-        "LONG_becomes": "SHORT",
-        "SHORT_becomes": "LONG",
-        "swap_tp_sl": true,
-        "confidence_multiplier": 0.6
-      },
-      "status": "pending_activation",
-      "created": "2026-03-24T00:00:00Z",
-      "notes": "Per mutate-before-kill rule. Original strategy hard-killed but inverse variant tracks whether it has predictive power in reverse."
     }
   ]
 }
