@@ -607,7 +607,7 @@ def session_momentum_continuation(data: dict[str, pd.DataFrame]) -> list[dict]:
             if rsi_val > 75:
                 continue
             price, tp, sl = _atr_tp_sl_forex(close, df["High"], df["Low"],
-                                             tp_mult=2.5, sl_mult=1.0)
+                                             tp_mult=1.2, sl_mult=1.0)  # Fixed: was 2.5 (crypto-scale)
             rr = (tp - price) / (price - sl) if price > sl else 0
             if rr < 1.5:
                 continue
@@ -633,8 +633,8 @@ def session_momentum_continuation(data: dict[str, pd.DataFrame]) -> list[dict]:
             if rsi_val < 25:
                 continue
             atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
-            tp = current - 2.5 * atr_val
-            sl = current + 1.0 * atr_val
+            tp = current - min(1.2 * atr_val, current * 0.008)  # Fixed: was 2.5 (crypto-scale), capped at 0.8%
+            sl = current + min(1.0 * atr_val, current * 0.005)  # Capped at 0.5%
             rr = (current - tp) / (sl - current) if sl > current else 0
             if rr < 1.5:
                 continue
