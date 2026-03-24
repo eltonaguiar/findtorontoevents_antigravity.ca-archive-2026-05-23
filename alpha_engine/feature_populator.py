@@ -767,6 +767,25 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
         if "btc_correlation" not in pick:
             pick["btc_correlation"] = 0.8
 
+    # --- Hurst exponent (long-range dependence / regime detection) ---
+    try:
+        from hurst_exponent import compute_hurst
+        if len(closes) >= 20:
+            h_val = compute_hurst(closes)
+            pick["hurst_exponent"] = round(h_val, 4)
+    except Exception:
+        pass
+
+    # --- Wavelet trend strength + momentum ---
+    try:
+        from wavelet_trend import detect_trend_wavelet, wavelet_momentum as _wm
+        if len(closes) >= 8:
+            _wt = detect_trend_wavelet(closes, timeframe="4h")
+            pick["wavelet_trend_strength"] = round(_wt.get("trend_strength", 0.0), 4)
+            pick["wavelet_momentum"] = round(_wm(closes), 4)
+    except Exception:
+        pass
+
     # --- BTC 24h change (injected by scanner from market_ctx, or computed here) ---
     try:
         if "btc_24h_change" not in pick or pick["btc_24h_change"] is None:
@@ -792,6 +811,9 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     mf["orderbook_imbalance"] = pick.get("orderbook_imbalance", mf.get("orderbook_imbalance"))
     mf["btc_correlation"] = pick.get("btc_correlation", mf.get("btc_correlation"))
     mf["btc_24h_change"] = pick.get("btc_24h_change", mf.get("btc_24h_change"))
+    mf["hurst_exponent"] = pick.get("hurst_exponent", mf.get("hurst_exponent"))
+    mf["wavelet_trend_strength"] = pick.get("wavelet_trend_strength", mf.get("wavelet_trend_strength"))
+    mf["wavelet_momentum"] = pick.get("wavelet_momentum", mf.get("wavelet_momentum"))
     pick["ml_features_at_entry"] = mf
 
     return pick
