@@ -46,6 +46,15 @@ from pathlib import Path
 from typing import Optional
 
 # ---------------------------------------------------------------------------
+# Outlier symbols excluded from strategy performance stats.
+# These symbols had outsized PnL (e.g. FETUSDT = 153.6% of total PnL) that
+# inflates win rates and profit factors, masking the true system performance
+# of -1,582% PnL.  Trades on these symbols are still EXECUTED -- they are
+# only excluded from the metrics used for scoring and auto-tuning.
+# ---------------------------------------------------------------------------
+OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
+
+# ---------------------------------------------------------------------------
 # Risk-warning symbol lookup (built once from config.CRYPTO_SYMBOLS)
 # Symbols with risk_warning in config get a scoring penalty.
 # ---------------------------------------------------------------------------
@@ -402,12 +411,18 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     if not isinstance(closed_picks, list):
         return {}
 
-    # Group PnLs by strategy
+    # Group PnLs by strategy, excluding outlier symbols from stats.
+    # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
+    # excluded here so that a single lucky trade doesn't inflate the
+    # win rate / profit factor used for scoring every strategy.
     strategy_pnls: dict[str, list[float]] = {}
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
             continue
+        symbol = str(pick.get("symbol", "") or "").upper()
+        if symbol in OUTLIER_SYMBOLS:
+            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
@@ -492,6 +507,9 @@ def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
             type_pnls: dict[str, list[float]] = {}
 
             for row in history_rows:
+                # Skip outlier symbols for honest metrics
+                if str(row.get("symbol", "") or "").upper() in OUTLIER_SYMBOLS:
+                    continue
                 try:
                     pnl = float(row.get("final_pnl", row.get("current_pnl", 0)) or 0)
                 except (ValueError, TypeError):
@@ -1073,6 +1091,38 @@ def compute_elite_score(
     sym_edge_pts = _PROVEN_PROFITABLE_SYMBOLS.get(_sym, 0)
     breakdown["symbol_edge"] = sym_edge_pts
     score += sym_edge_pts
+
+    # =========================================================================
+    # 4c. Strategy momentum bonus (0-3 pts)
+    #     After WIN = 65.6% WR, after LOSS = 24.1% WR (500 closed picks).
+    # =========================================================================
+    _strat_name = (pick.get("strategy") or "").lower()
+    _strat_perf = (strategy_perf or {}).get(_strat_name, {})
+    _last_outcome = _strat_perf.get("last_outcome", "")
+    _strat_streak = int(_strat_perf.get("win_streak", 0) or 0)
+    momentum_pts = 0
+    if _last_outcome == "WON":
+        momentum_pts = 3 if _strat_streak >= 3 else 2
+    elif _last_outcome == "LOST":
+        momentum_pts = -2
+    breakdown["strategy_momentum"] = momentum_pts
+    score += momentum_pts
+
+    # =========================================================================
+    # 4d. Time-of-day bonus (-2 to +3 pts)
+    #     Hour 1 UTC = 80% WR, Hour 2 = 67%, Hour 7/14/16 = 60%
+    #     Hour 21 = 0%, Hour 19 = 0%, Hour 10 = 0%, Hour 15 = 17%
+    #     Based on 500 closed picks by entry hour.
+    # =========================================================================
+    from datetime import datetime, timezone
+    _now_hour = datetime.now(timezone.utc).hour
+    _HOUR_BONUS = {
+        1: 3, 2: 2, 7: 2, 14: 2, 16: 2,   # Best hours (60-80% WR)
+        21: -2, 19: -2, 10: -2, 15: -1,     # Worst hours (0-17% WR)
+    }
+    hour_pts = _HOUR_BONUS.get(_now_hour, 0)
+    breakdown["time_of_day"] = hour_pts
+    score += hour_pts
 
     # =========================================================================
     # 5. Monte Carlo validation -- DISABLED (always 0)

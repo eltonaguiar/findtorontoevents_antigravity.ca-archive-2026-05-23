@@ -349,6 +349,40 @@ def _filter5_stop_distance(pick):
     return True, f"stop {sd:.1%} acceptable", 0
 
 
+# Volume-percentile liquidity thresholds
+VOL_RATIO_VERY_LOW = 0.3    # below 30% of 20-period avg = dangerously illiquid
+VOL_RATIO_LOW = 0.5          # below 50% of 20-period avg = low liquidity
+VOL_RATIO_HIGH = 2.0         # above 200% = high volume confirmation
+
+
+def _filter5b_volume_liquidity(pick):
+    """Filter 5b: Volume Liquidity Gate (Soft Gate).
+
+    Low volume = unreliable fills = slippage = losses.
+    volume_ratio is current volume / 20-period average volume.
+      < 0.3: very low liquidity -- heavy penalty (-8 pts)
+      < 0.5: low liquidity -- moderate penalty (-5 pts)
+      > 2.0: high volume confirmation -- bonus (+3 pts)
+    Never hard-blocks (confidence penalty in production_scanner handles that),
+    but heavily penalizes score so low-vol picks rank last.
+    """
+    vr = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio")
+    if vr is None:
+        return True, "volume_ratio not available (no penalty)", 0
+    try:
+        vr = float(vr)
+    except (TypeError, ValueError):
+        return True, "volume_ratio not numeric (no penalty)", 0
+
+    if vr < VOL_RATIO_VERY_LOW:
+        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_VERY_LOW} (very low liquidity)", -8
+    if vr < VOL_RATIO_LOW:
+        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_LOW} (low liquidity)", -5
+    if vr > VOL_RATIO_HIGH:
+        return True, f"volume_ratio {vr:.2f} > {VOL_RATIO_HIGH} (high volume confirmation)", 3
+    return True, f"volume_ratio {vr:.2f} normal", 0
+
+
 def _load_correlation_matrix():
     """Load correlation matrix from data/correlation_report.json.
 
@@ -543,6 +577,11 @@ def filter_strong_signals(picks, regime, closed_picks):
             passed, reason, adj5 = _filter5_stop_distance(pick)
             filters_passed.append({"filter": "stop_distance", "passed": passed, "reason": reason})
 
+        # Filter 5b: Volume liquidity (soft gate -- never blocks, penalizes score)
+        if not blocked:
+            passed, reason, adj5b = _filter5b_volume_liquidity(pick)
+            filters_passed.append({"filter": "volume_liquidity", "passed": passed, "reason": reason})
+
         if not blocked:
             filter_counts["passed"] += 1
             survivors.append((pick, filters_passed, strategy_stats))
@@ -601,6 +640,7 @@ def score_strong_signal(pick, regime, strategy_stats):
     - Strategy track record: 20 pts max (WR * closed_count weighted)
     - Confidence sweet spot: 8 pts max (0.60-0.70 = max)
     - Stop distance: 7 pts max (1.5-3% = max)
+    - Volume liquidity: -8 to +3 pts (penalty for illiquid, bonus for high vol)
     """
     score = 0
     direction = _pick_direction(pick)

@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-03-24T05:08:40.047970+00:00",
+  "generated_at": "2026-03-24T03:23:38.356334+00:00",
   "evidence_basis": [
     "live_copy_trader_agreement",
     "highscore_pick_history_realized_outcomes",
     "snapshot_replay_backtests"
   ],
-  "total_consensus_groups": 12,
-  "total_lessons": 12,
+  "total_consensus_groups": 13,
+  "total_lessons": 13,
   "min_consensus_traders": 2,
   "lessons": [
     {
@@ -28,15 +28,15 @@
       "active_support": {
         "tracked_positions": 2,
         "positive_rate": 1.0,
-        "avg_pnl_pct": 1.705,
-        "best_pnl_pct": 1.71,
-        "worst_pnl_pct": 1.7
+        "avg_pnl_pct": 1.35,
+        "best_pnl_pct": 1.35,
+        "worst_pnl_pct": 1.35
       },
       "trader_history": {
         "trades": 21,
         "win_rate": 0.619,
-        "avg_pnl": 0.231,
-        "total_pnl": 4.85
+        "avg_pnl": 0.2481,
+        "total_pnl": 5.21
       },
       "supporting_closed_history": {
         "trades": 2,
@@ -106,11 +106,12 @@
     {
       "symbol": "BTCUSDT",
       "direction": "LONG",
-      "consensus_strength": 4,
+      "consensus_strength": 5,
       "supporting_traders": [
         "ABC_41M",
         "Auros_66M",
         "PensionFund_24M",
+        "cg_whale_divergence",
         "lb_None"
       ],
       "supporting_sources": [
@@ -118,21 +119,21 @@
         "copy_trader_highscore",
         "copy_trader_intel"
       ],
-      "avg_entry_price": 69993.97888889,
-      "avg_take_profit": 70872.86368244,
-      "avg_stop_loss": 69294.0391,
+      "avg_entry_price": 70039.927,
+      "avg_take_profit": 71042.2836942,
+      "avg_stop_loss": 69304.301,
       "active_support": {
         "tracked_positions": 4,
         "positive_rate": 1.0,
-        "avg_pnl_pct": 0.32,
-        "best_pnl_pct": 0.34,
-        "worst_pnl_pct": 0.3
+        "avg_pnl_pct": 0.8425,
+        "best_pnl_pct": 0.86,
+        "worst_pnl_pct": 0.82
       },
       "trader_history": {
         "trades": 42,
-        "win_rate": 0.4048,
-        "avg_pnl": -0.6433,
-        "total_pnl": -27.02
+        "win_rate": 0.4286,
+        "avg_pnl": -0.381,
+        "total_pnl": -16.0
       },
       "supporting_closed_history": {
         "trades": 3,
@@ -166,7 +167,7 @@
         ]
       },
       "score_breakdown": {
-        "consensus_pts": 20.0,
+        "consensus_pts": 24.0,
         "source_pts": 6.0,
         "trader_history_pts": -4.8,
         "supporting_history_pts": 5.74,
@@ -174,7 +175,7 @@
         "active_pts": 5.0,
         "parameter_pts": 2.5
       },
-      "lesson_score": 42.0,
+      "lesson_score": 46.0,
       "_simulation_basis": "supporting_symbol_history",
       "_simulation_trades": 3,
       "best_mutation": {
@@ -186,7 +187,7 @@
         "rr_ratio": 2.945,
         "session": "US_SESSION",
         "mutation_type": "base",
-        "source_lesson_score": 42.0,
+        "source_lesson_score": 46.0,
         "backtest": {
           "trades": 3,
           "win_rate": 0.6667,
@@ -202,9 +203,103 @@
           "avg_trough_pnl": 0.09,
           "basis": "supporting_symbol_history"
         },
-        "score": 40.2
+        "score": 43.0
       },
       "score_boost_hint": 2
+    },
+    {
+      "symbol": "XRPUSDT",
+      "direction": "SHORT",
+      "consensus_strength": 2,
+      "supporting_traders": [
+        "cg_whale_divergence",
+        "lb_None"
+      ],
+      "supporting_sources": [
+        "copy_trader_clones",
+        "copy_trader_highscore",
+        "copy_trader_intel"
+      ],
+      "avg_entry_price": 1.446225,
+      "avg_take_profit": 1.42055902,
+      "avg_stop_loss": 1.47065306,
+      "active_support": {
+        "tracked_positions": 1,
+        "positive_rate": 1.0,
+        "avg_pnl_pct": 3.13,
+        "best_pnl_pct": 3.13,
+        "worst_pnl_pct": 3.13
+      },
+      "trader_history": {
+        "trades": 20,
+        "win_rate": 0.6,
+        "avg_pnl": 0.217,
+        "total_pnl": 4.34
+      },
+      "supporting_closed_history": {
+        "trades": 1,
+        "win_rate": 1.0,
+        "avg_pnl": 0.99,
+        "total_pnl": 0.99,
+        "avg_peak_pnl": 3.2,
+        "avg_trough_pnl": -0.1
+      },
+      "symbol_closed_history": {
+        "trades": 2,
+        "win_rate": 0.5,
+        "avg_pnl": -0.21,
+        "total_pnl": -0.42,
+        "avg_peak_pnl": 1.035,
+        "avg_trough_pnl": -1.03
+      },
+      "parameter_template": {
+        "tp_pct": null,
+        "sl_pct": null,
+        "expected_hold_hours": null,
+        "preferred_session": "ANY",
+        "avg_leverage": null,
+        "trader_profiles": []
+      },
+      "score_breakdown": {
+        "consensus_pts": 8.0,
+        "source_pts": 6.0,
+        "trader_history_pts": 15.84,
+        "supporting_history_pts": 2.22,
+        "symbol_history_pts": 0.9,
+        "active_pts": 8.0,
+        "parameter_pts": 0.0
+      },
+      "lesson_score": 41.0,
+      "_simulation_basis": "supporting_symbol_history",
+      "_simulation_trades": 1,
+      "best_mutation": {
+        "mutation_id": "XRPUSDT_SHORT_base",
+        "symbol": "XRPUSDT",
+        "direction": "SHORT",
+        "tp_pct": 3.0,
+        "sl_pct": 1.5,
+        "rr_ratio": 2.0,
+        "session": "ANY",
+        "mutation_type": "base",
+        "source_lesson_score": 41.0,
+        "backtest": {
+          "trades": 1,
+          "win_rate": 1.0,
+          "avg_pnl": 3.0,
+          "total_pnl": 3.0,
+          "best_pnl": 3.0,
+          "worst_pnl": 3.0,
+          "tp_hits": 1,
+          "sl_hits": 0,
+          "no_hit_exits": 0,
+          "avg_exit_hours": 92.303,
+          "avg_peak_pnl": 3.2,
+          "avg_trough_pnl": -0.1,
+          "basis": "supporting_symbol_history"
+        },
+        "score": 37.9
+      },
+      "score_boost_hint": 1
     },
     {
       "symbol": "ONDOUSDT",
@@ -225,15 +320,15 @@
       "active_support": {
         "tracked_positions": 2,
         "positive_rate": 1.0,
-        "avg_pnl_pct": 3.47,
-        "best_pnl_pct": 3.49,
-        "worst_pnl_pct": 3.45
+        "avg_pnl_pct": 3.355,
+        "best_pnl_pct": 3.37,
+        "worst_pnl_pct": 3.34
       },
       "trader_history": {
         "trades": 22,
         "win_rate": 0.5909,
-        "avg_pnl": 0.0227,
-        "total_pnl": 0.5
+        "avg_pnl": 0.0391,
+        "total_pnl": 0.86
       },
       "supporting_closed_history": {
         "trades": 1,
@@ -315,35 +410,35 @@
         "copy_trader_highscore",
         "copy_trader_intel"
       ],
-      "avg_entry_price": 39.6825,
-      "avg_take_profit": 40.49889025,
-      "avg_stop_loss": 39.19045,
+      "avg_entry_price": 39.60875,
+      "avg_take_profit": 40.24989612,
+      "avg_stop_loss": 39.1189125,
       "active_support": {
         "tracked_positions": 3,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -4.26,
-        "best_pnl_pct": -4.26,
-        "worst_pnl_pct": -4.26
+        "avg_pnl_pct": -5.51,
+        "best_pnl_pct": -5.51,
+        "worst_pnl_pct": -5.51
       },
       "trader_history": {
         "trades": 33,
-        "win_rate": 0.4848,
-        "avg_pnl": -0.3024,
-        "total_pnl": -9.98
+        "win_rate": 0.5152,
+        "avg_pnl": -0.2864,
+        "total_pnl": -9.45
       },
       "supporting_closed_history": {
         "trades": 4,
         "win_rate": 0.5,
-        "avg_pnl": -2.295,
-        "total_pnl": -9.18,
+        "avg_pnl": -2.6525,
+        "total_pnl": -10.61,
         "avg_peak_pnl": 0.955,
         "avg_trough_pnl": -2.74
       },
       "symbol_closed_history": {
         "trades": 5,
         "win_rate": 0.6,
-        "avg_pnl": 5.978,
-        "total_pnl": 29.89,
+        "avg_pnl": 5.692,
+        "total_pnl": 28.46,
         "avg_peak_pnl": 8.578,
         "avg_trough_pnl": 5.302
       },
@@ -358,13 +453,13 @@
       "score_breakdown": {
         "consensus_pts": 20.0,
         "source_pts": 6.0,
-        "trader_history_pts": 0.0,
+        "trader_history_pts": 10.8,
         "supporting_history_pts": 3.45,
         "symbol_history_pts": 3.8,
         "active_pts": -4.0,
         "parameter_pts": 0.0
       },
-      "lesson_score": 29.2,
+      "lesson_score": 40.0,
       "_simulation_basis": "supporting_symbol_history",
       "_simulation_trades": 4,
       "best_mutation": {
@@ -376,7 +471,7 @@
         "rr_ratio": 2.667,
         "session": "ANY",
         "mutation_type": "sl_-25pct",
-        "source_lesson_score": 29.2,
+        "source_lesson_score": 40.0,
         "backtest": {
           "trades": 4,
           "win_rate": 0.5,
@@ -392,9 +487,103 @@
           "avg_trough_pnl": -2.86,
           "basis": "supporting_symbol_history"
         },
-        "score": 27.2
+        "score": 34.7
       },
       "score_boost_hint": -1
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "direction": "SHORT",
+      "consensus_strength": 2,
+      "supporting_traders": [
+        "cg_whale_divergence",
+        "lb_None"
+      ],
+      "supporting_sources": [
+        "copy_trader_clones",
+        "copy_trader_highscore",
+        "copy_trader_intel"
+      ],
+      "avg_entry_price": 0.093795,
+      "avg_take_profit": 0.09212325,
+      "avg_stop_loss": 0.09537817,
+      "active_support": {
+        "tracked_positions": 1,
+        "positive_rate": 1.0,
+        "avg_pnl_pct": 0.62,
+        "best_pnl_pct": 0.62,
+        "worst_pnl_pct": 0.62
+      },
+      "trader_history": {
+        "trades": 20,
+        "win_rate": 0.6,
+        "avg_pnl": 0.217,
+        "total_pnl": 4.34
+      },
+      "supporting_closed_history": {
+        "trades": 1,
+        "win_rate": 0.0,
+        "avg_pnl": -0.39,
+        "total_pnl": -0.39,
+        "avg_peak_pnl": 1.26,
+        "avg_trough_pnl": -1.32
+      },
+      "symbol_closed_history": {
+        "trades": 2,
+        "win_rate": 0.0,
+        "avg_pnl": -0.8,
+        "total_pnl": -1.6,
+        "avg_peak_pnl": 0.365,
+        "avg_trough_pnl": -0.99
+      },
+      "parameter_template": {
+        "tp_pct": null,
+        "sl_pct": null,
+        "expected_hold_hours": null,
+        "preferred_session": "ANY",
+        "avg_leverage": null,
+        "trader_profiles": []
+      },
+      "score_breakdown": {
+        "consensus_pts": 8.0,
+        "source_pts": 6.0,
+        "trader_history_pts": 15.84,
+        "supporting_history_pts": -0.98,
+        "symbol_history_pts": -0.84,
+        "active_pts": 5.0,
+        "parameter_pts": 0.0
+      },
+      "lesson_score": 33.0,
+      "_simulation_basis": "supporting_symbol_history",
+      "_simulation_trades": 1,
+      "best_mutation": {
+        "mutation_id": "DOGEUSDT_SHORT_base",
+        "symbol": "DOGEUSDT",
+        "direction": "SHORT",
+        "tp_pct": 3.0,
+        "sl_pct": 1.5,
+        "rr_ratio": 2.0,
+        "session": "ANY",
+        "mutation_type": "base",
+        "source_lesson_score": 33.0,
+        "backtest": {
+          "trades": 1,
+          "win_rate": 0.0,
+          "avg_pnl": -0.39,
+          "total_pnl": -0.39,
+          "best_pnl": -0.39,
+          "worst_pnl": -0.39,
+          "tp_hits": 0,
+          "sl_hits": 0,
+          "no_hit_exits": 1,
+          "avg_exit_hours": 34.953,
+          "avg_peak_pnl": 1.26,
+          "avg_trough_pnl": -1.32,
+          "basis": "supporting_symbol_history"
+        },
+        "score": 28.1
+      },
+      "score_boost_hint": 0
     },
     {
       "symbol": "RENDERUSDT",
@@ -415,15 +604,15 @@
       "active_support": {
         "tracked_positions": 2,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -3.235,
-        "best_pnl_pct": -3.2,
-        "worst_pnl_pct": -3.27
+        "avg_pnl_pct": -4.505,
+        "best_pnl_pct": -4.47,
+        "worst_pnl_pct": -4.54
       },
       "trader_history": {
         "trades": 22,
         "win_rate": 0.5909,
-        "avg_pnl": 0.0227,
-        "total_pnl": 0.5
+        "avg_pnl": 0.0391,
+        "total_pnl": 0.86
       },
       "supporting_closed_history": {
         "trades": 1,
@@ -491,102 +680,6 @@
       "score_boost_hint": -1
     },
     {
-      "symbol": "LINKUSDT",
-      "direction": "LONG",
-      "consensus_strength": 4,
-      "supporting_traders": [
-        "Auros_66M",
-        "PensionFund_24M",
-        "binance_smart_money",
-        "lb_None"
-      ],
-      "supporting_sources": [
-        "copy_trader_clones",
-        "copy_trader_highscore",
-        "copy_trader_intel"
-      ],
-      "avg_entry_price": 9.095375,
-      "avg_take_profit": 9.28462813,
-      "avg_stop_loss": 8.98176375,
-      "active_support": {
-        "tracked_positions": 3,
-        "positive_rate": 0.0,
-        "avg_pnl_pct": -0.66,
-        "best_pnl_pct": -0.66,
-        "worst_pnl_pct": -0.66
-      },
-      "trader_history": {
-        "trades": 37,
-        "win_rate": 0.3784,
-        "avg_pnl": -0.637,
-        "total_pnl": -23.57
-      },
-      "supporting_closed_history": {
-        "trades": 2,
-        "win_rate": 0.0,
-        "avg_pnl": -0.495,
-        "total_pnl": -0.99,
-        "avg_peak_pnl": 0.22,
-        "avg_trough_pnl": -0.495
-      },
-      "symbol_closed_history": {
-        "trades": 2,
-        "win_rate": 0.0,
-        "avg_pnl": -0.495,
-        "total_pnl": -0.99,
-        "avg_peak_pnl": 0.22,
-        "avg_trough_pnl": -0.495
-      },
-      "parameter_template": {
-        "tp_pct": null,
-        "sl_pct": null,
-        "expected_hold_hours": null,
-        "preferred_session": "ANY",
-        "avg_leverage": null,
-        "trader_profiles": []
-      },
-      "score_breakdown": {
-        "consensus_pts": 20.0,
-        "source_pts": 6.0,
-        "trader_history_pts": -4.8,
-        "supporting_history_pts": -1.96,
-        "symbol_history_pts": -0.84,
-        "active_pts": -2.0,
-        "parameter_pts": 0.0
-      },
-      "lesson_score": 16.4,
-      "_simulation_basis": "supporting_symbol_history",
-      "_simulation_trades": 2,
-      "best_mutation": {
-        "mutation_id": "LINKUSDT_LONG_base",
-        "symbol": "LINKUSDT",
-        "direction": "LONG",
-        "tp_pct": 3.0,
-        "sl_pct": 1.5,
-        "rr_ratio": 2.0,
-        "session": "ANY",
-        "mutation_type": "base",
-        "source_lesson_score": 16.4,
-        "backtest": {
-          "trades": 2,
-          "win_rate": 0.0,
-          "avg_pnl": -0.495,
-          "total_pnl": -0.99,
-          "best_pnl": -0.22,
-          "worst_pnl": -0.77,
-          "tp_hits": 0,
-          "sl_hits": 0,
-          "no_hit_exits": 2,
-          "avg_exit_hours": 44.059,
-          "avg_peak_pnl": 0.22,
-          "avg_trough_pnl": -0.77,
-          "basis": "supporting_symbol_history"
-        },
-        "score": 15.5
-      },
-      "score_boost_hint": 0
-    },
-    {
       "symbol": "AVAXUSDT",
       "direction": "LONG",
       "consensus_strength": 4,
@@ -601,21 +694,21 @@
         "copy_trader_highscore",
         "copy_trader_intel"
       ],
-      "avg_entry_price": 9.5415,
-      "avg_take_profit": 9.73892875,
-      "avg_stop_loss": 9.422255,
+      "avg_entry_price": 9.538625,
+      "avg_take_profit": 9.7358985,
+      "avg_stop_loss": 9.41946625,
       "active_support": {
         "tracked_positions": 3,
-        "positive_rate": 0.0,
-        "avg_pnl_pct": -0.5567,
-        "best_pnl_pct": -0.52,
-        "worst_pnl_pct": -0.63
+        "positive_rate": 1.0,
+        "avg_pnl_pct": 0.1733,
+        "best_pnl_pct": 0.21,
+        "worst_pnl_pct": 0.1
       },
       "trader_history": {
         "trades": 37,
         "win_rate": 0.3784,
-        "avg_pnl": -0.637,
-        "total_pnl": -23.57
+        "avg_pnl": -0.3438,
+        "total_pnl": -12.72
       },
       "supporting_closed_history": {
         "trades": 3,
@@ -647,10 +740,10 @@
         "trader_history_pts": -4.8,
         "supporting_history_pts": -2.94,
         "symbol_history_pts": -1.26,
-        "active_pts": -2.0,
+        "active_pts": 5.0,
         "parameter_pts": 0.0
       },
-      "lesson_score": 15.0,
+      "lesson_score": 22.0,
       "_simulation_basis": "supporting_symbol_history",
       "_simulation_trades": 3,
       "best_mutation": {
@@ -662,7 +755,7 @@
         "rr_ratio": 2.0,
         "session": "ANY",
         "mutation_type": "base",
-        "source_lesson_score": 15.0,
+        "source_lesson_score": 22.0,
         "backtest": {
           "trades": 3,
           "win_rate": 0.3333,
@@ -678,7 +771,7 @@
           "avg_trough_pnl": -0.4533,
           "basis": "supporting_symbol_history"
         },
-        "score": 13.9
+        "score": 18.8
       },
       "score_boost_hint": -2
     },
@@ -701,15 +794,15 @@
       "active_support": {
         "tracked_positions": 2,
         "positive_rate": 1.0,
-        "avg_pnl_pct": 3.17,
-        "best_pnl_pct": 3.2,
-        "worst_pnl_pct": 3.14
+        "avg_pnl_pct": 4.44,
+        "best_pnl_pct": 4.47,
+        "worst_pnl_pct": 4.41
       },
       "trader_history": {
         "trades": 17,
         "win_rate": 0.1176,
-        "avg_pnl": -1.6206,
-        "total_pnl": -27.55
+        "avg_pnl": -1.0035,
+        "total_pnl": -17.06
       },
       "supporting_closed_history": {
         "trades": 1,
@@ -777,7 +870,7 @@
       "score_boost_hint": 1
     },
     {
-      "symbol": "BNBUSDT",
+      "symbol": "LINKUSDT",
       "direction": "LONG",
       "consensus_strength": 3,
       "supporting_traders": [
@@ -790,37 +883,37 @@
         "copy_trader_highscore",
         "copy_trader_intel"
       ],
-      "avg_entry_price": 644.15857143,
-      "avg_take_profit": 654.42732657,
-      "avg_stop_loss": 637.71698571,
+      "avg_entry_price": 9.1,
+      "avg_take_profit": 9.24508,
+      "avg_stop_loss": 9.009,
       "active_support": {
         "tracked_positions": 3,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -2.5433,
-        "best_pnl_pct": -2.53,
-        "worst_pnl_pct": -2.56
+        "avg_pnl_pct": -0.22,
+        "best_pnl_pct": -0.22,
+        "worst_pnl_pct": -0.22
       },
       "trader_history": {
         "trades": 37,
         "win_rate": 0.3784,
-        "avg_pnl": -0.637,
-        "total_pnl": -23.57
+        "avg_pnl": -0.3438,
+        "total_pnl": -12.72
       },
       "supporting_closed_history": {
-        "trades": 1,
+        "trades": 2,
         "win_rate": 0.0,
-        "avg_pnl": -0.48,
-        "total_pnl": -0.48,
-        "avg_peak_pnl": -0.48,
-        "avg_trough_pnl": -2.53
+        "avg_pnl": -0.495,
+        "total_pnl": -0.99,
+        "avg_peak_pnl": 0.22,
+        "avg_trough_pnl": -0.495
       },
       "symbol_closed_history": {
-        "trades": 3,
-        "win_rate": 0.3333,
-        "avg_pnl": -0.1633,
-        "total_pnl": -0.49,
-        "avg_peak_pnl": 0.1833,
-        "avg_trough_pnl": -0.59
+        "trades": 2,
+        "win_rate": 0.0,
+        "avg_pnl": -0.495,
+        "total_pnl": -0.99,
+        "avg_peak_pnl": 0.22,
+        "avg_trough_pnl": -0.495
       },
       "parameter_template": {
         "tp_pct": null,
@@ -834,42 +927,42 @@
         "consensus_pts": 14.0,
         "source_pts": 6.0,
         "trader_history_pts": -4.8,
-        "supporting_history_pts": -0.98,
-        "symbol_history_pts": -1.26,
-        "active_pts": -4.0,
+        "supporting_history_pts": -1.96,
+        "symbol_history_pts": -0.84,
+        "active_pts": -2.0,
         "parameter_pts": 0.0
       },
-      "lesson_score": 9.0,
+      "lesson_score": 10.4,
       "_simulation_basis": "supporting_symbol_history",
-      "_simulation_trades": 1,
+      "_simulation_trades": 2,
       "best_mutation": {
-        "mutation_id": "BNBUSDT_LONG_sl_-25pct",
-        "symbol": "BNBUSDT",
+        "mutation_id": "LINKUSDT_LONG_base",
+        "symbol": "LINKUSDT",
         "direction": "LONG",
         "tp_pct": 3.0,
-        "sl_pct": 1.125,
-        "rr_ratio": 2.667,
+        "sl_pct": 1.5,
+        "rr_ratio": 2.0,
         "session": "ANY",
-        "mutation_type": "sl_-25pct",
-        "source_lesson_score": 9.0,
+        "mutation_type": "base",
+        "source_lesson_score": 10.4,
         "backtest": {
-          "trades": 1,
+          "trades": 2,
           "win_rate": 0.0,
-          "avg_pnl": -1.125,
-          "total_pnl": -1.125,
-          "best_pnl": -1.125,
-          "worst_pnl": -1.125,
+          "avg_pnl": -0.495,
+          "total_pnl": -0.99,
+          "best_pnl": -0.22,
+          "worst_pnl": -0.77,
           "tp_hits": 0,
-          "sl_hits": 1,
-          "no_hit_exits": 0,
-          "avg_exit_hours": 88.0,
-          "avg_peak_pnl": -0.48,
-          "avg_trough_pnl": -2.53,
+          "sl_hits": 0,
+          "no_hit_exits": 2,
+          "avg_exit_hours": 45.152,
+          "avg_peak_pnl": 0.22,
+          "avg_trough_pnl": -0.77,
           "basis": "supporting_symbol_history"
         },
-        "score": 11.1
+        "score": 11.3
       },
-      "score_boost_hint": -1
+      "score_boost_hint": 0
     },
     {
       "symbol": "SUIUSDT",
@@ -891,15 +984,15 @@
       "active_support": {
         "tracked_positions": 3,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -2.54,
-        "best_pnl_pct": -2.53,
-        "worst_pnl_pct": -2.55
+        "avg_pnl_pct": -2.03,
+        "best_pnl_pct": -2.02,
+        "worst_pnl_pct": -2.04
       },
       "trader_history": {
         "trades": 37,
         "win_rate": 0.3784,
-        "avg_pnl": -0.637,
-        "total_pnl": -23.57
+        "avg_pnl": -0.3438,
+        "total_pnl": -12.72
       },
       "supporting_closed_history": {
         "trades": 2,
@@ -907,7 +1000,7 @@
         "avg_pnl": -1.945,
         "total_pnl": -3.89,
         "avg_peak_pnl": 0.065,
-        "avg_trough_pnl": -2.09
+        "avg_trough_pnl": -1.945
       },
       "symbol_closed_history": {
         "trades": 4,
@@ -915,7 +1008,7 @@
         "avg_pnl": -1.2925,
         "total_pnl": -5.17,
         "avg_peak_pnl": -0.07,
-        "avg_trough_pnl": -1.27
+        "avg_trough_pnl": -1.1975
       },
       "parameter_template": {
         "tp_pct": null,
@@ -959,7 +1052,7 @@
           "no_hit_exits": 0,
           "avg_exit_hours": 46.151,
           "avg_peak_pnl": 0.045,
-          "avg_trough_pnl": -2.39,
+          "avg_trough_pnl": -2.245,
           "basis": "supporting_symbol_history"
         },
         "score": 8.3
@@ -986,15 +1079,15 @@
       "active_support": {
         "tracked_positions": 3,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -4.06,
-        "best_pnl_pct": -4.06,
-        "worst_pnl_pct": -4.06
+        "avg_pnl_pct": -3.91,
+        "best_pnl_pct": -3.91,
+        "worst_pnl_pct": -3.91
       },
       "trader_history": {
         "trades": 37,
         "win_rate": 0.3784,
-        "avg_pnl": -0.637,
-        "total_pnl": -23.57
+        "avg_pnl": -0.3438,
+        "total_pnl": -12.72
       },
       "supporting_closed_history": {
         "trades": 3,
@@ -1080,15 +1173,15 @@
       "active_support": {
         "tracked_positions": 2,
         "positive_rate": 0.0,
-        "avg_pnl_pct": -3.435,
-        "best_pnl_pct": -3.42,
-        "worst_pnl_pct": -3.45
+        "avg_pnl_pct": -3.32,
+        "best_pnl_pct": -3.3,
+        "worst_pnl_pct": -3.34
       },
       "trader_history": {
         "trades": 17,
         "win_rate": 0.1176,
-        "avg_pnl": -1.6206,
-        "total_pnl": -27.55
+        "avg_pnl": -1.0035,
+        "total_pnl": -17.06
       },
       "supporting_closed_history": {
         "trades": 2,
