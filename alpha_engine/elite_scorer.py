@@ -641,7 +641,7 @@ def compute_elite_score(
       Regime:       -30 to 15 pts (ranging=+15, SELL in bull=-30, direction-aware)
 
       Proven Strat:    10 pts (academically-backed OOS strategies)
-      Track Record: -5 to 20 pts (actual closed-pick WR, doubled from 10)
+      Track Record: MERGED into Forward WR (was -5 to 20 pts, now part of 30 pt cap)
       Tech Confirm: -5 to 9 pts (indicator correlation findings, self-tuning)
       Super Cap:      cap at 70 for unproven "super" strategies
 
@@ -809,8 +809,56 @@ def compute_elite_score(
         fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
         fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
 
-    breakdown["forward_wr"] = round(max(0, fwd_pts), 1)
-    score += max(0, fwd_pts)
+    # =========================================================================
+    # MERGED: Track Record into Forward WR (2026-03-24)
+    # Previously Forward WR (0-30 pts) and Track Record (-5 to +20 pts) were
+    # scored independently, allowing up to 50 pts combined from the same
+    # data source (strategy_performance.json). This double-counted strategy WR.
+    # Now merged into a single component capped at 30 pts total.
+    # Track Record adds a bonus/penalty on top of Forward WR, but the sum
+    # is clamped to [-5, 30] so the combined weight stays within budget.
+    # =========================================================================
+    _track_adj = 0
+    _track_basis = "none"
+    if strategy_perf and strategy_name in strategy_perf:
+        _sp_track = strategy_perf[strategy_name]
+        _sp_closed = _sp_track.get("closed_picks", 0)
+        _sp_wr = _sp_track.get("win_rate", 0)
+        if _sp_closed >= 5:
+            _track_basis = "strategy"
+            if _sp_wr > 0.55:
+                _track_adj = 10   # Proven winner bonus (folded from old track_record 20 -> 10)
+            elif _sp_wr > 0.45:
+                _track_adj = 5    # Decent track record (folded from old track_record 10 -> 5)
+            elif _sp_wr < 0.25 and _sp_closed >= 20:
+                _track_adj = -5   # Extreme loser penalty
+            elif _sp_wr < 0.35 and _sp_closed >= 10:
+                _track_adj = -4   # Proven loser penalty
+    # Fallback: system-level proxy (partial credit)
+    if _track_adj == 0 and _track_basis == "none":
+        _sys_wr = float(pick.get("system_win_rate", pick.get("win_rate", 0)) or 0)
+        _sys_closed = int(pick.get("system_closed_picks", pick.get("closed_picks", 0)) or 0)
+        if _sys_wr > 0 and _sys_closed >= 5:
+            _track_basis = "system"
+            if _sys_wr > 0.55:
+                _track_adj = 3
+            elif _sys_wr > 0.45:
+                _track_adj = 2
+            elif _sys_wr < 0.35:
+                _track_adj = -2
+        elif _sys_wr > 0:
+            _track_basis = "system_sparse"
+            if _sys_wr > 0.55:
+                _track_adj = 1
+
+    # Combine Forward WR + Track Record, clamp to [-5, 30]
+    fwd_pts = max(-5, min(30, fwd_pts + _track_adj))
+
+    breakdown["forward_wr"] = round(max(-5, fwd_pts), 1)
+    breakdown["_forward_wr_includes_track_record"] = True
+    breakdown["_track_record_adj"] = _track_adj
+    breakdown["_track_record_basis"] = _track_basis
+    score += fwd_pts
 
     # =========================================================================
     # 2b. Source System Tier (0-20 points) -- strongest predictor per audit
@@ -1284,50 +1332,14 @@ def compute_elite_score(
     breakdown["proven_strategy_bonus"] = proven_pts
 
     # =========================================================================
-    # 10c. Strategy Track Record (−5 to +20 points)
-    #      Uses actual closed-pick performance from our system to reward
-    #      strategies that win and penalize strategies that consistently lose.
-    #      Read from alpha_engine/data/strategy_performance.json.
+    # 10c. Strategy Track Record -- MERGED into Forward WR (section 2)
+    #      Previously scored independently (-5 to +20 pts) but this double-counted
+    #      strategy WR from the same data source as Forward WR.
+    #      Now folded into Forward WR with a combined 30 pt cap.
+    #      Kept as 0 in breakdown for backward compatibility with dashboards.
     # =========================================================================
-    track_pts = 0
-    _track_basis = "none"
-    if strategy_perf and strategy_name in strategy_perf:
-        _sp = strategy_perf[strategy_name]
-        _sp_closed = _sp.get("closed_picks", 0)
-        _sp_wr = _sp.get("win_rate", 0)
-        if _sp_closed >= 5:
-            _track_basis = "strategy"
-            if _sp_wr > 0.55:
-                track_pts = 20   # Proven winner in our system (doubled from 10, Method 4 backtest)
-            elif _sp_wr > 0.45:
-                track_pts = 10   # Decent track record (doubled from 5, Method 4 backtest)
-            elif _sp_wr < 0.25 and _sp_closed >= 20:
-                track_pts = -5   # Extreme loser -- heavy penalty (20+ trades, < 25% WR)
-            elif _sp_wr < 0.35 and _sp_closed >= 10:
-                track_pts = -4   # Proven loser -- penalty doubled from -2 (Method 4 backtest)
-            # 0.35-0.45 WR = 0 pts (mediocre, no bonus or penalty)
-
-    # Fallback: if no strategy-level data, use source_system-level stats as proxy
-    # (partial credit: up to 5/10 instead of 10/10)
-    if track_pts == 0 and _track_basis == "none":
-        _sys_wr = float(pick.get("system_win_rate", pick.get("win_rate", 0)) or 0)
-        _sys_closed = int(pick.get("system_closed_picks", pick.get("closed_picks", 0)) or 0)
-        if _sys_wr > 0 and _sys_closed >= 5:
-            _track_basis = "system"
-            if _sys_wr > 0.55:
-                track_pts = 5    # System-level winner -- partial credit (max 5)
-            elif _sys_wr > 0.45:
-                track_pts = 3    # System-level decent -- partial credit
-            elif _sys_wr < 0.35:
-                track_pts = -3   # System-level loser -- partial penalty
-        elif _sys_wr > 0:
-            _track_basis = "system_sparse"
-            if _sys_wr > 0.55:
-                track_pts = 2    # Sparse but promising
-
-    breakdown["strategy_track_record"] = track_pts
-    breakdown["_track_record_basis"] = _track_basis
-    score += track_pts
+    breakdown["strategy_track_record"] = 0  # Merged into forward_wr
+    breakdown["_track_record_basis"] = "merged_into_forward_wr"
 
     # =========================================================================
     # 10d. Copy Trader Evidence Bonus (-6 to +12 points)

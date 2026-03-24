@@ -2210,6 +2210,57 @@ def run_generation():
         except Exception:
             pass
 
+        # --- Gate: MTF Confirmation (SOFT) ---
+        # Multi-timeframe alignment check for crypto picks.
+        # Adjusts elite_score based on higher-TF agreement. Does NOT hard-block.
+        try:
+            from alpha_engine.mtf_gate import check_mtf_alignment
+            asset_class = signal.get("asset_class", "").lower()
+            if asset_class == "crypto" and signal.get("symbol"):
+                direction = "BULL" if signal.get("direction", "").upper() in ("LONG", "BUY") else "BEAR"
+                mtf = check_mtf_alignment(signal["symbol"], direction)
+                if mtf and mtf.get("score_adjustment"):
+                    signal["elite_score"] = max(0, signal.get("elite_score", 50) + mtf["score_adjustment"])
+                    signal["mtf_aligned"] = mtf.get("aligned", True)
+                    signal["mtf_agreement"] = mtf.get("agreement_ratio", "?")
+        except Exception:
+            pass
+
+        # --- Gate: Ensemble Confirmation (SOFT) ---
+        # 2-of-3 ensemble check for crypto picks.
+        # Boosts confidence if multiple sub-models agree; penalizes score if they disagree.
+        try:
+            from alpha_engine.ensemble_gate import check_ensemble
+            asset_class = signal.get("asset_class", "").lower()
+            if asset_class == "crypto" and signal.get("symbol"):
+                direction = signal.get("direction", "LONG").upper()
+                ens = check_ensemble(signal["symbol"], direction)
+                if ens:
+                    signal["ensemble_passes"] = ens.get("passes", True)
+                    signal["ensemble_signals"] = ens.get("signals_aligned", 0)
+                    if ens.get("confidence_boost"):
+                        conf = signal.get("confidence", 0.5)
+                        signal["confidence"] = min(0.95, conf + ens["confidence_boost"])
+                    if not ens.get("passes") and signal.get("elite_score", 50) < 60:
+                        signal["elite_score"] = max(0, signal.get("elite_score", 50) - 10)
+        except Exception:
+            pass
+
+        # --- Gate: Heikin Ashi Trend Filter (SOFT) ---
+        # HA ensemble filter for crypto picks.
+        # Adjusts elite_score based on HA candle trend alignment. Does NOT hard-block.
+        try:
+            from alpha_engine.ha_ensemble_filter import check_ha_ensemble
+            asset_class = signal.get("asset_class", "").lower()
+            if asset_class == "crypto" and signal.get("symbol"):
+                direction = signal.get("direction", "LONG").upper()
+                ha = check_ha_ensemble(signal["symbol"], direction)
+                if ha and ha.get("score_adjustment"):
+                    signal["elite_score"] = max(0, signal.get("elite_score", 50) + ha["score_adjustment"])
+                    signal["ha_trend"] = ha.get("ha_trend", "UNKNOWN")
+        except Exception:
+            pass
+
         # --- OBI Velocity Score Adjustment (Priority 1) ---
         # If order book imbalance velocity strongly favors the pick direction: +3
         # If OBI velocity opposes the pick direction: -3
