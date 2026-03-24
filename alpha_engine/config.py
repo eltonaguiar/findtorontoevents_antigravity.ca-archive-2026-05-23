@@ -547,6 +547,9 @@ SPOT_BASES = [BINANCE_BASE] + BINANCE_FALLBACK_URLS
 FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 
 
+_CIRCUIT_BREAKER: dict = {}  # {endpoint_prefix: consecutive_failures}
+_CIRCUIT_BREAKER_THRESHOLD = 3  # After 3 consecutive failures, skip remaining calls
+
 def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -> dict | list | None:
     """Fetch JSON from Binance with automatic failover across all mirrors.
 
@@ -556,11 +559,18 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
     - /fapi/v1/fundingRate   → Bybit v5 fundingRate
     - /fapi/v1/openInterest  → Bybit v5 open-interest
 
+    Circuit breaker: after 3 consecutive failures for the same endpoint type,
+    skips all remaining calls to avoid wasting 60+ seconds on a dead API.
+
     Usage:
         data = fetch_binance_json("/api/v3/ticker/price?symbol=BTCUSDT")
         data = fetch_binance_json("/fapi/v1/premiumIndex", futures=True)
     """
     import urllib.request
+    # Circuit breaker: extract endpoint prefix (e.g., "/fapi/v1/openInterest")
+    _ep = path.split("?")[0]
+    if _CIRCUIT_BREAKER.get(_ep, 0) >= _CIRCUIT_BREAKER_THRESHOLD:
+        return None  # Skip — this endpoint is confirmed dead for this session
     bases = FAPI_BASES if futures else SPOT_BASES
     last_err = None
     for base in bases:
@@ -568,6 +578,7 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
             url = f"{base}{path}"
             req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
+                _CIRCUIT_BREAKER[_ep] = 0  # Reset on success
                 return json.loads(resp.read())
         except Exception as e:
             last_err = e
@@ -577,12 +588,21 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
     if futures:
         result = _futures_fallback(path, timeout=timeout)
         if result is not None:
+            _CIRCUIT_BREAKER[_ep] = 0  # Reset on fallback success
             return result
 
+    # Track consecutive failure for circuit breaker
+    _CIRCUIT_BREAKER[_ep] = _CIRCUIT_BREAKER.get(_ep, 0) + 1
     import logging
-    logging.getLogger("alpha_engine.config").warning(
-        "All Binance endpoints failed for %s: %s", path, last_err
-    )
+    _fails = _CIRCUIT_BREAKER[_ep]
+    if _fails == _CIRCUIT_BREAKER_THRESHOLD:
+        logging.getLogger("alpha_engine.config").warning(
+            "CIRCUIT BREAKER: %s failed %d times — skipping all future calls this session", _ep, _fails
+        )
+    elif _fails < _CIRCUIT_BREAKER_THRESHOLD:
+        logging.getLogger("alpha_engine.config").warning(
+            "All Binance endpoints failed for %s: %s", path, last_err
+        )
     return None
 
 
