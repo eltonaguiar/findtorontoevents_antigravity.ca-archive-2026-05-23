@@ -32,6 +32,7 @@ import math
 import os
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -3618,6 +3619,49 @@ def main():
             pass
         except Exception as e:
             print(f"  [VOLUME MICRO] skipped: {e}")
+
+    # -- Crypto Enhancement Pack: 5 high-WR combo strategies (Funding+Sentiment, Whale+Regime, Options+Momentum, MTF, Liquidation) --
+    if generate_enhancement_picks is not None:
+        try:
+            ce_picks = generate_enhancement_picks()
+            if ce_picks:
+                # Enrich each pick with crypto ML features from the feature pipeline
+                if _HAS_CRYPTO_FEATURE_PIPELINE and _compute_crypto_features is not None:
+                    for p in ce_picks:
+                        try:
+                            sym = p.get("symbol", "")
+                            # Fetch minimal OHLCV for feature computation
+                            _ce_klines = None
+                            for _ce_base in [
+                                "https://data-api.binance.vision",
+                                "https://api.binance.com",
+                                "https://api1.binance.com",
+                            ]:
+                                try:
+                                    _ce_url = f"{_ce_base}/api/v3/klines?symbol={sym}&interval=4h&limit=70"
+                                    _ce_req = urllib.request.Request(_ce_url, headers={"User-Agent": "AlphaEngine/2.0"})
+                                    with urllib.request.urlopen(_ce_req, timeout=8) as _ce_resp:
+                                        _ce_klines = json.loads(_ce_resp.read())
+                                    break
+                                except Exception:
+                                    continue
+                            if _ce_klines:
+                                _ce_ohlcv = {
+                                    "open": [float(k[1]) for k in _ce_klines],
+                                    "high": [float(k[2]) for k in _ce_klines],
+                                    "low": [float(k[3]) for k in _ce_klines],
+                                    "close": [float(k[4]) for k in _ce_klines],
+                                    "volume": [float(k[5]) for k in _ce_klines],
+                                }
+                                p["ml_features"] = _compute_crypto_features(sym, _ce_ohlcv)
+                        except Exception:
+                            pass  # Feature enrichment is best-effort
+                signals.extend(ce_picks)
+                print(f"  [CRYPTO ENHANCEMENT] {len(ce_picks)} combo pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [CRYPTO ENHANCEMENT] skipped: {e}")
 
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
