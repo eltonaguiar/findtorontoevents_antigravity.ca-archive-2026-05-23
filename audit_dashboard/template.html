@@ -3444,19 +3444,72 @@ function picksTable(picks, cols) {
       if (c.key === 'rsi_at_entry') {
         let rsi = p.rsi_at_entry || p.rsi || p.rsi_14 || null;
         if (rsi == null) try { rsi = JSON.parse(p.ml_features_at_entry || '{}').rsi_at_entry; } catch(e) {}
-        if (rsi != null) {
+        if (rsi == null) try { rsi = p.sb_rsi_at_entry; } catch(e) {}
+        if (rsi != null && rsi != 50) {
           const rc = rsi > 70 ? '#ef4444' : rsi < 30 ? '#22c55e' : 'var(--text)';
           return '<td class="num" style="color:' + rc + '" title="RSI-14: ' + Math.round(rsi) + ' (' + (rsi > 70 ? 'Overbought - consider SHORT' : rsi < 30 ? 'Oversold - consider LONG' : 'Neutral') + ')">' + Math.round(rsi) + '</td>';
         }
-        return '<td class="num" style="color:var(--text-dim)" title="RSI data not available for this pick">—</td>';
+        // Lazy-fetch RSI for crypto picks without data
+        var sym = (p.symbol || '').toUpperCase();
+        if (sym && sym.endsWith('USDT') && !window._rsiFetching) {
+          window._rsiFetching = true;
+          if (!window._rsiCache) window._rsiCache = {};
+          if (!window._rsiCache[sym]) {
+            fetch('https://data-api.binance.vision/api/v3/klines?symbol=' + sym + '&interval=1h&limit=15')
+              .then(function(r){return r.json()})
+              .then(function(k){
+                if(!k||!k.length)return;
+                var closes=k.map(function(c){return parseFloat(c[4])});
+                var gains=0,losses=0;
+                for(var i=1;i<closes.length;i++){var d=closes[i]-closes[i-1];if(d>0)gains+=d;else losses-=d;}
+                gains/=14;losses/=14;
+                var rs=losses===0?100:gains/losses;
+                window._rsiCache[sym]=Math.round(100-100/(1+rs));
+                window._rsiFetching=false;
+                // Re-render after data arrives
+                if(typeof renderActivePicks==='function')setTimeout(renderActivePicks,100);
+              }).catch(function(){window._rsiFetching=false});
+          } else { window._rsiFetching=false; }
+          if(window._rsiCache[sym]){
+            var rv=window._rsiCache[sym];
+            var rc2=rv>70?'#ef4444':rv<30?'#22c55e':'var(--text)';
+            return '<td class="num" style="color:'+rc2+'" title="RSI-14 (live): '+rv+'">'+rv+'</td>';
+          }
+        }
+        return '<td class="num" style="color:var(--text-dim)" title="RSI loading...">...</td>';
       }
       if (c.key === 'volume_ratio') {
         let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
-        if (vol != null) {
+        if (vol == null) try { vol = JSON.parse(p.ml_features_at_entry || '{}').volume_ratio; } catch(e) {}
+        if (vol == null) try { vol = p.sb_volume_ratio; } catch(e) {}
+        if (vol != null && vol != 1.0) {
           const vc = vol > 2 ? '#22c55e' : vol < 1 ? '#6b7280' : 'var(--text)';
           return '<td class="num" style="color:' + vc + ';' + (vol > 2 ? 'font-weight:700' : '') + '" title="Volume ratio vs 20-period average: ' + parseFloat(vol).toFixed(1) + 'x (' + (vol > 2 ? 'High volume confirmation' : vol < 1 ? 'Low volume - weak signal' : 'Normal volume') + ')">' + parseFloat(vol).toFixed(1) + 'x</td>';
         }
-        return '<td class="num" style="color:var(--text-dim)" title="Volume data not available for this pick">—</td>';
+        // Lazy-fetch volume for crypto
+        var sym2 = (p.symbol || '').toUpperCase();
+        if (sym2 && sym2.endsWith('USDT') && !window._volFetching) {
+          window._volFetching = true;
+          if (!window._volCache) window._volCache = {};
+          if (!window._volCache[sym2]) {
+            fetch('https://data-api.binance.vision/api/v3/klines?symbol=' + sym2 + '&interval=1h&limit=21')
+              .then(function(r){return r.json()})
+              .then(function(k){
+                if(!k||k.length<21)return;
+                var vols=k.map(function(c){return parseFloat(c[5])});
+                var avg20=0;for(var i=0;i<20;i++)avg20+=vols[i];avg20/=20;
+                window._volCache[sym2]=avg20>0?Math.round(vols[20]/avg20*10)/10:1;
+                window._volFetching=false;
+                if(typeof renderActivePicks==='function')setTimeout(renderActivePicks,100);
+              }).catch(function(){window._volFetching=false});
+          } else { window._volFetching=false; }
+          if(window._volCache[sym2]){
+            var vv=window._volCache[sym2];
+            var vc2=vv>2?'#22c55e':vv<1?'#6b7280':'var(--text)';
+            return '<td class="num" style="color:'+vc2+'" title="Vol ratio (live): '+vv+'x">'+vv+'x</td>';
+          }
+        }
+        return '<td class="num" style="color:var(--text-dim)" title="Volume loading...">...</td>';
       }
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';
