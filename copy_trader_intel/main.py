@@ -967,6 +967,11 @@ def main():
                         and "copy_hl_" not in p.get("strategy", "")
                         and "copy_okx_" not in p.get("strategy", "")
                         and "clone_" not in p.get("strategy", "")]
+            # Normalize confidence before merge (hs_* picks report raw scores 0-100)
+            for _p in ct_all:
+                _conf = _p.get("confidence")
+                if _conf is not None and _conf > 1.0:
+                    _p["confidence"] = round(min(_conf / 100.0, 0.95), 4)
             ae_picks.extend(ct_all)
 
             # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol
