@@ -548,7 +548,7 @@ FAPI_BASES = [BINANCE_FUTURES_BASE] + BINANCE_FUTURES_FALLBACK_URLS
 
 
 _CIRCUIT_BREAKER: dict = {}  # {endpoint_prefix: consecutive_failures}
-_CIRCUIT_BREAKER_THRESHOLD = 3  # After 3 consecutive failures, skip remaining calls
+_CIRCUIT_BREAKER_THRESHOLD = 2  # After 2 consecutive failures, skip remaining calls (was 3 — too slow with 185 symbols)
 
 def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -> dict | list | None:
     """Fetch JSON from Binance with automatic failover across all mirrors.
@@ -580,6 +580,13 @@ def fetch_binance_json(path: str, *, futures: bool = False, timeout: int = 10) -
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 _CIRCUIT_BREAKER[_ep] = 0  # Reset on success
                 return json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code == 429:
+                # Rate limited — immediately trip circuit breaker for this endpoint
+                _CIRCUIT_BREAKER[_ep] = _CIRCUIT_BREAKER_THRESHOLD
+                break
+            continue
         except Exception as e:
             last_err = e
             continue
