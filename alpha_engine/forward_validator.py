@@ -929,18 +929,43 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         # Max hold time -- score-aware: low-grade picks expire faster
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))
         pick_score = float(pick.get("elite_score", 50) or 50)
+
+        # Non-crypto minimum hold times: these assets move slowly,
+        # score-based reduction must NOT go below the floor.
+        _NON_CRYPTO_MIN_HOLD = {
+            "forex": 1.0,       # min 1 day (24h) -- forex needs at least a session
+            "equity": 2.0,      # min 2 days (48h) -- earnings/catalysts take time
+            "commodity": 1.0,   # min 1 day
+            "etf": 2.0,         # min 2 days
+            "futures": 1.0,     # min 1 day
+            "bond": 2.0,        # min 2 days
+        }
+        _min_hold = _NON_CRYPTO_MIN_HOLD.get(category, 0)
+
         if pick_score < 30:
-            max_hold = min(max_hold, 0.5)   # F grade: 12h max
+            max_hold = min(max_hold, 0.5)   # F grade: 12h max (crypto only)
         elif pick_score < 45:
             max_hold = min(max_hold, 1.0)   # D grade: 1 day max
         elif pick_score < 60:
             max_hold = min(max_hold, 2.0)   # C grade: 2 days max
         # B+ keeps full max_hold
+
+        # Enforce non-crypto minimum hold floor (score reduction can't go below it)
+        if _min_hold > 0 and max_hold < _min_hold:
+            max_hold = _min_hold
+
         if days_held >= max_hold and exit_reason is None:
             exit_reason = "TIME_EXPIRY"
             exit_price = current_price
 
         if exit_reason:
+            # Detect stale data: if exit_price == entry_price, the price feed
+            # returned the same value (data failure).  Don't count as a real trade.
+            _price_diff_pct = abs(exit_price - entry_price) / entry_price if entry_price > 0 else 0
+            if _price_diff_pct < 0.0001 and exit_reason in ("TIME_EXPIRY", "SL_HIT"):
+                # Price didn't move at all (< 0.01%) -- stale data, not a real outcome
+                exit_reason = "STALE_DATA_NO_PRICE"
+
             # Calculate PnL
             if signal_type == "BUY":
                 pnl_pct = (exit_price - entry_price) / entry_price
@@ -958,7 +983,10 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             _alloc = DEFAULT_ALLOCATION * _weight
             pick["pnl_dollar"] = round(pnl_pct * _alloc, 2)
             pick["allocation"] = _alloc
-            pick["status"] = "WON" if pnl_pct > 0 else "LOST"
+            if exit_reason == "STALE_DATA_NO_PRICE":
+                pick["status"] = "STALE"
+            else:
+                pick["status"] = "WON" if pnl_pct > 0 else "LOST"
 
             # Persist enriched features for ML training (fixes train/serve skew)
             # These features were computed at scoring time but previously lost on close
@@ -1071,7 +1099,10 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
 
     perf = {}
     for strat, picks in by_strategy.items():
-        pnls = [float(p["pnl_pct"]) for p in picks if "pnl_pct" in p and p["pnl_pct"] is not None]
+        # Exclude STALE_DATA_NO_PRICE picks from WR/PnL stats (data failure, not real trades)
+        real_picks = [p for p in picks if p.get("exit_reason") != "STALE_DATA_NO_PRICE"]
+        stale_count = len(picks) - len(real_picks)
+        pnls = [float(p["pnl_pct"]) for p in real_picks if "pnl_pct" in p and p["pnl_pct"] is not None]
         if not pnls:
             continue
 
@@ -1163,6 +1194,7 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
             "exit_reasons": exit_reasons,
             "by_symbol": {s: {k: round(v, 6) if isinstance(v, float) else v
                               for k, v in info.items()} for s, info in by_symbol.items()},
+            "stale_data_excluded": stale_count,
             "last_updated": _now_iso(),
         }
 
