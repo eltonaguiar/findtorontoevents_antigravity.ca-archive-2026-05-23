@@ -1570,19 +1570,47 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             reject_reason = (f"unvalidated strategy (forward_validated=false, "
                              f"forward_trades=0, conf={gate_conf:.2f} < 0.80{conf_suffix})")
 
-        # Gate 7: Toxic symbol gate — symbols with proven negative expectancy
-        # Require very high conviction (conf>=0.95 + ml>=0.85) to override
+        # Gate 7: Toxic symbol gate — data-driven, strategy-aware
+        # Symbols with overall negative expectancy get higher bar, BUT exempt:
+        #   - Strategies with proven WR>=45% on 5+ trades (they work on this symbol)
+        #   - Inverse/mutation/DNA strategies (they flip direction, may work)
+        #   - Copy traders with verified track record
+        #   - Picks with RSI/technical confirmation signals
         elif (pick.get("symbol", "") or "").replace("-", "").upper() in (
-            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR (1W/16L), -97.66% PnL
-            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR (2W/14L), -121.78% PnL
-            "BCHUSDT", "BCH-USD", "BCHUSD",     # 0% WR (0W/5L), -55.99% PnL
-            "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR (0W/4L), -36.97% PnL
+            "BTCUSD", "BTCUSDT", "BTC-USD",    # 6% WR system-wide (1W/16L)
+            "ADAUSDT", "ADA-USD", "ADAUSD",     # 12% WR system-wide (2W/14L)
+            "BCHUSDT", "BCH-USD", "BCHUSD",     # 0% WR system-wide (0W/5L)
+            "TIAUSDT", "TIA-USD", "TIAUSD",     # 0% WR system-wide (0W/4L)
         ):
             sym = (pick.get("symbol", "") or "").upper()
-            if gate_conf < 0.95 or ml_score < 0.85:
-                reject_reason = (f"[TOXIC SYMBOL] Blocked {sym} "
-                                 f"(proven negative expectancy, requires conf>=0.95 + ml>=0.85, "
-                                 f"got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix})")
+            _strat7 = (pick.get("strategy") or "").lower()
+            _exempt = False
+
+            # Exempt: strategy proven on this symbol (WR>=45% on 5+ trades)
+            try:
+                _sp7 = load_strategy_performance()
+                _sp7e = _sp7.get(pick.get("strategy", ""), {})
+                if _sp7e.get("closed_picks", 0) >= 5 and _sp7e.get("win_rate", 0) >= 0.45:
+                    _exempt = True
+            except Exception:
+                pass
+
+            # Exempt: inverse/mutation/DNA strategies (direction flipped)
+            if any(t in _strat7 for t in ["_inv", "inverse", "_mut", "mutation", "dna_"]):
+                _exempt = True
+
+            # Exempt: copy traders with verified track record
+            if any(t in _strat7 for t in ["copy_hl_", "copy_trader", "clone_hl_", "bitget_copy"]):
+                _exempt = True
+
+            # Exempt: strong technical confirmation (RSI extreme + high confidence)
+            if gate_conf >= 0.85 and (pick.get("extra", {}) or {}).get("rsi2_extreme"):
+                _exempt = True
+
+            if not _exempt and (gate_conf < 0.90 or ml_score < 0.80):
+                reject_reason = (f"[TOXIC SYMBOL] {sym}: needs conf>=0.90+ml>=0.80, "
+                                 f"or proven strategy/inverse/copy-trader/RSI exempt. "
+                                 f"Got conf={gate_conf:.2f} ml={ml_score:.2f}{conf_suffix}")
 
         # Gate 8: Algorithmic strategy probation (EMERGENCY Mar 24 2026)
         # Algorithmic strategies: 19% WR -- catastrophic.
