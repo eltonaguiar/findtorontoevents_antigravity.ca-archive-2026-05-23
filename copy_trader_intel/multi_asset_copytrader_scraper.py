@@ -1190,9 +1190,13 @@ def scan_stocks_rsi2_pullback(data_cache):
 
         # Only BUY pullbacks in stocks above 200 SMA (uptrend context)
         if rsi2 < 10 and current > sma_200:
-            tp = current + 2.0 * atr_val
-            sl = current - 1.5 * atr_val
-            conf = 0.60 + (10 - rsi2) * 0.02
+            # TP/SL with equity-appropriate percentage caps (5% TP, 3% SL)
+            tp_dist = min(2.0 * atr_val, current * 0.05)
+            sl_dist = min(1.5 * atr_val, current * 0.03)
+            tp = current + tp_dist
+            sl = current - sl_dist
+            # Cap confidence for unvalidated equity (was up to 0.80, now max 0.68)
+            conf = 0.58 + (10 - rsi2) * 0.01
             picks.append(_make_pick(
                 "stocks_rsi2_pullback", symbol, "stocks", "EQUITY",
                 "LONG", current, tp, sl, conf,
