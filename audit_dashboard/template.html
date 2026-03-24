@@ -6210,6 +6210,7 @@ function applySmartPicks() {
       _smartPickState.raw = data;
       _smartPickState.liveRows = resolved.liveRows;
       _smartPickState.rowMap = resolved.rowMap;
+      // Include both exact and loose keys so matchFilter finds picks regardless of strategy name
       var spKeyArr = resolved.liveRows.map(smartPickKey).concat(resolved.liveRows.map(smartPickLooseKey));
       _smartPickState.keySet = new Set(spKeyArr);
 
