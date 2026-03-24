@@ -84,12 +84,18 @@ BASELINE_BOOSTS = {
     # Contradicts original 72% assumption. Formula: max(0, (wr - 0.35) * 100) = ~0.
     # Keeping +5 as a minor tip to preserve family classification benefits.
     "copy_trader_consensus": {"boost": 5,  "known_wr": 0.348, "known_pnl": -0.14},
-    "copy_trader_intel":     {"boost": 35, "known_wr": 0.65, "known_pnl": 135.0},
-    "copy_trader_highscore": {"boost": 35, "known_wr": 0.70, "known_pnl": 57.0},
-    "copy_trader_clones":    {"boost": 40, "known_wr": 0.55, "known_pnl": 30.0},
-    "kimi_signal_tracking":  {"boost": 35, "known_wr": 0.57, "known_pnl": 42.0},
-    "rapid_fire":            {"boost": -30, "known_wr": 0.25, "known_pnl": -429.0},  # 150 trades, 25% WR, -96% PnL — biggest alpha destroyer
-    "binance_smart_money":   {"boost": 15, "known_wr": 0.46, "known_pnl": 10.0},
+    # 2026-03-24 AUDIT: All boosts verified against closed_picks.json (500 picks).
+    # copy_trader_intel: 47 closed, 59.6% WR, +0.01% avg PnL. Boost kept (best source).
+    "copy_trader_intel":     {"boost": 25, "known_wr": 0.596, "known_pnl": 0.01},
+    # copy_trader_highscore: 1 closed trade only. Reduce boost until more data.
+    "copy_trader_highscore": {"boost": 10, "known_wr": 0.50, "known_pnl": 0.03},
+    # copy_trader_clones: 0% WR on 11 live picks, 0/1 closed. CRITICAL — was +40!
+    "copy_trader_clones":    {"boost": -10, "known_wr": 0.00, "known_pnl": -0.16},
+    # kimi_signal_tracking: 0 closed picks. No data to verify. Reduce from +35.
+    "kimi_signal_tracking":  {"boost": 10, "known_wr": 0.50, "known_pnl": 0.0},
+    "rapid_fire":            {"boost": -30, "known_wr": 0.25, "known_pnl": -429.0},  # 150 trades, 25% WR — biggest alpha destroyer
+    # binance_smart_money: 19 closed, 52.6% WR, +24.6% PnL. Slight boost justified.
+    "binance_smart_money":   {"boost": 10, "known_wr": 0.526, "known_pnl": 1.29},
 }
 
 
