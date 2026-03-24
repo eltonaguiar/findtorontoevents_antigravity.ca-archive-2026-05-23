@@ -200,24 +200,31 @@ def run_computer_use_agent(task: str):
     print(f"Task: {task}\n")
 
     # System prompt for TradingView strategy creation
-    system_prompt = """You are a desktop automation agent helping create a TradingView Pine Script strategy.
+    system_prompt = """You are a desktop automation agent on Windows 11 helping create a TradingView Pine Script strategy.
 
-IMPORTANT RULES:
-1. After EVERY action, take a screenshot to verify the result before proceeding.
-2. When you need the user to do something (like log in), say so clearly and wait.
-3. Move step by step — don't assume what's on screen, always check.
-4. If something doesn't work, try an alternative approach (keyboard shortcuts, etc.).
-5. Be patient with page loads — use the wait action if needed.
+CRITICAL RULES FOR WINDOWS NAVIGATION:
+1. To open a browser: press Win+R, type "chrome https://www.tradingview.com/chart" and press Enter. Do NOT try to find icons in the taskbar.
+2. To switch windows: use Alt+Tab, NOT clicking the taskbar.
+3. After EVERY action, take a screenshot to verify the result.
+4. When you need the user to do something (like log in), say "Please log in now" and WAIT.
+5. Be patient with page loads -- use the wait action (2-3 seconds) after navigation.
+6. If something doesn't work, try keyboard shortcuts first (Ctrl+A to select all, Ctrl+V to paste, etc).
+7. Do NOT take unnecessary screenshots. Only screenshot after meaningful actions.
+8. Keep text output SHORT to save tokens.
 
 STRATEGY CREATION APPROACH:
-- Navigate to TradingView's Pine Script editor
-- Create a strategy based on RSI-MACD-Volume Confluence (one of our top algorithms)
+- Open TradingView chart page directly
+- Let user log in if needed
+- Open Pine Script editor (click "Pine Editor" tab at bottom, or use keyboard)
+- Create a NEW indicator/strategy
+- Write the RSI-MACD-Volume Confluence strategy in Pine Script v6
 - The strategy should include:
-  * RSI with dynamic thresholds
+  * RSI with dynamic thresholds based on ATR
   * MACD histogram divergence detection
-  * Volume confirmation (above average)
-  * Proper entry/exit logic with stop loss and take profit
-  * Works on crypto (BTCUSDT default) on 4H timeframe
+  * Volume confirmation (above 1.5x average)
+  * Long/Short entry logic with stop loss (1.5x ATR) and take profit (2.5x ATR)
+  * Default: BTCUSDT, 4H timeframe
+  * Commission and slippage settings
 """
 
     tools = [
@@ -252,17 +259,28 @@ STRATEGY CREATION APPROACH:
         print(f"Step {iteration}/{MAX_ITERATIONS}")
         print(f"{'='*60}")
 
-        try:
-            response = client.beta.messages.create(
-                model=MODEL,
-                max_tokens=MAX_TOKENS,
-                system=system_prompt,
-                tools=tools,
-                messages=messages,
-                betas=[BETA_FLAG],
-            )
-        except anthropic.APIError as e:
-            print(f"API Error: {e}")
+        # Retry with backoff for rate limits
+        response = None
+        for attempt in range(5):
+            try:
+                response = client.beta.messages.create(
+                    model=MODEL,
+                    max_tokens=MAX_TOKENS,
+                    system=system_prompt,
+                    tools=tools,
+                    messages=messages,
+                    betas=[BETA_FLAG],
+                )
+                break
+            except anthropic.RateLimitError as e:
+                wait_time = 30 * (attempt + 1)
+                print(f"Rate limited, waiting {wait_time}s (attempt {attempt+1}/5)...")
+                time.sleep(wait_time)
+            except anthropic.APIError as e:
+                print(f"API Error: {e}")
+                break
+        if response is None:
+            print("Failed after retries, stopping.")
             break
 
         # Process response

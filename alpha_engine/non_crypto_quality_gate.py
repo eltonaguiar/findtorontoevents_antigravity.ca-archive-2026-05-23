@@ -36,6 +36,7 @@ Usage in strategy files:
 
 from __future__ import annotations
 
+from typing import Optional
 import numpy as np
 import pandas as pd
 
@@ -47,9 +48,10 @@ except ImportError:
 try:
     from walk_forward_gate import is_strategy_validated, get_validation_status
 except ImportError:
-    def is_strategy_validated(name: str) -> bool:  # type: ignore[misc]
+    # Graceful fallback if walk_forward_gate not available
+    def is_strategy_validated(name: str) -> bool:
         return False
-    def get_validation_status() -> dict:  # type: ignore[misc]
+    def get_validation_status() -> dict:
         return {"strategies": {}}
 
 
@@ -266,36 +268,22 @@ def is_probation(strategy_name: str) -> bool:
 # ---------------------------------------------------------------------------
 # FOREX CONFIDENCE CAP  (replaces per-file _forex_conf_cap)
 # ---------------------------------------------------------------------------
-# Validated strategies can score up to 0.80 (walk-forward validated).
+# Validated strategies can score up to 0.72.
 # Unvalidated strategies are capped at 0.65 — below the default live threshold.
 # This means unvalidated forex picks will be treated as low-confidence
 # and get smaller position sizing.
-#
-# Populated dynamically from walk_forward_gate.py validated strategies whitelist.
-def _build_validated_set(asset_class: str) -> frozenset:
-    """Build validated strategy set from walk-forward gate data."""
-    try:
-        status = get_validation_status()
-        strategies = status.get("strategies", {})
-        return frozenset(
-            name for name, info in strategies.items()
-            if info.get("asset_class") == asset_class
-        )
-    except Exception:
-        return frozenset()
-
-_FOREX_VALIDATED_STRATEGIES: frozenset[str] = _build_validated_set("forex")
+_FOREX_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
 
 
 def forex_conf_cap(conf: float, strategy: str) -> float:
     """Cap forex confidence.
 
-    Walk-forward validated (pre-seeded or 50+ trades, WR >= 53%): cap at 0.80
+    Validated (50+ trades, WR ≥ 50%): cap at 0.72
     Unvalidated: cap at 0.65 — below live threshold, so they run but don't
     get large allocations. This is Option 2 (probation) from the analysis.
     """
-    if strategy in _FOREX_VALIDATED_STRATEGIES or is_strategy_validated(strategy):
-        return min(conf, 0.80)
+    if strategy in _FOREX_VALIDATED_STRATEGIES:
+        return min(conf, 0.72)
     return min(conf, 0.65)
 
 
@@ -306,7 +294,7 @@ def forex_conf_cap(conf: float, strategy: str) -> float:
 # Validated: cap at 0.75. Unvalidated: cap at 0.70 (requires >= 0.75 with
 # additional quality gates to go live).
 # Zero-WR strategies (0% on 4+ trades): hard cap at 0.55.
-_EQUITY_VALIDATED_STRATEGIES: frozenset[str] = _build_validated_set("equity")
+_EQUITY_VALIDATED_STRATEGIES: frozenset[str] = frozenset()  # None validated yet
 
 _EQUITY_ZERO_WR_STRATEGIES: frozenset[str] = frozenset({
     "yahoo_analyst_consensus",  # 0/5 = 0% WR as of 2026-03-24
@@ -317,11 +305,11 @@ def equity_conf_cap(conf: float, strategy: str) -> float:
     """Cap equity confidence based on strategy validation status.
 
     Zero-WR (0% on 4+ trades): cap at 0.55
-    Walk-forward validated (50+ trades, WR >= 53%): cap at 0.80
+    Validated (50+ trades, WR ≥ 50%): cap at 0.75
     Unvalidated (< 5 trades): cap at 0.70
     """
     if strategy in _EQUITY_ZERO_WR_STRATEGIES:
         return min(conf, 0.55)
-    if strategy in _EQUITY_VALIDATED_STRATEGIES or is_strategy_validated(strategy):
-        return min(conf, 0.80)
+    if strategy in _EQUITY_VALIDATED_STRATEGIES:
+        return min(conf, 0.75)
     return min(conf, 0.70)

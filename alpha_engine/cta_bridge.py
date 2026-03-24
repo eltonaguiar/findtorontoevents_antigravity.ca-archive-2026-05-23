@@ -95,8 +95,14 @@ def _cta_conf_cap(conf: float, strategy: str) -> float:
     return min(conf, 0.65)
 
 
-def _cta_pick_to_signal(pick: dict) -> dict:
-    """Convert a CTA replicator pick dict to the alpha engine signal format."""
+def _cta_pick_to_signal(pick: dict, strategy_name: str = "") -> dict:
+    """Convert a CTA replicator pick dict to the alpha engine signal format.
+
+    Applies forex_conf_cap to keep CTA picks at parity with other
+    unvalidated forex/macro strategies (cap 0.65 unless validated).
+    """
+    raw_conf = pick.get("confidence", 0.6)
+    capped_conf = _cta_conf_cap(raw_conf, strategy_name or pick.get("strategy", "cta_unknown"))
     return {
         "strategy": pick.get("strategy", "cta_unknown"),
         "symbol": pick["symbol"],
@@ -106,7 +112,7 @@ def _cta_pick_to_signal(pick: dict) -> dict:
         "entry_price": round(pick["entry_price"], 6),
         "take_profit": round(pick["take_profit"], 6),
         "stop_loss": round(pick["stop_loss"], 6),
-        "confidence": round(pick.get("confidence", 0.6), 3),
+        "confidence": round(capped_conf, 3),
         "risk_reward": pick.get("risk_reward", 1.0),
         "reason": pick.get("reason", "CTA academic strategy"),
         "timeframe": "1d",
