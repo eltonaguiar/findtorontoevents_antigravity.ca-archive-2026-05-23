@@ -2217,6 +2217,17 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [contrarian_consensus_flip] skipped: {e}")
 
+    # Inverse Strategies: mutation-validated direction flips (winner_pattern_precursor_inverse, etc.)
+    # Reads active_picks.json, flips direction of strategies whose inverse was PASS in mutation_backtest
+    try:
+        from inverse_strategies import run as run_inverse_strategies
+        inverse_picks = run_inverse_strategies()
+        if inverse_picks:
+            all_signals.extend(inverse_picks)
+            print(f"  [inverse_strategies] -> {len(inverse_picks)} mutation-validated inverse pick(s)")
+    except Exception as e:
+        print(f"  [inverse_strategies] skipped: {e}")
+
     return all_signals
 
 
