@@ -2497,6 +2497,17 @@ def collect_system_stats(active, closed):
                 strat["symbols"][symbol] = {"wins": 0, "losses": 0, "pnl": 0.0}
             strat["symbols"][symbol]["pnl"] += pnl
             direction = pick.get("direction", "LONG")
+            # DATA INTEGRITY FIX (2026-03-24): Skip picks with EMPTY exit_reason
+            # AND stale auto-expires from W/L stats. These are unrealized snapshots
+            # not real trade outcomes. Real WR is ~37% (916 valid), not 60% (inflated).
+            # Keep picks from external systems that have closed_at but no exit_reason.
+            _exit_r = str(pick.get("exit_reason", "") or "").upper().strip()
+            if _exit_r in ("", "UNKNOWN") and not pick.get("closed_at"):
+                s["zero_pnl"] = s.get("zero_pnl", 0) + 1
+                continue  # No exit reason AND no close timestamp = snapshot, skip
+            if _exit_r.startswith("STALE") or _exit_r == "INVALID_ENTRY":
+                s["zero_pnl"] = s.get("zero_pnl", 0) + 1
+                continue  # Auto-expired stale picks (1% WR) = noise
             if pnl > 0:
                 s["wins"] += 1
                 strat["wins"] += 1
