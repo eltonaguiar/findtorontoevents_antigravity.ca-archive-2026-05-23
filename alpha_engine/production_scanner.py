@@ -121,6 +121,16 @@ try:
 except ImportError:
     _HAS_FAST_REGIME = False
 
+# Risk Controls -- circuit breaker, daily loss limit, consecutive loss breaker
+try:
+    from risk_controls import (
+        run_all_risk_controls, is_circuit_breaker_locked, is_daily_blocked,
+        check_circuit_breaker, apply_circuit_breaker_to_picks,
+    )
+    _HAS_RISK_CONTROLS = True
+except ImportError:
+    _HAS_RISK_CONTROLS = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -1541,6 +1551,24 @@ def main():
     start = time.time()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+    # -1. RISK CONTROLS: Pre-generation safety check (circuit breaker + daily limit)
+    #     This is the FIRST check, before any signal generation.
+    if _HAS_RISK_CONTROLS:
+        try:
+            if is_circuit_breaker_locked():
+                print("\n[RISK] Circuit breaker LOCKED -- refusing to generate new picks.")
+                print("[RISK] To reset: delete data/circuit_breaker.json or set status=NORMAL")
+                # Still write premium_signals with empty picks so dashboard updates
+                write_premium_signals({}, [], {})
+                elapsed = time.time() - start
+                print(f"\nProduction scanner aborted (circuit breaker) in {elapsed:.1f}s")
+                return
+            if is_daily_blocked():
+                print("\n[RISK] Daily loss limit hit -- blocking new pick generation for today.")
+                # Allow rest of pipeline to run for monitoring, but flag it
+        except Exception as e:
+            print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
+
     # 0. Dynamic universe rotation (swap stale low-vol symbols for trending)
     if _HAS_UNIVERSE_MGR:
         try:
@@ -1601,6 +1629,22 @@ def main():
     active = filter_bad_symbols(active)
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
+
+    # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
+    #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.
+    _risk_report = {}
+    if _HAS_RISK_CONTROLS:
+        try:
+            active, _risk_report = run_all_risk_controls(active, closed)
+            cb_status = _risk_report.get("circuit_breaker", "NORMAL")
+            if cb_status == "EMERGENCY":
+                print("\n[RISK] EMERGENCY -- all picks closed. Writing empty premium_signals.")
+                write_premium_signals(market_ctx, [], build_track_record(closed, perf))
+                elapsed = time.time() - start
+                print(f"\nProduction scanner completed (EMERGENCY halt) in {elapsed:.1f}s")
+                return
+        except Exception as e:
+            print(f"  [RISK] Post-generation risk controls failed (non-fatal): {e}")
 
     # 3b2. REGIME GATE: Suppress low-score crypto LONGs in bearish regime
     # Safety net -- scanner.py should already filter these, but production_scanner
@@ -1956,6 +2000,33 @@ def main():
     active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
     if len(active) < before_cap:
         print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
+
+    # 6f4. Strong Signal 5-Filter System (A/B test vs main pipeline)
+    #   Tags every pick with strong_signal: true/false and strong_signal_score: 0-100
+    #   Writes data/strong_picks.json with ONLY the strong signals
+    #   Does NOT block non-strong picks from active_picks.json
+    try:
+        from strong_signal_filter import tag_all_picks, write_strong_picks, get_filter_report
+        active, strong_picks = tag_all_picks(active, regime=regime, closed_picks=closed)
+        strong_count = len(strong_picks)
+        print(f"  [STRONG SIGNALS] {strong_count}/{len(active)} picks passed all 5 filters")
+
+        # Log filter report
+        report = get_filter_report(active, regime=regime, closed_picks=closed)
+        for fname, fstats in report.get("filter_stats", {}).items():
+            print(f"    Filter {fname}: passed={fstats['passed']}, failed={fstats['failed']}")
+
+        # Write strong_picks.json for the smart picks engine
+        if strong_picks:
+            sp_path = write_strong_picks(strong_picks, DATA_DIR)
+            print(f"  [STRONG SIGNALS] Wrote {sp_path.name} ({strong_count} picks)")
+            for sp in strong_picks:
+                print(f"    STRONG: {sp.get('symbol')} {sp.get('strategy')} "
+                      f"score={sp.get('strong_signal_score', 0)}")
+        else:
+            print(f"  [STRONG SIGNALS] No strong signals this cycle (expected 5-10 per ~50 input)")
+    except Exception as e:
+        print(f"  [STRONG SIGNALS] Filter failed (non-fatal): {e}")
 
     # 6g. Adaptive Trust Tuner -- adjust confidence based on forward performance
     try:

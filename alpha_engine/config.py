@@ -58,11 +58,11 @@ MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
 MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% -- too restrictive for crypto-heavy portfolio)
 
 # Pick cap system:
-# - Overall cap DISABLED -- we need all strategies generating picks so we can
-#   evaluate quality. The overall cap was starving new/rare strategies of data.
+# - Overall cap set to 20 (institutional risk audit fix -- was 999/disabled).
+#   production_scanner.py also enforces MAX_ACTIVE_PICKS=20 independently.
 # - Per-strategy and per-symbol caps remain to prevent domination.
 # - Directional cap remains for risk management.
-MAX_OPEN_PICKS = 999             # Effectively disabled -- let all strategies generate picks
+MAX_OPEN_PICKS = 20              # Hard cap to match production_scanner MAX_ACTIVE_PICKS (was 999 -- risk audit fix)
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 -- prevent single-strategy domination
 MAX_PICKS_PER_SYMBOL = 2         # Reduced from 3 -- prevent concentration risk (Gini was 0.51 with 3x XRPUSDT/SUIUSDT)
 MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 -- gainer tracker needs slots, we have 96+ crypto symbols
