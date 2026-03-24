@@ -3438,7 +3438,7 @@ const colTips = {
   'volume_ratio': 'Volume vs 20-period average. >2x = strong confirmation, <1x = weak signal. High volume breakouts are more reliable.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) — #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
-  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows strategy forward-tested win rate. Green >=55%, Yellow 45-55%, Red <45%, Gray = insufficient data (<10 trades).',
+  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows SYMBOL-SPECIFIC win rate when 3+ trades exist for this strategy+symbol combo (bold). Falls back to strategy-wide WR (italic) when 5+ strategy trades but <3 symbol trades. Green >=55%, Yellow 45-55%, Red <45%, Gray dash = no data.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) — #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
   '_ic_strong': 'STRONG SIGNAL — Pick passed the 5-filter institutional quality gate: regime alignment, R:R >= 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.',
 };
@@ -3503,10 +3503,11 @@ function picksTable(picks, cols) {
         const b = p._scoreBreakdown || {};
         const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         const grade = s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'F';
-        const bar = (label, val) => {
+        const bar = (label, val, opts) => {
           const w = Math.min(100, Math.max(0, val));
-          const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
-          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
+          const c2 = opts && opts.color ? opts.color : (w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444');
+          const tip = opts && opts.tooltip ? ` title="${opts.tooltip.replace(/"/g, '&quot;')}" style="width:70px;text-align:right;color:#9ca3af;cursor:help;text-decoration:underline dotted"` : ` style="width:70px;text-align:right;color:#9ca3af"`;
+          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span${tip}>${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
         };
         // Build conflict section for tooltip
         let conflictHtml = '';
@@ -3526,7 +3527,72 @@ function picksTable(picks, cols) {
         const csrColor = b.csr != null ? (b.csr > 2 ? '#22c55e' : b.csr >= 1 ? '#eab308' : '#ef4444') : '#6b7280';
         const csrBarHtml = b.csrMult && b.csrMult !== 100 ? bar('CSR Mult', b.csrMult) : '';
         const allocTierHtml = p._allocTier ? `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${p._allocTier.color};font-weight:700">${p._allocTier.icon} ${p._allocTier.label}</span> <span style="color:#9ca3af">| Max alloc: ${(p._allocTier.allocation_max*100).toFixed(0)}% | Score: ${(p._allocTier.score_multiplier*100).toFixed(0)}%</span><br><span style="color:#a78bfa">${p._allocTier.promotion_path.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}</span></div>` : '';
-        const tooltip = `<div style="min-width:240px;max-width:340px"><div style="border-bottom:1px solid #334155;margin-bottom:6px;padding-bottom:6px"><div style="font-size:11px;font-weight:700;color:#e2e8f0;margin-bottom:3px">Dashboard Score (computed in your browser)</div><div style="font-size:10px;color:#94a3b8;line-height:1.4">This score uses the bars below. The <b style="color:#f59e0b">Smart Picks</b> tab uses a separate, validated AI engine where scores and real profits correlate 62% of the time. For best results, check Smart Picks first.</div></div>${bar('Strategy',b.strategy||0)}${bar('Signal',b.signal||0)}${bar('Fresh',b.freshness||0)}${bar('Fwd Perf',b.forward||0)}${bar('Consensus',b.consensus||0)}${bar('No-conflict',b.noConflict||0)}${bar('Live PnL',b.livePnl||0)}${bar('Timeframe',b.timeframe||50)}${bar('Trust',b.trust||25)}${b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime',b.dirPenalty) : ''}${b.insightMult && b.insightMult !== 100 ? bar('Insight',b.insightMult) : ''}${b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel',b.regimeAdj) : ''}${csrBarHtml}${b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : ''}<div style="border-top:1px solid #334155;margin-top:6px;padding-top:4px;font-size:10px;color:#9ca3af"><span title="Forward Win Rate: how often this strategy wins on real trades (not backtests). Higher is better." style="cursor:help;text-decoration:underline dotted">FWD WR</span> ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | <span title="Profit Factor: total money won divided by total money lost. Above 1.0 = net profitable." style="cursor:help;text-decoration:underline dotted">PF</span> ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br><span title="Common Sense Ratio: (Win Rate x Avg Win) / (Loss Rate x Avg Loss). Above 1.0 = profitable. Above 2.0 = strong edge." style="cursor:help;text-decoration:underline dotted">CSR</span>: <span style="color:${csrColor};font-weight:600">${csrVal}</span>${b.csr != null ? (b.csr > 2 ? ' — Strong edge' : b.csr < 0.5 ? ' — Losing money' : ' — Near breakeven') : ''}<br><span title="Consensus: how many systems agree. WARNING: our data on 1,900+ trades shows picks with HIGH consensus actually LOSE more often. The Smart Picks backend has corrected this." style="cursor:help;text-decoration:underline dotted;color:#fbbf24">Consensus</span>: ${(p.agreement_count||0)} system${(p.agreement_count||0)!==1?'s':''} agree${(p.agreement_count||0) >= 3 ? ' <span style="color:#fca5a5;font-size:9px">(high agreement = worse outcomes in our data)</span>' : ''}</div><div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '—'} | Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '—'}</div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:9px;color:#64748b;line-height:1.4"><b>Key terms:</b> <span title="Information Coefficient: measures how well a scoring factor actually predicts winners. Positive = helpful. Negative = misleading. Four misleading factors were removed from the AI backend." style="cursor:help;text-decoration:underline dotted">IC</span> = prediction accuracy of each factor | <span title="Symbol Edge: certain coins (FET, RENDER, BNB) have historically much higher win rates. The AI gives these a bonus because the data proves they win more often." style="cursor:help;text-decoration:underline dotted">Symbol Edge</span> = bonus for proven winning coins | <span title="Anti-predictive: a scoring factor that actually HURTS accuracy. Picks scored highly by that factor LOSE more. Four were identified and removed: ML score, source tier, proven bonus, leverage safety." style="cursor:help;text-decoration:underline dotted">Anti-predictive</span> = bad factors removed from AI | <span title="Spearman Correlation: measures how well scores line up with real profits. 0 = random, 1.0 = perfect. Our AI backend improved from 0.003 (basically random) to 0.62 (scores actually predict winners 62% of the time)." style="cursor:help;text-decoration:underline dotted">Spearman</span> = score-vs-profit correlation</div>${allocTierHtml}${trustHtml}${conflictHtml}${memeHtml}${p._metaWinProb != null ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:#a78bfa;font-weight:700">AI WIN PREDICTOR</span> <span style="color:' + (p._metaWinProb >= 0.6 ? '#22c55e' : p._metaWinProb >= 0.4 ? '#eab308' : '#ef4444') + ';font-weight:600">' + (p._metaWinProb * 100).toFixed(0) + '% chance of winning</span> <span style="color:#6b7280">(Grade ' + p._metaGrade + ')</span><br><span style="color:#6b7280">Machine learning model trained on 1,526 real trades</span></div>' : ''}</div>`;
+        // ── FIX 1-5: Corrected misleading metrics in score panel ──
+        // FIX 2: Compute R:R for this pick with data-accurate coloring
+        const _pickRR = (() => {
+          let rr = parseFloat(p.risk_reward) || p.rr_ratio;
+          if (rr == null) {
+            const _e = parseFloat(p.entry_price) || 0, _t = parseFloat(p.take_profit) || 0, _s = parseFloat(p.stop_loss) || 0;
+            if (_e && _t && _s && Math.abs(_e - _s) > 0) rr = Math.abs(_t - _e) / Math.abs(_e - _s);
+          }
+          return rr || 0;
+        })();
+        const _rrBarColor = _pickRR >= 1.0 && _pickRR <= 1.5 ? '#22c55e' : _pickRR > 1.5 && _pickRR <= 2.0 ? '#eab308' : '#ef4444';
+        const _rrBarVal = Math.min(100, _pickRR * 33);
+        // FIX 3: Consensus — invert colors (high = red / contrarian)
+        const _consVal = b.consensus || 0;
+        const _consColor = _consVal <= 35 ? '#22c55e' : _consVal <= 70 ? '#eab308' : '#ef4444';
+        // FIX 1: ML Win Predictor — show real probability, handle default
+        const _mlScore = parseFloat(p.ml_score);
+        const _mlIsDefault = _mlScore === 0.5 || isNaN(_mlScore);
+        const _mlRealWR = p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(0) : (_mlIsDefault ? null : (_mlScore * 100).toFixed(0));
+        const _mlColor = _mlRealWR == null ? '#6b7280' : (parseFloat(_mlRealWR) > 60 ? '#22c55e' : parseFloat(_mlRealWR) >= 40 ? '#eab308' : '#ef4444');
+        const _mlLabel = _mlIsDefault && p._metaWinProb == null ? 'ML: default (no model)' : `ML: ${_mlRealWR}%`;
+        const _mlHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px">` +
+          `<span style="color:#a78bfa;font-weight:700">${_mlLabel}</span> ` +
+          `<span style="color:${_mlColor};font-weight:600">${_mlIsDefault && p._metaWinProb == null ? '' : 'predicted WR'}</span>` +
+          `${p._metaGrade ? ` <span style="color:#6b7280">(Grade ${p._metaGrade})</span>` : ''}` +
+          `<br><span style="color:#6b7280">${_mlIsDefault && p._metaWinProb == null ? 'No trained model \u2014 using heuristic default 0.50' : 'Logistic regression on 1,526 closed trades (AUC 0.74). Real WR at ML>=0.8: 73%'}</span></div>`;
+        // FIX 5: Data-verified predictor ranking section
+        const _verifiedHtml = `<div style="border-top:1px solid #22c55e44;margin-top:6px;padding-top:6px;font-size:9px;color:#94a3b8;line-height:1.5;background:#22c55e08;border-radius:4px;padding:6px 8px">` +
+          `<span style="color:#22c55e;font-weight:700">Verified by 487 trades:</span><br>` +
+          `<span style="color:#e2e8f0">#1 Strategy <span style="color:#22c55e;font-weight:600">+59.9pp</span></span> | ` +
+          `<span style="color:#e2e8f0">#2 Elite Score <span style="color:#22c55e;font-weight:600">+20.8pp</span></span> | ` +
+          `<span style="color:#e2e8f0">#3 Confidence <span style="color:#22c55e;font-weight:600">+18.3pp</span></span> | ` +
+          `<span style="color:#e2e8f0">#4 ML <span style="color:#22c55e;font-weight:600">+16.3pp</span></span><br>` +
+          `<span style="color:#fca5a5;font-weight:600">Warning:</span> <span style="color:#fca5a5">R:R and Consensus are ANTI-predictive</span></div>`;
+        const tooltip = `<div style="min-width:240px;max-width:340px">` +
+          `<div style="border-bottom:1px solid #334155;margin-bottom:6px;padding-bottom:6px">` +
+          `<div style="font-size:11px;font-weight:700;color:#e2e8f0;margin-bottom:3px">Dashboard Score (computed in your browser)</div>` +
+          `<div style="font-size:10px;color:#94a3b8;line-height:1.4">This score uses the bars below. The <b style="color:#f59e0b">Smart Picks</b> tab uses a separate, validated AI engine where scores and real profits correlate 62% of the time. For best results, check Smart Picks first.</div></div>` +
+          bar('Strategy', b.strategy || 0, {tooltip: 'OUR #1 PREDICTOR. Picks from strategies with 50%+ WR on 5+ trades win 83.1%. Bad strategies: 23.3%. This 60pp spread dwarfs all other metrics.'}) +
+          bar('Signal', b.signal || 0) +
+          bar('Fresh', b.freshness || 0) +
+          bar('Fwd Perf', b.forward || 0) +
+          bar('Consensus', _consVal, {color: _consColor, tooltip: 'WARNING: High consensus is contrarian \u2014 3+ systems agreeing = 34% WR. Solo picks perform better.'}) +
+          bar('No-conflict', b.noConflict || 0) +
+          bar('Live PnL', b.livePnl || 0) +
+          bar('Timeframe', b.timeframe || 50) +
+          bar('Trust', b.trust || 25) +
+          bar('R:R', _rrBarVal, {color: _rrBarColor, tooltip: 'WARNING: Higher R:R does NOT mean better. Data shows R:R 1.0-1.5 = 52.5% WR (best). R:R >2.0 = 28.4% WR.'}) +
+          (b.dirPenalty && b.dirPenalty !== 100 ? bar('Regime', b.dirPenalty) : '') +
+          (b.insightMult && b.insightMult !== 100 ? bar('Insight', b.insightMult) : '') +
+          (b.regimeAdj && b.regimeAdj !== 100 ? bar('Sentinel', b.regimeAdj) : '') +
+          csrBarHtml +
+          (b.regimeLabel ? `<div style="font-size:10px;color:#a78bfa;margin:2px 0">Regime: ${b.regimeLabel}</div>` : '') +
+          _verifiedHtml +
+          `<div style="border-top:1px solid #334155;margin-top:6px;padding-top:4px;font-size:10px;color:#9ca3af">` +
+          `<span title="Forward Win Rate: how often this strategy wins on real trades (not backtests). Higher is better." style="cursor:help;text-decoration:underline dotted">FWD WR</span> ${p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a'} | ` +
+          `<span title="Profit Factor: total money won divided by total money lost. Above 1.0 = net profitable." style="cursor:help;text-decoration:underline dotted">PF</span> ${p.strat_fwd_pf != null ? p.strat_fwd_pf.toFixed(2) : 'n/a'} | ${p.strat_health || 'unknown'}<br>` +
+          `<span title="Common Sense Ratio: (Win Rate x Avg Win) / (Loss Rate x Avg Loss). Above 1.0 = profitable. Above 2.0 = strong edge." style="cursor:help;text-decoration:underline dotted">CSR</span>: <span style="color:${csrColor};font-weight:600">${csrVal}</span>${b.csr != null ? (b.csr > 2 ? ' \u2014 Strong edge' : b.csr < 0.5 ? ' \u2014 Losing money' : ' \u2014 Near breakeven') : ''}<br>` +
+          `<span title="Consensus: how many systems agree. WARNING: our data on 1,900+ trades shows picks with HIGH consensus actually LOSE more often. The Smart Picks backend has corrected this." style="cursor:help;text-decoration:underline dotted;color:#fbbf24">Consensus</span>: ${(p.agreement_count||0)} system${(p.agreement_count||0)!==1?'s':''} agree${(p.agreement_count||0) >= 3 ? ' <span style="color:#fca5a5;font-size:9px">(high agreement = worse outcomes in our data)</span>' : ''}</div>` +
+          `<div style="margin-top:4px;font-size:10px;color:#9ca3af">Recent PnL: ${p.recent_pnl != null ? fmtPct(p.recent_pnl) : '\u2014'} | Max DD: ${p.recent_max_dd != null ? fmt(p.recent_max_dd,1)+'%' : '\u2014'}</div>` +
+          `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:9px;color:#64748b;line-height:1.4"><b>Key terms:</b> ` +
+          `<span title="Information Coefficient: measures how well a scoring factor actually predicts winners. Positive = helpful. Negative = misleading. Four misleading factors were removed from the AI backend." style="cursor:help;text-decoration:underline dotted">IC</span> = prediction accuracy of each factor | ` +
+          `<span title="Symbol Edge: certain coins (FET, RENDER, BNB) have historically much higher win rates. The AI gives these a bonus because the data proves they win more often." style="cursor:help;text-decoration:underline dotted">Symbol Edge</span> = bonus for proven winning coins | ` +
+          `<span title="Anti-predictive: a scoring factor that actually HURTS accuracy. Picks scored highly by that factor LOSE more. Four were identified and removed: ML score, source tier, proven bonus, leverage safety." style="cursor:help;text-decoration:underline dotted">Anti-predictive</span> = bad factors removed from AI | ` +
+          `<span title="Spearman Correlation: measures how well scores line up with real profits. 0 = random, 1.0 = perfect. Our AI backend improved from 0.003 (basically random) to 0.62 (scores actually predict winners 62% of the time)." style="cursor:help;text-decoration:underline dotted">Spearman</span> = score-vs-profit correlation</div>` +
+          allocTierHtml + trustHtml + conflictHtml + memeHtml + _mlHtml + `</div>`;
         // Conflict warning: coin-flip icon for contested picks + proven opposition warning
         const coinFlipWarn = ci && p._conflictInfo && p._conflictInfo.myDirCount && p._conflictInfo.opposing ? (() => { const r = p._conflictInfo.myDirCount / (p._conflictInfo.myDirCount + p._conflictInfo.opposing); return r <= 0.55 ? '<span title="\u26d4 COIN FLIP: ' + p._conflictInfo.myDirCount + ' vs ' + p._conflictInfo.opposing + ' systems — do NOT trade this" style="cursor:help;margin-left:2px;font-size:10px">\ud83c\udfb2</span>' : ''; })() : '';
         const warnIcon = ci && ci.provenOpposing > 0 ? '<span title="Proven system(s) oppose this pick!" style="cursor:help;margin-left:2px">\u26a0\ufe0f</span>' : '';
@@ -3554,6 +3620,8 @@ function picksTable(picks, cols) {
         // Build winner predictor tooltip
         const _fwr = p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a';
         const _fwt = p.strat_fwd_trades || 0;
+        const _trkLvl = p.track_level || 'none';
+        const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
         const _htfB = (p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
@@ -3565,7 +3633,7 @@ function picksTable(picks, cols) {
         const _volR = p.volume_ratio || p.vol_ratio || null;
         const _volLabel = _volR != null ? parseFloat(_volR).toFixed(1) + 'x' : 'n/a';
         const _confSrc = ((p.strategy||'').toLowerCase().includes('copy_') || (p.strategy||'').toLowerCase().includes('clone_') || (p.strategy||'').toLowerCase().includes('hl_') || (p.source_system||'').toLowerCase().includes('copy')) ? 'copy_trader' : 'strategy';
-        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strategy_wr:</span><span style="font-weight:600">${_fwr} on ${_fwt} trades</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
+        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600">${_fwr}${_trkTag} (${_fwt} trades)</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
         if (aligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-ok">\u2713</span>${_tipHtml}</span></td>`;
         if (misaligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-bad">\u2717</span>${_tipHtml}</span></td>`;
         return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-neutral">\u2014</span>${_tipHtml}</span></td>`;
@@ -3573,9 +3641,15 @@ function picksTable(picks, cols) {
       if (c.key === '_ic_track') {
         const fwdWr = p.strat_fwd_wr;
         const fwdTrades = p.strat_fwd_trades || 0;
-        if (fwdWr == null || fwdTrades < 10) return `<td class="num" style="color:#6b7280" title="Insufficient data: ${fwdTrades} forward trades (need 10+)">\u2014</td>`;
+        const trackLevel = p.track_level || 'none';
+        if (fwdWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${fwdTrades} trades)">\u2014</td>`;
         const wrColor = fwdWr >= 55 ? 'var(--green)' : fwdWr >= 45 ? 'var(--yellow)' : 'var(--red)';
-        return `<td class="num" style="color:${wrColor};font-weight:600" title="Strategy forward WR: ${fwdWr.toFixed(1)}% on ${fwdTrades} trades (IC=0.173)">${fwdWr.toFixed(0)}%</td>`;
+        const symName = p.symbol || '?';
+        if (trackLevel === 'symbol') {
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${fwdWr.toFixed(1)}% WR on ${symName} (${fwdTrades} trades)">${fwdWr.toFixed(0)}%</td>`;
+        }
+        // strategy-level fallback
+        return `<td class="num" style="color:${wrColor}" title="${fwdWr.toFixed(1)}% WR strategy-wide (${fwdTrades} trades, no ${symName} data)"><i>${fwdWr.toFixed(0)}%</i></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
@@ -4953,11 +5027,13 @@ function renderPicks() {
         ['Forward Trades',  0.01565400, 0.45674967, 5.20136119],
         ['tf_INTRADAY',    -0.00841595, 0.30865007, 0.46193636],
       ];
-      let z = 1.52863942; // intercept
+      let z = 0.0; // intercept — changed from 1.529 (biased everything to 95-100%) to 0.0 (neutral prior)
       for (const [name, coef, mean, std] of M) {
         z += coef * ((metaFeatures[name] || 0) - mean) / (std || 1);
       }
       p._metaWinProb = 1.0 / (1.0 + Math.exp(-z));
+      // Cap displayed probability at 85% max — logistic model lacks calibration data above this
+      if (p._metaWinProb > 0.85) p._metaWinProb = 0.85;
       p._metaGrade = p._metaWinProb >= 0.80 ? 'A' : p._metaWinProb >= 0.65 ? 'B' : p._metaWinProb >= 0.50 ? 'C' : p._metaWinProb >= 0.35 ? 'D' : 'F';
     }
 

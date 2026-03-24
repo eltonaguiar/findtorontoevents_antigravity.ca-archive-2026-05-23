@@ -361,6 +361,54 @@
         "winning_signals": 3,
         "losing_signals": 1,
         "untracked_signals": 5,
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
+          {
+            "name": "luxalgo_confluence",
+            "system": "luxalgo_filters",
+            "wr": 33.3,
+            "trades": 3,
+            "pnl": 0.43,
+            "avg_pnl": 0.145,
+            "match_level": "exact"
+          },
+          {
+            "name": "st_fear_greed_contrarian",
+            "system": "aggregated_picks",
+            "wr": 23.9,
+            "trades": 46,
+            "pnl": -7.77,
+            "avg_pnl": -0.169,
+            "match_level": "sym+dir"
+          },
+          {
+            "name": "st_fear_greed_contrarian",
+            "system": "claude_gainer_st",
+            "wr": 23.9,
+            "trades": 46,
+            "pnl": -7.77,
+            "avg_pnl": -0.169,
+            "match_level": "exact"
+          }
+        ],
+        "best_pair": {
+          "strategies": [
+            "luxalgo_confluence",
+            "st_fear_greed_contrarian"
+          ],
+          "combined_wr": 66.7,
+          "edge_pct": 38.5
+        }
+      }
+    },
+    "AVAXUSDT": {
+      "LONG": {
+        "total_signals": 9,
+        "winning_signals": 3,
+        "losing_signals": 2,
+        "untracked_signals": 4,
         "true_consensus": 3,
         "conviction": "HIGH",
         "winning_strategies": [
@@ -2136,7 +2184,7 @@
     },
     "DOTUSDT": {
       "LONG": {
-        "total_signals": 7,
+        "total_signals": 5,
         "winning_signals": 0,
         "losing_signals": 2,
         "untracked_signals": 5,
@@ -2586,9 +2634,10 @@
         "winning_signals": 1,
         "losing_signals": 0,
         "untracked_signals": 0,
-        "true_consensus": 1,
-        "conviction": "LOW",
-        "winning_strategies": [
+        "true_consensus": 0,
+        "conviction": "NONE",
+        "winning_strategies": [],
+        "losing_strategies": [
           {
             "name": "claude_gainer_1h",
             "system": "claude_gainer",
@@ -2598,8 +2647,7 @@
             "avg_pnl": 1.012,
             "match_level": "dir_agg"
           }
-        ],
-        "losing_strategies": []
+        ]
       }
     },
     "XDCUSDT": {
@@ -2938,23 +2986,90 @@
         "total_signals": 1,
         "winning_signals": 0,
         "losing_signals": 0,
-        "untracked_signals": 1,
+        "untracked_signals": 2,
+        "true_consensus": 2,
+        "conviction": "MEDIUM",
+        "winning_strategies": [
+          {
+            "name": "ig_contrarian_sentiment",
+            "system": "alpha_engine",
+            "wr": 100.0,
+            "trades": 3,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "strat_agg"
+          },
+          {
+            "name": "ig_contrarian_sentiment",
+            "system": "multi_asset",
+            "wr": 100.0,
+            "trades": 3,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "strat_agg"
+          }
+        ],
+        "losing_strategies": []
+      },
+      "LONG": {
+        "total_signals": 2,
+        "winning_signals": 0,
+        "losing_signals": 2,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": []
+        "losing_strategies": [
+          {
+            "name": "forex_carry_momentum",
+            "system": "alpha_engine",
+            "wr": 0.0,
+            "trades": 4,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "dir_agg"
+          },
+          {
+            "name": "forex_carry_momentum",
+            "system": "multi_asset",
+            "wr": 0.0,
+            "trades": 4,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "dir_agg"
+          }
+        ]
       }
     },
-    "0GUSDT": {
+    "VUSDT": {
       "LONG": {
-        "total_signals": 1,
+        "total_signals": 2,
         "winning_signals": 0,
-        "losing_signals": 0,
-        "untracked_signals": 1,
+        "losing_signals": 2,
+        "untracked_signals": 0,
         "true_consensus": 0,
         "conviction": "NONE",
         "winning_strategies": [],
-        "losing_strategies": []
+        "losing_strategies": [
+          {
+            "name": "yahoo_analyst_consensus",
+            "system": "alpha_engine",
+            "wr": 0,
+            "trades": 3,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "exact"
+          },
+          {
+            "name": "yahoo_analyst_consensus",
+            "system": "multi_asset",
+            "wr": 0,
+            "trades": 3,
+            "pnl": 0.0,
+            "avg_pnl": 0.0,
+            "match_level": "sym+dir"
+          }
+        ]
       }
     },
     "\u5e01\u5b89\u4eba\u751fUSDT": {
@@ -3955,6 +4070,17 @@
       "symbols": [
         "BTCUSDT"
       ]
+    },
+    {
+      "strategy_1": "luxalgo_confluence",
+      "strategy_2": "st_fear_greed_contrarian",
+      "both_signaled": 3,
+      "combined_wr": 66.7,
+      "individual_avg_wr": 28.1,
+      "edge_pct": 38.5,
+      "symbols": [
+        "DOTUSDT"
+      ]
     }
   ],
   "summary": {
@@ -3967,6 +4093,12 @@
       },
       {
         "symbol": "DOGEUSDT",
+        "winning_strategies": 4,
+        "total_strategies": 9,
+        "conviction": "HIGH"
+      },
+      {
+        "symbol": "ETHUSDT",
         "winning_strategies": 3,
         "total_strategies": 9,
         "conviction": "HIGH"

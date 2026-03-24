@@ -334,7 +334,7 @@ def deduplicate_picks(all_picks: list) -> list:
         boost = min(0.20, (num_traders - 1) * 0.05)
         original_conf = best.get("confidence", 0.5)
         best["confidence"] = round(min(0.95, original_conf + boost), 3)
-        best["ml_score"] = best["confidence"]
+        best["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
 
         # Track consensus info
         sources = []
@@ -660,14 +660,14 @@ def main():
                 # Losing on this symbol -- cap at 0.55
                 new_conf = min(0.55, old_conf)
                 pick["confidence"] = round(new_conf, 3)
-                pick["ml_score"] = pick["confidence"]
+                pick["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
                 pick["_conf_reason"] = f"trader losing on this symbol (WR={symbol_wr:.0%}, PnL={symbol_pnl:.2f})"
                 rescored += 1
             else:
                 # Profitable on this symbol -- use formula, allow up to 0.90
                 new_conf = min(0.90, 0.60 + float(symbol_wr) * 0.30)
                 pick["confidence"] = round(new_conf, 3)
-                pick["ml_score"] = pick["confidence"]
+                pick["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
                 pick["_conf_reason"] = f"per-symbol scoring (WR={symbol_wr:.0%})"
                 rescored += 1
         elif trader_wr is not None:
@@ -675,7 +675,7 @@ def main():
             new_conf = min(0.70, old_conf)
             if new_conf != old_conf:
                 pick["confidence"] = round(new_conf, 3)
-                pick["ml_score"] = pick["confidence"]
+                pick["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
                 pick["_conf_reason"] = "no per-symbol history, capped at 0.70"
                 rescored += 1
     # Safety net: if confidence is still > 0.90 after all scoring checks,

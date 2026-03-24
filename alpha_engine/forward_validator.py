@@ -605,6 +605,13 @@ def save_active_picks(picks: list[dict]):
         print(f"  [DEDUP] Reduced active picks from {len(picks)} to {len(capped)} (caps + conflict resolution)")
     picks = capped
 
+    # --- Hard portfolio cap (FIX: enforce regardless of which system writes) ---
+    MAX_PICKS = 20
+    if len(picks) > MAX_PICKS:
+        before = len(picks)
+        picks = sorted(picks, key=lambda p: p.get('elite_score', 0), reverse=True)[:MAX_PICKS]
+        print(f"  [PORTFOLIO CAP] Trimmed from {before} to {MAX_PICKS} picks (by elite_score)")
+
     with open(ACTIVE_PICKS_PATH, "w") as f:
         json.dump(_sanitize_for_json(picks), f, indent=2)
 

@@ -213,29 +213,51 @@ def _fetch_yfinance_prices(symbols: list[str]) -> dict[str, float]:
         print("  [WARN] yfinance not installed, skipping stock/forex/commodity prices")
         return {}
 
-    try:
-        # Batch fetch using Tickers
-        tickers = yf.Tickers(" ".join(symbols))
-        for sym in symbols:
-            try:
-                ticker = tickers.tickers.get(sym)
-                if ticker:
-                    info = ticker.fast_info
-                    price = getattr(info, "last_price", None)
-                    if price and price > 0:
-                        price_map[sym] = float(price)
-            except Exception:
-                pass
-    except Exception as e:
-        print(f"  [WARN] yfinance batch fetch failed: {e}")
+    # ── Priority: fetch forex/commodity =X/=F symbols individually first ──
+    # These often fail in batch mode (fast_info returns None for forex).
+    # Use history(period="5d") to handle weekends/holidays where "1d" is empty.
+    priority_syms = [s for s in symbols if "=X" in s or "=F" in s]
+    regular_syms = [s for s in symbols if s not in set(priority_syms)]
 
-    # Fallback: individual fetches for missed symbols
-    missed = [s for s in symbols if s not in price_map]
-    for sym in missed[:20]:  # Cap at 20 to avoid timeout
+    for sym in priority_syms:
         try:
-            import yfinance as yf
             t = yf.Ticker(sym)
-            hist = t.history(period="1d")
+            hist = t.history(period="5d")
+            if not hist.empty:
+                price_map[sym] = float(hist["Close"].iloc[-1])
+                print(f"    [yf] {sym} = {price_map[sym]}")
+            else:
+                print(f"    [yf] {sym}: empty history (5d)")
+        except Exception as e:
+            print(f"    [yf] {sym}: error: {e}")
+
+    # ── Batch fetch remaining symbols using Tickers ──
+    if regular_syms:
+        try:
+            tickers = yf.Tickers(" ".join(regular_syms))
+            for sym in regular_syms:
+                try:
+                    # yfinance may normalize keys — try both original and uppercase
+                    ticker = (tickers.tickers.get(sym)
+                              or tickers.tickers.get(sym.upper()))
+                    if ticker:
+                        info = ticker.fast_info
+                        price = getattr(info, "last_price", None)
+                        if price and price > 0:
+                            price_map[sym] = float(price)
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"  [WARN] yfinance batch fetch failed: {e}")
+
+    # ── Fallback: individual fetches for missed regular symbols ──
+    missed = [s for s in regular_syms if s not in price_map]
+    if missed:
+        print(f"    [yf] Individual fallback for {len(missed)} missed symbols...")
+    for sym in missed[:30]:  # Cap at 30 to avoid timeout
+        try:
+            t = yf.Ticker(sym)
+            hist = t.history(period="5d")
             if not hist.empty:
                 price_map[sym] = float(hist["Close"].iloc[-1])
         except Exception:

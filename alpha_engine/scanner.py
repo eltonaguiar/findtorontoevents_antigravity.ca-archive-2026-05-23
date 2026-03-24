@@ -73,6 +73,7 @@ from config import (
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
     FEAR_GREED_URL, COINGECKO_BASE,
     OBI_SHADOW_MODE,
+    resolve_yf_symbols,
 )
 from database import SQLiteStore
 from elite_scorer import compute_elite_score
@@ -3770,9 +3771,23 @@ def main():
     except Exception as _ml_err:
         print(f"  [ML] Training failed (non-fatal): {_ml_err}")
 
-    # Step 1: Fetch market data
+    # Step 1: Fetch market data (with yfinance ticker resolution)
     print("[1/5] Fetching market data...")
-    data = fetch_market_data(symbols)
+    yf_tickers, yf_to_key, binance_only = resolve_yf_symbols(symbols)
+    _remapped = [t for t in yf_tickers if yf_to_key.get(t) != t]
+    if _remapped:
+        print(f"  [YF-REMAP] {len(_remapped)} tickers remapped: "
+              + ", ".join(f"{yf_to_key[t]}->{t}" for t in _remapped[:8]))
+    if binance_only:
+        print(f"  [YF-SKIP] {len(binance_only)} symbols use Binance-only: "
+              + ", ".join(binance_only[:8])
+              + ("..." if len(binance_only) > 8 else ""))
+    # Fetch yfinance data using corrected tickers, then remap keys back
+    raw_data = fetch_market_data(yf_tickers + binance_only)
+    data = {}
+    for yf_t, df in raw_data.items():
+        canonical = yf_to_key.get(yf_t, yf_t)  # map back to dict key
+        data[canonical] = df
     if not data:
         print("  FATAL: No market data received. Aborting.")
         db.close()

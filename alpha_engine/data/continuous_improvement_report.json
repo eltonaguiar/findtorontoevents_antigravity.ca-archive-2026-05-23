@@ -33,51 +33,51 @@
     "summary": {
       "total_signals": 0,
       "open_picks": 0,
-      "closed_picks": 467,
-      "won": 196,
-      "lost": 255,
-      "win_rate": 0.4197
+      "closed_picks": 381,
+      "won": 164,
+      "lost": 199,
+      "win_rate": 0.4304
     },
-    "disabled_count": 41,
+    "disabled_count": 40,
     "boosted_count": 2,
     "strategy_actions_sample": {
-      "rsi_mean_reversion_optimized": {
+      "connors_rsi2_crypto": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "ascending_triangle_breakout": {
+      "fear_greed_extreme_dca": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "nadaraya_watson_envelope": {
+      "ape_wisdom_social_momentum": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "options_25delta_skew": {
+      "turn_of_month_scanner": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "news_sentiment_contrarian": {
+      "momentum_rider_base": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "entropy_regime_breakout": {
+      "spike_zscore_extreme": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "earnings_gap_reversal_scanner": {
+      "cumulative_rsi_signal": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "anti_confluence_contrarian": {
+      "autocorrelation_exploiter": {
+        "action": "MONITOR",
+        "reason": "Insufficient data (1/5 picks)"
+      },
+      "lw_vwap_mean_reversion": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "stop_hunt_reversal": {
-        "action": "MONITOR",
-        "reason": "Insufficient data (0/5 picks)"
-      },
-      "seasonal_factor_rotation": {
+      "fractal_decay": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       }
@@ -271,9 +271,9 @@
       "timestamp": "2026-03-23T20:02:04.144420+00:00",
       "candle_count": 50,
       "regime_raw": "CHOPPY",
-      "btc_24h_change_pct": -0.35,
-      "regime_flip_detected": true,
-      "regime_last_checked": "2026-03-24T22:24:57.242920+00:00",
+      "btc_24h_change_pct": -0.63,
+      "regime_flip_detected": false,
+      "regime_last_checked": "2026-03-24T23:04:39.651780+00:00",
       "_pending_regime": null,
       "_pending_count": 0,
       "rsi_4h": 64.1,
@@ -425,11 +425,11 @@
       "long_count": 13,
       "short_count": 21,
       "top_symbols": [
-        "SOLUSDT",
-        "XRPUSDT",
-        "BNBUSDT",
         "BTCUSDT",
-        "DOTUSDT"
+        "AVAXUSDT",
+        "ADAUSDT",
+        "SOLUSDT",
+        "XRPUSDT"
       ]
     },
     "derivatives": {
@@ -582,6 +582,7 @@
       "short_count": 13,
       "top_symbols": [
         "BTCUSDT",
+        "ETHUSDT",
         "SOLUSDT",
         "BNBUSDT",
         "DOGEUSDT",
@@ -601,12 +602,12 @@
       "avg_distance_to_tp_pct": 4.8304,
       "avg_distance_to_sl_pct": 5.0813,
       "long_count": 3,
-      "short_count": 1,
+      "short_count": 2,
       "top_symbols": [
+        "AVAXUSDT",
         "GOOGL",
         "IWM",
-        "EFA",
-        "AVAXUSDT"
+        "EFA"
       ]
     },
     "MEDIUM": {
@@ -673,21 +674,21 @@
         ]
       },
       {
-        "symbol": "AVAXUSDT",
+        "symbol": "LINKUSDT",
         "peers": [
           "copy_trader_intel",
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 4,
-          "SHORT": 3
+          "LONG": 5,
+          "SHORT": 1
         },
         "strategies": [
+          "binance_smart_money",
           "clone_hl_copy_Auros_66M",
           "clone_hl_copy_PensionFund_24M",
           "clone_hl_copy_lb_None",
-          "corr_kama_adaptive",
-          "irb_hoffman",
+          "corr_zscore_extreme",
           "leap_elliott_impulse"
         ]
       },
@@ -739,10 +740,9 @@
           "LONG": 2
         },
         "strategies": [
+          "clone_hl_copy_Auros_66M",
           "clone_hl_copy_lb_None",
-          "corr_vwap_reversion",
-          "kimi_lgbm_features",
-          "leap_elliott_impulse"
+          "ml_enhanced_FETUSDT_1d_B_lightgbm"
         ]
       },
       {
@@ -867,9 +867,9 @@
     {
       "severity": "HIGH",
       "code": "REALIZED_WIN_RATE_BREACH",
-      "summary": "Alpha engine realized win rate is 42.0%",
+      "summary": "Alpha engine realized win rate is 43.0%",
       "details": {
-        "win_rate_pct": 41.97
+        "win_rate_pct": 43.04
       }
     },
     {
