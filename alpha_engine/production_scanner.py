@@ -318,8 +318,9 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
         )
         excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
         for i in excess:
-            old_conf = picks[i].get("confidence", 0.5)
-            picks[i]["confidence"] = round(old_conf * 0.3, 4)
+            # C1 FIX: Use sizing_multiplier instead of confidence
+            _ex_mult = float(picks[i].get("sizing_multiplier", 1.0) or 1.0)
+            picks[i]["sizing_multiplier"] = round(_ex_mult * 0.3, 4)
             picks[i]["_sector_penalized"] = True
             penalized_count += 1
 
@@ -1522,6 +1523,12 @@ def assign_tiers(picks: list[dict]) -> list[dict]:
 
 def build_track_record(closed: list[dict], perf: dict) -> dict:
     """Build track record summary from closed picks and strategy perf."""
+    # I4 FIX: Exclude outlier symbols from track record metrics (honest reporting)
+    try:
+        from elite_scorer import OUTLIER_SYMBOLS
+    except ImportError:
+        OUTLIER_SYMBOLS = {"FETUSDT", "RENDERUSDT"}
+    closed = [p for p in closed if p.get("symbol", "") not in OUTLIER_SYMBOLS]
     wins = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = len(closed) - wins
     total_pnl = sum(float(p.get("pnl_dollar", 0) or 0) for p in closed)
@@ -2494,8 +2501,10 @@ def main():
                     _dd_mult = min(_dd_mult, 0.3)
 
                 if _dd_mult < 1.0:
-                    _new_conf = round(_old_conf * _dd_mult, 4)
-                    _p["confidence"] = _new_conf
+                    # C1 FIX: Use sizing_multiplier instead of modifying confidence
+                    # Confidence is used by quality gate — modifying it makes soft gates into hard kills
+                    _existing_mult = float(_p.get("sizing_multiplier", 1.0) or 1.0)
+                    _p["sizing_multiplier"] = round(_existing_mult * _dd_mult, 4)
                     _p["drawdown_penalty"] = round(1.0 - _dd_mult, 2)
                     _p["drawdown_pct"] = round(_cur_dd_pct, 2)
                     _p["loss_streak"] = _loss_streak
@@ -2525,21 +2534,20 @@ def main():
         except (TypeError, ValueError):
             continue
         _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+        # C1 FIX: Use sizing_multiplier instead of confidence to avoid cascading hard kills
+        _existing_mult = float(_p.get("sizing_multiplier", 1.0) or 1.0)
         if _vr < 0.3:
-            _new_conf = round(_old_conf * 0.2, 4)
-            _p["confidence"] = _new_conf
+            _p["sizing_multiplier"] = round(_existing_mult * 0.2, 4)
             _p["volume_liquidity_penalty"] = 0.8
             _p["volume_ratio_gate"] = f"very_low ({_vr:.2f})"
             _vol_penalized += 1
         elif _vr < 0.5:
-            _new_conf = round(_old_conf * 0.5, 4)
-            _p["confidence"] = _new_conf
+            _p["sizing_multiplier"] = round(_existing_mult * 0.5, 4)
             _p["volume_liquidity_penalty"] = 0.5
             _p["volume_ratio_gate"] = f"low ({_vr:.2f})"
             _vol_penalized += 1
         elif _vr > 2.0:
-            _new_conf = round(min(_old_conf * 1.1, 0.95), 4)
-            _p["confidence"] = _new_conf
+            _p["sizing_multiplier"] = round(min(_existing_mult * 1.1, 1.5), 4)
             _p["volume_liquidity_boost"] = 0.1
             _p["volume_ratio_gate"] = f"high ({_vr:.2f})"
             _vol_boosted += 1
