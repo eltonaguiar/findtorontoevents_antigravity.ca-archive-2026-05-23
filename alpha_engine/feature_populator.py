@@ -767,12 +767,42 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
         if "btc_correlation" not in pick:
             pick["btc_correlation"] = 0.8
 
+    # --- Hurst exponent (long-range dependence / regime detection) ---
+    try:
+        from hurst_exponent import compute_hurst
+        if len(closes) >= 20:
+            h_val = compute_hurst(closes)
+            pick["hurst_exponent"] = round(h_val, 4)
+    except Exception:
+        pass
+
+    # --- Wavelet trend strength + momentum ---
+    try:
+        from wavelet_trend import detect_trend_wavelet, wavelet_momentum as _wm
+        if len(closes) >= 8:
+            _wt = detect_trend_wavelet(closes, timeframe="4h")
+            pick["wavelet_trend_strength"] = round(_wt.get("trend_strength", 0.0), 4)
+            pick["wavelet_momentum"] = round(_wm(closes), 4)
+    except Exception:
+        pass
+
     # --- BTC 24h change (injected by scanner from market_ctx, or computed here) ---
     try:
         if "btc_24h_change" not in pick or pick["btc_24h_change"] is None:
             btc_chg = _compute_btc_24h_change(btc_closes)
             if btc_chg is not None:
                 pick["btc_24h_change"] = round(btc_chg, 4)
+    except Exception:
+        pass
+
+    # --- PCA factor model (multi-asset factor exposure + diversification) ---
+    try:
+        from pca_factor_model import get_pca_signal
+        if closes_map and len(closes_map) >= 3:
+            pca_sig = get_pca_signal(sym, closes_map)
+            if pca_sig:
+                pick["pca_market_exposure"] = pca_sig.get("pca_market_exposure", 0.5)
+                pick["pca_diversification"] = pca_sig.get("pca_diversification", 0.5)
     except Exception:
         pass
 
@@ -792,6 +822,11 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     mf["orderbook_imbalance"] = pick.get("orderbook_imbalance", mf.get("orderbook_imbalance"))
     mf["btc_correlation"] = pick.get("btc_correlation", mf.get("btc_correlation"))
     mf["btc_24h_change"] = pick.get("btc_24h_change", mf.get("btc_24h_change"))
+    mf["hurst_exponent"] = pick.get("hurst_exponent", mf.get("hurst_exponent"))
+    mf["wavelet_trend_strength"] = pick.get("wavelet_trend_strength", mf.get("wavelet_trend_strength"))
+    mf["wavelet_momentum"] = pick.get("wavelet_momentum", mf.get("wavelet_momentum"))
+    mf["pca_market_exposure"] = pick.get("pca_market_exposure", mf.get("pca_market_exposure"))
+    mf["pca_diversification"] = pick.get("pca_diversification", mf.get("pca_diversification"))
     pick["ml_features_at_entry"] = mf
 
     return pick
