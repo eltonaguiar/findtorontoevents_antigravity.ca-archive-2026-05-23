@@ -138,8 +138,9 @@ CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.08, 0.15, 7),
     "meme":    (-0.15, 0.35, 3),
     "penny":   (-0.12, 0.25, 5),
-    "forex":   (-0.025, 0.03, 14),
+    "forex":   (-0.005, 0.010, 14),    # 0.5% SL, 1.0% TP, 14-day hold (forex moves slowly over days)
     "stock":   (-0.06, 0.12, 10),
+    "equity":  (-0.03, 0.05, 14),      # 3% SL, 5% TP, 14-day hold (earnings/catalysts need time)
 }
 
 # Fast variant: 50% tighter TP/SL, 50% shorter hold times
@@ -148,8 +149,9 @@ CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.04, 0.075, 3),
     "meme":    (-0.075, 0.175, 2),
     "penny":   (-0.06, 0.125, 3),
-    "forex":   (-0.012, 0.015, 7),
+    "forex":   (-0.003, 0.005, 7),     # 0.3% SL, 0.5% TP, 7-day hold
     "stock":   (-0.03, 0.06, 5),
+    "equity":  (-0.015, 0.025, 7),     # 1.5% SL, 2.5% TP, 7-day hold
 }
 
 # Fast mode: swap to tighter risk parameters when ALPHA_FAST_MODE=1
@@ -160,6 +162,7 @@ if FAST_MODE:
 # Trailing stop (activates after TRAIL_ACTIVATE_PCT profit)
 TRAILING_STOP: dict[str, float] = {
     "crypto": 0.10, "meme": 0.15, "penny": 0.10, "forex": 0.02, "stock": 0.06,
+    "equity": 0.04,
 }
 TRAIL_ACTIVATE_PCT = 0.04
 
