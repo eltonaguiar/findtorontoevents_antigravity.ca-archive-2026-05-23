@@ -164,6 +164,13 @@ try:
 except ImportError:
     _HAS_ANOMALY_DETECTOR = False
 
+# Drawdown Tracker -- per-strategy drawdown + loss streak penalties
+try:
+    from drawdown_tracker import compute_all_drawdowns
+    _HAS_DRAWDOWN_TRACKER = True
+except ImportError:
+    _HAS_DRAWDOWN_TRACKER = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -2340,6 +2347,51 @@ def main():
     if _rr_rejected > 0:
         print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
     active = _rr_passed
+
+    # 6e4. Drawdown-based confidence penalty (soft gate -- no hard blocks)
+    #   Strategy in deep drawdown or long loss streak gets confidence reduced
+    #   so quality gates downstream are more likely to filter it out.
+    #   -50% DD → 0.5x conf | -100% DD → 0.2x conf | loss streak >=10 → 0.3x conf
+    if _HAS_DRAWDOWN_TRACKER:
+        try:
+            _dd_report = compute_all_drawdowns()
+            _dd_per_strategy = _dd_report.get("per_strategy", {})
+            _dd_penalized = 0
+            for _p in active:
+                _strat_name = _p.get("strategy", "")
+                _dd_metrics = _dd_per_strategy.get(_strat_name)
+                if not _dd_metrics:
+                    continue
+
+                _cur_dd_pct = _dd_metrics.get("current_drawdown_pct", 0.0)
+                _loss_streak = _dd_metrics.get("longest_losing_streak", 0)
+                _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+                _dd_mult = 1.0
+
+                # Drawdown penalty tiers (current_drawdown_pct is positive, e.g. 50 = -50%)
+                if _cur_dd_pct >= 100.0:
+                    _dd_mult = min(_dd_mult, 0.2)
+                elif _cur_dd_pct >= 50.0:
+                    _dd_mult = min(_dd_mult, 0.5)
+
+                # Loss streak penalty
+                if _loss_streak >= 10:
+                    _dd_mult = min(_dd_mult, 0.3)
+
+                if _dd_mult < 1.0:
+                    _new_conf = round(_old_conf * _dd_mult, 4)
+                    _p["confidence"] = _new_conf
+                    _p["drawdown_penalty"] = round(1.0 - _dd_mult, 2)
+                    _p["drawdown_pct"] = round(_cur_dd_pct, 2)
+                    _p["loss_streak"] = _loss_streak
+                    _dd_penalized += 1
+
+            print(f"  [DRAWDOWN GATE] Penalized {_dd_penalized}/{len(active)} picks "
+                  f"(strategies: {len(_dd_per_strategy)} tracked)")
+        except Exception as e:
+            print(f"  [DRAWDOWN GATE] Failed (non-fatal): {e}")
+    else:
+        print("  [DRAWDOWN GATE] Module not available (import failed)")
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")

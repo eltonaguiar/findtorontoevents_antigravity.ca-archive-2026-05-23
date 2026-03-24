@@ -46,6 +46,15 @@ from pathlib import Path
 from typing import Optional
 
 # ---------------------------------------------------------------------------
+# Outlier symbols excluded from strategy performance stats.
+# These symbols had outsized PnL (e.g. FETUSDT = 153.6% of total PnL) that
+# inflates win rates and profit factors, masking the true system performance
+# of -1,582% PnL.  Trades on these symbols are still EXECUTED -- they are
+# only excluded from the metrics used for scoring and auto-tuning.
+# ---------------------------------------------------------------------------
+OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
+
+# ---------------------------------------------------------------------------
 # Risk-warning symbol lookup (built once from config.CRYPTO_SYMBOLS)
 # Symbols with risk_warning in config get a scoring penalty.
 # ---------------------------------------------------------------------------
@@ -402,12 +411,18 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     if not isinstance(closed_picks, list):
         return {}
 
-    # Group PnLs by strategy
+    # Group PnLs by strategy, excluding outlier symbols from stats.
+    # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
+    # excluded here so that a single lucky trade doesn't inflate the
+    # win rate / profit factor used for scoring every strategy.
     strategy_pnls: dict[str, list[float]] = {}
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
             continue
+        symbol = str(pick.get("symbol", "") or "").upper()
+        if symbol in OUTLIER_SYMBOLS:
+            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
@@ -492,6 +507,9 @@ def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
             type_pnls: dict[str, list[float]] = {}
 
             for row in history_rows:
+                # Skip outlier symbols for honest metrics
+                if str(row.get("symbol", "") or "").upper() in OUTLIER_SYMBOLS:
+                    continue
                 try:
                     pnl = float(row.get("final_pnl", row.get("current_pnl", 0)) or 0)
                 except (ValueError, TypeError):
