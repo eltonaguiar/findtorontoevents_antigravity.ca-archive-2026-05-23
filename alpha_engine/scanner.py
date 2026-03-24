@@ -132,6 +132,15 @@ try:
 except ImportError:
     get_lunarcrush_scores_batch = None
     LUNARCRUSH_STRATEGIES = {}
+
+# Portfolio Correlation Guard: blocks picks too correlated with existing positions
+try:
+    from portfolio_correlation_guard import filter_picks_by_correlation as _corr_filter
+    _HAS_CORR_GUARD = True
+except ImportError:
+    _corr_filter = None
+    _HAS_CORR_GUARD = False
+
 # Kill Switch: auto-halt signal generation on drawdown/SL spikes/win-rate collapse
 try:
     from kill_switch import check_kill_conditions as _check_kill_conditions
@@ -4002,6 +4011,26 @@ def main():
                 print("  [ML TUNER] Force retrain recommended: model may be stale or underperforming")
         except Exception as _e_rt:
             print(f"  [ML TUNER] Warning: retrain check failed: {_e_rt}")
+
+    # -- Strategy Leaderboard: rank strategies, apply confidence modifiers --
+    _leaderboard_data = {}
+    if _HAS_STRATEGY_LEADERBOARD and _update_leaderboard:
+        try:
+            _lb_regime = None
+            if context and context.get("regime"):
+                _lb_regime = str(context["regime"].get("regime", "")).upper() or None
+            _leaderboard_data = _update_leaderboard(regime=_lb_regime) or {}
+            if _leaderboard_data:
+                _lb_top = len(_leaderboard_data.get("top_tier", []))
+                _lb_proven = len(_leaderboard_data.get("proven", []))
+                _lb_under = len(_leaderboard_data.get("underperforming", []))
+                _lb_toxic = len(_leaderboard_data.get("toxic", []))
+                print(f"  [LEADERBOARD] {_leaderboard_data.get('total_strategies', 0)} strategies ranked "
+                      f"({_lb_top} top-tier, {_lb_proven} proven, {_lb_under} underperforming, {_lb_toxic} toxic)")
+                if ranked and _apply_leaderboard:
+                    ranked = _apply_leaderboard(ranked, _leaderboard_data)
+        except Exception as _lb_err:
+            print(f"  [LEADERBOARD] Warning: {_lb_err}")
 
     opened = []
     if not args.dry_run and ranked:

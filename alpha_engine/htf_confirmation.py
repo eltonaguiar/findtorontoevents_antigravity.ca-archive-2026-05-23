@@ -54,6 +54,20 @@ BINANCE_MIRRORS = [
 RATE_LIMIT_SECONDS = 0.5  # 500ms between API calls
 _last_api_call = 0.0
 
+# CoinGecko symbol -> id mapping (fallback when Binance returns 451 geo-block)
+_COINGECKO_IDS: dict[str, str] = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+    "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
+    "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink", "DOTUSDT": "polkadot",
+    "ATOMUSDT": "cosmos", "NEARUSDT": "near", "MATICUSDT": "matic-network",
+    "DOGEUSDT": "dogecoin", "SHIBUSDT": "shiba-inu", "LTCUSDT": "litecoin",
+    "TRXUSDT": "tron", "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
+    "FILUSDT": "filecoin", "APTUSDT": "aptos", "SUIUSDT": "sui",
+    "INJUSDT": "injective-protocol", "FETUSDT": "fetch-ai",
+    "RENDERUSDT": "render-token", "PEPEUSDT": "pepe", "WIFUSDT": "dogwifhat",
+    "ETCUSDT": "ethereum-classic",
+}
+
 # ---------------------------------------------------------------------------
 # 1-hour in-memory cache
 # ---------------------------------------------------------------------------
@@ -88,7 +102,7 @@ def _rate_limit() -> None:
 
 
 def _fetch_daily_klines(symbol: str, limit: int = 100) -> list[list]:
-    """Fetch daily klines from Binance with 4-mirror failover.
+    """Fetch daily klines with 3-tier failover: Binance -> CoinGecko -> Bybit.
 
     Returns list of [open_time, open, high, low, close, volume, ...] or [].
     """
@@ -97,6 +111,7 @@ def _fetch_daily_klines(symbol: str, limit: int = 100) -> list[list]:
     if binance_sym is None:
         return []
 
+    # --- Tier 1: Binance 4-mirror failover ---
     params = f"symbol={binance_sym}&interval=1d&limit={limit}"
     last_err = None
     for mirror in BINANCE_MIRRORS:
@@ -111,9 +126,92 @@ def _fetch_daily_klines(symbol: str, limit: int = 100) -> list[list]:
                 json.JSONDecodeError, OSError, TimeoutError) as exc:
             last_err = exc
             continue
+
     if last_err:
         print(f"  [htf_confirmation] All Binance mirrors failed for {symbol}: {last_err}")
+
+    # --- Tier 2: CoinGecko OHLC fallback ---
+    cg_data = _fetch_coingecko_ohlc(binance_sym)
+    if cg_data:
+        return cg_data
+
+    # --- Tier 3: Bybit kline fallback ---
+    bybit_data = _fetch_bybit_klines(binance_sym, limit)
+    if bybit_data:
+        return bybit_data
+
     return []
+
+
+def _fetch_coingecko_ohlc(binance_sym: str) -> list[list]:
+    """CoinGecko OHLC fallback. Returns Binance-compatible kline format or []."""
+    cg_id = _COINGECKO_IDS.get(binance_sym)
+    if not cg_id:
+        return []
+    url = f"https://api.coingecko.com/api/v3/coins/{cg_id}/ohlc?vs_currency=usd&days=30"
+    try:
+        _rate_limit()
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine-HTF/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode())
+            if not isinstance(data, list) or len(data) == 0:
+                return []
+            # CoinGecko OHLC format: [timestamp, open, high, low, close]
+            # Convert to Binance kline format: [time, open, high, low, close, volume, ...]
+            klines = []
+            for candle in data:
+                if len(candle) >= 5:
+                    klines.append([
+                        candle[0],       # open_time (ms)
+                        str(candle[1]),  # open
+                        str(candle[2]),  # high
+                        str(candle[3]),  # low
+                        str(candle[4]),  # close
+                        "0",             # volume (not available from CoinGecko OHLC)
+                    ])
+            if klines:
+                print(f"  [htf_confirmation] CoinGecko fallback OK for {binance_sym}: {len(klines)} candles")
+            return klines
+    except (urllib.error.URLError, urllib.error.HTTPError,
+            json.JSONDecodeError, OSError, TimeoutError) as exc:
+        print(f"  [htf_confirmation] CoinGecko fallback failed for {binance_sym}: {exc}")
+        return []
+
+
+def _fetch_bybit_klines(binance_sym: str, limit: int = 100) -> list[list]:
+    """Bybit V5 kline fallback. Returns Binance-compatible kline format or []."""
+    url = (f"https://api.bybit.com/v5/market/kline"
+           f"?category=spot&symbol={binance_sym}&interval=D&limit={min(limit, 200)}")
+    try:
+        _rate_limit()
+        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine-HTF/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = json.loads(resp.read().decode())
+            result = raw.get("result", {})
+            candles = result.get("list", [])
+            if not candles:
+                return []
+            # Bybit V5 kline: [startTime, open, high, low, close, volume, turnover]
+            klines = []
+            for c in candles:
+                if len(c) >= 5:
+                    klines.append([
+                        int(c[0]),  # open_time (ms)
+                        str(c[1]),  # open
+                        str(c[2]),  # high
+                        str(c[3]),  # low
+                        str(c[4]),  # close
+                        str(c[5]) if len(c) > 5 else "0",  # volume
+                    ])
+            # Bybit returns newest first; reverse to oldest-first like Binance
+            klines.reverse()
+            if klines:
+                print(f"  [htf_confirmation] Bybit fallback OK for {binance_sym}: {len(klines)} candles")
+            return klines
+    except (urllib.error.URLError, urllib.error.HTTPError,
+            json.JSONDecodeError, OSError, TimeoutError) as exc:
+        print(f"  [htf_confirmation] Bybit fallback failed for {binance_sym}: {exc}")
+        return []
 
 
 def _to_binance_symbol(symbol: str) -> str | None:
