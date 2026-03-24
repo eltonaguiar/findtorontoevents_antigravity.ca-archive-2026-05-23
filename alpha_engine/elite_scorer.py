@@ -1093,7 +1093,38 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
-    # 4c. Strategy momentum bonus (0-3 pts)
+    # 4c. Expectancy bonus (-5 to +8 pts) — avg PnL per trade from track record
+    #     Spearman test (2026-03-24): elite_score vs PnL = 0.026 (random).
+    #     Root cause: scoring rewarded high-WR strategies that win small/lose big.
+    #     Fix: directly reward positive avg PnL (profit expectancy) per trade.
+    #     Strategies with positive expectancy on 10+ trades = proven money makers.
+    # =========================================================================
+    _exp_pts = 0
+    if strategy_perf and strategy_name in strategy_perf:
+        _sp_exp = strategy_perf[strategy_name]
+        _exp_trades = _sp_exp.get("closed_picks", 0)
+        _exp_avg_pnl = _sp_exp.get("avg_pnl", 0) or 0
+        if _exp_trades >= 10:
+            if _exp_avg_pnl >= 0.02:       # +2% avg PnL per trade
+                _exp_pts = 8               # Strong money maker
+            elif _exp_avg_pnl >= 0.005:    # +0.5% avg PnL
+                _exp_pts = 5               # Solid positive expectancy
+            elif _exp_avg_pnl >= 0:        # Breakeven
+                _exp_pts = 2               # At least not losing
+            elif _exp_avg_pnl >= -0.005:   # Small losses
+                _exp_pts = -2              # Mild penalty
+            else:                          # Losing > 0.5% per trade
+                _exp_pts = -5              # Proven money loser
+        elif _exp_trades >= 5:
+            if _exp_avg_pnl >= 0.01:
+                _exp_pts = 4
+            elif _exp_avg_pnl < -0.01:
+                _exp_pts = -3
+    breakdown["expectancy"] = _exp_pts
+    score += _exp_pts
+
+    # =========================================================================
+    # 4d. Strategy momentum bonus (0-3 pts)
     #     After WIN = 65.6% WR, after LOSS = 24.1% WR (500 closed picks).
     # =========================================================================
     _strat_name = (pick.get("strategy") or "").lower()
@@ -1109,7 +1140,7 @@ def compute_elite_score(
     score += momentum_pts
 
     # =========================================================================
-    # 4d. Time-of-day bonus (-2 to +3 pts)
+    # 4e. Time-of-day bonus (-2 to +3 pts)
     #     Hour 1 UTC = 80% WR, Hour 2 = 67%, Hour 7/14/16 = 60%
     #     Hour 21 = 0%, Hour 19 = 0%, Hour 10 = 0%, Hour 15 = 17%
     #     Based on 500 closed picks by entry hour.

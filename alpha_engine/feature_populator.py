@@ -795,6 +795,17 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     except Exception:
         pass
 
+    # --- PCA factor model (multi-asset factor exposure + diversification) ---
+    try:
+        from pca_factor_model import get_pca_signal
+        if closes_map and len(closes_map) >= 3:
+            pca_sig = get_pca_signal(sym, closes_map)
+            if pca_sig:
+                pick["pca_market_exposure"] = pca_sig.get("pca_market_exposure", 0.5)
+                pick["pca_diversification"] = pca_sig.get("pca_diversification", 0.5)
+    except Exception:
+        pass
+
     # --- Also populate ml_features_at_entry for the preferred fallback path ---
     mf = pick.get("ml_features_at_entry") or {}
     mf["rsi_14"] = pick.get("rsi_at_entry", mf.get("rsi_14"))
@@ -814,6 +825,8 @@ def populate_features(pick: dict, closes_map: Optional[dict[str, list[float]]] =
     mf["hurst_exponent"] = pick.get("hurst_exponent", mf.get("hurst_exponent"))
     mf["wavelet_trend_strength"] = pick.get("wavelet_trend_strength", mf.get("wavelet_trend_strength"))
     mf["wavelet_momentum"] = pick.get("wavelet_momentum", mf.get("wavelet_momentum"))
+    mf["pca_market_exposure"] = pick.get("pca_market_exposure", mf.get("pca_market_exposure"))
+    mf["pca_diversification"] = pick.get("pca_diversification", mf.get("pca_diversification"))
     pick["ml_features_at_entry"] = mf
 
     return pick

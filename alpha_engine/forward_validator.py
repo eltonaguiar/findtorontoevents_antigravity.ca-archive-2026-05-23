@@ -996,7 +996,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
             _won = pnl_pct > 0
             try:
                 from thompson_sampler import update_after_trade
-                update_after_trade(pick.get("strategy", ""), _won)
+                update_after_trade(pick.get("strategy", ""), _won, symbol=pick.get("symbol", ""))
             except Exception as _thompson_err:
                 print(f"  [ONLINE] Thompson sampler update failed for {pick.get('strategy', '?')}: {_thompson_err}")
             try:
