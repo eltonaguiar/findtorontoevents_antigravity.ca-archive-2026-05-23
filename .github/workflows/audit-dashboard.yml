@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   generate-and-deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30  # Increased from 10→20→30: tech analyzer alone takes 10+ min with 450+ picks
+    runs-on: self-hosted
+    timeout-minutes: 30  # Self-hosted runner: no geo-block, faster execution, ~12 min expected
 
     steps:
       - name: Checkout

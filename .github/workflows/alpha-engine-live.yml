@@ -27,8 +27,8 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45  # Bumped from 35: OI waste (3min) + expanded universe (185 symbols) + 20 post-scan steps
+    runs-on: self-hosted
+    timeout-minutes: 45  # Self-hosted: no geo-block, all Binance APIs work, ~15-20 min expected
 
     steps:
       - name: Checkout repository
