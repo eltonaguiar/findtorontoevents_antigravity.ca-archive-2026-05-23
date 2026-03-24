@@ -389,9 +389,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
-    # ── STALE COPY TRADER CHECK ─────────────────────────────────────
-    # If pick is from a copy trader, verify the trader still holds the position.
-    # Whale exits aren't detected until next scan — we could be holding exit liquidity.
+    # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
+    # Check if ANY copy trader still holds this symbol in same direction.
+    # Previous version checked exact strategy name which was too strict
+    # (copy_trader_intel refreshes names each scan cycle).
     if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
         try:
             import pathlib as _pl
@@ -401,13 +402,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                     _ct_picks = __import__("json").load(_cf)
                 _still_held = any(
                     str(cp.get("symbol", "")).upper() == sym.upper()
-                    and str(cp.get("strategy", "")).lower() == strat_name.lower()
+                    and str(cp.get("direction", "")).upper()[:1] == direction[:1]
                     for cp in _ct_picks
                 )
+                # Only filter if NO trader holds this symbol+direction AND pick is > 24h old
                 if not _still_held:
-                    return None  # Trader closed position — stale pick
+                    _age = pick.get("age_hours", 0) or 0
+                    if _age > 24:
+                        return None  # Old + no trader holds = truly stale
+                    # Young picks get benefit of doubt (trader may have just entered)
         except Exception:
-            pass  # Fail-open: don't block if check fails
+            pass  # Fail-open
 
     # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
@@ -454,8 +459,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 1.2:
-        return None  # Block unfavorable risk/reward
+    if rr < 0.8 and rr > 0:
+        return None  # Block truly terrible risk/reward (lowered from 1.2 — was killing copy trader picks)
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -548,17 +553,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
-    # --- HARD DIRECTION GATE ---
-    # Only hard-block when sentiment EXTREME and the momentum regime already
-    # points the same way. Extreme fear alone is not enough to auto-ban LONGs.
-    if not non_crypto:  # Only apply to crypto — forex/equity have their own regimes
+    # --- DIRECTION-SENTIMENT PENALTY (converted from hard block) ---
+    # Hard-blocking ALL longs in extreme fear left the portfolio EMPTY.
+    # Contrarian buying in fear historically works (FGI DCA: 14.6% annual).
+    # Now a -15 point penalty instead of a hard block.
+    if not non_crypto:
         regime_l = str(regime).lower()
         if fear_greed > 0 and fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis") and direction in ("LONG", "BUY"):
-            filt = "hard_block_long_in_fear"
+            score = max(0, score - 15)  # Penalty not block
         elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
-            filt = "hard_block_short_in_greed"
-    if direction_score == 0 and score < 70:
-        filt = "wrong_direction"
+            score = max(0, score - 15)  # Penalty not block
+    if direction_score == 0 and score < 45:
+        filt = "wrong_direction"  # Lowered from 70: ML-composite handles ranking now
 
     # MTF soft scoring (crypto only): boost MTF-confirmed picks, penalize misaligned
     # Score adjustments from mtf_gate: STRONG +10, MODERATE +5, WEAK -10, BLOCKED -25
@@ -611,6 +617,32 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # ML-composite ranking (replaces elite_score as primary ranker)
     _ml_comp, _rank_method = _compute_ml_composite(pick)
 
+    # ── HTF bias: pass through from source pick's extra dict ────────
+    _htf_bias_val = (extra.get("htf_bias")
+                     or pick.get("htf_bias")
+                     or pick.get("htf_alignment")
+                     or pick.get("regime_at_entry")
+                     or pick.get("regime_trend_direction")
+                     or None)
+    if not _htf_bias_val or _htf_bias_val in ("N/A", ""):
+        if htf_score == 10:
+            _htf_bias_val = "BULLISH" if direction == "LONG" else "BEARISH"
+        elif htf_score == 0 and htf_bias:
+            _htf_bias_val = "BEARISH" if direction == "LONG" else "BULLISH"
+        else:
+            _htf_bias_val = "NEUTRAL"
+
+    # ── Strategy forward performance: pass through from source pick ──
+    _strat_fwd_wr = pick.get("strat_fwd_wr") if pick.get("strat_fwd_wr") is not None else pick.get("forward_wr")
+    _strat_fwd_trades = pick.get("strat_fwd_trades") if pick.get("strat_fwd_trades") is not None else pick.get("forward_trades")
+    _strat_fwd_pf = pick.get("strat_fwd_pf") if pick.get("strat_fwd_pf") is not None else pick.get("profit_factor")
+    if _strat_fwd_wr is not None:
+        _strat_fwd_wr = float(_strat_fwd_wr)
+        if 0 < _strat_fwd_wr <= 1.0:
+            _strat_fwd_wr = round(_strat_fwd_wr * 100, 1)
+    if _strat_fwd_trades is not None:
+        _strat_fwd_trades = int(float(_strat_fwd_trades))
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -630,6 +662,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "ml_score": pick.get("ml_score"),
         "ml_composite": _ml_comp,
         "ranking_method": _rank_method,
+        "htf_bias": _htf_bias_val,
+        "strat_fwd_wr": _strat_fwd_wr,
+        "strat_fwd_trades": _strat_fwd_trades,
+        "strat_fwd_pf": _strat_fwd_pf,
     }
 
 def run():
@@ -687,6 +723,64 @@ def run():
     if not picks:
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
+
+    # ── Enrich picks with strategy forward performance (TRACK column) ──
+    strat_perf_path = _DATA / "strategy_performance.json"
+    _strat_perf = {}
+    if strat_perf_path.exists():
+        try:
+            _strat_perf = json.loads(strat_perf_path.read_text(encoding="utf-8"))
+            log.info("Loaded strategy_performance.json with %d strategies", len(_strat_perf))
+        except Exception:
+            pass
+    _strat_enriched = 0
+    for p in picks:
+        strat = p.get("strategy", "")
+        if strat and strat in _strat_perf:
+            sp = _strat_perf[strat]
+            if p.get("strat_fwd_wr") is None and p.get("forward_wr") is None:
+                wr = sp.get("win_rate")
+                if wr is not None:
+                    p["strat_fwd_wr"] = round(float(wr) * 100, 1) if float(wr) <= 1 else round(float(wr), 1)
+            if p.get("strat_fwd_trades") is None and p.get("forward_trades") is None:
+                p["strat_fwd_trades"] = sp.get("closed_picks", 0)
+            if p.get("strat_fwd_pf") is None and p.get("profit_factor") is None:
+                pf_val = sp.get("profit_factor")
+                if pf_val is not None:
+                    p["strat_fwd_pf"] = round(float(pf_val), 2)
+            _strat_enriched += 1
+    if _strat_enriched:
+        log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
+
+    # ── Run HTF confirmation for crypto picks (HTF column) ──
+    _htf_enriched = 0
+    try:
+        from alpha_engine.htf_confirmation import get_htf_confirmation as _get_htf
+        _htf_import_ok = True
+    except ImportError:
+        try:
+            from htf_confirmation import get_htf_confirmation as _get_htf
+            _htf_import_ok = True
+        except ImportError:
+            _htf_import_ok = False
+    if _htf_import_ok:
+        _htf_symbols = set()
+        for p in picks:
+            sym = p.get("symbol", "")
+            _extra = p.get("extra", {})
+            if sym and "=" not in sym and not _extra.get("htf_bias"):
+                _htf_symbols.add(sym)
+        for sym in sorted(_htf_symbols):
+            try:
+                htf_result = _get_htf(sym)
+                for p in picks:
+                    if p.get("symbol") == sym:
+                        p.setdefault("extra", {})["htf_bias"] = htf_result.get("htf_bias", "NEUTRAL")
+                        _htf_enriched += 1
+            except Exception:
+                pass
+        if _htf_enriched:
+            log.info("Enriched %d picks with HTF bias (HTF column)", _htf_enriched)
 
     regime_path = _DATA / "hmm_regime_state.json"
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
@@ -770,7 +864,8 @@ def run():
                             "low_validated_score": 0,
                             "symbol_conflict": 0}
     for p in picks:
-        if p.get("status", "").upper() != "OPEN": continue
+        _st = p.get("status", "").upper()
+        if _st not in ("OPEN", "ACTIVE", ""): continue  # Accept OPEN and ACTIVE
         # Skip banned systems (auto-kill list)
         strat = p.get("strategy", "").lower().strip()
         if strat in BANNED_SYSTEMS:
@@ -802,7 +897,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 50:
+        if validated_score is not None and validated_score < 30:  # Lowered from 50: was too aggressive
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:
@@ -917,6 +1012,26 @@ def run():
                      ", ".join(p["symbol"] for p in nc_to_add))
 
     top = top_scalp + top_swing + top_position
+
+    # ── SAFETY NET: Always output 5-11 picks ──────────────────────────
+    # If tier-based selection yields fewer than 5 picks, fill from the
+    # full scored pool (best by ml_composite) regardless of tier assignment.
+    # This prevents the dashboard from showing 0-1 picks when filters are
+    # too aggressive or when most picks land in the same tier.
+    MIN_SMART_PICKS = 5
+    MAX_SMART_PICKS = 11
+    if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
+        top_symbols = {p["symbol"] for p in top}
+        backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
+        backfill_candidates.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"]), reverse=True)
+        needed = MIN_SMART_PICKS - len(top)
+        backfill = backfill_candidates[:needed]
+        for p in backfill:
+            p["tier"] = p.get("tier", "SWING")
+            p["_backfill"] = True
+        top.extend(backfill)
+        log.info("Safety net: backfilled %d picks to reach minimum %d (total now %d)",
+                 len(backfill), MIN_SMART_PICKS, len(top))
 
     log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
              len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),

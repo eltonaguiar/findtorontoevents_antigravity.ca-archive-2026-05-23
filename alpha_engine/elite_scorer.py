@@ -416,18 +416,22 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     # excluded here so that a single lucky trade doesn't inflate the
     # win rate / profit factor used for scoring every strategy.
     strategy_pnls: dict[str, list[float]] = {}
+    strategy_outcomes: dict[str, list[str]] = {}
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
             continue
         symbol = str(pick.get("symbol", "") or "").upper()
+        status = pick.get("status", "")
         if symbol in OUTLIER_SYMBOLS:
-            continue  # skip outlier symbols for honest metrics
+            continue
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
             continue
         strategy_pnls.setdefault(strat, []).append(pnl)
+        if status in ("WON", "LOST"):
+            strategy_outcomes.setdefault(strat, []).append(status)
 
     # Compute stats for strategies with 3+ trades
     performance: dict[str, dict] = {}
@@ -439,11 +443,21 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         gross_profit = sum(wins) if wins else 0.0
         gross_loss = abs(sum(losses)) if losses else 0.0
         profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (10.0 if gross_profit > 0 else 0.0)
+        outcomes = strategy_outcomes.get(strat, [])
+        last_outcome = outcomes[-1] if outcomes else ""
+        win_streak = 0
+        for o in reversed(outcomes):
+            if o == "WON":
+                win_streak += 1
+            else:
+                break
         performance[strat] = {
             "closed_picks": len(pnls),
             "win_rate": round(len(wins) / len(pnls), 4),
             "avg_pnl": round(sum(pnls) / len(pnls), 4),
             "profit_factor": round(profit_factor, 4),
+            "last_outcome": last_outcome,
+            "win_streak": win_streak,
         }
 
     # Save
