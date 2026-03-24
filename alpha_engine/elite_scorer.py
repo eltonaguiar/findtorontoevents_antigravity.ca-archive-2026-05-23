@@ -57,6 +57,190 @@ except ImportError:
     pass
 
 
+# ---------------------------------------------------------------------------
+# Indicator predictive power cache (loaded once, refreshed every hour)
+# ---------------------------------------------------------------------------
+_indicator_pp_cache: dict = {}
+_indicator_pp_cache_time: float = 0.0
+
+
+def load_indicator_predictive_power(data_dir: Optional[str | Path] = None) -> dict:
+    """
+    Load indicator_predictive_power.json with 1-hour in-memory cache.
+
+    Returns the full JSON dict with keys: indicators, recommendations, etc.
+    Returns empty dict if file is missing or unreadable.
+    """
+    global _indicator_pp_cache, _indicator_pp_cache_time
+
+    now = time.time()
+    if _indicator_pp_cache and (now - _indicator_pp_cache_time) < 3600:
+        return _indicator_pp_cache
+
+    if data_dir is None:
+        data_dir = Path(__file__).resolve().parent / "data"
+    else:
+        data_dir = Path(data_dir)
+
+    try:
+        pp_path = data_dir / "indicator_predictive_power.json"
+        if pp_path.exists():
+            with open(pp_path, encoding="utf-8") as f:
+                _indicator_pp_cache = json.load(f)
+            _indicator_pp_cache_time = now
+        else:
+            _indicator_pp_cache = {}
+    except Exception as e:
+        print(f"  [ELITE] indicator_predictive_power.json load warning: {e}")
+        _indicator_pp_cache = {}
+
+    return _indicator_pp_cache
+
+
+def compute_technical_confirmation_score(pick: dict, pp_data: Optional[dict] = None) -> tuple[int, dict]:
+    """
+    Compute technical confirmation score from indicator correlation findings.
+
+    Uses indicator_predictive_power.json to:
+      1. Apply fixed rules for key indicators (vwap, candles, atr, stoch, rsi2)
+      2. Apply dynamic self-tuning rules from recommendations
+
+    Returns (score, breakdown_detail) where:
+      - score is clamped to [-5, +9] for fixed rules
+      - dynamic mode adds up to +2 per boost, -3 per block (medium/strong only)
+      - total clamped to [-5, +9]
+    """
+    detail: dict = {}
+    extra = pick.get("extra", {}) or {}
+    # Also check top-level keys (some enrichers write directly to pick)
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
+
+    fixed_pts = 0
+
+    # --- 1. VWAP deviation: above median = +3 pts ---
+    vwap_dev = extra.get("vwap_deviation_pct", pick.get("vwap_deviation_pct"))
+    if vwap_dev is not None:
+        try:
+            vwap_dev = float(vwap_dev)
+            median_vwap = -3.9571  # default
+            if pp_data and "indicators" in pp_data:
+                ind = pp_data["indicators"].get("vwap_deviation_pct", {})
+                median_vwap = float(ind.get("median_value", median_vwap))
+            if vwap_dev >= median_vwap:
+                fixed_pts += 3
+                detail["vwap_deviation_boost"] = 3
+        except (ValueError, TypeError):
+            pass
+
+    # --- 2. Consecutive candles aligned with direction: +2 pts ---
+    consec = extra.get("consecutive_candles", pick.get("consecutive_candles"))
+    if consec is not None:
+        try:
+            consec = float(consec)
+            aligned = False
+            if direction in ("LONG", "BUY") and consec > 0:
+                aligned = True
+            elif direction in ("SHORT", "SELL") and consec < 0:
+                aligned = True
+            if aligned:
+                fixed_pts += 2
+                detail["consecutive_candles_boost"] = 2
+        except (ValueError, TypeError):
+            pass
+
+    # --- 3. ATR% high = volatile = penalty: -5 pts ---
+    atr_pct = extra.get("atr_pct", pick.get("atr_pct"))
+    if atr_pct is not None:
+        try:
+            atr_pct = float(atr_pct)
+            atr_threshold = 0.9428  # default from JSON
+            if pp_data and "indicators" in pp_data:
+                ind = pp_data["indicators"].get("atr_pct", {})
+                atr_threshold = float(ind.get("median_value", atr_threshold))
+            if atr_pct > atr_threshold:
+                fixed_pts -= 5
+                detail["atr_pct_penalty"] = -5
+        except (ValueError, TypeError):
+            pass
+
+    # --- 4. Stochastic oversold/overbought confirmation: +2 pts ---
+    stoch_k = extra.get("stoch_k", pick.get("stoch_k"))
+    stoch_d = extra.get("stoch_d", pick.get("stoch_d"))
+    if stoch_k is not None:
+        try:
+            stoch_k_val = float(stoch_k)
+            stoch_confirmed = False
+            if direction in ("SHORT", "SELL") and stoch_k_val > 80:
+                stoch_confirmed = True  # Overbought confirmation for short
+            elif direction in ("LONG", "BUY") and stoch_k_val < 20:
+                stoch_confirmed = True  # Oversold confirmation for long
+            if stoch_confirmed:
+                fixed_pts += 2
+                detail["stoch_confirmation_boost"] = 2
+        except (ValueError, TypeError):
+            pass
+
+    # --- 5. RSI(2) extreme oversold/overbought: +2 pts ---
+    rsi_2 = extra.get("rsi_2", pick.get("rsi_2"))
+    if rsi_2 is not None:
+        try:
+            rsi_2_val = float(rsi_2)
+            rsi2_confirmed = False
+            if direction in ("LONG", "BUY") and rsi_2_val < 10:
+                rsi2_confirmed = True  # Extreme oversold for long
+            elif direction in ("SHORT", "SELL") and rsi_2_val > 90:
+                rsi2_confirmed = True  # Extreme overbought for short
+            if rsi2_confirmed:
+                fixed_pts += 2
+                detail["rsi2_extreme_boost"] = 2
+        except (ValueError, TypeError):
+            pass
+
+    # Clamp fixed component: max bonus +9, max penalty -5
+    fixed_pts = max(-5, min(9, fixed_pts))
+
+    # --- 6. DYNAMIC self-tuning from recommendations ---
+    dynamic_pts = 0
+    if pp_data and "recommendations" in pp_data:
+        for rec in pp_data["recommendations"]:
+            confidence = str(rec.get("confidence", "")).lower()
+            if confidence not in ("medium", "strong"):
+                continue  # Skip low-confidence recommendations
+
+            indicator_name = rec.get("indicator", "")
+            action = str(rec.get("action", "")).lower()
+            threshold = rec.get("threshold")
+            if threshold is None or not indicator_name:
+                continue
+
+            # Get indicator value from pick's extra dict or top-level
+            ind_val = extra.get(indicator_name, pick.get(indicator_name))
+            if ind_val is None:
+                continue
+
+            try:
+                ind_val = float(ind_val)
+                threshold = float(threshold)
+            except (ValueError, TypeError):
+                continue
+
+            if action == "boost" and ind_val >= threshold:
+                dynamic_pts += 2
+                detail[f"dynamic_boost_{indicator_name}"] = 2
+            elif action == "block" and ind_val >= threshold:
+                dynamic_pts -= 3
+                detail[f"dynamic_block_{indicator_name}"] = -3
+
+    total = fixed_pts + dynamic_pts
+    # Final clamp: keep within [-5, +9] overall
+    total = max(-5, min(9, total))
+    detail["_fixed_pts"] = fixed_pts
+    detail["_dynamic_pts"] = dynamic_pts
+    detail["_total"] = total
+
+    return total, detail
+
+
 def _flatten_extra_json(pick: dict) -> dict:
     """
     Return a merged view of pick + extra_json fields.
@@ -432,6 +616,7 @@ def compute_elite_score(
     monte_carlo_results: Optional[dict] = None,
     strategy_perf: Optional[dict] = None,
     copy_trader_scorebook: Optional[dict] = None,
+    indicator_pp: Optional[dict] = None,
 ) -> dict:
     """
     Compute elite quality score for a pick.
@@ -457,6 +642,7 @@ def compute_elite_score(
 
       Proven Strat:    10 pts (academically-backed OOS strategies)
       Track Record: -5 to 20 pts (actual closed-pick WR, doubled from 10)
+      Tech Confirm: -5 to 9 pts (indicator correlation findings, self-tuning)
       Super Cap:      cap at 70 for unproven "super" strategies
 
     Returns dict with:
@@ -1236,6 +1422,21 @@ def compute_elite_score(
     breakdown["technical_alignment"] = tech_pts
     if pick.get("technical_verdict"):
         breakdown["_technical_verdict"] = pick["technical_verdict"]
+
+    # =========================================================================
+    # 12b. Technical Confirmation from indicator correlation findings (-5 to +9)
+    #      Uses indicator_predictive_power.json (self-tuning from closed picks).
+    #      Fixed rules: VWAP deviation, consecutive candles, ATR%, stoch, RSI(2)
+    #      Dynamic rules: auto-applies medium/strong recommendations
+    #      Returns 0 if indicator data is missing (backwards-compatible).
+    # =========================================================================
+    if indicator_pp is None:
+        indicator_pp = load_indicator_predictive_power()
+    tech_conf_pts, tech_conf_detail = compute_technical_confirmation_score(pick, indicator_pp)
+    score += tech_conf_pts
+    breakdown["technical_confirmation"] = tech_conf_pts
+    if tech_conf_detail:
+        breakdown["_tech_conf_detail"] = tech_conf_detail
 
     # =========================================================================
     # Final score and grade
