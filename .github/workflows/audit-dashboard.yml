@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   generate-and-deploy:
-    runs-on: self-hosted
-    timeout-minutes: 30  # Self-hosted runner: no geo-block, faster execution, ~12 min expected
+    runs-on: ubuntu-latest  # Reverted from self-hosted: Windows runner incompatible with bash scripts
+    timeout-minutes: 30
 
     steps:
       - name: Checkout

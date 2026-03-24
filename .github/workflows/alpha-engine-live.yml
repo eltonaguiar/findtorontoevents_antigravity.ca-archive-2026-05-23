@@ -27,8 +27,8 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: self-hosted
-    timeout-minutes: 45  # Self-hosted: no geo-block, all Binance APIs work, ~15-20 min expected
+    runs-on: ubuntu-latest  # Reverted from self-hosted: Windows runner incompatible with bash scripts
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
