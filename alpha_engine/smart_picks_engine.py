@@ -52,10 +52,29 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
 BANNED_SYSTEMS = {
-    "volume_spike_backfill",   # Backfills false volume signals
-    "winner_pattern_precursor",  # Survivorship bias — only sees past winners
-    "momentum_catcher",        # Chases already-extended moves
-    "hl_funding_fade",         # Funding rate fade has negative expectancy
+    "volume_spike_backfill",
+    "winner_pattern_precursor",
+    "momentum_catcher",
+    "hl_funding_fade",
+    "yahoo_analyst_consensus",
+    "quality_value_composite",
+    "cyclic_momentum_stack",
+    "autocorrelation_exploiter",
+    "swing_structure",
+}
+
+# Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
+PROVEN_WINNERS = {
+    "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack":{"boost": 15, "wr": 93.3},
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack":{"boost": 15, "wr": 85.7},
+    "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
+    "binance_smart_money":                      {"boost": 10, "wr": 55.0},
+    "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
+}
+PROVEN_PREFIXES = {
+    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10, "clone_hl_copy_": 5,
 }
 
 FOREX_CODES = {
@@ -333,6 +352,23 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if live_price >= sl: return None  # SL already hit
 
     non_crypto = asset_class != "crypto"
+    strat_name = pick.get("strategy", "")
+    conf = _as_float(pick.get("confidence"), default=0.0)
+
+    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
+    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
+    # Shorts are toxic — only allow from proven strategies or copy traders
+    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
+        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
+            return None
+
+    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
+    # Conf 0.80+ = 60.2% WR | 0.70-0.80 = 60.9% WR
+    # Conf 0.60-0.70 = 23.0% WR | <0.60 = 35.8% WR
+    # Below 0.70 is worse than random — block for unproven strategies
+    if asset_class == "crypto" and 0 < conf < 0.70:
+        if strat_name not in PROVEN_WINNERS:
+            return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -416,8 +452,21 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         htf_score = 5
     score += htf_score
 
+    # 6. PROVEN WINNER BOOST (0-15 pts)
+    winner_boost = 0
+    if strat_name in PROVEN_WINNERS:
+        winner_boost = PROVEN_WINNERS[strat_name]["boost"]
+    else:
+        for prefix, boost in PROVEN_PREFIXES.items():
+            if strat_name.startswith(prefix):
+                winner_boost = max(winner_boost, boost)
+                break
+    score = min(100, score + winner_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if winner_boost > 0:
+        explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -524,6 +573,15 @@ def run():
             ap = json.loads(picks_path.read_text(encoding="utf-8"))
             if isinstance(ap, list): picks.extend(ap)
         except Exception: pass
+    # Source 4: Gainer Momentum Interceptor (real-time top gainers)
+    try:
+        from alpha_engine.gainer_interceptor import scan_gainers
+        gainer_signals = scan_gainers()
+        if gainer_signals:
+            picks.extend(gainer_signals)
+            log.info("Gainer interceptor: added %d momentum signals", len(gainer_signals))
+    except Exception as e:
+        log.warning("Gainer interceptor failed: %s", e)
     # Source 2: Copy Trader Intel picks (has SHORTs from whale trackers)
     ct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
     if ct_path.exists():
