@@ -950,27 +950,149 @@ _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")
 _FOREX_PREFIXES = ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD")
 _KNOWN_CRYPTO = {"BTC", "ETH", "SOL", "DOGE", "XRP", "ADA", "AVAX", "DOT",
                  "LINK", "MATIC", "UNI", "AAVE", "SHIB", "PEPE", "ARB", "OP"}
+_KNOWN_EQUITY = {
+    "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
+    "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
+    "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
+    "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
+    "SLV", "USO", "TLT", "IEF", "VIX", "UVXY", "SQQQ", "TQQQ", "BAC",
+    "COST", "PFE", "JNJ",
+}
+_COMMODITY_ROOTS = {
+    "CL", "GC", "HG", "NG", "SI", "PL", "PA", "ZC", "ZW", "ZS", "ZM",
+    "ZL", "KE", "LE", "HE", "KC", "CC", "SB", "CT", "OJ", "RB", "HO",
+    "BZ", "CO", "LB", "BO", "OJ",
+}
+_INDEX_FUTURES_ROOTS = {
+    "ES", "NQ", "YM", "RTY", "MES", "MNQ", "MYM", "M2K", "VX", "DX",
+    "ZN", "ZB", "ZT", "ZF", "6E", "6B", "6J", "6A", "6C", "6S",
+}
+_ASSET_CLASS_HINTS = {
+    "crypto": "CRYPTO",
+    "cryptocurrency": "CRYPTO",
+    "coin": "CRYPTO",
+    "token": "CRYPTO",
+    "meme": "CRYPTO",
+    "forex": "FOREX",
+    "fx": "FOREX",
+    "currency": "FOREX",
+    "currencies": "FOREX",
+    "equity": "EQUITY",
+    "stock": "EQUITY",
+    "stocks": "EQUITY",
+    "share": "EQUITY",
+    "etf": "EQUITY",
+    "bond": "EQUITY",
+    "bonds": "EQUITY",
+    "futures": "FUTURES",
+    "future": "FUTURES",
+    "commodity": "COMMODITY",
+    "commodities": "COMMODITY",
+    "index": "FUTURES",
+    "penny": "EQUITY",
+}
 
 
-def _derive_asset_class(symbol: str) -> str:
-    s = str(symbol).upper().replace("-", "").replace("/", "").replace("_", "")
-    # Strip Yahoo Finance suffixes like =X, .TO, etc.
-    for suffix in ("=X", ".TO", ".L", ".AX"):
-        if s.endswith(suffix):
-            s = s[:-len(suffix)]
+def _compact_symbol(symbol: str) -> str:
+    return str(symbol).upper().strip().replace("-", "").replace("/", "").replace("_", "")
+
+
+def _normalize_asset_class_hint(value) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    compact = text.replace("-", "_").replace(" ", "_")
+    if compact in _ASSET_CLASS_HINTS:
+        return _ASSET_CLASS_HINTS[compact]
+    for needle, asset_class in _ASSET_CLASS_HINTS.items():
+        if needle in compact:
+            return asset_class
+    return None
+
+
+def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str = "", strategy: str = "") -> str:
+    raw = raw if isinstance(raw, dict) else {}
+    compact_symbol = _compact_symbol(symbol)
+    stripped_symbol = compact_symbol
+
+    # Strip common venue suffixes before applying the symbol heuristics.
+    for suffix in ("=X", "=F", ".TO", ".L", ".AX"):
+        if stripped_symbol.endswith(suffix):
+            stripped_symbol = stripped_symbol[:-len(suffix)]
             break
-    # Forex FIRST: 6-char pair where both halves are currency codes (avoids EURUSD matching "USD" crypto suffix)
-    if s in ("DXY", "XAUUSD", "XAGUSD"):
-        return "FOREX"
-    if len(s) >= 6:
-        base, quote = s[:3], s[3:6]
+
+    # 1. Explicit hints from the raw payload take precedence.
+    hint_keys = (
+        "asset_class", "assetClass", "category", "asset_category",
+        "instrument_class", "asset_type", "portfolio_type", "type_label",
+        "market", "instrument_type",
+    )
+    for key in hint_keys:
+        hinted = _normalize_asset_class_hint(raw.get(key))
+        if hinted:
+            return hinted
+
+    if raw.get("coin_id") or raw.get("coinId") or raw.get("token_id"):
+        return "CRYPTO"
+
+    hint_blob = " ".join(
+        str(v).lower() for v in (
+            source_system,
+            strategy or raw.get("strategy", ""),
+            raw.get("source", ""),
+            raw.get("source_system", ""),
+            raw.get("name", ""),
+            raw.get("coin_id", ""),
+            raw.get("source_systems", ""),
+            raw.get("agreeing_systems", ""),
+            raw.get("source_strategies", ""),
+            raw.get("confluence_strategies", ""),
+        )
+        if v
+    )
+
+    # 2. Hard symbol matches.
+    if stripped_symbol in ("DXY",):
+        return "FUTURES"
+    if stripped_symbol in ("XAUUSD", "XAGUSD"):
+        return "COMMODITY"
+    if stripped_symbol in _KNOWN_EQUITY:
+        return "EQUITY"
+    if len(stripped_symbol) >= 6:
+        base, quote = stripped_symbol[:3], stripped_symbol[3:6]
         if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
             return "FOREX"
-    # Then crypto
-    if any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
+
+    # Futures and commodity futures should not collapse into equity.
+    futures_root = stripped_symbol[:2]
+    if futures_root in _COMMODITY_ROOTS:
+        return "COMMODITY"
+    if compact_symbol.endswith("=F") or futures_root in _INDEX_FUTURES_ROOTS:
+        return "FUTURES"
+
+    # 3. Source/strategy hints disambiguate plain tickers like TAO, XMR, FET.
+    if any(token in hint_blob for token in ("forex", "fx", "oanda", "myfxbook")):
+        return "FOREX"
+    if any(token in hint_blob for token in ("futures", "future", "cta", "cot", "commodity", "commod")):
+        return "FUTURES"
+    if any(token in hint_blob for token in ("crypto", "copy_trader", "copy_hl", "clone_hl", "whale", "smart_money", "coinglass", "claude_gainer", "crypto_signal", "crypto_ml", "binance", "rapid_fire", "genome")):
         return "CRYPTO"
-    if s in _KNOWN_CRYPTO:
+    if any(token in hint_blob for token in ("equity", "stock", "stocks", "earnings", "analyst", "penny", "dividend", "sector")):
+        return "EQUITY"
+
+    # 4. Symbol fallbacks: FX pairs first, then crypto suffixes/roots, then equity.
+    if len(stripped_symbol) == 6:
+        base, quote = stripped_symbol[:3], stripped_symbol[3:6]
+        if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
+            return "FOREX"
+    if any(stripped_symbol.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
         return "CRYPTO"
+    if stripped_symbol in _KNOWN_CRYPTO:
+        return "CRYPTO"
+
+    # Default to equity only after all more-specific evidence failed.
     return "EQUITY"
 
 
@@ -1421,7 +1543,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "confidence": conf_val,
         "strategy": str(strategy),
         "source_system": source_system,
-        "asset_class": _derive_asset_class(symbol),
+        "asset_class": _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy),
         "status": _resolve_status(raw, status, pnl_val),
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
