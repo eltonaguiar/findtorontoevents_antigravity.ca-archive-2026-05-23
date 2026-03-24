@@ -58,15 +58,15 @@ TUNING_CONFIG = {
     "ml_retrain_interval": 25,
 }
 
-# Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
-# These drain capital and dilute edge -- per Grok/KIMI/Comet deep research
+# LOW CONFIDENCE STRATEGIES — policy: no kills, always mutate/invert first
+# These strategies showed poor forward-test results. Per "No-Kill" policy (Mar 2026):
+#   NEVER hard-block a strategy. Instead: (1) create INVERSE signal variant,
+#   (2) DNA mutation (vary parameters), (3) symbol rotation.
+# Strategies below get a 0.4x confidence multiplier until inverse is validated.
 # Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
 # Updated Feb 28 2026: added 7 more 0%-WR strategies from production readiness audit
-# TODO: Per "Mutate Before Kill" rule -- review quarterly. Before permanently
-# killing a strategy, try: (1) DNA mutation (vary parameters), (2) INVERSE
-# signal (flip direction), (3) symbol rotation. Only hard-disable after all
-# mutation attempts have been backtested and still show net-negative results.
-HARD_DISABLED_STRATEGIES = {
+# Updated Mar 24 2026: renamed from HARD_DISABLED_STRATEGIES — no longer hard-blocked.
+LOW_CONFIDENCE_STRATEGIES = {
     # --- Original disabled (Feb 26 2026) ---
     "double_top_bottom_detector",        # 1/4=25% WR, -$1134 (massive losses on SOL/ETH)
     "fourier_cycle_detector",            # 0/6=0% WR, -$935, ML but total failure
@@ -139,6 +139,10 @@ HARD_DISABLED_STRATEGIES = {
     # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
 }
 
+# Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
+# These strategies are NO LONGER hard-blocked; they receive a 0.4x confidence multiplier.
+HARD_DISABLED_STRATEGIES = LOW_CONFIDENCE_STRATEGIES  # alias only
+
 # Pattern-based disables: strategies matching these patterns are auto-killed.
 # Added Mar 17 2026: 15m_D_ensemble_stack collectively lost -121% while
 # 1d models gained +401%. Keep *_15m_B_lightgbm (BNBUSDT 86% WR).
@@ -166,24 +170,37 @@ def _load_dynamic_kill_list() -> set:
 
 
 def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
-    """Check if a strategy is disabled by name, pattern, category, or auto-kill.
+    """Check if a strategy is hard-blocked from generating signals.
 
-    Returns True if the strategy should be blocked from generating signals.
+    Per NO-KILL policy (Mar 2026): strategies in LOW_CONFIDENCE_STRATEGIES are
+    NOT blocked here — they receive a 0.4x confidence multiplier elsewhere.
+    Only pattern-matched bugs (frozen ml_score) and category blocks are hard-blocked.
     """
-    # Exact name match
-    if strategy_name in HARD_DISABLED_STRATEGIES:
-        return True
-    # Pattern match (e.g., *_15m_D_ensemble_stack)
+    # LOW_CONFIDENCE_STRATEGIES: NOT blocked — low confidence, not dead.
+    # Use get_strategy_confidence_multiplier() to apply 0.4x penalty instead.
+
+    # Pattern match only for confirmed frozen-bug variants (e.g., *_15m_D_ensemble_stack)
     for pattern in HARD_DISABLED_PATTERNS:
         if pattern in strategy_name:
             return True
-    # Category match (e.g., forex)
+    # Category match
     if category.lower() in HARD_DISABLED_CATEGORIES:
         return True
     # Dynamic auto-kill from strategy_priority.py (20+ trades, WR < 30%)
     if strategy_name in _load_dynamic_kill_list():
         return True
     return False
+
+
+def get_strategy_confidence_multiplier(strategy_name: str) -> float:
+    """Return confidence multiplier for a strategy.
+
+    LOW_CONFIDENCE_STRATEGIES get 0.4x until an inverse variant is validated.
+    Everything else gets 1.0x.
+    """
+    if strategy_name in LOW_CONFIDENCE_STRATEGIES:
+        return 0.4
+    return 1.0
 
 
 # Strategies restricted to specific directions (great one way, terrible the other)

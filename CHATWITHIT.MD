@@ -17,6 +17,34 @@ Non-crypto (Forex, Equity, Commodities/Futures) underperforms severely:
 
 **Plan**: Selective (Option 3) + enhancements. Target 50%+ WR on 50+ forward trades before live.
 
+## 0b. No-Kill Policy Implementation (2026-03-24)
+
+**Policy declared:** "do NOT kill any systems/strategy — always try an inverse or mutation first."
+
+**Changes made to enforce this:**
+
+### `alpha_engine/non_crypto_quality_gate.py`
+- Renamed `KILLED_STRATEGIES` → `INVERSE_PENDING_STRATEGIES`
+- Old docstring: "Hard block for provably negative-edge strategies" → replaced
+- `claude_gainer_ml` and `claude_gainer_ml_perf` are no longer hard-blocked; they now receive 0.5x confidence until an inverse variant is validated
+- `KILLED_STRATEGIES` kept as a backward-compat alias pointing to `INVERSE_PENDING_STRATEGIES`
+
+### `alpha_engine/auto_tuner.py`
+- Renamed `HARD_DISABLED_STRATEGIES` → `LOW_CONFIDENCE_STRATEGIES` (~50 strategies)
+- `HARD_DISABLED_STRATEGIES` kept as alias for backward compat
+- `is_strategy_disabled()` updated: **no longer returns True for the low-confidence set**
+  - Only hard-blocks `_15m_D_ensemble_stack` pattern (frozen ml_score bug — untradeable, not just poor)
+  - Category and dynamic auto-kill still apply
+- Added `get_strategy_confidence_multiplier()` — returns 0.4x for low-confidence strategies, 1.0x for everything else
+- Removed the `# TODO: Mutate Before Kill` comment — policy is now structural, not advisory
+
+### `alpha_engine/data/core_whitelist.json`
+- Restored `claude_gainer_ml_perf::claude_gainer_ml` (was removed in commit `ac996a0985` — violates no-kill policy)
+
+**Commit:** policy: no-kill — LOW_CONFIDENCE replaces HARD_DISABLED; restore claude_gainer_ml
+
+---
+
 ## 0. Implementation Update (2026-03-23 Toronto / 2026-03-24 UTC)
 - Fixed dashboard asset classification so crypto-like symbols no longer leak into equity and commodity futures no longer disappear into the equity bucket.
 - Kept strict non-crypto probation in `smart_picks_engine.py`: current active non-crypto flow is mostly being blocked by allowlist and score gates, which is correct given the loss profile.

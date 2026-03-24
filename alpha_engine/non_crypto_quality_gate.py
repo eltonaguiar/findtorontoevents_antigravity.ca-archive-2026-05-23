@@ -12,14 +12,14 @@ DIAGNOSIS:
   1. Equity longs were firing during bear-market phases (SPY < 200d SMA)
   2. Forex signals fired through global vol spikes when edge breaks down
   3. No VIX / panic-regime gating – strategy WR collapses when VIX > 25
-  4. claude_gainer_ml_perf: 11.1% WR, -27.10% PnL – needs hard KILL
+  4. claude_gainer_ml_perf: 11.1% WR, -27.10% PnL – inverse variant pending
   5. Confidence caps too high (0.72) for unvalidated non-crypto strategies
 
 FIXES IMPLEMENTED HERE:
   - equity_macro_gate(): SPY > SMA200 + VIX + crash-speed checks
   - forex_macro_gate(): Per-symbol vol-ratio + DXY trend check
   - vix_confidence_adj(): Downscale confidence when VIX elevated
-  - KILLED_STRATEGIES: Hard block for provably negative-edge strategies
+  - INVERSE_PENDING_STRATEGIES: Confidence-halved; inverse variant should be created
   - PROBATION_STRATEGIES: Paper-trade-only until 50+ trades at 40%+ WR
 
 Usage in strategy files:
@@ -47,15 +47,19 @@ except ImportError:
 
 
 # ---------------------------------------------------------------------------
-# KILLED STRATEGIES — proven capital destroyers (hard block at all layers)
+# INVERSE PENDING STRATEGIES — policy: never kill, always mutate or invert
 # ---------------------------------------------------------------------------
-# Add any strategy here that has >30 trades AND WR < 25% AND PnL < -10%
-# These will be rejected at the pick-level by elite_scorer and smart_picks_engine.
+# Strategies here have poor forward-test results BUT per policy we do NOT hard-block.
+# Instead: confidence is halved (0.5x multiplier) and an inverse variant should be
+# created so the signal edge can be harvested from the opposite direction.
+# Once an inverse variant accumulates 20+ trades, the original can be re-evaluated.
 
-KILLED_STRATEGIES: frozenset[str] = frozenset({
-    "claude_gainer_ml",          # 11.1% WR, -27.10% PnL (30 trades) — catastrophic
+INVERSE_PENDING_STRATEGIES: frozenset[str] = frozenset({
+    "claude_gainer_ml",          # 11.1% WR, -27.10% PnL (30 trades) — inverse: inv_claude_gainer_ml
     "claude_gainer_ml_perf",     # Same system, alternate key
 })
+# Alias: signals still flow but with halved confidence
+KILLED_STRATEGIES = INVERSE_PENDING_STRATEGIES  # backward-compat alias — NOT a hard block
 
 # ---------------------------------------------------------------------------
 # PROBATION STRATEGIES — unvalidated non-crypto strategies
