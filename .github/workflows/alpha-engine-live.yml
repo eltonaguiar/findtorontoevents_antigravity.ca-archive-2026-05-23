@@ -19,8 +19,8 @@ on:
           - train-ml
 
 concurrency:
-  group: active-picks-writer
-  cancel-in-progress: false
+  group: alpha-engine-scanner
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -100,6 +100,30 @@ jobs:
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         working-directory: alpha_engine
         run: python tp_sl_filler.py || echo "TP/SL filler failed (non-fatal)"
+
+      # ── Elite Scorer: score ALL picks (including copy trader / CTA / multi-asset) ──
+      - name: Score all picks with elite_scorer
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: |
+          python -c "
+          from elite_scorer import enrich_picks_with_elite_score
+          from pathlib import Path
+          import json
+          ap = Path('data/active_picks.json')
+          data = json.loads(ap.read_text())
+          picks = data if isinstance(data, list) else data.get('picks', [])
+          unscored = sum(1 for p in picks if not p.get('elite_score'))
+          print(f'[ELITE] {unscored}/{len(picks)} picks need scoring')
+          enrich_picks_with_elite_score(picks, 'data')
+          if isinstance(data, dict):
+              data['picks'] = picks
+          else:
+              data = picks
+          ap.write_text(json.dumps(data, indent=2))
+          scored = sum(1 for p in picks if p.get('elite_score'))
+          print(f'[ELITE] {scored}/{len(picks)} picks now scored')
+          " || echo "Elite scorer failed (non-fatal)"
 
       # ── Validate only ──
       - name: Validate open picks
