@@ -875,10 +875,10 @@ def run():
     swing_picks = crypto_tiers["SWING"]
     position_picks = crypto_tiers["POSITION"]
 
-    # Fill each tier with crypto first (already sorted by score)
-    top_scalp = sorted(scalp_picks, key=lambda x: -x["smart_score"])[:tier_limits["SCALP"]]
-    top_swing = sorted(swing_picks, key=lambda x: -x["smart_score"])[:tier_limits["SWING"]]
-    top_position = sorted(position_picks, key=lambda x: -x["smart_score"])[:tier_limits["POSITION"]]
+    # Fill each tier with crypto first (sorted by ml_composite, smart_score tiebreaker)
+    top_scalp = sorted(scalp_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SCALP"]]
+    top_swing = sorted(swing_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["SWING"]]
+    top_position = sorted(position_picks, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:tier_limits["POSITION"]]
 
     # Add best non-crypto picks up to MAX_NON_CRYPTO_PICKS, filling
     # remaining slots in each tier without displacing crypto.
@@ -894,7 +894,7 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        nc_to_add = sorted(tier_all_nc, key=lambda x: -x["smart_score"])[:min(slots_left, nc_budget)]
+        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:
