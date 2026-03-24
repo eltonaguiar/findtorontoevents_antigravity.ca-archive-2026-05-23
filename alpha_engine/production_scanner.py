@@ -1188,8 +1188,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
             reject_reason = f"ml_score={ml_score:.2f} < 0.50 (23.5% WR)"
 
-        # Gate 3: Data-driven forex gate (authoritative -- ignores auto_tuner config)
-        # Block forex if WR < 30% on 10+ closed trades. This uses DATA not config.
+        # Gate 3: Data-driven forex gate (only blocks if proven bad)
+        # Let forex through when insufficient data (so data can accumulate).
+        # Only block if WR < 30% on 10+ closed trades — proven bad.
         elif category == "forex":
             forex_closed = [c for c in _forex_gate_closed_picks
                             if (c.get("category") or "").lower() == "forex"
@@ -1200,9 +1201,7 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
                 reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
-            elif forex_total < QUALITY_GATE_FOREX_MIN_TRADES:
-                reject_reason = (f"forex data gate: only {forex_total} trades "
-                                 f"(need {QUALITY_GATE_FOREX_MIN_TRADES}+ for data-driven pass)")
+            # When < min trades: PASS through so forex picks can accumulate data
 
         # Gate 4: SHORT/SELL quality gate (Criterion 6 -- replaces blanket regime block)
         # Uses short_trade_validator.py for data-driven decisions:
