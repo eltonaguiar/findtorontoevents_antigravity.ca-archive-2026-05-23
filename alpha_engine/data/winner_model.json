@@ -1,0 +1,132 @@
+{
+  "version": "1.0",
+  "built_at": "2026-03-24T02:38:39.590569Z",
+  "n_training_samples": 2000,
+  "n_winners": 113,
+  "base_win_rate": 5.7,
+  "top_features": [
+    "sb_strategy_track_record",
+    "sb_forward_wr",
+    "max_safe_leverage",
+    "is_forex",
+    "sb_confluence",
+    "sb_position",
+    "sb_session_bonus",
+    "sb_monte_carlo"
+  ],
+  "feature_medians": {
+    "sb_strategy_track_record": 0.0,
+    "sb_forward_wr": 5.0,
+    "max_safe_leverage": 2,
+    "is_forex": 0.0,
+    "sb_confluence": 0.0,
+    "sb_position": 5.0,
+    "sb_session_bonus": 0.0,
+    "sb_monte_carlo": 0.0
+  },
+  "tree": {
+    "feature": "sb_forward_wr",
+    "threshold": 5.5,
+    "win_rate": 32.0,
+    "n_samples": 2000,
+    "left": {
+      "feature": "sb_strategy_track_record",
+      "threshold": -2.0,
+      "win_rate": 31.4,
+      "n_samples": 1959,
+      "left": {
+        "feature": "sb_forward_wr",
+        "threshold": 2.15,
+        "win_rate": 9.5,
+        "n_samples": 63,
+        "left": {
+          "leaf": true,
+          "win_rate": 0.0,
+          "prediction": 0,
+          "n_samples": 10
+        },
+        "right": {
+          "leaf": true,
+          "win_rate": 11.3,
+          "prediction": 0,
+          "n_samples": 53
+        }
+      },
+      "right": {
+        "feature": "is_forex",
+        "threshold": 0.5,
+        "win_rate": 32.1,
+        "n_samples": 1896,
+        "left": {
+          "leaf": true,
+          "win_rate": 32.0,
+          "prediction": 0,
+          "n_samples": 1889
+        },
+        "right": {
+          "leaf": true,
+          "win_rate": 71.4,
+          "prediction": 1,
+          "n_samples": 7
+        }
+      }
+    },
+    "right": {
+      "feature": "max_safe_leverage",
+      "threshold": 3.5,
+      "win_rate": 63.4,
+      "n_samples": 41,
+      "left": {
+        "feature": "sb_strategy_track_record",
+        "threshold": 10.0,
+        "win_rate": 51.9,
+        "n_samples": 27,
+        "left": {
+          "leaf": true,
+          "win_rate": 47.4,
+          "prediction": 0,
+          "n_samples": 19
+        },
+        "right": {
+          "leaf": true,
+          "win_rate": 62.5,
+          "prediction": 1,
+          "n_samples": 8
+        }
+      },
+      "right": {
+        "leaf": true,
+        "win_rate": 85.7,
+        "prediction": 1,
+        "n_samples": 14
+      }
+    }
+  },
+  "rules_plain_english": [
+    "IF sb_forward_wr <= 5.5 AND IF sb_strategy_track_record <= -2.0 AND IF sb_forward_wr <= 2.15 AND THEN P(win) = 0.0% (n=10)",
+    "IF sb_forward_wr <= 5.5 AND IF sb_strategy_track_record <= -2.0 AND IF sb_forward_wr > 2.15 AND THEN P(win) = 11.3% (n=53)",
+    "IF sb_forward_wr <= 5.5 AND IF sb_strategy_track_record > -2.0 AND IF is_forex <= 0.5 AND THEN P(win) = 32.0% (n=1889)",
+    "IF sb_forward_wr <= 5.5 AND IF sb_strategy_track_record > -2.0 AND IF is_forex > 0.5 AND THEN P(win) = 71.4% (n=7)",
+    "IF sb_forward_wr > 5.5 AND IF max_safe_leverage <= 3.5 AND IF sb_strategy_track_record <= 10.0 AND THEN P(win) = 47.4% (n=19)",
+    "IF sb_forward_wr > 5.5 AND IF max_safe_leverage <= 3.5 AND IF sb_strategy_track_record > 10.0 AND THEN P(win) = 62.5% (n=8)",
+    "IF sb_forward_wr > 5.5 AND IF max_safe_leverage > 3.5 AND THEN P(win) = 85.7% (n=14)"
+  ],
+  "backtest": {
+    "train_size": 1400,
+    "test_size": 600,
+    "model_quartile_wr": {
+      "Q1": 67.3,
+      "Q2": 70.0,
+      "Q3": 19.3,
+      "Q4": 43.3
+    },
+    "model_q4_q1_spread": -24.0,
+    "current_quartile_wr": {
+      "Q1": 47.3,
+      "Q2": 32.7,
+      "Q3": 44.7,
+      "Q4": 75.3
+    },
+    "current_q4_q1_spread": 28.0
+  }
+}
