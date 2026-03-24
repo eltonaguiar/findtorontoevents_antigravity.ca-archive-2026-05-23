@@ -415,8 +415,9 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
     # excluded here so that a single lucky trade doesn't inflate the
     # win rate / profit factor used for scoring every strategy.
+    # Also track outcomes in order for momentum/streak computation.
     strategy_pnls: dict[str, list[float]] = {}
-    strategy_outcomes: dict[str, list[str]] = {}
+    strategy_outcomes: dict[str, list[str]] = {}  # ordered WON/LOST list
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
         if not strat:
@@ -424,7 +425,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         symbol = str(pick.get("symbol", "") or "").upper()
         status = pick.get("status", "")
         if symbol in OUTLIER_SYMBOLS:
-            continue
+            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
@@ -443,6 +444,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         gross_profit = sum(wins) if wins else 0.0
         gross_loss = abs(sum(losses)) if losses else 0.0
         profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (10.0 if gross_profit > 0 else 0.0)
+        # Compute win/loss streak from ordered outcomes
         outcomes = strategy_outcomes.get(strat, [])
         last_outcome = outcomes[-1] if outcomes else ""
         win_streak = 0
@@ -451,6 +453,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
                 win_streak += 1
             else:
                 break
+
         performance[strat] = {
             "closed_picks": len(pnls),
             "win_rate": round(len(wins) / len(pnls), 4),
@@ -1619,46 +1622,60 @@ def enrich_picks_with_elite_score(
 
     scored_count = 0
     rr_computed = 0
+    error_count = 0
     for pick in picks:
-        # --- Compute risk_reward from TP/SL/entry if missing (Problem 1 fix) ---
-        # Many picks (copy trader, volatile alt, hl_funding_fade) lack risk_reward
-        # because the generating strategy doesn't set it. Compute from TP/SL/entry.
-        _rr = pick.get("risk_reward")
-        if not _rr or _rr == 0:
-            _entry = float(pick.get("entry_price", 0) or 0)
-            _tp = float(pick.get("take_profit", 0) or 0)
-            _sl = float(pick.get("stop_loss", 0) or 0)
-            _cat = (pick.get("category") or "").lower()
+        try:
+            # --- Compute risk_reward from TP/SL/entry if missing (Problem 1 fix) ---
+            # Many picks (copy trader, volatile alt, hl_funding_fade) lack risk_reward
+            # because the generating strategy doesn't set it. Compute from TP/SL/entry.
+            _rr = pick.get("risk_reward")
+            if not _rr or _rr == 0:
+                _entry = float(pick.get("entry_price", 0) or 0)
+                _tp = float(pick.get("take_profit", 0) or 0)
+                _sl = float(pick.get("stop_loss", 0) or 0)
+                _cat = (pick.get("category") or "").lower()
 
-            # Set default TP/SL if missing entirely
-            if _entry > 0 and _tp == 0:
-                if _cat in ("crypto", "meme"):
-                    _tp = _entry * 1.03  # 3% TP default for crypto
-                else:
-                    _tp = _entry * 1.02  # 2% TP default for forex/stocks
-                pick["take_profit"] = round(_tp, 8)
-                pick["_tp_default"] = True
-            if _entry > 0 and _sl == 0:
-                if _cat in ("crypto", "meme"):
-                    _sl = _entry * 0.98  # 2% SL default for crypto
-                else:
-                    _sl = _entry * 0.99  # 1% SL default for forex/stocks
-                pick["stop_loss"] = round(_sl, 8)
-                pick["_sl_default"] = True
+                # Set default TP/SL if missing entirely
+                if _entry > 0 and _tp == 0:
+                    if _cat in ("crypto", "meme"):
+                        _tp = _entry * 1.03  # 3% TP default for crypto
+                    else:
+                        _tp = _entry * 1.02  # 2% TP default for forex/stocks
+                    pick["take_profit"] = round(_tp, 8)
+                    pick["_tp_default"] = True
+                if _entry > 0 and _sl == 0:
+                    if _cat in ("crypto", "meme"):
+                        _sl = _entry * 0.98  # 2% SL default for crypto
+                    else:
+                        _sl = _entry * 0.99  # 1% SL default for forex/stocks
+                    pick["stop_loss"] = round(_sl, 8)
+                    pick["_sl_default"] = True
 
-            # Recompute after defaults
-            _tp = float(pick.get("take_profit", 0) or 0)
-            _sl = float(pick.get("stop_loss", 0) or 0)
-            if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 1e-12:
-                _computed_rr = round(abs(_tp - _entry) / abs(_entry - _sl), 2)
-                pick["risk_reward"] = _computed_rr
-                rr_computed += 1
+                # Recompute after defaults
+                _tp = float(pick.get("take_profit", 0) or 0)
+                _sl = float(pick.get("stop_loss", 0) or 0)
+                if _entry > 0 and _tp > 0 and _sl > 0 and abs(_entry - _sl) > 1e-12:
+                    _computed_rr = round(abs(_tp - _entry) / abs(_entry - _sl), 2)
+                    pick["risk_reward"] = _computed_rr
+                    rr_computed += 1
 
-        result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
-        pick["elite_score"] = result["elite_score"]
-        pick["elite_breakdown"] = result["elite_breakdown"]
-        pick["elite_grade"] = result["elite_grade"]
-        scored_count += 1
+            result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
+            pick["elite_score"] = result["elite_score"]
+            pick["elite_breakdown"] = result["elite_breakdown"]
+            pick["elite_grade"] = result["elite_grade"]
+            scored_count += 1
+        except Exception as _score_err:
+            # Per-pick error: assign fallback score so this pick doesn't stay
+            # unscored, and continue scoring the rest of the list.
+            error_count += 1
+            pick["elite_score"] = 25  # Fallback: conservative D-grade score
+            pick["elite_breakdown"] = {"_error": str(_score_err)}
+            pick["elite_grade"] = "D"
+            _sym = pick.get("symbol", "?")
+            _strat = pick.get("strategy", "?")
+            print(f"  [ELITE] ERROR scoring {_sym} ({_strat}): {_score_err} -- assigned fallback score 25")
+    if error_count > 0:
+        print(f"  [ELITE] {error_count} picks failed scoring and got fallback score 25")
 
     if rr_computed > 0:
         print(f"  [ELITE] Computed missing risk_reward for {rr_computed} picks from TP/SL/entry")

@@ -73,6 +73,7 @@ from config import (
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
     FEAR_GREED_URL, COINGECKO_BASE,
     OBI_SHADOW_MODE,
+    resolve_yf_symbols,
 )
 from database import SQLiteStore
 from elite_scorer import compute_elite_score
@@ -2325,9 +2326,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         cc_picks = generate_contrarian_consensus_picks(data=data, all_signals=all_signals)
         if cc_picks:
             all_signals.extend(cc_picks)
-            print(f"  [contrarian_consensus_flip] -> {len(cc_picks)} contrarian pick(s)")
+            try:
+                print(f"  [contrarian_consensus_flip] -> {len(cc_picks)} contrarian pick(s)")
+            except ValueError:
+                pass
     except Exception as e:
-        print(f"  [contrarian_consensus_flip] skipped: {e}")
+        try:
+            print(f"  [contrarian_consensus_flip] skipped: {e}")
+        except ValueError:
+            pass
 
     # Inverse Strategies: mutation-validated direction flips (winner_pattern_precursor_inverse, etc.)
     # Reads active_picks.json, flips direction of strategies whose inverse was PASS in mutation_backtest
@@ -2336,9 +2343,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         inverse_picks = run_inverse_strategies()
         if inverse_picks:
             all_signals.extend(inverse_picks)
-            print(f"  [inverse_strategies] -> {len(inverse_picks)} mutation-validated inverse pick(s)")
+            try:
+                print(f"  [inverse_strategies] -> {len(inverse_picks)} mutation-validated inverse pick(s)")
+            except ValueError:
+                pass
     except Exception as e:
-        print(f"  [inverse_strategies] skipped: {e}")
+        try:
+            print(f"  [inverse_strategies] skipped: {e}")
+        except ValueError:
+            pass
 
     return all_signals
 
@@ -3758,9 +3771,23 @@ def main():
     except Exception as _ml_err:
         print(f"  [ML] Training failed (non-fatal): {_ml_err}")
 
-    # Step 1: Fetch market data
+    # Step 1: Fetch market data (with yfinance ticker resolution)
     print("[1/5] Fetching market data...")
-    data = fetch_market_data(symbols)
+    yf_tickers, yf_to_key, binance_only = resolve_yf_symbols(symbols)
+    _remapped = [t for t in yf_tickers if yf_to_key.get(t) != t]
+    if _remapped:
+        print(f"  [YF-REMAP] {len(_remapped)} tickers remapped: "
+              + ", ".join(f"{yf_to_key[t]}->{t}" for t in _remapped[:8]))
+    if binance_only:
+        print(f"  [YF-SKIP] {len(binance_only)} symbols use Binance-only: "
+              + ", ".join(binance_only[:8])
+              + ("..." if len(binance_only) > 8 else ""))
+    # Fetch yfinance data using corrected tickers, then remap keys back
+    raw_data = fetch_market_data(yf_tickers + binance_only)
+    data = {}
+    for yf_t, df in raw_data.items():
+        canonical = yf_to_key.get(yf_t, yf_t)  # map back to dict key
+        data[canonical] = df
     if not data:
         print("  FATAL: No market data received. Aborting.")
         db.close()

@@ -21,7 +21,15 @@ from datetime import datetime, timezone, timedelta
 
 _CACHE = {}
 
+# Circuit breaker: after 3 consecutive failures (e.g. 403 Forbidden), skip all
+# remaining CoinMetrics calls for this scan cycle to avoid 30+ wasted requests.
+_COINMETRICS_FAIL_COUNT = 0
+_COINMETRICS_DISABLED = False
+
 def _cached_get(url, key, ttl=1800):
+    global _COINMETRICS_FAIL_COUNT, _COINMETRICS_DISABLED
+    if _COINMETRICS_DISABLED:
+        return _CACHE.get(key, {}).get("data")
     now = datetime.now(timezone.utc).timestamp()
     if key in _CACHE and now - _CACHE[key]["ts"] < ttl:
         return _CACHE[key]["data"]
@@ -30,9 +38,21 @@ def _cached_get(url, key, ttl=1800):
         resp.raise_for_status()
         data = resp.json()
         _CACHE[key] = {"data": data, "ts": now}
+        _COINMETRICS_FAIL_COUNT = 0  # Reset on success
         return data
     except Exception as e:
-        print(f"  [coinmetrics] {key} failed: {e}")
+        _COINMETRICS_FAIL_COUNT += 1
+        if _COINMETRICS_FAIL_COUNT >= 3:
+            _COINMETRICS_DISABLED = True
+            try:
+                print(f"  [coinmetrics] CIRCUIT BREAKER: disabled after {_COINMETRICS_FAIL_COUNT} consecutive failures (last: {e})")
+            except ValueError:
+                pass
+        else:
+            try:
+                print(f"  [coinmetrics] {key} failed ({_COINMETRICS_FAIL_COUNT}/3): {e}")
+            except ValueError:
+                pass
         return _CACHE.get(key, {}).get("data")
 
 # Map our symbols to CoinMetrics asset IDs
