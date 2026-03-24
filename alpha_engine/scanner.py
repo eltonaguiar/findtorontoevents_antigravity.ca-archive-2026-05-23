@@ -149,6 +149,12 @@ except ImportError:
     _check_kill_conditions = None
     _HAS_KILL_SWITCH = False
 
+# FWLS: context-weighted blend of ml_score + confidence
+try:
+    from fwls_stacker import fwls_blend as _fwls_blend
+except ImportError:
+    _fwls_blend = None
+
 # Direction Balance Guard: cap LONG/SHORT ratio by Fear & Greed regime
 try:
     from direction_balance_guard import enforce_direction_balance as _enforce_direction_balance
