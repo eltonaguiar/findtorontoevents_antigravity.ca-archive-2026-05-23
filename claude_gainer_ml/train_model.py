@@ -629,6 +629,69 @@ def build_features_for_coin(coin_data):
         next_close = closes[i + 1]
         label = 1 if next_close > c * (1.0 + GAIN_THRESHOLD) else 0
 
+        # === v3.0 features (from coin metadata + hourly data) ===
+        # 21. is_yesterday_gainer
+        is_yesterday_gainer = 1 if coin_data.get("is_yesterday_gainer", False) else 0
+
+        # 22. yesterday_gain_pct
+        yesterday_gain_pct = float(coin_data.get("yesterday_gain_pct", 0))
+
+        # 23. sector_momentum — avg 24h change of coins in same sector
+        sector_momentum = float(coin_data.get("sector_momentum", 0))
+
+        # 24. sector_relative_strength — coin's change vs its sector
+        coin_change = price_momentum_1d
+        sector_relative_strength = coin_change - sector_momentum if sector_momentum != 0 else 0
+
+        # 25-29: hourly features (from ohlcv_1h if available, else approximate from daily)
+        ohlcv_1h = coin_data.get("ohlcv_1h", [])
+        if ohlcv_1h and len(ohlcv_1h) >= 24:
+            # Use actual hourly data
+            recent_24h = ohlcv_1h[-24:]
+            hourly_closes = [bar[4] if len(bar) > 4 else bar[-1] for bar in recent_24h]
+            hourly_volumes = [bar[5] if len(bar) > 5 else 0 for bar in recent_24h]
+            hourly_returns = [(hourly_closes[j] - hourly_closes[j-1]) / hourly_closes[j-1]
+                              if j > 0 and hourly_closes[j-1] > 0 else 0
+                              for j in range(len(hourly_closes))]
+
+            # 25. hourly_volatility — std dev of hourly returns
+            hourly_volatility = float(np.std(hourly_returns)) if hourly_returns else 0
+
+            # 26. volume_acceleration — last 6h avg / prior 6h avg
+            last_6h_vol = sum(hourly_volumes[-6:]) / 6 if len(hourly_volumes) >= 6 else 1
+            prior_6h_vol = sum(hourly_volumes[-12:-6]) / 6 if len(hourly_volumes) >= 12 else max(last_6h_vol, 1)
+            volume_acceleration = last_6h_vol / max(prior_6h_vol, 1e-10)
+
+            # 27. high_low_range_24h
+            hourly_highs = [bar[2] if len(bar) > 2 else bar[-1] for bar in recent_24h]
+            hourly_lows = [bar[3] if len(bar) > 3 else bar[-1] for bar in recent_24h]
+            h24_high = max(hourly_highs) if hourly_highs else c
+            h24_low = min(hourly_lows) if hourly_lows else c
+            high_low_range_24h = (h24_high - h24_low) / c if c > 0 else 0
+
+            # 28. green_bar_ratio_24h
+            green_bars = sum(1 for j in range(len(recent_24h))
+                           if len(recent_24h[j]) > 4 and recent_24h[j][4] > recent_24h[j][1])
+            green_bar_ratio_24h = green_bars / len(recent_24h) if recent_24h else 0.5
+
+            # 29. max_hourly_gain_24h
+            max_hourly_gain_24h = max(hourly_returns) if hourly_returns else 0
+        else:
+            # Approximate from daily data
+            hourly_volatility = consolidation_range * 0.15  # rough proxy
+            volume_acceleration = vol_change_12h  # use 12h proxy
+            high_low_range_24h = (highs[i] - lows[i]) / c if c > 0 else 0
+            green_bar_ratio_24h = 0.5 + (0.05 * consec_green)  # proxy from green streak
+            max_hourly_gain_24h = abs(price_momentum_1d / 100) * 0.4  # rough proxy
+
+        # 30. multi_day_gainer — gained >1% each of last 3 days
+        multi_day_gainer = 0
+        if i >= 3:
+            day_gains = [(closes[i-k] - closes[i-k-1]) / closes[i-k-1] * 100
+                         if closes[i-k-1] > 0 else 0 for k in range(3)]
+            if all(g > 1.0 for g in day_gains):
+                multi_day_gainer = 1
+
         rows.append({
             "coin_id": coin_id,
             "symbol": symbol,
@@ -655,6 +718,17 @@ def build_features_for_coin(coin_data):
             "price_compression": price_compression,
             "relative_volume_spike": relative_volume_spike,
             "fear_greed_proxy": round(fear_greed_proxy, 4),
+            # v3.0 features
+            "is_yesterday_gainer": is_yesterday_gainer,
+            "yesterday_gain_pct": round(yesterday_gain_pct, 4),
+            "sector_momentum": round(sector_momentum, 4),
+            "sector_relative_strength": round(sector_relative_strength, 4),
+            "hourly_volatility": round(hourly_volatility, 6),
+            "volume_acceleration": round(volume_acceleration, 4),
+            "high_low_range_24h": round(high_low_range_24h, 6),
+            "green_bar_ratio_24h": round(green_bar_ratio_24h, 4),
+            "max_hourly_gain_24h": round(max_hourly_gain_24h, 6),
+            "multi_day_gainer": multi_day_gainer,
             "label": label,
         })
 
@@ -731,29 +805,18 @@ def train_models(df):
     print(f"  Embargo gap: {embargo_size} samples (prevents leakage)")
     print(f"  Test set:  {len(X_test)} samples ({sum(y_test)} positive)")
 
-    # ── SMOTE-ENN class rebalancing ──────────────────────────────────────
+    # ── Class imbalance handling ──────────────────────────────────────────
+    # v3.1 FIX: Removed SMOTE-ENN. Previously the pipeline applied TRIPLE
+    # class weighting (SMOTE + sample_weight + class_weight="balanced"),
+    # which massively over-represented the minority class and caused
+    # anti-predictive behavior (AUC=0.41). Now using only class_weight=
+    # "balanced" in the classifier, which is sufficient and doesn't
+    # distort the feature space with synthetic samples.
     n_pos = int(sum(y_train == 1))
     n_neg = int(sum(y_train == 0))
     imbalance_ratio = n_neg / max(n_pos, 1)
-
-    if HAS_IMBLEARN and imbalance_ratio > 5 and n_pos >= 5:
-        target_ratio = max(0.2, n_pos / n_neg)
-        print(f"\n  Applying SMOTE-ENN (imbalance {imbalance_ratio:.0f}:1, target ~{target_ratio:.0%} minority)...")
-        try:
-            smote_enn = SMOTEENN(
-                smote=SMOTE(sampling_strategy=target_ratio, k_neighbors=min(5, n_pos - 1), random_state=42),
-                random_state=42,
-            )
-            X_resampled, y_resampled = smote_enn.fit_resample(X_train, y_train)
-            print(f"  Before: {len(X_train)} ({n_pos} pos / {n_neg} neg)")
-            print(f"  After:  {len(X_resampled)} ({int(sum(y_resampled==1))} pos / {int(sum(y_resampled==0))} neg)")
-            X_train = X_resampled
-            y_train = y_resampled
-        except Exception as e:
-            print(f"  [WARN] SMOTE-ENN failed ({e}), using original data")
-    else:
-        reason = "not installed" if not HAS_IMBLEARN else f"ratio OK ({imbalance_ratio:.0f}:1)" if imbalance_ratio <= 5 else f"too few positives ({n_pos})"
-        print(f"\n  SMOTE-ENN skipped: {reason}")
+    print(f"\n  Class balance: {n_pos} pos / {n_neg} neg (ratio 1:{imbalance_ratio:.0f})")
+    print(f"  Using class_weight='balanced' only (no SMOTE — avoids synthetic noise)")
 
     # Scale features
     scaler = StandardScaler()
@@ -761,9 +824,10 @@ def train_models(df):
     X_test_scaled = scaler.transform(X_test)
 
     # ── RandomForest (reduced complexity + isotonic calibration) ──────────
+    # v3.1 FIX: Removed redundant sample_weight. class_weight="balanced"
+    # already handles imbalance internally via n_samples / (n_classes * np.bincount).
+    # Double-weighting caused extreme over-correction.
     print("\n  Training RandomForest (max_depth=8, calibrated)...")
-    pos_weight = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
-    sample_weights = np.where(y_train == 1, pos_weight, 1).astype(float)
 
     rf_raw = RandomForestClassifier(
         n_estimators=300,
@@ -775,12 +839,12 @@ def train_models(df):
         random_state=42,
         n_jobs=-1,
     )
-    rf_raw.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+    rf_raw.fit(X_train_scaled, y_train)
 
     # Isotonic calibration
     try:
         rf = CalibratedClassifierCV(rf_raw, method="isotonic", cv=3, ensemble=True)
-        rf.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+        rf.fit(X_train_scaled, y_train)
         print("  Isotonic calibration applied")
     except Exception as e:
         print(f"  [WARN] Calibration failed ({e}), using raw RF")
@@ -914,8 +978,8 @@ def train_models(df):
     # ── Save Training Metadata ───────────────────────────────────────────
     meta = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
-        "model_version": "2.0.0",
-        "pipeline": "CLAUDE CODE Gainer ML v2.0",
+        "model_version": "3.1.0",
+        "pipeline": "CLAUDE CODE Gainer ML v3.1 (no-SMOTE, 30 features)",
         "gain_threshold": GAIN_THRESHOLD,
         "num_features": len(FEATURE_COLS),
         "feature_names": FEATURE_COLS,

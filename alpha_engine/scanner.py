@@ -287,9 +287,12 @@ except ImportError:
 
 # Cointegration Pairs: statistical arbitrage on cointegrated crypto/forex pairs
 try:
-    from cointegration_pairs import COINTEGRATION_STRATEGIES
+    from pairs_pick_generator import COINTEGRATION_STRATEGIES
 except ImportError:
-    COINTEGRATION_STRATEGIES = {}
+    try:
+        from cointegration_pairs import COINTEGRATION_STRATEGIES
+    except ImportError:
+        COINTEGRATION_STRATEGIES = {}
 
 # Candlestick Patterns: classic reversal/continuation patterns (hammer, engulfing, doji, etc.)
 try:
