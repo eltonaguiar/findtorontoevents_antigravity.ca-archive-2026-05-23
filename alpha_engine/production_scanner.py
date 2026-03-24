@@ -135,6 +135,13 @@ try:
 except ImportError:
     _HAS_MISSED_OPP = False
 
+# Universe expander: catch top gainers, new listings, trending coins we're missing
+try:
+    from universe_expander import get_expansion_for_scanner
+    _HAS_UNIVERSE_EXPANDER = True
+except ImportError:
+    _HAS_UNIVERSE_EXPANDER = False
+
 # Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
 try:
     from fast_regime_detector import (
@@ -1917,6 +1924,36 @@ def main():
                 print("  [MISSED-OPP] No new symbols to add")
         except Exception as e:
             print(f"  [MISSED-OPP] Skipped: {e}")
+
+    # 0c. Universe expansion: catch top gainers, new listings, trending coins
+    if _HAS_UNIVERSE_EXPANDER:
+        try:
+            import config as _cfg_exp
+            current_binance = [
+                meta.get("binance", "")
+                for meta in getattr(_cfg_exp, "CRYPTO_SYMBOLS", {}).values()
+                if meta.get("binance")
+            ]
+            expansion_adds, expansion_msg = get_expansion_for_scanner(
+                current_binance, max_add=30
+            )
+            if expansion_adds:
+                current_syms_exp = getattr(_cfg_exp, "CRYPTO_SYMBOLS", {})
+                added_exp = 0
+                for yf_ticker, meta in expansion_adds.items():
+                    if yf_ticker not in current_syms_exp:
+                        current_syms_exp[yf_ticker] = meta
+                        added_exp += 1
+                if added_exp:
+                    _cfg_exp.CRYPTO_SYMBOLS = current_syms_exp
+                n_trending = sum(1 for m in expansion_adds.values() if "trending" in m.get("expansion_sources", []))
+                n_listings = sum(1 for m in expansion_adds.values() if "new_listing" in m.get("expansion_sources", []))
+                n_gainers = sum(1 for m in expansion_adds.values() if "top_gainer" in m.get("expansion_sources", []))
+                print(f"  {expansion_msg}")
+            else:
+                print(f"  {expansion_msg}")
+        except Exception as e:
+            print(f"  [UNIVERSE] Expansion skipped: {e}")
 
     # 1. Market context
     market_ctx = fetch_market_context()
