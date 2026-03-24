@@ -578,7 +578,7 @@ a:hover { text-decoration: underline; }
 
 <div class="filter-bar" id="filter-bar">
   <label>Asset:</label>
-  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option></select>
+  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option><option value="COMMODITY">Commodity</option><option value="FUTURES">Futures</option><option value="BOND">Bond</option><option value="ETF">ETF</option><option value="STOCK">Stock</option></select>
   <label>System:</label>
   <select id="f-system"><option value="">All</option></select>
   <label>Status:</label>
@@ -2554,11 +2554,27 @@ function renderSummary() {
       if (scalpTotal > 0) subParts.push('\u{1F525} Scalp: ' + (scalpTotal > 0 ? Math.round(scalpWins/scalpTotal*100) : 0) + '% (' + scalpTotal + ')');
       if (swingTotal > 0) subParts.push('\u{26A1} Swing: ' + (swingTotal > 0 ? Math.round(swingWins/swingTotal*100) : 0) + '% (' + swingTotal + ')');
       if (posTotal > 0) subParts.push('\u{1F3AF} Pos: ' + (posTotal > 0 ? Math.round(posWins/posTotal*100) : 0) + '% (' + posTotal + ')');
+      // Last 3 batches trend for tooltip
+      var last3 = resolved.slice(-3).reverse();
+      var last3Parts = last3.map(function(b, idx) {
+        var bNum = b.batch_id || b.batch_number || (resolved.length - idx);
+        var bWins = 0, bTotal = 0;
+        var lastSnap2 = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
+        var snapPnls2 = lastSnap2 ? (lastSnap2.picks_pnl || []) : [];
+        (b.picks || []).forEach(function(p, i) {
+          var pnl2 = p.final_pnl || p.pnl_pct || (i < snapPnls2.length ? snapPnls2[i] : 0) || 0;
+          bTotal++;
+          if (pnl2 > 0) bWins++;
+        });
+        var bWr = bTotal > 0 ? Math.round(bWins / bTotal * 100) : 0;
+        return 'Batch ' + bNum + ': ' + bWr + '% (' + bWins + '/' + bTotal + ')';
+      });
+      var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR',
         value: allPicks.length > 0 ? fmt(wr) + '%' : 'N/A',
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.',
+        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
@@ -6218,6 +6234,131 @@ function applySmartPicks() {
     });
 }
 
+// ── Smart Picks sort state ──
+var _spSort = { key: 'smart_score', dir: 'desc' };
+var _spPicksCache = null; // cached picks array for re-sorting
+var _spStaleCache = null;
+var _spDataCache = null;
+
+function sortSmartPicks(key) {
+  if (_spSort.key === key) {
+    _spSort.dir = _spSort.dir === 'desc' ? 'asc' : 'desc';
+  } else {
+    _spSort.key = key;
+    // Default direction per column type
+    var descByDefault = ['smart_score','rr','pnl_pct','tp_remaining_pct','signal_time'];
+    _spSort.dir = descByDefault.indexOf(key) !== -1 ? 'desc' : 'asc';
+  }
+  if (_spPicksCache) renderSmartPicksTable(_spPicksCache, _spStaleCache, _spDataCache);
+}
+
+function renderSmartPicksTable(picks, staleRows, data) {
+  var container = document.getElementById('smart-picks-current');
+  if (!container || !picks) return;
+  _spPicksCache = picks;
+  _spStaleCache = staleRows || [];
+  _spDataCache = data || {};
+
+  // Sort the picks
+  var sorted = picks.slice();
+  var sk = _spSort.key;
+  var sd = _spSort.dir === 'asc' ? 1 : -1;
+  var tierOrder = { 'SCALP': 3, 'SWING': 2, 'POSITION': 1 };
+  sorted.sort(function(a, b) {
+    var av, bv;
+    if (sk === 'smart_score') { av = a.smart_score || 0; bv = b.smart_score || 0; }
+    else if (sk === 'symbol') { av = (a.symbol || '').toUpperCase(); bv = (b.symbol || '').toUpperCase(); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'direction') { av = (a.direction || ''); bv = (b.direction || ''); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'tier') { av = tierOrder[a.tier] || 0; bv = tierOrder[b.tier] || 0; }
+    else if (sk === 'rr') { av = a.rr || 0; bv = b.rr || 0; }
+    else if (sk === 'pnl_pct') { av = a.pnl_pct || 0; bv = b.pnl_pct || 0; }
+    else if (sk === 'tp_remaining_pct') { av = a.tp_remaining_pct || 0; bv = b.tp_remaining_pct || 0; }
+    else if (sk === 'strategy') { av = (a.strategy || '').toUpperCase(); bv = (b.strategy || '').toUpperCase(); return av < bv ? -sd : av > bv ? sd : 0; }
+    else if (sk === 'signal_time') {
+      var at = a.signal_time || a.timestamp || a.generated_at || '';
+      var bt = b.signal_time || b.timestamp || b.generated_at || '';
+      av = at ? new Date(at).getTime() : 0; bv = bt ? new Date(bt).getTime() : 0;
+    }
+    else if (sk === 'entry') { av = a.entry || 0; bv = b.entry || 0; }
+    else if (sk === 'tp') { av = a.tp || 0; bv = b.tp || 0; }
+    else if (sk === 'sl') { av = a.sl || 0; bv = b.sl || 0; }
+    else if (sk === 'live') { av = a.live || 0; bv = b.live || 0; }
+    else { av = 0; bv = 0; }
+    if (typeof av === 'number') return (av - bv) * sd;
+    return 0;
+  });
+
+  function spSortTh(label, key, align) {
+    var arrow = '';
+    if (_spSort.key === key) arrow = ' <span style="font-size:9px">' + (_spSort.dir === 'asc' ? '\u25B2' : '\u25BC') + '</span>';
+    return '<th style="padding:6px 4px;text-align:' + align + ';cursor:pointer;user-select:none;white-space:nowrap" onclick="sortSmartPicks(\'' + key + '\')">' + label + arrow + '</th>';
+  }
+
+  var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">';
+  html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text-dim);text-align:right">';
+  html += spSortTh('SCORE', 'smart_score', 'center');
+  html += spSortTh('SYMBOL', 'symbol', 'left');
+  html += spSortTh('DIR', 'direction', 'center');
+  html += spSortTh('TIER', 'tier', 'center');
+  html += spSortTh('ENTRY', 'entry', 'right');
+  html += spSortTh('TP', 'tp', 'right');
+  html += spSortTh('SL', 'sl', 'right');
+  html += spSortTh('R:R', 'rr', 'center');
+  html += spSortTh('LIVE', 'live', 'right');
+  html += spSortTh('PnL%', 'pnl_pct', 'center');
+  html += spSortTh('TO TP', 'tp_remaining_pct', 'center');
+  html += spSortTh('STRATEGY', 'strategy', 'left');
+  html += spSortTh('SIGNAL TIME (EST)', 'signal_time', 'left');
+  html += '<th style="padding:6px 4px;text-align:left">WHY</th>';
+  html += '</tr></thead><tbody>';
+
+  sorted.forEach(function(p, i) {
+    var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
+    var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
+    var tierColor = p.tier === 'SCALP' ? '#f59e0b' : p.tier === 'POSITION' ? '#8b5cf6' : '#3b82f6';
+    var rr = p.rr || 0;
+    var rrColor = rr >= 2 ? '#22c55e' : rr >= 1.5 ? '#eab308' : '#ef4444';
+    var signalTime = '\u2014';
+    if (p.signal_time || p.timestamp || p.generated_at) {
+      try {
+        var dt = new Date(p.signal_time || p.timestamp || p.generated_at);
+        signalTime = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
+      } catch(e) { signalTime = (p.age_hours || 0).toFixed(1) + 'h ago'; }
+    } else {
+      signalTime = (p.age_hours || 0).toFixed(1) + 'h ago';
+    }
+    function fmtPrice(v) {
+      if (!v || v === 0) return '\u2014';
+      if (v >= 1000) return '$' + v.toFixed(1);
+      if (v >= 1) return '$' + v.toFixed(4);
+      return '$' + v.toFixed(6);
+    }
+    html += '<tr style="border-bottom:1px solid var(--border);' + (i % 2 === 0 ? 'background:rgba(255,255,255,0.02)' : '') + '">';
+    html += '<td style="padding:6px 4px;text-align:center"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
+    html += '<td style="font-weight:600;text-align:left">' + (p.symbol || '?') + '</td>';
+    html += '<td style="text-align:center"><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + (p.direction || '?') + '</span></td>';
+    html += '<td style="text-align:center"><span style="color:' + tierColor + ';font-size:9px;font-weight:600">' + (p.tier || '?') + '</span></td>';
+    html += '<td style="text-align:right">' + fmtPrice(p.entry) + '</td>';
+    html += '<td style="text-align:right;color:#22c55e">' + fmtPrice(p.tp) + '</td>';
+    html += '<td style="text-align:right;color:#ef4444">' + fmtPrice(p.sl) + '</td>';
+    html += '<td style="text-align:center;color:' + rrColor + ';font-weight:600">' + (rr > 0 ? rr.toFixed(1) + 'x' : '\u2014') + '</td>';
+    html += '<td style="text-align:right;font-weight:600">' + fmtPrice(p.live) + '</td>';
+    html += '<td style="text-align:center;color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
+    html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
+    html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
+    html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
+    html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '\u2014').substring(0, 35) + '</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  if (staleRows && staleRows.length) {
+    html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Hidden from current tab: ' + staleRows.length + ' smart-pick rows no longer present in the live active-picks set.</div>';
+  }
+  html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data && data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
+  container.innerHTML = html;
+}
+
 // ── Load Smart Picks data from JSON ──
 function loadSmartPicks() {
   var container = document.getElementById('smart-picks-current');
@@ -6294,12 +6435,24 @@ function loadSmartPicks() {
           'Smart Picks = curated backend. Best Score = dashboard-score preset.<br>' +
           '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">' +
             '<div style="flex:1;min-width:220px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase">Smart Picks Live Basket</div>' +
+              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase;cursor:help" title="Smart Picks Live Basket: Top picks selected by the backend AI engine (ml_composite ranking). These are the validated, highest-conviction picks. Updated every scan cycle (~30 min).">Smart Picks Live Basket' +
+                (function() {
+                  var spTs = data.generated_at || data.updated_at || '';
+                  if (spTs) {
+                    var spDt = new Date(spTs);
+                    if (!isNaN(spDt.getTime())) {
+                      var estLabel = spDt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+                      return ' <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:6px" title="Basket symbols: ' + picks.map(function(p) { return p.symbol || ''; }).filter(Boolean).join(', ') + '">(' + estLabel + ')</span>';
+                    }
+                  }
+                  return '';
+                })() +
+              '</div>' +
               '<div style="font-size:13px;font-weight:700;color:' + (smartAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (smartAvgPnl >= 0 ? '+' : '') + smartAvgPnl.toFixed(2) + '%</div>' +
               '<div style="font-size:11px;color:var(--text-dim)">' + smartPos + '/' + picks.length + ' green | avg validated score ' + smartAvgScore.toFixed(1) + '</div>' +
             '</div>' +
             '<div style="flex:1;min-width:220px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.20);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase">Best Score Preset</div>' +
+              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase;cursor:help" title="Best Score Preset: Top 15 picks ranked by the dashboard&#39;s computed score (combines strategy track record, signal freshness, regime alignment, and consensus). Updated in real-time in your browser.">Best Score Preset</div>' +
               '<div style="font-size:13px;font-weight:700;color:' + (bestAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (bestAvgPnl >= 0 ? '+' : '') + bestAvgPnl.toFixed(2) + '%</div>' +
               '<div style="font-size:11px;color:var(--text-dim)">' + bestPos + '/' + bestRows.length + ' green | avg dashboard score ' + bestAvgScore.toFixed(1) + '</div>' +
             '</div>' +
@@ -6311,71 +6464,7 @@ function loadSmartPicks() {
         return;
       }
 
-      var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">';
-      html += '<thead><tr style="border-bottom:2px solid var(--border);color:var(--text-dim);text-align:right">';
-      html += '<th style="padding:6px 4px;text-align:center">SCORE</th>';
-      html += '<th style="text-align:left">SYMBOL</th>';
-      html += '<th style="text-align:center">DIR</th>';
-      html += '<th style="text-align:center">TIER</th>';
-      html += '<th>ENTRY</th>';
-      html += '<th>TP</th>';
-      html += '<th>SL</th>';
-      html += '<th style="text-align:center">R:R</th>';
-      html += '<th>LIVE</th>';
-      html += '<th style="text-align:center">PnL%</th>';
-      html += '<th style="text-align:center">TO TP</th>';
-      html += '<th style="text-align:left">STRATEGY</th>';
-      html += '<th style="text-align:left">SIGNAL TIME (EST)</th>';
-      html += '<th style="text-align:left">WHY</th>';
-      html += '</tr></thead><tbody>';
-
-      picks.forEach(function(p, i) {
-        var pnlColor = (p.pnl_pct || 0) > 0 ? '#22c55e' : (p.pnl_pct || 0) < 0 ? '#ef4444' : 'var(--text-dim)';
-        var smartColor = p.smart_score >= 70 ? '#22c55e' : p.smart_score >= 50 ? '#eab308' : '#ef4444';
-        var tierColor = p.tier === 'SCALP' ? '#f59e0b' : p.tier === 'POSITION' ? '#8b5cf6' : '#3b82f6';
-        var rr = p.rr || 0;
-        var rrColor = rr >= 2 ? '#22c55e' : rr >= 1.5 ? '#eab308' : '#ef4444';
-        // Format signal time in EST
-        var signalTime = '—';
-        if (p.signal_time || p.timestamp || p.generated_at) {
-          try {
-            var dt = new Date(p.signal_time || p.timestamp || p.generated_at);
-            signalTime = dt.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
-          } catch(e) { signalTime = (p.age_hours || 0).toFixed(1) + 'h ago'; }
-        } else {
-          signalTime = (p.age_hours || 0).toFixed(1) + 'h ago';
-        }
-        // Format prices smartly (fewer decimals for big numbers)
-        function fmtPrice(v) {
-          if (!v || v === 0) return '—';
-          if (v >= 1000) return '$' + v.toFixed(1);
-          if (v >= 1) return '$' + v.toFixed(4);
-          return '$' + v.toFixed(6);
-        }
-        html += '<tr style="border-bottom:1px solid var(--border);' + (i % 2 === 0 ? 'background:rgba(255,255,255,0.02)' : '') + '">';
-        html += '<td style="padding:6px 4px;text-align:center"><span style="background:' + smartColor + '22;color:' + smartColor + ';padding:2px 8px;border-radius:12px;font-weight:700;font-size:11px">' + (p.smart_score || 0) + '</span></td>';
-        html += '<td style="font-weight:600;text-align:left">' + (p.symbol || '?') + '</td>';
-        html += '<td style="text-align:center"><span style="color:' + (p.direction === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + (p.direction || '?') + '</span></td>';
-        html += '<td style="text-align:center"><span style="color:' + tierColor + ';font-size:9px;font-weight:600">' + (p.tier || '?') + '</span></td>';
-        html += '<td style="text-align:right">' + fmtPrice(p.entry) + '</td>';
-        html += '<td style="text-align:right;color:#22c55e">' + fmtPrice(p.tp) + '</td>';
-        html += '<td style="text-align:right;color:#ef4444">' + fmtPrice(p.sl) + '</td>';
-        html += '<td style="text-align:center;color:' + rrColor + ';font-weight:600">' + (rr > 0 ? rr.toFixed(1) + 'x' : '—') + '</td>';
-        html += '<td style="text-align:right;font-weight:600">' + fmtPrice(p.live) + '</td>';
-        html += '<td style="text-align:center;color:' + pnlColor + ';font-weight:600">' + ((p.pnl_pct || 0) > 0 ? '+' : '') + (p.pnl_pct || 0).toFixed(2) + '%</td>';
-        html += '<td style="text-align:center">' + (p.tp_remaining_pct || 0).toFixed(0) + '%</td>';
-        html += '<td style="text-align:left;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || '') + '">' + (p.strategy || '?').substring(0, 22) + '</td>';
-        html += '<td style="text-align:left;font-size:10px;color:var(--text-dim)">' + signalTime + '</td>';
-        html += '<td style="text-align:left;font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + (p.explanation || '').replace(/"/g, '&quot;') + '">' + (p.explanation || '—').substring(0, 35) + '</td>';
-        html += '</tr>';
-      });
-
-      html += '</tbody></table>';
-      if (resolved.staleRows.length) {
-        html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Hidden from current tab: ' + resolved.staleRows.length + ' smart-pick rows no longer present in the live active-picks set.</div>';
-      }
-      html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Excluded: ' + (data.excluded_reasons ? Object.entries(data.excluded_reasons).map(function(e) { return e[0] + ': ' + e[1]; }).join(' | ') : 'N/A') + '</div>';
-      container.innerHTML = html;
+      renderSmartPicksTable(picks, resolved.staleRows, data);
     })
     .catch(function(err) {
       container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Smart picks data not available yet. Run: python alpha_engine/smart_picks_engine.py</div>';
@@ -8939,7 +9028,7 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Score:</label><select id="pf-score" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="20">&gt; 20</option><option value="40">&gt; 40</option><option value="60">&gt; 60</option><option value="80">&gt; 80</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
-  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="EQUITY">EQUITY</option><option value="FOREX">FOREX</option></select>';
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="FOREX">FOREX</option><option value="EQUITY">EQUITY</option><option value="COMMODITY">COMMODITY</option><option value="FUTURES">FUTURES</option><option value="BOND">BOND</option><option value="ETF">ETF</option><option value="STOCK">STOCK</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
   allSystems6.forEach(s => { s6Html += `<option value="${s}">${s.replace(/_/g,' ')}</option>`; });
