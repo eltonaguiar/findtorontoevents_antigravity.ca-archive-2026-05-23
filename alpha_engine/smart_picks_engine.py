@@ -553,15 +553,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
-    # --- HARD DIRECTION GATE ---
-    # Only hard-block when sentiment EXTREME and the momentum regime already
-    # points the same way. Extreme fear alone is not enough to auto-ban LONGs.
-    if not non_crypto:  # Only apply to crypto — forex/equity have their own regimes
+    # --- DIRECTION-SENTIMENT PENALTY (converted from hard block) ---
+    # Hard-blocking ALL longs in extreme fear left the portfolio EMPTY.
+    # Contrarian buying in fear historically works (FGI DCA: 14.6% annual).
+    # Now a -15 point penalty instead of a hard block.
+    if not non_crypto:
         regime_l = str(regime).lower()
         if fear_greed > 0 and fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis") and direction in ("LONG", "BUY"):
-            filt = "hard_block_long_in_fear"
+            score = max(0, score - 15)  # Penalty not block
         elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
-            filt = "hard_block_short_in_greed"
+            score = max(0, score - 15)  # Penalty not block
     if direction_score == 0 and score < 45:
         filt = "wrong_direction"  # Lowered from 70: ML-composite handles ranking now
 
@@ -616,6 +617,32 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # ML-composite ranking (replaces elite_score as primary ranker)
     _ml_comp, _rank_method = _compute_ml_composite(pick)
 
+    # ── HTF bias: pass through from source pick's extra dict ────────
+    _htf_bias_val = (extra.get("htf_bias")
+                     or pick.get("htf_bias")
+                     or pick.get("htf_alignment")
+                     or pick.get("regime_at_entry")
+                     or pick.get("regime_trend_direction")
+                     or None)
+    if not _htf_bias_val or _htf_bias_val in ("N/A", ""):
+        if htf_score == 10:
+            _htf_bias_val = "BULLISH" if direction == "LONG" else "BEARISH"
+        elif htf_score == 0 and htf_bias:
+            _htf_bias_val = "BEARISH" if direction == "LONG" else "BULLISH"
+        else:
+            _htf_bias_val = "NEUTRAL"
+
+    # ── Strategy forward performance: pass through from source pick ──
+    _strat_fwd_wr = pick.get("strat_fwd_wr") if pick.get("strat_fwd_wr") is not None else pick.get("forward_wr")
+    _strat_fwd_trades = pick.get("strat_fwd_trades") if pick.get("strat_fwd_trades") is not None else pick.get("forward_trades")
+    _strat_fwd_pf = pick.get("strat_fwd_pf") if pick.get("strat_fwd_pf") is not None else pick.get("profit_factor")
+    if _strat_fwd_wr is not None:
+        _strat_fwd_wr = float(_strat_fwd_wr)
+        if 0 < _strat_fwd_wr <= 1.0:
+            _strat_fwd_wr = round(_strat_fwd_wr * 100, 1)
+    if _strat_fwd_trades is not None:
+        _strat_fwd_trades = int(float(_strat_fwd_trades))
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -635,6 +662,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "ml_score": pick.get("ml_score"),
         "ml_composite": _ml_comp,
         "ranking_method": _rank_method,
+        "htf_bias": _htf_bias_val,
+        "strat_fwd_wr": _strat_fwd_wr,
+        "strat_fwd_trades": _strat_fwd_trades,
+        "strat_fwd_pf": _strat_fwd_pf,
     }
 
 def run():
@@ -692,6 +723,64 @@ def run():
     if not picks:
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
+
+    # ── Enrich picks with strategy forward performance (TRACK column) ──
+    strat_perf_path = _DATA / "strategy_performance.json"
+    _strat_perf = {}
+    if strat_perf_path.exists():
+        try:
+            _strat_perf = json.loads(strat_perf_path.read_text(encoding="utf-8"))
+            log.info("Loaded strategy_performance.json with %d strategies", len(_strat_perf))
+        except Exception:
+            pass
+    _strat_enriched = 0
+    for p in picks:
+        strat = p.get("strategy", "")
+        if strat and strat in _strat_perf:
+            sp = _strat_perf[strat]
+            if p.get("strat_fwd_wr") is None and p.get("forward_wr") is None:
+                wr = sp.get("win_rate")
+                if wr is not None:
+                    p["strat_fwd_wr"] = round(float(wr) * 100, 1) if float(wr) <= 1 else round(float(wr), 1)
+            if p.get("strat_fwd_trades") is None and p.get("forward_trades") is None:
+                p["strat_fwd_trades"] = sp.get("closed_picks", 0)
+            if p.get("strat_fwd_pf") is None and p.get("profit_factor") is None:
+                pf_val = sp.get("profit_factor")
+                if pf_val is not None:
+                    p["strat_fwd_pf"] = round(float(pf_val), 2)
+            _strat_enriched += 1
+    if _strat_enriched:
+        log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
+
+    # ── Run HTF confirmation for crypto picks (HTF column) ──
+    _htf_enriched = 0
+    try:
+        from alpha_engine.htf_confirmation import get_htf_confirmation as _get_htf
+        _htf_import_ok = True
+    except ImportError:
+        try:
+            from htf_confirmation import get_htf_confirmation as _get_htf
+            _htf_import_ok = True
+        except ImportError:
+            _htf_import_ok = False
+    if _htf_import_ok:
+        _htf_symbols = set()
+        for p in picks:
+            sym = p.get("symbol", "")
+            _extra = p.get("extra", {})
+            if sym and "=" not in sym and not _extra.get("htf_bias"):
+                _htf_symbols.add(sym)
+        for sym in sorted(_htf_symbols):
+            try:
+                htf_result = _get_htf(sym)
+                for p in picks:
+                    if p.get("symbol") == sym:
+                        p.setdefault("extra", {})["htf_bias"] = htf_result.get("htf_bias", "NEUTRAL")
+                        _htf_enriched += 1
+            except Exception:
+                pass
+        if _htf_enriched:
+            log.info("Enriched %d picks with HTF bias (HTF column)", _htf_enriched)
 
     regime_path = _DATA / "hmm_regime_state.json"
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
