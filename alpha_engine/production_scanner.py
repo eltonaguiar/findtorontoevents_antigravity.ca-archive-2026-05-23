@@ -276,6 +276,68 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
     return kept
 
 
+def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
+    """Penalize over-concentrated sector picks to prevent correlated losses.
+
+    For each sector (except exempt ones like btc/eth/forex), keeps only the
+    top MAX_PICKS_PER_SECTOR picks by elite_score.  Excess picks get their
+    confidence multiplied by 0.3 (soft penalty, not hard kill).
+    """
+    try:
+        from config import SECTOR_MAP, MAX_PICKS_PER_SECTOR, SECTOR_CAP_EXEMPT
+    except ImportError:
+        print("  [SECTOR CAP] config.py missing sector constants -- skipping")
+        return picks
+
+    def _get_sector(symbol: str) -> str:
+        s = (symbol or "").upper().strip()
+        return SECTOR_MAP.get(s, "other")
+
+    # Group picks by sector
+    from collections import defaultdict
+    sector_buckets: dict[str, list[int]] = defaultdict(list)
+    for idx, p in enumerate(picks):
+        sector = _get_sector(p.get("symbol", ""))
+        p["_sector"] = sector  # tag for dashboards
+        sector_buckets[sector].append(idx)
+
+    penalized_count = 0
+    sector_details = []
+
+    for sector, indices in sector_buckets.items():
+        if sector in SECTOR_CAP_EXEMPT:
+            continue
+        if len(indices) <= MAX_PICKS_PER_SECTOR:
+            continue
+
+        # Sort indices by elite_score descending -- keep top N, penalize rest
+        indices_sorted = sorted(
+            indices,
+            key=lambda i: picks[i].get("elite_score", 0),
+            reverse=True,
+        )
+        excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
+        for i in excess:
+            old_conf = picks[i].get("confidence", 0.5)
+            picks[i]["confidence"] = round(old_conf * 0.3, 4)
+            picks[i]["_sector_penalized"] = True
+            penalized_count += 1
+
+        sector_details.append(
+            f"{sector}={len(indices)} (kept {MAX_PICKS_PER_SECTOR}, "
+            f"penalized {len(excess)})"
+        )
+
+    if penalized_count > 0:
+        print(f"  [SECTOR CAP] Penalized {penalized_count} over-concentrated picks "
+              f"(max {MAX_PICKS_PER_SECTOR}/sector): {', '.join(sector_details)}")
+    else:
+        sector_summary = {s: len(idxs) for s, idxs in sector_buckets.items() if len(idxs) > 1}
+        print(f"  [SECTOR CAP] All sectors within limits. Counts: {sector_summary or 'all <=1'}")
+
+    return picks
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -1729,6 +1791,15 @@ def main():
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
 
+    # -0.8. FORCE-CLOSE TOXIC STRATEGIES: Remove confirmed 0% WR picks immediately
+    try:
+        from crypto_risk_gates import force_close_toxic_picks
+        n_closed = force_close_toxic_picks()
+        if n_closed:
+            print(f"\n[TOXIC] Force-closed {n_closed} picks from hard-kill strategies")
+    except Exception as e:
+        print(f"  [TOXIC] Force-close failed (non-fatal): {e}")
+
     # -0.5. ANOMALY DETECTION: Check for model degradation, drift, herding
     #        Runs at startup to flag issues BEFORE generating new picks.
     _anomaly_sizing = 1.0
@@ -2493,6 +2564,15 @@ def main():
     active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
     if len(active) < before_cap:
         print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
+
+    # 6f3b. Sector concentration cap -- penalize correlated same-sector picks
+    #   Runs AFTER portfolio cap so we only look at surviving picks.
+    #   Soft penalty (confidence *= 0.3) rather than hard kill.
+    if active:
+        try:
+            active = enforce_sector_concentration_cap(active)
+        except Exception as _sec_err:
+            print(f"  [SECTOR CAP] Failed (non-fatal): {_sec_err}")
 
     # 6f4. Strong Signal 5-Filter System (A/B test vs main pipeline)
     #   Tags every pick with strong_signal: true/false and strong_signal_score: 0-100
