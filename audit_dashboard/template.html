@@ -572,6 +572,7 @@ a:hover { text-decoration: underline; }
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div class="summary-row" id="summary-cards"></div>
+<div id="non-crypto-panel"></div>
 <div id="filter-active-indicator"></div>
 
 <div class="filter-bar" id="filter-bar">
@@ -2340,6 +2341,132 @@ function renderSummary() {
   }
 }
 
+// ── Non-Crypto Performance Panel ──
+function renderNonCryptoPanel() {
+  var container = el('non-crypto-panel');
+  if (!container) return;
+
+  var activePicks = (D.picks && D.picks.active) || [];
+  var closedPicks = (D.picks && D.picks.recent_closed) || [];
+
+  // Filter out blocked systems
+  activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+  closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
+
+  // Define non-crypto asset categories
+  var categories = [
+    {key: 'FOREX', label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)', borderColor: 'rgba(96,165,250,0.3)'},
+    {key: 'EQUITY', label: 'Equities', icon: '\u{1F4C8}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
+    {key: 'COMMODITY', label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)'},
+    {key: 'FUTURES', label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.3)'},
+    {key: 'BOND', label: 'Bonds', icon: '\u{1F3E6}', color: '#aaa', borderColor: 'rgba(136,136,136,0.3)'},
+    {key: 'ETF', label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'}
+  ];
+
+  function matchCategory(pick, catKey) {
+    var ac = ((pick.asset_class || '') + '').toUpperCase();
+    var cat = ((pick.category || '') + '').toUpperCase();
+    var sym = ((pick.symbol || '') + '').toUpperCase();
+    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X') || (sym.length === 6 && /^[A-Z]{6}$/.test(sym) && !sym.endsWith('USDT'));
+    if (catKey === 'EQUITY') return ac === 'EQUITY' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
+    if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
+    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
+    if (catKey === 'BOND') return ac === 'BOND' || cat === 'BOND' || cat === 'BONDS';
+    if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
+    return false;
+  }
+
+  var hasAnyData = false;
+  var cardsHtml = '';
+
+  for (var i = 0; i < categories.length; i++) {
+    var cat = categories[i];
+    var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
+    var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
+    var wins = catClosed.filter(function(p) { return (p.pnl_pct || 0) > 0; }).length;
+    var losses = catClosed.filter(function(p) { return (p.pnl_pct || 0) < 0; }).length;
+    var resolved = wins + losses;
+    var wr = resolved > 0 ? (wins / resolved * 100) : null;
+    var totalPnl = catClosed.reduce(function(sum, p) { return sum + Math.max(-500, Math.min(500, p.pnl_pct || 0)); }, 0);
+
+    if (catActive.length === 0 && catClosed.length === 0) continue;
+    hasAnyData = true;
+
+    var wrColor = wr === null ? 'var(--text-dim)' : wr > 50 ? 'var(--green)' : wr >= 40 ? 'var(--yellow)' : 'var(--red)';
+    var wrDisplay = wr !== null ? fmt(wr, 1) + '%' : 'N/A';
+    var pnlDisplay = catClosed.length > 0 ? fmtPct(totalPnl) : 'N/A';
+    var pnlColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+    cardsHtml += '<div class="nc-card" style="border-color:' + cat.borderColor + '">';
+    cardsHtml += '<div class="nc-header">';
+    cardsHtml += '<span class="nc-title" style="color:' + cat.color + '">' + cat.icon + ' ' + cat.label + '</span>';
+    if (resolved > 0) {
+      cardsHtml += '<span class="nc-wr" style="color:' + wrColor + '">' + wrDisplay + '</span>';
+    }
+    cardsHtml += '</div>';
+
+    if (resolved === 0 && catActive.length > 0) {
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active Picks</span><span class="nc-val">' + catActive.length + '</span></div>';
+      cardsHtml += '<div class="nc-nodata">No closed picks yet</div>';
+    } else if (resolved > 0) {
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + catClosed.length + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">W / L</span><span class="nc-val">' + wins + ' / ' + losses + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Total PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+    } else {
+      cardsHtml += '<div class="nc-nodata">No data</div>';
+    }
+    cardsHtml += '</div>';
+  }
+
+  if (!hasAnyData) {
+    container.innerHTML = '';
+    return;
+  }
+
+  // Compute aggregate non-crypto stats
+  var allNcActive = activePicks.filter(function(p) { var ac = ((p.asset_class||'')+'').toUpperCase(); return ac !== 'CRYPTO' && ac !== ''; });
+  var allNcClosed = closedPicks.filter(function(p) { var ac = ((p.asset_class||'')+'').toUpperCase(); return ac !== 'CRYPTO' && ac !== ''; });
+  var ncWins = allNcClosed.filter(function(p) { return (p.pnl_pct||0) > 0; }).length;
+  var ncLosses = allNcClosed.filter(function(p) { return (p.pnl_pct||0) < 0; }).length;
+  var ncResolved = ncWins + ncLosses;
+  var ncWr = ncResolved > 0 ? (ncWins / ncResolved * 100) : null;
+  var ncPnl = allNcClosed.reduce(function(sum, p) { return sum + Math.max(-500, Math.min(500, p.pnl_pct || 0)); }, 0);
+  var ncWrColor = ncWr === null ? 'var(--text-dim)' : ncWr > 50 ? 'var(--green)' : ncWr >= 40 ? 'var(--yellow)' : 'var(--red)';
+
+  var headerStats = '';
+  if (ncResolved > 0) {
+    headerStats = '<span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-left:auto">';
+    headerStats += 'Aggregate: <span style="color:' + ncWrColor + ';font-weight:600">' + fmt(ncWr, 1) + '% WR</span>';
+    headerStats += ' | <span style="color:' + (ncPnl >= 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:600">' + fmtPct(ncPnl) + ' PnL</span>';
+    headerStats += ' | ' + allNcActive.length + ' active, ' + allNcClosed.length + ' closed';
+    headerStats += '</span>';
+  }
+
+  container.innerHTML = '<div class="nc-panel">' +
+    '<h3 style="display:flex;align-items:center;flex-wrap:wrap">' +
+    '<span style="color:var(--blue)">Non-Crypto Performance</span> ' +
+    '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Forex, Equities, Commodities, Futures, Bonds, ETFs</span>' +
+    headerStats +
+    '</h3>' +
+    '<div class="nc-grid">' + cardsHtml + '</div>' +
+    '</div>';
+}
+
+// Helper: get asset class mini-badge for non-crypto picks
+function getAcMiniBadge(pick) {
+  var ac = ((pick.asset_class || '') + '').toUpperCase();
+  var sym = ((pick.symbol || '') + '').toUpperCase();
+  if (ac === 'CRYPTO' || ac === '') return '';
+  if (ac === 'FOREX' || sym.includes('=X')) return '<span class="ac-mini ac-mini-fx" title="Forex">FX</span>';
+  if (ac === 'EQUITY') return '<span class="ac-mini ac-mini-eq" title="Equity">EQ</span>';
+  if (ac === 'COMMODITY') return '<span class="ac-mini ac-mini-cmd" title="Commodity">CMD</span>';
+  if (ac === 'FUTURES') return '<span class="ac-mini ac-mini-fut" title="Futures">FUT</span>';
+  if (ac === 'BOND') return '<span class="ac-mini ac-mini-bnd" title="Bond">BND</span>';
+  if (ac === 'ETF') return '<span class="ac-mini ac-mini-etf" title="ETF">ETF</span>';
+  return '<span class="ac-mini" style="background:rgba(136,136,136,0.2);color:#aaa;border:1px solid rgba(136,136,136,0.4)" title="' + ac + '">' + ac.substring(0, 3) + '</span>';
+}
+
 // ── Populate system filter ──
 function populateFilters() {
   const sys = (D.systems || []).map(s => s.name).sort();
@@ -2693,7 +2820,8 @@ function picksTable(picks, cols) {
             liqWarn = ` <span title="${msg}" style="cursor:help;font-size:10px;background:#dc262644;color:#fca5a5;border:1px solid #dc2626;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap">LIQUIDATED</span>`;
         }
 
-        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${memeWarn}${liqWarn}</td>`;
+        var acMini = getAcMiniBadge(p);
+        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${acMini}${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
         if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
@@ -8939,6 +9067,7 @@ async function init() {
   }
   renderPerfAlerts();
   renderSummary();
+  renderNonCryptoPanel();
   populateFilters();
 
   // Default filters: Crypto only — let users add more restrictive filters themselves
