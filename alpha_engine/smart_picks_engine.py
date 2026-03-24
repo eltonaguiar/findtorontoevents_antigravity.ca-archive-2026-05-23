@@ -314,9 +314,13 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     if rr < policy["min_rr"]:
         return f"rr:{rr:.2f}"
 
+    # Use ml_composite as primary admission score; fall back to elite_score
+    # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
+    _ml_comp_val, _ = _compute_ml_composite(source_pick)
     elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
-    if elite < policy["min_score"]:
-        return f"score:{elite:.1f}"
+    # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
+    if _ml_comp_val < 0.3 and elite < policy["min_score"]:
+        return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
 
     trades = max(
         int(_as_float(source_pick.get("strat_fwd_trades"), default=0)),
@@ -513,8 +517,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 break
     score = min(100, score + winner_boost)
 
+    # 7. COPY TRADER PREMIUM (+10 pts)
+    # Copy trader crypto picks have 58% WR vs 37% non-copy, empirically justified.
+    _ct_tags = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
+    _source_l = str(pick.get("source_system") or "").lower()
+    is_copy_trader = "copy_trader" in _source_l or any(tag in strat_name.lower() for tag in _ct_tags)
+    copy_boost = 10 if is_copy_trader else 0
+    score = min(100, score + copy_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if copy_boost > 0:
+        explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
