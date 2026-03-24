@@ -1199,6 +1199,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         conf = pick.get("confidence", 0) or 0
         ml_score = pick.get("ml_score") or pick.get("_ml_score") or 0.5
         category = (pick.get("category") or "crypto").lower()
+        # Normalize stock/etf/bond → equity for consistent gating
+        if category in ("stock", "etf", "bond"):
+            category = "equity"
         signal_type = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
         vol_ratio = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio", 1.0)
         if vol_ratio is None:

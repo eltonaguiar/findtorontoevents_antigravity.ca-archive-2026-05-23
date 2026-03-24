@@ -137,6 +137,8 @@ LOW_CONFIDENCE_STRATEGIES = {
     # Fixed to 1.2x ATR TP, 1.0x ATR SL, 0.8%/0.5% hard caps.
     # Keep community_london_breakout_v2_forex disabled (needs intraday data).
     # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
+    # --- Added Mar 24 2026: 0% WR on 5+ closed trades ---
+    "yahoo_analyst_consensus",          # 0/5=0% WR -- uses 12-month analyst TPs as swing targets (unreachable)
 }
 
 # Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
