@@ -305,27 +305,18 @@ This comprehensive catalog contains **100 institutional-grade trading algorithms
 - [x] Max Pain Gravity — `options_signals.py`
 - [x] Token Unlock Calendar — `token_unlock_signals.py`
 
-### Remaining (53 of 100) — Priority Order
+### Remaining (42 of 100) — Priority Order
 
 **Phase Next: Medium-Difficulty, High Impact**
 - [ ] #2 Volatility Breakout System
 - [ ] #3 Multi-Timeframe Mean Reversion
-- [ ] #6 Linear Regression Channels
-- [ ] #14 Kernel Density Estimation Bands
-- [ ] #55 Volume-Confirmed MA Cross
-- [ ] #60 Williams %R Momentum Burst
-- [ ] #61 On-Balance Volume Trend
-- [ ] #62 Volume Profile Analysis
-- [ ] #65 Money Flow Index Extremes
 - [ ] #66 Harmonic Pattern Automation
 
 **Phase Later: Hard/Very Hard**
 - [ ] #4-5 SD Channel Scalping, Vol-Adjusted Trend
 - [ ] #8-10 Logistic/Multiple/Ridge Regression
-- [ ] #12 Poisson Event Trading
 - [ ] #15-16 Monte Carlo, ARIMA
 - [ ] #18-20 Fourier, Wavelet Decomposition
-- [ ] #23-25 Correlation Breakdown, Beta-Neutral, Vol Arb
 - [ ] #28-30 SVM, Neural Net, KNN
 - [ ] #32-34 PCA, Clustering, Anomaly Detection (full)
 - [ ] #36-40 LSTM, CNN, Transformer, RL, Autoencoder
