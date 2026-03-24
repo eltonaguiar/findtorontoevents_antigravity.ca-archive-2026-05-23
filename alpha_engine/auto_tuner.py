@@ -792,8 +792,18 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
     """
     result = {"halt_system": False, "reasons": [], "disable_strategies": []}
 
-    # Check overall WR on last 50 trades
-    recent = closed_picks[-50:] if len(closed_picks) >= 50 else closed_picks
+    # Exclude outlier symbols whose outsized PnL inflates metrics
+    try:
+        from elite_scorer import OUTLIER_SYMBOLS as _CB_OUTLIER
+    except ImportError:
+        _CB_OUTLIER = {"FETUSDT", "RENDERUSDT"}
+    _filtered_closed = [
+        p for p in closed_picks
+        if str(p.get("symbol", "") or "").upper() not in _CB_OUTLIER
+    ]
+
+    # Check overall WR on last 50 trades (excluding outlier symbols)
+    recent = _filtered_closed[-50:] if len(_filtered_closed) >= 50 else _filtered_closed
     if len(recent) >= 20:
         recent_wins = sum(1 for p in recent if float(p.get("pnl_pct", 0) or 0) > 0)
         recent_wr = recent_wins / len(recent)
@@ -804,9 +814,9 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
                 f"over last {len(recent)} trades"
             )
 
-    # Check system-wide drawdown from closed picks
-    if closed_picks:
-        pnls = [float(p.get("pnl_pct", 0) or 0) for p in closed_picks]
+    # Check system-wide drawdown from closed picks (excluding outlier symbols)
+    if _filtered_closed:
+        pnls = [float(p.get("pnl_pct", 0) or 0) for p in _filtered_closed]
         equity = 0.0
         peak = 0.0
         max_dd = 0.0
