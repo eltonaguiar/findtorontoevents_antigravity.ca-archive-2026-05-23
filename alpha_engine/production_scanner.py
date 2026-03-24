@@ -2752,6 +2752,22 @@ def main():
     except Exception as _kl_err:
         print(f"  [KILL LIST ENFORCEMENT] Failed (non-fatal): {_kl_err}")
 
+    # 6n-pre. Final elite scoring pass: catch any picks missing elite_score
+    #   Various modules (volatile_alt_scanner, ml_predictor_merger, tp_sl_filler)
+    #   may add picks AFTER the initial elite scoring. This safety net ensures
+    #   ALL active picks have elite_score + risk_reward before writeback.
+    if active:
+        _unscored = [p for p in active if p.get("elite_score") is None]
+        if _unscored:
+            print(f"  [ELITE SAFETY NET] {len(_unscored)} picks missing elite_score, scoring now...")
+            try:
+                from elite_scorer import enrich_picks_with_elite_score
+                enrich_picks_with_elite_score(active, DATA_DIR)
+                _still_unscored = sum(1 for p in active if p.get("elite_score") is None)
+                print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
+            except Exception as _esn_err:
+                print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
+
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
     if active:
