@@ -1,57 +1,79 @@
 {
-  "generated_at": "2026-03-23T23:49:31.037477+00:00",
+  "generated_at": "2026-03-24T01:42:39.513549+00:00",
   "metrics": {
-    "total_non_crypto": 85,
-    "flagged_count": 3,
-    "pass_count": 82,
-    "pass_rate": 96.5,
+    "total_non_crypto": 81,
+    "flagged_count": 5,
+    "pass_count": 76,
+    "pass_rate": 93.8,
     "avg_confidence": 0.707,
-    "avg_risk_reward": 1.6,
+    "avg_risk_reward": 1.61,
     "direction_balance": {
-      "long": 59,
-      "short": 26,
-      "ratio": "59L/26S",
-      "pct_long": 69.4
+      "long": 56,
+      "short": 25,
+      "ratio": "56L/25S",
+      "pct_long": 69.1
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "forex": 18,
-      "commodity": 27,
-      "equity": 38,
-      "bond": 2
+      "forex": 15,
+      "commodity": 25,
+      "bond": 3,
+      "equity": 38
     }
   },
   "flagged_picks": [
     {
-      "id": "multi_asset_cot_positioning::CL=F::2026-03-23_2348",
+      "id": "multi_asset_futures_bb_mean_reversion::GC=F::2026-03-24_0141",
+      "symbol": "GC=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 15.4% exceeds commodity max 15.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::SI=F::2026-03-24_0141",
+      "symbol": "SI=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 21.7% exceeds commodity max 15.0%",
+        "SL distance 12.6% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_cot_positioning::CL=F::2026-03-24_0141",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cot_positioning",
       "direction": "SHORT",
       "issues": [
-        "TP distance 24.8% exceeds commodity max 15.0%",
-        "SL distance 18.6% exceeds commodity max 10.0%"
+        "TP distance 24.1% exceeds commodity max 15.0%",
+        "SL distance 18.1% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-03-23_2349",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-03-24_0142",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
-        "TP distance 24.8% exceeds commodity max 15.0%",
-        "SL distance 18.6% exceeds commodity max 10.0%"
+        "TP distance 24.1% exceeds commodity max 15.0%",
+        "SL distance 18.1% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-03-23_2349",
+      "id": "cta_commodity_momentum_term::SI=F::2026-03-24_0142",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
       "direction": "LONG",
       "issues": [
-        "SL distance 11.9% exceeds commodity max 10.0%"
+        "TP distance 15.8% exceeds commodity max 15.0%",
+        "SL distance 12.6% exceeds commodity max 10.0%"
       ]
     }
   ],
