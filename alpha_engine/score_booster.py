@@ -446,14 +446,27 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             symbol_dirs[sym].append(("SHORT", pick))
 
     opposing_penalized = 0
+    opposing_killed = 0
     for sym, entries in symbol_dirs.items():
         dirs = set(d for d, _ in entries)
         if len(dirs) > 1:  # Both LONG and SHORT exist
-            for _, pick in entries:
-                old = _float(pick.get("score", 0))
-                pick["score"] = max(0, int(old * 0.80))  # -20% penalty
-                pick["_opposing_penalty"] = True
-                opposing_penalized += 1
+            # Find best score per direction, KILL the weaker direction entirely
+            longs = [(d, p) for d, p in entries if d == "LONG"]
+            shorts = [(d, p) for d, p in entries if d == "SHORT"]
+            best_long = max((_float(p.get("score", 0)) for _, p in longs), default=0)
+            best_short = max((_float(p.get("score", 0)) for _, p in shorts), default=0)
+            # Kill the weaker direction (score=0), penalize the winner (-10%)
+            kill_dir = "SHORT" if best_long >= best_short else "LONG"
+            for d, pick in entries:
+                if d == kill_dir:
+                    pick["score"] = 0  # Kill weaker direction
+                    pick["_opposing_killed"] = True
+                    opposing_killed += 1
+                else:
+                    old = _float(pick.get("score", 0))
+                    pick["score"] = max(0, int(old * 0.90))  # -10% for contested
+                    pick["_opposing_penalty"] = True
+                    opposing_penalized += 1
     if opposing_penalized:
         log.info("Opposing-pick penalty: %d picks penalized (-20%%) across %d contested symbols",
                  opposing_penalized, sum(1 for d in symbol_dirs.values() if len(set(x[0] for x in d)) > 1))
