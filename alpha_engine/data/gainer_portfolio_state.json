@@ -1,14 +1,15 @@
 {
   "created_at": "2026-03-24T00:00:00+00:00",
-  "last_updated": "2026-03-24T15:34:58.712875+00:00",
+  "last_updated": "2026-03-24T19:58:55.006764+00:00",
   "portfolios": {
     "A": {
       "name": "Early Momentum Rider",
       "strategy": "gainer_early_momentum_rider",
       "description": "10-30% gainers with volume acceleration",
       "starting_capital": 10000.0,
-      "current_capital": 10000.0,
-      "open_positions": [
+      "current_capital": 9699.87,
+      "open_positions": [],
+      "closed_positions": [
         {
           "symbol": "LRCUSDT",
           "entry_price": 0.02721,
@@ -21,16 +22,19 @@
           "opened_at": "2026-03-24T14:32:26.678354+00:00",
           "rationale": "Early momentum: +16.9% 24h, vol accel 14.1x, RSI(4H) 70",
           "highest_price": 0.02721,
-          "current_price": 0.02535,
-          "unrealized_pnl_pct": -6.84
+          "current_price": 0.02476,
+          "unrealized_pnl_pct": -9.0,
+          "exit_price": 0.02476,
+          "pnl_pct": -9.0,
+          "exit_reason": "SL_HIT",
+          "closed_at": "2026-03-24T19:58:55.608461+00:00"
         }
       ],
-      "closed_positions": [],
-      "total_trades": 0,
+      "total_trades": 1,
       "wins": 0,
-      "losses": 0,
-      "total_pnl": 0.0,
-      "max_drawdown": 0.0,
+      "losses": 1,
+      "total_pnl": -300.13,
+      "max_drawdown": 3.0,
       "peak_capital": 10000.0
     },
     "B": {
@@ -39,7 +43,21 @@
       "description": "7-day high breakers with 3x+ volume",
       "starting_capital": 10000.0,
       "current_capital": 10000.0,
-      "open_positions": [],
+      "open_positions": [
+        {
+          "symbol": "CUSDT",
+          "entry_price": 0.0663,
+          "take_profit": 0.076245,
+          "stop_loss": 0.06023,
+          "confidence": 0.8,
+          "allocation": 3333.33,
+          "trailing_stop_pct": 15.0,
+          "max_hold_hours": 72,
+          "opened_at": "2026-03-24T19:58:45.564240+00:00",
+          "rationale": "7d breakout: prior high 0.0634, vol ratio 23.7x, pullback 4.6%",
+          "highest_price": 0.0663
+        }
+      ],
       "closed_positions": [],
       "total_trades": 0,
       "wins": 0,
@@ -67,8 +85,8 @@
           "opened_at": "2026-03-24T12:12:27.414474+00:00",
           "rationale": "Momentum rank #1: composite 3.5, +3.6% 24h, vol ratio 1.0x",
           "highest_price": 0.2344,
-          "current_price": 0.2399,
-          "unrealized_pnl_pct": 2.35
+          "current_price": 0.2459,
+          "unrealized_pnl_pct": 4.91
         },
         {
           "symbol": "ARUSDT",
@@ -82,8 +100,8 @@
           "opened_at": "2026-03-24T12:12:27.414500+00:00",
           "rationale": "Momentum rank #2: composite 3.1, +3.4% 24h, vol ratio 1.0x",
           "highest_price": 1.83,
-          "current_price": 1.89,
-          "unrealized_pnl_pct": 3.28
+          "current_price": 1.87,
+          "unrealized_pnl_pct": 2.19
         },
         {
           "symbol": "NIGHTUSDT",
@@ -97,8 +115,8 @@
           "opened_at": "2026-03-24T14:32:37.891598+00:00",
           "rationale": "Momentum rank #1: composite 653.4, +4.2% 24h, vol ratio 144.0x",
           "highest_price": 0.04914,
-          "current_price": 0.04905,
-          "unrealized_pnl_pct": -0.18
+          "current_price": 0.04786,
+          "unrealized_pnl_pct": -2.6
         }
       ],
       "closed_positions": [
@@ -194,6 +212,25 @@
       "strategy_counts": {
         "early_momentum": 0,
         "breakout_continuation": 0,
+        "momentum_portfolio": 3
+      },
+      "pattern_analysis": {
+        "repeat_pumpers_count": 58,
+        "peak_hour": {
+          "12": 73,
+          "21": 56,
+          "1": 47,
+          "3": 44,
+          "13": 42
+        }
+      }
+    },
+    {
+      "timestamp": "2026-03-24T19:58:37.413822+00:00",
+      "picks_generated": 4,
+      "strategy_counts": {
+        "early_momentum": 0,
+        "breakout_continuation": 1,
         "momentum_portfolio": 3
       },
       "pattern_analysis": {
