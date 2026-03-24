@@ -276,6 +276,68 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
     return kept
 
 
+def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
+    """Penalize over-concentrated sector picks to prevent correlated losses.
+
+    For each sector (except exempt ones like btc/eth/forex), keeps only the
+    top MAX_PICKS_PER_SECTOR picks by elite_score.  Excess picks get their
+    confidence multiplied by 0.3 (soft penalty, not hard kill).
+    """
+    try:
+        from config import SECTOR_MAP, MAX_PICKS_PER_SECTOR, SECTOR_CAP_EXEMPT
+    except ImportError:
+        print("  [SECTOR CAP] config.py missing sector constants -- skipping")
+        return picks
+
+    def _get_sector(symbol: str) -> str:
+        s = (symbol or "").upper().strip()
+        return SECTOR_MAP.get(s, "other")
+
+    # Group picks by sector
+    from collections import defaultdict
+    sector_buckets: dict[str, list[int]] = defaultdict(list)
+    for idx, p in enumerate(picks):
+        sector = _get_sector(p.get("symbol", ""))
+        p["_sector"] = sector  # tag for dashboards
+        sector_buckets[sector].append(idx)
+
+    penalized_count = 0
+    sector_details = []
+
+    for sector, indices in sector_buckets.items():
+        if sector in SECTOR_CAP_EXEMPT:
+            continue
+        if len(indices) <= MAX_PICKS_PER_SECTOR:
+            continue
+
+        # Sort indices by elite_score descending -- keep top N, penalize rest
+        indices_sorted = sorted(
+            indices,
+            key=lambda i: picks[i].get("elite_score", 0),
+            reverse=True,
+        )
+        excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
+        for i in excess:
+            old_conf = picks[i].get("confidence", 0.5)
+            picks[i]["confidence"] = round(old_conf * 0.3, 4)
+            picks[i]["_sector_penalized"] = True
+            penalized_count += 1
+
+        sector_details.append(
+            f"{sector}={len(indices)} (kept {MAX_PICKS_PER_SECTOR}, "
+            f"penalized {len(excess)})"
+        )
+
+    if penalized_count > 0:
+        print(f"  [SECTOR CAP] Penalized {penalized_count} over-concentrated picks "
+              f"(max {MAX_PICKS_PER_SECTOR}/sector): {', '.join(sector_details)}")
+    else:
+        sector_summary = {s: len(idxs) for s, idxs in sector_buckets.items() if len(idxs) > 1}
+        print(f"  [SECTOR CAP] All sectors within limits. Counts: {sector_summary or 'all <=1'}")
+
+    return picks
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -636,16 +698,35 @@ def _fetch_btc_dominance() -> float | None:
 
 
 def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
-    """Simple regime label based on BTC 24h change and Fear & Greed."""
+    """Simple regime label based on BTC 24h change and Fear & Greed.
+
+    F&G extremes override price-based regime to prevent dangerous misalignment
+    (e.g., reporting 'consolidation' while F&G=11 Extreme Fear).
+    """
     if btc_change is None:
         return "unknown"
     fg_val = fg["value"] if fg else 50
+
+    # F&G extreme overrides -- sentiment extremes dominate price regime
+    if fg_val < 15:
+        return "capitulation"  # Extreme Fear always = capitulation
+    if fg_val > 85:
+        return "risk-on"       # Extreme Greed always = risk-on
+
     if btc_change > 3 and fg_val > 60:
         return "risk-on"
     if btc_change < -3 and fg_val < 30:
         return "capitulation"
+
+    # F&G Fear overrides consolidation -- don't call it "consolidation"
+    # when sentiment is fearful, that's misleadingly calm
     if abs(btc_change) < 1:
+        if fg_val < 25:
+            return "bearish"   # Price flat + Fear = bearish, not consolidation
+        if fg_val > 75:
+            return "bullish"   # Price flat + Greed = bullish
         return "consolidation"
+
     if btc_change > 0:
         return "bullish"
     return "bearish"
@@ -1729,6 +1810,15 @@ def main():
         except Exception as e:
             print(f"  [RISK] Pre-generation check failed (non-fatal): {e}")
 
+    # -0.8. FORCE-CLOSE TOXIC STRATEGIES: Remove confirmed 0% WR picks immediately
+    try:
+        from crypto_risk_gates import force_close_toxic_picks
+        n_closed = force_close_toxic_picks()
+        if n_closed:
+            print(f"\n[TOXIC] Force-closed {n_closed} picks from hard-kill strategies")
+    except Exception as e:
+        print(f"  [TOXIC] Force-close failed (non-fatal): {e}")
+
     # -0.5. ANOMALY DETECTION: Check for model degradation, drift, herding
     #        Runs at startup to flag issues BEFORE generating new picks.
     _anomaly_sizing = 1.0
@@ -2078,7 +2168,16 @@ def main():
         except Exception as e:
             print(f"  [WARN] Optimal entry override failed: {e}")
 
-    # 4i. Feature populator: populate real OHLCV-derived ML features on every pick.
+    # 4i. Inject btc_24h_change from market_ctx into each pick (Phase 17).
+    #     This is the strongest missing predictor per ML_BLUEPRINT Section 9.
+    #     Done before feature_populator so it can skip re-computing from klines.
+    _btc_24h = market_ctx.get("btc_24h_change")
+    if _btc_24h is not None:
+        for _sig in (active or []):
+            if "btc_24h_change" not in _sig or _sig["btc_24h_change"] is None:
+                _sig["btc_24h_change"] = _btc_24h
+
+    # 4i-b. Feature populator: populate real OHLCV-derived ML features on every pick.
     #     Catches picks loaded from active_picks.json that may lack features
     #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
     #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
@@ -2393,6 +2492,43 @@ def main():
     else:
         print("  [DRAWDOWN GATE] Module not available (import failed)")
 
+    # 6e5. Volume-percentile liquidity gate (P0 FIX -- low-liquidity slippage filter)
+    #   Low volume = unreliable fills = slippage = losses.
+    #   volume_ratio is current volume / 20-period average volume.
+    #   < 0.3 = dangerously illiquid (conf *= 0.2, nearly block)
+    #   < 0.5 = low liquidity (conf *= 0.5, significant penalty)
+    #   > 2.0 = high volume confirmation (conf *= 1.1, capped at 0.95)
+    _vol_penalized = 0
+    _vol_boosted = 0
+    for _p in active:
+        _vr = _p.get("volume_ratio") or (_p.get("extra", {}) or {}).get("vol_ratio")
+        if _vr is None:
+            continue
+        try:
+            _vr = float(_vr)
+        except (TypeError, ValueError):
+            continue
+        _old_conf = float(_p.get("confidence", 0.5) or 0.5)
+        if _vr < 0.3:
+            _new_conf = round(_old_conf * 0.2, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.8
+            _p["volume_ratio_gate"] = f"very_low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr < 0.5:
+            _new_conf = round(_old_conf * 0.5, 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_penalty"] = 0.5
+            _p["volume_ratio_gate"] = f"low ({_vr:.2f})"
+            _vol_penalized += 1
+        elif _vr > 2.0:
+            _new_conf = round(min(_old_conf * 1.1, 0.95), 4)
+            _p["confidence"] = _new_conf
+            _p["volume_liquidity_boost"] = 0.1
+            _p["volume_ratio_gate"] = f"high ({_vr:.2f})"
+            _vol_boosted += 1
+    print(f"  [VOLUME GATE] Penalized {_vol_penalized}, boosted {_vol_boosted} / {len(active)} picks")
+
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
     regime = market_ctx.get("market_regime", "neutral")
     active, rejected = apply_quality_gates(active, regime=regime, closed_picks=closed)
@@ -2456,6 +2592,15 @@ def main():
     active = enforce_portfolio_cap(active, [])  # all remaining picks compete for slots
     if len(active) < before_cap:
         print(f"  [PORTFOLIO CAP] Reduced from {before_cap} to {len(active)} active picks (max {MAX_ACTIVE_PICKS})")
+
+    # 6f3b. Sector concentration cap -- penalize correlated same-sector picks
+    #   Runs AFTER portfolio cap so we only look at surviving picks.
+    #   Soft penalty (confidence *= 0.3) rather than hard kill.
+    if active:
+        try:
+            active = enforce_sector_concentration_cap(active)
+        except Exception as _sec_err:
+            print(f"  [SECTOR CAP] Failed (non-fatal): {_sec_err}")
 
     # 6f4. Strong Signal 5-Filter System (A/B test vs main pipeline)
     #   Tags every pick with strong_signal: true/false and strong_signal_score: 0-100

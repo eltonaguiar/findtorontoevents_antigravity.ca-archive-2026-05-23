@@ -1093,6 +1093,38 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
+    # 4c. Strategy momentum bonus (0-3 pts)
+    #     After WIN = 65.6% WR, after LOSS = 24.1% WR (500 closed picks).
+    # =========================================================================
+    _strat_name = (pick.get("strategy") or "").lower()
+    _strat_perf = (strategy_perf or {}).get(_strat_name, {})
+    _last_outcome = _strat_perf.get("last_outcome", "")
+    _strat_streak = int(_strat_perf.get("win_streak", 0) or 0)
+    momentum_pts = 0
+    if _last_outcome == "WON":
+        momentum_pts = 3 if _strat_streak >= 3 else 2
+    elif _last_outcome == "LOST":
+        momentum_pts = -2
+    breakdown["strategy_momentum"] = momentum_pts
+    score += momentum_pts
+
+    # =========================================================================
+    # 4d. Time-of-day bonus (-2 to +3 pts)
+    #     Hour 1 UTC = 80% WR, Hour 2 = 67%, Hour 7/14/16 = 60%
+    #     Hour 21 = 0%, Hour 19 = 0%, Hour 10 = 0%, Hour 15 = 17%
+    #     Based on 500 closed picks by entry hour.
+    # =========================================================================
+    from datetime import datetime, timezone
+    _now_hour = datetime.now(timezone.utc).hour
+    _HOUR_BONUS = {
+        1: 3, 2: 2, 7: 2, 14: 2, 16: 2,   # Best hours (60-80% WR)
+        21: -2, 19: -2, 10: -2, 15: -1,     # Worst hours (0-17% WR)
+    }
+    hour_pts = _HOUR_BONUS.get(_now_hour, 0)
+    breakdown["time_of_day"] = hour_pts
+    score += hour_pts
+
+    # =========================================================================
     # 5. Monte Carlo validation -- DISABLED (always 0)
     #    Disabled per cross-AI consensus (dead code, anti-predictive: 10% WR)
     #    Audit data: 10% WR when MC active, -1.95% avg P/L = ANTI-PREDICTIVE.

@@ -64,9 +64,52 @@ MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% -- too r
 # - Directional cap remains for risk management.
 MAX_OPEN_PICKS = 20              # Hard cap to match production_scanner MAX_ACTIVE_PICKS (was 999 -- risk audit fix)
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 -- prevent single-strategy domination
-MAX_PICKS_PER_SYMBOL = 2         # Reduced from 3 -- prevent concentration risk (Gini was 0.51 with 3x XRPUSDT/SUIUSDT)
+MAX_PICKS_PER_SYMBOL = 1         # Reduced from 2 -- TRANSFORMATION BLUEPRINT Phase 1: prevent FET-style concentration (237% of PnL from 1 symbol)
+MAX_PICKS_PER_SECTOR = 3         # Sector concentration cap -- correlated same-sector picks compound losses
 MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 -- gainer tracker needs slots, we have 96+ crypto symbols
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
+
+# ---------------------------------------------------------------------------
+# Sector map for concentration risk management
+# BTC and ETH get their own sectors (uncapped by MAX_PICKS_PER_SECTOR).
+# All other symbols are grouped by sector. Unknown symbols default to "other".
+# ---------------------------------------------------------------------------
+SECTOR_MAP: dict[str, str] = {
+    # Majors -- each gets its own sector (no cap)
+    "BTCUSDT": "btc", "ETHUSDT": "eth",
+    # Layer 1
+    "SOLUSDT": "l1", "AVAXUSDT": "l1", "NEARUSDT": "l1", "SUIUSDT": "l1",
+    "ADAUSDT": "l1", "DOTUSDT": "l1", "ATOMUSDT": "l1", "APTUSDT": "l1",
+    "TONUSDT": "l1", "MATICUSDT": "l1", "POLUSDT": "l1", "ALGOUSDT": "l1",
+    "ICPUSDT": "l1", "SEIUSDT": "l1", "INJUSDT": "l1", "TIAUSDT": "l1",
+    # DeFi
+    "AAVEUSDT": "defi", "UNIUSDT": "defi", "LINKUSDT": "defi",
+    "MKRUSDT": "defi", "SNXUSDT": "defi", "COMPUSDT": "defi",
+    "CRVUSDT": "defi", "LDOUSDT": "defi", "PENDLEUSDT": "defi",
+    "JUPUSDT": "defi", "ENAUSDT": "defi", "EIGENUSDT": "defi",
+    # Meme
+    "DOGEUSDT": "meme", "SHIBUSDT": "meme", "PEPEUSDT": "meme",
+    "FARTCOINUSDT": "meme", "BONKUSDT": "meme", "FLOKIUSDT": "meme",
+    "WIFUSDT": "meme", "TRUMPUSDT": "meme", "BRETTUSDT": "meme",
+    # AI / DePin
+    "RENDERUSDT": "ai", "TAOUSDT": "ai", "FETUSDT": "ai",
+    "OCEANUSDT": "ai", "ARKMUSDT": "ai", "VIRTUSDT": "ai",
+    # Gaming / Metaverse
+    "AXSUSDT": "gaming", "SANDUSDT": "gaming", "MANAUSDT": "gaming",
+    "IMXUSDT": "gaming", "GALAUSDT": "gaming",
+    # Layer 2
+    "ARBUSDT": "l2", "OPUSDT": "l2", "STRKUSDT": "l2",
+    # Exchange tokens
+    "BNBUSDT": "exchange", "FTMUSDT": "l1",
+    # Forex (no sector cap -- different asset class)
+    "EURUSD": "forex", "GBPUSD": "forex", "USDJPY": "forex",
+    "AUDUSD": "forex", "USDCAD": "forex", "NZDUSD": "forex",
+    "USDCHF": "forex", "EURGBP": "forex", "EURJPY": "forex",
+    "GBPJPY": "forex", "XAUUSD": "forex",
+    # Equities (no sector cap -- different asset class)
+}
+# Sectors exempt from MAX_PICKS_PER_SECTOR (majors + non-crypto)
+SECTOR_CAP_EXEMPT = {"btc", "eth", "forex"}
 
 # ---------------------------------------------------------------------------
 # Quick Win 3: Strategy weight overrides for position sizing

@@ -578,6 +578,30 @@ def run():
         fear_greed = 0
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
+    # F&G Override: align regime with extreme sentiment to prevent
+    # dangerous misalignment (e.g., regime=NEUTRAL while FGI=11)
+    _fgi_override_reason = None
+    if fear_greed > 0:
+        _neutral_regimes = {"neutral", "choppy", "ranging"}
+        if fear_greed < 15 and agg_regime.lower() not in ("bear", "bearish", "crash", "crisis"):
+            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Fear) "
+                                    f"forced {agg_regime}->bear")
+            agg_regime = "bear"
+        elif fear_greed > 85 and agg_regime.lower() not in ("bull", "bullish"):
+            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Greed) "
+                                    f"forced {agg_regime}->bull")
+            agg_regime = "bull"
+        elif fear_greed < 25 and agg_regime.lower() in _neutral_regimes:
+            _fgi_override_reason = (f"FGI override: {fear_greed} (Fear) "
+                                    f"downgraded {agg_regime}->bear")
+            agg_regime = "bear"
+        elif fear_greed > 75 and agg_regime.lower() in _neutral_regimes:
+            _fgi_override_reason = (f"FGI override: {fear_greed} (Greed) "
+                                    f"upgraded {agg_regime}->bull")
+            agg_regime = "bull"
+        if _fgi_override_reason:
+            log.info(_fgi_override_reason)
+
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
                             "non_crypto_probation": 0, "mtf_not_aligned": 0,
