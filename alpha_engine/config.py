@@ -99,8 +99,14 @@ SECTOR_MAP: dict[str, str] = {
     "IMXUSDT": "gaming", "GALAUSDT": "gaming",
     # Layer 2
     "ARBUSDT": "l2", "OPUSDT": "l2", "STRKUSDT": "l2",
-    # Exchange tokens
-    "BNBUSDT": "exchange", "FTMUSDT": "l1",
+    # Payments / Store-of-value
+    "XLMUSDT": "payments", "LTCUSDT": "payments", "BCHUSDT": "payments",
+    "ETCUSDT": "l1", "KASUSDT": "l1", "HBARUSDT": "l1",
+    # Storage / Privacy / Utility
+    "FILUSDT": "storage", "ZECUSDT": "privacy", "BATUSDT": "utility",
+    "QNTUSDT": "enterprise", "XMRUSDT": "privacy",
+    # Exchange / Perp DEX
+    "BNBUSDT": "exchange", "FTMUSDT": "l1", "HYPEUSDT": "exchange",
     # Forex (no sector cap -- different asset class)
     "EURUSD": "forex", "GBPUSD": "forex", "USDJPY": "forex",
     "AUDUSD": "forex", "USDCAD": "forex", "NZDUSD": "forex",

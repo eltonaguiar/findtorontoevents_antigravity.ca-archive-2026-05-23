@@ -115,7 +115,9 @@ def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
     signals: list[dict] = []
     # MVRV proxy works for any crypto with 200d+ price history (SMA as realized price proxy)
     target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
+                      "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                      "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                      "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]
 
     for symbol in target_symbols:
         if symbol not in data:
@@ -749,7 +751,9 @@ def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
 
         # Target major caps for DCA safety -- F&G is market-wide, applies to all liquid crypto
         target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                          "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]
+                          "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                          "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                          "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]
 
         for symbol in target_symbols:
             if symbol not in data:
@@ -920,7 +924,9 @@ def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     # -- Fallback: SMA-based SOPR proxy (old logic) --
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                   "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                   "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]:
         if symbol not in data:
             continue
         try:
@@ -1033,7 +1039,9 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
 
     # Composite score uses price-based proxies (SMA, volume, F&G, whale bars) -- works for all liquid crypto
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                   "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                   "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]:
         if symbol not in data:
             continue
         try:
@@ -1284,7 +1292,9 @@ def hayes_liquidity_index(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         # Hayes liquidity is a macro signal -- rising Fed liquidity lifts all crypto boats
         for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                        "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
+                        "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                        "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                        "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]:
             if symbol not in data:
                 continue
             try:
@@ -1367,7 +1377,9 @@ def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     # Pentoshi's HTF structure works for any crypto with enough daily history for 200d EMA
     for symbol in ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
-                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD"]:
+                   "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "DOGE-USD",
+                   "TAO-USD", "XLM-USD", "ARB11841-USD", "KAS-USD",
+                   "ETC-USD", "FIL-USD", "ZEC-USD", "BAT-USD", "QNT-USD"]:
         if symbol not in data:
             continue
         try:
