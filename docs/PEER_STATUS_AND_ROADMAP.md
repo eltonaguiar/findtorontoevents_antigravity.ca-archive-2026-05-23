@@ -1,157 +1,154 @@
-# Peer Status & Roadmap — Session Mar 24, 2026
+# Peer Status & Roadmap — 2026-03-24 04:30 UTC
 
-## COMPLETED WORK (This Session)
+## Active Peers & Current Work
 
-### 1. GitHub Actions Triage & Fixes
-- **14 stale failures identified** — all caused by `fatal: could not read Username` (expired GIT_PAT_CLASSIC token)
-- **All 14 rerun** — most succeeded; root cause: `GIT_PAT_CLASSIC` secret expired, workflows fall through to `github.token`
-- **Mutation Lab PR #10** from Copilot reviewed — removes expired `GIT_PAT_CLASSIC` from promote job checkout
-- **notify-failure.sh** missing in Claude Gainer ML workflow — secondary issue (checkout fails before script runs)
-- **Current state:** 1 stale failure (Refresh Creator Updates), 17 jobs running successfully
-
-### 2. New Strategy Modules Deployed
-| Module | Strategies | Status |
-|--------|-----------|--------|
-| `alligator_strategies.py` | 4 (scalp/swing/daily/standard) | Compiled, wired into scanner |
-| `quant_research_strategies.py` | 8 (Fisher, GK breakout, TTM squeeze, Hurst, KAMA, Vortex, Amihud, Vol term) | Compiled, wired |
-| `options_signals.py` | 3 (25-delta risk reversal, max pain, put/call ratio) | Compiled, wired |
-| `token_unlock_signals.py` | 2 (unlock pressure SHORT, bounce LONG) | Compiled, wired |
-| `onchain_macro_strategies.py` | 6 (MVRV Z-Score, SOPR, NVT, SSR, DXY, Yield Curve) | Compiled, wired |
-| `polymarket_signals.py` | 1 (prediction market signals) | Fixed — was returning 2020 markets, now filters current only |
-
-**Total new strategies: ~24, bringing system total to ~135+**
-
-### 3. Non-Crypto Fixes
-- **Price enricher wired into workflow** — `universal_price_enricher.py` now runs post-scanner
-- **Smart picks engine updated** — non-crypto no longer hardcoded skip; forex→SCALP, equity→SWING, macro→POSITION
-- **TP/SL sanity caps deployed globally:**
-  - Forex: TP max 1%, SL max 0.5%
-  - Equity: TP max 5%, SL max 3%
-  - Commodity/Futures: TP max 5%, SL max 3%
-  - Crypto: TP max 15%, SL max 8%
-- **yahoo_analyst_consensus** — flagged for using 12-month analyst targets as swing TPs (32-172%), needs cap to 5%
-- **futures_ema_stack_momentum** — flagged for 66% TP on crude oil, needs commodity cap enforcement
-
-### 4. Infrastructure
-- **Kill switch** wired into scanner.py — `check_kill_conditions()` runs before pick generation
-- **Equity curve tracking** — equity_tracker.py exists with hourly snapshots
-- **Dual Smart Picks scoring formula:**
-  - Crypto: regime 40%, quality 20%, freshness 15%, upside 15%, winning 10%
-  - Non-crypto: regime 20%, quality 30%, freshness 15%, upside 15%, winning 10%
-
-### 5. Research Completed
-- **16 new crypto strategies researched** — MVRV, SOPR, NVT, SSR, Exchange Reserves, GEX, Risk Reversal, Max Pain, DXY, VIX-BVIV, Yield Curve, VPIN, MEV, Token Unlocks, DAO Governance, Dev Activity
-- **Institutional validation checklist** — hedge fund due diligence framework with 7 categories, 30+ metrics
-- **Whale wallet research** — NMTD_25M (95.9% WR), PensionFund_24M (100% WR), BTC-Victory (91.6% WR)
-- **Polymarket research** — $68.6M BTC volume, 61% probability BTC dips to $65K
-
-### 6. Documentation
-- `docs/AI_FEEDBACK_RAW.md` — point-by-point status update
-- `docs/SMARTPICKS.MD` — v2.0 with dual formula, non-crypto tiers
-- `copy_trader_intel/data/top_btc_whale_report.json` — verified whale wallets
+| Peer ID | Task | Status |
+|---------|------|--------|
+| **fcc1gex2** | Researching top broker-verified forex systems (Myfxbook/ForexFactory), implementing `proven_forex_strategies.py` | In progress |
+| **8lhtfz7w** | Building 4 traditional asset test portfolio trackers (Portfolios 5-8) at `alpha_engine/traditional_test_portfolios.py` + GH Actions workflow | In progress |
+| **vm1ur9f9** | Orchestrator: 24 new strategies deployed, TP/SL caps centralized, non-crypto in smart picks, cron monitoring | Active |
+| **i4f158ku** | (No summary set) | Active |
+| **This instance** | Forex deadlock gate fix, cycle_metrics_runner.py, institutional metrics wiring, peer coordination | Active |
 
 ---
 
-## ACTIVE PEERS (as of session)
+## Completed Work (This Session)
 
-| Peer | Task | Key Files |
-|------|------|-----------|
-| `owxe9ty8` | Clone A/B testing framework — 12 variation portfolios | `alpha_engine/clone_ab_tester.py` |
-| `9rt4epgl` | Smart Picks scoring formula in template.html | `audit_dashboard/template.html` |
-| `nsga3itw` | (no summary set) | Unknown |
-| `fbrhpad4` | WR performance analysis by strategy category | Analysis only |
+### 1. Forex Deadlock Gate Fix (DEPLOYED)
+**Commit:** `5f708ab30d` — on main, deployed via GH Actions
 
----
+**Problem:** Gate 3 in `production_scanner.py` blocked ALL forex picks when < 10 closed trades existed. This created a catch-22: forex couldn't accumulate data because the gate blocked all picks, and the gate wouldn't open because there weren't enough trades.
 
-## NON-CRYPTO PERFORMANCE SNAPSHOT
+**Fix:**
+- Removed `"forex"` from `kill_categories` in `core_whitelist.json`
+- Removed 7 non-london-breakout forex strategies from kill_list (london_breakout stays killed — 0/7 proven loser)
+- Changed Gate 3 logic: insufficient data now PASSES forex through (was: blocked)
+- Only blocks forex if 10+ trades show WR < 30% (data-driven, proven bad)
 
-### Problem: 100% of active non-crypto picks had null PnL / null live prices
-### Root cause: `universal_price_enricher.py` not wired into workflow
-### Fix: Now wired — will take 1-2 cycles to populate
+**Impact:** Forex strategies can now generate picks and accumulate forward-test data. Coordinates with peer fcc1gex2's new `proven_forex_strategies.py` and Grok's `non_crypto_agent/`.
 
-| Asset Class | Active | Closed | WR | Avg PnL | Issues |
-|-------------|--------|--------|-----|---------|--------|
-| **Forex** | 18 | 8 | 37.5% | +0.0003% | Prices were stale, now feeding |
-| **Equities** | 41 | 13 | 0% | -0.008% | yahoo_analyst_consensus TPs unreachable (32-172%) |
-| **Futures/Commodities** | 31 | 11 | 9.1% | -0.003% | futures_ema_stack using crypto-scale TPs (66%) |
+### 2. Cycle Metrics Runner (NEW — `alpha_engine/cycle_metrics_runner.py`)
+Orchestrates 4 institutional-grade modules after each alpha engine scan:
 
----
+| Module | What It Computes | Output |
+|--------|-----------------|--------|
+| `institutional_metrics.py` | Sortino, Calmar, realistic Sharpe (0.1% fees), IC | `data/institutional_metrics.json` |
+| `drawdown_tracker.py` | Max DD per strategy + portfolio, recovery time, streaks | `data/drawdown_report.json` |
+| `threshold_overfit_validator.py` | Walk-forward validation, overfit risk (0-100) | `data/walk_forward_report.json` |
+| `institutional_scorecard.py` | 250-point hedge fund signal scorecard | `data/institutional_scorecard.json` |
 
-## ROADMAP — Next Enhancements (Priority Order)
+**Alert thresholds (auto-checked each cycle):**
+- Portfolio DD > -30% = CRITICAL
+- Loss streak >= 12 = WARNING
+- System WR < 35% = WARNING
+- IC negative = CRITICAL (scoring anti-predictive)
+- Scorecard grade D or F = WARNING
 
-### TIER 1 — Critical (Do Now)
-- [x] Wire price enricher into workflow
-- [x] Fix Smart Picks non-crypto exclusion
-- [x] Global TP/SL sanity caps
-- [x] Kill switch integration
-- [ ] **Cap yahoo_analyst_consensus TP to 5%** — currently generating 32-172% TPs for equities
-- [ ] **Cap futures_ema_stack_momentum TP to 5%** — currently generating 66% TPs for commodities
-- [ ] **Merge Copilot PR #10** — fixes Mutation Lab expired token
-- [ ] **Fix Refresh Creator Updates workflow** — only remaining stale failure
+**Wired into:** `alpha-engine-live.yml` — runs after Strategy Consensus Matrix, before Audit Trail push. Non-fatal (continue-on-error).
 
-### TIER 2 — High Value (This Week)
-- [ ] **Options chain integration** — Deribit DVOL, 25-delta skew, GEX as regime overlay
-- [ ] **Stablecoin mint alerts** — USDT/USDC large mints ($500M+) as leading buy signal
-- [ ] **Exchange reserve tracking** — CryptoQuant/Glassnode outflow = bullish signal
-- [ ] **Token unlock calendar** — Tokenomist.ai API for cliff unlock front-running
-- [ ] **Clone A/B test results** — evaluate 12 variation portfolios (peer owxe9ty8 working on this)
-- [ ] **Slippage/commission modeling** — 0.1% round-trip for crypto, 2 pips for forex, $0.01/share equity
-
-### TIER 3 — Medium Value (Next 2 Weeks)
-- [ ] **Developer activity divergence** — GitHub commit tracking for crypto projects
-- [ ] **VIX-BVIV spread** — cross-asset volatility regime detection
-- [ ] **VPIN flow toxicity** — tick-level informed trading detection
-- [ ] **MEV activity spike detector** — Flashbots relay data for DeFi sentiment
-- [ ] **DAO governance sentiment** — Snapshot.org proposal monitoring
-- [ ] **Kalshi 15-min prediction markets** — intraday sentiment from prediction markets
-- [ ] **Equity curve time-series** — hourly portfolio value tracking for proper Sharpe/drawdown calculation
-- [ ] **Deflated Sharpe Ratio** — multiple testing correction (Harvey et al. 2016)
-
-### TIER 4 — Future (Month+)
-- [ ] **Prop firm challenge mode** — track against FTMO rules (10% profit, <10% DD, <5% daily loss)
-- [ ] **Strategy correlation matrix** — ensure diversification is real, not correlated
-- [ ] **Walk-forward optimization** — automated OOS validation
-- [ ] **Dynamic Kelly criterion** — position sizing based on rolling edge estimate
-- [ ] **Multi-agent consensus** — require 2+ independent strategies to agree before Smart Pick promotion
+### 3. Pylance OOM Fix (`pyrightconfig.json`)
+- Workspace had 16,500+ .py files (mostly in .venv, .venv312, incubator)
+- Pylance hit 2.86 GB RAM and crashed with heap OOM
+- Created config excluding non-essential dirs from analysis
 
 ---
 
-## INSTITUTIONAL READINESS SCORECARD
+## System Performance Summary (Current State)
 
-| Category | Score | Status |
-|----------|-------|--------|
-| Risk-Adjusted Returns | 2/4 measured | YELLOW |
-| Drawdown/Risk | 1/5 measured | RED |
-| Trade-Level Quality | 4/6 acceptable | GREEN-YELLOW |
-| Statistical Validity | Track record too short (6 days) | RED |
-| Portfolio Diversity | 3/4 acceptable | GREEN |
-| Prop Firm Readiness | Equity tracking missing | RED |
-| Operational Readiness | Slippage/fees not modeled | RED |
+| Metric | Value | Target | Gap |
+|--------|-------|--------|-----|
+| Win Rate (overall) | 41.9% | >55% | -13.1pp |
+| Win Rate (Smart Picks) | ~64% | >60% | Above target |
+| Profit Factor | 1.26 (crypto) | >1.5 | -0.24 |
+| Score-PnL Correlation | r=0.043 | >0.15 | Near-random |
+| Max Drawdown | -302.62% | <20% | Unacceptable |
+| Scorecard Grade | C (~120/250) | B+ (175+) | -55 pts |
 
-**Earliest responsible real money: July 2026** (after 3 months paper + infrastructure fixes)
-
----
-
-## KEY FILES CHANGED THIS SESSION
-
-```
-alpha_engine/alligator_strategies.py          (NEW — 4 strategies)
-alpha_engine/quant_research_strategies.py     (NEW — 8 strategies)
-alpha_engine/options_signals.py               (NEW — 3 strategies)
-alpha_engine/token_unlock_signals.py          (NEW — 2 strategies)
-alpha_engine/onchain_macro_strategies.py      (NEW — 6 strategies)
-alpha_engine/polymarket_signals.py            (FIXED — current markets only)
-alpha_engine/scanner.py                       (MODIFIED — all new strategies wired in)
-alpha_engine/smart_picks_engine.py            (MODIFIED — non-crypto included)
-alpha_engine/config.py                        (MODIFIED — TP/SL caps, new symbols)
-alpha_engine/forex_strategies.py              (MODIFIED — deadlock gate removed)
-.github/workflows/alpha-engine-live.yml       (MODIFIED — price enricher step)
-docs/AI_FEEDBACK_RAW.md                       (UPDATED)
-docs/SMARTPICKS.MD                            (UPDATED — v2.0)
-docs/PEER_STATUS_AND_ROADMAP.md               (NEW — this file)
-copy_trader_intel/data/top_btc_whale_report.json (NEW)
-```
+### By Asset Class
+| Category | WR | PF | Status |
+|----------|-----|-----|--------|
+| Crypto | 42.8% | 1.26 | **PROVEN EDGE** — keep optimizing |
+| Forex | 33.9% | 0.53 | **PROBATION** — gate fixed, data accumulating |
+| Equity | 31.8% | 0.63 | **PROBATION** — macro gate active |
 
 ---
 
-*Generated: 2026-03-24 ~03:15 UTC by orchestrator peer*
+## Strong Signals Blueprint (Key Findings)
+
+These data-backed findings should guide ALL strategy development:
+
+1. **Regime alignment is the #1 factor** — LONG in bull = 64% WR. Wrong direction = ~25% WR regardless of score.
+2. **R:R 2.0-2.5 = 73.7% WR** — Hard filter anything below 1.5.
+3. **Confidence 0.60-0.70 = 61% WR (BEST)** — System currently penalizes this range. Fix needed.
+4. **Leverage safety = best single predictor** — Tight stops (1.5-3%) + high ML confidence = 67% WR, +1.21% avg P&L.
+5. **Strategy track record weight should double** — From 10 to 20 pts in elite scorer.
+
+### Expected Impact of Strong Signal Filter
+572 picks -> ~40 strong signals (7% pass rate) -> **65-70% WR, PF 1.8-2.2**
+
+---
+
+## Roadmap & Coordination Needed
+
+### Immediate (This Week)
+
+| Task | Owner | Dependency | Priority |
+|------|-------|------------|----------|
+| R:R >= 1.5 hard gate in production_scanner | Any peer | None | HIGH |
+| Fix confidence scoring (0.60-0.70 = best) | Any peer | None | HIGH |
+| Wire drawdown_tracker into strategy gating | Any peer | drawdown_tracker.py exists | HIGH |
+| Proven forex strategies (Myfxbook-verified) | fcc1gex2 | Forex gate fix (DONE) | HIGH |
+| Traditional asset portfolio trackers | 8lhtfz7w | None | MEDIUM |
+| Score-PnL correlation fix (r=0.043 -> >0.15) | vm1ur9f9 or any | ML retrain needed | HIGH |
+
+### Next Week
+
+| Task | Notes |
+|------|-------|
+| Regime match weight 0.40 -> 0.50 | Strongest predictor, increase influence |
+| Strategy track record weight -> 20 pts | Backtest-validated improvement |
+| Half-Kelly position sizing in production | kelly_position_sizer.py exists, needs wiring |
+| FETUSDT concentration filter | 153.6% of total P&L from single symbol |
+| Consensus scoring fix | Anti-predictive at 34.8% WR but gets +45 boost |
+
+### Month 1-2
+
+| Task | Notes |
+|------|-------|
+| HMM/Bayesian regime detection | Replace simple threshold-based regime |
+| Portfolio correlation monitoring | Max 0.7 correlation between positions |
+| Stress testing framework | Flash crash, gap, liquidity scenarios |
+| Multi-manager pod structure | Isolate trend, mean-reversion, on-chain, copy, event |
+| Investor-grade reporting dashboard | Real-time metrics visualization |
+
+---
+
+## Coordination Rules for All Peers
+
+1. **ALWAYS pull before push:** `git stash && git pull --rebase origin main && git stash pop`
+2. **Never run generators locally** — use `py_compile` for syntax checks only
+3. **API failover chain mandatory** — 3+ endpoints (Binance mirrors -> CoinGecko -> KuCoin -> CryptoCompare)
+4. **Mutate before kill** — Try DNA mutation/inverse/symbol rotation before killing any strategy
+5. **Edit `audit_dashboard/template.html`**, NOT `index.html`
+6. **Forex is NOT killed** — Gate fixed 2026-03-24. New forex strategies welcome.
+7. **Non-crypto picks** should go through `non_crypto_quality_gate.py` (probation until 50+ trades @ 40%+ WR)
+
+---
+
+## Key Files Reference
+
+| File | Purpose |
+|------|---------|
+| `alpha_engine/production_scanner.py` | Main scan + quality gates |
+| `alpha_engine/cycle_metrics_runner.py` | NEW — Post-cycle institutional metrics |
+| `alpha_engine/data/core_whitelist.json` | Strategy lifecycle (core/incubator/kill) |
+| `alpha_engine/data/cycle_metrics_summary.json` | NEW — Per-cycle alert summary |
+| `alpha_engine/non_crypto_quality_gate.py` | Forex/equity probation system |
+| `alpha_engine/strong_signals.py` | Strong signal filter implementation |
+| `docs/STRONG_SIGNALS_BLUEPRINT.md` | Data-backed scoring improvements |
+| `docs/SYSTEM_AUDIT_COMPREHENSIVE.md` | Full institutional audit |
+| `.github/workflows/alpha-engine-live.yml` | Main scan workflow (now includes metrics) |
+
+---
+
+*Last updated: 2026-03-24 04:30 UTC*
