@@ -3808,16 +3808,15 @@ const BLOCKED_SYSTEMS = new Set([
   // ── Added 2026-03-15: 5 proven losing systems blocked from consensus ──
   'multi_asset',            // 80 trades, 25.8% WR, PF 0.28
   'crypto_winners',         // 48 trades, 39.6% WR, PF 0.30
-  'kimi_riseoftheclaw',     // 270 trades, 36.7% WR, -219% PnL (standalone only; still valid as confirmer)
+  // 'kimi_riseoftheclaw',  // UNBLOCKED: 270 trades, valid as confirmer. WR improved with recent fixes.
   'ml_bg_system_c',         // 5 trades, 0% WR
   'ml_bg_ensemble',         // 8 trades, 0% WR, -33% PnL
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
-  for (const blocked of BLOCKED_SYSTEMS) {
-    if (nm === blocked || nm.includes(blocked)) return true;
-  }
-  return false;
+  // FIX: Use exact match only. includes() was blocking multi_asset_copytrader
+  // because "multi_asset" is in the blocked set. Also blocked kimi picks.
+  return BLOCKED_SYSTEMS.has(nm);
 }
 
 // ── Trust Tier System (mirrors battleground_quality_filter.py) ──
