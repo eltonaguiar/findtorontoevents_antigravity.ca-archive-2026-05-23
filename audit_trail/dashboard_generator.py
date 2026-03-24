@@ -3066,9 +3066,7 @@ def collect_strategy_leaderboard(active, closed):
     # ── Source 2: Forward-testing from all closed picks ──
     _strat_picks = {}  # collect per-strategy PnL series for max drawdown
     _strat_trades = {}  # collect per-strategy trade dicts for rolling WR
-    for pick in closed:
-        if pick.get("expired_no_pnl"):
-            continue  # Skip expired picks with no PnL — not real resolved trades
+    for pick in _filter_valid_resolved_picks(closed):
         name = pick.get("strategy", "")
         if not name:
             continue
@@ -3471,7 +3469,7 @@ def collect_consensus_analysis(active, closed):
     # === Algorithm consensus stats (from closed trades): which combos win ===
     # Group closed trades by normalized symbol to find where multiple algos agreed
     # Filter out expired picks with no PnL data (not real resolved trades)
-    resolved_closed = [p for p in closed if not p.get("expired_no_pnl")]
+    resolved_closed = _filter_valid_resolved_picks(closed)
     sym_closed = defaultdict(list)
     for p in resolved_closed:
         sym = _normalize_symbol(p.get("symbol", ""))
@@ -4079,6 +4077,8 @@ def compute_regime_validation(active: list, closed: list) -> dict:
     picks_without_regime = 0
 
     for pick in closed:
+        if not _is_valid_resolved_pick(pick):
+            continue
         regime = (
             pick.get("consensus_regime")
             or (pick.get("regime_at_entry") or "").upper()
@@ -4100,8 +4100,6 @@ def compute_regime_validation(active: list, closed: list) -> dict:
 
         picks_with_regime += 1
         pnl = float(pick.get("pnl_pct", 0) or 0)
-        if pick.get("expired_no_pnl"):
-            continue
 
         bucket = regime_wr[regime]
         bucket["total"] += 1
@@ -4124,13 +4122,13 @@ def compute_regime_validation(active: list, closed: list) -> dict:
     picks_with_alignment = 0
 
     for pick in closed:
+        if not _is_valid_resolved_pick(pick):
+            continue
         alignment = pick.get("regime_alignment")
         if not alignment:
             continue
         picks_with_alignment += 1
         pnl = float(pick.get("pnl_pct", 0) or 0)
-        if pick.get("expired_no_pnl"):
-            continue
 
         if alignment == "aligned":
             if pnl > 0:
@@ -4320,10 +4318,11 @@ def generate():
     # collect_system_stats methodology (line ~2356).
     total_active = len(active)
     total_closed = len(closed)
-    resolved_closed = [p for p in closed if not p.get("expired_no_pnl") and not p.get("paper_trade")]
+    resolved_closed = _filter_valid_resolved_picks(closed)
+    invalid_closed_count = total_closed - len(resolved_closed)
     wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
     losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
-    zero_pnl_count = sum(1 for p in closed if float(p.get("pnl_pct", 0) or 0) == 0)
+    zero_pnl_count = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) == 0)
     total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
     overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
     # Apply same MAX_PNL cap (500%) as system-level aggregation to avoid summary inflation
@@ -4599,8 +4598,8 @@ def generate():
             b["active"] += 1
         else:
             b["closed"] += 1
-            if p.get("expired_no_pnl"):
-                continue  # Skip expired picks with no PnL from asset class stats
+            if not _is_valid_resolved_pick(p):
+                continue  # Skip stale/snapshot closures from asset class stats
             pnl = float(p.get("pnl_pct", 0) or 0)
             b["pnl"] += pnl
             if pnl > 0:
@@ -4845,6 +4844,8 @@ def generate():
             "total_systems": len(systems),
             "total_active_picks": total_active,
             "total_closed_picks": total_closed,
+            "valid_closed_picks": len(resolved_closed),
+            "integrity_excluded": invalid_closed_count,
             "total_resolved": total_resolved,
             "zero_pnl_count": zero_pnl_count,
             "auto_expired_excluded": len(all_closed_including_expired) - total_closed,

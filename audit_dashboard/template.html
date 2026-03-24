@@ -6092,8 +6092,24 @@ function loadSmartPicks() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
       if (tsEl) {
-        var dt = new Date(data.generated_at);
-        tsEl.textContent = 'Last updated: ' + dt.toLocaleString('en-US', {timeZone:'America/New_York', hour:'2-digit', minute:'2-digit', hour12:true}) + ' EST';
+        var rawTs = data.generated_at || data.updated_at || '';
+        var dt = rawTs ? new Date(rawTs) : null;
+        if (dt && !isNaN(dt.getTime())) {
+          var ageMin = Math.round((Date.now() - dt.getTime()) / 60000);
+          var label = dt.toLocaleString('en-US', {
+            timeZone: 'America/Toronto',
+            month: 'short',
+            day: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+            timeZoneName: 'short'
+          });
+          tsEl.textContent = 'Last updated: ' + label + (ageMin > 90 ? ' (' + ageMin + ' min old)' : '');
+        } else {
+          tsEl.textContent = 'Last updated: unavailable';
+        }
       }
       if (regimeInfo) {
         regimeInfo.innerHTML = '<br>Current regime: <strong style="color:' + (data.regime === 'BEAR' ? '#ef4444' : '#22c55e') + '">' + (data.regime || 'UNKNOWN') + '</strong> | F&amp;G: ' + (data.fear_greed || '?') + ' | BTC: $' + (data.btc_price ? data.btc_price.toLocaleString() : '?');
