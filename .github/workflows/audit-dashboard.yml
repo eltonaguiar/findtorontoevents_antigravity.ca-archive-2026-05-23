@@ -50,7 +50,8 @@ jobs:
       - name: Check for regime flip
         id: regime_check
         run: |
-          FLIP=$(python -c "from alpha_engine.regime_flip_detector import check_flip; print('yes' if check_flip() else 'no')" 2>/dev/null || echo "no")
+          FLIP=$(python -c "from alpha_engine.regime_flip_detector import check_flip; print('yes' if check_flip() else 'no')" 2>/dev/null | tail -1 | tr -d '\r\n' || echo "no")
+          FLIP=$(echo "$FLIP" | grep -E '^(yes|no)$' || echo "no")
           echo "regime_flipped=$FLIP" >> $GITHUB_OUTPUT
           if [ "$FLIP" = "yes" ]; then
             echo "REGIME FLIP DETECTED - forcing full regeneration"
