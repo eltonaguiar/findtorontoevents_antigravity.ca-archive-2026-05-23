@@ -404,7 +404,6 @@ def score_pick(pick, live_price, regime_data, now):
         explanation_parts.append(f"HTF confirms {direction} (+{htf_score})")
     elif htf_score == 0:
         explanation_parts.append(f"HTF contradicts {direction} (+0)")
-    explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
     # Filters
     filt = None
@@ -413,21 +412,34 @@ def score_pick(pick, live_price, regime_data, now):
     if direction_score == 0 and score < 70:
         filt = "wrong_direction"
 
-    # MTF mandatory gate (crypto only): low-score picks MUST have MTF alignment
+    # MTF soft scoring (crypto only): boost MTF-confirmed picks, penalize misaligned
+    # Score adjustments from mtf_gate: STRONG +10, MODERATE +5, WEAK -10, BLOCKED -25
     mtf_aligned = True
     mtf_agreement_ratio = "N/A"
+    mtf_score_adj = 0
+    mtf_recommendation = "NO_DATA"
     if _HAS_MTF_GATE and asset_class == "crypto":
         try:
             mtf_dir = "BULL" if direction in ("LONG", "BUY") else "BEAR"
             mtf_result = _check_mtf(sym, mtf_dir)
             mtf_aligned = bool(mtf_result.get("aligned", True))
             mtf_agreement_ratio = mtf_result.get("agreement", "N/A")
-            # Mandatory filter: if NOT aligned AND score < 70, reject the pick
-            if not mtf_aligned and score < 70:
+            mtf_recommendation = mtf_result.get("recommendation", "NO_DATA")
+            mtf_score_adj = int(mtf_result.get("score_adjustment", 0))
+            # Apply soft score adjustment (clamp so score stays 0-100)
+            score = max(0, min(100, score + mtf_score_adj))
+            # Add to explanation
+            if mtf_score_adj > 0:
+                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} (+{mtf_score_adj})")
+            elif mtf_score_adj < 0:
+                explanation_parts.append(f"MTF {mtf_recommendation} {mtf_agreement_ratio} ({mtf_score_adj})")
+            # Hard gate only for very weak picks: BLOCKED MTF + score still < 55 after penalty
+            if not mtf_aligned and score < 55:
                 filt = "mtf_not_aligned"
         except Exception:
             mtf_aligned = True  # Don't block on errors
             mtf_agreement_ratio = "ERROR"
+            mtf_recommendation = "ERROR"
 
     # Ensemble gate (crypto only): 2-of-3 independent signals must agree
     ensemble_aligned = 0
@@ -445,6 +457,9 @@ def score_pick(pick, live_price, regime_data, now):
         except Exception:
             pass  # fail-open
 
+    # Rebuild explanation after MTF scoring may have added parts
+    explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -457,6 +472,7 @@ def score_pick(pick, live_price, regime_data, now):
         "risk_note": f"SL {sl_dist:.1f}% away. R:R = {rr}x." if sl else "No SL defined.",
         "regime": regime, "rr": rr, "_filter": filt,
         "mtf_aligned": mtf_aligned, "mtf_agreement_ratio": mtf_agreement_ratio,
+        "mtf_recommendation": mtf_recommendation,
     }
 
 def run():
