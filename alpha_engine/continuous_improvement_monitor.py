@@ -354,6 +354,9 @@ def load_open_picks() -> list[dict[str, Any]]:
 
 def symbol_to_binance(symbol: str) -> str | None:
     sym = symbol.upper().strip()
+    # Skip non-ASCII symbols (prevents UnicodeEncodeError in HTTP request)
+    if not sym.isascii():
+        return None
     if sym.endswith("USDT"):
         return sym
     if sym.endswith("-USD"):
@@ -364,6 +367,9 @@ def symbol_to_binance(symbol: str) -> str | None:
 
 
 def fetch_binance_price(symbol: str) -> float | None:
+    # Guard: reject non-ASCII to prevent http.client encode crash
+    if not symbol.isascii():
+        return None
     for base in BINANCE_BASES:
         try:
             req = urllib.request.Request(
