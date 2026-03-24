@@ -237,17 +237,22 @@ This comprehensive catalog contains **100 institutional-grade trading algorithms
 
 ## 📈 IMPLEMENTATION STATUS (Updated 2026-03-24)
 
-### Implemented & Live (47 of 100)
+### Implemented & Live (58 of 100)
 
-**Quantitative Methods (12/25):**
+**Quantitative Methods (17/25):**
 - [x] #1 Adaptive Bollinger Bands — `quant_algorithms.py`
 - [x] #7 Polynomial Regression Reversal — `quant_algorithms.py`
 - [x] #11 Gaussian Mean Reversion — `quant_algorithms.py`
+- [x] #12 Poisson Event Trading — `advanced_quant_strategies.py`
 - [x] #13 Bayesian Probability Updates — `quant_algorithms.py`
+- [x] #14 Kernel Density Estimation Bands — `advanced_quant_strategies.py`
 - [x] #17 Kalman Filter Trend — `quant_algorithms.py`
 - [x] #19 GARCH Volatility — `quant_algorithms.py`
 - [x] #21 Cointegration Pairs Trading — `quant_algorithms.py`
 - [x] #22 Z-Score Momentum — `quant_algorithms.py`
+- [x] #23 Correlation Breakdown — `advanced_quant_strategies.py`
+- [x] #24 Beta-Neutral Arbitrage — `advanced_quant_strategies.py`
+- [x] #25 Volatility Arbitrage — `advanced_quant_strategies.py`
 - [x] Fisher Transform — `quant_research_strategies.py`
 - [x] Garman-Klass Breakout — `quant_research_strategies.py`
 - [x] Hurst Mean Reversion — `quant_research_strategies.py`
@@ -263,14 +268,20 @@ This comprehensive catalog contains **100 institutional-grade trading algorithms
 - [x] #45 Blending Predictions — `ic_weighted_selector.py`
 - [x] #48 Social Media Momentum — LunarCrush integration
 
-**Technical Analysis (15/25):**
+**Technical Analysis (21/25):**
+- [x] #6 Linear Regression Channels — `volume_microstructure_strategies.py`
 - [x] #51 KAMA-Volatility Adaptive — `quant_research_strategies.py`
 - [x] #52 Multi-Timeframe EMA Cloud — `advanced_strategies.py`
+- [x] #55 Volume-Confirmed MA Cross — `volume_microstructure_strategies.py`
 - [x] #56 Dynamic RSI Thresholds — `crypto_strategies.py`
 - [x] #57 Stochastic RSI Hybrid — `crypto_strategies.py`
 - [x] #58 MACD Histogram Divergence — `crypto_strategies.py`
 - [x] #59 CCI Trend Filter — `crypto_strategies.py`
+- [x] #60 Williams %R Momentum Burst — `volume_microstructure_strategies.py`
+- [x] #61 On-Balance Volume Trend — `volume_microstructure_strategies.py`
+- [x] #62 Volume Profile Analysis — `volume_microstructure_strategies.py`
 - [x] #63 VWAP Deviation Trading — `crypto_strategies.py`
+- [x] #65 Money Flow Index Extremes — `volume_microstructure_strategies.py`
 - [x] #71 RSI-MACD-Volume Confluence — `crypto_strategies.py`
 - [x] #72 Bollinger-Stochastic Squeeze — TTM Squeeze variant
 - [x] #74 ATR-Parabolic SAR Stops — `crypto_strategies.py`

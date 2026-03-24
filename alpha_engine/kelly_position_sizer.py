@@ -53,7 +53,7 @@ def kelly_fraction(win_rate: float, avg_win_pct: float, avg_loss_pct: float) -> 
         avg_loss_pct: Average losing trade loss as decimal (e.g., 0.03 = 3%)
 
     Returns:
-        Half-Kelly fraction clamped to [0.5%, 5%] of portfolio
+        Half-Kelly fraction clamped to [0.5%, 2%] of portfolio
     """
     if avg_loss_pct == 0:
         return 0.02  # default 2% when no loss data
@@ -66,8 +66,9 @@ def kelly_fraction(win_rate: float, avg_win_pct: float, avg_loss_pct: float) -> 
     kelly = (b * p - q) / b
     half_kelly = kelly / 2
 
-    # Clamp: min 0.5% (always have skin in the game), max 5% (risk management)
-    return max(0.005, min(0.05, half_kelly))
+    # Clamp: min 0.5% (always have skin in the game), max 2% (hard cap per IC audit)
+    # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
+    return max(0.005, min(0.02, half_kelly))
 
 
 # ---------------------------------------------------------------------------
@@ -204,7 +205,7 @@ def compute_position_size(pick: dict, strategy_stats: dict,
         portfolio_value: Total portfolio value in USD
 
     Returns:
-        Position size in USD, clamped to [50, 5% of portfolio]
+        Position size in USD, clamped to [50, 2% of portfolio]
     """
     wr = strategy_stats.get("win_rate", 0.50)
     avg_win = strategy_stats.get("avg_win_pct", 0.05)
@@ -222,8 +223,9 @@ def compute_position_size(pick: dict, strategy_stats: dict,
     symbol = pick.get("symbol", "")
     sized = correlation_adjusted_size(sized, symbol, active_picks)
 
-    # Hard limits: min $50 (meaningful trade), max 5% of portfolio
-    return round(max(50, min(portfolio_value * 0.05, sized)), 2)
+    # Hard limits: min $50 (meaningful trade), max 2% of portfolio (hard cap per IC audit)
+    # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
+    return round(max(50, min(portfolio_value * 0.02, sized)), 2)
 
 
 # ---------------------------------------------------------------------------
