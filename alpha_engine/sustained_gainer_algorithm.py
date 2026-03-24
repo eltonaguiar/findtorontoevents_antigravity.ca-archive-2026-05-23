@@ -1,15 +1,29 @@
 #!/usr/bin/env python3
+# ENTRY TIMING RULES (backed by data from Mar 24 investigation):
+# - Sweet spot: coins up 3-8% with 2x+ volume acceleration
+# - BLOCK: coins already up >15% (mean reversion zone)
+# - REQUIRE: RSI(4h) < 65 (not overbought)
+# - REQUIRE: price within 2% of session high (still making new highs)
 """
 ALPHA_ENGINE -- Sustained Gainer Confluence Algorithm
 =====================================================
 5-condition confluence entry with trailing stop portfolio management.
 
-Entry Signal (ALL 5 must be true):
+CRITICAL FIX (Mar 24 2026): Added early entry filters to avoid chasing
+pumps. RSI upper bound lowered from 70 to 65. Added 24h gain filter
+(3-8% sweet spot) and near-session-high requirement.
+
+Entry Signal (ALL 5 must be true + early entry filters):
   1. Price > 20-day high AND volume > 1.5x 20-day average
   2. SMA(9) crosses above SMA(21) within last 3 bars
-  3. RSI(14) between 55 and 70 (strong momentum, not overbought)
+  3. RSI(14) between 55 and 65 (was 70 -- lowered to avoid overbought)
   4. MACD histogram increasing AND positive, MACD line > signal line
   5. Bullish candlestick pattern (engulfing/hammer) -- bonus, not required
+
+Early Entry Filters (pre-screen before confluence check):
+  - 24h gain must be 3-8% (sweet spot for early pump)
+  - BLOCK if 24h gain > 15% (mean reversion zone)
+  - Price must be within 2% of 24h high (still making new highs)
 
 Exit Rules:
   - Trailing stop: 5% from highest price reached
@@ -63,8 +77,14 @@ SMA_FAST = 9
 SMA_SLOW = 21
 RSI_PERIOD = 14
 RSI_LOW = 55
-RSI_HIGH = 70
+RSI_HIGH = 65                     # Was 70 -- lowered Mar 24 to avoid overbought entries
 MA_CROSS_LOOKBACK = 3             # MA cross must be within last 3 bars
+
+# Early entry filters (Mar 24 fix: catch pumps early, don't chase)
+EARLY_ENTRY_MIN_GAIN_24H = 3.0    # Minimum 24h gain % for sweet spot
+EARLY_ENTRY_MAX_GAIN_24H = 8.0    # Maximum 24h gain % for sweet spot
+EARLY_ENTRY_BLOCK_GAIN_24H = 15.0 # HARD BLOCK: >15% = mean reversion zone
+EARLY_ENTRY_NEAR_HIGH_PCT = 2.0   # Price must be within 2% of 24h high
 
 # Exit thresholds
 TRAILING_STOP_PCT = 0.05          # 5% trailing from peak
@@ -411,20 +431,25 @@ def _update_positions(state: dict) -> list:
 # Universe scanner: find USDT pairs with $5M+ volume
 # ---------------------------------------------------------------------------
 
-def _get_scan_universe() -> list[str]:
-    """Get all Binance USDT pairs with 24h quote volume > $5M."""
+def _get_scan_universe() -> tuple[list[str], dict]:
+    """Get all Binance USDT pairs with 24h quote volume > $5M.
+
+    Returns (list of symbols, dict of symbol -> ticker data for early entry filters).
+    """
     tickers = fetch_ticker_24h()  # all tickers
     if not tickers or not isinstance(tickers, list):
         logger.warning("Failed to fetch ticker list, using fallback universe")
-        return [
+        fallback = [
             "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
             "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "LINKUSDT", "NEARUSDT",
             "DOTUSDT", "ATOMUSDT", "LTCUSDT", "UNIUSDT", "AAVEUSDT",
             "ARBUSDT", "OPUSDT", "SUIUSDT", "APTUSDT", "INJUSDT",
             "FETUSDT", "PEPEUSDT", "WIFUSDT", "RENDERUSDT", "TONUSDT",
         ]
+        return fallback, {}
 
     universe = []
+    ticker_data = {}
     for t in tickers:
         sym = t.get("symbol", "")
         if not sym.endswith("USDT"):
@@ -439,12 +464,18 @@ def _get_scan_universe() -> list[str]:
             quote_vol = float(t.get("quoteVolume", 0))
             if quote_vol >= MIN_QUOTE_VOLUME_24H:
                 universe.append(sym)
+                # Store ticker data for early entry filters
+                ticker_data[sym] = {
+                    "priceChangePercent": float(t.get("priceChangePercent", 0)),
+                    "lastPrice": float(t.get("lastPrice", 0)),
+                    "highPrice": float(t.get("highPrice", 0)),
+                }
         except (ValueError, TypeError):
             continue
 
     logger.info("Scan universe: %d symbols with >$%dM volume",
                 len(universe), MIN_QUOTE_VOLUME_24H // 1_000_000)
-    return universe
+    return universe, ticker_data
 
 
 # ---------------------------------------------------------------------------
@@ -488,9 +519,10 @@ def generate_sustained_gainer_picks(data: dict | None = None) -> list[dict]:
         return picks
 
     # --- Step 3: Scan universe ---
-    universe = _get_scan_universe()
+    universe, ticker_data = _get_scan_universe()
     scanned = 0
     signals_found = 0
+    blocked_count = 0
 
     for symbol in universe:
         if open_count >= MAX_POSITIONS:
@@ -498,6 +530,28 @@ def generate_sustained_gainer_picks(data: dict | None = None) -> list[dict]:
 
         if symbol in open_symbols:
             continue
+
+        # --- Early entry filters (Mar 24 fix) ---
+        td = ticker_data.get(symbol, {})
+        gain_24h = td.get("priceChangePercent", 0)
+        last_price = td.get("lastPrice", 0)
+        high_price = td.get("highPrice", 0)
+
+        # HARD BLOCK: coins already up >15% (mean reversion zone)
+        if gain_24h > EARLY_ENTRY_BLOCK_GAIN_24H:
+            blocked_count += 1
+            continue
+
+        # Prefer coins in 3-8% sweet spot (skip if available data shows outside range)
+        # Note: if ticker_data is empty (fallback universe), we skip this filter
+        if td and not (EARLY_ENTRY_MIN_GAIN_24H <= gain_24h <= EARLY_ENTRY_MAX_GAIN_24H):
+            continue
+
+        # "Near session high" filter: price within 2% of 24h high
+        if last_price > 0 and high_price > 0:
+            dist_from_high_pct = ((high_price - last_price) / high_price) * 100
+            if dist_from_high_pct > EARLY_ENTRY_NEAR_HIGH_PCT:
+                continue  # Price pulling back, not making new highs
 
         # Rate limit
         if scanned > 0:
@@ -596,13 +650,14 @@ def generate_sustained_gainer_picks(data: dict | None = None) -> list[dict]:
     state["scan_stats"] = {
         "symbols_scanned": scanned,
         "signals_found": signals_found,
+        "blocked_mean_reversion": blocked_count,
         "open_positions": len(state.get("positions", [])),
         "total_closed": len(state.get("closed", [])),
     }
     _save_state(state)
 
-    logger.info("Scan complete: %d symbols scanned, %d signals, %d open positions",
-                scanned, signals_found, open_count)
+    logger.info("Scan complete: %d scanned, %d signals, %d blocked (>15%%), %d open positions",
+                scanned, signals_found, blocked_count, open_count)
 
     return picks
 
