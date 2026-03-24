@@ -135,6 +135,13 @@ try:
 except ImportError:
     _HAS_MISSED_OPP = False
 
+# Universe expander: catch top gainers, new listings, trending coins we're missing
+try:
+    from universe_expander import get_expansion_for_scanner
+    _HAS_UNIVERSE_EXPANDER = True
+except ImportError:
+    _HAS_UNIVERSE_EXPANDER = False
+
 # Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
 try:
     from fast_regime_detector import (
@@ -170,6 +177,14 @@ try:
     _HAS_DRAWDOWN_TRACKER = True
 except ImportError:
     _HAS_DRAWDOWN_TRACKER = False
+
+# Regime Router: composite regime detection + strategy-family sizing boost/penalty
+try:
+    from regime_router import apply_regime_routing as _apply_regime_routing
+    _HAS_REGIME_ROUTER = True
+except ImportError:
+    _apply_regime_routing = None
+    _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -1478,7 +1493,41 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 if reject_reason and "ALGO PROBATION" in reject_reason:
                     pick["algorithmic_probation"] = True
 
-        # Gate 9: Friday confidence raise (29% WR on Fridays vs 49% avg)
+        # Gate 9: R:R hard gate (73.7% WR at R:R 2.0-2.5 vs 39% below 1.5)
+        # Data from Strong Signals Blueprint analysis. Picks with R:R < 1.0
+        # have negative expectancy by definition. R:R < 1.2 rarely profitable.
+        if not reject_reason:
+            _entry = float(pick.get("entry_price", 0) or 0)
+            _tp = float(pick.get("take_profit", 0) or 0)
+            _sl = float(pick.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0 and _sl != _entry:
+                _reward = abs(_tp - _entry)
+                _risk = abs(_sl - _entry)
+                _rr = _reward / _risk if _risk > 0 else 0
+                if _rr < 1.0:
+                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.0 "
+                                     f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
+                # Tag the R:R for downstream use
+                pick["_computed_rr"] = round(_rr, 3)
+
+        # Gate 10: Strategy negative expectancy gate
+        # Block picks from strategies with avg PnL < 0 on 15+ closed trades.
+        # These strategies are proven money losers at scale.
+        if not reject_reason:
+            try:
+                _sp_data2 = load_strategy_performance()
+                _strat2 = pick.get("strategy", "")
+                _sp2 = _sp_data2.get(_strat2, {})
+                _sp2_closed = _sp2.get("closed_picks", 0)
+                _sp2_avg_pnl = _sp2.get("avg_pnl", 0) or 0
+                _sp2_wr = _sp2.get("win_rate", 0)
+                if _sp2_closed >= 15 and _sp2_avg_pnl < -0.005 and _sp2_wr < 0.30:
+                    reject_reason = (f"[NEG EXPECTANCY] {_strat2}: avg_pnl={_sp2_avg_pnl:.4f} "
+                                     f"WR={_sp2_wr:.0%} on {_sp2_closed} trades (proven loser)")
+            except Exception:
+                pass
+
+        # Gate 11: Friday confidence raise (29% WR on Fridays vs 49% avg)
         # Institutional position-closing creates selling pressure on Fridays.
         # Require higher conviction for Friday entries.
         if not reject_reason:
@@ -1884,6 +1933,36 @@ def main():
         except Exception as e:
             print(f"  [MISSED-OPP] Skipped: {e}")
 
+    # 0c. Universe expansion: catch top gainers, new listings, trending coins
+    if _HAS_UNIVERSE_EXPANDER:
+        try:
+            import config as _cfg_exp
+            current_binance = [
+                meta.get("binance", "")
+                for meta in getattr(_cfg_exp, "CRYPTO_SYMBOLS", {}).values()
+                if meta.get("binance")
+            ]
+            expansion_adds, expansion_msg = get_expansion_for_scanner(
+                current_binance, max_add=30
+            )
+            if expansion_adds:
+                current_syms_exp = getattr(_cfg_exp, "CRYPTO_SYMBOLS", {})
+                added_exp = 0
+                for yf_ticker, meta in expansion_adds.items():
+                    if yf_ticker not in current_syms_exp:
+                        current_syms_exp[yf_ticker] = meta
+                        added_exp += 1
+                if added_exp:
+                    _cfg_exp.CRYPTO_SYMBOLS = current_syms_exp
+                n_trending = sum(1 for m in expansion_adds.values() if "trending" in m.get("expansion_sources", []))
+                n_listings = sum(1 for m in expansion_adds.values() if "new_listing" in m.get("expansion_sources", []))
+                n_gainers = sum(1 for m in expansion_adds.values() if "top_gainer" in m.get("expansion_sources", []))
+                print(f"  {expansion_msg}")
+            else:
+                print(f"  {expansion_msg}")
+        except Exception as e:
+            print(f"  [UNIVERSE] Expansion skipped: {e}")
+
     # 1. Market context
     market_ctx = fetch_market_context()
 
@@ -2233,6 +2312,20 @@ def main():
     else:
         print("  [COVERAGE ENFORCER] Module not available (import failed)")
 
+    # 4j2. Regime Router: apply composite regime-based sizing boost/penalty
+    #   Reads regime_report.json + fear_greed from market context to classify
+    #   market as RISK_ON/RISK_OFF/NEUTRAL/VOLATILE. Then boosts/penalizes
+    #   sizing_multiplier per strategy family alignment (C1 fix: never touches confidence).
+    if _HAS_REGIME_ROUTER:
+        try:
+            print(f"  [REGIME ROUTER] Running on {len(active)} picks...")
+            if active:
+                active = _apply_regime_routing(active, market_ctx=market_ctx)
+        except Exception as _rr_err:
+            print(f"  [REGIME ROUTER] Failed (non-fatal): {_rr_err}")
+    else:
+        print("  [REGIME ROUTER] Module not available (import failed)")
+
     # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
     #   The feature_populator (4i) and coverage enforcer (4j) compute real values for
     #   funding_rate, fear_greed, orderbook_imbalance, ema_position, rsi_at_entry, etc.
@@ -2254,6 +2347,8 @@ def main():
         "wavelet_trend_strength", "wavelet_momentum",
         "pca_market_exposure", "pca_diversification",
         "ml_features_at_entry",
+        "regime_alignment", "regime_current", "regime_family",
+        "regime_confidence", "regime_alignment_label",
     ]
     if active:
         try:

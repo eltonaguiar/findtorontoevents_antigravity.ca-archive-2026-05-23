@@ -355,6 +355,26 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
+    # ── STALE COPY TRADER CHECK ─────────────────────────────────────
+    # If pick is from a copy trader, verify the trader still holds the position.
+    # Whale exits aren't detected until next scan — we could be holding exit liquidity.
+    if strat_name.startswith("copy_hl_") or strat_name.startswith("clone_hl_"):
+        try:
+            import pathlib as _pl
+            _ct_path = _pl.Path(__file__).resolve().parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
+            if _ct_path.exists():
+                with open(_ct_path, "r", encoding="utf-8") as _cf:
+                    _ct_picks = __import__("json").load(_cf)
+                _still_held = any(
+                    str(cp.get("symbol", "")).upper() == sym.upper()
+                    and str(cp.get("strategy", "")).lower() == strat_name.lower()
+                    for cp in _ct_picks
+                )
+                if not _still_held:
+                    return None  # Trader closed position — stale pick
+        except Exception:
+            pass  # Fail-open: don't block if check fails
+
     # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
     # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
     # Shorts are toxic — only allow from proven strategies or copy traders
