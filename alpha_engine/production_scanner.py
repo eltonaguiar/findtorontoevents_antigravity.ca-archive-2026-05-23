@@ -3067,6 +3067,72 @@ def main():
         print(f"  [ML COMPOSITE] Tagged {len(active)} picks: "
               f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
+    # 6n-dashboard. Enrich picks with dashboard column fields (Track/HTF/Strong/RSI/VOL)
+    #   These fields are required by audit_dashboard/template.html columns:
+    #   _ic_track (strat_fwd_wr, strat_fwd_trades), _ic_htf (htf_bias),
+    #   _ic_strong (strong_signal), rsi_at_entry, volume_ratio
+    if active:
+        try:
+            _strat_perf = load_strategy_performance()
+        except Exception:
+            _strat_perf = {}
+        _enriched_count = 0
+        for _p in active:
+            _changed = False
+            # Track: strategy forward win rate from strategy_performance.json
+            _strat_name = _p.get("strategy", "")
+            if _strat_name and _strat_name in _strat_perf:
+                _sp = _strat_perf[_strat_name]
+                _sp_wr = _sp.get("win_rate", 0)
+                # win_rate is stored as decimal (0-1), convert to percentage for dashboard
+                _p["strat_fwd_wr"] = round(_sp_wr * 100, 1) if _sp_wr <= 1 else round(_sp_wr, 1)
+                _p["strat_fwd_trades"] = _sp.get("closed_picks", 0)
+                _changed = True
+
+            # HTF: ensure htf_bias exists (fallback from extra dict or regime)
+            if not _p.get("htf_bias") and not _p.get("htf_alignment"):
+                _extra = _p.get("extra") or {}
+                if _extra.get("htf_bias"):
+                    _p["htf_bias"] = _extra["htf_bias"]
+                elif _extra.get("regime") or _extra.get("regime_trend_direction"):
+                    _p["htf_bias"] = _extra.get("regime") or _extra.get("regime_trend_direction")
+                elif _p.get("regime_at_entry"):
+                    _p["htf_bias"] = _p["regime_at_entry"]
+                else:
+                    _p["htf_bias"] = "neutral"
+                _changed = True
+
+            # Strong: ensure strong_signal field exists
+            if "strong_signal" not in _p:
+                _p["strong_signal"] = False
+                _changed = True
+
+            # RSI: promote rsi / extra.rsi_14 to rsi_at_entry for dashboard
+            if not _p.get("rsi_at_entry"):
+                _extra = _p.get("extra") or {}
+                _rsi_val = _p.get("rsi") or _extra.get("rsi_14") or _extra.get("rsi") or _extra.get("rsi_at_entry")
+                if _rsi_val is not None:
+                    try:
+                        _p["rsi_at_entry"] = round(float(_rsi_val), 1)
+                        _changed = True
+                    except (ValueError, TypeError):
+                        pass
+
+            # VOL: promote extra.vol_ratio / volume fields to volume_ratio for dashboard
+            if not _p.get("volume_ratio"):
+                _extra = _p.get("extra") or {}
+                _vol_val = _extra.get("vol_ratio") or _extra.get("volume_ratio") or _p.get("vol_ratio")
+                if _vol_val is not None:
+                    try:
+                        _p["volume_ratio"] = round(float(_vol_val), 2)
+                        _changed = True
+                    except (ValueError, TypeError):
+                        pass
+
+            if _changed:
+                _enriched_count += 1
+        print(f"  [DASHBOARD ENRICH] Enriched {_enriched_count}/{len(active)} picks with Track/HTF/Strong/RSI/VOL fields")
+
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
     if active:
