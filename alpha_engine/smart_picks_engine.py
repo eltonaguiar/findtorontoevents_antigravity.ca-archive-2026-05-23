@@ -459,8 +459,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 1.2:
-        return None  # Block unfavorable risk/reward
+    if rr < 0.8 and rr > 0:
+        return None  # Block truly terrible risk/reward (lowered from 1.2 — was killing copy trader picks)
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
