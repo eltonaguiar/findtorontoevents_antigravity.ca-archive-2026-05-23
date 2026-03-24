@@ -2590,6 +2590,98 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,ml,risk,infrastructure,copy-trader" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 24, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Massive</span>
+        Hedge Fund Infrastructure Sprint: 31 Agents, 58 Algorithms, 1,325 Copy Traders
+      </div>
+      <div class="update-body">
+        <h4>What Happened (ELI5)</h4>
+        <p>We deployed <strong>31 AI agents in parallel</strong> to transform our trading system from a basic signal generator into something resembling a hedge fund's risk desk. Think of it like hiring 31 specialist contractors simultaneously &mdash; one builds the safety systems, another researches winning strategies, another monitors performance, and so on. The result: the most comprehensive trading infrastructure upgrade in the project's history.</p>
+
+        <h4>The Honest Truth: What Our Data Really Shows</h4>
+        <p>A brutally honest audit of our <strong>500 closed trades</strong> revealed uncomfortable facts:</p>
+        <table>
+          <tr><th>Category</th><th>Win Rate</th><th>Verdict</th></tr>
+          <tr><td>Copy Trader signals (follow proven traders)</td><td><strong>53%</strong></td><td style="color:#22c55e">Only profitable approach</td></tr>
+          <tr><td>ML-Enhanced strategies</td><td>52%</td><td style="color:#eab308">Barely above random</td></tr>
+          <tr><td>Backfill strategies</td><td>36%</td><td style="color:#ef4444">Losing money</td></tr>
+          <tr><td>Pure algorithmic strategies</td><td>19%</td><td style="color:#ef4444">Catastrophic</td></tr>
+        </table>
+        <p><strong>What does this mean?</strong> Our best approach is literally studying what proven, verified traders are doing and following their lead &mdash; not trying to outsmart the market with algorithms alone. The algorithms work best as <em>confirmation filters</em> (checking if a trade idea makes sense), not as primary signal generators.</p>
+
+        <h4>Copy Trader Intelligence System</h4>
+        <p><strong>What is copy trading?</strong> Instead of guessing where prices will go, we study traders who have <em>verified, auditable track records</em> of making money. Their trades are recorded on public blockchains (like Hyperliquid) or on exchange leaderboards (OKX, Bitget, Bybit) where they can't be faked. We reverse-engineer their patterns.</p>
+        <table>
+          <tr><th>Platform</th><th>Traders Found</th><th>How We Access It</th></tr>
+          <tr><td>Bitget</td><td>350 qualified</td><td>Official API (authenticated)</td></tr>
+          <tr><td>Forex (8 platforms)</td><td>311</td><td>Myfxbook, Darwinex, ZuluTrade, eToro</td></tr>
+          <tr><td>OKX</td><td>294 (deep data)</td><td>Free public API (no auth needed!)</td></tr>
+          <tr><td>DEX on-chain</td><td>191</td><td>Subsquid GraphQL (blockchain data)</td></tr>
+          <tr><td>Hyperliquid</td><td>89 whales</td><td>On-chain API (every trade verified)</td></tr>
+          <tr><td>Other (6 exchanges)</td><td>90+</td><td>Various scrapers</td></tr>
+          <tr><td><strong>Total</strong></td><td><strong>1,325+</strong></td><td></td></tr>
+        </table>
+        <p><strong>Why is this our best idea?</strong> Instead of reinventing the wheel, we find people who literally know what they're doing, with <em>immutable, auditable</em> trade histories. A trader with 81% win rate on 16 verified trades is more trustworthy than any algorithm we can build.</p>
+
+        <h4>Risk Management (Hedge Fund Grade)</h4>
+        <p><strong>What's a circuit breaker?</strong> Like a fuse in your house &mdash; if losses exceed a threshold, the system automatically stops trading to prevent catastrophe.</p>
+        <table>
+          <tr><th>Safety System</th><th>What It Does (ELI5)</th></tr>
+          <tr><td>Circuit Breaker</td><td>If portfolio drops 10%, halve all positions. At 15%, close everything.</td></tr>
+          <tr><td>Daily Loss Limit</td><td>If we lose 2% in one day, stop opening new trades. At 3%, start closing.</td></tr>
+          <tr><td>VaR Enforcer</td><td>Calculates worst-case daily loss (Value at Risk). Reduces position sizes if risk is too high.</td></tr>
+          <tr><td>Kelly Position Sizing</td><td>Math formula that sizes each trade based on our edge. Now capped at 2% per trade.</td></tr>
+          <tr><td>Correlation Monitor</td><td>If too many trades are correlated (moving together), reduces sizes to prevent concentrated bets.</td></tr>
+          <tr><td>Slippage Model</td><td>Estimates real trading costs. Blocks trades where costs eat all the profit.</td></tr>
+          <tr><td>Anomaly Detector</td><td>Statistical process control &mdash; flags when the system is behaving abnormally.</td></tr>
+        </table>
+
+        <h4>ML &amp; Scoring Improvements</h4>
+        <p><strong>What's IC (Information Coefficient)?</strong> A measure of how well our scoring predicts actual outcomes. IC of 0 = random guessing. IC of 0.20 = meaningful prediction. We found our best scoring components are:</p>
+        <ul>
+          <li><strong>Regime alignment</strong> (IC=0.190) &mdash; Is the trade direction matching the market trend?</li>
+          <li><strong>Strategy track record</strong> (IC=0.173) &mdash; Has this strategy proven itself on past trades?</li>
+          <li><strong>Forward win rate</strong> (IC=0.165) &mdash; What's the strategy's actual win rate in live testing?</li>
+          <li><strong>Technical alignment</strong> (IC=0.160) &mdash; Do higher-timeframe charts confirm the trade?</li>
+        </ul>
+        <p>Meanwhile, 7 scoring components were <em>actively hurting</em> performance (negative IC) and have been zeroed out.</p>
+
+        <h4>Golden Zone Discovery</h4>
+        <p>Analysis of 504 closed trades found the exact conditions that predict winners:</p>
+        <table>
+          <tr><th>Filter Applied</th><th>Win Rate</th><th>Improvement</th></tr>
+          <tr><td>No filter (baseline)</td><td>40.1%</td><td>&mdash;</td></tr>
+          <tr><td>+ Kill strategies with &lt;40% win rate</td><td>51.5%</td><td>+11pp</td></tr>
+          <tr><td>+ Confidence &ge; 0.65</td><td>59.8%</td><td>+20pp</td></tr>
+          <tr><td>+ Volume ratio &ge; 1.5</td><td>62.7%</td><td>+23pp</td></tr>
+        </table>
+
+        <h4>Infrastructure Deployed</h4>
+        <table>
+          <tr><th>Module</th><th>What It Does</th></tr>
+          <tr><td>API Failover (5 sources)</td><td>If Binance is blocked, automatically tries Bybit, CoinGecko, KuCoin, CryptoCompare</td></tr>
+          <tr><td>140 Workflow Upgrades</td><td>All GitHub Actions now retry with exponential backoff (no more push race failures)</td></tr>
+          <tr><td>10 Test Portfolios</td><td>4 crypto + 4 traditional + 2 A/B test portfolios tracking live</td></tr>
+          <tr><td>58/100 Algorithms</td><td>From Kalman filters to Bayesian posteriors to Poisson event trading</td></tr>
+          <tr><td>60 Automated Tests</td><td>26 Playwright browser tests + 34 Node.js data validation tests</td></tr>
+          <tr><td>Codex Monitor</td><td>Bridgewater-style risk desk running every 20 minutes</td></tr>
+        </table>
+
+        <h4>Devil's Advocate Finding</h4>
+        <p>An independent audit found that the claimed "Spearman 0.616" scoring breakthrough was <strong>not supported by measured data</strong>. The actual system-wide score-to-outcome correlation is 0.003-0.14. The IC analysis methodology is sound and the component-level findings are validated, but the headline number was projected from in-sample optimization, not measured on out-of-sample data. We're committed to honest reporting.</p>
+
+        <h4>What's Next</h4>
+        <ul>
+          <li>Monitor post-fix pick quality over 48 hours (targeting 55%+ WR)</li>
+          <li>ML model retrain with populated features (25 were dead, now being fixed)</li>
+          <li>Implement 3 missing academic strategies: cointegration pairs, multi-horizon TSMOM, multi-factor value+momentum</li>
+          <li>Continue building toward 100/100 algorithm catalog</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,ml,scoring,audit" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 24, 2026</div>
       <div class="update-title">
