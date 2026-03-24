@@ -920,7 +920,7 @@ def compute_elite_score(
     elif _agreement == 4:
         confl_pts = 0    # Neutral -- starting to herd, no bonus
     elif _agreement >= 2:
-        confl_pts = +5   # Sweet spot -- 42% WR, best empirical bucket
+        confl_pts = 0    # 42% WR = least bad, but still sub-50% -- no bonus warranted
     # Solo picks (0-1 strategies) get 0 -- no data edge either way
 
     breakdown["confluence"] = round(confl_pts, 1)
