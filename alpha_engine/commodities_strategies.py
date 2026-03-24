@@ -293,7 +293,7 @@ def oil_inventory_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     bb = bollinger_bands(close, 20, 2.0)
     bb_upper = float(bb["upper"].iloc[-1])
     bb_lower = float(bb["lower"].iloc[-1])
-    bb_mid = float(bb["mid"].iloc[-1])
+    bb_mid = float(bb["middle"].iloc[-1])
 
     direction = None
     if rsi_val < 35 and price < bb_lower:

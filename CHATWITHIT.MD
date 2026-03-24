@@ -8,11 +8,33 @@ Non-crypto (Forex, Equity, Commodities/Futures) underperforms severely:
 
 **Root Causes** (from audits):
 - Low win rates, poor RR (<1.5), conflicting signals on same symbol.
-- No dedicated forex_strategies.py (uses generic).
+- Asset taxonomy was dirty: crypto names from `claude_gainer` / copy-trader style sources were falling into `EQUITY`, and commodity futures were being flattened into equity in the dashboard rollup.
+- Forex had a deadlock gate: `production_scanner.py` blocked new forex ideas when history was too small, which prevented them from ever accumulating the sample needed to graduate.
+- The new forex module still needed wiring fixes: missing stochastic helper, no `FOREX_STRATEGIES` export, and strategy-name mismatches against the existing registry/whitelist names.
 - Missing filters: volume confirmation, HMA trend alignment, multi-TF RSI, ATR-based TP/SL.
 - Over-reliance on unproven ML/heursitics (e.g., claude_gainer_ml 11% WR).
+- `non_crypto_agent/main.py` originally treated `compute_elite_score()` like a scalar, used a blanket `RR >= 1.5` filter that is too blunt for forex, and did not remove symbol-level direction conflicts.
 
 **Plan**: Selective (Option 3) + enhancements. Target 50%+ WR on 50+ forward trades before live.
+
+## 0. Implementation Update (2026-03-23 Toronto / 2026-03-24 UTC)
+- Fixed dashboard asset classification so crypto-like symbols no longer leak into equity and commodity futures no longer disappear into the equity bucket.
+- Kept strict non-crypto probation in `smart_picks_engine.py`: current active non-crypto flow is mostly being blocked by allowlist and score gates, which is correct given the loss profile.
+- Removed the forex catch-22 in `production_scanner.py`: forex is no longer blocked just because it has too little history; it only gets blocked once there is enough evidence that it is actually bad.
+- Repaired `alpha_engine/forex_strategies.py` so it imports cleanly, exports `FOREX_STRATEGIES`, uses canonical strategy names (`carry_trade_momentum`, `forex_rsi2_mean_reversion`, `forex_tsmom_12m`, `cot_positioning`, `forex_mean_reversion_200d`), and applies tighter ATR-aware forex TP/SL logic.
+- Fixed `alpha_engine/commodities_strategies.py` so the oil momentum strategy reads Bollinger bands with the correct `middle` key instead of crashing on `bb["mid"]`.
+- Tightened `non_crypto_agent/main.py` so it:
+  - scores picks correctly with `compute_elite_score()`
+  - paper-flags curated non-crypto picks
+  - uses category-aware RR floors instead of one blunt global threshold
+  - drops symbol-level direction conflicts
+  - deduplicates to the strongest surviving pick per symbol
+- Smoke run result on `2026-03-23`:
+  - 42 symbols fetched
+  - 12 raw non-crypto candidates generated
+  - 0 curated quality picks survived
+  - rejections: 2 low-confidence, 10 low-elite, 0 RR failures, 0 conflicts
+- That zero-pick result is acceptable for now. Given the current non-crypto damage, "no trade" is better than forcing weak forex/equity/futures picks live.
 
 ## 1. Keep Top Performers
 | Strategy | Category | Performance | Action |
