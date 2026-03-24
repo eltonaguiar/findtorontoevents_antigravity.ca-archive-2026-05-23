@@ -435,16 +435,14 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
-    # --- HARD DIRECTION GATE (v2024.03.24) ---
-    # Data: Tab was 1W/7L (-6% PnL) because LONGs leaked through in CHOPPY/FGI=11.
-    # The 25% regime weight is too soft — high-score LONGs bypass it.
-    # Fix: In extreme sentiment, HARD BLOCK counter-regime direction.
-    #   FGI < 25 (Fear/Extreme Fear) → block all LONGs (crypto only)
-    #   FGI > 75 (Greed/Extreme Greed) → block all SHORTs (crypto only)
+    # --- HARD DIRECTION GATE ---
+    # Only hard-block when sentiment EXTREME and the momentum regime already
+    # points the same way. Extreme fear alone is not enough to auto-ban LONGs.
     if not non_crypto:  # Only apply to crypto — forex/equity have their own regimes
-        if fear_greed > 0 and fear_greed < 25 and direction in ("LONG", "BUY"):
+        regime_l = str(regime).lower()
+        if fear_greed > 0 and fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis") and direction in ("LONG", "BUY"):
             filt = "hard_block_long_in_fear"
-        elif fear_greed > 75 and direction in ("SHORT", "SELL"):
+        elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
             filt = "hard_block_short_in_greed"
     if direction_score == 0 and score < 70:
         filt = "wrong_direction"
@@ -615,27 +613,23 @@ def run():
         fear_greed = 0
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
-    # F&G Override: align regime with extreme sentiment to prevent
-    # dangerous misalignment (e.g., regime=NEUTRAL while FGI=11)
+    # F&G Override: sentiment can confirm a strong regime, but it should not
+    # bulldoze a neutral momentum read into full bear/bull mode by itself.
+    # Otherwise Smart Picks collapses into one-sided lists (e.g. all SHORTs)
+    # while live active-pick flow is still favoring the other direction.
     _fgi_override_reason = None
     if fear_greed > 0:
-        _neutral_regimes = {"neutral", "choppy", "ranging"}
-        if fear_greed < 15 and agg_regime.lower() not in ("bear", "bearish", "crash", "crisis"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Fear) "
-                                    f"forced {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 85 and agg_regime.lower() not in ("bull", "bullish"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Greed) "
-                                    f"forced {agg_regime}->bull")
-            agg_regime = "bull"
-        elif fear_greed < 25 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Fear) "
-                                    f"downgraded {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 75 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Greed) "
-                                    f"upgraded {agg_regime}->bull")
-            agg_regime = "bull"
+        regime_l = agg_regime.lower()
+        if fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis"):
+            _fgi_override_reason = f"FGI confirms bear regime ({fear_greed})"
+        elif fear_greed > 85 and regime_l in ("bull", "bullish"):
+            _fgi_override_reason = f"FGI confirms bull regime ({fear_greed})"
+        elif fear_greed < 15 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme fear ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
+        elif fear_greed > 85 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme greed ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
