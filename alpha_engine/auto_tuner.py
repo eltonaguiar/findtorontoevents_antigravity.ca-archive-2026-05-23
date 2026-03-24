@@ -139,6 +139,8 @@ LOW_CONFIDENCE_STRATEGIES = {
     # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
     # --- Added Mar 24 2026: 0% WR on 5+ closed trades ---
     "yahoo_analyst_consensus",          # 0/5=0% WR -- uses 12-month analyst TPs as swing targets (unreachable)
+    # --- Added Mar 24 2026: catastrophic loss sizing despite ok WR ---
+    "momentum_catcher",                 # 3/7=43% WR but -131% PnL -- wins tiny, losses massive
 }
 
 # Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
