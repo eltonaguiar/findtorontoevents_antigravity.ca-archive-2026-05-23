@@ -601,7 +601,7 @@ a:hover { text-decoration: underline; }
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
-  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
+  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="smart_score_desc">🧠 Smart Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">🔥 Best Score</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
@@ -714,9 +714,10 @@ a:hover { text-decoration: underline; }
   <div id="smart-picks-container" style="padding:8px 0">
     <h2 style="margin-bottom:8px;color:#f59e0b">&#x1F9E0; Smart Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400" id="smart-picks-timestamp">Loading...</span></h2>
     <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fbbf24">
-      <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 5 dimensions:
-      Direction matches regime (25%), Elite score quality (35%), Freshness (15%), TP upside remaining (15%), HTF alignment (10%).
-      Only picks that pass ALL quality gates are shown. Forward-tested strategies get priority over backtest-only. Banned systems (volume_spike_backfill, winner_pattern_precursor, momentum_catcher, hl_funding_fade) are auto-excluded.
+      <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 6 dimensions:
+      Direction matches regime (25%), Elite score quality (35%), Freshness (15%), TP upside remaining (15%), HTF alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
+      <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 9 banned systems auto-excluded.
+      <strong style="color:#22c55e">NEW SOURCE:</strong> Gainer Momentum Interceptor &mdash; intercepts top 24h gainers with confirmed momentum continuation.
       <span id="smart-picks-regime-info"></span>
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
@@ -4387,6 +4388,9 @@ function renderPicks() {
     if (entry > 1000000) return false;  // $1M+ entry = broken system (mercury2_fast etc)
     return true;
   });
+  if (_smartPickState.active && _smartPickState.rowMap) {
+    activePicks = activePicks.map(p => Object.assign({}, p, _smartPickState.rowMap.get(smartPickKey(p)) || {}));
+  }
   // ── Market Regime Detection (fixed: uses FULL unfiltered picks, not direction-filtered activePicks) ──
   // Detect regime from aggregate PnL of active crypto LONG picks.
   // If most LONGs are losing, market is bearish. Score penalizes LONG-only systems accordingly.
@@ -4767,6 +4771,7 @@ function renderPicks() {
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
   if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
+  if (_smartPickState.active) activeFilters.push({name: 'Mode', val: 'Smart Picks'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
   const _scoreTierV = (el('f-score-tier') || {}).value || '';
   if (_scoreTierV === 'trade') activeFilters.push({name: 'Score', val: '\u2265 50'});
@@ -6132,7 +6137,7 @@ function applySmartPicks() {
       var ageEl = document.getElementById('f-age');
       if (ageEl) ageEl.value = '';
       var sortEl = document.getElementById('f-sort');
-      if (sortEl) sortEl.value = 'score_desc';
+      if (sortEl) sortEl.value = 'smart_score_desc';
       var scoreTierEl = document.getElementById('f-score-tier');
       if (scoreTierEl) scoreTierEl.value = '';
       var hnp = document.getElementById('f-hide-no-price');
@@ -6159,6 +6164,7 @@ function loadSmartPicks() {
   var histContainer = document.getElementById('smart-picks-history');
   var tsEl = document.getElementById('smart-picks-timestamp');
   var regimeInfo = document.getElementById('smart-picks-regime-info');
+  var conflictCheck = document.getElementById('smart-picks-conflict-check');
   if (!container) return;
 
   fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks.json?' + Date.now())
@@ -6191,7 +6197,55 @@ function loadSmartPicks() {
       var resolved = resolveLiveSmartPicks(data);
       _smartPickState.raw = data;
       _smartPickState.liveRows = resolved.liveRows;
+      _smartPickState.rowMap = resolved.rowMap;
       var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
+      if (conflictCheck) {
+        var active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
+        var bestRows = active.filter(function(p) {
+          var entry = smartPickNum(p.entry_price, 0);
+          var age = smartPickNum(p.age_hours, 999);
+          var status = String(p._resolved_live || p.status || p.outcome || '').toUpperCase();
+          var asset = String(p.asset_class || '').toUpperCase();
+          if (asset !== 'CRYPTO') return false;
+          if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
+          if (entry <= 0 || entry > 1000000) return false;
+          if (status === 'TP_HIT' || status === 'SL_HIT') return false;
+          return age <= 48;
+        }).sort(function(a, b) {
+          var as = smartPickNum(a.score, 0);
+          var bs = smartPickNum(b.score, 0);
+          if (bs !== as) return bs - as;
+          return smartPickNum(a.age_hours, 999) - smartPickNum(b.age_hours, 999);
+        }).slice(0, 15);
+        var smartAvgPnl = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / picks.length : 0;
+        var bestAvgPnl = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / bestRows.length : 0;
+        var smartAvgScore = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.validated_score, smartPickNum(p.smart_score, 0)); }, 0) / picks.length : 0;
+        var bestAvgScore = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.score, 0); }, 0) / bestRows.length : 0;
+        var smartPos = picks.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
+        var bestPos = bestRows.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
+        var leader = smartAvgPnl > bestAvgPnl
+          ? 'Smart Picks are leading on this live snapshot.'
+          : smartAvgPnl < bestAvgPnl
+            ? 'The Best Score preset is leading on this live snapshot.'
+            : 'Both baskets are flat on this live snapshot.';
+        conflictCheck.style.display = 'block';
+        conflictCheck.innerHTML =
+          '<strong style="color:#93c5fd">Conflict Check:</strong> these are different baskets. ' +
+          'Smart Picks = curated backend. Best Score = dashboard-score preset.<br>' +
+          '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">' +
+            '<div style="flex:1;min-width:220px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);border-radius:8px;padding:8px 10px">' +
+              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase">Smart Picks Live Basket</div>' +
+              '<div style="font-size:13px;font-weight:700;color:' + (smartAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (smartAvgPnl >= 0 ? '+' : '') + smartAvgPnl.toFixed(2) + '%</div>' +
+              '<div style="font-size:11px;color:var(--text-dim)">' + smartPos + '/' + picks.length + ' green | avg validated score ' + smartAvgScore.toFixed(1) + '</div>' +
+            '</div>' +
+            '<div style="flex:1;min-width:220px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.20);border-radius:8px;padding:8px 10px">' +
+              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase">Best Score Preset</div>' +
+              '<div style="font-size:13px;font-weight:700;color:' + (bestAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (bestAvgPnl >= 0 ? '+' : '') + bestAvgPnl.toFixed(2) + '%</div>' +
+              '<div style="font-size:11px;color:var(--text-dim)">' + bestPos + '/' + bestRows.length + ' green | avg dashboard score ' + bestAvgScore.toFixed(1) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-top:8px;font-size:11px;color:var(--text-dim)">' + leader + ' Live PnL is noisy; use Smart Picks for the curated quality decision and Best Score as an exploratory shortlist.</div>';
+      }
       if (picks.length === 0) {
         container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
         return;
@@ -6784,6 +6838,7 @@ el('btn-clear-filters').addEventListener('click', () => {
   _smartPickState.active = false;
   _smartPickState.keySet = null;
   _smartPickState.liveRows = [];
+  _smartPickState.rowMap = null;
   _smartPickState.raw = null;
   el('f-score-tier').value = '';
   const leverageLabel = el('score-tier-leverage-label');
