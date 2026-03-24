@@ -207,7 +207,12 @@ def find_hourly_winners(tickers, source):
 
         # Skip stablecoins and leveraged tokens
         base = symbol.replace("USDT", "")
-        if base in ("USDC", "BUSD", "DAI", "TUSD", "FDUSD", "USDP", "PYUSD"):
+        if base in ("USDC", "BUSD", "DAI", "TUSD", "FDUSD", "USDP", "PYUSD",
+                     "GUSD", "FRAX", "USDE", "XUSD", "RLUSD", "BFUSD", "USD1",
+                     "U", "STABLE"):
+            continue
+        # Pattern heuristic: *USDUSDT or *USDTUSDT = stablecoin
+        if symbol.endswith("USDUSDT") or symbol.endswith("USDTUSDT"):
             continue
         if any(x in base for x in ("UP", "DOWN", "BULL", "BEAR", "3L", "3S")):
             continue
@@ -221,6 +226,9 @@ def find_hourly_winners(tickers, source):
 
         # Skip low-volume dust
         if volume_usd < 500_000 or last_price <= 0:
+            continue
+        # Price heuristic: $0.99-$1.01 = stablecoin peg
+        if 0.99 <= last_price <= 1.01:
             continue
 
         candidates.append({
