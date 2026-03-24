@@ -2467,6 +2467,9 @@ class MLSignalRanker:
                 max(0.0, min(1.0, _safe(signal.get("stoch_d30") or mf.get("stoch_d30"), 0.5))),   # stoch_d30 [0, 1]
                 max(-1.0, min(1.0, _safe(signal.get("cci20_norm") or mf.get("cci20_norm"), 0.0))), # cci20_norm [-1, 1]
                 max(-1.0, min(0.0, _safe(signal.get("williams_r") or mf.get("williams_r"), -0.5))), # williams_r [-1, 0]
+                # === BTC correlation & regime features (Phase 17 -- strongest missing predictor) ===
+                max(-1.0, min(1.0, _safe(signal.get("btc_correlation") or mf.get("btc_correlation"), 0.8))),  # btc_correlation [-1, 1]
+                max(-1.0, min(1.0, _safe(signal.get("btc_24h_change") or mf.get("btc_24h_change"), 0.0) / 10.0)),  # btc_24h_change_norm [-1, 1] (10% cap)
             ]
 
             arr = np.array(feat, dtype=np.float64)

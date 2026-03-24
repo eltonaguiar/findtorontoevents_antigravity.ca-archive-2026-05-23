@@ -43,6 +43,12 @@ _HDR = {"User-Agent": "AlphaEngine/1.0"}
 MEME_TOKENS = {"DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME",
                "BRETT", "TURBO", "NEIRO", "BABYDOGE", "MYRO", "BOME", "MEW"}
 
+# ── Non-crypto quarantine ───────────────────────────────────────────
+# Crypto is the ONLY profitable asset class (PF 1.26, +3818%).
+# Non-crypto (forex PF 0.53, equity PF 0.63) must NOT displace crypto
+# picks. They get a separate capped pool for learning/testing only.
+MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
+
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
 BANNED_SYSTEMS = {
@@ -650,53 +656,106 @@ def run():
 
     scored.sort(key=lambda x: x["smart_score"], reverse=True)
 
+    # ── Non-crypto quarantine: separate pools ────────────────────────
+    # Crypto picks fill the main portfolio first.  Non-crypto picks get
+    # a separate capped allocation (MAX_NON_CRYPTO_PICKS) so they can
+    # never displace profitable crypto positions on the leaderboard.
+    crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() == "CRYPTO"]
+    non_crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"]
+    for p in non_crypto_scored:
+        p["quarantine"] = "non_crypto_pool"
+    log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
+             len(crypto_scored), len(non_crypto_scored), MAX_NON_CRYPTO_PICKS)
+
     # --- Categorize into 3 tiers ---
     # Non-crypto picks get category-based tier defaults:
     #   forex -> SCALP (1-4h holds, TP <1%)
     #   equity/commodity -> SWING (4-48h, TP 1-5%)
     #   macro/bond -> POSITION (2-7d)
-    scalp_picks, swing_picks, position_picks = [], [], []
-    for pick in scored:
+    def _assign_tier(pick):
         tf = (pick.get("timeframe") or "SWING").upper()
         age = pick.get("age_hours", 0)
         cat = str(pick.get("strategy", "")).lower()
         asset_class = str(pick.get("asset_class", "")).lower()
-
-        # Non-crypto tier defaults based on asset class
         if asset_class == "forex":
             pick["tier"] = "SCALP"
-            scalp_picks.append(pick)
+            return "SCALP"
         elif asset_class == "bond" or tf == "POSITION" or "macro" in cat:
             pick["tier"] = "POSITION"
-            position_picks.append(pick)
+            return "POSITION"
         elif asset_class in ("equity", "etf", "futures"):
             pick["tier"] = "SWING"
-            swing_picks.append(pick)
+            return "SWING"
         elif tf == "SCALP" or age < 2:
             pick["tier"] = "SCALP"
-            scalp_picks.append(pick)
+            return "SCALP"
         elif tf == "POSITION" or (age > 24 and pick["smart_score"] >= 60):
             pick["tier"] = "POSITION"
-            position_picks.append(pick)
+            return "POSITION"
         else:
             pick["tier"] = "SWING"
-            swing_picks.append(pick)
+            return "SWING"
 
-    # Top 3-4 per tier
-    top_scalp = sorted(scalp_picks, key=lambda x: -x["smart_score"])[:4]
-    top_swing = sorted(swing_picks, key=lambda x: -x["smart_score"])[:4]
-    top_position = sorted(position_picks, key=lambda x: -x["smart_score"])[:3]
+    # Tier buckets: crypto fills first, non-crypto added from capped pool
+    crypto_tiers = {"SCALP": [], "SWING": [], "POSITION": []}
+    nc_tiers = {"SCALP": [], "SWING": [], "POSITION": []}
+    for pick in crypto_scored:
+        tier = _assign_tier(pick)
+        crypto_tiers[tier].append(pick)
+    for pick in non_crypto_scored:
+        tier = _assign_tier(pick)
+        nc_tiers[tier].append(pick)
+
+    tier_limits = {"SCALP": 4, "SWING": 4, "POSITION": 3}
+    scalp_picks = crypto_tiers["SCALP"]
+    swing_picks = crypto_tiers["SWING"]
+    position_picks = crypto_tiers["POSITION"]
+
+    # Fill each tier with crypto first (already sorted by score)
+    top_scalp = sorted(scalp_picks, key=lambda x: -x["smart_score"])[:tier_limits["SCALP"]]
+    top_swing = sorted(swing_picks, key=lambda x: -x["smart_score"])[:tier_limits["SWING"]]
+    top_position = sorted(position_picks, key=lambda x: -x["smart_score"])[:tier_limits["POSITION"]]
+
+    # Add best non-crypto picks up to MAX_NON_CRYPTO_PICKS, filling
+    # remaining slots in each tier without displacing crypto.
+    nc_budget = MAX_NON_CRYPTO_PICKS
+    for tier_key, tier_top, tier_all_nc in [
+        ("SCALP", top_scalp, nc_tiers["SCALP"]),
+        ("SWING", top_swing, nc_tiers["SWING"]),
+        ("POSITION", top_position, nc_tiers["POSITION"]),
+    ]:
+        if nc_budget <= 0:
+            break
+        limit = tier_limits[tier_key]
+        slots_left = limit - len(tier_top)
+        if slots_left <= 0:
+            continue
+        nc_to_add = sorted(tier_all_nc, key=lambda x: -x["smart_score"])[:min(slots_left, nc_budget)]
+        tier_top.extend(nc_to_add)
+        nc_budget -= len(nc_to_add)
+        if nc_to_add:
+            log.info("Non-crypto quarantine: added %d %s picks (%s)",
+                     len(nc_to_add), tier_key,
+                     ", ".join(p["symbol"] for p in nc_to_add))
+
     top = top_scalp + top_swing + top_position
 
     log.info("Tiers: %d SCALP, %d SWING, %d POSITION (showing %d/%d/%d)",
-             len(scalp_picks), len(swing_picks), len(position_picks),
+             len(crypto_tiers["SCALP"]) + len(nc_tiers["SCALP"]),
+             len(crypto_tiers["SWING"]) + len(nc_tiers["SWING"]),
+             len(crypto_tiers["POSITION"]) + len(nc_tiers["POSITION"]),
              len(top_scalp), len(top_swing), len(top_position))
 
+    nc_in_portfolio = sum(1 for p in top if p.get("quarantine") == "non_crypto_pool")
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
         "fear_greed": fear_greed, "btc_price": btc_price,
-        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier)",
+        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier, crypto-first)",
         "total_scored": len(scored),
+        "crypto_scored": len(crypto_scored),
+        "non_crypto_scored": len(non_crypto_scored),
+        "non_crypto_in_portfolio": nc_in_portfolio,
+        "max_non_crypto_picks": MAX_NON_CRYPTO_PICKS,
         "scalp_picks": top_scalp,
         "swing_picks": top_swing,
         "position_picks": top_position,

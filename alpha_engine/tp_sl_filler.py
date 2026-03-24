@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 MIN_RR_THRESHOLD = 0.5       # below this, TP/SL are considered broken
 ATR_TP_MULTIPLIER = 2.5      # TP = entry +/- 2.5 * ATR
 ATR_SL_MULTIPLIER = 1.5      # SL = entry +/- 1.5 * ATR
+USE_ADAPTIVE_TP_SL = True    # try MFE/MAE-derived TP/SL first, fall back to ATR
 
 # Asset class caps (max TP distance %, max SL distance %)
 ASSET_CAPS = {
@@ -136,6 +137,71 @@ def detect_category(pick):
 
 
 # ---------------------------------------------------------------------------
+# MFE/MAE adaptive TP/SL integration
+# ---------------------------------------------------------------------------
+
+def _try_adaptive_tp_sl(pick):
+    """
+    Try to get MFE/MAE-derived adaptive TP/SL for this pick.
+    Returns (take_profit, stop_loss, risk_reward, method) or None.
+    """
+    if not USE_ADAPTIVE_TP_SL:
+        return None
+
+    try:
+        from alpha_engine.mfe_mae_analyzer import get_adaptive_tp_sl
+    except ImportError:
+        try:
+            from mfe_mae_analyzer import get_adaptive_tp_sl
+        except ImportError:
+            return None
+
+    strategy = pick.get("strategy", "")
+    direction = pick.get("direction", "LONG").upper()
+    if direction not in ("LONG", "SHORT"):
+        sig = pick.get("signal_type", "BUY").upper()
+        direction = "SHORT" if sig == "SELL" else "LONG"
+
+    category = detect_category(pick)
+    adaptive = get_adaptive_tp_sl(strategy, direction, category)
+    if adaptive is None:
+        return None
+
+    tp_pct, sl_pct, rr_ratio = adaptive
+    entry = pick.get("entry_price", 0)
+    if not entry or entry <= 0:
+        return None
+
+    if direction == "LONG":
+        tp = entry * (1.0 + tp_pct / 100.0)
+        sl = entry * (1.0 - sl_pct / 100.0)
+    else:
+        tp = entry * (1.0 - tp_pct / 100.0)
+        sl = entry * (1.0 + sl_pct / 100.0)
+
+    # SL must not be zero or negative
+    if sl <= 0:
+        sl = entry * 0.01
+
+    # Round to appropriate precision
+    if entry < 0.001:
+        decimals = 8
+    elif entry < 0.1:
+        decimals = 6
+    elif entry < 10:
+        decimals = 4
+    elif entry < 1000:
+        decimals = 2
+    else:
+        decimals = 2
+
+    tp = round(tp, decimals)
+    sl = round(sl, decimals)
+
+    return tp, sl, rr_ratio, f"adaptive_mfe_mae_{category}"
+
+
+# ---------------------------------------------------------------------------
 # Core: compute TP/SL for a single pick
 # ---------------------------------------------------------------------------
 
@@ -147,6 +213,11 @@ def compute_tp_sl(pick, atr_cache=None):
     """
     if atr_cache is None:
         atr_cache = {}
+
+    # Try MFE/MAE adaptive TP/SL first
+    adaptive = _try_adaptive_tp_sl(pick)
+    if adaptive is not None:
+        return adaptive
 
     entry = pick.get("entry_price", 0)
     if not entry or entry <= 0:
