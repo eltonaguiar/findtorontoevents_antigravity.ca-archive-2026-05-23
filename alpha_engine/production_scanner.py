@@ -178,6 +178,14 @@ try:
 except ImportError:
     _HAS_DRAWDOWN_TRACKER = False
 
+# Regime Router: composite regime detection + strategy-family sizing boost/penalty
+try:
+    from regime_router import apply_regime_routing as _apply_regime_routing
+    _HAS_REGIME_ROUTER = True
+except ImportError:
+    _apply_regime_routing = None
+    _HAS_REGIME_ROUTER = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -2304,6 +2312,20 @@ def main():
     else:
         print("  [COVERAGE ENFORCER] Module not available (import failed)")
 
+    # 4j2. Regime Router: apply composite regime-based sizing boost/penalty
+    #   Reads regime_report.json + fear_greed from market context to classify
+    #   market as RISK_ON/RISK_OFF/NEUTRAL/VOLATILE. Then boosts/penalizes
+    #   sizing_multiplier per strategy family alignment (C1 fix: never touches confidence).
+    if _HAS_REGIME_ROUTER:
+        try:
+            print(f"  [REGIME ROUTER] Running on {len(active)} picks...")
+            if active:
+                active = _apply_regime_routing(active, market_ctx=market_ctx)
+        except Exception as _rr_err:
+            print(f"  [REGIME ROUTER] Failed (non-fatal): {_rr_err}")
+    else:
+        print("  [REGIME ROUTER] Module not available (import failed)")
+
     # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
     #   The feature_populator (4i) and coverage enforcer (4j) compute real values for
     #   funding_rate, fear_greed, orderbook_imbalance, ema_position, rsi_at_entry, etc.
@@ -2325,6 +2347,8 @@ def main():
         "wavelet_trend_strength", "wavelet_momentum",
         "pca_market_exposure", "pca_diversification",
         "ml_features_at_entry",
+        "regime_alignment", "regime_current", "regime_family",
+        "regime_confidence", "regime_alignment_label",
     ]
     if active:
         try:
