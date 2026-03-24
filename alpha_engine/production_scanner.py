@@ -3088,10 +3088,7 @@ def main():
               f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
     # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
-    try:
-        _regime_label = fast_regime_str or regime or "UNKNOWN"
-    except NameError:
-        _regime_label = regime if 'regime' in dir() else "UNKNOWN"
+    _regime_label = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
     if active:
         for _p in active:
             _p["regime"] = _regime_label
