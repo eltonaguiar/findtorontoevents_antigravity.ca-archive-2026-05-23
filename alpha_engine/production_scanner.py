@@ -206,6 +206,9 @@ OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
 # Minimum Risk:Reward ratio -- picks below this are rejected (Issue 5 hard gate)
 MIN_RISK_REWARD = 1.0
 
+# Even EXEMPT_FROM_SAFETY_GATES picks must meet this floor (R:R=0.07 is insane)
+MINIMUM_RR_EVEN_EXEMPT = 0.5
+
 # Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
 MAX_ACTIVE_PICKS = 20
 
@@ -2333,9 +2336,24 @@ def main():
     # 6j. Cross-asset correlation penalty (data-driven replacement for binary corr penalty)
     try:
         from correlation_monitor import apply_correlation_penalties
+        print(f"  [CORR] Running correlation penalties on {len(active)} picks...")
         active = apply_correlation_penalties(active)
+        print(f"  [CORR] Done -- {len(active)} picks correlation-checked")
+    except ImportError:
+        print("  [CORR] Module not available (import failed)")
     except Exception as e:
         print(f"  [CORR] Correlation penalty skipped (non-fatal): {e}")
+
+    # 6k. Write enriched active picks back to active_picks.json
+    #     This ensures strong_signal tags, ensemble_agreement, VaR, slippage,
+    #     correlation penalties, and all other enrichments persist for the dashboard.
+    if active:
+        try:
+            from forward_validator import save_active_picks
+            save_active_picks(active)
+            print(f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json")
+        except Exception as _wb_err:
+            print(f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
