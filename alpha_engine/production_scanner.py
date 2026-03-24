@@ -194,6 +194,58 @@ except ImportError:
     _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
+# Copy trader detection — 58% WR (ONLY profitable crypto approach) vs 37% non-copy.
+# Used for priority boost in ranking and portfolio slot allocation.
+# ---------------------------------------------------------------------------
+_COPY_TRADER_STRATEGY_TAGS = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
+
+def _is_copy_trader_pick(pick: dict) -> bool:
+    """Return True if pick originates from a copy trader source."""
+    strat = str(pick.get("strategy") or "").lower()
+    source = str(pick.get("source_system") or "").lower()
+    if "copy_trader" in source:
+        return True
+    for tag in _COPY_TRADER_STRATEGY_TAGS:
+        if tag in strat:
+            return True
+    return False
+
+# ---------------------------------------------------------------------------
+# ML-composite ranking — replaces elite_score as primary ranker.
+# Weights from Spearman correlation with realised PnL:
+#   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
+#   elite_score r=-0.001 (noise — kept for dashboard display only)
+# Copy trader premium: +0.15 boost (58% WR vs 37% non-copy, empirically justified)
+# ---------------------------------------------------------------------------
+
+def _compute_ml_composite(pick: dict) -> tuple[float, str]:
+    """Return (ranking_score, ranking_method) for a pick."""
+    ml = pick.get("ml_score")
+    conf = float(pick.get("confidence", 0) or 0)
+    fwd_wr = float(pick.get("forward_wr", pick.get("strat_fwd_wr", 0)) or 0)
+    if fwd_wr > 1.0:
+        fwd_wr = fwd_wr / 100.0
+    if ml is not None and float(ml) > 0:
+        ml_val = float(ml)
+        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
+        method = "ml_composite"
+    else:
+        score = conf * 0.8
+        method = "confidence_fallback"
+    # Copy trader priority boost: +0.15 to ranking score
+    # Empirical: copy trader 58% WR vs 37% non-copy crypto
+    if _is_copy_trader_pick(pick):
+        score += 0.15
+        method += "+copy_boost"
+    return (round(score, 4), method)
+
+
+def _ml_composite_key(pick: dict) -> float:
+    """Sort key: ml_composite score (higher = better)."""
+    return _compute_ml_composite(pick)[0]
+
+
+# ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 PREMIUM_SIGNALS_PATH = DATA_DIR / "premium_signals.json"
@@ -306,7 +358,11 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
 def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dict]) -> list[dict]:
     """Hard cap on total active picks to prevent over-exposure.
 
-    Keeps only the top N new picks by elite_score when portfolio is near capacity.
+    Keeps only the top N new picks by ml_composite (ml_score*0.6 + confidence*0.3 + forward_wr*0.1).
+    elite_score has r=-0.001 with PnL and is no longer used for selection.
+
+    Copy trader quota: minimum 50% of slots go to copy trader picks (when available).
+    Empirical: copy trader 58% WR vs 37% non-copy crypto.
     """
     current_count = len(existing_active_picks)
     available_slots = MAX_ACTIVE_PICKS - current_count
@@ -315,10 +371,35 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
         return []
     if len(new_picks) <= available_slots:
         return new_picks
-    # Keep only the top N by elite_score
-    sorted_picks = sorted(new_picks, key=lambda p: p.get('elite_score', 0), reverse=True)
-    kept = sorted_picks[:available_slots]
-    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total)")
+
+    # Split into copy trader vs non-copy, each sorted by ml_composite
+    copy_picks = sorted([p for p in new_picks if _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
+    non_copy_picks = sorted([p for p in new_picks if not _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
+
+    # Minimum 50% of slots reserved for copy traders (when available)
+    copy_quota = max(available_slots // 2, 1)  # at least 1 slot for copy traders
+    non_copy_quota = available_slots - copy_quota
+
+    # Fill copy trader slots first (they have 58% WR)
+    kept_copy = copy_picks[:copy_quota]
+    kept_non_copy = non_copy_picks[:non_copy_quota]
+
+    # If copy traders didn't fill their quota, give remaining slots to non-copy
+    unused_copy_slots = copy_quota - len(kept_copy)
+    if unused_copy_slots > 0:
+        kept_non_copy = non_copy_picks[:non_copy_quota + unused_copy_slots]
+
+    # If non-copy didn't fill their quota, give remaining slots to copy traders
+    unused_non_copy_slots = non_copy_quota - len(kept_non_copy)
+    if unused_non_copy_slots > 0:
+        kept_copy = copy_picks[:copy_quota + unused_non_copy_slots]
+
+    kept = kept_copy + kept_non_copy
+    # Final safety: ensure we don't exceed available_slots
+    kept = kept[:available_slots]
+
+    ct_count = len([p for p in kept if _is_copy_trader_pick(p)])
+    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total) -- {ct_count} copy trader, {len(kept) - ct_count} non-copy")
     return kept
 
 
@@ -326,8 +407,8 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
     """Penalize over-concentrated sector picks to prevent correlated losses.
 
     For each sector (except exempt ones like btc/eth/forex), keeps only the
-    top MAX_PICKS_PER_SECTOR picks by elite_score.  Excess picks get their
-    confidence multiplied by 0.3 (soft penalty, not hard kill).
+    top MAX_PICKS_PER_SECTOR picks by ml_composite ranking.  Excess picks get
+    their sizing_multiplier reduced by 0.3 (soft penalty, not hard kill).
     """
     try:
         from config import SECTOR_MAP, MAX_PICKS_PER_SECTOR, SECTOR_CAP_EXEMPT
@@ -356,10 +437,10 @@ def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
         if len(indices) <= MAX_PICKS_PER_SECTOR:
             continue
 
-        # Sort indices by elite_score descending -- keep top N, penalize rest
+        # Sort indices by ml_composite descending -- keep top N, penalize rest
         indices_sorted = sorted(
             indices,
-            key=lambda i: picks[i].get("elite_score", 0),
+            key=lambda i: _ml_composite_key(picks[i]),
             reverse=True,
         )
         excess = indices_sorted[MAX_PICKS_PER_SECTOR:]
@@ -1451,20 +1532,32 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
             # When < min trades: PASS through so forex picks can accumulate data
 
-        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: near-total block)
-        # SHORT/SELL overall WR = 15% -- catastrophic. Block 95%+ of shorts.
-        # Requirements: conf >= 0.90 AND ml_score >= 0.80 AND regime BEARISH/STRONG_BEAR
+        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: TOTAL BLOCK)
+        # SHORT/SELL overall WR = 25.1% with -618% total PnL -- catastrophic.
+        # Requirements: conf >= 0.95 AND ml_score >= 0.85 AND regime BEARISH+
+        #   AND strategy must be in _PROVEN_SHORT_STRATEGIES (min 3 strategies required)
+        # If fewer than 3 proven short strategies exist, ALL SHORTS ARE BLOCKED.
         elif signal_type in ("SELL", "SHORT"):
             _regime_lower = regime.lower() if regime else "neutral"
-            if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
+            _strat_name = pick.get("strategy", "")
+            _has_proven_shorts = (len(_PROVEN_SHORT_STRATEGIES) >= 3)
+            if not _has_proven_shorts:
+                reject_reason = (f"SHORT blocked: ALL SHORTS DISABLED — only "
+                                 f"{len(_PROVEN_SHORT_STRATEGIES)} proven short strategies "
+                                 f"(need >=3). SHORT WR=25.1%, PnL=-618%")
+            elif _strat_name not in _PROVEN_SHORT_STRATEGIES:
+                reject_reason = (f"SHORT blocked: strategy '{_strat_name}' not in "
+                                 f"_PROVEN_SHORT_STRATEGIES ({len(_PROVEN_SHORT_STRATEGIES)} proven). "
+                                 f"SHORT WR=25.1%, PnL=-618%")
+            elif _regime_lower not in ("bearish", "strong_bear", "capitulation"):
                 reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
-                                 f"(SHORT WR=15%, emergency block)")
-            elif gate_conf < 0.90:
-                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.90 "
-                                 f"(emergency threshold, SHORT WR=15%){conf_suffix}")
-            elif ml_score < 0.80:
-                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.80 "
-                                 f"(emergency threshold, SHORT WR=15%)")
+                                 f"(SHORT WR=25.1%, emergency block)")
+            elif gate_conf < 0.95:
+                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.95 "
+                                 f"(hardened threshold, SHORT WR=25.1%){conf_suffix}")
+            elif ml_score < 0.85:
+                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.85 "
+                                 f"(hardened threshold, SHORT WR=25.1%)")
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -1600,6 +1693,7 @@ def assign_tiers(picks: list[dict]) -> list[dict]:
 
     tier_order = {"HIGH": 0, "MEDIUM": 1, "WATCH": 2}
     picks.sort(key=lambda p: (tier_order.get(p["tier"], 9),
+                               -_ml_composite_key(p),
                                -(p.get("confidence") or 0)))
     return picks
 
@@ -2090,10 +2184,11 @@ def main():
             for _p in active:
                 _dir = str(_p.get("signal_type", _p.get("direction", ""))).upper()
                 _cat = str(_p.get("category", "")).lower()
-                _score = float(_p.get("elite_score", _p.get("ml_score", _p.get("score", 0))) or 0)
+                _score = _ml_composite_key(_p)
+                # ml_composite is 0-1 scale; 0.5 ~ "decent pick"
                 if (_dir in ("LONG", "BUY")
                         and _cat in ("crypto", "meme")
-                        and _score < 70):
+                        and _score < 0.5):
                     print(f"  [REGIME GATE] SUPPRESSED {_p.get('symbol','?')} "
                           f"{_p.get('strategy','?')[:30]} dir={_dir} score={_score:.1f}")
                     continue
@@ -2954,6 +3049,23 @@ def main():
                 print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
             except Exception as _esn_err:
                 print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
+
+    # 6n-post. Tag every pick with ml_composite ranking for audit trail
+    #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).
+    #   elite_score is kept in the pick for dashboard display but NOT used for selection.
+    if active:
+        _ml_tagged = 0
+        _fallback_tagged = 0
+        for _p in active:
+            _mc, _rm = _compute_ml_composite(_p)
+            _p["ml_composite"] = _mc
+            _p["ranking_method"] = _rm
+            if _rm == "ml_composite":
+                _ml_tagged += 1
+            else:
+                _fallback_tagged += 1
+        print(f"  [ML COMPOSITE] Tagged {len(active)} picks: "
+              f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
