@@ -399,6 +399,41 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             "pnl_pct": round(_float(pick.get("pnl_pct", 0)), 2),
         })
 
+    # ── Proven Winner boost (2026-03-24 correlation fix) ──
+    # Strategies with >55% WR on 20+ closed trades get +10 score.
+    # This is the most reliable predictive signal per IC analysis (IC=+0.17).
+    # Applied to ALL picks regardless of family classification.
+    proven_winner_boosted = 0
+    try:
+        strat_perf_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
+        strat_perf_data = {}
+        if strat_perf_path.exists():
+            with open(strat_perf_path, "r", encoding="utf-8") as f:
+                strat_perf_data = json.load(f)
+
+        for pick in active_picks:
+            strat_name = pick.get("strategy", "")
+            if not strat_name or strat_name not in strat_perf_data:
+                continue
+            sp = strat_perf_data[strat_name]
+            sp_closed = sp.get("closed_picks", 0)
+            sp_wr = sp.get("win_rate", 0)
+            if sp_closed >= 20 and sp_wr > 0.55:
+                old_score = _float(pick.get("score", 0))
+                bonus = 10
+                new_score = min(95, old_score + bonus)
+                if new_score > old_score:
+                    pick["score"] = int(new_score)
+                    pick["_proven_winner_boost"] = bonus
+                    pick["_proven_winner_wr"] = round(sp_wr * 100, 1)
+                    pick["_proven_winner_trades"] = sp_closed
+                    proven_winner_boosted += 1
+    except Exception as e:
+        log.warning("Proven winner boost failed: %s", e)
+    if proven_winner_boosted:
+        log.info("Proven winner boost: %d picks boosted (+10 score, >55%% WR on 20+ trades)",
+                 proven_winner_boosted)
+
     # ── Opposing-pick penalty: penalize when same symbol has LONG and SHORT ──
     # XRP at score 100 LONG + score 100 SHORT = contradiction = neither is trustworthy
     symbol_dirs = defaultdict(list)
@@ -773,6 +808,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "mtf_penalized": mtf_penalized,
         "ensemble_boosted": ens_boosted,
         "ensemble_penalized": ens_penalized,
+        "proven_winner_boosted": proven_winner_boosted,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
