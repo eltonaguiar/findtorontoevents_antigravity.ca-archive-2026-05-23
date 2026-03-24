@@ -2239,6 +2239,13 @@ def main():
     except Exception as e:
         print(f"  [KELLY] Position sizing skipped (non-fatal): {e}")
 
+    # 6h2. VaR Enforcement + Stress Testing (Phase 3 hedge fund roadmap)
+    try:
+        from var_enforcer import apply_var_enforcement
+        active = apply_var_enforcement(active)
+    except Exception as e:
+        print(f"  [VAR] VaR enforcement skipped (non-fatal): {e}")
+
     # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
     try:
         from slippage_model import apply_slippage_and_vol_sizing
