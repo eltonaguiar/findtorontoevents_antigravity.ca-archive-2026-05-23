@@ -2252,6 +2252,7 @@ def main():
         "forward_wr", "forward_trades", "forward_validated",
         "hurst_exponent",
         "wavelet_trend_strength", "wavelet_momentum",
+        "pca_market_exposure", "pca_diversification",
         "ml_features_at_entry",
     ]
     if active:
