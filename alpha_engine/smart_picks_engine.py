@@ -52,10 +52,29 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
 BANNED_SYSTEMS = {
-    "volume_spike_backfill",   # Backfills false volume signals
-    "winner_pattern_precursor",  # Survivorship bias — only sees past winners
-    "momentum_catcher",        # Chases already-extended moves
-    "hl_funding_fade",         # Funding rate fade has negative expectancy
+    "volume_spike_backfill",
+    "winner_pattern_precursor",
+    "momentum_catcher",
+    "hl_funding_fade",
+    "yahoo_analyst_consensus",
+    "quality_value_composite",
+    "cyclic_momentum_stack",
+    "autocorrelation_exploiter",
+    "swing_structure",
+}
+
+# Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
+PROVEN_WINNERS = {
+    "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack":{"boost": 15, "wr": 93.3},
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 15, "wr": 93.8},
+    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack":{"boost": 15, "wr": 85.7},
+    "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
+    "binance_smart_money":                      {"boost": 10, "wr": 55.0},
+    "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
+}
+PROVEN_PREFIXES = {
+    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10, "clone_hl_copy_": 5,
 }
 
 FOREX_CODES = {
@@ -297,11 +316,28 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     return None
 
 
-def score_pick(pick, live_price, regime_data, now):
+def _pick_merge_rank(pick):
+    """Prefer dashboard-enriched picks over raw source snapshots."""
+    rank = 0
+    if pick.get("score") is not None:
+        rank += 100
+    if pick.get("trust_tier"):
+        rank += 25
+    if pick.get("source_system"):
+        rank += 10
+    if pick.get("strat_fwd_wr") is not None or pick.get("forward_wr") is not None:
+        rank += 10
+    if pick.get("current_price") is not None or pick.get("pnl_pct") is not None:
+        rank += 5
+    return rank
+
+
+def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     """Score a single pick 0-100. Returns dict or None if filtered."""
     sym, direction = pick.get("symbol", ""), pick.get("direction", "LONG").upper()
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
-    elite = pick.get("elite_score", 0) or 0
+    validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
+    elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
     if not live_price or not entry: return None
 
     asset_class = _normalized_asset_class(pick)
@@ -316,6 +352,23 @@ def score_pick(pick, live_price, regime_data, now):
             if live_price >= sl: return None  # SL already hit
 
     non_crypto = asset_class != "crypto"
+    strat_name = pick.get("strategy", "")
+    conf = _as_float(pick.get("confidence"), default=0.0)
+
+    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
+    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
+    # Shorts are toxic — only allow from proven strategies or copy traders
+    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
+        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
+            return None
+
+    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
+    # Conf 0.80+ = 60.2% WR | 0.70-0.80 = 60.9% WR
+    # Conf 0.60-0.70 = 23.0% WR | <0.60 = 35.8% WR
+    # Below 0.70 is worse than random — block for unproven strategies
+    if asset_class == "crypto" and 0 < conf < 0.70:
+        if strat_name not in PROVEN_WINNERS:
+            return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
     try:
@@ -326,8 +379,11 @@ def score_pick(pick, live_price, regime_data, now):
     except Exception:
         age_h = 999
     # Copy trader picks can be older (whales hold positions for days)
-    is_copy = "copy" in pick.get("strategy", "").lower() or "whale" in pick.get("strategy", "").lower()
-    max_age = 168 if is_copy else 48  # 7 days for copy traders, 48h for others
+    strat_l = pick.get("strategy", "").lower()
+    is_copy = "copy" in strat_l or "whale" in strat_l
+    max_age = 72 if is_copy else 48  # copy-trader entries can stay a bit longer, but not indefinitely
+    if "clone_" in strat_l:
+        max_age = 48  # clones degrade fast; stale clone positions poisoned the tab
     if age_h > max_age: return None
 
     pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
@@ -396,8 +452,21 @@ def score_pick(pick, live_price, regime_data, now):
         htf_score = 5
     score += htf_score
 
+    # 6. PROVEN WINNER BOOST (0-15 pts)
+    winner_boost = 0
+    if strat_name in PROVEN_WINNERS:
+        winner_boost = PROVEN_WINNERS[strat_name]["boost"]
+    else:
+        for prefix, boost in PROVEN_PREFIXES.items():
+            if strat_name.startswith(prefix):
+                winner_boost = max(winner_boost, boost)
+                break
+    score = min(100, score + winner_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if winner_boost > 0:
+        explanation_parts.append(f"Proven winner boost (+{winner_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -415,6 +484,15 @@ def score_pick(pick, live_price, regime_data, now):
     filt = None
     if sym.replace("USDT", "").replace("USD", "").upper() in MEME_TOKENS and direction == "LONG" and regime == "bear":
         filt = "meme_long_bear"
+    # --- HARD DIRECTION GATE ---
+    # Only hard-block when sentiment EXTREME and the momentum regime already
+    # points the same way. Extreme fear alone is not enough to auto-ban LONGs.
+    if not non_crypto:  # Only apply to crypto — forex/equity have their own regimes
+        regime_l = str(regime).lower()
+        if fear_greed > 0 and fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis") and direction in ("LONG", "BUY"):
+            filt = "hard_block_long_in_fear"
+        elif fear_greed > 85 and regime_l in ("bull", "bullish") and direction in ("SHORT", "SELL"):
+            filt = "hard_block_short_in_greed"
     if direction_score == 0 and score < 70:
         filt = "wrong_direction"
 
@@ -472,6 +550,9 @@ def score_pick(pick, live_price, regime_data, now):
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
         "strategy": pick.get("strategy", ""),
+        "source_system": pick.get("source_system", ""),
+        "trust_tier": pick.get("trust_tier", ""),
+        "validated_score": validated_score,
         "timeframe": pick.get("timeframe", "SWING"),
         "asset_class": asset_class.upper(),
         "explanation": explanation,
@@ -492,6 +573,15 @@ def run():
             ap = json.loads(picks_path.read_text(encoding="utf-8"))
             if isinstance(ap, list): picks.extend(ap)
         except Exception: pass
+    # Source 4: Gainer Momentum Interceptor (real-time top gainers)
+    try:
+        from alpha_engine.gainer_interceptor import scan_gainers
+        gainer_signals = scan_gainers()
+        if gainer_signals:
+            picks.extend(gainer_signals)
+            log.info("Gainer interceptor: added %d momentum signals", len(gainer_signals))
+    except Exception as e:
+        log.warning("Gainer interceptor failed: %s", e)
     # Source 2: Copy Trader Intel picks (has SHORTs from whale trackers)
     ct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
     if ct_path.exists():
@@ -511,22 +601,19 @@ def run():
             if "<<<<<<" not in raw:
                 dp = json.loads(raw)
                 dp_picks = dp.get("picks", {}).get("active", [])
-                # Only add picks not already present (by symbol+strategy dedup)
-                existing = {(p.get("symbol",""), p.get("strategy","")) for p in picks}
                 for p in dp_picks:
-                    if isinstance(p, dict) and (p.get("symbol",""), p.get("strategy","")) not in existing:
+                    if isinstance(p, dict):
                         picks.append(p)
         except Exception: pass
-    # Dedup by symbol+strategy
-    seen = set()
-    unique = []
+    # Dedup by symbol+strategy+direction, preferring dashboard-enriched picks.
+    merged = {}
     for p in picks:
         if not isinstance(p, dict): continue
         key = (p.get("symbol",""), p.get("strategy",""), str(p.get("direction", p.get("signal_type",""))))
-        if key not in seen:
-            seen.add(key)
-            unique.append(p)
-    picks = unique
+        cur = merged.get(key)
+        if cur is None or _pick_merge_rank(p) > _pick_merge_rank(cur):
+            merged[key] = p
+    picks = list(merged.values())
     if not picks:
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
@@ -584,34 +671,34 @@ def run():
         fear_greed = 0
     log.info("BTC: $%.0f | Fear & Greed: %d", btc_price, fear_greed)
 
-    # F&G Override: align regime with extreme sentiment to prevent
-    # dangerous misalignment (e.g., regime=NEUTRAL while FGI=11)
+    # F&G Override: sentiment can confirm a strong regime, but it should not
+    # bulldoze a neutral momentum read into full bear/bull mode by itself.
+    # Otherwise Smart Picks collapses into one-sided lists (e.g. all SHORTs)
+    # while live active-pick flow is still favoring the other direction.
     _fgi_override_reason = None
     if fear_greed > 0:
-        _neutral_regimes = {"neutral", "choppy", "ranging"}
-        if fear_greed < 15 and agg_regime.lower() not in ("bear", "bearish", "crash", "crisis"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Fear) "
-                                    f"forced {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 85 and agg_regime.lower() not in ("bull", "bullish"):
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Extreme Greed) "
-                                    f"forced {agg_regime}->bull")
-            agg_regime = "bull"
-        elif fear_greed < 25 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Fear) "
-                                    f"downgraded {agg_regime}->bear")
-            agg_regime = "bear"
-        elif fear_greed > 75 and agg_regime.lower() in _neutral_regimes:
-            _fgi_override_reason = (f"FGI override: {fear_greed} (Greed) "
-                                    f"upgraded {agg_regime}->bull")
-            agg_regime = "bull"
+        regime_l = agg_regime.lower()
+        if fear_greed < 15 and regime_l in ("bear", "bearish", "crash", "crisis"):
+            _fgi_override_reason = f"FGI confirms bear regime ({fear_greed})"
+        elif fear_greed > 85 and regime_l in ("bull", "bullish"):
+            _fgi_override_reason = f"FGI confirms bull regime ({fear_greed})"
+        elif fear_greed < 15 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme fear ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
+        elif fear_greed > 85 and regime_l in ("neutral", "choppy", "ranging"):
+            _fgi_override_reason = (f"FGI extreme greed ({fear_greed}) noted, "
+                                    f"but kept neutral momentum regime")
         if _fgi_override_reason:
             log.info(_fgi_override_reason)
 
     scored, excluded = [], {"wrong_direction": 0, "too_stale": 0, "no_price": 0,
                             "near_tp": 0, "meme_long_bear": 0, "banned_system": 0,
                             "non_crypto_probation": 0, "mtf_not_aligned": 0,
-                            "ensemble_not_aligned": 0}
+                            "ensemble_not_aligned": 0,
+                            "hard_block_long_in_fear": 0,
+                            "hard_block_short_in_greed": 0,
+                            "low_validated_score": 0,
+                            "symbol_conflict": 0}
     for p in picks:
         if p.get("status", "").upper() != "OPEN": continue
         # Skip banned systems (auto-kill list)
@@ -631,7 +718,7 @@ def run():
         # This gates them until the price enricher is wired in for their asset class
         if non_crypto and not prices.get(sym):
             excluded["no_price"] += 1; continue
-        result = score_pick(p, lp, regime_data, now)
+        result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
         if result is None:
             ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))
             try:
@@ -644,6 +731,10 @@ def run():
             excluded["too_stale" if age > 48 else "near_tp"] += 1; continue
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
+        validated_score = result.get("validated_score")
+        if validated_score is not None and validated_score < 50:
+            excluded["low_validated_score"] += 1
+            continue
         if non_crypto:
             block_reason = _non_crypto_policy_block_reason(p, result)
             if block_reason:
@@ -654,7 +745,22 @@ def run():
             _clamp_tp_sl(result)
         scored.append(result)
 
-    scored.sort(key=lambda x: x["smart_score"], reverse=True)
+    scored.sort(key=lambda x: (x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+
+    # Keep only the strongest pick per symbol so Smart Picks never publishes
+    # conflicting long/short views or near-duplicate symbol spam.
+    deduped_scored = []
+    kept_symbols = set()
+    for pick in scored:
+        sym = pick.get("symbol", "")
+        if not sym:
+            continue
+        if sym in kept_symbols:
+            excluded["symbol_conflict"] += 1
+            continue
+        kept_symbols.add(sym)
+        deduped_scored.append(pick)
+    scored = deduped_scored
 
     # ── Non-crypto quarantine: separate pools ────────────────────────
     # Crypto picks fill the main portfolio first.  Non-crypto picks get
