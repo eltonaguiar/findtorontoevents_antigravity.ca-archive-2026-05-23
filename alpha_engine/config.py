@@ -1193,4 +1193,15 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "ag_liquidation_cascade_contrarian":     "momentum",
     "ag_regime_sentinel_composite":          "regime",
     "ag_rsi_pairs_arbitrage":                "mean_reversion",
+
+    # -----------------------------------------------------------------------
+    # CTA Bridge strategies (cta_bridge.py)
+    # Academic CTA replicators: TSMOM, Donchian, Golden Cross, FX Multi, etc.
+    # -----------------------------------------------------------------------
+    "cta_tsmom_blend":                       "momentum",
+    "cta_donchian_55":                       "trend",
+    "cta_golden_cross":                      "trend",
+    "cta_fx_multifactor":                    "momentum",
+    "cta_commodity_momentum":                "momentum",
+    "cta_cross_asset_tsmom":                 "momentum",
 }

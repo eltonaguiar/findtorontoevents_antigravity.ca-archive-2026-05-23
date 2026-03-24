@@ -181,10 +181,14 @@ def cta_tsmom_blend(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        # Volatility regime gate (same as forex_strategies)
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = tsmom_blended(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_tsmom_blend")
                 sig["strategy"] = "cta_tsmom_blend"
                 signals.append(sig)
         except Exception:
@@ -201,10 +205,13 @@ def cta_donchian_55(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = donchian_breakout_55(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_donchian_55")
                 sig["strategy"] = "cta_donchian_55"
                 signals.append(sig)
         except Exception:
@@ -221,10 +228,13 @@ def cta_golden_cross(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = golden_cross_200(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_golden_cross")
                 sig["strategy"] = "cta_golden_cross"
                 signals.append(sig)
         except Exception:
@@ -241,10 +251,13 @@ def cta_fx_multifactor(data: dict[str, pd.DataFrame]) -> list[dict]:
         df = data.get(symbol)
         if df is None:
             continue
+        regime_ok, _vr = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
         try:
             pick = fx_multifactor(df, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_fx_multifactor")
                 sig["strategy"] = "cta_fx_multifactor"
                 sig["category"] = "forex"
                 signals.append(sig)
@@ -259,10 +272,15 @@ def cta_commodity_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         return []
     signals = []
     for symbol in COMMODITY_SYMBOLS:
+        df = data.get(symbol)
+        if df is not None:
+            regime_ok, _vr = _fx_regime_ok(df)
+            if not regime_ok:
+                continue
         try:
             pick = commodity_momentum_term(data, symbol)
             if pick and pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                sig = _cta_pick_to_signal(pick, "cta_commodity_momentum")
                 sig["strategy"] = "cta_commodity_momentum"
                 sig["category"] = "commodity"
                 signals.append(sig)
@@ -280,7 +298,14 @@ def cta_cross_asset_tsmom(data: dict[str, pd.DataFrame]) -> list[dict]:
         signals = []
         for pick in picks:
             if pick.get("confidence", 0) >= MIN_CONFIDENCE:
-                sig = _cta_pick_to_signal(pick)
+                # Vol regime gate per symbol
+                sym = pick.get("symbol", "")
+                df = data.get(sym)
+                if df is not None:
+                    regime_ok, _vr = _fx_regime_ok(df)
+                    if not regime_ok:
+                        continue
+                sig = _cta_pick_to_signal(pick, "cta_cross_asset_tsmom")
                 sig["strategy"] = "cta_cross_asset_tsmom"
                 signals.append(sig)
         return signals

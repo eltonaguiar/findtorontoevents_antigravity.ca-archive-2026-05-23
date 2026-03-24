@@ -101,6 +101,13 @@ STRATEGY_TYPE = {
     "bb_rsi_mean_reversion": "mean_reversion",
     "pi_cycle_regime_gate": "onchain",
     "puell_multiple_extreme": "onchain",
+    # CTA Bridge (cta_bridge.py)
+    "cta_tsmom_blend": "momentum",
+    "cta_donchian_55": "breakout",
+    "cta_golden_cross": "trend",
+    "cta_fx_multifactor": "momentum",
+    "cta_commodity_momentum": "momentum",
+    "cta_cross_asset_tsmom": "momentum",
 }
 
 
