@@ -3438,7 +3438,7 @@ const colTips = {
   'volume_ratio': 'Volume vs 20-period average. >2x = strong confirmation, <1x = weak signal. High volume breakouts are more reliable.',
   'regime_at_entry': 'Market regime when pick was generated. BULL = favor longs, BEAR = favor shorts (81% of longs lose in bear). CHOP = reduce size.',
   '_ic_regime': 'REGIME MATCH (IC=0.190) — #1 winner predictor. Green check = pick direction matches current market regime (LONG in bull, SHORT in bear). Red X = misaligned. Based on IC analysis of 1,927 picks.',
-  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows strategy forward-tested win rate. Green >=55%, Yellow 45-55%, Red <45%, Gray = insufficient data (<10 trades).',
+  '_ic_track': 'TRACK RECORD (IC=0.173) — #2 winner predictor. Shows SYMBOL-SPECIFIC win rate when 3+ trades exist for this strategy+symbol combo (bold). Falls back to strategy-wide WR (italic) when 5+ strategy trades but <3 symbol trades. Green >=55%, Yellow 45-55%, Red <45%, Gray dash = no data.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) — #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
   '_ic_strong': 'STRONG SIGNAL — Pick passed the 5-filter institutional quality gate: regime alignment, R:R >= 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.',
 };
@@ -3503,10 +3503,11 @@ function picksTable(picks, cols) {
         const b = p._scoreBreakdown || {};
         const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         const grade = s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'F';
-        const bar = (label, val) => {
+        const bar = (label, val, opts) => {
           const w = Math.min(100, Math.max(0, val));
-          const c2 = w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444';
-          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span style="width:70px;text-align:right;color:#9ca3af">${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
+          const c2 = opts && opts.color ? opts.color : (w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444');
+          const tip = opts && opts.tooltip ? ` title="${opts.tooltip.replace(/"/g, '&quot;')}" style="width:70px;text-align:right;color:#9ca3af;cursor:help;text-decoration:underline dotted"` : ` style="width:70px;text-align:right;color:#9ca3af"`;
+          return `<div style="display:flex;align-items:center;gap:4px;font-size:11px;margin:2px 0"><span${tip}>${label}</span><div style="flex:1;height:6px;background:#1e293b;border-radius:3px"><div style="width:${w}%;height:100%;background:${c2};border-radius:3px"></div></div><span style="width:24px;color:${c2}">${Math.round(w)}</span></div>`;
         };
         // Build conflict section for tooltip
         let conflictHtml = '';
@@ -3554,6 +3555,8 @@ function picksTable(picks, cols) {
         // Build winner predictor tooltip
         const _fwr = p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a';
         const _fwt = p.strat_fwd_trades || 0;
+        const _trkLvl = p.track_level || 'none';
+        const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
         const _htfB = (p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
@@ -3565,7 +3568,7 @@ function picksTable(picks, cols) {
         const _volR = p.volume_ratio || p.vol_ratio || null;
         const _volLabel = _volR != null ? parseFloat(_volR).toFixed(1) + 'x' : 'n/a';
         const _confSrc = ((p.strategy||'').toLowerCase().includes('copy_') || (p.strategy||'').toLowerCase().includes('clone_') || (p.strategy||'').toLowerCase().includes('hl_') || (p.source_system||'').toLowerCase().includes('copy')) ? 'copy_trader' : 'strategy';
-        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strategy_wr:</span><span style="font-weight:600">${_fwr} on ${_fwt} trades</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
+        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600">${_fwr}${_trkTag} (${_fwt} trades)</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
         if (aligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-ok">\u2713</span>${_tipHtml}</span></td>`;
         if (misaligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-bad">\u2717</span>${_tipHtml}</span></td>`;
         return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-neutral">\u2014</span>${_tipHtml}</span></td>`;
@@ -3573,9 +3576,15 @@ function picksTable(picks, cols) {
       if (c.key === '_ic_track') {
         const fwdWr = p.strat_fwd_wr;
         const fwdTrades = p.strat_fwd_trades || 0;
-        if (fwdWr == null || fwdTrades < 10) return `<td class="num" style="color:#6b7280" title="Insufficient data: ${fwdTrades} forward trades (need 10+)">\u2014</td>`;
+        const trackLevel = p.track_level || 'none';
+        if (fwdWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${fwdTrades} trades)">\u2014</td>`;
         const wrColor = fwdWr >= 55 ? 'var(--green)' : fwdWr >= 45 ? 'var(--yellow)' : 'var(--red)';
-        return `<td class="num" style="color:${wrColor};font-weight:600" title="Strategy forward WR: ${fwdWr.toFixed(1)}% on ${fwdTrades} trades (IC=0.173)">${fwdWr.toFixed(0)}%</td>`;
+        const symName = p.symbol || '?';
+        if (trackLevel === 'symbol') {
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${fwdWr.toFixed(1)}% WR on ${symName} (${fwdTrades} trades)">${fwdWr.toFixed(0)}%</td>`;
+        }
+        // strategy-level fallback
+        return `<td class="num" style="color:${wrColor}" title="${fwdWr.toFixed(1)}% WR strategy-wide (${fwdTrades} trades, no ${symName} data)"><i>${fwdWr.toFixed(0)}%</i></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
