@@ -907,6 +907,8 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # Event strategies (event_strategies.py)
     # -----------------------------------------------------------------------
     "token_unlock_short":               "sentiment",
+    "token_unlock_pressure":            "sentiment",
+    "token_unlock_bounce":              "sentiment",
     "liquidation_cascade_buy":          "structure",
     "exchange_netflow_reversal":        "on_chain",
     "btc_dip_recovery":                 "momentum",

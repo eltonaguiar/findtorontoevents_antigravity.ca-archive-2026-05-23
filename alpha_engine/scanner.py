@@ -390,8 +390,24 @@ except ImportError:
     generate_alligator_picks = None
     ALLIGATOR_STRATEGIES = {}
 
+# Deribit Options-Derived Signals: risk reversal, max pain, put/call ratio
+# Bollen & Whaley (2004), Goyal & Saretto (2009), Ederington & Guan (2002)
+try:
+    from options_signals import generate_options_picks, OPTIONS_STRATEGIES
+except ImportError:
+    generate_options_picks = None
+    OPTIONS_STRATEGIES = {}
+
+# Quant Research: Fisher Transform, Garman-Klass, TTM Squeeze, Hurst, KAMA,
+# Vortex, Amihud, Vol Term Structure (8 strategies, stdlib only)
+try:
+    from quant_research_strategies import generate_quant_picks, QUANT_RESEARCH_STRATEGIES
+except ImportError:
+    generate_quant_picks = None
+    QUANT_RESEARCH_STRATEGIES = {}
+
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -661,6 +677,8 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # =====================================================================
     "token_unlock_short":       ["trending", "ranging", "transitional"],
     "token_unlock_event_short": ["trending", "ranging", "transitional"],
+    "token_unlock_pressure":    ["trending", "ranging", "transitional"],
+    "token_unlock_bounce":      ["ranging", "transitional"],
     "liquidation_cascade_buy":  ["trending", "ranging", "transitional"],
     "exchange_netflow_reversal": ["trending", "ranging", "transitional"],
     "btc_dip_recovery":         ["ranging", "transitional"],
@@ -1865,6 +1883,20 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception as e:
         print(f"  [token_unlock_event_short] skipped: {e}")
 
+    # Token Unlock Supply Shock: pressure SHORT + contrarian bounce LONG
+    try:
+        from token_unlock_signals import token_unlock_pressure, token_unlock_bounce
+        pressure_sigs = token_unlock_pressure(data)
+        if pressure_sigs:
+            all_signals.extend(pressure_sigs)
+            print(f"  [token_unlock_pressure] -> {len(pressure_sigs)} pressure short signal(s)")
+        bounce_sigs = token_unlock_bounce(data)
+        if bounce_sigs:
+            all_signals.extend(bounce_sigs)
+            print(f"  [token_unlock_bounce] -> {len(bounce_sigs)} bounce long signal(s)")
+    except Exception as e:
+        print(f"  [token_unlock_signals] skipped: {e}")
+
     # NOTE: stablecoin_flow_momentum, disposition_effect_contrarian,
     # btc_power_law_deviation, nvm_metcalfe_valuation, eth_gas_fee_reversal,
     # cme_cot_positioning, weekly_oi_change_momentum, miner_capitulation_recovery
@@ -1925,6 +1957,18 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             print(f"  [symbol_variants] -> {len(variant_picks)} total signal(s)")
     except Exception as e:
         print(f"  [symbol_variants] skipped: {e}")
+
+    # Contrarian Consensus Flip: quality-weighted cross-system contrarian meta-strategy
+    # Reads all_signals + alpha_engine picks + copy_trader_intel picks
+    # Fires when 3+ strategies agree AND consensus is low-quality or regime is ranging
+    try:
+        from contrarian_consensus import generate_contrarian_consensus_picks
+        cc_picks = generate_contrarian_consensus_picks(data=data, all_signals=all_signals)
+        if cc_picks:
+            all_signals.extend(cc_picks)
+            print(f"  [contrarian_consensus_flip] -> {len(cc_picks)} contrarian pick(s)")
+    except Exception as e:
+        print(f"  [contrarian_consensus_flip] skipped: {e}")
 
     return all_signals
 
@@ -3429,6 +3473,30 @@ def main():
             pass
         except Exception as e:
             print(f"  [ALLIGATOR] skipped: {e}")
+
+    # -- Deribit Options Signals: risk reversal, max pain, put/call ratio --
+    if generate_options_picks is not None:
+        try:
+            options_picks = generate_options_picks()
+            if options_picks:
+                signals.extend(options_picks)
+                print(f"  [OPTIONS] {len(options_picks)} deribit options pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [OPTIONS] skipped: {e}")
+
+    # -- Quant Research: Fisher, Garman-Klass, TTM Squeeze, Hurst, KAMA, Vortex, Amihud, Vol Term --
+    if generate_quant_picks is not None:
+        try:
+            qr_picks = generate_quant_picks()
+            if qr_picks:
+                signals.extend(qr_picks)
+                print(f"  [QUANT RESEARCH] {len(qr_picks)} quant research pick(s)")
+        except ImportError:
+            pass
+        except Exception as e:
+            print(f"  [QUANT RESEARCH] skipped: {e}")
 
     # -- Global TP/SL sanity check: enforce maximum percentages per asset class --
     # Prevents unrealistic targets (e.g. 30-172% TP on equities from analyst targets,
