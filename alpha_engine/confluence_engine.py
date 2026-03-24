@@ -198,6 +198,10 @@ HARD_KILL_STRATEGIES = {
     "double_top_bottom_detector",  # 4.8% WR, -$17,404 across 21 trades. Kill on sight.
     "spike_volume_explosion",      # 0% WR, -$668 across 8 trades (all TON losses)
     "smart_money_fvg",             # 0% WR, -$369 across 5 trades
+    "winner_pattern_precursor",    # 16% WR on 104 trades, -91.9% PnL
+    "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",  # 0% WR on 10 trades, -85.3% PnL
+    "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",  # 0% WR on 10 trades, -117.0% PnL
+    "yahoo_analyst_consensus",     # 0% WR on 5 trades, 27 open positions
 }
 
 # Strategies that historically lose -- ONLY fire if 2+ other strategies agree

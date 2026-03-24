@@ -206,6 +206,9 @@ OPTIMAL_ENTRY_BUY_ONLY = True  # filter to BUY/LONG only
 # Minimum Risk:Reward ratio -- picks below this are rejected (Issue 5 hard gate)
 MIN_RISK_REWARD = 1.0
 
+# Even EXEMPT_FROM_SAFETY_GATES picks must meet this floor (R:R=0.07 is insane)
+MINIMUM_RR_EVEN_EXEMPT = 0.5
+
 # Hard cap on total active picks (cross-AI consensus: 5-15 max for $10K account)
 MAX_ACTIVE_PICKS = 20
 
@@ -440,6 +443,45 @@ def backfill_direction_and_timestamp(picks: list[dict]) -> list[dict]:
         if not pick.get("timestamp"):
             pick["timestamp"] = pick.get("created_at") or now
     return picks
+
+
+def resolve_direction_conflicts(picks: list[dict]) -> list[dict]:
+    """When same symbol has both LONG and SHORT picks, keep the dominant direction.
+
+    Sums confidence across ALL picks per direction to determine which side
+    has stronger consensus.  Prevents capital waste from hedged positions
+    sourced by different copy-traders / strategies.
+    """
+    from collections import defaultdict
+
+    by_symbol: dict[str, list[dict]] = defaultdict(list)
+    for p in picks:
+        by_symbol[p.get("symbol", "")].append(p)
+
+    resolved: list[dict] = []
+    for symbol, sym_picks in by_symbol.items():
+        longs = [p for p in sym_picks
+                 if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+                 in ("BUY", "LONG")]
+        shorts = [p for p in sym_picks
+                  if (p.get("signal_type") or p.get("direction") or "BUY").upper()
+                  in ("SELL", "SHORT")]
+
+        if longs and shorts:
+            long_conf = sum(float(p.get("confidence", 0) or 0) for p in longs)
+            short_conf = sum(float(p.get("confidence", 0) or 0) for p in shorts)
+            if long_conf >= short_conf:
+                kept_dir, kept = "LONG", longs
+            else:
+                kept_dir, kept = "SHORT", shorts
+            n_long, n_short = len(longs), len(shorts)
+            print(f"  [DIRECTION CONFLICT] {symbol}: had {n_long} LONG "
+                  f"(conf={long_conf:.2f}) + {n_short} SHORT "
+                  f"(conf={short_conf:.2f}), kept {kept_dir}")
+            resolved.extend(kept)
+        else:
+            resolved.extend(sym_picks)
+    return resolved
 
 
 def deduplicate_picks(picks: list[dict]) -> list[dict]:
@@ -1710,6 +1752,7 @@ def main():
     active = filter_bad_symbols(active)
     active = backfill_direction_and_timestamp(active)
     active = deduplicate_picks(active)
+    active = resolve_direction_conflicts(active)
 
     # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
     #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.
@@ -1930,9 +1973,13 @@ def main():
     # 4f2. Causal inference: BTC lead-lag enrichment (Granger causality)
     if _HAS_CAUSAL_FILTER:
         try:
+            print(f"  [CAUSAL FILTER] Running BTC lead-lag enrichment on {len(active)} picks...")
             active = enrich_picks_with_btc_lead(active)
+            print(f"  [CAUSAL FILTER] Done -- {len(active)} picks enriched with BTC lead-lag signals")
         except Exception as e:
             print(f"  [WARN] Causal filter enrichment failed: {e}")
+    else:
+        print("  [CAUSAL FILTER] Module not available (import failed)")
 
     # 4g. Market modifiers (BTC dominance, treasury boost, supply change)
     if _HAS_MARKET_MODIFIERS:
@@ -1984,18 +2031,88 @@ def main():
     #     Catches picks loaded from active_picks.json that may lack features
     #     (e.g., picks from prior runs before feature_populator was wired into scanner.py).
     #     Runs BEFORE quality gates so ML scoring/gating has real feature data.
-    if _HAS_FEATURE_POPULATOR and active:
+    if _HAS_FEATURE_POPULATOR:
         try:
-            active = _populate_features_batch(active)
+            print(f"  [FEATURE POPULATOR] Running on {len(active)} picks...")
+            if active:
+                active = _populate_features_batch(active)
+            print(f"  [FEATURE POPULATOR] Done -- {len(active)} picks have OHLCV features")
         except Exception as _fp_err:
             print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
+    else:
+        print("  [FEATURE POPULATOR] Module not available (import failed)")
 
     # 4j. Data Coverage Enforcer: backfill inline features, measure coverage, penalize low-coverage picks
-    if _HAS_COVERAGE_ENFORCER and active:
+    if _HAS_COVERAGE_ENFORCER:
         try:
-            active = _enforce_coverage(active)
+            print(f"  [COVERAGE ENFORCER] Running on {len(active)} picks...")
+            if active:
+                active = _enforce_coverage(active)
+            print(f"  [COVERAGE ENFORCER] Done -- {len(active)} picks coverage-checked")
         except Exception as _ce_err:
             print(f"  [COVERAGE ENFORCER] Failed (non-fatal): {_ce_err}")
+    else:
+        print("  [COVERAGE ENFORCER] Module not available (import failed)")
+
+    # 4k. CRITICAL ML FIX: Persist enriched ML features back to active_picks.json
+    #   The feature_populator (4i) and coverage enforcer (4j) compute real values for
+    #   funding_rate, fear_greed, orderbook_imbalance, ema_position, rsi_at_entry, etc.
+    #   But these enriched values were ONLY written to premium_signals.json, never back
+    #   to active_picks.json. When forward_validator closes picks, it reads from
+    #   active_picks.json — so closed_picks.json (and thus ML training data) had all
+    #   zeros for these features. This write-back fixes that data flow gap.
+    #   Source: ML_DATA_FLOW_AUDIT Recommendation 1, ML_BLUEPRINT Section 9.
+    _ML_FEATURE_KEYS = [
+        "funding_rate", "funding_rate_raw", "fear_greed", "fear_greed_norm",
+        "orderbook_imbalance", "ema_position", "spread_pct", "wick_ratio",
+        "entry_distance_vwap", "bb_pct_b", "vpin", "galaxy_score",
+        "hma_slope", "rsi_1h", "rsi_4h", "rsi_at_entry", "volume_ratio",
+        "atr_at_entry", "regime_encoded", "convergence",
+        "obi_delta_5", "obi_delta_15", "obi_acceleration",
+        "market_fear_greed", "risk_reward",
+        "forward_wr", "forward_trades", "forward_validated",
+        "ml_features_at_entry",
+    ]
+    if active:
+        try:
+            _fv_active_path = DATA_DIR / "active_picks.json"
+            if _fv_active_path.exists():
+                with open(_fv_active_path, "r", encoding="utf-8") as _fv_f:
+                    _fv_picks = json.load(_fv_f)
+
+                # Build lookup: id -> enriched pick
+                _enriched_lookup = {}
+                for _ep in active:
+                    _eid = _ep.get("id")
+                    if _eid:
+                        _enriched_lookup[_eid] = _ep
+
+                # Merge enriched features into the on-disk picks
+                _ml_backfill_count = 0
+                for _fp in _fv_picks:
+                    _fid = _fp.get("id")
+                    _src = _enriched_lookup.get(_fid)
+                    if not _src:
+                        continue
+                    _any_filled = False
+                    for _fk in _ML_FEATURE_KEYS:
+                        _src_val = _src.get(_fk)
+                        if _src_val is not None and _fp.get(_fk) is None:
+                            _fp[_fk] = _src_val
+                            _any_filled = True
+                    if _any_filled:
+                        _ml_backfill_count += 1
+
+                if _ml_backfill_count > 0:
+                    with open(_fv_active_path, "w", encoding="utf-8") as _fv_f:
+                        json.dump(_sanitize_for_json(_fv_picks), _fv_f, indent=2,
+                                  ensure_ascii=False, default=str)
+                    print(f"  [ML PERSIST] Wrote {_ml_backfill_count} enriched picks "
+                          f"back to active_picks.json ({len(_ML_FEATURE_KEYS)} feature keys)")
+                else:
+                    print(f"  [ML PERSIST] All active picks already have ML features")
+        except Exception as _mlp_err:
+            print(f"  [ML PERSIST] Write-back failed (non-fatal): {_mlp_err}")
 
     # 5. Assign confidence tiers
     active = assign_tiers(active)
@@ -2139,19 +2256,45 @@ def main():
         print(f"  [PUMP_GUARD] Skipped: {e}")
 
     # 6e3. Risk:Reward hard gate -- reject any pick with R:R < MIN_RISK_REWARD
+    #   Also computes R:R from TP/SL/entry when missing (clone/copy-trader picks often lack it).
+    #   EXEMPT_FROM_SAFETY_GATES picks still must meet MINIMUM_RR_EVEN_EXEMPT (0.5).
     _rr_before = len(active)
     _rr_passed = []
+    _rr_computed = 0
     for _p in active:
         _rr_val = float(_p.get("risk_reward", 0) or 0)
-        if _rr_val < MIN_RISK_REWARD and _rr_val > 0:
+
+        # Compute R:R from TP/SL/entry if missing (fixes clone/copy-trader bypass)
+        if _rr_val == 0:
+            _entry = float(_p.get("entry_price", 0) or 0)
+            _tp = float(_p.get("take_profit", 0) or 0)
+            _sl = float(_p.get("stop_loss", 0) or 0)
+            if _entry > 0 and _tp > 0 and _sl > 0:
+                _tp_dist = abs(_tp - _entry)
+                _sl_dist = abs(_sl - _entry)
+                if _sl_dist > 0:
+                    _rr_val = round(_tp_dist / _sl_dist, 2)
+                    _p["risk_reward"] = _rr_val
+                    _rr_computed += 1
+
+        # Determine effective minimum R:R based on safety mode
+        _safety_mode = _p.get("clone_safety_mode", "")
+        _is_exempt = (_safety_mode == "EXEMPT_FROM_SAFETY_GATES"
+                      or "exempt_from_safety_gates" in (_p.get("tags") or []))
+        _effective_min_rr = MINIMUM_RR_EVEN_EXEMPT if _is_exempt else MIN_RISK_REWARD
+
+        if _rr_val > 0 and _rr_val < _effective_min_rr:
+            _exempt_label = " (EXEMPT override)" if _is_exempt else ""
             print(f"  [R:R GATE] REJECTED {_p.get('symbol','?')} "
-                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {MIN_RISK_REWARD}")
-            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {MIN_RISK_REWARD} minimum"
+                  f"{_p.get('strategy','?')[:30]} -- R:R={_rr_val:.2f} < {_effective_min_rr}{_exempt_label}")
+            _p["_quality_gate_rejected"] = f"R:R {_rr_val:.2f} < {_effective_min_rr} minimum"
             continue
         _rr_passed.append(_p)
     _rr_rejected = _rr_before - len(_rr_passed)
+    if _rr_computed > 0:
+        print(f"  [R:R GATE] Computed missing R:R for {_rr_computed} picks from TP/SL/entry")
     if _rr_rejected > 0:
-        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R < {MIN_RISK_REWARD}")
+        print(f"  [R:R GATE] Rejected {_rr_rejected}/{_rr_before} picks with R:R below minimum")
     active = _rr_passed
 
     # 6f. Pick Quality Hard Gates (Phase 12 -- data-driven from 788 closed picks)
@@ -2278,24 +2421,105 @@ def main():
     # 6h2. VaR Enforcement + Stress Testing (Phase 3 hedge fund roadmap)
     try:
         from var_enforcer import apply_var_enforcement
+        print(f"  [VAR] Running VaR enforcement on {len(active)} picks...")
         active = apply_var_enforcement(active)
+        print(f"  [VAR] Done -- {len(active)} picks VaR-checked")
+    except ImportError:
+        print("  [VAR] Module not available (import failed)")
     except Exception as e:
         print(f"  [VAR] VaR enforcement skipped (non-fatal): {e}")
 
     # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
     try:
         from slippage_model import apply_slippage_and_vol_sizing
+        print(f"  [SLIPPAGE] Running slippage model on {len(active)} picks...")
         portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
         active = apply_slippage_and_vol_sizing(active, portfolio_value=portfolio_val)
+        print(f"  [SLIPPAGE] Done -- {len(active)} picks slippage-checked")
+    except ImportError:
+        print("  [SLIPPAGE] Module not available (import failed)")
     except Exception as e:
         print(f"  [SLIPPAGE] Slippage model skipped (non-fatal): {e}")
 
     # 6j. Cross-asset correlation penalty (data-driven replacement for binary corr penalty)
     try:
         from correlation_monitor import apply_correlation_penalties
+        print(f"  [CORR] Running correlation penalties on {len(active)} picks...")
         active = apply_correlation_penalties(active)
+        print(f"  [CORR] Done -- {len(active)} picks correlation-checked")
+    except ImportError:
+        print("  [CORR] Module not available (import failed)")
     except Exception as e:
         print(f"  [CORR] Correlation penalty skipped (non-fatal): {e}")
+
+    # 6k. Anomaly OOD penalties -- penalize out-of-distribution picks
+    if _HAS_ANOMALY_DETECTOR and active:
+        try:
+            active = apply_ood_penalties(active)
+            print(f"  [ANOMALY] Applied OOD penalties to {len(active)} picks")
+        except Exception as _ood_err:
+            print(f"  [ANOMALY] OOD penalties failed (non-fatal): {_ood_err}")
+
+    # Apply anomaly sizing multiplier (computed at startup in step -0.5)
+    if _anomaly_sizing < 1.0 and active:
+        for _p in active:
+            _cur_mult = _p.get("position_multiplier", 1.0)
+            _p["position_multiplier"] = round(_cur_mult * _anomaly_sizing, 2)
+        print(f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks")
+
+    # 6m. FINAL KILL LIST ENFORCEMENT -- runs AFTER all pick sources are merged.
+    #     save_active_picks() filters for disk, but the local `active` variable
+    #     still holds killed strategies.  This is the safety net that guarantees
+    #     no killed strategy ever reaches premium_signals.json or Discord alerts.
+    try:
+        import fnmatch as _fnmatch
+        _wl_path = DATA_DIR / "core_whitelist.json"
+        if _wl_path.exists():
+            with open(_wl_path) as _wl_f:
+                _wl_data = json.load(_wl_f)
+            _kill_set = {s.lower() for s in _wl_data.get("kill_list", [])}
+            _kill_patterns = [p.lower() for p in _wl_data.get("kill_patterns", [])]
+
+            _pre_kill = len(active)
+            _killed_strats = {}
+            _surviving = []
+            for _p in active:
+                _strat = (_p.get("strategy") or _p.get("strategy_name") or "").lower()
+                _is_killed = _strat in _kill_set
+                if not _is_killed:
+                    for _kpat in _kill_patterns:
+                        if _fnmatch.fnmatch(_strat, _kpat):
+                            _is_killed = True
+                            break
+                if _is_killed:
+                    _killed_strats[_strat] = _killed_strats.get(_strat, 0) + 1
+                else:
+                    _surviving.append(_p)
+
+            _total_killed = _pre_kill - len(_surviving)
+            if _total_killed > 0:
+                print(f"\n  [KILL LIST ENFORCEMENT] Removed {_total_killed} picks "
+                      f"from {len(_killed_strats)} killed strategies:")
+                for _ks, _kc in sorted(_killed_strats.items(), key=lambda x: -x[1]):
+                    print(f"    {_ks}: {_kc} picks removed")
+                active = _surviving
+            else:
+                print(f"  [KILL LIST ENFORCEMENT] All {_pre_kill} picks passed "
+                      f"({len(_kill_set)} strategies on kill list)")
+        else:
+            print("  [KILL LIST ENFORCEMENT] core_whitelist.json not found -- skipping")
+    except Exception as _kl_err:
+        print(f"  [KILL LIST ENFORCEMENT] Failed (non-fatal): {_kl_err}")
+
+    # 6n. Write enriched active picks back to active_picks.json
+    #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
+    if active:
+        try:
+            from forward_validator import save_active_picks
+            save_active_picks(active)
+            print(f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json")
+        except Exception as _wb_err:
+            print(f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}")
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)

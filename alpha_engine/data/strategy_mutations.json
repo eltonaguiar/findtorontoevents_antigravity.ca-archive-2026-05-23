@@ -174,5 +174,27 @@
         "Tighten SL by 20% (cut losses faster)"
       ]
     }
+  ],
+  "active_inverse_variants": [
+    {
+      "original_strategy": "winner_pattern_precursor",
+      "variant_name": "winner_pattern_precursor_INVERSE",
+      "mutation_type": "direction_flip",
+      "description": "Flip BUY->SELL, SELL->BUY. With 16% WR on 104 trades, the original is a reliable anti-indicator. The inverse tests whether fading its signals is profitable (expected ~84% WR if truly anti-correlated).",
+      "original_wr": 0.1635,
+      "original_pnl": -91.9,
+      "original_closed_picks": 104,
+      "rules": {
+        "BUY_becomes": "SELL",
+        "SELL_becomes": "BUY",
+        "LONG_becomes": "SHORT",
+        "SHORT_becomes": "LONG",
+        "swap_tp_sl": true,
+        "confidence_multiplier": 0.6
+      },
+      "status": "pending_activation",
+      "created": "2026-03-24T00:00:00Z",
+      "notes": "Per mutate-before-kill rule. Original strategy hard-killed but inverse variant tracks whether it has predictive power in reverse."
+    }
   ]
 }

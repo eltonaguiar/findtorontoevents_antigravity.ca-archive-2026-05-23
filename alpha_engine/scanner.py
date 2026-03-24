@@ -149,6 +149,14 @@ except ImportError:
     _check_kill_conditions = None
     _HAS_KILL_SWITCH = False
 
+# Direction Balance Guard: cap LONG/SHORT ratio by Fear & Greed regime
+try:
+    from direction_balance_guard import enforce_direction_balance as _enforce_direction_balance
+    _HAS_DIRECTION_GUARD = True
+except ImportError:
+    _enforce_direction_balance = None
+    _HAS_DIRECTION_GUARD = False
+
 # Regime Sentinel: 4-state on-chain cycle classifier (MVRV + F&G + funding)
 try:
     from regime_sentinel import get_regime_sentinel
@@ -4040,6 +4048,66 @@ def main():
                     ranked = _apply_leaderboard(ranked, _leaderboard_data)
         except Exception as _lb_err:
             print(f"  [LEADERBOARD] Warning: {_lb_err}")
+
+    # -- Hard WR Gate: block strategies with <25% WR on 10+ closed trades --
+    # This is a last-resort gate that catches any toxic strategy not already
+    # in LOW_CONFIDENCE_STRATEGIES or HARD_KILL_STRATEGIES.
+    if ranked and db:
+        try:
+            _wr_gate_closed = db.get_closed_picks(limit=5000)
+            from collections import defaultdict as _dd_wrg
+            _wr_gate_stats: dict[str, dict[str, int]] = _dd_wrg(lambda: {"won": 0, "total": 0})
+            for _cp_wrg in _wr_gate_closed:
+                _sn_wrg = _cp_wrg.get("strategy", "")
+                if _sn_wrg:
+                    _wr_gate_stats[_sn_wrg]["total"] += 1
+                    if _cp_wrg.get("status") == "WON":
+                        _wr_gate_stats[_sn_wrg]["won"] += 1
+            _pre_wr_gate = len(ranked)
+            _wr_blocked = []
+            _wr_passed = []
+            for _sig_wrg in ranked:
+                _strat_wrg = _sig_wrg.get("strategy", "")
+                _st_wrg = _wr_gate_stats.get(_strat_wrg, {})
+                _total_wrg = _st_wrg.get("total", 0)
+                if _total_wrg >= 10:
+                    _wr_wrg = _st_wrg.get("won", 0) / _total_wrg
+                    if _wr_wrg < 0.25:
+                        _wr_blocked.append((_strat_wrg, _wr_wrg, _total_wrg))
+                        continue
+                _wr_passed.append(_sig_wrg)
+            ranked = _wr_passed
+            for _bname, _bwr, _btotal in _wr_blocked:
+                print(f"  [HARD KILL] Blocked {_bname} -- {_bwr:.0%} WR on {_btotal} trades")
+                logger.info("[HARD KILL] Blocked %s -- %.0f%% WR on %d trades", _bname, _bwr * 100, _btotal)
+            if _pre_wr_gate > len(ranked):
+                print(f"  [HARD WR GATE] {_pre_wr_gate - len(ranked)} picks blocked ({len(ranked)} remaining)")
+        except Exception as _e_wrg:
+            print(f"  [HARD WR GATE] Warning: could not apply WR gate: {_e_wrg}")
+
+    # -- Direction Balance Guard: cap LONG/SHORT ratio by Fear & Greed regime --
+    if _HAS_DIRECTION_GUARD and ranked:
+        try:
+            _open_picks_for_dir = db.get_open_picks() if db else []
+            _fg_for_dir = {}
+            # Reuse FGI from context if available
+            try:
+                _fg_ctx = context.get("fear_greed", {}).get("data", [{}])
+                _fg_val = int(_fg_ctx[0].get("value", 50)) if _fg_ctx else 50
+                _fg_for_dir = {"fgi": _fg_val}
+            except (ValueError, TypeError, IndexError, AttributeError):
+                pass  # enforce_direction_balance will fetch its own
+            _pre_dir = len(ranked)
+            ranked = _enforce_direction_balance(
+                ranked,
+                active_picks=_open_picks_for_dir,
+                regime_data=_fg_for_dir,
+            )
+            _dir_capped = _pre_dir - len(ranked)
+            if _dir_capped > 0:
+                print(f"  [DIRECTION] {_dir_capped} picks capped by direction balance guard ({len(ranked)} remaining)")
+        except Exception as _e_dir:
+            print(f"  [DIRECTION] Warning: direction balance guard failed (non-fatal): {_e_dir}")
 
     opened = []
     if not args.dry_run and ranked:

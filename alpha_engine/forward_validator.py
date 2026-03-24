@@ -196,7 +196,16 @@ def _load_core_whitelist_kill_list() -> set[str]:
         try:
             with open(wl_path, "r", encoding="utf-8") as f:
                 wl = json.load(f)
-            kill = {s.lower() for s in wl.get("kill_list", [])}
+            raw_kill = wl.get("kill_list", [])
+            # Build kill set with BOTH namespaced and simple names.
+            # Kill list has entries like "alpha_engine::binance_smart_money"
+            # but active picks only have "binance_smart_money".
+            # Include both the full entry AND the part after "::" for matching.
+            kill = set()
+            for s in raw_kill:
+                kill.add(s.lower())
+                if "::" in s:
+                    kill.add(s.split("::", 1)[1].lower())
             if kill:
                 print(f"  [WHITELIST] Loaded {len(kill)} killed strategies from {wl_path.name}")
             return kill
@@ -1742,6 +1751,27 @@ def run_generation():
                 "confluence_reason": signal.get("confluence_reason", ""),
                 "confluence_strategies": signal.get("confluence_strategies", []),
                 "ensemble_only": signal.get("ensemble_only", False),
+                # --- ML training features (match directional picks path) ---
+                # Forward-test gate metadata
+                "forward_wr": signal.get("forward_wr"),
+                "forward_trades": signal.get("forward_trades"),
+                "forward_validated": signal.get("forward_validated"),
+                # Enriched market microstructure features
+                "orderbook_imbalance": signal.get("orderbook_imbalance"),
+                "ema_position": signal.get("ema_position"),
+                "spread_pct": signal.get("spread_pct"),
+                "wick_ratio": signal.get("wick_ratio"),
+                "entry_distance_vwap": signal.get("entry_distance_vwap"),
+                "bb_pct_b": signal.get("bb_pct_b"),
+                "vpin": signal.get("vpin"),
+                "galaxy_score": signal.get("galaxy_score"),
+                # Technical indicator features
+                "hma_slope": signal.get("hma_slope"),
+                "rsi_1h": signal.get("rsi_1h"),
+                "rsi_4h": signal.get("rsi_4h"),
+                # OBI velocity features
+                "obi_delta_5": signal.get("obi_delta_5"),
+                "obi_acceleration": signal.get("obi_acceleration"),
             }
             # Tag with fast regime at entry time (feeds ML regime feature)
             if _HAS_FAST_REGIME:
@@ -2388,6 +2418,7 @@ def run_generation():
             # OBI velocity features (Priority 1)
             "obi_velocity_score": signal.get("obi_velocity_score"),
             "obi_delta_5": signal.get("obi_delta_5"),
+            "obi_delta_15": signal.get("obi_delta_15"),
             "obi_acceleration": signal.get("obi_acceleration"),
             "obi_note": signal.get("obi_note"),
             # Winner filter time penalty (if applied during death zone)
