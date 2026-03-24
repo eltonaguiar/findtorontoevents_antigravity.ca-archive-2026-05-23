@@ -1325,7 +1325,7 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 #   - Shorts in ranging/consolidation: 60-92% WR -- best regime for shorts
 # ---------------------------------------------------------------------------
 
-QUALITY_GATE_MIN_CONFIDENCE = 0.70
+QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
 QUALITY_GATE_MIN_ML_SCORE = 0.50
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
