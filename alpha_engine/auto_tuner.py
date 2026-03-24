@@ -190,7 +190,10 @@ def is_strategy_disabled(strategy_name: str, category: str = "") -> bool:
     # Category match
     if category.lower() in HARD_DISABLED_CATEGORIES:
         return True
-    # Dynamic auto-kill from strategy_priority.py (20+ trades, WR < 30%)
+    # Dynamic auto-kill from strategy_priority.py's kill list JSON.
+    # As of Mar 2026, strategy_priority.py enforces MUTATE-BEFORE-KILL:
+    # only strategies where mutation was attempted AND also failed appear in this list.
+    # Strategies needing mutation go to mutation_candidates.json instead.
     if strategy_name in _load_dynamic_kill_list():
         return True
     return False
