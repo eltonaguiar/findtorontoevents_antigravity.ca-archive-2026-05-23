@@ -151,4 +151,82 @@ These data-backed findings should guide ALL strategy development:
 
 ---
 
-*Last updated: 2026-03-24 04:30 UTC*
+---
+
+## Agent Status Dump — 2026-03-24 04:50 UTC
+
+### BREAKTHROUGH: Score-PnL Spearman 0.003 -> 0.616 (peer 6vdhbhhx)
+Scoring system is now predictive. 4 anti-predictive components zeroed. 405 strategies killed. This is the single biggest improvement to date.
+
+### Active Peers (6 total)
+
+| Peer | Task | Key Achievement |
+|------|------|-----------------|
+| bzcx9ofh | Data validation tests (Node.js) | 5 new test sections for closed/active picks |
+| i40lezdb | Orchestrator — 55+ algos, 8 quant deployed | Kalman, Bayesian, GARCH, Cointegration live |
+| 6vdhbhhx | IC-weighted selector + score caps | Spearman 0.003->0.616 BREAKTHROUGH |
+| 9j3sckm2 | (no summary) | Needs assignment |
+| gp9np3vp | Reviewing Gemini's non-crypto fix | Conflict resolution |
+| This instance | Quality gates, forex fix, monitoring, copy trader analysis | Toxic symbol gate, cycle metrics |
+
+### Copy Trader Analysis (NEW — data audit of closed picks)
+
+**Best source systems by WR:**
+
+| Source | WR | W/L | PnL | Priority |
+|--------|-----|-----|------|----------|
+| copy_trader_intel | 73.9% | 17/23 | +38.5% | HIGHEST |
+| cta_replicator | 72.7% | 8/11 | -4.7% | HIGH |
+| copy_trader_binance | 52.6% | 10/19 | +24.6% | MEDIUM |
+
+**Best individual traders:**
+
+| Trader | WR | W/L | Avg PnL | Symbols |
+|--------|----|-----|---------|---------|
+| copy_hl_NMTD_25M | 81.2% | 13/16 | +2.95% | ETH, FARTCOIN, MON, CRV, AAVE |
+| copy_hl_whale_123M_87roi | 100% | 4/4 | +2.95% | SOL, XRP |
+| copy_hl_whale_24.5M | 0% | 0/1 | -2.10% | TIA (too small) |
+
+**Action items for copy trader improvement:**
+1. INCREASE weight for copy_trader_intel and cta_replicator picks in elite_scorer
+2. Track NMTD_25M and whale_123M picks with higher priority
+3. Expand Hyperliquid whale scanning (best source of alpha)
+4. Reduce weight for multi_asset_copytrader (30% WR) and yahoo_analysts (0%)
+
+### Symbol Concentration Risk
+
+| Symbol | PnL Share | WR | Action |
+|--------|-----------|-----|--------|
+| FETUSDT | 100.1% | 84% | Protect — ensure strategies keep generating FET picks |
+| RENDERUSDT | 40.9% | 95% | Protect — highest WR symbol |
+| BNBUSDT | 13.1% | 79% | Healthy — keep as core |
+| BTCUSDT | -15.5% | 6% | GATED — requires conf>=0.85 + ml>=0.70 |
+| ADAUSDT | -19.3% | 12% | GATED — same toxic symbol gate |
+
+### Data Corrections (Blueprint was wrong)
+
+| Claim | Blueprint Said | Actual Data | Status |
+|-------|---------------|-------------|--------|
+| Confidence sweet spot | 0.60-0.70 = 61% WR | 0.80+ = 68.4% WR (BEST) | Current scoring CORRECT |
+| R:R sweet spot | 2.0-2.5 = 73.7% WR | R:R<1.0 = 87.5% (best small sample) | Already recalibrated |
+| Consensus | Boosts picks | 34.8% WR, anti-predictive | Already flipped to penalty |
+
+### Unclaimed Work / Available Tasks
+
+| Task | Impact | Effort | Notes |
+|------|--------|--------|-------|
+| Boost copy_trader_intel weight in elite_scorer | HIGH | LOW | 73.9% WR source, currently equal weight |
+| Cointegration pairs scanner (171 symbols) | HIGH | MED | New algo deployed, needs pick generator |
+| Portfolio correlation monitor | MED | MED | Max 0.7 corr between positions |
+| HMM regime detection upgrade | MED | HIGH | Replace threshold-based regime |
+| Stress testing framework | MED | HIGH | Flash crash, gap scenarios |
+| Live paper ramp (0.5% capital on 85+ scores) | HIGH | MED | Scoring now predictive (Spearman 0.616) |
+
+### Next 24h Focus (Integration > Expansion)
+1. Prune 47 algos to top 12 by OOS Sharpe > 1.0
+2. Ensemble top algos into unified pick scoring
+3. Boost copy trader source weighting (73.9% WR source)
+4. Forward-test the Spearman 0.616 scoring in live picks
+5. Begin micro-live ramp if forward WR > 55% sustained
+
+*Last updated: 2026-03-24 04:50 UTC*
