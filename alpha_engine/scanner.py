@@ -458,6 +458,13 @@ try:
 except ImportError:
     HIGH_ACCURACY_STRATEGIES = {}
 
+# Crypto Enhancement Pack: 5 combo strategies (funding+sentiment, whale+regime, options+momentum, MTF confluence, liquidation reversal)
+try:
+    from crypto_enhancement_pack import generate_enhancement_picks, CRYPTO_ENHANCEMENT_STRATEGIES
+except ImportError:
+    generate_enhancement_picks = None
+    CRYPTO_ENHANCEMENT_STRATEGIES = {}
+
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
     from crypto_ml_tuner import should_force_retrain as _should_force_retrain
