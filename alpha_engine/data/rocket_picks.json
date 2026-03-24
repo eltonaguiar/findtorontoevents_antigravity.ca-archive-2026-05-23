@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-03-24T00:00:17.729123+00:00",
+  "scanner": "rocket_v2_final",
+  "methodology": "Pattern analysis of winning trades (8-13% movers) -> scan top 120 USDT pairs -> backtest with 3%/5% TP targets -> rank by WR*return composite -> cross-ref copy trader consensus",
+  "backtest_period": "30 days of 1H candles (720 bars)",
+  "total_scanned": 120,
+  "total_candidates": 32,
+  "total_validated": 21,
+  "selection_criteria": "Top 5 by (WR * avg_return + signal_score * 0.3) composite",
+  "picks": [
+    {
+      "rank": 1,
+      "symbol": "XLMUSDT",
+      "direction": "LONG",
+      "entry_price": 0.1671,
+      "take_profit": 0.172113,
+      "stop_loss": 0.163758,
+      "tp_pct": 3.0,
+      "sl_pct": 2.0,
+      "risk_reward": 1.5,
+      "confidence_wr": 61.9,
+      "avg_return_per_trade": 0.987,
+      "avg_max_favorable_excursion": 3.91,
+      "avg_max_adverse_excursion": -2.35,
+      "signal_score": 30,
+      "signals": [
+        "accumulation(high_up_vol)",
+        "ema_stack_bullish"
+      ],
+      "reason": "Highest backtest WR (61.9%) and return (+0.99%). Whale accumulation pattern with bullish EMA stack. Historically, this pattern on XLM yields best risk/reward of all candidates.",
+      "time_horizon": "4-24h swing",
+      "copy_trader_consensus": null
+    },
+    {
+      "rank": 2,
+      "symbol": "AVAXUSDT",
+      "direction": "LONG",
+      "entry_price": 9.57,
+      "take_profit": 9.8571,
+      "stop_loss": 9.3786,
+      "tp_pct": 3.0,
+      "sl_pct": 2.0,
+      "risk_reward": 1.5,
+      "confidence_wr": 51.4,
+      "avg_return_per_trade": 0.566,
+      "avg_max_favorable_excursion": 3.86,
+      "avg_max_adverse_excursion": -2.27,
+      "signal_score": 90,
+      "signals": [
+        "accumulation(1.7x)",
+        "ema_stack_bullish",
+        "WHALE_CONSENSUS(4_traders)"
+      ],
+      "reason": "4 whale copy traders agree (auros_66m, binance_smart_money, lb_none, pensionfund_24m). Volume accumulation pattern + all EMAs aligned. Strong multi-signal confluence.",
+      "time_horizon": "4-12h swing",
+      "copy_trader_consensus": {
+        "count": 4,
+        "traders": [
+          "auros_66m",
+          "binance_smart_money",
+          "lb_none",
+          "pensionfund_24m"
+        ]
+      }
+    },
+    {
+      "rank": 3,
+      "symbol": "FETUSDT",
+      "direction": "LONG",
+      "entry_price": 0.2278,
+      "take_profit": 0.24126298,
+      "stop_loss": 0.22241025,
+      "tp_pct": 5.91,
+      "sl_pct": 2.37,
+      "risk_reward": 2.5,
+      "confidence_wr": 50.7,
+      "avg_return_per_trade": 0.523,
+      "avg_max_favorable_excursion": 7.88,
+      "avg_max_adverse_excursion": -3.38,
+      "signal_score": 30,
+      "signals": [
+        "whale_accumulation(3.1x_up_vol)",
+        "ema_stack_bullish",
+        "momentum(+4.9%_4h)"
+      ],
+      "reason": "Massive avg MFE of 7.88% - when this pattern works it runs hard. AI/DePIN narrative coin with strong accumulation. 50.7% WR with high payoff ratio.",
+      "time_horizon": "2-12h momentum",
+      "copy_trader_consensus": null
+    },
+    {
+      "rank": 4,
+      "symbol": "ETHFIUSDT",
+      "direction": "SHORT",
+      "entry_price": 0.531,
+      "take_profit": 0.51507,
+      "stop_loss": 0.54590517,
+      "tp_pct": 3.0,
+      "sl_pct": 2.81,
+      "risk_reward": 1.07,
+      "confidence_wr": 51.5,
+      "avg_return_per_trade": 0.482,
+      "avg_max_favorable_excursion": 3.21,
+      "avg_max_adverse_excursion": -4.01,
+      "signal_score": 30,
+      "signals": [
+        "distribution_pattern",
+        "ema_stack_bearish",
+        "macd_negative"
+      ],
+      "reason": "Best SHORT candidate. Distribution detected with bearish EMA stack. 51.5% WR on shorts is strong. Counter-trend play on ETH staking derivative.",
+      "time_horizon": "4-24h swing short",
+      "copy_trader_consensus": null
+    },
+    {
+      "rank": 5,
+      "symbol": "ONDOUSDT",
+      "direction": "LONG",
+      "entry_price": 0.2547,
+      "take_profit": 0.262341,
+      "stop_loss": 0.24936913,
+      "tp_pct": 3.0,
+      "sl_pct": 2.09,
+      "risk_reward": 1.43,
+      "confidence_wr": 50.0,
+      "avg_return_per_trade": 0.531,
+      "avg_max_favorable_excursion": 3.9,
+      "avg_max_adverse_excursion": -2.99,
+      "signal_score": 30,
+      "signals": [
+        "accumulation",
+        "ema_aligned",
+        "whale_consensus(3_traders)"
+      ],
+      "reason": "3 whale copy traders aligned (auros_66m, lb_none, pensionfund_24m). RWA narrative token with accumulation pattern. 50% WR with positive expectancy.",
+      "time_horizon": "4-24h swing",
+      "copy_trader_consensus": {
+        "count": 3,
+        "traders": [
+          "auros_66m",
+          "lb_none",
+          "pensionfund_24m"
+        ]
+      }
+    }
+  ]
+}
