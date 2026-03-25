@@ -23,6 +23,49 @@
    - Integrated as a mandatory (but currently non-fatal) CI/CD step right before the DB Push in `alpha-engine-live.yml`.
 
 ---
+# Multi-AI Coordination Log — 2026-03-25
+
+## 5 AI Systems Working Simultaneously
+
+| AI System | Role | Key Deliverables |
+|-----------|------|-----------------|
+| **Claude Opus (Orchestrator)** | Infrastructure, prediction markets, crash fixes | 4 alpha-engine crashes fixed, prediction_market_whales.py (1,545 lines), PM forward test, kill switch fix, regime-FGI alignment, copy trader boost, 5 incubator strategies, walk-forward backtester, DNA mutation engine, universe expander, benchmark comparison |
+| **GitHub Copilot (Claude Sonnet 4.6)** | Forex quality, prediction market consensus | 11 forex issues found+fixed (elite_scorer market_cap_tier, BTC regime for forex, negative-Sharpe strategies), kalshi_signals.py, prediction_market_consensus.py, CLOB momentum |
+| **ChatGPT Codex** | ML pipeline revival, MySQL sync | ML Strategy Reviver, Isolated Signal Integrator (2,900 picks), Laplace Smoothing, elite tier gates, multi-asset visibility |
+| **Google Antigravity** | ML engine unblocking, DB integration | Fixed 0-picks deadlock (MIN_DIRECTIONAL_CONFIDENCE 0.75→0.55, BTC bearish filter), expanded MySQL sync (110+ JSON sources), audit_verify.py staleness checker |
+| **Claude Peers (4 instances)** | Scoring, quality gates, data fixes | IC-weighted scoring, kill_list prefix fix, yahoo zombie loop, lb_None bug, quality gate overhaul, strategy tiers |
+
+## Isolated Signal Discovery (Google Antigravity)
+**2,900 isolated picks/signals found NOT feeding into the dashboard:**
+- Stocks Competition: 717 forward picks (Equity) — ISOLATED
+- Claude Gainer ML: 500 short-term + 196 live (Crypto) — ISOLATED
+- Quan Engine: 107 active signals (Crypto) — ISOLATED
+- ML Crypto Predictor: 1,017 picks log (Crypto) — ISOLATED
+- Copy Trader Intel: 39+40+17 (Crypto) — PARTIALLY integrated
+- Genome/Mercury2/Battleground/Regime Terminal: ~100 picks — ISOLATED
+
+**Fix deployed:** `isolated_signal_integrator.py` + `mysql_trading_sync.py` now pull from 110+ JSON sources dynamically.
+
+## Prediction Market System (Claude Opus + Copilot)
+- 5-agent whale tracking system (Polymarket Data API leaderboard)
+- Kalshi KXBTC hourly + KXBTCD daily BTC markets
+- Cross-market consensus (Polymarket + Kalshi agreement)
+- 6 reverse-engineered strategies (momentum, breakout, whale follow, divergence)
+- Forward test: 6 positions opened, tracking every 30min
+
+## Critical Bugs Fixed This Session
+1. alpha-engine-live cancelled 20+ times (concurrency group collision)
+2. Kill switch poisoned by force-closed toxic picks (0/20 WR → blocked all picks)
+3. `_fwls_blend` NameError crash
+4. `equity_macro_gate()` wrong arg count crash
+5. `fast_regime_str` NameError crash
+6. FGI=11 showing NEUTRAL instead of BEAR
+7. 75% of picks unscored (elite_scorer not in workflow)
+8. Non-ASCII symbols (币安人生USDT) crashing gainer capture
+9. Forex penalized as micro-cap (-5 pts) in elite_scorer
+10. BTC regime applied to forex picks incorrectly
+
+---
 # Non-Crypto Performance Fix Plan & Findings - 2026-03-24
 
 ## Executive Summary
