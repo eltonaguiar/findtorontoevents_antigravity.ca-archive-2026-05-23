@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-25T10:50:31.898471+00:00",
+  "generated_at": "2026-03-25T11:43:02.182952+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 14,
@@ -8,7 +8,7 @@
       {
         "symbol": "FETUSDT",
         "direction": "LONG",
-        "score": 75,
+        "score": 72,
         "grade": "A",
         "entry": 0.2333,
         "live": 0,
@@ -16,118 +16,54 @@
         "tp": 0.34012143,
         "sl": 0.16920714,
         "rr": 1.67,
-        "size_pct": 2.6,
+        "size_pct": 3.4,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "group": "ai_infra",
         "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
       },
       {
-        "symbol": "NG=F",
-        "direction": "SHORT",
-        "score": 32,
+        "symbol": "AUDUSD=X",
+        "direction": "LONG",
+        "score": 21,
         "grade": "D",
-        "entry": 2.858,
+        "entry": 0.697015,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 2.7151,
-        "sl": 2.94374,
-        "rr": 1.67,
-        "size_pct": 24.0,
+        "tp": 0.702591,
+        "sl": 0.69353,
+        "rr": 1.6,
+        "size_pct": 76.6,
         "conviction": "LOW",
-        "strategy": "futures_ema_stack_momentum",
-        "group": "other_NG=F",
-        "reason": "EMA 9<21<50<200 bearish stack aligned, RSI=45. Natural Gas."
-      },
-      {
-        "symbol": "CL=F",
-        "direction": "SHORT",
-        "score": 32,
-        "grade": "D",
-        "entry": 87.639999,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 64.332856,
-        "sl": 105.120357,
-        "rr": 1.33,
-        "size_pct": 3.6,
-        "conviction": "LOW",
-        "strategy": "cot_positioning",
-        "group": "other_CL=F",
-        "reason": "COT positioning SHORT: Weekly RSI=77 overbought. Crude Oil WTI."
-      },
-      {
-        "symbol": "USDJPY=X",
-        "direction": "SHORT",
-        "score": 32,
-        "grade": "D",
-        "entry": 158.938995,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 157.791069,
-        "sl": 159.73369,
-        "rr": 1.44,
-        "size_pct": 69.7,
-        "conviction": "LOW",
-        "strategy": "ig_contrarian_sentiment",
-        "group": "other_USDJPY=X",
-        "reason": "IG/DailyFX contrarian: RSI(14)=60>60 + price above 50 SMA; Retail likely LONG => contrarian SHORT (60-70% edge). USD/JPY"
+        "strategy": "forex_rsi2_mean_reversion",
+        "group": "other_AUDUSD=X",
+        "reason": "RSI(2)=0.0 oversold, RSI(14)=42.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "AUDUSD=X",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "C",
     "correlation": 0.0,
-    "long_pct": 2.6,
-    "short_pct": 97.3
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
       "symbol": "RENDERUSDT",
-      "score": 70,
+      "score": 65,
       "grade": "B",
       "direction": "LONG",
       "rr": 1.4,
       "conviction": "MEDIUM",
       "reason": "ML RENDERUSDT_1h_D_ensemble_stack | TF=1h | prob=0.929"
-    },
-    {
-      "symbol": "USDCAD=X",
-      "score": 32,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.25,
-      "conviction": "LOW",
-      "reason": "IG/DailyFX contrarian: RSI(14)=68>60 + price above 50 SMA; Retail likely LONG => contrarian SHORT (6"
-    },
-    {
-      "symbol": "USDCHF=X",
-      "score": 32,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.6,
-      "conviction": "LOW",
-      "reason": "IG/DailyFX contrarian: RSI(14)=63>60 + price above 50 SMA; Retail likely LONG => contrarian SHORT (6"
-    },
-    {
-      "symbol": "EURJPY=X",
-      "score": 32,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.25,
-      "conviction": "LOW",
-      "reason": "IG/DailyFX contrarian: RSI(14)=64>60 + price above 50 SMA; Retail likely LONG => contrarian SHORT (6"
-    },
-    {
-      "symbol": "GBPJPY=X",
-      "score": 32,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.25,
-      "conviction": "LOW",
-      "reason": "IG/DailyFX contrarian: RSI(14)=73>60 + price above 50 SMA; Retail likely LONG => contrarian SHORT (6"
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (14)"
+    "F&G at Extreme Fear (14)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
