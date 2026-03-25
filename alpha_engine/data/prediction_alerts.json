@@ -1,16 +1,10 @@
 {
   "alerts": [
     {
-      "type": "SPC_DEGRADATION",
-      "severity": "CRITICAL",
-      "message": "Rolling WR 0.000 below LCL 0.012 -- model performance degrading",
-      "timestamp": "2026-03-25T16:17:28.727013+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 6.275 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-25T16:17:28.727013+00:00"
+      "message": "PSI = 6.161 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-25T17:15:14.009074+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -18,7 +12,7 @@
       "message": "Strategy 'binance_smart_money' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "binance_smart_money",
       "streak": 5,
-      "timestamp": "2026-03-25T16:17:28.730606+00:00"
+      "timestamp": "2026-03-25T17:15:14.021164+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -26,7 +20,7 @@
       "message": "Strategy 'ml_enhanced_BTCUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
       "streak": 10,
-      "timestamp": "2026-03-25T16:17:28.730740+00:00"
+      "timestamp": "2026-03-25T17:15:14.021367+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -34,7 +28,7 @@
       "message": "Strategy 'ml_enhanced_ADAUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
       "streak": 10,
-      "timestamp": "2026-03-25T16:17:28.730747+00:00"
+      "timestamp": "2026-03-25T17:15:14.021377+00:00"
     },
     {
       "type": "HERDING_BEHAVIOR",
@@ -42,25 +36,25 @@
       "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
       "direction": "LONG",
       "streak": 15,
-      "timestamp": "2026-03-25T16:17:28.730836+00:00"
+      "timestamp": "2026-03-25T17:15:14.021490+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 7,
-    "critical": 4,
-    "warning": 3,
+    "total_alerts": 5,
+    "critical": 3,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "DEGRADATION",
-    "rolling_wr": 0.0,
-    "center_line": 0.3264
+    "status": "NORMAL",
+    "rolling_wr": 0.45,
+    "center_line": 0.4456
   },
   "prediction_dist": {
-    "psi": 5.939,
-    "mean_shift": 0.1124,
-    "current_var": 0.0672
+    "psi": 6.1606,
+    "mean_shift": 0.0642,
+    "current_var": 0.0807
   },
-  "updated_at": "2026-03-25T16:17:28.727013+00:00"
+  "updated_at": "2026-03-25T17:15:14.009074+00:00"
 }
