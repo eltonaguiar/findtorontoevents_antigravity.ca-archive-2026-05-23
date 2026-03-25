@@ -2002,11 +2002,11 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _elite_score is not None:
                 try:
                     _elite_score_val = float(_elite_score)
-                    if _elite_score_val < 55 and _elite_score_val > 0:
+                    if _elite_score_val < 25 and _elite_score_val > 0:
                         # Allow proven ML strategies through regardless of score
                         if pick.get("strategy", "") not in _PROVEN_STRATEGIES:
                             reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                             f"< 55 minimum threshold")
+                                             f"< 25 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 
@@ -3456,11 +3456,11 @@ def main():
             if _es is not None:
                 try:
                     _es_val = float(_es)
-                    if _es_val < 55 and _es_val > 0:
+                    if _es_val < 25 and _es_val > 0:
                         # Allow proven ML strategies through regardless of score
                         if _p.get("strategy", "") not in _PROVEN_STRATEGIES_FLOOR:
                             _p["_score_floor_rejected"] = (
-                                f"[SCORE FLOOR] elite_score={_es_val:.1f} < 55 minimum threshold"
+                                f"[SCORE FLOOR] elite_score={_es_val:.1f} < 25 minimum threshold"
                             )
                             _floor_rejected.append(_p)
                             continue
@@ -3470,12 +3470,12 @@ def main():
         if _floor_rejected:
             active = _floor_passed
             print(f"  [SCORE FLOOR] Rejected {len(_floor_rejected)}/{_pre_floor} picks "
-                  f"with elite_score < 55:")
+                  f"with elite_score < 25:")
             for _fr in _floor_rejected:
                 print(f"    SCORE FLOOR: {_fr.get('symbol')} {_fr.get('strategy')} "
                       f"elite_score={_fr.get('elite_score')}")
         else:
-            print(f"  [SCORE FLOOR] All {_pre_floor} picks passed (elite_score >= 55 or unscored)")
+            print(f"  [SCORE FLOOR] All {_pre_floor} picks passed (elite_score >= 25 or unscored)")
 
     # 6n-trust. Compute Trust Score (0-10) for every active pick.
     #   Simple, transparent quality rating: freshness + edge + agreement + regime.

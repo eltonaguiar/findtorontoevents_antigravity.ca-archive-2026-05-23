@@ -1742,8 +1742,12 @@ def compute_elite_score(
     # If symbol is NOT in Tier 1 or Tier 2, require confidence >= 0.80.
     # Micro/small caps need a higher bar — paper trades showed they ALL lost.
     # Cap at 45 (grade D) if confidence is below threshold.
+    # NOTE: EXEMPT non-crypto asset classes (FOREX, EQUITY, COMMODITY, FUTURES, BOND, ETF)
+    # — this gate was designed for micro-cap crypto, not for EURUSD or S&P500 futures.
     # =========================================================================
-    if _sym not in TIER1_COINS and _sym not in TIER2_COINS:
+    _asset_class_upper = (pick.get("asset_class", "") or "").upper()
+    _is_non_crypto_class = _asset_class_upper in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF")
+    if not _is_non_crypto_class and _sym not in TIER1_COINS and _sym not in TIER2_COINS:
         _raw_conf = float(pick.get("confidence", 0) or 0)
         if _raw_conf < 0.80:
             final_score = min(final_score, 45)
