@@ -2832,7 +2832,7 @@ function renderNonCryptoPanel() {
     var ac = ((pick.asset_class || '') + '').toUpperCase();
     var cat = ((pick.category || '') + '').toUpperCase();
     var sym = ((pick.symbol || '') + '').toUpperCase();
-    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X') || (sym.length === 6 && /^[A-Z]{6}$/.test(sym) && !sym.endsWith('USDT'));
+    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
@@ -2951,7 +2951,7 @@ function showNcDrillDown(catKey) {
     var ac = ((pick.asset_class || '') + '').toUpperCase();
     var cat = ((pick.category || '') + '').toUpperCase();
     var sym = ((pick.symbol || '') + '').toUpperCase();
-    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X') || (sym.length === 6 && /^[A-Z]{6}$/.test(sym) && !sym.endsWith('USDT'));
+    if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
