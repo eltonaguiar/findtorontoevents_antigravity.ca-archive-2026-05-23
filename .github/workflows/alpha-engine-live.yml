@@ -17,6 +17,14 @@ on:
           - generate-only
           - report
           - train-ml
+      runner:
+        description: 'Runner to use'
+        required: false
+        default: 'ubuntu-latest'
+        type: choice
+        options:
+          - ubuntu-latest
+          - self-hosted
 
 concurrency:
   group: alpha-engine-scanner
@@ -27,7 +35,7 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: ubuntu-latest  # Reverted from self-hosted: Windows runner incompatible with bash scripts
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, self-hosted when local machine is on
     timeout-minutes: 45
 
     steps:
