@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-25T02:20:10.836611+00:00",
+  "generated_at": "2026-03-25T03:34:51.509155+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 14,
@@ -8,7 +8,7 @@
       {
         "symbol": "FETUSDT",
         "direction": "LONG",
-        "score": 70,
+        "score": 75,
         "grade": "A",
         "entry": 0.2333,
         "live": 0,
@@ -16,80 +16,118 @@
         "tp": 0.34012143,
         "sl": 0.16920714,
         "rr": 1.67,
-        "size_pct": 5.3,
+        "size_pct": 1.2,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "group": "ai_infra",
         "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
       },
       {
-        "symbol": "GOOGL",
+        "symbol": "BNBUSDT",
         "direction": "LONG",
-        "score": 21,
-        "grade": "D",
-        "entry": 290.440002,
+        "score": 75,
+        "grade": "A",
+        "entry": 639.7,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 304.059617,
-        "sl": 281.726802,
-        "rr": 1.56,
-        "size_pct": 37.3,
-        "conviction": "LOW",
-        "strategy": "stocks_rsi2_pullback",
-        "group": "other_GOOGL",
-        "reason": "RSI(2)=8.4 pullback in uptrend (above 200d SMA=260.84). Connors RSI-2 equity variant."
+        "tp": 646.097,
+        "sl": 634.5824,
+        "rr": 1.25,
+        "size_pct": 40.5,
+        "conviction": "MEDIUM",
+        "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+        "group": "exchange",
+        "reason": "ML BNBUSDT_15m_B_lightgbm | TF=15m | prob=0.846"
       },
       {
-        "symbol": "IWM",
+        "symbol": "MSFT",
         "direction": "LONG",
-        "score": 21,
+        "score": 27,
         "grade": "D",
-        "entry": 248.779999,
+        "entry": 372.74,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 264.284164,
-        "sl": 239.4775,
-        "rr": 1.67,
-        "size_pct": 37.3,
+        "tp": 391.377,
+        "sl": 362.023576,
+        "rr": 1.74,
+        "size_pct": 11.3,
         "conviction": "LOW",
-        "strategy": "cta_golden_cross_200",
-        "group": "other_IWM",
-        "reason": "Golden Cross: SMA50=259.06 > SMA200=240.44. ADX=56.0 (trending). Price=248.7800. Established trend. Duke study: 90% of D"
+        "strategy": "yahoo_analyst_consensus",
+        "group": "other_MSFT",
+        "reason": "Analyst consensus: strong_buy (53 analysts), target $591.60 (58.7% upside). TP capped at ATR-based swing target."
+      },
+      {
+        "symbol": "USDCAD=X",
+        "direction": "SHORT",
+        "score": 26,
+        "grade": "D",
+        "entry": 1.37731,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 1.368953,
+        "sl": 1.384197,
+        "rr": 1.21,
+        "size_pct": 47.1,
+        "conviction": "LOW",
+        "strategy": "forex_rsi2_mean_reversion",
+        "group": "other_USDCAD=X",
+        "reason": "RSI(2)=100.0 overbought, RSI(14)=65.7. Backtest: 57.6% WR, +32% PnL on 118 trades."
       }
     ],
-    "hedge": {
-      "symbol": "GOOGL",
-      "direction": "SHORT",
-      "size_pct": 20.0,
-      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
-    },
-    "diversification": "B",
+    "hedge": null,
+    "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 79.9,
-    "short_pct": 20.0
+    "long_pct": 53.0,
+    "short_pct": 47.1
   },
   "watchlist": [
     {
-      "symbol": "EFA",
-      "score": 21,
-      "grade": "D",
+      "symbol": "RENDERUSDT",
+      "score": 70,
+      "grade": "B",
       "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "Golden Cross: SMA50=100.77 > SMA200=93.52. ADX=58.7 (trending). Price=95.2700. Established trend. Du"
+      "rr": 1.4,
+      "conviction": "MEDIUM",
+      "reason": "ML RENDERUSDT_1h_D_ensemble_stack | TF=1h | prob=0.929"
     },
     {
-      "symbol": "EEM",
-      "score": 8,
-      "grade": "F",
+      "symbol": "AUDUSD=X",
+      "score": 26,
+      "grade": "D",
       "direction": "LONG",
-      "rr": 1.67,
+      "rr": 1.6,
       "conviction": "LOW",
-      "reason": "TSMOM blended: 1m=-8.3%, 3m=+5.2%, 12m=+29.8%. Signal=+0.33 (LONG). Vol-sized: 0.61x. Hurst/Ooi/Pede"
+      "reason": "RSI(2)=0.0 oversold, RSI(14)=43.3. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "GBPJPY=X",
+      "score": 26,
+      "grade": "D",
+      "direction": "SHORT",
+      "rr": 1.38,
+      "conviction": "LOW",
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=72.5. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "USDJPY=X",
+      "score": 26,
+      "grade": "D",
+      "direction": "LONG",
+      "rr": 1.6,
+      "conviction": "LOW",
+      "reason": "Carry yield diff=4.5%, 20d momentum=1.65%, vol_ratio=0.82. Burnside et al. (2011): Sharpe 0.9-1.2."
+    },
+    {
+      "symbol": "CADJPY=X",
+      "score": 26,
+      "grade": "D",
+      "direction": "LONG",
+      "rr": 1.6,
+      "conviction": "LOW",
+      "reason": "Carry yield diff=3.5%, 20d momentum=0.94%, vol_ratio=1.01. Burnside et al. (2011): Sharpe 0.9-1.2."
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (14)",
-    "All-LONG portfolio -- no hedges"
+    "F&G at Extreme Fear (14)"
   ]
 }
