@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-03-25T15:34:24.394963+00:00",
+  "generated_at": "2026-03-25T15:46:26.456263+00:00",
   "total_systems_analyzed": 21,
-  "alert_count": 1,
+  "alert_count": 2,
   "systems": {
     "aggregated_picks": {
       "4h": {
@@ -17,39 +17,39 @@
       "24h": {
         "trades": 9,
         "wr": 55.6,
-        "pnl": 9.99
+        "pnl": 15.49
       },
       "all": {
-        "trades": 60,
-        "wr": 71.7,
-        "pnl": 171.13
+        "trades": 61,
+        "wr": 72.1,
+        "pnl": 180.76
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 71.7% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 72.1% all-time — no significant trend"
     },
     "alpha_engine": {
       "4h": {
-        "trades": 15,
+        "trades": 27,
         "wr": 0.0,
         "pnl": -1.2
       },
       "8h": {
-        "trades": 15,
+        "trades": 27,
         "wr": 0.0,
         "pnl": -1.2
       },
       "24h": {
-        "trades": 26,
-        "wr": 23.1,
+        "trades": 38,
+        "wr": 15.8,
         "pnl": 69.93
       },
       "all": {
-        "trades": 104,
-        "wr": 15.4,
+        "trades": 116,
+        "wr": 13.8,
         "pnl": 30.96
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 15.4% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 13.8% all-time — no significant trend"
     },
     "baby_strats_forward": {
       "4h": {
@@ -173,27 +173,27 @@
     },
     "claude_gainer_st": {
       "4h": {
-        "trades": 0,
+        "trades": 2,
         "wr": 0.0,
-        "pnl": 0.0
+        "pnl": -3.47
       },
       "8h": {
-        "trades": 0,
+        "trades": 4,
         "wr": 0.0,
-        "pnl": 0.0
+        "pnl": -6.67
       },
       "24h": {
-        "trades": 10,
-        "wr": 80.0,
-        "pnl": 13.44
+        "trades": 15,
+        "wr": 53.3,
+        "pnl": 6.68
       },
       "all": {
-        "trades": 881,
-        "wr": 50.7,
-        "pnl": 859.41
+        "trades": 876,
+        "wr": 51.5,
+        "pnl": 882.31
       },
-      "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 50.7% all-time — no significant trend"
+      "trend": "COLD_STREAK",
+      "trend_detail": "Currently 0.0% WR (4h) vs 51.5% all-time = -51.5pp decline. Struggling!"
     },
     "crypto_winners": {
       "4h": {
@@ -293,9 +293,9 @@
     },
     "luxalgo_filters": {
       "4h": {
-        "trades": 1,
+        "trades": 0,
         "wr": 0.0,
-        "pnl": -1.64
+        "pnl": 0.0
       },
       "8h": {
         "trades": 1,
@@ -365,27 +365,27 @@
     },
     "ml_crypto_predictor": {
       "4h": {
-        "trades": 2,
-        "wr": 100.0,
-        "pnl": 64.1
+        "trades": 3,
+        "wr": 66.7,
+        "pnl": 64.05
       },
       "8h": {
-        "trades": 4,
-        "wr": 100.0,
-        "pnl": 127.56
+        "trades": 5,
+        "wr": 80.0,
+        "pnl": 127.52
       },
       "24h": {
-        "trades": 14,
-        "wr": 92.9,
-        "pnl": 211.76
+        "trades": 15,
+        "wr": 86.7,
+        "pnl": 211.71
       },
       "all": {
-        "trades": 55,
-        "wr": 78.2,
-        "pnl": 420.94
+        "trades": 56,
+        "wr": 76.8,
+        "pnl": 420.89
       },
-      "trend": "HOT_STREAK",
-      "trend_detail": "Currently 100.0% WR (4h) vs 78.2% all-time = +21.8pp improvement. On fire!"
+      "trend": "TRENDING_DOWN",
+      "trend_detail": "Declining: 86.7% (24h) -> 80.0% (8h) -> 66.7% (4h)"
     },
     "quan_engine": {
       "4h": {
@@ -428,7 +428,7 @@
         "pnl": 0.0
       },
       "all": {
-        "trades": 25,
+        "trades": 16,
         "wr": 0.0,
         "pnl": 0
       },
@@ -502,7 +502,7 @@
       "all": {
         "trades": 34,
         "wr": 70.6,
-        "pnl": 358.58
+        "pnl": 358.5
       },
       "trend": "STABLE",
       "trend_detail": "0.0% (4h) vs 70.6% all-time — no significant trend"
@@ -510,9 +510,14 @@
   },
   "alerts": [
     {
+      "system": "claude_gainer_st",
+      "type": "COLD_STREAK",
+      "msg": "Currently 0.0% WR (4h) vs 51.5% all-time = -51.5pp decline. Struggling!"
+    },
+    {
       "system": "ml_crypto_predictor",
-      "type": "HOT_STREAK",
-      "msg": "Currently 100.0% WR (4h) vs 78.2% all-time = +21.8pp improvement. On fire!"
+      "type": "TRENDING_DOWN",
+      "msg": "Declining: 86.7% (24h) -> 80.0% (8h) -> 66.7% (4h)"
     }
   ]
 }
