@@ -400,11 +400,11 @@ def ingest_new_picks(outcomes: Dict) -> int:
     """Ingest new consensus picks that aren't already being tracked."""
     # Build set of active pick keys for dedup
     active_keys = set()
-    for p in outcomes["active"]:
+    for p in outcomes.get("active", []):
         active_keys.add(_pick_key(p["symbol"], p["direction"], p["entry_price"]))
 
     # Also check closed picks (don't re-track picks that already resolved)
-    for p in outcomes["closed"]:
+    for p in outcomes.get("closed", []):
         active_keys.add(_pick_key(p["symbol"], p["direction"], p["entry_price"]))
 
     # Post-TP cooldown: don't re-enter same symbol within 4 hours of a TP hit
@@ -709,7 +709,7 @@ def check_outcomes(outcomes: Dict) -> List[Dict]:
 
 def compute_stats(outcomes: Dict) -> None:
     """Recompute aggregate stats from closed picks."""
-    closed = outcomes["closed"]
+    closed = outcomes.get("closed", [])
     wins = [p for p in closed if p.get("status") in ("WON", "TRAIL_SL")]
     losses = [p for p in closed if p.get("status") == "LOST"]
     expired = [p for p in closed if p.get("status") == "EXPIRED"]
