@@ -1710,7 +1710,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "regime_at_entry": raw.get("regime_at_entry", raw.get("regime_trend_direction", raw.get("hmm_regime", raw.get("market_regime", "")))),
         "rsi_at_entry": _float(raw.get("rsi_at_entry", raw.get("rsi", raw.get("rsi_14", 0)))) or None,
         "volume_ratio": _float(raw.get("volume_ratio", raw.get("vol_ratio", raw.get("volume_acceleration", 0)))) or None,
-        "htf_bias": raw.get("htf_bias", raw.get("htf_alignment", raw.get("htf_aligned", ""))),
+        "htf_bias": raw.get("htf_bias", raw.get("htf_alignment", raw.get("htf_aligned",
+            (raw.get("extra") or {}).get("htf_bias", "")))),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
 
@@ -4886,6 +4887,24 @@ def generate():
                 pick["forward_validated"] = False
                 pick["forward_status"] = "NO_DATA: no closed picks found for this system/strategy"
                 pick["forward_pnl"] = 0
+        # ── Fallback: sync strat_fwd_wr/track_level from universal forward stats ──
+        # The leaderboard lookup above only covers strategies with 5+ trades.
+        # If not already set, use the universal forward stats so TRACK column shows data.
+        if pick.get("strat_fwd_wr") is None and (pick.get("forward_trades") or 0) >= 5:
+            pick["strat_fwd_wr"] = pick.get("forward_wr", 0)
+            if not pick.get("strat_fwd_trades"):
+                pick["strat_fwd_trades"] = pick["forward_trades"]
+            if (pick.get("track_level") or "none") == "none":
+                pick["track_level"] = "strategy"  # system-level fallback
+
+    # ── Compute trust scores (0-10) for all active picks ──
+    # Uses freshness, agreement count, and regime data already computed above.
+    try:
+        from alpha_engine.trust_score import enrich_picks_with_trust_score
+        enrich_picks_with_trust_score(active)
+        log.info("Trust scores computed for %d active picks", len(active))
+    except Exception as _ts_err:
+        log.warning("Trust score computation failed (non-fatal): %s", _ts_err)
 
     # ── ML Health monitoring ──
     ml_health = []
