@@ -566,6 +566,32 @@ def main():
         save_consolidated_picks([])
         return []
 
+    # --- Fix -1: Record original_trader_entry on every copy pick ---
+    # Enables drift analysis: how much did our entry differ from the trader's actual entry?
+    # Some scrapers already set original_trader_entry (e.g., hyperliquid). For others,
+    # entry_price IS the trader's entry (extracted from position openPrice/avgPx).
+    _drift_tagged = 0
+    for pick in all_picks:
+        if not isinstance(pick, dict):
+            continue
+        # Skip if already set (e.g., by hyperliquid_scraper)
+        if pick.get("original_trader_entry") is not None:
+            _drift_tagged += 1
+            continue
+        # For most scrapers, entry_price comes from the trader's position (openPrice/avgPx/entryPrice)
+        # Store it as original_trader_entry for consistency
+        original_entry = pick.get("entry_price")
+        if original_entry and float(original_entry) > 0:
+            pick["original_trader_entry"] = float(original_entry)
+            # trader_entry_time from open_time (set by most scrapers)
+            pick["trader_entry_time"] = pick.get("open_time") or pick.get("created_at") or pick.get("timestamp")
+            # entry_drift_pct will be meaningful after TP/SL filler re-prices entry
+            # For now, drift is 0 since entry_price == original_trader_entry
+            pick["entry_drift_pct"] = 0.0
+            _drift_tagged += 1
+    if _drift_tagged:
+        print(f"  [DRIFT] Tagged {_drift_tagged}/{len(all_picks)} picks with original_trader_entry")
+
     # --- Fix 0: Propagate HFT flag from qualified_traders.json ---
     # Read median_hold_hours from trader profiles and tag picks so HFT filter can detect them
     try:
@@ -799,6 +825,11 @@ def main():
                 print(f"  Stale position rejected: {p.get('symbol','')} entry ${our_entry:.4f} vs "
                       f"trader ${trader_entry:.4f} ({diff_pct:.1f}%)")
                 continue
+        # Update entry_drift_pct now that we have both prices
+        if our_entry and p.get("original_trader_entry"):
+            orig = float(p["original_trader_entry"])
+            if orig > 0:
+                p["entry_drift_pct"] = round(abs(float(our_entry) - orig) / orig * 100, 3)
         fresh_picks.append(p)
     stale_removed = pre_stale - len(fresh_picks)
     deduped = fresh_picks
@@ -806,6 +837,31 @@ def main():
         print(f"  Removed {stale_removed} stale position copies (entry drift > 10%)")
     else:
         print(f"  All picks are fresh (no stale positions)")
+
+    # --- Whale TP/SL widening (Mercury sprint) ---
+    # Whale positions on Hyperliquid use 10-40x leverage, 2-3% SL trips on noise.
+    # Widen TP/SL to 8%/4% for copy_hl_* and clone_hl_* strategies.
+    _whale_widened = 0
+    for p in deduped:
+        if not isinstance(p, dict):
+            continue
+        strategy = p.get("strategy", "")
+        if "copy_hl" in strategy or "clone_hl" in strategy:
+            entry = float(p.get("entry_price", 0) or 0)
+            if entry <= 0:
+                continue
+            direction = str(p.get("direction", p.get("signal_type", "LONG"))).upper()
+            tp_pct = 0.08  # 8% TP
+            sl_pct = 0.04  # 4% SL
+            if direction in ("LONG", "BUY"):
+                p["take_profit"] = round(entry * (1 + tp_pct), 8)
+                p["stop_loss"] = round(entry * (1 - sl_pct), 8)
+            else:
+                p["take_profit"] = round(entry * (1 - tp_pct), 8)
+                p["stop_loss"] = round(entry * (1 + sl_pct), 8)
+            _whale_widened += 1
+    if _whale_widened:
+        print(f"  [WHALE TP/SL] Widened TP/SL to 8%/4% for {_whale_widened} whale copy picks")
 
     # Quality gate: filter out picks with adjusted confidence < 0.55
     pre_gate_count = len(deduped)
