@@ -199,6 +199,13 @@ def load_picks(filepath):
         data = json.loads(filepath.read_text(encoding="utf-8"))
         if isinstance(data, list):
             return data
+        if isinstance(data, dict):
+            for key in ("picks", "active_picks", "closed_picks", "signals", 
+                        "active", "closed", "forward_picks", "activeSignals", 
+                        "closedSignals", "super_signals", "data", "results", 
+                        "positions", "winners", "items", "rows"):
+                if key in data and isinstance(data[key], list):
+                    return data[key]
         log_err(f"Expected list in {filepath.name}, got {type(data).__name__}")
         return []
     except (json.JSONDecodeError, OSError) as e:
@@ -249,24 +256,58 @@ def sync(dry_run=False):
     print(f"  Time:   {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC")
     print("=" * 60)
 
-    # Load picks
-    active = load_picks(ACTIVE_PICKS_FILE)
-    closed = load_picks(CLOSED_PICKS_FILE)
-    log_ok(f"Loaded {len(active)} active + {len(closed)} closed picks")
+    # Load picks from ALL JSON_PICK_SOURCES
+    try:
+        sys.path.insert(0, str(SCRIPT_DIR.parent))
+        from audit_trail.dashboard_generator import JSON_PICK_SOURCES
+    except ImportError:
+        log_err("Failed to import JSON_PICK_SOURCES from dashboard_generator")
+        JSON_PICK_SOURCES = [
+            ("alpha_engine", "alpha_engine/data/active_picks.json", "alpha_engine/data/closed_picks.json")
+        ]
 
-    if not active and not closed:
+    all_active = []
+    all_closed = []
+    
+    for sys_name, active_rel, closed_rel in JSON_PICK_SOURCES:
+        src_active = []
+        src_closed = []
+        
+        if active_rel:
+            active_path = SCRIPT_DIR.parent / active_rel
+            src_active = load_picks(active_path)
+            
+        if closed_rel:
+            closed_path = SCRIPT_DIR.parent / closed_rel
+            src_closed = load_picks(closed_path)
+        
+        # Tag source if missing
+        for p in src_active:
+            p['source_system'] = p.get('source_system') or sys_name
+        for p in src_closed:
+            p['source_system'] = p.get('source_system') or sys_name
+            
+        all_active.extend(src_active)
+        all_closed.extend(src_closed)
+
+    log_ok(f"Loaded {len(all_active)} active + {len(all_closed)} closed picks across {len(JSON_PICK_SOURCES)} sources")
+
+    if not all_active and not all_closed:
         log_info("No picks to sync. Done.")
         return 0
 
     # Build rows
     rows = []
     seen_ids = set()
-    for pick in active + closed:
+    for pick in all_active + all_closed:
         pid = pick.get("id", "")
         if not pid or pid in seen_ids:
             continue
         seen_ids.add(pid)
-        rows.append(pick_to_row(pick))
+        try:
+            rows.append(pick_to_row(pick))
+        except Exception as e:
+            continue
 
     log_ok(f"Prepared {len(rows)} unique rows for upsert")
 
