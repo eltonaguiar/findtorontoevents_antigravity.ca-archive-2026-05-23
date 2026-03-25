@@ -618,6 +618,15 @@ except ImportError:
     _is_portfolio_overheated = None
     _HAS_CRYPTO_RISK_GATES = False
 
+# ---------------------------------------------------------------------------
+# GENERATOR-LEVEL HARD KILL -- strategies that must NEVER generate signals.
+# This is the absolute last line of defense. Checked in run_strategies() loop
+# AND in post-generation signal filtering. No bypass possible.
+# ---------------------------------------------------------------------------
+GENERATOR_HARD_KILL: set = {
+    "binance_smart_money",      # 45.8% WR, 44% copy volume picking illiquid alts, -0.21% PnL
+}
+
 VERSION = "2.0"
 STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES) + len(EMA_RETRACEMENT_STRATEGIES)
 
@@ -2022,6 +2031,8 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     _n_symbols = len(data)
 
     for name, func in strategies.items():
+        if name in GENERATOR_HARD_KILL:
+            continue  # HARD KILL at generator level -- no signals allowed
         if name in disabled:
             continue  # Skip disabled strategy (exact name match)
         # Pattern + category check (e.g. *_15m_D_ensemble_stack, forex)
@@ -2416,6 +2427,14 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
             print(f"  [inverse_strategies] skipped: {e}")
         except ValueError:
             pass
+
+    # Final GENERATOR_HARD_KILL sweep -- catch any signals that leaked through
+    # DNA mutations, contrarian, inverse, or other secondary generators.
+    _pre_kill = len(all_signals)
+    all_signals = [s for s in all_signals if s.get("strategy", "") not in GENERATOR_HARD_KILL]
+    _killed = _pre_kill - len(all_signals)
+    if _killed:
+        print(f"  [GENERATOR_HARD_KILL] Removed {_killed} signal(s) from killed strategies")
 
     return all_signals
 

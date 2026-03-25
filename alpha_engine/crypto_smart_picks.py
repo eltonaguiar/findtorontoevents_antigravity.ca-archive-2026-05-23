@@ -267,24 +267,10 @@ def scan_copy_trader(sym, closes, highs, lows, volumes, current_price):
                 "rr_ratio": 2.0,
             }
 
-    # Smart money signal
-    if (volumes[i] > vol_avg[i] * 2.5
-            and i >= 1
-            and abs(closes[i] - closes[i - 1]) / closes[i - 1] < 0.02
-            and closes[i] > ema21[i]
-            and 40 < rsi14[i] < 65):
-        return {
-            "symbol": sym,
-            "direction": "LONG",
-            "strategy": "binance_smart_money",
-            "portfolio": "B",
-            "entry_price": round(current_price, 6),
-            "tp_price": round(current_price + 2.0 * atr14[i], 6),
-            "sl_price": round(current_price - 1.5 * atr14[i], 6),
-            "confidence": 0.55,
-            "rsi": round(rsi14[i], 2),
-            "rr_ratio": round(2.0 / 1.5, 2),
-        }
+    # Smart money signal -- KILLED Mar 25 2026
+    # binance_smart_money: 45.8% WR, 44% of copy volume picking illiquid alts, -0.21% PnL.
+    # Strategy permanently disabled at generator level. Signal generation blocked.
+    # if (volumes[i] > vol_avg[i] * 2.5 ...):  # REMOVED
 
     return None
 
