@@ -78,8 +78,8 @@ PROVEN_STRATEGIES = {
         "direction": "BUY",
         "historical_wr": 0.941,
         "closed_picks": 17,
-        "avg_tp_pct": 32.12,
-        "avg_sl_pct": 19.13,
+        "avg_tp_pct": 10.0,   # Capped from 32.12% — unreachable in current market
+        "avg_sl_pct": 7.0,    # Proportional SL for 10% TP (R:R 1.43)
         "confidence": 0.88,
         "category": "crypto",
         "expiry_hours": 120,  # 5 days for daily timeframe
@@ -91,11 +91,11 @@ PROVEN_STRATEGIES = {
         "direction": "BUY",
         "historical_wr": 0.944,
         "closed_picks": 18,
-        "avg_tp_pct": 0.99,
-        "avg_sl_pct": 0.78,
+        "avg_tp_pct": 3.0,   # Widened from 0.99% — micro-scalp too tight for manual trading
+        "avg_sl_pct": 2.0,   # Widened from 0.78% — proportional SL for wider TP
         "confidence": 0.89,
         "category": "crypto",
-        "expiry_hours": 2,  # 2h for 15m timeframe
+        "expiry_hours": 8,  # Extended from 2h — wider TP needs more time
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
         "symbol": "RENDERUSDT",

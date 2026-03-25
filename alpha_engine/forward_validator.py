@@ -528,10 +528,16 @@ def annotate_picks_with_forward_gate(picks: list[dict],
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
             strategy, stats)
 
+        # Laplace Smoothing: (wins + 1) / (total + 2)
+        # Prevents 100% WR for 1 trade (becomes 66%), 0% for 1 trade (becomes 33%)
+        wins = int(stats.get("wins", 0))
+        total = int(stats.get("closed_picks", stats.get("wins", 0) + stats.get("losses", 0)))
+        smoothed_wr = (wins + 1) / (total + 2)
+
         pick["forward_validated"] = gate_pass
         pick["forward_status"] = gate_reason
-        pick["forward_trades"] = trade_count
-        pick["forward_wr"] = round(win_rate, 4)
+        pick["forward_trades"] = total
+        pick["forward_wr"] = round(smoothed_wr, 4)
 
         if gate_pass:
             validated_count += 1
