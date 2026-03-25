@@ -4303,11 +4303,11 @@ function picksTable(picks, cols) {
 // All available columns — user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'score',label:'Score', default:true},
-  {key:'trust_score',label:'Trust', default:true},
-  {key:'_ic_regime',label:'Regime', default:true},
-  {key:'_ic_track',label:'Track', default:true},
-  {key:'_ic_htf',label:'HTF', default:true},
-  {key:'_ic_strong',label:'Strong', default:true},
+  {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: strategy forward WR, agreement count, freshness, and regime alignment. 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), <5 = LOW (unproven). Only trade picks with Trust >= 7.'},
+  {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
+  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Shows strategy forward-test WR% if 5+ closed trades exist. Bold = symbol-specific data, italic = strategy-wide.'},
+  {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
+  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Requires: confidence >= 75%, HTF aligned, AND Trust >= MEDIUM. Only the highest-conviction picks get this.'},
   {key:'symbol',label:'Symbol', default:true},
   {key:'direction',label:'Dir', default:true},
   {key:'source_system',label:'System', default:true},

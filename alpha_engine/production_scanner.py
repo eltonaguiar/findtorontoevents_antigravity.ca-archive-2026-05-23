@@ -1911,9 +1911,17 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             except Exception:
                 pass
 
-            # Exempt: inverse/mutation/DNA strategies (direction flipped)
+            # Exempt: inverse/mutation/DNA strategies ONLY if they have track record
+            # Unproven inverse picks on toxic symbols are still toxic.
             if any(t in _strat7 for t in ["_inv", "inverse", "_mut", "mutation", "dna_"]):
-                _exempt = True
+                try:
+                    _sp7_inv = load_strategy_performance()
+                    _sp7_inv_entry = _sp7_inv.get(pick.get("strategy", ""), {})
+                    if _sp7_inv_entry.get("closed_picks", 0) >= 5 and _sp7_inv_entry.get("win_rate", 0) >= 0.45:
+                        _exempt = True
+                    # Else: inverse strategy with no/bad track record — NOT exempt
+                except Exception:
+                    pass
 
             # Exempt: copy traders with verified track record
             if any(t in _strat7 for t in ["copy_hl_", "copy_trader", "clone_hl_", "bitget_copy"]):
@@ -1935,12 +1943,16 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         if not reject_reason:
             _strat_name = (pick.get("strategy") or "").lower()
             _source_sys = (pick.get("source_system") or "").lower()
+            # inverse_ strategies are NOT exempt — they have no proven track record
+            _is_inverse = "inverse" in _strat_name or "_inv_" in _strat_name
             _is_copy_or_ml = (
-                "copy_trader" in _strat_name or "copy_hl_" in _strat_name
-                or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
-                or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
-                or "copy_trader" in _source_sys
-                or "ml_enhanced" in _strat_name
+                not _is_inverse and (
+                    "copy_trader" in _strat_name or "copy_hl_" in _strat_name
+                    or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
+                    or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
+                    or "copy_trader" in _source_sys
+                    or "ml_enhanced" in _strat_name
+                )
             )
             if not _is_copy_or_ml:
                 # Algorithmic strategy -- apply probation rules
@@ -1982,6 +1994,25 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                      f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
                 # Tag the R:R for downstream use
                 pick["_computed_rr"] = round(_rr, 3)
+
+        # Gate 9b: Minimum TP distance (Mar 25 2026)
+        # Micro-scalp picks (TP < 2% from entry) are noise for manual/paper trading.
+        # High-frequency 15m strategies average <1% moves — users can't trade these.
+        # EXEMPT: proven ML strategies since they have verified edge even on tiny moves.
+        if not reject_reason:
+            _entry_9b = float(pick.get("entry_price", 0) or 0)
+            _tp_9b = float(pick.get("take_profit", 0) or 0)
+            if _entry_9b > 0 and _tp_9b > 0:
+                _tp_dist_pct = abs(_tp_9b - _entry_9b) / _entry_9b
+                _MIN_TP_DIST = 0.02  # 2% minimum
+                _strat_9b = pick.get("strategy", "")
+                _is_proven_9b = any(p in _strat_9b for p in (
+                    "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
+                    "copy_hl_NMTD",
+                ))
+                if _tp_dist_pct < _MIN_TP_DIST and not _is_proven_9b:
+                    reject_reason = (f"[MIN TP] TP distance {_tp_dist_pct*100:.2f}% < 2.0% minimum "
+                                     f"(micro-scalp, not suitable for manual trading)")
 
         # Gate 10: Strategy negative expectancy gate
         # Block picks from strategies with avg PnL < 0 on 15+ closed trades.
@@ -2025,11 +2056,13 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _elite_score is not None:
                 try:
                     _elite_score_val = float(_elite_score)
-                    if _elite_score_val < 25 and _elite_score_val > 0:
+                    if _elite_score_val < 55 and _elite_score_val > 0:
                         # Allow proven ML strategies through regardless of score
-                        if pick.get("strategy", "") not in _PROVEN_STRATEGIES:
+                        _strat_name_12 = pick.get("strategy", "")
+                        _is_proven_12 = any(p in _strat_name_12 for p in _PROVEN_STRATEGIES)
+                        if not _is_proven_12:
                             reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                             f"< 25 minimum threshold")
+                                             f"< 55 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 

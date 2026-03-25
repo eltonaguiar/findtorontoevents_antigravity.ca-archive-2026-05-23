@@ -4936,7 +4936,7 @@ def generate():
         log.info("RSI enrichment: %d unique symbols need RSI", len(_need_rsi))
 
         # Fetch RSI for each (max 50 to avoid rate limits)
-        for _sym in sorted(_need_rsi)[:50]:
+        for _sym in sorted(_need_rsi)[:100]:  # Increased from 50 — 67+ unique crypto symbols
             try:
                 _url = f"https://api.binance.com/api/v3/klines?symbol={_sym}&interval=1h&limit=15"
                 _req = _urllib_req.Request(_url, headers={"User-Agent": "AuditDashboard/1.0"})
