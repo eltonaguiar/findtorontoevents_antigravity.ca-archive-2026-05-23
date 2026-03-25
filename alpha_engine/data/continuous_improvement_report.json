@@ -1,32 +1,32 @@
 {
-  "generated_at": "2026-03-25T20:53:07.731175+00:00",
+  "generated_at": "2026-03-25T23:07:27.013689+00:00",
   "reference_style": "hedge-fund risk desk + SRE observability",
   "topline": {
-    "open_positions": 59,
-    "priced_positions": 57,
-    "price_coverage_pct": 96.61,
-    "open_avg_pnl_pct": 48.2639,
-    "open_median_pnl_pct": 14.74,
-    "directional_correctness_pct": 71.93
+    "open_positions": 67,
+    "priced_positions": 65,
+    "price_coverage_pct": 97.01,
+    "open_avg_pnl_pct": 62.3996,
+    "open_median_pnl_pct": 7.39,
+    "directional_correctness_pct": 67.69
   },
   "peer_status": {
     "alpha_engine": {
       "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/alpha_engine/data/performance_snapshot.json",
       "exists": true,
-      "last_updated": "2026-03-25T19:48:11.493045+00:00",
-      "age_minutes": 64.94
+      "last_updated": "2026-03-25T20:54:14.371053+00:00",
+      "age_minutes": 133.21
     },
     "copy_trader_intel": {
       "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/copy_trader_intel/data/portfolio_tracker.json",
       "exists": true,
       "last_updated": "2026-03-24T14:14:28.587282+00:00",
-      "age_minutes": 1838.65
+      "age_minutes": 1972.97
     },
     "paper_trading": {
       "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/paper_trading/data/performance.json",
       "exists": true,
       "last_updated": "2026-03-06T20:40:57.436624+00:00",
-      "age_minutes": 27372.17
+      "age_minutes": 27506.49
     }
   },
   "alpha_summary": {
@@ -41,23 +41,31 @@
     "disabled_count": 40,
     "boosted_count": 2,
     "strategy_actions_sample": {
-      "btc_options_expiry_anomaly": {
+      "ornstein_uhlenbeck_reversion": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "funding_rate_extreme": {
+      "cusum_regime": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "qqe_mod": {
+      "hurst_regime_momentum": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "widened_tp_momentum_carry": {
+      "ml_breakout_gate": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "asian_range_breakout": {
+      "oi_price_divergence": {
+        "action": "MONITOR",
+        "reason": "Insufficient data (0/5 picks)"
+      },
+      "cross_exchange_spread": {
+        "action": "MONITOR",
+        "reason": "Insufficient data (0/5 picks)"
+      },
+      "momentum_crash_hedge": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
@@ -65,19 +73,11 @@
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "hoffman_ema_irb": {
+      "btc_overnight_session": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       },
-      "funding_rate_arbitrage": {
-        "action": "MONITOR",
-        "reason": "Insufficient data (0/5 picks)"
-      },
-      "spread_of_candles_gap": {
-        "action": "MONITOR",
-        "reason": "Insufficient data (0/5 picks)"
-      },
-      "momentum_crash_hedge": {
+      "vix_spike_reversal_scanner": {
         "action": "MONITOR",
         "reason": "Insufficient data (0/5 picks)"
       }
@@ -271,9 +271,9 @@
       "timestamp": "2026-03-23T20:02:04.144420+00:00",
       "candle_count": 50,
       "regime_raw": "CHOPPY",
-      "btc_24h_change_pct": 1.86,
+      "btc_24h_change_pct": 1.06,
       "regime_flip_detected": false,
-      "regime_last_checked": "2026-03-25T18:37:36.672072+00:00",
+      "regime_last_checked": "2026-03-25T21:56:07.208597+00:00",
       "_pending_regime": "CHOPPY",
       "_pending_count": 1,
       "rsi_4h": 64.1,
@@ -300,43 +300,117 @@
     }
   },
   "by_asset_class": {
+    "commodities": {
+      "count": 1,
+      "priced_count": 1,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": -30.61,
+      "median_pnl_pct": -30.61,
+      "best_pnl_pct": -30.61,
+      "worst_pnl_pct": -30.61,
+      "directional_correctness_pct": 0.0,
+      "avg_confidence": 0.658,
+      "avg_distance_to_tp_pct": 5.3224,
+      "avg_distance_to_sl_pct": 2.7021,
+      "long_count": 1,
+      "short_count": 0,
+      "top_symbols": [
+        "NG=F"
+      ]
+    },
     "crypto": {
-      "count": 59,
-      "priced_count": 57,
+      "count": 61,
+      "priced_count": 59,
       "gross_allocation_usd": 34553.83,
-      "avg_pnl_pct": 48.2639,
+      "avg_pnl_pct": 69.1336,
       "median_pnl_pct": 14.74,
       "best_pnl_pct": 460.52,
       "worst_pnl_pct": -412.22,
-      "directional_correctness_pct": 71.93,
-      "avg_confidence": 0.7657,
-      "avg_distance_to_tp_pct": 5.3707,
-      "avg_distance_to_sl_pct": 4.9312,
-      "long_count": 35,
+      "directional_correctness_pct": 71.19,
+      "avg_confidence": 0.7722,
+      "avg_distance_to_tp_pct": 4.925,
+      "avg_distance_to_sl_pct": 4.9689,
+      "long_count": 37,
       "short_count": 24,
       "top_symbols": [
         "BTCUSDT",
         "BNBUSDT",
         "AVAXUSDT",
-        "LINKUSDT",
-        "SOLUSDT"
+        "RENDERUSDT",
+        "LINKUSDT"
+      ]
+    },
+    "equities": {
+      "count": 2,
+      "priced_count": 2,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": 0.0,
+      "median_pnl_pct": 0.0,
+      "best_pnl_pct": 0.0,
+      "worst_pnl_pct": 0.0,
+      "directional_correctness_pct": 0.0,
+      "avg_confidence": 0.62,
+      "avg_distance_to_tp_pct": 5.3384,
+      "avg_distance_to_sl_pct": 3.2771,
+      "long_count": 2,
+      "short_count": 0,
+      "top_symbols": [
+        "IWM",
+        "GOOGL"
+      ]
+    },
+    "forex": {
+      "count": 3,
+      "priced_count": 3,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": 2.5667,
+      "median_pnl_pct": 6.59,
+      "best_pnl_pct": 6.59,
+      "worst_pnl_pct": -5.48,
+      "directional_correctness_pct": 66.67,
+      "avg_confidence": 0.6847,
+      "avg_distance_to_tp_pct": 0.545,
+      "avg_distance_to_sl_pct": 0.4456,
+      "long_count": 3,
+      "short_count": 0,
+      "top_symbols": [
+        "EURGBP=X",
+        "AUDUSD=X"
       ]
     }
   },
   "by_monitor_bucket": {
+    "commodities": {
+      "count": 1,
+      "priced_count": 1,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": -30.61,
+      "median_pnl_pct": -30.61,
+      "best_pnl_pct": -30.61,
+      "worst_pnl_pct": -30.61,
+      "directional_correctness_pct": 0.0,
+      "avg_confidence": 0.658,
+      "avg_distance_to_tp_pct": 5.3224,
+      "avg_distance_to_sl_pct": 2.7021,
+      "long_count": 1,
+      "short_count": 0,
+      "top_symbols": [
+        "NG=F"
+      ]
+    },
     "crypto": {
-      "count": 31,
-      "priced_count": 31,
+      "count": 33,
+      "priced_count": 33,
       "gross_allocation_usd": 28953.83,
-      "avg_pnl_pct": 42.5211,
-      "median_pnl_pct": 5.545,
+      "avg_pnl_pct": 46.5195,
+      "median_pnl_pct": 6.0428,
       "best_pnl_pct": 460.52,
       "worst_pnl_pct": -412.22,
-      "directional_correctness_pct": 64.52,
-      "avg_confidence": 0.8046,
-      "avg_distance_to_tp_pct": 9.6517,
-      "avg_distance_to_sl_pct": 7.1419,
-      "long_count": 10,
+      "directional_correctness_pct": 66.67,
+      "avg_confidence": 0.8144,
+      "avg_distance_to_tp_pct": 8.9443,
+      "avg_distance_to_sl_pct": 6.7391,
+      "long_count": 12,
       "short_count": 21,
       "top_symbols": [
         "SOLUSDT",
@@ -350,14 +424,14 @@
       "count": 28,
       "priced_count": 26,
       "gross_allocation_usd": 5600.0,
-      "avg_pnl_pct": 55.1111,
-      "median_pnl_pct": 38.2,
-      "best_pnl_pct": 230.77,
-      "worst_pnl_pct": -309.48,
-      "directional_correctness_pct": 80.77,
+      "avg_pnl_pct": 97.8361,
+      "median_pnl_pct": 96.355,
+      "best_pnl_pct": 318.68,
+      "worst_pnl_pct": -210.97,
+      "directional_correctness_pct": 76.92,
       "avg_confidence": 0.7225,
-      "avg_distance_to_tp_pct": 0.2664,
-      "avg_distance_to_sl_pct": 2.2953,
+      "avg_distance_to_tp_pct": -0.1764,
+      "avg_distance_to_sl_pct": 2.7221,
       "long_count": 25,
       "short_count": 3,
       "top_symbols": [
@@ -367,40 +441,81 @@
         "BNBUSDT",
         "AVAXUSDT"
       ]
+    },
+    "equities": {
+      "count": 2,
+      "priced_count": 2,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": 0.0,
+      "median_pnl_pct": 0.0,
+      "best_pnl_pct": 0.0,
+      "worst_pnl_pct": 0.0,
+      "directional_correctness_pct": 0.0,
+      "avg_confidence": 0.62,
+      "avg_distance_to_tp_pct": 5.3384,
+      "avg_distance_to_sl_pct": 3.2771,
+      "long_count": 2,
+      "short_count": 0,
+      "top_symbols": [
+        "IWM",
+        "GOOGL"
+      ]
+    },
+    "forex": {
+      "count": 3,
+      "priced_count": 3,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": 2.5667,
+      "median_pnl_pct": 6.59,
+      "best_pnl_pct": 6.59,
+      "worst_pnl_pct": -5.48,
+      "directional_correctness_pct": 66.67,
+      "avg_confidence": 0.6847,
+      "avg_distance_to_tp_pct": 0.545,
+      "avg_distance_to_sl_pct": 0.4456,
+      "long_count": 3,
+      "short_count": 0,
+      "top_symbols": [
+        "EURGBP=X",
+        "AUDUSD=X"
+      ]
     }
   },
   "by_peer": {
     "alpha_engine": {
-      "count": 2,
-      "priced_count": 2,
+      "count": 10,
+      "priced_count": 10,
       "gross_allocation_usd": 0.0,
-      "avg_pnl_pct": -152.295,
-      "median_pnl_pct": -152.295,
-      "best_pnl_pct": -44.33,
-      "worst_pnl_pct": -260.26,
-      "directional_correctness_pct": 0.0,
-      "avg_confidence": 0.4,
-      "avg_distance_to_tp_pct": 23.2097,
-      "avg_distance_to_sl_pct": 11.4319,
-      "long_count": 2,
+      "avg_pnl_pct": -11.051,
+      "median_pnl_pct": 0.0,
+      "best_pnl_pct": 75.75,
+      "worst_pnl_pct": -111.73,
+      "directional_correctness_pct": 40.0,
+      "avg_confidence": 0.6685,
+      "avg_distance_to_tp_pct": 6.0014,
+      "avg_distance_to_sl_pct": 3.4446,
+      "long_count": 10,
       "short_count": 0,
       "top_symbols": [
-        "POLUSDT",
-        "HBARUSDT"
+        "EURGBP=X",
+        "RENDERUSDT",
+        "APTUSDT",
+        "SUIUSDT",
+        "IWM"
       ]
     },
     "copy_trader_intel": {
       "count": 28,
       "priced_count": 26,
       "gross_allocation_usd": 5600.0,
-      "avg_pnl_pct": 55.1111,
-      "median_pnl_pct": 38.2,
-      "best_pnl_pct": 230.77,
-      "worst_pnl_pct": -309.48,
-      "directional_correctness_pct": 80.77,
+      "avg_pnl_pct": 97.8361,
+      "median_pnl_pct": 96.355,
+      "best_pnl_pct": 318.68,
+      "worst_pnl_pct": -210.97,
+      "directional_correctness_pct": 76.92,
       "avg_confidence": 0.7225,
-      "avg_distance_to_tp_pct": 0.2664,
-      "avg_distance_to_sl_pct": 2.2953,
+      "avg_distance_to_tp_pct": -0.1764,
+      "avg_distance_to_sl_pct": 2.7221,
       "long_count": 25,
       "short_count": 3,
       "top_symbols": [
@@ -436,18 +551,18 @@
   },
   "by_confidence": {
     "HIGH": {
-      "count": 21,
-      "priced_count": 20,
+      "count": 22,
+      "priced_count": 21,
       "gross_allocation_usd": 18543.4,
-      "avg_pnl_pct": 30.4608,
-      "median_pnl_pct": 6.1589,
+      "avg_pnl_pct": 32.0003,
+      "median_pnl_pct": 6.0428,
       "best_pnl_pct": 398.28,
       "worst_pnl_pct": -294.89,
-      "directional_correctness_pct": 70.0,
-      "avg_confidence": 0.8955,
-      "avg_distance_to_tp_pct": 8.6495,
-      "avg_distance_to_sl_pct": 6.4771,
-      "long_count": 8,
+      "directional_correctness_pct": 66.67,
+      "avg_confidence": 0.8947,
+      "avg_distance_to_tp_pct": 8.5245,
+      "avg_distance_to_sl_pct": 6.4233,
+      "long_count": 9,
       "short_count": 13,
       "top_symbols": [
         "BTCUSDT",
@@ -458,45 +573,47 @@
       ]
     },
     "LOW": {
-      "count": 3,
-      "priced_count": 3,
+      "count": 5,
+      "priced_count": 5,
       "gross_allocation_usd": 1000.0,
-      "avg_pnl_pct": -99.6817,
-      "median_pnl_pct": -44.33,
-      "best_pnl_pct": 5.545,
-      "worst_pnl_pct": -260.26,
-      "directional_correctness_pct": 33.33,
-      "avg_confidence": 0.4387,
-      "avg_distance_to_tp_pct": 16.3395,
-      "avg_distance_to_sl_pct": 10.9897,
-      "long_count": 2,
+      "avg_pnl_pct": 3.905,
+      "median_pnl_pct": 5.545,
+      "best_pnl_pct": 7.39,
+      "worst_pnl_pct": 0.0,
+      "directional_correctness_pct": 60.0,
+      "avg_confidence": 0.542,
+      "avg_distance_to_tp_pct": 7.0544,
+      "avg_distance_to_sl_pct": 6.0374,
+      "long_count": 4,
       "short_count": 1,
       "top_symbols": [
-        "POLUSDT",
+        "IWM",
+        "GOOGL",
+        "EURGBP=X",
         "HBARUSDT",
         "AVAXUSDT"
       ]
     },
     "MEDIUM": {
-      "count": 35,
-      "priced_count": 34,
+      "count": 40,
+      "priced_count": 39,
       "gross_allocation_usd": 15010.43,
-      "avg_pnl_pct": 71.7903,
-      "median_pnl_pct": 38.2,
+      "avg_pnl_pct": 86.2677,
+      "median_pnl_pct": 70.79,
       "best_pnl_pct": 460.52,
       "worst_pnl_pct": -412.22,
-      "directional_correctness_pct": 76.47,
-      "avg_confidence": 0.7158,
-      "avg_distance_to_tp_pct": 2.4741,
-      "avg_distance_to_sl_pct": 3.4872,
-      "long_count": 25,
+      "directional_correctness_pct": 69.23,
+      "avg_confidence": 0.7166,
+      "avg_distance_to_tp_pct": 2.4083,
+      "avg_distance_to_sl_pct": 3.5559,
+      "long_count": 30,
       "short_count": 10,
       "top_symbols": [
+        "SUIUSDT",
         "RENDERUSDT",
         "ONDOUSDT",
         "BTCUSDT",
-        "BNBUSDT",
-        "XRPUSDT"
+        "BNBUSDT"
       ]
     }
   },
@@ -559,6 +676,23 @@
         ]
       },
       {
+        "symbol": "RENDERUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel"
+        ],
+        "direction_counts": {
+          "LONG": 3,
+          "SHORT": 1
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_whale_433roi",
+          "ml_enhanced_RENDERUSDT_1h_B_lightgbm"
+        ]
+      },
+      {
         "symbol": "LINKUSDT",
         "peers": [
           "copy_trader_intel",
@@ -578,6 +712,22 @@
     ],
     "aligned": [
       {
+        "symbol": "SUIUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel"
+        ],
+        "direction_counts": {
+          "LONG": 3
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "ml_enhanced_SUIUSDT_1h_A_xgboost"
+        ],
+        "consensus_direction": "LONG"
+      },
+      {
         "symbol": "ETHUSDT",
         "peers": [
           "copy_trader_intel",
@@ -594,8 +744,8 @@
         "consensus_direction": "SHORT"
       }
     ],
-    "conflict_count": 4,
-    "aligned_count": 1
+    "conflict_count": 5,
+    "aligned_count": 2
   },
   "strategy_watchlist": {
     "rehabilitation_candidates": [],
@@ -613,28 +763,28 @@
     {
       "severity": "HIGH",
       "code": "PEER_STALE",
-      "summary": "alpha_engine data is stale (64.9m old)",
+      "summary": "alpha_engine data is stale (133.2m old)",
       "details": {
         "peer": "alpha_engine",
-        "age_minutes": 64.94
+        "age_minutes": 133.21
       }
     },
     {
       "severity": "HIGH",
       "code": "PEER_STALE",
-      "summary": "copy_trader_intel data is stale (1838.7m old)",
+      "summary": "copy_trader_intel data is stale (1973.0m old)",
       "details": {
         "peer": "copy_trader_intel",
-        "age_minutes": 1838.65
+        "age_minutes": 1972.97
       }
     },
     {
       "severity": "HIGH",
       "code": "PEER_STALE",
-      "summary": "paper_trading data is stale (27372.2m old)",
+      "summary": "paper_trading data is stale (27506.5m old)",
       "details": {
         "peer": "paper_trading",
-        "age_minutes": 27372.17
+        "age_minutes": 27506.49
       }
     },
     {
