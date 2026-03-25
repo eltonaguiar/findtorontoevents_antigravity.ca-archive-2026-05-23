@@ -100,7 +100,7 @@ PROVEN_WINNERS = {
     "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 15, "wr": 93.8},
     "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack":{"boost": 15, "wr": 85.7},
     "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
-    "binance_smart_money":                      {"boost": 10, "wr": 55.0},
+    # binance_smart_money REMOVED Mar 25 2026: 45.8% WR, -0.21% PnL, killed at generator level
     "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
 }
 PROVEN_PREFIXES = {

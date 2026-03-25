@@ -1,31 +1,48 @@
 #!/usr/bin/env python3
 """
-copy_trader_bridge.py - Bridge copy_trader_intel picks into Alpha Engine
-========================================================================
-Reads the 226+ picks from copy_trader_intel/data/active_picks.json,
-applies directional filters (LONG >= 0.70, SHORT >= 0.90 confidence),
-enriches with extracted strategy metadata, and returns them in the
-same format that scanner.py expects.
+copy_trader_bridge.py - Bridge vetted copy_trader_intel picks into Alpha Engine
+===============================================================================
+Reads copy_trader_intel/data/active_picks.json, drops junk copy sources
+(Binance sentiment feed, Bitget, unverified clones), preserves only vetted
+crypto copy picks, and tags proven traders for execution.
 
-Every bridged pick is tagged forward_test_only=True so it does NOT
-affect live capital until validated.
+This module sits on scanner.py's live path. If it breaks, copy-trader picks
+quietly disappear from Alpha Engine, so keep it intentionally small and strict.
 """
+
+from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 # Paths relative to this file (alpha_engine/)
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 _COPY_INTEL_DIR = os.path.join(_THIS_DIR, "..", "copy_trader_intel", "data")
+_ALPHA_DATA_DIR = os.path.join(_THIS_DIR, "data")
 
 COPY_INTEL_PICKS_FILE = os.path.join(_COPY_INTEL_DIR, "active_picks.json")
 EXTRACTED_STRATEGIES_FILE = os.path.join(_COPY_INTEL_DIR, "extracted_strategies.json")
+STRATEGY_PERFORMANCE_FILE = os.path.join(_ALPHA_DATA_DIR, "strategy_performance.json")
 
-# Directional confidence thresholds (proven: LONGs have 69.4% WR)
+# Directional confidence thresholds
 LONG_MIN_CONFIDENCE = 0.70
 SHORT_MIN_CONFIDENCE = 0.90
+FINAL_SCORE_THRESHOLD = 55
+
+# Source hygiene
+BLACKLISTED_STRATEGIES = {"binance_smart_money"}
+BLOCKED_EXCHANGE_TAGS = ("bitget",)
+PROVEN_TRADERS = {
+    "copy_hl_NMTD_25M",
+    "copy_hl_whale_123M_87roi",
+}
+MIN_VERIFIED_CLOSED_TRADES = 3
+MIN_VERIFIED_WIN_RATE = 0.55
+MAX_ALLOWED_COPY_PF = 10.0
+CRYPTO_SYMBOL_REGEX = re.compile(r"^[A-Z0-9]+USDT$")
 
 
 def _load_json(path: str) -> Any:
@@ -46,10 +63,9 @@ def _build_strategy_lookup(extracted: dict) -> Dict[str, dict]:
         sid = strat.get("strategy_id", "")
         if sid:
             lookup[sid] = strat
-            # Also index by source_label for fuzzy matching
-            label = strat.get("source_label", "")
-            if label:
-                lookup[label] = strat
+        label = strat.get("source_label", "")
+        if label:
+            lookup[label] = strat
     return lookup
 
 
@@ -63,15 +79,109 @@ def _normalize_direction(pick: dict) -> str:
     return direction
 
 
-def _enrich_pick(pick: dict, strategy_meta: Optional[dict]) -> dict:
+def _copy_score(pick: dict, confidence: float) -> float:
+    """Best-available score proxy for bridge filtering."""
+    score = pick.get("elite_score")
+    if score is None:
+        score = pick.get("score")
+    if score is None:
+        score = pick.get("ml_score")
+    if score is None:
+        score = confidence
+    score = float(score or 0)
+    if score <= 1.0:
+        score *= 100.0
+    return score
+
+
+def _avg_pnl_pct(stats: dict) -> float:
+    """Normalize avg PnL across differing strategy performance schemas."""
+    if stats.get("avg_pnl_pct") is not None:
+        return float(stats.get("avg_pnl_pct") or 0)
+    if stats.get("avg_pnl") is not None:
+        return float(stats.get("avg_pnl") or 0)
+    closed = int(stats.get("closed_picks", 0) or 0)
+    total = float(stats.get("total_pnl_pct", 0) or 0)
+    return (total / closed) if closed else 0.0
+
+
+def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
+    """Return (allowed, reason) for a raw copy-trader pick."""
+    strategy = str(pick.get("strategy", "") or "")
+    strategy_l = strategy.lower()
+    source_system = str(pick.get("source_system", "") or "").lower()
+
+    if strategy in BLACKLISTED_STRATEGIES or strategy_l in BLACKLISTED_STRATEGIES:
+        return False, "blacklisted strategy"
+    if any(tag in strategy_l for tag in BLOCKED_EXCHANGE_TAGS) or any(tag in source_system for tag in BLOCKED_EXCHANGE_TAGS):
+        return False, "blocked exchange/source"
+
+    stats = strategy_perf.get(strategy, {})
+    closed = int(stats.get("closed_picks", 0) or 0)
+    wr = float(stats.get("win_rate", 0) or 0)
+    pf = float(stats.get("profit_factor", 0) or 0)
+    avg_pnl = _avg_pnl_pct(stats)
+
+    if strategy in PROVEN_TRADERS:
+        return True, "proven trader"
+
+    if strategy_l.startswith("copy_hl_"):
+        if closed >= MIN_VERIFIED_CLOSED_TRADES and wr >= MIN_VERIFIED_WIN_RATE and avg_pnl > 0 and (pf == 0 or pf <= MAX_ALLOWED_COPY_PF):
+            return True, "verified hyperliquid trader"
+        return False, f"hyperliquid trader unverified (closed={closed}, wr={wr:.0%}, pf={pf:.2f})"
+
+    if strategy_l.startswith("clone_hl_"):
+        return False, "clone source blocked until independently verified"
+
+    return False, "non-vetted copy source"
+
+
+def _widen_whale_tp_sl(enriched: dict) -> None:
+    """Give proven whales more room instead of forcing retail-tight stops."""
+    strategy = str(enriched.get("strategy", "") or "")
+    if strategy not in PROVEN_TRADERS:
+        return
+
+    entry = float(enriched.get("entry_price") or 0)
+    tp = float(enriched.get("take_profit") or 0)
+    sl = float(enriched.get("stop_loss") or 0)
+    if entry <= 0 or tp <= 0 or sl <= 0:
+        return
+
+    direction = str(enriched.get("direction", "") or "").upper()
+    widened = False
+    if direction == "LONG":
+        tp_pct = (tp - entry) / entry
+        sl_pct = (entry - sl) / entry
+        if tp_pct < 0.08:
+            enriched["take_profit"] = round(entry * 1.08, 8)
+            widened = True
+        if sl_pct < 0.04:
+            enriched["stop_loss"] = round(entry * 0.96, 8)
+            widened = True
+    elif direction == "SHORT":
+        tp_pct = (entry - tp) / entry
+        sl_pct = (sl - entry) / entry
+        if tp_pct < 0.08:
+            enriched["take_profit"] = round(entry * 0.92, 8)
+            widened = True
+        if sl_pct < 0.04:
+            enriched["stop_loss"] = round(entry * 1.04, 8)
+            widened = True
+
+    if widened:
+        enriched["_widened_whale_tp_sl"] = "8/4"
+
+
+def _enrich_pick(pick: dict, strategy_meta: Optional[dict], verified: bool, reason: str) -> dict:
     """Return a new pick dict in alpha_engine active_picks format."""
     direction = _normalize_direction(pick)
     confidence = float(pick.get("confidence", 0) or 0)
-    ml_score = pick.get("ml_score")
+    strategy = pick.get("strategy", "")
 
     enriched = {
         "id": pick.get("id", ""),
-        "strategy": pick.get("strategy", ""),
+        "strategy": strategy,
         "symbol": pick.get("symbol", ""),
         "category": pick.get("category", "crypto"),
         "signal_type": "BUY" if direction == "LONG" else "SELL",
@@ -81,7 +191,7 @@ def _enrich_pick(pick: dict, strategy_meta: Optional[dict]) -> dict:
         "take_profit": pick.get("take_profit"),
         "stop_loss": pick.get("stop_loss"),
         "confidence": confidence,
-        "ml_score": ml_score,
+        "ml_score": pick.get("ml_score"),
         "exit_price": None,
         "exit_date": None,
         "exit_reason": None,
@@ -92,11 +202,13 @@ def _enrich_pick(pick: dict, strategy_meta: Optional[dict]) -> dict:
         "allocation": float(pick.get("allocation", 150) or 150),
         "position_sizing": "copy_trader",
         "risk_per_trade_pct": float(pick.get("risk_per_trade_pct", 0.02) or 0.02),
-        # Forward-test gate
-        "forward_test_only": True,
-        "source": "copy_trader_intel",
-        "source_system": "copy_trader_intel",
-        # Carry over copy-trader-specific fields
+        # Proven traders should be allowed to compete for execution; everyone
+        # else stays paper-only until their history clears the bridge.
+        "forward_test_only": not verified,
+        "copy_trader_verified": verified,
+        "copy_trader_bridge_reason": reason,
+        "source": "copy_trader_intel_bridge",
+        "source_system": pick.get("source_system", "copy_trader_intel"),
         "elite_score": pick.get("elite_score", int(confidence * 100)),
         "elite_grade": pick.get("elite_grade", ""),
         "consensus_count": pick.get("consensus_count", 1),
@@ -112,7 +224,6 @@ def _enrich_pick(pick: dict, strategy_meta: Optional[dict]) -> dict:
         "timestamp": pick.get("timestamp", datetime.now(timezone.utc).isoformat()),
     }
 
-    # Enrich with extracted strategy metadata if available
     if strategy_meta:
         rules = strategy_meta.get("rules", {})
         perf = strategy_meta.get("expected_performance", {})
@@ -127,21 +238,22 @@ def _enrich_pick(pick: dict, strategy_meta: Optional[dict]) -> dict:
             "profit_factor": perf.get("profit_factor"),
         }
 
+    _widen_whale_tp_sl(enriched)
     return enriched
 
 
 def get_copy_trader_picks() -> List[dict]:
     """
-    Main entry point for scanner.py.
-
-    Returns a list of filtered, enriched picks from the copy_trader_intel
-    pipeline, ready to be appended to the alpha engine signals list.
+    Return vetted copy-trader picks from the copy_trader_intel pipeline.
 
     Filters:
-      - LONG picks: confidence >= 0.70  (proven 69.4% WR)
-      - SHORT picks: confidence >= 0.90  (higher bar)
-      - Status must be OPEN
-      - Must have entry_price, take_profit, stop_loss
+      - OPEN only
+      - crypto-only symbols
+      - valid entry/TP/SL
+      - directional confidence floor
+      - score proxy >= 55
+      - no Binance sentiment / Bitget / unverified clone sources
+      - only proven or verified Hyperliquid traders pass through
     """
     raw_picks = _load_json(COPY_INTEL_PICKS_FILE)
     if not raw_picks or not isinstance(raw_picks, list):
@@ -149,69 +261,90 @@ def get_copy_trader_picks() -> List[dict]:
         return []
 
     extracted = _load_json(EXTRACTED_STRATEGIES_FILE) or {}
+    strategy_perf = _load_json(STRATEGY_PERFORMANCE_FILE) or {}
     strat_lookup = _build_strategy_lookup(extracted)
 
     filtered: List[dict] = []
-    skipped_low_conf = 0
-    skipped_short = 0
-    skipped_incomplete = 0
+    skipped = {
+        "low_conf_long": 0,
+        "low_conf_short": 0,
+        "incomplete": 0,
+        "non_crypto": 0,
+        "low_score": 0,
+        "blocked_source": 0,
+    }
 
     for pick in raw_picks:
         if not isinstance(pick, dict):
             continue
 
-        # Must be OPEN
         if str(pick.get("status", "")).upper() != "OPEN":
             continue
 
-        # Must have valid pricing
-        entry = pick.get("entry_price")
-        tp = pick.get("take_profit")
-        sl = pick.get("stop_loss")
-        if not entry or not tp or not sl:
-            skipped_incomplete += 1
+        entry = float(pick.get("entry_price") or 0)
+        tp = float(pick.get("take_profit") or 0)
+        sl = float(pick.get("stop_loss") or 0)
+        if entry <= 0 or tp <= 0 or sl <= 0:
+            skipped["incomplete"] += 1
+            continue
+
+        symbol = str(pick.get("symbol", "") or "").upper()
+        category = str(pick.get("category", "crypto") or "crypto").lower()
+        if category != "crypto" or not CRYPTO_SYMBOL_REGEX.match(symbol):
+            skipped["non_crypto"] += 1
             continue
 
         direction = _normalize_direction(pick)
         confidence = float(pick.get("confidence", 0) or 0)
-
-        # Directional confidence filter
         if direction == "LONG" and confidence < LONG_MIN_CONFIDENCE:
-            skipped_low_conf += 1
+            skipped["low_conf_long"] += 1
             continue
-        elif direction == "SHORT" and confidence < SHORT_MIN_CONFIDENCE:
-            skipped_short += 1
+        if direction == "SHORT" and confidence < SHORT_MIN_CONFIDENCE:
+            skipped["low_conf_short"] += 1
             continue
-        elif direction not in ("LONG", "SHORT"):
-            skipped_incomplete += 1
+        if direction not in ("LONG", "SHORT"):
+            skipped["incomplete"] += 1
             continue
 
-        # Look up extracted strategy metadata for enrichment
+        if _copy_score(pick, confidence) < FINAL_SCORE_THRESHOLD:
+            skipped["low_score"] += 1
+            continue
+
+        allowed, reason = _qualify_copy_pick(pick, strategy_perf)
+        if not allowed:
+            skipped["blocked_source"] += 1
+            continue
+
         strategy_name = pick.get("strategy", "")
         strat_meta = strat_lookup.get(strategy_name)
         if not strat_meta:
-            # Try fuzzy: strip prefix and match on label
             for prefix in ("copy_hl_", "copy_hl_lb_", "copy_okx_", "copy_bybit_", "copy_bitget_", "copy_bingx_"):
                 if strategy_name.startswith(prefix):
-                    label = strategy_name[len(prefix):]
-                    strat_meta = strat_lookup.get(label)
+                    strat_meta = strat_lookup.get(strategy_name[len(prefix):])
                     if strat_meta:
                         break
 
-        enriched = _enrich_pick(pick, strat_meta)
+        verified = strategy_name in PROVEN_TRADERS
+        enriched = _enrich_pick(pick, strat_meta, verified=verified, reason=reason)
         filtered.append(enriched)
 
-    print(f"  [COPY TRADER BRIDGE] {len(filtered)} picks passed filters "
-          f"(from {len(raw_picks)} total | "
-          f"skipped: {skipped_low_conf} low-conf LONG, {skipped_short} low-conf SHORT, "
-          f"{skipped_incomplete} incomplete)")
-
+    print(
+        f"  [COPY TRADER BRIDGE] {len(filtered)} vetted picks "
+        f"(from {len(raw_picks)} total | "
+        f"blocked: {skipped['blocked_source']} source, {skipped['low_score']} low-score, "
+        f"{skipped['low_conf_long']} low-conf LONG, {skipped['low_conf_short']} low-conf SHORT, "
+        f"{skipped['non_crypto']} non-crypto, {skipped['incomplete']} incomplete)"
+    )
     return filtered
 
 
 if __name__ == "__main__":
     picks = get_copy_trader_picks()
     print(f"\nTotal bridged picks: {len(picks)}")
-    for p in picks[:5]:
-        print(f"  {p['symbol']:12s} {p['direction']:5s} conf={p['confidence']:.2f} "
-              f"strategy={p['strategy']} forward_test_only={p['forward_test_only']}")
+    for p in picks[:10]:
+        print(
+            f"  {p['symbol']:12s} {p['direction']:5s} "
+            f"verified={p['copy_trader_verified']} "
+            f"forward_test_only={p['forward_test_only']} "
+            f"strategy={p['strategy']}"
+        )
