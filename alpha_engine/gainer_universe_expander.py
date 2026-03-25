@@ -127,10 +127,12 @@ def fetch_binance_top_gainers(limit: int = 50) -> list[dict]:
     for ticker in data:
         symbol = ticker.get("symbol", "")
 
-        # Only USDT pairs, skip stablecoins
+        # Only USDT pairs, skip stablecoins and non-ASCII symbols
         if not _is_usdt_pair(symbol):
             continue
         if _is_stablecoin(symbol):
+            continue
+        if not symbol.isascii():
             continue
 
         try:
