@@ -1996,9 +1996,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _elite_score is not None:
                 try:
                     _elite_score_val = float(_elite_score)
-                    if _elite_score_val < 55:
+                    if _elite_score_val < 25:
                         reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                         f"< 55 minimum threshold")
+                                         f"< 25 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 
@@ -3444,7 +3444,7 @@ def main():
                     _es_val = float(_es)
                     if _es_val < 55:
                         _p["_score_floor_rejected"] = (
-                            f"[SCORE FLOOR] elite_score={_es_val:.1f} < 55 minimum threshold"
+                            f"[SCORE FLOOR] elite_score={_es_val:.1f} < 25 minimum threshold"
                         )
                         _floor_rejected.append(_p)
                         continue
