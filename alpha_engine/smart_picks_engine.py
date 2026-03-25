@@ -699,6 +699,24 @@ def run():
                         p.setdefault("source_system", "copy_trader_intel")
                         picks.append(p)
         except Exception: pass
+    # Source 2b: Forex Copy Trader Intel picks (forex-specific strategies)
+    fxct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
+    if fxct_path.exists():
+        try:
+            fxcp = json.loads(fxct_path.read_text(encoding="utf-8"))
+            if isinstance(fxcp, list):
+                _fx_ct_count = 0
+                for p in fxcp:
+                    if isinstance(p, dict):
+                        p["source_system"] = "forex_copy_trader"
+                        p.setdefault("category", "forex")
+                        p.setdefault("asset_class", "FOREX")
+                        picks.append(p)
+                        _fx_ct_count += 1
+                if _fx_ct_count:
+                    log.info("Forex copy trader: added %d forex picks", _fx_ct_count)
+        except Exception:
+            pass
     # Source 3: Dashboard payload active picks (aggregated from ALL systems)
     dp_path = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
     if dp_path.exists():
@@ -722,7 +740,7 @@ def run():
     picks = list(merged.values())
     if not picks:
         log.error("No picks found from any source"); return {}
-    log.info("Loaded %d active picks (from alpha + copy_trader + dashboard)", len(picks))
+    log.info("Loaded %d active picks (from alpha + copy_trader + forex_copytrader + dashboard)", len(picks))
 
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"

@@ -270,7 +270,10 @@ a:hover { text-decoration: underline; }
 .nc-card .nc-nodata { color: var(--text-dim); font-size: 12px; font-style: italic; text-align: center; padding: 8px 0; }
 .nc-drill-btn:hover { background: rgba(255,255,255,0.08) !important; transform: scale(1.15); }
 .nc-drill-tbl { width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px }
-.nc-drill-tbl th { text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px }
+.nc-drill-tbl th { text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;user-select:none;transition:color 0.15s }
+.nc-drill-tbl th:hover { color:var(--cyan) }
+.nc-drill-tbl th .nc-sort-arrow { font-size:9px;margin-left:2px;opacity:0.25 }
+.nc-drill-tbl th.nc-sort-active .nc-sort-arrow { opacity:1;color:var(--cyan) }
 .nc-drill-tbl th.r { text-align:right }
 .nc-drill-tbl td { padding:5px 8px;border-bottom:1px solid rgba(255,255,255,0.05);white-space:nowrap }
 .nc-drill-tbl td.r { text-align:right }
@@ -2693,7 +2696,7 @@ function renderSummary() {
       var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR',
-        value: allPicks.length > 0 ? fmt(wr) + '%' : 'N/A',
+        value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(allPicks.length>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
         tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
@@ -3137,34 +3140,62 @@ function showNcDrillDown(catKey) {
   }
   h += '</div>';
 
+  // ── Trust tier helper for drill-down ──
+  function ncGetTrust(p) {
+    var tier = p.trust_tier;
+    if (!tier && typeof getTrustTier === 'function') {
+      var t = getTrustTier(p);
+      tier = t.tier;
+    }
+    return tier || null;
+  }
+  var _trustTierOrder = { 'PROVEN': 5, 'RELIABLE': 4, 'WATCH': 3, 'SANDBOX': 2, 'UNPROVEN': 1, 'PROBATION': 0, 'DEMOTED': 0 };
+  function ncTrustColor(tier) {
+    if (tier === 'PROVEN') return '#22c55e';
+    if (tier === 'RELIABLE') return '#3b82f6';
+    if (tier === 'WATCH') return '#f59e0b';
+    if (tier === 'SANDBOX' || tier === 'UNPROVEN') return '#eab308';
+    if (tier === 'PROBATION' || tier === 'DEMOTED') return '#ef4444';
+    return 'var(--text-dim)';
+  }
+
+  // ── Duration in hours for sorting ──
+  function ncDurationHours(openTs, closeTs) {
+    if (!openTs || !closeTs) return -1;
+    var ms = new Date(closeTs).getTime() - new Date(openTs).getTime();
+    return (isNaN(ms) || ms <= 0) ? -1 : ms / 3600000;
+  }
+
+  // ── Sort state per table ──
+  var _ncSortState = {};
+
   // ── Closed Trades Table ──
   h += '<h4 style="color:#22c55e;margin:12px 0 6px;font-size:13px">Closed Trades (' + catClosed.length + ')</h4>';
   if (catClosed.length > 0) {
-    var sortedClosed = catClosed.slice().sort(function(a, b) {
-      return (b.closed_at || b.resolved_at || b.timestamp || '').localeCompare(a.closed_at || a.resolved_at || a.timestamp || '');
-    });
+    var closedId = 'nc-closed-' + catKey;
+    _ncSortState[closedId] = { col: 'pnl', dir: -1 };
+
     h += '<div style="max-height:40vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
-    h += '<table class="nc-drill-tbl"><thead><tr>';
-    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">PnL%</th><th>Opened (EST)</th><th>Closed (EST)</th><th>Exit Reason</th><th>Duration</th>';
-    h += '</tr></thead><tbody>';
-    sortedClosed.forEach(function(p) {
-      var pnl = getPnl(p);
-      var openTs = p.timestamp || '';
-      var closeTs = p.closed_at || p.resolved_at || '';
-      h += '<tr>';
-      h += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
-      h += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
-      h += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
-      h += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
-      h += '<td class="r">' + (p.exit_price ? parseFloat(p.exit_price).toPrecision(6) : '\u2014') + '</td>';
-      h += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
-      h += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
-      h += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
-      h += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
-      h += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
-      h += '</tr>';
+    h += '<table class="nc-drill-tbl" id="' + closedId + '"><thead><tr>';
+    var closedCols = [
+      { key: 'symbol', label: 'Symbol', type: 'str' },
+      { key: 'dir', label: 'Dir', type: 'str' },
+      { key: 'strategy', label: 'Strategy', type: 'str' },
+      { key: 'entry', label: 'Entry', type: 'num', cls: 'r' },
+      { key: 'exit', label: 'Exit', type: 'num', cls: 'r' },
+      { key: 'pnl', label: 'PnL%', type: 'num', cls: 'r' },
+      { key: 'opened', label: 'Opened (EST)', type: 'str' },
+      { key: 'closed', label: 'Closed (EST)', type: 'str' },
+      { key: 'exit_reason', label: 'Exit Reason', type: 'str' },
+      { key: 'trust', label: 'Trust', type: 'trust', cls: 'r' },
+      { key: 'duration', label: 'Duration', type: 'num' }
+    ];
+    closedCols.forEach(function(c) {
+      var active = (_ncSortState[closedId].col === c.key) ? ' nc-sort-active' : '';
+      var arrow = (_ncSortState[closedId].col === c.key) ? '\u25BC' : '\u25B4';
+      h += '<th class="' + (c.cls || '') + active + '" data-col="' + c.key + '" data-type="' + c.type + '" data-table="' + closedId + '">' + c.label + ' <span class="nc-sort-arrow">' + arrow + '</span></th>';
     });
-    h += '</tbody></table></div>';
+    h += '</tr></thead><tbody></tbody></table></div>';
   } else {
     h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No closed trades for ' + catMeta.label + '</div>';
   }
@@ -3172,34 +3203,30 @@ function showNcDrillDown(catKey) {
   // ── Active Picks Table ──
   h += '<h4 style="color:var(--cyan);margin:16px 0 6px;font-size:13px">Active Picks (' + catActive.length + ')</h4>';
   if (catActive.length > 0) {
-    var sortedActive = catActive.slice().sort(function(a, b) {
-      return (b.timestamp || '').localeCompare(a.timestamp || '');
-    });
+    var activeId = 'nc-active-' + catKey;
+    _ncSortState[activeId] = { col: 'symbol', dir: 1 };
+
     h += '<div style="max-height:40vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
-    h += '<table class="nc-drill-tbl"><thead><tr>';
-    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Current</th><th class="r">Unreal. PnL%</th><th>Opened (EST)</th><th>Age</th><th class="r">Confidence</th><th class="r">Score</th><th class="r">Trust</th>';
-    h += '</tr></thead><tbody>';
-    sortedActive.forEach(function(p) {
-      var pnl = parseFloat(p.pnl_pct || 0);
-      var ageH = p.age_hours;
-      var ageStr = ageH != null ? fmtDurationH(ageH) : '\u2014';
-      h += '<tr>';
-      h += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
-      h += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
-      h += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
-      h += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
-      h += '<td class="r">' + (p.current_price ? parseFloat(p.current_price).toPrecision(6) : '\u2014') + '</td>';
-      h += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
-      h += '<td style="font-size:10px">' + toEST(p.timestamp) + '</td>';
-      h += '<td>' + ageStr + '</td>';
-      h += '<td class="r">' + (p.confidence != null ? p.confidence + '%' : '\u2014') + '</td>';
-      h += '<td class="r" style="font-weight:600;color:' + ((p.score || 0) >= 50 ? '#22c55e' : (p.score || 0) >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '">' + (p.score || '\u2014') + '</td>';
-      var _ts = p.trust_score;
-      var _tsC = _ts >= 8 ? '#22c55e' : _ts >= 7 ? '#3b82f6' : _ts >= 5 ? '#f59e0b' : '#ef4444';
-      h += '<td class="r" style="font-weight:700;color:' + (_ts != null ? _tsC : 'var(--text-dim)') + '">' + (_ts != null ? _ts : '\u2014') + '</td>';
-      h += '</tr>';
+    h += '<table class="nc-drill-tbl" id="' + activeId + '"><thead><tr>';
+    var activeCols = [
+      { key: 'symbol', label: 'Symbol', type: 'str' },
+      { key: 'dir', label: 'Dir', type: 'str' },
+      { key: 'strategy', label: 'Strategy', type: 'str' },
+      { key: 'entry', label: 'Entry', type: 'num', cls: 'r' },
+      { key: 'current', label: 'Current', type: 'num', cls: 'r' },
+      { key: 'pnl', label: 'Unreal. PnL%', type: 'num', cls: 'r' },
+      { key: 'opened', label: 'Opened (EST)', type: 'str' },
+      { key: 'age', label: 'Age', type: 'num' },
+      { key: 'confidence', label: 'Confidence', type: 'num', cls: 'r' },
+      { key: 'score', label: 'Score', type: 'num', cls: 'r' },
+      { key: 'trust', label: 'Trust', type: 'trust', cls: 'r' }
+    ];
+    activeCols.forEach(function(c) {
+      var active = (_ncSortState[activeId].col === c.key) ? ' nc-sort-active' : '';
+      var arrow = (_ncSortState[activeId].col === c.key) ? '\u25B2' : '\u25B4';
+      h += '<th class="' + (c.cls || '') + active + '" data-col="' + c.key + '" data-type="' + c.type + '" data-table="' + activeId + '">' + c.label + ' <span class="nc-sort-arrow">' + arrow + '</span></th>';
     });
-    h += '</tbody></table></div>';
+    h += '</tr></thead><tbody></tbody></table></div>';
   } else {
     h += '<div style="text-align:center;color:var(--text-dim);font-size:12px;padding:12px;font-style:italic">No active picks for ' + catMeta.label + '</div>';
   }
@@ -3211,6 +3238,118 @@ function showNcDrillDown(catKey) {
   modal.innerHTML = h;
   modal.addEventListener('click', function(e) { if (e.target === modal) modal.remove(); });
   document.body.appendChild(modal);
+
+  // ── Row renderers ──
+  function renderClosedRow(p) {
+    var pnl = getPnl(p);
+    var openTs = p.timestamp || '';
+    var closeTs = p.closed_at || p.resolved_at || '';
+    var tier = ncGetTrust(p);
+    var r = '<tr>';
+    r += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+    r += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
+    r += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+    r += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r">' + (p.exit_price ? parseFloat(p.exit_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
+    r += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
+    r += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
+    r += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + '">' + (tier || '\u2014') + '</td>';
+    r += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
+    r += '</tr>';
+    return r;
+  }
+
+  function renderActiveRow(p) {
+    var pnl = parseFloat(p.pnl_pct || 0);
+    var ageH = p.age_hours;
+    var ageStr = ageH != null ? fmtDurationH(ageH) : '\u2014';
+    var tier = ncGetTrust(p);
+    var r = '<tr>';
+    r += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+    r += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
+    r += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+    r += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r">' + (p.current_price ? parseFloat(p.current_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
+    r += '<td style="font-size:10px">' + toEST(p.timestamp) + '</td>';
+    r += '<td>' + ageStr + '</td>';
+    r += '<td class="r">' + (p.confidence != null ? p.confidence + '%' : '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:600;color:' + ((p.score || 0) >= 50 ? '#22c55e' : (p.score || 0) >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '">' + (p.score || '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + '">' + (tier || '\u2014') + '</td>';
+    r += '</tr>';
+    return r;
+  }
+
+  // ── Sort value extractor ──
+  function ncSortVal(p, col, tableType) {
+    if (col === 'symbol') return (p.symbol || '').toUpperCase();
+    if (col === 'dir') return (p.direction || '');
+    if (col === 'strategy') return (p.strategy || p.signal_type || '').toUpperCase();
+    if (col === 'entry') return parseFloat(p.entry_price || 0);
+    if (col === 'exit') return parseFloat(p.exit_price || 0);
+    if (col === 'current') return parseFloat(p.current_price || 0);
+    if (col === 'pnl') return tableType === 'closed' ? getPnl(p) : parseFloat(p.pnl_pct || 0);
+    if (col === 'opened') return p.timestamp || '';
+    if (col === 'closed') return p.closed_at || p.resolved_at || '';
+    if (col === 'exit_reason') return (p.exit_reason || '');
+    if (col === 'duration') return ncDurationHours(p.timestamp || '', p.closed_at || p.resolved_at || '');
+    if (col === 'age') return p.age_hours != null ? p.age_hours : -1;
+    if (col === 'confidence') return p.confidence != null ? p.confidence : -1;
+    if (col === 'score') return p.score || 0;
+    if (col === 'trust') { var t = ncGetTrust(p); return _trustTierOrder[t] != null ? _trustTierOrder[t] : -1; }
+    return 0;
+  }
+
+  // ── Sort + re-render a table ──
+  function ncDoSort(tableId, data, colKey, colType, renderFn, tableType) {
+    var st = _ncSortState[tableId];
+    if (st.col === colKey) { st.dir *= -1; } else { st.col = colKey; st.dir = (colType === 'num' || colType === 'trust') ? -1 : 1; }
+    var dir = st.dir;
+    var sorted = data.slice().sort(function(a, b) {
+      var va = ncSortVal(a, colKey, tableType);
+      var vb = ncSortVal(b, colKey, tableType);
+      if (typeof va === 'string') return dir * va.localeCompare(vb);
+      return dir * ((va > vb ? 1 : va < vb ? -1 : 0));
+    });
+    var tbl = modal.querySelector('#' + tableId);
+    if (!tbl) return;
+    var tbody = tbl.querySelector('tbody');
+    var rows = '';
+    sorted.forEach(function(p) { rows += renderFn(p); });
+    tbody.innerHTML = rows;
+    tbl.querySelectorAll('th').forEach(function(th) {
+      var k = th.getAttribute('data-col');
+      if (k === colKey) {
+        th.classList.add('nc-sort-active');
+        th.querySelector('.nc-sort-arrow').textContent = dir === 1 ? '\u25B2' : '\u25BC';
+      } else {
+        th.classList.remove('nc-sort-active');
+        th.querySelector('.nc-sort-arrow').textContent = '\u25B4';
+      }
+    });
+  }
+
+  // ── Initial render + wire sort click handlers ──
+  if (catClosed.length > 0) {
+    var cId = 'nc-closed-' + catKey;
+    ncDoSort(cId, catClosed, 'pnl', 'num', renderClosedRow, 'closed');
+    modal.querySelectorAll('#' + cId + ' th').forEach(function(th) {
+      th.addEventListener('click', function() {
+        ncDoSort(cId, catClosed, th.getAttribute('data-col'), th.getAttribute('data-type'), renderClosedRow, 'closed');
+      });
+    });
+  }
+  if (catActive.length > 0) {
+    var aId = 'nc-active-' + catKey;
+    ncDoSort(aId, catActive, 'symbol', 'str', renderActiveRow, 'active');
+    modal.querySelectorAll('#' + aId + ' th').forEach(function(th) {
+      th.addEventListener('click', function() {
+        ncDoSort(aId, catActive, th.getAttribute('data-col'), th.getAttribute('data-type'), renderActiveRow, 'active');
+      });
+    });
+  }
 }
 
 // Helper: get asset class mini-badge for non-crypto picks
