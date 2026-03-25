@@ -213,3 +213,74 @@ findtorontoevents.ca/audit/ (template.html)
 - Forex / Equities / Commodities / Futures tabs should show real open positions with entry prices
 - FUTURES should go from 0 active → 25 active
 - WR will remain low until positions close (all were freshly entered today)
+
+---
+
+## CRITICAL: 2,900 Isolated Picks Not Feeding Dashboard (2026-03-25)
+
+### The Problem
+Multiple workflow systems generate picks/signals that are NEVER integrated into the main audit dashboard or active_picks.json. These are sitting in isolated JSON files across 15+ directories.
+
+### Isolated Signal Sources (by size)
+
+| Source | Directory | Picks | Asset | Feeds Dashboard? |
+|--------|-----------|-------|-------|-----------------|
+| **ML Crypto Predictor** | `ml_crypto_predictor/enhanced_models/live_picks/` | 1,017 | Crypto | NO — merger runs but was broken (stale timestamps FIXED) |
+| **Stocks Competition** | `STOCKS/competition/` | 717 forward | Equity | NO |
+| **Claude Gainer ML** | `claude_gainer_ml/tracker/` | 500+196 | Crypto | PARTIALLY (via dashboard_generator special handler) |
+| **Quan Engine** | `quan_engine/data/` | 107 active | Crypto | NO |
+| **Mercury2** | `mercury2/data/` | 71 closed | Crypto | PARTIALLY |
+| **Copy Trader Intel** | `copy_trader_intel/data/` | 39+40+17 | Crypto | PARTIALLY (bridge exists but bypasses gates) |
+| **Battleground** | `battleground/data/` | 3+16 luxalgo | Crypto | YES (via baby_strats handler) |
+| **Genome** | `genome/data/` | 7+5 contrarian | Crypto | NO |
+| **Crypto ML Edge** | `crypto_ml_edge/data/` | 15 | Crypto | NO |
+| **Regime Terminal** | `regime_terminal/data/` | 4 | Crypto | NO |
+| **Rapid Fire** | `rapid_fire_data/` | 1+10 closed | Crypto | NO |
+
+**Total: ~2,900 isolated picks/signals**
+
+### MySQL Database (mysql.50webs.com → ejaguiar1_stocks)
+- 137 files reference the MySQL database
+- `audit_trail/db.py` has MySQL connection code
+- Tables: events_log, event_pulls, stats_summary (events, NOT trading)
+- **NO trading data tables exist in MySQL** — all trading data is JSON-only
+- Trading data SHOULD be pushed to MySQL for persistence and cross-system querying
+
+### Integration Priority
+
+1. **P0: Quan Engine (107 signals)** — active crypto signals sitting unused
+2. **P0: Crypto ML Edge (15 picks)** — ML-generated picks isolated
+3. **P1: Genome (7+5 picks)** — includes contrarian signals (our inverse edge concept)
+4. **P1: Regime Terminal (4 signals)** — regime-aligned signals
+5. **P2: Stocks Competition (717 picks)** — equity data for non-crypto analysis
+6. **P2: Mercury2 (71 closed)** — historical performance data
+
+### Fix Plan
+1. Create `alpha_engine/isolated_signal_integrator.py` — reads from all isolated sources
+2. Apply quality gates (confidence >= 0.70, score >= 55, ATR% filter)
+3. Merge surviving picks into `alpha_engine/data/active_picks.json`
+4. Run every 30 min as part of production scanner cycle
+5. Push resolved picks to MySQL `ejaguiar1_stocks.trading_picks` table
+
+### MySQL Schema Needed
+```sql
+CREATE TABLE IF NOT EXISTS trading_picks (
+    id VARCHAR(100) PRIMARY KEY,
+    symbol VARCHAR(20),
+    direction VARCHAR(10),
+    strategy VARCHAR(100),
+    entry_price DECIMAL(20,8),
+    take_profit DECIMAL(20,8),
+    stop_loss DECIMAL(20,8),
+    confidence DECIMAL(5,4),
+    elite_score INT,
+    trust_score INT,
+    category VARCHAR(20),
+    source_system VARCHAR(50),
+    status VARCHAR(20),
+    pnl_pct DECIMAL(10,4),
+    created_at DATETIME,
+    closed_at DATETIME,
+    exit_reason VARCHAR(30)
+);
+```
