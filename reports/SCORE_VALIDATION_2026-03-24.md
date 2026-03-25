@@ -621,3 +621,219 @@ Without that, we can see low-score winners in aggregate, but we still cannot cle
 If I reduce this to one sentence:
 
 The biggest current problem is not lack of signal. It is that the repo trusts some external stats too much at ingestion time, distrusts those same families too much at admission time, and learns too little in the middle because the gates are blocking the feedback loop.
+
+## 16. Audited Quant-System Cross-Check
+
+This section re-checks the report from a stricter crypto/forex quant-audit perspective.
+
+The standard here is not "is the conclusion plausible?" It is:
+
+- can the reported statistic be independently reproduced?
+- is the source provenance clear?
+- is the result net of realistic execution effects?
+- is the validation method appropriate for the asset class and sample size?
+- would an internal model validation or external audit team accept the evidence chain?
+
+### 16.1 What holds up under an audited quant lens
+
+These parts of the report are still strong:
+
+1. Data reconciliation failures are real and material.
+   - `active_picks.json` mixes PnL units.
+   - `performance_snapshot.json` does not reconcile to `closed_picks.json`.
+   - Those are audit-grade control failures, not cosmetic issues.
+
+2. The crypto/non-crypto sample-size distinction is correct.
+   - Crypto has enough resolved picks to analyze directionally.
+   - Forex/equity/futures/commodity do not.
+   - So crypto-only conclusions are much more defensible than cross-asset conclusions.
+
+3. The ranking conclusion is directionally valid.
+   - On the current resolved sample, `ml_score` and `confidence` are stronger than `elite_score`.
+   - That means a blanket "zero ML/confidence globally" stance is not supported by current stored outcomes.
+
+4. The gate replay is a valid operational red flag.
+   - Replaying `apply_quality_gates()` and seeing only `2/68` active picks survive is enough to treat the admission layer as a likely choke point.
+   - But that is still an operational diagnosis, not yet a full causal proof of lost alpha.
+
+### 16.2 What would fail audit sign-off today
+
+If this repo were reviewed like an institutional quant stack, these claims would still fail or need stronger evidence:
+
+1. Any broad cross-asset claim that the score stack "works across crypto, forex, and other asset classes."
+   - The non-crypto resolved samples are too small.
+   - This would be rejected as underpowered.
+
+2. Any claim that low-score winners alone prove a production ranking failure.
+   - The current low-score tracker is useful.
+   - But audit-grade sign-off would require frozen timestamps, realized-vs-MTM separation, and cost-adjusted outcome attribution.
+
+3. Any strong statement that the gates are definitively the root cause.
+   - Current evidence makes that the leading hypothesis.
+   - But institutional sign-off would require controlled replay:
+     - same frozen input snapshot
+     - same timestamps
+     - same prices
+     - alternative thresholds
+     - side-by-side accepted vs rejected outcomes
+
+4. Any use of the current public trader stats as execution truth.
+   - `qualified_traders.json` contains too many `95-100%` WR rows with very large trade counts and zero losses.
+   - That is not acceptable as copied-trade ground truth without provenance and reconciliation.
+
+### 16.3 Provenance would fail review in several copy-trader feeds
+
+This is one of the most important audit findings.
+
+Multiple scrapers explicitly fall back to seed or research traders when live endpoints fail:
+
+- `copy_trader_intel/bybit_scraper.py`: "Leaderboard returned no data, using seed traders"
+- `copy_trader_intel/bitget_scraper.py`: "Using seed traders from research data"
+- `copy_trader_intel/hyperliquid_scraper.py`: "Leaderboard API unavailable -- using seed wallets only"
+
+That means some "live trader quality" inputs are not purely live leaderboard data.
+
+From an audited-system perspective, that is only acceptable if every downstream row is tagged with immutable provenance such as:
+
+- `api`
+- `web`
+- `seed`
+- `research`
+- `resolved_from_seed`
+
+Without that, the score stack is partially training or gating on mixed provenance while presenting it as one class of evidence.
+
+### 16.4 Forward-test credibility is not audit-ready yet
+
+The experiment stack has useful machinery, but it is not yet audit-ready.
+
+Main failures:
+
+1. Asset-class leakage.
+   - `alpha_engine/forward_test_portfolios.py` maps anything not explicitly `FOREX` or `EQUITY` into `CRYPTO`.
+   - That means futures and commodities can contaminate crypto portfolio statistics.
+
+2. Non-crypto mark-to-market is incomplete.
+   - `forward_test_portfolios.fetch_price()` returns `None` for non-crypto.
+   - Exit logic then falls back to last known or entry price.
+   - So non-crypto forward-test PnL is not trustworthy.
+
+3. Execution realism is inconsistent across stacks.
+   - `paper_trading/portfolio_manager.py` applies a `0.7%` round-trip transaction cost for crypto.
+   - The main Alpha Engine forward/A-B layers do not apply a consistent matching cost model.
+   - That makes stack-to-stack comparisons non-comparable.
+
+4. Closed-trade counts are still tiny in the active A/B layer.
+   - So current forward-test leaderboards are informative for direction only, not final ranking decisions.
+
+### 16.5 What the repo already has that is audit-positive
+
+To be fair, the repo does contain several building blocks that align with real quant validation standards:
+
+- `alpha_engine/model_audit_log.py`
+  - data hashes
+  - training-run logging
+  - rollback mechanism
+
+- `alpha_engine/validation/purged_cv.py`
+  - purge and embargo logic
+  - explicitly designed to reduce time-series leakage
+
+- `alpha_engine/audit_sync.py`
+  - consolidated database sync and portfolio snapshot infrastructure
+
+- `paper_trading/portfolio_manager.py`
+  - position sizing
+  - transaction-cost handling
+  - portfolio-level drawdown accounting
+
+These are good signs.
+
+The problem is not absence of audit concepts.
+The problem is that these controls are fragmented and are not the same path currently being used to justify the main score/gate conclusions.
+
+### 16.6 External standards that matter for the next pass
+
+The following official/current references are the right benchmark for the next validation pass:
+
+- Federal Reserve SR 11-7 model risk management:
+  - https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm
+- NIST AI RMF and TEVV/playbook:
+  - https://www.nist.gov/itl/ai-risk-management-framework
+  - https://www.nist.gov/itl/ai-risk-management-framework/nist-ai-rmf-playbook
+- SEC Marketing Compliance FAQ:
+  - https://www.sec.gov/rules-regulations/staff-guidance/division-investment-management-frequently-asked-questions/marketing-compliance-frequently-asked-questions
+- Kalshi official market-data and historical-data docs:
+  - https://docs.kalshi.com/getting_started/quick_start_market_data
+  - https://docs.kalshi.com/getting_started/historical_data
+- Polymarket official API docs:
+  - https://docs.polymarket.com/api-reference/introduction
+- OANDA official FX data resources:
+  - https://www.oanda.com/foreign-exchange-data-services/en/historical-currency-converter/
+  - https://www.oanda.com/foreign-exchange-data-services/en/exchange-rates-api/
+- FX Global Code update:
+  - https://www.globalfxc.org/press-p250124/
+- BIS Project Rio:
+  - https://www.bis.org/publ/othp104.htm
+
+Interpretation:
+
+- Official prediction-market data access now exists and is documented.
+- Official FX data and market-conduct references also exist.
+- So the system no longer has a good excuse for mixing informal screenshots, seed fallbacks, and partially marked non-crypto data in one performance narrative.
+
+### 16.7 Audit-ready next-step checklist
+
+If this is to become audit-grade for crypto/forex, the next pass should require all of the following:
+
+1. Freeze a daily snapshot bundle with hashes.
+   - inputs
+   - prices
+   - scores
+   - gate outputs
+   - config values
+
+2. Split every performance table into:
+   - realized closed PnL
+   - live mark-to-market PnL
+   - hypothetical / backtest PnL
+
+3. Add immutable provenance tags to every trader and pick source.
+   - especially `api` vs `seed` vs `research`
+
+4. Add a rejected-picks shadow book.
+   - exact reject reason
+   - later realized or MTM outcome
+   - rule-level missed-alpha attribution
+
+5. Use one canonical cost model across forward-test stacks.
+   - fees
+   - slippage
+   - spread assumptions
+   - asset-class-specific transaction costs
+
+6. Separate crypto and forex validation completely.
+   - different universes
+   - different execution assumptions
+   - different thresholds
+   - different performance sign-off criteria
+
+7. Require controlled gate A/B/C replay before changing policy.
+   - current policy
+   - exception policy
+   - soft-gate policy
+   - non-crypto learning lane
+
+### 16.8 Audited-quant verdict
+
+From an audited quant crypto/forex perspective:
+
+- the report’s data-quality concerns are valid
+- the gate-choke diagnosis is plausible
+- the crypto-only ranking conclusion is directionally credible
+- the public-trader provenance is weaker than it should be
+- the forward-test layer is not yet strong enough to certify causal claims
+
+So the right institutional conclusion is:
+
+The current report is a strong internal diagnostic, but not yet an audit-grade proof. It correctly identifies where the system is likely failing, but the next step must be frozen-snapshot replay, provenance tagging, consistent execution-cost treatment, and separate crypto/forex validation before policy changes are treated as validated.
