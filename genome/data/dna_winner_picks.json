@@ -56,6 +56,30 @@
   ],
   "mutations_triggered": [
     {
+      "strategy": "claude_ml_moderate_mut",
+      "parent": "claude_gainer_ml_perf",
+      "mutation": "moderate",
+      "picks": 2
+    },
+    {
+      "strategy": "kimi_flash_crash_relaxed_mut",
+      "parent": "kimi_signal_tracking",
+      "mutation": "moderate",
+      "picks": 1
+    },
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "parent": "claude_gainer",
+      "mutation": "conservative",
+      "picks": 1
+    },
+    {
+      "strategy": "gainer_momentum_streak_mut",
+      "parent": "claude_gainer",
+      "mutation": "aggressive",
+      "picks": 2
+    },
+    {
       "strategy": "battleground_ml_relaxed_mut",
       "parent": "battleground",
       "mutation": "conservative",
@@ -70,15 +94,12 @@
   ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
-    "claude_ml_moderate_mut",
     "claude_ml_aggressive_mut",
     "kimi_funding_arb_relaxed_mut",
-    "kimi_flash_crash_relaxed_mut",
     "kimi_bollinger_aggressive_mut",
     "kimi_drought_adaptive_mut",
     "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
-    "gainer_momentum_streak_mut",
     "battleground_rsi_no_regime_mut",
     "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
