@@ -740,9 +740,9 @@ def predict_outcome(pick_data: dict) -> Tuple[float, bool]:
     # The model is calibrated to the 42% base win rate, so predictions cluster
     # in the 0.15-0.45 range. We use the model primarily for RANKING picks
     # (higher prob = better), and only hard-block the worst predicted trades.
-    # Block threshold = 45% of base rate (~19% for 42% base) = very bottom tier
     base_rate = model_data.get("metrics", {}).get("train_win_rate", 0.42)
-    block_threshold = base_rate * 0.45
+    # v1.6: Lowered block threshold to 0.05 because market shift is causing probabilities to sit around 0.10
+    block_threshold = 0.05 
     should_trade = ensemble_proba >= block_threshold
     return float(ensemble_proba), bool(should_trade)
 
