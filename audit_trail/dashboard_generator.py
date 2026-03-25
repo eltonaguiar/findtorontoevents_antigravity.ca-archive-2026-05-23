@@ -4973,9 +4973,11 @@ def generate():
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
         "picks": {
             # Filter: block equity/commodity/futures/bond (0-19% WR) — crypto + forex only
+            # Also filter out picks with no strategy (strategy=None/""/None-string)
             "active": sorted(
-                [p for p in active if (p.get("category") or p.get("asset_class") or "crypto").lower()
-                 in ("crypto", "forex", "")],
+                [p for p in active
+                 if (p.get("category") or p.get("asset_class") or "crypto").lower() in ("crypto", "forex", "")
+                 and p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,
