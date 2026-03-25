@@ -36,6 +36,9 @@ permissions:
 jobs:
   alpha-engine:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, self-hosted when local machine is on
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
 
     steps:
@@ -51,11 +54,10 @@ jobs:
 
       - name: Set up Python (self-hosted Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
         run: |
-          $env:PATH = "C:\Users\zerou\AppData\Local\Programs\Python\Python312;C:\Users\zerou\AppData\Local\Programs\Python\Python312\Scripts;" + $env:PATH
-          [Environment]::SetEnvironmentVariable("PATH", $env:PATH, "Process")
-          python --version
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312" >> $GITHUB_PATH
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312/Scripts" >> $GITHUB_PATH
+          "C:/Users/zerou/AppData/Local/Programs/Python/Python312/python.exe" --version
 
       - name: Install dependencies
         run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql catboost
