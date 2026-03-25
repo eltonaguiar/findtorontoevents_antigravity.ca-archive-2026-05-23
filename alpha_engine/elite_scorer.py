@@ -776,6 +776,10 @@ def _get_strategy_forward_wr(pick: dict, strategy_perf: Optional[dict] = None) -
     fw_wr = float(pick.get("forward_wr", 0) or 0)
     fw_trades = int(pick.get("forward_trades", 0) or 0)
 
+    # Normalize: forward_wr may be stored as percentage (22.2) or decimal (0.222)
+    if fw_wr > 1.0:
+        fw_wr = fw_wr / 100.0
+
     # Check strategy_performance.json for real data
     if strategy_perf and strategy_name in strategy_perf:
         sp = strategy_perf[strategy_name]
@@ -1040,6 +1044,15 @@ def compute_elite_score(
     fw_trades = pick.get("forward_trades", 0) or 0
     strategy_name = pick.get("strategy", "")
 
+    # NORMALIZE: forward_wr is stored inconsistently — some sources write it as a
+    # percentage (22.2, 36.6, 100.0) and others as a decimal (0.7059, 0.6286).
+    # Scoring thresholds use decimal form (> 0.55 etc.), so a raw 22.2 looks like
+    # 2220% win rate and scores maximum forward_wr points — this is the root cause
+    # of high-score picks with losing strategies (e.g. cta_tsmom_blend 15% WR = 66 score).
+    # Fix: normalize any value > 1.0 to decimal.  (2026-03-25)
+    if fw_wr > 1.0:
+        fw_wr = fw_wr / 100.0
+
     # =========================================================================
     # COPY TRADER DEFLATION (2026-03-19 scoring audit fix)
     # Copy trader picks inject the TRADER's historical WR/trades as forward_wr
@@ -1071,13 +1084,23 @@ def compute_elite_score(
                 fw_wr = sp.get("win_rate", 0)
                 # These are real verified trades — normal scoring applies
 
-    # Enrich from strategy_performance if available
+    # Enrich from strategy_performance if available.
+    # Prefer strategy_performance.json (verified closed picks) over the pick-level
+    # forward_wr when strategy_perf has substantial data (>= 10 trades).
+    # Previously this only kicked in when fw_wr == 0, which allowed inflated
+    # percentage-stored forward_wr values to bypass the verified data entirely.
     if strategy_perf and strategy_name in strategy_perf:
         sp = strategy_perf[strategy_name]
+        sp_trades = sp.get("closed_picks", 0)
         if fw_trades == 0:
-            fw_trades = sp.get("closed_picks", 0)
+            fw_trades = sp_trades
         if fw_wr == 0:
             fw_wr = sp.get("win_rate", 0)
+        # If strategy_perf has 10+ verified trades, prefer it over pick-level data
+        # (pick-level forward_wr may be stale, from a different source, or pre-normalization)
+        elif sp_trades >= 10:
+            fw_wr = sp.get("win_rate", 0)
+            fw_trades = sp_trades
         profit_factor = sp.get("profit_factor", 0) or 0
     else:
         profit_factor = 0
