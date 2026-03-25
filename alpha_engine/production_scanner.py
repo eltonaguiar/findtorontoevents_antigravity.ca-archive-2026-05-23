@@ -194,10 +194,19 @@ except ImportError:
     _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
-# Copy trader detection — 58% WR (ONLY profitable crypto approach) vs 37% non-copy.
-# Used for priority boost in ranking and portfolio slot allocation.
+# Copy trader detection + source quality tiers.
+# Blanket copy-trader boosts were letting sentiment/clone/Bitget picks crowd
+# out verified traders and ML names. Rank and gate by audited source quality
+# instead of treating every copy-tagged pick as equal.
 # ---------------------------------------------------------------------------
-_COPY_TRADER_STRATEGY_TAGS = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
+_COPY_TRADER_STRATEGY_TAGS = (
+    "copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
+)
+_PROVEN_COPY_TRADERS = {
+    "copy_hl_NMTD_25M",
+    "copy_hl_whale_123M_87roi",
+}
+_COPY_STRATEGY_STATS_CACHE: dict | None = None
 
 def _is_copy_trader_pick(pick: dict) -> bool:
     """Return True if pick originates from a copy trader source."""
@@ -215,8 +224,88 @@ def _is_copy_trader_pick(pick: dict) -> bool:
 # Weights from Spearman correlation with realised PnL:
 #   ml_score +0.33 | confidence +0.20 | forward_wr IC +0.17
 #   elite_score r=-0.001 (noise — kept for dashboard display only)
-# Copy trader premium: +0.15 boost (58% WR vs 37% non-copy, empirically justified)
+# Verified copy trader premium only:
+#   core/proven copy traders get a boost
+#   probationary copy traders get a small boost
+#   sentiment/Bitget/clone sources get penalized or blocked
 # ---------------------------------------------------------------------------
+
+def _get_copy_strategy_performance() -> dict:
+    """Load strategy performance once for copy-source decisions."""
+    global _COPY_STRATEGY_STATS_CACHE
+    if _COPY_STRATEGY_STATS_CACHE is None:
+        try:
+            _COPY_STRATEGY_STATS_CACHE = load_strategy_performance() or {}
+        except Exception:
+            _COPY_STRATEGY_STATS_CACHE = {}
+    return _COPY_STRATEGY_STATS_CACHE
+
+
+def _copy_source_quality(pick: dict) -> dict:
+    """Classify a copy-trader pick by audited source quality."""
+    if not _is_copy_trader_pick(pick):
+        return {"tier": "not_copy", "reason": "not copy trader", "closed": 0, "wr": 0.0, "avg_pnl": 0.0, "pf": 0.0}
+
+    strategy = str(pick.get("strategy") or "")
+    strategy_l = strategy.lower()
+    source = str(pick.get("source_system") or "").lower()
+    stats = _get_copy_strategy_performance().get(strategy, {})
+    closed = int(stats.get("closed_picks", 0) or 0)
+    wr = float(stats.get("win_rate", 0) or 0)
+    avg_pnl = stats.get("avg_pnl_pct")
+    if avg_pnl is None:
+        avg_pnl = stats.get("avg_pnl")
+    if avg_pnl is None and closed:
+        total_pnl = float(stats.get("total_pnl_pct", 0) or 0)
+        avg_pnl = total_pnl / closed
+    avg_pnl = float(avg_pnl or 0)
+    pf = float(stats.get("profit_factor", 0) or 0)
+
+    result = {
+        "tier": "unverified",
+        "reason": "copy source has insufficient verified closed-trade history",
+        "closed": closed,
+        "wr": wr,
+        "avg_pnl": avg_pnl,
+        "pf": pf,
+    }
+
+    if "binance_smart_money" in strategy_l or "binance_smart_money" in source:
+        result["tier"] = "sentiment"
+        result["reason"] = "binance_smart_money is sentiment-only and execution-blocked"
+        return result
+
+    if "bitget_copy" in strategy_l or "copy_trader_bitget" in source:
+        if closed >= 10 and wr >= 0.60 and avg_pnl > 0 and 0 < pf <= 10:
+            result["tier"] = "verified"
+            result["reason"] = "Bitget source passed verified-history thresholds"
+        else:
+            result["tier"] = "blocked"
+            result["reason"] = "Bitget source requires 10+ verified closes, WR>=60%, positive avg PnL, PF<=10"
+        return result
+
+    if "clone_hl_" in strategy_l:
+        if closed >= 10 and wr >= 0.55 and avg_pnl > 0:
+            result["tier"] = "probation"
+            result["reason"] = "clone source barely qualified; keep on probation"
+        else:
+            result["tier"] = "blocked"
+            result["reason"] = "clone source unverified or negative expectancy"
+        return result
+
+    if strategy in _PROVEN_COPY_TRADERS:
+        result["tier"] = "core"
+        result["reason"] = "proven copy trader"
+        return result
+
+    if closed >= 10 and wr >= 0.55 and avg_pnl > 0:
+        result["tier"] = "verified"
+        result["reason"] = "verified copy source"
+    elif closed >= 5 and wr >= 0.45:
+        result["tier"] = "probation"
+        result["reason"] = "limited but non-catastrophic verified history"
+
+    return result
 
 def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """Return (ranking_score, ranking_method) for a pick."""
@@ -232,11 +321,24 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     else:
         score = conf * 0.8
         method = "confidence_fallback"
-    # Copy trader priority boost: +0.15 to ranking score
-    # Empirical: copy trader 58% WR vs 37% non-copy crypto
-    if _is_copy_trader_pick(pick):
-        score += 0.15
-        method += "+copy_boost"
+
+    copy_quality = _copy_source_quality(pick)
+    copy_tier = copy_quality["tier"]
+    if copy_tier == "core":
+        score += 0.18
+        method += "+copy_core"
+    elif copy_tier == "verified":
+        score += 0.10
+        method += "+copy_verified"
+    elif copy_tier == "probation":
+        score += 0.03
+        method += "+copy_probation"
+    elif copy_tier == "blocked":
+        score -= 0.20
+        method += "+copy_block_penalty"
+    elif copy_tier == "sentiment":
+        score -= 0.30
+        method += "+copy_sentiment_penalty"
     return (round(score, 4), method)
 
 
@@ -372,29 +474,28 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
     if len(new_picks) <= available_slots:
         return new_picks
 
-    # Split into copy trader vs non-copy, each sorted by ml_composite
-    copy_picks = sorted([p for p in new_picks if _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
-    non_copy_picks = sorted([p for p in new_picks if not _is_copy_trader_pick(p)], key=_ml_composite_key, reverse=True)
+    # Reserve copy slots only for core/verified/probationary copy traders.
+    # Junk copy sources should never receive quota just because they carry a
+    # copy-trader tag.
+    qualified_copy_picks = sorted(
+        [p for p in new_picks if _copy_source_quality(p)["tier"] in ("core", "verified", "probation")],
+        key=_ml_composite_key,
+        reverse=True,
+    )
+    qualified_ids = {id(p) for p in qualified_copy_picks}
+    other_picks = sorted(
+        [p for p in new_picks if id(p) not in qualified_ids],
+        key=_ml_composite_key,
+        reverse=True,
+    )
 
-    # Minimum 50% of slots reserved for copy traders (when available)
+    # Minimum 50% of slots reserved for vetted copy traders (when available)
     copy_quota = max(available_slots // 2, 1)  # at least 1 slot for copy traders
-    non_copy_quota = available_slots - copy_quota
+    kept_copy = qualified_copy_picks[:copy_quota]
+    remaining_slots = available_slots - len(kept_copy)
+    kept_other = other_picks[:remaining_slots]
 
-    # Fill copy trader slots first (they have 58% WR)
-    kept_copy = copy_picks[:copy_quota]
-    kept_non_copy = non_copy_picks[:non_copy_quota]
-
-    # If copy traders didn't fill their quota, give remaining slots to non-copy
-    unused_copy_slots = copy_quota - len(kept_copy)
-    if unused_copy_slots > 0:
-        kept_non_copy = non_copy_picks[:non_copy_quota + unused_copy_slots]
-
-    # If non-copy didn't fill their quota, give remaining slots to copy traders
-    unused_non_copy_slots = non_copy_quota - len(kept_non_copy)
-    if unused_non_copy_slots > 0:
-        kept_copy = copy_picks[:copy_quota + unused_non_copy_slots]
-
-    kept = kept_copy + kept_non_copy
+    kept = kept_copy + kept_other
     # Final safety: ensure we don't exceed available_slots
     kept = kept[:available_slots]
 
@@ -1678,6 +1779,28 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Gate 2: ML score floor (23.5% WR below 0.50)
         elif ml_score < QUALITY_GATE_MIN_ML_SCORE:
             reject_reason = f"ml_score={ml_score:.2f} < 0.50 (23.5% WR)"
+
+        # Gate 2b: Copy-source validation.
+        # Proven Hyperliquid traders get through; sentiment/Bitget/clones do not.
+        elif _is_copy_trader_pick(pick):
+            copy_quality = _copy_source_quality(pick)
+            copy_tier = copy_quality["tier"]
+            pick["_copy_source_tier"] = copy_tier
+            pick["_copy_source_reason"] = copy_quality["reason"]
+            pick["_copy_closed_picks"] = copy_quality["closed"]
+            pick["_copy_wr"] = round(copy_quality["wr"], 4)
+            if copy_tier in ("blocked", "sentiment"):
+                reject_reason = f"[COPY SOURCE] {copy_quality['reason']}"
+            elif copy_tier == "unverified" and (gate_conf < 0.65 or ml_score < 0.60):
+                reject_reason = (
+                    f"[COPY SOURCE] unverified copy source needs conf>=0.65 and ml_score>=0.60 "
+                    f"(got conf={gate_conf:.2f} ml={ml_score:.2f})"
+                )
+            elif copy_tier == "probation" and (gate_conf < 0.60 or ml_score < 0.55):
+                reject_reason = (
+                    f"[COPY SOURCE] probationary copy source needs conf>=0.60 and ml_score>=0.55 "
+                    f"(got conf={gate_conf:.2f} ml={ml_score:.2f})"
+                )
 
         # Gate 3: Data-driven forex gate (only blocks if proven bad)
         # Let forex through when insufficient data (so data can accumulate).
@@ -3281,6 +3404,22 @@ def main():
                 print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
             except Exception as _esn_err:
                 print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
+
+    # 6n-trust. Compute Trust Score (0-10) for every active pick.
+    #   Simple, transparent quality rating: freshness + edge + agreement + regime.
+    #   Threshold for "trustworthy": >= 7. Wired after elite scoring so all data is available.
+    if active:
+        try:
+            from trust_score import enrich_picks_with_trust_score
+            _ts_perf = {}
+            try:
+                _ts_perf = load_strategy_performance() or {}
+            except Exception:
+                pass
+            _ts_regime = market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
+            enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
+        except Exception as _ts_err:
+            print(f"  [TRUST SCORE] Failed (non-fatal): {_ts_err}")
 
     # 6n-post. Tag every pick with ml_composite ranking for audit trail
     #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).
