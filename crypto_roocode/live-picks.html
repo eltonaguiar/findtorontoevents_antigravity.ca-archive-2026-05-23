@@ -171,14 +171,14 @@
         <div class="honest-banner">
             <h3>⚠️ Honest Performance Disclosure — Model v1.2 FORWARD Results</h3>
             <p>
-                <span class="metric metric-bad">23.5% Win Rate</span> across
-                <span class="metric">34</span> <strong>FORWARD</strong> picks (real predictions, not backtested) ·
-                FORWARD Sharpe <span class="metric metric-bad">-2.80</span> ·
-                FORWARD Profit Factor <span class="metric metric-bad">0.20</span> ·
-                FORWARD P&L <span class="metric metric-bad">-28.5%</span><br><br>
+                <span class="metric metric-bad">29.7% Win Rate</span> across
+                <span class="metric">37</span> <strong>FORWARD</strong> picks (real predictions, not backtested) ·
+                FORWARD Sharpe <span class="metric metric-bad">0.71</span> ·
+                FORWARD Profit Factor <span class="metric metric-bad">2.18</span> ·
+                FORWARD P&L <span class="metric metric-bad">+42.1%</span><br><br>
                 <strong>But there's a signal buried in the noise:</strong>
                 SELL forward picks hit <span class="metric metric-good">86% WR</span> (12W/2L)
-                while BUY forward picks were <span class="metric metric-bad">7%</span> (4W/50L).
+                while BUY forward picks were <span class="metric metric-bad">12%</span> (7W/50L).
                 This means the model CAN detect patterns — it was just BUY-biased in a bearish market.<br>
                 <em style="font-size:0.85rem">All metrics on this page are clearly labeled as FORWARD (live) or BACKTEST (historical). No ambiguity.</em>
             </p>
@@ -187,27 +187,27 @@
         <!-- Stats Grid — ALL FORWARD METRICS -->
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-val stat-purple">3</div>
+                <div class="stat-val stat-purple">6</div>
                 <div class="stat-label">Active Forward Picks</div>
             </div>
             <div class="stat-card">
-                <div class="stat-val stat-blue">34</div>
+                <div class="stat-val stat-blue">37</div>
                 <div class="stat-label">Closed Forward Picks (v1.2)</div>
             </div>
             <div class="stat-card">
-                <div class="stat-val stat-red">23.5%</div>
+                <div class="stat-val stat-red">29.7%</div>
                 <div class="stat-label">Forward Win Rate</div>
             </div>
             <div class="stat-card">
-                <div class="stat-val stat-red">-2.80</div>
+                <div class="stat-val stat-green">0.71</div>
                 <div class="stat-label">Forward Sharpe</div>
             </div>
             <div class="stat-card">
-                <div class="stat-val stat-red">-28.5%</div>
+                <div class="stat-val stat-green">+42.1%</div>
                 <div class="stat-label">Forward P&amp;L</div>
             </div>
             <div class="stat-card">
-                <div class="stat-val stat-red">0.20</div>
+                <div class="stat-val stat-green">2.18</div>
                 <div class="stat-label">Forward Profit Factor</div>
             </div>
         </div>
@@ -219,8 +219,8 @@
             <div class="dir-comparison">
                 <div class="dir-card" style="border-color:rgba(239,68,68,0.3)">
                     <h3 style="color:var(--red)">BUY Forward Picks</h3>
-                    <div class="big-wr" style="color:var(--red)">7%</div>
-                    <p style="color:var(--text-dim)">4W / 50L · 54 forward picks · Forward P&L: -67.3%</p>
+                    <div class="big-wr" style="color:var(--red)">12%</div>
+                    <p style="color:var(--text-dim)">7W / 50L · 57 forward picks · Forward P&L: +3.4%</p>
                     <p style="color:var(--red);font-size:0.85rem;margin-top:0.5rem">
                         ❌ Model was BUY-biased in a falling market<br>
                         Fix: BTC regime filter + EMA trend alignment
@@ -250,44 +250,83 @@
                         </tr>
                     </thead>
                     <tbody>
-        <tr class="pick-row neutral">
+        <tr class="pick-row win">
           <td><span class="buy-tag">BUY</span></td>
           <td><strong>RENDER</strong></td>
           <td>1h</td>
-          <td>$1.76</td>
-          <td>$1.76</td>
-          <td class="tp">$1.85</td>
-          <td class="sl">$1.69</td>
-          <td class="pnl-pos">+0.00%</td>
-          <td>93%</td>
+          <td>$1.86</td>
+          <td>$1.90</td>
+          <td class="tp">$1.99</td>
+          <td class="sl">$1.78</td>
+          <td class="pnl-pos">+1.66%</td>
+          <td>88%</td>
           <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (56)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume below avg (0.0x)<br>• ATR: 1.50% of price<br>• Model: RENDERUSDT_1h_D_ensemble_stack (prob=0.929)<br>• R:R = 5.24% TP / 3.75% SL = 1.4:1<br>• Feedback model: 20% win probability</div></details></td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (68)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume below avg (0.3x)<br>• ATR: 1.90% of price<br>• Model: RENDERUSDT_1h_B_lightgbm (prob=0.878)<br>• R:R = 6.64% TP / 4.74% SL = 1.4:1<br>• Feedback model: 22% win probability</div></details></td>
         </tr>
-        <tr class="pick-row neutral">
+        <tr class="pick-row win">
           <td><span class="buy-tag">BUY</span></td>
           <td><strong>FET</strong></td>
           <td>1d</td>
-          <td>$0.1586</td>
-          <td>$0.1586</td>
-          <td class="tp">$0.2085</td>
-          <td class="sl">$0.1287</td>
-          <td class="pnl-pos">+0.00%</td>
+          <td>$0.2511</td>
+          <td>$0.2519</td>
+          <td class="tp">$0.3845</td>
+          <td class="sl">$0.1711</td>
+          <td class="pnl-pos">+0.32%</td>
           <td>85%</td>
           <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (47)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume below avg (0.5x)<br>• ATR: 6.29% of price<br>• Model: FETUSDT_1d_B_lightgbm (prob=0.850)<br>• R:R = 31.46% TP / 18.87% SL = 1.7:1<br>• Feedback model: 21% win probability</div></details></td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI overbought (74)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume above avg (1.2x)<br>• ATR: 10.62% of price<br>• Model: FETUSDT_1d_B_lightgbm (prob=0.850)<br>• R:R = 53.11% TP / 31.87% SL = 1.7:1<br>• Feedback model: 19% win probability</div></details></td>
         </tr>
         <tr class="pick-row neutral">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>BNB</strong></td>
-          <td>15m</td>
-          <td>$614.04</td>
-          <td>$614.04</td>
-          <td class="tp">$620.18</td>
-          <td class="sl">$609.13</td>
+          <td><span class="sell-tag">SELL</span></td>
+          <td><strong>SHIB</strong></td>
+          <td>1h</td>
+          <td>$0.000006</td>
+          <td>$0.000006</td>
+          <td class="tp">$0.000006</td>
+          <td class="sl">$0.000006</td>
           <td class="pnl-pos">+0.00%</td>
-          <td>85%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (65)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume surge (1.7x avg)<br>• ATR: 0.17% of price<br>• Model: BNBUSDT_15m_B_lightgbm (prob=0.846)<br>• R:R = 1.00% TP / 0.80% SL = 1.3:1<br>• Feedback model: 25% win probability</div></details></td>
+          <td>65%</td>
+          <td>MEDIUM</td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (48)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume below avg (0.2x)<br>• ATR: 0.97% of price<br>• Model: SHIBUSDT_1h_B_lightgbm (prob=0.347)<br>• R:R = 3.40% TP / 2.43% SL = 1.4:1<br>• Feedback model: 11% win probability</div></details></td>
+        </tr>
+        <tr class="pick-row neutral">
+          <td><span class="sell-tag">SELL</span></td>
+          <td><strong>DOGE</strong></td>
+          <td>1h</td>
+          <td>$0.0969</td>
+          <td>$0.0969</td>
+          <td class="tp">$0.0937</td>
+          <td class="sl">$0.0991</td>
+          <td class="pnl-pos">+0.00%</td>
+          <td>64%</td>
+          <td>LOW</td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (62)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume below avg (0.2x)<br>• ATR: 0.94% of price<br>• Model: DOGEUSDT_1h_B_lightgbm (prob=0.359)<br>• R:R = 3.31% TP / 2.36% SL = 1.4:1<br>• Feedback model: 10% win probability</div></details></td>
+        </tr>
+        <tr class="pick-row neutral">
+          <td><span class="sell-tag">SELL</span></td>
+          <td><strong>ATOM</strong></td>
+          <td>1h</td>
+          <td>$1.77</td>
+          <td>$1.77</td>
+          <td class="tp">$1.73</td>
+          <td class="sl">$1.80</td>
+          <td class="pnl-pos">+0.00%</td>
+          <td>64%</td>
+          <td>LOW</td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (34)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume below avg (0.5x)<br>• ATR: 0.65% of price<br>• Model: ATOMUSDT_1h_B_lightgbm (prob=0.360)<br>• R:R = 2.28% TP / 1.63% SL = 1.4:1<br>• Feedback model: 11% win probability</div></details></td>
+        </tr>
+        <tr class="pick-row win">
+          <td><span class="buy-tag">BUY</span></td>
+          <td><strong>HBAR</strong></td>
+          <td>1d</td>
+          <td>$0.0948</td>
+          <td>$0.0951</td>
+          <td class="tp">$0.1153</td>
+          <td class="sl">$0.0824</td>
+          <td class="pnl-pos">+0.33%</td>
+          <td>62%</td>
+          <td>LOW</td>
+          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">• RSI neutral (50)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume below avg (0.6x)<br>• ATR: 4.34% of price<br>• Model: HBARUSDT_1d_D_ensemble_stack (prob=0.616)<br>• R:R = 21.70% TP / 13.02% SL = 1.7:1<br>• Feedback model: 18% win probability</div></details></td>
         </tr></tbody>
                 </table>
             </div>
@@ -303,9 +342,9 @@
         <div class="root-cause">
           <div class="rc-header">
             <span class="rc-id" style="background:#ef444420;color:#ef4444;border:1px solid #ef444440">RC1 — CRITICAL</span>
-            <strong>Massive directional bias: 54 BUY vs 14 SELL picks</strong>
+            <strong>Massive directional bias: 57 BUY vs 14 SELL picks</strong>
           </div>
-          <p class="rc-detail">The model generated 79% BUY signals. BUY WR was 7.4% while SELL WR was 85.7%. The model was BUY-biased in a falling market — classic regime mismatch.</p>
+          <p class="rc-detail">The model generated 80% BUY signals. BUY WR was 12.3% while SELL WR was 85.7%. The model was BUY-biased in a falling market — classic regime mismatch.</p>
           <p class="rc-fix">🔧 Fix: BTC regime filter (v1.2), EMA trend alignment (v1.3), max 3 per direction (v1.3)</p>
         </div>
         <div class="root-cause">
@@ -319,7 +358,7 @@
         <div class="root-cause">
           <div class="rc-header">
             <span class="rc-id" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">RC3 — HIGH</span>
-            <strong>1h timeframe was 100% BUY (24 picks), only 2 won</strong>
+            <strong>1h timeframe was 100% BUY (25 picks), only 3 won</strong>
           </div>
           <p class="rc-detail">The 1h ensemble models have a systematic BUY bias. They rarely produce probabilities below 0.40 (which would trigger SELL). The model's feature space doesn't capture bearish momentum well on 1h.</p>
           <p class="rc-fix">🔧 Fix: Raised 1h confidence threshold to 0.70 (v1.3), requiring much stronger signal before issuing 1h picks</p>
@@ -410,8 +449,8 @@
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>Symbol</th><th>Picks</th><th>Directions</th><th>Combined P&L</th></tr></thead>
-                        <tbody><tr><td>BNB</td><td>6</td>
-          <td>BUY:6</td><td class="pnl-neg">-3.82%</td></tr><tr><td>ETH</td><td>4</td>
+                        <tbody><tr><td>BNB</td><td>7</td>
+          <td>BUY:7</td><td class="pnl-pos">+1.97%</td></tr><tr><td>ETH</td><td>4</td>
           <td>BUY:4</td><td class="pnl-neg">-1.02%</td></tr><tr><td>DOGE</td><td>4</td>
           <td>BUY:4</td><td class="pnl-neg">-2.34%</td></tr><tr><td>NEAR</td><td>4</td>
           <td>BUY:4</td><td class="pnl-neg">-1.96%</td></tr><tr><td>ZK</td><td>4</td>
@@ -523,11 +562,11 @@
             <div class="comparison">
                 <div class="comp-card" style="border-color:rgba(139,92,246,0.3)">
                     <h3 style="color:var(--purple)">📡 Our FORWARD Results (LIVE)</h3>
-                    <div class="comp-row"><span class="comp-label">Forward Win Rate</span><span>23.5%</span></div>
-                    <div class="comp-row"><span class="comp-label">Forward Sharpe</span><span>-2.799</span></div>
-                    <div class="comp-row"><span class="comp-label">Forward Profit Factor</span><span>0.20</span></div>
-                    <div class="comp-row"><span class="comp-label">Forward P&amp;L</span><span>-28.5%</span></div>
-                    <div class="comp-row"><span class="comp-label">Forward TP Hits</span><span>7</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward Win Rate</span><span>29.7%</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward Sharpe</span><span>0.709</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward Profit Factor</span><span>2.18</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward P&amp;L</span><span>+42.1%</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward TP Hits</span><span>10</span></div>
                     <div class="comp-row"><span class="comp-label">Forward SL Hits</span><span>24</span></div>
                 </div>
                 <div class="comp-card" style="border-color:rgba(245,158,11,0.3)">
@@ -544,7 +583,7 @@
 
         <!-- Closed Forward Picks History -->
         <div class="section">
-            <h2>📋 All Closed FORWARD Picks — v1.2 Archive (68 picks)</h2>
+            <h2>📋 All Closed FORWARD Picks — v1.2 Archive (71 picks)</h2>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -554,6 +593,42 @@
                         </tr>
                     </thead>
                     <tbody>
+        <tr class="pick-row tp-hit">
+          <td><span class="buy-tag">BUY</span></td>
+          <td><strong>RENDER</strong></td>
+          <td>1h</td>
+          <td>$1.76</td>
+          <td>$1.88</td>
+          <td class="pnl-pos">+6.71%</td>
+          <td><span class="outcome-tp-hit">TP_HIT</span></td>
+          <td>93%</td>
+          <td class="reasoning-cell"><details><summary>Why</summary>
+            <div class="reasoning">• RSI neutral (56)<br>• EMA20 > EMA50 (bullish trend)<br>• Volume below avg (0.0x)<br>• ATR: 1.50% of price<br>• Model: RENDERUSDT_1h_D_ensemble_stack (prob=0.929)<br>• R:R = 5.24% TP / 3.75% SL = 1.4:1<br>• Feedback model: 20% win probability</div></details></td>
+        </tr>
+        <tr class="pick-row tp-hit">
+          <td><span class="buy-tag">BUY</span></td>
+          <td><strong>FET</strong></td>
+          <td>1d</td>
+          <td>$0.1586</td>
+          <td>$0.2508</td>
+          <td class="pnl-pos">+58.13%</td>
+          <td><span class="outcome-tp-hit">TP_HIT</span></td>
+          <td>85%</td>
+          <td class="reasoning-cell"><details><summary>Why</summary>
+            <div class="reasoning">• RSI neutral (47)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume below avg (0.5x)<br>• ATR: 6.29% of price<br>• Model: FETUSDT_1d_B_lightgbm (prob=0.850)<br>• R:R = 31.46% TP / 18.87% SL = 1.7:1<br>• Feedback model: 21% win probability</div></details></td>
+        </tr>
+        <tr class="pick-row tp-hit">
+          <td><span class="buy-tag">BUY</span></td>
+          <td><strong>BNB</strong></td>
+          <td>15m</td>
+          <td>$614.04</td>
+          <td>$649.57</td>
+          <td class="pnl-pos">+5.79%</td>
+          <td><span class="outcome-tp-hit">TP_HIT</span></td>
+          <td>85%</td>
+          <td class="reasoning-cell"><details><summary>Why</summary>
+            <div class="reasoning">• RSI neutral (65)<br>• EMA20 < EMA50 (bearish trend)<br>• Volume surge (1.7x avg)<br>• ATR: 0.17% of price<br>• Model: BNBUSDT_15m_B_lightgbm (prob=0.846)<br>• R:R = 1.00% TP / 0.80% SL = 1.3:1<br>• Feedback model: 25% win probability</div></details></td>
+        </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
           <td><strong>SOL</strong></td>
@@ -1117,49 +1192,13 @@
           <td>50%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
             <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.61% but lost -1.29%. SL not enforced in real-time.</span></div></details></td>
-        </tr>
-        <tr class="pick-row sl-hit">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>TIA</strong></td>
-          <td>1h</td>
-          <td>$0.3173</td>
-          <td>$0.3109</td>
-          <td class="pnl-neg">-2.02%</td>
-          <td><span class="outcome-sl-hit">SL_HIT</span></td>
-          <td>50%</td>
-          <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.88% but lost -2.02%. SL not enforced in real-time.</span></div></details></td>
-        </tr>
-        <tr class="pick-row sl-hit">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ATOM</strong></td>
-          <td>1h</td>
-          <td>$2.26</td>
-          <td>$2.24</td>
-          <td class="pnl-neg">-0.93%</td>
-          <td><span class="outcome-sl-hit">SL_HIT</span></td>
-          <td>51%</td>
-          <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
-        </tr>
-        <tr class="pick-row sl-hit">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>DYDX</strong></td>
-          <td>1h</td>
-          <td>$0.0955</td>
-          <td>$0.0946</td>
-          <td class="pnl-neg">-0.94%</td>
-          <td><span class="outcome-sl-hit">SL_HIT</span></td>
-          <td>50%</td>
-          <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr></tbody>
                 </table>
             </div>
         </div>
 
         <div class="updated">
-            Last updated: 2026-03-25 16:38 UTC | Version: v1.3 | Models: 793 | Champion: C_random_forest
+            Last updated: 2026-03-25 19:01 UTC | Version: v1.3 | Models: 793 | Champion: C_random_forest
             <br>
             <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks" class="refresh-btn" target="_blank">View Raw Data on GitHub</a>
         </div>
