@@ -52,9 +52,13 @@ MANAGED_SOURCES = ("multi_asset_", "cta_", "copytrader_dna")
 # Import confidence multiplier from auto_tuner (applies 0.4x to LOW_CONFIDENCE strategies)
 try:
     sys.path.insert(0, os.path.join(REPO_ROOT, "alpha_engine"))
-    from auto_tuner import get_strategy_confidence_multiplier as _get_conf_mult
+    from auto_tuner import (
+        PERMANENTLY_KILLED as _PERMANENTLY_KILLED,
+        get_strategy_confidence_multiplier as _get_conf_mult,
+    )
     sys.path.pop(0)
 except Exception:
+    _PERMANENTLY_KILLED = set()
     def _get_conf_mult(strategy_name):
         return 1.0
 
@@ -112,6 +116,9 @@ def normalize_pick(raw, source_system):
 
     # Apply auto_tuner confidence multiplier (0.4x for LOW_CONFIDENCE strategies)
     strategy_name = raw.get("strategy", "unknown")
+    if strategy_name in _PERMANENTLY_KILLED:
+        return None
+
     multiplier = _get_conf_mult(strategy_name)
     confidence = float(confidence) * multiplier
 
