@@ -327,7 +327,7 @@
       "priced_count": 4,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": 0.0,
-      "median_pnl_pct": -0.0,
+      "median_pnl_pct": 0.0,
       "best_pnl_pct": 0.0,
       "worst_pnl_pct": 0.0,
       "directional_correctness_pct": 0.0,
@@ -337,10 +337,10 @@
       "long_count": 4,
       "short_count": 0,
       "top_symbols": [
+        "EEM",
         "GOOGL",
         "IWM",
-        "EFA",
-        "EEM"
+        "EFA"
       ]
     }
   },
@@ -394,7 +394,7 @@
       "priced_count": 4,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": 0.0,
-      "median_pnl_pct": -0.0,
+      "median_pnl_pct": 0.0,
       "best_pnl_pct": 0.0,
       "worst_pnl_pct": 0.0,
       "directional_correctness_pct": 0.0,
@@ -404,10 +404,10 @@
       "long_count": 4,
       "short_count": 0,
       "top_symbols": [
+        "EEM",
         "GOOGL",
         "IWM",
-        "EFA",
-        "EEM"
+        "EFA"
       ]
     }
   },
@@ -727,7 +727,9 @@
         "sharpe": -4.714,
         "max_drawdown_pct": -6.2698,
         "mutation_action": "alpha_mutation_scan"
-      },
+      }
+    ],
+    "leaders": [
       {
         "strategy": "binance_smart_money",
         "peer": "copy_trader_intel",
@@ -825,6 +827,17 @@
           "leap_elliott_impulse"
         ]
       }
+    },
+    {
+      "severity": "MEDIUM",
+      "code": "REGIME_SHIFT",
+      "summary": "Regime changed BULLISH -> CHOPPY",
+      "details": {
+        "previous_regime": "BULLISH",
+        "current_regime": "CHOPPY",
+        "previous_open_pnl_pct": 29.0358,
+        "current_open_pnl_pct": 38.3654
+      }
     }
   ],
   "recommendations": [
@@ -857,6 +870,12 @@
       "action": "review_symbol_level_peer_conflicts",
       "rationale": "Conflicting peer directions can indicate regime disagreement or stale assumptions.",
       "command": "refresh_portfolio_monitor"
+    },
+    {
+      "category": "allocation",
+      "action": "prefer_validated_leaders_for_next_cycle",
+      "rationale": "Current leaders are binance_smart_money. Bias new risk toward proven survivors.",
+      "command": null
     }
   ],
   "executed_actions": [],

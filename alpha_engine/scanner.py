@@ -322,6 +322,12 @@ try:
 except ImportError:
     DIVERGENCE_STRATEGIES = {}
 
+# Technical Divergence: RSI/MFI/TSI divergence + market structure + trailing entry (r/algotrading)
+try:
+    from divergence_strategy import TECHNICAL_DIVERGENCE_STRATEGIES
+except ImportError:
+    TECHNICAL_DIVERGENCE_STRATEGIES = {}
+
 # GARCH(1,1) Volatility: vol breakout + vol mean-reversion (Engle 1982, Bollerslev 1986)
 try:
     from garch_volatility import GARCH_STRATEGIES
@@ -567,6 +573,27 @@ try:
 except ImportError:
     QUANT_STACK_STRATEGIES = {}
 
+# Trend Catcher: adaptive SuperTrend pullback, EMA stack, Donchian rider, Keltner squeeze (4H)
+# Inspired by r/algotrading open-source trend tools — multi-TF adaptive trend detection
+try:
+    from trend_catcher import TREND_CATCHER_STRATEGIES
+except ImportError:
+    TREND_CATCHER_STRATEGIES = {}
+
+# Inverse Edge System: exploit structural losers (WR<40%, PF<0.90, split-half validated)
+# by flipping their signals. From r/algotrading: sustained anti-edge = real inverse edge.
+try:
+    from inverse_edge_system import INVERSE_EDGE_STRATEGIES
+except ImportError:
+    INVERSE_EDGE_STRATEGIES = {}
+
+# EMA Retracement Mean Reversion: dynamic S/R bounce at EMA(21/50), stack alignment
+# r/algotrading concept: calm pullback to EMA = tight SL, favorable R:R (60.3% WR verified)
+try:
+    from ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES
+except ImportError:
+    EMA_RETRACEMENT_STRATEGIES = {}
+
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
     from crypto_ml_tuner import should_force_retrain as _should_force_retrain
@@ -592,7 +619,7 @@ except ImportError:
     _HAS_CRYPTO_RISK_GATES = False
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES) + len(EMA_RETRACEMENT_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1866,6 +1893,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Sentiment-Price Divergence: F&G/Galaxy vs price trend divergence (reversal)
     if strategy_filter in ("all", "crypto") and DIVERGENCE_STRATEGIES:
         strategies.update(DIVERGENCE_STRATEGIES)
+    # Technical Divergence: RSI/MFI/TSI divergence + market structure + trailing entry
+    if strategy_filter in ("all", "crypto") and TECHNICAL_DIVERGENCE_STRATEGIES:
+        strategies.update(TECHNICAL_DIVERGENCE_STRATEGIES)
     # GARCH(1,1) Volatility: vol breakout + vol mean-reversion
     if strategy_filter in ("all", "crypto") and GARCH_STRATEGIES:
         strategies.update(GARCH_STRATEGIES)
@@ -1947,6 +1977,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Quant Stack: KAMA + ATR Trailing Stop + Regime Switch (Mercury 2 blueprint)
     if strategy_filter in ("all", "crypto") and QUANT_STACK_STRATEGIES:
         strategies.update(QUANT_STACK_STRATEGIES)
+    # Trend Catcher: adaptive SuperTrend pullback, EMA stack, Donchian rider, Keltner squeeze (4H)
+    if strategy_filter in ("all", "crypto") and TREND_CATCHER_STRATEGIES:
+        strategies.update(TREND_CATCHER_STRATEGIES)
+    # EMA Retracement Mean Reversion: dynamic S/R bounce (21/50/stack) with regime filter
+    if strategy_filter in ("all", "crypto") and EMA_RETRACEMENT_STRATEGIES:
+        strategies.update(EMA_RETRACEMENT_STRATEGIES)
+    # Inverse Edge: flip signals from structural losers (WR<40%, split-half validated)
+    if strategy_filter in ("all", "crypto") and INVERSE_EDGE_STRATEGIES:
+        strategies.update(INVERSE_EDGE_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()

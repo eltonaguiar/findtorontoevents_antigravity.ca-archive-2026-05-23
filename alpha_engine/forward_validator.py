@@ -606,11 +606,23 @@ def save_active_picks(picks: list[dict]):
     picks = capped
 
     # --- Hard portfolio cap (FIX: enforce regardless of which system writes) ---
-    MAX_PICKS = 20
+    # PRIORITY: Proven strategies (statistically significant p<0.05) are NEVER trimmed
+    PROVEN_STRATEGIES = {
+        'ml_enhanced_BNBUSDT_15m_B_lightgbm',
+        'ml_enhanced_FETUSDT_1d_B_lightgbm',
+        'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack',
+        'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack',
+        'copy_hl_NMTD_25M',
+    }
+    MAX_PICKS = 25  # raised from 20 to accommodate proven strategies
     if len(picks) > MAX_PICKS:
         before = len(picks)
-        picks = sorted(picks, key=lambda p: p.get('elite_score', 0), reverse=True)[:MAX_PICKS]
-        print(f"  [PORTFOLIO CAP] Trimmed from {before} to {MAX_PICKS} picks (by elite_score)")
+        proven = [p for p in picks if p.get('strategy', '') in PROVEN_STRATEGIES]
+        others = [p for p in picks if p.get('strategy', '') not in PROVEN_STRATEGIES]
+        others = sorted(others, key=lambda p: p.get('elite_score', 0), reverse=True)
+        remaining_slots = MAX_PICKS - len(proven)
+        picks = proven + others[:max(0, remaining_slots)]
+        print(f"  [PORTFOLIO CAP] Trimmed from {before} to {len(picks)} (kept {len(proven)} proven, {len(picks)-len(proven)} others)")
 
     with open(ACTIVE_PICKS_PATH, "w") as f:
         json.dump(_sanitize_for_json(picks), f, indent=2)
