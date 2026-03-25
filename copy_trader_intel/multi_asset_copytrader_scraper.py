@@ -2538,7 +2538,7 @@ def save_results(results):
         "strategies_run": len(results),
     }
 
-    return path, all_picks, metadata
+    return path, all_picks, metadata, results
 
 
 def print_summary(results):
@@ -2571,8 +2571,8 @@ def print_summary(results):
 if __name__ == "__main__":
     results = scan_all()
     if results:
-        path, all_picks, metadata = save_results(results)
-        print_summary(results)
+        path, all_picks, metadata, filtered_results = save_results(results)
+        print_summary(filtered_results)
         print(f"\n  Metadata: {json.dumps(metadata, indent=2)}")
     else:
         print("  No results generated.")
