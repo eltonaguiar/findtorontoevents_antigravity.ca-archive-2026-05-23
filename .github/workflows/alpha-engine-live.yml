@@ -199,10 +199,12 @@ jobs:
           enriched = 0
           for p in picks:
               sym = (p.get('symbol') or '').upper().replace('-','')
+              cat = (p.get('asset_class') or p.get('category') or 'crypto').lower()
               strat = p.get('strategy', '')
               direction = (p.get('signal_type') or p.get('direction') or '').upper()
-              # Regime
-              if not p.get('regime_at_entry'):
+              # Regime — only inject BTC crypto regime for crypto picks
+              # Forex/commodity/equity picks should not inherit BTC bull/bear labels
+              if not p.get('regime_at_entry') and cat in ('crypto', ''):
                   p['regime_at_entry'] = regime
                   p['market_regime'] = regime
               # Track record
@@ -240,6 +242,30 @@ jobs:
                           avg_vol = sum(volumes[:-1])/max(len(volumes)-1,1)
                           p['volume_ratio'] = round(volumes[-1]/avg_vol, 2) if avg_vol > 0 else 1.0
                           enriched += 1
+                  except: pass
+              # RSI from yfinance (forex/commodity/equity: =X suffix or non-USDT)
+              elif not p.get('rsi') and (sym.endswith('=X') or cat in ('forex','commodity','equity','bond','futures')):
+                  try:
+                      import yfinance as _yf
+                      _yf_sym = sym if sym.endswith('=X') else sym
+                      _tk = _yf.Ticker(_yf_sym)
+                      _hist = _tk.history(period='5d', interval='1h')
+                      if _hist is not None and len(_hist) >= 14:
+                          closes = list(_hist['Close'])[-15:]
+                          if len(closes) >= 14:
+                              gains, losses = [], []
+                              for i in range(1, len(closes)):
+                                  d = closes[i] - closes[i-1]
+                                  gains.append(max(d,0)); losses.append(max(-d,0))
+                              ag = sum(gains[-14:])/14; al = sum(losses[-14:])/14
+                              rsi = 100 - (100/(1+(ag/al))) if al > 0 else 100
+                              p['rsi'] = round(rsi, 1)
+                              p['rsi_14'] = round(rsi, 1)
+                              vols = list(_hist['Volume'])[-15:] if 'Volume' in _hist.columns else []
+                              if vols and len(vols) >= 2:
+                                  avg_vol = sum(vols[:-1])/max(len(vols)-1,1)
+                                  p['volume_ratio'] = round(vols[-1]/avg_vol, 2) if avg_vol > 0 else 1.0
+                              enriched += 1
                   except: pass
               # HTF aligned
               rsi_val = p.get('rsi') or p.get('rsi_14')
