@@ -47,6 +47,8 @@ jobs:
 
           git add prediction_market_agents/data/*.json 2>/dev/null || true
           git add alpha_engine/data/active_picks.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
