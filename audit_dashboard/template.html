@@ -270,7 +270,10 @@ a:hover { text-decoration: underline; }
 .nc-card .nc-nodata { color: var(--text-dim); font-size: 12px; font-style: italic; text-align: center; padding: 8px 0; }
 .nc-drill-btn:hover { background: rgba(255,255,255,0.08) !important; transform: scale(1.15); }
 .nc-drill-tbl { width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px }
-.nc-drill-tbl th { text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px }
+.nc-drill-tbl th { text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);white-space:nowrap;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;user-select:none;transition:color 0.15s }
+.nc-drill-tbl th:hover { color:var(--cyan) }
+.nc-drill-tbl th .nc-sort-arrow { font-size:9px;margin-left:2px;opacity:0.25 }
+.nc-drill-tbl th.nc-sort-active .nc-sort-arrow { opacity:1;color:var(--cyan) }
 .nc-drill-tbl th.r { text-align:right }
 .nc-drill-tbl td { padding:5px 8px;border-bottom:1px solid rgba(255,255,255,0.05);white-space:nowrap }
 .nc-drill-tbl td.r { text-align:right }
@@ -2693,7 +2696,7 @@ function renderSummary() {
       var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR',
-        value: allPicks.length > 0 ? fmt(wr) + '%' : 'N/A',
+        value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(allPicks.length>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
         tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
