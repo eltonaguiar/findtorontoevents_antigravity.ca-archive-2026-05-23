@@ -13,6 +13,7 @@ Sources:
   5. regime_terminal/data/active_signals.json      (key: "signals")
   6. battleground/data/luxalgo_active_picks.json   (top-level list)
   7. rapid_fire_data/active_picks.json             (top-level list)
+  8. alpha_engine/data/ml_reviver_picks.json      (top-level list)
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("regime_terminal/data/active_signals.json", "signals", "regime_terminal"),
     ("battleground/data/luxalgo_active_picks.json", None, "battleground_luxalgo"),
     ("rapid_fire_data/active_picks.json", None, "rapid_fire"),
+    ("alpha_engine/data/ml_reviver_picks.json", None, "ml_reviver"),
 ]
 
 
@@ -95,10 +97,27 @@ def _normalize_symbol(raw: str) -> str:
     return s
 
 
-def _is_crypto_symbol(symbol: str) -> bool:
-    """Check if symbol looks like a crypto pair (ends in USDT or -USD)."""
+def _identify_asset_class(symbol: str) -> str:
+    """Identify asset class based on symbol pattern."""
     s = symbol.upper()
-    return s.endswith("USDT") or s.endswith("-USD")
+    if s.endswith("USDT") or s.endswith("-USD"):
+        return "CRYPTO"
+    if s.endswith("=X"):
+        return "FOREX"
+    if s.endswith("=F"):
+        return "FUTURES"
+    if s in ("GC=F", "SI=F", "CL=F", "NG=F", "ZC=F", "ZW=F", "ZS=F", "HG=F", "PL=F"):
+        return "COMMODITY"
+    # Stocks: typically 3-5 characters, no special suffix
+    if 1 <= len(s) <= 5 and s.isalpha():
+        return "STOCKS"
+    return "UNKNOWN"
+
+
+def _is_tradeable_asset(symbol: str) -> bool:
+    """Check if symbol is an asset we support."""
+    asset_class = _identify_asset_class(symbol)
+    return asset_class != "UNKNOWN"
 
 
 def _normalize_direction(raw: Any) -> str:
@@ -251,6 +270,20 @@ def _normalize_rapid_fire(pick: dict) -> dict | None:
     }
 
 
+def _normalize_ml_reviver(pick: dict) -> dict | None:
+    """Normalize (passthrough) an ml_reviver pick."""
+    # Ensure standard fields exist
+    pick["source_system"] = pick.get("source_system", "ml_reviver")
+    pick["category"] = pick.get("category", "crypto")
+    pick["asset_class"] = pick.get("asset_class", "CRYPTO")
+    # Convert direction/signal_type if needed
+    if "direction" in pick:
+        pick["direction"] = _normalize_direction(pick["direction"])
+    if "signal_type" in pick:
+        pick["signal_type"] = _normalize_direction(pick["signal_type"])
+    return pick
+
+
 # Map source name -> normalizer function
 _NORMALIZERS: dict[str, Any] = {
     "quan_engine": _normalize_quan_engine,
@@ -260,6 +293,7 @@ _NORMALIZERS: dict[str, Any] = {
     "regime_terminal": _normalize_regime_terminal,
     "battleground_luxalgo": _normalize_battleground,
     "rapid_fire": _normalize_rapid_fire,
+    "ml_reviver": _normalize_ml_reviver,
 }
 
 
@@ -324,24 +358,27 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
             if not isinstance(raw_pick, dict):
                 continue
 
-            normalized = normalizer(raw_pick)
+            normalized = normalizer(raw_pick.copy())
             if not normalized:
                 src_stats["filtered"] += 1
                 continue
 
-            symbol = normalized["symbol"]
-            direction = normalized["direction"]
-            confidence = normalized["confidence"]
+            symbol = normalized.get("symbol", "")
+            direction = normalized.get("direction", "LONG")
+            confidence = normalized.get("confidence")
 
             # --- Quality gates ---
-
-            # Must be crypto (ends in USDT or -USD)
-            if not _is_crypto_symbol(symbol):
+            asset_class = _identify_asset_class(symbol)
+            if asset_class == "UNKNOWN":
                 src_stats["filtered"] += 1
                 continue
 
-            # No stablecoins
-            if symbol in STABLECOINS:
+            # Tag normalized pick with identified class
+            normalized["asset_class"] = asset_class
+            normalized["category"] = asset_class.lower()
+
+            # No stablecoins for crypto
+            if asset_class == "CRYPTO" and symbol in STABLECOINS:
                 src_stats["filtered"] += 1
                 continue
 
@@ -379,7 +416,8 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
                 normalized["created_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
             # Generate an ID if missing
-            normalized["id"] = f"iso_{source_name}_{symbol}_{hash(f'{symbol}{direction}{normalized.get('created_at', '')}') % 10**10}"
+            if not normalized.get("id"):
+                normalized["id"] = f"iso_{source_name}_{symbol}_{hash(f'{symbol}{direction}{normalized.get('created_at', '')}') % 10**10}"
 
             existing_keys.add(dedup_key)
             new_picks.append(normalized)
