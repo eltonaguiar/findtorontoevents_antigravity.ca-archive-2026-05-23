@@ -1,16 +1,22 @@
 {
   "alerts": [
     {
+      "type": "SPC_DEGRADATION",
+      "severity": "CRITICAL",
+      "message": "Rolling WR 0.000 below LCL 0.012 -- model performance degrading",
+      "timestamp": "2026-03-25T15:00:49.496294+00:00"
+    },
+    {
       "type": "PREDICTION_DRIFT",
       "severity": "WARNING",
-      "message": "Mean ml_score shifted by 0.202 (baseline=0.663, current=0.460)",
-      "timestamp": "2026-03-25T13:40:31.394690+00:00"
+      "message": "Mean ml_score shifted by 0.112 (baseline=0.650, current=0.538)",
+      "timestamp": "2026-03-25T15:00:49.496294+00:00"
     },
     {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 6.873 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-25T13:40:31.394690+00:00"
+      "message": "PSI = 5.939 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-25T15:00:49.496294+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -18,25 +24,49 @@
       "message": "Strategy 'binance_smart_money' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "binance_smart_money",
       "streak": 5,
-      "timestamp": "2026-03-25T13:40:31.457293+00:00"
+      "timestamp": "2026-03-25T15:00:49.550626+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_BTCUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "streak": 10,
+      "timestamp": "2026-03-25T15:00:49.550837+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'ml_enhanced_ADAUSDT_15m_D_ensemble_stack' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "streak": 10,
+      "timestamp": "2026-03-25T15:00:49.550847+00:00"
+    },
+    {
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
+      "direction": "LONG",
+      "streak": 15,
+      "timestamp": "2026-03-25T15:00:49.550992+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 3,
-    "critical": 1,
-    "warning": 2,
+    "total_alerts": 7,
+    "critical": 4,
+    "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "ERROR",
-    "rolling_wr": null,
-    "center_line": null
+    "status": "DEGRADATION",
+    "rolling_wr": 0.0,
+    "center_line": 0.3264
   },
   "prediction_dist": {
-    "psi": 6.8733,
-    "mean_shift": 0.2024,
-    "current_var": 0.0868
+    "psi": 5.939,
+    "mean_shift": 0.1124,
+    "current_var": 0.0672
   },
-  "updated_at": "2026-03-25T13:40:31.394690+00:00"
+  "updated_at": "2026-03-25T15:00:49.496294+00:00"
 }
