@@ -33,17 +33,46 @@ _log = logging.getLogger("audit_trail.recorder")
 
 # ── Asset class derivation ──
 
-_FOREX_PREFIXES = ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD")
+_FOREX_BASES = frozenset(("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF",
+                          "NZD", "SEK", "NOK", "DKK", "SGD", "HKD", "MXN",
+                          "ZAR", "TRY", "PLN", "CZK", "HUF"))
+_FOREX_QUOTES = frozenset(("USD", "EUR", "JPY", "GBP", "CHF", "CAD",
+                           "AUD", "NZD"))
 _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC")
+_COMMODITY_SYMBOLS = frozenset((
+    "XAUUSD", "XAGUSD", "XPTUSD", "XPDUSD",    # precious metals
+    "USOIL", "UKOIL", "CL", "CRUDE", "WTIUSD",  # oil
+    "NATGAS", "NG", "WHEATUSD", "CORNUSD",       # energy/agriculture
+    "GOLD", "SILVER",
+))
+
+
+def _is_forex_pair(s: str) -> bool:
+    """Return True if symbol looks like a proper FX pair (not crypto)."""
+    if s.endswith("=X"):
+        return True
+    if "/" in s:
+        parts = s.split("/")
+        return len(parts) == 2 and parts[0] in _FOREX_BASES and parts[1] in _FOREX_QUOTES
+    # 6-char CCY1CCY2: starts with forex base, ends with forex quote, no crypto suffix
+    if len(s) == 6 and not any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
+        base3, quote3 = s[:3], s[3:]
+        return base3 in _FOREX_BASES and quote3 in _FOREX_QUOTES
+    return False
 
 
 def derive_asset_class(symbol: str) -> str:
     """Derive asset class from normalized symbol."""
-    s = symbol.upper()
+    s = symbol.upper().replace("-", "").split(".")[0]
+    # Commodities first (XAUUSD starts with XAU — not a forex base)
+    if s in _COMMODITY_SYMBOLS:
+        return "COMMODITY"
+    # Forex — before crypto so EURUSD doesn't fall to EQUITY
+    if _is_forex_pair(s):
+        return "FOREX"
+    # Crypto — ends with stablecoin/BTC/ETH quote
     if any(s.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
         return "CRYPTO"
-    if any(s.startswith(p) for p in _FOREX_PREFIXES):
-        return "FOREX"
     return "EQUITY"
 
 
