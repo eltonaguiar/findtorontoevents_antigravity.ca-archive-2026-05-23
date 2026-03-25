@@ -83,6 +83,64 @@ def market_cap_tier_score(symbol: str) -> int:
     return -5       # small/micro cap penalty
 
 
+def volatility_predictability_score(
+    symbol: str,
+    price_change_24h: float,
+    category: str = "crypto",
+) -> int:
+    """Return elite_score adjustment based on 24h volatility (ATR proxy).
+
+    Neural net feature importance + closed picks data confirm ATR% is the
+    #1 predictive feature:
+      High-vol picks: 53.1% WR, Sharpe +0.218
+      Low-vol picks: 29.2% WR, Sharpe -0.346
+      Spread: +24pp
+
+    Args:
+        symbol: Trading symbol (for logging).
+        price_change_24h: Absolute 24h price change percentage.
+        category: Asset category ('crypto', 'forex', 'stock', 'equity', 'etf').
+
+    Returns:
+        Score adjustment: -10 (dead) to +10 (very volatile).
+    """
+    change = abs(price_change_24h)
+
+    if category == "forex":
+        # Forex thresholds (lower volatility asset class)
+        if change > 1.0:
+            return 10   # Very volatile forex = very predictable
+        if change > 0.5:
+            return 7
+        if change > 0.3:
+            return 3
+        if change > 0.1:
+            return 0
+        return -10      # Dead forex pair
+    elif category in ("stock", "equity", "etf"):
+        # Equity thresholds
+        if change > 3.0:
+            return 10
+        if change > 2.0:
+            return 7
+        if change > 1.0:
+            return 3
+        if change > 0.3:
+            return 0
+        return -10      # Dead stock
+    else:
+        # Crypto (default) — needs more volatility to be meaningful
+        if change > 5.0:
+            return 10   # Very volatile = very predictable
+        if change > 3.0:
+            return 7
+        if change > 1.0:
+            return 3
+        if change > 0.5:
+            return 0
+        return -10      # Dead market
+
+
 # ---------------------------------------------------------------------------
 # ML proven strategies — these have empirically verified high win rates but
 # the current scorer gives them elite_score=1 (the floor).  Override to
@@ -206,18 +264,25 @@ def compute_technical_confirmation_score(pick: dict, pp_data: Optional[dict] = N
         except (ValueError, TypeError):
             pass
 
-    # --- 3. ATR% high = volatile = penalty: -5 pts ---
+    # --- 3. ATR% high = volatile = BONUS (2026-03-24 fix) ---
+    # Neural net + closed picks confirm ATR% is #1 predictive feature.
+    # High-vol: 53.1% WR, Sharpe +0.218 | Low-vol: 29.2% WR, Sharpe -0.346
+    # OLD: penalized high ATR by -5 (WRONG -- was anti-predictive)
+    # NEW: reward high ATR by +3, penalize low ATR by -3
     atr_pct = extra.get("atr_pct", pick.get("atr_pct"))
     if atr_pct is not None:
         try:
             atr_pct = float(atr_pct)
-            atr_threshold = 0.9428  # default from JSON
+            atr_threshold = 0.9428  # median from indicator_predictive_power.json
             if pp_data and "indicators" in pp_data:
                 ind = pp_data["indicators"].get("atr_pct", {})
                 atr_threshold = float(ind.get("median_value", atr_threshold))
             if atr_pct > atr_threshold:
-                fixed_pts -= 5
-                detail["atr_pct_penalty"] = -5
+                fixed_pts += 3
+                detail["atr_pct_high_vol_bonus"] = 3
+            elif atr_pct < atr_threshold * 0.5:
+                fixed_pts -= 3
+                detail["atr_pct_low_vol_penalty"] = -3
         except (ValueError, TypeError):
             pass
 
@@ -1191,6 +1256,28 @@ def compute_elite_score(
                 _exp_pts = -3
     breakdown["expectancy"] = _exp_pts
     score += _exp_pts
+
+    # =========================================================================
+    # 4c2. Volatility predictability score (-10 to +10 pts)
+    #      Neural net + closed picks confirm ATR% is #1 predictive feature.
+    #      High-vol picks: 53.1% WR, Sharpe +0.218
+    #      Low-vol picks: 29.2% WR, Sharpe -0.346
+    #      Spread: +24pp -- bigger than any other single feature.
+    #      Uses price_change_24h_abs injected by production_scanner volatility filter.
+    # =========================================================================
+    _vol_pts = 0
+    _vol_change = pick.get("price_change_24h_abs")
+    if _vol_change is not None:
+        try:
+            _vol_change = abs(float(_vol_change))
+            _vol_pts = volatility_predictability_score(
+                _sym, _vol_change,
+                category=(pick.get("category") or "").lower(),
+            )
+        except (ValueError, TypeError):
+            pass
+    breakdown["volatility_predictability"] = _vol_pts
+    score += _vol_pts
 
     # =========================================================================
     # 4d. Strategy momentum bonus (0-3 pts)
