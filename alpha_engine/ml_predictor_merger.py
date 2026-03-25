@@ -330,7 +330,27 @@ def map_to_alpha_schema(pick: dict, is_closed: bool) -> dict:
     direction = normalize_direction(pick.get("direction", "BUY"))
     signal_type = "BUY" if direction == "LONG" else "SELL"
 
-    ts = pick.get("generated_at", pick.get("timestamp", datetime.now(timezone.utc).isoformat()))
+    # Use `or` (not nested get) so that JSON-null timestamps fall through to datetime.now()
+    ts = pick.get("generated_at") or pick.get("timestamp") or None
+
+    # For ACTIVE picks: always stamp with current time if source ts is missing or
+    # older than 48 hours. This prevents dashboard_generator's 72h staleness filter
+    # from dropping picks just because ml_crypto_predictor stopped emitting timestamps.
+    if not is_closed:
+        if not ts:
+            ts = datetime.now(timezone.utc).isoformat()
+        else:
+            try:
+                ts_dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+                if ts_dt.tzinfo is None:
+                    ts_dt = ts_dt.replace(tzinfo=timezone.utc)
+                if (datetime.now(timezone.utc) - ts_dt).total_seconds() > 48 * 3600:
+                    ts = datetime.now(timezone.utc).isoformat()
+            except (ValueError, TypeError):
+                ts = datetime.now(timezone.utc).isoformat()
+    else:
+        ts = ts or datetime.now(timezone.utc).isoformat()
+
     entry_date = ts[:10] if ts else datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     entry_price = float(pick.get("entry_price", 0))

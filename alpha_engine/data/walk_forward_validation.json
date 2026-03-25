@@ -146,6 +146,138 @@
       "leaderboard_health": "healthy"
     },
     {
+      "strategy": "st_obv_support_divergence",
+      "trades_in_data": 112,
+      "trades_in_leaderboard": 330,
+      "source_systems": [
+        "claude_gainer_st"
+      ],
+      "verdict": "FRAGILE",
+      "consistency_score": 18,
+      "consistency_detail": {
+        "positive_pnl_windows": 3,
+        "wr_above_45_windows": 3,
+        "pf_above_1_windows": 3,
+        "min_window_wr": 0.0
+      },
+      "overall_metrics": {
+        "wr": 43.8,
+        "pf": 2.28,
+        "avg_pnl": 1.029,
+        "sharpe": 0.314,
+        "n": 112,
+        "wins": 49,
+        "losses": 63,
+        "gross_win": 205.0,
+        "gross_loss": 89.8,
+        "total_pnl": 115.2
+      },
+      "windows": [
+        {
+          "wr": 0.0,
+          "pf": 0.0,
+          "avg_pnl": -1.671,
+          "sharpe": -2.599,
+          "n": 23,
+          "wins": 0,
+          "losses": 23,
+          "gross_win": 0,
+          "gross_loss": 38.43,
+          "total_pnl": -38.43,
+          "window_idx": 0,
+          "from_ts": "2026-03-22 00:11",
+          "to_ts": "2026-03-22 20:43"
+        },
+        {
+          "wr": 69.6,
+          "pf": 6.77,
+          "avg_pnl": 2.398,
+          "sharpe": 0.89,
+          "n": 23,
+          "wins": 16,
+          "losses": 7,
+          "gross_win": 64.73,
+          "gross_loss": 9.56,
+          "total_pnl": 55.16,
+          "window_idx": 1,
+          "from_ts": "2026-03-23 01:00",
+          "to_ts": "2026-03-23 11:17"
+        },
+        {
+          "wr": 68.2,
+          "pf": 14.18,
+          "avg_pnl": 4.332,
+          "sharpe": 1.134,
+          "n": 22,
+          "wins": 15,
+          "losses": 7,
+          "gross_win": 102.54,
+          "gross_loss": 7.23,
+          "total_pnl": 95.31,
+          "window_idx": 2,
+          "from_ts": "2026-03-23 11:17",
+          "to_ts": "2026-03-23 17:48"
+        },
+        {
+          "wr": 36.4,
+          "pf": 1.37,
+          "avg_pnl": 0.22,
+          "sharpe": 0.09,
+          "n": 22,
+          "wins": 8,
+          "losses": 14,
+          "gross_win": 18.06,
+          "gross_loss": 13.23,
+          "total_pnl": 4.84,
+          "window_idx": 3,
+          "from_ts": "2026-03-23 18:19",
+          "to_ts": "2026-03-24 12:30"
+        },
+        {
+          "wr": 45.5,
+          "pf": 0.92,
+          "avg_pnl": -0.076,
+          "sharpe": -0.035,
+          "n": 22,
+          "wins": 10,
+          "losses": 12,
+          "gross_win": 19.67,
+          "gross_loss": 21.35,
+          "total_pnl": -1.68,
+          "window_idx": 4,
+          "from_ts": "2026-03-24 12:30",
+          "to_ts": "2026-03-24 22:45"
+        }
+      ],
+      "edge_decay": {
+        "decaying": false,
+        "reasons": [],
+        "first_half": {
+          "wr": 34.783,
+          "pf": 1.349,
+          "avg_pnl": 0.364,
+          "n": 46
+        },
+        "second_half": {
+          "wr": 50.0,
+          "pf": 3.355,
+          "avg_pnl": 1.492,
+          "n": 66
+        }
+      },
+      "regime_robustness": {
+        "multi_direction": false,
+        "long_count": 112,
+        "short_count": 0,
+        "long_wr": 43.8,
+        "long_avg_pnl": 1.029,
+        "single_regime_only": null
+      },
+      "leaderboard_wr": 43.0,
+      "leaderboard_pf": 0.94,
+      "leaderboard_health": "healthy"
+    },
+    {
       "strategy": "funding_momentum",
       "trades_in_data": 104,
       "trades_in_leaderboard": 689,
@@ -1399,17 +1531,6 @@
       "reason": "Only 1 trades in data (need 20+)"
     },
     {
-      "strategy": "binance_smart_money",
-      "trades_in_data": 11,
-      "trades_in_leaderboard": 24,
-      "source_systems": [
-        "alpha_engine"
-      ],
-      "verdict": "INSUFFICIENT",
-      "consistency_score": null,
-      "reason": "Only 11 trades in data (need 20+)"
-    },
-    {
       "strategy": "crypto_soc_orderflow_absorption_a03_v1",
       "trades_in_data": 13,
       "trades_in_leaderboard": 85,
@@ -1517,7 +1638,18 @@
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 2 trades in data (need 20+)"
+      "reason": "Only 3 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+      "trades_in_data": 3,
+      "trades_in_leaderboard": 16,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 3 trades in data (need 20+)"
     },
     {
       "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
@@ -1683,6 +1815,17 @@
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
       "reason": "Only 12 trades in data (need 20+)"
+    },
+    {
+      "strategy": "binance_smart_money",
+      "trades_in_data": 7,
+      "trades_in_leaderboard": 20,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 7 trades in data (need 20+)"
     },
     {
       "strategy": "cta_tsmom_blend",
@@ -2303,7 +2446,7 @@
     },
     {
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "trades_in_data": 2,
+      "trades_in_data": 3,
       "trades_in_leaderboard": 16,
       "source_systems": [
         "alpha_engine"
