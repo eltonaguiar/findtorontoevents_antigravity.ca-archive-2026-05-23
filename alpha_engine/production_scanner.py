@@ -2462,6 +2462,34 @@ def main():
     active = deduplicate_picks(active)
     active = resolve_direction_conflicts(active)
 
+    # 3b-FOREX-CT. Merge forex copy trader picks into active pipeline
+    _fxct_path = Path(__file__).resolve().parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
+    if _fxct_path.exists():
+        try:
+            with open(_fxct_path, "r", encoding="utf-8") as _fxf:
+                _fxct_raw = json.load(_fxf)
+            if isinstance(_fxct_raw, list):
+                _fxct_count = 0
+                _existing_keys = set()
+                for _p in active:
+                    _k = (_p.get("symbol", ""), _p.get("strategy", ""), str(_p.get("direction", _p.get("signal_type", ""))))
+                    _existing_keys.add(_k)
+                for _fp in _fxct_raw:
+                    if not isinstance(_fp, dict):
+                        continue
+                    _fp["source_system"] = "forex_copy_trader"
+                    _fp.setdefault("category", "forex")
+                    _fp.setdefault("asset_class", "FOREX")
+                    _fk = (_fp.get("symbol", ""), _fp.get("strategy", ""), str(_fp.get("direction", _fp.get("signal_type", ""))))
+                    if _fk not in _existing_keys:
+                        active.append(_fp)
+                        _existing_keys.add(_fk)
+                        _fxct_count += 1
+                if _fxct_count:
+                    print(f"  [FOREX CT] Merged {_fxct_count} forex copy trader picks into pipeline")
+        except Exception as _fxct_err:
+            print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
+
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
     #   Must run BEFORE enrichment so breached picks don't waste API calls.
@@ -2488,7 +2516,12 @@ def main():
         _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
         with open(_wl_path) as _wf:
             _wl_early = json.load(_wf)
-        _kill_early = {s.lower() for s in _wl_early.get("kill_list", [])}
+        _kill_early = set()
+        for _ks in _wl_early.get("kill_list", []):
+            _kill_early.add(_ks.lower())
+            # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
+            if "::" in _ks:
+                _kill_early.add(_ks.split("::", 1)[1].lower())
         _before_kill = len(active)
         active = [p for p in active if p.get("strategy", "").lower() not in _kill_early]
         _killed_early = _before_kill - len(active)
@@ -3386,7 +3419,12 @@ def main():
         if _wl_path.exists():
             with open(_wl_path) as _wl_f:
                 _wl_data = json.load(_wl_f)
-            _kill_set = {s.lower() for s in _wl_data.get("kill_list", [])}
+            _kill_set = set()
+            for _ks in _wl_data.get("kill_list", []):
+                _kill_set.add(_ks.lower())
+                # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
+                if "::" in _ks:
+                    _kill_set.add(_ks.split("::", 1)[1].lower())
             _kill_patterns = [p.lower() for p in _wl_data.get("kill_patterns", [])]
 
             _pre_kill = len(active)
