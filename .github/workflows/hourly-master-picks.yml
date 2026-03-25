@@ -73,10 +73,4 @@ jobs:
             exit 0
           fi
           git commit -m "Update master-picks tracker [skip ci]"
-          for i in 1 2 3; do
-            bash .github/scripts/safe_push.sh
-            echo "Push retry $i failed"
-            sleep $((i * 4))
-          done
-          echo "::error::Failed to push tracker updates after retries"
-          exit 1
+          bash .github/scripts/safe_push.sh

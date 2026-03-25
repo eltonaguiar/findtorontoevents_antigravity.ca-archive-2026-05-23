@@ -291,12 +291,7 @@ def _is_similar_entry(existing_entry: float, new_entry: float) -> bool:
 # ---------------------------------------------------------------------------
 def load_outcomes() -> Dict:
     """Load existing outcomes state from JSON file."""
-    if OUTCOMES_FILE.exists():
-        try:
-            return json.loads(OUTCOMES_FILE.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            pass
-    return {
+    defaults = {
         "active": [],
         "closed": [],
         "stats": {
@@ -313,6 +308,17 @@ def load_outcomes() -> Dict:
         },
         "last_checked": "",
     }
+    if OUTCOMES_FILE.exists():
+        try:
+            data = json.loads(OUTCOMES_FILE.read_text(encoding="utf-8"))
+            # Ensure all default keys exist (prevents KeyError on missing keys)
+            for key, val in defaults.items():
+                if key not in data:
+                    data[key] = val
+            return data
+        except (json.JSONDecodeError, OSError):
+            pass
+    return defaults
 
 
 def save_outcomes(outcomes: Dict) -> None:

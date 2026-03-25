@@ -118,6 +118,5 @@ jobs:
           else
             TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
             git commit -m "Crypto Smart Picks: scan + portfolio update - $TIMESTAMP"
-            git pull --rebase origin main || true
-            git push origin main
+            bash .github/scripts/safe_push.sh
           fi
