@@ -24,7 +24,7 @@ References:
 Usage:
     from confluence_pipeline import UnifiedConfluencePipeline, filter_signals_through_pipeline
 
-    pipeline = UnifiedConfluencePipeline(min_score=50.0)
+    pipeline = UnifiedConfluencePipeline(min_score=55.0)
     enhanced = pipeline.filter_signals(raw_signals, ohlcv_data)
 
     # Or use the convenience function:
@@ -374,7 +374,10 @@ class UnifiedConfluencePipeline:
         enhanced_signals = pipeline.filter_signals(raw_signals, data)
     """
 
-    def __init__(self, min_score: float = 50.0):
+    def __init__(self, min_score: float = 55.0):
+        # HEDGE FUND SPRINT (2026-03-25): Raised from 50 to 55.
+        # Score 40-59 range empirically shows 6.2% WR (inverted signal).
+        # 55+ is the quality gate that filters low-confidence noise.
         self.min_score = min_score
 
     def filter_signals(self, signals: list[dict],

@@ -141,11 +141,26 @@ LOW_CONFIDENCE_STRATEGIES = {
     "yahoo_analyst_consensus",          # 0/5=0% WR -- uses 12-month analyst TPs as swing targets (unreachable)
     # --- Added Mar 24 2026: catastrophic loss sizing despite ok WR ---
     "momentum_catcher",                 # 3/7=43% WR but -131% PnL -- wins tiny, losses massive
+    # --- Added Mar 25 2026: losing copy trader strategies (drift analysis) ---
+    # copy_hl_NMTD_25M KEPT (81.2% WR — our only reliable copy trader)
+    "binance_smart_money",              # 45.8% WR, -0.21% PnL — net loser, deprioritize
+    "hl_funding_fade",                  # 36.4% WR — consistently wrong on funding rate reversals
+    "hl_momentum_continuation",         # 20.0% WR — worst copy strategy, rarely right
+    "hl_mean_reversion",                # 50% WR on 2 trades — insufficient data, demote until proven
 }
 
 # Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
 # These strategies are NO LONGER hard-blocked; they receive a 0.4x confidence multiplier.
 HARD_DISABLED_STRATEGIES = LOW_CONFIDENCE_STRATEGIES  # alias only
+
+# ---------------------------------------------------------------------------
+# PERMANENTLY_KILLED -- strategies that must NEVER run again, period.
+# Unlike LOW_CONFIDENCE (0.4x multiplier), these are fully blocked at every level.
+# Added to get_disabled_strategies() output unconditionally.
+# ---------------------------------------------------------------------------
+PERMANENTLY_KILLED: set = {
+    "binance_smart_money",              # 45.8% WR, 44% copy volume, illiquid alts, -0.21% PnL
+}
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
 # Added Mar 17 2026: 15m_D_ensemble_stack collectively lost -121% while
@@ -706,6 +721,8 @@ def get_disabled_strategies() -> set[str]:
     disabled = set(state.get("disabled_strategies", {}).keys())
     # Always include hard-disabled strategies
     disabled.update(HARD_DISABLED_STRATEGIES)
+    # Always include permanently killed strategies (absolute block)
+    disabled.update(PERMANENTLY_KILLED)
     # Also merge stabilization/disabled_strategies.json (strategy_guard list)
     stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
     if stab_path.exists():

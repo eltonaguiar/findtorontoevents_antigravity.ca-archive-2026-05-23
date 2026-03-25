@@ -53,6 +53,7 @@ LOW_CONFIDENCE_STRATEGIES: dict[str, str] = {
 # These strategies are force-closed immediately and blocked from generating.
 # ---------------------------------------------------------------------------
 HARD_KILL_STRATEGIES: set = {
+    "binance_smart_money",
     "yahoo_analyst_consensus",
     "winner_pattern_precursor",
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",

@@ -94,8 +94,10 @@ BASELINE_BOOSTS = {
     # kimi_signal_tracking: 0 closed picks. No data to verify. Reduce from +35.
     "kimi_signal_tracking":  {"boost": 10, "known_wr": 0.50, "known_pnl": 0.0},
     "rapid_fire":            {"boost": -30, "known_wr": 0.25, "known_pnl": -429.0},  # 150 trades, 25% WR — biggest alpha destroyer
-    # binance_smart_money: 19 closed, 52.6% WR, +24.6% PnL. Slight boost justified.
-    "binance_smart_money":   {"boost": 10, "known_wr": 0.526, "known_pnl": 1.29},
+    # 2026-03-25 refresh: strategy_performance.json now shows 24 closed,
+    # 45.8% WR, negative avg PnL, and a negative Sharpe. Penalize instead of
+    # boosting so sentiment-only copy volume stops inheriting preferred rank.
+    "binance_smart_money":   {"boost": -10, "known_wr": 0.4583, "known_pnl": -0.21},
 }
 
 
