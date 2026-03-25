@@ -138,7 +138,7 @@ LOW_CONFIDENCE_STRATEGIES = {
     # Keep community_london_breakout_v2_forex disabled (needs intraday data).
     # "community_london_breakout_v2_forex" is already in the list above (Mar 16).
     # --- Added Mar 24 2026: 0% WR on 5+ closed trades ---
-    "yahoo_analyst_consensus",          # 0/5=0% WR -- uses 12-month analyst TPs as swing targets (unreachable)
+    # yahoo_analyst_consensus: MOVED TO PERMANENTLY_KILLED (0/29=0% WR)
     # --- Added Mar 24 2026: catastrophic loss sizing despite ok WR ---
     "momentum_catcher",                 # 3/7=43% WR but -131% PnL -- wins tiny, losses massive
     # --- Added Mar 25 2026: losing copy trader strategies (drift analysis) ---
@@ -147,6 +147,12 @@ LOW_CONFIDENCE_STRATEGIES = {
     "hl_funding_fade",                  # 36.4% WR — consistently wrong on funding rate reversals
     "hl_momentum_continuation",         # 20.0% WR — worst copy strategy, rarely right
     "hl_mean_reversion",                # 50% WR on 2 trades — insufficient data, demote until proven
+    # --- Added Mar 25 2026: Monte Carlo audit — strategies filling portfolio with garbage ---
+    # Per Monte Carlo: only ML Enhanced (52.8% WR, 93% MC profitable) has verified edge.
+    # Everything below has enough trades to confirm net-negative edge:
+    "cta_tsmom_blend",                  # 6/27=22.2% WR, 19 active picks wasting capital — CONFIRMED LOSER
+    "futures_bb_mean_reversion",        # 1/5=20% WR — below random
+    "futures_ema_stack_momentum",       # 0/4=0% WR — zero wins on 4 trades
 }
 
 # Backward-compat alias — callers that referenced HARD_DISABLED_STRATEGIES still work.
@@ -157,9 +163,16 @@ HARD_DISABLED_STRATEGIES = LOW_CONFIDENCE_STRATEGIES  # alias only
 # PERMANENTLY_KILLED -- strategies that must NEVER run again, period.
 # Unlike LOW_CONFIDENCE (0.4x multiplier), these are fully blocked at every level.
 # Added to get_disabled_strategies() output unconditionally.
+# Criteria: enough closed trades to be statistically certain of negative edge.
 # ---------------------------------------------------------------------------
 PERMANENTLY_KILLED: set = {
     "binance_smart_money",              # 45.8% WR, 44% copy volume, illiquid alts, -0.21% PnL
+    # --- Added Mar 25 2026: Monte Carlo audit confirmed these destroy portfolio value ---
+    "yahoo_analyst_consensus",          # 0/29=0% WR — 12-month analyst TPs unreachable as swing targets
+    "cta_tsmom_blend",                  # 6/27=22.2% WR — 19 active picks confirmed net-negative
+    "winner_pattern_precursor",         # 2/39=5.1% WR — confirmed catastrophic by Monte Carlo
+    "inverse_winner_pattern_precursor", # inverse of 5.1% WR pattern — same broken thesis
+    "hl_funding_fade",                  # 0/11=0% WR — consistently wrong on funding rate reversals
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
