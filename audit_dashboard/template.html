@@ -5559,7 +5559,87 @@ function renderPicks() {
     return s.includes('copy_') || s.includes('clone_') || s.includes('hl_') || sys.includes('copy');
   }).length;
   const icSummaryBar = `<div class="ic-summary-bar"><div class="ic-stat"><span style="color:#22c55e">\u2713</span> <span class="ic-stat-val" style="color:${_icRegimeAligned > activePicks.length * 0.5 ? '#22c55e' : '#eab308'}">${_icRegimeAligned}</span> of ${activePicks.length} regime-aligned</div><div class="ic-stat"><span style="color:#fbbf24">\u2605</span> <span class="ic-stat-val">${_icStrongCount}</span> of ${activePicks.length} pass strong signal</div><div class="ic-stat">Avg strategy WR: <span class="ic-stat-val" style="color:${parseFloat(_icAvgWr) >= 55 ? '#22c55e' : parseFloat(_icAvgWr) >= 45 ? '#eab308' : '#ef4444'}">${_icAvgWr}%</span> <span style="color:#6b7280">(${_icWrPicks.length} with data)</span></div><div class="ic-stat" style="color:#a78bfa">${_icCopyCount} copy trader picks <span style="color:#6b7280">(conf inflated, IC=-0.140)</span></div></div>`;
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
+  // ── High Conviction Consensus Tier Section ──
+  // System-level agreement: 5+ independent systems = 82-100% WR (audit-proven golden signal)
+  const _consensusPicks = activePicks.filter(p => p.consensus_tier && p.consensus_count >= 3);
+  let consensusTierHtml = '';
+  if (_consensusPicks.length > 0) {
+    // Group by symbol+direction
+    const _cGroups = {};
+    _consensusPicks.forEach(p => {
+      const key = (p.symbol||'') + '|' + ((p.direction||p.signal_type||'').toUpperCase().includes('LONG') ? 'LONG' : 'SHORT');
+      if (!_cGroups[key]) {
+        _cGroups[key] = {
+          symbol: p.symbol || '',
+          direction: key.split('|')[1],
+          tier: p.consensus_tier,
+          count: p.consensus_count || 0,
+          systems: p.consensus_systems || [],
+          picks: [],
+          totalConf: 0,
+          totalPnl: 0,
+        };
+      }
+      _cGroups[key].picks.push(p);
+      _cGroups[key].totalConf += parseFloat(p.confidence || 0);
+      _cGroups[key].totalPnl += parseFloat(p.pnl_pct || 0);
+      // Keep highest tier/count
+      if ((p.consensus_count || 0) > _cGroups[key].count) {
+        _cGroups[key].count = p.consensus_count;
+        _cGroups[key].tier = p.consensus_tier;
+        _cGroups[key].systems = p.consensus_systems || [];
+      }
+    });
+    const _cList = Object.values(_cGroups).sort((a,b) => {
+      const tO = {ULTRA:0, STRONG:1, MODERATE:2};
+      return (tO[a.tier]||9) - (tO[b.tier]||9) || b.count - a.count;
+    });
+
+    consensusTierHtml = `<div style="margin-bottom:16px;padding:16px;border-radius:10px;border:2px solid ${_cList.some(c=>c.tier==='ULTRA') ? '#f59e0b' : '#22c55e'};background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(34,197,94,0.05))">`;
+    consensusTierHtml += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">`;
+    consensusTierHtml += `<span style="font-size:20px">\uD83C\uDFAF</span>`;
+    consensusTierHtml += `<div><h3 style="margin:0;font-size:16px;color:#f59e0b;font-weight:700">High Conviction Consensus</h3>`;
+    consensusTierHtml += `<div style="font-size:11px;color:#9ca3af">System-level agreement: 5+ systems = 82-100% WR (audit-proven) | 4 systems = STRONG | 3 = MODERATE</div></div>`;
+    consensusTierHtml += `</div>`;
+    consensusTierHtml += `<table style="width:100%;border-collapse:collapse;font-size:12px">`;
+    consensusTierHtml += `<thead><tr style="border-bottom:1px solid var(--border)">`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Symbol</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Direction</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Systems</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Agreeing Systems</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Avg Conf</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Avg PnL</th>`;
+    consensusTierHtml += `</tr></thead><tbody>`;
+
+    _cList.forEach(c => {
+      const tierColors = {ULTRA:'#f59e0b', STRONG:'#22c55e', MODERATE:'#60a5fa'};
+      const tierBg = {ULTRA:'rgba(245,158,11,0.12)', STRONG:'rgba(34,197,94,0.08)', MODERATE:'rgba(96,165,250,0.06)'};
+      const tierLabel = {ULTRA:'\u2B50 ULTRA', STRONG:'\u26A1 STRONG', MODERATE:'\u25C6 MODERATE'};
+      const tc = tierColors[c.tier] || '#888';
+      const bg = tierBg[c.tier] || 'transparent';
+      const avgConf = c.picks.length > 0 ? (c.totalConf / c.picks.length * 100).toFixed(1) : '0';
+      const avgPnl = c.picks.length > 0 ? (c.totalPnl / c.picks.length).toFixed(2) : '0';
+      const pnlColor = parseFloat(avgPnl) >= 0 ? '#22c55e' : '#ef4444';
+      const dirColor = c.direction === 'LONG' ? '#22c55e' : '#ef4444';
+      const systemsStr = (c.systems || []).map(s => `<span style="display:inline-block;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:3px;padding:1px 5px;margin:1px;font-size:10px">${s.replace(/_/g,' ')}</span>`).join('');
+
+      consensusTierHtml += `<tr style="background:${bg};border-bottom:1px solid rgba(255,255,255,0.05)">`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:700;color:${tc};white-space:nowrap">${tierLabel[c.tier]||c.tier}</td>`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:600;color:#fff">${c.symbol}</td>`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:600;color:${dirColor}">${c.direction}</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center"><span style="display:inline-block;background:${tc}22;color:${tc};border:1px solid ${tc}44;border-radius:12px;padding:2px 10px;font-weight:700;font-size:13px">${c.count}</span></td>`;
+      consensusTierHtml += `<td style="padding:8px">${systemsStr}</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center;color:var(--text)">${avgConf}%</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center;color:${pnlColor};font-weight:600">${parseFloat(avgPnl) >= 0 ? '+' : ''}${avgPnl}%</td>`;
+      consensusTierHtml += `</tr>`;
+    });
+
+    consensusTierHtml += `</tbody></table>`;
+    consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
+    consensusTierHtml += `</div>`;
+  }
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });

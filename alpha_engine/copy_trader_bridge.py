@@ -105,6 +105,26 @@ def _avg_pnl_pct(stats: dict) -> float:
     return (total / closed) if closed else 0.0
 
 
+def _embedded_copy_track_record(pick: dict) -> dict:
+    """Return normalized embedded history for sources not yet in local strategy stats."""
+    trades = int(pick.get("history_trades", pick.get("forward_trades", 0)) or 0)
+    wr = float(pick.get("history_wr", pick.get("forward_wr", 0)) or 0)
+    if wr > 1.0:
+        wr = wr / 100.0
+    avg_pnl = pick.get("history_avg_pnl")
+    if avg_pnl is None:
+        avg_pnl = pick.get("avg_pnl_pct")
+    avg_pnl = float(avg_pnl or 0)
+    total_pnl = float(pick.get("history_total_pnl", 0) or 0)
+    return {
+        "trades": trades,
+        "wr": wr,
+        "avg_pnl": avg_pnl,
+        "total_pnl": total_pnl,
+        "basis": str(pick.get("history_basis", "") or ""),
+    }
+
+
 def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
     """Return (allowed, reason) for a raw copy-trader pick."""
     strategy = str(pick.get("strategy", "") or "")
@@ -132,6 +152,27 @@ def _qualify_copy_pick(pick: dict, strategy_perf: dict) -> tuple[bool, str]:
 
     if strategy_l.startswith("clone_hl_"):
         return False, "clone source blocked until independently verified"
+
+    if strategy_l.startswith("copy_pm_"):
+        embedded = _embedded_copy_track_record(pick)
+        eff_closed = max(closed, embedded["trades"])
+        eff_wr = embedded["wr"] if embedded["trades"] >= closed else wr
+        eff_avg_pnl = embedded["avg_pnl"] if embedded["trades"] >= closed else avg_pnl
+        eff_total_pnl = embedded["total_pnl"]
+        if (
+            eff_closed >= 5
+            and eff_wr >= 0.60
+            and (eff_avg_pnl > 0 or eff_total_pnl > 0)
+            and embedded["basis"] == "polymarket_closed_positions"
+        ):
+            return True, (
+                f"verified Polymarket wallet (crypto closes={eff_closed}, "
+                f"wr={eff_wr:.0%}, basis={embedded['basis']})"
+            )
+        return False, (
+            f"polymarket wallet unverified (closes={eff_closed}, "
+            f"wr={eff_wr:.0%}, basis={embedded['basis'] or 'missing'})"
+        )
 
     return False, "non-vetted copy source"
 

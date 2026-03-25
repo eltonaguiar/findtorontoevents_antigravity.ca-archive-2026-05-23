@@ -200,7 +200,7 @@ except ImportError:
 # instead of treating every copy-tagged pick as equal.
 # ---------------------------------------------------------------------------
 _COPY_TRADER_STRATEGY_TAGS = (
-    "copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
+    "copy_hl_", "copy_pm_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
 )
 _PROVEN_COPY_TRADERS = {
     "copy_hl_NMTD_25M",
@@ -261,6 +261,20 @@ def _copy_source_quality(pick: dict) -> dict:
     avg_pnl = float(avg_pnl or 0)
     pf = float(stats.get("profit_factor", 0) or 0)
 
+    if strategy_l.startswith("copy_pm_"):
+        embedded_closed = int(pick.get("history_trades", pick.get("forward_trades", 0)) or 0)
+        embedded_wr = float(pick.get("history_wr", pick.get("forward_wr", 0)) or 0)
+        if embedded_wr > 1.0:
+            embedded_wr = embedded_wr / 100.0
+        embedded_avg_pnl = pick.get("history_avg_pnl")
+        if embedded_avg_pnl is None:
+            embedded_avg_pnl = avg_pnl
+        embedded_avg_pnl = float(embedded_avg_pnl or 0)
+        if embedded_closed > closed:
+            closed = embedded_closed
+            wr = embedded_wr
+            avg_pnl = embedded_avg_pnl
+
     result = {
         "tier": "unverified",
         "reason": "copy source has insufficient verified closed-trade history",
@@ -296,6 +310,15 @@ def _copy_source_quality(pick: dict) -> dict:
     if strategy in _PROVEN_COPY_TRADERS:
         result["tier"] = "core"
         result["reason"] = "proven copy trader"
+        return result
+
+    if strategy_l.startswith("copy_pm_"):
+        if closed >= 8 and wr >= 0.60 and avg_pnl > 0:
+            result["tier"] = "verified"
+            result["reason"] = "Polymarket wallet passed public closed-position thresholds"
+        elif closed >= 5 and wr >= 0.55 and avg_pnl >= 0:
+            result["tier"] = "probation"
+            result["reason"] = "Polymarket wallet has limited but usable public history"
         return result
 
     if closed >= 10 and wr >= 0.55 and avg_pnl > 0:
@@ -3542,6 +3565,17 @@ def main():
             enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
         except Exception as _ts_err:
             print(f"  [TRUST SCORE] Failed (non-fatal): {_ts_err}")
+
+    # 6n-consensus. High Conviction Consensus Tier (system-level agreement)
+    #   Audit finding: 5+ independent SYSTEMS agreeing = 82-100% WR across 25 closed trades.
+    #   This is SYSTEM-level (alpha_engine, kimi, cta_replicator, etc.), NOT strategy-level.
+    #   ULTRA (5+) → +15 elite, +3 trust | STRONG (4) → +10, +2 | MODERATE (3) → +5, +1
+    if active:
+        try:
+            from consensus_tier import enrich_picks_with_consensus
+            active = enrich_picks_with_consensus(active)
+        except Exception as _ct_err:
+            print(f"  [CONSENSUS TIER] Failed (non-fatal): {_ct_err}")
 
     # 6n-post. Tag every pick with ml_composite ranking for audit trail
     #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).
