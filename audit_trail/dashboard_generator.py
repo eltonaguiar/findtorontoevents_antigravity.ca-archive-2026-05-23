@@ -1443,11 +1443,27 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
         elif pnl_val < 0:
             return "LOST"
         return "EXPIRED"
+    # Recognize outcome_resolver exit reasons
+    if orig in ("TP_HIT_RESOLVED", "EXIT_PRICE_RESOLVED", "PRICE_RESOLVED"):
+        if pnl_val > 0:
+            return "WON"
+        elif pnl_val < 0:
+            return "LOST"
+        return "FLAT"
+    if orig in ("SL_HIT_RESOLVED",):
+        return "LOST"
+    if orig in ("FLAT",):
+        return "FLAT"
     # Fallback: use PnL to classify
     if pnl_val > 0:
         return "WON"
     elif pnl_val < 0:
         return "LOST"
+    # 0-PnL picks that have no exit reason: mark as UNRESOLVED so dashboard
+    # can distinguish them from genuine flat outcomes
+    exit_reason = str(raw.get("exit_reason", "")).upper().strip()
+    if not exit_reason and pnl_val == 0:
+        return "UNRESOLVED"
     return "CLOSED"
 
 

@@ -2545,6 +2545,39 @@ def main():
     except Exception as _fc_err:
         print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
 
+    # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
+    #   Runs once per hour (checks timestamp of last run). Fetches exit prices
+    #   for picks that were tracked but never price-checked.
+    try:
+        _resolver_log = DATA_DIR / "outcome_resolver_log.json"
+        _run_resolver = True
+        if _resolver_log.exists():
+            with open(_resolver_log, "r", encoding="utf-8") as _rl:
+                _rl_data = json.load(_rl)
+            if _rl_data:
+                _last_ts = _rl_data[-1].get("timestamp", "")
+                if _last_ts:
+                    from datetime import datetime as _dt_or
+                    _last_run = _dt_or.fromisoformat(_last_ts.replace("Z", "+00:00"))
+                    _since = (datetime.now(timezone.utc) - _last_run).total_seconds()
+                    if _since < 3600:  # Less than 1 hour since last run
+                        _run_resolver = False
+                        print(f"\n[OUTCOME RESOLVER] Skipped (last run {_since/60:.0f}m ago, runs hourly)")
+        if _run_resolver:
+            from outcome_resolver import run_outcome_resolver
+            print("\n[OUTCOME RESOLVER] Resolving unresolved closed picks...")
+            _or_report = run_outcome_resolver(dry_run=False)
+            if _or_report["resolved_count"] > 0:
+                print(f"  Resolved {_or_report['resolved_count']} picks "
+                      f"(WR={_or_report['win_rate']}%, "
+                      f"W={_or_report['won']}/L={_or_report['lost']}/F={_or_report['flat']})")
+                # Reload closed picks since outcome_resolver modified them
+                closed = load_closed_picks()
+            else:
+                print("  No unresolved picks found")
+    except Exception as _or_err:
+        print(f"  [OUTCOME RESOLVER] Failed (non-fatal): {_or_err}")
+
     # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
     # to avoid wasting API calls on picks that will be filtered at the end anyway.
     try:
