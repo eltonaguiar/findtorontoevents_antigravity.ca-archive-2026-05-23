@@ -15,7 +15,7 @@ Pipeline:
 
 The merged picks include:
   - source_system: "prediction_market_agents"
-  - strategy: "prediction_market_consensus" / "pm_whale_*" / etc.
+  - strategy: "prediction_market_consensus"
   - entry_price/tp/sl: filled downstream by universal_price_enricher + tp_sl_filler
 """
 
@@ -44,8 +44,9 @@ ACTIVE_PICKS_PATH = ALPHA_DATA_DIR / "active_picks.json"
 # Maximum age in hours for prediction market signals
 MAX_SIGNAL_AGE_HOURS = 12
 
-# Minimum confidence to merge into active picks
-MIN_MERGE_CONFIDENCE = 0.60
+# Minimum confidence for prediction-market picks that are allowed onto the dashboard
+MIN_MERGE_CONFIDENCE = 0.80
+MERGEABLE_STRATEGIES = {"prediction_market_consensus"}
 
 
 def _load_json(path: Path) -> Any:
@@ -62,6 +63,23 @@ def _save_json(path: Path, data: Any):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, default=str)
+
+
+def _is_prediction_market_pick(pick: Dict[str, Any]) -> bool:
+    source_system = str(pick.get("source_system", "")).lower()
+    source = str(pick.get("source", "")).lower()
+    strategy = str(pick.get("strategy", "")).lower()
+    return any(
+        token in value
+        for token in ("prediction_market", "polymarket", "kalshi")
+        for value in (source_system, source, strategy)
+    )
+
+
+def _is_mergeable_dashboard_signal(pick: Dict[str, Any]) -> bool:
+    strategy = str(pick.get("strategy", "")).strip()
+    confidence = float(pick.get("confidence", 0) or 0)
+    return strategy in MERGEABLE_STRATEGIES and confidence >= MIN_MERGE_CONFIDENCE
 
 
 # ---------------------------------------------------------------------------
@@ -105,7 +123,9 @@ def run_consensus() -> Dict[str, Any]:
     """Run the cross-market consensus engine."""
     try:
         from prediction_market_agents.cross_market_consensus import build_consensus
-        return build_consensus()
+        result = build_consensus()
+        _save_json(PM_DATA_DIR / "consensus_signals.json", result)
+        return result
     except Exception as e:
         logger.error("Consensus engine failed: %s", e)
         traceback.print_exc()
@@ -127,10 +147,6 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
       - smart_picks_engine.py → scores and ranks for the dashboard
       - audit dashboard → displays on findtorontoevents.ca/audit
     """
-    if not signals:
-        logger.info("[MERGE] No signals to merge")
-        return 0
-
     # Load existing active picks
     active_data = _load_json(ACTIVE_PICKS_PATH)
     if active_data is None:
@@ -139,6 +155,17 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
         active_picks = active_data
     else:
         active_picks = active_data.get("picks", [])
+
+    # Keep raw prediction-market outputs for research, but only let the
+    # highest-conviction consensus layer feed the dashboard pipeline.
+    filtered_active_picks = []
+    removed_raw = 0
+    for pick in active_picks:
+        if _is_prediction_market_pick(pick) and not _is_mergeable_dashboard_signal(pick):
+            removed_raw += 1
+            continue
+        filtered_active_picks.append(pick)
+    active_picks = filtered_active_picks
 
     # Build set of existing keys to avoid duplicates
     existing_keys = set()
@@ -217,13 +244,15 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
 
     logger.info(
         "[MERGE] %d picks merged into active_picks.json "
-        "(skipped: %d low-conf, %d dupes, total now: %d)",
-        merged, skipped_conf, skipped_dup, len(active_picks),
+        "(removed: %d raw PM picks, skipped: %d low-conf, %d dupes, total now: %d)",
+        merged, removed_raw, skipped_conf, skipped_dup, len(active_picks),
     )
 
-    if merged > 0:
+    if removed_raw > 0 or merged > 0:
         _save_json(ACTIVE_PICKS_PATH, active_picks)
         logger.info("[MERGE] Saved %d total picks to %s", len(active_picks), ACTIVE_PICKS_PATH)
+    elif not signals:
+        logger.info("[MERGE] No new consensus signals to merge")
 
     return merged
 
@@ -293,17 +322,12 @@ def run_all_agents() -> Dict[str, Any]:
     }
     consensus_signals = consensus_result.get("signals", [])
 
-    # Merge into active_picks.json
-    # Priority: consensus signals first (deduplicated), then individual agent signals
+    # Merge only the consensus layer into active_picks.json.
+    # Individual whale/momentum/Kalshi outputs stay in prediction_market_agents/data
+    # for research and diagnostics, but they do not go directly to the dashboard feed.
     logger.info("\n[MERGE] Merging signals into alpha_engine pipeline...")
-
-    # First merge consensus signals (highest quality)
     merged_consensus = merge_into_active_picks(consensus_signals)
-
-    # Then merge individual agent signals that aren't already covered by consensus
-    merged_individual = merge_into_active_picks(all_signals)
-
-    total_merged = merged_consensus + merged_individual
+    total_merged = merged_consensus
 
     end_time = datetime.now(timezone.utc)
     duration = (end_time - start_time).total_seconds()

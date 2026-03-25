@@ -2592,6 +2592,34 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,copy-trader,scoring,universe,quality" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 25, 2026 &mdash; 01:00 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Copy Trader Hardening + Universe Expansion + Quality Fixes
+      </div>
+      <div class="update-body">
+        <h4>Copy Trader Pipeline Hardened</h4>
+        <p>Commit <code>7c9587005a</code>: Deep research implementation hardening copy trader execution and trust tracking. Changes to <code>copy_trader_bridge.py</code>, <code>production_scanner.py</code>, <code>score_booster.py</code>, and <code>trusted_trader_tracker.py</code>.</p>
+
+        <h4>Universe Expanded (+11 Tokens)</h4>
+        <p>Was covering only 35% of CoinMarketCap top hourly gainers. Added 11 major tokens across 10 strategy lists: XLM, LTC, BCH (payments), ETC, KAS, HBAR (L1), FIL (storage), ZEC, XMR (privacy), BAT (utility), QNT (enterprise). Coverage now ~60%.</p>
+
+        <h4>Quality Fixes Deployed</h4>
+        <table>
+          <tr><th>Fix</th><th>Impact</th></tr>
+          <tr><td>Opposing picks kill weaker direction</td><td>29% of symbols had LONG+SHORT canceling each other</td></tr>
+          <tr><td>Stale copy trader check softened</td><td>Was killing ALL 13 CT picks; now checks by symbol+direction</td></tr>
+          <tr><td>Golden filter broadened</td><td>Matches any copy/clone trader (not just historical top 5)</td></tr>
+          <tr><td>RSI/VOL live fetch on dashboard</td><td>No more blank columns</td></tr>
+          <tr><td>Alpha Engine CI fixed</td><td>Was failing 7x in a row from git rebase conflicts</td></tr>
+        </table>
+
+        <h4>Walk-Forward Validation Results</h4>
+        <p>0 ROBUST strategies, 1 MODERATE (<code>funding_momentum</code> 64.4% WR). Mutation backtest: <code>winner_pattern_precursor_inverse</code> at 81.2% WR (PASS). Forward-test portfolio ENSEMBLE_2OF3 is first to go GREEN (+0.12%).</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,scoring,dashboard,infrastructure,performance" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 25, 2026</div>
       <div class="update-title">
