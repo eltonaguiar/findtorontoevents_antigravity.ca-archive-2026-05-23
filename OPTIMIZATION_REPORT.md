@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-25T12:42:41.173310
+**Generated:** 2026-03-25T14:29:41.692005
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 49
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-03-25T12:42:40**
+**2026-03-25T14:29:40**
 - SYMBOL_DISABLE: DOT-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
