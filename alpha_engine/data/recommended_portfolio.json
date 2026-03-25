@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-25T15:59:10.215111+00:00",
+  "generated_at": "2026-03-25T17:07:08.833034+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 14,
@@ -8,7 +8,7 @@
       {
         "symbol": "FETUSDT",
         "direction": "LONG",
-        "score": 76,
+        "score": 72,
         "grade": "A",
         "entry": 0.2333,
         "live": 0,
@@ -16,7 +16,7 @@
         "tp": 0.34012143,
         "sl": 0.16920714,
         "rr": 1.67,
-        "size_pct": 2.5,
+        "size_pct": 2.9,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "group": "ai_infra",
@@ -25,7 +25,7 @@
       {
         "symbol": "BNBUSDT",
         "direction": "LONG",
-        "score": 75,
+        "score": 70,
         "grade": "A",
         "entry": 648.3,
         "live": 0,
@@ -33,48 +33,90 @@
         "tp": 654.783,
         "sl": 643.1136,
         "rr": 1.25,
-        "size_pct": 52.6,
+        "size_pct": 50.9,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
         "group": "exchange",
         "reason": "ML BNBUSDT_15m_B_lightgbm | TF=15m | prob=0.846"
       },
       {
-        "symbol": "BTCUSDT",
-        "direction": "SHORT",
-        "score": 41,
-        "grade": "C",
-        "entry": 70848.0,
+        "symbol": "SIRENUSDT",
+        "direction": "LONG",
+        "score": 51,
+        "grade": "B",
+        "entry": 0.89346,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 69076.8,
-        "sl": 71910.72,
+        "tp": 0.938133,
+        "sl": 0.866656,
         "rr": 1.67,
-        "size_pct": 44.9,
-        "conviction": "LOW",
-        "strategy": "copy_pm_pm_910e8320",
-        "group": "large_cap",
-        "reason": "Polymarket wallet 0x910E8320a144d5fcc4C5Ba7bd104433f6f9aE434-1774018556363 rank #24 is net SHORT BTCUSDT across 3 open m"
+        "size_pct": 26.2,
+        "conviction": "MEDIUM",
+        "strategy": "momentum_catcher",
+        "group": "other_SIREN",
+        "reason": ""
       }
     ],
-    "hedge": null,
+    "hedge": {
+      "symbol": "SIRENUSDT",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
     "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 55.1,
-    "short_pct": 44.9
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
       "symbol": "RENDERUSDT",
-      "score": 70,
+      "score": 65,
       "grade": "B",
       "direction": "LONG",
       "rr": 1.4,
       "conviction": "MEDIUM",
       "reason": "ML RENDERUSDT_1h_D_ensemble_stack | TF=1h | prob=0.929"
+    },
+    {
+      "symbol": "LYNUSDT",
+      "score": 51,
+      "grade": "B",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": ""
+    },
+    {
+      "symbol": "AINUSDT",
+      "score": 51,
+      "grade": "B",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": ""
+    },
+    {
+      "symbol": "IPUSDT",
+      "score": 51,
+      "grade": "B",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": ""
+    },
+    {
+      "symbol": "VVVUSDT",
+      "score": 40,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": ""
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (14)"
+    "F&G at Extreme Fear (14)",
+    "All-LONG portfolio -- no hedges"
   ]
 }

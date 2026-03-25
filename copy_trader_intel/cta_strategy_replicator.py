@@ -1077,6 +1077,22 @@ def run_cta_scan() -> dict:
 
     # Collect all unique picks
     deduped = list(seen.values())
+
+    # Hard-block strategies that have already been permanently killed upstream.
+    try:
+        import sys
+        from pathlib import Path
+
+        _alpha_dir = Path(__file__).resolve().parent.parent / "alpha_engine"
+        sys.path.insert(0, str(_alpha_dir))
+        from auto_tuner import PERMANENTLY_KILLED as _PERMANENTLY_KILLED
+        sys.path.pop(0)
+    except Exception:
+        _PERMANENTLY_KILLED = set()
+
+    if _PERMANENTLY_KILLED:
+        deduped = [p for p in deduped if p.get("strategy") not in _PERMANENTLY_KILLED]
+
     # Sort by confidence descending
     deduped.sort(key=lambda p: p["confidence"], reverse=True)
 

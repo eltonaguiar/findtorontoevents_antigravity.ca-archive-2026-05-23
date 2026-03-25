@@ -62,6 +62,17 @@ except Exception:
     def _get_conf_mult(strategy_name):
         return 1.0
 
+# Import elite scorer to score non-crypto picks immediately after bridge runs
+try:
+    sys.path.insert(0, os.path.join(REPO_ROOT, "alpha_engine"))
+    from elite_scorer import enrich_picks_with_elite_score as _enrich_elite
+    sys.path.pop(0)
+    _ELITE_SCORER_AVAILABLE = True
+except Exception as _elite_err:
+    _ELITE_SCORER_AVAILABLE = False
+    def _enrich_elite(picks):  # noqa: E301
+        return picks
+
 
 def load_json(path):
     """Load JSON file, return None if missing or invalid."""
@@ -331,6 +342,26 @@ def run_bridge():
     # Step 2: Merge into active_picks.json
     print("\n[2/4] Merging into active_picks.json...")
     merged, stats = merge_into_active_picks(valid_new)
+
+    # Step 2b: Apply elite scoring to non-crypto picks so scores survive the
+    # 30-min bridge refresh cycle (alpha-engine-live only runs on git push).
+    if _ELITE_SCORER_AVAILABLE:
+        print("  Applying elite scoring to non-crypto picks...")
+        non_crypto_idx = [
+            i for i, p in enumerate(merged)
+            if str(p.get("asset_class", "") or p.get("category", "")).lower()
+            not in ("crypto", "")
+        ]
+        non_crypto_subset = [merged[i] for i in non_crypto_idx]
+        try:
+            scored = _enrich_elite(non_crypto_subset)
+            for idx, sp in zip(non_crypto_idx, scored):
+                merged[idx] = sp
+            n_scored = sum(1 for p in scored if p.get("elite_score") is not None)
+            print(f"  Scored {n_scored}/{len(scored)} non-crypto picks")
+        except Exception as _se:
+            print(f"  WARNING: elite scoring failed: {_se}")
+
     save_json(ACTIVE_PICKS_FILE, merged)
 
     # Mirror non-crypto picks to multi_asset/data/ so dashboard_generator's 'multi_asset' source

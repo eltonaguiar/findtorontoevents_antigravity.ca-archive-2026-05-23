@@ -613,8 +613,20 @@ def run():
     }
 
     existing_kills = set(whitelist.get("kill_list", []))
-    new_kills = set(kill_names) - existing_kills
-    whitelist["kill_list"] = sorted(set(whitelist.get("kill_list", [])) | set(kill_names))
+
+    # PROTECTED STRATEGIES: never allow these to be killed (proven 85%+ WR)
+    protected = set(whitelist.get("protected_strategies", []))
+    protected_lower = {p.lower() for p in protected}
+    safe_kill_names = []
+    for kn in kill_names:
+        kn_base = kn.split("::", 1)[1] if "::" in kn else kn
+        if kn_base.lower() in protected_lower or kn.lower() in protected_lower:
+            print(f"  [PROTECTED] Refusing to kill {kn} (in protected_strategies)")
+            continue
+        safe_kill_names.append(kn)
+
+    new_kills = set(safe_kill_names) - existing_kills
+    whitelist["kill_list"] = sorted(set(whitelist.get("kill_list", [])) | set(safe_kill_names))
 
     # Add proven strategies to core if not already there
     proven_names = [e["strategy"] for e in tiers["PROVEN"]]

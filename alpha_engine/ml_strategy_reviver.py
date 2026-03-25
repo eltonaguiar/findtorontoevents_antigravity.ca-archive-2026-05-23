@@ -123,6 +123,126 @@ PROVEN_STRATEGIES = {
         "category": "crypto",
         "expiry_hours": 48,  # 2 days for 4h timeframe
     },
+    # --- Wave 2: Expanded ML coverage (2026-03-25) ---
+    # Symbols with aggregate WR >= 66% across 3+ closed ml_enhanced trades.
+    # Conservative confidence (0.75) since individual strategy sample sizes are small.
+    "ml_enhanced_TRXUSDT_4h_D_ensemble_stack": {
+        "symbol": "TRXUSDT",
+        "timeframe": "4h",
+        "model_variant": "TRXUSDT_4h_D_ensemble_stack",
+        "direction": "BUY",
+        "historical_wr": 1.0,   # 3W/0L across 3 timeframes (1h/4h/1d)
+        "closed_picks": 3,
+        "avg_tp_pct": 2.0,     # Conservative — from 1.95% actual on 4h
+        "avg_sl_pct": 1.0,     # Conservative — from 0.83% actual on 4h
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_OPUSDT_4h_D_ensemble_stack": {
+        "symbol": "OPUSDT",
+        "timeframe": "4h",
+        "model_variant": "OPUSDT_4h_D_ensemble_stack",
+        "direction": "BUY",
+        "historical_wr": 1.0,   # 3W/0L across 3 timeframes (1h/4h/1d)
+        "closed_picks": 3,
+        "avg_tp_pct": 10.0,    # Capped from 12.45% actual on 4h
+        "avg_sl_pct": 5.0,     # Conservative — from 5.34% actual on 4h
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_LINKUSDT_4h_A_xgboost": {
+        "symbol": "LINKUSDT",
+        "timeframe": "4h",
+        "model_variant": "LINKUSDT_4h_A_xgboost",
+        "direction": "BUY",
+        "historical_wr": 0.75,  # 3W/1L across 4 strategies
+        "closed_picks": 4,
+        "avg_tp_pct": 5.9,     # From actual 4h data
+        "avg_sl_pct": 2.53,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_AVAXUSDT_4h_A_xgboost": {
+        "symbol": "AVAXUSDT",
+        "timeframe": "4h",
+        "model_variant": "AVAXUSDT_4h_A_xgboost",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 5.91,     # From actual 4h data
+        "avg_sl_pct": 2.53,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_SUIUSDT_1h_A_xgboost": {
+        "symbol": "SUIUSDT",
+        "timeframe": "1h",
+        "model_variant": "SUIUSDT_1h_A_xgboost",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 5.0,      # Conservative default — 1h actual was 1.65%
+        "avg_sl_pct": 3.5,      # Conservative default
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 12,
+    },
+    "ml_enhanced_ARBUSDT_1h_D_ensemble_stack": {
+        "symbol": "ARBUSDT",
+        "timeframe": "1h",
+        "model_variant": "ARBUSDT_1h_D_ensemble_stack",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 2.5,      # From actual 1h data
+        "avg_sl_pct": 1.0,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 12,
+    },
+    "ml_enhanced_APTUSDT_4h_A_xgboost": {
+        "symbol": "APTUSDT",
+        "timeframe": "4h",
+        "model_variant": "APTUSDT_4h_A_xgboost",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 8.07,     # From actual 4h data
+        "avg_sl_pct": 3.46,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_LTCUSDT_4h_A_xgboost": {
+        "symbol": "LTCUSDT",
+        "timeframe": "4h",
+        "model_variant": "LTCUSDT_4h_A_xgboost",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 5.32,     # From actual 4h data
+        "avg_sl_pct": 2.28,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
+    "ml_enhanced_ZKUSDT_4h_D_ensemble_stack": {
+        "symbol": "ZKUSDT",
+        "timeframe": "4h",
+        "model_variant": "ZKUSDT_4h_D_ensemble_stack",
+        "direction": "BUY",
+        "historical_wr": 0.667,  # 2W/1L across 3 strategies
+        "closed_picks": 3,
+        "avg_tp_pct": 6.5,      # From actual 4h data
+        "avg_sl_pct": 2.79,
+        "confidence": 0.75,
+        "category": "crypto",
+        "expiry_hours": 48,
+    },
 }
 
 # Confirmed 0% WR strategies — generate INVERSE signals
@@ -187,6 +307,15 @@ def _fetch_price_coingecko(symbol: str) -> Optional[float]:
         "RENDERUSDT": "render-token",
         "BTCUSDT": "bitcoin",
         "ADAUSDT": "cardano",
+        "TRXUSDT": "tron",
+        "OPUSDT": "optimism",
+        "LINKUSDT": "chainlink",
+        "AVAXUSDT": "avalanche-2",
+        "SUIUSDT": "sui",
+        "ARBUSDT": "arbitrum",
+        "APTUSDT": "aptos",
+        "LTCUSDT": "litecoin",
+        "ZKUSDT": "zksync",
     }
     cg_id = cg_map.get(symbol)
     if not cg_id:
