@@ -55,6 +55,48 @@ from typing import Optional
 OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
 
 # ---------------------------------------------------------------------------
+# Market cap tier lookup (updated quarterly).
+# Paper trade analysis: large-cap coins (PAXG, SOL, ZEC, DOGE) ALL won,
+# micro-caps (REZ, RESOLV) ALL lost — regardless of score.
+# Tier 1 = top 20 by mcap, Tier 2 = top 50.
+# ---------------------------------------------------------------------------
+TIER1_COINS: set[str] = {
+    'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT',
+    'ADAUSDT', 'TRXUSDT', 'AVAXUSDT', 'DOTUSDT', 'LINKUSDT', 'SHIBUSDT',
+    'LTCUSDT', 'BCHUSDT', 'NEARUSDT', 'UNIUSDT', 'APTUSDT', 'RENDERUSDT',
+    'FETUSDT', 'ATOMUSDT',
+}  # top 20 by mcap
+
+TIER2_COINS: set[str] = {
+    'AAVEUSDT', 'INJUSDT', 'SUIUSDT', 'ARBUSDT', 'OPUSDT', 'FILUSDT',
+    'IMXUSDT', 'GRTUSDT', 'AXSUSDT', 'SANDUSDT', 'MANAUSDT', 'ENAUSDT',
+    'ZECUSDT', 'QNTUSDT', 'TAOUSDT', 'RUNEUSDT', 'PENDLEUSDT', 'WIFUSDT',
+}  # top 50
+
+
+def market_cap_tier_score(symbol: str) -> int:
+    """Return score adjustment based on market cap tier."""
+    if symbol in TIER1_COINS:
+        return 10   # large cap bonus
+    if symbol in TIER2_COINS:
+        return 5    # mid cap bonus
+    return -5       # small/micro cap penalty
+
+
+# ---------------------------------------------------------------------------
+# ML proven strategies — these have empirically verified high win rates but
+# the current scorer gives them elite_score=1 (the floor).  Override to
+# ensure proven ML strategies get scores commensurate with their track record.
+# ---------------------------------------------------------------------------
+ML_PROVEN_STRATEGIES: dict[str, float] = {
+    'ml_enhanced_BNBUSDT_15m_B_lightgbm': 94.1,
+    'ml_enhanced_FETUSDT_1d_B_lightgbm': 93.8,
+    'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack': 87.5,
+    'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack': 87.5,
+    'copy_hl_NMTD_25M': 81.3,
+}
+
+# ---------------------------------------------------------------------------
 # Risk-warning symbol lookup (built once from config.CRYPTO_SYMBOLS)
 # Symbols with risk_warning in config get a scoring penalty.
 # ---------------------------------------------------------------------------
@@ -1110,6 +1152,16 @@ def compute_elite_score(
     score += sym_edge_pts
 
     # =========================================================================
+    # 4b2. Market Cap Tier bonus/penalty (-5 to +10 pts)
+    #      Paper trade evidence: large-cap coins (PAXG, SOL, ZEC, DOGE) ALL won
+    #      while micro-caps (REZ, RESOLV) ALL lost — regardless of score.
+    #      Tier 1 (top 20 mcap) = +10, Tier 2 (top 50) = +5, others = -5.
+    # =========================================================================
+    mcap_pts = market_cap_tier_score(_sym)
+    breakdown["market_cap_tier"] = mcap_pts
+    score += mcap_pts
+
+    # =========================================================================
     # 4c. Expectancy bonus (-5 to +8 pts) — avg PnL per trade from track record
     #     Spearman test (2026-03-24): elite_score vs PnL = 0.026 (random).
     #     Root cause: scoring rewarded high-WR strategies that win small/lose big.
@@ -1579,6 +1631,34 @@ def compute_elite_score(
     if fwd_pts == 0 and regime_bonus == 0 and tech_pts == 0:
         score_health = "DATA_MISSING"  # No forward data, no regime, no technical data
     breakdown["_health"] = score_health
+
+    # =========================================================================
+    # Market Cap Hard Gate (2026-03-24 paper trade fix)
+    # If symbol is NOT in Tier 1 or Tier 2, require confidence >= 0.80.
+    # Micro/small caps need a higher bar — paper trades showed they ALL lost.
+    # Cap at 45 (grade D) if confidence is below threshold.
+    # =========================================================================
+    if _sym not in TIER1_COINS and _sym not in TIER2_COINS:
+        _raw_conf = float(pick.get("confidence", 0) or 0)
+        if _raw_conf < 0.80:
+            final_score = min(final_score, 45)
+            breakdown["_mcap_gate_applied"] = True
+            breakdown["_mcap_gate_reason"] = f"non-tier1/2 symbol with conf={_raw_conf:.2f} < 0.80"
+
+    # =========================================================================
+    # ML Proven Strategy Override (2026-03-24 scoring fix)
+    # Our 4 best strategies (94%, 93.8%, 87.5%, 81.3% WR) get elite_score=1
+    # because the scorer zeroed out the components they rely on.
+    # Override: set floor at 80% of their proven win rate.
+    # =========================================================================
+    if strategy_name in ML_PROVEN_STRATEGIES:
+        proven_wr = ML_PROVEN_STRATEGIES[strategy_name]
+        min_score = max(70, int(proven_wr * 0.8))  # 80% of WR as floor
+        if final_score < min_score:
+            breakdown["_ml_proven_override"] = True
+            breakdown["_ml_proven_wr"] = proven_wr
+            breakdown["_ml_proven_pre_override_score"] = final_score
+            final_score = min_score
 
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
