@@ -39,6 +39,11 @@ jobs:
           echo "============================================"
           python polymarket_signals.py
 
+      - name: Run Polymarket wallet intelligence
+        run: |
+          echo "  POLYMARKET - Wallet Intelligence"
+          python copy_trader_intel/polymarket_scraper.py
+
       - name: Run Kalshi signals
         working-directory: alpha_engine
         run: |
@@ -59,6 +64,8 @@ jobs:
           git add alpha_engine/data/polymarket_signals.json 2>/dev/null || true
           git add alpha_engine/data/kalshi_signals.json 2>/dev/null || true
           git add alpha_engine/data/prediction_market_picks.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"

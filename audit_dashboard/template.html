@@ -614,7 +614,7 @@ a:hover { text-decoration: underline; }
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
-  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="smart_score_desc">🧠 Smart Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
+  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="ml_composite_score_desc">Method C ↓ (ML-first)</option><option value="smart_score_desc">🧠 Smart Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">🔥 Best Score</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
@@ -3830,7 +3830,22 @@ function picksTable(picks, cols) {
         const _icArrow = _icPos > _icNeg
           ? `<span class="ic-arrow-up" title="GOOD: This score is driven by factors that actually predict winners (market regime match, strategy track record, forward win rate). These factors have been validated on 1,900+ real trades.">\u25B2</span>`
           : `<span class="ic-arrow-down" title="CAUTION: This score may be inflated by factors that DON'T predict winners (high confidence alone, source reputation). Our data shows these factors are misleading. Check the Smart Picks tab for a more reliable score.">\u25BC</span>`;
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        // Method C (ML-first) score badge — shown inline when available
+        const mcScore = p.ml_composite_score;
+        const mcBadge = mcScore != null ? (() => {
+          const mcColor = mcScore >= 70 ? '#a78bfa' : mcScore >= 45 ? '#8b5cf6' : '#6d28d9';
+          const mcGrade = mcScore >= 90 ? 'S' : mcScore >= 75 ? 'A' : mcScore >= 55 ? 'B' : mcScore >= 40 ? 'C' : mcScore >= 25 ? 'D' : 'F';
+          const mcBd = p.ml_composite_breakdown || {};
+          const mcTip = `Method C (ML-first) Score: ${mcScore}/100 [${mcGrade}]\n` +
+            `Forward WR: ${mcBd.forward_wr ?? '?'}/40 (raw: ${mcBd._forward_wr_raw ?? '?'})\n` +
+            `ML Score: ${mcBd.ml_score ?? '?'}/25\n` +
+            `Confidence: ${mcBd.confidence ?? '?'}/15\n` +
+            `Regime Match: ${mcBd.regime_match ?? '?'}/10\n` +
+            `Tech Alignment: ${mcBd.technical_alignment ?? '?'}/10\n\n` +
+            `A/B test: 48% separation (vs 26% Method A)`;
+          return `<span title="${mcTip}" style="display:inline-flex;align-items:center;gap:2px;background:${mcColor}22;border:1px solid ${mcColor};border-radius:8px;padding:1px 5px;font-weight:600;color:${mcColor};cursor:help;font-size:10px;margin-left:3px">C:${mcScore}</span>`;
+        })() : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${mcBadge}${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'trust_score') {
         const ts = p.trust_score;

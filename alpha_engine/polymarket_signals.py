@@ -1,747 +1,490 @@
 """
-Polymarket Prediction Market Signals for Crypto Trading
+Polymarket Crypto Signal Generator
 
-Fetches crypto prediction market data from Polymarket's public API
-and converts market probabilities into trading signals.
+Strictly converts crypto-only Polymarket markets into directional signals.
+This module is intentionally conservative:
 
-Polymarket API endpoints (gamma-api):
-  - Markets list:   GET https://gamma-api.polymarket.com/markets
-  - Market detail:  GET https://gamma-api.polymarket.com/markets/{id}
-  - Events:         GET https://gamma-api.polymarket.com/events
-  - CLOB prices:    GET https://clob.polymarket.com/prices
-
-Usage:
-    python -m alpha_engine.polymarket_signals          # CLI mode
-    python alpha_engine/polymarket_signals.py           # direct run
+- Only explicit crypto assets are allowed.
+- Only clear directional market types are allowed.
+- No generic "crypto" keyword fallback to BTC.
+- No sports, politics, weather, or ambiguous event contamination.
 """
+
+from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
-import sys
-import urllib.request
 import urllib.error
 import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
+from typing import Any
 
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Config
-# ---------------------------------------------------------------------------
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 OUTPUT_FILE = os.path.join(DATA_DIR, "polymarket_signals.json")
 
 GAMMA_API_BASE = "https://gamma-api.polymarket.com"
+DATA_API_BASE = "https://data-api.polymarket.com"
 CLOB_API_BASE = "https://clob.polymarket.com"
 
-REQUEST_TIMEOUT = 15  # seconds
+REQUEST_TIMEOUT = 20
+ACTIVE_MARKET_LIMIT = 500
+MOMENTUM_MARKET_LIMIT = 20
+MIN_MARKET_VOLUME_USD = 1_000.0
 
-# Keywords used to identify crypto-related markets
-# STRICT: only specific crypto asset names to prevent NBA/sports/politics false positives
-CRYPTO_KEYWORDS = [
-    "bitcoin", "btc", "ethereum", "eth", "solana", "sol",
-    "xrp", "ripple", "cardano", "ada", "dogecoin", "doge",
-    "binance", "coinbase", "bnb", "avax", "avalanche",
-    "matic", "polygon", "chainlink", "link", "polkadot", "dot",
-    "litecoin", "ltc", "shiba", "pepe", "hyperliquid", "hype",
-    "cryptocurrency", "crypto market", "defi", "stablecoin",
-    "microstrategy", "celsius", "ftx", "blockfi", "tether", "usdc",
-]
+YES_NO_BULLISH_THRESHOLD = 0.70
+YES_NO_BEARISH_THRESHOLD = 0.30
+UPDOWN_BULLISH_THRESHOLD = 0.60
+UPDOWN_BEARISH_THRESHOLD = 0.40
+MOMENTUM_THRESHOLD_4H = 0.05
 
-# Known high-volume Polymarket event slugs for crypto price ladders
-# These are directly fetched via events endpoint for guaranteed quality
-CRYPTO_EVENT_SLUGS = [
-    "what-price-will-bitcoin-hit-in-march-2026",
-    "what-price-will-bitcoin-hit-before-2027",
-    "what-price-will-ethereum-hit-in-march-2026",
-    "what-price-will-solana-hit-in-march-2026",
-    "bitcoin-all-time-high-by",
-    "will-bitcoin-reach-100k-in-2026",
-    "will-bitcoin-reach-150k-in-2026",
-    "microstrategy-sell-any-bitcoin-in-2025",
-    "what-price-will-bitcoin-hit-in-april-2026",
-    "what-price-will-ethereum-hit-in-april-2026",
-    "what-price-will-solana-hit-in-april-2026",
-]
+ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
+    ("BTCUSDT", (re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I))),
+    ("ETHUSDT", (re.compile(r"\bethereum\b", re.I), re.compile(r"\beth\b", re.I))),
+    ("SOLUSDT", (re.compile(r"\bsolana\b", re.I), re.compile(r"\bsol\b", re.I))),
+    ("XRPUSDT", (re.compile(r"\bxrp\b", re.I), re.compile(r"\bripple\b", re.I))),
+    ("DOGEUSDT", (re.compile(r"\bdogecoin\b", re.I), re.compile(r"\bdoge\b", re.I))),
+    ("ADAUSDT", (re.compile(r"\bcardano\b", re.I), re.compile(r"\bada\b", re.I))),
+    ("BNBUSDT", (re.compile(r"\bbinance coin\b", re.I), re.compile(r"\bbnb\b", re.I))),
+    # "Avalanche" collides with sports teams. Only trust AVAX ticker.
+    ("AVAXUSDT", (re.compile(r"\bavax\b", re.I),)),
+    ("LINKUSDT", (re.compile(r"\bchainlink\b", re.I), re.compile(r"\blink\b", re.I))),
+    ("DOTUSDT", (re.compile(r"\bpolkadot\b", re.I), re.compile(r"\bdot\b", re.I))),
+    ("LTCUSDT", (re.compile(r"\blitecoin\b", re.I), re.compile(r"\bltc\b", re.I))),
+    ("SUIUSDT", (re.compile(r"\bsui\b", re.I),)),
+)
 
-# BTC/ETH/SOL search terms for targeted Gamma API keyword queries
-CRYPTO_SEARCH_TERMS = ["bitcoin", "ethereum", "solana", "btc price", "eth price", "crypto"]
-
-# Probability thresholds for signal generation
-BULLISH_THRESHOLD = 0.70   # YES price > 70% -> bullish
-BEARISH_THRESHOLD = 0.30   # YES price < 30% -> bearish
-MOMENTUM_DELTA = 0.10      # >10% change in 24h -> momentum signal
-
-# Map common asset mentions in market questions to trading symbols
-SYMBOL_MAP = {
-    "bitcoin": "BTCUSDT",
-    "btc": "BTCUSDT",
-    "ethereum": "ETHUSDT",
-    "eth": "ETHUSDT",
-    "solana": "SOLUSDT",
-    "sol": "SOLUSDT",
-    "xrp": "XRPUSDT",
-    "ripple": "XRPUSDT",
-    "cardano": "ADAUSDT",
-    "ada": "ADAUSDT",
-    "dogecoin": "DOGEUSDT",
-    "doge": "DOGEUSDT",
-    "bnb": "BNBUSDT",
-    "avalanche": "AVAXUSDT",
-    "avax": "AVAXUSDT",
-    "polygon": "MATICUSDT",
-    "matic": "MATICUSDT",
-    "polkadot": "DOTUSDT",
-    "dot": "DOTUSDT",
-    "chainlink": "LINKUSDT",
-    "link": "LINKUSDT",
-}
+UPDOWN_RE = re.compile(r"\bup or down\b", re.I)
+ABOVE_RE = re.compile(r"\b(above|over|reach|hit|at least|exceed|surpass)\b", re.I)
+BELOW_RE = re.compile(r"\b(below|under|dip|drop|fall|crash)\b", re.I)
+RANGE_RE = re.compile(r"\bbetween\b", re.I)
+PRICE_RE = re.compile(r"\$\s*[\d,]+")
 
 
-# ---------------------------------------------------------------------------
-# HTTP helpers
-# ---------------------------------------------------------------------------
-
-def _fetch_json(url, params=None):
-    """Fetch JSON from a URL using only stdlib. Returns parsed dict/list or None."""
+def _fetch_json(url: str, params: dict[str, Any] | None = None) -> Any:
+    """Fetch JSON using stdlib only."""
     if params:
-        url = url + "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "AlphaEngine-PolymarketScanner/1.0",
-        "Accept": "application/json",
-    })
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "AlphaEngine-PolymarketSignals/2.0",
+            "Accept": "application/json",
+        },
+    )
     try:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-            data = resp.read().decode("utf-8")
-            return json.loads(data)
-    except urllib.error.HTTPError as e:
-        logger.warning("HTTP %s fetching %s: %s", e.code, url, e.reason)
-        return None
-    except urllib.error.URLError as e:
-        logger.warning("URL error fetching %s: %s", url, e.reason)
-        return None
-    except Exception as e:
-        logger.warning("Unexpected error fetching %s: %s", url, e)
-        return None
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        logger.warning("HTTP %s fetching %s: %s", exc.code, url, exc.reason)
+    except urllib.error.URLError as exc:
+        logger.warning("URL error fetching %s: %s", url, exc.reason)
+    except Exception as exc:
+        logger.warning("Unexpected error fetching %s: %s", url, exc)
+    return None
 
 
-# ---------------------------------------------------------------------------
-# 1. Fetch crypto-related prediction markets
-# ---------------------------------------------------------------------------
+def _safe_float(value: Any, default: float | None = None) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
 
-def _extract_items(result):
-    """Extract list of market dicts from a Polymarket API response."""
-    if result and isinstance(result, list):
-        return result
-    if result and isinstance(result, dict) and "data" in result:
-        return result["data"]
+
+def _parse_json_list(value: Any) -> list[Any]:
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            return parsed if isinstance(parsed, list) else []
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return []
     return []
 
 
-def _is_crypto_related(market):
-    """Return True if a raw market dict mentions crypto keywords."""
-    question = (market.get("question") or market.get("title") or "").lower()
-    description = (market.get("description") or "").lower()
-    text = question + " " + description
-    return any(kw in text for kw in CRYPTO_KEYWORDS)
-
-
-def _parse_end_date(raw_date):
-    """Parse an ISO-ish date string into a datetime (UTC). Returns None on failure."""
+def _parse_end_date(raw_date: Any) -> datetime | None:
     if not raw_date:
         return None
-    # Strip trailing 'Z' and try common formats
-    s = raw_date.replace("Z", "+00:00").strip()
-    for fmt in (
-        "%Y-%m-%dT%H:%M:%S%z",
-        "%Y-%m-%dT%H:%M:%S.%f%z",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M:%S.%f",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d",
-    ):
-        try:
-            dt = datetime.strptime(s, fmt)
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt
-        except ValueError:
-            continue
+    text = str(raw_date).strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _is_expired(market: dict[str, Any]) -> bool:
+    end_dt = _parse_end_date(market.get("endDate"))
+    if end_dt is None:
+        return False
+    return end_dt <= datetime.now(timezone.utc)
+
+
+def _market_text(market: dict[str, Any]) -> str:
+    return " ".join(
+        str(market.get(key, "") or "")
+        for key in ("question", "title", "description", "slug", "eventSlug", "groupItemTitle")
+    )
+
+
+def _extract_symbol(market: dict[str, Any]) -> str | None:
+    text = _market_text(market)
+    for symbol, patterns in ASSET_RULES:
+        if any(pattern.search(text) for pattern in patterns):
+            return symbol
     return None
 
 
-def _is_market_expired(market):
-    """Return True if the market's end/resolution date is in the past."""
-    raw = (
-        market.get("endDate")
-        or market.get("end_date_iso")
-        or market.get("resolutionDate")
-        or market.get("end_date")
-        or ""
-    )
-    end_dt = _parse_end_date(raw)
-    if end_dt is None:
-        # No parseable date — keep the market (benefit of the doubt)
-        return False
-    return end_dt < datetime.now(timezone.utc)
+def _classify_market(question: str) -> str | None:
+    """Return one of updown / price_above / price_below."""
+    if not question:
+        return None
+    if RANGE_RE.search(question):
+        return None
+    if UPDOWN_RE.search(question):
+        return "updown"
+    if not PRICE_RE.search(question):
+        return None
+    if ABOVE_RE.search(question):
+        return "price_above"
+    if BELOW_RE.search(question):
+        return "price_below"
+    return None
 
 
-def _fetch_event_markets_by_slug(slug):
-    """Fetch all markets within a specific Polymarket event by slug."""
-    result = _fetch_json(f"{GAMMA_API_BASE}/events", params={"slug": slug})
-    if not result:
-        return []
-    items = _extract_items(result)
-    if not items:
-        return []
-    # Each event contains a list of markets
-    all_markets = []
-    for event in items:
-        event_markets = event.get("markets") or []
-        for m in event_markets:
-            m["_event_slug"] = slug  # annotate with event source
-            all_markets.append(m)
-    return all_markets
+def _extract_probability(market: dict[str, Any], market_type: str) -> float | None:
+    """Extract the directional probability relevant to the market type."""
+    outcomes = [str(x) for x in _parse_json_list(market.get("outcomes"))]
+    prices_raw = _parse_json_list(market.get("outcomePrices"))
+    prices = [_safe_float(x) for x in prices_raw]
+    if outcomes and prices and len(outcomes) == len(prices):
+        pairs = {
+            outcome.strip().lower(): price
+            for outcome, price in zip(outcomes, prices)
+            if price is not None
+        }
+        if market_type == "updown":
+            return pairs.get("up")
+        return pairs.get("yes")
+
+    for key in ("probability", "bestAsk", "lastTradePrice", "price"):
+        value = _safe_float(market.get(key))
+        if value is not None:
+            return value
+    return None
 
 
-def fetch_crypto_markets(limit=200):
+def _extract_volume(market: dict[str, Any]) -> float:
+    for key in ("volumeNum", "volume", "volume24hr", "liquidityNum"):
+        value = _safe_float(market.get(key))
+        if value is not None:
+            return value
+    return 0.0
+
+
+def _normalize_market(market: dict[str, Any]) -> dict[str, Any] | None:
+    if bool(market.get("closed")) or not bool(market.get("active", True)):
+        return None
+    if _is_expired(market):
+        return None
+
+    symbol = _extract_symbol(market)
+    if not symbol:
+        return None
+
+    question = str(market.get("question") or market.get("title") or "").strip()
+    market_type = _classify_market(question)
+    if not market_type:
+        return None
+
+    probability = _extract_probability(market, market_type)
+    if probability is None or probability < 0 or probability > 1:
+        return None
+
+    volume = _extract_volume(market)
+    if volume < MIN_MARKET_VOLUME_USD:
+        return None
+
+    clob_ids = _parse_json_list(market.get("clobTokenIds"))
+
+    return {
+        "id": str(market.get("id") or market.get("conditionId") or market.get("slug") or ""),
+        "question": question,
+        "symbol": symbol,
+        "market_type": market_type,
+        "probability": probability,
+        "volume": volume,
+        "slug": str(market.get("slug") or ""),
+        "event_slug": str(market.get("eventSlug") or ""),
+        "end_date": str(market.get("endDate") or ""),
+        "clob_token_ids": clob_ids,
+    }
+
+
+def fetch_crypto_markets(limit: int = ACTIVE_MARKET_LIMIT) -> list[dict[str, Any]]:
     """
-    Fetch all active, non-expired crypto-related prediction markets from Polymarket.
-
-    Strategy priority:
-      1. Explicit event slugs (high-volume BTC/ETH/SOL price ladders) — best quality
-      2. Keyword search via Gamma API markets endpoint
-      3. Tag-based fallback
-
-    Returns a list of dicts sorted by volume descending.
+    Fetch active Polymarket markets, then locally filter to strict crypto-only
+    directional contracts.
     """
-    markets = []
-
-    # Strategy 1 (PRIMARY): Fetch known high-quality crypto event slugs directly
-    # These are the BTC/ETH/SOL price prediction ladders — highest volume, guaranteed crypto
-    logger.info("[Strategy 1] Fetching known crypto event slugs...")
-    for slug in CRYPTO_EVENT_SLUGS:
-        slug_markets = _fetch_event_markets_by_slug(slug)
-        if slug_markets:
-            logger.info("  Event '%s': %d markets", slug, len(slug_markets))
-        markets.extend(slug_markets)
-
-    # Strategy 2: Keyword search — finds newer crypto markets not in the slug list
-    logger.info("[Strategy 2] Keyword search for crypto markets...")
-    base_params = {"active": "true", "closed": "false", "limit": "100", "order": "volume", "ascending": "false"}
-    for term in CRYPTO_SEARCH_TERMS:
-        params = {**base_params, "_q": term}
-        result = _fetch_json(f"{GAMMA_API_BASE}/markets", params=params)
-        for m in _extract_items(result):
-            if _is_crypto_related(m):
-                markets.append(m)
-
-    # Strategy 3: Tag-based fallback
-    if len(markets) < 10:
-        logger.info("[Strategy 3] Tag-based fallback...")
-        for tag in ["crypto", "bitcoin", "ethereum"]:
-            params = {**base_params, "tag": tag}
-            result = _fetch_json(f"{GAMMA_API_BASE}/markets", params=params)
-            markets.extend(_extract_items(result))
-
-    # Strategy 4: Events endpoint with tag filter as last resort
-    if not markets:
-        logger.info("[Strategy 4] Events endpoint fallback...")
-        params = {"active": "true", "closed": "false", "limit": "100", "tag": "crypto"}
-        result = _fetch_json(f"{GAMMA_API_BASE}/events", params=params)
-        for event in _extract_items(result):
-            event_markets = event.get("markets") or []
-            markets.extend(event_markets)
-
-    # Deduplicate by id
-    seen = set()
-    unique = []
-    for m in markets:
-        mid = m.get("id") or m.get("conditionId") or m.get("slug")
-        if mid and mid not in seen:
-            seen.add(mid)
-            unique.append(m)
-
-    # Post-fetch filtering: drop expired markets and non-crypto markets
-    filtered = []
-    for m in unique:
-        if _is_market_expired(m):
-            q = (m.get("question") or m.get("title") or "")[:60]
-            logger.debug("Dropping expired market: %s", q)
-            continue
-        # Skip crypto filter for markets fetched from known event slugs (already verified)
-        if not m.get("_event_slug") and not _is_crypto_related(m):
-            continue
-        filtered.append(m)
-
-    logger.info(
-        "Post-filter: %d markets kept out of %d fetched (dropped %d expired/irrelevant)",
-        len(filtered), len(unique), len(unique) - len(filtered),
+    result = _fetch_json(
+        f"{GAMMA_API_BASE}/markets",
+        {
+            "active": "true",
+            "closed": "false",
+            "order": "volume",
+            "ascending": "false",
+            "limit": str(limit),
+        },
     )
+    if not isinstance(result, list):
+        return []
 
-    # Normalize into a consistent format
-    normalized = []
-    for m in filtered:
-        question = m.get("question") or m.get("title") or ""
-        prob = _extract_probability(m)
-        volume = _safe_float(m.get("volume") or m.get("volumeNum") or m.get("volume24hr") or 0)
-        end_date = m.get("endDate") or m.get("end_date_iso") or m.get("resolutionDate") or ""
-        # Extract CLOB token IDs for momentum detection
-        clob_ids = m.get("clobTokenIds") or []
-        if isinstance(clob_ids, str):
-            try:
-                clob_ids = json.loads(clob_ids)
-            except (json.JSONDecodeError, ValueError):
-                clob_ids = []
-        normalized.append({
-            "id": str(m.get("id") or m.get("conditionId") or ""),
-            "question": question,
-            "probability": prob,
-            "volume": volume,
-            "end_date": end_date,
-            "slug": m.get("slug") or "",
-            "tag": m.get("tag") or m.get("tags") or "",
-            "active": m.get("active", True),
-            "clob_token_ids": clob_ids,
-            "event_slug": m.get("_event_slug") or "",
-        })
+    normalized: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for market in result:
+        if not isinstance(market, dict):
+            continue
+        normalized_market = _normalize_market(market)
+        if not normalized_market:
+            continue
+        market_id = normalized_market["id"]
+        if not market_id or market_id in seen:
+            continue
+        seen.add(market_id)
+        normalized.append(normalized_market)
 
-    # Sort by volume descending — most liquid markets first
-    normalized.sort(key=lambda m: m.get("volume") or 0, reverse=True)
-
-    logger.info("Fetched %d crypto-related prediction markets from Polymarket", len(normalized))
+    normalized.sort(key=lambda item: item["volume"], reverse=True)
+    logger.info("Polymarket strict filter kept %d/%d markets", len(normalized), len(result))
     return normalized
 
 
-def _extract_probability(market):
-    """Extract the YES probability from various Polymarket response formats."""
-    # Format 1: outcomePrices as JSON string "[0.75, 0.25]"
-    op = market.get("outcomePrices")
-    if op:
-        try:
-            if isinstance(op, str):
-                prices = json.loads(op)
-            else:
-                prices = op
-            if isinstance(prices, list) and len(prices) >= 1:
-                return _safe_float(prices[0])
-        except (json.JSONDecodeError, ValueError):
-            pass
+def _probability_signal_direction(market: dict[str, Any]) -> tuple[str | None, str | None]:
+    prob = float(market["probability"])
+    market_type = market["market_type"]
 
-    # Format 2: bestAsk / bestBid on YES outcome
-    best_ask = market.get("bestAsk")
-    if best_ask is not None:
-        return _safe_float(best_ask)
+    if market_type == "updown":
+        if prob >= UPDOWN_BULLISH_THRESHOLD:
+            return "LONG", "BULLISH"
+        if prob <= UPDOWN_BEARISH_THRESHOLD:
+            return "SHORT", "BEARISH"
+        return None, None
 
-    # Format 3: Direct probability field
-    for key in ("probability", "lastTradePrice", "price"):
-        val = market.get(key)
-        if val is not None:
-            return _safe_float(val)
+    if market_type == "price_above":
+        if prob >= YES_NO_BULLISH_THRESHOLD:
+            return "LONG", "BULLISH"
+        if prob <= YES_NO_BEARISH_THRESHOLD:
+            return "SHORT", "BEARISH"
+        return None, None
 
-    return None
+    if market_type == "price_below":
+        if prob >= YES_NO_BULLISH_THRESHOLD:
+            return "SHORT", "BEARISH"
+        if prob <= YES_NO_BEARISH_THRESHOLD:
+            return "LONG", "BULLISH"
+        return None, None
 
-
-def _safe_float(val):
-    """Convert value to float, return None on failure."""
-    try:
-        return float(val)
-    except (TypeError, ValueError):
-        return None
+    return None, None
 
 
-# ---------------------------------------------------------------------------
-# CLOB Momentum Detection — the unique edge
-# ---------------------------------------------------------------------------
+def get_probability_signals(markets: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Convert strict crypto directional markets into probability signals."""
+    if markets is None:
+        markets = fetch_crypto_markets()
 
-def fetch_clob_price_history(token_id, fidelity=60):
-    """
-    Fetch price time series for a Polymarket token via the CLOB API.
+    signals: list[dict[str, Any]] = []
+    for market in markets:
+        direction, signal_type = _probability_signal_direction(market)
+        if not direction:
+            continue
 
-    Args:
-        token_id: Numeric string from clobTokenIds
-        fidelity: Minutes per data point (60 = hourly)
+        prob = float(market["probability"])
+        prob_edge = abs(prob - 0.50) * 2.0
+        volume_bonus = min(math.log10(market["volume"] + 1.0) / 6.0, 1.0) * 0.12
+        confidence = round(min(0.85, 0.55 + prob_edge * 0.22 + volume_bonus), 3)
 
-    Returns list of {t: unix_ts, p: probability} dicts, or []
-    """
+        signals.append(
+            {
+                "market_id": market["id"],
+                "question": market["question"],
+                "symbol": market["symbol"],
+                "direction": direction,
+                "signal_type": signal_type,
+                "probability": prob,
+                "confidence": confidence,
+                "volume": market["volume"],
+                "end_date": market["end_date"],
+                "market_type": market["market_type"],
+                "reason": (
+                    f"Polymarket {market['market_type']}: "
+                    f"\"{market['question']}\" at {prob:.0%} "
+                    f"(vol=${market['volume']:,.0f})"
+                ),
+            }
+        )
+
+    logger.info("Generated %d Polymarket probability signals", len(signals))
+    return signals
+
+
+def fetch_clob_price_history(token_id: str, fidelity: int = 60) -> list[dict[str, Any]]:
     if not token_id:
         return []
     result = _fetch_json(
         f"{CLOB_API_BASE}/prices-history",
-        params={"market": str(token_id), "interval": "all", "fidelity": str(fidelity)}
+        {"market": str(token_id), "interval": "all", "fidelity": str(fidelity)},
     )
-    if not result:
-        return []
-    return result.get("history") or []
+    if isinstance(result, dict):
+        history = result.get("history")
+        return history if isinstance(history, list) else []
+    return result if isinstance(result, list) else []
 
 
-def calculate_clob_momentum(history, lookback_hours=4):
-    """
-    Calculate probability momentum from CLOB price history.
-
-    Returns dict with:
-        momentum_4h: probability change over last 4 hours (-1 to +1)
-        momentum_24h: probability change over last 24 hours
-        current_prob: most recent probability
-        momentum_signal: 'BULLISH', 'BEARISH', or 'NEUTRAL'
-        velocity: momentum per hour
-    """
+def calculate_clob_momentum(history: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not history or len(history) < 2:
         return None
 
-    import time
-    now_ts = time.time()
+    sorted_history = sorted(history, key=lambda row: row.get("t", 0))
+    now_ts = float(sorted_history[-1].get("t", 0) or 0)
+    current_prob = _safe_float(sorted_history[-1].get("p"), 0.5)
+    if current_prob is None:
+        return None
 
-    # Sort by time ascending
-    sorted_history = sorted(history, key=lambda x: x.get("t", 0))
-    current_prob = sorted_history[-1].get("p", 0.5)
+    def _prob_at(hours_ago: int) -> float:
+        cutoff = now_ts - (hours_ago * 3600)
+        selected = sorted_history[0]
+        for row in sorted_history:
+            if float(row.get("t", 0) or 0) <= cutoff:
+                selected = row
+            else:
+                break
+        return _safe_float(selected.get("p"), current_prob) or current_prob
 
-    # Find 4h ago and 24h ago probabilities
-    cutoff_4h = now_ts - (4 * 3600)
-    cutoff_24h = now_ts - (24 * 3600)
+    prob_4h = _prob_at(4)
+    prob_24h = _prob_at(24)
+    momentum_4h = round(current_prob - prob_4h, 4)
+    momentum_24h = round(current_prob - prob_24h, 4)
+    velocity = round(momentum_4h / 4.0, 5)
 
-    prob_4h_ago = None
-    prob_24h_ago = None
-
-    # Walk backwards to find reference points
-    for point in reversed(sorted_history):
-        ts = point.get("t", 0)
-        p = point.get("p", 0)
-        if prob_4h_ago is None and ts <= cutoff_4h:
-            prob_4h_ago = p
-        if prob_24h_ago is None and ts <= cutoff_24h:
-            prob_24h_ago = p
-        if prob_4h_ago is not None and prob_24h_ago is not None:
-            break
-
-    # Fall back to earliest point if history too short
-    if prob_4h_ago is None:
-        prob_4h_ago = sorted_history[0].get("p", current_prob)
-    if prob_24h_ago is None:
-        prob_24h_ago = sorted_history[0].get("p", current_prob)
-
-    momentum_4h = round(current_prob - prob_4h_ago, 4)
-    momentum_24h = round(current_prob - prob_24h_ago, 4)
-    velocity = round(momentum_4h / 4, 5)  # per hour
-
-    # Signal: sharp 4h momentum > 5% is meaningful
-    MOMENTUM_THRESHOLD = 0.05
-    if momentum_4h >= MOMENTUM_THRESHOLD:
-        signal = "BULLISH"  # Probability rising fast = smart money buying YES
-    elif momentum_4h <= -MOMENTUM_THRESHOLD:
-        signal = "BEARISH"  # Probability falling fast = smart money buying NO
+    if momentum_4h >= MOMENTUM_THRESHOLD_4H:
+        signal = "BULLISH"
+    elif momentum_4h <= -MOMENTUM_THRESHOLD_4H:
+        signal = "BEARISH"
     else:
         signal = "NEUTRAL"
 
     return {
+        "current_prob": round(current_prob, 4),
         "momentum_4h": momentum_4h,
         "momentum_24h": momentum_24h,
-        "current_prob": round(current_prob, 4),
         "velocity": velocity,
         "momentum_signal": signal,
         "data_points": len(sorted_history),
     }
 
 
-def get_clob_momentum_signals(markets, max_markets=20):
-    """
-    Fetch CLOB price history for top crypto markets and calculate momentum.
+def _momentum_trade_direction(market: dict[str, Any], momentum_signal: str) -> str | None:
+    market_type = market["market_type"]
+    if momentum_signal not in ("BULLISH", "BEARISH"):
+        return None
 
-    Only fetches momentum for high-volume markets (> $100K) to reduce API calls.
-    Returns list of momentum signal dicts.
-    """
-    momentum_signals = []
-    processed = 0
+    if market_type in ("updown", "price_above"):
+        return "LONG" if momentum_signal == "BULLISH" else "SHORT"
+    if market_type == "price_below":
+        return "SHORT" if momentum_signal == "BULLISH" else "LONG"
+    return None
 
-    # Sort by volume, take top markets only
-    top_markets = sorted(
-        [m for m in markets if (m.get("volume") or 0) > 50_000],
-        key=lambda m: m.get("volume") or 0,
-        reverse=True
-    )[:max_markets]
 
-    for m in top_markets:
-        token_ids = m.get("clob_token_ids") or []
-        if not token_ids:
-            continue
+def get_clob_momentum_signals(
+    markets: list[dict[str, Any]],
+    max_markets: int = MOMENTUM_MARKET_LIMIT,
+) -> list[dict[str, Any]]:
+    """Generate momentum signals from strict crypto markets with CLOB history."""
+    candidates = [m for m in markets if m["clob_token_ids"] and m["volume"] >= MIN_MARKET_VOLUME_USD]
+    candidates.sort(key=lambda item: item["volume"], reverse=True)
+    candidates = candidates[:max_markets]
 
-        # Use the first (YES) token ID
-        token_id = token_ids[0] if isinstance(token_ids, list) else token_ids
-        if not token_id:
-            continue
-
-        history = fetch_clob_price_history(str(token_id))
-        if not history:
-            continue
-
+    signals: list[dict[str, Any]] = []
+    for market in candidates:
+        history = fetch_clob_price_history(str(market["clob_token_ids"][0]))
         momentum = calculate_clob_momentum(history)
-        if not momentum or momentum["momentum_signal"] == "NEUTRAL":
+        if not momentum:
+            continue
+        direction = _momentum_trade_direction(market, momentum["momentum_signal"])
+        if not direction:
             continue
 
-        symbol = _detect_symbol(m.get("question", ""))
-        if not symbol:
-            continue
+        vol_factor = min(math.log10(market["volume"] + 1.0) / 6.0, 1.0) * 0.10
+        move_factor = min(abs(momentum["momentum_4h"]) / 0.20, 1.0) * 0.20
+        confidence = round(min(0.82, 0.55 + move_factor + vol_factor), 3)
 
-        question = m.get("question", "")
-        # For price-above markets, momentum in YES prob = bullish for price
-        # For price-below markets, momentum in YES prob = bearish for price
-        q_lower = question.lower()
-        is_price_above = bool(re.search(r"(above|over|reach|hit|exceed|surpass)\s*\$?[\d,]+", q_lower))
-        is_price_below = bool(re.search(r"(below|under|fall|drop|crash|dip)\s*\$?[\d,]+", q_lower))
+        signals.append(
+            {
+                "market_id": market["id"],
+                "question": market["question"],
+                "symbol": market["symbol"],
+                "direction": direction,
+                "signal_type": "MOMENTUM",
+                "probability": momentum["current_prob"],
+                "confidence": confidence,
+                "volume": market["volume"],
+                "end_date": market["end_date"],
+                "market_type": market["market_type"],
+                "momentum_4h": momentum["momentum_4h"],
+                "momentum_24h": momentum["momentum_24h"],
+                "velocity": momentum["velocity"],
+                "reason": (
+                    f"CLOB momentum {market['market_type']}: "
+                    f"\"{market['question']}\" | "
+                    f"4h={momentum['momentum_4h']:+.1%} "
+                    f"24h={momentum['momentum_24h']:+.1%}"
+                ),
+            }
+        )
 
-        raw_signal = momentum["momentum_signal"]
-        if is_price_above:
-            trade_direction = "LONG" if raw_signal == "BULLISH" else "SHORT"
-        elif is_price_below:
-            trade_direction = "SHORT" if raw_signal == "BULLISH" else "LONG"
-        else:
-            trade_direction = "LONG" if raw_signal == "BULLISH" else "SHORT"
-
-        # Confidence based on momentum velocity and volume
-        vol_factor = min((m.get("volume") or 0) / 500_000, 1.0)
-        mom_factor = min(abs(momentum["momentum_4h"]) / 0.20, 1.0)
-        confidence = round(0.55 + mom_factor * 0.25 + vol_factor * 0.10, 3)
-        confidence = min(confidence, 0.82)  # cap at 0.82 for momentum signals
-
-        momentum_signals.append({
-            "market_id": m["id"],
-            "question": question,
-            "symbol": symbol,
-            "direction": trade_direction,
-            "signal_type": "MOMENTUM",
-            "probability": momentum["current_prob"],
-            "confidence": confidence,
-            "volume": m.get("volume", 0),
-            "momentum_4h": momentum["momentum_4h"],
-            "momentum_24h": momentum["momentum_24h"],
-            "velocity": momentum["velocity"],
-            "reason": (
-                f"CLOB Momentum: {question[:60]} | "
-                f"4h: {momentum['momentum_4h']:+.1%} | "
-                f"24h: {momentum['momentum_24h']:+.1%}"
-            ),
-        })
-        processed += 1
-
-    logger.info("CLOB momentum: processed %d markets, found %d signals", processed, len(momentum_signals))
-    return momentum_signals
-
-def get_probability_signals(markets=None):
-    """
-    Analyze prediction market probabilities and generate trading signals.
-
-    Signal types:
-      - BULLISH:  "BTC above $X" has probability > 70%
-      - BEARISH:  "BTC above $X" has probability < 30%
-      - MOMENTUM: Probability shifted > 10% recently (inferred from volume)
-
-    Returns a list of signal dicts.
-    """
-    if markets is None:
-        markets = fetch_crypto_markets()
-
-    signals = []
-    for m in markets:
-        prob = m.get("probability")
-        if prob is None:
-            continue
-
-        question = m["question"]
-        symbol = _detect_symbol(question)
-        if symbol is None:
-            continue  # Not a crypto market — skip (Kilo Code fix)
-
-        direction = _infer_direction(question, prob)
-        if direction is None:
-            continue  # No clear price/event pattern — skip
-
-        # Confidence: logistic scaling of probability distance + volume factor
-        prob_distance = abs(prob - 0.50) * 2  # 0.0 at 50%, 1.0 at 0%/100%
-        volume = m.get("volume", 0) or 0
-        vol_factor = min(volume / 500_000, 1.0)  # 0-1 based on $500K threshold
-        confidence = round(prob_distance * 0.7 + vol_factor * 0.3, 3)
-        confidence = max(0.30, min(confidence, 0.85))  # cap at 0.85, not 0.95
-
-        signal_type = "PREDICTION"
-        reason = f"Polymarket: \"{question}\" at {prob:.0%}"
-
-        # Classify the signal
-        if prob >= BULLISH_THRESHOLD:
-            signal_type = "BULLISH"
-            reason += f" (>{BULLISH_THRESHOLD:.0%} = bullish)"
-        elif prob <= BEARISH_THRESHOLD:
-            signal_type = "BEARISH"
-            reason += f" (<{BEARISH_THRESHOLD:.0%} = bearish)"
-
-        # High volume on a crypto market can indicate momentum
-        volume = m.get("volume", 0) or 0
-        if volume > 100_000:
-            reason += f" [high volume: ${volume:,.0f}]"
-
-        signals.append({
-            "market_id": m["id"],
-            "question": question,
-            "symbol": symbol,
-            "direction": direction,
-            "signal_type": signal_type,
-            "probability": prob,
-            "confidence": confidence,
-            "volume": volume,
-            "end_date": m.get("end_date", ""),
-            "reason": reason,
-        })
-
-    logger.info("Generated %d probability signals", len(signals))
+    logger.info("Generated %d Polymarket momentum signals", len(signals))
     return signals
 
 
-def _detect_symbol(question):
-    """Detect which crypto symbol a market question refers to using word-boundary regex.
+def get_top_predictors(limit: int = 20) -> list[dict[str, Any]]:
+    """Return leaderboard rows from the official Polymarket data API."""
+    result = _fetch_json(f"{DATA_API_BASE}/v1/leaderboard", {"limit": str(limit)})
+    return result if isinstance(result, list) else []
 
-    Returns None if no clear crypto symbol is found — prevents NBA/politics
-    markets from being mapped to BTCUSDT (Kilo Code fix).
+
+def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """
-    q_lower = question.lower()
-    for keyword, symbol in SYMBOL_MAP.items():
-        # Use word boundaries to avoid false matches (e.g., "ethnic" matching "eth")
-        if re.search(r'\b' + re.escape(keyword) + r'\b', q_lower):
-            return symbol
-    # Only use generic crypto fallback if question has price-related phrasing
-    if any(kw in q_lower for kw in ("crypto", "cryptocurrency")):
-        if re.search(r'(price|above|below|\$[\d,]+|reach|hit)', q_lower):
-            return "BTCUSDT"
-    return None  # No fallback — discard non-crypto markets
-
-
-def _infer_direction(question, probability):
-    """
-    Infer trading direction from market question + probability.
-
-    Handles patterns like:
-      "Will BTC be above $100k?" with prob 0.80 -> LONG
-      "Will BTC be above $100k?" with prob 0.20 -> SHORT
-      "Will crypto regulation pass?" -> depends on if bullish/bearish event
-    """
-    q_lower = question.lower()
-
-    # Price-above markets: "above $X", "over $X", "reach $X", "hit $X"
-    is_price_above = bool(re.search(r"(above|over|reach|hit|exceed|surpass)\s*\$?[\d,]+", q_lower))
-    # Price-below markets
-    is_price_below = bool(re.search(r"(below|under|fall|drop|crash)\s*\$?[\d,]+", q_lower))
-    # Bearish event markets
-    is_bearish_event = any(w in q_lower for w in ("ban", "crash", "hack", "collapse", "ponzi", "rug"))
-    # Bullish event markets
-    is_bullish_event = any(w in q_lower for w in ("etf approv", "adoption", "halving", "all-time high", "ath"))
-
-    if is_price_above:
-        return "LONG" if probability >= 0.50 else "SHORT"
-    elif is_price_below:
-        return "SHORT" if probability >= 0.50 else "LONG"
-    elif is_bearish_event:
-        return "SHORT" if probability >= 0.50 else "LONG"
-    elif is_bullish_event:
-        return "LONG" if probability >= 0.50 else "SHORT"
-    else:
-        # No price/event pattern detected — skip this market (don't guess)
-        return None
-
-
-# ---------------------------------------------------------------------------
-# 3. Top predictors (leaderboard)
-# ---------------------------------------------------------------------------
-
-def get_top_predictors():
-    """
-    Attempt to fetch the most profitable Polymarket traders.
-
-    Polymarket positions live on Polygon blockchain (CTFX ERC-1155 tokens).
-    The official leaderboard is at https://polymarket.com/leaderboard.
-
-    As of 2026-03, there is no documented public API for the leaderboard.
-    This function attempts known/speculative endpoints and returns what it can.
-
-    Future work:
-      - Query Polygon blockchain directly for CTFX position holders
-      - Scrape the leaderboard page
-      - Use Dune Analytics SQL queries on Polygon data
-    """
-    # Attempt 1: Try a leaderboard endpoint (speculative)
-    result = _fetch_json(f"{GAMMA_API_BASE}/leaderboard", params={"limit": "20"})
-    if result:
-        logger.info("Leaderboard endpoint returned data")
-        if isinstance(result, list):
-            return result
-        if isinstance(result, dict) and "data" in result:
-            return result["data"]
-
-    # Attempt 2: Try profiles endpoint
-    result = _fetch_json(f"{GAMMA_API_BASE}/profiles", params={
-        "limit": "20",
-        "order": "profit",
-        "ascending": "false",
-    })
-    if result:
-        logger.info("Profiles endpoint returned data")
-        if isinstance(result, list):
-            return result
-        if isinstance(result, dict) and "data" in result:
-            return result["data"]
-
-    logger.info(
-        "No public leaderboard API found. "
-        "Future: query Polygon blockchain CTFX positions or use Dune Analytics."
-    )
-    return []
-
-
-# ---------------------------------------------------------------------------
-# 4. Generate picks in alpha_engine standard format
-# ---------------------------------------------------------------------------
-
-def generate_polymarket_picks(markets=None):
-    """
-    Create picks in the alpha_engine standard format from Polymarket signals.
-
-    Combines two signal types:
-      1. Probability signals: markets with strong implied directional bias
-      2. CLOB Momentum signals: markets with rapid probability shifts (smart money moving)
-
-    Each pick includes symbol, direction, confidence, strategy, source_system,
-    and full tooltip data (market question, probability, volume, resolution date).
+    Generate Alpha Engine picks from strict Polymarket probability and momentum
+    signals. One best signal per symbol+direction survives.
     """
     if markets is None:
         markets = fetch_crypto_markets()
 
-    # Get both signal types
-    prob_signals = get_probability_signals(markets)
+    probability_signals = get_probability_signals(markets)
     momentum_signals = get_clob_momentum_signals(markets)
 
-    # Deduplicate: merge prob signals with momentum signals, keeping highest confidence per symbol+direction
-    all_signals = prob_signals + momentum_signals
-    best_by_key = {}
-    for sig in all_signals:
-        key = f"{sig['symbol']}_{sig['direction']}"
+    best_by_key: dict[str, dict[str, Any]] = {}
+    for signal in probability_signals + momentum_signals:
+        key = f"{signal['symbol']}::{signal['direction']}"
         existing = best_by_key.get(key)
-        if existing is None or sig["confidence"] > existing["confidence"]:
-            best_by_key[key] = sig
-    signals = list(best_by_key.values())
+        if existing is None or signal["confidence"] > existing["confidence"]:
+            best_by_key[key] = signal
 
     now = datetime.now(timezone.utc)
-    picks = []
-    used_ids: set = set()
+    picks: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
 
-    for sig in signals:
-        symbol = sig["symbol"]
-        direction = sig["direction"]
-        prob = sig["probability"]
-        confidence = sig["confidence"]
-        is_momentum = sig.get("signal_type") == "MOMENTUM"
-
-        # Build a unique pick ID
-        strategy_tag = "polymarket_momentum" if is_momentum else "polymarket_prediction"
+    for signal in best_by_key.values():
+        symbol = signal["symbol"]
+        direction = signal["direction"]
+        strategy = "polymarket_momentum" if signal["signal_type"] == "MOMENTUM" else "polymarket_prediction"
         base_id = f"polymarket_{symbol}_{direction[:1]}_{now.strftime('%Y%m%d%H%M')}"
         pick_id = base_id
         suffix = 0
@@ -750,59 +493,57 @@ def generate_polymarket_picks(markets=None):
             pick_id = f"{base_id}_{suffix}"
         used_ids.add(pick_id)
 
-        signal_type = "BUY" if direction == "LONG" else "SELL"
-
-        pick_data = {
-            "id": pick_id,
-            "strategy": strategy_tag,
-            "symbol": symbol,
-            "category": "crypto",
-            "signal_type": signal_type,
-            "entry_price": None,
-            "entry_date": now.strftime("%Y-%m-%d"),
-            "take_profit": None,
-            "stop_loss": None,
-            "confidence": confidence,
-            "ml_score": None,
-            "status": "SIGNAL",
-            "source_system": "polymarket",
-            "created_at": now.isoformat(),
-            "polymarket_data": {
-                "market_id": sig["market_id"],
-                "question": sig["question"],
-                "probability": prob,
-                "signal_type": sig["signal_type"],
-                "volume": sig["volume"],
-                "resolution_date": sig.get("end_date", ""),
-                "reason": sig["reason"],
-            },
+        data_block = {
+            "market_id": signal["market_id"],
+            "question": signal["question"],
+            "probability": signal["probability"],
+            "signal_type": signal["signal_type"],
+            "volume": signal["volume"],
+            "resolution_date": signal.get("end_date", ""),
+            "market_type": signal.get("market_type", ""),
+            "reason": signal["reason"],
         }
-        # Add momentum-specific fields if available
-        if is_momentum:
-            pick_data["polymarket_data"]["momentum_4h"] = sig.get("momentum_4h")
-            pick_data["polymarket_data"]["momentum_24h"] = sig.get("momentum_24h")
-            pick_data["polymarket_data"]["velocity"] = sig.get("velocity")
+        if signal["signal_type"] == "MOMENTUM":
+            data_block["momentum_4h"] = signal.get("momentum_4h")
+            data_block["momentum_24h"] = signal.get("momentum_24h")
+            data_block["velocity"] = signal.get("velocity")
 
-        picks.append(pick_data)
+        picks.append(
+            {
+                "id": pick_id,
+                "strategy": strategy,
+                "symbol": symbol,
+                "category": "crypto",
+                "signal_type": "BUY" if direction == "LONG" else "SELL",
+                "direction": direction,
+                "entry_price": None,
+                "entry_date": now.strftime("%Y-%m-%d"),
+                "take_profit": None,
+                "stop_loss": None,
+                "confidence": signal["confidence"],
+                "ml_score": None,
+                "status": "SIGNAL",
+                "source_system": "polymarket",
+                "created_at": now.isoformat(),
+                "polymarket_data": data_block,
+            }
+        )
 
+    picks.sort(key=lambda item: float(item.get("confidence", 0) or 0), reverse=True)
     logger.info(
-        "Generated %d polymarket picks (%d probability + %d momentum, %d deduped)",
-        len(picks), len(prob_signals), len(momentum_signals), len(prob_signals) + len(momentum_signals) - len(picks)
+        "Generated %d Polymarket picks (%d probability + %d momentum)",
+        len(picks),
+        len(probability_signals),
+        len(momentum_signals),
     )
     return picks
 
 
-# ---------------------------------------------------------------------------
-# 5. Save to JSON
-# ---------------------------------------------------------------------------
-
-def save_signals(picks=None):
-    """Save picks to data/polymarket_signals.json."""
+def save_signals(picks: list[dict[str, Any]] | None = None) -> str:
     if picks is None:
         picks = generate_polymarket_picks()
 
     os.makedirs(DATA_DIR, exist_ok=True)
-
     output = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "source": "polymarket",
@@ -810,85 +551,48 @@ def save_signals(picks=None):
         "pick_count": len(picks),
         "picks": picks,
     }
-
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        json.dump(output, f, indent=2, default=str)
-
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as fh:
+        json.dump(output, fh, indent=2, default=str)
     logger.info("Saved %d picks to %s", len(picks), OUTPUT_FILE)
     return OUTPUT_FILE
 
 
-# ---------------------------------------------------------------------------
-# 6. CLI mode
-# ---------------------------------------------------------------------------
-
-def main():
-    """CLI entry point: fetch and display current crypto prediction signals."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(message)s",
-    )
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
     print("=" * 70)
-    print("  Polymarket Crypto Prediction Market Scanner")
+    print("  Polymarket Crypto Signal Generator")
     print("=" * 70)
-    print()
 
-    # Fetch markets
-    print("[1/4] Fetching crypto prediction markets...")
+    print("\n[1/4] Fetching strict crypto markets...")
     markets = fetch_crypto_markets()
-    print(f"      Found {len(markets)} crypto-related markets")
-    print()
+    print(f"      {len(markets)} markets passed strict filtering")
 
-    # Show top markets by volume
     if markets:
-        sorted_markets = sorted(markets, key=lambda m: m.get("volume") or 0, reverse=True)
-        print("  Top markets by volume:")
-        for i, m in enumerate(sorted_markets[:10], 1):
-            prob = m.get("probability")
-            prob_str = f"{prob:.0%}" if prob is not None else "N/A"
-            vol = m.get("volume", 0) or 0
-            print(f"    {i:2d}. [{prob_str:>4s}] {m['question'][:60]:<60s}  vol=${vol:>12,.0f}")
-        print()
+        print("\n  Top markets:")
+        for market in markets[:10]:
+            print(
+                f"    {market['symbol']:<10s} "
+                f"{market['market_type']:<11s} "
+                f"p={market['probability']:.0%} "
+                f"vol=${market['volume']:>10,.0f}  "
+                f"{market['question'][:70]}"
+            )
 
-    # Generate signals
-    print("[2/4] Analyzing probabilities for trading signals...")
-    signals = get_probability_signals(markets)
-    print(f"      Generated {len(signals)} signals")
-    print()
+    print("\n[2/4] Building probability signals...")
+    probability_signals = get_probability_signals(markets)
+    print(f"      {len(probability_signals)} probability signals")
 
-    if signals:
-        for sig in signals[:15]:
-            arrow = "LONG " if sig["direction"] == "LONG" else "SHORT"
-            print(f"  {arrow} {sig['symbol']:<12s} conf={sig['confidence']:.2f}  "
-                  f"prob={sig['probability']:.0%}  {sig['signal_type']:<10s}")
-            print(f"       {sig['reason'][:80]}")
-            print()
+    print("\n[3/4] Building momentum signals...")
+    momentum_signals = get_clob_momentum_signals(markets)
+    print(f"      {len(momentum_signals)} momentum signals")
 
-    # Top predictors
-    print("[3/4] Checking for top predictor leaderboard...")
-    predictors = get_top_predictors()
-    if predictors:
-        print(f"      Found {len(predictors)} top predictors")
-        for p in predictors[:5]:
-            name = p.get("name") or p.get("username") or p.get("address", "")[:12]
-            profit = p.get("profit") or p.get("pnl") or "N/A"
-            print(f"    - {name}: profit={profit}")
-    else:
-        print("      No public leaderboard API available")
-        print("      Future: Polygon blockchain queries or Dune Analytics")
-    print()
-
-    # Save picks
-    print("[4/4] Generating and saving picks...")
+    print("\n[4/4] Saving picks...")
     picks = generate_polymarket_picks(markets)
-    output_file = save_signals(picks)
-    print(f"      Saved {len(picks)} picks to {output_file}")
-    print()
+    output_path = save_signals(picks)
+    print(f"      Saved {len(picks)} picks to {output_path}")
 
-    print("=" * 70)
-    print(f"  Done. {len(picks)} prediction market signals saved.")
-    print("=" * 70)
+    print("\nDone.")
 
 
 if __name__ == "__main__":

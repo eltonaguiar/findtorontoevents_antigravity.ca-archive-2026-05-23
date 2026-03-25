@@ -1443,11 +1443,27 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
         elif pnl_val < 0:
             return "LOST"
         return "EXPIRED"
+    # Recognize outcome_resolver exit reasons
+    if orig in ("TP_HIT_RESOLVED", "EXIT_PRICE_RESOLVED", "PRICE_RESOLVED"):
+        if pnl_val > 0:
+            return "WON"
+        elif pnl_val < 0:
+            return "LOST"
+        return "FLAT"
+    if orig in ("SL_HIT_RESOLVED",):
+        return "LOST"
+    if orig in ("FLAT",):
+        return "FLAT"
     # Fallback: use PnL to classify
     if pnl_val > 0:
         return "WON"
     elif pnl_val < 0:
         return "LOST"
+    # 0-PnL picks that have no exit reason: mark as UNRESOLVED so dashboard
+    # can distinguish them from genuine flat outcomes
+    exit_reason = str(raw.get("exit_reason", "")).upper().strip()
+    if not exit_reason and pnl_val == 0:
+        return "UNRESOLVED"
     return "CLOSED"
 
 
@@ -1688,6 +1704,14 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         # Paper-only flag: set True for frozen/research portfolios that should not
         # count toward forward-tested performance metrics (WR, trade count, expectancy).
         "paper_trade": source_system in _PAPER_ONLY_SYSTEMS,
+        # ── Winner-predictor columns (IC-validated): regime, RSI, volume, HTF, strong ──
+        # These fields come from source scanners (alpha_engine, KIMI, etc.) and must be
+        # passed through so the dashboard template can render Trust/Regime/Track/HTF/Strong/RSI/VOL columns.
+        "regime_at_entry": raw.get("regime_at_entry", raw.get("regime_trend_direction", raw.get("hmm_regime", raw.get("market_regime", "")))),
+        "rsi_at_entry": _float(raw.get("rsi_at_entry", raw.get("rsi", raw.get("rsi_14", 0)))) or None,
+        "volume_ratio": _float(raw.get("volume_ratio", raw.get("vol_ratio", raw.get("volume_acceleration", 0)))) or None,
+        "htf_bias": raw.get("htf_bias", raw.get("htf_alignment", raw.get("htf_aligned", ""))),
+        "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
 
 
@@ -4769,6 +4793,22 @@ def generate():
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
+        # track_level: 'symbol' if 3+ symbol-specific trades, 'strategy' if 5+ strategy trades, else 'none'
+        # Template uses this to decide bold (symbol-specific) vs italic (strategy-wide) vs dash (no data)
+        _fwd_t = lb.get("fwd_trades", 0) or 0
+        # Count symbol-specific trades for this strategy from closed picks
+        _pick_sym = _normalize_symbol(pick.get("symbol", ""))
+        _sym_trades = sum(
+            1 for cp in closed
+            if cp.get("strategy", "") == strat_name
+            and _normalize_symbol(cp.get("symbol", "")) == _pick_sym
+        ) if strat_name and _pick_sym else 0
+        if _sym_trades >= 3:
+            pick["track_level"] = "symbol"
+        elif _fwd_t >= 5:
+            pick["track_level"] = "strategy"
+        else:
+            pick["track_level"] = "none"
         pick["strat_health"] = lb.get("health")
         pick["strat_fwd_expectancy"] = lb.get("fwd_expectancy")
         pick["strat_csr"] = lb.get("fwd_csr")
@@ -4949,9 +4989,11 @@ def generate():
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
         "picks": {
             # Filter: block equity/commodity/futures/bond (0-19% WR) — crypto + forex only
+            # Also filter out picks with no strategy (strategy=None/""/None-string)
             "active": sorted(
-                [p for p in active if (p.get("category") or p.get("asset_class") or "crypto").lower()
-                 in ("crypto", "forex", "")],
+                [p for p in active
+                 if (p.get("category") or p.get("asset_class") or "crypto").lower() in ("crypto", "forex", "")
+                 and p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,
