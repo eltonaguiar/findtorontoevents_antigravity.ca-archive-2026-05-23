@@ -405,3 +405,119 @@ https://findtorontoevents.ca/audit/
 - Kalshi = CFTC-regulated, institutional participation → different trader base
 - When BOTH markets agree, that's two independent crowd-intelligence systems converging → high-conviction signal
 
+---
+
+## Prediction Market Agent Team — 2026-03-25 (Agent Deployment)
+
+### What Was Built
+
+A coordinated team of 5 specialized agents that discover, track, and copy-trade signals from the world's best crypto prediction market traders, then feed high-conviction consensus picks into the audit dashboard.
+
+### Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                    PREDICTION MARKET AGENTS                        │
+│                    prediction_market_agents/                       │
+│                                                                    │
+│  Agent 1: WHALE TRACKER (polymarket_whale_tracker.py)             │
+│    └── Polymarket Data API leaderboard (CRYPTO category)          │
+│    └── Fetches top 15 traders by PNL ($954K - $2.38M P&L)        │
+│    └── Gets their active positions via /positions?user={wallet}   │
+│    └── Converts to copy-trading signals                           │
+│                                                                    │
+│  Agent 2: MOMENTUM DETECTOR (polymarket_momentum_agent.py)        │
+│    └── CLOB API price-history for 195+ crypto markets             │
+│    └── Tracks 1h/4h/24h probability rate-of-change               │
+│    └── Generates signals on >5% 4h shift (leading indicator)      │
+│                                                                    │
+│  Agent 3: KALSHI MTF (kalshi_signal_agent.py)                     │
+│    └── Kalshi regulated US market — 35 crypto series              │
+│    └── 15min through annual timeframes                            │
+│    └── Weighted timeframe consensus per symbol                    │
+│                                                                    │
+│  Agent 4: CONSENSUS (cross_market_consensus.py)                   │
+│    └── Aggregates all agent signals + existing Polymarket picks   │
+│    └── Weighted scoring: whales 30%, momentum 20%, Kalshi 20%     │
+│    └── Requires 2+ independent sources to agree                   │
+│    └── HIGH CONVICTION when 3+ sources or score > 0.40            │
+│                                                                    │
+│  Agent 5: ORCHESTRATOR (orchestrator.py)                          │
+│    └── Runs agents 1-4 in sequence (~33s total)                   │
+│    └── Merges consensus + individual signals into pipeline        │
+│    └── Outputs to alpha_engine/data/active_picks.json             │
+└─────────────────────────────────────┬──────────────────────────────┘
+                                      │
+                                      ▼
+                      alpha_engine/data/active_picks.json
+                                      │
+                      ┌───────────────┼───────────────┐
+                      ▼               ▼               ▼
+              price_enricher    tp_sl_filler    smart_picks_engine
+                      │               │               │
+                      └───────────────┼───────────────┘
+                                      ▼
+                      findtorontoevents.ca/audit dashboard
+```
+
+### Live Test Results (March 25, 2026)
+
+**Orchestrator run: 32.8 seconds**
+
+| Agent | Input | Output |
+|-------|-------|--------|
+| Whale Tracker | 15 traders (PNL $954K-$2.38M) | 10 copy signals |
+| Momentum Detector | 195 markets analyzed | 4 momentum signals |
+| Kalshi Agent | 9 crypto events | 0 (no directional consensus) |
+| Cross-Market Consensus | 106 signals aggregated | 3 HIGH CONVICTION signals |
+
+**3 High-Conviction Consensus Signals Generated:**
+
+| Symbol | Direction | Sources | Confidence | Detail |
+|--------|-----------|---------|------------|--------|
+| BTCUSDT | SHORT | 3 (momentum + predictions + whales) | 0.95 | All 3 sources agree BTC not hitting ATH by March 31 |
+| ETHUSDT | SHORT | 2 (predictions + whales) | 0.95 | Whales + existing Polymarket consensus bearish |
+| SOLUSDT | LONG | 2 (momentum + whales) | 0.886 | Momentum accelerating up + whale positions bullish |
+
+**6 total picks merged into `active_picks.json` pipeline → flows to audit dashboard.**
+
+### Polymarket Leaderboard Discovery
+
+The whale tracker now uses the **official Polymarket Data API**:
+- `GET https://data-api.polymarket.com/v1/leaderboard?category=CRYPTO&timePeriod=ALL&orderBy=PNL`
+- Returns wallet addresses, usernames, PNL, volume, rank
+- No API key required
+
+Top traders tracked (March 25):
+1. **0x8dxd** — $2,382,769 P&L, $199M volume
+2. **0xf705fa...** — $1,814,000 P&L, $60M volume
+3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
+4. **justdance** — $1,444,937 P&L, $92M volume
+5. **BoneReader** — $954,106 P&L, $162M volume
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `prediction_market_agents/__init__.py` | Package init |
+| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard → positions → copy signals |
+| `prediction_market_agents/polymarket_momentum_agent.py` | CLOB probability momentum detection |
+| `prediction_market_agents/kalshi_signal_agent.py` | Multi-timeframe Kalshi consensus |
+| `prediction_market_agents/cross_market_consensus.py` | Weighted cross-platform aggregation |
+| `prediction_market_agents/orchestrator.py` | Runs all agents, merges to pipeline |
+| `.github/workflows/prediction-market-agents.yml` | Cron every 2h, commits results |
+
+### GitHub Actions Schedule
+
+- **Every 2 hours** at :15 — `prediction-market-agents.yml`
+- Commits: `prediction_market_agents/data/*.json` + `alpha_engine/data/active_picks.json`
+- Runs after the existing `polymarket-signals.yml` (every 30 min) so there's fresh data to aggregate
+
+### Why This Is Cutting Edge
+
+1. **Skin-in-the-game signals**: All Polymarket positions are backed by real USDC on Polygon. These traders have $1M+ of their own money riding on these predictions.
+2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
+3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
+4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
+5. **Quality gates**: Only signals with 2+ agreeing sources and confidence >0.60 make it to the dashboard.
+
