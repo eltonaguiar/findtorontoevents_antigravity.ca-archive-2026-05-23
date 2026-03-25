@@ -173,6 +173,15 @@ TRAILING_STOP: dict[str, float] = {
 TRAIL_ACTIVATE_PCT = 0.04
 
 # ---------------------------------------------------------------------------
+# Priority 1: Stop the Bleeding - Junk Signal Filters
+# ---------------------------------------------------------------------------
+BLACKLISTED_STRATEGIES = ['binance_smart_money']
+BLACKLISTED_EXCHANGES = ['bitget']
+MIN_COPY_TRADER_PF = 10.01
+MIN_CLOSED_TRADES = 50
+CRYPTO_SYMBOL_REGEX = r'^[A-Z0-9]+USDT$'
+
+# ---------------------------------------------------------------------------
 # Symbol universes
 # ---------------------------------------------------------------------------
 
