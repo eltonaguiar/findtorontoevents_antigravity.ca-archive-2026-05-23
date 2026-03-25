@@ -60,7 +60,7 @@ jobs:
           "C:/Users/zerou/AppData/Local/Programs/Python/Python312/python.exe" --version
 
       - name: Install dependencies
-        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql catboost
+        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql && pip install catboost 2>/dev/null || echo "catboost unavailable (optional)"
         env:
           PIP_BREAK_SYSTEM_PACKAGES: "1"
 
