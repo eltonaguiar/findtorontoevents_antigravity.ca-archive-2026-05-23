@@ -2445,6 +2445,32 @@ def collect_all_picks():
         if removed:
             log.info("  Filtered out %d resolved picks (TP/SL already hit)", removed)
 
+    # ── Quality gates: kill list + SHORT block (mirrors production_scanner) ──
+    # Without this, the dashboard payload shows picks from killed strategies
+    # and SHORTs (25% WR, -618% PnL) that production_scanner would block.
+    try:
+        wl_path = ROOT / "alpha_engine" / "data" / "core_whitelist.json"
+        if wl_path.exists():
+            wl_data = json.loads(wl_path.read_text(encoding="utf-8"))
+            kill_set = set()
+            for s in wl_data.get("kill_list", []):
+                kill_set.add(s.lower())
+                if "::" in s:
+                    kill_set.add(s.split("::", 1)[1].lower())
+            pre = len(active)
+            active = [p for p in active if p.get("strategy", "").lower() not in kill_set]
+            killed = pre - len(active)
+            if killed:
+                log.info("  Kill list gate: removed %d picks from %d killed strategies", killed, len(kill_set))
+        # Block SHORTs — 25% WR, -618% total PnL. Only proven short strategies allowed.
+        pre = len(active)
+        active = [p for p in active if p.get("direction", "").upper() not in ("SHORT", "SELL")]
+        shorts_removed = pre - len(active)
+        if shorts_removed:
+            log.info("  SHORT block: removed %d short picks", shorts_removed)
+    except Exception as e:
+        log.warning("  Quality gates failed (non-fatal): %s", e)
+
     return active, closed, all_closed_including_expired
 
 
