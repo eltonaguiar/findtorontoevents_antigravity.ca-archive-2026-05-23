@@ -27,7 +27,7 @@ _RESULTS_PATH = _DATA / "scoring_ab_results.json"
 # Allow importing elite_scorer from same package
 sys.path.insert(0, str(_HERE.parent))
 
-from alpha_engine.elite_scorer import compute_elite_score  # noqa: E402
+from alpha_engine.elite_scorer import compute_elite_score, compute_method_c_score  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Proven strategies for Method C
@@ -96,15 +96,18 @@ def score_method_b(pick: dict) -> float:
 
 
 def score_method_c(pick: dict) -> float:
-    """Method C — ML-first scoring."""
-    ml_score = float(pick.get("ml_score", 0) or 0)
-    strategy = str(pick.get("strategy", "") or "")
-
-    proven_match = any(p in strategy for p in PROVEN_LIST)
-    volume_ratio = float(pick.get("volume_ratio", 0) or 0)
-
-    score = (ml_score * 50) + (30 if proven_match else 0) + (20 if volume_ratio > 1.5 else 0)
-    return round(score, 2)
+    """Method C — ML-first scoring (production compute_method_c_score)."""
+    try:
+        result = compute_method_c_score(pick)
+        return float(result.get("ml_composite_score", 0))
+    except Exception:
+        # Fallback to original heuristic if production scorer fails
+        ml_score = float(pick.get("ml_score", 0) or 0)
+        strategy = str(pick.get("strategy", "") or "")
+        proven_match = any(p in strategy for p in PROVEN_LIST)
+        volume_ratio = float(pick.get("volume_ratio", 0) or 0)
+        score = (ml_score * 50) + (30 if proven_match else 0) + (20 if volume_ratio > 1.5 else 0)
+        return round(score, 2)
 
 
 # ---------------------------------------------------------------------------

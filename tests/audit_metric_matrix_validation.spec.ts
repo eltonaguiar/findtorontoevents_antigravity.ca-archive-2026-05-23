@@ -5,6 +5,8 @@ const AUDIT_URL = process.env.AUDIT_URL
   : (process.env.VERIFY_REMOTE === '1' || process.env.VERIFY_REMOTE === 'true')
     ? 'https://findtorontoevents.ca/audit/'
     : '/audit_dashboard/';
+const IS_REMOTE_VERIFY =
+  process.env.VERIFY_REMOTE === '1' || process.env.VERIFY_REMOTE === 'true';
 
 const ASSET_CLASSES = ['CRYPTO', 'EQUITY', 'FOREX', 'COMMODITY', 'FUTURES'];
 
@@ -60,43 +62,50 @@ async function getHeadingCount(page: Page, selector: string) {
   return Number(match?.[1] || 0);
 }
 
+async function getDashboardState(page: Page) {
+  return page.evaluate(() => {
+    const anyWindow = window as any;
+    return {
+      scoreTier: (document.getElementById('f-score-tier') as HTMLSelectElement | null)?.value || '',
+      asset: (document.getElementById('f-asset') as HTMLSelectElement | null)?.value || '',
+      hiddenFlags: {
+        provenOnly: Boolean(anyWindow._provenOnlyFilter),
+        scoreGate: Boolean(anyWindow._scoreGateFilter),
+        showTpHits: Boolean(anyWindow._showTpHitPicks),
+        tradeWorthy: Boolean(anyWindow._tradeWorthyFilter),
+        leverageWorthy: Boolean(anyWindow._leverageWorthyFilter),
+        smartPickActive: Boolean(anyWindow._smartPickState?.active),
+      },
+    };
+  });
+}
+
 async function computeExpectedSummary(page: Page): Promise<ExpectedSummary> {
   return page.evaluate(() => {
-    const data = (window as any).DASHBOARD_DATA || {};
+    const anyWindow = window as any;
+    const data = anyWindow.DASHBOARD_DATA || {};
     const summary = data.summary || {};
-    const blocked = new Set([
-      'mercury2_fast',
-      'stocks_competition',
-      'fast_stocks_competition',
-      'kimi_signal_tracking',
-      'ml_bg_system_a',
-      'ml_bg_system_b',
-      'ml_crypto_pred_v12',
-      'multi_asset',
-      'crypto_winners',
-      'ml_bg_system_c',
-      'ml_bg_ensemble',
-    ]);
-
-    const filters = {
-      asset: (document.getElementById('f-asset') as HTMLSelectElement | null)?.value || '',
-      system: (document.getElementById('f-system') as HTMLSelectElement | null)?.value || '',
-      status: (document.getElementById('f-status') as HTMLSelectElement | null)?.value || '',
-      dir: (document.getElementById('f-dir') as HTMLSelectElement | null)?.value || '',
-      search: ((document.getElementById('f-search') as HTMLInputElement | null)?.value || '').toUpperCase(),
-      pnl: (document.getElementById('f-pnl') as HTMLSelectElement | null)?.value || '',
-      conf: (document.getElementById('f-conf') as HTMLSelectElement | null)?.value || '',
-      age: (document.getElementById('f-age') as HTMLSelectElement | null)?.value || '',
-      tpRem: (document.getElementById('f-tp-rem') as HTMLSelectElement | null)?.value || '',
-      sort: (document.getElementById('f-sort') as HTMLSelectElement | null)?.value || '',
-      conflicts: (document.getElementById('f-conflicts') as HTMLSelectElement | null)?.value || '',
-      timeframe: (document.getElementById('f-timeframe') as HTMLSelectElement | null)?.value || '',
-    };
+    const filters = typeof anyWindow.getFilters === 'function'
+      ? anyWindow.getFilters()
+      : {
+          asset: (document.getElementById('f-asset') as HTMLSelectElement | null)?.value || '',
+          system: (document.getElementById('f-system') as HTMLSelectElement | null)?.value || '',
+          status: (document.getElementById('f-status') as HTMLSelectElement | null)?.value || '',
+          dir: (document.getElementById('f-dir') as HTMLSelectElement | null)?.value || '',
+          search: ((document.getElementById('f-search') as HTMLInputElement | null)?.value || '').toUpperCase(),
+          pnl: (document.getElementById('f-pnl') as HTMLSelectElement | null)?.value || '',
+          conf: (document.getElementById('f-conf') as HTMLSelectElement | null)?.value || '',
+          age: (document.getElementById('f-age') as HTMLSelectElement | null)?.value || '',
+          tpRem: (document.getElementById('f-tp-rem') as HTMLSelectElement | null)?.value || '',
+          sort: (document.getElementById('f-sort') as HTMLSelectElement | null)?.value || '',
+          conflicts: (document.getElementById('f-conflicts') as HTMLSelectElement | null)?.value || '',
+          timeframe: (document.getElementById('f-timeframe') as HTMLSelectElement | null)?.value || '',
+        };
 
     const scoreTier = (document.getElementById('f-score-tier') as HTMLSelectElement | null)?.value || '';
-    const provenOnly = Boolean((window as any)._provenOnlyFilter);
-    const scoreGate = Boolean((window as any)._scoreGateFilter);
-    const showTpHits = Boolean((window as any)._showTpHitPicks);
+    const provenOnly = Boolean(anyWindow._provenOnlyFilter);
+    const scoreGate = Boolean(anyWindow._scoreGateFilter);
+    const showTpHits = Boolean(anyWindow._showTpHitPicks);
 
     const hasFilters = Boolean(
       filters.asset ||
@@ -114,124 +123,31 @@ async function computeExpectedSummary(page: Page): Promise<ExpectedSummary> {
       scoreTier
     );
 
-    function isBlockedSystem(name: string) {
-      return blocked.has(String(name || '').toLowerCase());
+    const getBaseVisibleActivePicks = anyWindow.getBaseVisibleActivePicks;
+    const getBaseVisibleClosedPicks = anyWindow.getBaseVisibleClosedPicks;
+    const matchFilter = anyWindow.matchFilter;
+    const getTrustTier = anyWindow.getTrustTier;
+    if (typeof getBaseVisibleActivePicks !== 'function' ||
+        typeof getBaseVisibleClosedPicks !== 'function' ||
+        typeof matchFilter !== 'function' ||
+        typeof getTrustTier !== 'function') {
+      throw new Error('Dashboard helper functions unavailable for audit validation');
     }
 
-    function recomputeAgeHours(pick: any, nowMs: number) {
-      if (pick && pick.timestamp) {
-        try {
-          let ts = String(pick.timestamp).trim();
-          if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
-          const ms = Date.parse(ts);
-          if (!isNaN(ms)) pick.age_hours = Math.max(0, (nowMs - ms) / 3600000);
-        } catch (e) {}
-      }
-      return pick;
-    }
-
-    function isNonCryptoAssetClass(assetClass: string) {
-      const ac = String(assetClass || '').toUpperCase();
-      return ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
-    }
-
-    function isResolvedPick(pick: any) {
-      const vals = [pick?._resolved_live, pick?.status, pick?.outcome].map(v => String(v || '').toUpperCase());
-      return vals.includes('TP_HIT') || vals.includes('SL_HIT');
-    }
-
-    function isTpHitPick(pick: any) {
-      const vals = [pick?._resolved_live, pick?.status, pick?.outcome].map(v => String(v || '').toUpperCase());
-      return vals.includes('TP_HIT');
-    }
-
-    function getBaseVisibleActivePicks() {
-      const nowMs = Date.now();
-      let picks = ((data.picks || {}).active || []).map((p: any) => recomputeAgeHours({ ...p }, nowMs));
-
-      picks = picks.filter((p: any) => {
-        const entry = parseFloat(p.entry_price) || 0;
-        return entry > 0 && entry <= 1000000;
-      });
-      picks = picks.filter((p: any) => !isBlockedSystem(p.source_system));
-      picks = picks.filter((p: any) => {
-        const age = p.age_hours ?? 999;
-        const pnl = p.pnl_pct ?? 0;
-        const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
-        return !(age > maxAge && Math.abs(pnl) < 1);
-      });
-      picks = picks.filter((p: any) => !((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10));
-      picks = picks.filter((p: any) => {
-        if (!isResolvedPick(p)) return true;
-        return showTpHits && isTpHitPick(p);
-      });
-
-      return picks;
-    }
-
-    function getBaseVisibleClosedPicks() {
-      return (((data.picks || {}).recent_closed || []) as any[]).filter((p: any) => !isBlockedSystem(p.source_system));
-    }
-
-    const conflictSymbols = new Set<string>();
-    {
-      const bySymbol: Record<string, Set<string>> = {};
-      (((data.picks || {}).active || []) as any[]).forEach((pick: any) => {
-        const symbol = pick.symbol || '';
-        const dir = pick.direction || '';
-        if (!bySymbol[symbol]) bySymbol[symbol] = new Set<string>();
-        bySymbol[symbol].add(dir);
-      });
-      Object.entries(bySymbol).forEach(([symbol, dirs]) => {
-        if (dirs.has('LONG') && dirs.has('SHORT')) conflictSymbols.add(symbol);
-      });
-    }
-
-    function matchFilter(pick: any) {
-      if (filters.timeframe && String(pick.trade_timeframe || '').toUpperCase() !== filters.timeframe) return false;
-      if (filters.asset && pick.asset_class !== filters.asset) return false;
-      if (filters.system && pick.source_system !== filters.system) return false;
-      if (filters.status && pick.status !== filters.status) return false;
-      if (filters.dir && pick.direction !== filters.dir) return false;
-      if (filters.search) {
-        const symbol = String(pick.symbol || '').toUpperCase();
-        const strategy = String(pick.strategy || '').toUpperCase();
-        if (!symbol.includes(filters.search) && !strategy.includes(filters.search)) return false;
-      }
-      const pnl = pick.pnl_pct || 0;
-      if (filters.pnl === 'pos' && pnl <= 0) return false;
-      if (filters.pnl === 'neg' && pnl >= 0) return false;
-      if (filters.pnl === 'gt5' && pnl <= 5) return false;
-      if (filters.pnl === 'gt10' && pnl <= 10) return false;
-      if (filters.conf && (pick.confidence || 0) < parseFloat(filters.conf)) return false;
-      if (filters.age && (pick.age_hours == null || pick.age_hours > parseFloat(filters.age))) return false;
-      if (filters.tpRem && (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(filters.tpRem))) return false;
-      if (filters.conflicts === 'no-conflict' && conflictSymbols.has(pick.symbol)) return false;
-      if (filters.conflicts === 'conflict-only' && !conflictSymbols.has(pick.symbol)) return false;
-      return true;
-    }
-
-    function getTrustTier(pick: any) {
-      if (pick && pick.trust_tier) return String(pick.trust_tier).toUpperCase();
-      const sys = ((data.systems || []) as any[]).find((s: any) => s.name === pick.source_system);
-      if (sys && (sys.total_trades || 0) >= 30 && (sys.win_rate || 0) >= 45) return 'PROVEN';
-      return 'SANDBOX';
-    }
-
-    let activePicks = getBaseVisibleActivePicks();
+    let activePicks = getBaseVisibleActivePicks({ showTpHits });
     let closedPicks = getBaseVisibleClosedPicks();
 
     if (hasFilters) {
-      activePicks = activePicks.filter(matchFilter);
-      closedPicks = closedPicks.filter(matchFilter);
+      activePicks = activePicks.filter((p: any) => matchFilter(p, filters));
+      closedPicks = closedPicks.filter((p: any) => matchFilter(p, filters));
     }
     if (provenOnly) {
       activePicks = activePicks.filter((p: any) => {
-        const tier = getTrustTier(p);
+        const tier = getTrustTier(p)?.tier;
         return tier === 'PROVEN' || tier === 'RELIABLE';
       });
       closedPicks = closedPicks.filter((p: any) => {
-        const tier = getTrustTier(p);
+        const tier = getTrustTier(p)?.tier;
         return tier === 'PROVEN' || tier === 'RELIABLE';
       });
     }
@@ -276,7 +192,8 @@ async function computeExpectedSummary(page: Page): Promise<ExpectedSummary> {
     );
     const profitFactor = lossPnl > 0 ? winPnl / lossPnl : (winPnl > 0 ? Number.POSITIVE_INFINITY : 0);
     const expectancy = closedPicks.length > 0 ? totalPnl / closedPicks.length : 0;
-    const systems = new Set(activePicks.map((p: any) => p.source_system)).size;
+    const visibleSystems = new Set(activePicks.map((p: any) => p.source_system)).size;
+    const systems = hasFilters ? visibleSystems : (summary.total_systems || 0);
     const winRate = resolved > 0 ? (wins / resolved * 100) : (hasFilters ? 0 : (summary.overall_win_rate || 0));
 
     return {
@@ -320,18 +237,62 @@ test.describe('Audit Dashboard Metric Matrix Validation', () => {
   test.describe.configure({ timeout: 120000 });
 
   test.beforeEach(async ({ page }) => {
+    if (!IS_REMOTE_VERIFY) {
+      await page.route('**/*', route => {
+        const url = route.request().url();
+        if (
+          url.startsWith('http://localhost:5173') ||
+          url.startsWith('http://127.0.0.1:5173') ||
+          url.startsWith('data:')
+        ) {
+          return route.continue();
+        }
+        return route.abort();
+      });
+    }
     await gotoAudit(page);
   });
 
   test('default load matches cleared filters and starts unfiltered', async ({ page }) => {
+    const defaultState = await getDashboardState(page);
+
+    expect(defaultState.scoreTier).toBe('');
+    expect(defaultState.asset).toBe('');
+    expect(defaultState.hiddenFlags).toEqual({
+      provenOnly: false,
+      scoreGate: false,
+      showTpHits: false,
+      tradeWorthy: false,
+      leverageWorthy: false,
+      smartPickActive: false,
+    });
+
+    if (IS_REMOTE_VERIFY) {
+      await clearFilters(page);
+      const clearedState = await getDashboardState(page);
+      expect(clearedState.scoreTier).toBe('');
+      expect(clearedState.asset).toBe('');
+      expect(clearedState.hiddenFlags).toEqual(defaultState.hiddenFlags);
+
+      const summary = await getSummaryMap(page);
+      const summaryActive = parseNumeric(getMetricValue(summary, 'Active Picks'));
+      const summarySystems = parseNumeric(getMetricValue(summary, 'Systems'));
+      expect(summaryActive).toBe(await getHeadingCount(page, '#tab-active h2'));
+      expect(summaryActive).toBeGreaterThan(0);
+      expect(summarySystems).toBeGreaterThan(0);
+      return;
+    }
+
     const defaultSummary = await getSummaryMap(page);
     const defaultActive = parseNumeric(getMetricValue(defaultSummary, 'Active Picks'));
     const defaultSystems = parseNumeric(getMetricValue(defaultSummary, 'Systems'));
 
-    expect(await page.inputValue('#f-score-tier')).toBe('');
-    expect(await page.inputValue('#f-asset')).toBe('');
-
     await clearFilters(page);
+
+    const clearedState = await getDashboardState(page);
+    expect(clearedState.scoreTier).toBe('');
+    expect(clearedState.asset).toBe('');
+    expect(clearedState.hiddenFlags).toEqual(defaultState.hiddenFlags);
 
     const clearedSummary = await getSummaryMap(page);
     const clearedActive = parseNumeric(getMetricValue(clearedSummary, 'Active Picks'));

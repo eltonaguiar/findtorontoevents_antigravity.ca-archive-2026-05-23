@@ -200,7 +200,7 @@ except ImportError:
 # instead of treating every copy-tagged pick as equal.
 # ---------------------------------------------------------------------------
 _COPY_TRADER_STRATEGY_TAGS = (
-    "copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
+    "copy_hl_", "copy_pm_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
 )
 _PROVEN_COPY_TRADERS = {
     "copy_hl_NMTD_25M",
@@ -261,6 +261,20 @@ def _copy_source_quality(pick: dict) -> dict:
     avg_pnl = float(avg_pnl or 0)
     pf = float(stats.get("profit_factor", 0) or 0)
 
+    if strategy_l.startswith("copy_pm_"):
+        embedded_closed = int(pick.get("history_trades", pick.get("forward_trades", 0)) or 0)
+        embedded_wr = float(pick.get("history_wr", pick.get("forward_wr", 0)) or 0)
+        if embedded_wr > 1.0:
+            embedded_wr = embedded_wr / 100.0
+        embedded_avg_pnl = pick.get("history_avg_pnl")
+        if embedded_avg_pnl is None:
+            embedded_avg_pnl = avg_pnl
+        embedded_avg_pnl = float(embedded_avg_pnl or 0)
+        if embedded_closed > closed:
+            closed = embedded_closed
+            wr = embedded_wr
+            avg_pnl = embedded_avg_pnl
+
     result = {
         "tier": "unverified",
         "reason": "copy source has insufficient verified closed-trade history",
@@ -296,6 +310,15 @@ def _copy_source_quality(pick: dict) -> dict:
     if strategy in _PROVEN_COPY_TRADERS:
         result["tier"] = "core"
         result["reason"] = "proven copy trader"
+        return result
+
+    if strategy_l.startswith("copy_pm_"):
+        if closed >= 8 and wr >= 0.60 and avg_pnl > 0:
+            result["tier"] = "verified"
+            result["reason"] = "Polymarket wallet passed public closed-position thresholds"
+        elif closed >= 5 and wr >= 0.55 and avg_pnl >= 0:
+            result["tier"] = "probation"
+            result["reason"] = "Polymarket wallet has limited but usable public history"
         return result
 
     if closed >= 10 and wr >= 0.55 and avg_pnl > 0:
@@ -1888,9 +1911,17 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             except Exception:
                 pass
 
-            # Exempt: inverse/mutation/DNA strategies (direction flipped)
+            # Exempt: inverse/mutation/DNA strategies ONLY if they have track record
+            # Unproven inverse picks on toxic symbols are still toxic.
             if any(t in _strat7 for t in ["_inv", "inverse", "_mut", "mutation", "dna_"]):
-                _exempt = True
+                try:
+                    _sp7_inv = load_strategy_performance()
+                    _sp7_inv_entry = _sp7_inv.get(pick.get("strategy", ""), {})
+                    if _sp7_inv_entry.get("closed_picks", 0) >= 5 and _sp7_inv_entry.get("win_rate", 0) >= 0.45:
+                        _exempt = True
+                    # Else: inverse strategy with no/bad track record — NOT exempt
+                except Exception:
+                    pass
 
             # Exempt: copy traders with verified track record
             if any(t in _strat7 for t in ["copy_hl_", "copy_trader", "clone_hl_", "bitget_copy"]):
@@ -1912,12 +1943,16 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         if not reject_reason:
             _strat_name = (pick.get("strategy") or "").lower()
             _source_sys = (pick.get("source_system") or "").lower()
+            # inverse_ strategies are NOT exempt — they have no proven track record
+            _is_inverse = "inverse" in _strat_name or "_inv_" in _strat_name
             _is_copy_or_ml = (
-                "copy_trader" in _strat_name or "copy_hl_" in _strat_name
-                or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
-                or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
-                or "copy_trader" in _source_sys
-                or "ml_enhanced" in _strat_name
+                not _is_inverse and (
+                    "copy_trader" in _strat_name or "copy_hl_" in _strat_name
+                    or "clone_hl_" in _strat_name or "bitget_copy" in _strat_name
+                    or "okx_copy" in _strat_name or "okx_futures_" in _strat_name
+                    or "copy_trader" in _source_sys
+                    or "ml_enhanced" in _strat_name
+                )
             )
             if not _is_copy_or_ml:
                 # Algorithmic strategy -- apply probation rules
@@ -1959,6 +1994,25 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                      f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
                 # Tag the R:R for downstream use
                 pick["_computed_rr"] = round(_rr, 3)
+
+        # Gate 9b: Minimum TP distance (Mar 25 2026)
+        # Micro-scalp picks (TP < 2% from entry) are noise for manual/paper trading.
+        # High-frequency 15m strategies average <1% moves — users can't trade these.
+        # EXEMPT: proven ML strategies since they have verified edge even on tiny moves.
+        if not reject_reason:
+            _entry_9b = float(pick.get("entry_price", 0) or 0)
+            _tp_9b = float(pick.get("take_profit", 0) or 0)
+            if _entry_9b > 0 and _tp_9b > 0:
+                _tp_dist_pct = abs(_tp_9b - _entry_9b) / _entry_9b
+                _MIN_TP_DIST = 0.02  # 2% minimum
+                _strat_9b = pick.get("strategy", "")
+                _is_proven_9b = any(p in _strat_9b for p in (
+                    "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
+                    "copy_hl_NMTD",
+                ))
+                if _tp_dist_pct < _MIN_TP_DIST and not _is_proven_9b:
+                    reject_reason = (f"[MIN TP] TP distance {_tp_dist_pct*100:.2f}% < 2.0% minimum "
+                                     f"(micro-scalp, not suitable for manual trading)")
 
         # Gate 10: Strategy negative expectancy gate
         # Block picks from strategies with avg PnL < 0 on 15+ closed trades.
@@ -2002,11 +2056,13 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if _elite_score is not None:
                 try:
                     _elite_score_val = float(_elite_score)
-                    if _elite_score_val < 25 and _elite_score_val > 0:
+                    if _elite_score_val < 55 and _elite_score_val > 0:
                         # Allow proven ML strategies through regardless of score
-                        if pick.get("strategy", "") not in _PROVEN_STRATEGIES:
+                        _strat_name_12 = pick.get("strategy", "")
+                        _is_proven_12 = any(p in _strat_name_12 for p in _PROVEN_STRATEGIES)
+                        if not _is_proven_12:
                             reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                             f"< 25 minimum threshold")
+                                             f"< 55 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 
@@ -2521,6 +2577,39 @@ def main():
             print("\n[FORCE CLOSE] No breached picks found")
     except Exception as _fc_err:
         print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
+
+    # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
+    #   Runs once per hour (checks timestamp of last run). Fetches exit prices
+    #   for picks that were tracked but never price-checked.
+    try:
+        _resolver_log = DATA_DIR / "outcome_resolver_log.json"
+        _run_resolver = True
+        if _resolver_log.exists():
+            with open(_resolver_log, "r", encoding="utf-8") as _rl:
+                _rl_data = json.load(_rl)
+            if _rl_data:
+                _last_ts = _rl_data[-1].get("timestamp", "")
+                if _last_ts:
+                    from datetime import datetime as _dt_or
+                    _last_run = _dt_or.fromisoformat(_last_ts.replace("Z", "+00:00"))
+                    _since = (datetime.now(timezone.utc) - _last_run).total_seconds()
+                    if _since < 3600:  # Less than 1 hour since last run
+                        _run_resolver = False
+                        print(f"\n[OUTCOME RESOLVER] Skipped (last run {_since/60:.0f}m ago, runs hourly)")
+        if _run_resolver:
+            from outcome_resolver import run_outcome_resolver
+            print("\n[OUTCOME RESOLVER] Resolving unresolved closed picks...")
+            _or_report = run_outcome_resolver(dry_run=False)
+            if _or_report["resolved_count"] > 0:
+                print(f"  Resolved {_or_report['resolved_count']} picks "
+                      f"(WR={_or_report['win_rate']}%, "
+                      f"W={_or_report['won']}/L={_or_report['lost']}/F={_or_report['flat']})")
+                # Reload closed picks since outcome_resolver modified them
+                closed = load_closed_picks()
+            else:
+                print("  No unresolved picks found")
+    except Exception as _or_err:
+        print(f"  [OUTCOME RESOLVER] Failed (non-fatal): {_or_err}")
 
     # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
     # to avoid wasting API calls on picks that will be filtered at the end anyway.
@@ -3542,6 +3631,17 @@ def main():
             enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
         except Exception as _ts_err:
             print(f"  [TRUST SCORE] Failed (non-fatal): {_ts_err}")
+
+    # 6n-consensus. High Conviction Consensus Tier (system-level agreement)
+    #   Audit finding: 5+ independent SYSTEMS agreeing = 82-100% WR across 25 closed trades.
+    #   This is SYSTEM-level (alpha_engine, kimi, cta_replicator, etc.), NOT strategy-level.
+    #   ULTRA (5+) → +15 elite, +3 trust | STRONG (4) → +10, +2 | MODERATE (3) → +5, +1
+    if active:
+        try:
+            from consensus_tier import enrich_picks_with_consensus
+            active = enrich_picks_with_consensus(active)
+        except Exception as _ct_err:
+            print(f"  [CONSENSUS TIER] Failed (non-fatal): {_ct_err}")
 
     # 6n-post. Tag every pick with ml_composite ranking for audit trail
     #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).

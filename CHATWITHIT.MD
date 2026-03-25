@@ -405,3 +405,220 @@ https://findtorontoevents.ca/audit/
 - Kalshi = CFTC-regulated, institutional participation → different trader base
 - When BOTH markets agree, that's two independent crowd-intelligence systems converging → high-conviction signal
 
+---
+
+## Prediction Market Agent Team — 2026-03-25 (Agent Deployment)
+
+### What Was Built
+
+A coordinated team of 5 specialized agents that discover, track, and copy-trade signals from the world's best crypto prediction market traders, then feed high-conviction consensus picks into the audit dashboard.
+
+### Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                    PREDICTION MARKET AGENTS                        │
+│                    prediction_market_agents/                       │
+│                                                                    │
+│  Agent 1: WHALE TRACKER (polymarket_whale_tracker.py)             │
+│    └── Polymarket Data API leaderboard (CRYPTO category)          │
+│    └── Fetches top 15 traders by PNL ($954K - $2.38M P&L)        │
+│    └── Gets their active positions via /positions?user={wallet}   │
+│    └── Converts to copy-trading signals                           │
+│                                                                    │
+│  Agent 2: MOMENTUM DETECTOR (polymarket_momentum_agent.py)        │
+│    └── CLOB API price-history for 195+ crypto markets             │
+│    └── Tracks 1h/4h/24h probability rate-of-change               │
+│    └── Generates signals on >5% 4h shift (leading indicator)      │
+│                                                                    │
+│  Agent 3: KALSHI MTF (kalshi_signal_agent.py)                     │
+│    └── Kalshi regulated US market — 35 crypto series              │
+│    └── 15min through annual timeframes                            │
+│    └── Weighted timeframe consensus per symbol                    │
+│                                                                    │
+│  Agent 4: CONSENSUS (cross_market_consensus.py)                   │
+│    └── Aggregates all agent signals + existing Polymarket picks   │
+│    └── Weighted scoring: whales 30%, momentum 20%, Kalshi 20%     │
+│    └── Requires 2+ independent sources to agree                   │
+│    └── HIGH CONVICTION when 3+ sources or score > 0.40            │
+│                                                                    │
+│  Agent 5: ORCHESTRATOR (orchestrator.py)                          │
+│    └── Runs agents 1-4 in sequence (~33s total)                   │
+│    └── Merges only quality-gated consensus signals into pipeline  │
+│    └── Outputs to alpha_engine/data/active_picks.json             │
+└─────────────────────────────────────┬──────────────────────────────┘
+                                      │
+                                      ▼
+                      alpha_engine/data/active_picks.json
+                                      │
+                      ┌───────────────┼───────────────┐
+                      ▼               ▼               ▼
+              price_enricher    tp_sl_filler    smart_picks_engine
+                      │               │               │
+                      └───────────────┼───────────────┘
+                                      ▼
+                      findtorontoevents.ca/audit dashboard
+```
+
+### Live Test Results (March 25, 2026)
+
+**Orchestrator run: 32.8 seconds**
+
+| Agent | Input | Output |
+|-------|-------|--------|
+| Whale Tracker | 15 traders (PNL $954K-$2.38M) | 10 copy signals |
+| Momentum Detector | 195 markets analyzed | 4 momentum signals |
+| Kalshi Agent | 9 crypto events | 0 (no directional consensus) |
+| Cross-Market Consensus | 106 signals aggregated | 3 HIGH CONVICTION signals |
+
+**3 High-Conviction Consensus Signals Generated:**
+
+| Symbol | Direction | Sources | Confidence | Detail |
+|--------|-----------|---------|------------|--------|
+| BTCUSDT | SHORT | 3 (momentum + predictions + whales) | 0.95 | All 3 sources agree BTC not hitting ATH by March 31 |
+| ETHUSDT | SHORT | 2 (predictions + whales) | 0.95 | Whales + existing Polymarket consensus bearish |
+| SOLUSDT | LONG | 2 (momentum + whales) | 0.886 | Momentum accelerating up + whale positions bullish |
+
+**6 total picks merged into `active_picks.json` pipeline → flows to audit dashboard.**
+
+### Polymarket Leaderboard Discovery
+
+The whale tracker now uses the **official Polymarket Data API**:
+- `GET https://data-api.polymarket.com/v1/leaderboard?category=CRYPTO&timePeriod=ALL&orderBy=PNL`
+- Returns wallet addresses, usernames, PNL, volume, rank
+- No API key required
+
+Top traders tracked (March 25):
+1. **0x8dxd** — $2,382,769 P&L, $199M volume
+2. **0xf705fa...** — $1,814,000 P&L, $60M volume
+3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
+4. **justdance** — $1,444,937 P&L, $92M volume
+5. **BoneReader** — $954,106 P&L, $162M volume
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `prediction_market_agents/__init__.py` | Package init |
+| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard → positions → copy signals |
+| `prediction_market_agents/polymarket_momentum_agent.py` | CLOB probability momentum detection |
+| `prediction_market_agents/kalshi_signal_agent.py` | Multi-timeframe Kalshi consensus |
+| `prediction_market_agents/cross_market_consensus.py` | Weighted cross-platform aggregation |
+| `prediction_market_agents/orchestrator.py` | Runs all agents, merges to pipeline |
+| `.github/workflows/prediction-market-agents.yml` | Cron every 2h, commits results |
+
+### GitHub Actions Schedule
+
+- **Every 2 hours** at :15 — `prediction-market-agents.yml`
+- Commits: `prediction_market_agents/data/*.json` + `alpha_engine/data/active_picks.json`
+- Runs after the existing `polymarket-signals.yml` (every 30 min) so there's fresh data to aggregate
+
+### Why This Is Cutting Edge
+
+1. **Skin-in-the-game signals**: All Polymarket positions are backed by real USDC on Polygon. These traders have $1M+ of their own money riding on these predictions.
+2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
+3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
+4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
+5. **Quality gates**: Only `prediction_market_consensus` signals with 2+ agreeing sources and dashboard confidence >=0.80 make it to the live dashboard feed.
+
+### Enhancement Pass — Audit Feed Hardening (2026-03-25, Antigravity / Codex)
+
+The first deployment proved the data path, but it still allowed too much raw prediction-market noise into `active_picks.json`. This pass hardened the live audit feed so `/audit` gets cleaner crypto picks while preserving the research outputs.
+
+**Hardening changes**
+- `prediction_market_agents/orchestrator.py`
+  - raw whale / momentum / Kalshi rows are no longer merged directly into `alpha_engine/data/active_picks.json`
+  - minimum dashboard merge confidence raised from `0.60` to `0.80`
+  - only `prediction_market_consensus` is allowed into the live dashboard feed
+  - if two prediction-market systems disagree on the same symbol, only the higher-confidence direction survives
+- `alpha_engine/prediction_market_consensus.py`
+  - if cached `copy_trader_intel/data/polymarket_picks.json` exists but is empty, fall back to a live wallet scan instead of trusting the empty cache
+  - stale `prediction_market_consensus` rows are removed before each merge so old BTC views do not accumulate forever in `active_picks.json`
+- `audit_trail/dashboard_generator.py`
+  - the final active-picks payload no longer hard-filters to only `crypto` + `forex`
+  - `ETF` and `BOND` hints now normalize to their own asset classes instead of being flattened into `EQUITY`
+- Workflow refresh
+  - `.github/workflows/audit-dashboard.yml` now refreshes Polymarket wallet scan, Polymarket reverse-engineered signals, Kalshi, alpha consensus, and the prediction-market agent orchestrator before rebuilding `/audit`
+  - `.github/workflows/prediction-market-agents.yml` now persists the Polymarket wallet cache files too
+
+**Verified live state after rebuild**
+- `copy_trader_intel/data/polymarket_picks.json`: 3 live Polymarket wallet-copy crypto picks on the last run
+- `prediction_market_agents/data/consensus_signals.json`: 2 consensus signals generated
+  - `BTCUSDT SHORT` confidence `0.95`
+  - `XRPUSDT SHORT` confidence `0.789`
+- `/audit` payload is now clean:
+  - `audit_trail/data/dashboard_payload.json` active picks span `CRYPTO`, `EQUITY`, `FOREX`, `COMMODITY`, `FUTURES`, and `BOND`
+  - prediction-market live feed on the dashboard is down to **one** surviving crypto signal: `BTCUSDT SHORT` at `0.95`
+  - opposite BTC long/short rows no longer coexist in the live dashboard feed
+
+**Net result**
+- Research data remains broad in `prediction_market_agents/data/*.json` and `copy_trader_intel/data/*.json`
+- The production audit dashboard only receives the strongest surviving prediction-market consensus picks
+- This is now usable as a real smart-money crypto feed instead of a noisy experimental side-channel
+
+---
+
+## Monte Carlo Audit & Quality Purge — 2026-03-25 (Antigravity)
+
+### The Devastating Truth (Before Fix)
+
+| Metric | Value | Problem |
+|--------|-------|---------|
+| Verified edge strategies generating picks | **0 out of 88** | 0% of portfolio uses proven edge |
+| Picks from LOSING strategies | 31 (cta_tsmom 19, yahoo_analyst 12) | 35% of portfolio actively destroying value |
+| Best strategies (BNB 94.4%, FET 94.1%, RENDER 88.2% WR) | **0 active picks** | ML predictor engine not generating |
+
+### Monte Carlo Results (Crypto Only — 275 Trades)
+
+| Strategy Type | Trades | WR | Sharpe | MC Profitable | Verdict |
+|---------------|--------|-----|--------|---------------|---------|
+| **ML Enhanced** | 199 | 52.8% | +0.247 | 93% | **REAL EDGE** |
+| Copy Trader | 5 | 60.0% | +0.360 | 65% | Too few trades |
+| Momentum/Gainer | 7 | 42.9% | -0.217 | 31% | NO EDGE |
+| Other Algorithmic | 24 | 25.0% | -0.449 | 1% | LOSING |
+| Winner Pattern | 40 | 12.5% | -0.498 | 1% | CATASTROPHIC |
+
+### Actions Taken
+
+**1. PERMANENTLY_KILLED List Updated** (`alpha_engine/auto_tuner.py`)
+
+Added to PERMANENTLY_KILLED (hard-blocked at scanner level, never generate again):
+- `yahoo_analyst_consensus` — 0/29=0% WR (was 12 active picks wasting capital)
+- `cta_tsmom_blend` — 6/27=22.2% WR (was 19 active picks destroying portfolio)
+- `winner_pattern_precursor` — 2/39=5.1% WR (Monte Carlo: 1% profitable)
+- `inverse_winner_pattern_precursor` — inverse of broken pattern
+- `hl_funding_fade` — 0/11=0% WR (funding rate thesis fundamentally wrong)
+
+Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
+- `futures_bb_mean_reversion` — 1/5=20% WR
+- `futures_ema_stack_momentum` — 0/4=0% WR
+
+**2. MC Quality Purge Script Created** (`alpha_engine/mc_quality_purge.py`)
+
+- Runs after auto-tuner in the alpha-engine-live workflow
+- Removes any active picks from PERMANENTLY_KILLED strategies
+- Moves them to closed_picks.json with status=KILLED for audit trail
+- First run result: **31 garbage picks purged** (19 cta_tsmom + 12 yahoo_analyst)
+- Portfolio reduced from 88 → 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
+
+**3. Workflow Updated** (`.github/workflows/alpha-engine-live.yml`)
+
+Added `Monte Carlo Quality Purge` step after score floor filter — ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
+
+### Proven Winners — TRAPPED (ML Predictor Engine Dead)
+
+| Strategy | WR | Trades | PnL% | Status |
+|----------|----|--------|------|--------|
+| `ml_enhanced_BNBUSDT_15m_B_lightgbm` | 94.4% | 18 | +1.1% | **0 active picks** |
+| `ml_enhanced_FETUSDT_1d_B_lightgbm` | 94.1% | 17 | +6.7% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_1h_D_ensemble_stack` | 88.2% | 17 | +1.8% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_4h_D_ensemble_stack` | 85.7% | 7 | +0.8% | **0 active picks** |
+
+**Root cause:** `enhanced-ml-crypto.yml` runs every 6h for predictions, daily for training. Models exist (1,745 .joblib files). But the predictor resolves existing picks quickly (tight TP/SL) and has difficulty generating new ones due to confidence requirements. The ml_forward_test workflow generates picks every 4h but only produces 3 active at any time.
+
+**Next steps:** The ML Enhanced models are the ONLY statistically verified edge. Everything else is either:
+- Too few trades to judge (copy trader 5 trades, forex 9 trades)
+- Actively losing money (cta, yahoo_analyst — now killed)
+- At best break-even (momentum, gainer)
+
+The priority is ensuring ML Enhanced picks dominate the portfolio composition on findtorontoevents.ca/audit.

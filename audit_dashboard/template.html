@@ -614,7 +614,7 @@ a:hover { text-decoration: underline; }
   <select id="f-conflicts"><option value="">Show All</option><option value="no-conflict">No Conflicts Only</option><option value="conflict-only">Conflicts Only</option></select>
   <select id="f-timeframe"><option value="">All Timeframes</option><option value="SCALP">Scalp (&lt;4h)</option><option value="INTRADAY">Intraday (4-24h)</option><option value="SWING">Swing (1-7d)</option><option value="POSITION">Position (7d+)</option></select>
   <label>Sort:</label>
-  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="smart_score_desc">🧠 Smart Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
+  <select id="f-sort"><option value="">Default (Time)</option><option value="score_desc">Score ↓ (Best first)</option><option value="ml_composite_score_desc">Method C ↓ (ML-first)</option><option value="smart_score_desc">🧠 Smart Score ↓</option><option value="pnl_pct_desc">PnL % ↓</option><option value="pnl_pct_asc">PnL % ↑</option><option value="confidence_desc">Confidence ↓</option><option value="tp_remaining_pct_asc">TP Remaining ↑ (closest first)</option><option value="age_hours_asc">Newest first</option><option value="age_hours_desc">Oldest first</option></select>
   <button id="btn-best-fresh" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.">🔥 Best Score</button>
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
@@ -3830,7 +3830,22 @@ function picksTable(picks, cols) {
         const _icArrow = _icPos > _icNeg
           ? `<span class="ic-arrow-up" title="GOOD: This score is driven by factors that actually predict winners (market regime match, strategy track record, forward win rate). These factors have been validated on 1,900+ real trades.">\u25B2</span>`
           : `<span class="ic-arrow-down" title="CAUTION: This score may be inflated by factors that DON'T predict winners (high confidence alone, source reputation). Our data shows these factors are misleading. Check the Smart Picks tab for a more reliable score.">\u25BC</span>`;
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        // Method C (ML-first) score badge — shown inline when available
+        const mcScore = p.ml_composite_score;
+        const mcBadge = mcScore != null ? (() => {
+          const mcColor = mcScore >= 70 ? '#a78bfa' : mcScore >= 45 ? '#8b5cf6' : '#6d28d9';
+          const mcGrade = mcScore >= 90 ? 'S' : mcScore >= 75 ? 'A' : mcScore >= 55 ? 'B' : mcScore >= 40 ? 'C' : mcScore >= 25 ? 'D' : 'F';
+          const mcBd = p.ml_composite_breakdown || {};
+          const mcTip = `Method C (ML-first) Score: ${mcScore}/100 [${mcGrade}]\n` +
+            `Forward WR: ${mcBd.forward_wr ?? '?'}/40 (raw: ${mcBd._forward_wr_raw ?? '?'})\n` +
+            `ML Score: ${mcBd.ml_score ?? '?'}/25\n` +
+            `Confidence: ${mcBd.confidence ?? '?'}/15\n` +
+            `Regime Match: ${mcBd.regime_match ?? '?'}/10\n` +
+            `Tech Alignment: ${mcBd.technical_alignment ?? '?'}/10\n\n` +
+            `A/B test: 48% separation (vs 26% Method A)`;
+          return `<span title="${mcTip}" style="display:inline-flex;align-items:center;gap:2px;background:${mcColor}22;border:1px solid ${mcColor};border-radius:8px;padding:1px 5px;font-weight:600;color:${mcColor};cursor:help;font-size:10px;margin-left:3px">C:${mcScore}</span>`;
+        })() : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${mcBadge}${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'trust_score') {
         const ts = p.trust_score;
@@ -3869,9 +3884,12 @@ function picksTable(picks, cols) {
         const _volLabel = _volR != null ? parseFloat(_volR).toFixed(1) + 'x' : 'n/a';
         const _confSrc = ((p.strategy||'').toLowerCase().includes('copy_') || (p.strategy||'').toLowerCase().includes('clone_') || (p.strategy||'').toLowerCase().includes('hl_') || (p.source_system||'').toLowerCase().includes('copy')) ? 'copy_trader' : 'strategy';
         const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600">${_fwr}${_trkTag} (${_fwt} trades)</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
-        if (aligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-ok">\u2713</span>${_tipHtml}</span></td>`;
-        if (misaligned) return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-bad">\u2717</span>${_tipHtml}</span></td>`;
-        return `<td style="text-align:center"><span class="winner-tip-wrap"><span class="ic-regime-neutral">\u2014</span>${_tipHtml}</span></td>`;
+        // Show actual regime label + alignment icon (not just ✓/✗/—)
+        const _pickRegime = (p.regime_at_entry || p.market_regime || regime || 'CHOP').toUpperCase();
+        const _regimeShort = _pickRegime.includes('BULL') ? 'BULL' : _pickRegime.includes('BEAR') ? 'BEAR' : _pickRegime.includes('CAPITAL') ? 'PANIC' : 'CHOP';
+        const _regimeColor = _regimeShort === 'BULL' ? '#22c55e' : _regimeShort === 'BEAR' ? '#ef4444' : _regimeShort === 'PANIC' ? '#dc2626' : '#eab308';
+        const _alignIcon = aligned ? '<span style="color:#22c55e;margin-left:2px">\u2713</span>' : misaligned ? '<span style="color:#ef4444;margin-left:2px">\u2717</span>' : '';
+        return `<td style="text-align:center"><span class="winner-tip-wrap"><span style="color:${_regimeColor};font-weight:600;font-size:10px">${_regimeShort}</span>${_alignIcon}${_tipHtml}</span></td>`;
       }
       if (c.key === '_ic_track') {
         const fwdWr = p.strat_fwd_wr;
@@ -4288,11 +4306,11 @@ function picksTable(picks, cols) {
 // All available columns — user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'score',label:'Score', default:true},
-  {key:'trust_score',label:'Trust', default:true},
-  {key:'_ic_regime',label:'Regime', default:true},
-  {key:'_ic_track',label:'Track', default:true},
-  {key:'_ic_htf',label:'HTF', default:true},
-  {key:'_ic_strong',label:'Strong', default:true},
+  {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: strategy forward WR, agreement count, freshness, and regime alignment. 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), <5 = LOW (unproven). Only trade picks with Trust >= 7.'},
+  {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
+  {key:'_ic_track',label:'Track', default:true, tip:'Track record. Shows strategy forward-test WR% if 5+ closed trades exist. Bold = symbol-specific data, italic = strategy-wide.'},
+  {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
+  {key:'_ic_strong',label:'Strong', default:true, tip:'Strong Signal flag. Requires: confidence >= 75%, HTF aligned, AND Trust >= MEDIUM. Only the highest-conviction picks get this.'},
   {key:'symbol',label:'Symbol', default:true},
   {key:'direction',label:'Dir', default:true},
   {key:'source_system',label:'System', default:true},
@@ -5559,7 +5577,87 @@ function renderPicks() {
     return s.includes('copy_') || s.includes('clone_') || s.includes('hl_') || sys.includes('copy');
   }).length;
   const icSummaryBar = `<div class="ic-summary-bar"><div class="ic-stat"><span style="color:#22c55e">\u2713</span> <span class="ic-stat-val" style="color:${_icRegimeAligned > activePicks.length * 0.5 ? '#22c55e' : '#eab308'}">${_icRegimeAligned}</span> of ${activePicks.length} regime-aligned</div><div class="ic-stat"><span style="color:#fbbf24">\u2605</span> <span class="ic-stat-val">${_icStrongCount}</span> of ${activePicks.length} pass strong signal</div><div class="ic-stat">Avg strategy WR: <span class="ic-stat-val" style="color:${parseFloat(_icAvgWr) >= 55 ? '#22c55e' : parseFloat(_icAvgWr) >= 45 ? '#eab308' : '#ef4444'}">${_icAvgWr}%</span> <span style="color:#6b7280">(${_icWrPicks.length} with data)</span></div><div class="ic-stat" style="color:#a78bfa">${_icCopyCount} copy trader picks <span style="color:#6b7280">(conf inflated, IC=-0.140)</span></div></div>`;
-  el('tab-active').innerHTML = regimeBanner + warningSection + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
+  // ── High Conviction Consensus Tier Section ──
+  // System-level agreement: 5+ independent systems = 82-100% WR (audit-proven golden signal)
+  const _consensusPicks = activePicks.filter(p => p.consensus_tier && p.consensus_count >= 3);
+  let consensusTierHtml = '';
+  if (_consensusPicks.length > 0) {
+    // Group by symbol+direction
+    const _cGroups = {};
+    _consensusPicks.forEach(p => {
+      const key = (p.symbol||'') + '|' + ((p.direction||p.signal_type||'').toUpperCase().includes('LONG') ? 'LONG' : 'SHORT');
+      if (!_cGroups[key]) {
+        _cGroups[key] = {
+          symbol: p.symbol || '',
+          direction: key.split('|')[1],
+          tier: p.consensus_tier,
+          count: p.consensus_count || 0,
+          systems: p.consensus_systems || [],
+          picks: [],
+          totalConf: 0,
+          totalPnl: 0,
+        };
+      }
+      _cGroups[key].picks.push(p);
+      _cGroups[key].totalConf += parseFloat(p.confidence || 0);
+      _cGroups[key].totalPnl += parseFloat(p.pnl_pct || 0);
+      // Keep highest tier/count
+      if ((p.consensus_count || 0) > _cGroups[key].count) {
+        _cGroups[key].count = p.consensus_count;
+        _cGroups[key].tier = p.consensus_tier;
+        _cGroups[key].systems = p.consensus_systems || [];
+      }
+    });
+    const _cList = Object.values(_cGroups).sort((a,b) => {
+      const tO = {ULTRA:0, STRONG:1, MODERATE:2};
+      return (tO[a.tier]||9) - (tO[b.tier]||9) || b.count - a.count;
+    });
+
+    consensusTierHtml = `<div style="margin-bottom:16px;padding:16px;border-radius:10px;border:2px solid ${_cList.some(c=>c.tier==='ULTRA') ? '#f59e0b' : '#22c55e'};background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(34,197,94,0.05))">`;
+    consensusTierHtml += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">`;
+    consensusTierHtml += `<span style="font-size:20px">\uD83C\uDFAF</span>`;
+    consensusTierHtml += `<div><h3 style="margin:0;font-size:16px;color:#f59e0b;font-weight:700">High Conviction Consensus</h3>`;
+    consensusTierHtml += `<div style="font-size:11px;color:#9ca3af">System-level agreement: 5+ systems = 82-100% WR (audit-proven) | 4 systems = STRONG | 3 = MODERATE</div></div>`;
+    consensusTierHtml += `</div>`;
+    consensusTierHtml += `<table style="width:100%;border-collapse:collapse;font-size:12px">`;
+    consensusTierHtml += `<thead><tr style="border-bottom:1px solid var(--border)">`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Tier</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Symbol</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Direction</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Systems</th>`;
+    consensusTierHtml += `<th style="text-align:left;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Agreeing Systems</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Avg Conf</th>`;
+    consensusTierHtml += `<th style="text-align:center;padding:6px 8px;color:var(--text-dim);font-size:10px;text-transform:uppercase">Avg PnL</th>`;
+    consensusTierHtml += `</tr></thead><tbody>`;
+
+    _cList.forEach(c => {
+      const tierColors = {ULTRA:'#f59e0b', STRONG:'#22c55e', MODERATE:'#60a5fa'};
+      const tierBg = {ULTRA:'rgba(245,158,11,0.12)', STRONG:'rgba(34,197,94,0.08)', MODERATE:'rgba(96,165,250,0.06)'};
+      const tierLabel = {ULTRA:'\u2B50 ULTRA', STRONG:'\u26A1 STRONG', MODERATE:'\u25C6 MODERATE'};
+      const tc = tierColors[c.tier] || '#888';
+      const bg = tierBg[c.tier] || 'transparent';
+      const avgConf = c.picks.length > 0 ? (c.totalConf / c.picks.length * 100).toFixed(1) : '0';
+      const avgPnl = c.picks.length > 0 ? (c.totalPnl / c.picks.length).toFixed(2) : '0';
+      const pnlColor = parseFloat(avgPnl) >= 0 ? '#22c55e' : '#ef4444';
+      const dirColor = c.direction === 'LONG' ? '#22c55e' : '#ef4444';
+      const systemsStr = (c.systems || []).map(s => `<span style="display:inline-block;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:3px;padding:1px 5px;margin:1px;font-size:10px">${s.replace(/_/g,' ')}</span>`).join('');
+
+      consensusTierHtml += `<tr style="background:${bg};border-bottom:1px solid rgba(255,255,255,0.05)">`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:700;color:${tc};white-space:nowrap">${tierLabel[c.tier]||c.tier}</td>`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:600;color:#fff">${c.symbol}</td>`;
+      consensusTierHtml += `<td style="padding:8px;font-weight:600;color:${dirColor}">${c.direction}</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center"><span style="display:inline-block;background:${tc}22;color:${tc};border:1px solid ${tc}44;border-radius:12px;padding:2px 10px;font-weight:700;font-size:13px">${c.count}</span></td>`;
+      consensusTierHtml += `<td style="padding:8px">${systemsStr}</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center;color:var(--text)">${avgConf}%</td>`;
+      consensusTierHtml += `<td style="padding:8px;text-align:center;color:${pnlColor};font-weight:600">${parseFloat(avgPnl) >= 0 ? '+' : ''}${avgPnl}%</td>`;
+      consensusTierHtml += `</tr>`;
+    });
+
+    consensusTierHtml += `</tbody></table>`;
+    consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
+    consensusTierHtml += `</div>`;
+  }
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });

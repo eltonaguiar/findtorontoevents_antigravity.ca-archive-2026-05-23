@@ -2592,6 +2592,115 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,copy-trader,scoring,universe,quality" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 25, 2026 &mdash; 01:00 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Copy Trader Hardening + Universe Expansion + Quality Fixes
+      </div>
+      <div class="update-body">
+        <h4>Copy Trader Pipeline Hardened</h4>
+        <p>Commit <code>7c9587005a</code>: Deep research implementation hardening copy trader execution and trust tracking. Changes to <code>copy_trader_bridge.py</code>, <code>production_scanner.py</code>, <code>score_booster.py</code>, and <code>trusted_trader_tracker.py</code>.</p>
+
+        <h4>Universe Expanded (+11 Tokens)</h4>
+        <p>Was covering only 35% of CoinMarketCap top hourly gainers. Added 11 major tokens across 10 strategy lists: XLM, LTC, BCH (payments), ETC, KAS, HBAR (L1), FIL (storage), ZEC, XMR (privacy), BAT (utility), QNT (enterprise). Coverage now ~60%.</p>
+
+        <h4>Quality Fixes Deployed</h4>
+        <table>
+          <tr><th>Fix</th><th>Impact</th></tr>
+          <tr><td>Opposing picks kill weaker direction</td><td>29% of symbols had LONG+SHORT canceling each other</td></tr>
+          <tr><td>Stale copy trader check softened</td><td>Was killing ALL 13 CT picks; now checks by symbol+direction</td></tr>
+          <tr><td>Golden filter broadened</td><td>Matches any copy/clone trader (not just historical top 5)</td></tr>
+          <tr><td>RSI/VOL live fetch on dashboard</td><td>No more blank columns</td></tr>
+          <tr><td>Alpha Engine CI fixed</td><td>Was failing 7x in a row from git rebase conflicts</td></tr>
+        </table>
+
+        <h4>Walk-Forward Validation Results</h4>
+        <p>0 ROBUST strategies, 1 MODERATE (<code>funding_momentum</code> 64.4% WR). Mutation backtest: <code>winner_pattern_precursor_inverse</code> at 81.2% WR (PASS). Forward-test portfolio ENSEMBLE_2OF3 is first to go GREEN (+0.12%).</p>
+      </div>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,scoring,dashboard,infrastructure,performance" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 25, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        74-Commit Marathon: Scoring Overhaul, Dashboard Fix, CI Efficiency
+      </div>
+      <div class="update-body">
+        <h4>Scoring System Replaced</h4>
+        <p>Deep analysis: <code>elite_score</code> had <strong>r=-0.001 with PnL</strong> (predicted nothing). Replaced with <code>ML-composite</code>: <code>ml_score*0.6 + confidence*0.3 + forward_wr*0.1</code> (r=+0.33). All ranking points updated.</p>
+
+        <h4>Dashboard: 8 Picks &rarr; 116+ Visible</h4>
+        <p><code>isBlockedSystem()</code> used substring matching &mdash; "multi_asset" hid "multi_asset_copytrader". Fixed to exact match. Added sortable Smart Picks, EST timestamps, batch WR tooltips, non-crypto drill-down sorting with trust column.</p>
+
+        <h4>Emergency: Shorts Blocked, 58 Toxic Picks Killed</h4>
+        <p>Shorts had 25% WR / -618% PnL. ALL blocked. Kill list expanded to 410 strategies. Fixed kill list prefix mismatch (:: format was causing 3 of 4 picks to bypass). Yahoo zombie loop stopped. Copy trader lb_None bug fixed.</p>
+
+        <h4>CI Pipeline: 16m (was 30+ timeout)</h4>
+        <p>Circuit breakers (Binance/CoinMetrics/ensemble), parallel tech analyzer, batch yfinance, parallel FTP + pre-scanners. 14 GH Actions failures fixed.</p>
+
+        <h4>9 New Modules + 35 ML Features</h4>
+        <p>Wavelet trend, Hurst exponent, PCA factor model, DNA mutations (50 variants), Monte Carlo backtest, universe expander, adaptive stops, regime router, ML health monitor. ML features: 1&rarr;35 alive.</p>
+
+        <h4>Paper Trading: +$9.16</h4>
+        <p>SOL +3.44%, DOGE +2.70%, PAXG +1.86%, FET closed +$1.32 (84% WR). All LONG in extreme fear (FGI=11).</p>
+      </div>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,prediction-markets,polymarket,kalshi,infrastructure" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 25, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Prediction Market Intelligence: Polymarket Whale Tracking + Kalshi + 6 New Strategies
+      </div>
+      <div class="update-body">
+        <h4>Prediction Market System (Complete Overhaul)</h4>
+        <p>Deployed a 5-agent prediction market intelligence system that copies top Polymarket crypto traders and aggregates signals across multiple prediction platforms.</p>
+        <table>
+          <tr><th>Component</th><th>What It Does</th><th>Status</th></tr>
+          <tr><td><code>polymarket_whale_tracker</code></td><td>Discovers top 15 crypto traders ($954K-$2.38M PNL) via Polymarket Data API leaderboard, fetches their live positions</td><td>Live</td></tr>
+          <tr><td><code>polymarket_momentum</code></td><td>Tracks CLOB price history across 195 crypto markets, fires signals on &gt;5% probability shifts in 4h</td><td>Live</td></tr>
+          <tr><td><code>kalshi_signals</code></td><td>35 Kalshi crypto series (BTC/ETH/SOL/DOGE/XRP), multi-timeframe consensus (15min to annual)</td><td>Live</td></tr>
+          <tr><td><code>cross_market_consensus</code></td><td>Aggregates all signals: Polymarket + Kalshi agreement = high conviction</td><td>Live</td></tr>
+          <tr><td><code>consensus_tier</code></td><td>82-100% WR when 5+ independent systems agree on direction</td><td>Live</td></tr>
+        </table>
+
+        <h4>Live Results</h4>
+        <ul>
+          <li><strong>23 prediction market picks</strong> flowing into the audit dashboard pipeline</li>
+          <li><strong>2 HIGH CONVICTION consensus signals:</strong> BTCUSDT SHORT (3 sources, 95% confidence), ETHUSDT SHORT (2 sources, 91% confidence)</li>
+          <li><strong>11 whale tracker signals</strong> from wallets with $1M+ realized PNL</li>
+          <li>Polymarket signal quality: 92 garbage signals (NBA, politics) reduced to <strong>3 real crypto signals</strong> via word-boundary regex + price-phrasing filter</li>
+        </ul>
+
+        <h4>6 Reverse-Engineered Prediction Market Strategies</h4>
+        <ol>
+          <li><strong>Probability Momentum</strong> - CLOB price history 4h/24h velocity (probability changes precede spot moves)</li>
+          <li><strong>Probability Breakout</strong> - Consensus shift detection (40% to 60% in 6 hours)</li>
+          <li><strong>Whale Follow</strong> - Copy top Polymarket wallets when 2+ agree on direction</li>
+          <li><strong>Kalshi Intraday</strong> - 15-minute BTC market probabilities as short-term sentiment</li>
+          <li><strong>Smart Money Divergence</strong> - Probability rising + spot price flat = accumulation signal</li>
+          <li><strong>Cross-Market Consensus</strong> - Polymarket + Kalshi agreement = boosted confidence</li>
+        </ol>
+
+        <h4>Infrastructure Fixes (Marathon Session)</h4>
+        <ul>
+          <li><strong>Alpha-engine-live fixed:</strong> 4 cascading crashes resolved (fwls_blend, kill switch poison, equity_macro_gate args, fast_regime_str). First successful run in 16+ hours.</li>
+          <li><strong>Kill switch fix:</strong> Force-closed toxic picks were poisoning the rolling 20-trade WR to 0%, blocking ALL new pick generation</li>
+          <li><strong>Regime-FGI alignment:</strong> Fear &amp; Greed Index of 11 (Extreme Fear) now correctly forces BEAR regime instead of NEUTRAL</li>
+          <li><strong>Copy trader boost:</strong> 58% WR edge prioritized with +0.15 ml_composite, 50% portfolio quota</li>
+          <li><strong>Non-crypto calibration:</strong> Forex SL 2.5% to 0.5%, equity category added (was using crypto defaults!), stale-data tagging</li>
+          <li><strong>5 incubator strategies:</strong> Triple Supertrend, ADX Momentum, TTM Squeeze, Dual Thrust, ICT Fair Value Gap (from top GitHub Pine Script repos)</li>
+          <li><strong>Walk-forward backtester:</strong> 8 anti-overfit checks, weekly validation</li>
+          <li><strong>DNA mutation engine:</strong> Auto-generates inverse/tighter/regime-gated variants of underperformers</li>
+          <li><strong>Universe expander:</strong> Auto-discovers top-gaining crypto symbols we are missing</li>
+          <li><strong>Benchmark comparison:</strong> BTC buy-hold + MA crossover baseline vs our system</li>
+        </ul>
+
+        <h4>Dashboard: <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" target="_blank">findtorontoevents.ca/audit</a></h4>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,performance,infrastructure,analysis" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 25, 2026</div>
       <div class="update-title">

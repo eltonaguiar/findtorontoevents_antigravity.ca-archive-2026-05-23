@@ -73,6 +73,20 @@ def run_hyperliquid_scraper() -> list:
         return []
 
 
+def run_polymarket_scraper() -> list:
+    """Run Polymarket wallet-intel scraper, return list of picks."""
+    try:
+        from polymarket_scraper import scan_polymarket_traders, save_polymarket_results
+        profiles, picks = scan_polymarket_traders()
+        save_polymarket_results(profiles, picks)
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Polymarket scraper failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+
 def run_bitget_scraper() -> list:
     """Run Bitget copy trader scraper, return list of picks."""
     try:
@@ -399,7 +413,7 @@ def main():
     print("=" * 70)
     print("  COPY TRADER INTELLIGENCE v2.1 - MULTI-EXCHANGE SCANNER")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
-    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass | Dune | ZuluTrade | eToro | Myfxbook")
+    print(f"  Sources: OKX | OKX-Futures | Hyperliquid | Polymarket | Bitget | Bybit | BingX | Gate.io | Binance | HTX | Nansen | DEX | GMX | Drift | CoinGlass | Dune | ZuluTrade | eToro | Myfxbook")
     print("=" * 70)
 
     # Parse flags
@@ -432,6 +446,13 @@ def main():
             all_picks.extend(hl_picks)
             scraper_results["Hyperliquid"] = len(hl_picks)
             print(f"  Hyperliquid: {len(hl_picks)} picks")
+
+        if not okx_only and not hl_only and not cex_only and not dex_only:
+            print("\n--- Polymarket Wallet Intelligence ---")
+            pm_picks = run_polymarket_scraper()
+            all_picks.extend(pm_picks)
+            scraper_results["Polymarket"] = len(pm_picks)
+            print(f"  Polymarket: {len(pm_picks)} picks")
 
         # Bitget (new)
         if not okx_only and not hl_only:

@@ -423,11 +423,33 @@ def build_tiers(closed_picks: list[dict] | None = None) -> dict:
     excluded = set(auto_kill) | set(mutation_candidates)
     ranked = [(s, sc) for s, sc in ranked if s not in excluded]
 
-    # Assign tiers
-    elite = [s for s, _ in ranked[:ELITE_SIZE]]
-    proven = [s for s, _ in ranked[ELITE_SIZE:ELITE_SIZE + PROVEN_SIZE]]
+    # Assign tiers with QUALITY GATES
+    # ELITE: Top strategies with min 50% WR and min 10 trades
+    # PROVEN: Next tier with min 40% WR and min 5 trades
+    elite = []
+    proven = []
 
-    # Experimental: everything that has at least 1 trade but is not elite/proven/killed/candidate
+    # 1. Fill Elite tier (top scores that pass gate)
+    for s, sc in ranked:
+        if len(elite) >= ELITE_SIZE:
+            break
+        v = stats.get(s, {})
+        if v.get("wr", 0) >= 0.50 and v.get("trades", 0) >= 10:
+            elite.append(s)
+
+    # 2. Fill Proven tier (remaining top scores that pass gate)
+    elite_set = set(elite)
+    for s, sc in ranked:
+        if s in elite_set:
+            continue
+        if len(proven) >= PROVEN_SIZE:
+            break
+        v = stats.get(s, {})
+        # Proven gate: min 40% WR and min 5 trades
+        if v.get("wr", 0) >= 0.40 and v.get("trades", 0) >= 5:
+            proven.append(s)
+
+    # Experimental: EVERYTHING ELSE that is not elite/proven/killed/candidate
     top_set = set(elite) | set(proven) | excluded
     experimental = [s for s in stats if s not in top_set]
 
