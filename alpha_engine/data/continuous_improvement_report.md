@@ -1,20 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-25T02:19:58.980698+00:00
+Generated: 2026-03-25T03:04:10.005968+00:00
 
 ## Topline
 - Open positions: 98
 - Price coverage: 89.8%
-- Open average PnL: 25.4619%
+- Open average PnL: 22.3423%
 - Directional correctness: 59.09%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (86.8m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (725.5m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (26259.0m old)
-- [HIGH] STRATEGY_DECAY: cta_tsmom_blend is a rehabilitation candidate (WR 14.81%, PF 0.153, Sharpe -4.714)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (769.7m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (26303.2m old)
+- [HIGH] STRATEGY_DECAY: cta_tsmom_blend is a rehabilitation candidate (WR 16.0%, PF 0.068, Sharpe -3.175)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 5, 'SHORT': 3})
 
 ## Recommendations
