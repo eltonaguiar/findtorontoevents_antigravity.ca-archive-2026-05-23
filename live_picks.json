@@ -7,11 +7,25 @@
           "strategy": "emergency_gainer_capture",
           "count": 9,
           "winners": 2,
-          "total_pnl_pct": -0.016645
+          "total_pnl_pct": -0.019473
         },
         {
           "system": "alpha_engine",
           "strategy": "futures_ema_stack_momentum",
+          "count": 1,
+          "winners": 0,
+          "total_pnl_pct": 0.0
+        },
+        {
+          "system": "alpha_engine",
+          "strategy": "inverse_ml_enhanced_ADAUSDT_15m_D",
+          "count": 1,
+          "winners": 0,
+          "total_pnl_pct": 0.0
+        },
+        {
+          "system": "alpha_engine",
+          "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
           "count": 1,
           "winners": 0,
           "total_pnl_pct": 0.0
@@ -24,24 +38,98 @@
           "total_pnl_pct": 0.00652
         },
         {
+          "system": "alpha_engine",
+          "strategy": "prediction_market_consensus",
+          "count": 1,
+          "winners": 0,
+          "total_pnl_pct": 0.0
+        },
+        {
           "system": "mercury2",
           "strategy": "ensemble",
           "count": 54,
           "winners": 22,
-          "total_pnl_pct": 8.0532
+          "total_pnl_pct": 7.8366
         }
       ],
-      "total_active": 99,
-      "total_unrealized_pnl": 8.043075
+      "total_active": 102,
+      "total_unrealized_pnl": 7.823646999999999
     },
     "closed_today": {
       "by_system": [],
       "total_closed": 0,
       "total_realized_pnl": 0
     },
-    "timestamp": "2026-03-25T14:00:58.542691"
+    "timestamp": "2026-03-25T15:59:57.541620"
   },
   "active_picks": [
+    {
+      "id": "pmconsensus_BTCUSDT_L_202603251541",
+      "symbol": "BTCUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 0.0,
+      "take_profit": 0.0,
+      "stop_loss": 0.0,
+      "current_price": 0.0,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-25T15:59:57.493521",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_BTCUSDT_L_202603251541",
+        "strategy": "prediction_market_consensus",
+        "symbol": "BTCUSDT",
+        "category": "crypto",
+        "signal_type": "BUY",
+        "direction": "LONG",
+        "entry_price": 0,
+        "entry_date": "2026-03-25",
+        "take_profit": 0,
+        "stop_loss": 0,
+        "confidence": 0.886,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-25T15:41:41.226739+00:00",
+        "has_conflict": true,
+        "cross_source_agreement": true,
+        "sources": [
+          "polymarket_reverse",
+          "wallet_copy"
+        ],
+        "strategies": [
+          "copy_pm_pm_fa118f83",
+          "polymarket_prediction"
+        ],
+        "consensus_data": {
+          "winner_score": 1.527,
+          "loser_score": 0.95,
+          "long_score": 1.527,
+          "short_score": 0.95,
+          "source_category_count": 2,
+          "wallet_copy_present": true,
+          "source_details": [
+            {
+              "source_category": "wallet_copy",
+              "confidence": 0.942,
+              "contributors": 1,
+              "strategy": "copy_pm_pm_fa118f83",
+              "reason": "Polymarket wallet 0xFa118F835731f57d0b10d0c71aec2b91D5F7d91d-1774395920766 rank #31 is net LONG BTCUSDT across 18 open markets; 14 closed crypto decisions, WR 9"
+            },
+            {
+              "source_category": "polymarket_reverse",
+              "confidence": 0.9,
+              "contributors": 1,
+              "strategy": "polymarket_prediction",
+              "reason": ""
+            }
+          ]
+        },
+        "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=0xFa118F835731f57d0b10d0c71aec2b91D5F7d91d-1774395920766"
+      }
+    },
     {
       "id": "gainer_emergency_APTUSDT_1774349630",
       "symbol": "APTUSDT",
@@ -51,9 +139,9 @@
       "entry_price": 1.061,
       "take_profit": 1.11405,
       "stop_loss": 1.02917,
-      "current_price": 1.074,
-      "unrealized_pnl_pct": 0.012253,
-      "entry_time": "2026-03-25T14:00:58.412148",
+      "current_price": 1.071,
+      "unrealized_pnl_pct": 0.009425,
+      "entry_time": "2026-03-25T15:59:57.488883",
       "bars_held": 0,
       "status": "ACTIVE",
       "metadata": {
@@ -77,7 +165,7 @@
           "volume_24h": 30073266.41485,
           "capture_reason": "Top gainer +15.8% with $30.1M volume"
         },
-        "elite_score": 35,
+        "elite_score": 28,
         "elite_breakdown": {
           "ml_score": 8,
           "_ml_score_restored": "correlation=+0.337 over 367 trades (biased IC sample corrected)",
@@ -100,12 +188,12 @@
           "expectancy": 0,
           "volatility_predictability": 0,
           "strategy_momentum": 0,
-          "time_of_day": 0,
+          "time_of_day": -1,
           "monte_carlo": 0,
           "leverage_safety": 0,
           "_leverage_safety_zeroed_reason": "IC=-0.05 anti-predictive",
           "volume": 1,
-          "signal_quality": 2,
+          "signal_quality": -3,
           "meta_label": 0,
           "hindsight_winner": 0,
           "skyrocket_potential": 0,
@@ -127,17 +215,17 @@
           "_concentration_penalty": -5,
           "_concentration_dir": "LONG"
         },
-        "elite_grade": "C",
+        "elite_grade": "D",
         "volume_ratio": 0.46,
         "htf_confirmation": "neutral",
-        "current_price": 1.074,
-        "last_checked": "2026-03-25T13:30:46.124364+00:00",
-        "pnl_pct": 1.2253,
-        "unrealized_pnl_pct": 0.012253,
+        "current_price": 1.071,
+        "last_checked": "2026-03-25T15:32:30.906625+00:00",
+        "pnl_pct": 0.9425,
+        "unrealized_pnl_pct": 0.009425,
         "forward_status": "insufficient_data (6/50 trades)",
         "forward_trades": 6,
         "forward_wr": 0.5,
-        "entry_timing_score": 0.384,
+        "entry_timing_score": 0.48,
         "entry_timing_note": "Excellent entry timing (0.77), +5",
         "net_edge_bps": 374.0,
         "cost_breakdown": {
@@ -149,10 +237,10 @@
         },
         "gross_edge_bps": 500.0,
         "total_cost_bps": 126.0,
-        "pattern_predicted_wr": 0.3333,
+        "pattern_predicted_wr": 0.2963,
         "matching_pattern": "LONG_other_crypto",
-        "pattern_samples": 33,
-        "pattern_note": "Danger pattern (WR=28%, n=43), -15",
+        "pattern_samples": 27,
+        "pattern_note": "Danger pattern (WR=30%, n=27), -15",
         "funding_rate": 0.0,
         "funding_rate_raw": 0.0,
         "fear_greed": 11.0,
@@ -190,16 +278,127 @@
         "regime_family": "unknown",
         "regime_confidence": 0.65,
         "regime_alignment_label": "NEUTRAL",
-        "tp_progress_pct": 24.51,
+        "tp_progress_pct": 18.85,
         "sl_progress_pct": 0,
         "high_water_mark": 1.107,
         "regime_at_entry": "bear",
         "market_regime": "bear",
-        "track_record": "5t 60%",
+        "track_record": "6t 50%",
         "rsi": 60.9,
         "rsi_14": 60.9,
         "htf_aligned": true,
-        "strong_signal": false
+        "strong_signal": false,
+        "trust_level": "MEDIUM",
+        "trust_score": 3,
+        "trust_breakdown": {
+          "freshness": 0,
+          "symbol_edge": 2,
+          "agreement": 0,
+          "regime_alignment": 1
+        },
+        "trust_label": "LOW"
+      }
+    },
+    {
+      "id": "ADAUSDT_2026-03-25T15:37:56.613322+00:00",
+      "symbol": "ADAUSDT",
+      "strategy": "inverse_ml_enhanced_ADAUSDT_15m_D",
+      "system": "alpha_engine",
+      "side": "SELL",
+      "entry_price": 0.2701,
+      "take_profit": 0.26699385,
+      "stop_loss": 0.27258492,
+      "current_price": 0.2701,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-25T15:37:56.613322+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "symbol": "ADAUSDT",
+        "strategy": "inverse_ml_enhanced_ADAUSDT_15m_D",
+        "direction": "SELL",
+        "signal_type": "SELL",
+        "entry_price": 0.2701,
+        "take_profit": 0.26699385,
+        "stop_loss": 0.27258492,
+        "confidence": 0.75,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver_inverse",
+        "timeframe": "15m",
+        "timestamp": "2026-03-25T15:37:56.613322+00:00",
+        "created_at": "2026-03-25T15:37:56.613322+00:00",
+        "entry_date": "2026-03-25",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Price below EMA20 (bearish)",
+          "RSI=35 (oversold)",
+          "INVERSE of ml_enhanced_ADAUSDT_15m_D_ensemble_stack (0% WR on 10 trades)",
+          "Original always lost BUY -> we SHORT instead",
+          "TP=1.15% / SL=0.92% (inverted)"
+        ],
+        "model_variant": "inverse_ADAUSDT_15m_D_ensemble_stack",
+        "historical_wr_original": 0.0,
+        "expires_at": "2026-03-25T17:37:56.613322+00:00",
+        "trust_score": 3,
+        "trust_breakdown": {
+          "freshness": 2,
+          "symbol_edge": 0,
+          "agreement": 0,
+          "regime_alignment": 1
+        },
+        "trust_label": "LOW"
+      }
+    },
+    {
+      "id": "BTCUSDT_2026-03-25T15:37:55.902772+00:00",
+      "symbol": "BTCUSDT",
+      "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
+      "system": "alpha_engine",
+      "side": "SELL",
+      "entry_price": 70893.0,
+      "take_profit": 70113.177,
+      "stop_loss": 71516.8584,
+      "current_price": 70893.0,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-25T15:37:55.902772+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "symbol": "BTCUSDT",
+        "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
+        "direction": "SELL",
+        "signal_type": "SELL",
+        "entry_price": 70893.0,
+        "take_profit": 70113.177,
+        "stop_loss": 71516.8584,
+        "confidence": 0.75,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver_inverse",
+        "timeframe": "15m",
+        "timestamp": "2026-03-25T15:37:55.902772+00:00",
+        "created_at": "2026-03-25T15:37:55.902772+00:00",
+        "entry_date": "2026-03-25",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Price below EMA20 (bearish)",
+          "RSI=31 (oversold)",
+          "INVERSE of ml_enhanced_BTCUSDT_15m_D_ensemble_stack (0% WR on 10 trades)",
+          "Original always lost BUY -> we SHORT instead",
+          "TP=1.10% / SL=0.88% (inverted)"
+        ],
+        "model_variant": "inverse_BTCUSDT_15m_D_ensemble_stack",
+        "historical_wr_original": 0.0,
+        "expires_at": "2026-03-25T17:37:55.902772+00:00",
+        "trust_score": 3,
+        "trust_breakdown": {
+          "freshness": 2,
+          "symbol_edge": 0,
+          "agreement": 0,
+          "regime_alignment": 1
+        },
+        "trust_label": "LOW"
       }
     },
     {
@@ -4697,8 +4896,8 @@
       "entry_price": 2151.15,
       "take_profit": 2232.24714286,
       "stop_loss": 2110.60142857,
-      "current_price": 2185.7,
-      "unrealized_pnl_pct": 1.6061,
+      "current_price": 2181.04,
+      "unrealized_pnl_pct": 1.3895,
       "entry_time": "2026-03-24T20:53:04.153956+00:00",
       "bars_held": 0,
       "status": "ACTIVE",
@@ -4738,9 +4937,9 @@
         "system": "Mercury2",
         "version": "1.0.0",
         "status": "ACTIVE",
-        "unrealized_pnl_pct": 1.6061,
-        "current_price": 2185.7,
-        "last_checked": "2026-03-25T13:05:36.166339+00:00"
+        "unrealized_pnl_pct": 1.3895,
+        "current_price": 2181.04,
+        "last_checked": "2026-03-25T14:11:12.269621+00:00"
       }
     },
     {
@@ -7168,5 +7367,5 @@
       }
     }
   ],
-  "generated_at": "2026-03-25T14:00:58.560258"
+  "generated_at": "2026-03-25T15:59:57.562895"
 }
