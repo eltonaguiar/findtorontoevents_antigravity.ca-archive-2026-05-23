@@ -39,17 +39,38 @@ jobs:
           echo "============================================"
           python polymarket_signals.py
 
+      - name: Run Polymarket wallet intelligence
+        run: |
+          echo "  POLYMARKET - Wallet Intelligence"
+          python copy_trader_intel/polymarket_scraper.py
+
+      - name: Run Kalshi signals
+        working-directory: alpha_engine
+        run: |
+          echo "  KALSHI - Multi-Timeframe Crypto Consensus"
+          python kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
+
+      - name: Run Prediction Market Consensus
+        working-directory: alpha_engine
+        run: |
+          echo "  CONSENSUS - Cross-Market Aggregation"
+          python prediction_market_consensus.py || echo "Consensus failed (non-fatal)"
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add alpha_engine/data/polymarket_signals.json 2>/dev/null || true
+          git add alpha_engine/data/kalshi_signals.json 2>/dev/null || true
+          git add alpha_engine/data/prediction_market_picks.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Polymarket signals $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+            git commit -m "Prediction market signals $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
 
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break

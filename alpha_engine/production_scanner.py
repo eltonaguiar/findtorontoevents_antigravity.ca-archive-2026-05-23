@@ -200,7 +200,7 @@ except ImportError:
 # instead of treating every copy-tagged pick as equal.
 # ---------------------------------------------------------------------------
 _COPY_TRADER_STRATEGY_TAGS = (
-    "copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
+    "copy_hl_", "copy_pm_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart",
 )
 _PROVEN_COPY_TRADERS = {
     "copy_hl_NMTD_25M",
@@ -261,6 +261,20 @@ def _copy_source_quality(pick: dict) -> dict:
     avg_pnl = float(avg_pnl or 0)
     pf = float(stats.get("profit_factor", 0) or 0)
 
+    if strategy_l.startswith("copy_pm_"):
+        embedded_closed = int(pick.get("history_trades", pick.get("forward_trades", 0)) or 0)
+        embedded_wr = float(pick.get("history_wr", pick.get("forward_wr", 0)) or 0)
+        if embedded_wr > 1.0:
+            embedded_wr = embedded_wr / 100.0
+        embedded_avg_pnl = pick.get("history_avg_pnl")
+        if embedded_avg_pnl is None:
+            embedded_avg_pnl = avg_pnl
+        embedded_avg_pnl = float(embedded_avg_pnl or 0)
+        if embedded_closed > closed:
+            closed = embedded_closed
+            wr = embedded_wr
+            avg_pnl = embedded_avg_pnl
+
     result = {
         "tier": "unverified",
         "reason": "copy source has insufficient verified closed-trade history",
@@ -296,6 +310,15 @@ def _copy_source_quality(pick: dict) -> dict:
     if strategy in _PROVEN_COPY_TRADERS:
         result["tier"] = "core"
         result["reason"] = "proven copy trader"
+        return result
+
+    if strategy_l.startswith("copy_pm_"):
+        if closed >= 8 and wr >= 0.60 and avg_pnl > 0:
+            result["tier"] = "verified"
+            result["reason"] = "Polymarket wallet passed public closed-position thresholds"
+        elif closed >= 5 and wr >= 0.55 and avg_pnl >= 0:
+            result["tier"] = "probation"
+            result["reason"] = "Polymarket wallet has limited but usable public history"
         return result
 
     if closed >= 10 and wr >= 0.55 and avg_pnl > 0:
@@ -2490,6 +2513,18 @@ def main():
         except Exception as _fxct_err:
             print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
 
+    # 3b-ISO. Integrate picks from isolated crypto signal sources
+    #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
+    #   battleground/luxalgo, rapid_fire — normalizes and deduplicates.
+    try:
+        from isolated_signal_integrator import integrate_isolated_signals
+        _iso_new = integrate_isolated_signals(active)
+        if _iso_new:
+            active.extend(_iso_new)
+            print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
+    except Exception as _iso_err:
+        print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
+
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
     #   Must run BEFORE enrichment so breached picks don't waste API calls.
@@ -2509,6 +2544,39 @@ def main():
             print("\n[FORCE CLOSE] No breached picks found")
     except Exception as _fc_err:
         print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
+
+    # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
+    #   Runs once per hour (checks timestamp of last run). Fetches exit prices
+    #   for picks that were tracked but never price-checked.
+    try:
+        _resolver_log = DATA_DIR / "outcome_resolver_log.json"
+        _run_resolver = True
+        if _resolver_log.exists():
+            with open(_resolver_log, "r", encoding="utf-8") as _rl:
+                _rl_data = json.load(_rl)
+            if _rl_data:
+                _last_ts = _rl_data[-1].get("timestamp", "")
+                if _last_ts:
+                    from datetime import datetime as _dt_or
+                    _last_run = _dt_or.fromisoformat(_last_ts.replace("Z", "+00:00"))
+                    _since = (datetime.now(timezone.utc) - _last_run).total_seconds()
+                    if _since < 3600:  # Less than 1 hour since last run
+                        _run_resolver = False
+                        print(f"\n[OUTCOME RESOLVER] Skipped (last run {_since/60:.0f}m ago, runs hourly)")
+        if _run_resolver:
+            from outcome_resolver import run_outcome_resolver
+            print("\n[OUTCOME RESOLVER] Resolving unresolved closed picks...")
+            _or_report = run_outcome_resolver(dry_run=False)
+            if _or_report["resolved_count"] > 0:
+                print(f"  Resolved {_or_report['resolved_count']} picks "
+                      f"(WR={_or_report['win_rate']}%, "
+                      f"W={_or_report['won']}/L={_or_report['lost']}/F={_or_report['flat']})")
+                # Reload closed picks since outcome_resolver modified them
+                closed = load_closed_picks()
+            else:
+                print("  No unresolved picks found")
+    except Exception as _or_err:
+        print(f"  [OUTCOME RESOLVER] Failed (non-fatal): {_or_err}")
 
     # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
     # to avoid wasting API calls on picks that will be filtered at the end anyway.
@@ -3530,6 +3598,17 @@ def main():
             enrich_picks_with_trust_score(active, _ts_perf, _ts_regime)
         except Exception as _ts_err:
             print(f"  [TRUST SCORE] Failed (non-fatal): {_ts_err}")
+
+    # 6n-consensus. High Conviction Consensus Tier (system-level agreement)
+    #   Audit finding: 5+ independent SYSTEMS agreeing = 82-100% WR across 25 closed trades.
+    #   This is SYSTEM-level (alpha_engine, kimi, cta_replicator, etc.), NOT strategy-level.
+    #   ULTRA (5+) → +15 elite, +3 trust | STRONG (4) → +10, +2 | MODERATE (3) → +5, +1
+    if active:
+        try:
+            from consensus_tier import enrich_picks_with_consensus
+            active = enrich_picks_with_consensus(active)
+        except Exception as _ct_err:
+            print(f"  [CONSENSUS TIER] Failed (non-fatal): {_ct_err}")
 
     # 6n-post. Tag every pick with ml_composite ranking for audit trail
     #   ml_composite replaces elite_score as the primary ranker (Spearman +0.33 vs r=-0.001).

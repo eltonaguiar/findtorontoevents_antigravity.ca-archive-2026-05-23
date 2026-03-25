@@ -36,20 +36,33 @@ permissions:
 jobs:
   alpha-engine:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, self-hosted when local machine is on
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python (cloud)
+        if: runner.os != 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Set up Python (self-hosted Windows)
+        if: runner.os == 'Windows'
+        run: |
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312" >> $GITHUB_PATH
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312/Scripts" >> $GITHUB_PATH
+          "C:/Users/zerou/AppData/Local/Programs/Python/Python312/python.exe" --version
+
       - name: Install dependencies
-        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql catboost
+        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql && pip install catboost 2>/dev/null || echo "catboost unavailable (optional)"
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Determine run mode
         id: mode
@@ -97,12 +110,35 @@ jobs:
         working-directory: alpha_engine
         run: python ml_predictor_merger.py || echo "ML Predictor merger failed (non-fatal)"
 
-      # ── Polymarket DISABLED: signals are NBA/FIFA sports betting mapped to BTCUSDT ──
-      # Re-enable after fixing polymarket_signals.py to filter crypto-only markets
-      # - name: Merge Polymarket signals
-      #   if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-      #   working-directory: alpha_engine
-      #   run: python polymarket_merger.py || echo "Polymarket merger failed (non-fatal)"
+      # ── Polymarket: run prediction scanner + merge signals into active picks ──
+      - name: Run Polymarket signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python polymarket_signals.py || echo "Polymarket signals failed (non-fatal)"
+
+      - name: Merge Polymarket signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python polymarket_merger.py || echo "Polymarket merger failed (non-fatal)"
+
+      # ── Kalshi: multi-timeframe crypto consensus signals ──
+      - name: Run Kalshi signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
+
+      # ── Prediction Market Consensus: Polymarket + Kalshi cross-source agreement ──
+      - name: Run Prediction Market Consensus
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
+
+      # ── Prediction Market Agents: quality-gated cross-market consensus into active picks ──
+      - name: Run Prediction Market Agent Orchestrator
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
 
       # ── Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) ──
       - name: Universal Price Enricher
@@ -254,6 +290,11 @@ jobs:
           ap.write_text(json.dumps(data, indent=2))
           print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 25), {len(passed)} remain')
           " || echo "Score floor filter failed (non-fatal)"
+
+      # ── Monte Carlo Quality Purge: remove picks from strategies with confirmed negative edge ──
+      - name: Monte Carlo Quality Purge
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        run: python alpha_engine/mc_quality_purge.py || echo "MC quality purge failed (non-fatal)"
 
       # ── Validate only ──
       - name: Validate open picks
@@ -493,6 +534,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add alpha_engine/data/
+          git add prediction_market_agents/data/ 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
           # Force-add trained ML model so it persists across CI runs
           git add -f alpha_engine/data/rf_model.pkl 2>/dev/null || true
           git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true

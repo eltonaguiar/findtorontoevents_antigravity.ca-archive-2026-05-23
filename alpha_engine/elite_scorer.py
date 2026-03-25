@@ -761,6 +761,162 @@ def _copy_trader_history_bonus(stats: Optional[dict]) -> float:
     return max(-6.0, min(10.0, bonus))
 
 
+# ---------------------------------------------------------------------------
+# METHOD C SCORING — ML-first scoring with forward_wr dominant
+# A/B/C test (scoring_ab_test.py) proved Method C gives 48% top-bottom
+# separation vs Method A's 26% — a +22pp improvement in discrimination.
+# Weights: forward_wr 40%, ml_score 25%, confidence 15%, regime 10%, tech 10%
+# ---------------------------------------------------------------------------
+METHOD_C_ENABLED = True  # Toggle to switch between A-only and A+C dual scoring
+
+
+def _get_strategy_forward_wr(pick: dict, strategy_perf: Optional[dict] = None) -> float:
+    """Get forward-validated win rate for a pick's strategy (0.0 - 1.0)."""
+    strategy_name = pick.get("strategy", "")
+    fw_wr = float(pick.get("forward_wr", 0) or 0)
+    fw_trades = int(pick.get("forward_trades", 0) or 0)
+
+    # Normalize: forward_wr may be stored as percentage (22.2) or decimal (0.222)
+    if fw_wr > 1.0:
+        fw_wr = fw_wr / 100.0
+
+    # Check strategy_performance.json for real data
+    if strategy_perf and strategy_name in strategy_perf:
+        sp = strategy_perf[strategy_name]
+        sp_trades = sp.get("closed_picks", 0)
+        sp_wr = sp.get("win_rate", 0)
+        # Prefer strategy_performance data when it has more trades
+        if sp_trades >= fw_trades and sp_trades >= 1:
+            fw_wr = sp_wr
+            fw_trades = sp_trades
+
+    # Require minimum trades for reliability
+    if fw_trades < 3:
+        return 0.5  # neutral default for unproven strategies
+    return max(0.0, min(1.0, fw_wr))
+
+
+def _check_regime_alignment(pick: dict) -> bool:
+    """Check if pick direction aligns with current market regime."""
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
+    regime = (pick.get("regime_at_entry") or pick.get("regime_trend_direction") or
+              pick.get("regime_at_signal") or pick.get("btc_regime") or
+              pick.get("hmm_regime") or pick.get("market_regime") or "").lower().strip()
+
+    # Map non-standard regime values
+    regime_map = {"momentum": "trending", "accumulation": "bullish", "distribution": "bearish",
+                  "recovery": "bullish", "correction": "bearish", "breakout": "trending",
+                  "consolidation": "ranging", "range": "ranging", "mean_reverting": "ranging"}
+    regime = regime_map.get(regime, regime)
+
+    if not regime:
+        return False  # No regime data = not aligned
+
+    if direction in ("LONG", "BUY"):
+        return regime in ("bull", "trending", "bullish", "uptrend", "ranging", "sideways")
+    elif direction in ("SHORT", "SELL"):
+        return regime in ("bear", "bearish", "downtrend", "crash", "crisis", "ranging", "sideways")
+    return False
+
+
+def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> dict:
+    """
+    Method C — ML-first scoring with forward_wr dominant.
+
+    A/B/C test results (502 closed picks):
+      Method A: 54% top-20% WR, 26% separation
+      Method C: 67% top-20% WR, 48% separation (+22pp improvement)
+
+    Weights:
+      forward_wr:          40% (0-40 pts) — strategy track record is king
+      ml_score:            25% (0-25 pts) — reinstated, correlation=+0.337
+      confidence:          15% (0-15 pts) — reduced from ~30% in Method A
+      regime_match:        10% (0-10 pts) — direction-regime alignment
+      technical_alignment: 10% (0-10 pts) — HTF bias confirmation
+
+    Returns dict with ml_composite_score (0-100) and ml_composite_breakdown.
+    """
+    pick = _flatten_extra_json(pick)
+    breakdown = {}
+
+    # ── 1. Forward WR (40% weight, 0-40 points) ──
+    fwr = _get_strategy_forward_wr(pick, strategy_perf)
+    fwr_pts = min(40, int(fwr * 40))  # 100% WR = 40 points
+    breakdown["forward_wr"] = fwr_pts
+    breakdown["_forward_wr_raw"] = round(fwr, 4)
+
+    # ── 2. ML score (25% weight, 0-25 points) ──
+    ml = float(pick.get("ml_score") or pick.get("confidence") or 0.5)
+    ml = max(0.0, min(1.0, ml))
+    ml_pts = min(25, int(ml * 25))
+    breakdown["ml_score"] = ml_pts
+
+    # ── 3. Confidence (15% weight, 0-15 points) ──
+    conf = float(pick.get("confidence") or 0.5)
+    conf = max(0.0, min(1.0, conf))
+    # Empirical sweet spot: 0.60-0.70 = 61% WR. Penalize overconfidence.
+    if 0.55 <= conf <= 0.75:
+        conf_pts = min(15, int(conf * 15))
+    elif conf > 0.75:
+        conf_pts = 10  # Overconfident penalty — capped at 10
+    else:
+        conf_pts = min(15, int(conf * 15))
+    breakdown["confidence"] = conf_pts
+
+    # ── 4. Regime match (10% weight, 0-10 points) ──
+    regime_aligned = _check_regime_alignment(pick)
+    regime_pts = 10 if regime_aligned else 0
+    breakdown["regime_match"] = regime_pts
+
+    # ── 5. Technical alignment (10% weight, 0-10 points) ──
+    tech_pts = 0
+    direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
+    # Check HTF bias from extra dict
+    htf_bias = (pick.get("extra", {}) or {}).get("htf_bias", "")
+    tech_alignment = pick.get("technical_alignment")
+
+    if tech_alignment is True:
+        tech_pts = 10  # Full alignment confirmed
+    elif tech_alignment is False:
+        tech_pts = 0   # Misaligned = no points (not negative — this is Method C, simpler)
+    elif htf_bias:
+        htf_bias = str(htf_bias).lower()
+        if direction in ("LONG", "BUY") and htf_bias in ("bullish", "long", "buy"):
+            tech_pts = 10
+        elif direction in ("SHORT", "SELL") and htf_bias in ("bearish", "short", "sell"):
+            tech_pts = 10
+        elif htf_bias == "neutral":
+            tech_pts = 5
+    else:
+        tech_pts = 5  # No tech data = neutral (5/10)
+
+    breakdown["technical_alignment"] = tech_pts
+
+    # ── Total (0-100) ──
+    total = fwr_pts + ml_pts + conf_pts + regime_pts + tech_pts
+    total = max(0, min(100, total))
+
+    # Grade thresholds (same as Method A for consistency)
+    if total >= 90:
+        grade = "S"
+    elif total >= 75:
+        grade = "A"
+    elif total >= 55:
+        grade = "B"
+    elif total >= 40:
+        grade = "C"
+    elif total >= 25:
+        grade = "D"
+    else:
+        grade = "F"
+
+    return {
+        "ml_composite_score": total,
+        "ml_composite_breakdown": breakdown,
+        "ml_composite_grade": grade,
+    }
+
+
 def compute_elite_score(
     pick: dict,
     monte_carlo_results: Optional[dict] = None,
@@ -888,6 +1044,15 @@ def compute_elite_score(
     fw_trades = pick.get("forward_trades", 0) or 0
     strategy_name = pick.get("strategy", "")
 
+    # NORMALIZE: forward_wr is stored inconsistently — some sources write it as a
+    # percentage (22.2, 36.6, 100.0) and others as a decimal (0.7059, 0.6286).
+    # Scoring thresholds use decimal form (> 0.55 etc.), so a raw 22.2 looks like
+    # 2220% win rate and scores maximum forward_wr points — this is the root cause
+    # of high-score picks with losing strategies (e.g. cta_tsmom_blend 15% WR = 66 score).
+    # Fix: normalize any value > 1.0 to decimal.  (2026-03-25)
+    if fw_wr > 1.0:
+        fw_wr = fw_wr / 100.0
+
     # =========================================================================
     # COPY TRADER DEFLATION (2026-03-19 scoring audit fix)
     # Copy trader picks inject the TRADER's historical WR/trades as forward_wr
@@ -919,13 +1084,23 @@ def compute_elite_score(
                 fw_wr = sp.get("win_rate", 0)
                 # These are real verified trades — normal scoring applies
 
-    # Enrich from strategy_performance if available
+    # Enrich from strategy_performance if available.
+    # Prefer strategy_performance.json (verified closed picks) over the pick-level
+    # forward_wr when strategy_perf has substantial data (>= 10 trades).
+    # Previously this only kicked in when fw_wr == 0, which allowed inflated
+    # percentage-stored forward_wr values to bypass the verified data entirely.
     if strategy_perf and strategy_name in strategy_perf:
         sp = strategy_perf[strategy_name]
+        sp_trades = sp.get("closed_picks", 0)
         if fw_trades == 0:
-            fw_trades = sp.get("closed_picks", 0)
+            fw_trades = sp_trades
         if fw_wr == 0:
             fw_wr = sp.get("win_rate", 0)
+        # If strategy_perf has 10+ verified trades, prefer it over pick-level data
+        # (pick-level forward_wr may be stale, from a different source, or pre-normalization)
+        elif sp_trades >= 10:
+            fw_wr = sp.get("win_rate", 0)
+            fw_trades = sp_trades
         profit_factor = sp.get("profit_factor", 0) or 0
     else:
         profit_factor = 0
@@ -1784,11 +1959,25 @@ def compute_elite_score(
     else:
         grade = "F"
 
-    return {
+    result = {
         "elite_score": final_score,
         "elite_breakdown": breakdown,
         "elite_grade": grade,
     }
+
+    # =========================================================================
+    # METHOD C DUAL SCORING (2026-03-25 Mercury sprint)
+    # Compute Method C (ML-first) score alongside Method A for A/B comparison.
+    # Method C: 48% separation vs Method A's 26% (+22pp improvement).
+    # Both scores stored so dashboard can show/sort by either.
+    # =========================================================================
+    if METHOD_C_ENABLED:
+        method_c = compute_method_c_score(pick, strategy_perf)
+        result["ml_composite_score"] = method_c["ml_composite_score"]
+        result["ml_composite_breakdown"] = method_c["ml_composite_breakdown"]
+        result["ml_composite_grade"] = method_c["ml_composite_grade"]
+
+    return result
 
 
 def enrich_picks_with_elite_score(
@@ -1852,6 +2041,11 @@ def enrich_picks_with_elite_score(
             pick["elite_score"] = result["elite_score"]
             pick["elite_breakdown"] = result["elite_breakdown"]
             pick["elite_grade"] = result["elite_grade"]
+            # Method C dual scoring — store alongside Method A
+            if "ml_composite_score" in result:
+                pick["ml_composite_score"] = result["ml_composite_score"]
+                pick["ml_composite_breakdown"] = result["ml_composite_breakdown"]
+                pick["ml_composite_grade"] = result["ml_composite_grade"]
             scored_count += 1
         except Exception as _score_err:
             # Per-pick error: assign fallback score so this pick doesn't stay
@@ -1945,8 +2139,11 @@ if __name__ == "__main__":
     sp = load_strategy_performance()
 
     result = compute_elite_score(test_pick, mc, sp)
-    print(f"\nTest pick score: {result['elite_score']}/183 [{result['elite_grade']}]")
+    print(f"\nMethod A score: {result['elite_score']}/100 [{result['elite_grade']}]")
     print(f"Breakdown: {json.dumps(result['elite_breakdown'], indent=2)}")
+    if "ml_composite_score" in result:
+        print(f"\nMethod C score: {result['ml_composite_score']}/100 [{result['ml_composite_grade']}]")
+        print(f"Breakdown: {json.dumps(result['ml_composite_breakdown'], indent=2)}")
 
     # Test with a weak pick
     weak_pick = {

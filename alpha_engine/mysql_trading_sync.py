@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""
+mysql_trading_sync.py -- Sync Alpha Engine picks to MySQL (50webs)
+==================================================================
+Reads active_picks.json and closed_picks.json, then upserts all records
+into the `trading_picks` table on ejaguiar1_stocks @ mysql.50webs.com.
+
+Usage:
+    python alpha_engine/mysql_trading_sync.py
+    python alpha_engine/mysql_trading_sync.py --dry-run
+"""
+
+import json
+import os
+import sys
+import time
+import argparse
+from pathlib import Path
+from datetime import datetime, timezone
+
+# ── Ensure pymysql is available ──────────────────────────────────────────────
+try:
+    import pymysql
+    import pymysql.cursors
+except ImportError:
+    print("[mysql_trading_sync] Installing pymysql...")
+    import subprocess
+    subprocess.check_call(
+        [sys.executable, "-m", "pip", "install", "pymysql"],
+        stdout=subprocess.DEVNULL,
+    )
+    import pymysql
+    import pymysql.cursors
+
+# ── Configuration ────────────────────────────────────────────────────────────
+SCRIPT_DIR = Path(__file__).resolve().parent
+DATA_DIR = SCRIPT_DIR / "data"
+
+ACTIVE_PICKS_FILE = DATA_DIR / "active_picks.json"
+CLOSED_PICKS_FILE = DATA_DIR / "closed_picks.json"
+
+# Database credentials — same as db_sync.py uses for ejaguiar1_stocks
+DB_HOST = os.environ.get("DB_HOST", "mysql.50webs.com")
+DB_PORT = int(os.environ.get("DB_PORT", "3306"))
+DB_USER = os.environ.get("DB_USER", "ejaguiar1_stocks")
+DB_PASS = os.environ.get("DB_PASS", "stocks")
+DB_NAME = os.environ.get("DB_NAME", "ejaguiar1_stocks")
+
+# Retry settings (50webs can be unreliable)
+MAX_RETRIES = 3
+RETRY_DELAY = 5  # seconds
+
+# ── Table DDL ────────────────────────────────────────────────────────────────
+CREATE_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS trading_picks (
+    id VARCHAR(100) PRIMARY KEY,
+    symbol VARCHAR(20),
+    direction VARCHAR(10),
+    strategy VARCHAR(100),
+    entry_price DECIMAL(20,8),
+    take_profit DECIMAL(20,8),
+    stop_loss DECIMAL(20,8),
+    confidence DECIMAL(5,4),
+    elite_score INT,
+    trust_score INT,
+    category VARCHAR(20),
+    source_system VARCHAR(50),
+    status VARCHAR(20) DEFAULT 'ACTIVE',
+    pnl_pct DECIMAL(10,4),
+    created_at DATETIME,
+    closed_at DATETIME,
+    exit_reason VARCHAR(30),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+"""
+
+# ── Upsert SQL ───────────────────────────────────────────────────────────────
+UPSERT_SQL = """
+INSERT INTO trading_picks
+    (id, symbol, direction, strategy, entry_price, take_profit, stop_loss,
+     confidence, elite_score, trust_score, category, source_system,
+     status, pnl_pct, created_at, closed_at, exit_reason)
+VALUES
+    (%(id)s, %(symbol)s, %(direction)s, %(strategy)s, %(entry_price)s,
+     %(take_profit)s, %(stop_loss)s, %(confidence)s, %(elite_score)s,
+     %(trust_score)s, %(category)s, %(source_system)s, %(status)s,
+     %(pnl_pct)s, %(created_at)s, %(closed_at)s, %(exit_reason)s)
+ON DUPLICATE KEY UPDATE
+    symbol       = VALUES(symbol),
+    direction    = VALUES(direction),
+    strategy     = VALUES(strategy),
+    entry_price  = VALUES(entry_price),
+    take_profit  = VALUES(take_profit),
+    stop_loss    = VALUES(stop_loss),
+    confidence   = VALUES(confidence),
+    elite_score  = VALUES(elite_score),
+    trust_score  = VALUES(trust_score),
+    category     = VALUES(category),
+    source_system= VALUES(source_system),
+    status       = VALUES(status),
+    pnl_pct      = VALUES(pnl_pct),
+    created_at   = VALUES(created_at),
+    closed_at    = VALUES(closed_at),
+    exit_reason  = VALUES(exit_reason);
+"""
+
+
+def log_ok(msg):
+    print(f"  [OK]  {msg}")
+
+
+def log_err(msg):
+    print(f"  [ERR] {msg}", file=sys.stderr)
+
+
+def log_info(msg):
+    print(f"  [..] {msg}")
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+def parse_datetime(val):
+    """Parse various datetime formats from the JSON files. Returns str or None."""
+    if not val:
+        return None
+    # Strip timezone info for MySQL DATETIME compatibility
+    for fmt in (
+        "%Y-%m-%dT%H:%M:%S.%f%z",
+        "%Y-%m-%dT%H:%M:%S%z",
+        "%Y-%m-%dT%H:%M:%S.%f",
+        "%Y-%m-%dT%H:%M:%SZ",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%d",
+    ):
+        try:
+            dt = datetime.strptime(val, fmt)
+            return dt.strftime("%Y-%m-%d %H:%M:%S")
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def pick_to_row(pick):
+    """Convert a JSON pick dict to a flat dict matching the DB columns."""
+    # Determine status: active picks have status ACTIVE, closed have WON/LOST/etc.
+    status = pick.get("status", "ACTIVE")
+
+    # Determine closed_at: use exit_date if present
+    closed_at = None
+    if status not in ("ACTIVE",):
+        closed_at = parse_datetime(pick.get("exit_date")) or parse_datetime(
+            pick.get("closed_at")
+        )
+
+    # pnl_pct can be in different fields
+    pnl = pick.get("pnl_pct")
+    if pnl is None:
+        pnl = pick.get("unrealized_pnl_pct")
+    # Normalise: some are fractions (0.029), some are percents (2.9)
+    # The schema uses DECIMAL(10,4) — store as percentage value
+    if pnl is not None:
+        pnl = float(pnl)
+        # If it looks like a fraction (< 1 absolute), convert to percent
+        if abs(pnl) < 1:
+            pnl = pnl * 100
+        pnl = round(pnl, 4)
+
+    return {
+        "id": pick.get("id", "")[:100],
+        "symbol": (pick.get("symbol") or "")[:20],
+        "direction": (pick.get("direction") or pick.get("signal_type") or "")[:10],
+        "strategy": (pick.get("strategy") or "")[:100],
+        "entry_price": pick.get("entry_price"),
+        "take_profit": pick.get("take_profit"),
+        "stop_loss": pick.get("stop_loss"),
+        "confidence": pick.get("confidence"),
+        "elite_score": pick.get("elite_score"),
+        "trust_score": pick.get("trust_score"),
+        "category": (pick.get("category") or "")[:20],
+        "source_system": (pick.get("source_system") or "alpha_engine")[:50],
+        "status": status[:20],
+        "pnl_pct": pnl,
+        "created_at": parse_datetime(
+            pick.get("created_at")
+            or pick.get("detected_at")
+            or pick.get("timestamp")
+        ),
+        "closed_at": closed_at,
+        "exit_reason": (pick.get("exit_reason") or "")[:30] or None,
+    }
+
+
+def load_picks(filepath):
+    """Load picks from a JSON file. Returns list of dicts or empty list."""
+    if not filepath.exists():
+        log_info(f"File not found, skipping: {filepath.name}")
+        return []
+    try:
+        data = json.loads(filepath.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return data
+        log_err(f"Expected list in {filepath.name}, got {type(data).__name__}")
+        return []
+    except (json.JSONDecodeError, OSError) as e:
+        log_err(f"Failed to read {filepath.name}: {e}")
+        return []
+
+
+def connect_with_retry():
+    """Connect to MySQL with retries for 50webs reliability."""
+    last_err = None
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            conn = pymysql.connect(
+                host=DB_HOST,
+                port=DB_PORT,
+                user=DB_USER,
+                password=DB_PASS,
+                database=DB_NAME,
+                connect_timeout=15,
+                read_timeout=30,
+                write_timeout=30,
+                charset="utf8mb4",
+                cursorclass=pymysql.cursors.DictCursor,
+            )
+            return conn
+        except pymysql.Error as e:
+            last_err = e
+            if attempt < MAX_RETRIES:
+                log_info(
+                    f"Connection attempt {attempt}/{MAX_RETRIES} failed: {e} "
+                    f"— retrying in {RETRY_DELAY}s"
+                )
+                time.sleep(RETRY_DELAY)
+            else:
+                log_err(
+                    f"All {MAX_RETRIES} connection attempts failed. Last error: {e}"
+                )
+    raise last_err
+
+
+# ── Main sync logic ─────────────────────────────────────────────────────────
+
+def sync(dry_run=False):
+    """Load picks from JSON files and upsert to MySQL."""
+    print("=" * 60)
+    print("  Alpha Engine -> MySQL Trading Picks Sync")
+    print(f"  Target: {DB_USER}@{DB_HOST}/{DB_NAME}")
+    print(f"  Time:   {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC")
+    print("=" * 60)
+
+    # Load picks
+    active = load_picks(ACTIVE_PICKS_FILE)
+    closed = load_picks(CLOSED_PICKS_FILE)
+    log_ok(f"Loaded {len(active)} active + {len(closed)} closed picks")
+
+    if not active and not closed:
+        log_info("No picks to sync. Done.")
+        return 0
+
+    # Build rows
+    rows = []
+    seen_ids = set()
+    for pick in active + closed:
+        pid = pick.get("id", "")
+        if not pid or pid in seen_ids:
+            continue
+        seen_ids.add(pid)
+        rows.append(pick_to_row(pick))
+
+    log_ok(f"Prepared {len(rows)} unique rows for upsert")
+
+    if dry_run:
+        log_info("[DRY RUN] Would upsert the following picks:")
+        for r in rows[:5]:
+            print(f"    {r['id'][:50]}  {r['symbol']:>10}  {r['status']:>8}  pnl={r['pnl_pct']}")
+        if len(rows) > 5:
+            print(f"    ... and {len(rows) - 5} more")
+        return 0
+
+    # Connect
+    log_info(f"Connecting to {DB_HOST}...")
+    conn = connect_with_retry()
+    log_ok(f"Connected to MySQL ({DB_HOST})")
+
+    cursor = conn.cursor()
+
+    # Create table if not exists
+    try:
+        cursor.execute(CREATE_TABLE_SQL)
+        conn.commit()
+        log_ok("Table `trading_picks` ensured")
+    except pymysql.Error as e:
+        log_err(f"Failed to create table: {e}")
+        conn.close()
+        return 1
+
+    # Upsert rows in batches
+    inserted = 0
+    errors = 0
+    batch_size = 50
+
+    for i in range(0, len(rows), batch_size):
+        batch = rows[i : i + batch_size]
+        for row in batch:
+            try:
+                cursor.execute(UPSERT_SQL, row)
+                inserted += 1
+            except pymysql.Error as e:
+                errors += 1
+                if errors <= 5:
+                    log_err(f"Upsert failed for {row['id'][:50]}: {e}")
+        try:
+            conn.commit()
+        except pymysql.Error as e:
+            log_err(f"Commit failed for batch starting at {i}: {e}")
+            errors += len(batch)
+
+    # Summary
+    print()
+    print("-" * 60)
+    log_ok(f"Sync complete: {inserted} upserted, {errors} errors")
+
+    # Quick count verification
+    try:
+        cursor.execute("SELECT COUNT(*) AS cnt FROM trading_picks")
+        total = cursor.fetchone()["cnt"]
+        cursor.execute(
+            "SELECT COUNT(*) AS cnt FROM trading_picks WHERE status = 'ACTIVE'"
+        )
+        active_cnt = cursor.fetchone()["cnt"]
+        log_ok(f"DB totals: {total} picks ({active_cnt} active)")
+    except pymysql.Error:
+        pass
+
+    conn.close()
+    return 0 if errors == 0 else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Sync Alpha Engine picks to MySQL (50webs)"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be synced without writing to DB",
+    )
+    args = parser.parse_args()
+    sys.exit(sync(dry_run=args.dry_run))
+
+
+if __name__ == "__main__":
+    main()

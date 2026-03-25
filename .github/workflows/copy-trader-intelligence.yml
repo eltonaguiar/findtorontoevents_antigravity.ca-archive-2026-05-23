@@ -36,7 +36,7 @@ jobs:
         run: python copy_trader_intel/performance_tracker.py
         continue-on-error: true
 
-      - name: "Step 2: Run ALL copy trader scrapers (OKX+HL+Bitget+Bybit+BingX+DEX)"
+      - name: "Step 2: Run ALL copy trader scrapers (OKX+HL+Polymarket+Bitget+Bybit+BingX+DEX)"
         run: python copy_trader_intel/main.py
         continue-on-error: true
 
@@ -113,6 +113,8 @@ jobs:
           git add -f copy_trader_intel/data/dex_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/gate_trader_profiles.json 2>/dev/null || true
           git add -f copy_trader_intel/data/gate_picks.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add -f copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/copin_trader_profiles.json 2>/dev/null || true
           git add -f copy_trader_intel/data/copin_picks.json 2>/dev/null || true
           git add -f copy_trader_intel/data/dydx_trader_profiles.json 2>/dev/null || true

@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""
+Isolated Signal Integrator
+============================
+Pulls picks from ALL isolated crypto signal sources and normalizes them
+into the alpha_engine standard pick format for integration into the main pipeline.
+
+Sources:
+  1. quan_engine/data/active_signals.json        (key: "active_picks")
+  2. crypto_ml_edge/data/active_picks.json        (key: "picks")
+  3. genome/data/active_picks.json                (top-level list)
+  4. genome/data/contrarian_active_picks.json      (key: "picks")
+  5. regime_terminal/data/active_signals.json      (key: "signals")
+  6. battleground/data/luxalgo_active_picks.json   (top-level list)
+  7. rapid_fire_data/active_picks.json             (top-level list)
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+STABLECOINS = {
+    "USDTUSDT", "USDCUSDT", "BUSDUSDT", "DAIUSDT", "TUSDUSDT",
+    "USDPUSDT", "FDUSDUSDT", "EURUSDT", "PYUSDUSDT",
+    "USDT-USD", "USDC-USD", "BUSD-USD", "DAI-USD", "TUSD-USD",
+}
+
+MIN_CONFIDENCE = 0.60
+
+# Source definitions: (file_path_relative_to_repo, json_key_or_None, source_name)
+SOURCES: list[tuple[str, str | None, str]] = [
+    ("quan_engine/data/active_signals.json", "active_picks", "quan_engine"),
+    ("crypto_ml_edge/data/active_picks.json", "picks", "crypto_ml_edge"),
+    ("genome/data/active_picks.json", None, "genome"),
+    ("genome/data/contrarian_active_picks.json", "picks", "genome_contrarian"),
+    ("regime_terminal/data/active_signals.json", "signals", "regime_terminal"),
+    ("battleground/data/luxalgo_active_picks.json", None, "battleground_luxalgo"),
+    ("rapid_fire_data/active_picks.json", None, "rapid_fire"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _load_kill_list() -> set[str]:
+    """Load killed strategy names from core_whitelist.json."""
+    try:
+        wl_path = Path(__file__).resolve().parent / "data" / "core_whitelist.json"
+        with open(wl_path, encoding="utf-8") as f:
+            wl = json.load(f)
+        killed = set()
+        for s in wl.get("kill_list", []):
+            killed.add(s.lower())
+            if "::" in s:
+                killed.add(s.split("::", 1)[1].lower())
+        return killed
+    except Exception:
+        return set()
+
+
+def _safe_float(val: Any, default: float | None = None) -> float | None:
+    """Convert a value to float, returning default for None/NaN/Inf."""
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f
+    except (ValueError, TypeError):
+        return default
+
+
+def _normalize_symbol(raw: str) -> str:
+    """Normalize symbol to uppercase, handling -USD -> USDT convention."""
+    s = raw.upper().strip()
+    # Keep USDT symbols as-is
+    if s.endswith("USDT"):
+        return s
+    # Convert -USD suffix (Yahoo-style) to USDT
+    if s.endswith("-USD"):
+        return s.replace("-USD", "USDT")
+    return s
+
+
+def _is_crypto_symbol(symbol: str) -> bool:
+    """Check if symbol looks like a crypto pair (ends in USDT or -USD)."""
+    s = symbol.upper()
+    return s.endswith("USDT") or s.endswith("-USD")
+
+
+def _normalize_direction(raw: Any) -> str:
+    """Normalize direction to LONG or SHORT."""
+    if raw is None:
+        return "LONG"
+    d = str(raw).upper().strip()
+    if d in ("LONG", "BUY"):
+        return "LONG"
+    if d in ("SHORT", "SELL"):
+        return "SHORT"
+    return "LONG"
+
+
+def _normalize_confidence(val: Any) -> float | None:
+    """Normalize confidence to 0.0-1.0 range."""
+    f = _safe_float(val)
+    if f is None:
+        return None
+    # Some sources use 0-100 scale (rapid_fire)
+    if f > 1.0:
+        f = f / 100.0
+    return round(f, 4)
+
+
+# ---------------------------------------------------------------------------
+# Per-source normalizers
+# ---------------------------------------------------------------------------
+
+def _normalize_quan_engine(pick: dict) -> dict | None:
+    """Normalize a quan_engine pick."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategies_agreed", pick.get("mode", "quan_engine_consensus")),
+        "source_system": "quan_engine",
+        "category": "crypto",
+        "created_at": pick.get("entry_time", pick.get("created_at", "")),
+    }
+
+
+def _normalize_crypto_ml_edge(pick: dict) -> dict | None:
+    """Normalize a crypto_ml_edge pick."""
+    symbol = pick.get("pair", pick.get("symbol", ""))
+    return {
+        "symbol": _normalize_symbol(symbol),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("tp_price")),
+        "stop_loss": _safe_float(pick.get("sl_price")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("audit", {}).get("strategy_id", pick.get("source", "crypto_ml_edge")),
+        "source_system": "crypto_ml_edge",
+        "category": "crypto",
+        "created_at": pick.get("signal_time", ""),
+    }
+
+
+def _normalize_genome(pick: dict) -> dict | None:
+    """Normalize a genome pick."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction", pick.get("signal_type"))),
+        "signal_type": _normalize_direction(pick.get("signal_type", pick.get("direction"))),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", pick.get("strategy_name", "genome")),
+        "source_system": "genome",
+        "category": "crypto",
+        "created_at": pick.get("timestamp", pick.get("generated_at", "")),
+    }
+
+
+def _normalize_genome_contrarian(pick: dict) -> dict | None:
+    """Normalize a genome contrarian pick."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": None,  # Contrarian picks lack TP/SL — will be enriched later
+        "stop_loss": None,
+        "confidence": _normalize_confidence(pick.get("confidence", pick.get("performance_score"))),
+        "strategy": pick.get("strategy", "genome_contrarian"),
+        "source_system": "genome_contrarian",
+        "category": "crypto",
+        "created_at": pick.get("timestamp", ""),
+    }
+
+
+def _normalize_regime_terminal(pick: dict) -> dict | None:
+    """Normalize a regime_terminal signal."""
+    ticker = pick.get("ticker", "")
+    return {
+        "symbol": _normalize_symbol(ticker),
+        "direction": _normalize_direction(pick.get("signal")),
+        "signal_type": _normalize_direction(pick.get("signal")),
+        "entry_price": _safe_float(pick.get("price")),
+        "take_profit": None,  # Regime terminal doesn't provide TP/SL
+        "stop_loss": None,
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": f"regime_{pick.get('regime', 'unknown').lower().replace(' ', '_')}",
+        "source_system": "regime_terminal",
+        "category": pick.get("category", "crypto"),
+        "created_at": "",
+    }
+
+
+def _normalize_battleground(pick: dict) -> dict | None:
+    """Normalize a battleground/luxalgo pick."""
+    direction = pick.get("direction", "")
+    # luxalgo uses SELL for SHORT
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(direction),
+        "signal_type": _normalize_direction(direction),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", "luxalgo_confluence"),
+        "source_system": "battleground_luxalgo",
+        "category": "crypto",
+        "created_at": pick.get("created_at", pick.get("timestamp", "")),
+    }
+
+
+def _normalize_rapid_fire(pick: dict) -> dict | None:
+    """Normalize a rapid_fire pick."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("tp_price_1_5", pick.get("tp_price_2_0"))),
+        "stop_loss": _safe_float(pick.get("sl_price")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", "rapid_fire"),
+        "source_system": "rapid_fire",
+        "category": "crypto",
+        "created_at": pick.get("scan_time", ""),
+    }
+
+
+# Map source name -> normalizer function
+_NORMALIZERS: dict[str, Any] = {
+    "quan_engine": _normalize_quan_engine,
+    "crypto_ml_edge": _normalize_crypto_ml_edge,
+    "genome": _normalize_genome,
+    "genome_contrarian": _normalize_genome_contrarian,
+    "regime_terminal": _normalize_regime_terminal,
+    "battleground_luxalgo": _normalize_battleground,
+    "rapid_fire": _normalize_rapid_fire,
+}
+
+
+# ---------------------------------------------------------------------------
+# Main integration function
+# ---------------------------------------------------------------------------
+
+def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
+    """
+    Load picks from all isolated crypto signal sources, normalize, filter,
+    deduplicate against existing_picks, and return new picks ready for pipeline.
+
+    Args:
+        existing_picks: Current active picks in the alpha_engine pipeline.
+
+    Returns:
+        List of new normalized picks to add to the pipeline.
+    """
+    kill_list = _load_kill_list()
+
+    # Build dedup key set from existing picks: (symbol, direction)
+    existing_keys: set[tuple[str, str]] = set()
+    for p in existing_picks:
+        sym = p.get("symbol", "").upper()
+        direction = _normalize_direction(p.get("direction", p.get("signal_type")))
+        existing_keys.add((sym, direction))
+
+    new_picks: list[dict] = []
+    stats: dict[str, dict[str, int]] = {}
+
+    for rel_path, json_key, source_name in SOURCES:
+        src_stats = {"loaded": 0, "passed": 0, "filtered": 0, "dupes": 0}
+        stats[source_name] = src_stats
+
+        file_path = REPO_ROOT / rel_path
+        if not file_path.exists():
+            continue
+
+        # Load JSON
+        try:
+            with open(file_path, encoding="utf-8") as f:
+                raw = json.load(f)
+        except Exception as e:
+            print(f"  [INTEGRATOR] Failed to load {rel_path}: {e}")
+            continue
+
+        # Extract picks list
+        if json_key:
+            picks_raw = raw.get(json_key, []) if isinstance(raw, dict) else []
+        else:
+            picks_raw = raw if isinstance(raw, list) else []
+
+        if not isinstance(picks_raw, list):
+            continue
+
+        src_stats["loaded"] = len(picks_raw)
+        normalizer = _NORMALIZERS.get(source_name)
+        if not normalizer:
+            continue
+
+        for raw_pick in picks_raw:
+            if not isinstance(raw_pick, dict):
+                continue
+
+            normalized = normalizer(raw_pick)
+            if not normalized:
+                src_stats["filtered"] += 1
+                continue
+
+            symbol = normalized["symbol"]
+            direction = normalized["direction"]
+            confidence = normalized["confidence"]
+
+            # --- Quality gates ---
+
+            # Must be crypto (ends in USDT or -USD)
+            if not _is_crypto_symbol(symbol):
+                src_stats["filtered"] += 1
+                continue
+
+            # No stablecoins
+            if symbol in STABLECOINS:
+                src_stats["filtered"] += 1
+                continue
+
+            # Confidence gate (0.60 minimum)
+            if confidence is None or confidence < MIN_CONFIDENCE:
+                src_stats["filtered"] += 1
+                continue
+
+            # Kill list check
+            strategy = normalized.get("strategy", "")
+            if isinstance(strategy, str) and strategy.lower() in kill_list:
+                src_stats["filtered"] += 1
+                continue
+
+            # Status check — skip closed/expired picks from source
+            raw_status = raw_pick.get("status", "ACTIVE").upper()
+            if raw_status in ("CLOSED", "EXPIRED", "CANCELLED", "HIT_TP", "HIT_SL"):
+                src_stats["filtered"] += 1
+                continue
+
+            # --- Dedup against existing + already-added ---
+            dedup_key = (symbol, direction)
+            if dedup_key in existing_keys:
+                src_stats["dupes"] += 1
+                continue
+
+            # --- Tag and add ---
+            normalized["source_integration"] = True
+            normalized["original_source"] = source_name
+            normalized["status"] = "ACTIVE"
+            normalized["forward_validated"] = False
+
+            # Ensure created_at has a value
+            if not normalized.get("created_at"):
+                normalized["created_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+            # Generate an ID if missing
+            normalized["id"] = f"iso_{source_name}_{symbol}_{hash(f'{symbol}{direction}{normalized.get('created_at', '')}') % 10**10}"
+
+            existing_keys.add(dedup_key)
+            new_picks.append(normalized)
+            src_stats["passed"] += 1
+
+    # Print summary
+    total_loaded = sum(s["loaded"] for s in stats.values())
+    total_passed = sum(s["passed"] for s in stats.values())
+    total_filtered = sum(s["filtered"] for s in stats.values())
+    total_dupes = sum(s["dupes"] for s in stats.values())
+
+    print(f"  [INTEGRATOR] Scanned {len(SOURCES)} sources: "
+          f"{total_loaded} loaded, {total_passed} passed, "
+          f"{total_filtered} filtered, {total_dupes} dupes")
+
+    for src, s in stats.items():
+        if s["loaded"] > 0:
+            print(f"    {src}: {s['loaded']} loaded -> {s['passed']} passed "
+                  f"({s['filtered']} filtered, {s['dupes']} dupes)")
+
+    return new_picks
+
+
+# ---------------------------------------------------------------------------
+# CLI entry point (for standalone testing / workflow usage)
+# ---------------------------------------------------------------------------
+
+def main():
+    """Run integrator standalone and print results as JSON."""
+    import sys
+
+    # Load existing active picks
+    active_path = Path(__file__).resolve().parent / "data" / "active_picks.json"
+    existing: list[dict] = []
+    if active_path.exists():
+        try:
+            with open(active_path, encoding="utf-8") as f:
+                existing = json.load(f)
+            if not isinstance(existing, list):
+                existing = []
+        except Exception:
+            existing = []
+
+    print(f"[INTEGRATOR] Existing active picks: {len(existing)}")
+    new_picks = integrate_isolated_signals(existing)
+    print(f"[INTEGRATOR] New picks to integrate: {len(new_picks)}")
+
+    if new_picks:
+        # Write integration report
+        report_path = Path(__file__).resolve().parent / "data" / "integration_report.json"
+        report = {
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "existing_count": len(existing),
+            "new_count": len(new_picks),
+            "new_picks": new_picks,
+        }
+        # Sanitize NaN/None for JSON
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2, default=str)
+        print(f"[INTEGRATOR] Report written to {report_path}")
+
+    return new_picks
+
+
+if __name__ == "__main__":
+    main()
