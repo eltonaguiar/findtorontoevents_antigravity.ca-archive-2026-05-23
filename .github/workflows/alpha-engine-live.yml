@@ -42,14 +42,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python (cloud)
+        if: runner.os != 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Set up Python (self-hosted Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Users\zerou\AppData\Local\Programs\Python\Python312;C:\Users\zerou\AppData\Local\Programs\Python\Python312\Scripts;" + $env:PATH
+          [Environment]::SetEnvironmentVariable("PATH", $env:PATH, "Process")
+          python --version
+
       - name: Install dependencies
         run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql catboost
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Determine run mode
         id: mode
