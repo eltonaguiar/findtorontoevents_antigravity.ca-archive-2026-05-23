@@ -284,3 +284,124 @@ CREATE TABLE IF NOT EXISTS trading_picks (
     exit_reason VARCHAR(30)
 );
 ```
+
+---
+
+## Session Update — 2026-03-25 (GitHub Copilot / Claude Sonnet 4.6)
+
+### Focus: Prediction Market Signals — Complete Rebuild
+
+**Goal:** Get high-conviction crypto signals from Polymarket + Kalshi prediction markets feeding into the audit dashboard. Smart money copy-trading via prediction market consensus.
+
+---
+
+### Root Causes Fixed
+
+**Bug 1 — CRITICAL: NBA/FIFA sports markets feeding as BTCUSDT SELL signals**
+- File: `alpha_engine/polymarket_signals.py`
+- Root cause A: `CRYPTO_KEYWORDS` contained `"coin"`, `"price"`, `"token"`, `"sec"` — matched NBA team descriptions
+- Root cause B: Tag filter (`tag=crypto`) on Gamma API returned top-volume markets ignoring the tag
+- Root cause C: `_detect_symbol()` defaulted ALL unmatched markets to `"BTCUSDT"` — so Memphis Grizzlies → BTCUSDT SELL
+- **Fix:** 
+  - Replaced `CRYPTO_KEYWORDS` with strict list (Bitcoin, ETH, SOL, XRP, BNB, AVAX, etc. — no generic terms)
+  - `_detect_symbol()` now returns `None` for non-crypto markets (no fallback to BTCUSDT)
+  - Added `CRYPTO_EVENT_SLUGS` list of known high-quality BTC/ETH/SOL price ladder events
+  - Strategy 1 now fetches directly from named event slugs (guaranteed crypto, high volume)
+
+**Bug 2 — CRITICAL: Polymarket merger commented out in workflow**
+- File: `.github/workflows/alpha-engine-live.yml` (line 118)
+- Comment said: "signals are NBA/FIFA sports betting" — correct diagnosis, wrong fix (should fix the signals, not disable)
+- **Fix:** Uncommented + re-enabled after fixing the underlying filter bug
+
+**Bug 3 — MISSING: No CLOB momentum detection**
+- The unique edge (tracking rapid probability shifts = smart money moving) was documented but never built
+- **Fix:** Added full CLOB momentum engine to `polymarket_signals.py`:
+  - `fetch_clob_price_history(token_id)` — fetches hourly price history from CLOB API
+  - `calculate_clob_momentum(history)` — computes 4h and 24h momentum
+  - `get_clob_momentum_signals(markets)` — generates MOMENTUM signals when >5% 4h shift
+  - `generate_polymarket_picks()` now combines probability + momentum signals, deduplicates by symbol+direction
+
+**Bug 4 — MISSING: Kalshi integration (200+ crypto series undocumented)**
+- Kalshi has KXBTC15M, KXETH15M, KXSOL15M, daily, weekly, monthly for 15+ crypto assets
+- Completely unimplemented despite being documented in PREDICTION_MARKET_RESEARCH.md
+- **Fix:** Created `alpha_engine/kalshi_signals.py` (new file):
+  - 35 Kalshi crypto series mapped (BTC, ETH, SOL, DOGE, XRP, AVAX, LINK, DOT, LTC, BNB, ADA, HYPE, SHIB)
+  - `analyze_kalshi_series(series_ticker, symbol, timeframe)` — volume-weighted directional analysis
+  - `build_mtf_consensus(symbol, series_results)` — multi-timeframe consensus (15m+1h+1d+1w)
+  - All-timeframe agreement → 10% confidence bonus
+  - No API key required (Kalshi public read endpoints)
+
+**Bug 5 — MISSING: Cross-market consensus aggregator**
+- Polymarket and Kalshi operate independently with no coordination
+- **Fix:** Created `alpha_engine/prediction_market_consensus.py` (new file):
+  - Aggregates Polymarket (prob signals + CLOB momentum) + Kalshi (MTF consensus)
+  - Cross-source agreement (both Polymarket AND Kalshi agree) → `+0.08` confidence bonus
+  - Conflict detection: if sources disagree with <10% gap → skip symbol
+  - Auto-merges consensus picks directly into `active_picks.json`
+  - Strategy label: `prediction_market_consensus` for cross-source, `kalshi_mtf_consensus` for single-source
+
+---
+
+### New Architecture
+
+```
+Polymarket GAMMA API (crypto event slugs)
+  └── polymarket_signals.py
+        ├── Probability signals (70%+ / 30%- threshold)
+        └── CLOB momentum signals (>5% 4h shift = smart money)
+              ↓
+Kalshi API (KXBTC15M, KXBTC, KXBTCD, KXBTCMAXW...)
+  └── kalshi_signals.py
+        └── MTF consensus (15m + 1h + 1d + 1w weighted vote)
+              ↓
+prediction_market_consensus.py
+  ├── Cross-source agreement detection (+0.08 confidence boost)
+  ├── Conflict suppression
+  ├── alpha_engine/data/prediction_market_picks.json
+  └── Auto-merge → alpha_engine/data/active_picks.json
+              ↓
+active_picks.json → audit dashboard (crypto panel)
+              ↓
+https://findtorontoevents.ca/audit/
+```
+
+### Workflow Changes
+
+**`polymarket-signals.yml`** (every 30 min):
+- Now runs: `polymarket_signals.py` → `kalshi_signals.py` → `prediction_market_consensus.py`
+- Commits: `polymarket_signals.json` + `kalshi_signals.json` + `prediction_market_picks.json`
+
+**`alpha-engine-live.yml`**:
+- Re-enabled: `polymarket_signals.py` + `polymarket_merger.py`
+- Added: `kalshi_signals.py` + `prediction_market_consensus.py`
+- Order: Polymarket → Kalshi → Consensus → Universal Price Enricher → TP/SL Filler
+
+---
+
+### Files Created/Modified
+
+| File | Change |
+|------|--------|
+| `alpha_engine/polymarket_signals.py` | Fixed crypto filter, added event slug fetching, CLOB momentum, improved dedup |
+| `alpha_engine/kalshi_signals.py` | **NEW** — full Kalshi MTF consensus for 35 crypto series |
+| `alpha_engine/prediction_market_consensus.py` | **NEW** — cross-market aggregation, conflict resolution, auto-merge |
+| `.github/workflows/alpha-engine-live.yml` | Re-enabled merger, added Kalshi + consensus steps |
+| `.github/workflows/polymarket-signals.yml` | Added Kalshi + consensus runs, commits all 3 data files |
+
+---
+
+### Signal Quality Logic
+
+**Priority tiers (highest → lowest confidence):**
+1. **Cross-source consensus** (Polymarket + Kalshi agree) — conf `0.68–0.90`
+2. **Kalshi MTF all-agree** (15m + 1h + 1d all point same way) — conf `0.62–0.88`
+3. **CLOB Momentum** (sharp 4h probability shift in high-volume BTC/ETH/SOL market) — conf `0.55–0.82`
+4. **Polymarket probability only** (>70% / <30% threshold) — conf `0.30–0.85`
+
+**Why this works (the theory):**
+- Polymarket positions are backed by real money on Polygon blockchain
+- Traders with proven track records create "smart money" flows in CLOB order books
+- When YES probability shifts >5% in 4 hours, that's money moving — leading indicator
+- Kalshi = CFTC-regulated, institutional participation → different trader base
+- When BOTH markets agree, that's two independent crowd-intelligence systems converging → high-conviction signal
+

@@ -2490,6 +2490,18 @@ def main():
         except Exception as _fxct_err:
             print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
 
+    # 3b-ISO. Integrate picks from isolated crypto signal sources
+    #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
+    #   battleground/luxalgo, rapid_fire — normalizes and deduplicates.
+    try:
+        from isolated_signal_integrator import integrate_isolated_signals
+        _iso_new = integrate_isolated_signals(active)
+        if _iso_new:
+            active.extend(_iso_new)
+            print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
+    except Exception as _iso_err:
+        print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
+
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
     #   Must run BEFORE enrichment so breached picks don't waste API calls.

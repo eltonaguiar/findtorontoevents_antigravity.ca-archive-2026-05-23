@@ -1222,8 +1222,11 @@ JSON_PICK_SOURCES = [
     ("goldmine_unified",     "data/goldmine/unified_picks.json",                                  None),
     ("incubator_gainer",     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",   None),
     # ── Stock & Multi-Asset systems ──
-    ("stocks_competition",   "STOCKS/competition/forward_picks.json",                             None),
-    # stocks_competition_fast removed — handled by special handler as "fast_stocks_competition" (line ~557)
+    # stocks_competition + fast_stocks_competition: loaded by special handlers (line ~1761, ~1770)
+    # which correctly route OPEN/WON/LOST statuses. Generic loader would wrongly load all as OPEN.
+    # Keep entries with None paths so they appear in "all systems" enumeration.
+    ("stocks_competition",       None,                                                               None),
+    ("fast_stocks_competition",  None,                                                               None),
     ("stocks_crypto_comp",   "STOCKS/competition/competition-crypto.json",                        None),
     ("stocks_forex_comp",    "STOCKS/competition/competition-forex.json",                         None),
     ("stocks_penny_comp",    "STOCKS/competition/competition-penny_stocks.json",                  None),
