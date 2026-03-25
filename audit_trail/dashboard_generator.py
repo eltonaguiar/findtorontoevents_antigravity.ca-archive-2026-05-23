@@ -4997,13 +4997,27 @@ def generate():
 
         log.info("RSI enrichment: %d unique symbols need RSI", len(_need_rsi))
 
-        # Fetch RSI for each (max 50 to avoid rate limits)
-        for _sym in sorted(_need_rsi)[:100]:  # Increased from 50 — 67+ unique crypto symbols
+        # Fetch RSI for each — try multiple Binance mirrors (GH Actions often geo-blocked)
+        _BINANCE_MIRRORS = [
+            "https://api.binance.com", "https://api1.binance.com",
+            "https://api2.binance.com", "https://api3.binance.com",
+            "https://data-api.binance.vision", "https://api.binance.us",
+        ]
+        for _sym in sorted(_need_rsi)[:100]:
+            _klines = None
+            for _base in _BINANCE_MIRRORS:
+                try:
+                    _url = f"{_base}/api/v3/klines?symbol={_sym}&interval=1h&limit=15"
+                    _req = _urllib_req.Request(_url, headers={"User-Agent": "AuditDashboard/1.0"})
+                    with _urllib_req.urlopen(_req, timeout=5) as _resp:
+                        _klines = json.loads(_resp.read())
+                    if _klines:
+                        break
+                except Exception:
+                    continue
+            if not _klines:
+                continue
             try:
-                _url = f"https://api.binance.com/api/v3/klines?symbol={_sym}&interval=1h&limit=15"
-                _req = _urllib_req.Request(_url, headers={"User-Agent": "AuditDashboard/1.0"})
-                with _urllib_req.urlopen(_req, timeout=5) as _resp:
-                    _klines = json.loads(_resp.read())
                 _closes = [float(k[4]) for k in _klines]
                 _volumes = [float(k[5]) for k in _klines]
                 if len(_closes) >= 14:

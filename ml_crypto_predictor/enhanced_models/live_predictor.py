@@ -19,16 +19,23 @@ _MODEL_FEATURE_CACHE: dict[str, list[str]] = {}
 SCAN_STATE_PATH = RESULTS_DIR / "last_scan_state.json"
 
 
-def _check_candle_gate(reference_df) -> bool:
+def _check_candle_gate() -> bool:
     """Returns True if a new 1h candle has closed since last scan.
 
-    Uses BTCUSDT 1h as the reference candle clock. If the latest candle
-    close timestamp matches the stored one, skip the scan to avoid
-    computing features on incomplete (mid-candle) data.
+    Fetches a FRESH BTC 1h candle (bypassing cache) to avoid the circular
+    dependency where stale parquet cache always matches last_scan_state.json.
+    The 2h cron schedule already prevents over-scanning, so this gate is
+    a lightweight dedup -- not a hard block.
     """
-    if reference_df is None or reference_df.empty:
-        return True  # No data = let it try
-    latest_close = str(reference_df.index[-1])
+    try:
+        # Fetch just 2 candles directly from API (no cache) for the gate check
+        fresh_df = fetch_klines("BTCUSDT", "1h", limit=2, cache=False)
+        if fresh_df is None or fresh_df.empty:
+            return True  # API failed = let it try anyway
+        latest_close = str(fresh_df.index[-1])
+    except Exception:
+        return True  # On any error, allow the scan
+
     if SCAN_STATE_PATH.exists():
         try:
             with open(SCAN_STATE_PATH) as f:
@@ -79,11 +86,11 @@ def _align_features(features: pd.DataFrame, model, scaler) -> pd.DataFrame:
 
     if expected > 0 and actual != expected:
         if actual > expected:
-            # Feature engine added new features after training — trim to match
+            # Feature engine added new features after training -- trim to match
             print(f"  [ALIGN] Trimming features {actual} -> {expected} (model expects {expected})")
             features = features.iloc[:, :expected]
         else:
-            # Model expects more features — pad with zeros
+            # Model expects more features -- pad with zeros
             print(f"  [ALIGN] Padding features {actual} -> {expected} (model expects {expected})")
             for i in range(actual, expected):
                 features[f"_pad_{i}"] = 0.0
@@ -114,7 +121,7 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
     btc_arg = btc_df if not btc_df.empty else None
 
     # --- Candle-Close Gate: skip scan if no new 1h candle has closed ---
-    if not _check_candle_gate(btc_df):
+    if not _check_candle_gate():
         print(f"  Skipping scan: no new {timeframe} candle closed since last scan")
         # Return empty result without running inference
         out_path = RESULTS_DIR / f"live_picks_{timeframe}.json"

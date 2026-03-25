@@ -78,6 +78,7 @@ export default defineConfig({
     /(?:^|\/)tests\/supplemental_api_portfolio\.spec\.ts$/,
     /(?:^|\/)tests\/multi_asset_copytrader\.spec\.ts$/,
     /(?:^|\/)tests\/audit_live_full_inspection\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_post_deploy_validation\.spec\.ts$/,
     /(?:^|\/)tests\/audit_smart_picks_inspection\.spec\.ts$/,
     /(?:^|\/)tests\/audit_metric_matrix_validation\.spec\.ts$/,
   ],

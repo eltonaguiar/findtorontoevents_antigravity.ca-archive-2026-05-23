@@ -74,13 +74,26 @@ TIER2_COINS: set[str] = {
 }  # top 50
 
 
-def market_cap_tier_score(symbol: str) -> int:
-    """Return score adjustment based on market cap tier."""
+def market_cap_tier_score(symbol: str, category: str = "") -> int:
+    """Return score adjustment based on market cap tier.
+
+    Non-crypto asset classes (forex, commodity, equity, bond, futures) are
+    exempt from the micro-cap penalty — it only applies to crypto altcoins.
+    Forex pairs like EURUSD=X are the most liquid instruments in the world
+    and should not be penalised as 'micro-caps'.
+    """
+    # Exempt non-crypto asset classes from this crypto-specific penalty
+    _cat = (category or "").lower()
+    if _cat in ("forex", "commodity", "equity", "bond", "futures", "etf", "stock"):
+        return 0   # neutral — no crypto market-cap concept applies
+    # Forex symbols identifiable by =X suffix or / separator even without explicit category
+    if "=X" in symbol or ("/" in symbol and len(symbol) <= 8):
+        return 0   # neutral for forex pairs
     if symbol in TIER1_COINS:
         return 10   # large cap bonus
     if symbol in TIER2_COINS:
         return 5    # mid cap bonus
-    return -5       # small/micro cap penalty
+    return -5       # small/micro cap penalty (crypto altcoins only)
 
 
 def volatility_predictability_score(
