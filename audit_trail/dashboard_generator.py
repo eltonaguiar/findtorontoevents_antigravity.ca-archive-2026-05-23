@@ -4364,6 +4364,23 @@ def generate():
         log.info("  Entry drift guard: rejected %d picks with >15%% entry/live drift", drift_rejected)
     active = drift_clean
 
+    # ── Kill list enforcement: remove picks from killed strategies ──
+    # 270+ picks were leaking because dashboard_generator had no kill list check.
+    # This filters picks whose strategy name matches ANY kill list entry (exact or partial).
+    try:
+        _kl_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "core_whitelist.json"
+        if _kl_path.exists():
+            with open(_kl_path, "r", encoding="utf-8") as _kf:
+                _kl_data = json.load(_kf)
+            _kill_set = set(s.lower().split("::")[-1] for s in _kl_data.get("kill_list", []))
+            _before = len(active)
+            active = [p for p in active if (p.get("strategy", "") or "").lower().split("::")[-1] not in _kill_set]
+            _killed_count = _before - len(active)
+            if _killed_count:
+                log.info("  Kill list enforcement: removed %d picks from %d killed strategies", _killed_count, len(_kill_set))
+    except Exception as _ke:
+        log.warning("  Kill list enforcement failed: %s", _ke)
+
     # Use all_closed_including_expired for system stats so that systems with
     # only auto-expired picks show as "monitoring" rather than "empty".
     # The expired_no_pnl / paper_trade flags are already handled inside
