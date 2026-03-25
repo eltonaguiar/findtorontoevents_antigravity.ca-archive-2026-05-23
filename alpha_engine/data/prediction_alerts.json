@@ -1,16 +1,38 @@
 {
   "alerts": [
     {
+      "type": "PREDICTION_DRIFT",
+      "severity": "WARNING",
+      "message": "Mean ml_score shifted by 0.170 (baseline=0.665, current=0.495)",
+      "timestamp": "2026-03-25T01:09:52.237236+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 4.595 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-24T23:44:39.439818+00:00"
+      "message": "PSI = 6.672 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-25T01:09:52.237236+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'binance_smart_money' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "binance_smart_money",
+      "streak": 5,
+      "timestamp": "2026-03-25T01:09:52.261969+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'cta_tsmom_blend' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "cta_tsmom_blend",
+      "streak": 5,
+      "timestamp": "2026-03-25T01:09:52.262020+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 2,
+    "total_alerts": 4,
     "critical": 1,
-    "warning": 1,
+    "warning": 3,
     "info": 0,
     "sizing_multiplier": 0.5
   },
@@ -20,9 +42,9 @@
     "center_line": null
   },
   "prediction_dist": {
-    "psi": 4.5948,
-    "mean_shift": 0.0768,
-    "current_var": 0.0743
+    "psi": 6.6717,
+    "mean_shift": 0.1698,
+    "current_var": 0.0935
   },
-  "updated_at": "2026-03-24T23:44:39.439818+00:00"
+  "updated_at": "2026-03-25T01:09:52.237236+00:00"
 }
