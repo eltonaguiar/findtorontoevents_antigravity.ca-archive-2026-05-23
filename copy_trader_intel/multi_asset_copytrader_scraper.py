@@ -2461,6 +2461,26 @@ def save_results(results):
     for strategy_name, picks in results.items():
         all_picks.extend(picks)
 
+    # Hard-block strategies that have already been permanently killed upstream.
+    try:
+        import sys
+        from pathlib import Path
+
+        _alpha_dir = Path(__file__).resolve().parent.parent / "alpha_engine"
+        sys.path.insert(0, str(_alpha_dir))
+        from auto_tuner import PERMANENTLY_KILLED as _PERMANENTLY_KILLED
+        sys.path.pop(0)
+    except Exception:
+        _PERMANENTLY_KILLED = set()
+
+    if _PERMANENTLY_KILLED:
+        all_picks = [p for p in all_picks if p.get("strategy") not in _PERMANENTLY_KILLED]
+        results = {
+            strategy_name: [p for p in picks if p.get("strategy") not in _PERMANENTLY_KILLED]
+            for strategy_name, picks in results.items()
+            if strategy_name not in _PERMANENTLY_KILLED
+        }
+
     # Summary by asset class
     by_class = defaultdict(list)
     for p in all_picks:
