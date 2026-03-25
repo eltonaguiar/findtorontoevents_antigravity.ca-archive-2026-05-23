@@ -444,7 +444,7 @@ A coordinated team of 5 specialized agents that discover, track, and copy-trade 
 │                                                                    │
 │  Agent 5: ORCHESTRATOR (orchestrator.py)                          │
 │    └── Runs agents 1-4 in sequence (~33s total)                   │
-│    └── Merges consensus + individual signals into pipeline        │
+│    └── Merges only quality-gated consensus signals into pipeline  │
 │    └── Outputs to alpha_engine/data/active_picks.json             │
 └─────────────────────────────────────┬──────────────────────────────┘
                                       │
@@ -519,7 +519,42 @@ Top traders tracked (March 25):
 2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
 3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
 4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
-5. **Quality gates**: Only signals with 2+ agreeing sources and confidence >0.60 make it to the dashboard.
+5. **Quality gates**: Only `prediction_market_consensus` signals with 2+ agreeing sources and dashboard confidence >=0.80 make it to the live dashboard feed.
+
+### Enhancement Pass — Audit Feed Hardening (2026-03-25, Antigravity / Codex)
+
+The first deployment proved the data path, but it still allowed too much raw prediction-market noise into `active_picks.json`. This pass hardened the live audit feed so `/audit` gets cleaner crypto picks while preserving the research outputs.
+
+**Hardening changes**
+- `prediction_market_agents/orchestrator.py`
+  - raw whale / momentum / Kalshi rows are no longer merged directly into `alpha_engine/data/active_picks.json`
+  - minimum dashboard merge confidence raised from `0.60` to `0.80`
+  - only `prediction_market_consensus` is allowed into the live dashboard feed
+  - if two prediction-market systems disagree on the same symbol, only the higher-confidence direction survives
+- `alpha_engine/prediction_market_consensus.py`
+  - if cached `copy_trader_intel/data/polymarket_picks.json` exists but is empty, fall back to a live wallet scan instead of trusting the empty cache
+  - stale `prediction_market_consensus` rows are removed before each merge so old BTC views do not accumulate forever in `active_picks.json`
+- `audit_trail/dashboard_generator.py`
+  - the final active-picks payload no longer hard-filters to only `crypto` + `forex`
+  - `ETF` and `BOND` hints now normalize to their own asset classes instead of being flattened into `EQUITY`
+- Workflow refresh
+  - `.github/workflows/audit-dashboard.yml` now refreshes Polymarket wallet scan, Polymarket reverse-engineered signals, Kalshi, alpha consensus, and the prediction-market agent orchestrator before rebuilding `/audit`
+  - `.github/workflows/prediction-market-agents.yml` now persists the Polymarket wallet cache files too
+
+**Verified live state after rebuild**
+- `copy_trader_intel/data/polymarket_picks.json`: 3 live Polymarket wallet-copy crypto picks on the last run
+- `prediction_market_agents/data/consensus_signals.json`: 2 consensus signals generated
+  - `BTCUSDT SHORT` confidence `0.95`
+  - `XRPUSDT SHORT` confidence `0.789`
+- `/audit` payload is now clean:
+  - `audit_trail/data/dashboard_payload.json` active picks span `CRYPTO`, `EQUITY`, `FOREX`, `COMMODITY`, `FUTURES`, and `BOND`
+  - prediction-market live feed on the dashboard is down to **one** surviving crypto signal: `BTCUSDT SHORT` at `0.95`
+  - opposite BTC long/short rows no longer coexist in the live dashboard feed
+
+**Net result**
+- Research data remains broad in `prediction_market_agents/data/*.json` and `copy_trader_intel/data/*.json`
+- The production audit dashboard only receives the strongest surviving prediction-market consensus picks
+- This is now usable as a real smart-money crypto feed instead of a noisy experimental side-channel
 
 ---
 
