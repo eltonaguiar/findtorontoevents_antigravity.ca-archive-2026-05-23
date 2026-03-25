@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-03-25T20:54:14.868223+00:00",
-  "total_strategies_analyzed": 222,
+  "generated_at": "2026-03-25T23:09:08.320867+00:00",
+  "total_strategies_analyzed": 236,
   "verdict_counts": {
     "ROBUST": 1,
-    "FRAGILE": 7,
-    "INSUFFICIENT": 214
+    "FRAGILE": 8,
+    "INSUFFICIENT": 227
   },
   "min_trades_threshold": 20,
   "num_windows": 5,
@@ -146,8 +146,8 @@
       "trades_in_data": 22,
       "trades_in_leaderboard": 103,
       "source_systems": [
-        "baby_strats_forward",
-        "battleground"
+        "battleground",
+        "baby_strats_forward"
       ],
       "verdict": "FRAGILE",
       "consistency_score": 65,
@@ -277,6 +277,276 @@
       },
       "leaderboard_wr": 57.3,
       "leaderboard_pf": 1.32,
+      "leaderboard_health": "healthy"
+    },
+    {
+      "strategy": "st_obv_support_divergence",
+      "trades_in_data": 110,
+      "trades_in_leaderboard": 316,
+      "source_systems": [
+        "claude_gainer_st"
+      ],
+      "verdict": "FRAGILE",
+      "consistency_score": 18,
+      "consistency_detail": {
+        "positive_pnl_windows": 3,
+        "wr_above_45_windows": 3,
+        "pf_above_1_windows": 3,
+        "min_window_wr": 18.2
+      },
+      "overall_metrics": {
+        "wr": 53.6,
+        "pf": 3.27,
+        "avg_pnl": 1.351,
+        "sharpe": 0.431,
+        "n": 110,
+        "wins": 59,
+        "losses": 51,
+        "gross_win": 213.99,
+        "gross_loss": 65.41,
+        "total_pnl": 148.58
+      },
+      "windows": [
+        {
+          "wr": 45.5,
+          "pf": 2.45,
+          "avg_pnl": 1.006,
+          "sharpe": 0.377,
+          "n": 22,
+          "wins": 10,
+          "losses": 12,
+          "gross_win": 37.43,
+          "gross_loss": 15.3,
+          "total_pnl": 22.14,
+          "window_idx": 0,
+          "from_ts": "2026-03-22 18:46",
+          "to_ts": "2026-03-23 11:17"
+        },
+        {
+          "wr": 95.5,
+          "pf": 108.39,
+          "avg_pnl": 5.847,
+          "sharpe": 2.852,
+          "n": 22,
+          "wins": 21,
+          "losses": 1,
+          "gross_win": 129.83,
+          "gross_loss": 1.2,
+          "total_pnl": 128.63,
+          "window_idx": 1,
+          "from_ts": "2026-03-23 11:17",
+          "to_ts": "2026-03-23 15:22"
+        },
+        {
+          "wr": 18.2,
+          "pf": 0.83,
+          "avg_pnl": -0.13,
+          "sharpe": -0.053,
+          "n": 22,
+          "wins": 4,
+          "losses": 18,
+          "gross_win": 14.27,
+          "gross_loss": 17.14,
+          "total_pnl": -2.87,
+          "window_idx": 2,
+          "from_ts": "2026-03-23 15:22",
+          "to_ts": "2026-03-24 10:36"
+        },
+        {
+          "wr": 40.9,
+          "pf": 0.46,
+          "avg_pnl": -0.555,
+          "sharpe": -0.328,
+          "n": 22,
+          "wins": 9,
+          "losses": 13,
+          "gross_win": 10.41,
+          "gross_loss": 22.62,
+          "total_pnl": -12.21,
+          "window_idx": 3,
+          "from_ts": "2026-03-24 10:36",
+          "to_ts": "2026-03-24 19:49"
+        },
+        {
+          "wr": 68.2,
+          "pf": 2.41,
+          "avg_pnl": 0.585,
+          "sharpe": 0.352,
+          "n": 22,
+          "wins": 15,
+          "losses": 7,
+          "gross_win": 22.04,
+          "gross_loss": 9.16,
+          "total_pnl": 12.88,
+          "window_idx": 4,
+          "from_ts": "2026-03-24 19:49",
+          "to_ts": "2026-03-25 08:20"
+        }
+      ],
+      "edge_decay": {
+        "decaying": true,
+        "reasons": [
+          "WR dropped 28.0pp (70.5% -> 42.4%)",
+          "PF halved (10.14 -> 0.96)",
+          "Avg PnL flipped negative (3.427 -> -0.033)"
+        ],
+        "first_half": {
+          "wr": 70.455,
+          "pf": 10.137,
+          "avg_pnl": 3.427,
+          "n": 44
+        },
+        "second_half": {
+          "wr": 42.424,
+          "pf": 0.955,
+          "avg_pnl": -0.033,
+          "n": 66
+        }
+      },
+      "regime_robustness": {
+        "multi_direction": false,
+        "long_count": 110,
+        "short_count": 0,
+        "long_wr": 53.6,
+        "long_avg_pnl": 1.351,
+        "single_regime_only": null
+      },
+      "leaderboard_wr": 45.9,
+      "leaderboard_pf": 1.07,
+      "leaderboard_health": "healthy"
+    },
+    {
+      "strategy": "funding_momentum",
+      "trades_in_data": 93,
+      "trades_in_leaderboard": 710,
+      "source_systems": [
+        "baby_strats_forward"
+      ],
+      "verdict": "FRAGILE",
+      "consistency_score": 10,
+      "consistency_detail": {
+        "positive_pnl_windows": 2,
+        "wr_above_45_windows": 3,
+        "pf_above_1_windows": 2,
+        "min_window_wr": 10.5
+      },
+      "overall_metrics": {
+        "wr": 51.6,
+        "pf": 1.0,
+        "avg_pnl": -0.001,
+        "sharpe": -0.0,
+        "n": 93,
+        "wins": 48,
+        "losses": 45,
+        "gross_win": 61.85,
+        "gross_loss": 61.92,
+        "total_pnl": -0.07
+      },
+      "windows": [
+        {
+          "wr": 100.0,
+          "pf": 999.0,
+          "avg_pnl": 0.931,
+          "sharpe": 2.381,
+          "n": 19,
+          "wins": 19,
+          "losses": 0,
+          "gross_win": 17.68,
+          "gross_loss": 0,
+          "total_pnl": 17.68,
+          "window_idx": 0,
+          "from_ts": "2026-03-22 11:00",
+          "to_ts": "2026-03-23 02:00"
+        },
+        {
+          "wr": 10.5,
+          "pf": 0.43,
+          "avg_pnl": -0.683,
+          "sharpe": -0.288,
+          "n": 19,
+          "wins": 2,
+          "losses": 17,
+          "gross_win": 9.67,
+          "gross_loss": 22.66,
+          "total_pnl": -12.98,
+          "window_idx": 1,
+          "from_ts": "2026-03-23 05:00",
+          "to_ts": "2026-03-24 00:00"
+        },
+        {
+          "wr": 57.9,
+          "pf": 0.91,
+          "avg_pnl": -0.068,
+          "sharpe": -0.028,
+          "n": 19,
+          "wins": 11,
+          "losses": 8,
+          "gross_win": 12.85,
+          "gross_loss": 14.14,
+          "total_pnl": -1.29,
+          "window_idx": 2,
+          "from_ts": "2026-03-24 01:00",
+          "to_ts": "2026-03-24 15:00"
+        },
+        {
+          "wr": 27.8,
+          "pf": 0.49,
+          "avg_pnl": -0.518,
+          "sharpe": -0.35,
+          "n": 18,
+          "wins": 5,
+          "losses": 13,
+          "gross_win": 8.81,
+          "gross_loss": 18.13,
+          "total_pnl": -9.32,
+          "window_idx": 3,
+          "from_ts": "2026-03-24 16:00",
+          "to_ts": "2026-03-25 13:00"
+        },
+        {
+          "wr": 61.1,
+          "pf": 1.83,
+          "avg_pnl": 0.324,
+          "sharpe": 0.164,
+          "n": 18,
+          "wins": 11,
+          "losses": 7,
+          "gross_win": 12.84,
+          "gross_loss": 7.0,
+          "total_pnl": 5.84,
+          "window_idx": 4,
+          "from_ts": "2026-03-25 14:00",
+          "to_ts": "2026-03-25 20:00"
+        }
+      ],
+      "edge_decay": {
+        "decaying": true,
+        "reasons": [
+          "Avg PnL flipped negative (0.124 -> -0.087)"
+        ],
+        "first_half": {
+          "wr": 55.263,
+          "pf": 1.207,
+          "avg_pnl": 0.124,
+          "n": 38
+        },
+        "second_half": {
+          "wr": 49.091,
+          "pf": 0.879,
+          "avg_pnl": -0.087,
+          "n": 55
+        }
+      },
+      "regime_robustness": {
+        "multi_direction": false,
+        "long_count": 0,
+        "short_count": 93,
+        "short_wr": 51.6,
+        "short_avg_pnl": -0.001,
+        "single_regime_only": null
+      },
+      "leaderboard_wr": 48.9,
+      "leaderboard_pf": 0.9,
       "leaderboard_health": "healthy"
     },
     {
@@ -416,145 +686,9 @@
       "leaderboard_health": "healthy"
     },
     {
-      "strategy": "st_obv_support_divergence",
-      "trades_in_data": 113,
-      "trades_in_leaderboard": 316,
-      "source_systems": [
-        "claude_gainer_st"
-      ],
-      "verdict": "FRAGILE",
-      "consistency_score": 8,
-      "consistency_detail": {
-        "positive_pnl_windows": 3,
-        "wr_above_45_windows": 2,
-        "pf_above_1_windows": 3,
-        "min_window_wr": 17.4
-      },
-      "overall_metrics": {
-        "wr": 52.2,
-        "pf": 3.07,
-        "avg_pnl": 1.278,
-        "sharpe": 0.409,
-        "n": 113,
-        "wins": 59,
-        "losses": 54,
-        "gross_win": 213.99,
-        "gross_loss": 69.62,
-        "total_pnl": 144.37
-      },
-      "windows": [
-        {
-          "wr": 34.8,
-          "pf": 1.45,
-          "avg_pnl": 0.383,
-          "sharpe": 0.156,
-          "n": 23,
-          "wins": 8,
-          "losses": 15,
-          "gross_win": 28.32,
-          "gross_loss": 19.51,
-          "total_pnl": 8.81,
-          "window_idx": 0,
-          "from_ts": "2026-03-22 09:45",
-          "to_ts": "2026-03-23 11:17"
-        },
-        {
-          "wr": 100.0,
-          "pf": 999.0,
-          "avg_pnl": 6.041,
-          "sharpe": 4.346,
-          "n": 23,
-          "wins": 23,
-          "losses": 0,
-          "gross_win": 138.95,
-          "gross_loss": 0,
-          "total_pnl": 138.95,
-          "window_idx": 1,
-          "from_ts": "2026-03-23 11:17",
-          "to_ts": "2026-03-23 14:02"
-        },
-        {
-          "wr": 17.4,
-          "pf": 0.78,
-          "avg_pnl": -0.177,
-          "sharpe": -0.073,
-          "n": 23,
-          "wins": 4,
-          "losses": 19,
-          "gross_win": 14.27,
-          "gross_loss": 18.33,
-          "total_pnl": -4.06,
-          "window_idx": 2,
-          "from_ts": "2026-03-23 15:22",
-          "to_ts": "2026-03-24 10:36"
-        },
-        {
-          "wr": 40.9,
-          "pf": 0.46,
-          "avg_pnl": -0.555,
-          "sharpe": -0.328,
-          "n": 22,
-          "wins": 9,
-          "losses": 13,
-          "gross_win": 10.41,
-          "gross_loss": 22.62,
-          "total_pnl": -12.21,
-          "window_idx": 3,
-          "from_ts": "2026-03-24 10:36",
-          "to_ts": "2026-03-24 19:49"
-        },
-        {
-          "wr": 68.2,
-          "pf": 2.41,
-          "avg_pnl": 0.585,
-          "sharpe": 0.352,
-          "n": 22,
-          "wins": 15,
-          "losses": 7,
-          "gross_win": 22.04,
-          "gross_loss": 9.16,
-          "total_pnl": 12.88,
-          "window_idx": 4,
-          "from_ts": "2026-03-24 19:49",
-          "to_ts": "2026-03-25 08:20"
-        }
-      ],
-      "edge_decay": {
-        "decaying": true,
-        "reasons": [
-          "WR dropped 25.6pp (67.4% -> 41.8%)",
-          "PF halved (8.57 -> 0.93)",
-          "Avg PnL flipped negative (3.212 -> -0.051)"
-        ],
-        "first_half": {
-          "wr": 67.391,
-          "pf": 8.574,
-          "avg_pnl": 3.212,
-          "n": 46
-        },
-        "second_half": {
-          "wr": 41.791,
-          "pf": 0.932,
-          "avg_pnl": -0.051,
-          "n": 67
-        }
-      },
-      "regime_robustness": {
-        "multi_direction": false,
-        "long_count": 113,
-        "short_count": 0,
-        "long_wr": 52.2,
-        "long_avg_pnl": 1.278,
-        "single_regime_only": null
-      },
-      "leaderboard_wr": 45.9,
-      "leaderboard_pf": 1.07,
-      "leaderboard_health": "healthy"
-    },
-    {
-      "strategy": "funding_momentum",
-      "trades_in_data": 89,
-      "trades_in_leaderboard": 706,
+      "strategy": "crypto_rsi_whaleconfirmed_v1",
+      "trades_in_data": 29,
+      "trades_in_leaderboard": 188,
       "source_systems": [
         "baby_strats_forward"
       ],
@@ -564,125 +698,259 @@
         "positive_pnl_windows": 2,
         "wr_above_45_windows": 2,
         "pf_above_1_windows": 2,
-        "min_window_wr": 11.1
+        "min_window_wr": 0.0
       },
       "overall_metrics": {
-        "wr": 46.1,
-        "pf": 0.86,
-        "avg_pnl": -0.095,
-        "sharpe": -0.053,
-        "n": 89,
-        "wins": 41,
-        "losses": 48,
-        "gross_win": 50.57,
-        "gross_loss": 59.06,
-        "total_pnl": -8.49
+        "wr": 37.9,
+        "pf": 0.41,
+        "avg_pnl": -0.488,
+        "sharpe": -0.254,
+        "n": 29,
+        "wins": 11,
+        "losses": 18,
+        "gross_win": 9.74,
+        "gross_loss": 23.9,
+        "total_pnl": -14.16
       },
       "windows": [
         {
-          "wr": 100.0,
-          "pf": 999.0,
-          "avg_pnl": 0.95,
-          "sharpe": 2.42,
-          "n": 18,
-          "wins": 18,
-          "losses": 0,
-          "gross_win": 17.1,
-          "gross_loss": 0,
-          "total_pnl": 17.1,
+          "wr": 0.0,
+          "pf": 0.0,
+          "avg_pnl": -0.851,
+          "sharpe": -9.225,
+          "n": 6,
+          "wins": 0,
+          "losses": 6,
+          "gross_win": 0,
+          "gross_loss": 5.11,
+          "total_pnl": -5.11,
           "window_idx": 0,
-          "from_ts": "2026-03-22 11:00",
-          "to_ts": "2026-03-23 01:00"
+          "from_ts": "2026-03-22 10:00",
+          "to_ts": "2026-03-22 11:00"
         },
         {
-          "wr": 11.1,
-          "pf": 0.08,
-          "avg_pnl": -1.104,
-          "sharpe": -1.25,
-          "n": 18,
-          "wins": 2,
-          "losses": 16,
-          "gross_win": 1.66,
-          "gross_loss": 21.53,
-          "total_pnl": -19.87,
+          "wr": 0.0,
+          "pf": 0.0,
+          "avg_pnl": -0.921,
+          "sharpe": -23.603,
+          "n": 6,
+          "wins": 0,
+          "losses": 6,
+          "gross_win": 0,
+          "gross_loss": 5.53,
+          "total_pnl": -5.53,
           "window_idx": 1,
-          "from_ts": "2026-03-23 02:00",
-          "to_ts": "2026-03-23 11:00"
+          "from_ts": "2026-03-22 11:00",
+          "to_ts": "2026-03-22 21:00"
         },
         {
-          "wr": 50.0,
-          "pf": 1.1,
-          "avg_pnl": 0.084,
-          "sharpe": 0.026,
-          "n": 18,
-          "wins": 9,
-          "losses": 9,
-          "gross_win": 16.77,
-          "gross_loss": 15.26,
+          "wr": 66.7,
+          "pf": 1.93,
+          "avg_pnl": 0.252,
+          "sharpe": 0.264,
+          "n": 6,
+          "wins": 4,
+          "losses": 2,
+          "gross_win": 3.14,
+          "gross_loss": 1.63,
           "total_pnl": 1.51,
           "window_idx": 2,
-          "from_ts": "2026-03-23 23:00",
-          "to_ts": "2026-03-24 14:00"
+          "from_ts": "2026-03-22 21:00",
+          "to_ts": "2026-03-24 01:00"
         },
         {
-          "wr": 44.4,
-          "pf": 0.96,
-          "avg_pnl": -0.031,
-          "sharpe": -0.019,
-          "n": 18,
-          "wins": 8,
-          "losses": 10,
-          "gross_win": 13.48,
-          "gross_loss": 14.03,
-          "total_pnl": -0.55,
+          "wr": 33.3,
+          "pf": 0.22,
+          "avg_pnl": -1.513,
+          "sharpe": -0.382,
+          "n": 6,
+          "wins": 2,
+          "losses": 4,
+          "gross_win": 2.56,
+          "gross_loss": 11.63,
+          "total_pnl": -9.08,
           "window_idx": 3,
-          "from_ts": "2026-03-24 14:00",
-          "to_ts": "2026-03-25 10:00"
+          "from_ts": "2026-03-24 02:00",
+          "to_ts": "2026-03-25 15:00"
         },
         {
-          "wr": 23.5,
-          "pf": 0.19,
-          "avg_pnl": -0.393,
-          "sharpe": -0.629,
-          "n": 17,
-          "wins": 4,
-          "losses": 13,
-          "gross_win": 1.56,
-          "gross_loss": 8.24,
-          "total_pnl": -6.68,
+          "wr": 100.0,
+          "pf": 999.0,
+          "avg_pnl": 0.807,
+          "sharpe": 2.679,
+          "n": 5,
+          "wins": 5,
+          "losses": 0,
+          "gross_win": 4.03,
+          "gross_loss": 0,
+          "total_pnl": 4.03,
           "window_idx": 4,
-          "from_ts": "2026-03-25 11:00",
-          "to_ts": "2026-03-25 16:00"
+          "from_ts": "2026-03-25 15:00",
+          "to_ts": "2026-03-25 20:00"
         }
       ],
       "edge_decay": {
-        "decaying": true,
-        "reasons": [
-          "WR dropped 15.9pp (55.6% -> 39.6%)"
-        ],
+        "decaying": false,
+        "reasons": [],
         "first_half": {
-          "wr": 55.556,
-          "pf": 0.871,
-          "avg_pnl": -0.077,
-          "n": 36
+          "wr": 0.0,
+          "pf": 0.0,
+          "avg_pnl": -0.887,
+          "n": 12
         },
         "second_half": {
-          "wr": 39.623,
-          "pf": 0.848,
-          "avg_pnl": -0.108,
-          "n": 53
+          "wr": 64.706,
+          "pf": 0.734,
+          "avg_pnl": -0.208,
+          "n": 17
         }
       },
       "regime_robustness": {
-        "multi_direction": false,
-        "long_count": 0,
-        "short_count": 89,
-        "short_wr": 46.1,
-        "short_avg_pnl": -0.095,
-        "single_regime_only": null
+        "multi_direction": true,
+        "long_count": 17,
+        "short_count": 12,
+        "long_wr": 17.6,
+        "long_avg_pnl": -0.616,
+        "short_wr": 66.7,
+        "short_avg_pnl": -0.307,
+        "single_regime_only": false
       },
-      "leaderboard_wr": 48.2,
-      "leaderboard_pf": 0.88,
+      "leaderboard_wr": 47.3,
+      "leaderboard_pf": 1.0,
+      "leaderboard_health": "healthy"
+    },
+    {
+      "strategy": "luxalgo_confluence",
+      "trades_in_data": 88,
+      "trades_in_leaderboard": 315,
+      "source_systems": [
+        "luxalgo_filters"
+      ],
+      "verdict": "FRAGILE",
+      "consistency_score": 0,
+      "consistency_detail": {
+        "positive_pnl_windows": 1,
+        "wr_above_45_windows": 1,
+        "pf_above_1_windows": 1,
+        "min_window_wr": 5.6
+      },
+      "overall_metrics": {
+        "wr": 36.4,
+        "pf": 1.08,
+        "avg_pnl": 0.096,
+        "sharpe": 0.035,
+        "n": 88,
+        "wins": 32,
+        "losses": 56,
+        "gross_win": 112.03,
+        "gross_loss": 103.58,
+        "total_pnl": 8.45
+      },
+      "windows": [
+        {
+          "wr": 5.6,
+          "pf": 0.08,
+          "avg_pnl": -1.223,
+          "sharpe": -1.446,
+          "n": 18,
+          "wins": 1,
+          "losses": 17,
+          "gross_win": 1.9,
+          "gross_loss": 23.91,
+          "total_pnl": -22.01,
+          "window_idx": 0,
+          "from_ts": "2026-03-22 04:15",
+          "to_ts": "2026-03-22 19:36"
+        },
+        {
+          "wr": 33.3,
+          "pf": 0.88,
+          "avg_pnl": -0.116,
+          "sharpe": -0.058,
+          "n": 18,
+          "wins": 6,
+          "losses": 12,
+          "gross_win": 14.83,
+          "gross_loss": 16.92,
+          "total_pnl": -2.09,
+          "window_idx": 1,
+          "from_ts": "2026-03-22 19:36",
+          "to_ts": "2026-03-23 06:51"
+        },
+        {
+          "wr": 72.2,
+          "pf": 4.86,
+          "avg_pnl": 2.391,
+          "sharpe": 0.767,
+          "n": 18,
+          "wins": 13,
+          "losses": 5,
+          "gross_win": 54.19,
+          "gross_loss": 11.15,
+          "total_pnl": 43.05,
+          "window_idx": 2,
+          "from_ts": "2026-03-23 08:41",
+          "to_ts": "2026-03-23 11:40"
+        },
+        {
+          "wr": 35.3,
+          "pf": 0.77,
+          "avg_pnl": -0.377,
+          "sharpe": -0.124,
+          "n": 17,
+          "wins": 6,
+          "losses": 11,
+          "gross_win": 21.25,
+          "gross_loss": 27.66,
+          "total_pnl": -6.41,
+          "window_idx": 3,
+          "from_ts": "2026-03-23 11:40",
+          "to_ts": "2026-03-24 14:19"
+        },
+        {
+          "wr": 35.3,
+          "pf": 0.83,
+          "avg_pnl": -0.24,
+          "sharpe": -0.083,
+          "n": 17,
+          "wins": 6,
+          "losses": 11,
+          "gross_win": 19.85,
+          "gross_loss": 23.94,
+          "total_pnl": -4.09,
+          "window_idx": 4,
+          "from_ts": "2026-03-24 16:15",
+          "to_ts": "2026-03-25 18:46"
+        }
+      ],
+      "edge_decay": {
+        "decaying": false,
+        "reasons": [],
+        "first_half": {
+          "wr": 19.444,
+          "pf": 0.41,
+          "avg_pnl": -0.669,
+          "n": 36
+        },
+        "second_half": {
+          "wr": 48.077,
+          "pf": 1.519,
+          "avg_pnl": 0.626,
+          "n": 52
+        }
+      },
+      "regime_robustness": {
+        "multi_direction": true,
+        "long_count": 55,
+        "short_count": 33,
+        "long_wr": 41.8,
+        "long_avg_pnl": 0.678,
+        "short_wr": 27.3,
+        "short_avg_pnl": -0.874,
+        "single_regime_only": true
+      },
+      "leaderboard_wr": 35.7,
+      "leaderboard_pf": 0.93,
       "leaderboard_health": "healthy"
     },
     {
@@ -820,143 +1088,9 @@
       "leaderboard_health": "healthy"
     },
     {
-      "strategy": "luxalgo_confluence",
-      "trades_in_data": 87,
-      "trades_in_leaderboard": 314,
-      "source_systems": [
-        "luxalgo_filters"
-      ],
-      "verdict": "FRAGILE",
-      "consistency_score": 0,
-      "consistency_detail": {
-        "positive_pnl_windows": 2,
-        "wr_above_45_windows": 1,
-        "pf_above_1_windows": 2,
-        "min_window_wr": 5.6
-      },
-      "overall_metrics": {
-        "wr": 36.8,
-        "pf": 1.1,
-        "avg_pnl": 0.118,
-        "sharpe": 0.043,
-        "n": 87,
-        "wins": 32,
-        "losses": 55,
-        "gross_win": 112.03,
-        "gross_loss": 101.76,
-        "total_pnl": 10.27
-      },
-      "windows": [
-        {
-          "wr": 5.6,
-          "pf": 0.08,
-          "avg_pnl": -1.223,
-          "sharpe": -1.446,
-          "n": 18,
-          "wins": 1,
-          "losses": 17,
-          "gross_win": 1.9,
-          "gross_loss": 23.91,
-          "total_pnl": -22.01,
-          "window_idx": 0,
-          "from_ts": "2026-03-22 04:15",
-          "to_ts": "2026-03-22 19:36"
-        },
-        {
-          "wr": 33.3,
-          "pf": 0.88,
-          "avg_pnl": -0.116,
-          "sharpe": -0.058,
-          "n": 18,
-          "wins": 6,
-          "losses": 12,
-          "gross_win": 14.83,
-          "gross_loss": 16.92,
-          "total_pnl": -2.09,
-          "window_idx": 1,
-          "from_ts": "2026-03-22 19:36",
-          "to_ts": "2026-03-23 06:51"
-        },
-        {
-          "wr": 70.6,
-          "pf": 4.56,
-          "avg_pnl": 2.333,
-          "sharpe": 0.728,
-          "n": 17,
-          "wins": 12,
-          "losses": 5,
-          "gross_win": 50.81,
-          "gross_loss": 11.15,
-          "total_pnl": 39.67,
-          "window_idx": 2,
-          "from_ts": "2026-03-23 08:41",
-          "to_ts": "2026-03-23 11:40"
-        },
-        {
-          "wr": 35.3,
-          "pf": 0.73,
-          "avg_pnl": -0.434,
-          "sharpe": -0.147,
-          "n": 17,
-          "wins": 6,
-          "losses": 11,
-          "gross_win": 20.29,
-          "gross_loss": 27.66,
-          "total_pnl": -7.37,
-          "window_idx": 3,
-          "from_ts": "2026-03-23 11:40",
-          "to_ts": "2026-03-24 14:19"
-        },
-        {
-          "wr": 41.2,
-          "pf": 1.09,
-          "avg_pnl": 0.122,
-          "sharpe": 0.04,
-          "n": 17,
-          "wins": 7,
-          "losses": 10,
-          "gross_win": 24.2,
-          "gross_loss": 22.12,
-          "total_pnl": 2.08,
-          "window_idx": 4,
-          "from_ts": "2026-03-24 14:19",
-          "to_ts": "2026-03-25 15:52"
-        }
-      ],
-      "edge_decay": {
-        "decaying": false,
-        "reasons": [],
-        "first_half": {
-          "wr": 19.444,
-          "pf": 0.41,
-          "avg_pnl": -0.669,
-          "n": 36
-        },
-        "second_half": {
-          "wr": 49.02,
-          "pf": 1.564,
-          "avg_pnl": 0.674,
-          "n": 51
-        }
-      },
-      "regime_robustness": {
-        "multi_direction": true,
-        "long_count": 55,
-        "short_count": 32,
-        "long_wr": 41.8,
-        "long_avg_pnl": 0.678,
-        "short_wr": 28.1,
-        "short_avg_pnl": -0.844,
-        "single_regime_only": true
-      },
-      "leaderboard_wr": 35.8,
-      "leaderboard_pf": 0.94,
-      "leaderboard_health": "healthy"
-    },
-    {
       "strategy": "st_fear_greed_contrarian",
-      "trades_in_data": 551,
-      "trades_in_leaderboard": 1197,
+      "trades_in_data": 480,
+      "trades_in_leaderboard": 1200,
       "source_systems": [
         "claude_gainer_st"
       ],
@@ -969,92 +1103,92 @@
         "min_window_wr": 0.0
       },
       "overall_metrics": {
-        "wr": 33.0,
-        "pf": 1.32,
-        "avg_pnl": 0.294,
-        "sharpe": 0.105,
-        "n": 551,
-        "wins": 182,
-        "losses": 369,
-        "gross_win": 666.77,
-        "gross_loss": 504.82,
-        "total_pnl": 161.94
+        "wr": 38.1,
+        "pf": 1.71,
+        "avg_pnl": 0.576,
+        "sharpe": 0.199,
+        "n": 480,
+        "wins": 183,
+        "losses": 297,
+        "gross_win": 667.47,
+        "gross_loss": 390.97,
+        "total_pnl": 276.5
       },
       "windows": [
         {
           "wr": 0.0,
           "pf": 0.0,
-          "avg_pnl": -1.532,
-          "sharpe": -3.196,
-          "n": 111,
+          "avg_pnl": -1.374,
+          "sharpe": -3.938,
+          "n": 96,
           "wins": 0,
-          "losses": 111,
+          "losses": 96,
           "gross_win": 0,
-          "gross_loss": 170.05,
-          "total_pnl": -170.05,
+          "gross_loss": 131.9,
+          "total_pnl": -131.9,
           "window_idx": 0,
-          "from_ts": "2026-03-22 08:06",
-          "to_ts": "2026-03-22 18:46"
+          "from_ts": "2026-03-22 11:06",
+          "to_ts": "2026-03-22 21:07"
         },
         {
           "wr": 0.0,
           "pf": 0.0,
-          "avg_pnl": -1.451,
-          "sharpe": -4.577,
-          "n": 110,
+          "avg_pnl": -1.61,
+          "sharpe": -6.279,
+          "n": 96,
           "wins": 0,
-          "losses": 110,
+          "losses": 96,
           "gross_win": 0,
-          "gross_loss": 159.57,
-          "total_pnl": -159.57,
+          "gross_loss": 154.56,
+          "total_pnl": -154.56,
           "window_idx": 1,
-          "from_ts": "2026-03-22 18:46",
+          "from_ts": "2026-03-22 21:07",
           "to_ts": "2026-03-22 21:07"
         },
         {
-          "wr": 20.0,
-          "pf": 0.34,
-          "avg_pnl": -0.792,
-          "sharpe": -0.523,
-          "n": 110,
-          "wins": 22,
-          "losses": 88,
-          "gross_win": 44.17,
-          "gross_loss": 131.3,
-          "total_pnl": -87.13,
+          "wr": 29.2,
+          "pf": 0.57,
+          "avg_pnl": -0.362,
+          "sharpe": -0.241,
+          "n": 96,
+          "wins": 28,
+          "losses": 68,
+          "gross_win": 45.5,
+          "gross_loss": 80.29,
+          "total_pnl": -34.79,
           "window_idx": 2,
           "from_ts": "2026-03-22 21:07",
-          "to_ts": "2026-03-23 07:29"
+          "to_ts": "2026-03-23 09:21"
         },
         {
-          "wr": 47.3,
-          "pf": 3.62,
-          "avg_pnl": 0.99,
-          "sharpe": 0.386,
-          "n": 110,
-          "wins": 52,
-          "losses": 58,
-          "gross_win": 150.49,
-          "gross_loss": 41.54,
-          "total_pnl": 108.95,
+          "wr": 65.6,
+          "pf": 12.0,
+          "avg_pnl": 2.229,
+          "sharpe": 0.797,
+          "n": 96,
+          "wins": 63,
+          "losses": 33,
+          "gross_win": 233.41,
+          "gross_loss": 19.45,
+          "total_pnl": 213.96,
           "window_idx": 3,
-          "from_ts": "2026-03-23 07:29",
+          "from_ts": "2026-03-23 09:21",
           "to_ts": "2026-03-23 11:17"
         },
         {
-          "wr": 98.2,
-          "pf": 199.77,
-          "avg_pnl": 4.27,
-          "sharpe": 1.705,
-          "n": 110,
-          "wins": 108,
-          "losses": 2,
-          "gross_win": 472.11,
-          "gross_loss": 2.36,
-          "total_pnl": 469.75,
+          "wr": 95.8,
+          "pf": 81.42,
+          "avg_pnl": 3.998,
+          "sharpe": 1.433,
+          "n": 96,
+          "wins": 92,
+          "losses": 4,
+          "gross_win": 388.56,
+          "gross_loss": 4.77,
+          "total_pnl": 383.79,
           "window_idx": 4,
           "from_ts": "2026-03-23 11:17",
-          "to_ts": "2026-03-25 12:13"
+          "to_ts": "2026-03-25 18:33"
         }
       ],
       "edge_decay": {
@@ -1063,22 +1197,22 @@
         "first_half": {
           "wr": 0.0,
           "pf": 0.0,
-          "avg_pnl": -1.491,
-          "n": 221
+          "avg_pnl": -1.492,
+          "n": 192
         },
         "second_half": {
-          "wr": 55.152,
-          "pf": 3.806,
-          "avg_pnl": 1.49,
-          "n": 330
+          "wr": 63.542,
+          "pf": 6.387,
+          "avg_pnl": 1.955,
+          "n": 288
         }
       },
       "regime_robustness": {
         "multi_direction": false,
-        "long_count": 551,
+        "long_count": 480,
         "short_count": 0,
-        "long_wr": 33.0,
-        "long_avg_pnl": 0.294,
+        "long_wr": 38.1,
+        "long_avg_pnl": 0.576,
         "single_regime_only": null
       },
       "leaderboard_wr": 37.5,
@@ -1086,48 +1220,37 @@
       "leaderboard_health": "healthy"
     },
     {
-      "strategy": "claude_gainer_ml",
-      "trades_in_data": 9,
-      "trades_in_leaderboard": 9,
+      "strategy": "crypto_adx_pullback_trendresume_v1",
+      "trades_in_data": 5,
+      "trades_in_leaderboard": 22,
       "source_systems": [
-        "claude_gainer_ml_perf"
+        "baby_strats_forward"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 9 trades in data (need 20+)"
-    },
-    {
-      "strategy": "ml_enhanced_JTOUSDT_15m_D_ensemble_stack",
-      "trades_in_data": 1,
-      "trades_in_leaderboard": 1,
-      "source_systems": [
-        "alpha_engine"
-      ],
-      "verdict": "INSUFFICIENT",
-      "consistency_score": null,
-      "reason": "Only 1 trades in data (need 20+)"
+      "reason": "Only 5 trades in data (need 20+)"
     },
     {
       "strategy": "crypto_drawdown_convexity_recovery_v1",
-      "trades_in_data": 6,
-      "trades_in_leaderboard": 31,
+      "trades_in_data": 8,
+      "trades_in_leaderboard": 33,
       "source_systems": [
         "baby_strats_forward"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 6 trades in data (need 20+)"
+      "reason": "Only 8 trades in data (need 20+)"
     },
     {
       "strategy": "crypto_mtf_ema_slope_alignment_v1",
-      "trades_in_data": 10,
-      "trades_in_leaderboard": 114,
+      "trades_in_data": 11,
+      "trades_in_leaderboard": 115,
       "source_systems": [
         "baby_strats_forward"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 10 trades in data (need 20+)"
+      "reason": "Only 11 trades in data (need 20+)"
     },
     {
       "strategy": "crypto_roc_acceleration_trend_v1",
@@ -1142,14 +1265,14 @@
     },
     {
       "strategy": "crypto_volume_spike_momentum_v1",
-      "trades_in_data": 7,
-      "trades_in_leaderboard": 63,
+      "trades_in_data": 8,
+      "trades_in_leaderboard": 64,
       "source_systems": [
         "baby_strats_forward"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 7 trades in data (need 20+)"
+      "reason": "Only 8 trades in data (need 20+)"
     },
     {
       "strategy": "lower_wick_absorption",
@@ -1161,6 +1284,127 @@
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
       "reason": "Only 5 trades in data (need 20+)"
+    },
+    {
+      "strategy": "strong consensus (mega_mutation, crypto_ml_edge, incubator_gainer)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "aggregated_picks"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "moderate consensus (incubator_gainer, quan_engine)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "aggregated_picks"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "cta_cross_asset_tsmom",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 3,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_TRXUSDT_4h_B_lightgbm",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "claude_gainer_ml",
+      "trades_in_data": 9,
+      "trades_in_leaderboard": 9,
+      "source_systems": [
+        "claude_gainer_ml_perf"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 9 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 11,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_ETHUSDT_15m_B_lightgbm",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 2,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_XRPUSDT_15m_D_ensemble_stack",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 11,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_AAVEUSDT_15m_B_lightgbm",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "ml_enhanced_JTOUSDT_15m_D_ensemble_stack",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "alpha_engine"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
     },
     {
       "strategy": "emergency_gainer_capture",
@@ -1317,17 +1561,6 @@
       "reason": "Only 4 trades in data (need 20+)"
     },
     {
-      "strategy": "crypto_adx_pullback_trendresume_v1",
-      "trades_in_data": 4,
-      "trades_in_leaderboard": 21,
-      "source_systems": [
-        "baby_strats_forward"
-      ],
-      "verdict": "INSUFFICIENT",
-      "consistency_score": null,
-      "reason": "Only 4 trades in data (need 20+)"
-    },
-    {
       "strategy": "crypto_soc_orderflow_absorption_a04_v1",
       "trades_in_data": 15,
       "trades_in_leaderboard": 110,
@@ -1381,6 +1614,17 @@
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
       "reason": "Only 3 trades in data (need 20+)"
+    },
+    {
+      "strategy": "moderate consensus (alpha_engine, rapid_fire)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "aggregated_picks"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
     },
     {
       "strategy": "crypto_soc_delta_divergence_a08_v1",
@@ -1460,9 +1704,31 @@
       "reason": "Only 3 trades in data (need 20+)"
     },
     {
+      "strategy": "super consensus (breakout_b, chatgpt_combined, kimi)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "super_signals"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
       "strategy": "moderate consensus (alpha_engine, incubator_gainer)",
       "trades_in_data": 1,
       "trades_in_leaderboard": 4,
+      "source_systems": [
+        "aggregated_picks"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "strong consensus (crypto_ml_edge, mega_mutation, incubator_gainer)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
       "source_systems": [
         "aggregated_picks"
       ],
@@ -1484,7 +1750,7 @@
     {
       "strategy": "st_multi_day_momentum",
       "trades_in_data": 4,
-      "trades_in_leaderboard": 22,
+      "trades_in_leaderboard": 18,
       "source_systems": [
         "claude_gainer_st"
       ],
@@ -1549,6 +1815,17 @@
     },
     {
       "strategy": "moderate consensus (rapid_fire, incubator_gainer)",
+      "trades_in_data": 1,
+      "trades_in_leaderboard": 1,
+      "source_systems": [
+        "aggregated_picks"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "strong consensus (crypto_ml_edge, incubator_gainer, mega_mutation)",
       "trades_in_data": 1,
       "trades_in_leaderboard": 1,
       "source_systems": [
@@ -1726,7 +2003,7 @@
     {
       "strategy": "strong consensus (alpha_engine, ml_crypto_pred)",
       "trades_in_data": 6,
-      "trades_in_leaderboard": 12,
+      "trades_in_leaderboard": 15,
       "source_systems": [
         "super_signals"
       ],
@@ -1791,14 +2068,14 @@
     },
     {
       "strategy": "moderate consensus (claude_gainer_st, incubator_gainer)",
-      "trades_in_data": 3,
-      "trades_in_leaderboard": 4,
+      "trades_in_data": 5,
+      "trades_in_leaderboard": 6,
       "source_systems": [
         "aggregated_picks"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 3 trades in data (need 20+)"
+      "reason": "Only 5 trades in data (need 20+)"
     },
     {
       "strategy": "crypto_soc_orderflow_absorption_a09_v1",
@@ -2176,14 +2453,14 @@
     },
     {
       "strategy": "st_atr_vol_breakout",
-      "trades_in_data": 13,
-      "trades_in_leaderboard": 13,
+      "trades_in_data": 14,
+      "trades_in_leaderboard": 14,
       "source_systems": [
         "claude_gainer_st"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
-      "reason": "Only 13 trades in data (need 20+)"
+      "reason": "Only 14 trades in data (need 20+)"
     },
     {
       "strategy": "polymarket_prediction",
@@ -2432,8 +2709,8 @@
       "trades_in_data": 5,
       "trades_in_leaderboard": 63,
       "source_systems": [
-        "baby_strats_forward",
-        "battleground"
+        "battleground",
+        "baby_strats_forward"
       ],
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
@@ -2460,6 +2737,17 @@
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
       "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "crypto_rsi_whaleconfirmed_v1",
+      "trades_in_data": 17,
+      "trades_in_leaderboard": 95,
+      "source_systems": [
+        "baby_strats_forward"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 17 trades in data (need 20+)"
     },
     {
       "strategy": "multi_period_rsi_confluence_xrp",
