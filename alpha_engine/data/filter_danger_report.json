@@ -1,41 +1,33 @@
 {
-  "generated_at": "2026-03-25T01:40:52Z",
+  "generated_at": "2026-03-25T02:20:11Z",
   "total_analyzed": 2000,
   "dangers": {
     "confidence": {
       "0.65-0.75": {
-        "trades": 734,
-        "wr": 23.6,
+        "trades": 740,
+        "wr": 23.7,
         "avg_pnl": -0.42,
-        "total_pnl": -310.83,
+        "total_pnl": -313.65,
         "level": "CAUTION",
         "reason": "Moderate confidence picks with below-average returns."
       },
       ">=0.85": {
-        "trades": 53,
-        "wr": 32.7,
-        "avg_pnl": -0.26,
-        "total_pnl": -13.8,
+        "trades": 54,
+        "wr": 35.8,
+        "avg_pnl": -0.05,
+        "total_pnl": -2.44,
         "level": "CAUTION",
-        "reason": "Overconfident picks lose 67.0% of the time. The 0.75-0.85 range is the only profitable confidence tier."
+        "reason": "Overconfident picks lose 64.0% of the time. The 0.75-0.85 range is the only profitable confidence tier."
       }
     },
     "asset_class": {
-      "FUTURES": {
-        "trades": 13,
-        "wr": 14.3,
-        "avg_pnl": -0.36,
-        "total_pnl": -4.65,
-        "level": "CAUTION",
-        "reason": "FUTURES has 14.3% WR and -0.36% avg PnL."
-      },
       "COMMODITY": {
-        "trades": 10,
-        "wr": 40.0,
-        "avg_pnl": -0.47,
-        "total_pnl": -4.65,
+        "trades": 15,
+        "wr": 20.0,
+        "avg_pnl": -0.42,
+        "total_pnl": -6.31,
         "level": "CAUTION",
-        "reason": "FUTURES has 14.3% WR and -0.36% avg PnL."
+        "reason": "COMMODITY has 20.0% WR and -0.42% avg PnL."
       },
       "EQUITY": {
         "trades": 97,
@@ -44,34 +36,52 @@
         "total_pnl": -43.2,
         "level": "CAUTION",
         "reason": "Stock picks have 34.5% WR and -0.45% avg PnL. Our system works much better on crypto."
+      },
+      "FUTURES": {
+        "trades": 13,
+        "wr": 14.3,
+        "avg_pnl": -0.36,
+        "total_pnl": -4.65,
+        "level": "CAUTION",
+        "reason": "FUTURES has 14.3% WR and -0.36% avg PnL."
       }
     },
     "direction": {
       "SHORT": {
-        "trades": 528,
-        "wr": 40.9,
+        "trades": 523,
+        "wr": 41.1,
         "avg_pnl": -0.05,
-        "total_pnl": -26.84,
+        "total_pnl": -24.61,
         "level": "CAUTION",
         "reason": "Shorts have decent WR but larger losses when wrong. Prefer LONG in current market."
       }
     },
-    "source_system": {
-      "kimi_riseoftheclaw": {
-        "trades": 30,
-        "wr": 37.9,
-        "avg_pnl": -1.85,
-        "total_pnl": -55.47,
+    "score_tier": {
+      "30-49": {
+        "trades": 511,
+        "wr": 41.2,
+        "avg_pnl": -0.08,
+        "total_pnl": -42.01,
         "level": "CAUTION",
-        "reason": "kimi_riseoftheclaw system has 37.9% WR and -1.85% avg PnL across 30 trades."
+        "reason": "Below-threshold picks at 41.2% WR and -0.08% avg. Paper trade zone only."
       },
+      "50-69": {
+        "trades": 14,
+        "wr": 28.6,
+        "avg_pnl": -0.78,
+        "total_pnl": -10.92,
+        "level": "DANGER",
+        "reason": "Mid-tier scores with 28.6% WR — tradeable but watch sizing."
+      }
+    },
+    "source_system": {
       "baby_strats_forward": {
-        "trades": 677,
-        "wr": 40.0,
-        "avg_pnl": -0.11,
-        "total_pnl": -72.43,
+        "trades": 672,
+        "wr": 40.1,
+        "avg_pnl": -0.1,
+        "total_pnl": -69.07,
         "level": "CAUTION",
-        "reason": "baby_strats_forward system has 40.0% WR and -0.11% avg PnL across 677 trades."
+        "reason": "baby_strats_forward system has 40.1% WR and -0.1% avg PnL across 672 trades."
       },
       "claude_gainer_ml_perf": {
         "trades": 10,
@@ -79,13 +89,21 @@
         "avg_pnl": -1.37,
         "total_pnl": -13.74,
         "level": "CAUTION",
-        "reason": "baby_strats_forward system has 40.5% WR and -0.1% avg PnL across 658 trades."
+        "reason": "claude_gainer_ml_perf system has 40.0% WR and -1.37% avg PnL across 10 trades."
+      },
+      "kimi_riseoftheclaw": {
+        "trades": 33,
+        "wr": 39.3,
+        "avg_pnl": -1.43,
+        "total_pnl": -47.13,
+        "level": "CAUTION",
+        "reason": "kimi_riseoftheclaw system has 39.3% WR and -1.43% avg PnL across 33 trades."
       }
     }
   },
   "summary": {
-    "danger_count": 0,
-    "caution_count": 9,
-    "total_flags": 9
+    "danger_count": 1,
+    "caution_count": 10,
+    "total_flags": 11
   }
 }
