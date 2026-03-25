@@ -545,61 +545,9 @@
     "trust_label": "LOW"
   },
   {
-    "id": "pmconsensus_BTCUSDT_L_202603251541",
+    "id": "pm_consensus_BTCUSDT_202603251543",
     "strategy": "prediction_market_consensus",
     "symbol": "BTCUSDT",
-    "category": "crypto",
-    "signal_type": "BUY",
-    "direction": "LONG",
-    "entry_price": 0,
-    "entry_date": "2026-03-25",
-    "take_profit": 0,
-    "stop_loss": 0,
-    "confidence": 0.886,
-    "ml_score": null,
-    "status": "ACTIVE",
-    "source_system": "prediction_market_consensus",
-    "created_at": "2026-03-25T15:41:41.226739+00:00",
-    "has_conflict": true,
-    "cross_source_agreement": true,
-    "sources": [
-      "polymarket_reverse",
-      "wallet_copy"
-    ],
-    "strategies": [
-      "copy_pm_pm_fa118f83",
-      "polymarket_prediction"
-    ],
-    "consensus_data": {
-      "winner_score": 1.527,
-      "loser_score": 0.95,
-      "long_score": 1.527,
-      "short_score": 0.95,
-      "source_category_count": 2,
-      "wallet_copy_present": true,
-      "source_details": [
-        {
-          "source_category": "wallet_copy",
-          "confidence": 0.942,
-          "contributors": 1,
-          "strategy": "copy_pm_pm_fa118f83",
-          "reason": "Polymarket wallet 0xFa118F835731f57d0b10d0c71aec2b91D5F7d91d-1774395920766 rank #31 is net LONG BTCUSDT across 18 open markets; 14 closed crypto decisions, WR 9"
-        },
-        {
-          "source_category": "polymarket_reverse",
-          "confidence": 0.9,
-          "contributors": 1,
-          "strategy": "polymarket_prediction",
-          "reason": ""
-        }
-      ]
-    },
-    "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree LONG BTCUSDT; lead wallet source=0xFa118F835731f57d0b10d0c71aec2b91D5F7d91d-1774395920766"
-  },
-  {
-    "id": "pm_consensus_XRPUSDT_202603251541",
-    "strategy": "prediction_market_consensus",
-    "symbol": "XRPUSDT",
     "category": "crypto",
     "signal_type": "SELL",
     "direction": "SHORT",
@@ -607,71 +555,27 @@
     "entry_date": "2026-03-25",
     "take_profit": 0,
     "stop_loss": 0,
-    "confidence": 0.789,
+    "confidence": 0.95,
     "ml_score": null,
     "status": "OPEN",
     "source_system": "prediction_market_agents",
     "source": "prediction_market_agents",
     "consensus_data": {
-      "score": 0.2982,
+      "score": 0.7122,
       "num_sources": 2,
       "sources": [
-        "polymarket_prediction",
-        "polymarket_momentum"
+        "polymarket_momentum",
+        "polymarket_whale_tracker"
       ],
-      "high_conviction": false,
-      "long_score": 0,
-      "short_score": 0.2982
+      "high_conviction": true,
+      "long_score": 0.4176,
+      "short_score": 0.7122
     },
     "whale_data": null,
     "momentum_data": null,
     "kalshi_data": null,
-    "reason": "Prediction market consensus: 2 sources agree SHORT XRPUSDT (score: 0.30, moderate). Sources: polymarket_prediction, polymarket_momentum",
-    "timestamp": "2026-03-25T15:41:55.148155+00:00",
-    "created_at": "2026-03-25T15:41:55.152981+00:00"
-  },
-  {
-    "id": "copy_pm_pm_910e8320::BTCUSDT::2026-03-25_1541",
-    "strategy": "copy_pm_pm_910e8320",
-    "symbol": "BTCUSDT",
-    "category": "crypto",
-    "signal_type": "SELL",
-    "direction": "SHORT",
-    "entry_price": 70848.0,
-    "entry_date": "2026-03-25",
-    "take_profit": 69076.8,
-    "stop_loss": 71910.72,
-    "confidence": 0.95,
-    "ml_score": null,
-    "status": "OPEN",
-    "source_system": "polymarket_whale_tracker",
-    "source": "prediction_market_agents",
-    "consensus_data": null,
-    "whale_data": {
-      "wallet": "0x910e8320a144d5fcc4c5ba7bd104433f6f9ae434",
-      "username": "0x910E8320a144d5fcc4C5Ba7bd104433f6f9aE434-1774018556363",
-      "leaderboard_rank": 24,
-      "leaderboard_pnl": 32877.03,
-      "history_trades": 48,
-      "history_wr": 1.0,
-      "history_total_pnl": 328202.81,
-      "copy_signal": {
-        "lead_market": "Bitcoin Up or Down - March 25, 9AM ET",
-        "lead_market_end": "2026-03-25",
-        "hours_to_expiry": 8.3,
-        "dominance": 1.0,
-        "total_notional": 32060.25,
-        "market_titles": [
-          "Bitcoin Up or Down - March 25, 9AM ET",
-          "Bitcoin Up or Down - March 25, 10AM ET",
-          "Bitcoin Up or Down - March 25, 11AM ET"
-        ]
-      }
-    },
-    "momentum_data": null,
-    "kalshi_data": null,
-    "reason": "Polymarket wallet 0x910E8320a144d5fcc4C5Ba7bd104433f6f9aE434-1774018556363 rank #24 is net SHORT BTCUSDT across 3 open markets; 48 closed crypto decisions, WR 100.0%, PnL $328,203. Lead market: Bitcoin Up or Down - March 25, 9AM ET",
-    "timestamp": "2026-03-25T15:41:51.667578+00:00",
-    "created_at": "2026-03-25T15:41:55.155499+00:00"
+    "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 0.71, HIGH CONVICTION). Sources: polymarket_momentum, polymarket_whale_tracker",
+    "timestamp": "2026-03-25T15:43:00.691302+00:00",
+    "created_at": "2026-03-25T15:43:00.694271+00:00"
   }
 ]
