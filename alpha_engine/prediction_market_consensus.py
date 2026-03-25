@@ -134,7 +134,7 @@ def _collapse_source_picks(
 
 def _get_polymarket_wallet_picks() -> list[dict[str, Any]]:
     data = _load_json(POLYMARKET_WALLET_PICKS)
-    if isinstance(data, list):
+    if isinstance(data, list) and data:
         return data
     try:
         from copy_trader_intel.polymarket_scraper import scan_polymarket_traders, save_polymarket_results
@@ -313,6 +313,27 @@ def merge_into_active_picks(consensus_picks: list[dict[str, Any]]) -> int:
         active_picks = active_data
         is_dict_format = False
 
+    filtered_active_picks: list[dict[str, Any]] = []
+    removed_stale = 0
+    for pick in active_picks:
+        if not isinstance(pick, dict):
+            filtered_active_picks.append(pick)
+            continue
+        strategy = str(pick.get("strategy", "")).strip()
+        source_system = str(pick.get("source_system", "")).lower()
+        source = str(pick.get("source", "")).lower()
+        if (
+            strategy == "prediction_market_consensus"
+            and (
+                source_system == "prediction_market_consensus"
+                or source == "prediction_market_consensus"
+            )
+        ):
+            removed_stale += 1
+            continue
+        filtered_active_picks.append(pick)
+    active_picks = filtered_active_picks
+
     existing_keys: set[str] = set()
     for pick in active_picks:
         if not isinstance(pick, dict):
@@ -346,12 +367,17 @@ def merge_into_active_picks(consensus_picks: list[dict[str, Any]]) -> int:
         existing_keys.add(key)
         merged += 1
 
-    if merged > 0:
+    if removed_stale > 0 or merged > 0:
         payload = {"picks": active_picks} if is_dict_format else active_picks
         with open(ACTIVE_PICKS_PATH, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2, default=str)
 
-    logger.info("Merged %d prediction-market consensus picks (%d skipped)", merged, skipped)
+    logger.info(
+        "Merged %d prediction-market consensus picks (%d skipped, %d stale removed)",
+        merged,
+        skipped,
+        removed_stale,
+    )
     return merged
 
 
