@@ -518,11 +518,12 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     if not isinstance(closed_picks, list):
         return {}
 
-    # Group PnLs by strategy, excluding outlier symbols from stats.
-    # Outlier symbols (e.g. FETUSDT) are still traded -- they are only
-    # excluded here so that a single lucky trade doesn't inflate the
-    # win rate / profit factor used for scoring every strategy.
-    # Also track outcomes in order for momentum/streak computation.
+    # Group PnLs by strategy.
+    # NOTE: OUTLIER_SYMBOLS exclusion is intentionally NOT applied here.
+    # For aggregate system-level track records, go to production_scanner.py.
+    # For per-strategy stats: a dedicated strategy like ml_enhanced_FETUSDT_1d_B_lightgbm
+    # trades *only* FETUSDT -- excluding that symbol wipes the entire strategy from the
+    # leaderboard, which is worse than including the outlier.
     strategy_pnls: dict[str, list[float]] = {}
     strategy_outcomes: dict[str, list[str]] = {}  # ordered WON/LOST list
     for pick in closed_picks:
@@ -531,8 +532,6 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
             continue
         symbol = str(pick.get("symbol", "") or "").upper()
         status = pick.get("status", "")
-        if symbol in OUTLIER_SYMBOLS:
-            continue  # skip outlier symbols for honest metrics
         try:
             pnl = float(pick.get("pnl_pct", pick.get("final_pnl", pick.get("current_pnl", 0))) or 0)
         except (ValueError, TypeError):
