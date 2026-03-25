@@ -389,7 +389,20 @@ def build_tiers(closed_picks: list[dict] | None = None) -> dict:
     auto_kill = []
     mutation_candidates = []
 
+    # Load protected strategies that can NEVER be killed
+    _protected_strats = set()
+    try:
+        import json as _json_sp
+        _wl_sp_path = Path(__file__).parent / "data" / "core_whitelist.json"
+        if _wl_sp_path.exists():
+            _wl_sp = _json_sp.loads(_wl_sp_path.read_text(encoding="utf-8"))
+            _protected_strats = {s.lower() for s in _wl_sp.get("protected_strategies", [])}
+    except Exception:
+        pass
+
     for strat, v in stats.items():
+        if strat.lower() in _protected_strats:
+            continue  # NEVER kill protected strategies
         if v["trades"] >= MIN_TRADES_FOR_KILL and v["wr"] < AUTO_KILL_WR_THRESHOLD:
             rec = mutation_records.get(strat)
             mutation_attempted = rec and rec.get("mutation_attempted", False)

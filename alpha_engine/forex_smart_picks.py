@@ -369,10 +369,13 @@ def generate_smart_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
             sl_dist = abs(sl - current_price)
             rr = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.2
 
-            # Backtest-adjusted confidence: penalize strategies with negative Sharpe
+            # Backtest-adjusted confidence: skip strategies with negative Sharpe entirely.
+            # A 20% confidence penalty is insufficient to neutralize a Sharpe of -2.69 or -1.73.
+            # These strategies destroy capital — they generate no actionable picks.
             bt_stats = STRATEGY_STATS.get(strat_name, {"sharpe": 0})
             if bt_stats["sharpe"] < 0:
-                confidence *= 0.8  # 20% penalty for negative-Sharpe strategies
+                print(f"  SKIP: {strat_name} has negative Sharpe={bt_stats['sharpe']:.2f} — not generating picks")
+                continue
 
             # Generate unique ID
             id_str = f"fx_smart_{symbol}_{strat_name}_{int(datetime.now(timezone.utc).timestamp())}"
@@ -390,6 +393,7 @@ def generate_smart_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "confidence": round(confidence, 4),
                 "risk_reward": rr,
                 "category": "forex",
+                "asset_class": "FOREX",
                 "source_system": "alpha_engine",
                 "status": "ACTIVE",
                 "created_at": now_iso,

@@ -147,22 +147,36 @@ def _execute_with_retry(sql: str, params: tuple = (), retries: int = MAX_RETRIES
 
 def _derive_asset_class(symbol: str) -> str:
     """Derive asset class from symbol name."""
-    s = symbol.upper().replace("-", "")
-    forex_bases = {"EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "USD", "SEK", "NOK"}
+    s = symbol.upper().replace("-", "").split(".")[0]
     equity_syms = {"SPY", "QQQ", "IWM", "TLT", "GLD", "SLV", "COPX", "VIX", "DIA", "AAPL", "MSFT", "TSLA", "NVDA", "AMZN", "META", "GOOG"}
     memecoins = {"DOGE", "SHIB", "PEPE", "BONK", "FLOKI", "WIF", "BOME", "MEME", "TURBO", "BABYDOGE"}
+    commodity_syms = {"XAUUSD", "XAGUSD", "XPTUSD", "XPDUSD", "USOIL", "UKOIL", "CL", "CRUDE",
+                      "WTIUSD", "NATGAS", "NG", "GOLD", "SILVER", "WHEATUSD", "CORNUSD"}
+    forex_bases = {"EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "USD",
+                   "SEK", "NOK", "DKK", "SGD", "HKD", "MXN", "ZAR", "TRY"}
+    forex_quotes = {"USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD"}
 
     if any(s.startswith(e) for e in equity_syms) or s in equity_syms:
         return "EQUITY"
-    for b in forex_bases:
-        if s.startswith(b) and len(s) >= 6 and not s.endswith("USDT"):
-            partner = s[3:6] if s.startswith(b) and len(b) == 3 else ""
-            if partner in forex_bases:
-                return "FOREX"
+    # Commodities before forex (XAUUSD starts with XAU, not a forex base)
+    if s in commodity_syms:
+        return "COMMODITY"
+    # Forex: =X suffix, slash-separated, or 6-char CCY1CCY2 (no USDT/BTC suffix)
+    _crypto_sfx = ("USDT", "BTC", "ETH", "BUSD", "USDC")
+    if s.endswith("=X"):
+        return "FOREX"
+    if "/" in s:
+        parts = s.split("/")
+        if len(parts) == 2 and parts[0] in forex_bases and parts[1] in forex_quotes:
+            return "FOREX"
+    if len(s) == 6 and not any(s.endswith(sfx) for sfx in _crypto_sfx):
+        base3, quote3 = s[:3], s[3:]
+        if base3 in forex_bases and quote3 in forex_quotes:
+            return "FOREX"
     for mc in memecoins:
         if mc in s:
             return "MEMECOIN"
-    if s.endswith("USDT") or s.endswith("USD") or s.endswith("BTC"):
+    if any(s.endswith(sfx) for sfx in _crypto_sfx):
         return "CRYPTO"
     return "UNKNOWN"
 
