@@ -3000,6 +3000,18 @@ def main():
     except Exception as e:
         print(f"  [VAR] VaR enforcement skipped (non-fatal): {e}")
 
+    # 6h3. Advanced Risk Overlay (vol-target + regime-Kelly + VaR enforcement)
+    try:
+        from advanced_risk_system import apply_advanced_risk_overlay
+        print(f"  [ADV-RISK] Running advanced risk overlay on {len(active)} picks...")
+        portfolio_val = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
+        active = apply_advanced_risk_overlay(active, portfolio_value=portfolio_val)
+        print(f"  [ADV-RISK] Done -- {len(active)} picks risk-overlaid")
+    except ImportError:
+        print("  [ADV-RISK] Module not available (import failed)")
+    except Exception as e:
+        print(f"  [ADV-RISK] Advanced risk overlay skipped (non-fatal): {e}")
+
     # 6i. Slippage Model + Volatility-Targeted Sizing (blocks negative-edge picks)
     try:
         from slippage_model import apply_slippage_and_vol_sizing
