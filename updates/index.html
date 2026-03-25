@@ -2592,6 +2592,81 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,performance,infrastructure,analysis" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 25, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Performance Report: 46% WR, Alpha Engine Rescued, Hedge Fund Gap Analysis
+      </div>
+      <div class="update-body">
+        <h4>System Performance (367 Closed Trades)</h4>
+        <table>
+          <tr><th>Category</th><th>Trades</th><th>WR</th><th>PnL</th><th>Status</th></tr>
+          <tr style="color:#22c55e"><td>Crypto</td><td>329</td><td><strong>48%</strong></td><td>+7.99%</td><td>Generating edge</td></tr>
+          <tr><td>Forex</td><td>8</td><td>75%</td><td>-0.08%</td><td>Small sample, monitoring</td></tr>
+          <tr><td>Equity</td><td>8</td><td>38%</td><td>-0.12%</td><td>Improving</td></tr>
+          <tr style="color:#ef4444"><td>Commodity</td><td>16</td><td>19%</td><td>-0.11%</td><td>Needs calibration</td></tr>
+          <tr><td><strong>TOTAL</strong></td><td><strong>367</strong></td><td><strong>46%</strong></td><td><strong>+7.57%</strong></td><td></td></tr>
+        </table>
+        <p>Last 24 hours: 24 closed trades, 10W/14L = 42% WR, +0.41% PnL.</p>
+
+        <h4>Top 5 Trusted Strategies (Forward-Verified)</h4>
+        <table>
+          <tr><th>Strategy</th><th>WR</th><th>Trades</th><th>PnL</th></tr>
+          <tr style="color:#22c55e"><td>ml_enhanced_BNBUSDT (15m LightGBM)</td><td><strong>94.1%</strong></td><td>17</td><td>+1.0%</td></tr>
+          <tr style="color:#22c55e"><td>ml_enhanced_FETUSDT (1d LightGBM)</td><td><strong>93.8%</strong></td><td>16</td><td>+6.1%</td></tr>
+          <tr><td>ml_enhanced_RENDERUSDT (1h ensemble)</td><td>87.5%</td><td>16</td><td>+1.7%</td></tr>
+          <tr><td>ml_enhanced_RENDERUSDT (4h ensemble)</td><td>85.7%</td><td>7</td><td>+0.8%</td></tr>
+          <tr><td>copy_hl_NMTD_25M (copy trader)</td><td>81.2%</td><td>16</td><td>+0.3%</td></tr>
+        </table>
+        <p><strong>Caveat:</strong> ML strategies have small samples (15-17 trades) and are concentrated on 3 symbols. copy_hl_NMTD is the most statistically reliable signal.</p>
+
+        <h4>Alpha Engine Rescued</h4>
+        <p>The alpha engine was <strong>down for 12+ hours</strong> due to runner saturation (349 workflow runs/hr vs ~160 capacity). Fixed by:</p>
+        <ul>
+          <li>Reduced 30 non-audit workflows (saving ~170 runs/hr)</li>
+          <li>Cancelled 200 stale queued/stuck runs</li>
+          <li>Fixed 4 crash bugs: <code>_fwls_blend</code> import, <code>equity_macro_gate</code> args, circuit breaker 429 detection, scan timing</li>
+          <li>Changed cron from */30 to every 45 min (runs take 20-30min)</li>
+          <li>Result: <strong>3 consecutive successful runs</strong> after 18/20 cancellations</li>
+        </ul>
+
+        <h4>How Far from Hedge Fund Performance?</h4>
+        <table>
+          <tr><th>Metric</th><th>Our System</th><th>Hedge Fund Target</th><th>Gap</th></tr>
+          <tr><td>Win Rate</td><td>46%</td><td>&gt;55%</td><td style="color:#ef4444">-9pp</td></tr>
+          <tr><td>Profit Factor</td><td>1.52</td><td>&gt;2.0</td><td style="color:#eab308">-0.48</td></tr>
+          <tr><td>Sharpe Ratio</td><td>~0.3</td><td>&gt;1.0</td><td style="color:#ef4444">-0.7</td></tr>
+          <tr><td>Score-PnL Correlation</td><td>0.14</td><td>&gt;0.30</td><td style="color:#eab308">-0.16</td></tr>
+          <tr><td>Copy Trader WR</td><td>63%</td><td>&gt;70%</td><td style="color:#eab308">-7pp</td></tr>
+          <tr><td>Best Strategy WR</td><td>94%</td><td>n/a</td><td style="color:#22c55e">Exceeds</td></tr>
+        </table>
+
+        <h4>Why We're Not There Yet (Despite Copying Top Traders)</h4>
+        <ol>
+          <li><strong>Latency kills edge:</strong> By the time we copy a trade, price has moved. A trader enters at $70,000 but our copy enters at $70,150 &mdash; the edge is already partially consumed.</li>
+          <li><strong>Wrong TP/SL for copies:</strong> We apply generic TP/SL (8%/15%) to copy trades, but the original trader has different exit logic we can't see.</li>
+          <li><strong>Dilution:</strong> We copy from 1,325+ traders but only ~5 are consistently profitable. The bad traders dilute the good ones.</li>
+          <li><strong>Scoring was anti-predictive:</strong> 8 of 21 score components had negative IC (actively sorting picks wrong). Fixed today but needs time to validate.</li>
+          <li><strong>Best strategies are invisible:</strong> ml_enhanced_FETUSDT (93.8% WR) was hidden from dashboard for 89 hours due to stale timestamps. Fixed today.</li>
+          <li><strong>Feature pipeline dead:</strong> 62% of ML features are stale/dead since March 8. ML models are trading on partial data.</li>
+        </ol>
+
+        <h4>Path to Hedge Fund Level (Next Steps)</h4>
+        <ol>
+          <li>Restore <code>ml_score</code> as primary weight (strongest predictor at +0.337 correlation, was incorrectly zeroed)</li>
+          <li>Focus allocation on top 5 strategies (81-94% WR) instead of spreading across 130+</li>
+          <li>Reduce copy trader pool to top 10 proven traders (not 1,325)</li>
+          <li>Fix ML feature pipeline (restore 20 dead features)</li>
+          <li>Adaptive TP/SL per strategy using MFE/MAE data</li>
+          <li>Polymarket direction lock (block LONGs when &gt;55% bearish consensus)</li>
+        </ol>
+
+        <h4>Session Stats</h4>
+        <p>5 Claude Code agents + 2 external agents (Kilo Code/Grok, GitHub Copilot). 100+ commits across team. 30 workflows reduced. 4 crashes fixed. Polymarket integrated. Forex unblocked. Scoring resilience added. Strategy-aware toxic gate deployed.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,scoring,ml,infrastructure,forex" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 24, 2026</div>
       <div class="update-title">
