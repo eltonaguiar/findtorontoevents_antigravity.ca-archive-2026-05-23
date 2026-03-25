@@ -1769,10 +1769,18 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         reject_reason = None
         conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
 
+        # Gate 0: Non-crypto asset class block (HARD BLOCK — Mar 25 2026)
+        # Equity = 0% WR on 92 picks, Commodity = 19% WR on 16 picks.
+        # Forex is EXEMPT (75% WR on 8 trades — small but promising).
+        _BLOCKED_CATEGORIES = {"equity", "stock", "etf", "commodity", "futures", "bond"}
+        if category in _BLOCKED_CATEGORIES:
+            reject_reason = (f"[NON-CRYPTO BLOCK] {category} picks disabled — "
+                             f"0-19% forward WR. Crypto-only mode active.")
+
         # Gate 1: Confidence floor based on the raw model signal.
         # Drawdown/volume penalties are soft portfolio controls and should not
         # silently become hard rejects by mutating confidence before this gate.
-        if gate_conf < QUALITY_GATE_MIN_CONFIDENCE:
+        elif gate_conf < QUALITY_GATE_MIN_CONFIDENCE:
             reject_reason = (f"conf={gate_conf:.2f} < {QUALITY_GATE_MIN_CONFIDENCE:.2f} "
                              f"(below quality floor){conf_suffix}")
 
@@ -1978,6 +1986,21 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
             if now_utc.weekday() == 4 and gate_conf < 0.80:  # Friday
                 reject_reason = (f"[FRIDAY GATE] conf={gate_conf:.2f} < 0.80 "
                                  f"(Friday WR=29% vs 49% avg, higher bar required){conf_suffix}")
+
+        # Gate 12: Elite score floor (Mar 25 2026)
+        # Score bands 0-40 have terrible WR (6-35%). Only 60+ shows real signal.
+        # Minimum threshold: 55. Unscored picks (elite_score=None) pass through
+        # since they may be ML/copy-trader picks that haven't been scored yet.
+        if not reject_reason:
+            _elite_score = pick.get("elite_score")
+            if _elite_score is not None:
+                try:
+                    _elite_score_val = float(_elite_score)
+                    if _elite_score_val < 55:
+                        reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
+                                         f"< 55 minimum threshold")
+                except (TypeError, ValueError):
+                    pass  # Non-numeric elite_score -- let it through
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
@@ -3404,6 +3427,39 @@ def main():
                 print(f"  [ELITE SAFETY NET] Scored. Remaining unscored: {_still_unscored}")
             except Exception as _esn_err:
                 print(f"  [ELITE SAFETY NET] Failed (non-fatal): {_esn_err}")
+
+    # 6n-score-floor. Post-scoring elite_score floor filter (Mar 25 2026)
+    #   Score bands 0-40 have terrible WR (6-35%). Only 60+ shows real signal.
+    #   Applied AFTER the safety-net scoring so all scorable picks have elite_score.
+    #   Unscored picks (elite_score=None) pass through -- they may be ML picks
+    #   that haven't been scored yet.
+    if active:
+        _pre_floor = len(active)
+        _floor_rejected = []
+        _floor_passed = []
+        for _p in active:
+            _es = _p.get("elite_score")
+            if _es is not None:
+                try:
+                    _es_val = float(_es)
+                    if _es_val < 55:
+                        _p["_score_floor_rejected"] = (
+                            f"[SCORE FLOOR] elite_score={_es_val:.1f} < 55 minimum threshold"
+                        )
+                        _floor_rejected.append(_p)
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            _floor_passed.append(_p)
+        if _floor_rejected:
+            active = _floor_passed
+            print(f"  [SCORE FLOOR] Rejected {len(_floor_rejected)}/{_pre_floor} picks "
+                  f"with elite_score < 55:")
+            for _fr in _floor_rejected:
+                print(f"    SCORE FLOOR: {_fr.get('symbol')} {_fr.get('strategy')} "
+                      f"elite_score={_fr.get('elite_score')}")
+        else:
+            print(f"  [SCORE FLOOR] All {_pre_floor} picks passed (elite_score >= 55 or unscored)")
 
     # 6n-trust. Compute Trust Score (0-10) for every active pick.
     #   Simple, transparent quality rating: freshness + edge + agreement + regime.

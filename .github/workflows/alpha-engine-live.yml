@@ -131,6 +131,39 @@ jobs:
           print(f'[ELITE] {scored}/{len(picks)} picks now scored')
           " || echo "Elite scorer failed (non-fatal)"
 
+      # ── Score Floor: reject picks with elite_score < 55 (bands 0-40 have 6-35% WR) ──
+      - name: Apply elite_score floor (min 55)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: |
+          python -c "
+          from pathlib import Path
+          import json
+          ap = Path('data/active_picks.json')
+          data = json.loads(ap.read_text())
+          picks = data if isinstance(data, list) else data.get('picks', [])
+          before = len(picks)
+          passed = []
+          rejected = 0
+          for p in picks:
+              es = p.get('elite_score')
+              if es is not None:
+                  try:
+                      if float(es) < 55:
+                          print(f'  [SCORE FLOOR] Rejected: {p.get(\"symbol\")} {p.get(\"strategy\")} elite_score={es}')
+                          rejected += 1
+                          continue
+                  except (TypeError, ValueError):
+                      pass
+              passed.append(p)
+          if isinstance(data, dict):
+              data['picks'] = passed
+          else:
+              data = passed
+          ap.write_text(json.dumps(data, indent=2))
+          print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 55), {len(passed)} remain')
+          " || echo "Score floor filter failed (non-fatal)"
+
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
