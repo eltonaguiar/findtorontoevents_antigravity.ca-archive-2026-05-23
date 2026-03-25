@@ -271,9 +271,9 @@
       "timestamp": "2026-03-23T20:02:04.144420+00:00",
       "candle_count": 50,
       "regime_raw": "CHOPPY",
-      "btc_24h_change_pct": -0.48,
+      "btc_24h_change_pct": 0.37,
       "regime_flip_detected": false,
-      "regime_last_checked": "2026-03-24T23:58:31.891158+00:00",
+      "regime_last_checked": "2026-03-25T03:48:12.646309+00:00",
       "_pending_regime": null,
       "_pending_count": 0,
       "rsi_4h": 64.1,
@@ -340,8 +340,8 @@
         "BTCUSDT",
         "BNBUSDT",
         "AVAXUSDT",
-        "LINKUSDT",
-        "RENDERUSDT"
+        "RENDERUSDT",
+        "LINKUSDT"
       ]
     },
     "equities": {
@@ -349,7 +349,7 @@
       "priced_count": 4,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": 0.0,
-      "median_pnl_pct": -0.0,
+      "median_pnl_pct": 0.0,
       "best_pnl_pct": 0.0,
       "worst_pnl_pct": 0.0,
       "directional_correctness_pct": 0.0,
@@ -362,7 +362,31 @@
         "GOOGL",
         "IWM",
         "EFA",
-        "EEM"
+        "EEM",
+        "GOOGL",
+        "CRM"
+      ]
+    },
+    "forex": {
+      "count": 20,
+      "priced_count": 0,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": null,
+      "median_pnl_pct": null,
+      "best_pnl_pct": null,
+      "worst_pnl_pct": null,
+      "directional_correctness_pct": null,
+      "avg_confidence": 0.6704,
+      "avg_distance_to_tp_pct": null,
+      "avg_distance_to_sl_pct": null,
+      "long_count": 8,
+      "short_count": 12,
+      "top_symbols": [
+        "USDCAD=X",
+        "GBPJPY=X",
+        "AUDUSD=X",
+        "USDJPY=X",
+        "CADJPY=X"
       ]
     },
     "forex": {
@@ -458,7 +482,7 @@
       "priced_count": 4,
       "gross_allocation_usd": 0.0,
       "avg_pnl_pct": 0.0,
-      "median_pnl_pct": -0.0,
+      "median_pnl_pct": 0.0,
       "best_pnl_pct": 0.0,
       "worst_pnl_pct": 0.0,
       "directional_correctness_pct": 0.0,
@@ -471,7 +495,31 @@
         "GOOGL",
         "IWM",
         "EFA",
-        "EEM"
+        "EEM",
+        "GOOGL",
+        "CRM"
+      ]
+    },
+    "forex": {
+      "count": 20,
+      "priced_count": 0,
+      "gross_allocation_usd": 0.0,
+      "avg_pnl_pct": null,
+      "median_pnl_pct": null,
+      "best_pnl_pct": null,
+      "worst_pnl_pct": null,
+      "directional_correctness_pct": null,
+      "avg_confidence": 0.6704,
+      "avg_distance_to_tp_pct": null,
+      "avg_distance_to_sl_pct": null,
+      "long_count": 8,
+      "short_count": 12,
+      "top_symbols": [
+        "USDCAD=X",
+        "GBPJPY=X",
+        "AUDUSD=X",
+        "USDJPY=X",
+        "CADJPY=X"
       ]
     },
     "forex": {
@@ -580,10 +628,10 @@
       "short_count": 13,
       "top_symbols": [
         "BTCUSDT",
-        "SOLUSDT",
         "BNBUSDT",
-        "DOGEUSDT",
-        "AVAXUSDT"
+        "ETHUSDT",
+        "SOLUSDT",
+        "HYPEUSDT"
       ]
     },
     "LOW": {
@@ -655,11 +703,12 @@
       {
         "symbol": "BNBUSDT",
         "peers": [
+          "alpha_engine",
           "copy_trader_intel",
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 4,
+          "LONG": 5,
           "SHORT": 3
         },
         "strategies": [
@@ -674,8 +723,28 @@
       {
         "symbol": "AVAXUSDT",
         "peers": [
+          "alpha_engine",
           "copy_trader_intel",
           "paper_trading"
+        ],
+        "direction_counts": {
+          "SHORT": 4,
+          "LONG": 4
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "corr_kama_adaptive",
+          "irb_hoffman",
+          "leap_elliott_impulse"
+        ]
+      },
+      {
+        "symbol": "RENDERUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel"
         ],
         "direction_counts": {
           "LONG": 4,
@@ -685,9 +754,8 @@
           "clone_hl_copy_Auros_66M",
           "clone_hl_copy_PensionFund_24M",
           "clone_hl_copy_lb_None",
-          "corr_kama_adaptive",
-          "irb_hoffman",
-          "leap_elliott_impulse"
+          "clone_hl_copy_whale_433roi",
+          "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack"
         ]
       },
       {
@@ -710,6 +778,25 @@
         ]
       },
       {
+        "symbol": "ADAUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "SHORT": 3,
+          "LONG": 2
+        },
+        "strategies": [
+          "clone_hl_copy_lb_None",
+          "corr_vwap_reversion",
+          "kimi_lgbm_features",
+          "leap_elliott_impulse",
+          "polymarket_prediction"
+        ]
+      },
+      {
         "symbol": "XRPUSDT",
         "peers": [
           "copy_trader_intel",
@@ -728,20 +815,19 @@
         ]
       },
       {
-        "symbol": "ADAUSDT",
+        "symbol": "FETUSDT",
         "peers": [
-          "copy_trader_intel",
-          "paper_trading"
+          "alpha_engine",
+          "copy_trader_intel"
         ],
         "direction_counts": {
-          "SHORT": 2,
-          "LONG": 2
+          "LONG": 2,
+          "SHORT": 1
         },
         "strategies": [
+          "clone_hl_copy_Auros_66M",
           "clone_hl_copy_lb_None",
-          "corr_vwap_reversion",
-          "kimi_lgbm_features",
-          "leap_elliott_impulse"
+          "ml_enhanced_FETUSDT_1d_B_lightgbm"
         ]
       },
       {
@@ -764,19 +850,39 @@
       {
         "symbol": "ETHUSDT",
         "peers": [
+          "alpha_engine",
           "copy_trader_intel",
           "paper_trading"
         ],
         "direction_counts": {
-          "SHORT": 4
+          "SHORT": 5
         },
         "strategies": [
           "clone_hl_copy_lb_None",
           "clone_hl_copy_whale_13M_new",
           "irb_hoffman",
-          "kimi_lgbm_features"
+          "kimi_lgbm_features",
+          "polymarket_prediction"
         ],
         "consensus_direction": "SHORT"
+      },
+      {
+        "symbol": "HYPEUSDT",
+        "peers": [
+          "alpha_engine",
+          "copy_trader_intel"
+        ],
+        "direction_counts": {
+          "LONG": 5
+        },
+        "strategies": [
+          "binance_smart_money",
+          "clone_hl_copy_ABC_41M",
+          "clone_hl_copy_PensionFund_24M",
+          "clone_hl_copy_lb_None",
+          "momentum_catcher"
+        ],
+        "consensus_direction": "LONG"
       },
       {
         "symbol": "SOLUSDT",
@@ -797,11 +903,33 @@
         "consensus_direction": "SHORT"
       }
     ],
-    "conflict_count": 7,
-    "aligned_count": 2
+    "conflict_count": 9,
+    "aligned_count": 3
   },
   "strategy_watchlist": {
     "rehabilitation_candidates": [
+      {
+        "strategy": "futures_bb_mean_reversion",
+        "peer": "alpha_engine",
+        "open_positions": 2,
+        "closed_picks": 5,
+        "win_rate_pct": 0.0,
+        "profit_factor": 0.0,
+        "sharpe": -7.937,
+        "max_drawdown_pct": 0.0,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "yahoo_analyst_consensus",
+        "peer": "alpha_engine",
+        "open_positions": 13,
+        "closed_picks": 64,
+        "win_rate_pct": 0.0,
+        "profit_factor": 0.0,
+        "sharpe": -4.099,
+        "max_drawdown_pct": -12.388,
+        "mutation_action": "alpha_mutation_scan"
+      },
       {
         "strategy": "cta_tsmom_blend",
         "peer": "alpha_engine",
@@ -825,7 +953,41 @@
         "mutation_action": "copytrader_mutation_extract"
       }
     ],
-    "leaders": []
+    "leaders": [
+      {
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 16,
+        "win_rate_pct": 93.75,
+        "profit_factor": 99.99,
+        "sharpe": 52.892,
+        "max_drawdown_pct": -1.1494,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 17,
+        "win_rate_pct": 94.12,
+        "profit_factor": 99.99,
+        "sharpe": 25.011,
+        "max_drawdown_pct": 0.0,
+        "mutation_action": "alpha_mutation_scan"
+      },
+      {
+        "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+        "peer": "alpha_engine",
+        "open_positions": 1,
+        "closed_picks": 16,
+        "win_rate_pct": 87.5,
+        "profit_factor": 35.193,
+        "sharpe": 13.342,
+        "max_drawdown_pct": -3.4884,
+        "mutation_action": "alpha_mutation_scan"
+      }
+    ]
   },
   "alerts": [
     {
@@ -866,9 +1028,9 @@
     {
       "severity": "HIGH",
       "code": "STRATEGY_DECAY",
-      "summary": "cta_tsmom_blend is a rehabilitation candidate (WR 16.0%, PF 0.068, Sharpe -3.175)",
+      "summary": "futures_bb_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -7.937)",
       "details": {
-        "strategy": "cta_tsmom_blend",
+        "strategy": "futures_bb_mean_reversion",
         "peer": "alpha_engine",
         "open_positions": 9,
         "closed_picks": 25,
@@ -920,21 +1082,33 @@
     },
     {
       "category": "rehabilitation",
-      "action": "route_cta_tsmom_blend_to_mutation_or_inverse",
-      "rationale": "cta_tsmom_blend is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
+      "action": "route_futures_bb_mean_reversion_to_mutation_or_inverse",
+      "rationale": "futures_bb_mean_reversion is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
       "command": "alpha_mutation_scan"
     },
     {
       "category": "rehabilitation",
-      "action": "route_binance_smart_money_to_mutation_or_inverse",
-      "rationale": "binance_smart_money is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
-      "command": "copytrader_mutation_extract"
+      "action": "route_yahoo_analyst_consensus_to_mutation_or_inverse",
+      "rationale": "yahoo_analyst_consensus is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
+      "command": "alpha_mutation_scan"
+    },
+    {
+      "category": "rehabilitation",
+      "action": "route_cta_tsmom_blend_to_mutation_or_inverse",
+      "rationale": "cta_tsmom_blend is under threshold. Follow the repo policy: mutate or invert instead of disabling.",
+      "command": "alpha_mutation_scan"
     },
     {
       "category": "consensus",
       "action": "review_symbol_level_peer_conflicts",
       "rationale": "Conflicting peer directions can indicate regime disagreement or stale assumptions.",
       "command": "refresh_portfolio_monitor"
+    },
+    {
+      "category": "allocation",
+      "action": "prefer_validated_leaders_for_next_cycle",
+      "rationale": "Current leaders are ml_enhanced_FETUSDT_1d_B_lightgbm, ml_enhanced_BNBUSDT_15m_B_lightgbm, ml_enhanced_RENDERUSDT_1h_D_ensemble_stack. Bias new risk toward proven survivors.",
+      "command": null
     }
   ],
   "executed_actions": [],
