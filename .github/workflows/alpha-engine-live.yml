@@ -110,12 +110,28 @@ jobs:
         working-directory: alpha_engine
         run: python ml_predictor_merger.py || echo "ML Predictor merger failed (non-fatal)"
 
-      # ── Polymarket DISABLED: signals are NBA/FIFA sports betting mapped to BTCUSDT ──
-      # Re-enable after fixing polymarket_signals.py to filter crypto-only markets
-      # - name: Merge Polymarket signals
-      #   if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-      #   working-directory: alpha_engine
-      #   run: python polymarket_merger.py || echo "Polymarket merger failed (non-fatal)"
+      # ── Polymarket: run prediction scanner + merge signals into active picks ──
+      - name: Run Polymarket signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python polymarket_signals.py || echo "Polymarket signals failed (non-fatal)"
+
+      - name: Merge Polymarket signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python polymarket_merger.py || echo "Polymarket merger failed (non-fatal)"
+
+      # ── Kalshi: multi-timeframe crypto consensus signals ──
+      - name: Run Kalshi signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
+
+      # ── Prediction Market Consensus: Polymarket + Kalshi cross-source agreement ──
+      - name: Run Prediction Market Consensus
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
 
       # ── Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) ──
       - name: Universal Price Enricher

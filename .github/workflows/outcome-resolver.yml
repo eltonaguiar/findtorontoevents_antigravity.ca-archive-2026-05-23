@@ -1,0 +1,79 @@
+name: Outcome Resolver — Validate Unresolved Picks
+
+on:
+  schedule:
+    # Every 2 hours
+    - cron: '15 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview only (no file changes)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+concurrency:
+  group: outcome-resolver
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-outcomes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy requests
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+
+      - name: Run Outcome Resolver
+        working-directory: alpha_engine
+        run: |
+          echo "============================================"
+          echo "  OUTCOME RESOLVER - Validate Closed Picks"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python outcome_resolver.py --dry-run
+          else
+            python outcome_resolver.py
+          fi
+
+      - name: Commit resolved picks
+        if: inputs.dry_run != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/closed_picks.json alpha_engine/data/outcome_resolver_log.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            RESOLVED=$(python -c "
+          import json
+          try:
+              with open('alpha_engine/data/outcome_resolver_log.json') as f:
+                  log = json.load(f)
+              last = log[-1] if log else {}
+              print(f\"{last.get('resolved_count', 0)} picks (WR={last.get('win_rate', 0)}%)\")
+          except: print('picks')
+          ")
+            git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
+            git pull --rebase origin main
+            git push
+          fi
