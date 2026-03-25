@@ -1,65 +1,91 @@
 {
   "metadata": {
-    "timestamp": "2026-03-25T04:17:41.224727+00:00",
+    "timestamp": "2026-03-25T10:24:41.979032+00:00",
     "total_mutations": 18,
-    "total_picks": 2,
-    "mutations_triggered": 2,
-    "mutations_silent": 16,
+    "total_picks": 3,
+    "mutations_triggered": 3,
+    "mutations_silent": 15,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
   "picks": [
     {
+      "strategy": "gainer_momentum_streak_mut",
+      "symbol": "INJUSDT",
+      "signal_type": "BUY",
+      "entry_price": 3.081,
+      "take_profit": 3.1155,
+      "stop_loss": 3.058,
+      "confidence": 0.6516,
+      "risk_reward": 1.5,
+      "reason": "Gainer momentum streak: 3 consecutive green bars, RSI=60.3, volume accelerating \u2014 early pump phase",
+      "timestamp": "2026-03-25T10:24:41.883511+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer",
+      "mutation_type": "aggressive",
+      "green_streak": 3,
+      "rsi_14": 60.3,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "claude_ml_conservative_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "BUY",
+      "entry_price": 647.26,
+      "take_profit": 656.4253,
+      "stop_loss": 641.7608,
+      "confidence": 0.65,
+      "risk_reward": 1.67,
+      "reason": "Claude ML conservative: pump_score=0.50 (threshold>=0.50), RSI=65.2, vol=1.7x, bb_width=0.0099",
+      "timestamp": "2026-03-25T10:24:41.780361+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer_ml_perf",
+      "mutation_type": "conservative",
+      "rsi_14": 65.2,
+      "volume_ratio": 1.73,
+      "pump_score": 0.5,
+      "timeframe": "1h"
+    },
+    {
       "strategy": "battleground_ml_relaxed_mut",
       "symbol": "DOTUSDT",
       "signal_type": "BUY",
-      "entry_price": 1.398,
-      "take_profit": 1.4277,
-      "stop_loss": 1.3757,
+      "entry_price": 1.388,
+      "take_profit": 1.4157,
+      "stop_loss": 1.3672,
       "confidence": 0.634,
       "risk_reward": 1.33,
-      "reason": "Battleground ML relaxed: composite score=0.46 (threshold>=0.45), RSI14=47.2, RSI50=44.0, VWAP dev=-1.49%, DD=-6.4%, vol=0.4x",
-      "timestamp": "2026-03-25T04:17:41.153865+00:00",
+      "reason": "Battleground ML relaxed: composite score=0.46 (threshold>=0.45), RSI14=43.5, RSI50=43.0, VWAP dev=-1.95%, DD=-7.0%, vol=0.3x",
+      "timestamp": "2026-03-25T10:24:41.909215+00:00",
       "category": "crypto",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "battleground",
       "mutation_type": "conservative",
       "ml_proxy_score": 0.46,
-      "rsi_14": 47.2,
-      "vwap_deviation": -0.0149,
-      "drawdown_pct": -0.0636,
-      "volume_ratio": 0.36,
+      "rsi_14": 43.5,
+      "vwap_deviation": -0.0195,
+      "drawdown_pct": -0.0703,
+      "volume_ratio": 0.34,
       "timeframe": "4h"
-    },
-    {
-      "strategy": "claude_ml_moderate_mut",
-      "symbol": "JUPUSDT",
-      "signal_type": "BUY",
-      "entry_price": 0.1604,
-      "take_profit": 0.164379,
-      "stop_loss": 0.157416,
-      "confidence": 0.618,
-      "risk_reward": 1.33,
-      "reason": "Claude ML moderate: pump_score=0.46 (threshold>=0.45), RSI=69.2, vol=1.5x, mom7d=3.08%",
-      "timestamp": "2026-03-25T04:17:41.048121+00:00",
-      "category": "crypto",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "claude_gainer_ml_perf",
-      "mutation_type": "moderate",
-      "rsi_14": 69.2,
-      "volume_ratio": 1.49,
-      "pump_score": 0.46,
-      "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "claude_ml_moderate_mut",
+      "strategy": "claude_ml_conservative_mut",
       "parent": "claude_gainer_ml_perf",
-      "mutation": "moderate",
+      "mutation": "conservative",
+      "picks": 1
+    },
+    {
+      "strategy": "gainer_momentum_streak_mut",
+      "parent": "claude_gainer",
+      "mutation": "aggressive",
       "picks": 1
     },
     {
@@ -67,34 +93,10 @@
       "parent": "battleground",
       "mutation": "conservative",
       "picks": 1
-    },
-    {
-      "strategy": "justin_conservative_mut",
-      "parent": "justin_breakout_volume_v2",
-      "mutation": "conservative",
-      "picks": 1
-    },
-    {
-      "strategy": "justin_moderate_mut",
-      "parent": "justin_breakout_volume_v2",
-      "mutation": "moderate",
-      "picks": 2
-    },
-    {
-      "strategy": "justin_aggressive_mut",
-      "parent": "justin_breakout_volume_v2",
-      "mutation": "aggressive",
-      "picks": 6
-    },
-    {
-      "strategy": "justin_scalper_mut",
-      "parent": "justin_breakout_volume_v2",
-      "mutation": "scalper",
-      "picks": 5
     }
   ],
   "mutations_silent": [
-    "claude_ml_conservative_mut",
+    "claude_ml_moderate_mut",
     "claude_ml_aggressive_mut",
     "kimi_funding_arb_relaxed_mut",
     "kimi_flash_crash_relaxed_mut",
@@ -102,8 +104,13 @@
     "kimi_drought_adaptive_mut",
     "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
+    "gainer_momentum_streak_mut",
     "battleground_rsi_no_regime_mut",
     "battleground_vwap_1h_mut",
-    "battleground_contrarian_sell_mut"
+    "battleground_contrarian_sell_mut",
+    "justin_conservative_mut",
+    "justin_moderate_mut",
+    "justin_aggressive_mut",
+    "justin_scalper_mut"
   ]
 }
