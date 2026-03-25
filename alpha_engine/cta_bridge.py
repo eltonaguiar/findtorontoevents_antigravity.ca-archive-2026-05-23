@@ -35,6 +35,11 @@ except ImportError:
     _gate_conf_cap = None
     _HAS_CONF_CAP = False
 
+try:
+    from auto_tuner import PERMANENTLY_KILLED as _PERMANENTLY_KILLED
+except ImportError:
+    _PERMANENTLY_KILLED = set()
+
 # Import CTA replicator strategies
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "copy_trader_intel"))
 
@@ -328,6 +333,8 @@ def cta_all_strategies(data: dict[str, pd.DataFrame]) -> list[dict]:
     # Run each CTA strategy
     for func in [cta_tsmom_blend, cta_donchian_55, cta_golden_cross,
                  cta_fx_multifactor, cta_commodity_momentum, cta_cross_asset_tsmom]:
+        if func.__name__ in _PERMANENTLY_KILLED:
+            continue
         try:
             sigs = func(data)
             if sigs:

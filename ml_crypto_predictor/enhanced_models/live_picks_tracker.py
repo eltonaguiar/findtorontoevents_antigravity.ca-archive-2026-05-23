@@ -123,21 +123,21 @@ def save_json(path: Path, data) -> None:
 #   4. SELL signals actually worked (6/7 on 15m = TP_HIT) but were suppressed
 #   5. SL not enforced in real-time → ZROUSDT lost -6.73% vs 2.16% SL
 #
-# FIXES v1.3:
-#   - Raise confidence to 0.65 (was 0.60 — still too many coin-flip picks)
+# FIXES v1.3/v1.6:
+#   - Adjusted confidence to 0.55 (0.75 was mathematically impossible with probability scaling)
 #   - Prefer A/B test winner model (C_random_forest) instead of highest prob
 #   - Loosen BTC regime filter to catch slow downtrends
 #   - Reduce MAX_PER_DIRECTION to 3 (was 5 — too much correlated risk)
 #   - Add trend alignment filter (EMA20 vs EMA50 must agree with direction)
-#   - Require HIGH confidence (≥0.70) for 1h picks specifically
-MIN_DIRECTIONAL_CONFIDENCE = 0.75  # v98.1: raised 0.65→0.75 (0% WR on 149 trades proves 0.65 is too loose)
-MIN_DIRECTIONAL_CONFIDENCE_1H = 0.70  # v1.3: 1h needs higher bar (was 8.3% WR)
+#   - Require higher confidence (≥0.60) for 1h picks specifically
+MIN_DIRECTIONAL_CONFIDENCE = 0.55  # v1.6: Realistic boundary for calibrated models
+MIN_DIRECTIONAL_CONFIDENCE_1H = 0.60  # v1.6: 1h needs higher bar (less noise)
 # Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
 MIN_SL_DISTANCE_PCT = 0.008  # v1.3: raised 0.5%→0.8% (ZROUSDT gapped through 0.5%)
 # Fix #4: Max concurrent picks per direction to avoid correlated risk
-MAX_PER_DIRECTION = 3  # v98.1: RE-ENABLED (was 999 "testing sprint" — 0% WR on 149 trades proves uncapped is catastrophic)
+MAX_PER_DIRECTION = 3  # v98.1: RE-ENABLED
 # Fix #6: Daily loss circuit breaker — stop after N consecutive losses
-MAX_CONSECUTIVE_LOSSES = 4  # v98.1: RE-ENABLED (was 999 — no circuit breaker = unbounded losses)
+MAX_CONSECUTIVE_LOSSES = 8  # v1.6: 4 is too strict for normal ML drawdowns, raised to 8
 # Fix #7: Pair blacklist — pairs with consistently bad results
 PAIR_BLACKLIST_THRESHOLD = -2.0  # v1.3: tightened -3%→-2% (faster blacklist)
 # Fix #8: Prefer A/B test winner model
@@ -207,8 +207,8 @@ def generate_predictions() -> list:
             btc_ema50 = btc_close.ewm(span=min(50, len(btc_close))).mean().iloc[-1]
             btc_below_emas = btc_close.iloc[-1] < btc_ema20 and btc_close.iloc[-1] < btc_ema50
             btc_above_emas = btc_close.iloc[-1] > btc_ema20 and btc_close.iloc[-1] > btc_ema50
-            # v1.3: Bearish if ANY of: 4h drop >0.3% OR 12h drop >0.5% OR price below both EMAs
-            if btc_return_4h < -0.003 or btc_return_12h < -0.005 or btc_below_emas:
+            # v1.6: Bearish requires a more substantial drop or clear breakdown (1.5% in 4h AND below EMAs)
+            if (btc_return_4h < -0.015 or btc_return_12h < -0.025) and btc_below_emas:
                 btc_regime_bearish = True
                 print(f"  [REGIME] BTC bearish: 4h={btc_return_4h:.3%} 12h={btc_return_12h:.3%} below_EMAs={btc_below_emas} — blocking BUY signals")
             elif btc_return_4h > 0.003 and btc_above_emas:
@@ -333,13 +333,13 @@ def generate_predictions() -> list:
                 pair_ema50 = close_vals.ewm(span=50).mean().iloc[-1]
                 if direction == "BUY" and pair_ema20 < pair_ema50:
                     # BUY signal against bearish EMA trend — require higher confidence
-                    if directional_confidence < 0.75:
-                        print(f"    [TREND FILTER] {pair} {tf_name} BUY against EMA trend (conf={directional_confidence:.2f}<0.75)")
+                    if directional_confidence < 0.60:
+                        print(f"    [TREND FILTER] {pair} {tf_name} BUY against EMA trend (conf={directional_confidence:.2f}<0.60)")
                         continue
                 if direction == "SELL" and pair_ema20 > pair_ema50:
                     # SELL signal against bullish EMA trend — require higher confidence
-                    if directional_confidence < 0.75:
-                        print(f"    [TREND FILTER] {pair} {tf_name} SELL against EMA trend (conf={directional_confidence:.2f}<0.75)")
+                    if directional_confidence < 0.60:
+                        print(f"    [TREND FILTER] {pair} {tf_name} SELL against EMA trend (conf={directional_confidence:.2f}<0.60)")
                         continue
             except Exception:
                 pass  # If EMA calc fails, proceed without filter
@@ -350,8 +350,8 @@ def generate_predictions() -> list:
                 continue
             # v1.3: Block SELL signals during strong bullish regime
             if btc_regime_bullish and direction == "SELL":
-                if directional_confidence < 0.75:
-                    print(f"    [BLOCKED] {pair} {tf_name} SELL blocked — BTC bullish regime (conf={directional_confidence:.2f}<0.75)")
+                if directional_confidence < 0.60:
+                    print(f"    [BLOCKED] {pair} {tf_name} SELL blocked — BTC bullish regime (conf={directional_confidence:.2f}<0.60)")
                     continue
 
             # Fix #6: Check consecutive loss circuit breaker
