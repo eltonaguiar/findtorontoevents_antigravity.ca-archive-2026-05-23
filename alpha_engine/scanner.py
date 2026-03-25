@@ -580,6 +580,13 @@ try:
 except ImportError:
     TREND_CATCHER_STRATEGIES = {}
 
+# Inverse Edge System: exploit structural losers (WR<40%, PF<0.90, split-half validated)
+# by flipping their signals. From r/algotrading: sustained anti-edge = real inverse edge.
+try:
+    from inverse_edge_system import INVERSE_EDGE_STRATEGIES
+except ImportError:
+    INVERSE_EDGE_STRATEGIES = {}
+
 # EMA Retracement Mean Reversion: dynamic S/R bounce at EMA(21/50), stack alignment
 # r/algotrading concept: calm pullback to EMA = tight SL, favorable R:R (60.3% WR verified)
 try:
@@ -1976,6 +1983,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # EMA Retracement Mean Reversion: dynamic S/R bounce (21/50/stack) with regime filter
     if strategy_filter in ("all", "crypto") and EMA_RETRACEMENT_STRATEGIES:
         strategies.update(EMA_RETRACEMENT_STRATEGIES)
+    # Inverse Edge: flip signals from structural losers (WR<40%, split-half validated)
+    if strategy_filter in ("all", "crypto") and INVERSE_EDGE_STRATEGIES:
+        strategies.update(INVERSE_EDGE_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
