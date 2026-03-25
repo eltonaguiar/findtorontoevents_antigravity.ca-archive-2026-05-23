@@ -33,8 +33,10 @@ TAGS_FILE = DATA_DIR / "trusted_tags.json"
 INSIGHTS_FILE = DATA_DIR / "trader_insights.json"
 ACTIVE_PICKS_FILE = DATA_DIR / "active_picks.json"
 
-# Also check alpha engine active picks for closed trades
-ALPHA_PICKS_FILE = Path(__file__).parent.parent / "alpha_engine" / "data" / "active_picks.json"
+# Alpha Engine carries the verified closed-trade history. Include it so trust
+# scores reflect audited outcomes instead of just the current open book.
+ALPHA_ACTIVE_PICKS_FILE = Path(__file__).parent.parent / "alpha_engine" / "data" / "active_picks.json"
+ALPHA_CLOSED_PICKS_FILE = Path(__file__).parent.parent / "alpha_engine" / "data" / "closed_picks.json"
 
 # ---------- Auto-blacklist thresholds ----------
 BLACKLIST_PNL_THRESHOLD = -20.0    # % total PnL
@@ -663,9 +665,9 @@ def run():
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 60)
 
-    # Load all picks (copy_trader_intel + alpha_engine)
+    # Load all picks (copy_trader_intel live + alpha_engine active + alpha_engine closed)
     all_picks = []
-    for picks_file in [ACTIVE_PICKS_FILE, ALPHA_PICKS_FILE]:
+    for picks_file in [ACTIVE_PICKS_FILE, ALPHA_ACTIVE_PICKS_FILE, ALPHA_CLOSED_PICKS_FILE]:
         if picks_file.exists():
             try:
                 with open(picks_file, "r", encoding="utf-8") as f:
