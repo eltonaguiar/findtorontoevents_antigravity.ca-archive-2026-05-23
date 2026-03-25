@@ -317,14 +317,19 @@ def get_probability_signals(markets=None):
 
         question = m["question"]
         symbol = _detect_symbol(question)
+        if symbol is None:
+            continue  # Not a crypto market — skip (Kilo Code fix)
+
         direction = _infer_direction(question, prob)
-
         if direction is None:
-            continue
+            continue  # No clear price/event pattern — skip
 
-        # Confidence scales with distance from 0.50 (maximum uncertainty)
-        confidence = round(abs(prob - 0.50) * 2, 3)  # 0.0 at 50%, 1.0 at 0%/100%
-        confidence = max(0.30, min(confidence, 0.95))  # clamp
+        # Confidence: logistic scaling of probability distance + volume factor
+        prob_distance = abs(prob - 0.50) * 2  # 0.0 at 50%, 1.0 at 0%/100%
+        volume = m.get("volume", 0) or 0
+        vol_factor = min(volume / 500_000, 1.0)  # 0-1 based on $500K threshold
+        confidence = round(prob_distance * 0.7 + vol_factor * 0.3, 3)
+        confidence = max(0.30, min(confidence, 0.85))  # cap at 0.85, not 0.95
 
         signal_type = "PREDICTION"
         reason = f"Polymarket: \"{question}\" at {prob:.0%}"
@@ -360,15 +365,21 @@ def get_probability_signals(markets=None):
 
 
 def _detect_symbol(question):
-    """Detect which crypto symbol a market question refers to."""
+    """Detect which crypto symbol a market question refers to using word-boundary regex.
+
+    Returns None if no clear crypto symbol is found — prevents NBA/politics
+    markets from being mapped to BTCUSDT (Kilo Code fix).
+    """
     q_lower = question.lower()
     for keyword, symbol in SYMBOL_MAP.items():
-        if keyword in q_lower:
+        # Use word boundaries to avoid false matches (e.g., "ethnic" matching "eth")
+        if re.search(r'\b' + re.escape(keyword) + r'\b', q_lower):
             return symbol
-    # Fallback: if question mentions "crypto" generically, use BTC as proxy
+    # Only use generic crypto fallback if question has price-related phrasing
     if any(kw in q_lower for kw in ("crypto", "cryptocurrency")):
-        return "BTCUSDT"
-    return "BTCUSDT"
+        if re.search(r'(price|above|below|\$[\d,]+|reach|hit)', q_lower):
+            return "BTCUSDT"
+    return None  # No fallback — discard non-crypto markets
 
 
 def _infer_direction(question, probability):
@@ -400,8 +411,8 @@ def _infer_direction(question, probability):
     elif is_bullish_event:
         return "LONG" if probability >= 0.50 else "SHORT"
     else:
-        # Generic: high probability = something likely happening, default LONG for crypto
-        return "LONG" if probability >= 0.50 else "SHORT"
+        # No price/event pattern detected — skip this market (don't guess)
+        return None
 
 
 # ---------------------------------------------------------------------------
