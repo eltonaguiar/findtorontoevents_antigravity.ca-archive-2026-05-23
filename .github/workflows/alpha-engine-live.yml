@@ -131,8 +131,9 @@ jobs:
           print(f'[ELITE] {scored}/{len(picks)} picks now scored')
           " || echo "Elite scorer failed (non-fatal)"
 
-      # ── Score Floor: reject picks with elite_score < 55 (bands 0-40 have 6-35% WR) ──
-      - name: Apply elite_score floor (min 55)
+      # ── Score Floor: reject picks with elite_score < 25 (only the worst noise) ──
+      # NOTE: Lowered from 55 to 25 — 55 was killing Polymarket and gainer picks
+      - name: Apply elite_score floor (min 25)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         working-directory: alpha_engine
         run: |
@@ -149,7 +150,7 @@ jobs:
               es = p.get('elite_score')
               if es is not None:
                   try:
-                      if float(es) < 55:
+                      if float(es) < 25:
                           print(f'  [SCORE FLOOR] Rejected: {p.get(\"symbol\")} {p.get(\"strategy\")} elite_score={es}')
                           rejected += 1
                           continue
@@ -161,7 +162,7 @@ jobs:
           else:
               data = passed
           ap.write_text(json.dumps(data, indent=2))
-          print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 55), {len(passed)} remain')
+          print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 25), {len(passed)} remain')
           " || echo "Score floor filter failed (non-fatal)"
 
       # ── Validate only ──
