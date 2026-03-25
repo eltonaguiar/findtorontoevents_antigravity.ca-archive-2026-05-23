@@ -676,6 +676,185 @@
           "Below 200 SMA penalty: -0.10"
         ]
       }
+    },
+    {
+      "id": "connors_rsi2::GLD::2026-03-25",
+      "pair": "GLD",
+      "symbol_display": "GLD",
+      "asset_class": "ETF",
+      "asset_description": "Gold ETF",
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 404.130005,
+      "tp_price": 420.5464205,
+      "sl_price": 393.185728,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.5,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-25T05:22:04Z",
+      "signal_time_est": "2026-03-25 12:22:04 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 1,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.9 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 29.5",
+          "Above 200-day SMA (trend: BULL)",
+          "RSI-2=1.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=29.5. Price above 200SMA ($375.08). Academic: Connors 2008 -- 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bull",
+        "strategy_indicators": {
+          "rsi2": 0.95,
+          "connors_rsi": 29.47,
+          "sma200": 375.0765,
+          "atr": 10.9443
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73"
+        ]
+      },
+      "current_price": 404.13,
+      "unrealized_pnl_pct": -0.0,
+      "last_checked": "2026-03-25T05:22:29Z"
+    },
+    {
+      "id": "vix_crypto_fear_capitulation::BTC-USD::2026-03-25",
+      "pair": "BTCUSDT",
+      "symbol_display": "BTC-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.71,
+      "tier": "MEDIUM",
+      "entry_price": 71114.78125,
+      "tp_price": 78484.446987,
+      "sl_price": 67429.948382,
+      "position_size_usd": 332.0,
+      "position_size_pct": 0.0332,
+      "risk_reward_ratio": 2.0,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-25T05:22:09Z",
+      "signal_time_est": "2026-03-25 12:22:09 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 1,
+      "audit": {
+        "strategy_id": "vix_crypto_fear_capitulation",
+        "strategy_name": "VIX/Fear Reversal (Crypto Fear Capitulation)",
+        "reasons": [
+          "Crypto Fear & Greed = 14 (EXTREME FEAR, recovering from 11). Historical: extreme fear + recovering \u2192 71% 5-day WR on BTC/ETH. Crowd capitulation = institutional retail flush complete.",
+          "Fear & Greed Index: 14 (Extreme Fear)",
+          "EXTREME FEAR -- historically every F&G < 15 preceded recovery"
+        ],
+        "academic_source": "Alternative.me F&G documented by crypto academics; panic selling = mean reversion opportunity",
+        "market_regime": "extreme_fear",
+        "strategy_indicators": {
+          "fear_greed_index": 14
+        },
+        "confidence_factors": [
+          "Base confidence: 0.71",
+          "Signal subtype: crypto_fear_capitulation"
+        ]
+      },
+      "current_price": 71140.28,
+      "unrealized_pnl_pct": 0.0359,
+      "last_checked": "2026-03-25T05:22:29Z"
+    },
+    {
+      "id": "vix_crypto_fear_capitulation::ETH-USD::2026-03-25",
+      "pair": "ETHUSDT",
+      "symbol_display": "ETH-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.71,
+      "tier": "MEDIUM",
+      "entry_price": 2170.322754,
+      "tp_price": 2496.061785,
+      "sl_price": 2007.453238,
+      "position_size_usd": 332.0,
+      "position_size_pct": 0.0332,
+      "risk_reward_ratio": 2.0,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-25T05:22:09Z",
+      "signal_time_est": "2026-03-25 12:22:09 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 1,
+      "audit": {
+        "strategy_id": "vix_crypto_fear_capitulation",
+        "strategy_name": "VIX/Fear Reversal (Crypto Fear Capitulation)",
+        "reasons": [
+          "Crypto Fear & Greed = 14 (EXTREME FEAR, recovering from 11). Historical: extreme fear + recovering \u2192 71% 5-day WR on BTC/ETH. Crowd capitulation = institutional retail flush complete.",
+          "Fear & Greed Index: 14 (Extreme Fear)",
+          "EXTREME FEAR -- historically every F&G < 15 preceded recovery"
+        ],
+        "academic_source": "Alternative.me F&G documented by crypto academics; panic selling = mean reversion opportunity",
+        "market_regime": "extreme_fear",
+        "strategy_indicators": {
+          "fear_greed_index": 14
+        },
+        "confidence_factors": [
+          "Base confidence: 0.71",
+          "Signal subtype: crypto_fear_capitulation"
+        ]
+      },
+      "current_price": 2171.26,
+      "unrealized_pnl_pct": 0.0432,
+      "last_checked": "2026-03-25T05:22:30Z"
+    },
+    {
+      "id": "vix_crypto_fear_capitulation::SOL-USD::2026-03-25",
+      "pair": "SOLUSDT",
+      "symbol_display": "SOL-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.71,
+      "tier": "MEDIUM",
+      "entry_price": 92.418831,
+      "tp_price": 104.832164,
+      "sl_price": 86.212164,
+      "position_size_usd": 332.0,
+      "position_size_pct": 0.0332,
+      "risk_reward_ratio": 2.0,
+      "max_hold_bars": 10,
+      "signal_time": "2026-03-25T05:22:09Z",
+      "signal_time_est": "2026-03-25 12:22:09 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 1,
+      "audit": {
+        "strategy_id": "vix_crypto_fear_capitulation",
+        "strategy_name": "VIX/Fear Reversal (Crypto Fear Capitulation)",
+        "reasons": [
+          "Crypto Fear & Greed = 14 (EXTREME FEAR, recovering from 11). Historical: extreme fear + recovering \u2192 71% 5-day WR on BTC/ETH. Crowd capitulation = institutional retail flush complete.",
+          "Fear & Greed Index: 14 (Extreme Fear)",
+          "EXTREME FEAR -- historically every F&G < 15 preceded recovery"
+        ],
+        "academic_source": "Alternative.me F&G documented by crypto academics; panic selling = mean reversion opportunity",
+        "market_regime": "extreme_fear",
+        "strategy_indicators": {
+          "fear_greed_index": 14
+        },
+        "confidence_factors": [
+          "Base confidence: 0.71",
+          "Signal subtype: crypto_fear_capitulation"
+        ]
+      },
+      "current_price": 92.4,
+      "unrealized_pnl_pct": -0.0204,
+      "last_checked": "2026-03-25T05:22:30Z"
     }
   ],
   "closed_picks": [
@@ -1190,7 +1369,7 @@
       "pnl_pct": -1.5966
     }
   ],
-  "generated_at": "2026-03-25T03:09:20Z",
+  "generated_at": "2026-03-25T05:22:43Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "gainer_picks": [],
@@ -1214,15 +1393,18 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-03-25T03:08:49Z",
+    "last_scan": "2026-03-25T05:22:09Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-03-24 10:08:43 PM EST",
-    "last_scan_utc": "2026-03-25T03:08:49Z",
-    "strategy_counts": {},
+    "last_scan_est": "2026-03-25 12:22:01 AM EST",
+    "last_scan_utc": "2026-03-25T05:22:09Z",
+    "strategy_counts": {
+      "connors_rsi2": 1,
+      "vix_fear": 3
+    },
     "errors": null
   }
 }

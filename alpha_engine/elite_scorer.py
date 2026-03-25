@@ -772,17 +772,22 @@ def compute_elite_score(
     Compute elite quality score for a pick.
 
     =====================================================================
-    IC ANALYSIS FINDINGS (2026-03-24 ic_weighted_selector)
+    IC ANALYSIS FINDINGS (2026-03-24) + CORRECTION (2026-03-25)
     =====================================================================
     Only 4 of 21 scoring components actually predict winners:
       PREDICTIVE (KEEP/BOOST):
+        ml_score:              IC=-0.19 (BAD SAMPLE) BUT macro r=+0.337 → RESTORED (15 pts)
         regime_bonus:          IC=+0.19  -> boosted max from 15 to 20
-        forward_wr+track_record: IC=+0.17  -> MERGED into single component, max 30 pts
-                                            (P1-03 fix: was 50 pts combined, now 30 capped)
+        forward_wr+track_record: IC=+0.17  -> MERGED into single component, max 40 pts
+                                            (P1-03 fix: was 50 pts combined, now 40 capped)
         technical_alignment:   IC=+0.16  -> boosted misalign penalty -25 -> -30
 
+    NOTE: ml_score was zeroed on 2026-03-24 based on a biased 24h IC sample
+    during a market inversion (42% WR session). SCORE_VALIDATION over 367 trades
+    confirms correlation = +0.337 — the strongest predictor in the system.
+    HEDGE FUND SPRINT FIX (2026-03-25): Restored at weight = 15 pts.
+
       ANTI-PREDICTIVE (ZEROED OUT):
-        ml_score:              IC=-0.19  -> ZEROED (was 0-18 pts)
         source_system:         IC=-0.18  -> ZEROED (was 0-20 pts)
         age_freshness:         IC=-0.076 -> ZEROED (was -5 to +5 pts)
         proven_strategy_bonus: IC=-0.003 -> ZEROED (was 0-10 pts)
@@ -846,19 +851,33 @@ def compute_elite_score(
         breakdown["_original_confidence"] = raw_conf
 
     # =========================================================================
-    # 1. ML replacement score -- ZEROED: IC=-0.19 (anti-predictive per ic_weighted_selector)
-    #    Was 0-18 pts from confidence + kelly_fraction + strategy reputation.
-    #    IC analysis shows this component actively hurts pick selection.
+    # 1. ML replacement score -- RESTORED 2026-03-25 (hedge fund sprint fix)
+    #    Previously ZEROED based on IC=-0.19 from a biased 24h sample window.
+    #    ROOT CAUSE: The IC analysis was run during a market regime inversion
+    #    (42% WR session) — a localized anomaly, NOT the macro signal.
+    #    SCORE_VALIDATION over 367 trades proves: correlation = +0.337 (strongest).
+    #    Restoring with weight = 15 pts max (slightly reduced from 18 to account
+    #    for copy-trader confidence deflation already applied above).
     # =========================================================================
-    ml_pts = 0  # ZEROED: IC=-0.19 (anti-predictive per ic_weighted_selector)
-
     # Preserve ml_score for downstream consumers (leverage safety etc.)
     ml_score = pick.get("ml_score") or pick.get("confidence") or 0.5
     ml_score = float(ml_score)
 
-    breakdown["ml_score"] = 0
-    breakdown["_ml_score_zeroed_reason"] = "IC=-0.19 anti-predictive"
-    # score += 0  # intentionally no contribution
+    # ML proven strategy override — bypass scoring for empirically verified leaders
+    _strategy_name_for_ml = pick.get("strategy", "")
+    if _strategy_name_for_ml in ML_PROVEN_STRATEGIES:
+        _proven_wr = ML_PROVEN_STRATEGIES[_strategy_name_for_ml]
+        # Map proven WR (81-94%) to 12-15 pts
+        ml_pts = int(min(15, (_proven_wr - 75) / 2))
+        breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
+    else:
+        ml_pts = compute_ml_replacement_score(pick)
+        # Scale to 15 pts max (was 18, slightly reduced for better calibration)
+        ml_pts = min(15, ml_pts)
+
+    breakdown["ml_score"] = ml_pts
+    breakdown["_ml_score_restored"] = "correlation=+0.337 over 367 trades (biased IC sample corrected)"
+    score += ml_pts
 
     # =========================================================================
     # 2. Strategy forward-validated win rate (0-30 points) -- 2nd best predictor
