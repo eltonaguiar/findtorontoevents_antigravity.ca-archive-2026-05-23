@@ -15,11 +15,11 @@ on:
       runner:
         description: 'Runner (ubuntu-latest or self-hosted)'
         required: false
-        default: 'self-hosted'
+        default: 'ubuntu-latest'
         type: choice
         options:
-          - self-hosted
           - ubuntu-latest
+          - self-hosted
 
 concurrency:
   group: audit-dashboard
@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   generate-and-deploy:
-    runs-on: ${{ inputs.runner || 'self-hosted' }}  # Prefer local runner
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, pick self-hosted when local machine is on
     timeout-minutes: 30
 
     steps:

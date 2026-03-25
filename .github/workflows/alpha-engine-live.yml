@@ -20,11 +20,11 @@ on:
       runner:
         description: 'Runner to use'
         required: false
-        default: 'self-hosted'
+        default: 'ubuntu-latest'
         type: choice
         options:
-          - self-hosted
           - ubuntu-latest
+          - self-hosted
 
 concurrency:
   group: alpha-engine-scanner
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: ${{ inputs.runner || 'self-hosted' }}  # Prefer local runner (faster, no Binance geo-block)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, self-hosted when local machine is on
     timeout-minutes: 45
 
     steps:
