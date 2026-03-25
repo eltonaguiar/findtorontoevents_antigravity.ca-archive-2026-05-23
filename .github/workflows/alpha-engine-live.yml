@@ -133,6 +133,13 @@ jobs:
         working-directory: alpha_engine
         run: python prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
 
+      # ── Prediction Market Agents: quality-gated cross-market consensus into active picks ──
+      - name: Run Prediction Market Agent Orchestrator
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
+
       # ── Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) ──
       - name: Universal Price Enricher
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
@@ -283,6 +290,11 @@ jobs:
           ap.write_text(json.dumps(data, indent=2))
           print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 25), {len(passed)} remain')
           " || echo "Score floor filter failed (non-fatal)"
+
+      # ── Monte Carlo Quality Purge: remove picks from strategies with confirmed negative edge ──
+      - name: Monte Carlo Quality Purge
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        run: python alpha_engine/mc_quality_purge.py || echo "MC quality purge failed (non-fatal)"
 
       # ── Validate only ──
       - name: Validate open picks
@@ -522,6 +534,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add alpha_engine/data/
+          git add prediction_market_agents/data/ 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
+          git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
           # Force-add trained ML model so it persists across CI runs
           git add -f alpha_engine/data/rf_model.pkl 2>/dev/null || true
           git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true
