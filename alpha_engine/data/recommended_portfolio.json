@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-25T01:36:04.723321+00:00",
+  "generated_at": "2026-03-25T02:20:10.836611+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 14,
@@ -8,7 +8,7 @@
       {
         "symbol": "FETUSDT",
         "direction": "LONG",
-        "score": 75,
+        "score": 70,
         "grade": "A",
         "entry": 0.2333,
         "live": 0,
@@ -16,118 +16,80 @@
         "tp": 0.34012143,
         "sl": 0.16920714,
         "rr": 1.67,
-        "size_pct": 0.9,
+        "size_pct": 5.3,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "group": "ai_infra",
         "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
       },
       {
-        "symbol": "USDCAD=X",
-        "direction": "SHORT",
-        "score": 29,
+        "symbol": "GOOGL",
+        "direction": "LONG",
+        "score": 21,
         "grade": "D",
-        "entry": 1.37526,
+        "entry": 290.440002,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 1.366969,
-        "sl": 1.382136,
-        "rr": 1.21,
-        "size_pct": 45.3,
+        "tp": 304.059617,
+        "sl": 281.726802,
+        "rr": 1.56,
+        "size_pct": 37.3,
         "conviction": "LOW",
-        "strategy": "forex_rsi2_mean_reversion",
-        "group": "other_USDCAD=X",
-        "reason": "RSI(2)=100.0 overbought, RSI(14)=63.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_GOOGL",
+        "reason": "RSI(2)=8.4 pullback in uptrend (above 200d SMA=260.84). Connors RSI-2 equity variant."
       },
       {
-        "symbol": "GBPJPY=X",
-        "direction": "SHORT",
-        "score": 29,
+        "symbol": "IWM",
+        "direction": "LONG",
+        "score": 21,
         "grade": "D",
-        "entry": 213.153,
+        "entry": 248.779999,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 211.679827,
-        "sl": 214.218765,
-        "rr": 1.38,
-        "size_pct": 45.3,
+        "tp": 264.284164,
+        "sl": 239.4775,
+        "rr": 1.67,
+        "size_pct": 37.3,
         "conviction": "LOW",
-        "strategy": "forex_rsi2_mean_reversion",
-        "group": "other_GBPJPY=X",
-        "reason": "RSI(2)=100.0 overbought, RSI(14)=73.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
-      },
-      {
-        "symbol": "NQ=F",
-        "direction": "SHORT",
-        "score": 29,
-        "grade": "D",
-        "entry": 24467.0,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 22952.107143,
-        "sl": 25224.446429,
-        "rr": 2.0,
-        "size_pct": 8.4,
-        "conviction": "LOW",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_NQ=F",
-        "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
+        "strategy": "cta_golden_cross_200",
+        "group": "other_IWM",
+        "reason": "Golden Cross: SMA50=259.06 > SMA200=240.44. ADX=56.0 (trending). Price=248.7800. Established trend. Duke study: 90% of D"
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "GOOGL",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 0.9,
-    "short_pct": 99.0
+    "long_pct": 79.9,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "KC=F",
-      "score": 29,
+      "symbol": "EFA",
+      "score": 21,
       "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.56,
-      "conviction": "LOW",
-      "reason": "Above upper BB (314.56), RSI=70. Mean reversion to 296.91. Coffee."
-    },
-    {
-      "symbol": "SB=F",
-      "score": 29,
-      "grade": "D",
-      "direction": "SHORT",
+      "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "Above upper BB (15.76), RSI=80. Mean reversion to 14.53. Sugar."
+      "reason": "Golden Cross: SMA50=100.77 > SMA200=93.52. ADX=58.7 (trending). Price=95.2700. Established trend. Du"
     },
     {
-      "symbol": "NG=F",
-      "score": 29,
-      "grade": "D",
-      "direction": "SHORT",
+      "symbol": "EEM",
+      "score": 8,
+      "grade": "F",
+      "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "EMA 9<21<50<200 bearish stack aligned, RSI=48. Natural Gas."
-    },
-    {
-      "symbol": "GC=F",
-      "score": 29,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "20d momentum=-12.4%, below 50d SMA, volume 10.7x avg. Gold."
-    },
-    {
-      "symbol": "SI=F",
-      "score": 29,
-      "grade": "D",
-      "direction": "SHORT",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "20d momentum=-18.7%, below 50d SMA, volume 1.6x avg. Silver."
+      "reason": "TSMOM blended: 1m=-8.3%, 3m=+5.2%, 12m=+29.8%. Signal=+0.33 (LONG). Vol-sized: 0.61x. Hurst/Ooi/Pede"
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (14)"
+    "F&G at Extreme Fear (14)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
