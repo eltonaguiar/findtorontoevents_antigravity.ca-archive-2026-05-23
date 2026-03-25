@@ -1354,6 +1354,13 @@ _CLOSED_STATUSES = {"closed", "resolved", "time_exit", "expired", "tp_hit", "sl_
 # Exit reasons / statuses that indicate a pick auto-expired without any real outcome.
 # These should NOT count toward win rate or trade count metrics.
 _AUTO_EXPIRED_PATTERNS = {"stale", "expired", "auto", "time_exit", "max_hold", "timed_out", "timeout"}
+_NON_PERFORMANCE_EXIT_REASONS = {
+    "FORCE_CLOSED_TOXIC",
+    "STALE_DATA_NO_PRICE",
+    "UNSCORED_CLEANUP",
+    "MC_QUALITY_PURGE",
+}
+_NON_PERFORMANCE_STATUSES = {"KILLED"}
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -1397,7 +1404,13 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
         return False
 
     exit_reason = str(pick.get("exit_reason", "") or "").upper().strip()
+    if exit_reason in _NON_PERFORMANCE_EXIT_REASONS:
+        return False
     if exit_reason.startswith("STALE") or exit_reason == "INVALID_ENTRY":
+        return False
+
+    terminal_status = str(pick.get("status", "") or "").upper().strip()
+    if terminal_status in _NON_PERFORMANCE_STATUSES:
         return False
 
     if exit_reason in ("", "UNKNOWN"):
@@ -1407,7 +1420,6 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
             or pick.get("exit_time_est")
             or pick.get("exit_date")
         )
-        terminal_status = str(pick.get("status", "") or "").upper().strip()
         if not close_markers and terminal_status not in {"WON", "LOST", "EXPIRED", "CLOSED"}:
             return False
 
@@ -2462,12 +2474,12 @@ def collect_all_picks():
             killed = pre - len(active)
             if killed:
                 log.info("  Kill list gate: removed %d picks from %d killed strategies", killed, len(kill_set))
-        # Block SHORTs — 25% WR, -618% total PnL. Only proven short strategies allowed.
-        pre = len(active)
-        active = [p for p in active if p.get("direction", "").upper() not in ("SHORT", "SELL")]
-        shorts_removed = pre - len(active)
-        if shorts_removed:
-            log.info("  SHORT block: removed %d short picks", shorts_removed)
+        # SHORT penalty — don't blanket-block, but flag for reduced sizing.
+        # Some ML 15m strategies have winning shorts. Blanket block removed
+        # per user feedback — selective gating handled by production_scanner.
+        short_count = sum(1 for p in active if p.get("direction", "").upper() in ("SHORT", "SELL"))
+        if short_count:
+            log.info("  SHORT picks: %d (not blocked — selective gating in production_scanner)", short_count)
     except Exception as e:
         log.warning("  Quality gates failed (non-fatal): %s", e)
 
@@ -4394,11 +4406,18 @@ def generate():
     # 270+ picks were leaking because dashboard_generator had no kill list check.
     # This filters picks whose strategy name matches ANY kill list entry (exact or partial).
     try:
+        _kill_set = set()
         _kl_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "core_whitelist.json"
         if _kl_path.exists():
             with open(_kl_path, "r", encoding="utf-8") as _kf:
                 _kl_data = json.load(_kf)
-            _kill_set = set(s.lower().split("::")[-1] for s in _kl_data.get("kill_list", []))
+            _kill_set.update(s.lower().split("::")[-1] for s in _kl_data.get("kill_list", []))
+        try:
+            from alpha_engine.auto_tuner import PERMANENTLY_KILLED as _AUTO_KILLED
+            _kill_set.update(str(s).lower().split("::")[-1] for s in _AUTO_KILLED)
+        except Exception as _auto_kill_err:
+            log.warning("  Auto-tuner kill list unavailable: %s", _auto_kill_err)
+        if _kill_set:
             _before = len(active)
             active = [p for p in active if (p.get("strategy", "") or "").lower().split("::")[-1] not in _kill_set]
             _killed_count = _before - len(active)
@@ -4760,7 +4779,7 @@ def generate():
 
     # Cap closed picks for payload size — include auto-expired picks in display
     # (they have _auto_expired=True flag) but metrics above are computed from real_closed only
-    recent_closed = sorted(all_closed_including_expired, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
+    recent_closed = sorted(resolved_closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
 
     # ── Build symbol+direction to systems map for cross-system analysis ──
     symdir_systems = defaultdict(set)
