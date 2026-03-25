@@ -17,6 +17,14 @@ on:
           - generate-only
           - report
           - train-ml
+      runner:
+        description: 'Runner to use'
+        required: false
+        default: 'self-hosted'
+        type: choice
+        options:
+          - self-hosted
+          - ubuntu-latest
 
 concurrency:
   group: alpha-engine-scanner
@@ -27,7 +35,7 @@ permissions:
 
 jobs:
   alpha-engine:
-    runs-on: ubuntu-latest  # Reverted from self-hosted: Windows runner incompatible with bash scripts
+    runs-on: ${{ inputs.runner || 'self-hosted' }}  # Prefer local runner (faster, no Binance geo-block)
     timeout-minutes: 45
 
     steps:
