@@ -1,21 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-25T00:15:50.823364+00:00
+Generated: 2026-03-25T00:52:50.725207+00:00
 
 ## Topline
-- Open positions: 103
-- Price coverage: 90.29%
-- Open average PnL: 38.3654%
-- Directional correctness: 60.22%
+- Open positions: 99
+- Price coverage: 89.9%
+- Open average PnL: 46.5496%
+- Directional correctness: 59.55%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (81.0m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (601.4m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (26134.9m old)
-- [HIGH] REALIZED_WIN_RATE_BREACH: Alpha engine realized win rate is 43.0%
-- [HIGH] STRATEGY_DECAY: cta_tsmom_blend is a rehabilitation candidate (WR 4.35%, PF 0.0, Sharpe -5.044)
+- [HIGH] PEER_STALE: alpha_engine data is stale (77.1m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (638.4m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (26171.9m old)
+- [HIGH] REALIZED_WIN_RATE_BREACH: Alpha engine realized win rate is 44.9%
+- [HIGH] STRATEGY_DECAY: cta_tsmom_blend is a rehabilitation candidate (WR 14.81%, PF 0.153, Sharpe -4.714)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 5, 'SHORT': 3})
 - [MEDIUM] REGIME_SHIFT: Regime changed BULLISH -> CHOPPY
 
