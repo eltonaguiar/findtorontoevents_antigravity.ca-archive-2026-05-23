@@ -1,121 +1,6 @@
 {
-  "timestamp": "2026-03-24T10:57:20.792091+00:00",
-  "mutations": [
-    {
-      "strategy": "hl_funding_fade",
-      "current_wr": 0.3636,
-      "current_pf": 0.436,
-      "current_avg_pnl": 0,
-      "closed_picks": 11,
-      "mutations": [
-        "Tighten SL by 20% (cut losses faster)",
-        "Try different timeframe (4H instead of 1H, or vice versa)"
-      ]
-    },
-    {
-      "strategy": "volume_spike_backfill",
-      "current_wr": 0.3,
-      "current_pf": 0.777,
-      "current_avg_pnl": 0,
-      "closed_picks": 50,
-      "mutations": [
-        "Try INVERSE direction (if WR < 35%, opposite may work)",
-        "Tighten SL by 20% (cut losses faster)",
-        "Try different timeframe (4H instead of 1H, or vice versa)"
-      ]
-    },
-    {
-      "strategy": "winner_pattern_precursor",
-      "current_wr": 0.1771,
-      "current_pf": 0.379,
-      "current_avg_pnl": 0,
-      "closed_picks": 96,
-      "mutations": [
-        "Try INVERSE direction (if WR < 35%, opposite may work)",
-        "Tighten SL by 20% (cut losses faster)",
-        "Try different timeframe (4H instead of 1H, or vice versa)"
-      ]
-    },
-    {
-      "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
-      "current_wr": 0.0,
-      "current_pf": 0.0,
-      "current_avg_pnl": 0,
-      "closed_picks": 10,
-      "mutations": [
-        "Try INVERSE direction (if WR < 35%, opposite may work)",
-        "Tighten SL by 20% (cut losses faster)"
-      ]
-    },
-    {
-      "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
-      "current_wr": 0.0,
-      "current_pf": 0.0,
-      "current_avg_pnl": 0,
-      "closed_picks": 10,
-      "mutations": [
-        "Try INVERSE direction (if WR < 35%, opposite may work)",
-        "Tighten SL by 20% (cut losses faster)"
-      ]
-    }
-  ],
-  "bottom_5": [
-    {
-      "name": "hl_funding_fade",
-      "closed_picks": 11,
-      "win_rate": 0.3636,
-      "avg_pnl": 0,
-      "profit_factor": 0.436,
-      "sharpe": 0.193,
-      "max_consec_wins": 1,
-      "max_consec_losses": 1,
-      "composite_score": 18.22
-    },
-    {
-      "name": "volume_spike_backfill",
-      "closed_picks": 50,
-      "win_rate": 0.3,
-      "avg_pnl": 0,
-      "profit_factor": 0.777,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 0,
-      "composite_score": 15.11
-    },
-    {
-      "name": "winner_pattern_precursor",
-      "closed_picks": 96,
-      "win_rate": 0.1771,
-      "avg_pnl": 0,
-      "profit_factor": 0.379,
-      "sharpe": 0.259,
-      "max_consec_wins": 5,
-      "max_consec_losses": 4,
-      "composite_score": 11.19
-    },
-    {
-      "name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
-      "closed_picks": 10,
-      "win_rate": 0.0,
-      "avg_pnl": 0,
-      "profit_factor": 0.0,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 0,
-      "composite_score": 0.0
-    },
-    {
-      "name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
-      "closed_picks": 10,
-      "win_rate": 0.0,
-      "avg_pnl": 0,
-      "profit_factor": 0.0,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 0,
-      "composite_score": 0.0
-    }
-  ],
+  "timestamp": "2026-03-24T23:51:32.241320+00:00",
+  "total_strategies_analysed": 13,
   "top_5": [
     {
       "name": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
@@ -162,745 +47,130 @@
       "composite_score": 55.17
     },
     {
-      "name": "binance_smart_money",
-      "closed_picks": 20,
-      "win_rate": 0.55,
+      "name": "ema_crossover_backfill",
+      "closed_picks": 19,
+      "win_rate": 0.5789,
       "avg_pnl": 0,
-      "profit_factor": 3.054,
+      "profit_factor": 2.062,
       "sharpe": 0,
-      "max_consec_wins": 1,
+      "max_consec_wins": 0,
       "max_consec_losses": 0,
-      "composite_score": 34.22
+      "composite_score": 31.4
     }
   ],
-  "total_strategies_analysed": 11,
-  "deep_mutations": [
+  "bottom_5": [
     {
-      "mutation_id": "deep_inverse__rapid_fire",
-      "parent_strategy": "rapid_fire",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672919+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=25.0% — inverting should yield ~75% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
+      "name": "hl_funding_fade",
+      "closed_picks": 16,
+      "win_rate": 0.25,
+      "avg_pnl": 0,
+      "profit_factor": 0.436,
+      "sharpe": -0.299,
+      "max_consec_wins": 1,
+      "max_consec_losses": 2,
+      "composite_score": 8.75
     },
     {
-      "mutation_id": "deep_tightstop__rapid_fire",
-      "parent_strategy": "rapid_fire",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672931+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
+      "name": "cta_tsmom_blend",
+      "closed_picks": 18,
+      "win_rate": 0.0556,
+      "avg_pnl": 0,
+      "profit_factor": 0.0,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 2.22
     },
     {
-      "mutation_id": "deep_widetp__rapid_fire",
-      "parent_strategy": "rapid_fire",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672934+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
+      "name": "yahoo_analyst_consensus",
+      "closed_picks": 64,
+      "win_rate": 0.0,
+      "avg_pnl": 0,
+      "profit_factor": 0.0,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 0.0
     },
     {
-      "mutation_id": "deep_regime__rapid_fire",
-      "parent_strategy": "rapid_fire",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.672937+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
+      "name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "closed_picks": 10,
+      "win_rate": 0.0,
+      "avg_pnl": 0,
+      "profit_factor": 0.0,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 0.0
     },
     {
-      "mutation_id": "deep_tfshift__rapid_fire",
-      "parent_strategy": "rapid_fire",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "15m",
-        "new_timeframe": "1h",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.672942+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 15m to 1h. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__stocks_competition",
-      "parent_strategy": "stocks_competition",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672945+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=26.4% — inverting should yield ~74% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__stocks_competition",
-      "parent_strategy": "stocks_competition",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672949+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__stocks_competition",
-      "parent_strategy": "stocks_competition",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672952+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__stocks_competition",
-      "parent_strategy": "stocks_competition",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.672954+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__stocks_competition",
-      "parent_strategy": "stocks_competition",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1d",
-        "new_timeframe": "1w",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.672957+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1d to 1w. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__winner_pattern_precursor",
-      "parent_strategy": "winner_pattern_precursor",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672960+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=20.0% — inverting should yield ~80% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__winner_pattern_precursor",
-      "parent_strategy": "winner_pattern_precursor",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672962+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__winner_pattern_precursor",
-      "parent_strategy": "winner_pattern_precursor",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672965+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__winner_pattern_precursor",
-      "parent_strategy": "winner_pattern_precursor",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.672967+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__winner_pattern_precursor",
-      "parent_strategy": "winner_pattern_precursor",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1h",
-        "new_timeframe": "4h",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.672969+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1h to 4h. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__smart_money_fvg",
-      "parent_strategy": "smart_money_fvg",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672971+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=0.0% — inverting should yield ~100% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__smart_money_fvg",
-      "parent_strategy": "smart_money_fvg",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672973+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__smart_money_fvg",
-      "parent_strategy": "smart_money_fvg",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672975+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__smart_money_fvg",
-      "parent_strategy": "smart_money_fvg",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.672978+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__smart_money_fvg",
-      "parent_strategy": "smart_money_fvg",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1h",
-        "new_timeframe": "4h",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.672981+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1h to 4h. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__halloween_effect",
-      "parent_strategy": "halloween_effect",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672983+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=0.0% — inverting should yield ~100% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__halloween_effect",
-      "parent_strategy": "halloween_effect",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672985+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__halloween_effect",
-      "parent_strategy": "halloween_effect",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672987+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__halloween_effect",
-      "parent_strategy": "halloween_effect",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.672989+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__halloween_effect",
-      "parent_strategy": "halloween_effect",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1d",
-        "new_timeframe": "1w",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.672992+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1d to 1w. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__fourier_cycle_detector",
-      "parent_strategy": "fourier_cycle_detector",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672994+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=0.0% — inverting should yield ~100% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__fourier_cycle_detector",
-      "parent_strategy": "fourier_cycle_detector",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.672996+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__fourier_cycle_detector",
-      "parent_strategy": "fourier_cycle_detector",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.672998+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__fourier_cycle_detector",
-      "parent_strategy": "fourier_cycle_detector",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.673000+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__fourier_cycle_detector",
-      "parent_strategy": "fourier_cycle_detector",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "4h",
-        "new_timeframe": "1d",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.673003+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 4h to 1d. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__m2_liquidity_lag",
-      "parent_strategy": "m2_liquidity_lag",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673005+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=22.0% — inverting should yield ~78% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__m2_liquidity_lag",
-      "parent_strategy": "m2_liquidity_lag",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.673007+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__m2_liquidity_lag",
-      "parent_strategy": "m2_liquidity_lag",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673009+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__m2_liquidity_lag",
-      "parent_strategy": "m2_liquidity_lag",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.673011+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__m2_liquidity_lag",
-      "parent_strategy": "m2_liquidity_lag",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1d",
-        "new_timeframe": "1w",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.673014+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1d to 1w. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__seasonal_factor_rotation",
-      "parent_strategy": "seasonal_factor_rotation",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673016+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=0.0% — inverting should yield ~100% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__seasonal_factor_rotation",
-      "parent_strategy": "seasonal_factor_rotation",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.673018+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__seasonal_factor_rotation",
-      "parent_strategy": "seasonal_factor_rotation",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673020+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__seasonal_factor_rotation",
-      "parent_strategy": "seasonal_factor_rotation",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.673022+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__seasonal_factor_rotation",
-      "parent_strategy": "seasonal_factor_rotation",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1d",
-        "new_timeframe": "1w",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.673024+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1d to 1w. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__momentum_catcher",
-      "parent_strategy": "momentum_catcher",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673025+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=43.0% — inverting should yield ~57% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__momentum_catcher",
-      "parent_strategy": "momentum_catcher",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.673028+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__momentum_catcher",
-      "parent_strategy": "momentum_catcher",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673030+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__momentum_catcher",
-      "parent_strategy": "momentum_catcher",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.673032+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__momentum_catcher",
-      "parent_strategy": "momentum_catcher",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "1h",
-        "new_timeframe": "4h",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.673034+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 1h to 4h. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
-    },
-    {
-      "mutation_id": "deep_inverse__double_top_bottom_detector",
-      "parent_strategy": "double_top_bottom_detector",
-      "mutation_type": "inverse_signal",
-      "parameters": {
-        "flip_direction": true,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673036+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Parent WR=25.0% — inverting should yield ~75% WR. Low WR strategies are often anti-predictive; flipping captures the edge."
-    },
-    {
-      "mutation_id": "deep_tightstop__double_top_bottom_detector",
-      "parent_strategy": "double_top_bottom_detector",
-      "mutation_type": "tighten_stops",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 0.5
-      },
-      "created_at": "2026-03-24T10:57:20.673038+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "SL cut to 50% of original. Reduces max loss per trade. If strategy has directional edge but wide stops, this recovers it."
-    },
-    {
-      "mutation_id": "deep_widetp__double_top_bottom_detector",
-      "parent_strategy": "double_top_bottom_detector",
-      "mutation_type": "widen_targets",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.5,
-        "sl_multiplier": 1.0
-      },
-      "created_at": "2026-03-24T10:57:20.673040+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "TP widened to 150% of original. Lets winners run further. If WR is low but avg win is close to avg loss, wider TP can flip PnL positive."
-    },
-    {
-      "mutation_id": "deep_regime__double_top_bottom_detector",
-      "parent_strategy": "double_top_bottom_detector",
-      "mutation_type": "regime_gate",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "allowed_regimes": [
-          "bull"
-        ],
-        "regime_indicator": "btc_20d_sma_trend"
-      },
-      "created_at": "2026-03-24T10:57:20.673042+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Only trade when market regime in ['bull']. Many strategies fail in wrong regime (e.g., long-only in bear). Filtering to favorable regime can dramatically improve WR."
-    },
-    {
-      "mutation_id": "deep_tfshift__double_top_bottom_detector",
-      "parent_strategy": "double_top_bottom_detector",
-      "mutation_type": "timeframe_shift",
-      "parameters": {
-        "flip_direction": false,
-        "tp_multiplier": 1.0,
-        "sl_multiplier": 1.0,
-        "original_timeframe": "4h",
-        "new_timeframe": "1d",
-        "shift_direction": "up"
-      },
-      "created_at": "2026-03-24T10:57:20.673044+00:00",
-      "status": "pending_validation",
-      "expected_improvement": "Shift from 4h to 1d. Higher timeframes reduce noise and false signals. If strategy logic is sound but whipsawed on low TF, this can recover the edge."
+      "name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "closed_picks": 10,
+      "win_rate": 0.0,
+      "avg_pnl": 0,
+      "profit_factor": 0.0,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 0.0
     }
   ],
-  "deep_mutation_count": 50,
-  "deep_mutation_summary": {
-    "total": 50,
-    "pending": 50,
-    "validated": 0,
-    "failed": 0
-  }
+  "mutations": [
+    {
+      "strategy": "hl_funding_fade",
+      "current_wr": 0.25,
+      "current_pf": 0.436,
+      "current_avg_pnl": 0,
+      "closed_picks": 16,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)",
+        "Try different timeframe (4H instead of 1H, or vice versa)"
+      ]
+    },
+    {
+      "strategy": "cta_tsmom_blend",
+      "current_wr": 0.0556,
+      "current_pf": 0.0,
+      "current_avg_pnl": 0,
+      "closed_picks": 18,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)"
+      ]
+    },
+    {
+      "strategy": "yahoo_analyst_consensus",
+      "current_wr": 0.0,
+      "current_pf": 0.0,
+      "current_avg_pnl": 0,
+      "closed_picks": 64,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)"
+      ]
+    },
+    {
+      "strategy": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "current_wr": 0.0,
+      "current_pf": 0.0,
+      "current_avg_pnl": 0,
+      "closed_picks": 10,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)"
+      ]
+    },
+    {
+      "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "current_wr": 0.0,
+      "current_pf": 0.0,
+      "current_avg_pnl": 0,
+      "closed_picks": 10,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)"
+      ]
+    }
+  ]
 }
