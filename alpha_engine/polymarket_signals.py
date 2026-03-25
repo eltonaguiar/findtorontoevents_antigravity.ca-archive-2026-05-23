@@ -112,6 +112,9 @@ def _parse_end_date(raw_date: Any) -> datetime | None:
     if not raw_date:
         return None
     text = str(raw_date).strip().replace("Z", "+00:00")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        # Date-only Polymarket fields should remain active through the trading day.
+        text = f"{text}T23:59:59+00:00"
     try:
         dt = datetime.fromisoformat(text)
     except ValueError:
@@ -470,18 +473,60 @@ def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> li
     probability_signals = get_probability_signals(markets)
     momentum_signals = get_clob_momentum_signals(markets)
 
-    best_by_key: dict[str, dict[str, Any]] = {}
+    by_symbol_direction: dict[str, dict[str, dict[str, Any]]] = {}
     for signal in probability_signals + momentum_signals:
-        key = f"{signal['symbol']}::{signal['direction']}"
-        existing = best_by_key.get(key)
-        if existing is None or signal["confidence"] > existing["confidence"]:
-            best_by_key[key] = signal
+        symbol = signal["symbol"]
+        direction = signal["direction"]
+        sym_bucket = by_symbol_direction.setdefault(symbol, {})
+        dir_bucket = sym_bucket.setdefault(
+            direction,
+            {
+                "signals": [],
+                "best_signal": signal,
+                "score": 0.0,
+            },
+        )
+        dir_bucket["signals"].append(signal)
+        dir_bucket["score"] += float(signal["confidence"])
+        if float(signal["confidence"]) > float(dir_bucket["best_signal"]["confidence"]):
+            dir_bucket["best_signal"] = signal
 
     now = datetime.now(timezone.utc)
     picks: list[dict[str, Any]] = []
     used_ids: set[str] = set()
 
-    for signal in best_by_key.values():
+    for symbol, direction_buckets in by_symbol_direction.items():
+        if len(direction_buckets) == 1:
+            chosen_direction = next(iter(direction_buckets))
+            chosen_bucket = direction_buckets[chosen_direction]
+            opposing_score = 0.0
+        else:
+            long_bucket = direction_buckets.get("LONG")
+            short_bucket = direction_buckets.get("SHORT")
+            long_score = float(long_bucket["score"]) if long_bucket else 0.0
+            short_score = float(short_bucket["score"]) if short_bucket else 0.0
+            if abs(long_score - short_score) < 0.05:
+                logger.info("Skipping %s: reverse-engineered signal conflict too close", symbol)
+                continue
+            chosen_direction = "LONG" if long_score > short_score else "SHORT"
+            chosen_bucket = direction_buckets[chosen_direction]
+            opposing_score = short_score if chosen_direction == "LONG" else long_score
+
+        signal = dict(chosen_bucket["best_signal"])
+        support_count = len(chosen_bucket["signals"])
+        signal["confidence"] = round(
+            min(
+                0.90,
+                float(signal["confidence"])
+                + min((support_count - 1) * 0.03, 0.09)
+                + min(max(float(chosen_bucket["score"]) - opposing_score, 0.0) * 0.08, 0.05),
+            ),
+            3,
+        )
+        signal["support_count"] = support_count
+        signal["aggregated_score"] = round(float(chosen_bucket["score"]), 4)
+        signal["opposing_score"] = round(opposing_score, 4)
+
         symbol = signal["symbol"]
         direction = signal["direction"]
         strategy = "polymarket_momentum" if signal["signal_type"] == "MOMENTUM" else "polymarket_prediction"
@@ -501,6 +546,9 @@ def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> li
             "volume": signal["volume"],
             "resolution_date": signal.get("end_date", ""),
             "market_type": signal.get("market_type", ""),
+            "support_count": signal.get("support_count", 1),
+            "aggregated_score": signal.get("aggregated_score"),
+            "opposing_score": signal.get("opposing_score"),
             "reason": signal["reason"],
         }
         if signal["signal_type"] == "MOMENTUM":

@@ -77,17 +77,17 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
     logger.info("  Polymarket Whale Tracker")
     logger.info("=" * 60)
 
-    profiles, picks = scan_polymarket_traders(max_traders=max(top_n, 20))
+    profiles, picks = scan_polymarket_traders(max_traders=50)
     save_polymarket_results(profiles, picks)
 
-    profiles = profiles[:top_n]
-    allowed_wallets = {profile["wallet"] for profile in profiles}
+    selected_profiles = profiles[:top_n]
+    allowed_wallets = {profile["wallet"] for profile in selected_profiles}
     signals = [_to_agent_signal(pick) for pick in picks if pick.get("trader_address") in allowed_wallets]
 
     summary = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "polymarket_whale_tracker",
-        "total_traders_scanned": len(profiles),
+        "total_traders_scanned": len(selected_profiles),
         "total_signals": len(signals),
         "traders": [
             {
@@ -99,7 +99,7 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
                 "crypto_win_rate": profile.get("crypto_win_rate"),
                 "crypto_total_pnl": profile.get("crypto_total_pnl"),
             }
-            for profile in profiles
+            for profile in selected_profiles
         ],
         "signals": signals,
     }

@@ -109,6 +109,9 @@ def _parse_dt(raw: Any) -> datetime | None:
     if not raw:
         return None
     text = str(raw).strip().replace("Z", "+00:00")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        # Date-only fields from Polymarket should stay valid for the full day.
+        text = f"{text}T23:59:59+00:00"
     for fmt in (None, "%Y-%m-%d"):
         try:
             if fmt is None:

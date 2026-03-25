@@ -148,6 +148,11 @@ def _get_polymarket_wallet_picks() -> list[dict[str, Any]]:
 
 
 def _get_polymarket_reverse_picks() -> list[dict[str, Any]]:
+    data = _load_json(POLYMARKET_SIGNAL_FILE)
+    if isinstance(data, dict):
+        picks = data.get("picks")
+        if isinstance(picks, list):
+            return picks
     try:
         from alpha_engine.polymarket_signals import fetch_crypto_markets, generate_polymarket_picks
 
@@ -155,24 +160,21 @@ def _get_polymarket_reverse_picks() -> list[dict[str, Any]]:
         return generate_polymarket_picks(markets)
     except Exception as exc:
         logger.warning("Polymarket reverse-engineered import failed: %s", exc)
-        data = _load_json(POLYMARKET_SIGNAL_FILE)
-        if isinstance(data, dict):
-            picks = data.get("picks")
-            return picks if isinstance(picks, list) else []
         return []
 
 
 def _get_kalshi_picks() -> list[dict[str, Any]]:
+    data = _load_json(KALSHI_SIGNAL_FILE)
+    if isinstance(data, dict):
+        picks = data.get("picks")
+        if isinstance(picks, list):
+            return picks
     try:
         from alpha_engine.kalshi_signals import generate_kalshi_picks
 
         return generate_kalshi_picks()
     except Exception as exc:
         logger.warning("Kalshi import failed: %s", exc)
-        data = _load_json(KALSHI_SIGNAL_FILE)
-        if isinstance(data, dict):
-            picks = data.get("picks")
-            return picks if isinstance(picks, list) else []
         return []
 
 
