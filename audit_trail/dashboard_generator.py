@@ -1033,9 +1033,9 @@ _ASSET_CLASS_HINTS = {
     "stock": "EQUITY",
     "stocks": "EQUITY",
     "share": "EQUITY",
-    "etf": "EQUITY",
-    "bond": "EQUITY",
-    "bonds": "EQUITY",
+    "etf": "ETF",
+    "bond": "BOND",
+    "bonds": "BOND",
     "futures": "FUTURES",
     "future": "FUTURES",
     "commodity": "COMMODITY",
@@ -4906,6 +4906,86 @@ def generate():
     except Exception as _ts_err:
         log.warning("Trust score computation failed (non-fatal): %s", _ts_err)
 
+    # ── Bulk RSI/regime enrichment for crypto picks missing data ──
+    # Many sources (rapid_fire, incubator, etc.) don't provide RSI/regime.
+    # Fetch from Binance for unique symbols, then apply to all picks.
+    try:
+        import urllib.request as _urllib_req
+        _rsi_cache: dict = {}
+        _regime_data = {}
+        try:
+            _hmm_path = ROOT / "alpha_engine" / "data" / "hmm_regime.json"
+            if _hmm_path.exists():
+                _regime_data = json.loads(_hmm_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        _global_regime = _regime_data.get("aggregate", {}).get("market_regime",
+                         _regime_data.get("market_regime", "CHOPPY"))
+
+        # Collect unique symbols needing RSI
+        _need_rsi = set()
+        for _p in active:
+            if (_p.get("asset_class") or "").upper() != "CRYPTO":
+                continue
+            if _p.get("rsi_at_entry") or _p.get("rsi") or _p.get("rsi_14"):
+                continue
+            _sym = (_p.get("symbol") or "").upper().replace("-", "")
+            if _sym.endswith("USDT") and _sym.isascii() and len(_sym) <= 20:
+                _need_rsi.add(_sym)
+
+        log.info("RSI enrichment: %d unique symbols need RSI", len(_need_rsi))
+
+        # Fetch RSI for each (max 50 to avoid rate limits)
+        for _sym in sorted(_need_rsi)[:50]:
+            try:
+                _url = f"https://api.binance.com/api/v3/klines?symbol={_sym}&interval=1h&limit=15"
+                _req = _urllib_req.Request(_url, headers={"User-Agent": "AuditDashboard/1.0"})
+                with _urllib_req.urlopen(_req, timeout=5) as _resp:
+                    _klines = json.loads(_resp.read())
+                _closes = [float(k[4]) for k in _klines]
+                _volumes = [float(k[5]) for k in _klines]
+                if len(_closes) >= 14:
+                    _gains, _losses = [], []
+                    for _i in range(1, len(_closes)):
+                        _d = _closes[_i] - _closes[_i - 1]
+                        _gains.append(max(_d, 0))
+                        _losses.append(max(-_d, 0))
+                    _ag = sum(_gains[-14:]) / 14
+                    _al = sum(_losses[-14:]) / 14
+                    _rsi = 100 - (100 / (1 + (_ag / _al))) if _al > 0 else 100
+                    _avg_vol = sum(_volumes[:-1]) / max(len(_volumes) - 1, 1)
+                    _vol_ratio = round(_volumes[-1] / _avg_vol, 2) if _avg_vol > 0 else 1.0
+                    _rsi_cache[_sym] = {"rsi": round(_rsi, 1), "vol": _vol_ratio}
+            except Exception:
+                pass
+
+        log.info("RSI enrichment: fetched %d/%d symbols", len(_rsi_cache), len(_need_rsi))
+
+        # Apply RSI + regime to all crypto picks
+        _enriched_count = 0
+        for _p in active:
+            if (_p.get("asset_class") or "").upper() != "CRYPTO":
+                continue
+            _sym = (_p.get("symbol") or "").upper().replace("-", "")
+            # RSI
+            if not (_p.get("rsi_at_entry") or _p.get("rsi")) and _sym in _rsi_cache:
+                _p["rsi_at_entry"] = _rsi_cache[_sym]["rsi"]
+                _p["rsi"] = _rsi_cache[_sym]["rsi"]
+                _p["volume_ratio"] = _rsi_cache[_sym]["vol"]
+                _enriched_count += 1
+            # Regime
+            if not _p.get("regime_at_entry"):
+                _p["regime_at_entry"] = _global_regime
+            # HTF bias from RSI
+            _rsi_val = _p.get("rsi_at_entry") or _p.get("rsi")
+            if _rsi_val and not _p.get("htf_bias"):
+                _r = float(_rsi_val)
+                _p["htf_bias"] = "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+
+        log.info("RSI enrichment: applied to %d picks", _enriched_count)
+    except Exception as _rsi_err:
+        log.warning("RSI bulk enrichment failed (non-fatal): %s", _rsi_err)
+
     # ── ML Health monitoring ──
     ml_health = []
     try:
@@ -5007,12 +5087,12 @@ def generate():
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
         "picks": {
-            # Filter: block equity/commodity/futures/bond (0-19% WR) — crypto + forex only
-            # Also filter out picks with no strategy (strategy=None/""/None-string)
+            # Keep all asset classes in the active feed. The frontend already has
+            # dedicated panels/badges for non-crypto assets, so only malformed
+            # rows without a usable strategy are filtered here.
             "active": sorted(
                 [p for p in active
-                 if (p.get("category") or p.get("asset_class") or "crypto").lower() in ("crypto", "forex", "")
-                 and p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
+                 if p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,

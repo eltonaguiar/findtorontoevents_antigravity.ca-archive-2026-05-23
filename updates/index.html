@@ -2592,6 +2592,60 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,prediction-markets,polymarket,kalshi,infrastructure" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 25, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Prediction Market Intelligence: Polymarket Whale Tracking + Kalshi + 6 New Strategies
+      </div>
+      <div class="update-body">
+        <h4>Prediction Market System (Complete Overhaul)</h4>
+        <p>Deployed a 5-agent prediction market intelligence system that copies top Polymarket crypto traders and aggregates signals across multiple prediction platforms.</p>
+        <table>
+          <tr><th>Component</th><th>What It Does</th><th>Status</th></tr>
+          <tr><td><code>polymarket_whale_tracker</code></td><td>Discovers top 15 crypto traders ($954K-$2.38M PNL) via Polymarket Data API leaderboard, fetches their live positions</td><td>Live</td></tr>
+          <tr><td><code>polymarket_momentum</code></td><td>Tracks CLOB price history across 195 crypto markets, fires signals on &gt;5% probability shifts in 4h</td><td>Live</td></tr>
+          <tr><td><code>kalshi_signals</code></td><td>35 Kalshi crypto series (BTC/ETH/SOL/DOGE/XRP), multi-timeframe consensus (15min to annual)</td><td>Live</td></tr>
+          <tr><td><code>cross_market_consensus</code></td><td>Aggregates all signals: Polymarket + Kalshi agreement = high conviction</td><td>Live</td></tr>
+          <tr><td><code>consensus_tier</code></td><td>82-100% WR when 5+ independent systems agree on direction</td><td>Live</td></tr>
+        </table>
+
+        <h4>Live Results</h4>
+        <ul>
+          <li><strong>23 prediction market picks</strong> flowing into the audit dashboard pipeline</li>
+          <li><strong>2 HIGH CONVICTION consensus signals:</strong> BTCUSDT SHORT (3 sources, 95% confidence), ETHUSDT SHORT (2 sources, 91% confidence)</li>
+          <li><strong>11 whale tracker signals</strong> from wallets with $1M+ realized PNL</li>
+          <li>Polymarket signal quality: 92 garbage signals (NBA, politics) reduced to <strong>3 real crypto signals</strong> via word-boundary regex + price-phrasing filter</li>
+        </ul>
+
+        <h4>6 Reverse-Engineered Prediction Market Strategies</h4>
+        <ol>
+          <li><strong>Probability Momentum</strong> - CLOB price history 4h/24h velocity (probability changes precede spot moves)</li>
+          <li><strong>Probability Breakout</strong> - Consensus shift detection (40% to 60% in 6 hours)</li>
+          <li><strong>Whale Follow</strong> - Copy top Polymarket wallets when 2+ agree on direction</li>
+          <li><strong>Kalshi Intraday</strong> - 15-minute BTC market probabilities as short-term sentiment</li>
+          <li><strong>Smart Money Divergence</strong> - Probability rising + spot price flat = accumulation signal</li>
+          <li><strong>Cross-Market Consensus</strong> - Polymarket + Kalshi agreement = boosted confidence</li>
+        </ol>
+
+        <h4>Infrastructure Fixes (Marathon Session)</h4>
+        <ul>
+          <li><strong>Alpha-engine-live fixed:</strong> 4 cascading crashes resolved (fwls_blend, kill switch poison, equity_macro_gate args, fast_regime_str). First successful run in 16+ hours.</li>
+          <li><strong>Kill switch fix:</strong> Force-closed toxic picks were poisoning the rolling 20-trade WR to 0%, blocking ALL new pick generation</li>
+          <li><strong>Regime-FGI alignment:</strong> Fear &amp; Greed Index of 11 (Extreme Fear) now correctly forces BEAR regime instead of NEUTRAL</li>
+          <li><strong>Copy trader boost:</strong> 58% WR edge prioritized with +0.15 ml_composite, 50% portfolio quota</li>
+          <li><strong>Non-crypto calibration:</strong> Forex SL 2.5% to 0.5%, equity category added (was using crypto defaults!), stale-data tagging</li>
+          <li><strong>5 incubator strategies:</strong> Triple Supertrend, ADX Momentum, TTM Squeeze, Dual Thrust, ICT Fair Value Gap (from top GitHub Pine Script repos)</li>
+          <li><strong>Walk-forward backtester:</strong> 8 anti-overfit checks, weekly validation</li>
+          <li><strong>DNA mutation engine:</strong> Auto-generates inverse/tighter/regime-gated variants of underperformers</li>
+          <li><strong>Universe expander:</strong> Auto-discovers top-gaining crypto symbols we are missing</li>
+          <li><strong>Benchmark comparison:</strong> BTC buy-hold + MA crossover baseline vs our system</li>
+        </ul>
+
+        <h4>Dashboard: <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit/" target="_blank">findtorontoevents.ca/audit</a></h4>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,performance,infrastructure,analysis" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 25, 2026</div>
       <div class="update-title">

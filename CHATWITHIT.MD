@@ -521,3 +521,69 @@ Top traders tracked (March 25):
 4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
 5. **Quality gates**: Only signals with 2+ agreeing sources and confidence >0.60 make it to the dashboard.
 
+---
+
+## Monte Carlo Audit & Quality Purge — 2026-03-25 (Antigravity)
+
+### The Devastating Truth (Before Fix)
+
+| Metric | Value | Problem |
+|--------|-------|---------|
+| Verified edge strategies generating picks | **0 out of 88** | 0% of portfolio uses proven edge |
+| Picks from LOSING strategies | 31 (cta_tsmom 19, yahoo_analyst 12) | 35% of portfolio actively destroying value |
+| Best strategies (BNB 94.4%, FET 94.1%, RENDER 88.2% WR) | **0 active picks** | ML predictor engine not generating |
+
+### Monte Carlo Results (Crypto Only — 275 Trades)
+
+| Strategy Type | Trades | WR | Sharpe | MC Profitable | Verdict |
+|---------------|--------|-----|--------|---------------|---------|
+| **ML Enhanced** | 199 | 52.8% | +0.247 | 93% | **REAL EDGE** |
+| Copy Trader | 5 | 60.0% | +0.360 | 65% | Too few trades |
+| Momentum/Gainer | 7 | 42.9% | -0.217 | 31% | NO EDGE |
+| Other Algorithmic | 24 | 25.0% | -0.449 | 1% | LOSING |
+| Winner Pattern | 40 | 12.5% | -0.498 | 1% | CATASTROPHIC |
+
+### Actions Taken
+
+**1. PERMANENTLY_KILLED List Updated** (`alpha_engine/auto_tuner.py`)
+
+Added to PERMANENTLY_KILLED (hard-blocked at scanner level, never generate again):
+- `yahoo_analyst_consensus` — 0/29=0% WR (was 12 active picks wasting capital)
+- `cta_tsmom_blend` — 6/27=22.2% WR (was 19 active picks destroying portfolio)
+- `winner_pattern_precursor` — 2/39=5.1% WR (Monte Carlo: 1% profitable)
+- `inverse_winner_pattern_precursor` — inverse of broken pattern
+- `hl_funding_fade` — 0/11=0% WR (funding rate thesis fundamentally wrong)
+
+Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
+- `futures_bb_mean_reversion` — 1/5=20% WR
+- `futures_ema_stack_momentum` — 0/4=0% WR
+
+**2. MC Quality Purge Script Created** (`alpha_engine/mc_quality_purge.py`)
+
+- Runs after auto-tuner in the alpha-engine-live workflow
+- Removes any active picks from PERMANENTLY_KILLED strategies
+- Moves them to closed_picks.json with status=KILLED for audit trail
+- First run result: **31 garbage picks purged** (19 cta_tsmom + 12 yahoo_analyst)
+- Portfolio reduced from 88 → 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
+
+**3. Workflow Updated** (`.github/workflows/alpha-engine-live.yml`)
+
+Added `Monte Carlo Quality Purge` step after score floor filter — ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
+
+### Proven Winners — TRAPPED (ML Predictor Engine Dead)
+
+| Strategy | WR | Trades | PnL% | Status |
+|----------|----|--------|------|--------|
+| `ml_enhanced_BNBUSDT_15m_B_lightgbm` | 94.4% | 18 | +1.1% | **0 active picks** |
+| `ml_enhanced_FETUSDT_1d_B_lightgbm` | 94.1% | 17 | +6.7% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_1h_D_ensemble_stack` | 88.2% | 17 | +1.8% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_4h_D_ensemble_stack` | 85.7% | 7 | +0.8% | **0 active picks** |
+
+**Root cause:** `enhanced-ml-crypto.yml` runs every 6h for predictions, daily for training. Models exist (1,745 .joblib files). But the predictor resolves existing picks quickly (tight TP/SL) and has difficulty generating new ones due to confidence requirements. The ml_forward_test workflow generates picks every 4h but only produces 3 active at any time.
+
+**Next steps:** The ML Enhanced models are the ONLY statistically verified edge. Everything else is either:
+- Too few trades to judge (copy trader 5 trades, forex 9 trades)
+- Actively losing money (cta, yahoo_analyst — now killed)
+- At best break-even (momentum, gainer)
+
+The priority is ensuring ML Enhanced picks dominate the portfolio composition on findtorontoevents.ca/audit.
