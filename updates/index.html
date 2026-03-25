@@ -2592,6 +2592,33 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,scoring,dashboard,infrastructure,performance" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 25, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        74-Commit Marathon: Scoring Overhaul, Dashboard Fix, CI Efficiency
+      </div>
+      <div class="update-body">
+        <h4>Scoring System Replaced</h4>
+        <p>Deep analysis: <code>elite_score</code> had <strong>r=-0.001 with PnL</strong> (predicted nothing). Replaced with <code>ML-composite</code>: <code>ml_score*0.6 + confidence*0.3 + forward_wr*0.1</code> (r=+0.33). All ranking points updated.</p>
+
+        <h4>Dashboard: 8 Picks &rarr; 116+ Visible</h4>
+        <p><code>isBlockedSystem()</code> used substring matching &mdash; "multi_asset" hid "multi_asset_copytrader". Fixed to exact match. Added sortable Smart Picks, EST timestamps, batch WR tooltips, non-crypto drill-down sorting with trust column.</p>
+
+        <h4>Emergency: Shorts Blocked, 58 Toxic Picks Killed</h4>
+        <p>Shorts had 25% WR / -618% PnL. ALL blocked. Kill list expanded to 410 strategies. Fixed kill list prefix mismatch (:: format was causing 3 of 4 picks to bypass). Yahoo zombie loop stopped. Copy trader lb_None bug fixed.</p>
+
+        <h4>CI Pipeline: 16m (was 30+ timeout)</h4>
+        <p>Circuit breakers (Binance/CoinMetrics/ensemble), parallel tech analyzer, batch yfinance, parallel FTP + pre-scanners. 14 GH Actions failures fixed.</p>
+
+        <h4>9 New Modules + 35 ML Features</h4>
+        <p>Wavelet trend, Hurst exponent, PCA factor model, DNA mutations (50 variants), Monte Carlo backtest, universe expander, adaptive stops, regime router, ML health monitor. ML features: 1&rarr;35 alive.</p>
+
+        <h4>Paper Trading: +$9.16</h4>
+        <p>SOL +3.44%, DOGE +2.70%, PAXG +1.86%, FET closed +$1.32 (84% WR). All LONG in extreme fear (FGI=11).</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="trading,prediction-markets,polymarket,kalshi,infrastructure" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 25, 2026</div>
       <div class="update-title">
