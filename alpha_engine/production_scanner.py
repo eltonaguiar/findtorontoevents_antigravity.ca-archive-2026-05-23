@@ -1991,14 +1991,22 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         # Score bands 0-40 have terrible WR (6-35%). Only 60+ shows real signal.
         # Minimum threshold: 55. Unscored picks (elite_score=None) pass through
         # since they may be ML/copy-trader picks that haven't been scored yet.
+        # Mercury sprint item #8: proven ML strategies bypass (historically mis-calculated scores).
+        _PROVEN_STRATEGIES = {
+            "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
+            "ml_enhanced_FETUSDT", "ml_enhanced_BNBUSDT", "ml_enhanced_RENDERUSDT",
+            "NMTD",
+        }
         if not reject_reason:
             _elite_score = pick.get("elite_score")
             if _elite_score is not None:
                 try:
                     _elite_score_val = float(_elite_score)
-                    if _elite_score_val < 55:
-                        reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
-                                         f"< 55 minimum threshold")
+                    if _elite_score_val < 55 and _elite_score_val > 0:
+                        # Allow proven ML strategies through regardless of score
+                        if pick.get("strategy", "") not in _PROVEN_STRATEGIES:
+                            reject_reason = (f"[SCORE FLOOR] elite_score={_elite_score_val:.1f} "
+                                             f"< 55 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
 
@@ -3433,6 +3441,12 @@ def main():
     #   Applied AFTER the safety-net scoring so all scorable picks have elite_score.
     #   Unscored picks (elite_score=None) pass through -- they may be ML picks
     #   that haven't been scored yet.
+    #   Mercury sprint item #8: proven ML strategies bypass (historically mis-calculated scores).
+    _PROVEN_STRATEGIES_FLOOR = {
+        "ml_enhanced_FET", "ml_enhanced_BNB", "ml_enhanced_RENDER",
+        "ml_enhanced_FETUSDT", "ml_enhanced_BNBUSDT", "ml_enhanced_RENDERUSDT",
+        "NMTD",
+    }
     if active:
         _pre_floor = len(active)
         _floor_rejected = []
@@ -3442,12 +3456,14 @@ def main():
             if _es is not None:
                 try:
                     _es_val = float(_es)
-                    if _es_val < 55:
-                        _p["_score_floor_rejected"] = (
-                            f"[SCORE FLOOR] elite_score={_es_val:.1f} < 55 minimum threshold"
-                        )
-                        _floor_rejected.append(_p)
-                        continue
+                    if _es_val < 55 and _es_val > 0:
+                        # Allow proven ML strategies through regardless of score
+                        if _p.get("strategy", "") not in _PROVEN_STRATEGIES_FLOOR:
+                            _p["_score_floor_rejected"] = (
+                                f"[SCORE FLOOR] elite_score={_es_val:.1f} < 55 minimum threshold"
+                            )
+                            _floor_rejected.append(_p)
+                            continue
                 except (TypeError, ValueError):
                     pass
             _floor_passed.append(_p)

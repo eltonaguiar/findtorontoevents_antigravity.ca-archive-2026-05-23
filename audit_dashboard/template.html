@@ -616,10 +616,10 @@ a:hover { text-decoration: underline; }
   <button id="btn-proven-picks" style="background:linear-gradient(135deg,#22c55e,#059669);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Show only picks from PROVEN systems (battleground, alpha_engine, luxalgo, etc.) sorted by score">★ Proven Only</button>
   <button id="btn-strong-picks" style="background:linear-gradient(135deg,#4caf50,#22d3ee);color:#000;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Currently profitable picks moving toward target">⚡ In Profit</button>
   <select id="f-score-tier" style="background:linear-gradient(135deg,#1e1e3f,#12122a);color:#e0e0e0;border:1px solid #a78bfa;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;margin-left:4px;min-width:240px;" title="Score-based pick filter — tiers backed by real performance data from 2,529 closed trades">
-    <option value="">All Scores (no filter)</option>
+    <option value="" selected>All Scores (no filter)</option>
     <option value="noise">🚫 Below 30 — Do Not Trade (19-35% WR)</option>
     <option value="paper">📋 30-49 — Paper Trade Zone (35% WR, -0.65% avg)</option>
-    <option value="trade" selected>💰 50+ — Trade Entry 1x (53% WR)</option>
+    <option value="trade">💰 50+ — Trade Entry 1x (53% WR)</option>
     <option value="conviction">⚡ 70+ — High Conviction 2x Max (82% WR)</option>
   </select>
   <span id="score-tier-leverage-label" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;margin-left:4px;background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3);">💰 1x — No Leverage</span>
@@ -2376,6 +2376,119 @@ const statusBadge = (s) => `<span class="badge badge-${s}">${s}</span>`;
 
 function el(id) { return document.getElementById(id); }
 
+function recomputePickAgeHours(pick, nowMs) {
+  if (pick && pick.timestamp) {
+    try {
+      let ts = String(pick.timestamp).trim();
+      if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
+      const ms = Date.parse(ts);
+      if (!isNaN(ms)) pick.age_hours = Math.max(0, (nowMs - ms) / 3600000);
+    } catch (e) {}
+  }
+  return pick;
+}
+
+function isNonCryptoAssetClass(assetClass) {
+  const ac = String(assetClass || '').toUpperCase();
+  return ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
+}
+
+function isResolvedPick(pick) {
+  const rl = String((pick || {})._resolved_live || '').toUpperCase();
+  const st = String((pick || {}).status || '').toUpperCase();
+  const oc = String((pick || {}).outcome || '').toUpperCase();
+  return rl === 'TP_HIT' || rl === 'SL_HIT' || st === 'TP_HIT' || st === 'SL_HIT' || oc === 'TP_HIT' || oc === 'SL_HIT';
+}
+
+function isTpHitPick(pick) {
+  const rl = String((pick || {})._resolved_live || '').toUpperCase();
+  const st = String((pick || {}).status || '').toUpperCase();
+  const oc = String((pick || {}).outcome || '').toUpperCase();
+  return rl === 'TP_HIT' || st === 'TP_HIT' || oc === 'TP_HIT';
+}
+
+function getBaseVisibleActivePicks(opts) {
+  const options = opts || {};
+  const nowMs = Date.now();
+  let picks = (D.picks?.active || []).map(p => recomputePickAgeHours(p, nowMs));
+
+  picks = picks.filter(p => {
+    const entry = parseFloat(p.entry_price) || 0;
+    return entry > 0 && entry <= 1000000;
+  });
+
+  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+
+  picks = picks.filter(p => {
+    const age = p.age_hours ?? 999;
+    const pnl = p.pnl_pct ?? 0;
+    const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
+    return !(age > maxAge && Math.abs(pnl) < 1);
+  });
+
+  picks = picks.filter(p => {
+    if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
+    return true;
+  });
+
+  if (!options.includeResolved) {
+    picks = picks.filter(p => {
+      if (!isResolvedPick(p)) return true;
+      if (options.showTpHits && isTpHitPick(p)) return true;
+      return false;
+    });
+  }
+
+  return picks;
+}
+
+function getBaseVisibleClosedPicks() {
+  return (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
+}
+
+function resetPickFilters() {
+  window._provenOnlyFilter = false;
+  window._scoreGateFilter = false;
+  window._showTpHitPicks = false;
+  window._tradeWorthyFilter = false;
+  window._leverageWorthyFilter = false;
+  _smartPickState.active = false;
+  _smartPickState.keySet = null;
+  _smartPickState.liveRows = [];
+  _smartPickState.rowMap = null;
+  _smartPickState.raw = null;
+
+  const scoreTier = el('f-score-tier');
+  if (scoreTier) scoreTier.value = '';
+  const leverageLabel = el('score-tier-leverage-label');
+  if (leverageLabel) {
+    leverageLabel.innerHTML = '📊 All Scores — No Filter';
+    leverageLabel.style.background = 'rgba(167,139,250,0.15)';
+    leverageLabel.style.color = '#a78bfa';
+    leverageLabel.style.borderColor = 'rgba(167,139,250,0.3)';
+  }
+
+  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
+    if (el(id)) el(id).value = '';
+  });
+  if (el('f-search')) el('f-search').value = '';
+  sortCol = null;
+  sortAsc = true;
+}
+
+function applyDrillFilter(filterKey, filterVal, tab) {
+  resetPickFilters();
+  if (el(filterKey)) el(filterKey).value = filterVal || '';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  const tabBtn = document.querySelector('[data-tab="' + tab + '"]');
+  if (tabBtn) tabBtn.classList.add('active');
+  const tabPane = el('tab-' + tab);
+  if (tabPane) tabPane.classList.add('active');
+  renderSummary();
+  renderPicks();
+}
+
 // ── Summary cards (filter-aware) ──
 function renderSummary() {
   const s = D.summary || {};
@@ -2384,37 +2497,8 @@ function renderSummary() {
   const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || scoreTierVal;
 
   // When filters active, recompute stats from filtered picks
-  let activePicks = D.picks?.active || [];
-  let closedPicks = D.picks?.recent_closed || [];
-
-  // Filter picks by entry price validity (same as renderPicks)
-  activePicks = activePicks.filter(p => {
-    const entry = parseFloat(p.entry_price) || 0;
-    return entry > 0 && entry <= 1000000;
-  });
-  // Filter out BLOCKED systems (same as renderPicks)
-  activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
-  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
-  // Auto-remove stale low-impact picks (same as renderPicks)
-  const _now = Date.now();
-  activePicks = activePicks.map(p => {
-    if (p.timestamp) {
-      try {
-        let ts = String(p.timestamp).trim();
-        if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z';
-        const ms = Date.parse(ts);
-        if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000);
-      } catch(e) {}
-    }
-    return p;
-  }).filter(p => {
-    const age = p.age_hours ?? 999;
-    const pnl = p.pnl_pct ?? 0;
-    const ac = ((p.asset_class || '') + '').toUpperCase();
-    const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
-    const maxAge = isNonCrypto ? 336 : 48; // 14 days for non-crypto (designed for 10-14d holds), 48h for crypto
-    return !(age > maxAge && Math.abs(pnl) < 1);
-  });
+  let activePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true });
+  let closedPicks = getBaseVisibleClosedPicks();
 
   if (hasFilters) {
     activePicks = activePicks.filter(p => matchFilter(p, f));
@@ -3093,7 +3177,7 @@ function showNcDrillDown(catKey) {
     });
     h += '<div style="max-height:40vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px">';
     h += '<table class="nc-drill-tbl"><thead><tr>';
-    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Current</th><th class="r">Unreal. PnL%</th><th>Opened (EST)</th><th>Age</th><th class="r">Confidence</th><th class="r">Score</th>';
+    h += '<th>Symbol</th><th>Dir</th><th>Strategy</th><th class="r">Entry</th><th class="r">Current</th><th class="r">Unreal. PnL%</th><th>Opened (EST)</th><th>Age</th><th class="r">Confidence</th><th class="r">Score</th><th class="r">Trust</th>';
     h += '</tr></thead><tbody>';
     sortedActive.forEach(function(p) {
       var pnl = parseFloat(p.pnl_pct || 0);
@@ -3110,6 +3194,9 @@ function showNcDrillDown(catKey) {
       h += '<td>' + ageStr + '</td>';
       h += '<td class="r">' + (p.confidence != null ? p.confidence + '%' : '\u2014') + '</td>';
       h += '<td class="r" style="font-weight:600;color:' + ((p.score || 0) >= 50 ? '#22c55e' : (p.score || 0) >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '">' + (p.score || '\u2014') + '</td>';
+      var _ts = p.trust_score;
+      var _tsC = _ts >= 8 ? '#22c55e' : _ts >= 7 ? '#3b82f6' : _ts >= 5 ? '#f59e0b' : '#ef4444';
+      h += '<td class="r" style="font-weight:700;color:' + (_ts != null ? _tsC : 'var(--text-dim)') + '">' + (_ts != null ? _ts : '\u2014') + '</td>';
       h += '</tr>';
     });
     h += '</tbody></table></div>';
@@ -3606,6 +3693,15 @@ function picksTable(picks, cols) {
           : `<span class="ic-arrow-down" title="CAUTION: This score may be inflated by factors that DON'T predict winners (high confidence alone, source reputation). Our data shows these factors are misleading. Check the Smart Picks tab for a more reliable score.">\u25BC</span>`;
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
+      if (c.key === 'trust_score') {
+        const ts = p.trust_score;
+        if (ts == null) return `<td class="num" style="color:var(--text-dim)">\u2014</td>`;
+        const tsColor = ts >= 8 ? '#22c55e' : ts >= 7 ? '#3b82f6' : ts >= 5 ? '#f59e0b' : '#ef4444';
+        const tsLabel = ts >= 8 ? 'HIGH' : ts >= 7 ? 'TRUST' : ts >= 5 ? 'MOD' : 'LOW';
+        const bd = p.trust_breakdown || {};
+        const tsTip = `Trust Score: ${ts}/10 (${tsLabel})\nFreshness: ${bd.freshness ?? '?'}/2\nEdge: ${bd.edge ?? '?'}/3\nAgreement: ${bd.agreement ?? '?'}/3\nRegime: ${bd.regime ?? '?'}/2\n\nOnly trade picks with Trust >= 7`;
+        return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:28px;padding:2px 6px;border-radius:8px;font-weight:700;color:#fff;background:${tsColor};font-size:11px;cursor:help" title="${tsTip}">${ts}</span></td>`;
+      }
       // ── IC Winner Predictor Columns (based on IC analysis of 1,927 picks) ──
       if (c.key === '_ic_regime') {
         const dir = (p.direction || p.signal_type || '').toUpperCase();
@@ -3823,8 +3919,7 @@ function picksTable(picks, cols) {
           window._rsiFetching = true;
           if (!window._rsiCache) window._rsiCache = {};
           if (!window._rsiCache[sym]) {
-            fetch('https://data-api.binance.vision/api/v3/klines?symbol=' + sym + '&interval=1h&limit=15')
-              .then(function(r){return r.json()})
+            fetchBinanceKlinesWithFailover(sym, '1h', 15)
               .then(function(k){
                 if(!k||!k.length)return;
                 var closes=k.map(function(c){return parseFloat(c[4])});
@@ -3860,8 +3955,7 @@ function picksTable(picks, cols) {
           window._volFetching = true;
           if (!window._volCache) window._volCache = {};
           if (!window._volCache[sym2]) {
-            fetch('https://data-api.binance.vision/api/v3/klines?symbol=' + sym2 + '&interval=1h&limit=21')
-              .then(function(r){return r.json()})
+            fetchBinanceKlinesWithFailover(sym2, '1h', 21)
               .then(function(k){
                 if(!k||k.length<21)return;
                 var vols=k.map(function(c){return parseFloat(c[5])});
@@ -4055,6 +4149,7 @@ function picksTable(picks, cols) {
 // All available columns — user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'score',label:'Score', default:true},
+  {key:'trust_score',label:'Trust', default:true},
   {key:'_ic_regime',label:'Regime', default:true},
   {key:'_ic_track',label:'Track', default:true},
   {key:'_ic_htf',label:'HTF', default:true},
@@ -5353,6 +5448,26 @@ function renderPicks() {
 // ── Overview tab ──
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
+  const drillActivePicks = getBaseVisibleActivePicks({ showTpHits: false });
+  const drillClosedPicks = getBaseVisibleClosedPicks();
+  const drillCountsByAsset = {};
+  const drillCountsBySystem = {};
+
+  function addDrillCount(bucket, key, field) {
+    if (!key) return;
+    if (!bucket[key]) bucket[key] = { active: 0, closed: 0 };
+    bucket[key][field] += 1;
+  }
+
+  drillActivePicks.forEach(p => {
+    addDrillCount(drillCountsByAsset, p.asset_class || '?', 'active');
+    addDrillCount(drillCountsBySystem, p.source_system || '?', 'active');
+  });
+  drillClosedPicks.forEach(p => {
+    addDrillCount(drillCountsByAsset, p.asset_class || '?', 'closed');
+    addDrillCount(drillCountsBySystem, p.source_system || '?', 'closed');
+  });
+
   function drillLink(count, filterKey, filterVal, tab) {
     return `<a href="#" class="drill-link" data-filter-key="${filterKey}" data-filter-val="${filterVal}" data-tab="${tab||'active'}" style="color:inherit;text-decoration:underline dotted;cursor:pointer">${count}</a>`;
   }
@@ -5360,10 +5475,11 @@ function renderOverview() {
   let acRows = '';
   for (const [cls, data] of Object.entries(ac)) {
     const total = data.wins + data.losses;
+    const drill = drillCountsByAsset[cls] || { active: 0, closed: 0 };
     acRows += `<tr>
       <td>${acBadge(cls)}</td>
-      <td class="num">${drillLink(data.active, 'f-asset', cls, 'active')}</td>
-      <td class="num">${drillLink(data.closed, 'f-asset', cls, 'closed')}</td>
+      <td class="num">${drillLink(drill.active, 'f-asset', cls, 'active')}</td>
+      <td class="num">${drillLink(drill.closed, 'f-asset', cls, 'closed')}</td>
       <td class="num">${data.wins}</td>
       <td class="num">${data.losses}</td>
       <td class="num">${total > 0 ? fmt(data.win_rate) + '%' : '\u2014'}</td>
@@ -5462,6 +5578,7 @@ function renderOverview() {
 
   const _scm = D.system_clean_metrics || {};
   let sysRows = topSys.map((s, i) => {
+    const drill = drillCountsBySystem[s.name] || { active: 0, closed: 0 };
     const qColor = qColors[s._quartile];
     const rank = i + 1;
     const tierIcon = tierBadges[s._tier] || '';
@@ -5476,8 +5593,8 @@ function renderOverview() {
     return `<tr>
     <td style="text-align:center;font-weight:700;color:${qColor}">#${rank}</td>
     <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span>${(s.strategies||[]).length > 0 ? ' <span onclick="event.stopPropagation();_toggleStratDD(\''+s.name+'\')" style="cursor:pointer;font-size:10px;color:var(--cyan);opacity:0.7;margin-left:4px" title="Show strategy breakdown">\u25B6 '+s.strategies.length+' strats</span>' : ''}</td>
-    <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
-    <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
+    <td class="num">${drillLink(drill.active, 'f-system', s.name, 'active')}</td>
+    <td class="num">${drillLink(drill.closed, 'f-system', s.name, 'closed')}</td>
     <td class="num" style="color:${(s.win_rate||0)>=50?'var(--green)':'var(--red)'}; font-weight:600">${fmt(Math.min(100, s.win_rate||0))}%</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}" title="${pnlTip}">${fmtPct(s.total_pnl_pct)}</td>
     <td class="num ${pnlClass(medPnl)}" style="font-weight:600">${medPnl != null ? fmtPct(medPnl) : '\u2014'}</td>
@@ -5801,13 +5918,7 @@ function renderOverview() {
       const key = a.dataset.filterKey;
       const val = a.dataset.filterVal;
       const tab = a.dataset.tab;
-      el(key).value = val;
-      // Switch to target tab
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
-      el('tab-' + tab).classList.add('active');
-      renderPicks();
+      applyDrillFilter(key, val, tab);
     });
   });
 
@@ -5824,6 +5935,7 @@ function renderOverview() {
     });
     const scm = D.system_clean_metrics || {};
     const rows = sorted.map(s => {
+      const drill = drillCountsBySystem[s.name] || { active: 0, closed: 0 };
       const sc = scm[s.name] || {};
       const medPnl = sc.median_trade_pnl;
       const capPnl = sc.total_pnl_capped;
@@ -5832,8 +5944,8 @@ function renderOverview() {
       const pnlTip = `Raw: ${fmtPct(s.total_pnl_pct)} | Capped +/-10%: ${capPnl != null ? fmtPct(capPnl) : 'N/A'} | Median: ${medPnl != null ? fmtPct(medPnl) : 'N/A'}`;
       return `<tr>
     <td>${sysLink(s.name)}</td>
-    <td class="num">${drillLink(s.active_picks, 'f-system', s.name, 'active')}</td>
-    <td class="num">${drillLink(s.closed_picks, 'f-system', s.name, 'closed')}</td>
+    <td class="num">${drillLink(drill.active, 'f-system', s.name, 'active')}</td>
+    <td class="num">${drillLink(drill.closed, 'f-system', s.name, 'closed')}</td>
     <td class="num">${fmt(Math.min(100, s.win_rate||0))}%</td>
     <td class="num ${pnlClass(s.total_pnl_pct)}" title="${pnlTip}">${fmtPct(s.total_pnl_pct)}</td>
     <td class="num ${pnlClass(medPnl)}" style="font-weight:600">${medPnl != null ? fmtPct(medPnl) : '\u2014'}</td>
@@ -5863,12 +5975,7 @@ function renderOverview() {
           const key2 = a.dataset.filterKey;
           const val2 = a.dataset.filterVal;
           const tab2 = a.dataset.tab;
-          el(key2).value = val2;
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-          document.querySelector('[data-tab="' + tab2 + '"]').classList.add('active');
-          el('tab-' + tab2).classList.add('active');
-          renderPicks();
+          applyDrillFilter(key2, val2, tab2);
         });
       });
     }
@@ -7330,27 +7437,7 @@ window.showPnlDrillDown = function() {
 
 // ── Clear All filters ──
 el('btn-clear-filters').addEventListener('click', () => {
-  window._provenOnlyFilter = false;
-  window._scoreGateFilter = false;
-  window._showTpHitPicks = false;
-  window._tradeWorthyFilter = false;
-  window._leverageWorthyFilter = false;
-  _smartPickState.active = false;
-  _smartPickState.keySet = null;
-  _smartPickState.liveRows = [];
-  _smartPickState.rowMap = null;
-  _smartPickState.raw = null;
-  el('f-score-tier').value = '';
-  const leverageLabel = el('score-tier-leverage-label');
-  leverageLabel.innerHTML = '📊 All Scores — No Filter';
-  leverageLabel.style.background = 'rgba(167,139,250,0.15)';
-  leverageLabel.style.color = '#a78bfa';
-  leverageLabel.style.borderColor = 'rgba(167,139,250,0.3)';
-  ['f-asset','f-system','f-status','f-dir','f-pnl','f-conf','f-age','f-tp-rem','f-sort','f-conflicts','f-timeframe'].forEach(id => {
-    el(id).value = '';
-  });
-  el('f-search').value = '';
-  sortCol = null; sortAsc = true;
+  resetPickFilters();
   renderSummary();
   renderPicks();
 });
@@ -7639,7 +7726,7 @@ el('btn-export-excel').addEventListener('click', () => {
   const headers = [
     'Symbol','Direction','Direction Reason','System','Strategy',
     'Entry Price','Live Price','PnL%','TP','SL','R:R',
-    'Score','Grade','Meta Win Prob','Meta Grade','Score Breakdown (English)',
+    'Score','Grade','Trust Score (0-10)','Meta Win Prob','Meta Grade','Score Breakdown (English)',
     'Confidence','Trust Tier','Trust Reason',
     'Forward WR','Forward Trades','Forward Validated',
     'Confluence Count','Consensus System Reasons',
@@ -7684,7 +7771,7 @@ el('btn-export-excel').addEventListener('click', () => {
       p.entry_price, p.live_price ?? p.current_price ?? '',
       p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       p.take_profit, p.stop_loss, rr,
-      score, grade,
+      score, grade, p.trust_score != null ? p.trust_score : '',
       p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       p._metaGrade || '',
       scoreBreakdown,
@@ -7713,7 +7800,7 @@ el('btn-export-closed').addEventListener('click', () => {
   const headers = [
     'Symbol','Direction','Direction Reason','System','Strategy',
     'Entry Price','Exit Price','PnL%','Exit Reason',
-    'Score','Grade','Meta Win Prob','Meta Grade','Score Breakdown (English)',
+    'Score','Grade','Trust Score (0-10)','Meta Win Prob','Meta Grade','Score Breakdown (English)',
     'Trust Tier','Trust Reason',
     'Forward WR','Forward Trades',
     'Confluence Count','Consensus System Reasons',
@@ -7749,7 +7836,7 @@ el('btn-export-closed').addEventListener('click', () => {
       p.entry_price, p.exit_price ?? '',
       p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       p.exit_reason || '',
-      score, grade,
+      score, grade, p.trust_score != null ? p.trust_score : '',
       p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       p._metaGrade || '',
       scoreBreakdown,
@@ -10096,14 +10183,12 @@ async function init() {
     document.body.innerHTML = '<div class="empty-state" style="margin-top:100px"><h2>No data loaded</h2><p>Run the generator: <code>python -m audit_trail.dashboard_generator</code></p></div>';
     return;
   }
+  // Start from a true cleared state so the default page shows the full visible universe.
+  resetPickFilters();
   renderPerfAlerts();
   renderSummary();
   renderNonCryptoPanel();
   populateFilters();
-
-  // Default filters: Show ALL asset classes so non-crypto picks are visible
-  el('f-asset').value = '';
-  window._scoreGateFilter = false;
 
   renderAgreementMatrix();
   renderOverview();
@@ -10289,6 +10374,19 @@ async function openSymModal(symbol) {
 
   html += '</div>';
   body.innerHTML = html;
+}
+
+async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
+  const hosts = ['api.binance.com', 'api1.binance.com', 'api2.binance.com', 'api.binance.us'];
+  for (const host of hosts) {
+    try {
+      const resp = await fetch(`https://${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`, {signal: AbortSignal.timeout(8000)});
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (Array.isArray(data) && data.length) return data;
+    } catch (e) {}
+  }
+  throw new Error('All Binance kline hosts failed');
 }
 
 function closeSymModal() {
