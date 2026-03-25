@@ -2635,7 +2635,14 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     # -- Risk:Reward gate -------------------------------------------------
     # Reject signals with RR < 1.0 (risk exceeds reward -- negative expectancy).
     # Boost confidence +10% for signals with RR >= 2.0 (strong reward profile).
-    MIN_RR_GATE = 1.5  # Mercury data: RR>=1.5 lifts WR 39%->68%
+    # Category-aware R:R thresholds: forex has tighter ranges than crypto
+    MIN_RR_BY_CATEGORY = {
+        "crypto": 1.0,     # Crypto: block only negative expectancy
+        "forex": 0.8,      # Forex: tighter R:R is normal (1.0-1.5 typical)
+        "equity": 1.0,
+        "commodity": 1.0,
+        "default": 1.0,
+    }
     HIGH_RR_BOOST_THRESHOLD = 2.0
     HIGH_RR_BOOST_PCT = 0.10  # 10% confidence boost
     pre_rr = len(signals)
@@ -2652,9 +2659,11 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             if sl_dist > 0:
                 rr = round(tp_dist / sl_dist, 2)
                 s["risk_reward"] = rr
-        if rr < MIN_RR_GATE:
+        _cat = (s.get("category") or "crypto").lower()
+        _min_rr = MIN_RR_BY_CATEGORY.get(_cat, MIN_RR_BY_CATEGORY["default"])
+        if rr < _min_rr:
             print(f"  [RR GATE] REJECTED {s.get('symbol', '?')} {s.get('strategy', '?')}: "
-                  f"R:R={rr:.2f} < {MIN_RR_GATE} (risk exceeds reward)")
+                  f"R:R={rr:.2f} < {_min_rr} ({_cat}, risk exceeds reward)")
             continue
         if rr >= HIGH_RR_BOOST_THRESHOLD:
             old_conf = s.get("confidence", 0.5)
@@ -2665,7 +2674,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     signals = rr_kept
     rr_removed = pre_rr - len(signals)
     if rr_removed > 0:
-        print(f"  RR gate removed {rr_removed} signal(s) with R:R < {MIN_RR_GATE}")
+        print(f"  RR gate removed {rr_removed} signal(s) (category-aware thresholds)")
     rr_boosted_count = sum(1 for s in signals if s.get("rr_boosted"))
     if rr_boosted_count > 0:
         print(f"  RR gate boosted {rr_boosted_count} signal(s) with R:R >= {HIGH_RR_BOOST_THRESHOLD} (+{HIGH_RR_BOOST_PCT*100:.0f}% confidence)")
