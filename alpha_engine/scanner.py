@@ -172,12 +172,28 @@ except ImportError:
     get_regime_sentinel = None
     _HAS_REGIME_SENTINEL = False
 
+# Pine Script indicator filters: Squeeze Momentum, EMA Cloud, VWAP-BB Squeeze, Safety Index
+try:
+    from pine_to_python_indicators import pine_indicator_filter as _pine_indicator_filter
+    _HAS_PINE_FILTERS = True
+except ImportError:
+    _pine_indicator_filter = None
+    _HAS_PINE_FILTERS = False
+
 # Conformal Prediction: calibrated uncertainty intervals for position sizing (ICLR 2024)
 try:
     from conformal_sizing import ConformalSizer
     _conformal_sizer = ConformalSizer(coverage=0.90)
 except ImportError:
     _conformal_sizer = None
+
+# Winner Indicator System: MSI + EQS + RiskFilter (reverse-engineered from closed picks)
+try:
+    from winner_indicator_system import score_pick as _score_winner_indicators
+    _HAS_WINNER_INDICATORS = True
+except ImportError:
+    _score_winner_indicators = None
+    _HAS_WINNER_INDICATORS = False
 
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
@@ -545,6 +561,12 @@ try:
 except ImportError:
     CONFLUENCE_STRATEGIES = {}
 
+# Quant Stack: KAMA + ATR Trailing Stop + Regime Switch (Mercury 2 blueprint)
+try:
+    from quant_stack_strategy import QUANT_STACK_STRATEGIES
+except ImportError:
+    QUANT_STACK_STRATEGIES = {}
+
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
     from crypto_ml_tuner import should_force_retrain as _should_force_retrain
@@ -570,7 +592,7 @@ except ImportError:
     _HAS_CRYPTO_RISK_GATES = False
 
 VERSION = "2.0"
-STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES)
+STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES) + len(FAST_VARIANT_STRATEGIES) + len(ADVANCED_STRATEGIES) + len(KELTNER_EVOLVED_STRATEGIES) + len(SUPER_STRATEGIES) + len(VPIN_STRATEGIES) + len(LUNARCRUSH_STRATEGIES) + len(QUANT_STRATEGIES) + len(UNTAPPED_STRATEGIES) + len(TVL_MOMENTUM_STRATEGIES) + len(TTM_SQUEEZE_STRATEGIES) + len(SENTIMENT_STRATEGIES) + len(SURVIVOR_STRATEGIES) + len(CRYPTOPANIC_STRATEGIES) + len(DIVERGENCE_STRATEGIES) + len(GARCH_STRATEGIES) + len(COINTEGRATION_STRATEGIES) + len(CANDLESTICK_STRATEGIES) + len(HOFFMAN_STRATEGIES) + len(SESSION_STRATEGIES) + len(RANGE_BREAKOUT_STRATEGIES) + len(CNN_LITE_STRATEGIES) + len(CASCADE_CONTRARIAN_STRATEGIES) + len(HYBRID_STRATEGIES) + len(ANTIGRAVITY_STRATEGIES) + len(TOKEN_UNLOCK_EVENT_STRATEGIES) + len(FLOW_BEHAVIORAL_STRATEGIES) + len(FUNDAMENTAL_VALUATION_STRATEGIES) + len(INSTITUTIONAL_ONCHAIN_STRATEGIES) + len(SIDEWAYS_MARKET_STRATEGIES) + len(MICROSTRUCTURE_MOMENTUM_STRATEGIES) + len(NOVEL_STRATEGIES) + len(SUPPLEMENTAL_DATA_STRATEGIES) + len(WAVE456_STRATEGIES) + len(ONCHAIN_MACRO_STRATEGIES) + len(ALLIGATOR_STRATEGIES) + len(OPTIONS_STRATEGIES) + len(QUANT_RESEARCH_STRATEGIES) + len(CTA_BRIDGE_STRATEGIES) + len(QUANT_ALGORITHM_STRATEGIES) + len(HIGH_ACCURACY_STRATEGIES) + len(VOLUME_MICRO_STRATEGIES) + len(ADVANCED_QUANT_STRATEGIES) + len(CRYPTO_ENHANCEMENT_STRATEGIES) + len(GAINER_CAPTURE_STRATEGIES) + len(SUSTAINED_GAINER_STRATEGIES) + len(CONFLUENCE_STRATEGIES) + len(ADVANCED_STATISTICAL_STRATEGIES) + len(INCUBATOR_STRATEGIES) + len(QUANT_STACK_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
@@ -1922,6 +1944,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Wavelet Transform + Cycle Detection: Haar multi-scale trend, DFT periodogram timing
     if strategy_filter in ("all", "crypto") and WAVELET_CYCLE_STRATEGIES:
         strategies.update(WAVELET_CYCLE_STRATEGIES)
+    # Quant Stack: KAMA + ATR Trailing Stop + Regime Switch (Mercury 2 blueprint)
+    if strategy_filter in ("all", "crypto") and QUANT_STACK_STRATEGIES:
+        strategies.update(QUANT_STACK_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -4149,6 +4174,43 @@ def main():
         except Exception as _fp_err:
             print(f"  [FEATURE POPULATOR] Failed (non-fatal): {_fp_err}")
 
+    # Pine Script indicator filters: enrich signals with squeeze/EMA/VWAP/safety scores
+    # Winning indicators from backtest: VWAP-BB Squeeze (66.7% WR), Momentum Safety (50.5%),
+    # Squeeze Momentum (48.5%), EMA Cloud (44.9%). Composite score penalizes low-quality entries.
+    if _HAS_PINE_FILTERS and signals:
+        try:
+            from api_failover import fetch_klines as _pine_fetch_klines
+            _pine_ohlcv_cache: dict = {}
+            _pine_enriched = 0
+            _pine_penalized = 0
+            for _sig in signals:
+                _sym = _sig.get("symbol", "")
+                if _sym not in _pine_ohlcv_cache:
+                    _kl = _pine_fetch_klines(_sym, "4h", 100)
+                    if _kl:
+                        _pine_ohlcv_cache[_sym] = {
+                            "close": np.array([float(k[4]) for k in _kl]),
+                            "high": np.array([float(k[2]) for k in _kl]),
+                            "low": np.array([float(k[3]) for k in _kl]),
+                            "volume": np.array([float(k[5]) for k in _kl]),
+                        }
+                    else:
+                        _pine_ohlcv_cache[_sym] = None
+                _ohlcv = _pine_ohlcv_cache.get(_sym)
+                if _ohlcv is not None:
+                    _sig = _pine_indicator_filter(_sig, _ohlcv)
+                    _pine_enriched += 1
+                    if not _sig.get("pine_filter_pass", True):
+                        _pine_penalized += 1
+                        # Penalize ML score by 15% for low pine composite
+                        if "ml_score" in _sig:
+                            _sig["ml_score"] = _sig["ml_score"] * 0.85
+                        _sig["pine_penalty_applied"] = True
+            print(f"  [PINE FILTERS] Enriched {_pine_enriched} signals, "
+                  f"penalized {_pine_penalized} (low pine composite score)")
+        except Exception as _pine_err:
+            print(f"  [PINE FILTERS] Failed (non-fatal): {_pine_err}")
+
     # Confluence filtering: require 2+ indicator families to agree (feature-flagged)
     use_confluence = os.environ.get("ALPHA_CONFLUENCE", "0") == "1"
     if use_confluence and signals:
@@ -4576,6 +4638,21 @@ def main():
                         pd["regime_timestamp"] = _hmm.get("generated_at", "")
                 except Exception:
                     pd["regime_at_entry"] = "UNKNOWN"
+            # --- WINNER INDICATOR SCORING (v1.1 -- reverse-engineered from 368 picks) ---
+            # Adds msi, eqs, combined_score, risk_flags, portfolio assignment.
+            # MSI Q4=74.4% WR, EQS Q4=78.9% WR, GAMMA portfolio=68.3% WR.
+            if _HAS_WINNER_INDICATORS:
+                try:
+                    _wi = _score_winner_indicators(pd)
+                    pd["msi"] = _wi["msi"]
+                    pd["eqs"] = _wi["eqs"]
+                    pd["combined_score"] = _wi["combined_score"]
+                    pd["winner_portfolio"] = _wi["portfolio"]
+                    pd["risk_blocked"] = _wi["blocked"]
+                    pd["risk_flags"] = [f"{sev}: {msg}" for sev, msg in _wi.get("risk_flags", [])]
+                except Exception:
+                    pass
+
             # --- MINIMUM SCORE GATE (v2024.03.24) ---
             # Prevent unscored/low-quality picks from reaching paper trading.
             # Score tier analysis shows: 0-24 = 11% WR, 25-49 = 14% WR.

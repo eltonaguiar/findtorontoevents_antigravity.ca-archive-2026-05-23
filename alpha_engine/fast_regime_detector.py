@@ -652,6 +652,10 @@ _STRATEGY_TYPE_MAP = {
     # Short
     "short_squeeze": "short",
     "liquidation_cascade": "short",
+    # Quant Stack (Mercury 2)
+    "kama_atr_trend": "trend_following",
+    "kama_regime_adaptive": "trend_following",
+    "kama_mean_reversion": "mean_reversion",
 }
 
 
