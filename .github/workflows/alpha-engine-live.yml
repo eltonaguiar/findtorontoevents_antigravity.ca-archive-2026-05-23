@@ -36,20 +36,33 @@ permissions:
 jobs:
   alpha-engine:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}  # Cloud default, self-hosted when local machine is on
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python (cloud)
+        if: runner.os != 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Set up Python (self-hosted Windows)
+        if: runner.os == 'Windows'
+        run: |
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312" >> $GITHUB_PATH
+          echo "C:/Users/zerou/AppData/Local/Programs/Python/Python312/Scripts" >> $GITHUB_PATH
+          "C:/Users/zerou/AppData/Local/Programs/Python/Python312/python.exe" --version
+
       - name: Install dependencies
-        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql catboost
+        run: pip install yfinance pandas numpy scikit-learn joblib requests pymysql && pip install catboost 2>/dev/null || echo "catboost unavailable (optional)"
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Determine run mode
         id: mode
