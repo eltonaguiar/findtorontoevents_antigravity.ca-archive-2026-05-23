@@ -2387,9 +2387,9 @@ def collect_all_picks():
                     # Normalize resolved pick into dashboard format
                     norm = _normalize_pick(rp, rp.get("source_system", "universal_resolver"), "CLOSED")
                     # Transfer resolved-specific fields
-                    norm["pnl_pct"] = _float(rfloat(p.get("pnl_pct", 0) or 0))
+                    norm["pnl_pct"] = _float(rp.get("pnl_pct", 0) or 0)
                     norm["exit_reason"] = rp.get("exit_reason", "")
-                    norm["exit_price"] = _float(rp.get("exit_price", 0))
+                    norm["exit_price"] = _float(rp.get("exit_price", 0) or 0)
                     norm["resolved_at"] = rp.get("resolved_at", "")
                     closed.append(norm)
                     resolved_count += 1
