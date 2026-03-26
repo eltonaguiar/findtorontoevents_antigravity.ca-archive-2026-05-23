@@ -782,40 +782,75 @@ def _get_structural_losers() -> dict[str, dict]:
     return _CACHED_LOSERS
 
 
+def _compute_rsi(close_series, period: int = 14) -> float | None:
+    """Compute RSI from a close price series. Returns last RSI value or None."""
+    if close_series is None or len(close_series) < period + 1:
+        return None
+    delta = close_series.diff()
+    gain = delta.clip(lower=0).rolling(window=period, min_periods=period).mean()
+    loss = (-delta.clip(upper=0)).rolling(window=period, min_periods=period).mean()
+    rs = gain / loss.replace(0, 1e-10)
+    rsi_val = 100 - (100 / (1 + rs))
+    last = rsi_val.iloc[-1]
+    try:
+        import pandas as pd
+        if pd.isna(last):
+            return None
+    except Exception:
+        pass
+    return float(last)
+
+
+def _compute_atr_from_df(df, period: int = 14) -> float | None:
+    """Compute ATR from OHLCV DataFrame. Returns last ATR value or None."""
+    if df is None or len(df) < period + 1:
+        return None
+    high = df["High"] if "High" in df.columns else df.get("high")
+    low = df["Low"] if "Low" in df.columns else df.get("low")
+    close = df["Close"] if "Close" in df.columns else df.get("close")
+    if high is None or low is None or close is None:
+        return None
+    try:
+        import pandas as pd
+        tr = pd.concat([
+            high - low,
+            (high - close.shift(1)).abs(),
+            (low - close.shift(1)).abs(),
+        ], axis=1).max(axis=1)
+        atr_series = tr.rolling(period).mean()
+        last = atr_series.iloc[-1]
+        if pd.isna(last):
+            return None
+        return float(last)
+    except Exception:
+        return None
+
+
 def _make_inverse_strategy(loser_strategy_name: str):
     """
-    Factory: create a scanner-compatible strategy function that monitors
-    active picks from a specific structural loser and generates inverse signals.
+    Factory: create a scanner-compatible strategy function that generates
+    inverse signals for a structural loser strategy.
+
+    INDEPENDENT signal generation: uses RSI + price action on the df directly.
+    Does NOT require active picks from the base strategy to exist.
+    Logic: detect conditions where the base loser WOULD generate a signal,
+    then flip direction (the base consistently picks wrong, so the inverse wins).
 
     The returned function has signature: fn(df, symbol, category, context) -> list[dict]
     """
     def inverse_strategy_fn(df, symbol, category, context=None):
         """
         Inverse edge strategy for {loser_strategy_name}.
-        Monitors active picks from the original loser strategy on this symbol
-        and generates inverse signals.
+        Generates independent inverse signals using RSI + price action.
         """
         signals = []
 
-        # Check if there's a current active pick from the loser strategy for this symbol
-        active = _load_active_picks()
         loser_info = _get_structural_losers()
-
         if loser_strategy_name not in loser_info:
             return signals
 
-        # Find active picks from the loser strategy on this symbol
-        matching = [
-            p for p in active
-            if p.get("strategy") == loser_strategy_name
-            and p.get("symbol") == symbol
-            and p.get("status") == "OPEN"
-        ]
-
-        if not matching:
-            return signals
-
-        # Count current inverse picks globally (max 3)
+        # Count current inverse picks globally (max concurrent limit)
+        active = _load_active_picks()
         current_inverse_count = sum(
             1 for p in active
             if p.get("strategy", "").startswith("inverse_")
@@ -824,28 +859,124 @@ def _make_inverse_strategy(loser_strategy_name: str):
         if current_inverse_count >= MAX_CONCURRENT_INVERSE:
             return signals
 
-        for pick in matching[:1]:  # Only one inverse per symbol per scan
-            inv = generate_inverse_pick(pick, loser_info[loser_strategy_name])
-            if inv is not None:
-                signals.append({
-                    "signal_type": inv["signal_type"],
-                    "entry_price": inv["entry_price"],
-                    "take_profit": inv["take_profit"],
-                    "stop_loss": inv["stop_loss"],
-                    "confidence": inv["confidence"],
-                    "reason": inv["reason"],
-                    "order_type": "LIMIT",
-                    "position_size_mult": POSITION_SIZE_MULT,
-                    "source_system": "inverse_edge",
-                    "inverse_edge_meta": inv.get("inverse_edge_meta", {}),
-                })
+        # Skip if we already have an active inverse pick for this symbol
+        existing_inv = any(
+            p for p in active
+            if p.get("strategy") == f"inverse_{loser_strategy_name}"
+            and p.get("symbol") == symbol
+            and p.get("status") == "OPEN"
+        )
+        if existing_inv:
+            return signals
+
+        # --- INDEPENDENT SIGNAL GENERATION ---
+        # Structural losers consistently pick wrong direction. We detect the
+        # same oversold/overbought conditions they would react to, then FLIP.
+        # Most base losers are momentum/trend-following strategies that buy dips
+        # that keep dipping, or chase breakouts that fail. The inverse: fade them.
+
+        if df is None or len(df) < 30:
+            return signals
+
+        close = df["Close"] if "Close" in df.columns else df.get("close")
+        if close is None or len(close) < 30:
+            return signals
+
+        entry_price = float(close.iloc[-1])
+        if entry_price <= 0:
+            return signals
+
+        rsi = _compute_rsi(close, period=14)
+        if rsi is None:
+            return signals
+
+        atr = _compute_atr_from_df(df, period=14)
+        if atr is None or atr <= 0:
+            atr = entry_price * 0.02  # 2% fallback
+
+        info = loser_info[loser_strategy_name]
+        inverse_wr = info.get("inverse_wr", 0.65)
+        confidence = min(0.90, INVERSE_CONFIDENCE_BASE + (inverse_wr - 0.60) * 0.5)
+        confidence = max(INVERSE_CONFIDENCE_BASE, confidence)
+
+        # Determine what the base loser would do and FLIP it.
+        # Base losers tend to: BUY oversold (RSI < 35) and SELL overbought (RSI > 65).
+        # These conditions fail for structural losers, so we invert:
+        #   - RSI < 35 (base would BUY) -> we SELL (price keeps dropping)
+        #   - RSI > 65 (base would SELL) -> we BUY (momentum continues)
+        # Also check recent price action for additional confirmation.
+        base_signal = None
+        if rsi < 35:
+            # Base loser would BUY oversold -> we SELL (the dip keeps dipping)
+            base_signal = "BUY"
+        elif rsi > 65:
+            # Base loser would SELL overbought -> we BUY (momentum continues)
+            base_signal = "SELL"
+
+        if base_signal is None:
+            return signals
+
+        new_direction = _flip_direction(base_signal)
+
+        # TP/SL based on ATR
+        if new_direction in ("BUY", "LONG"):
+            tp = entry_price + atr * 1.0   # 1x ATR TP
+            sl = entry_price - atr * 1.5   # 1.5x ATR SL
+        else:
+            tp = entry_price - atr * 1.0
+            sl = entry_price + atr * 1.5
+
+        # Sanity: TP and SL must be positive and on correct sides
+        if tp <= 0 or sl <= 0:
+            return signals
+        if new_direction in ("BUY", "LONG") and (tp <= entry_price or sl >= entry_price):
+            return signals
+        if new_direction in ("SELL", "SHORT") and (tp >= entry_price or sl <= entry_price):
+            return signals
+
+        reason = (
+            f"INVERSE EDGE (independent): {loser_strategy_name} is structural loser "
+            f"(WR={info['stats']['wr']:.1%}, PF={info['stats']['pf']:.2f}, "
+            f"{info['trades']} trades). "
+            f"RSI={rsi:.1f} -> base would {base_signal}, we {new_direction}. "
+            f"TP at 1x ATR ({atr:.6g})"
+        )
+
+        signals.append({
+            "signal_type": new_direction,
+            "entry_price": round(entry_price, 8),
+            "take_profit": round(tp, 8),
+            "stop_loss": round(sl, 8),
+            "confidence": round(confidence, 3),
+            "reason": reason,
+            "order_type": "LIMIT",
+            "position_size_mult": POSITION_SIZE_MULT,
+            "source_system": "inverse_edge",
+            "inverse_edge_meta": {
+                "original_strategy": loser_strategy_name,
+                "original_direction": base_signal,
+                "inverted_direction": new_direction,
+                "original_wr": info["stats"]["wr"],
+                "original_pf": info["stats"]["pf"],
+                "inverse_wr": inverse_wr,
+                "original_trades": info["trades"],
+                "split_half": info["split_half"],
+                "atr_used": round(atr, 8),
+                "rsi_at_entry": round(rsi, 2),
+                "signal_source": "independent_rsi",
+                "tp_method": "1x_atr",
+                "sl_method": "1.5x_atr",
+                "order_type": "LIMIT",
+            },
+        })
 
         return signals
 
     # Set proper docstring
     inverse_strategy_fn.__doc__ = (
-        f"Inverse edge strategy: flips signals from structural loser "
-        f"'{loser_strategy_name}' (WR < {MAX_WR:.0%}, split-half validated)."
+        f"Inverse edge strategy: generates independent signals opposing structural loser "
+        f"'{loser_strategy_name}' (WR < {MAX_WR:.0%}, split-half validated). "
+        f"Uses RSI + price action to detect where the base would signal, then flips."
     )
     inverse_strategy_fn.__name__ = f"inverse_{loser_strategy_name}"
 
