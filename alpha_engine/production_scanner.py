@@ -914,6 +914,12 @@ def cap_tp_targets(picks: list[dict]) -> list[dict]:
         if category in ("forex",):
             max_tp_dist = TP_CAP_FOREX
             max_sl_dist = SL_CAP_FOREX
+        elif category in ("commodity",):
+            max_tp_dist = TP_CAP_COMMODITY
+            max_sl_dist = SL_CAP_COMMODITY
+        elif category in ("equity", "stock", "etf"):
+            max_tp_dist = TP_CAP_EQUITY
+            max_sl_dist = SL_CAP_EQUITY
         else:
             max_tp_dist = TP_CAP_CRYPTO
             max_sl_dist = SL_CAP_CRYPTO
@@ -1813,6 +1819,22 @@ except Exception:
     _PROVEN_SHORT_STRATEGIES = set()
     _SHORT_VALIDATOR_AVAILABLE = False
 
+# Strategies whose ENTIRE PURPOSE is contra-directional trading.
+# These are exempt from the blanket SHORT penalty -- they NEED to short.
+# They still must pass conf >= 0.55 and ml_score >= 0.50 (softer gate).
+_CONTRARIAN_SHORT_EXEMPT = {
+    "contrarian_consensus",
+    "contrarian_liquidity_grab",
+    "ig_contrarian_sentiment",
+    "myfxbook_retail_contrarian",
+    "cot_positioning",
+    "cftc_cot_commercial_signal",
+    "inverse_winner_pattern_precursor_tight",
+    "macd_crossover",              # 90% WR on 10 short trades
+}
+# Merge data-driven proven strategies into the exempt set
+_SHORT_EXEMPT_STRATEGIES = _CONTRARIAN_SHORT_EXEMPT | _PROVEN_SHORT_STRATEGIES
+
 
 def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                         closed_picks: list[dict] | None = None):
@@ -1899,32 +1921,37 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
             # When < min trades: PASS through so forex picks can accumulate data
 
-        # Gate 4: SHORT/SELL quality gate (EMERGENCY Mar 24 2026: TOTAL BLOCK)
-        # SHORT/SELL overall WR = 25.1% with -618% total PnL -- catastrophic.
-        # Requirements: conf >= 0.95 AND ml_score >= 0.85 AND regime BEARISH+
-        #   AND strategy must be in _PROVEN_SHORT_STRATEGIES (min 3 strategies required)
-        # If fewer than 3 proven short strategies exist, ALL SHORTS ARE BLOCKED.
+        # Gate 4: SHORT/SELL quality gate (Updated Mar 26 2026)
+        # Blanket SHORT block replaced with tiered approach:
+        #   Tier A — EXEMPT strategies (proven WR>=50% on 3+ trades, or contrarian by design):
+        #            Pass with conf >= 0.55 and ml_score >= 0.50 (soft gate).
+        #   Tier B — All other SHORT strategies:
+        #            Blocked unless conf >= 0.90, ml_score >= 0.80, and bearish regime.
         elif signal_type in ("SELL", "SHORT"):
             _regime_lower = regime.lower() if regime else "neutral"
             _strat_name = pick.get("strategy", "")
-            _has_proven_shorts = (len(_PROVEN_SHORT_STRATEGIES) >= 3)
-            if not _has_proven_shorts:
-                reject_reason = (f"SHORT blocked: ALL SHORTS DISABLED — only "
-                                 f"{len(_PROVEN_SHORT_STRATEGIES)} proven short strategies "
-                                 f"(need >=3). SHORT WR=25.1%, PnL=-618%")
-            elif _strat_name not in _PROVEN_SHORT_STRATEGIES:
-                reject_reason = (f"SHORT blocked: strategy '{_strat_name}' not in "
-                                 f"_PROVEN_SHORT_STRATEGIES ({len(_PROVEN_SHORT_STRATEGIES)} proven). "
-                                 f"SHORT WR=25.1%, PnL=-618%")
-            elif _regime_lower not in ("bearish", "strong_bear", "capitulation"):
-                reject_reason = (f"SHORT blocked: regime={regime} not bearish/strong_bear/capitulation "
-                                 f"(SHORT WR=25.1%, emergency block)")
-            elif gate_conf < 0.95:
-                reject_reason = (f"SHORT blocked: conf={gate_conf:.2f} < 0.95 "
-                                 f"(hardened threshold, SHORT WR=25.1%){conf_suffix}")
-            elif ml_score < 0.85:
-                reject_reason = (f"SHORT blocked: ml_score={ml_score:.2f} < 0.85 "
-                                 f"(hardened threshold, SHORT WR=25.1%)")
+            _is_exempt = _strat_name in _SHORT_EXEMPT_STRATEGIES
+
+            if _is_exempt:
+                # Tier A: exempt strategy — softer gate
+                if gate_conf < 0.55:
+                    reject_reason = (f"SHORT soft-gate: exempt strategy '{_strat_name}' "
+                                     f"conf={gate_conf:.2f} < 0.55{conf_suffix}")
+                elif ml_score < 0.50:
+                    reject_reason = (f"SHORT soft-gate: exempt strategy '{_strat_name}' "
+                                     f"ml_score={ml_score:.2f} < 0.50")
+                # else: PASS — exempt strategy with adequate confidence
+            else:
+                # Tier B: unproven strategy — hard gate
+                if _regime_lower not in ("bearish", "strong_bear", "capitulation"):
+                    reject_reason = (f"SHORT blocked: strategy '{_strat_name}' not exempt, "
+                                     f"regime={regime} not bearish/strong_bear/capitulation")
+                elif gate_conf < 0.90:
+                    reject_reason = (f"SHORT blocked: unproven strategy '{_strat_name}' "
+                                     f"conf={gate_conf:.2f} < 0.90{conf_suffix}")
+                elif ml_score < 0.80:
+                    reject_reason = (f"SHORT blocked: unproven strategy '{_strat_name}' "
+                                     f"ml_score={ml_score:.2f} < 0.80")
 
         # Gate 5: Extreme volume spike (17.4% WR when vol_ratio > 5.0)
         elif vol_ratio > QUALITY_GATE_MAX_VOL_RATIO:
@@ -2040,9 +2067,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _reward = abs(_tp - _entry)
                 _risk = abs(_sl - _entry)
                 _rr = _reward / _risk if _risk > 0 else 0
-                if _rr < 1.0:
-                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.0 "
-                                     f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
+                if _rr < 1.2:
+                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.2 "
+                                     f"(sub-threshold, entry={_entry}, tp={_tp}, sl={_sl})")
                 # Tag the R:R for downstream use
                 pick["_computed_rr"] = round(_rr, 3)
 
@@ -2116,6 +2143,15 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                              f"< 55 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
+
+        # Gate 13: Symbol concentration cap (Mar 26 2026)
+        # FETUSDT = 52% of all profits. Limit any symbol to max 3 active picks.
+        if not reject_reason:
+            _sym_13 = (pick.get("symbol") or "").upper()
+            _sym_count = sum(1 for p in passed if (p.get("symbol") or "").upper() == _sym_13)
+            if _sym_count >= 3:
+                reject_reason = (f"[CONCENTRATION] {_sym_13} already has {_sym_count} active picks "
+                                 f"(max 3 per symbol)")
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
@@ -2964,10 +3000,13 @@ def main():
             filtered_active = []
             for sig in active:
                 direction = (sig.get("signal_type") or sig.get("direction") or "BUY").upper()
-                # BUY_ONLY filter: drop SHORT/SELL picks
+                # BUY_ONLY filter: drop SHORT/SELL picks UNLESS exempt strategy
+                _opt_strat = (sig.get("strategy") or "")
                 if OPTIMAL_ENTRY_BUY_ONLY and direction in ("SELL", "SHORT"):
-                    opt_filtered += 1
-                    continue
+                    if _opt_strat not in _SHORT_EXEMPT_STRATEGIES:
+                        opt_filtered += 1
+                        continue
+                    # Exempt strategy — let SHORT through
                 # Override TP/SL to optimal percentages
                 entry = sig.get("entry_price", 0) or 0
                 if entry > 0:
@@ -3998,6 +4037,20 @@ def main():
             if _changed:
                 _enriched_count += 1
         print(f"  [DASHBOARD ENRICH] Enriched {_enriched_count}/{len(active)} picks with Track/HTF/Strong/RSI/VOL fields")
+
+    # 6n-HYGIENE. Active-feed hygiene — ONLY OPEN rows with real entry_price survive.
+    #   Removes: resolved/closed rows, zero-entry signal-only rows, stale zombies.
+    #   This is a permanent gate — dirty data must never reach the live dashboard.
+    _pre_hygiene = len(active)
+    active = [
+        p for p in active
+        if str(p.get("status", "OPEN")).upper() in ("OPEN", "ACTIVE", "NEW", "")
+        and float(p.get("entry_price", 0) or 0) > 0
+    ]
+    _removed = _pre_hygiene - len(active)
+    if _removed:
+        print(f"  [HYGIENE] Removed {_removed} dirty rows "
+              f"(resolved/zero-entry/signal-only) — {len(active)} clean picks remain")
 
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.

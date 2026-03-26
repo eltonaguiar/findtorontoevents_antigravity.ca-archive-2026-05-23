@@ -177,11 +177,23 @@ def _binance_to_cryptocompare(symbol: str) -> Optional[str]:
     return None
 
 
+# Delisted / rebranded yfinance tickers -- map old ticker to working one
+_YF_TICKER_REMAP = {
+    "RNDR-USD": "RENDER-USD", "FTM-USD": "S-USD", "COMP-USD": "COMP1-USD",
+    "ZK-USD": "ZKSYNC-USD", "THE-USD": "THE1-USD", "TAO-USD": "TAO22974-USD",
+    "HIFI-USD": "HIFI1-USD", "IMX-USD": "IMX1-USD", "MEW-USD": "MEW1-USD",
+    "ZRO-USD": "ZRO1-USD", "SUI-USD": "SUI20947-USD", "POPCAT-USD": "POPCAT1-USD",
+    "ROBO-USD": "ROBO1-USD", "PEPE-USD": "PEPE24478-USD", "HYPE-USD": "HYPE32196-USD",
+    "PIXEL-USD": "PORTAL-USD", "TON-USD": "TON11419-USD",
+}
+
+
 def _binance_to_yfinance(symbol: str) -> Optional[str]:
-    """BTCUSDT -> BTC-USD"""
+    """BTCUSDT -> BTC-USD (with delisted ticker remap)"""
     if symbol.endswith("USDT") or symbol.endswith("BUSD"):
         base = symbol.replace("USDT", "").replace("BUSD", "")
-        return f"{base}-USD"
+        yf_sym = f"{base}-USD"
+        return _YF_TICKER_REMAP.get(yf_sym, yf_sym)
     return None
 
 

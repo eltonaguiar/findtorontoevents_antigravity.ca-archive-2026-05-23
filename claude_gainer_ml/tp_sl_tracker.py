@@ -169,7 +169,43 @@ def evaluate_picks(picks, current_prices):
         sl_price = pick.get("sl_price", 0)
 
         current_price = current_prices.get(coin_id)
+
+        # Fallback: try Binance if CoinGecko failed
         if current_price is None:
+            _pair = pick.get("pair", f"{symbol}USDT")
+            try:
+                import urllib.request as _ur
+                for _base in ["https://api.binance.com", "https://api1.binance.com"]:
+                    try:
+                        _url = f"{_base}/api/v3/ticker/price?symbol={_pair}"
+                        _req = _ur.Request(_url, headers={"User-Agent": "Mozilla/5.0"})
+                        with _ur.urlopen(_req, timeout=5) as _resp:
+                            _data = json.loads(_resp.read())
+                            current_price = float(_data.get("price", 0))
+                            if current_price > 0:
+                                break
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+
+        # Force-close zombies: picks 7+ days past expiry with no price data
+        if current_price is None:
+            entry_time_str = pick.get("entry_time", "")
+            try:
+                _et = datetime.fromisoformat(entry_time_str.replace("Z", "+00:00"))
+                _age_days = (now - _et).total_seconds() / 86400
+                if _age_days > 7:
+                    pick["status"] = "RESOLVED"
+                    pick["exit_reason"] = "ZOMBIE_FORCE_CLOSE"
+                    pick["exit_time"] = now.isoformat()
+                    pick["pnl_pct"] = 0.0
+                    pick["exit_price"] = entry_price
+                    resolved.append(pick)
+                    print(f"  [{symbol}] ZOMBIE FORCE CLOSE — {_age_days:.0f} days old, no price data")
+                    continue
+            except Exception:
+                pass
             print(f"  [{symbol}] No price data — keeping active")
             still_active.append(pick)
             continue

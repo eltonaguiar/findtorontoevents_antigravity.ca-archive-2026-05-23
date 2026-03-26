@@ -879,23 +879,31 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
       Method A: 54% top-20% WR, 26% separation
       Method C: 67% top-20% WR, 48% separation (+22pp improvement)
 
-    Weights:
-      forward_wr:          40% (0-40 pts) — strategy track record is king
+    Weights (v3, recalibrated 2026-03-26 after decile analysis):
+      confidence:          35% (0-35 pts) — BEST predictor (rho=+0.284 vs PnL, 0.70-0.85 band=73.9% WR)
       ml_score:            25% (0-25 pts) — reinstated, correlation=+0.337
-      confidence:          15% (0-15 pts) — reduced from ~30% in Method A
-      regime_match:        10% (0-10 pts) — direction-regime alignment
-      technical_alignment: 10% (0-10 pts) — HTF bias confirmation
+      regime_match:        15% (0-15 pts) — bumped (was 10%)
+      technical_alignment: 15% (0-15 pts) — bumped (was 10%)
+      forward_wr:          10% (0-10 pts) — DEMOTED from 40%: 88% of picks have fwr=0, anti-predictive when populated (rho=-0.17)
 
     Returns dict with ml_composite_score (0-100) and ml_composite_breakdown.
     """
     pick = _flatten_extra_json(pick)
     breakdown = {}
 
-    # ── 1. Forward WR (40% weight, 0-40 points) ──
-    fwr = _get_strategy_forward_wr(pick, strategy_perf)
-    fwr_pts = min(40, int(fwr * 40))  # 100% WR = 40 points
-    breakdown["forward_wr"] = fwr_pts
-    breakdown["_forward_wr_raw"] = round(fwr, 4)
+    # ── 1. Confidence (35% weight, 0-35 points) — PROMOTED: best predictor ──
+    conf = float(pick.get("confidence") or 0.5)
+    conf = max(0.0, min(1.0, conf))
+    # D8-D9 sweet spot (75-83% WR) clusters at confidence 0.70-0.85
+    if 0.70 <= conf <= 0.85:
+        conf_pts = 35  # Sweet spot — full points
+    elif 0.55 <= conf < 0.70:
+        conf_pts = 28  # Good, slight reduction
+    elif conf > 0.85:
+        conf_pts = 30  # Very high — slight taper
+    else:
+        conf_pts = min(35, int(conf * 35))
+    breakdown["confidence"] = conf_pts
 
     # ── 2. ML score (25% weight, 0-25 points) ──
     ml = float(pick.get("ml_score") or pick.get("confidence") or 0.5)
@@ -903,27 +911,20 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     ml_pts = min(25, int(ml * 25))
     breakdown["ml_score"] = ml_pts
 
-    # ── 3. Confidence (15% weight, 0-15 points) ──
-    conf = float(pick.get("confidence") or 0.5)
-    conf = max(0.0, min(1.0, conf))
-    # Confidence scoring: 0.60-0.70 sweet spot (61% WR), but no harsh penalty
-    # for high confidence — overconfidence penalty was HURTING (per CHATWITHIT.MD)
-    if 0.55 <= conf <= 0.70:
-        conf_pts = 15  # Sweet spot — full points
-    elif 0.70 < conf <= 0.85:
-        conf_pts = 13  # Slight taper, NOT a penalty
-    elif conf > 0.85:
-        conf_pts = 12  # Gentle taper for very high confidence
-    else:
-        conf_pts = min(15, int(conf * 15))
-    breakdown["confidence"] = conf_pts
-
-    # ── 4. Regime match (10% weight, 0-10 points) ──
+    # ── 3. Regime match (15% weight, 0-15 points) — bumped from 10% ──
     regime_aligned = _check_regime_alignment(pick)
-    regime_pts = 10 if regime_aligned else 0
+    regime_pts = 15 if regime_aligned else 0
     breakdown["regime_match"] = regime_pts
 
-    # ── 5. Technical alignment (10% weight, 0-10 points) ──
+    # ── 4. Forward WR (10% weight, 0-10 points) — DEMOTED from 40% ──
+    #   88% of picks have fwr=0.0. When populated, it's anti-predictive (rho=-0.17).
+    #   winner_pattern_precursor (11.1% WR) inflated D10 with fake high fwr.
+    fwr = _get_strategy_forward_wr(pick, strategy_perf)
+    fwr_pts = min(10, int(fwr * 10))  # 100% WR = 10 points (was 40)
+    breakdown["forward_wr"] = fwr_pts
+    breakdown["_forward_wr_raw"] = round(fwr, 4)
+
+    # ── 5. Technical alignment (15% weight, 0-15 points) — bumped from 10% ──
     tech_pts = 0
     direction = str(pick.get("direction", "") or pick.get("signal_type", "") or "").upper()
     # Check HTF bias from extra dict
@@ -931,17 +932,17 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     tech_alignment = pick.get("technical_alignment")
 
     if tech_alignment is True:
-        tech_pts = 10  # Full alignment confirmed
+        tech_pts = 15  # Full alignment confirmed
     elif tech_alignment is False:
-        tech_pts = 0   # Misaligned = no points (not negative — this is Method C, simpler)
+        tech_pts = 0   # Misaligned = no points
     elif htf_bias:
         htf_bias = str(htf_bias).lower()
         if direction in ("LONG", "BUY") and htf_bias in ("bullish", "long", "buy"):
-            tech_pts = 10
+            tech_pts = 15
         elif direction in ("SHORT", "SELL") and htf_bias in ("bearish", "short", "sell"):
-            tech_pts = 10
+            tech_pts = 15
         elif htf_bias == "neutral":
-            tech_pts = 5
+            tech_pts = 7
     else:
         tech_pts = 5  # No tech data = neutral (5/10)
 
@@ -1076,13 +1077,13 @@ def compute_elite_score(
     _strategy_name_for_ml = pick.get("strategy", "")
     if _strategy_name_for_ml in ML_PROVEN_STRATEGIES:
         _proven_wr = ML_PROVEN_STRATEGIES[_strategy_name_for_ml]
-        # Map proven WR (81-94%) to 3-9 pts — HALVED from IC analysis (v2)
-        ml_pts = int(min(9, (_proven_wr - 75) / 2))
+        # Map proven WR (81-94%) to 5-25 pts — RESTORED (r=+0.337 on 1927 picks)
+        ml_pts = int(min(25, (_proven_wr - 75) * 25 / 19))
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
-        ml_pts = min(9, ml_pts)
+        # RESTORED from 9→25 pts — ml_score is strongest predictor (Spearman +0.337)
+        ml_pts = min(25, ml_pts)
 
     breakdown["ml_score"] = ml_pts
     score += ml_pts
