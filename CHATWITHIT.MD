@@ -66,7 +66,7 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 2. **Validate quan_engine picks have elite_score after next run** — Run production_scanner, verify TAO/HYPE picks get scores
 3. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR vs 42.9% SELL WR suggests inverse edge
 4. **Wire claude_gainer_ml into main pipeline** — 66 zombie ACTIVE picks, no outcome resolution
-5. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution
+5. ~~**Run MySQL migration**~~ — **DONE** (2026-03-26): 9/9 tables updated on mysql.50webs.com/ejaguiar1_stocks (FUTURES, ETF, COMMODITY added to asset_class ENUM)
 
 ---
 
