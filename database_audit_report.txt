@@ -1,13 +1,13 @@
 ================================================================================
 DATABASE AUDIT REPORT
-Generated: 2026-03-09 00:50:01
+Generated: 2026-03-26 13:31:07
 ================================================================================
 
 ================================================================================
 DATABASE: audit_trail
 PATH: E:/findtorontoevents_antigravity.ca/data/audit_trail.db
 ================================================================================
-[OK] File Size: 6,656,000 bytes (6.35 MB)
+[OK] File Size: 12,255,232 bytes (11.69 MB)
 
 TOTAL TABLES: 10
 
@@ -26,7 +26,7 @@ TABLE: aggregation_runs
       - regime_data: TEXT
       - portfolio_drawdown: REAL
 
-   Row Count: 33
+   Row Count: 65
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -64,7 +64,7 @@ TABLE: audit_events
       - origin: TEXT
       - timestamp: TEXT NOT NULL
 
-   Row Count: 349
+   Row Count: 378
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -107,7 +107,7 @@ TABLE: bt_backtest_runs
       - max_drawdown: REAL
       - imported_at: TEXT NOT NULL
 
-   Row Count: 471
+   Row Count: 543
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -244,7 +244,7 @@ TABLE: consensus_picks
       - generated_at: TEXT NOT NULL
       - closed_at: TEXT
 
-   Row Count: 44
+   Row Count: 73
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -317,7 +317,7 @@ TABLE: filter_log
       - details: TEXT
       - timestamp: TEXT NOT NULL
 
-   Row Count: 78
+   Row Count: 1,415
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -360,7 +360,7 @@ TABLE: meta
 TABLE: raw_picks
 ------------------------------------------------------------
 
-   Schema (21 columns):
+   Schema (38 columns):
       - id: TEXT [PK]
       - aggregation_run_id: TEXT NOT NULL
       - source_system: TEXT NOT NULL
@@ -382,8 +382,25 @@ TABLE: raw_picks
       - was_demoted: INTEGER
       - was_wr_suppressed: INTEGER
       - created_by: TEXT
+      - enrichment_grade: TEXT
+      - enrichment_alignment: INTEGER
+      - enrichment_contrary: INTEGER
+      - enrichment_rsi: REAL
+      - enrichment_fear_greed: INTEGER
+      - enrichment_funding_rate: REAL
+      - enrichment_nvt_ratio: REAL
+      - enrichment_nvt_signal: TEXT
+      - enrichment_weekly_mom: TEXT
+      - enrichment_pct_7d: REAL
+      - enrichment_btc_mempool: TEXT
+      - enrichment_btc_fee_sat: INTEGER
+      - enrichment_defi_cex_sig: TEXT
+      - enrichment_defi_spread: REAL
+      - enrichment_dex_liq: TEXT
+      - enrichment_active_addrs: INTEGER
+      - enrichment_data: TEXT
 
-   Row Count: 4,051
+   Row Count: 6,432
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -408,6 +425,23 @@ TABLE: raw_picks
          was_demoted: 0
          was_wr_suppressed: 0
          created_by: aggregator
+         enrichment_grade: None
+         enrichment_alignment: None
+         enrichment_contrary: None
+         enrichment_rsi: None
+         enrichment_fear_greed: None
+         enrichment_funding_rate: None
+         enrichment_nvt_ratio: None
+         enrichment_nvt_signal: None
+         enrichment_weekly_mom: None
+         enrichment_pct_7d: None
+         enrichment_btc_mempool: None
+         enrichment_btc_fee_sat: None
+         enrichment_defi_cex_sig: None
+         enrichment_defi_spread: None
+         enrichment_dex_liq: None
+         enrichment_active_addrs: None
+         enrichment_data: None
       Row 2:
          id: 3659f046-efdc-48b5-ae69-f5d96a77396b
          aggregation_run_id: 70d4df93-4c10-4e8d-8485-ffeb615d4e50
@@ -430,6 +464,23 @@ TABLE: raw_picks
          was_demoted: 0
          was_wr_suppressed: 0
          created_by: aggregator
+         enrichment_grade: None
+         enrichment_alignment: None
+         enrichment_contrary: None
+         enrichment_rsi: None
+         enrichment_fear_greed: None
+         enrichment_funding_rate: None
+         enrichment_nvt_ratio: None
+         enrichment_nvt_signal: None
+         enrichment_weekly_mom: None
+         enrichment_pct_7d: None
+         enrichment_btc_mempool: None
+         enrichment_btc_fee_sat: None
+         enrichment_defi_cex_sig: None
+         enrichment_defi_spread: None
+         enrichment_dex_liq: None
+         enrichment_active_addrs: None
+         enrichment_data: None
 
 ------------------------------------------------------------
 TABLE: sqlite_sequence
@@ -444,10 +495,10 @@ TABLE: sqlite_sequence
    Sample Data (up to 2 rows):
       Row 1:
          name: audit_events
-         seq: 349
+         seq: 378
       Row 2:
          name: filter_log
-         seq: 78
+         seq: 1415
 
 ------------------------------------------------------------
 TABLE: strategy_stats
@@ -474,9 +525,9 @@ TABLE: strategy_stats
 DATABASE: paper_trading
 PATH: E:/findtorontoevents_antigravity.ca/paper_trading/data/paper.db
 ================================================================================
-[OK] File Size: 212,992 bytes (0.20 MB)
+[OK] File Size: 114,688 bytes (0.11 MB)
 
-TOTAL TABLES: 8
+TOTAL TABLES: 4
 
 ------------------------------------------------------------
 TABLE: equity_snapshots
@@ -501,174 +552,6 @@ TABLE: equity_snapshots
          portfolio_name: sentiment
          equity: 10000.0
          timestamp: 2026-03-04T08:36:24.578532+00:00
-
-------------------------------------------------------------
-TABLE: evolved_strategies
-------------------------------------------------------------
-
-   Schema (23 columns):
-      - strategy_id: TEXT [PK]
-      - name: TEXT NOT NULL
-      - strategy_type: TEXT NOT NULL
-      - source_file: TEXT
-      - fitness: REAL
-      - win_rate: REAL
-      - sharpe_ratio: REAL
-      - profit_factor: REAL
-      - max_drawdown: REAL
-      - total_trades: INTEGER
-      - total_return: REAL
-      - symbol: TEXT
-      - direction: TEXT
-      - tp_pct: REAL
-      - sl_pct: REAL
-      - buy_formula: TEXT
-      - sell_formula: TEXT
-      - member_count: INTEGER
-      - consensus_type: TEXT
-      - behavior_cell: TEXT
-      - is_active: BOOLEAN
-      - created_at: TEXT
-      - last_used_at: TEXT
-
-   Row Count: 18
-
-   Sample Data (up to 2 rows):
-      Row 1:
-         strategy_id: gp_d3e74820df99
-         name: MAPE_GPX_Gen176_20df99
-         strategy_type: mape
-         source_file: genome/mape_evolver.py
-         fitness: 0.6157
-         win_rate: 0.5769
-         sharpe_ratio: 13.524
-         profit_factor: 1.4536
-         max_drawdown: 16.6192
-         total_trades: 26
-         total_return: 19.2052
-         symbol: DOGEUSDT
-         direction: SHORT
-         tp_pct: 0.0627
-         sl_pct: 0.0381
-         buy_formula: gt(min(gt(tanh(tanh(div(-0.290, vol_ratio))), tanh(0.357)), add(add(max(-0.856, ema_9), min(depth_im...
-         sell_formula: tanh(add(lt(pct_7, sqrt(bb_lower)), div(add(sub(low, -0.792), div(bb_upper, macd_signal)), pct_1)))
-         member_count: 0
-         consensus_type: 
-         behavior_cell: (0, 3, 0, 1, 0)
-         is_active: 1
-         created_at: 2026-03-09T04:35:06.567574+00:00
-         last_used_at: None
-      Row 2:
-         strategy_id: gp_9a51344a026d
-         name: MAPE_GPM_Gen337_4a026d
-         strategy_type: mape
-         source_file: genome/mape_evolver.py
-         fitness: 0.661
-         win_rate: 0.6364
-         sharpe_ratio: 16.1375
-         profit_factor: 1.63
-         max_drawdown: 13.8204
-         total_trades: 22
-         total_return: 20.7844
-         symbol: DOGEUSDT
-         direction: SHORT
-         tp_pct: 0.0625
-         sl_pct: 0.0458
-         buy_formula: min(div(rsi_2, -0.558), lt(vwap, macd_hist))
-         sell_formula: tanh(add(lt(pct_7, sqrt(bb_lower)), div(add(sub(low, -0.792), div(bb_upper, open)), pct_1)))
-         member_count: 0
-         consensus_type: 
-         behavior_cell: (0, 2, 0, 1, 0)
-         is_active: 1
-         created_at: 2026-03-09T04:35:06.587884+00:00
-         last_used_at: None
-
-------------------------------------------------------------
-TABLE: permutation_equity_snapshots
-------------------------------------------------------------
-
-   Schema (4 columns):
-      - id: INTEGER [PK]
-      - portfolio_id: TEXT NOT NULL
-      - equity: REAL NOT NULL
-      - timestamp: TEXT NOT NULL
-
-   Row Count: 0
-
-------------------------------------------------------------
-TABLE: permutation_portfolios
-------------------------------------------------------------
-
-   Schema (12 columns):
-      - id: TEXT [PK]
-      - name: TEXT NOT NULL
-      - portfolio_type: TEXT NOT NULL
-      - config_json: TEXT NOT NULL
-      - cash: REAL
-      - equity: REAL
-      - total_trades: INTEGER
-      - wins: INTEGER
-      - losses: INTEGER
-      - max_drawdown_pct: REAL
-      - created_at: TEXT NOT NULL
-      - updated_at: TEXT NOT NULL
-
-   Row Count: 85
-
-   Sample Data (up to 2 rows):
-      Row 1:
-         id: solo_alpha
-         name: Solo: Alpha Engine
-         portfolio_type: system
-         config_json: {"id": "solo_alpha", "name": "Solo: Alpha Engine", "systems": ["alpha_engine"], "min_agreement": 1, ...
-         cash: 10000.0
-         equity: 10000.0
-         total_trades: 0
-         wins: 0
-         losses: 0
-         max_drawdown_pct: 0.0
-         created_at: 2026-03-08T23:19:06.693350+00:00
-         updated_at: 2026-03-08T23:19:06.693350+00:00
-      Row 2:
-         id: solo_battleground
-         name: Solo: Battleground
-         portfolio_type: system
-         config_json: {"id": "solo_battleground", "name": "Solo: Battleground", "systems": ["battleground"], "min_agreemen...
-         cash: 10000.0
-         equity: 10000.0
-         total_trades: 0
-         wins: 0
-         losses: 0
-         max_drawdown_pct: 0.0
-         created_at: 2026-03-08T23:19:06.693350+00:00
-         updated_at: 2026-03-08T23:19:06.693350+00:00
-
-------------------------------------------------------------
-TABLE: permutation_positions
-------------------------------------------------------------
-
-   Schema (19 columns):
-      - id: TEXT [PK]
-      - portfolio_id: TEXT NOT NULL
-      - symbol: TEXT NOT NULL
-      - direction: TEXT NOT NULL
-      - entry_price: REAL NOT NULL
-      - current_price: REAL NOT NULL
-      - tp: REAL NOT NULL
-      - sl: REAL NOT NULL
-      - position_size_usd: REAL NOT NULL
-      - entry_date: TEXT NOT NULL
-      - status: TEXT
-      - exit_price: REAL
-      - exit_date: TEXT
-      - pnl_pct: REAL
-      - pnl_usd: REAL
-      - source_systems: TEXT
-      - source_strategies: TEXT
-      - agreement_count: INTEGER
-      - confidence: REAL
-
-   Row Count: 0
 
 ------------------------------------------------------------
 TABLE: portfolios
@@ -744,7 +627,7 @@ TABLE: positions
       - confidence: REAL
       - reason: TEXT
 
-   Row Count: 120
+   Row Count: 95
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -815,7 +698,7 @@ TABLE: sqlite_sequence
 DATABASE: genetic_programmer
 PATH: E:/findtorontoevents_antigravity.ca/genome/genetic_programmer.db
 ================================================================================
-[OK] File Size: 782,336 bytes (0.75 MB)
+[OK] File Size: 7,237,632 bytes (6.90 MB)
 
 TOTAL TABLES: 3
 
@@ -835,7 +718,7 @@ TABLE: gp_evolution_runs
       - total_strategies_tested: INTEGER
       - hall_of_fame_json: TEXT
 
-   Row Count: 5
+   Row Count: 40
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -877,7 +760,7 @@ TABLE: gp_strategies
       - symbol: TEXT
       - status: TEXT
 
-   Row Count: 100
+   Row Count: 800
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -916,13 +799,13 @@ TABLE: sqlite_sequence
    Sample Data (up to 2 rows):
       Row 1:
          name: gp_evolution_runs
-         seq: 5
+         seq: 40
 
 ================================================================================
 DATABASE: mape_evolver
 PATH: E:/findtorontoevents_antigravity.ca/genome/mape_evolver.db
 ================================================================================
-[OK] File Size: 36,864 bytes (0.04 MB)
+[OK] File Size: 40,960 bytes (0.04 MB)
 
 TOTAL TABLES: 3
 
@@ -939,24 +822,24 @@ TABLE: mape_archive
       - created_at: TEXT
       - generation: INTEGER
 
-   Row Count: 35
+   Row Count: 38
 
    Sample Data (up to 2 rows):
       Row 1:
-         cell_coords: (0, 1, 0, 1, 0)
-         strategy_id: gp_6b35a94a3313
-         strategy_name: GPX_Gen8_4a3313
-         fitness: 0.12420000000000002
-         behavior_json: {"trades_per_day": 0.22400000000000003, "avg_hold_time_bars": 55.42857142857143, "max_position_expos...
-         created_at: 2026-03-09T04:28:56.764875+00:00
+         cell_coords: (0, 1, 0, 0, 1)
+         strategy_id: gp_cf7fe446d6a6
+         strategy_name: GPX_Gen303_46d6a6
+         fitness: 0.154
+         behavior_json: {"trades_per_day": 0.256, "avg_hold_time_bars": 52.875, "max_position_exposure": 0.1117, "long_short...
+         created_at: 2026-03-09T04:28:56.764983+00:00
          generation: 499
       Row 2:
-         cell_coords: (0, 1, 2, 0, 0)
-         strategy_id: gp_72d8a2118894
-         strategy_name: GPM_Gen58_118894
-         fitness: -0.2121666666666667
-         behavior_json: {"trades_per_day": 0.32, "avg_hold_time_bars": 51.2, "max_position_exposure": 0.1001, "long_short_ra...
-         created_at: 2026-03-09T04:28:56.764894+00:00
+         cell_coords: (0, 1, 2, 0, 1)
+         strategy_id: gp_19896ce8cd18
+         strategy_name: GPM_Gen418_e8cd18
+         fitness: -0.08916666666666666
+         behavior_json: {"trades_per_day": 0.32, "avg_hold_time_bars": 52.9, "max_position_exposure": 0.1177, "long_short_ra...
+         created_at: 2026-03-09T04:28:56.765062+00:00
          generation: 499
 
 ------------------------------------------------------------
@@ -972,7 +855,7 @@ TABLE: mape_runs
       - best_fitness: REAL
       - total_cells: INTEGER
 
-   Row Count: 2
+   Row Count: 6
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -1005,13 +888,13 @@ TABLE: sqlite_sequence
    Sample Data (up to 2 rows):
       Row 1:
          name: mape_runs
-         seq: 2
+         seq: 6
 
 ================================================================================
 DATABASE: ensemble_evolver
 PATH: E:/findtorontoevents_antigravity.ca/genome/ensemble_evolver.db
 ================================================================================
-[OK] File Size: 143,360 bytes (0.14 MB)
+[OK] File Size: 405,504 bytes (0.39 MB)
 
 TOTAL TABLES: 3
 
@@ -1027,7 +910,7 @@ TABLE: ensemble_runs
       - best_fitness: REAL
       - avg_fitness: REAL
 
-   Row Count: 2
+   Row Count: 6
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -1059,7 +942,7 @@ TABLE: ensembles
       - created_at: TEXT
       - status: TEXT
 
-   Row Count: 20
+   Row Count: 60
 
    Sample Data (up to 2 rows):
       Row 1:
@@ -1094,7 +977,7 @@ TABLE: sqlite_sequence
    Sample Data (up to 2 rows):
       Row 1:
          name: ensemble_runs
-         seq: 2
+         seq: 6
 
 
 ================================================================================
@@ -1102,16 +985,16 @@ SUMMARY
 ================================================================================
 
 audit_trail:
-   [OK] 10 tables, ~9,175 total rows
+   [OK] 10 tables, ~13,055 total rows
 
 paper_trading:
-   [OK] 8 tables, ~509 total rows
+   [OK] 4 tables, ~381 total rows
 
 genetic_programmer:
-   [OK] 3 tables, ~106 total rows
+   [OK] 3 tables, ~841 total rows
 
 mape_evolver:
-   [OK] 3 tables, ~38 total rows
+   [OK] 3 tables, ~45 total rows
 
 ensemble_evolver:
-   [OK] 3 tables, ~23 total rows
+   [OK] 3 tables, ~67 total rows
