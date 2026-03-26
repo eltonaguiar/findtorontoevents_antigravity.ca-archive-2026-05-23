@@ -5,8 +5,6 @@ Run this on your local machine to bypass GitHub Actions IP blocks
 Schedule with Windows Task Scheduler or cron
 """
 
-import asyncio
-import sqlite3
 import sys
 import time
 from datetime import datetime
@@ -15,8 +13,7 @@ from pathlib import Path
 # Add parent to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from db import get_db, export_leaderboard_json
-from scrapers.crawler_engine import CrawlerEngine
+from validation.price_validator import validate_all
 
 # Import all scrapers
 SCRAPERS = [
@@ -64,17 +61,20 @@ def run_all_scrapers():
         total += count
         time.sleep(2)  # Rate limiting between scrapers
     
-    # Export results
+    # Refresh active ledger + export leaderboard
     print("\n" + "=" * 60)
-    print("Exporting leaderboard...")
+    print("Refreshing active predictions + leaderboard...")
     
     try:
-        conn = get_db()
-        export_leaderboard_json(conn, Path("data/leaderboard.json"))
-        conn.close()
-        print("  ✓ Leaderboard exported")
+        summary = validate_all() or {}
+        print(
+            "  ✓ Refreshed active predictions "
+            f"(validated={summary.get('validated', 0)}, "
+            f"closed={summary.get('closed', 0)}, "
+            f"active={summary.get('still_active', 0)})"
+        )
     except Exception as e:
-        print(f"  ✗ Export failed: {e}")
+        print(f"  ✗ Refresh failed: {e}")
     
     # Summary
     print("\n" + "=" * 60)
