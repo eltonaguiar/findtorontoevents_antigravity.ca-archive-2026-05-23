@@ -154,18 +154,16 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 |--------|--------|-----------|------------|
 | BTCUSDT SHORT | pm_consensus (polymarket×2) | SHORT | 0.883 (high_conviction) |
 | ETHUSDT SHORT | pm_consensus (polymarket×2) | SHORT | 0.772 |
-| BTCUSDT SHORT | pm_momentum (Polymarket CLOB) | SHORT | 0.693 |
-| ETHUSDT SHORT | pm_momentum | SHORT | 0.642 |
-| XRPUSDT SHORT | pm_momentum | SHORT | 0.601 |
+| PM momentum | pm_momentum (Polymarket CLOB) | — | **0 live** (no momentum edge in latest scan) |
 | PM whale signals | pm_whale | mixed | **5 live** (4 vetted + 1 direct after entry-quality filter) |
-| Kalshi signals | kalshi | — | **0** (API returning empty) |
+| Kalshi signals | kalshi | long-heavy | **5 live** (now tradeable with spot snapshot + TP/SL) |
 
 #### Remaining
 - [ ] **Trigger `audit-dashboard.yml` only after publisher lock** — regen is useful only once runtime artifact ownership is unified and active-feed hygiene is enforced
-- [ ] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge
+- [x] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge — DONE: final `audit_dashboard/data/dashboard_data.json` now carries PM-tagged crypto rows (`🔮 PM Whale`, `🔮 PM Vetted`) instead of null labels
 - [ ] **Fix Kalshi API** — `events_analyzed=9` but `analyses_completed=0` → format mismatch in `kalshi_signal_agent.py`
 - [x] **Fix Polymarket whale tracker** — DONE: crypto-only leaderboard discovery, Data API direct positions, shared-scan/direct-fetch merge, non-copyable HFT/MM wallets blocked, raw symbol conflicts resolved, latency-arb wallets gated, liquidity/entry-quality filter applied to both vetted picks and direct fallback, adjusted WR + archetype/recent-form/concentration metadata wired through outputs
-- [ ] **Wire TP/SL outcome resolution for PM picks** — picks have `entry_price=0`; after JS fetches live price, store it as snapshot entry; resolver needs PM-aware price validation
+- [x] **Wire TP/SL outcome resolution for PM picks** — DONE: `audit_trail/universal_pick_resolver.py` now scans PM source ledgers (`pm_whale`, `pm_momentum`, `pm_kalshi`, `polymarket_signals`) and snapshots zero-entry PM rows into tradeable entry/TP/SL levels before resolution; Kalshi source rows now emit live spot entry/TP/SL directly
 - [ ] **Monitor PM forward test** — until 50+ closed PM trades, keep separate from main WR stats
 - [x] ~~Wire PM sources to dashboard_generator.py~~ — **DONE (this session)**
 
@@ -177,7 +175,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Raw PM direction-conflict cleanup** — DONE: saved PM picks/signals now keep only the winning side per symbol instead of exporting both LONG and SHORT
 - [x] **Latency / arb detector** — DONE: explicit short-expiry + micro-market detector now flags/gates wallets like `coinman2` beyond the coarse archetype labels
 - [x] **Liquidity + entry-quality filter** — DONE: shared evaluator now gates on directional size, lead-market size, contract price quality, and expiry horizon for both vetted picks and direct-position fallback
-- [ ] **PM strategy audit notebook** — profile top wallets (`0x8dxd`, `justdance`, `BoneReader`, `coinman2`, `0xf705...`) by market style and copyability
+- [x] **PM strategy audit notebook** — DONE: added `prediction_market_agents/polymarket_strategy_audit.ipynb` + `prediction_market_agents/polymarket_strategy_audit.py` with live snapshot/backfill audit for `0x8dxd`, `justdance`, `BoneReader`, `coinman2`, and `0xf705...`
 
 ---
 
