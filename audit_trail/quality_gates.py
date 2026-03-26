@@ -25,6 +25,7 @@ ACTIVE_PICKS_MIN_SCORE = 50  # Allow more picks through
 SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
+ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 
@@ -153,7 +154,18 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if tp <= 0 or sl <= 0:
         logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
         return False
-    
+
+    # 3b. Basic R:R floor for anything shown as actionable on the active feed.
+    rr = _float(pick.get("rr_ratio", 0))
+    if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        if pick.get("direction", "LONG").upper() == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+    if rr > 0 and rr < ACTIVE_PICKS_MIN_RR:
+        logger.debug(f"Pick rejected: rr_ratio={rr:.2f} < {ACTIVE_PICKS_MIN_RR}")
+        return False
+
     # 4. Must not be killed strategy
     strategy = pick.get("strategy", "")
     if strategy in PERMANENTLY_KILLED_STRATEGIES:

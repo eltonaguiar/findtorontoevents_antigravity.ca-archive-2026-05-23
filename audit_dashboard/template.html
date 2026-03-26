@@ -2703,7 +2703,7 @@ function renderSummary() {
             .then(function(d) { window._smartPicksHistory = d; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); })
             .catch(function() { window._smartPicksHistory = { batches: [] }; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); });
         }
-        return { label: '\u{1F9E0} Smart WR', value: '...', cls: '', tip: 'Smart Picks win rate — loading...' };
+        return { label: '\u{1F9E0} Smart WR (snapshot)', value: '...', cls: '', tip: 'Smart Picks win rate — loading...' };
       }
       var batches = spData.batches || [];
       var resolved = batches.filter(function(b) { return b.resolved; });
@@ -2745,10 +2745,10 @@ function renderSummary() {
       });
       var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
-        label: '\u{1F9E0} Smart WR',
+        label: '\u{1F9E0} Smart WR (snapshot)',
         value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(allPicks.length>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'Smart Picks win rate across all resolved batches (' + resolved.length + ' batches, ' + allPicks.length + ' picks). Click Smart Picks tab for full breakdown by tier.' + trendTip,
+        tip: 'SNAPSHOT metric — not execution-accurate. Based on price at batch resolution time, not actual fill prices. Smart Picks win rate across ' + resolved.length + ' batches, ' + allPicks.length + ' picks. Will be upgraded to execution-based after feed hygiene rollout.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
