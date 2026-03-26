@@ -1962,6 +1962,91 @@ def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class:
 
     return source_system
 
+def _is_prediction_market_pick(
+    source_system: str,
+    dashboard_source_system: str,
+    raw: dict,
+    strategy: str,
+) -> bool:
+    candidates = {
+        str(source_system or "").strip().lower(),
+        str(dashboard_source_system or "").strip().lower(),
+        str(raw.get("source_system", "") or "").strip().lower(),
+        str(raw.get("source_subsystem", "") or "").strip().lower(),
+    }
+    if candidates & {
+        "pm_whale_signals",
+        "pm_momentum_signals",
+        "pm_kalshi_signals",
+        "prediction_market_consensus",
+        "pm_high_conviction",
+        "polymarket_whale_tracker",
+        "polymarket_momentum",
+        "kalshi_signal_agent",
+        "polymarket_signals",
+        "polymarket",
+    }:
+        return True
+
+    strat = str(strategy or raw.get("strategy") or raw.get("strategy_name") or "").strip().lower()
+    return (
+        strat.startswith("copy_pm_")
+        or strat.startswith("pm_whale_")
+        or strat.startswith("pm_momentum")
+        or "polymarket" in strat
+        or "kalshi" in strat
+    )
+
+def _derive_pm_trader_label(raw: dict) -> str | None:
+    label = raw.get("trader_label")
+    if label:
+        return str(label)
+
+    whale_data = raw.get("whale_data") if isinstance(raw.get("whale_data"), dict) else {}
+    label = (
+        raw.get("trader_name")
+        or raw.get("username")
+        or raw.get("user_name")
+        or whale_data.get("username")
+    )
+    if label:
+        return str(label)
+
+    wallet = raw.get("trader_address") or whale_data.get("wallet")
+    if not wallet:
+        return None
+    wallet = str(wallet)
+    if len(wallet) <= 12:
+        return wallet
+    return f"{wallet[:8]}...{wallet[-4:]}"
+
+def _derive_pm_type_label(raw: dict, dashboard_source_system: str) -> str:
+    existing = raw.get("type_label")
+    if existing:
+        return str(existing)
+
+    if dashboard_source_system == "pm_high_conviction" or raw.get("high_conviction"):
+        return "🔮 PM High Conviction"
+
+    source_hint = " ".join(
+        [
+            str(dashboard_source_system or ""),
+            str(raw.get("source_system", "") or ""),
+            str(raw.get("strategy", "") or ""),
+        ]
+    ).lower()
+    if "kalshi" in source_hint:
+        return "🔮 PM Kalshi"
+    if "momentum" in source_hint:
+        return "🔮 PM Momentum"
+
+    origin = str(raw.get("signal_origin") or "").strip().lower()
+    if origin == "vetted_wallet_copy":
+        return "🔮 PM Vetted"
+    if origin == "direct_position_inference":
+        return "🔮 PM Whale"
+    return "🔮 PM"
+
 def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
     BUG FIX: _normalize_pick was destroying original status values, causing Agreement Matrix
@@ -2058,6 +2143,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         strategy = raw.get("source") or raw.get("source_system") or source_system
     asset_class = _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy)
     dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
+    is_pm_pick = _is_prediction_market_pick(source_system, dashboard_source_system, raw, strategy)
+    trader_label = _derive_pm_trader_label(raw) if is_pm_pick else raw.get("trader_label")
+    type_label = _derive_pm_type_label(raw, dashboard_source_system) if is_pm_pick else raw.get("type_label")
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
@@ -2227,8 +2315,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "agreement_count": raw.get("agreement_count", 0) or 0,
         # Copy trader metadata — preserve these so downstream scoring and UI
         # can reason about tracked history and true multi-trader agreement.
-        "trader_label": raw.get("trader_label"),
-        "type_label": raw.get("type_label"),
+        "trader_label": trader_label,
+        "type_label": type_label,
         "consensus_count": raw.get("consensus_count"),
         "consensus_traders": raw.get("consensus_traders", []) or [],
         "agreeing_traders": raw.get("agreeing_traders", []) or [],
