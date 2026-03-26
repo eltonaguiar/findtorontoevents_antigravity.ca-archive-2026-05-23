@@ -550,14 +550,16 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Test each symbol manually: `yf.Ticker("SUI20947-USD").history(period="1d")`
 - **Impact:** Macro data for 19 symbols | **Effort:** 1h | **Owner:** Unclaimed
 
-### GP-9: Myfxbook OlivierDanvel Integration (UNCLAIMED)
-- **Status:** Best forex copy trader: 84% forex allocation, 65% WR, 33 consecutive profitable months
-- **Gameplan:**
-  1. Check `copy_trader_intel/data/myfxbook_profiles.json` for OlivierDanvel entry
-  2. Use Myfxbook API (free, 100 req/day) to fetch open positions
-  3. Generate picks same format as HL copy picks, with `strategy: "myfxbook_copy_OlivierDanvel"`
-  4. Add to `copy_trader_intel/main.py` scraper list
-- **Impact:** Forex WR improvement | **Effort:** 3h | **Owner:** Unclaimed
+### GP-9: eToro OlivierDanvel Integration ✅ DONE (Platform Correction)
+- **Status:** CORRECTED — OlivierDanvel is an **eToro** Elite Popular Investor, not Myfxbook
+- **Profile:** 84% forex allocation, 65% WR, 33 consecutive profitable months, 9,807 copiers, $5M AUM
+- **Implementation:** 
+  1. ✅ Fixed username in `etoro_scraper.py` SEED_TRADERS: `Olivier-Danvel` → `OlivierDanvel`
+  2. ✅ Enhanced description with Elite PI stats for better visibility
+  3. ✅ Picks generated via eToro scraper with `source_system: "copy_trader_etoro"`
+  4. ✅ Strategy name: `etoro_copy_OlivierDanvel`
+- **Note:** Original GP-9 incorrectly specified Myfxbook. eToro integration already functional via `copy_trader_intel/main.py`.
+- **Impact:** Forex WR improvement | **Effort:** 30 min (correction) | **Owner:** Completed
 
 ### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE — Claude Opus, commit a46dcaec11)
 - **Status:** COMPLETED — slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver
