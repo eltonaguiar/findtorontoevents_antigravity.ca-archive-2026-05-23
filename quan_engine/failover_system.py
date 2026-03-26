@@ -93,6 +93,7 @@ BINANCE_TO_COINGECKO = {
     "PEPEUSDT": "pepe",
     "FILUSDT": "filecoin",
     "TRXUSDT": "tron",
+    "KASUSDT": "kaspa",
     "ETCUSDT": "ethereum-classic",
     "ALGOUSDT": "algorand",
     "XLMUSDT": "stellar",
@@ -141,6 +142,7 @@ BINANCE_TO_CRYPTOCOMPARE = {
     "PEPEUSDT": "PEPE",
     "FILUSDT": "FIL",
     "TRXUSDT": "TRX",
+    "KASUSDT": "KAS",
     "ETCUSDT": "ETC",
     "ALGOUSDT": "ALGO",
     "XLMUSDT": "XLM",
@@ -719,7 +721,17 @@ class FailoverDataFetcher:
             "AXSUSDT": "AXS-USD", "SNXUSDT": "SNX-USD", "COMPUSDT": "COMP-USD",
             "CRVUSDT": "CRV-USD", "LDOUSDT": "LDO-USD", "RNDRUSDT": "RNDR-USD",
         }
-        return mapping.get(symbol, symbol.replace("USDT", "-USD"))
+        yf_sym = mapping.get(symbol, symbol.replace("USDT", "-USD"))
+        # Apply delisted/rebranded ticker remap
+        _remap = {
+            "RNDR-USD": "RENDER-USD", "FTM-USD": "S-USD", "COMP-USD": "COMP1-USD",
+            "ZK-USD": "ZKSYNC-USD", "THE-USD": "THE1-USD", "TAO-USD": "TAO22974-USD",
+            "HIFI-USD": "HIFI1-USD", "IMX-USD": "IMX1-USD", "MEW-USD": "MEW1-USD",
+            "ZRO-USD": "ZRO1-USD", "SUI-USD": "SUI20947-USD", "POPCAT-USD": "POPCAT1-USD",
+            "ROBO-USD": "ROBO1-USD", "PEPE-USD": "PEPE24478-USD", "HYPE-USD": "HYPE32196-USD",
+            "PIXEL-USD": "PORTAL-USD", "TON-USD": "TON11419-USD",
+        }
+        return _remap.get(yf_sym, yf_sym)
     
     def fetch_klines(self, symbol: str, interval: str = "1h", limit: int = 500) -> FailoverResult:
         """

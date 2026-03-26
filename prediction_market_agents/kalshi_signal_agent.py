@@ -189,32 +189,73 @@ def analyze_event_markets(markets: List[Dict], series_info: Dict) -> Dict:
     timeframe = series_info.get("timeframe", "unknown")
 
     # Parse strike prices and probabilities
+    # Kalshi API v2 (2026) changed field names:
+    #   yes_ask -> yes_ask_dollars, volume -> volume_fp,
+    #   new: floor_strike, strike_type, subtitle has strike info
     strikes = []
     for m in markets:
         try:
-            yes_price = float(m.get("yes_ask") or m.get("yes_bid") or 50) / 100.0
-            title = m.get("title", "") or m.get("subtitle", "")
+            # YES probability — try new dollar fields first, fall back to legacy
+            yes_price = None
+            for key in ("yes_ask_dollars", "yes_bid_dollars", "last_price_dollars"):
+                raw = m.get(key)
+                if raw is not None:
+                    try:
+                        yes_price = float(raw)  # Already 0-1 dollar range
+                        break
+                    except (TypeError, ValueError):
+                        continue
+            if yes_price is None:
+                for key in ("yes_ask", "yes_bid", "last_price"):
+                    raw = m.get(key)
+                    if raw is not None:
+                        try:
+                            yes_price = float(raw) / 100.0
+                            break
+                        except (TypeError, ValueError):
+                            continue
+            if yes_price is None:
+                yes_price = 0.5
 
-            # Extract price level from title
-            price_match = re.search(r'\$?([\d,]+(?:\.\d+)?)\s*[kK]?', title)
+            # Strike price — prefer structured floor_strike field
             strike_price = None
-            if price_match:
-                val = float(price_match.group(1).replace(",", ""))
-                if "k" in title.lower() and val < 1000:
-                    val *= 1000
-                if val > 10:  # Reasonable price
-                    strike_price = val
+            fs = m.get("floor_strike")
+            if fs is not None:
+                try:
+                    strike_price = float(fs)
+                except (TypeError, ValueError):
+                    pass
+            if strike_price is None:
+                text = m.get("subtitle", "") or m.get("title", "")
+                price_match = re.search(r'\$?([\d,]+(?:\.\d+)?)\s*[kK]?', text)
+                if price_match:
+                    val = float(price_match.group(1).replace(",", ""))
+                    if "k" in text.lower() and val < 1000:
+                        val *= 1000
+                    if val > 10:
+                        strike_price = val
 
-            # Determine if this is an above/below market
-            title_lower = title.lower()
-            is_above = any(w in title_lower for w in ["above", "between", "higher", "over", "reach"])
-            is_below = any(w in title_lower for w in ["below", "under", "lower", "floor"])
+            # Direction — prefer strike_type field, fall back to text
+            st = m.get("strike_type", "")
+            if st == "greater":
+                is_above, is_below = True, False
+            elif st in ("less", "lesser"):
+                is_above, is_below = False, True
+            else:
+                text = (m.get("subtitle", "") + " " + m.get("title", "")).lower()
+                is_above = any(w in text for w in ["above", "between", "higher", "over", "reach"])
+                is_below = any(w in text for w in ["below", "under", "lower", "floor"])
 
-            volume = int(m.get("volume", 0) or 0)
+            # Volume — try volume_fp first
+            vol_raw = m.get("volume_fp") or m.get("volume") or "0"
+            try:
+                volume = int(float(str(vol_raw)))
+            except (TypeError, ValueError):
+                volume = 0
 
             strikes.append({
                 "ticker": m.get("ticker", ""),
-                "title": title,
+                "title": m.get("subtitle", "") or m.get("title", ""),
                 "yes_price": yes_price,
                 "strike_price": strike_price,
                 "is_above": is_above,

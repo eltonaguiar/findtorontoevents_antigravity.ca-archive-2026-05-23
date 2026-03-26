@@ -426,6 +426,12 @@ def export_standard_format(picks: dict):
             "reason": p.get("reason", ""),
         })
 
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    active = sanitize_active_picks(active, "genome_mega_mutation")
+
     active_path = DATA_DIR / "active_picks.json"
     with open(str(active_path), "w") as f:
         json.dump(active, f, indent=2, default=str)

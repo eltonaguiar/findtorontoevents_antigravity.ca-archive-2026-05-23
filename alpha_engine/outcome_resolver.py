@@ -56,6 +56,20 @@ CLOSED_PICKS_FILE = DATA_DIR / "closed_picks.json"
 DASHBOARD_PAYLOAD_FILE = ENGINE_DIR.parent / "audit_trail" / "data" / "dashboard_payload.json"
 RESOLVER_LOG_FILE = DATA_DIR / "outcome_resolver_log.json"
 
+# Source-specific paths
+QUAN_ENGINE_DIR = ENGINE_DIR.parent / "quan_engine"
+QUAN_ENGINE_DATA_DIR = QUAN_ENGINE_DIR / "data"
+QUAN_ENGINE_DB_PATH = QUAN_ENGINE_DATA_DIR / "quan_engine.db"
+QUAN_ENGINE_SIGNALS_PATH = QUAN_ENGINE_DATA_DIR / "active_signals.json"
+
+RAPID_FIRE_DIR = ENGINE_DIR.parent / "rapid_fire_data"
+RAPID_FIRE_ACTIVE_FILE = RAPID_FIRE_DIR / "active_picks.json"
+RAPID_FIRE_CLOSED_FILE = RAPID_FIRE_DIR / "closed_picks.json"
+RAPID_FIRE_NOW_FILE = RAPID_FIRE_DIR / "now_picks.json"
+
+CLAUDE_GAINER_ML_DIR = ENGINE_DIR.parent / "claude_gainer_ml"
+CLAUDE_GAINER_ML_LIVE_PICKS = CLAUDE_GAINER_ML_DIR / "tracker" / "claude_live_picks.json"
+
 # ---------------------------------------------------------------------------
 # Import api_failover for crypto price fetching
 # ---------------------------------------------------------------------------
@@ -80,9 +94,10 @@ log = logging.getLogger("outcome_resolver")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-PNL_WIN_THRESHOLD = 0.0001   # 0.01% — above this = WON
-PNL_LOSS_THRESHOLD = -0.0001 # -0.01% — below this = LOST
+PNL_WIN_THRESHOLD = 0.00001   # 0.001% — above this = WON (lowered from 0.01%, Kimi K7)
+PNL_LOSS_THRESHOLD = -0.00001 # -0.001% — below this = LOST
 HTTP_TIMEOUT = 10
+RAPID_FIRE_MAX_HOLD_HOURS = 24
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -196,6 +211,37 @@ def fetch_price_for_pick(pick: dict) -> Optional[float]:
         return _fetch_yfinance_price(symbol)
     else:
         return _fetch_crypto_price(symbol)
+
+
+def _parse_utc_timestamp(value: str) -> Optional[datetime]:
+    """Parse common timestamp shapes and normalize them to UTC-aware datetimes."""
+    if not value:
+        return None
+
+    raw = str(value).strip()
+    if not raw:
+        return None
+
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        parsed = None
+        for fmt in (
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%dT%H:%M:%S.%f",
+        ):
+            try:
+                parsed = datetime.strptime(raw, fmt)
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            return None
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -435,6 +481,493 @@ def resolve_outcomes(closed_picks: list[dict], fetch_prices: bool = True,
 
 
 # ---------------------------------------------------------------------------
+# Source-specific helpers
+# ---------------------------------------------------------------------------
+
+def _load_quan_engine_closed_signals() -> list[dict]:
+    """Load closed signals from quan_engine SQLite DB.
+    
+    Returns list of closed signals in standard format for resolution.
+    """
+    closed_signals = []
+    if not QUAN_ENGINE_DB_PATH.exists():
+        log.debug("quan_engine DB not found at %s", QUAN_ENGINE_DB_PATH)
+        return closed_signals
+    
+    try:
+        import sqlite3
+        conn = sqlite3.connect(str(QUAN_ENGINE_DB_PATH))
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            "SELECT * FROM signals WHERE status = 'CLOSED' AND (pnl_pct = 0 OR pnl_pct IS NULL)"
+        )
+        for row in cursor.fetchall():
+            sig = dict(row)
+            # Normalize to standard pick format
+            closed_signals.append({
+                "id": sig.get("id"),
+                "symbol": sig.get("symbol", ""),
+                "direction": sig.get("direction", "BUY"),
+                "entry_price": sig.get("entry_price", 0),
+                "take_profit": sig.get("take_profit", 0),
+                "stop_loss": sig.get("stop_loss", 0),
+                "exit_price": sig.get("exit_price"),
+                "exit_time": sig.get("exit_time"),
+                "exit_reason": sig.get("exit_reason", ""),
+                "pnl_pct": sig.get("pnl_pct", 0),
+                "status": sig.get("status", "CLOSED"),
+                "mode": sig.get("mode", ""),
+                "confidence": sig.get("confidence", 0),
+                "entry_time": sig.get("entry_time", ""),
+                "source_system": "quan_engine",
+                "_db_id": sig.get("id"),  # Track for DB update
+            })
+        conn.close()
+        log.info("Loaded %d unresolved closed signals from quan_engine DB", len(closed_signals))
+    except Exception as e:
+        log.warning("Could not load quan_engine DB: %s", e)
+    return closed_signals
+
+
+def _update_quan_engine_db_resolved(resolved_picks: list[dict], dry_run: bool = False) -> int:
+    """Update resolved picks back to quan_engine SQLite DB.
+    
+    Returns count of updated records.
+    """
+    if dry_run or not resolved_picks:
+        return 0
+    
+    updated = 0
+    try:
+        import sqlite3
+        conn = sqlite3.connect(str(QUAN_ENGINE_DB_PATH))
+        for pick in resolved_picks:
+            db_id = pick.get("_db_id")
+            if not db_id:
+                continue
+            conn.execute("""
+                UPDATE signals 
+                SET pnl_pct = ?, exit_price = ?, exit_reason = ?, status = ?
+                WHERE id = ?
+            """, (
+                pick.get("pnl_pct", 0),
+                pick.get("exit_price", 0),
+                pick.get("exit_reason", ""),
+                pick.get("status", "CLOSED"),
+                db_id
+            ))
+            updated += 1
+        conn.commit()
+        conn.close()
+        log.info("Updated %d resolved signals in quan_engine DB", updated)
+    except Exception as e:
+        log.error("Failed to update quan_engine DB: %s", e)
+    return updated
+
+
+def _load_rapid_fire_closed_picks() -> list[dict]:
+    """Load closed picks from rapid_fire_data/closed_picks.json.
+    
+    Returns list of unresolved closed picks in standard format.
+    """
+    closed_picks = []
+    if not RAPID_FIRE_CLOSED_FILE.exists():
+        log.debug("rapid_fire closed picks not found at %s", RAPID_FIRE_CLOSED_FILE)
+        return closed_picks
+    
+    try:
+        with open(RAPID_FIRE_CLOSED_FILE, "r", encoding="utf-8") as f:
+            picks = json.load(f)
+        for pick in picks:
+            # Check if unresolved (pnl_pct is 0 or None, or exit_price equals entry)
+            pnl = pick.get("pnl_pct")
+            entry = _safe_float(pick.get("entry_price"))
+            exit_p = _safe_float(pick.get("exit_price"))
+            
+            is_unresolved_pick = (
+                pnl is None or 
+                (isinstance(pnl, (int, float)) and abs(pnl) < 0.0001) or
+                (exit_p > 0 and entry > 0 and abs(exit_p - entry) / entry < 0.00001)
+            )
+            
+            if is_unresolved_pick and entry > 0:
+                closed_picks.append({
+                    "symbol": pick.get("symbol", ""),
+                    "direction": pick.get("direction", "LONG"),
+                    "entry_price": entry,
+                    "take_profit": pick.get("take_profit") or pick.get("tp_price_1_5", 0),
+                    "stop_loss": pick.get("stop_loss") or pick.get("sl_price", 0),
+                    "exit_price": exit_p if exit_p > 0 else None,
+                    "exit_reason": pick.get("exit_reason", ""),
+                    "pnl_pct": pnl if pnl is not None else 0,
+                    "status": pick.get("status", "CLOSED"),
+                    "strategy": pick.get("strategy", ""),
+                    "opened_at": pick.get("opened_at", ""),
+                    "closed_at": pick.get("closed_at", ""),
+                    "source_system": "rapid_fire",
+                    "_original_pick": pick,  # Keep reference for updating
+                })
+        log.info("Loaded %d unresolved closed picks from rapid_fire", len(closed_picks))
+    except Exception as e:
+        log.warning("Could not load rapid_fire closed picks: %s", e)
+    return closed_picks
+
+
+def _update_rapid_fire_closed_picks(resolved_picks: list[dict], dry_run: bool = False) -> int:
+    """Update resolved picks back to rapid_fire closed_picks.json.
+    
+    Returns count of updated records.
+    """
+    if dry_run or not resolved_picks or not RAPID_FIRE_CLOSED_FILE.exists():
+        return 0
+    
+    updated = 0
+    try:
+        with open(RAPID_FIRE_CLOSED_FILE, "r", encoding="utf-8") as f:
+            all_picks = json.load(f)
+        
+        # Build lookup by symbol + entry_time for matching
+        resolved_lookup = {}
+        for pick in resolved_picks:
+            key = (pick.get("symbol"), pick.get("opened_at"))
+            resolved_lookup[key] = pick
+        
+        # Update matching picks
+        for pick in all_picks:
+            key = (pick.get("symbol"), pick.get("opened_at"))
+            if key in resolved_lookup:
+                resolved = resolved_lookup[key]
+                pick["pnl_pct"] = resolved.get("pnl_pct", 0)
+                pick["exit_price"] = resolved.get("exit_price", pick.get("exit_price"))
+                pick["exit_reason"] = resolved.get("exit_reason", pick.get("exit_reason", ""))
+                pick["status"] = resolved.get("status", "CLOSED")
+                updated += 1
+        
+        with open(RAPID_FIRE_CLOSED_FILE, "w", encoding="utf-8") as f:
+            json.dump(all_picks, f, indent=2)
+        log.info("Updated %d resolved picks in rapid_fire closed_picks.json", updated)
+    except Exception as e:
+        log.error("Failed to update rapid_fire closed picks: %s", e)
+    return updated
+
+
+def _load_rapid_fire_now_picks() -> list[dict]:
+    """Load now_picks.json and find picks with PENDING outcomes.
+    
+    These are picks that haven't been checked against live prices yet.
+    """
+    pending_picks = []
+    if not RAPID_FIRE_NOW_FILE.exists():
+        return pending_picks
+    
+    try:
+        with open(RAPID_FIRE_NOW_FILE, "r", encoding="utf-8") as f:
+            picks = json.load(f)
+        
+        for pick in picks:
+            # Check if either 1.5 or 2.0 outcome is still pending
+            outcome_15 = pick.get("outcome_1_5", "PENDING")
+            outcome_20 = pick.get("outcome_2_0", "PENDING")
+            
+            if outcome_15 == "PENDING" or outcome_20 == "PENDING":
+                scan_time = pick.get("scan_time", "")
+                pending_picks.append({
+                    "symbol": pick.get("symbol", ""),
+                    "direction": pick.get("direction", "LONG"),
+                    "entry_price": pick.get("entry_price", 0),
+                    "take_profit_15": pick.get("tp_price_1_5", 0),
+                    "take_profit_20": pick.get("tp_price_2_0", 0),
+                    "stop_loss": pick.get("sl_price", 0),
+                    "strategy": pick.get("strategy", ""),
+                    "scan_time": scan_time,
+                    "run_id": pick.get("run_id", ""),
+                    "source_system": "rapid_fire_now",
+                    "_scan_dt": _parse_utc_timestamp(scan_time),
+                    "_original_pick": pick,
+                })
+        log.info("Loaded %d pending picks from rapid_fire now_picks.json", len(pending_picks))
+    except Exception as e:
+        log.debug("Could not load rapid_fire now_picks: %s", e)
+    return pending_picks
+
+
+def _resolve_rapid_fire_now_pick(pick: dict, live_price: Optional[float]) -> Optional[dict]:
+    """Resolve a rapid_fire now_pick against live price.
+    
+    Returns resolution result without modifying original pick.
+    """
+    if not live_price or live_price <= 0:
+        return None
+    
+    entry = _safe_float(pick.get("entry_price"))
+    if entry <= 0:
+        return None
+    
+    direction = str(pick.get("direction", "LONG")).upper()
+    tp_15 = _safe_float(pick.get("take_profit_15"))
+    tp_20 = _safe_float(pick.get("take_profit_20"))
+    sl = _safe_float(pick.get("stop_loss"))
+    
+    original = pick.get("_original_pick", {})
+    result = {
+        "symbol": pick.get("symbol"),
+        "scan_time": pick.get("scan_time"),
+        "entry_price": entry,
+        "current_price": live_price,
+        "outcome_1_5": original.get("outcome_1_5", "PENDING"),
+        "outcome_2_0": original.get("outcome_2_0", "PENDING"),
+    }
+    
+    # Determine if TP or SL hit based on direction
+    tp_15_hit = False
+    tp_20_hit = False
+    sl_hit = False
+    
+    if direction in ("LONG", "BUY"):
+        if tp_15 > 0 and live_price >= tp_15:
+            tp_15_hit = True
+        if tp_20 > 0 and live_price >= tp_20:
+            tp_20_hit = True
+        if sl > 0 and live_price <= sl:
+            sl_hit = True
+    else:  # SHORT/SELL
+        if tp_15 > 0 and live_price <= tp_15:
+            tp_15_hit = True
+        if tp_20 > 0 and live_price <= tp_20:
+            tp_20_hit = True
+        if sl > 0 and live_price >= sl:
+            sl_hit = True
+    
+    # Calculate PnL
+    if direction in ("LONG", "BUY"):
+        pnl_pct = (live_price - entry) / entry
+    else:
+        pnl_pct = (entry - live_price) / entry
+    
+    result["pnl_pct"] = round(pnl_pct, 6)
+
+    scan_dt = pick.get("_scan_dt") or _parse_utc_timestamp(pick.get("scan_time", ""))
+    aged_out = False
+    if scan_dt is not None:
+        age_hours = max((datetime.now(timezone.utc) - scan_dt).total_seconds() / 3600, 0.0)
+        result["age_hours"] = round(age_hours, 2)
+        aged_out = age_hours >= RAPID_FIRE_MAX_HOLD_HOURS
+
+    def _set_pending(outcome_15: Optional[str] = None, outcome_20: Optional[str] = None) -> None:
+        if outcome_15 is not None and result["outcome_1_5"] == "PENDING":
+            result["outcome_1_5"] = outcome_15
+        if outcome_20 is not None and result["outcome_2_0"] == "PENDING":
+            result["outcome_2_0"] = outcome_20
+    
+    # Determine outcomes
+    if sl_hit:
+        _set_pending("LOST", "LOST")
+        result["exit_reason"] = "SL_HIT"
+    elif tp_20_hit:
+        _set_pending("WON", "WON")
+        result["exit_reason"] = "TP_2_0_HIT"
+    elif tp_15_hit:
+        _set_pending("WON")
+        if result["outcome_2_0"] == "PENDING" and aged_out:
+            _set_pending(outcome_20=classify_outcome(pnl_pct))
+            result["exit_reason"] = "TIME_EXIT_AFTER_TP_1_5"
+        else:
+            result["exit_reason"] = "TP_1_5_HIT"
+    else:
+        if not aged_out:
+            return None
+        time_exit_outcome = classify_outcome(pnl_pct)
+        _set_pending(time_exit_outcome, time_exit_outcome)
+        result["exit_reason"] = "TIME_EXIT"
+
+    if (
+        result["outcome_1_5"] == original.get("outcome_1_5", "PENDING")
+        and result["outcome_2_0"] == original.get("outcome_2_0", "PENDING")
+    ):
+        return None
+
+    return result
+
+
+def _update_rapid_fire_now_picks(resolved_results: list[dict], dry_run: bool = False) -> int:
+    """Update resolved outcomes back to now_picks.json.
+    
+    Returns count of updated records.
+    """
+    if dry_run or not resolved_results or not RAPID_FIRE_NOW_FILE.exists():
+        return 0
+    
+    updated = 0
+    try:
+        with open(RAPID_FIRE_NOW_FILE, "r", encoding="utf-8") as f:
+            picks = json.load(f)
+        
+        # Build lookup
+        resolved_lookup = {}
+        for res in resolved_results:
+            key = (res.get("symbol"), res.get("scan_time"))
+            resolved_lookup[key] = res
+        
+        # Update matching picks
+        for pick in picks:
+            key = (pick.get("symbol"), pick.get("scan_time"))
+            if key in resolved_lookup:
+                res = resolved_lookup[key]
+                if "outcome_1_5" in res:
+                    pick["outcome_1_5"] = res["outcome_1_5"]
+                if "outcome_2_0" in res:
+                    pick["outcome_2_0"] = res["outcome_2_0"]
+                if "exit_reason" in res:
+                    pick["_resolved_exit_reason"] = res["exit_reason"]
+                    pick["_resolved_at"] = datetime.now(timezone.utc).isoformat()
+                if "pnl_pct" in res:
+                    pick["_resolved_pnl_pct"] = res["pnl_pct"]
+                if "current_price" in res:
+                    pick["_resolved_price"] = res["current_price"]
+                updated += 1
+        
+        with open(RAPID_FIRE_NOW_FILE, "w", encoding="utf-8") as f:
+            json.dump(picks, f, indent=2)
+        log.info("Updated %d resolved outcomes in rapid_fire now_picks.json", updated)
+    except Exception as e:
+        log.error("Failed to update rapid_fire now_picks: %s", e)
+    return updated
+
+
+# ---------------------------------------------------------------------------
+# claude_gainer_ml — resolve ACTIVE picks against live TP/SL/expiry
+# ---------------------------------------------------------------------------
+
+def _load_claude_gainer_ml_active_picks() -> list[dict]:
+    """Load ACTIVE picks from claude_gainer_ml/tracker/claude_live_picks.json.
+
+    These picks have TP/SL targets but never get checked against live prices,
+    accumulating as zombie ACTIVE entries.  Returns list of ACTIVE picks
+    normalized to the standard resolver format.
+    """
+    active_picks: list[dict] = []
+    if not CLAUDE_GAINER_ML_LIVE_PICKS.exists():
+        log.debug("claude_gainer_ml live picks not found at %s", CLAUDE_GAINER_ML_LIVE_PICKS)
+        return active_picks
+
+    try:
+        with open(CLAUDE_GAINER_ML_LIVE_PICKS, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        all_picks = data.get("picks", [])
+        for pick in all_picks:
+            if str(pick.get("status", "")).upper() != "ACTIVE":
+                continue
+            entry = _safe_float(pick.get("entry_price"))
+            if entry <= 0:
+                continue
+            active_picks.append({
+                "pick_id": pick.get("pick_id", ""),
+                "symbol": pick.get("symbol", ""),
+                "direction": "LONG",  # claude_gainer_ml is always long
+                "entry_price": entry,
+                "take_profit": pick.get("tp1_price", 0),
+                "stop_loss": pick.get("sl_price", 0),
+                "tp2_price": pick.get("tp2_price", 0),
+                "exit_price": pick.get("exit_price"),
+                "exit_time": pick.get("exit_time"),
+                "exit_reason": pick.get("exit_reason", ""),
+                "pnl_pct": pick.get("pnl_pct"),
+                "status": "ACTIVE",
+                "entry_time": pick.get("entry_time", ""),
+                "expiry_time": pick.get("expiry_time", ""),
+                "source_system": "claude_gainer_ml",
+                "strategy": pick.get("source", "claude_gainer_ml"),
+                "category": "crypto",
+                "_original_pick": pick,
+            })
+        log.info("Loaded %d ACTIVE picks from claude_gainer_ml", len(active_picks))
+    except Exception as e:
+        log.warning("Could not load claude_gainer_ml live picks: %s", e)
+    return active_picks
+
+
+def _resolve_claude_gainer_ml_pick(pick: dict, live_price: Optional[float]) -> bool:
+    """Check a claude_gainer_ml ACTIVE pick against live price for TP/SL/expiry.
+
+    Modifies the _original_pick in-place if resolved.
+    Returns True if the pick was resolved.
+    """
+    if not live_price or live_price <= 0:
+        return False
+
+    entry = _safe_float(pick.get("entry_price"))
+    if entry <= 0:
+        return False
+
+    original = pick.get("_original_pick", {})
+    tp1 = _safe_float(pick.get("take_profit"))
+    tp2 = _safe_float(pick.get("tp2_price"))
+    sl = _safe_float(pick.get("stop_loss"))
+    now = datetime.now(timezone.utc)
+
+    exit_price = None
+    exit_reason = None
+
+    # Check SL hit
+    if sl > 0 and live_price <= sl:
+        exit_price = sl
+        exit_reason = "STOP_LOSS"
+        original["sl_hit"] = True
+    # Check TP2 hit
+    elif tp2 > 0 and live_price >= tp2:
+        exit_price = tp2
+        exit_reason = "TP2_HIT"
+        original["tp1_hit"] = True
+        original["tp2_hit"] = True
+    # Check TP1 hit
+    elif tp1 > 0 and live_price >= tp1:
+        exit_price = tp1
+        exit_reason = "TP1_HIT"
+        original["tp1_hit"] = True
+    else:
+        # Check expiry
+        expiry_str = pick.get("expiry_time", "")
+        expiry_dt = _parse_utc_timestamp(expiry_str) if expiry_str else None
+        if expiry_dt and now > expiry_dt:
+            exit_price = live_price
+            exit_reason = "EXPIRED"
+
+    if exit_price is None:
+        return False
+
+    # Compute PnL
+    pnl_pct = round((exit_price - entry) / entry * 100, 2)
+
+    # Update the original pick in-place
+    original["status"] = "RESOLVED"
+    original["exit_price"] = exit_price
+    original["exit_time"] = now.isoformat()
+    original["exit_reason"] = exit_reason
+    original["pnl_pct"] = pnl_pct
+    return True
+
+
+def _save_claude_gainer_ml_picks(data: dict, resolved_count: int) -> None:
+    """Save updated claude_gainer_ml live picks back to disk."""
+    if resolved_count <= 0:
+        return
+    try:
+        # Recount active/resolved
+        picks = data.get("picks", [])
+        active = sum(1 for p in picks if str(p.get("status", "")).upper() == "ACTIVE")
+        resolved = sum(1 for p in picks if str(p.get("status", "")).upper() == "RESOLVED")
+        data["total_active"] = active
+        data["total_resolved"] = resolved
+        data["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+        with open(CLAUDE_GAINER_ML_LIVE_PICKS, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        log.info("Saved claude_gainer_ml live picks (%d active, %d resolved)", active, resolved)
+    except Exception as e:
+        log.error("Failed to save claude_gainer_ml live picks: %s", e)
+
+
+# ---------------------------------------------------------------------------
 # Full run
 # ---------------------------------------------------------------------------
 def run_outcome_resolver(dry_run: bool = False) -> dict:
@@ -493,7 +1026,74 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
         except Exception as e:
             log.warning("Could not load dashboard_payload.json: %s", e)
 
+    # 2b. Merge rapid_fire closed picks (have exit_price == entry_price, pnl 0%)
+    rapid_fire_resolved = 0
+    if RAPID_FIRE_CLOSED_FILE.exists():
+        try:
+            with open(RAPID_FIRE_CLOSED_FILE, "r", encoding="utf-8") as f:
+                rf_closed = json.load(f)
+            if rf_closed:
+                # Build dedup key: symbol + opened_at + strategy
+                def _pick_key(p):
+                    return (p.get("symbol", ""), p.get("opened_at", p.get("scan_time", "")),
+                            p.get("strategy", ""))
+                existing_keys = {_pick_key(p) for p in closed_picks}
+                merged_rf = 0
+                for pick in rf_closed:
+                    # Normalize rapid_fire field names to what resolver expects
+                    if "tp_price_1_5" in pick and "take_profit" not in pick:
+                        pick["take_profit"] = pick["tp_price_1_5"]
+                    if "sl_price" in pick and "stop_loss" not in pick:
+                        pick["stop_loss"] = pick["sl_price"]
+                    if "source_system" not in pick:
+                        pick["source_system"] = "rapid_fire"
+                    key = _pick_key(pick)
+                    if key not in existing_keys:
+                        closed_picks.append(pick)
+                        existing_keys.add(key)
+                        merged_rf += 1
+                if merged_rf:
+                    log.info("Merged %d picks from rapid_fire closed_picks.json", merged_rf)
+                    rapid_fire_resolved = merged_rf
+        except Exception as e:
+            log.warning("Could not load rapid_fire closed_picks.json: %s", e)
+
+    # 2c. Merge quan_engine closed picks from active_signals.json
+    quan_resolved = 0
+    if QUAN_ENGINE_SIGNALS_PATH.exists():
+        try:
+            with open(QUAN_ENGINE_SIGNALS_PATH, "r", encoding="utf-8") as f:
+                qe_data = json.load(f)
+            qe_closed = qe_data.get("closed_picks", [])
+            if qe_closed:
+                def _qe_key(p):
+                    return (p.get("symbol", ""), str(p.get("id", "")),
+                            p.get("entry_time", ""))
+                existing_keys_qe = {_qe_key(p) for p in closed_picks
+                                    if p.get("source_system") == "quan_engine"}
+                merged_qe = 0
+                for pick in qe_closed:
+                    # Normalize field names
+                    if "source_system" not in pick:
+                        pick["source_system"] = "quan_engine"
+                    if "opened_at" not in pick and "entry_time" in pick:
+                        pick["opened_at"] = pick["entry_time"]
+                    if "closed_at" not in pick and "exit_time" in pick:
+                        pick["closed_at"] = pick["exit_time"]
+                    key = _qe_key(pick)
+                    if key not in existing_keys_qe:
+                        closed_picks.append(pick)
+                        existing_keys_qe.add(key)
+                        merged_qe += 1
+                if merged_qe:
+                    log.info("Merged %d picks from quan_engine active_signals.json", merged_qe)
+                    quan_resolved = merged_qe
+        except Exception as e:
+            log.warning("Could not load quan_engine active_signals.json: %s", e)
+
     report["total_closed"] = len(closed_picks)
+    report["rapid_fire_merged"] = rapid_fire_resolved
+    report["quan_engine_merged"] = quan_resolved
 
     # Count unresolved before resolving
     unresolved_before = sum(1 for p in closed_picks if is_unresolved(p))
@@ -561,7 +1161,130 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
         except Exception as e:
             log.error("Failed to save closed_picks.json: %s", e)
 
-    # 6. Save resolver log
+        # 5b. Write resolved picks back to their source system files
+        rf_resolved = [p for p in resolved if p.get("source_system") == "rapid_fire"]
+        if rf_resolved:
+            rf_updated = _update_rapid_fire_closed_picks(rf_resolved, dry_run=dry_run)
+            report["rapid_fire_updated"] = rf_updated
+
+        qe_resolved = [p for p in resolved if p.get("source_system") == "quan_engine"]
+        if qe_resolved:
+            qe_updated = _update_quan_engine_db_resolved(qe_resolved, dry_run=dry_run)
+            report["quan_engine_updated"] = qe_updated
+
+    # 6. Resolve quan_engine DB closed signals (separate from main closed_picks)
+    log.info("Checking quan_engine DB for unresolved closed signals...")
+    qe_closed_signals = _load_quan_engine_closed_signals()
+    if qe_closed_signals:
+        qe_resolved = resolve_outcomes(qe_closed_signals, fetch_prices=True, dry_run=dry_run)
+        if qe_resolved and not dry_run:
+            _update_quan_engine_db_resolved(qe_resolved, dry_run=dry_run)
+        report["quan_engine_resolved"] = len(qe_resolved)
+        log.info("Resolved %d quan_engine DB signals", len(qe_resolved))
+    else:
+        report["quan_engine_resolved"] = 0
+
+    # 7. Resolve rapid_fire closed picks with exit_price == entry_price
+    log.info("Checking rapid_fire closed_picks.json for unresolved picks...")
+    rf_closed_picks = _load_rapid_fire_closed_picks()
+    if rf_closed_picks:
+        rf_resolved = resolve_outcomes(rf_closed_picks, fetch_prices=True, dry_run=dry_run)
+        if rf_resolved and not dry_run:
+            _update_rapid_fire_closed_picks(rf_resolved, dry_run=dry_run)
+        report["rapid_fire_closed_resolved"] = len(rf_resolved)
+        log.info("Resolved %d rapid_fire closed picks", len(rf_resolved))
+    else:
+        report["rapid_fire_closed_resolved"] = 0
+
+    # 8. Resolve rapid_fire now_picks pending outcomes
+    log.info("Checking rapid_fire now_picks.json for pending outcomes...")
+    rf_now_picks = _load_rapid_fire_now_picks()
+    if rf_now_picks:
+        # Group by symbol to batch price fetches
+        by_symbol: dict[str, list[dict]] = defaultdict(list)
+        for pick in rf_now_picks:
+            sym = pick.get("symbol", "UNKNOWN")
+            by_symbol[sym].append(pick)
+        
+        # Fetch prices
+        price_cache: dict[str, Optional[float]] = {}
+        for sym, picks_for_sym in by_symbol.items():
+            price = fetch_price_for_pick(picks_for_sym[0])
+            price_cache[sym] = price
+            time.sleep(0.1)  # Rate limit
+        
+        # Resolve each pick
+        rf_now_resolved = []
+        for pick in rf_now_picks:
+            sym = pick.get("symbol", "UNKNOWN")
+            live_price = price_cache.get(sym)
+            result = _resolve_rapid_fire_now_pick(pick, live_price)
+            if result:
+                rf_now_resolved.append(result)
+        
+        if rf_now_resolved and not dry_run:
+            _update_rapid_fire_now_picks(rf_now_resolved, dry_run=dry_run)
+        report["rapid_fire_now_resolved"] = len(rf_now_resolved)
+        log.info("Resolved %d rapid_fire now picks", len(rf_now_resolved))
+    else:
+        report["rapid_fire_now_resolved"] = 0
+
+    # 9. Resolve claude_gainer_ml ACTIVE picks (zombie picks with no PnL tracking)
+    log.info("Checking claude_gainer_ml for zombie ACTIVE picks...")
+    cgml_active = _load_claude_gainer_ml_active_picks()
+    cgml_resolved_count = 0
+    if cgml_active:
+        # Group by symbol to batch price fetches
+        cgml_by_symbol: dict[str, list[dict]] = defaultdict(list)
+        for pick in cgml_active:
+            sym = pick.get("symbol", "UNKNOWN")
+            cgml_by_symbol[sym].append(pick)
+
+        # Fetch prices
+        cgml_price_cache: dict[str, Optional[float]] = {}
+        for sym, picks_for_sym in cgml_by_symbol.items():
+            price = fetch_price_for_pick(picks_for_sym[0])
+            cgml_price_cache[sym] = price
+            time.sleep(0.1)
+
+        # Resolve each pick
+        for pick in cgml_active:
+            sym = pick.get("symbol", "UNKNOWN")
+            live_price = cgml_price_cache.get(sym)
+            if not dry_run and _resolve_claude_gainer_ml_pick(pick, live_price):
+                cgml_resolved_count += 1
+
+        # Save updated file
+        if cgml_resolved_count > 0 and not dry_run:
+            try:
+                with open(CLAUDE_GAINER_ML_LIVE_PICKS, "r", encoding="utf-8") as f:
+                    cgml_data = json.load(f)
+                # Apply resolutions from _original_pick refs back to file data
+                resolved_map = {}
+                for pick in cgml_active:
+                    orig = pick.get("_original_pick", {})
+                    if orig.get("status") == "RESOLVED" and orig.get("pick_id"):
+                        resolved_map[orig["pick_id"]] = orig
+                if resolved_map:
+                    for p in cgml_data.get("picks", []):
+                        pid = p.get("pick_id", "")
+                        if pid in resolved_map:
+                            r = resolved_map[pid]
+                            p["status"] = r["status"]
+                            p["exit_price"] = r["exit_price"]
+                            p["exit_time"] = r["exit_time"]
+                            p["exit_reason"] = r["exit_reason"]
+                            p["pnl_pct"] = r["pnl_pct"]
+                            p["sl_hit"] = r.get("sl_hit", p.get("sl_hit", False))
+                            p["tp1_hit"] = r.get("tp1_hit", p.get("tp1_hit", False))
+                            p["tp2_hit"] = r.get("tp2_hit", p.get("tp2_hit", False))
+                _save_claude_gainer_ml_picks(cgml_data, cgml_resolved_count)
+            except Exception as e:
+                log.error("Failed to save claude_gainer_ml picks: %s", e)
+        log.info("Resolved %d claude_gainer_ml ACTIVE picks", cgml_resolved_count)
+    report["claude_gainer_ml_resolved"] = cgml_resolved_count
+
+    # 10. Save resolver log
     try:
         log_entries = []
         if RESOLVER_LOG_FILE.exists():
@@ -592,6 +1315,23 @@ def print_report(report: dict) -> None:
     print(f"  LOST: {report['lost']}")
     print(f"  FLAT: {report['flat']}")
     print(f"  Win Rate (resolved):   {report['win_rate']}%")
+    
+    # Source-specific resolution stats
+    qe_resolved = report.get("quan_engine_resolved", 0)
+    rf_closed_resolved = report.get("rapid_fire_closed_resolved", 0)
+    rf_now_resolved = report.get("rapid_fire_now_resolved", 0)
+    cgml_resolved = report.get("claude_gainer_ml_resolved", 0)
+
+    if qe_resolved or rf_closed_resolved or rf_now_resolved or cgml_resolved:
+        print("\n  Source-Specific Resolution:")
+        if qe_resolved:
+            print(f"    quan_engine DB:        {qe_resolved} resolved")
+        if rf_closed_resolved:
+            print(f"    rapid_fire closed:     {rf_closed_resolved} resolved")
+        if rf_now_resolved:
+            print(f"    rapid_fire now:        {rf_now_resolved} resolved")
+        if cgml_resolved:
+            print(f"    claude_gainer_ml:      {cgml_resolved} resolved")
 
     if report["per_system"]:
         print("\n  Per-System Breakdown:")
