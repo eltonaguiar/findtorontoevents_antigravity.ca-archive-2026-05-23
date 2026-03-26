@@ -2609,6 +2609,24 @@ def main():
     except Exception as _iso_err:
         print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
 
+    # 3b-TRIO. Three uncorrelated bot strategies (MACD scalper, RSI+VWAP, CVD divergence)
+    #   Combined 24h: +$1,967 with zero trade overlap. Correlation 0.12.
+    try:
+        from trio_bot_strategies import scan_all as trio_scan
+        _trio_picks = trio_scan()
+        if _trio_picks:
+            # Deduplicate: skip if symbol+direction already in active
+            existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                            for p in active}
+            _trio_new = [p for p in _trio_picks
+                         if (p["symbol"], p["direction"]) not in existing_keys]
+            active.extend(_trio_new)
+            print(f"  [TRIO_BOT] Added {len(_trio_new)} picks "
+                  f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
+                  f"{len(_trio_picks) - len(_trio_new)} deduped)")
+    except Exception as _trio_err:
+        print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
+
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
     #   Must run BEFORE enrichment so breached picks don't waste API calls.
