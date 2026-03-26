@@ -45,6 +45,11 @@ MIN_PNL_RATIO = 1.0       # 100%+ ROI
 MIN_WIN_RATIO = 0.50       # 50%+ win rate
 MIN_LEAD_DAYS = 30         # At least 30 days leading
 
+MIN_AUM_USD = 100000.0
+MIN_RECENCY_WR = 0.60
+MIN_RECENT_TRADES = 5
+CONSENSUS_MIN_TRADERS = 3
+
 # Known top traders from research (will be fetched even if they don't appear in leaderboard)
 KNOWN_TRADER_CODES = [
     "Expert-Ethash-Camel",   # +1,053% in 90 days
@@ -210,10 +215,11 @@ def filter_qualifying_traders(traders: List[Dict]) -> List[Dict]:
             pnl_ratio = _to_float(t.get("pnlRatio", 0))
             win_ratio = _to_float(t.get("winRatio", 0))
             lead_days = int(_to_float(t.get("leadDays", 0)))
+            aum = _to_float(t.get("aum", 0))
         except (ValueError, TypeError):
             continue
 
-        if pnl_ratio >= MIN_PNL_RATIO and win_ratio >= MIN_WIN_RATIO and lead_days >= MIN_LEAD_DAYS:
+        if pnl_ratio >= MIN_PNL_RATIO and win_ratio >= MIN_WIN_RATIO and lead_days >= MIN_LEAD_DAYS and aum >= MIN_AUM_USD:
             qualified.append(t)
 
     # Sort by PnL ratio descending
