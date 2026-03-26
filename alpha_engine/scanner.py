@@ -46,6 +46,13 @@ try:
 except ImportError:
     sanitize_active_picks = lambda picks, label="": picks
 
+try:
+    from alpha_engine.crypto_feature_pipeline import compute_crypto_features as _compute_crypto_features
+    _HAS_CRYPTO_FEATURE_PIPELINE = True
+except ImportError:
+    _compute_crypto_features = None
+    _HAS_CRYPTO_FEATURE_PIPELINE = False
+
 # ---------------------------------------------------------------------------
 # Signal frequency throttle -- cap signals per strategy per scan cycle
 # ---------------------------------------------------------------------------
