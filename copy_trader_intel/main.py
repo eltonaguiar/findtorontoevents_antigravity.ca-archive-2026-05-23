@@ -305,8 +305,15 @@ def run_myfxbook_scraper() -> list:
     """Run Myfxbook AutoTrade + community sentiment scraper, return list of picks."""
     try:
         from myfxbook_scraper import scan_myfxbook, save_myfxbook_results
-        profiles, picks = scan_myfxbook(max_systems=15)
-        save_myfxbook_results(profiles, picks)
+        profiles, picks, status = scan_myfxbook(max_systems=15)
+        save_myfxbook_results(profiles, picks, status)
+        if status.get("diagnostic_code") != "ok":
+            print(
+                "  [INFO] Myfxbook status:"
+                f" {status.get('diagnostic_code')} "
+                f"(auth={status.get('auth_status')}, "
+                f"outlook={status.get('outlook_source')})"
+            )
         return picks
     except Exception as e:
         print(f"  [ERROR] Myfxbook scraper failed: {e}")
