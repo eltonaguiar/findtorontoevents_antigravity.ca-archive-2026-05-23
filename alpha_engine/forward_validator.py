@@ -1935,79 +1935,98 @@ def run_generation():
         #   2. Confidence >= 0.80 required for any SHORT signal
         #   3. ML score >= 0.80 required for SHORT
         #   4. Price must be below 50-period SMA (confirmed downtrend)
+        # EXEMPTIONS (Mar 26 2026): Strategies with proven profitable SHORT WR
+        #   Per analyze_short_strategies.py on 666 closed SHORT picks:
+        _SHORT_EXEMPT_STRATEGIES = {
+            "funding_momentum",                            # 60.4% WR n=106 (highest vol)
+            "crypto_bayesian_regime_transition_momentum_v1",  # 100% WR n=10
+            "crypto_kalman_trend_residual_reversion_v1",  # 80.0% WR n=5
+            "crypto_keltner_compression_expansion_v1",    # 75.0% WR n=8
+            "vwap_deviation_reversion_xrp_v1",            # 66.7% WR n=6
+            "crypto_soc_orderflow_absorption_a01_v1",     # 60.0% WR n=10
+            "crypto_soc_delta_divergence_a01_v1",         # 66.7% WR n=6
+            "crypto_soc_delta_divergence_a04_v1",         # 57.1% WR n=7
+            "crypto_soc_proxy_decoupling_a04_v1",         # 60.0% WR n=5
+            "crypto_soc_delta_divergence_a07_v1",         # 60.0% WR n=5
+        }
         if _direction == "SHORT":
-            _short_block_reason = None
+            # Exempt proven-profitable SHORT strategies from the gate entirely
+            if strategy in _SHORT_EXEMPT_STRATEGIES:
+                print(f"  [SHORT EXEMPTION] ALLOW {signal['symbol']} {strategy} "
+                      f"(proven profitable SHORT — exempt from gate)")
+            else:
+                _short_block_reason = None
 
-            # Layer 1: System-wide SHORT WR check
-            _actual_short_wr = 0.205  # Known baseline: 20.5%
-            try:
-                import json as _json
-                _cp_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
-                if os.path.exists(_cp_path):
-                    with open(_cp_path, "r") as _cpf:
-                        _closed = _json.load(_cpf)
-                    _s_wins = sum(1 for p in _closed if isinstance(p, dict)
-                                  and str(p.get("direction", p.get("signal_type", ""))).upper()
-                                  in ("SHORT", "SELL") and p.get("status", "").upper() == "WON")
-                    _s_total = sum(1 for p in _closed if isinstance(p, dict)
-                                   and str(p.get("direction", p.get("signal_type", ""))).upper()
-                                   in ("SHORT", "SELL"))
-                    if _s_total >= 10:
-                        _actual_short_wr = _s_wins / _s_total
-            except Exception:
-                pass
-
-            if _actual_short_wr < 0.40:
-                _short_block_reason = f"system-wide SHORT WR={_actual_short_wr:.1%} < 40%"
-
-            # Layer 2: Confidence gate (>= 0.80 for shorts)
-            if not _short_block_reason:
-                _short_conf = signal.get("confidence", 0) or 0
-                if isinstance(_short_conf, str):
-                    try:
-                        _short_conf = float(_short_conf)
-                    except (ValueError, TypeError):
-                        _short_conf = 0
-                if _short_conf < 0.80:
-                    _short_block_reason = f"confidence={_short_conf:.2f} < 0.80"
-
-            # Layer 3: ML score gate (>= 0.80 for shorts)
-            if not _short_block_reason:
-                _short_ml = signal.get("ml_score", 0) or 0
-                if _short_ml < 0.80:
-                    _short_block_reason = f"ml_score={_short_ml:.2f} < 0.80"
-
-            # Layer 4: Downtrend confirmation (price must be below 50-period SMA)
-            if not _short_block_reason:
+                # Layer 1: System-wide SHORT WR check
+                _actual_short_wr = 0.205  # Known baseline: 20.5%
                 try:
-                    _short_sym = signal.get("symbol", "")
-                    _short_ep = signal.get("entry_price", 0)
-                    _sma50 = signal.get("extra", {}).get("sma_50")
-                    # Try to get from market data if not in signal
-                    if _sma50 is None and hasattr(signal, "get"):
-                        _md = signal.get("market_regime", {})
-                        _sma50 = _md.get("sma_50") if isinstance(_md, dict) else None
-                    if _sma50 is not None and _short_ep > 0 and _short_ep >= _sma50:
-                        _short_block_reason = (
-                            f"price ${_short_ep:.4f} >= 50-SMA ${_sma50:.4f} "
-                            f"(no confirmed downtrend)")
-                except Exception:
-                    pass  # If SMA unavailable, skip this layer
-
-            if _short_block_reason:
-                print(f"  [ENHANCED SHORT GATE] BLOCK {signal['symbol']} {strategy} "
-                      f"({_short_block_reason})")
-                try:
-                    if record_blocked_signal is not None:
-                        record_blocked_signal(signal, "SHORT_GATE", _short_block_reason)
+                    import json as _json
+                    _cp_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
+                    if os.path.exists(_cp_path):
+                        with open(_cp_path, "r") as _cpf:
+                            _closed = _json.load(_cpf)
+                        _s_wins = sum(1 for p in _closed if isinstance(p, dict)
+                                      and str(p.get("direction", p.get("signal_type", ""))).upper()
+                                      in ("SHORT", "SELL") and p.get("status", "").upper() == "WON")
+                        _s_total = sum(1 for p in _closed if isinstance(p, dict)
+                                       and str(p.get("direction", p.get("signal_type", ""))).upper()
+                                       in ("SHORT", "SELL"))
+                        if _s_total >= 10:
+                            _actual_short_wr = _s_wins / _s_total
                 except Exception:
                     pass
-                continue
-            else:
-                print(f"  [ENHANCED SHORT GATE] ALLOW {signal['symbol']} {strategy} "
-                      f"(all 4 layers passed: WR={_actual_short_wr:.1%}, "
-                      f"conf={signal.get('confidence', 0):.2f}, "
-                      f"ml={signal.get('ml_score', 0):.2f})")
+
+                if _actual_short_wr < 0.40:
+                    _short_block_reason = f"system-wide SHORT WR={_actual_short_wr:.1%} < 40%"
+
+                # Layer 2: Confidence gate (>= 0.80 for shorts)
+                if not _short_block_reason:
+                    _short_conf = signal.get("confidence", 0) or 0
+                    if isinstance(_short_conf, str):
+                        try:
+                            _short_conf = float(_short_conf)
+                        except (ValueError, TypeError):
+                            _short_conf = 0
+                    if _short_conf < 0.80:
+                        _short_block_reason = f"confidence={_short_conf:.2f} < 0.80"
+
+                # Layer 3: ML score gate (>= 0.80 for shorts)
+                if not _short_block_reason:
+                    _short_ml = signal.get("ml_score", 0) or 0
+                    if _short_ml < 0.80:
+                        _short_block_reason = f"ml_score={_short_ml:.2f} < 0.80"
+
+                # Layer 4: Downtrend confirmation (price must be below 50-period SMA)
+                if not _short_block_reason:
+                    try:
+                        _short_sym = signal.get("symbol", "")
+                        _short_ep = signal.get("entry_price", 0)
+                        _sma50 = signal.get("extra", {}).get("sma_50")
+                        # Try to get from market data if not in signal
+                        if _sma50 is None and hasattr(signal, "get"):
+                            _md = signal.get("market_regime", {})
+                            _sma50 = _md.get("sma_50") if isinstance(_md, dict) else None
+                        if _sma50 is not None and _short_ep > 0 and _short_ep >= _sma50:
+                            _short_block_reason = (
+                                f"price ${_short_ep:.4f} >= 50-SMA ${_sma50:.4f} "
+                                f"(no confirmed downtrend)")
+                    except Exception:
+                        pass  # If SMA unavailable, skip this layer
+
+                if _short_block_reason:
+                    print(f"  [ENHANCED SHORT GATE] BLOCK {signal['symbol']} {strategy} "
+                          f"({_short_block_reason})")
+                    try:
+                        if record_blocked_signal is not None:
+                            record_blocked_signal(signal, "SHORT_GATE", _short_block_reason)
+                    except Exception:
+                        pass
+                    continue
+                else:
+                    print(f"  [ENHANCED SHORT GATE] ALLOW {signal['symbol']} {strategy} "
+                          f"(all 4 layers passed: WR={_actual_short_wr:.1%}, "
+                          f"conf={signal.get('confidence', 0):.2f}, "
+                          f"ml={signal.get('ml_score', 0):.2f})")
 
         # --- Quick Win 4: CATEGORY GATES ---
         # Forex: 0% WR (0/9), all SHORTs hit SL. Block all forex until WR > 30%.
