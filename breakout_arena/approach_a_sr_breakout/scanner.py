@@ -1224,6 +1224,12 @@ def _finalize(
         equity_file = os.path.join(DATA_DIR, "equity_curve.json")
         dashboard_file = os.path.join(DATA_DIR, "dashboard.json")
 
+        try:
+            from alpha_engine.feed_hygiene import sanitize_active_picks
+        except ImportError:
+            sanitize_active_picks = lambda picks, label="": picks
+        active_picks = sanitize_active_picks(active_picks, "breakout_arena_a")
+
         save_json(active_file, active_picks)
         save_json(closed_file, closed_picks)
         save_json(equity_file, equity_curve)
