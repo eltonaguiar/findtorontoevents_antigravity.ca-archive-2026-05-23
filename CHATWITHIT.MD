@@ -450,9 +450,28 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 
 ---
 
+## REMAINING FOR NEXT AGENT (Final — 2026-03-26 session end)
+
+Only 4 items left. Everything else was completed or investigated this session.
+
+1. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution against `mysql.50webs.com` / `ejaguiar1_events`. Adds FUTURES, ETF, COMMODITY to ENUM on 9 tables. SQL is ready, just needs DB credentials.
+
+2. **Method C mid-range calibration** — Decile test: D1=39.9%, D5=32.2%, D10=57.3%. Scoring is directionally correct (high scores win more) but NOT monotonic — D5 dip at 32.2% means mid-scored picks underperform. Needs weight tuning in `alpha_engine/elite_scorer.py` or regime weight adjustment.
+
+3. **Walk-forward validation for Wave 2 ML symbols** — TRX, OP, LINK, AVAX, SUI, ARB, APT, LTC, ZK were added to `ml_strategy_reviver.py` (4→13 symbols). Need out-of-sample validation to confirm they perform in forward test.
+
+4. **Prune 71 unmerged backup/vr branches** — 93 local branches remain (was 102). 71 are `backup/*` and `vr-substantial-quick-wins-*` series. Need user approval for `git branch -D` since they're unmerged.
+
+### Also noted but lower priority:
+- Fix Polymarket whale tracker strategy (API works, need crypto-specific wallet discovery)
+- Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) for redundancy
+- Quan_engine dedup issue (RENDERUSDT blocked by existing ML pick — verify after next regen)
+
+---
+
 ## INFRASTRUCTURE NOTE: 250 Active Workflows
 
-All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron). This is heavy on the self-hosted runner at `E:/actions-runner/`. Consider auditing which are actually needed — some may be redundant after publisher unification or dead features.
+All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron). Only 2 use self-hosted runner (`alpha-engine-live.yml`, `audit-dashboard.yml`); rest use `ubuntu-latest`. Consider auditing which are actually needed — some may be redundant after publisher unification or dead features.
 
 ---
 
