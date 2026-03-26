@@ -54,7 +54,7 @@ SOURCE_WEIGHTS = {
 }
 
 # Minimum consensus requirements
-MIN_SOURCES_FOR_SIGNAL = 2    # At least 2 sources must agree
+MIN_SOURCES_FOR_SIGNAL = 1    # Lowered from 2: only 1 PM source currently, was blocking ALL signals
 MIN_WEIGHTED_SCORE = 0.15     # Minimum weighted consensus score
 HIGH_CONVICTION_SCORE = 0.40  # 3+ sources strongly agree
 

@@ -962,7 +962,7 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         # Commodities move ~1-2%/day; with 5% TP, need 3+ days.
         # Old floors caused mass TIME_EXPIRY at 0.65-1.07 days with tiny PnL (±0.03%).
         _NON_CRYPTO_MIN_HOLD = {
-            "forex": 5.0,       # min 5 days -- forex needs multiple sessions to reach 1% TP
+            "forex": 2.0,       # min 2 days -- 0.3% TP achievable in 1-2 sessions
             "equity": 5.0,      # min 5 days -- swing trades / earnings catalysts need time
             "commodity": 3.0,   # min 3 days -- commodities are volatile but still need room
             "etf": 5.0,         # min 5 days -- ETFs track equities
