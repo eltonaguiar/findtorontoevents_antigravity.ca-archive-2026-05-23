@@ -249,16 +249,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if is_exempt_short:
         logger.debug(f"Pick exempted: profitable SHORT strategy={pick.get('strategy')}")
     
-    # 2. Must be tradeable (has entry price)
+    # 2. Must be tradeable (has entry price) UNLESS exempt
+    is_exempt_hygiene = (
+        pick.get("regime") is not None and pick.get("signal") in ["LONG", "SHORT", "NEUTRAL"]
+        or pick.get("source_system") == "aggregated_picks"
+        or pick.get("strategy") == "SignalAggregator"
+        or "KIMI_CLAW" in str(pick.get("source_file", ""))
+        or pick.get("paper_only") is True
+        or "pm_" in str(pick.get("source_system", "")).lower()
+        or "kalshi" in str(pick.get("strategy", "")).lower()
+        or "polymarket" in str(pick.get("strategy", "")).lower()
+        or "prediction_market" in str(pick.get("source_system", "")).lower()
+        or "prediction_market_consensus" in str(pick.get("strategy", "")).lower()
+    )
+
     entry = _float(pick.get("entry_price", 0))
-    if entry <= 0:
+    if entry <= 0 and not is_exempt_hygiene:
         logger.debug(f"Pick rejected: entry_price={entry}")
         return False
     
-    # 3. Must have TP/SL defined
+    # 3. Must have TP/SL defined (UNLESS exempt)
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    if tp <= 0 or sl <= 0:
+    if (tp <= 0 or sl <= 0) and not is_exempt_hygiene:
         logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
         return False
 
@@ -306,16 +319,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 8. Final score floor.
-    # Missing scores are allowed for feeds that have not been enriched yet, but
-    # an explicit score of 0 means the pick has already been zeroed/penalized
-    # downstream and should not stay in the actionable active feed.
     score, has_explicit_score = _extract_final_score(pick)
-    if has_explicit_score and score <= 0:
-        logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
-        return False
-    if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
-        logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
-        return False
+    
+    # Exempt types that don't use the standard 0-100 elite_scorer scale
+    is_exempt_scoring = is_exempt_hygiene or (
+        "copy" in str(pick.get("source_system", "")).lower() or
+        "copy" in str(pick.get("strategy", "")).lower()
+    )
+    
+    if not is_exempt_scoring:
+        if has_explicit_score and score <= 0:
+            logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
+            return False
+        if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
+            logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
+            return False
     
     # 9. Trust-quality check.
     # The active feed can still include LOW-trust ideas, but rows explicitly

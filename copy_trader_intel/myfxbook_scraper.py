@@ -45,6 +45,13 @@ DATA_DIR.mkdir(exist_ok=True)
 STATUS_PATH = DATA_DIR / "myfxbook_status.json"
 
 RATE_LIMIT_SEC = 0.5
+METAL_PREFIXES = ("XAU", "XAG", "XPD", "XPT")
+METAL_PROXY_SYMBOLS = {
+    "XAU": "GC=F",
+    "XAG": "SI=F",
+    "XPD": "PA=F",
+    "XPT": "PL=F",
+}
 
 MYFXBOOK_BASE = "https://www.myfxbook.com"
 
@@ -178,6 +185,202 @@ def mfx_get(
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _resolve_live_pick_status(
+    direction: str,
+    entry: float,
+    tp: float,
+    sl: float,
+    current_price: float,
+) -> tuple[str, float | None]:
+    """Resolve OPEN vs TP/SL-hit from a live snapshot price."""
+    if current_price <= 0 or entry <= 0 or tp <= 0 or sl <= 0:
+        return "OPEN", None
+
+    direction = str(direction or "").upper()
+    if direction == "SHORT":
+        if current_price <= tp:
+            return "TP_HIT", ((entry - current_price) / entry) * 100
+        if current_price >= sl:
+            return "SL_HIT", ((entry - current_price) / entry) * 100
+        return "OPEN", ((entry - current_price) / entry) * 100
+
+    if current_price >= tp:
+        return "TP_HIT", ((current_price - entry) / entry) * 100
+    if current_price <= sl:
+        return "SL_HIT", ((current_price - entry) / entry) * 100
+    return "OPEN", ((current_price - entry) / entry) * 100
+
+
+def _round_like_entry(price: float, entry: float) -> float:
+    entry_text = f"{entry:.8f}".rstrip("0").rstrip(".")
+    decimals = len(entry_text.split(".", 1)[1]) if "." in entry_text else 4
+    return round(float(price), min(max(decimals, 4), 6))
+
+
+def _fetch_yf_latest(symbols: set[str]) -> dict[str, float]:
+    if not symbols:
+        return {}
+    try:
+        import yfinance as yf
+    except ImportError:
+        return {}
+
+    prices: dict[str, float] = {}
+    syms_list = sorted(symbols)
+    try:
+        data = yf.download(
+            syms_list,
+            period="5d",
+            progress=False,
+            threads=True,
+            auto_adjust=False,
+        )
+        if data is not None and not data.empty:
+            close = data.get("Close", data)
+            if hasattr(close, "columns"):
+                for sym in syms_list:
+                    try:
+                        col = close[sym] if sym in close.columns else None
+                        if col is not None and not col.dropna().empty:
+                            prices[sym] = float(col.dropna().iloc[-1])
+                    except Exception:
+                        continue
+            elif syms_list and not close.dropna().empty:
+                prices[syms_list[0]] = float(close.dropna().iloc[-1])
+    except Exception:
+        pass
+
+    missing = [sym for sym in syms_list if sym not in prices]
+    for sym in missing:
+        try:
+            ticker = yf.Ticker(sym)
+            hist = ticker.history(period="5d")
+            if hist is not None and not hist.empty:
+                prices[sym] = float(hist["Close"].dropna().iloc[-1])
+        except Exception:
+            continue
+    return prices
+
+
+def _metal_quote_proxy(symbol: str, entry_price: float, price_cache: dict[str, float]) -> tuple[float | None, str | None]:
+    clean_sym = str(symbol or "").upper().strip()
+    if len(clean_sym) != 6:
+        return None, None
+    base = clean_sym[:3]
+    quote = clean_sym[3:]
+    proxy_symbol = METAL_PROXY_SYMBOLS.get(base)
+    metal_usd = price_cache.get(proxy_symbol, 0.0)
+    if not proxy_symbol or metal_usd <= 0:
+        return None, None
+
+    if quote == "USD":
+        synthetic = metal_usd
+    else:
+        quote_usd = price_cache.get(f"{quote}USD=X", 0.0)
+        if quote_usd <= 0:
+            usd_quote = price_cache.get(f"USD{quote}=X", 0.0)
+            if usd_quote > 0:
+                quote_usd = 1.0 / usd_quote
+        if quote_usd <= 0:
+            return None, None
+        synthetic = metal_usd / quote_usd
+
+    if synthetic <= 0:
+        return None, None
+
+    if entry_price > 0:
+        drift = abs(synthetic - entry_price) / entry_price
+        if drift > 0.25:
+            return _round_like_entry(entry_price, entry_price), "entry_fallback"
+
+    return _round_like_entry(synthetic, entry_price or synthetic), "synthetic_metal_fx"
+
+
+def _apply_live_snapshot_to_pick(pick: dict, current_price: float, source: str | None) -> None:
+    """Apply a live quote to a pick and resolve TP/SL immediately when hit."""
+    if not isinstance(pick, dict) or current_price <= 0:
+        return
+
+    entry = float(pick.get("entry_price") or 0.0)
+    tp = float(pick.get("take_profit") or pick.get("tp_price") or 0.0)
+    sl = float(pick.get("stop_loss") or pick.get("sl_price") or 0.0)
+    direction = str(pick.get("direction", "LONG")).upper()
+    status, pnl_pct = _resolve_live_pick_status(direction, entry, tp, sl, current_price)
+    current_price_out = _round_like_entry(current_price, entry or current_price)
+
+    pick["current_price"] = current_price_out
+    pick["current_price_source"] = source
+    if pnl_pct is not None:
+        pnl_pct_rounded = round(pnl_pct, 2)
+        if status in {"TP_HIT", "SL_HIT"}:
+            ts = pick.get("timestamp") or pick.get("created_at") or _now_iso()
+            pick["status"] = status
+            pick["exit_reason"] = status
+            pick["exit_price"] = current_price_out
+            pick["exit_time"] = ts
+            pick["exit_date"] = ts[:10]
+            pick["closed_at"] = ts
+            pick["resolved_at"] = ts
+            pick["pnl_pct"] = pnl_pct_rounded
+            pick["unrealized_pnl"] = 0.0
+        else:
+            pick["unrealized_pnl"] = pnl_pct_rounded
+
+
+def _enrich_live_quotes(picks: list[dict]) -> list[dict]:
+    quoteable_symbols = {
+        str(p.get("symbol", "")).upper().strip()
+        for p in picks
+        if isinstance(p, dict)
+        and not p.get("current_price")
+        and len(str(p.get("symbol", "")).upper().strip()) == 6
+        and str(p.get("symbol", "")).upper().replace("/", "").replace("-", "").isalpha()
+    }
+    if not quoteable_symbols:
+        return picks
+
+    yf_symbols = set()
+    direct_symbol_map: dict[str, str] = {}
+    for sym in quoteable_symbols:
+        direct = f"{sym}=X"
+        direct_symbol_map[sym] = direct
+        yf_symbols.add(direct)
+
+        if sym.startswith(METAL_PREFIXES):
+            base = sym[:3]
+            quote = sym[3:6]
+            proxy_symbol = METAL_PROXY_SYMBOLS.get(base)
+            if proxy_symbol:
+                yf_symbols.add(proxy_symbol)
+            if quote != "USD":
+                yf_symbols.add(f"{quote}USD=X")
+                yf_symbols.add(f"USD{quote}=X")
+
+    price_cache = _fetch_yf_latest(yf_symbols)
+    if not price_cache:
+        return picks
+
+    for pick in picks:
+        if not isinstance(pick, dict):
+            continue
+        if pick.get("current_price"):
+            continue
+        symbol = str(pick.get("symbol", "")).upper().strip()
+        if symbol not in quoteable_symbols:
+            continue
+        entry = float(pick.get("entry_price") or 0.0)
+        direct_price = price_cache.get(direct_symbol_map.get(symbol, ""), 0.0)
+        if direct_price > 0:
+            _apply_live_snapshot_to_pick(pick, direct_price, "yfinance_fx")
+            continue
+
+        if symbol.startswith(METAL_PREFIXES):
+            current_price, source = _metal_quote_proxy(symbol, entry, price_cache)
+            if current_price:
+                _apply_live_snapshot_to_pick(pick, current_price, source)
+    return picks
 
 
 def _win_user_env(name: str) -> str:
@@ -517,6 +720,10 @@ def outlook_to_picks(outlook: dict) -> list:
             avg_price = float(data.get("avgShortPrice") or data.get("avgLongPrice") or 0)
         except (ValueError, TypeError):
             avg_price = 0
+        try:
+            current_price = float(data.get("currentPrice") or 0)
+        except (ValueError, TypeError):
+            current_price = 0
 
         direction = None
         fade_pct = 0.0
@@ -531,8 +738,6 @@ def outlook_to_picks(outlook: dict) -> list:
         if not direction:
             continue
 
-        # Determine category (lowercase to match repo-wide convention)
-        cat = "commodity" if symbol.startswith("XA") else "forex"
         if not symbol or not symbol.replace("-", "").replace("/", "").isalpha():
             continue
 
@@ -540,10 +745,16 @@ def outlook_to_picks(outlook: dict) -> list:
         if not clean_sym:
             continue
 
+        # Determine category after symbol normalization so metal-cross symbols
+        # do not trip an UnboundLocalError and downstream loaders get a stable
+        # asset_class immediately.
+        cat = "commodity" if clean_sym.startswith(METAL_PREFIXES) else "forex"
+        asset_class = "COMMODITY" if cat == "commodity" else "FOREX"
+
         # TP/SL
         if avg_price > 0:
             pip = 0.01 if "JPY" in clean_sym else 0.0001
-            if cat in ("COMMODITY",):
+            if cat == "commodity":
                 tp_offset = avg_price * 0.015
                 sl_offset = avg_price * 0.008
             else:
@@ -565,6 +776,13 @@ def outlook_to_picks(outlook: dict) -> list:
         confidence = round(
             min(0.88, SENTIMENT_CONFIDENCE + (fade_pct - FADE_THRESHOLD_SHORT) * 0.5), 3
         )
+        status, pnl_pct = _resolve_live_pick_status(direction, entry, tp, sl, current_price)
+        closed_now = status in {"TP_HIT", "SL_HIT"}
+        pnl_pct_rounded = round(pnl_pct, 2) if pnl_pct is not None else None
+        current_price_out = _round_like_entry(current_price, entry or current_price) if current_price > 0 else None
+        exit_price = current_price_out if closed_now else None
+        exit_time = now.isoformat() if closed_now else None
+        exit_date = now.strftime("%Y-%m-%d") if closed_now else None
 
         pick_id = (
             f"mfx_sentiment_{clean_sym}_{direction}::{now.strftime('%Y-%m-%d_%H%M')}"
@@ -581,16 +799,25 @@ def outlook_to_picks(outlook: dict) -> list:
             "timestamp": now.isoformat(),
             "created_at": now.isoformat(),
             "open_time": now.isoformat(),
+            "generated_at": now.isoformat(),
+            "scan_time": now.isoformat(),
             "take_profit": tp,
             "stop_loss": sl,
+            "tp_price": tp,
+            "sl_price": sl,
+            "target_price": tp,
+            "stop_price": sl,
             "confidence": confidence,
             "ml_score": confidence,
-            "exit_price": None,
-            "exit_date": None,
-            "exit_reason": None,
-            "pnl_pct": None,
+            "exit_price": exit_price,
+            "exit_date": exit_date,
+            "exit_reason": status if closed_now else None,
+            "exit_time": exit_time,
+            "closed_at": exit_time,
+            "resolved_at": exit_time,
+            "pnl_pct": pnl_pct_rounded,
             "pnl_dollar": None,
-            "status": "OPEN",
+            "status": status,
             "hold_days": None,
             "allocation": 200.0,
             "position_sizing": "sentiment_fade",
@@ -611,12 +838,15 @@ def outlook_to_picks(outlook: dict) -> list:
             "trader_followers": None,
             "trader_platform": "Myfxbook",
             "trader_id": "community_outlook",
-            "unrealized_pnl": 0.0,
+            "asset_class": asset_class,
+            "current_price": current_price_out,
+            "current_price_source": "myfxbook_outlook" if current_price_out else None,
+            "unrealized_pnl": 0.0 if closed_now else pnl_pct_rounded,
             "sentiment_long_pct": round(long_pct, 4),
             "sentiment_short_pct": round(short_pct, 4),
         })
 
-    return picks
+    return _enrich_live_quotes(picks)
 
 
 # ---------------------------------------------------------------------------
@@ -670,7 +900,7 @@ def system_order_to_pick(order: dict, system: dict) -> dict | None:
     if not clean_sym:
         return None
 
-    cat = "commodity" if clean_sym.startswith("XA") else "forex"
+    cat = "commodity" if clean_sym.startswith(METAL_PREFIXES) else "forex"
 
     raw_dir = str(order.get("action") or order.get("type") or order.get("side") or "").upper()
     if "BUY" in raw_dir or raw_dir in ("L", "LONG", "1"):
@@ -749,6 +979,8 @@ def system_order_to_pick(order: dict, system: dict) -> dict | None:
         "trader_followers": None,
         "trader_platform": "Myfxbook",
         "trader_id": str(system.get("id", "")),
+        "current_price": None,
+        "current_price_source": None,
         "unrealized_pnl": 0.0,
     }
 
@@ -913,7 +1145,7 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list, dict]:
         f"  [Myfxbook] Done: {len(profiles)} sources, {len(picks)} picks "
         f"({status['diagnostic_code']})"
     )
-    return profiles, picks, status
+    return profiles, _enrich_live_quotes(picks), status
 
 
 def save_myfxbook_results(profiles: list, picks: list, status: dict | None = None) -> None:

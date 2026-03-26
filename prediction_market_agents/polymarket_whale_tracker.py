@@ -410,6 +410,8 @@ def positions_to_signals(
                 "strategy": strategy,
                 "source_system": "polymarket_whale_tracker",
                 "signal_origin": "direct_position_inference",
+                "trader_label": username,
+                "type_label": "🔮 PM Whale",
                 "category": "crypto",
                 "status": "OPEN",
                 "entry_date": now.strftime("%Y-%m-%d"),
@@ -519,6 +521,8 @@ def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
     signal["source_system"] = "polymarket_whale_tracker"
     signal["status"] = "OPEN"
     signal["signal_origin"] = "vetted_wallet_copy"
+    signal["trader_label"] = pick.get("trader_name") or pick.get("trader_address")
+    signal["type_label"] = "🔮 PM Vetted"
     signal.setdefault("entry_price", 0)
     signal.setdefault("take_profit", 0)
     signal.setdefault("stop_loss", 0)

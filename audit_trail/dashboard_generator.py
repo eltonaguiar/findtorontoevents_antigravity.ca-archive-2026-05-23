@@ -6295,9 +6295,10 @@ def generate():
         print(f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)")
 
     # ── Ensure all picks have grade calculated from score ──
+    # Force recalculate grade for all picks to ensure consistency
     for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
         for pick in pick_list:
-            if not pick.get("grade") and pick.get("score"):
+            if pick.get("score"):
                 score = pick["score"]
                 pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
 
