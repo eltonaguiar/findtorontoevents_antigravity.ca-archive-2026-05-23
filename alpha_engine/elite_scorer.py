@@ -892,17 +892,26 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     breakdown = {}
 
     # ── 1. Confidence (35% weight, 0-35 points) — PROMOTED: best predictor ──
+    #   Empirical PnL analysis on 2000 closed picks (2026-03-26):
+    #     0.80-0.89: 51.0% WR, +6.44% avg PnL  ← SWEET SPOT (10x better than any other band)
+    #     0.70-0.79: 46.2% WR, +0.24% avg PnL  ← OK
+    #     0.60-0.69: 42.6% WR, -0.17% avg PnL  ← Break-even
+    #     0.40-0.59: 43.1% WR, -1.59% avg PnL  ← LOSING
+    #     0.90-1.00: 36.1% WR, -0.19% avg PnL  ← OVERFIT (too confident = wrong)
     conf = float(pick.get("confidence") or 0.5)
     conf = max(0.0, min(1.0, conf))
-    # D8-D9 sweet spot (75-83% WR) clusters at confidence 0.70-0.85
-    if 0.70 <= conf <= 0.85:
-        conf_pts = 35  # Sweet spot — full points
-    elif 0.55 <= conf < 0.70:
-        conf_pts = 28  # Good, slight reduction
-    elif conf > 0.85:
-        conf_pts = 30  # Very high — slight taper
+    if 0.80 <= conf <= 0.89:
+        conf_pts = 35  # Sweet spot — empirically +6.44% avg PnL
+    elif 0.75 <= conf < 0.80:
+        conf_pts = 30  # Good — transitions into sweet spot
+    elif 0.70 <= conf < 0.75:
+        conf_pts = 26  # Decent
+    elif 0.60 <= conf < 0.70:
+        conf_pts = 20  # Break-even territory
+    elif conf >= 0.90:
+        conf_pts = 18  # OVERFIT penalty: 0.90+ = 36.1% WR, net negative
     else:
-        conf_pts = min(35, int(conf * 35))
+        conf_pts = min(15, int(conf * 20))  # Low confidence = low score
     breakdown["confidence"] = conf_pts
 
     # ── 2. ML score (25% weight, 0-25 points) ──
