@@ -45,6 +45,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks  # graceful fallback
+
 
 def run_okx_scraper() -> list:
     """Run OKX copy trader scraper, return list of picks."""
@@ -378,6 +383,8 @@ def deduplicate_picks(all_picks: list) -> list:
 def save_consolidated_picks(picks: list):
     """Save final consolidated picks to active_picks.json."""
     now_iso = datetime.now(timezone.utc).isoformat()
+
+    picks = sanitize_active_picks(picks, "copy_trader_consolidated")
 
     output_path = DATA_DIR / "active_picks.json"
     with open(output_path, "w", encoding="utf-8") as f:
@@ -861,6 +868,83 @@ def main():
     else:
         print(f"  MM/HFT filter: all {len(all_picks)} picks passed")
 
+    # --- PROVEN TRADER CAPITAL CONCENTRATION ---
+    # After the fake trader purge, only 2 traders survive with verified track records.
+    # Boost their picks' confidence to route ~90%+ of allocation to them,
+    # while heavily penalizing (but not blocking) unproven traders.
+    PROVEN_TRADERS = {
+        "NMTD_25M": {
+            "win_rate": 0.777,
+            "total_trades": 1117,
+            "median_hold_hours": 8.5,
+            "address": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
+            "boost": 1.3,
+        },
+        "whale_1225roi": {
+            "win_rate": 0.655,
+            "total_trades": 476,
+            "median_hold_hours": 3.01,
+            "address": "0xad8be12a452b5b8f9ad9883f6e8e67536627db4b",
+            "boost": 1.3,
+        },
+    }
+    # Build fast lookup sets (lowercase) for matching
+    _proven_names = {name.lower() for name in PROVEN_TRADERS}
+    _proven_addrs = {v["address"].lower() for v in PROVEN_TRADERS.values() if v.get("address")}
+
+    def _is_proven_trader(pick: dict) -> str:
+        """Return proven trader name if pick is from a proven trader, else empty string."""
+        trader_name = (pick.get("trader_name", "") or "").lower()
+        trader_addr = (pick.get("trader_address", "") or "").lower()
+        strategy = (pick.get("strategy", "") or "").lower()
+        # Direct name match
+        for name in _proven_names:
+            if name in trader_name or name in strategy:
+                return name
+        # Address match
+        if trader_addr in _proven_addrs:
+            for pname, pdata in PROVEN_TRADERS.items():
+                if pdata.get("address", "").lower() == trader_addr:
+                    return pname.lower()
+        return ""
+
+    print(f"\n--- Proven Trader Capital Concentration ---")
+    PROVEN_BOOST = 1.3     # 30% confidence boost for proven traders (capped at 0.95)
+    UNPROVEN_PENALTY = 0.5  # 50% confidence penalty for unproven traders
+    _proven_boosted = 0
+    _proven_names_seen = set()
+    _unproven_penalized = 0
+
+    for pick in all_picks:
+        if not isinstance(pick, dict):
+            continue
+        proven_name = _is_proven_trader(pick)
+        if proven_name:
+            old_conf = pick.get("confidence", 0.5)
+            new_conf = round(min(0.95, old_conf * PROVEN_BOOST), 4)
+            pick["confidence"] = new_conf
+            pick["proven_trader"] = True
+            pick["proven_trader_name"] = proven_name
+            pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                    f" | PROVEN_TRADER boost {old_conf:.3f} -> {new_conf:.3f}")
+            _proven_boosted += 1
+            _proven_names_seen.add(proven_name)
+        else:
+            # Penalize unproven traders — they still have a path to prove themselves
+            old_conf = pick.get("confidence", 0.5)
+            new_conf = round(old_conf * UNPROVEN_PENALTY, 4)
+            pick["confidence"] = new_conf
+            pick["proven_trader"] = False
+            pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                    f" | UNPROVEN penalty {old_conf:.3f} -> {new_conf:.3f}")
+            _unproven_penalized += 1
+
+    print(f"  [PROVEN_TRADER] Boosted {_proven_boosted} picks from "
+          f"{len(_proven_names_seen)} proven traders, "
+          f"penalized {_unproven_penalized} from unproven")
+    if _proven_names_seen:
+        print(f"  [PROVEN_TRADER] Proven traders active: {', '.join(sorted(_proven_names_seen))}")
+
     # --- Fix 2: Score copy trader picks based on per-symbol performance ---
     print(f"\n--- Per-Symbol Confidence Scoring ---")
     rescored = 0
@@ -902,11 +986,11 @@ def main():
                 pick["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
                 pick["_conf_reason"] = "no per-symbol history, capped at 0.70"
                 rescored += 1
-    # Safety net: cap ALL copy trader picks at 0.60 confidence.
-    # Rationale: elite_scorer already caps copy traders at 0.60, but picks that
-    # bypass scoring (e.g., consensus-boosted) can arrive at 0.85-0.95.
-    # Copy trader edge is unproven (elite_score r=-0.001), so hard-cap here.
-    COPY_TRADER_CONF_CAP = 0.60
+    # Safety net: cap copy trader picks by proven status.
+    # Proven traders (NMTD_25M, whale_1225roi) get higher cap — they earned it.
+    # Unproven traders get the original 0.60 cap (was already the rule).
+    PROVEN_COPY_TRADER_CONF_CAP = 0.85   # Proven traders: higher cap to preserve boost
+    UNPROVEN_COPY_TRADER_CONF_CAP = 0.60  # Unproven: original conservative cap
     safety_capped = 0
     for pick in all_picks:
         if not isinstance(pick, dict):
@@ -914,16 +998,20 @@ def main():
         source = pick.get("source_system", "")
         if "copy_trader" not in source and "clone_" not in pick.get("strategy", ""):
             continue
+        is_proven = pick.get("proven_trader", False)
+        cap = PROVEN_COPY_TRADER_CONF_CAP if is_proven else UNPROVEN_COPY_TRADER_CONF_CAP
         old_conf = pick.get("confidence", 0)
-        if old_conf > COPY_TRADER_CONF_CAP:
-            pick["confidence"] = COPY_TRADER_CONF_CAP
+        if old_conf > cap:
+            pick["confidence"] = cap
             pick["ml_score"] = None  # Must come from real ML
             pick["_conf_reason"] = (pick.get("_conf_reason", "") +
-                                    f" | hard-capped from {old_conf:.3f} to {COPY_TRADER_CONF_CAP}")
+                                    f" | hard-capped from {old_conf:.3f} to {cap} "
+                                    f"({'proven' if is_proven else 'unproven'})")
             safety_capped += 1
     if safety_capped:
         rescored += safety_capped
-        print(f"  Safety net: capped {safety_capped} copy trader picks to {COPY_TRADER_CONF_CAP} (was >0.60)")
+        print(f"  Safety net: capped {safety_capped} copy trader picks "
+              f"(proven cap={PROVEN_COPY_TRADER_CONF_CAP}, unproven cap={UNPROVEN_COPY_TRADER_CONF_CAP})")
 
     if rescored:
         print(f"  Re-scored {rescored} copy trader picks based on per-symbol performance")
@@ -1477,13 +1565,15 @@ def main():
                         and "copy_okx_" not in p.get("strategy", "")
                         and "clone_" not in p.get("strategy", "")]
             # Normalize confidence before merge (hs_* picks report raw scores 0-100)
-            # Also enforce 0.60 hard cap for copy trader picks at merge time
+            # Enforce caps: proven traders get 0.85 cap, unproven get 0.60
             for _p in ct_all:
                 _conf = _p.get("confidence")
+                _is_proven = _p.get("proven_trader", False)
+                _merge_cap = 0.85 if _is_proven else 0.60
                 if _conf is not None and _conf > 1.0:
-                    _p["confidence"] = round(min(_conf / 100.0, 0.60), 4)
-                elif _conf is not None and _conf > 0.60:
-                    _p["confidence"] = 0.60
+                    _p["confidence"] = round(min(_conf / 100.0, _merge_cap), 4)
+                elif _conf is not None and _conf > _merge_cap:
+                    _p["confidence"] = _merge_cap
             ae_picks.extend(ct_all)
 
             # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol

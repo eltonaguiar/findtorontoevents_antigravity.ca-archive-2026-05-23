@@ -33,7 +33,7 @@ USE_ADAPTIVE_TP_SL = True    # try MFE/MAE-derived TP/SL first, fall back to ATR
 
 # Asset class caps (max TP distance %, max SL distance %)
 ASSET_CAPS = {
-    "crypto":    (15.0, 8.0),
+    "crypto":    (15.0, 10.0),
     "forex":     (1.0, 0.5),
     "equity":    (5.0, 3.0),
     "commodity": (5.0, 3.0),

@@ -519,16 +519,37 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     perf_path = closed_picks_path.parent / "strategy_performance.json"
 
     if not closed_picks_path.exists():
-        return {}
+        closed_picks = []
+    else:
+        try:
+            with open(closed_picks_path, encoding="utf-8") as f:
+                closed_picks = json.load(f)
+            if not isinstance(closed_picks, list):
+                closed_picks = []
+        except Exception:
+            closed_picks = []
 
-    try:
-        with open(closed_picks_path, encoding="utf-8") as f:
-            closed_picks = json.load(f)
-    except Exception:
-        return {}
-
-    if not isinstance(closed_picks, list):
-        return {}
+    # Inject external strategy data (universal resolver, PM, etc.)
+    # to ensure they receive elite scorer ratings based on their track records.
+    repo_root = closed_picks_path.parent.parent.parent
+    external_paths = [
+        repo_root / "audit_trail" / "data" / "universal_resolved_picks.json",
+        repo_root / "battleground" / "data" / "luxalgo_closed_picks.json",
+        repo_root / "ml_crypto_predictor" / "enhanced_models" / "live_picks" / "closed_picks.json",
+        repo_root / "rapid_fire_data" / "now_picks.json",
+        repo_root / "alpha_engine" / "data" / "closed_picks_fast.json",
+        repo_root / "claude_gainer_ml" / "tracker" / "short_term_closed.json"
+    ]
+    
+    for ext_path in external_paths:
+        if ext_path.exists():
+            try:
+                with open(ext_path, encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, list):
+                        closed_picks.extend(data)
+            except Exception:
+                pass
 
     # Group PnLs by strategy.
     # NOTE: OUTLIER_SYMBOLS exclusion is intentionally NOT applied here.
