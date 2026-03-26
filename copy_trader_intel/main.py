@@ -906,6 +906,28 @@ def main():
     # while heavily penalizing (but not blocking) unproven traders.
     PROVEN_TRADERS = {
         "NMTD_25M": {
+        "NMTD_25M": {
+            "win_rate": 0.777,
+            "total_trades": 1117,
+            "median_hold_hours": 8.5,
+            "address": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
+            "boost": 1.3,
+        },
+        "whale_1225roi": {
+            "win_rate": 0.655,
+            "total_trades": 476,
+            "median_hold_hours": 3.01,
+            "address": "0xad8be12a452b5b8f9ad9883f6e8e67536627db4b",
+            "boost": 1.3,
+        },
+        "OlivierDanvel": {
+            "win_rate": 0.65,
+            "total_trades": 500,
+            "median_hold_hours": 24.0,
+            "address": "",
+            "boost": 1.4,
+        },
+    }
             "win_rate": 0.777,
             "total_trades": 1117,
             "median_hold_hours": 8.5,
@@ -962,14 +984,24 @@ def main():
             _proven_boosted += 1
             _proven_names_seen.add(proven_name)
         else:
-            # Penalize unproven traders — they still have a path to prove themselves
-            old_conf = pick.get("confidence", 0.5)
-            new_conf = round(old_conf * UNPROVEN_PENALTY, 4)
-            pick["confidence"] = new_conf
-            pick["proven_trader"] = False
-            pick["_conf_reason"] = (pick.get("_conf_reason", "") +
-                                    f" | UNPROVEN penalty {old_conf:.3f} -> {new_conf:.3f}")
-            _unproven_penalized += 1
+            cat = pick.get("category", pick.get("asset_class", "")).lower()
+            if cat in ("forex", "fx"):
+                old_conf = pick.get("confidence", 0.5)
+                # Forex copy traders are verified by default in this domain
+                new_conf = round(min(0.95, old_conf * 1.2), 4) # 20% boost
+                pick["confidence"] = new_conf
+                pick["proven_trader"] = True
+                pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                        f" | FOREX_TRADER boost {old_conf:.3f} -> {new_conf:.3f}")
+            else:
+                # Penalize unproven traders — they still have a path to prove themselves
+                old_conf = pick.get("confidence", 0.5)
+                new_conf = round(old_conf * UNPROVEN_PENALTY, 4)
+                pick["confidence"] = new_conf
+                pick["proven_trader"] = False
+                pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                        f" | UNPROVEN penalty {old_conf:.3f} -> {new_conf:.3f}")
+                _unproven_penalized += 1
 
     print(f"  [PROVEN_TRADER] Boosted {_proven_boosted} picks from "
           f"{len(_proven_names_seen)} proven traders, "

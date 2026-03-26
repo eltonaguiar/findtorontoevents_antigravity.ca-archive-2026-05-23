@@ -1,0 +1,105 @@
+from audit_trail.quality_gates import calculate_smart_score, passes_active_gate
+
+
+def _base_pick(**overrides):
+    pick = {
+        "id": "pick-1",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "source_system": "pm_whale_signals",
+        "strategy": "pm_whale_0xeee92f",
+        "status": "OPEN",
+        "direction": "LONG",
+        "entry_price": 100.0,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "score": 65,
+        "elite_score": None,
+        "trust_score": 6,
+        "trust_label": "MODERATE",
+        "confidence": 0.88,
+        "timestamp": "2026-03-26T18:40:16+00:00",
+        "source_tier": "PROVEN",
+    }
+    pick.update(overrides)
+    return pick
+
+
+def test_active_gate_uses_final_score_not_stale_elite_score() -> None:
+    pick = _base_pick(
+        source_system="multi_asset_copytrader",
+        asset_class="FOREX",
+        strategy="forex_rsi2_mean_reversion",
+        score=45,
+        elite_score=80,
+        trust_score=6,
+        symbol="NZDUSD=X",
+    )
+
+    assert passes_active_gate(pick) is False
+
+
+def test_active_gate_blocks_low_trust_non_crypto_rows() -> None:
+    pick = _base_pick(
+        source_system="copy_trader_myfxbook",
+        asset_class="FOREX",
+        strategy="myfxbook_fade_short_NZDUSD",
+        symbol="NZDUSD",
+        trust_score=3,
+        trust_label="LOW",
+        score=63,
+        confidence=0.70,
+    )
+
+    assert passes_active_gate(pick) is False
+
+
+def test_active_gate_blocks_known_low_wr_forex_strategy() -> None:
+    pick = _base_pick(
+        source_system="rapid_fire",
+        asset_class="FOREX",
+        strategy="volume_spike_breakout",
+        symbol="EURUSD=X",
+        trust_score=6,
+        trust_label="MODERATE",
+        score=63,
+        confidence=0.71,
+    )
+
+    assert passes_active_gate(pick) is False
+
+
+def test_active_gate_keeps_verified_prediction_market_pick_tradeable() -> None:
+    pick = _base_pick(
+        source_system="pm_whale_signals",
+        asset_class="CRYPTO",
+        strategy="copy_pm_elpolloloco",
+        symbol="SOLUSDT",
+        trust_score=6,
+        trust_label="MODERATE",
+        score=61,
+        confidence=0.87,
+    )
+
+    assert passes_active_gate(pick) is True
+
+
+def test_smart_score_prefers_verified_pm_copy_sources() -> None:
+    generic = _base_pick(
+        source_system="goldmine_stocks",
+        strategy="goldmine_3x_consensus",
+        asset_class="EQUITY",
+        symbol="JPM",
+        score=56,
+        confidence=0.87,
+    )
+    verified = _base_pick(
+        source_system="pm_whale_signals",
+        strategy="copy_pm_elpolloloco",
+        asset_class="CRYPTO",
+        symbol="SOLUSDT",
+        score=56,
+        confidence=0.87,
+    )
+
+    assert calculate_smart_score(verified) > calculate_smart_score(generic)
