@@ -89,6 +89,8 @@ def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
         # Try ISO format
         if 'T' in timestamp_str:
             dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
         else:
             # Try common formats
             for fmt in ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d']:

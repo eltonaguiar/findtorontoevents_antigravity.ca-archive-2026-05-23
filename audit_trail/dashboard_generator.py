@@ -5361,11 +5361,20 @@ def generate():
     except Exception as e:
         log.warning("ML health collection failed: %s", e)
 
+    final_active_picks = sorted(
+        [p for p in active
+         if p.get("strategy")
+         and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
+         and passes_active_gate(p)],
+        key=lambda x: x.get("timestamp", ""), reverse=True
+    )
+    total_active_final = len(final_active_picks)
+
     payload = {
         "generated_at": now,
         "summary": {
             "total_systems": len(systems),
-            "total_active_picks": total_active,
+            "total_active_picks": total_active_final,
             "total_closed_picks": total_closed,
             "valid_closed_picks": len(resolved_closed),
             "integrity_excluded": invalid_closed_count,
@@ -5404,10 +5413,10 @@ def generate():
             "quality_gates_enabled": _QUALITY_GATES_AVAILABLE,
             "quality_stats": {
                 "total_active_before_gates": len(active),
-                "active_after_gates": sum(1 for p in active if passes_active_gate(p)),
+                "active_after_gates": total_active_final,
                 "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
                 "smart_picks_percentage": round(
-                    sum(1 for p in active if passes_smart_gate(p)) / max(len(active), 1) * 100, 1
+                    sum(1 for p in active if passes_smart_gate(p)) / max(total_active_final, 1) * 100, 1
                 ),
             } if _QUALITY_GATES_AVAILABLE else None,
         },
@@ -5421,13 +5430,7 @@ def generate():
             # QUALITY GATES APPLIED (2026-03-26):
             # - Active Picks: tradeable (entry>0), not stale, not killed strategy
             # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
-            "active": sorted(
-                [p for p in active
-                 if p.get("strategy") 
-                 and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
-                 and passes_active_gate(p)],
-                key=lambda x: x.get("timestamp", ""), reverse=True
-            ),
+            "active": final_active_picks,
             "recent_closed": recent_closed,
         },
         "portfolios": portfolios,
@@ -5558,6 +5561,7 @@ def generate():
 
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
+    smart_picks = []
     try:
         if _QUALITY_GATES_AVAILABLE:
             active_picks = payload["picks"]["active"]
@@ -5566,28 +5570,28 @@ def generate():
                 key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")),
                 reverse=True
             )[:50]  # Top 50 max
-            payload["picks"]["smart_picks"] = smart_picks
-            # Recalculate quality stats
-            payload["summary"]["quality_stats"] = {
-                "smart_picks_count": len(smart_picks),
-                "smart_picks_percentage": round(len(smart_picks) / max(len(active_picks), 1) * 100, 1),
-            }
-            log.info("  Smart picks: %d (%.1f%% of active)", 
-                     len(smart_picks), 
-                     len(smart_picks) / max(len(active_picks), 1) * 100)
-            # Re-serialize after adding smart_picks
-            payload_json = json.dumps(payload, indent=2, default=str)
-            out_path.write_text(payload_json, encoding="utf-8")
     except Exception as e:
         log.warning("Smart picks calculation failed (non-fatal): %s", e)
-        payload["picks"]["smart_picks"] = []
+    payload["picks"]["smart_picks"] = smart_picks
+    if _QUALITY_GATES_AVAILABLE:
+        quality_stats = dict(payload["summary"].get("quality_stats") or {})
+        quality_stats.update({
+            "smart_picks_count": len(smart_picks),
+            "smart_picks_percentage": round(len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100, 1),
+        })
+        payload["summary"]["quality_stats"] = quality_stats
+        log.info("  Smart picks: %d (%.1f%% of active)",
+                 len(smart_picks),
+                 len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100)
+        payload_json = json.dumps(payload, indent=2, default=str)
+        out_path.write_text(payload_json, encoding="utf-8")
 
     size_kb = len(payload_json) / 1024
 
     if size_kb > PAYLOAD_SIZE_WARN_KB:
         log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
 
-    log.info("  Active picks:  %d", total_active)
+    log.info("  Active picks:  %d", total_active_final)
     auto_expired_count = len(all_closed_including_expired) - total_closed
     log.info("  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
              total_closed, auto_expired_count, len(recent_closed))
