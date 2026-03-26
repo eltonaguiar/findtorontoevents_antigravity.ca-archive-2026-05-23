@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strong Signals Engine -- 6-filter pipeline with scoring and Kelly position sizing.
+Strong Signals Engine -- 7-filter pipeline with scoring and Kelly position sizing.
 
 Wraps around existing smart picks to identify the highest-conviction trades.
 Based on STRONG_SIGNALS_BLUEPRINT.md analysis:
@@ -360,31 +360,32 @@ VOL_RATIO_LOW = 0.5          # below 50% of 20-period avg = low liquidity
 VOL_RATIO_HIGH = 2.0         # above 200% = high volume confirmation
 
 
-def _filter5b_volume_liquidity(pick):
-    """Filter 5b: Volume Liquidity Gate (Soft Gate).
+def _filter7_volume_liquidity(pick):
+    """Filter 7: Volume Liquidity Gate (Hard + Soft Gate).
 
     Low volume = unreliable fills = slippage = losses.
     volume_ratio is current volume / 20-period average volume.
-      < 0.3: very low liquidity -- heavy penalty (-8 pts)
-      < 0.5: low liquidity -- moderate penalty (-5 pts)
-      > 2.0: high volume confirmation -- bonus (+3 pts)
-    Never hard-blocks (confidence penalty in production_scanner handles that),
-    but heavily penalizes score so low-vol picks rank last.
+      < 0.3: very low liquidity -- HARD BLOCK (slippage too dangerous)
+      < 0.5: low liquidity -- score penalty (-15 pts)
+      > 2.0: high volume spike -- score bonus (+5 pts)
+      missing: skip (don't block, no penalty)
+    Also checks extra.vol_ratio as fallback field.
+    Note: volume_24h / volume_usd fields are not currently populated on picks.
     """
     vr = pick.get("volume_ratio") or (pick.get("extra", {}) or {}).get("vol_ratio")
     if vr is None:
-        return True, "volume_ratio not available (no penalty)", 0
+        return True, "volume_ratio not available (skip)", 0
     try:
         vr = float(vr)
     except (TypeError, ValueError):
-        return True, "volume_ratio not numeric (no penalty)", 0
+        return True, "volume_ratio not numeric (skip)", 0
 
     if vr < VOL_RATIO_VERY_LOW:
-        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_VERY_LOW} (very low liquidity)", -8
+        return False, f"volume_ratio {vr:.2f} < {VOL_RATIO_VERY_LOW} (BLOCKED: very low liquidity)", 0
     if vr < VOL_RATIO_LOW:
-        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_LOW} (low liquidity)", -5
+        return True, f"volume_ratio {vr:.2f} < {VOL_RATIO_LOW} (low liquidity penalty)", -15
     if vr > VOL_RATIO_HIGH:
-        return True, f"volume_ratio {vr:.2f} > {VOL_RATIO_HIGH} (high volume confirmation)", 3
+        return True, f"volume_ratio {vr:.2f} > {VOL_RATIO_HIGH} (high volume spike bonus)", 5
     return True, f"volume_ratio {vr:.2f} normal", 0
 
 
@@ -483,7 +484,7 @@ def _filter6_correlation_concentration(candidates, correlation_matrix):
 
 
 def filter_strong_signals(picks, regime, closed_picks):
-    """6-filter pipeline. Returns only picks that pass ALL hard gates.
+    """7-filter pipeline. Returns only picks that pass ALL hard gates.
 
     Filter 1: Regime Alignment (Hard Gate)
       - LONG only in BULLISH/LEANING_BULL
@@ -514,6 +515,12 @@ def filter_strong_signals(picks, regime, closed_picks):
       - Extreme correlation >0.85 with accepted -> HARD BLOCK
       - High correlation >0.70 -> pass with penalty & correlated_risk flag
       - Max 2 same sector+direction -> penalize overflow
+
+    Filter 7: Volume Liquidity Gate (Hard + Soft)
+      - volume_ratio < 0.3: HARD BLOCK (slippage too dangerous)
+      - volume_ratio < 0.5: -15 score penalty
+      - volume_ratio > 2.0: +5 score bonus
+      - Missing volume data: skip (no block, no penalty)
     """
     strategy_stats = compute_strategy_stats(closed_picks)
     correlation_matrix = _load_correlation_matrix()
@@ -526,6 +533,8 @@ def filter_strong_signals(picks, regime, closed_picks):
         "strategy_blocked": 0,
         "confidence_blocked": 0,
         "banned_blocked": 0,
+        "volume_blocked": 0,
+        "volume_penalized": 0,
         "correlation_blocked": 0,
         "passed": 0,
     }
@@ -591,11 +600,16 @@ def filter_strong_signals(picks, regime, closed_picks):
             filters_passed.append({"filter": "stop_distance", "passed": passed, "reason": reason})
             score_adj += adj5
 
-        # Filter 5b: Volume liquidity (soft gate -- never blocks, penalizes score)
+        # Filter 7: Volume liquidity (hard block < 0.3, penalty < 0.5, bonus > 2.0)
         if not blocked:
-            passed, reason, adj5b = _filter5b_volume_liquidity(pick)
+            passed, reason, adj7 = _filter7_volume_liquidity(pick)
             filters_passed.append({"filter": "volume_liquidity", "passed": passed, "reason": reason})
-            score_adj += adj5b
+            score_adj += adj7
+            if not passed:
+                filter_counts["volume_blocked"] += 1
+                blocked = True
+            elif adj7 < 0:
+                filter_counts["volume_penalized"] += 1
 
         if not blocked:
             pick["_score_adj"] = score_adj  # carry forward for scoring step
@@ -603,11 +617,12 @@ def filter_strong_signals(picks, regime, closed_picks):
             survivors.append((pick, filters_passed, strategy_stats))
 
     log.info(
-        "5-filter: %d input -> %d passed | blocked: regime=%d rr=%d strat=%d conf=%d banned=%d",
+        "7-filter: %d input -> %d passed | blocked: regime=%d rr=%d strat=%d conf=%d banned=%d vol=%d | vol_penalized=%d",
         filter_counts["input"], filter_counts["passed"],
         filter_counts["regime_blocked"], filter_counts["rr_blocked"],
         filter_counts["strategy_blocked"], filter_counts["confidence_blocked"],
-        filter_counts["banned_blocked"],
+        filter_counts["banned_blocked"], filter_counts["volume_blocked"],
+        filter_counts["volume_penalized"],
     )
 
     # --- Filter 6: Correlation & Concentration (post-scoring pass) ---
@@ -659,7 +674,7 @@ def score_strong_signal(pick, regime, strategy_stats):
     - Strategy track record: 20 pts max (WR * closed_count weighted)
     - Confidence sweet spot: 8 pts max (0.60-0.70 = max)
     - Stop distance: 7 pts max (1.5-3% = max)
-    - Volume liquidity: -8 to +3 pts (penalty for illiquid, bonus for high vol)
+    - Volume liquidity: -15 to +5 pts (hard block <0.3, penalty <0.5, bonus >2.0)
     """
     score = 0
     direction = _pick_direction(pick)
