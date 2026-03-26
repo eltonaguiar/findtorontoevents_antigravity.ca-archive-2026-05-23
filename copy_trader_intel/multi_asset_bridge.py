@@ -154,6 +154,7 @@ def normalize_pick(raw, source_system):
         "forward_test_only": raw.get("forward_test_only", True),
         "exit_price": raw.get("exit_price"),
         "exit_date": raw.get("exit_date"),
+        "closed_at": raw.get("closed_at") or raw.get("exit_date"),  # Required for dashboard export
         "pnl_pct": raw.get("pnl_pct"),
         "hold_days": raw.get("hold_days"),
     }
