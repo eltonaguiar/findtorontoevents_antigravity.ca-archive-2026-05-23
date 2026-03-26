@@ -94,6 +94,9 @@
 
 ### High Priority (Next Session)
 - [ ] **Verify first clean scan cycle** — next alpha engine run has ALL fixes. Monitor for errors, check active_picks quality.
+- [ ] **Audit untracked signal branches** — Kimi found ~1,400+ signals from rapid_fire, predictions, quan_engine, genome with zero outcome trackers. Verify these flow through forward_validator or add tracking.
+- [ ] **Wire adaptive_stops into production** — deployed but not called. Apply per-strategy MFE/MAE calibrated SL/TP after ATR-based sizing. Whale copy trades need wider limits (8% TP / 4% SL per Kimi).
+- [ ] **Concentrate copy capital on proven traders** — only NMTD_25M and whale_1225roi survive our filters. Route 90%+ of copy allocation to verified accounts.
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
 - [ ] **SL/TP ratio optimization** — adaptive_stops deployed but not wired into production_scanner. Wire `apply_adaptive_stops()` after ATR-based sizing. *Note: SL gap-through fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*

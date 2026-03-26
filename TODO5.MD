@@ -76,6 +76,43 @@
 
 ---
 
+### Peer: Copilot — PM Dashboard Integration (2026-03-26)
+**Source:** Grok feedback implementation + codebase audit
+
+#### Completed
+- [x] **Added 3 PM sources to `JSON_PICK_SOURCES`** in `audit_trail/dashboard_generator.py`:
+  - `pm_momentum_signals` → `prediction_market_agents/data/momentum_signals.json` (3 signals live, Polymarket CLOB momentum)
+  - `pm_whale_signals` → `prediction_market_agents/data/whale_signals.json` (empty; will populate when whale tracker scraper runs)
+  - `pm_kalshi_signals` → `prediction_market_agents/data/kalshi_signals.json` (0 signals currently, Kalshi API returning empty)
+- [x] **Added special handler** for `prediction_market_agents/data/consensus_signals.json`:
+  - Remaps `consensus_data.num_sources` → `agreement_count`
+  - Remaps `consensus_data.sources` → `source_systems`
+  - Passes `high_conviction` flag through to frontend
+  - Boosts confidence +0.08 for high_conviction signals (capped at 0.95)
+  - Creates virtual `pm_high_conviction` tier (separate source_system entry) for picks where `high_conviction=True` — tagged with `🔮 PM High Conviction` type_label
+- [x] **Cross-system dedup comment** clarifying PM signals with entry_price=0 are NOT collapsed against other systems' priced picks (different dedup key)
+
+#### Current PM Signal State (2026-03-26)
+| Signal | Source | Direction | Confidence |
+|--------|--------|-----------|------------|
+| BTCUSDT SHORT | pm_consensus (polymarket×2) | SHORT | 0.883 (high_conviction) |
+| ETHUSDT SHORT | pm_consensus (polymarket×2) | SHORT | 0.772 |
+| BTCUSDT SHORT | pm_momentum (Polymarket CLOB) | SHORT | 0.693 |
+| ETHUSDT SHORT | pm_momentum | SHORT | 0.642 |
+| XRPUSDT SHORT | pm_momentum | SHORT | 0.601 |
+| Kalshi signals | kalshi | — | **0** (API returning empty) |
+
+#### Remaining
+- [ ] **Trigger `audit-dashboard.yml`** — run full regen to push PM signals live to `findtorontoevents.ca/audit/`
+- [ ] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge
+- [ ] **Fix Kalshi API** — `events_analyzed=9` but `analyses_completed=0` → format mismatch in `kalshi_signal_agent.py`
+- [ ] **Fix Polymarket whale tracker** — `whale_signals.json` is empty (`[]`); `polymarket_whale_tracker.py` returns 0 wallets. Update to Polymarket Data API `https://data-api.polymarket.com/positions?user=<wallet>`
+- [ ] **Wire TP/SL outcome resolution for PM picks** — picks have `entry_price=0`; after JS fetches live price, store it as snapshot entry; resolver needs PM-aware price validation
+- [ ] **Monitor PM forward test** — until 50+ closed PM trades, keep separate from main WR stats
+- [x] ~~Wire PM sources to dashboard_generator.py~~ — **DONE (this session)**
+
+---
+
 ### Peer: i8mbe7tv (me) — Cross-Asset Autopsy + Pipeline Fixes
 **See TODO2.MD for full details.**
 
@@ -115,10 +152,13 @@
 | 9 | Re-evaluate Method C after SL fix | 9384deiv | TODO |
 | 10 | Fix PM whale tracker + Kalshi API | i8mbe7tv | TODO |
 | 11 | Wire orphan sources to dashboard | 4svczvs4 | DONE |
-| 12 | Fix copy trader dashboard visibility | 4svczvs4 | TODO |
+| 11b | **Wire PM consensus/momentum/kalshi to dashboard** | Copilot | **DONE (2026-03-26)** |
+| 11c | **PM special handler: field remapping + 🔮 high-conviction tier** | Copilot | **DONE (2026-03-26)** |
+| 12 | Fix copy_trader_intel dashboard visibility | 4svczvs4 | TODO |
 | 13 | Track PM forward test outcomes | fdi8fcyb | IN PROGRESS |
 | 14 | Cap crypto ML TP at 15% | i8mbe7tv | TODO |
 | 15 | Regime-aware TP/SL adjustment | 9384deiv | TODO |
+| 16 | **Trigger full dashboard regen post-PM wiring** | Any | **NEXT ACTION** |
 
 ### P2 — Medium (structural improvements)
 | # | Task | Owner | Status |

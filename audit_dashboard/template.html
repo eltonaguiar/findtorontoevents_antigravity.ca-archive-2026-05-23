@@ -4233,7 +4233,15 @@ function picksTable(picks, cols) {
         // Style killed systems with dimmed/strikethrough text
         const nameStyle = isKilled ? 'opacity:0.5;text-decoration:line-through' : '';
         const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan);${nameStyle}" title="${sysTip}">${sDisp}</a>` : `<span style="${nameStyle}" title="${sysTip}">${sDisp}</span>`;
-        return `<td style="cursor:help">${link}${tierBadge}</td>`;
+        let pmBadge = '';
+        if ((v||'').toLowerCase().includes('prediction_market') || (v||'').toLowerCase().startsWith('pm_')) {
+          let pmConfText = '';
+          if (p.agreement_level) pmConfText += ' | Agree: ' + p.agreement_level;
+          if (p.consensus_wr) pmConfText += ' | WR: ' + p.consensus_wr + '%';
+          if (p.agreement_count) pmConfText += ' | Count: ' + p.agreement_count;
+          pmBadge = ` <span style="font-size:9px;background:#9333ea33;color:#c084fc;border:1px solid #9333ea66;border-radius:3px;padding:0 3px;font-weight:700" title="Prediction Market Signal${pmConfText}">\ud83d\udd2e PM</span>`;
+        }
+        return `<td style="cursor:help">${link}${pmBadge}${tierBadge}</td>`;
       }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'closed_at') {
@@ -4279,7 +4287,11 @@ function picksTable(picks, cols) {
     const si = p._signalInsight;
     let trStyle = '';
     let insightBadge = '';
-    if (si) {
+    const _pmHigh = (p.source_system === 'pm_consensus_5plus' || parseInt(p.agreement_level||0) >= 5);
+    if (_pmHigh && (!si || si.tier !== 'GOLDEN')) {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(147,51,234,0.1) 0%,transparent 60%);box-shadow:inset 4px 0 0 #c084fc"';
+    }
+    if (si && !trStyle) {
       if (si.tier === 'GOLDEN') {
         trStyle = ' style="background:linear-gradient(90deg,rgba(251,191,36,0.08) 0%,transparent 60%);box-shadow:inset 3px 0 0 #fbbf24"';
         insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;font-weight:700;background:#fbbf2433;color:#fbbf24;border:1px solid #fbbf2466;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap;animation:goldPulse 2s ease-in-out infinite">${si.icon} ${si.label}</span>`;

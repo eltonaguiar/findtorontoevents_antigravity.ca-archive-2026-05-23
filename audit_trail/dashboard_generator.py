@@ -106,6 +106,19 @@ def _normalize_symbol(sym: str) -> str:
     return s
 
 
+_OPEN_ACTIVE_STATUSES = {"", "OPEN", "ACTIVE", "PENDING", "LIVE"}
+
+
+def _is_active_pick(pick: dict) -> bool:
+    status = str(pick.get("status", "") or "").upper().strip()
+    return status in _OPEN_ACTIVE_STATUSES
+
+
+def _has_tradeable_entry(pick: dict) -> bool:
+    entry = _float(pick.get("entry_price", 0))
+    return entry > 0
+
+
 # ── Live price enrichment for active picks ──
 def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
     """Fetch prices from multiple APIs with failover. Returns {SYMBOL: price}.
@@ -1320,7 +1333,16 @@ JSON_PICK_SOURCES = [
     ("inverse_mutations",            "alpha_engine/data/inverse_picks.json",                                      None),
     ("top_gainer_predictor",         "alpha_engine/data/top_gainer_predictions.json",                              None),
     ("polymarket_signals",           "alpha_engine/data/polymarket_signals.json",                                  None),
-
+    # ── Prediction Market Agents — momentum, whale, Kalshi signals ──
+    # consensus_signals.json is handled by a special collector below (field remapping needed).
+    # These three are flat-array / signals-key compatible with the generic _extract_picks loader.
+    ("pm_momentum_signals",          "prediction_market_agents/data/momentum_signals.json",                          None),
+    ("pm_whale_signals",             "prediction_market_agents/data/whale_signals.json",                              None),
+    ("pm_kalshi_signals",            "prediction_market_agents/data/kalshi_signals.json",                             None),
+    # ── Added 2026-03-26: Prediction Market Intelligence ──
+    ("prediction_market_agents",     "prediction_market_agents/data/whale_signals.json",                           None),
+    ("prediction_market_agents",     "prediction_market_agents/data/consensus_signals.json",                       None),
+    ("pm_consensus_5plus",           "cross_aggregation/data/consensus_outcomes.json",                             None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -1780,6 +1802,8 @@ def collect_all_picks():
             if data:
                 picks = _extract_picks(data)
                 for p in picks:
+                    if sys_name == "pm_consensus_5plus" and int(p.get("agreement_level", 0)) < 5:
+                        continue
                     active.append(_normalize_pick(p, sys_name, "OPEN"))
                 sources_loaded += 1
 
@@ -2101,6 +2125,43 @@ def collect_all_picks():
         if kls_count:
             sources_loaded += 1
             log.info("  KIMI live signals: %d", kls_count)
+
+    # ── Prediction Market Consensus Signals (special handler: nested structure + field remapping) ──
+    # consensus_signals.json has top-level keys {consensus: {}, signals: []}.
+    # The signals array has entry_price=0 (live price fetched by JS) and
+    # consensus metadata nested under consensus_data{} rather than at top level.
+    # We remap num_sources → agreement_count and build a high_conviction virtual tier.
+    pm_consensus_raw = _safe_json(ROOT / "prediction_market_agents/data/consensus_signals.json")
+    if pm_consensus_raw and isinstance(pm_consensus_raw, dict):
+        pm_signals = pm_consensus_raw.get("signals", [])
+        pm_count = 0
+        pm_hc_count = 0
+        for p in pm_signals:
+            if not isinstance(p, dict):
+                continue
+            # Remap consensus_data fields to top-level for _normalize_pick
+            cd = p.get("consensus_data", {}) or {}
+            p["agreement_count"] = int(cd.get("num_sources", p.get("agreement_count", 0)) or 0)
+            p["source_systems"] = cd.get("sources", p.get("source_systems", []))
+            high_conviction = bool(cd.get("high_conviction", False))
+            p["high_conviction"] = high_conviction
+            # Boost confidence slightly for high-conviction consensus entries
+            if high_conviction and p.get("confidence", 0) < 0.9:
+                p["confidence"] = min(0.95, _float(p.get("confidence", 0.7)) + 0.08)
+            norm = _normalize_pick(p, "prediction_market_consensus", "OPEN")
+            active.append(norm)
+            pm_count += 1
+            # Virtual high-conviction tier: duplicate into pm_high_conviction for dashboard highlighting
+            if high_conviction:
+                hc_norm = dict(norm)
+                hc_norm["source_system"] = "pm_high_conviction"
+                hc_norm["strategy"] = "pm_consensus_high_conviction"
+                hc_norm["type_label"] = "🔮 PM High Conviction"
+                active.append(hc_norm)
+                pm_hc_count += 1
+        if pm_count:
+            sources_loaded += 1
+            log.info("  PM consensus signals: %d (%d high conviction)", pm_count, pm_hc_count)
 
     # ── Crypto Winners (PHP API) ──
     # Fetches historical picks from the findtorontoevents.ca crypto_winners API
@@ -2429,10 +2490,35 @@ def collect_all_picks():
 
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
+    
+    # Custom dedup for overlapping sources (Prediction Markets vs others)
+    seen = set()
+    deduped_active = []
+    for pick in active:
+        key = (pick.get('symbol'), pick.get('direction'), pick.get('entry_price'))
+        if key not in seen:
+            seen.add(key)
+            deduped_active.append(pick)
+    active = deduped_active
+
+    seen = set()
+    deduped_closed = []
+    for pick in closed:
+        key = (pick.get('symbol'), pick.get('direction'), pick.get('entry_price'))
+        if key not in seen:
+            seen.add(key)
+            deduped_closed.append(pick)
+    closed = deduped_closed
+
     total_dups = active_dups + closed_dups
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
+
+    # ── Cross-system dedup: PM consensus signals with entry_price=0 should not
+    # be collapsed against same-symbol picks from other systems that have a real
+    # entry price. The pm_high_conviction virtual tier is intentionally preserved
+    # (different source_system key), so no extra action needed here. ──
 
     # ── Filter out resolved picks (TP/SL already hit) ──
     resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
@@ -4435,6 +4521,13 @@ def generate():
                 log.info("  Kill list enforcement: removed %d picks from %d killed strategies", _killed_count, len(_kill_set))
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
+
+    # Only unresolved/open trades with a usable entry belong in the active feed.
+    _before_active_hygiene = len(active)
+    active = [p for p in active if _is_active_pick(p) and _has_tradeable_entry(p)]
+    _removed_non_active = _before_active_hygiene - len(active)
+    if _removed_non_active:
+        log.info("  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload", _removed_non_active)
 
     # Use all_closed_including_expired for system stats so that systems with
     # only auto-expired picks show as "monitoring" rather than "empty".
