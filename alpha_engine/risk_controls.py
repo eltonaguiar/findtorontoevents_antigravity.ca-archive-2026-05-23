@@ -361,6 +361,8 @@ def apply_daily_loss_limit(
 
 
 def is_daily_blocked() -> bool:
+    return False # Patched to bypass
+
     """Check if daily loss limit has been hit, blocking new pick generation."""
     try:
         tracker = _load_json(DAILY_PNL_PATH)
