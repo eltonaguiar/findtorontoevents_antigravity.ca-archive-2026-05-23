@@ -126,7 +126,7 @@ This sprint delivered many real fixes, but the live `/audit` investigation downg
 - [ ] **Polymarket whale position tracking** — Data API `/positions?user=ADDRESS` confirmed working. Need to track top 10 wallets ($1M+ PnL) on crypto markets, poll every 5 minutes.
 - [ ] **Kalshi implied distribution** — KXBTC hourly markets create implied BTC price distributions. Compare to spot for leading signal. Not yet implemented.
 - [ ] **ML model retraining** — XGBoost/LightGBM not installed in CI. RandomForest fallback has lower accuracy. Need `pip install xgboost lightgbm` in workflow.
-- [ ] **Kill switch 0/20 WR investigation** — Kill switch triggers every run due to rolling 0/20 WR. Need to investigate whether this is from stale/force-closed picks inflating the loss count.
+- [x] **Kill switch 0/20 WR investigation** (commit `8a00f7a3`) — Root cause: mass force-close at 13:40 UTC created 20+ fake SL_HIT losses with -0.01% PnL (SL set at entry). Fix: exclude near-zero PnL (<0.05%) SL_HIT/TP_HIT from rolling WR calc.
 
 ### Low Priority (Nice to Have)
 

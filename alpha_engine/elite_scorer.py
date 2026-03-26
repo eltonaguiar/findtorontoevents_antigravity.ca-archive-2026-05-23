@@ -420,17 +420,36 @@ def compute_ml_replacement_score(pick: dict) -> int:
       - Strategy reputation (win rate) -- up to 5 pts
     """
     score = 0
+    _source = (pick.get("source_system") or "").lower()
 
-    # --- Confidence (empirical: 0.60-0.70 = 61% WR sweet spot) ---
+    # --- Confidence (source-specific calibration) ---
     conf = float(pick.get("confidence", 0) or 0)
-    if 0.60 <= conf < 0.70:
-        score += 8    # Sweet spot: 61% WR -- best empirical range
-    elif 0.55 <= conf < 0.60:
-        score += 5    # Near sweet spot, still decent
-    elif conf >= 0.70:
-        score += 3    # Overconfident -- WR drops above 0.70
-    elif conf >= 0.50:
-        score += 2    # Below sweet spot
+    
+    # QUAN_ENGINE CONFIDENCE INVERSION FIX (2026-03-26)
+    # Investigation: quan_engine conf 0.50-0.59 has 36.7% WR (BEST)
+    #                quan_engine conf 0.60-0.69 has 19.8% WR (WORST)
+    # Standard scoring assumes 0.60-0.70 is best — INVERTED for quan_engine
+    if _source == "quan_engine":
+        if 0.50 <= conf < 0.60:
+            score += 8    # BEST band for quan_engine: 36.7% WR
+        elif 0.60 <= conf < 0.70:
+            score += 2    # WORST band for quan_engine: 19.8% WR
+        elif 0.70 <= conf < 0.75:
+            score += 5    # Good band: winners cluster at 0.70-0.73
+        elif conf >= 0.75:
+            score += 3    # Overconfident
+        elif conf >= 0.45:
+            score += 3    # Below best but acceptable
+    else:
+        # Standard confidence scoring for other sources
+        if 0.60 <= conf < 0.70:
+            score += 8    # Sweet spot: 61% WR -- best empirical range
+        elif 0.55 <= conf < 0.60:
+            score += 5    # Near sweet spot, still decent
+        elif conf >= 0.70:
+            score += 3    # Overconfident -- WR drops above 0.70
+        elif conf >= 0.50:
+            score += 2    # Below sweet spot
     # conf < 0.50 => 0 pts (underconfident -- nearly worthless)
 
     # --- Kelly fraction (winners avg 0.367 vs losers 0.086) ---
@@ -1057,13 +1076,13 @@ def compute_elite_score(
     _strategy_name_for_ml = pick.get("strategy", "")
     if _strategy_name_for_ml in ML_PROVEN_STRATEGIES:
         _proven_wr = ML_PROVEN_STRATEGIES[_strategy_name_for_ml]
-        # Map proven WR (81-94%) to 3-9 pts — HALVED from IC analysis (v2)
-        ml_pts = int(min(9, (_proven_wr - 75) / 2))
+        # Map proven WR (81-94%) to 5-25 pts — RESTORED (r=+0.337 on 1927 picks)
+        ml_pts = int(min(25, (_proven_wr - 75) * 25 / 19))
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
-        ml_pts = min(9, ml_pts)
+        # RESTORED from 9→25 pts — ml_score is strongest predictor (Spearman +0.337)
+        ml_pts = min(25, ml_pts)
 
     breakdown["ml_score"] = ml_pts
     score += ml_pts
@@ -1251,7 +1270,9 @@ def compute_elite_score(
         "aggregated_picks": 6, "mercury2": 6,
         # TIER 3: Unproven but active — halved from 8/5/3
         "kimi_riseoftheclaw": 4, "luxalgo_filters": 4,
-        "kimi_signal_tracking": 4, "quan_engine": 3,
+        "kimi_signal_tracking": 4,
+        # TIER 2b: Proven alpha sources — quan_engine has +27% PnL on TAO, +42% on HYPE
+        "quan_engine": 7,  # Boosted from 3: proven fat-tail winner source
         "coinglass": 3, "rapid_fire": 2,
         # TIER 3b: Copy trader systems — halved from 5-10
         "copy_trader_intel": 3, "copy_trader_bitget": 3,
@@ -1486,9 +1507,11 @@ def compute_elite_score(
     _PROVEN_PROFITABLE_SYMBOLS = {
         "FETUSDT": 5,      # 84% WR, +631% PnL — crown jewel
         "RENDERUSDT": 5,   # 95% WR, +258% PnL
+        "TAOUSDT": 5,      # 36% WR BUT +27% PnL on 107 trades in quan_engine — fat tail winner
         "BNBUSDT": 3,      # 79% WR, +82% PnL
+        "HYPEUSDT": 3,     # quan_engine: +42% PnL — consistent winner
         "FARTCOINUSDT": 3, # 83% WR, +8% PnL (small sample)
-        "TRXUSDT": 2,      # 67% WR, +4% PnL
+        "TRXUSDT": 3,      # 55% WR in quan_engine (103 trades) — most consistent
         "LINKUSDT": 2,     # 50% WR, +23% PnL
         "ANKRUSDT": 1,     # 47% WR, +25% PnL (borderline)
     }
@@ -1536,6 +1559,24 @@ def compute_elite_score(
                 _exp_pts = -3
     breakdown["expectancy"] = _exp_pts
     score += _exp_pts
+
+    # =========================================================================
+    # 4c1b. Source-system confidence recalibration (quan_engine specific)
+    #       Investigation (2026-03-26): quan_engine conf 0.50-0.59 has 36.7% WR
+    #       while conf 0.60-0.69 has only 19.8% WR — confidence is INVERTED.
+    #       BUY direction: 24.7% WR (terrible), SELL: 42.9% WR (much better).
+    #       Apply direction penalty for BUY picks from this source.
+    # =========================================================================
+    _source = (pick.get("source_system") or "").lower()
+    _direction_for_source = (pick.get("direction") or pick.get("signal_type") or "").upper()
+    _source_adj = 0
+    if _source == "quan_engine":
+        if _direction_for_source in ("BUY", "LONG"):
+            _source_adj = -5  # BUY has 24.7% WR — penalize
+        elif _direction_for_source in ("SELL", "SHORT"):
+            _source_adj = +5  # SELL has 42.9% WR — reward
+    breakdown["source_direction_adj"] = _source_adj
+    score += _source_adj
 
     # =========================================================================
     # 4c2. Volatility predictability score (-10 to +10 pts)

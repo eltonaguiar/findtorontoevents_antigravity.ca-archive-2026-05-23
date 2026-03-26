@@ -2,8 +2,8 @@ name: Outcome Resolver — Validate Unresolved Picks
 
 on:
   schedule:
-    # Every 2 hours
-    - cron: '15 */2 * * *'
+    # Every hour (was every 2h — missing intra-period TP/SL hits, Kimi K10)
+    - cron: '15 */1 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -63,6 +63,7 @@ jobs:
           git add alpha_engine/data/closed_picks.json alpha_engine/data/outcome_resolver_log.json
           git add rapid_fire_data/closed_picks.json rapid_fire_data/now_picks.json 2>/dev/null || true
           git add quan_engine/data/active_signals.json quan_engine/data/quan_engine.db 2>/dev/null || true
+          git add claude_gainer_ml/tracker/claude_live_picks.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
@@ -76,7 +77,8 @@ jobs:
               qe = last.get('quan_engine_resolved', 0)
               rf = last.get('rapid_fire_closed_resolved', 0)
               rfn = last.get('rapid_fire_now_resolved', 0)
-              total = core + qe + rf + rfn
+              cgml = last.get('claude_gainer_ml_resolved', 0)
+              total = core + qe + rf + rfn + cgml
               print(f\"{total} picks (WR={last.get('win_rate', 0)}%)\")
           except: print('picks')
           ")
