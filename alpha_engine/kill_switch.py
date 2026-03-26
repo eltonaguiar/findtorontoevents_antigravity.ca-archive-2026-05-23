@@ -255,10 +255,14 @@ def _check_kill_conditions_impl(
     # Condition 4: Win rate collapse (rolling 20-trade WR < 25%)
     # =====================================================================
     try:
-        # Exclude force-closed toxic picks and stale-data exits from kill switch WR calc
+        # Exclude force-closed toxic picks, stale-data exits, and near-zero PnL
+        # phantom closes from kill switch WR calc. Near-zero PnL (<0.05%) with
+        # SL_HIT means the SL was set at entry — not a real trade outcome.
         _real_trades = [
             t for t in (recent_trades or [])
             if (t.get("exit_reason") or "") not in ("FORCE_CLOSED_TOXIC", "STALE_DATA_NO_PRICE", "UNSCORED_CLEANUP")
+            and not (abs(t.get("pnl_pct", t.get("realized_pnl_pct", 0)) or 0) < 0.05
+                     and (t.get("exit_reason") or "") in ("SL_HIT", "TP_HIT"))
         ]
         if _real_trades and len(_real_trades) >= 20:
             last_20 = _real_trades[-20:]
