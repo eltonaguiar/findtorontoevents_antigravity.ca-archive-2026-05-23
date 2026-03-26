@@ -206,6 +206,14 @@ _PROVEN_COPY_TRADERS = {
     "copy_hl_NMTD_25M",
     "copy_hl_whale_123M_87roi",
 }
+
+# Non-crypto strategies with proven WR — get 1.2x confidence boost
+_BOOSTED_NON_CRYPTO_STRATEGIES = {
+    "stocks_rsi2_pullback": 1.3,       # 100% WR on 3 trades
+    "cta_golden_cross_200": 1.3,       # 100% WR on 2 trades
+    "futures_bb_mean_reversion": 1.2,   # 60% WR on 5 trades
+    "cot_positioning": 1.15,            # 50% WR, positive PnL
+}
 _COPY_STRATEGY_STATS_CACHE: dict | None = None
 
 def _is_copy_trader_pick(pick: dict) -> bool:
@@ -362,6 +370,14 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     elif copy_tier == "sentiment":
         score -= 0.30
         method += "+copy_sentiment_penalty"
+
+    # Boost proven non-crypto strategies
+    strat_name = str(pick.get("strategy") or "")
+    if strat_name in _BOOSTED_NON_CRYPTO_STRATEGIES:
+        boost = _BOOSTED_NON_CRYPTO_STRATEGIES[strat_name]
+        score *= boost
+        method += f"+noncrypto_boost_{boost}x"
+
     return (round(score, 4), method)
 
 
