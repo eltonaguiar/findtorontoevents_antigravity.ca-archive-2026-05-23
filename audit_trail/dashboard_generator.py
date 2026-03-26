@@ -480,12 +480,30 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
     if not equity_symbols:
         return prices
 
+    invalid_symbols = {sym for sym in equity_symbols if not _looks_like_quote_symbol(sym)}
+    if invalid_symbols:
+        equity_symbols = equity_symbols - invalid_symbols
+        log.info("Skipping %d non-quote symbols from equity price lookup", len(invalid_symbols))
+    if not equity_symbols:
+        return prices
+
     # 0. Read pre-cached stock prices (fetch_stock_prices.py writes this before us in CI)
     stock_prices_path = ROOT / "audit_trail" / "data" / "stock_prices.json"
     try:
         if stock_prices_path.exists():
-            with open(stock_prices_path) as f:
-                cached = json.load(f)
+            cached_text = stock_prices_path.read_text(encoding="utf-8")
+            try:
+                cached = json.loads(cached_text)
+            except json.JSONDecodeError:
+                # Runtime data files occasionally pick up git conflict markers.
+                # Strip marker lines so we can still salvage the last valid JSON body.
+                cleaned = "\n".join(
+                    line
+                    for line in cached_text.splitlines()
+                    if not line.lstrip().startswith(("<<<<<<<", "=======", ">>>>>>>"))
+                )
+                cached = json.loads(cleaned)
+                log.warning("Recovered stock_prices.json after stripping conflict markers")
             cached_prices = cached.get("prices", {})
             for sym in equity_symbols:
                 if sym in cached_prices and cached_prices[sym] and cached_prices[sym] > 0:
@@ -571,6 +589,8 @@ def _enrich_live_pnl(picks: list) -> list:
     # commodities like XAGUSDT) and equity tickers
     crypto_symbols = set()
     equity_symbols = set()
+    source_prices = {}
+    market_asset_classes = {"EQUITY", "ETF", "FOREX", "FUTURES", "COMMODITY", "BOND"}
     _EQUITY_TICKERS = {
         "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
         "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
@@ -579,12 +599,27 @@ def _enrich_live_pnl(picks: list) -> list:
         "SLV", "USO", "TLT", "VIX", "UVXY", "SQQQ", "TQQQ", "BAC",
     }
     for p in picks:
-        sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
-        if not sym:
+        raw_sym = str(p.get("symbol") or "").upper().strip()
+        sym = raw_sym.replace("-", "").replace("_", "").replace("/", "")
+        if not raw_sym:
             continue
+        if not _looks_like_quote_symbol(raw_sym):
+            continue
+        current_price = _float(p.get("current_price", 0))
+        if current_price and current_price > 0:
+            source_prices[raw_sym] = current_price
+            source_prices[sym] = current_price
+            continue
+        if raw_sym in source_prices or sym in source_prices:
+            continue
+        asset_class = str(p.get("asset_class") or p.get("category") or "").upper().strip()
         # Explicit equity tickers
-        if sym in _EQUITY_TICKERS:
-            equity_symbols.add(sym)
+        if raw_sym in _EQUITY_TICKERS or sym in _EQUITY_TICKERS:
+            equity_symbols.add(raw_sym)
+        elif asset_class in {"FOREX", "COMMODITY"} and len(sym) == 6 and sym.isalpha():
+            fx_lookup = f"{sym}=X"
+            equity_symbols.add(fx_lookup)
+            p["_price_lookup_sym"] = fx_lookup
         # Crypto: USDT, BUSD, or USD-suffix (will be normalized to USDT)
         elif sym.endswith(("USDT", "BUSD")) and len(sym) > 4:
             crypto_symbols.add(sym)
@@ -598,29 +633,40 @@ def _enrich_live_pnl(picks: list) -> list:
             crypto_symbols.add(sym)
         elif sym in ("XAGUSDT", "XAUUSDT"):
             crypto_symbols.add(sym)
+        elif raw_sym.endswith(("=X", "=F")) or raw_sym.startswith("^"):
+            equity_symbols.add(raw_sym)
+        elif asset_class in market_asset_classes:
+            equity_symbols.add(raw_sym)
         elif sym and len(sym) <= 5 and sym.isalpha():
             # Likely an equity ticker (e.g., AAPL, NVDA, MSFT)
-            equity_symbols.add(sym)
+            equity_symbols.add(raw_sym)
 
-    if not crypto_symbols and not equity_symbols:
+    if not crypto_symbols and not equity_symbols and not source_prices:
         return picks
 
-    prices = {}
+    prices = dict(source_prices)
     if crypto_symbols:
-        prices.update(_fetch_prices_with_failover(crypto_symbols))
+        for sym, price in _fetch_prices_with_failover(crypto_symbols).items():
+            prices.setdefault(sym, price)
     if equity_symbols:
-        prices.update(_fetch_equity_prices(equity_symbols))
+        for sym, price in _fetch_equity_prices(equity_symbols).items():
+            prices.setdefault(sym, price)
     if not prices:
         return picks
 
     # Enrich each pick with live PnL
     updated = 0
     for p in picks:
-        raw_sym = (p.get("symbol") or "").upper().replace("-", "").replace("_", "").replace("/", "")
+        raw_symbol = str(p.get("symbol") or "").upper().strip()
+        raw_sym = raw_symbol.replace("-", "").replace("_", "").replace("/", "")
         # Try direct lookup, then normalized USDT form, then _price_lookup_sym
-        price = prices.get(raw_sym)
+        price = prices.get(raw_symbol)
+        if price is None:
+            price = prices.get(raw_sym)
         if price is None and raw_sym.endswith("USD") and not raw_sym.endswith("USDT"):
             price = prices.get(raw_sym + "T")
+        if price is None and raw_symbol.endswith("USD") and not raw_symbol.endswith("USDT"):
+            price = prices.get(raw_symbol + "T")
         if price is None and "_price_lookup_sym" in p:
             price = prices.get(p["_price_lookup_sym"])
         if price is None:
@@ -702,14 +748,28 @@ def _release_lock():
 
 # ── Safe readers ──
 
+def _load_json_resilient(path: Path):
+    text = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        cleaned = "\n".join(
+            line
+            for line in text.splitlines()
+            if not line.lstrip().startswith(("<<<<<<<", "=======", ">>>>>>>"))
+        )
+        data = json.loads(cleaned)
+        log.warning("Recovered JSON after stripping conflict markers: %s", path)
+        return data
+
+
 def _safe_json(path: Path):
     """Load JSON file safely, return None on error."""
     if not path.exists():
         log.debug("JSON not found: %s", path)
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data
+        return _load_json_resilient(path)
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
@@ -1342,7 +1402,7 @@ def _compute_data_freshness(active_picks_path: Path) -> dict:
             freshness["last_alpha_scan"] = scan_dt.isoformat()
 
             # Also try to extract most recent scan_timestamp from the picks themselves
-            raw = json.loads(active_picks_path.read_text(encoding="utf-8"))
+            raw = _load_json_resilient(active_picks_path)
             picks = raw if isinstance(raw, list) else raw.get("picks", [])
             latest_ts = None
             for p in picks:
@@ -1421,6 +1481,17 @@ def _compact_symbol(symbol: str) -> str:
     return str(symbol).upper().strip().replace("-", "").replace("/", "").replace("_", "")
 
 
+def _looks_like_quote_symbol(symbol: str) -> bool:
+    text = str(symbol or "").strip().upper()
+    if not text:
+        return False
+    if any(ch.isspace() for ch in text):
+        return False
+    if len(text) > 24:
+        return False
+    return all(ch.isalnum() or ch in {"=", "^", ".", "_", "-"} for ch in text)
+
+
 def _normalize_asset_class_hint(value) -> str | None:
     if value is None:
         return None
@@ -1438,6 +1509,7 @@ def _normalize_asset_class_hint(value) -> str | None:
 
 def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str = "", strategy: str = "") -> str:
     raw = raw if isinstance(raw, dict) else {}
+    raw_symbol = str(symbol or "").strip().upper()
     compact_symbol = _compact_symbol(symbol)
     stripped_symbol = compact_symbol
 
@@ -1457,6 +1529,9 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         hinted = _normalize_asset_class_hint(raw.get(key))
         if hinted:
             return hinted
+
+    if " VS " in raw_symbol:
+        return "SPORTS"
 
     if raw.get("coin_id") or raw.get("coinId") or raw.get("token_id"):
         return "CRYPTO"
@@ -1486,6 +1561,8 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         return "EQUITY"
     if len(stripped_symbol) >= 6:
         base, quote = stripped_symbol[:3], stripped_symbol[3:6]
+        if base in {"XAU", "XAG", "XPD", "XPT"}:
+            return "COMMODITY"
         if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
             return "FOREX"
 
@@ -1848,14 +1925,44 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         return False
     if _is_closed_status(raw.get("status", "")):
         return True
-    if raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
+
+    explicit_close_time = (
+        raw.get("resolved_at")
+        or raw.get("_resolved_at")
+        or raw.get("resolvedAt")
+        or raw.get("resolved_at_est")
+        or raw.get("closed_at")
+        or raw.get("closedAt")
+        or raw.get("closed_at_est")
+        or raw.get("exit_time")
+        or raw.get("exitTime")
+        or raw.get("exit_time_est")
+        or raw.get("exit_timestamp")
+        or raw.get("exitDate")
+        or raw.get("exit_date")
+        or raw.get("close_time")
+        or raw.get("closeTime")
+        or raw.get("closeDate")
+    )
+    if explicit_close_time:
         return True
+
+    outcome_marker = str(
+        raw.get(
+            "exit_reason",
+            raw.get("close_reason", raw.get("resolved_reason", raw.get("outcome", ""))),
+        )
+        or ""
+    ).upper().strip()
+    if outcome_marker and outcome_marker not in {"OPEN", "ACTIVE", "PENDING", "LIVE", "READY", "UNRESOLVED", "UNKNOWN", "NONE", "NULL"}:
+        return True
+
     exit_price = _float(
         raw.get(
             "exit_price",
             raw.get(
                 "close_price",
-                raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))),
+                raw.get("_resolved_price", 0),
             ),
         )
     )
@@ -1869,7 +1976,12 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         ),
     )
     try:
-        if pnl_raw not in (None, "") and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT:
+        if (
+            pnl_raw not in (None, "")
+            and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT
+            and outcome_marker
+            and outcome_marker not in {"OPEN", "ACTIVE", "PENDING", "LIVE", "READY", "UNRESOLVED", "UNKNOWN", "NONE", "NULL"}
+        ):
             return True
     except (TypeError, ValueError):
         pass
@@ -1961,6 +2073,91 @@ def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class:
         return "multi_asset"
 
     return source_system
+
+def _is_prediction_market_pick(
+    source_system: str,
+    dashboard_source_system: str,
+    raw: dict,
+    strategy: str,
+) -> bool:
+    candidates = {
+        str(source_system or "").strip().lower(),
+        str(dashboard_source_system or "").strip().lower(),
+        str(raw.get("source_system", "") or "").strip().lower(),
+        str(raw.get("source_subsystem", "") or "").strip().lower(),
+    }
+    if candidates & {
+        "pm_whale_signals",
+        "pm_momentum_signals",
+        "pm_kalshi_signals",
+        "prediction_market_consensus",
+        "pm_high_conviction",
+        "polymarket_whale_tracker",
+        "polymarket_momentum",
+        "kalshi_signal_agent",
+        "polymarket_signals",
+        "polymarket",
+    }:
+        return True
+
+    strat = str(strategy or raw.get("strategy") or raw.get("strategy_name") or "").strip().lower()
+    return (
+        strat.startswith("copy_pm_")
+        or strat.startswith("pm_whale_")
+        or strat.startswith("pm_momentum")
+        or "polymarket" in strat
+        or "kalshi" in strat
+    )
+
+def _derive_pm_trader_label(raw: dict) -> str | None:
+    label = raw.get("trader_label")
+    if label:
+        return str(label)
+
+    whale_data = raw.get("whale_data") if isinstance(raw.get("whale_data"), dict) else {}
+    label = (
+        raw.get("trader_name")
+        or raw.get("username")
+        or raw.get("user_name")
+        or whale_data.get("username")
+    )
+    if label:
+        return str(label)
+
+    wallet = raw.get("trader_address") or whale_data.get("wallet")
+    if not wallet:
+        return None
+    wallet = str(wallet)
+    if len(wallet) <= 12:
+        return wallet
+    return f"{wallet[:8]}...{wallet[-4:]}"
+
+def _derive_pm_type_label(raw: dict, dashboard_source_system: str) -> str:
+    existing = raw.get("type_label")
+    if existing:
+        return str(existing)
+
+    if dashboard_source_system == "pm_high_conviction" or raw.get("high_conviction"):
+        return "🔮 PM High Conviction"
+
+    source_hint = " ".join(
+        [
+            str(dashboard_source_system or ""),
+            str(raw.get("source_system", "") or ""),
+            str(raw.get("strategy", "") or ""),
+        ]
+    ).lower()
+    if "kalshi" in source_hint:
+        return "🔮 PM Kalshi"
+    if "momentum" in source_hint:
+        return "🔮 PM Momentum"
+
+    origin = str(raw.get("signal_origin") or "").strip().lower()
+    if origin == "vetted_wallet_copy":
+        return "🔮 PM Vetted"
+    if origin == "direct_position_inference":
+        return "🔮 PM Whale"
+    return "🔮 PM"
 
 def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
@@ -2058,14 +2255,31 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         strategy = raw.get("source") or raw.get("source_system") or source_system
     asset_class = _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy)
     dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
+    is_pm_pick = _is_prediction_market_pick(source_system, dashboard_source_system, raw, strategy)
+    trader_label = _derive_pm_trader_label(raw) if is_pm_pick else raw.get("trader_label")
+    type_label = _derive_pm_type_label(raw, dashboard_source_system) if is_pm_pick else raw.get("type_label")
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
-    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", raw.get("_resolved_exit_reason", ""))))
+    exit_reason = raw.get(
+        "exit_reason",
+        raw.get(
+            "close_reason",
+            raw.get(
+                "resolved_reason",
+                raw.get("outcome", raw.get("_resolved_exit_reason", "")),
+            ),
+        ),
+    )
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
     exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))))))
+    if entry_val > 0 and exit_price <= 0 and pnl_val != 0 and status != "OPEN":
+        if direction == "SHORT":
+            exit_price = round(entry_val * (1 - pnl_val / 100), 8)
+        else:
+            exit_price = round(entry_val * (1 + pnl_val / 100), 8)
 
     # PnL normalization: prefer calculating from prices (no ambiguity),
     # fall back to reported value with careful fraction detection.
@@ -2188,6 +2402,10 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         except Exception:
             pass
 
+    resolved_status = _resolve_status(raw, status, pnl_val)
+    if not exit_reason and resolved_status in {"WON", "LOST", "FLAT", "EXPIRED", "TP_HIT", "SL_HIT", "UNRESOLVED"}:
+        exit_reason = resolved_status
+
     return {
         "id": raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or "",
         "symbol": str(symbol),
@@ -2201,11 +2419,27 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
         "source_subsystem": raw.get("source_system") if dashboard_source_system != source_system else raw.get("source_subsystem"),
-        "status": _resolve_status(raw, status, pnl_val),
+        "status": resolved_status,
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
-        "closed_at": raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
+        "closed_at": raw.get("resolved_at")
+            or raw.get("_resolved_at")
+            or raw.get("resolvedAt")
+            or raw.get("resolved_at_est")
+            or raw.get("closed_at")
+            or raw.get("closedAt")
+            or raw.get("closed_at_est")
+            or raw.get("exit_time")
+            or raw.get("exitTime")
+            or raw.get("exit_time_est")
+            or raw.get("exit_timestamp")
+            or raw.get("exitDate")
+            or raw.get("exit_date")
+            or raw.get("close_time")
+            or raw.get("closeTime")
+            or raw.get("closeDate")
+            or "",
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
@@ -2227,8 +2461,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "agreement_count": raw.get("agreement_count", 0) or 0,
         # Copy trader metadata — preserve these so downstream scoring and UI
         # can reason about tracked history and true multi-trader agreement.
-        "trader_label": raw.get("trader_label"),
-        "type_label": raw.get("type_label"),
+        "trader_label": trader_label,
+        "type_label": type_label,
         "consensus_count": raw.get("consensus_count"),
         "consensus_traders": raw.get("consensus_traders", []) or [],
         "agreeing_traders": raw.get("agreeing_traders", []) or [],
@@ -2486,11 +2720,13 @@ def collect_all_picks():
                     "symbol": t.get("symbol", strat.get("symbol", "BTCUSDT")),
                     "direction": t.get("direction", ""),
                     "entry_price": t.get("entry_price", 0),
+                    "exit_price": t.get("exit_price", 0),
                     "take_profit": t.get("tp", 0),
                     "stop_loss": t.get("sl", 0),
                     "pnl_pct": t.get("pnl_pct", 0),
                     "strategy": strat.get("name", ""),
-                    "timestamp": t.get("exit_time", t.get("entry_time", "")),
+                    "timestamp": t.get("entry_time", t.get("exit_time", "")),
+                    "exit_time": t.get("exit_time", t.get("entry_time", "")),
                     "exit_reason": t.get("exit_reason", ""),
                     "confidence": trade_conf,
                 }
@@ -2535,7 +2771,8 @@ def collect_all_picks():
                     "stop_loss": t.get("sl", 0),
                     "pnl_pct": raw_pnl,
                     "strategy": algo_name,
-                    "timestamp": t.get("exitDate", t.get("entryDate", "")),
+                    "timestamp": t.get("entryDate", t.get("exitDate", "")),
+                    "exit_time": t.get("exitDate", ""),
                     "exit_reason": t.get("outcome", t.get("exitReason", "")),
                     "confidence": t.get("confidence", 0.6),
                 }
@@ -2766,23 +3003,27 @@ def collect_all_picks():
     if cg_perf and cg_perf.get("recent_10"):
         # Use the file's updated_at timestamp as a fallback for picks without timestamps
         fallback_timestamp = cg_perf.get("updated_at", "")
+        cg_history = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_pick_history.json")
+        cg_live = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_live_picks.json")
+        perf_index = _build_claude_perf_index(
+            cg_history if isinstance(cg_history, list) else [],
+            cg_live.get("picks", []) if isinstance(cg_live, dict) else [],
+        )
+        enriched_count = 0
         for t in cg_perf["recent_10"]:
             if not isinstance(t, dict):
                 continue
-            pick = {
-                "symbol": t.get("symbol", ""),
-                "direction": "BUY",
-                "pnl_pct": t.get("pnl_pct", 0),
-                "strategy": "claude_gainer_ml",
-                "exit_reason": t.get("exit_reason", ""),
-                "confidence": t.get("confidence", ""),
-            }
-            # Add fallback timestamp if the pick doesn't have one
-            if not pick.get("timestamp") and fallback_timestamp:
-                pick["timestamp"] = fallback_timestamp
+            matched_row = _match_claude_perf_row(t, perf_index)
+            if matched_row:
+                enriched_count += 1
+            pick = _build_claude_perf_pick(t, matched_row, fallback_timestamp)
             closed.append(_normalize_pick(pick, "claude_gainer_ml_perf", "CLOSED"))
         sources_loaded += 1
-        log.info("  Claude Gainer ML performance: %d recent trades", len(cg_perf.get("recent_10", [])))
+        log.info(
+            "  Claude Gainer ML performance: %d recent trades (%d enriched from tracker history)",
+            len(cg_perf.get("recent_10", [])),
+            enriched_count,
+        )
 
     log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
 
@@ -4588,6 +4829,27 @@ def collect_cross_strategy_permutations(active, closed):
     This analyzes which combinations of strategies (solo, pairs, triplets, etc.)
     are performing best in forward testing.
     """
+
+    def _flatten_strategy_names(value) -> list[str]:
+        names = []
+
+        def _walk(item):
+            if isinstance(item, dict):
+                for child in item.values():
+                    _walk(child)
+                return
+            if isinstance(item, (list, tuple, set)):
+                for child in item:
+                    _walk(child)
+                return
+            if item in (None, ""):
+                return
+            text = str(item).strip()
+            if text:
+                names.append(text)
+
+        _walk(value)
+        return names
     
     # Define strategy permutations to track
     STRATEGY_PERMUTATIONS = {
@@ -4643,7 +4905,8 @@ def collect_cross_strategy_permutations(active, closed):
         
         # Analyze active picks
         for pick in active:
-            pick_strategy = pick.get("strategy", "")
+            pick_strategy_names = _flatten_strategy_names(pick.get("strategy", ""))
+            pick_strategy = pick_strategy_names[0] if pick_strategy_names else ""
             # Check if this pick's strategy is in the target set
             if pick_strategy in target_strategies:
                 stats["active_picks"].append({
@@ -4654,14 +4917,11 @@ def collect_cross_strategy_permutations(active, closed):
                     "pnl_pct": pick.get("pnl_pct"),
                 })
             # For confluence strategies, also check agreement count
-            pick_strategies_raw = pick.get("source_strategies", [pick_strategy])
-            # source_strategies can be a dict {system: strategy_name} or a list of strings
-            if isinstance(pick_strategies_raw, dict):
-                pick_strategies = list(pick_strategies_raw.values())
-            elif isinstance(pick_strategies_raw, list):
-                pick_strategies = [s if isinstance(s, str) else str(s) for s in pick_strategies_raw]
-            else:
-                pick_strategies = [str(pick_strategies_raw)] if pick_strategies_raw else [pick_strategy]
+            pick_strategies = _flatten_strategy_names(pick.get("source_strategies", []))
+            if not pick_strategies:
+                pick_strategies = _flatten_strategy_names(pick.get("confluence_strategies", []))
+            if not pick_strategies and pick_strategy:
+                pick_strategies = [pick_strategy]
 
             agreement = len(set(pick_strategies).intersection(target_strategies))
             if config["category"] in ["confluence", "strict", "hybrid"] and agreement >= min_agree:
@@ -4679,14 +4939,13 @@ def collect_cross_strategy_permutations(active, closed):
         for pick in closed:
             if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
                 continue
-            pick_strategy = pick.get("strategy", "")
-            pick_strategies_raw = pick.get("source_strategies", [pick_strategy])
-            if isinstance(pick_strategies_raw, dict):
-                pick_strategies = list(pick_strategies_raw.values())
-            elif isinstance(pick_strategies_raw, list):
-                pick_strategies = [s if isinstance(s, str) else str(s) for s in pick_strategies_raw]
-            else:
-                pick_strategies = [str(pick_strategies_raw)] if pick_strategies_raw else [pick_strategy]
+            pick_strategy_names = _flatten_strategy_names(pick.get("strategy", ""))
+            pick_strategy = pick_strategy_names[0] if pick_strategy_names else ""
+            pick_strategies = _flatten_strategy_names(pick.get("source_strategies", []))
+            if not pick_strategies:
+                pick_strategies = _flatten_strategy_names(pick.get("confluence_strategies", []))
+            if not pick_strategies and pick_strategy:
+                pick_strategies = [pick_strategy]
 
             # For solo strategies
             if config["category"] == "trend" and pick_strategy in target_strategies:
@@ -6005,6 +6264,9 @@ def generate():
                     # Use Method C (ml_composite) when available — it's 2.5x more predictive
                     pick["score"] = result.get("ml_composite_score") or result["elite_score"]
                     pick["elite_grade"] = result.get("ml_composite_grade") or result["elite_grade"]
+                    # Calculate grade from score for dashboard display
+                    score = pick["score"] or 0
+                    pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
                     _scored += 1
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
@@ -6026,10 +6288,19 @@ def generate():
                 fallback = max(1, min(100, int(conf * 60 + pnl_bonus + 10)))
                 pick["score"] = fallback
                 pick["elite_grade"] = "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
+                pick["grade"] = 'A' if fallback >= 80 else 'B' if fallback >= 70 else 'C' if fallback >= 55 else 'D' if fallback >= 40 else 'F'
                 pick.setdefault("_scoreBreakdown", {})["_fallback"] = True
                 _fallback_scored += 1
     if _fallback_scored:
         print(f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)")
+
+    # ── Ensure all picks have grade calculated from score ──
+    # Force recalculate grade for all picks to ensure consistency
+    for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+        for pick in pick_list:
+            if pick.get("score"):
+                score = pick["score"]
+                pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
 
     # ── ML enrichment: skyrocket alerts, winner patterns, precursors, momentum ──
     # Applied AFTER elite scoring so ML bonuses stack on top of base scores
