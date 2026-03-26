@@ -94,7 +94,7 @@
 
 ### High Priority (Next Session)
 - [ ] **Verify first clean scan cycle** — next alpha engine run has ALL fixes. Monitor for errors, check active_picks quality.
-- [ ] **Audit untracked signal branches** — Kimi found ~1,400+ signals from rapid_fire, predictions, quan_engine, genome with zero outcome trackers. Verify these flow through forward_validator or add tracking.
+- [x] **Audit untracked signal branches** — 9 genome mutation files + predictions pipeline had zero outcome tracking. Wired 10 new sources into isolated_signal_integrator + forward-tracking-v2. Commit `7a21474057`.
 - [x] **Wire adaptive_stops into production** — step 6e1b after ATR sizing. Whale floor 4% SL / 8% TP. Calibrated tightening for all else. Commit `eb7d7b440a`.
 - [x] **Concentrate copy capital on proven traders** — NMTD 1.3x boost (cap 0.85), unproven 0.5x penalty (cap 0.60). Commit `bd728cb9bf`.
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
