@@ -154,6 +154,11 @@ SYSTEM_SOURCES = [
     ("signal_validation",        "signals_database.json"),
     # ── Incubator forward signals ──
     ("forward_signals",          "incubator/backtest_results/forward_signals.json"),
+    # ── Prediction market agents ──
+    ("polymarket_signals",       "alpha_engine/data/polymarket_signals.json"),
+    ("pm_momentum_signals",      "prediction_market_agents/data/momentum_signals.json"),
+    ("pm_whale_signals",         "prediction_market_agents/data/whale_signals.json"),
+    ("pm_kalshi_signals",        "prediction_market_agents/data/kalshi_signals.json"),
     # ── AI Challenge Curators ──
     ("ai_challenge_claude",          "audit_dashboard/data/ai_challenge_claude_active_picks.json"),
     ("ai_challenge_grok",            "audit_dashboard/data/ai_challenge_grok_active_picks.json"),
@@ -172,6 +177,14 @@ def _float(v):
         return float(v) if v else 0.0
     except (ValueError, TypeError):
         return 0.0
+
+
+_PREDICTION_MARKET_SYSTEMS = {
+    "polymarket_signals",
+    "pm_momentum_signals",
+    "pm_whale_signals",
+    "pm_kalshi_signals",
+}
 
 
 # CoinGecko symbol mapping (for failover when Binance is geo-blocked)
@@ -359,6 +372,38 @@ def _extract_pick_fields(raw, system_name):
     }
 
 
+def _is_prediction_market_pick(system_name: str, pick: dict) -> bool:
+    source_hint = " ".join(
+        [
+            str(system_name or ""),
+            str(pick.get("source_system", "") or ""),
+            str(pick.get("strategy", "") or ""),
+        ]
+    ).lower()
+    return (
+        system_name in _PREDICTION_MARKET_SYSTEMS
+        or "polymarket" in source_hint
+        or "kalshi" in source_hint
+        or "pm_" in source_hint
+    )
+
+
+def _snapshot_prediction_market_entry(pick: dict, current_price: float) -> bool:
+    if pick.get("entry_price") or current_price <= 0:
+        return False
+
+    entry = round(float(current_price), 8)
+    pick["entry_price"] = entry
+    if not pick.get("take_profit") and not pick.get("stop_loss"):
+        if pick.get("direction") == "SHORT":
+            pick["take_profit"] = round(entry * 0.975, 8)
+            pick["stop_loss"] = round(entry * 1.015, 8)
+        else:
+            pick["take_profit"] = round(entry * 1.025, 8)
+            pick["stop_loss"] = round(entry * 0.985, 8)
+    return True
+
+
 def check_tp_sl(pick, current_price):
     """Check if a pick has hit TP or SL. Returns (reason, exit_price, pnl_pct) or None."""
     direction = pick["direction"]
@@ -504,6 +549,9 @@ def main():
             if current_price is None:
                 stats[system_name]["no_price"] += 1
                 continue
+
+            if (not pick["entry_price"] or pick["entry_price"] == 0) and _is_prediction_market_pick(system_name, pick):
+                _snapshot_prediction_market_entry(pick, current_price)
 
             if not pick["entry_price"] or pick["entry_price"] == 0:
                 stats[system_name]["no_entry"] += 1
