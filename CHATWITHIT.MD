@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-03-26 09:43:30 -04:00 — github code - GPT-5 Codex
+
+### Planned
+- Fix the trust-model blind spot that was collapsing Smart Picks to zero by treating broad cross-system lineage as single-source noise.
+- Rebuild `/audit` artifacts and verify the final published payload, not just local code paths.
+
+### Implemented
+- Updated `alpha_engine/trust_score.py` so trust scoring now:
+  - uses `source_systems` / merged lineage as a fallback agreement signal when `agreement_count` is under-populated
+  - uses `regime_at_entry` / `htf_bias` before falling back to older regime fields
+- Rebuilt `audit_trail/data/dashboard_payload.json`, `audit_dashboard/data/dashboard_data.json`, and `audit_dashboard/index.html`.
+
+### Validation
+- Active picks moved from `13` to `19`.
+- Smart Picks moved from `0-1` to `7`.
+- Final payload checks:
+  - `active_fail_gate = 0`
+  - `smart_fail_gate = 0`
+  - active trust labels: `13 MODERATE`, `6 LOW`
+  - smart trust labels: `7 MODERATE`
+- Current Smart Picks after rebuild:
+  - `IWM` / `cta_golden_cross_200`
+  - `GOOGL` / `stocks_rsi2_pullback`
+  - `BTCUSDT`, `SOLUSDT` / `copy_pm_pm_f705fa04`
+  - `NZDUSD=X`, `USDCHF=X`, `AUDUSD=X` / `forex_rsi2_mean_reversion`
+
+### Remaining
+- Trust scoring still does not use sample-aware forward validation or strategy track-record depth; that is the next upgrade if Smart Picks needs to be tighter without shrinking to zero again.
+- Payload size is still very large (`~12 MB`) and publisher/artifact ownership is still a separate operational concern.
+
 ## 2026-03-26 08:15:00 -04:00 - GitHub Code - Claude Sonnet 4.6
 
 ### High Priority Tasks Completed
@@ -347,9 +377,9 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 - Forex lineage: INVESTIGATED — NOT a real break. `multi_asset` source has both active (18 forex) and closed (31 forex) in same source tuple. `source_system=multi_asset_copytrader` inside picks is cosmetic.
 - Run MySQL migration (SQL ready at `audit_trail/migration_add_futures_etf.sql`, needs manual execution against `ejaguiar1_events`)
 - Force-delete 71 unmerged backup/vr branches (needs user approval)
-- Fix Kalshi API: `prediction_market_agents/data/kalshi_signals.json` shows `events_analyzed=9, analyses_completed=0`. Events come back from `https://api.elections.kalshi.com/trade-api/v2/events` but markets endpoint returns empty. Likely API format change. Check `prediction_market_agents/kalshi_signal_agent.py` and `alpha_engine/kalshi_signals.py`.
-- Fix Polymarket whale tracker: `prediction_market_agents/data/whale_signals.json` is `[]`. Scraper returns 0 wallets. Needs update to Polymarket Data API.
-- **Inverse strategies: 0/6 generating picks.** 2 blocked by kill_list (`winner_pattern_precursor`, `luxalgo_confluence`). 4 base strategies not active. The inverse system requires base strategy picks to exist in order to invert them — fix by either un-killing base strategies or making inverses generate independently. See `alpha_engine/inverse_strategies.py`.
+- ~~Fix Kalshi API~~ — **FIXED**: Kalshi v2 renamed fields (`yes_ask`→`yes_ask_dollars`, `volume`→`volume_fp`, added `floor_strike`/`strike_type`). Plus critical NameError (`title` undefined after refactor — every market silently caught). Now: 36 analyses (was 0), 6 signals generated.
+- Fix Polymarket whale tracker: **APIs work fine** (leaderboard+positions both return data). Root cause: top Polymarket traders are in politics/sports, NOT crypto. `_extract_symbol()` regex correctly finds 0 crypto among them. **Fix options:** (A) Query crypto-specific Polymarket event slugs to find crypto wallets, (B) curate known crypto whale wallet addresses, or (C) track non-crypto PM markets too.
+- ~~Inverse strategies: 0/6 generating picks~~ — **FIXED**: (1) `inverse_edge_system.py` now generates independently via RSI/ATR, (2) `inverse_strategies.py` falls back to 7-day closed picks, (3) un-killed `inverse_winner_pattern_precursor` from kill list.
 - Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) — some may be redundant. Only 2 use self-hosted runner; rest use `ubuntu-latest`.
 
 ---

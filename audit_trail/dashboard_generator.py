@@ -1712,12 +1712,26 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         return False
     if _is_closed_status(raw.get("status", "")):
         return True
-    if raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
+    if raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
         return True
-    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    exit_price = _float(
+        raw.get(
+            "exit_price",
+            raw.get(
+                "close_price",
+                raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))),
+            ),
+        )
+    )
     if exit_price > 0:
         return True
-    pnl_raw = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("pnl_dollar", None)))))
+    pnl_raw = raw.get(
+        "pnl_pct",
+        raw.get(
+            "actual_pnl_pct",
+            raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", None)))),
+        ),
+    )
     try:
         if pnl_raw not in (None, "") and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT:
             return True
@@ -1819,14 +1833,14 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     if caller_status != "CLOSED":
         return caller_status
     # Check original status from source data
-    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", "")))).upper().strip()
-    if orig in ("WIN", "WON", "TP_HIT", "CLOSED_TP", "TAKE_PROFIT"):
+    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", raw.get("_resolved_exit_reason", ""))))).upper().strip()
+    if orig in ("WIN", "WON", "TP_HIT", "TP_1_5_HIT", "TP_2_0_HIT", "CLOSED_TP", "TAKE_PROFIT"):
         return "WON"
     if orig in ("LOSS", "LOST", "SL_HIT", "CLOSED_SL", "STOP_LOSS"):
         return "LOST"
     if orig in ("TRAIL_SL", "TRAILING_STOP"):
         return "LOST"
-    if orig in ("EXPIRED", "TIMEOUT", "TIME"):
+    if orig in ("EXPIRED", "TIMEOUT", "TIME", "TIME_EXIT", "TIME_EXIT_AFTER_TP_1_5"):
         # Use PnL to determine win/loss for expired picks
         if pnl_val > 0:
             return "WON"
@@ -1910,12 +1924,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
-    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
-    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
+    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
+    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", raw.get("_resolved_exit_reason", ""))))
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
-    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))))))
 
     # PnL normalization: prefer calculating from prices (no ambiguity),
     # fall back to reported value with careful fraction detection.
@@ -2055,7 +2069,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
-        "closed_at": raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
+        "closed_at": raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
@@ -2871,6 +2885,10 @@ def collect_all_picks():
                 deduped.append(p)
             return deduped, dup_count
 
+    closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
+    if shadow_drops:
+        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
+
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
 
@@ -2878,10 +2896,6 @@ def collect_all_picks():
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
-
-    closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
-    if shadow_drops:
-        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
 
     # Cross-system duplicates are intentionally preserved. They are part of the
     # audit surface: agreement_count/source_systems are derived from distinct
@@ -2916,11 +2930,14 @@ def collect_all_picks():
         wl_path = ROOT / "alpha_engine" / "data" / "core_whitelist.json"
         if wl_path.exists():
             wl_data = json.loads(wl_path.read_text(encoding="utf-8"))
+            core_strats = {s.lower() for s in wl_data.get("core_strategies", [])}
             kill_set = set()
             for s in wl_data.get("kill_list", []):
                 kill_set.add(s.lower())
                 if "::" in s:
-                    kill_set.add(s.split("::", 1)[1].lower())
+                    bare = s.split("::", 1)[1].lower()
+                    if bare not in core_strats:  # Don't kill core strategies via namespace spill
+                        kill_set.add(bare)
             pre = len(active)
             active = [p for p in active if p.get("strategy", "").lower() not in kill_set]
             killed = pre - len(active)
