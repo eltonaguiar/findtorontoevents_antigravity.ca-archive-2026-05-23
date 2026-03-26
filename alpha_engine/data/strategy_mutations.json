@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-03-26T13:38:02.447297+00:00",
-  "total_strategies_analysed": 10,
+  "timestamp": "2026-03-26T17:30:44.153930+00:00",
+  "total_strategies_analysed": 14,
   "top_5": [
     {
       "name": "ml_enhanced_FETUSDT_1d_B_lightgbm",
@@ -12,6 +12,17 @@
       "max_consec_wins": 1,
       "max_consec_losses": 0,
       "composite_score": 57.65
+    },
+    {
+      "name": "macd_crossover",
+      "closed_picks": 10,
+      "win_rate": 0.9,
+      "avg_pnl": 0,
+      "profit_factor": 99.99,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 4,
+      "composite_score": 56.0
     },
     {
       "name": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
@@ -29,47 +40,25 @@
       "closed_picks": 18,
       "win_rate": 0.7778,
       "avg_pnl": 0,
-      "profit_factor": 13.355,
+      "profit_factor": 12.941,
       "sharpe": 0,
       "max_consec_wins": 1,
       "max_consec_losses": 0,
       "composite_score": 51.11
     },
     {
-      "name": "emergency_gainer_capture",
-      "closed_picks": 14,
-      "win_rate": 0.5714,
+      "name": "quan_engine_swing",
+      "closed_picks": 66,
+      "win_rate": 0.4545,
       "avg_pnl": 0,
-      "profit_factor": 1.941,
-      "sharpe": 0.389,
-      "max_consec_wins": 2,
-      "max_consec_losses": 2,
-      "composite_score": 34.51
-    },
-    {
-      "name": "yahoo_analyst_consensus",
-      "closed_picks": 41,
-      "win_rate": 0.4878,
-      "avg_pnl": -0.0005,
-      "profit_factor": 0.93,
+      "profit_factor": 2.086,
       "sharpe": 0,
       "max_consec_wins": 0,
       "max_consec_losses": 0,
-      "composite_score": 23.23
+      "composite_score": 26.52
     }
   ],
   "bottom_5": [
-    {
-      "name": "cta_tsmom_blend",
-      "closed_picks": 26,
-      "win_rate": 0.4231,
-      "avg_pnl": 0,
-      "profit_factor": 0.92,
-      "sharpe": 0,
-      "max_consec_wins": 0,
-      "max_consec_losses": 0,
-      "composite_score": 20.6
-    },
     {
       "name": "hl_funding_fade",
       "closed_picks": 11,
@@ -97,11 +86,11 @@
       "closed_picks": 12,
       "win_rate": 0.1667,
       "avg_pnl": 0,
-      "profit_factor": 0.033,
+      "profit_factor": 0.029,
       "sharpe": 0,
       "max_consec_wins": 0,
       "max_consec_losses": 0,
-      "composite_score": 6.8
+      "composite_score": 6.78
     },
     {
       "name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
@@ -113,19 +102,20 @@
       "max_consec_wins": 0,
       "max_consec_losses": 0,
       "composite_score": 6.77
+    },
+    {
+      "name": "quan_engine_position",
+      "closed_picks": 13,
+      "win_rate": 0.0,
+      "avg_pnl": 0,
+      "profit_factor": 0.0,
+      "sharpe": 0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "composite_score": 0.0
     }
   ],
   "mutations": [
-    {
-      "strategy": "cta_tsmom_blend",
-      "current_wr": 0.4231,
-      "current_pf": 0.92,
-      "current_avg_pnl": 0,
-      "closed_picks": 26,
-      "mutations": [
-        "Minor tuning: adjust entry confirmation filters"
-      ]
-    },
     {
       "strategy": "hl_funding_fade",
       "current_wr": 0.2727,
@@ -153,7 +143,7 @@
     {
       "strategy": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
       "current_wr": 0.1667,
-      "current_pf": 0.033,
+      "current_pf": 0.029,
       "current_avg_pnl": 0,
       "closed_picks": 12,
       "mutations": [
@@ -172,6 +162,17 @@
         "Try INVERSE direction (if WR < 35%, opposite may work)",
         "Tighten SL by 20% (cut losses faster)",
         "Try different timeframe (4H instead of 1H, or vice versa)"
+      ]
+    },
+    {
+      "strategy": "quan_engine_position",
+      "current_wr": 0.0,
+      "current_pf": 0.0,
+      "current_avg_pnl": 0,
+      "closed_picks": 13,
+      "mutations": [
+        "Try INVERSE direction (if WR < 35%, opposite may work)",
+        "Tighten SL by 20% (cut losses faster)"
       ]
     }
   ]
