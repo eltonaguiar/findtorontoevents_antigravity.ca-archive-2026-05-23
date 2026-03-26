@@ -58,6 +58,8 @@ HARD_KILL_STRATEGIES: set = {
     "winner_pattern_precursor",
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
     "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+    "futures_momentum",  # 0% WR on 4 trades — pure loser
+    "forex_rsi2_mean_reversion",  # 0% WR on 2 trades — broken
 }
 
 # Funding rate cache: {symbol: (rate, timestamp)}
