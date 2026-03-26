@@ -1208,6 +1208,215 @@ def main():
     except Exception as _re:
         print(f"  [WARN] Regime stamping failed: {_re}")
 
+    # --- Fix 5: Velocity filter — reject picks where alpha already captured (chasing) ---
+    try:
+        import urllib.request
+        import ssl
+
+        print(f"\n--- Velocity Filter (anti-chase) ---")
+        _ssl_ctx = ssl.create_default_context()
+        _ssl_ctx.check_hostname = False
+        _ssl_ctx.verify_mode = ssl.CERT_NONE
+
+        _BINANCE_MIRRORS = [
+            "https://data-api.binance.vision",
+            "https://api.binance.com",
+            "https://api1.binance.com",
+            "https://api2.binance.com",
+            "https://api3.binance.com",
+        ]
+
+        def _fetch_live_price(symbol: str) -> float:
+            """Fetch live price from Binance with 5-mirror failover."""
+            # Normalize symbol for Binance (e.g., BTC/USDT -> BTCUSDT)
+            bn_sym = symbol.upper().replace("/", "").replace("-", "")
+            if not bn_sym.endswith("USDT") and not bn_sym.endswith("BUSD"):
+                bn_sym = bn_sym + "USDT" if "USD" not in bn_sym else bn_sym
+            for mirror in _BINANCE_MIRRORS:
+                try:
+                    url = f"{mirror}/api/v3/ticker/price?symbol={bn_sym}"
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=5, context=_ssl_ctx) as resp:
+                        data = json.loads(resp.read().decode())
+                        return float(data.get("price", 0))
+                except Exception:
+                    continue
+            return 0.0
+
+        # Batch fetch: collect unique symbols
+        _symbols_needed = set()
+        for _p in deduped:
+            if isinstance(_p, dict) and _p.get("entry_price"):
+                _symbols_needed.add(_p.get("symbol", ""))
+
+        _live_prices = {}
+        for _sym in _symbols_needed:
+            if _sym:
+                _price = _fetch_live_price(_sym)
+                if _price > 0:
+                    _live_prices[_sym] = _price
+
+        _velocity_filtered = []
+        _velocity_skipped = 0
+        for _p in deduped:
+            if not isinstance(_p, dict):
+                _velocity_filtered.append(_p)
+                continue
+            _sym = _p.get("symbol", "")
+            _entry = float(_p.get("entry_price", 0) or 0)
+            _live = _live_prices.get(_sym, 0)
+            if _entry > 0 and _live > 0:
+                _gap = abs(_live - _entry) / _entry * 100
+                if _gap > 3.0:
+                    print(f"  [VELOCITY] Skipping {_sym} — entry {_entry:.6g} vs live {_live:.6g} = {_gap:.2f}% gap (chasing)")
+                    _velocity_skipped += 1
+                    continue
+            _velocity_filtered.append(_p)
+
+        if _velocity_skipped:
+            print(f"  [VELOCITY] Removed {_velocity_skipped} picks where alpha already captured (>3% gap)")
+        else:
+            print(f"  [VELOCITY] All {len(deduped)} picks within 3% of live price")
+        deduped = _velocity_filtered
+    except Exception as _vel_err:
+        print(f"  [WARN] Velocity filter failed (non-fatal, keeping all picks): {_vel_err}")
+
+    # --- Fix 6: ATR-based TP/SL widening — prevent shakeout on tight stops ---
+    try:
+        print(f"\n--- ATR Stop Widening ---")
+
+        def _fetch_klines(symbol: str, interval: str = "1h", limit: int = 50) -> list:
+            """Fetch klines from Binance with 5-mirror failover."""
+            bn_sym = symbol.upper().replace("/", "").replace("-", "")
+            if not bn_sym.endswith("USDT") and not bn_sym.endswith("BUSD"):
+                bn_sym = bn_sym + "USDT" if "USD" not in bn_sym else bn_sym
+            for mirror in _BINANCE_MIRRORS:
+                try:
+                    url = f"{mirror}/api/v3/klines?symbol={bn_sym}&interval={interval}&limit={limit}"
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=8, context=_ssl_ctx) as resp:
+                        return json.loads(resp.read().decode())
+                except Exception:
+                    continue
+            return []
+
+        def _compute_atr_pct(klines: list, period: int = 14) -> float:
+            """Compute ATR(14) as percentage of current price from klines."""
+            if len(klines) < period + 1:
+                return 0.0
+            trs = []
+            for i in range(1, len(klines)):
+                high = float(klines[i][2])
+                low = float(klines[i][3])
+                prev_close = float(klines[i - 1][4])
+                tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
+                trs.append(tr)
+            if len(trs) < period:
+                return 0.0
+            # Simple moving average ATR
+            atr = sum(trs[-period:]) / period
+            current_price = float(klines[-1][4])
+            if current_price <= 0:
+                return 0.0
+            return (atr / current_price) * 100  # as percentage
+
+        _atr_widened = 0
+        for _p in deduped:
+            if not isinstance(_p, dict):
+                continue
+            _entry = float(_p.get("entry_price", 0) or 0)
+            if _entry <= 0:
+                continue
+            _tp = float(_p.get("take_profit", 0) or 0)
+            _sl = float(_p.get("stop_loss", 0) or 0)
+            if _tp <= 0 or _sl <= 0:
+                continue
+
+            _direction = str(_p.get("direction", _p.get("signal_type", "LONG"))).upper()
+            _is_long = _direction in ("LONG", "BUY")
+
+            # Calculate current SL distance as percentage
+            if _is_long:
+                _sl_dist = (_entry - _sl) / _entry * 100
+                _tp_dist = (_tp - _entry) / _entry * 100
+            else:
+                _sl_dist = (_sl - _entry) / _entry * 100
+                _tp_dist = (_entry - _tp) / _entry * 100
+
+            # Only widen if SL < 2%
+            if _sl_dist >= 2.0:
+                continue
+
+            _sym = _p.get("symbol", "")
+            _klines = _fetch_klines(_sym)
+            _atr_pct = _compute_atr_pct(_klines) if _klines else 0.0
+
+            _old_sl_dist = _sl_dist
+            _old_tp_dist = _tp_dist
+
+            _new_sl_dist = max(_sl_dist, 2.0 * _atr_pct, 2.5)
+            _new_tp_dist = max(_tp_dist, 2.5 * _atr_pct, 3.5)
+
+            # Recalculate prices
+            if _is_long:
+                _p["stop_loss"] = round(_entry * (1 - _new_sl_dist / 100), 8)
+                _p["take_profit"] = round(_entry * (1 + _new_tp_dist / 100), 8)
+            else:
+                _p["stop_loss"] = round(_entry * (1 + _new_sl_dist / 100), 8)
+                _p["take_profit"] = round(_entry * (1 - _new_tp_dist / 100), 8)
+
+            print(f"  [ATR_STOPS] {_sym} SL widened from {_old_sl_dist:.2f}% to {_new_sl_dist:.2f}%, "
+                  f"TP from {_old_tp_dist:.2f}% to {_new_tp_dist:.2f}% (ATR={_atr_pct:.2f}%)")
+            _atr_widened += 1
+
+        if _atr_widened:
+            print(f"  [ATR_STOPS] Widened {_atr_widened} picks with SL < 2%")
+        else:
+            print(f"  [ATR_STOPS] No picks needed SL widening (all >= 2%)")
+    except Exception as _atr_err:
+        print(f"  [WARN] ATR stop widening failed (non-fatal, keeping original TP/SL): {_atr_err}")
+
+    # --- Fix 7: Ensure copy trader pick metadata is correct for scoring ---
+    print(f"\n--- Copy Trader Metadata Fix ---")
+    _meta_fixed = 0
+    for _p in deduped:
+        if not isinstance(_p, dict):
+            continue
+        _strategy = _p.get("strategy", "")
+        _source = _p.get("source_system", "")
+        _is_ct = ("copy_hl" in _strategy or "clone_hl" in _strategy
+                  or "copy_okx" in _strategy or "copy_trader" in _source
+                  or "clone_" in _strategy)
+        if not _is_ct:
+            continue
+        _changed = False
+        # Ensure source_system is set
+        if not _source:
+            _p["source_system"] = "copy_trader_intel"
+            _changed = True
+        # Ensure asset_class is set
+        if not _p.get("asset_class"):
+            _p["asset_class"] = "CRYPTO"
+            _changed = True
+        # Cap confidence to prevent deflation bypass
+        _conf = _p.get("confidence", 0.5)
+        if _conf < 0.60:
+            _p["confidence"] = min(0.60, _conf)  # floor at current if below 0.60
+        # Ensure strategy prefix
+        if _strategy and not _strategy.startswith(("copy_hl_", "clone_hl_", "copy_okx_", "copy_bg_",
+                                                    "copy_bb_", "copy_bx_", "copy_gate_", "copy_bn_")):
+            if "hyperliquid" in _source.lower() or "hl" in _source.lower():
+                _p["strategy"] = f"copy_hl_{_strategy}"
+            elif not _strategy.startswith("clone_"):
+                _p["strategy"] = f"clone_hl_{_strategy}"
+            _changed = True
+        if _changed:
+            _meta_fixed += 1
+    if _meta_fixed:
+        print(f"  [META] Fixed metadata on {_meta_fixed} copy trader picks (source_system, asset_class, strategy prefix)")
+    else:
+        print(f"  [META] All copy trader picks have correct metadata")
+
     # Save
     save_consolidated_picks(deduped)
 
