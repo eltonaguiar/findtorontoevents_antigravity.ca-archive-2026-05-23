@@ -461,6 +461,8 @@ def main():
         for raw in picks_list:
             if not isinstance(raw, dict):
                 continue
+            if _is_closed_like_raw_pick(raw):
+                continue
 
             pick = _extract_pick_fields(raw, system_name)
             
