@@ -172,6 +172,35 @@ def save_picks(active: list[dict], closed: list[dict], data_dir: str):
     """Save active and closed picks to JSON files."""
     os.makedirs(data_dir, exist_ok=True)
 
+    # Feed hygiene: strip resolved/zero-entry rows before persisting
+    _CLOSED_STATUSES = frozenset({
+        "CLOSED", "RESOLVED", "STALE", "WON", "LOST",
+        "TP_HIT", "SL_HIT", "TIME_EXPIRY", "EXPIRED",
+        "CANCELLED", "KILLED", "ELIMINATED",
+    })
+    def _is_valid_active(p):
+        if not isinstance(p, dict): return False
+        try:
+            ep = float(p.get("entry_price") or 0)
+        except (TypeError, ValueError):
+            ep = 0.0
+        if ep <= 0: return False
+        if str(p.get("status", "")).upper().strip() in _CLOSED_STATUSES: return False
+        try:
+            ex = float(p.get("exit_price") or 0)
+        except (TypeError, ValueError):
+            ex = 0.0
+        if ex > 0: return False
+        if p.get("resolved_at") or p.get("closed_at") or p.get("exit_time"): return False
+        if not p.get("symbol"): return False
+        return True
+    clean_active = [p for p in active if _is_valid_active(p)]
+    removed = len(active) - len(clean_active)
+    if removed:
+        import logging; logging.getLogger(__name__).info(
+            "[feed_hygiene] save_picks: removed %d invalid active picks", removed)
+    active = clean_active
+
     with open(os.path.join(data_dir, "active_picks.json"), "w") as f:
         json.dump(active, f, indent=2, default=str)
 

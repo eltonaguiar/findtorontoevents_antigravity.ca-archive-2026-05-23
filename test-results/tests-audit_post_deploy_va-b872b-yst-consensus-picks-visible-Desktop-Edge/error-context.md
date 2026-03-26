@@ -1,0 +1,1410 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - heading "Unified Audit Dashboard v99.0" [level=1] [ref=e3]
+    - generic [ref=e4]: Birds-eye view of ALL picks, portfolios, and system performance — 3/25/2026, 12:35:00 PM EST
+    - link "✨ Jump to Active Picks" [ref=e5] [cursor=pointer]:
+      - /url: "#"
+  - generic [ref=e6]:
+    - generic [ref=e7]:
+      - generic [ref=e8]: Active Picks
+      - generic [ref=e9]: "130"
+      - generic [ref=e10]: 0 proven · 130 sandbox
+    - generic [ref=e11]:
+      - generic [ref=e12]: Closed Picks
+      - generic [ref=e13]: "11406"
+    - generic [ref=e14] [cursor=pointer]:
+      - generic [ref=e15]: Win Rate 🔍
+      - generic [ref=e16]: 43.3%
+    - generic [ref=e17]:
+      - generic [ref=e18]: 🧠 Smart WR
+      - generic [ref=e19]: 52.3%
+      - generic [ref=e20]: "⚡ Swing: 52% (239)"
+    - generic [ref=e21] [cursor=pointer]:
+      - generic [ref=e22]: Total PnL 🔍
+      - generic [ref=e23]: +4257.65%
+      - generic [ref=e25]: "excl. outliers: +221.20% (524 capped)"
+    - generic [ref=e26]:
+      - generic [ref=e27]: Median Trade
+      - generic [ref=e28]: "-0.48%"
+    - generic [ref=e29]:
+      - generic [ref=e30]: Profit Factor
+      - generic [ref=e31]: "1.28"
+    - generic [ref=e32]:
+      - generic [ref=e33]: Expectancy
+      - generic [ref=e34]: +0.39%
+    - generic [ref=e35]:
+      - generic [ref=e36]: Avg Win / Loss
+      - generic [ref=e37]: +4.09% / -2.44%
+      - generic [ref=e39]: "W/L Ratio: 1.68"
+    - generic [ref=e40]:
+      - generic [ref=e41]: W / L
+      - generic [ref=e42]: 4728 / 6181
+    - generic [ref=e43]:
+      - generic [ref=e44]: Systems
+      - generic [ref=e45]: "115"
+    - generic [ref=e46]:
+      - generic [ref=e47]: Concentration Risk
+      - generic [ref=e48]: FETUSDT 117%
+      - generic [ref=e49]: HIGH — diversify
+    - generic [ref=e50]: MERCURY VALIDATION
+    - generic [ref=e51]:
+      - generic [ref=e52]: Daily Vol
+      - generic [ref=e53]: 403.71%
+    - generic [ref=e54]:
+      - generic [ref=e55]: Net Sharpe
+      - generic [ref=e56]: 0.2943 (4.67 ann.)
+    - generic [ref=e57]:
+      - generic [ref=e58]: Rolling 30d DD
+      - generic [ref=e59]: 996.35%
+    - generic [ref=e60]:
+      - generic [ref=e61]: Sig-to-Trade
+      - generic [ref=e62]: 79.9%
+    - generic [ref=e63]:
+      - generic [ref=e64]: Regime WR
+      - generic [ref=e65]: 46.2% / 0.0%
+    - generic [ref=e66]:
+      - generic [ref=e67]: Sortino
+      - generic [ref=e68]: 0.1022 (29.07 ann.)
+    - generic [ref=e69]:
+      - generic [ref=e70]: Calmar
+      - generic [ref=e71]: "31.67"
+    - generic [ref=e72]:
+      - generic [ref=e73]: Sharpe (per-trade)
+      - generic [ref=e74]: "0.0056"
+    - generic [ref=e75]:
+      - generic [ref=e76]: BT/FWD Corr
+      - generic [ref=e77]: 0.454 (n=129)
+  - generic [ref=e79]:
+    - 'heading "Non-Crypto Performance Forex, Equities, Commodities, Futures, Bonds, ETFs Aggregate: 34.4% WR | -27.24% PnL | 95 active, 99 closed" [level=3] [ref=e80]':
+      - generic [ref=e81]: Non-Crypto Performance
+      - generic [ref=e82]: Forex, Equities, Commodities, Futures, Bonds, ETFs
+      - generic [ref=e83]: "Aggregate: 34.4% WR | -27.24% PnL | 95 active, 99 closed"
+    - generic [ref=e84]:
+      - generic [ref=e85]:
+        - generic [ref=e86]:
+          - generic [ref=e87]: 💱 Forex
+          - generic [ref=e88]:
+            - generic [ref=e89]: 30.0%
+            - button "🔍" [ref=e90] [cursor=pointer]
+        - generic [ref=e91]:
+          - generic [ref=e92]: Active
+          - generic [ref=e93]: "10"
+        - generic [ref=e94]:
+          - generic [ref=e95]: Closed
+          - generic [ref=e96]: "20"
+        - generic [ref=e97]:
+          - generic [ref=e98]: W / L
+          - generic [ref=e99]: 3 / 7
+        - generic [ref=e100]:
+          - generic [ref=e101]: Total PnL
+          - generic [ref=e102]: "-1.15%"
+      - generic [ref=e103]:
+        - generic [ref=e104]:
+          - generic [ref=e105]: 📈 Equities
+          - generic [ref=e106]:
+            - generic [ref=e107]: 40.0%
+            - button "🔍" [ref=e108] [cursor=pointer]
+        - generic [ref=e109]:
+          - generic [ref=e110]: Active
+          - generic [ref=e111]: "75"
+        - generic [ref=e112]:
+          - generic [ref=e113]: Closed
+          - generic [ref=e114]: "64"
+        - generic [ref=e115]:
+          - generic [ref=e116]: W / L
+          - generic [ref=e117]: 8 / 12
+        - generic [ref=e118]:
+          - generic [ref=e119]: Total PnL
+          - generic [ref=e120]: "-19.90%"
+      - generic [ref=e121]:
+        - generic [ref=e122]:
+          - generic [ref=e123]: 🛢 Commodities
+          - generic [ref=e124]:
+            - generic [ref=e125]: 0.0%
+            - button "🔍" [ref=e126] [cursor=pointer]
+        - generic [ref=e127]:
+          - generic [ref=e128]: Active
+          - generic [ref=e129]: "9"
+        - generic [ref=e130]:
+          - generic [ref=e131]: Closed
+          - generic [ref=e132]: "6"
+        - generic [ref=e133]:
+          - generic [ref=e134]: W / L
+          - generic [ref=e135]: 0 / 1
+        - generic [ref=e136]:
+          - generic [ref=e137]: Total PnL
+          - generic [ref=e138]: "-3.10%"
+      - generic [ref=e139]:
+        - generic [ref=e140]:
+          - generic [ref=e141]: 📊 Futures
+          - generic [ref=e142]:
+            - generic [ref=e143]: 0.0%
+            - button "🔍" [ref=e144] [cursor=pointer]
+        - generic [ref=e145]:
+          - generic [ref=e146]: Active
+          - generic [ref=e147]: "0"
+        - generic [ref=e148]:
+          - generic [ref=e149]: Closed
+          - generic [ref=e150]: "7"
+        - generic [ref=e151]:
+          - generic [ref=e152]: W / L
+          - generic [ref=e153]: 0 / 1
+        - generic [ref=e154]:
+          - generic [ref=e155]: Total PnL
+          - generic [ref=e156]: "-3.10%"
+      - generic [ref=e157]:
+        - generic [ref=e158]:
+          - generic [ref=e159]: 🏦 Bonds
+          - button "🔍" [ref=e161] [cursor=pointer]
+        - generic [ref=e162]:
+          - generic [ref=e163]: Active Picks
+          - generic [ref=e164]: "1"
+        - generic [ref=e165]: No closed picks yet
+  - generic [ref=e166]:
+    - generic [ref=e167]: "Asset:"
+    - combobox [ref=e168]:
+      - option "All" [selected]
+      - option "Crypto"
+      - option "Forex"
+      - option "Equity"
+      - option "Commodity"
+      - option "Futures"
+      - option "Bond"
+      - option "ETF"
+      - option "Stock"
+    - generic [ref=e169]: "System:"
+    - combobox [ref=e170]:
+      - option "All" [selected]
+      - option "abc forward a"
+      - option "abc forward b"
+      - option "abc forward c"
+      - option "aggregated picks"
+      - option "ai challenge antigravity"
+      - option "ai challenge claude"
+      - option "ai challenge grok"
+      - option "ai challenge kimi moonshot"
+      - option "ai challenge mercury"
+      - option "ai challenge predictable"
+      - option "ai challenge scanner"
+      - option "alpha engine"
+      - option "alpha engine fast"
+      - option "asterdex paper"
+      - option "audit ensemble"
+      - option "baby strats forward"
+      - option "battleground"
+      - option "battleground mutations"
+      - option "breakout a sr"
+      - option "breakout b ml"
+      - option "breakout c spike"
+      - option "btc breakout"
+      - option "buy now analysis"
+      - option "chatgpt combined"
+      - option "claude gainer"
+      - option "claude gainer ml perf"
+      - option "claude gainer st"
+      - option "coinglass"
+      - option "contested picks"
+      - option "contrarian evolver"
+      - option "conviction picks"
+      - option "copy trader clones"
+      - option "copy trader consensus"
+      - option "copy trader highscore"
+      - option "copy trader intel"
+      - option "copy trader variations"
+      - option "crypto gainer ml"
+      - option "crypto ml edge"
+      - option "crypto signal engine"
+      - option "crypto winners"
+      - option "deploy riseoftheclaw"
+      - option "dna winner picks"
+      - option "ensemble evolver"
+      - option "failure evolver"
+      - option "fast stocks competition"
+      - option "fc crypto pro"
+      - option "forward signals"
+      - option "funding rate arb"
+      - option "genetic programmer"
+      - option "genome"
+      - option "goldmine meme"
+      - option "goldmine stocks"
+      - option "goldmine unified"
+      - option "hyperparam dna"
+      - option "incubator battleground"
+      - option "incubator forward"
+      - option "incubator gainer"
+      - option "incubator pipeline"
+      - option "kimi claw research"
+      - option "kimi live signals"
+      - option "kimi riseoftheclaw"
+      - option "kimi signal tracking"
+      - option "live position monitor"
+      - option "live spike trader"
+      - option "luxalgo filters"
+      - option "macd dna mutations"
+      - option "mape evolver"
+      - option "mega mutation"
+      - option "meme scanner"
+      - option "mercury2"
+      - option "mercury2 fast"
+      - option "meta strategy"
+      - option "ml bg ensemble"
+      - option "ml bg system a"
+      - option "ml bg system b"
+      - option "ml bg system c"
+      - option "ml bg system d"
+      - option "ml bg system e"
+      - option "ml bg system f"
+      - option "ml crypto pred"
+      - option "ml crypto pred v12"
+      - option "ml crypto predictor"
+      - option "momentum evolver"
+      - option "momentum scalp"
+      - option "multi asset"
+      - option "multi asset institutional"
+      - option "multitf evolver"
+      - option "mutation lab"
+      - option "neat neural"
+      - option "overnight mutations"
+      - option "paper trading"
+      - option "predictions"
+      - option "prop firm strategies"
+      - option "proven strategies"
+      - option "pumpwatch mutations"
+      - option "quan engine"
+      - option "rapid fire"
+      - option "regime terminal"
+      - option "revival all"
+      - option "revival battleground"
+      - option "revival breakout a"
+      - option "revival breakout b"
+      - option "revival kimi"
+      - option "revival mercury2"
+      - option "revival paper trading"
+      - option "revival signal engine"
+      - option "riseoftheclaw"
+      - option "rl agent"
+      - option "signal aggregator"
+      - option "signal engine mutations"
+      - option "signal validation"
+      - option "smart money"
+      - option "stocks competition"
+      - option "strategy health"
+      - option "super signals"
+    - generic [ref=e171]: "Status:"
+    - combobox [ref=e172]:
+      - option "All" [selected]
+      - option "Active"
+      - option "Closed"
+    - generic [ref=e173]: "Direction:"
+    - combobox [ref=e174]:
+      - option "All" [selected]
+      - option "Long"
+      - option "Short"
+    - generic [ref=e175]: "Search:"
+    - textbox "Symbol or strategy..." [ref=e176]
+  - generic [ref=e177]:
+    - generic [ref=e178]: "PnL:"
+    - combobox [ref=e179]:
+      - option "All" [selected]
+      - option "Profitable (>0%)"
+      - option "Losing (<0%)"
+      - option "PnL > 5%"
+      - option "PnL > 10%"
+    - generic [ref=e180]: "Conf:"
+    - combobox [ref=e181]:
+      - option "All" [selected]
+      - option "≥ 0.50"
+      - option "≥ 0.65"
+      - option "≥ 0.75"
+      - option "≥ 0.85"
+    - generic [ref=e182]: "Age:"
+    - combobox [ref=e183]:
+      - option "All" [selected]
+      - option "≤ 1h"
+      - option "≤ 2h"
+      - option "≤ 4h"
+      - option "≤ 12h"
+      - option "≤ 24h"
+      - option "≤ 48h"
+    - generic [ref=e184]: "TP Rem:"
+    - combobox [ref=e185]:
+      - option "All" [selected]
+      - option "≤ 30%"
+      - option "≤ 50%"
+      - option "≤ 70%"
+    - generic [ref=e186]: "Conflicts:"
+    - combobox [ref=e187]:
+      - option "Show All" [selected]
+      - option "No Conflicts Only"
+      - option "Conflicts Only"
+    - combobox [ref=e188]:
+      - option "All Timeframes" [selected]
+      - option "Scalp (<4h)"
+      - option "Intraday (4-24h)"
+      - option "Swing (1-7d)"
+      - option "Position (7d+)"
+    - generic [ref=e189]: "Sort:"
+    - combobox [ref=e190]:
+      - option "Default (Time)" [selected]
+      - option "Score ↓ (Best first)"
+      - option "Method C ↓ (ML-first)"
+      - option "🧠 Smart Score ↓"
+      - option "PnL % ↓"
+      - option "PnL % ↑"
+      - option "Confidence ↓"
+      - option "TP Remaining ↑ (closest first)"
+      - option "Newest first"
+      - option "Oldest first"
+    - button "🔥 Best Score" [ref=e191] [cursor=pointer]
+    - button "★ Proven Only" [ref=e192] [cursor=pointer]
+    - button "⚡ In Profit" [ref=e193] [cursor=pointer]
+    - combobox "Score-based pick filter — tiers backed by real performance data from 2,529 closed trades" [ref=e194] [cursor=pointer]:
+      - option "All Scores (no filter)" [selected]
+      - option "🚫 Below 30 — Do Not Trade (19-35% WR)"
+      - option "📋 30-49 — Paper Trade Zone (35% WR, -0.65% avg)"
+      - option "💰 50+ — Trade Entry 1x (53% WR)"
+      - option "⚡ 70+ — High Conviction 2x Max (82% WR)"
+    - generic [ref=e195]: 📊 All Scores — No Filter
+    - button "📊 Export Active (CSV)" [ref=e196] [cursor=pointer]
+    - button "📋 Export Closed (CSV)" [ref=e197] [cursor=pointer]
+    - button "🧠 SMART PICKS" [ref=e198] [cursor=pointer]
+    - generic [ref=e199] [cursor=pointer]:
+      - checkbox "Hide No-Price" [checked] [ref=e200]
+      - text: Hide No-Price
+    - button "Clear All" [ref=e201] [cursor=pointer]
+    - button "⚙" [ref=e202] [cursor=pointer]
+    - button "↻ Reload Page" [ref=e203] [cursor=pointer]
+    - button "🔄 Full Refresh" [ref=e204] [cursor=pointer]
+    - button "⚡ Refresh Picks" [ref=e205] [cursor=pointer]
+    - generic "Data generated at 3/25/2026, 12:35:00 PM EST. Reload Page = force browser refresh. Full Refresh = trigger GitHub Actions pipeline to re-collect all data (needs ~3-5 min)." [ref=e206]: "● Data: 13m ago"
+  - generic [ref=e207]:
+    - button "Overview" [ref=e208] [cursor=pointer]
+    - button "⭐ Active Picks" [ref=e209] [cursor=pointer]
+    - button "🧠 Smart Picks" [ref=e210] [cursor=pointer]
+    - button "Closed Picks" [ref=e211] [cursor=pointer]
+    - link "📊 Portfolios" [ref=e212] [cursor=pointer]:
+      - /url: portfolio_history.html
+    - button "Dashboards" [ref=e213] [cursor=pointer]
+    - button "Strat. Leaderboard" [ref=e214] [cursor=pointer]
+    - button "Permutations" [ref=e215] [cursor=pointer]
+    - button "Performance" [ref=e216] [cursor=pointer]
+    - button "Score Tracker" [ref=e217] [cursor=pointer]
+    - button "ML Health" [ref=e218] [cursor=pointer]
+    - button "Links" [ref=e219] [cursor=pointer]
+  - generic [ref=e220]:
+    - heading "Performance Breakdown" [level=2] [ref=e221]
+    - paragraph [ref=e222]: "Why overall stats look bad: unproven sandbox systems drag down the average. Click any tier row to expand and see individual systems."
+    - generic [ref=e223]:
+      - heading "Timeframe Performance -- institutional-grade capped stats" [level=3] [ref=e224]
+      - table [ref=e225]:
+        - rowgroup [ref=e226]:
+          - row "Period Trades Raw PnL Capped PnL Median Avg Trade PF Sharpe Outliers" [ref=e227]:
+            - columnheader "Period" [ref=e228] [cursor=pointer]
+            - columnheader "Trades" [ref=e229] [cursor=pointer]
+            - columnheader "Raw PnL" [ref=e230] [cursor=pointer]
+            - columnheader "Capped PnL" [ref=e231] [cursor=pointer]
+            - columnheader "Median" [ref=e232] [cursor=pointer]
+            - columnheader "Avg Trade" [ref=e233] [cursor=pointer]
+            - columnheader "PF" [ref=e234] [cursor=pointer]
+            - columnheader "Sharpe" [ref=e235] [cursor=pointer]
+            - columnheader "Outliers" [ref=e236] [cursor=pointer]
+        - rowgroup [ref=e237]:
+          - row "Last 24h 163 +335.47% +156.74% -0.06% +2.06% 3.34 0.2613 7" [ref=e238]:
+            - cell "Last 24h" [ref=e239]
+            - cell "163" [ref=e240]
+            - cell "+335.47%" [ref=e241]
+            - cell "+156.74%" [ref=e242]
+            - cell "-0.06%" [ref=e243]
+            - cell "+2.06%" [ref=e244]
+            - cell "3.34" [ref=e245]
+            - cell "0.2613" [ref=e246]
+            - cell "7" [ref=e247]
+          - row "Last 7d 3653 +1224.00% +344.86% -0.53% +0.34% 1.34 0.0328 67" [ref=e248]:
+            - cell "Last 7d" [ref=e249]
+            - cell "3653" [ref=e250]
+            - cell "+1224.00%" [ref=e251]
+            - cell "+344.86%" [ref=e252]
+            - cell "-0.53%" [ref=e253]
+            - cell "+0.34%" [ref=e254]
+            - cell "1.34" [ref=e255]
+            - cell "0.0328" [ref=e256]
+            - cell "67" [ref=e257]
+          - row "Last 30d 9919 +5744.19% +1351.21% -0.40% +0.58% 1.52 0.0409 380" [ref=e258]:
+            - cell "Last 30d" [ref=e259]
+            - cell "9919" [ref=e260]
+            - cell "+5744.19%" [ref=e261]
+            - cell "+1351.21%" [ref=e262]
+            - cell "-0.40%" [ref=e263]
+            - cell "+0.58%" [ref=e264]
+            - cell "1.52" [ref=e265]
+            - cell "0.0409" [ref=e266]
+            - cell "380" [ref=e267]
+          - row "All Time 10918 +4257.65% +221.20% -0.48% +0.39% 1.28 0.0056 524" [ref=e268]:
+            - cell "All Time" [ref=e269]
+            - cell "10918" [ref=e270]
+            - cell "+4257.65%" [ref=e271]
+            - cell "+221.20%" [ref=e272]
+            - cell "-0.48%" [ref=e273]
+            - cell "+0.39%" [ref=e274]
+            - cell "1.28" [ref=e275]
+            - cell "0.0056" [ref=e276]
+            - cell "524" [ref=e277]
+    - table [ref=e278]:
+      - rowgroup [ref=e279]:
+        - row "Category Systems Active Closed Wins Losses Win Rate Total PnL PF" [ref=e280]:
+          - columnheader "Category" [ref=e281] [cursor=pointer]
+          - columnheader "Systems" [ref=e282] [cursor=pointer]
+          - columnheader "Active" [ref=e283] [cursor=pointer]
+          - columnheader "Closed" [ref=e284] [cursor=pointer]
+          - columnheader "Wins" [ref=e285] [cursor=pointer]
+          - columnheader "Losses" [ref=e286] [cursor=pointer]
+          - columnheader "Win Rate" [ref=e287] [cursor=pointer]
+          - columnheader "Total PnL" [ref=e288] [cursor=pointer]
+          - columnheader "PF" [ref=e289] [cursor=pointer]
+      - rowgroup [ref=e290]:
+        - row "▶★ Proven Systems ⓘ 5 0 2318 1010 1208 45.5% +414.61% 0.99" [ref=e291] [cursor=pointer]:
+          - cell "▶★ Proven Systems ⓘ" [ref=e292]:
+            - text: ▶★ Proven Systems
+            - generic [ref=e293]: ⓘ
+          - cell "5" [ref=e294]
+          - cell "0" [ref=e295]
+          - cell "2318" [ref=e296]
+          - cell "1010" [ref=e297]
+          - cell "1208" [ref=e298]
+          - cell "45.5%" [ref=e299]
+          - cell "+414.61%" [ref=e300]
+          - cell "0.99" [ref=e301]
+        - row "▶☐ Sandbox (Unproven) ⓘ 50 132 1562 202 231 46.7% +529.94% 1.89" [ref=e302] [cursor=pointer]:
+          - cell "▶☐ Sandbox (Unproven) ⓘ" [ref=e303]:
+            - text: ▶☐ Sandbox (Unproven)
+            - generic [ref=e304]: ⓘ
+          - cell "50" [ref=e305]
+          - cell "132" [ref=e306]
+          - cell "1562" [ref=e307]
+          - cell "202" [ref=e308]
+          - cell "231" [ref=e309]
+          - cell "46.7%" [ref=e310]
+          - cell "+529.94%" [ref=e311]
+          - cell "1.89" [ref=e312]
+        - row "▶⚠ Probation ⓘ 16 10 8657 3523 4419 44.4% +5140.86% 0.99" [ref=e313] [cursor=pointer]:
+          - cell "▶⚠ Probation ⓘ" [ref=e314]:
+            - text: ▶⚠ Probation
+            - generic [ref=e315]: ⓘ
+          - cell "16" [ref=e316]
+          - cell "10" [ref=e317]
+          - cell "8657" [ref=e318]
+          - cell "3523" [ref=e319]
+          - cell "4419" [ref=e320]
+          - cell "44.4%" [ref=e321]
+          - cell "+5140.86%" [ref=e322]
+          - cell "0.99" [ref=e323]
+        - row [ref=e324]:
+          - cell [ref=e325]
+        - row "▶✓ Systems WR ≥ 50% (min 5) 6 54 1388 751 555 57.5% +5563.59% 3.61" [ref=e326] [cursor=pointer]:
+          - cell "▶✓ Systems WR ≥ 50% (min 5)" [ref=e327]
+          - cell "6" [ref=e328]
+          - cell "54" [ref=e329]
+          - cell "1388" [ref=e330]
+          - cell "751" [ref=e331]
+          - cell "555" [ref=e332]
+          - cell "57.5%" [ref=e333]
+          - cell "+5563.59%" [ref=e334]
+          - cell "3.61" [ref=e335]
+        - row "▶✗ Systems WR < 50% (min 5) 57 77 11130 3983 5303 42.9% +519.15% 0.79" [ref=e336] [cursor=pointer]:
+          - cell "▶✗ Systems WR < 50% (min 5)" [ref=e337]
+          - cell "57" [ref=e338]
+          - cell "77" [ref=e339]
+          - cell "11130" [ref=e340]
+          - cell "3983" [ref=e341]
+          - cell "5303" [ref=e342]
+          - cell "42.9%" [ref=e343]
+          - cell "+519.15%" [ref=e344]
+          - cell "0.79" [ref=e345]
+    - generic [ref=e346]:
+      - strong [ref=e347]: "Key insight:"
+      - text: Trading only systems with WR ≥ 50% yields
+      - strong [ref=e348]: 57.5% WR
+      - text: and
+      - strong [ref=e349]: +5563.59% total PnL
+      - text: vs +519.15% for WR < 50% systems. The Score column already weights this.
+    - generic [ref=e350]:
+      - generic [ref=e351] [cursor=pointer]:
+        - generic [ref=e352]: ▼
+        - heading "✅ Systems with Active Picks AND Positive History (3 systems)" [level=3] [ref=e353]
+      - generic [ref=e354]:
+        - paragraph [ref=e355]: These systems have open positions right now AND a positive historical track record (min 3 closed trades).
+        - table [ref=e356]:
+          - rowgroup [ref=e357]:
+            - row "System Active Picks Closed Win Rate Total PnL" [ref=e358]:
+              - columnheader "System" [ref=e359] [cursor=pointer]
+              - columnheader "Active Picks" [ref=e360] [cursor=pointer]
+              - columnheader "Closed" [ref=e361] [cursor=pointer]
+              - columnheader "Win Rate" [ref=e362] [cursor=pointer]
+              - columnheader "Total PnL" [ref=e363] [cursor=pointer]
+          - rowgroup [ref=e364]:
+            - row "ml crypto predictor⚠ 3 986 57.4% +4980.33%" [ref=e365]:
+              - cell "ml crypto predictor⚠" [ref=e366]:
+                - link "ml crypto predictor" [ref=e367] [cursor=pointer]:
+                  - /url: /findcryptopairs/audit-trail.html
+                - text: ⚠
+              - cell "3" [ref=e368]
+              - cell "986" [ref=e369]
+              - cell "57.4%" [ref=e370]
+              - cell "+4980.33%" [ref=e371]
+            - row "super signals 15 84 64.3% +398.02%" [ref=e372]:
+              - cell "super signals" [ref=e373]:
+                - link "super signals" [ref=e374] [cursor=pointer]:
+                  - /url: /audit_dashboard/index.html
+              - cell "15" [ref=e375]
+              - cell "84" [ref=e376]
+              - cell "64.3%" [ref=e377]
+              - cell "+398.02%" [ref=e378]
+            - row "aggregated picks 36 110 61.4% +110.84%" [ref=e379]:
+              - cell "aggregated picks" [ref=e380]:
+                - link "aggregated picks" [ref=e381] [cursor=pointer]:
+                  - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/
+              - cell "36" [ref=e382]
+              - cell "110" [ref=e383]
+              - cell "61.4%" [ref=e384]
+              - cell "+110.84%" [ref=e385]
+    - generic [ref=e386] [cursor=pointer]:
+      - generic [ref=e387]: ▼
+      - heading "Asset Class Breakdown" [level=2] [ref=e388]
+    - table [ref=e390]:
+      - rowgroup [ref=e391]:
+        - row "Asset Class Active Closed Wins Losses Win Rate PnL PF Avg Win Avg Loss Expect." [ref=e392]:
+          - columnheader "Asset Class" [ref=e393] [cursor=pointer]
+          - columnheader "Active" [ref=e394] [cursor=pointer]
+          - columnheader "Closed" [ref=e395] [cursor=pointer]
+          - columnheader "Wins" [ref=e396] [cursor=pointer]
+          - columnheader "Losses" [ref=e397] [cursor=pointer]
+          - columnheader "Win Rate" [ref=e398] [cursor=pointer]
+          - columnheader "PnL" [ref=e399] [cursor=pointer]
+          - columnheader "PF" [ref=e400] [cursor=pointer]
+          - columnheader "Avg Win" [ref=e401] [cursor=pointer]
+          - columnheader "Avg Loss" [ref=e402] [cursor=pointer]
+          - columnheader "Expect." [ref=e403] [cursor=pointer]
+      - rowgroup [ref=e404]:
+        - row "CRYPTO 48 1888 4534 5695 44.3% +5061.16% 1.37 +4.10% -2.37% +0.50%" [ref=e405]:
+          - cell "CRYPTO" [ref=e406]:
+            - generic [ref=e407]: CRYPTO
+          - cell "48" [ref=e408]:
+            - link "48" [ref=e409] [cursor=pointer]:
+              - /url: "#"
+          - cell "1888" [ref=e410]:
+            - link "1888" [ref=e411] [cursor=pointer]:
+              - /url: "#"
+          - cell "4534" [ref=e412]
+          - cell "5695" [ref=e413]
+          - cell "44.3%" [ref=e414]
+          - cell "+5061.16%" [ref=e415]
+          - cell "1.37" [ref=e416]
+          - cell "+4.10%" [ref=e417]
+          - cell "-2.37%" [ref=e418]
+          - cell "+0.50%" [ref=e419]
+        - row "EQUITY 63 64 156 377 29.3% -695.47% 0.50 +4.46% -3.69% -1.30%" [ref=e420]:
+          - cell "EQUITY" [ref=e421]:
+            - generic [ref=e422]: EQUITY
+          - cell "63" [ref=e423]:
+            - link "63" [ref=e424] [cursor=pointer]:
+              - /url: "#"
+          - cell "64" [ref=e425]:
+            - link "64" [ref=e426] [cursor=pointer]:
+              - /url: "#"
+          - cell "156" [ref=e427]
+          - cell "377" [ref=e428]
+          - cell "29.3%" [ref=e429]
+          - cell "-695.47%" [ref=e430]
+          - cell "0.50" [ref=e431]
+          - cell "+4.46%" [ref=e432]
+          - cell "-3.69%" [ref=e433]
+          - cell "-1.30%" [ref=e434]
+        - row "FOREX 9 20 39 81 32.5% -24.48% 0.55 +0.77% -0.67% -0.20%" [ref=e435]:
+          - cell "FOREX" [ref=e436]:
+            - generic [ref=e437]: FOREX
+          - cell "9" [ref=e438]:
+            - link "9" [ref=e439] [cursor=pointer]:
+              - /url: "#"
+          - cell "20" [ref=e440]:
+            - link "20" [ref=e441] [cursor=pointer]:
+              - /url: "#"
+          - cell "39" [ref=e442]
+          - cell "81" [ref=e443]
+          - cell "32.5%" [ref=e444]
+          - cell "-24.48%" [ref=e445]
+          - cell "0.55" [ref=e446]
+          - cell "+0.77%" [ref=e447]
+          - cell "-0.67%" [ref=e448]
+          - cell "-0.20%" [ref=e449]
+        - row "COMMODITY 9 6 1 10 9.1% -51.46% 0.24 +16.67% -6.81% -4.67%" [ref=e450]:
+          - cell "COMMODITY" [ref=e451]:
+            - generic [ref=e452]: COMMODITY
+          - cell "9" [ref=e453]:
+            - link "9" [ref=e454] [cursor=pointer]:
+              - /url: "#"
+          - cell "6" [ref=e455]:
+            - link "6" [ref=e456] [cursor=pointer]:
+              - /url: "#"
+          - cell "1" [ref=e457]
+          - cell "10" [ref=e458]
+          - cell "9.1%" [ref=e459]
+          - cell "-51.46%" [ref=e460]
+          - cell "0.24" [ref=e461]
+          - cell "+16.67%" [ref=e462]
+          - cell "-6.81%" [ref=e463]
+          - cell "-4.67%" [ref=e464]
+        - row "BOND 1 2 0 0 — +0.00% — — — +0.00%" [ref=e465]:
+          - cell "BOND" [ref=e466]:
+            - generic [ref=e467]: BOND
+          - cell "1" [ref=e468]:
+            - link "1" [ref=e469] [cursor=pointer]:
+              - /url: "#"
+          - cell "2" [ref=e470]:
+            - link "2" [ref=e471] [cursor=pointer]:
+              - /url: "#"
+          - cell "0" [ref=e472]
+          - cell "0" [ref=e473]
+          - cell "—" [ref=e474]
+          - cell "+0.00%" [ref=e475]
+          - cell "—" [ref=e476]
+          - cell "—" [ref=e477]
+          - cell "—" [ref=e478]
+          - cell "+0.00%" [ref=e479]
+        - row "FUTURES 0 7 3 18 14.3% -20.27% 0.29 +2.83% -1.60% -0.97%" [ref=e480]:
+          - cell "FUTURES" [ref=e481]:
+            - generic [ref=e482]: FUTURES
+          - cell "0" [ref=e483]:
+            - link "0" [ref=e484] [cursor=pointer]:
+              - /url: "#"
+          - cell "7" [ref=e485]:
+            - link "7" [ref=e486] [cursor=pointer]:
+              - /url: "#"
+          - cell "3" [ref=e487]
+          - cell "18" [ref=e488]
+          - cell "14.3%" [ref=e489]
+          - cell "-20.27%" [ref=e490]
+          - cell "0.29" [ref=e491]
+          - cell "+2.83%" [ref=e492]
+          - cell "-1.60%" [ref=e493]
+          - cell "-0.97%" [ref=e494]
+        - row "ETF 0 0 4 2 66.7% -0.32% 0.81 +0.36% -0.88% -0.05%" [ref=e495]:
+          - cell "ETF" [ref=e496]:
+            - generic [ref=e497]: ETF
+          - cell "0" [ref=e498]:
+            - link "0" [ref=e499] [cursor=pointer]:
+              - /url: "#"
+          - cell "0" [ref=e500]:
+            - link "0" [ref=e501] [cursor=pointer]:
+              - /url: "#"
+          - cell "4" [ref=e502]
+          - cell "2" [ref=e503]
+          - cell "66.7%" [ref=e504]
+          - cell "-0.32%" [ref=e505]
+          - cell "0.81" [ref=e506]
+          - cell "+0.36%" [ref=e507]
+          - cell "-0.88%" [ref=e508]
+          - cell "-0.05%" [ref=e509]
+    - generic [ref=e510] [cursor=pointer]:
+      - generic [ref=e511]: ▼
+      - heading "System Leaderboard -- Composite Ranking (min 5 closed trades)" [level=2] [ref=e512]
+    - generic [ref=e513]:
+      - paragraph [ref=e514]:
+        - text: Ranked by composite score. Click any system name to see its strategy breakdown with LONG/SHORT direction stats and top symbols.
+        - strong [ref=e515]: Q1
+        - text: = top quartile.
+      - table [ref=e516]:
+        - rowgroup [ref=e517]:
+          - row "Rank System Active Closed Win Rate Total PnL Median Conc. PF Expect. Last Pick Status" [ref=e518]:
+            - columnheader "Rank" [ref=e519] [cursor=pointer]
+            - columnheader "System" [ref=e520] [cursor=pointer]
+            - columnheader "Active" [ref=e521] [cursor=pointer]
+            - columnheader "Closed" [ref=e522] [cursor=pointer]
+            - columnheader "Win Rate" [ref=e523] [cursor=pointer]
+            - columnheader "Total PnL" [ref=e524] [cursor=pointer]
+            - columnheader "Median" [ref=e525] [cursor=pointer]
+            - columnheader "Conc." [ref=e526] [cursor=pointer]
+            - columnheader "PF" [ref=e527] [cursor=pointer]
+            - columnheader "Expect." [ref=e528] [cursor=pointer]
+            - columnheader "Last Pick" [ref=e529] [cursor=pointer]
+            - columnheader "Status" [ref=e530] [cursor=pointer]
+        - rowgroup [ref=e531]:
+          - row "#1 Q1super signals [84t 64.3% WR] ☐ ▶ 27 strats 14 34 64.3% +398.02% +5.51% 64% 4.93 +7.11% Mar 25, 11:10 AM active" [ref=e532]:
+            - cell "#1" [ref=e533]
+            - cell "Q1super signals [84t 64.3% WR] ☐ ▶ 27 strats" [ref=e534]:
+              - text: Q1
+              - link "super signals" [ref=e535] [cursor=pointer]:
+                - /url: /audit_dashboard/index.html
+              - text: "[84t 64.3% WR] ☐ ▶ 27 strats"
+            - cell "14" [ref=e536]:
+              - link "14" [ref=e537] [cursor=pointer]:
+                - /url: "#"
+            - cell "34" [ref=e538]:
+              - link "34" [ref=e539] [cursor=pointer]:
+                - /url: "#"
+            - cell "64.3%" [ref=e540]
+            - cell "+398.02%" [ref=e541]
+            - cell "+5.51%" [ref=e542]
+            - cell "64%" [ref=e543]
+            - cell "4.93" [ref=e544]
+            - cell "+7.11%" [ref=e545]
+            - cell "Mar 25, 11:10 AM" [ref=e546]
+            - cell "active" [ref=e547]:
+              - generic [ref=e548]: active
+          - row "#2 Q1ml crypto predictor⚠ [986t 57.4% WR] ⚠ ▶ 1 strats 0 56 57.4% +4980.33% +1.22% 86% 2.70 +5.18% Mar 25, 10:34 AM active" [ref=e549]:
+            - cell "#2" [ref=e550]
+            - cell "Q1ml crypto predictor⚠ [986t 57.4% WR] ⚠ ▶ 1 strats" [ref=e551]:
+              - text: Q1
+              - link "ml crypto predictor" [ref=e552] [cursor=pointer]:
+                - /url: /findcryptopairs/audit-trail.html
+              - text: ⚠ [986t 57.4% WR] ⚠ ▶ 1 strats
+            - cell "0" [ref=e553]:
+              - link "0" [ref=e554] [cursor=pointer]:
+                - /url: "#"
+            - cell "56" [ref=e555]:
+              - link "56" [ref=e556] [cursor=pointer]:
+                - /url: "#"
+            - cell "57.4%" [ref=e557]
+            - cell "+4980.33%" [ref=e558]
+            - cell "+1.22%" [ref=e559]
+            - cell "86%" [ref=e560]
+            - cell "2.70" [ref=e561]
+            - cell "+5.18%" [ref=e562]
+            - cell "Mar 25, 10:34 AM" [ref=e563]
+            - cell "active" [ref=e564]:
+              - generic [ref=e565]: active
+          - row "#3 Q1aggregated picks [110t 61.4% WR] ☐ ▶ 80 strats 36 62 61.4% +110.84% +1.89% 58% 1.86 +1.34% Mar 25, 11:09 AM active" [ref=e566]:
+            - cell "#3" [ref=e567]
+            - cell "Q1aggregated picks [110t 61.4% WR] ☐ ▶ 80 strats" [ref=e568]:
+              - text: Q1
+              - link "aggregated picks" [ref=e569] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/
+              - text: "[110t 61.4% WR] ☐ ▶ 80 strats"
+            - cell "36" [ref=e570]:
+              - link "36" [ref=e571] [cursor=pointer]:
+                - /url: "#"
+            - cell "62" [ref=e572]:
+              - link "62" [ref=e573] [cursor=pointer]:
+                - /url: "#"
+            - cell "61.4%" [ref=e574]
+            - cell "+110.84%" [ref=e575]
+            - cell "+1.89%" [ref=e576]
+            - cell "58%" [ref=e577]
+            - cell "1.86" [ref=e578]
+            - cell "+1.34%" [ref=e579]
+            - cell "Mar 25, 11:09 AM" [ref=e580]
+            - cell "active" [ref=e581]:
+              - generic [ref=e582]: active
+          - row "#4 Q1battleground★ [100t 59.0% WR] ★ ▶ 5 strats 0 13 59.0% +30.79% +0.38% 78% 1.87 +0.30% Mar 25, 6:00 AM monitoring" [ref=e583]:
+            - cell "#4" [ref=e584]
+            - cell "Q1battleground★ [100t 59.0% WR] ★ ▶ 5 strats" [ref=e585]:
+              - text: Q1
+              - link "battleground" [ref=e586] [cursor=pointer]:
+                - /url: /battleground/
+              - text: ★ [100t 59.0% WR] ★ ▶ 5 strats
+            - cell "0" [ref=e587]:
+              - link "0" [ref=e588] [cursor=pointer]:
+                - /url: "#"
+            - cell "13" [ref=e589]:
+              - link "13" [ref=e590] [cursor=pointer]:
+                - /url: "#"
+            - cell "59.0%" [ref=e591]
+            - cell "+30.79%" [ref=e592]
+            - cell "+0.38%" [ref=e593]
+            - cell "78%" [ref=e594]
+            - cell "1.87" [ref=e595]
+            - cell "+0.30%" [ref=e596]
+            - cell "Mar 25, 6:00 AM" [ref=e597]
+            - cell "monitoring" [ref=e598]:
+              - generic [ref=e599]: monitoring
+          - row "#5 Q1mercury2 [71t 49.3% WR] ☐ ▶ 1 strats 0 7 49.3% +55.04% -0.51% 38% 1.69 +0.77% Mar 24, 11:39 PM monitoring" [ref=e600]:
+            - cell "#5" [ref=e601]
+            - cell "Q1mercury2 [71t 49.3% WR] ☐ ▶ 1 strats" [ref=e602]:
+              - text: Q1
+              - link "mercury2" [ref=e603] [cursor=pointer]:
+                - /url: /findcryptopairs/audit-trail.html
+              - text: "[71t 49.3% WR] ☐ ▶ 1 strats"
+            - cell "0" [ref=e604]:
+              - link "0" [ref=e605] [cursor=pointer]:
+                - /url: "#"
+            - cell "7" [ref=e606]:
+              - link "7" [ref=e607] [cursor=pointer]:
+                - /url: "#"
+            - cell "49.3%" [ref=e608]
+            - cell "+55.04%" [ref=e609]
+            - cell "-0.51%" [ref=e610]
+            - cell "38%" [ref=e611]
+            - cell "1.69" [ref=e612]
+            - cell "+0.77%" [ref=e613]
+            - cell "Mar 24, 11:39 PM" [ref=e614]
+            - cell "monitoring" [ref=e615]:
+              - generic [ref=e616]: monitoring
+          - row "#6 Q1ml bg system f [98t 50.5% WR] ☐ ▶ 1 strats 0 6 50.5% +51.57% +6.00% 27% 1.20 +0.54% Mar 22, 5:25 PM monitoring" [ref=e617]:
+            - cell "#6" [ref=e618]
+            - cell "Q1ml bg system f [98t 50.5% WR] ☐ ▶ 1 strats" [ref=e619]:
+              - text: Q1
+              - link "ml bg system f" [ref=e620] [cursor=pointer]:
+                - /url: /battleground/
+              - text: "[98t 50.5% WR] ☐ ▶ 1 strats"
+            - cell "0" [ref=e621]:
+              - link "0" [ref=e622] [cursor=pointer]:
+                - /url: "#"
+            - cell "6" [ref=e623]:
+              - link "6" [ref=e624] [cursor=pointer]:
+                - /url: "#"
+            - cell "50.5%" [ref=e625]
+            - cell "+51.57%" [ref=e626]
+            - cell "+6.00%" [ref=e627]
+            - cell "27%" [ref=e628]
+            - cell "1.20" [ref=e629]
+            - cell "+0.54%" [ref=e630]
+            - cell "Mar 22, 5:25 PM" [ref=e631]
+            - cell "monitoring" [ref=e632]:
+              - generic [ref=e633]: monitoring
+          - row "#7 Q1alpha engine⚠ [396t 42.3% WR] ⚠ ▶ 148 strats 0 116 42.3% +627.54% -0.41% 110% 1.64 +2.16% Mar 25, 10:43 AM monitoring" [ref=e634]:
+            - cell "#7" [ref=e635]
+            - cell "Q1alpha engine⚠ [396t 42.3% WR] ⚠ ▶ 148 strats" [ref=e636]:
+              - text: Q1
+              - link "alpha engine" [ref=e637] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+              - text: ⚠ [396t 42.3% WR] ⚠ ▶ 148 strats
+            - cell "0" [ref=e638]:
+              - link "0" [ref=e639] [cursor=pointer]:
+                - /url: "#"
+            - cell "116" [ref=e640]:
+              - link "116" [ref=e641] [cursor=pointer]:
+                - /url: "#"
+            - cell "42.3%" [ref=e642]
+            - cell "+627.54%" [ref=e643]
+            - cell "-0.41%" [ref=e644]
+            - cell "110%" [ref=e645]
+            - cell "1.64" [ref=e646]
+            - cell "+2.16%" [ref=e647]
+            - cell "Mar 25, 10:43 AM" [ref=e648]
+            - cell "monitoring" [ref=e649]:
+              - generic [ref=e650]: monitoring
+          - row "#8 Q1claude gainer st★ [2000t 45.0% WR] ★ ▶ 7 strats 0 877 45.0% +365.90% -0.72% 195% 1.21 +0.19% Mar 25, 9:31 AM monitoring" [ref=e651]:
+            - cell "#8" [ref=e652]
+            - cell "Q1claude gainer st★ [2000t 45.0% WR] ★ ▶ 7 strats" [ref=e653]:
+              - text: Q1
+              - link "claude gainer st" [ref=e654] [cursor=pointer]:
+                - /url: /updates/antigravity-ml-gainer.html
+              - text: ★ [2000t 45.0% WR] ★ ▶ 7 strats
+            - cell "0" [ref=e655]:
+              - link "0" [ref=e656] [cursor=pointer]:
+                - /url: "#"
+            - cell "877" [ref=e657]:
+              - link "877" [ref=e658] [cursor=pointer]:
+                - /url: "#"
+            - cell "45.0%" [ref=e659]
+            - cell "+365.90%" [ref=e660]
+            - cell "-0.72%" [ref=e661]
+            - cell "195%" [ref=e662]
+            - cell "1.21" [ref=e663]
+            - cell "+0.19%" [ref=e664]
+            - cell "Mar 25, 9:31 AM" [ref=e665]
+            - cell "monitoring" [ref=e666]:
+              - generic [ref=e667]: monitoring
+          - row "#9 Q1baby strats forward⚠ [5755t 43.3% WR] ⚠ ▶ 144 strats 0 641 43.3% +60.31% -0.40% 196% 1.01 +0.01% Mar 25, 10:00 AM monitoring" [ref=e668]:
+            - cell "#9" [ref=e669]
+            - cell "Q1baby strats forward⚠ [5755t 43.3% WR] ⚠ ▶ 144 strats" [ref=e670]:
+              - text: Q1
+              - link "baby strats forward" [ref=e671] [cursor=pointer]:
+                - /url: /battleground/
+              - text: ⚠ [5755t 43.3% WR] ⚠ ▶ 144 strats
+            - cell "0" [ref=e672]:
+              - link "0" [ref=e673] [cursor=pointer]:
+                - /url: "#"
+            - cell "641" [ref=e674]:
+              - link "641" [ref=e675] [cursor=pointer]:
+                - /url: "#"
+            - cell "43.3%" [ref=e676]
+            - cell "+60.31%" [ref=e677]
+            - cell "-0.40%" [ref=e678]
+            - cell "196%" [ref=e679]
+            - cell "1.01" [ref=e680]
+            - cell "+0.01%" [ref=e681]
+            - cell "Mar 25, 10:00 AM" [ref=e682]
+            - cell "monitoring" [ref=e683]:
+              - generic [ref=e684]: monitoring
+          - row "#10 Q1claude gainer★ [188t 42.3% WR] ★ ▶ 2 strats 0 8 42.3% +25.88% -1.54% 112% 1.08 +0.20% Mar 23, 12:11 PM monitoring" [ref=e685]:
+            - cell "#10" [ref=e686]
+            - cell "Q1claude gainer★ [188t 42.3% WR] ★ ▶ 2 strats" [ref=e687]:
+              - text: Q1
+              - link "claude gainer" [ref=e688] [cursor=pointer]:
+                - /url: /updates/antigravity-ml-gainer.html
+              - text: ★ [188t 42.3% WR] ★ ▶ 2 strats
+            - cell "0" [ref=e689]:
+              - link "0" [ref=e690] [cursor=pointer]:
+                - /url: "#"
+            - cell "8" [ref=e691]:
+              - link "8" [ref=e692] [cursor=pointer]:
+                - /url: "#"
+            - cell "42.3%" [ref=e693]
+            - cell "+25.88%" [ref=e694]
+            - cell "-1.54%" [ref=e695]
+            - cell "112%" [ref=e696]
+            - cell "1.08" [ref=e697]
+            - cell "+0.20%" [ref=e698]
+            - cell "Mar 23, 12:11 PM" [ref=e699]
+            - cell "monitoring" [ref=e700]:
+              - generic [ref=e701]: monitoring
+          - row "#11 Q2alpha engine fast⚠ [313t 44.4% WR] ⚠ ▶ 62 strats 0 0 44.4% -93.19% -0.22% 54% 0.75 -0.34% Mar 17, 12:32 AM monitoring" [ref=e702]:
+            - cell "#11" [ref=e703]
+            - cell "Q2alpha engine fast⚠ [313t 44.4% WR] ⚠ ▶ 62 strats" [ref=e704]:
+              - text: Q2
+              - link "alpha engine fast" [ref=e705] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/
+              - text: ⚠ [313t 44.4% WR] ⚠ ▶ 62 strats
+            - cell "0" [ref=e706]:
+              - link "0" [ref=e707] [cursor=pointer]:
+                - /url: "#"
+            - cell "0" [ref=e708]:
+              - link "0" [ref=e709] [cursor=pointer]:
+                - /url: "#"
+            - cell "44.4%" [ref=e710]
+            - cell "-93.19%" [ref=e711]
+            - cell "-0.22%" [ref=e712]
+            - cell "54%" [ref=e713]
+            - cell "0.75" [ref=e714]
+            - cell "-0.34%" [ref=e715]
+            - cell "Mar 17, 12:32 AM" [ref=e716]
+            - cell "monitoring" [ref=e717]:
+              - generic [ref=e718]: monitoring
+          - row "#12 Q2luxalgo filters⚠ [314t 35.8% WR] ⚠ ▶ 1 strats 0 87 35.8% -24.97% -1.42% 102% 0.94 -0.08% Mar 25, 7:39 AM monitoring" [ref=e719]:
+            - cell "#12" [ref=e720]
+            - cell "Q2luxalgo filters⚠ [314t 35.8% WR] ⚠ ▶ 1 strats" [ref=e721]
+            - cell "0" [ref=e722]:
+              - link "0" [ref=e723] [cursor=pointer]:
+                - /url: "#"
+            - cell "87" [ref=e724]:
+              - link "87" [ref=e725] [cursor=pointer]:
+                - /url: "#"
+            - cell "35.8%" [ref=e726]
+            - cell "-24.97%" [ref=e727]
+            - cell "-1.42%" [ref=e728]
+            - cell "102%" [ref=e729]
+            - cell "0.94" [ref=e730]
+            - cell "-0.08%" [ref=e731]
+            - cell "Mar 25, 7:39 AM" [ref=e732]
+            - cell "monitoring" [ref=e733]:
+              - generic [ref=e734]: monitoring
+          - row "#13 Q2claude gainer ml perf★ [10t 50.0% WR] ★ ▶ 1 strats 0 10 50.0% -7.96% -1.45% 329% 0.84 -0.79% Mar 25, 1:15 AM monitoring" [ref=e735]:
+            - cell "#13" [ref=e736]
+            - cell "Q2claude gainer ml perf★ [10t 50.0% WR] ★ ▶ 1 strats" [ref=e737]:
+              - text: Q2
+              - link "claude gainer ml perf" [ref=e738] [cursor=pointer]:
+                - /url: /updates/antigravity-ml-gainer.html
+              - text: ★ [10t 50.0% WR] ★ ▶ 1 strats
+            - cell "0" [ref=e739]:
+              - link "0" [ref=e740] [cursor=pointer]:
+                - /url: "#"
+            - cell "10" [ref=e741]:
+              - link "10" [ref=e742] [cursor=pointer]:
+                - /url: "#"
+            - cell "50.0%" [ref=e743]
+            - cell "-7.96%" [ref=e744]
+            - cell "-1.45%" [ref=e745]
+            - cell "329%" [ref=e746]
+            - cell "0.84" [ref=e747]
+            - cell "-0.79%" [ref=e748]
+            - cell "Mar 25, 1:15 AM" [ref=e749]
+            - cell "monitoring" [ref=e750]:
+              - generic [ref=e751]: monitoring
+          - row "#14 Q2kimi riseoftheclaw⚠ [421t 37.5% WR] ⚠ ▶ 58 strats 5 36 37.5% -308.52% -0.85% 22% 0.69 -0.76% Mar 25, 10:34 AM active" [ref=e752]:
+            - cell "#14" [ref=e753]
+            - cell "Q2kimi riseoftheclaw⚠ [421t 37.5% WR] ⚠ ▶ 58 strats" [ref=e754]:
+              - text: Q2
+              - link "kimi riseoftheclaw" [ref=e755] [cursor=pointer]:
+                - /url: /riseoftheclaw.html
+              - text: ⚠ [421t 37.5% WR] ⚠ ▶ 58 strats
+            - cell "5" [ref=e756]:
+              - link "5" [ref=e757] [cursor=pointer]:
+                - /url: "#"
+            - cell "36" [ref=e758]:
+              - link "36" [ref=e759] [cursor=pointer]:
+                - /url: "#"
+            - cell "37.5%" [ref=e760]
+            - cell "-308.52%" [ref=e761]
+            - cell "-0.85%" [ref=e762]
+            - cell "22%" [ref=e763]
+            - cell "0.69" [ref=e764]
+            - cell "-0.76%" [ref=e765]
+            - cell "Mar 25, 10:34 AM" [ref=e766]
+            - cell "active" [ref=e767]:
+              - generic [ref=e768]: active
+          - row "#15 Q2multi asset [105t 24.1% WR] ☐ ▶ 11 strats 15 0 24.1% -49.32% -0.19% 57% 0.24 -0.56% Mar 25, 11:35 AM active" [ref=e769]:
+            - cell "#15" [ref=e770]
+            - cell "Q2multi asset [105t 24.1% WR] ☐ ▶ 11 strats" [ref=e771]:
+              - text: Q2
+              - link "multi asset" [ref=e772] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/
+              - text: "[105t 24.1% WR] ☐ ▶ 11 strats"
+            - cell "15" [ref=e773]:
+              - link "15" [ref=e774] [cursor=pointer]:
+                - /url: "#"
+            - cell "0" [ref=e775]:
+              - link "0" [ref=e776] [cursor=pointer]:
+                - /url: "#"
+            - cell "24.1%" [ref=e777]
+            - cell "-49.32%" [ref=e778]
+            - cell "-0.19%" [ref=e779]
+            - cell "57%" [ref=e780]
+            - cell "0.24" [ref=e781]
+            - cell "-0.56%" [ref=e782]
+            - cell "Mar 25, 11:35 AM" [ref=e783]
+            - cell "active" [ref=e784]:
+              - generic [ref=e785]: active
+    - 'heading "Open Forward-Trades: Live P/L by System" [level=2] [ref=e786]'
+    - paragraph [ref=e787]: Real-time unrealized P/L for all currently open positions, grouped by source system. Shows which systems are winning RIGHT NOW.
+    - generic [ref=e788]:
+      - generic [ref=e789]: ↑ 87 winners
+      - generic [ref=e790]: ↓ 53 losers
+      - generic [ref=e791]: "Avg: +0.82% per trade"
+    - table [ref=e792]:
+      - rowgroup [ref=e793]:
+        - row "System Open Winners Losers Avg P/L Total P/L W/L Best Pick Worst Pick Last Pick" [ref=e794]:
+          - columnheader "System" [ref=e795] [cursor=pointer]
+          - columnheader "Open" [ref=e796] [cursor=pointer]
+          - columnheader "Winners" [ref=e797] [cursor=pointer]
+          - columnheader "Losers" [ref=e798] [cursor=pointer]
+          - columnheader "Avg P/L" [ref=e799] [cursor=pointer]
+          - columnheader "Total P/L" [ref=e800] [cursor=pointer]
+          - columnheader "W/L" [ref=e801] [cursor=pointer]
+          - columnheader "Best Pick" [ref=e802] [cursor=pointer]
+          - columnheader "Worst Pick" [ref=e803] [cursor=pointer]
+          - columnheader "Last Pick" [ref=e804] [cursor=pointer]
+      - rowgroup [ref=e805]:
+        - row "copy trader consensus [14t 0.0% WR] 6 6 0 +2.97% +17.8% ∞ SOLUSDT +5.26% Mar 24, 10:38 AM XRPUSDT 0.68% Mar 24, 10:38 AM SOLUSDT +5.26% Mar 24, 10:38 AM" [ref=e806]:
+          - cell "copy trader consensus [14t 0.0% WR]" [ref=e807]
+          - cell "6" [ref=e808]
+          - cell "6" [ref=e809]
+          - cell "0" [ref=e810]
+          - cell "+2.97%" [ref=e811]
+          - cell "+17.8%" [ref=e812]
+          - cell "∞" [ref=e813]
+          - cell "SOLUSDT +5.26% Mar 24, 10:38 AM" [ref=e814]:
+            - text: SOLUSDT +5.26%
+            - text: Mar 24, 10:38 AM
+          - cell "XRPUSDT 0.68% Mar 24, 10:38 AM" [ref=e815]:
+            - text: XRPUSDT 0.68%
+            - text: Mar 24, 10:38 AM
+          - cell "SOLUSDT +5.26% Mar 24, 10:38 AM" [ref=e816]:
+            - text: SOLUSDT +5.26%
+            - text: Mar 24, 10:38 AM
+        - row "aggregated picks [110t 61.4% WR] 37 27 10 +2.41% +89.3% 2.7 ETHUSDT +11.72% Mar 24, 12:52 PM XRPUSDT -1.47% Mar 23, 3:28 PM AVAXUSDT +2.75% Mar 25, 11:09 AM" [ref=e817]:
+          - cell "aggregated picks [110t 61.4% WR]" [ref=e818]:
+            - link "aggregated picks" [ref=e819] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/
+            - text: "[110t 61.4% WR]"
+          - cell "37" [ref=e820]
+          - cell "27" [ref=e821]
+          - cell "10" [ref=e822]
+          - cell "+2.41%" [ref=e823]
+          - cell "+89.3%" [ref=e824]
+          - cell "2.7" [ref=e825]
+          - cell "ETHUSDT +11.72% Mar 24, 12:52 PM" [ref=e826]:
+            - text: ETHUSDT +11.72%
+            - text: Mar 24, 12:52 PM
+          - cell "XRPUSDT -1.47% Mar 23, 3:28 PM" [ref=e827]:
+            - text: XRPUSDT -1.47%
+            - text: Mar 23, 3:28 PM
+          - cell "AVAXUSDT +2.75% Mar 25, 11:09 AM" [ref=e828]:
+            - text: AVAXUSDT +2.75%
+            - text: Mar 25, 11:09 AM
+        - row "mutation lab [0t 0.0% WR] 1 1 0 +1.65% +1.6% ∞ ETHUSDT +1.65% Mar 24, 5:20 PM ETHUSDT 1.65% Mar 24, 5:20 PM ETHUSDT +1.65% Mar 24, 5:20 PM" [ref=e829]:
+          - cell "mutation lab [0t 0.0% WR]" [ref=e830]:
+            - link "mutation lab" [ref=e831] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - text: "[0t 0.0% WR]"
+          - cell "1" [ref=e832]
+          - cell "1" [ref=e833]
+          - cell "0" [ref=e834]
+          - cell "+1.65%" [ref=e835]
+          - cell "+1.6%" [ref=e836]
+          - cell "∞" [ref=e837]
+          - cell "ETHUSDT +1.65% Mar 24, 5:20 PM" [ref=e838]:
+            - text: ETHUSDT +1.65%
+            - text: Mar 24, 5:20 PM
+          - cell "ETHUSDT 1.65% Mar 24, 5:20 PM" [ref=e839]:
+            - text: ETHUSDT 1.65%
+            - text: Mar 24, 5:20 PM
+          - cell "ETHUSDT +1.65% Mar 24, 5:20 PM" [ref=e840]:
+            - text: ETHUSDT +1.65%
+            - text: Mar 24, 5:20 PM
+        - row "super signals [84t 64.3% WR] 16 12 4 +1.58% +25.2% 3.0 HYPEUSDT +6.00% Mar 24, 11:46 AM GOOGL -1.88% Mar 24, 10:52 AM ETHUSDT +3.99% Mar 25, 11:10 AM" [ref=e841]:
+          - cell "super signals [84t 64.3% WR]" [ref=e842]:
+            - link "super signals" [ref=e843] [cursor=pointer]:
+              - /url: /audit_dashboard/index.html
+            - text: "[84t 64.3% WR]"
+          - cell "16" [ref=e844]
+          - cell "12" [ref=e845]
+          - cell "4" [ref=e846]
+          - cell "+1.58%" [ref=e847]
+          - cell "+25.2%" [ref=e848]
+          - cell "3.0" [ref=e849]
+          - cell "HYPEUSDT +6.00% Mar 24, 11:46 AM" [ref=e850]:
+            - text: HYPEUSDT +6.00%
+            - text: Mar 24, 11:46 AM
+          - cell "GOOGL -1.88% Mar 24, 10:52 AM" [ref=e851]:
+            - text: GOOGL -1.88%
+            - text: Mar 24, 10:52 AM
+          - cell "ETHUSDT +3.99% Mar 25, 11:10 AM" [ref=e852]:
+            - text: ETHUSDT +3.99%
+            - text: Mar 25, 11:10 AM
+        - row "kimi riseoftheclaw⚠ [421t 37.5% WR] 6 5 1 +1.34% +8.0% 5.0 TSLA +2.94% Mar 23, 12:51 PM NVDA -0.46% Mar 25, 10:34 AM NVDA -0.46% Mar 25, 10:34 AM" [ref=e853]:
+          - cell "kimi riseoftheclaw⚠ [421t 37.5% WR]" [ref=e854]:
+            - link "kimi riseoftheclaw" [ref=e855] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - text: ⚠ [421t 37.5% WR]
+          - cell "6" [ref=e856]
+          - cell "5" [ref=e857]
+          - cell "1" [ref=e858]
+          - cell "+1.34%" [ref=e859]
+          - cell "+8.0%" [ref=e860]
+          - cell "5.0" [ref=e861]
+          - cell "TSLA +2.94% Mar 23, 12:51 PM" [ref=e862]:
+            - text: TSLA +2.94%
+            - text: Mar 23, 12:51 PM
+          - cell "NVDA -0.46% Mar 25, 10:34 AM" [ref=e863]:
+            - text: NVDA -0.46%
+            - text: Mar 25, 10:34 AM
+          - cell "NVDA -0.46% Mar 25, 10:34 AM" [ref=e864]:
+            - text: NVDA -0.46%
+            - text: Mar 25, 10:34 AM
+        - row "riseoftheclaw [2t 0.0% WR] 3 3 0 +1.23% +3.7% ∞ GLD +2.40% Mar 23, 2:37 PM USDCAD=X 0.25% Mar 24, 12:54 PM USDCAD=X +0.25% Mar 24, 12:54 PM" [ref=e865]:
+          - cell "riseoftheclaw [2t 0.0% WR]" [ref=e866]:
+            - link "riseoftheclaw" [ref=e867] [cursor=pointer]:
+              - /url: /riseoftheclaw.html
+            - text: "[2t 0.0% WR]"
+          - cell "3" [ref=e868]
+          - cell "3" [ref=e869]
+          - cell "0" [ref=e870]
+          - cell "+1.23%" [ref=e871]
+          - cell "+3.7%" [ref=e872]
+          - cell "∞" [ref=e873]
+          - cell "GLD +2.40% Mar 23, 2:37 PM" [ref=e874]:
+            - text: GLD +2.40%
+            - text: Mar 23, 2:37 PM
+          - cell "USDCAD=X 0.25% Mar 24, 12:54 PM" [ref=e875]:
+            - text: USDCAD=X 0.25%
+            - text: Mar 24, 12:54 PM
+          - cell "USDCAD=X +0.25% Mar 24, 12:54 PM" [ref=e876]:
+            - text: USDCAD=X +0.25%
+            - text: Mar 24, 12:54 PM
+        - row "smart money [0t 0.0% WR] 4 2 2 +0.16% +0.7% 1.0 BAC +0.78% Mar 25, 11:09 AM NVDA -0.40% Mar 25, 11:09 AM NVDA -0.40% Mar 25, 11:09 AM" [ref=e877]:
+          - cell "smart money [0t 0.0% WR]" [ref=e878]:
+            - link "smart money" [ref=e879] [cursor=pointer]:
+              - /url: smart_money/
+            - text: "[0t 0.0% WR]"
+          - cell "4" [ref=e880]
+          - cell "2" [ref=e881]
+          - cell "2" [ref=e882]
+          - cell "+0.16%" [ref=e883]
+          - cell "+0.7%" [ref=e884]
+          - cell "1.0" [ref=e885]
+          - cell "BAC +0.78% Mar 25, 11:09 AM" [ref=e886]:
+            - text: BAC +0.78%
+            - text: Mar 25, 11:09 AM
+          - cell "NVDA -0.40% Mar 25, 11:09 AM" [ref=e887]:
+            - text: NVDA -0.40%
+            - text: Mar 25, 11:09 AM
+          - cell "NVDA -0.40% Mar 25, 11:09 AM" [ref=e888]:
+            - text: NVDA -0.40%
+            - text: Mar 25, 11:09 AM
+        - row "multi asset [105t 24.1% WR] 15 5 1 +0.11% +0.7% 5.0 GOOGL +0.26% Mar 25, 11:35 AM TLT -0.03% Mar 25, 11:35 AM IWM +0.10% Mar 25, 11:35 AM" [ref=e889]:
+          - cell "multi asset [105t 24.1% WR]" [ref=e890]:
+            - link "multi asset" [ref=e891] [cursor=pointer]:
+              - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/
+            - text: "[105t 24.1% WR]"
+          - cell "15" [ref=e892]
+          - cell "5" [ref=e893]
+          - cell "1" [ref=e894]
+          - cell "+0.11%" [ref=e895]
+          - cell "+0.7%" [ref=e896]
+          - cell "5.0" [ref=e897]
+          - cell "GOOGL +0.26% Mar 25, 11:35 AM" [ref=e898]:
+            - text: GOOGL +0.26%
+            - text: Mar 25, 11:35 AM
+          - cell "TLT -0.03% Mar 25, 11:35 AM" [ref=e899]:
+            - text: TLT -0.03%
+            - text: Mar 25, 11:35 AM
+          - cell "IWM +0.10% Mar 25, 11:35 AM" [ref=e900]:
+            - text: IWM +0.10%
+            - text: Mar 25, 11:35 AM
+        - row "goldmine stocks [11t 0.0% WR] 50 22 28 -0.30% -15.1% 0.8 SLB +11.07% Mar 25, 11:44 AM CRM -6.76% Mar 25, 11:44 AM MRK +3.72% Mar 25, 11:44 AM" [ref=e901]:
+          - cell "goldmine stocks [11t 0.0% WR]" [ref=e902]:
+            - link "goldmine stocks" [ref=e903] [cursor=pointer]:
+              - /url: /findcryptopairs/now.html
+            - text: "[11t 0.0% WR]"
+          - cell "50" [ref=e904]
+          - cell "22" [ref=e905]
+          - cell "28" [ref=e906]
+          - cell "-0.30%" [ref=e907]
+          - cell "-15.1%" [ref=e908]
+          - cell "0.8" [ref=e909]
+          - cell "SLB +11.07% Mar 25, 11:44 AM" [ref=e910]:
+            - text: SLB +11.07%
+            - text: Mar 25, 11:44 AM
+          - cell "CRM -6.76% Mar 25, 11:44 AM" [ref=e911]:
+            - text: CRM -6.76%
+            - text: Mar 25, 11:44 AM
+          - cell "MRK +3.72% Mar 25, 11:44 AM" [ref=e912]:
+            - text: MRK +3.72%
+            - text: Mar 25, 11:44 AM
+        - row "incubator gainer [1t 0.0% WR] 8 4 4 -0.48% -3.9% 1.0 TAOUSDT +0.86% Mar 25, 12:07 PM CUSDT -4.53% Mar 25, 12:07 PM TAOUSDT +0.86% Mar 25, 12:07 PM" [ref=e913]:
+          - cell "incubator gainer [1t 0.0% WR]" [ref=e914]:
+            - link "incubator gainer" [ref=e915] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - text: "[1t 0.0% WR]"
+          - cell "8" [ref=e916]
+          - cell "4" [ref=e917]
+          - cell "4" [ref=e918]
+          - cell "-0.48%" [ref=e919]
+          - cell "-3.9%" [ref=e920]
+          - cell "1.0" [ref=e921]
+          - cell "TAOUSDT +0.86% Mar 25, 12:07 PM" [ref=e922]:
+            - text: TAOUSDT +0.86%
+            - text: Mar 25, 12:07 PM
+          - cell "CUSDT -4.53% Mar 25, 12:07 PM" [ref=e923]:
+            - text: CUSDT -4.53%
+            - text: Mar 25, 12:07 PM
+          - cell "TAOUSDT +0.86% Mar 25, 12:07 PM" [ref=e924]:
+            - text: TAOUSDT +0.86%
+            - text: Mar 25, 12:07 PM
+        - row "dna winner picks [0t 0.0% WR] 1 0 1 -0.79% -0.8% 0.0 DOTUSDT +-0.79% Mar 25, 9:16 AM DOTUSDT -0.79% Mar 25, 9:16 AM DOTUSDT -0.79% Mar 25, 9:16 AM" [ref=e925]:
+          - cell "dna winner picks [0t 0.0% WR]" [ref=e926]:
+            - link "dna winner picks" [ref=e927] [cursor=pointer]:
+              - /url: /findcryptopairs/genome.html
+            - text: "[0t 0.0% WR]"
+          - cell "1" [ref=e928]
+          - cell "0" [ref=e929]
+          - cell "1" [ref=e930]
+          - cell "-0.79%" [ref=e931]
+          - cell "-0.8%" [ref=e932]
+          - cell "0.0" [ref=e933]
+          - cell "DOTUSDT +-0.79% Mar 25, 9:16 AM" [ref=e934]:
+            - text: DOTUSDT +-0.79%
+            - text: Mar 25, 9:16 AM
+          - cell "DOTUSDT -0.79% Mar 25, 9:16 AM" [ref=e935]:
+            - text: DOTUSDT -0.79%
+            - text: Mar 25, 9:16 AM
+          - cell "DOTUSDT -0.79% Mar 25, 9:16 AM" [ref=e936]:
+            - text: DOTUSDT -0.79%
+            - text: Mar 25, 9:16 AM
+        - row "signal validation [49t 0.0% WR] 2 0 2 -6.08% -12.2% 0.0 EUR-USD +-0.16% Mar 24, 3:08 PM GBP-USD -12.01% Mar 25, 4:24 AM GBP-USD -12.01% Mar 25, 4:24 AM" [ref=e937]:
+          - cell "signal validation [49t 0.0% WR]" [ref=e938]
+          - cell "2" [ref=e939]
+          - cell "0" [ref=e940]
+          - cell "2" [ref=e941]
+          - cell "-6.08%" [ref=e942]
+          - cell "-12.2%" [ref=e943]
+          - cell "0.0" [ref=e944]
+          - cell "EUR-USD +-0.16% Mar 24, 3:08 PM" [ref=e945]:
+            - text: EUR-USD +-0.16%
+            - text: Mar 24, 3:08 PM
+          - cell "GBP-USD -12.01% Mar 25, 4:24 AM" [ref=e946]:
+            - text: GBP-USD -12.01%
+            - text: Mar 25, 4:24 AM
+          - cell "GBP-USD -12.01% Mar 25, 4:24 AM" [ref=e947]:
+            - text: GBP-USD -12.01%
+            - text: Mar 25, 4:24 AM
+  - generic [ref=e948]:
+    - generic [ref=e949] [cursor=pointer]:
+      - heading "▼Cross-System Agreement Matrix" [level=2] [ref=e950]
+      - generic [ref=e951]:
+        - generic [ref=e952]: 41 raw signals → 14 unique (deduped)
+        - generic [ref=e953]: "Data: 3/25/2026, 12:35:00 PM EST"
+    - generic [ref=e954]:
+      - generic [ref=e955]:
+        - generic [ref=e956]: Showing 3 proven systems (5+ trades)
+        - generic [ref=e957] [cursor=pointer]:
+          - checkbox "Show 2 untracked (0 trades)" [ref=e958]
+          - text: Show 2 untracked (0 trades)
+      - table [ref=e959]:
+        - rowgroup [ref=e960]:
+          - row "# System ETH SOL XRP DOGE LINK DOT HYPE" [ref=e961]:
+            - columnheader "# System" [ref=e962]
+            - columnheader "ETH" [ref=e963]
+            - columnheader "SOL" [ref=e964]
+            - columnheader "XRP" [ref=e965]
+            - columnheader "DOGE" [ref=e966]
+            - columnheader "LINK" [ref=e967]
+            - columnheader "DOT" [ref=e968]
+            - columnheader "HYPE" [ref=e969]
+        - rowgroup [ref=e970]:
+          - row "1 aggregated picks [110t 61.4% WR] ⓘ ▴ ▴ ▴ ▴ — ▴ —" [ref=e971]:
+            - cell "1 aggregated picks [110t 61.4% WR] ⓘ" [ref=e972]:
+              - generic [ref=e973]: "1"
+              - link "aggregated picks" [ref=e974] [cursor=pointer]:
+                - /url: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/
+              - text: "[110t 61.4% WR]"
+              - generic [ref=e975]: ⓘ
+            - cell "▴" [ref=e976]:
+              - generic [ref=e977]: ▴
+            - cell "▴" [ref=e978]:
+              - generic [ref=e979]: ▴
+            - cell "▴" [ref=e980]:
+              - generic [ref=e981]: ▴
+            - cell "▴" [ref=e982]:
+              - generic [ref=e983]: ▴
+            - cell "—" [ref=e984]
+            - cell "▴" [ref=e985]:
+              - generic [ref=e986]: ▴
+            - cell "—" [ref=e987]
+          - row "2 super signals [84t 64.3% WR] ⓘ ▴ ▴ — ▴ ▴ ▴ ▴" [ref=e988]:
+            - cell "2 super signals [84t 64.3% WR] ⓘ" [ref=e989]:
+              - generic [ref=e990]: "2"
+              - link "super signals" [ref=e991] [cursor=pointer]:
+                - /url: /audit_dashboard/index.html
+              - text: "[84t 64.3% WR]"
+              - generic [ref=e992]: ⓘ
+            - cell "▴" [ref=e993]:
+              - generic [ref=e994]: ▴
+            - cell "▴" [ref=e995]:
+              - generic [ref=e996]: ▴
+            - cell "—" [ref=e997]
+            - cell "▴" [ref=e998]:
+              - generic [ref=e999]: ▴
+            - cell "▴" [ref=e1000]:
+              - generic [ref=e1001]: ▴
+            - cell "▴" [ref=e1002]:
+              - generic [ref=e1003]: ▴
+            - cell "▴" [ref=e1004]:
+              - generic [ref=e1005]: ▴
+          - row "3 copy trader consensus [14t 0.0% WR] ⓘ — ▴ ▴ ▴ ▴ — ▴" [ref=e1006]:
+            - cell "3 copy trader consensus [14t 0.0% WR] ⓘ" [ref=e1007]:
+              - generic [ref=e1008]: "3"
+              - text: copy trader consensus [14t 0.0% WR]
+              - generic [ref=e1009]: ⓘ
+            - cell "—" [ref=e1010]
+            - cell "▴" [ref=e1011]:
+              - generic [ref=e1012]: ▴
+            - cell "▴" [ref=e1013]:
+              - generic [ref=e1014]: ▴
+            - cell "▴" [ref=e1015]:
+              - generic [ref=e1016]: ▴
+            - cell "▴" [ref=e1017]:
+              - generic [ref=e1018]: ▴
+            - cell "—" [ref=e1019]
+            - cell "▴" [ref=e1020]:
+              - generic [ref=e1021]: ▴
+          - row "Agree (deduped) 2 L 2 L 2 L 2 L 2 L 2 L 2 L" [ref=e1022]:
+            - cell "Agree (deduped)" [ref=e1023]
+            - cell "2 L" [ref=e1024]
+            - cell "2 L" [ref=e1025]
+            - cell "2 L" [ref=e1026]
+            - cell "2 L" [ref=e1027]
+            - cell "2 L" [ref=e1028]
+            - cell "2 L" [ref=e1029]
+            - cell "2 L" [ref=e1030]
+  - generic [ref=e1031]:
+    - strong [ref=e1032]: "Disclaimer:"
+    - text: This is
+    - strong [ref=e1033]: NOT financial advice
+    - text: . All trading signals, picks, scores, and analysis are for
+    - strong [ref=e1034]: educational and research purposes only
+    - text: . Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
+```

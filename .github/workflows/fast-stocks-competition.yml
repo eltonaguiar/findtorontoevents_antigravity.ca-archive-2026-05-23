@@ -48,9 +48,9 @@ jobs:
           python run_fast_competition.py
 
       - name: Regenerate Dashboard
-        run: |
-          echo "=== Regenerating Audit Dashboard ==="
-          python -m audit_trail.dashboard_generator
+        # REMOVED 2026-03-26: publisher unification — only audit-dashboard.yml publishes
+        # dashboard_payload.json. This step is intentionally disabled.
+        run: echo "Dashboard regeneration skipped — handled by audit-dashboard.yml"
 
       - name: Commit and push changes
         run: |
@@ -63,8 +63,8 @@ jobs:
           else
             echo "Committing fast stocks competition results..."
             git add STOCKS/competition/fast_forward_picks.json
-            git add audit_trail/data/dashboard_payload.json
-            git add audit_dashboard/index.html
+            # NOTE: dashboard_payload.json intentionally NOT committed here.
+            # audit-dashboard.yml is the sole publisher (publisher unification 2026-03-26).
             git commit -m "🤖 Fast Stocks Competition: $(date +'%Y-%m-%d %H:%M') [AUTO]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break

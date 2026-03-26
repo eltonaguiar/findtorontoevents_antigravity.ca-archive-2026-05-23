@@ -27,10 +27,23 @@ if sys.platform == "win32":
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(__file__).resolve().parent / "data"
 ALPHA_DATA = ROOT / "alpha_engine" / "data"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks  # graceful fallback
+try:
+    from audit_trail.quality_gates import passes_active_gate
+except ImportError:
+    passes_active_gate = lambda pick: True  # graceful fallback
 PAYLOAD_PATH = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
 
 NOW = datetime.now(timezone.utc)
 NOW_ISO = NOW.isoformat()
+OPEN_STATUSES = {"", "OPEN", "ACTIVE", "LIVE", "PENDING"}
+CT_MAX_AGE_HOURS = 24
 
 
 def load_json(path):
@@ -72,6 +85,118 @@ def pick_id(symbol, direction):
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
+def normalize_symbol(symbol=""):
+    return str(symbol or "").upper().replace("/", "").replace("-", "").replace("_", "").strip()
+
+
+def normalize_direction(direction="LONG"):
+    text = str(direction or "LONG").upper().strip()
+    if text in ("SELL", "SHORT"):
+        return "SHORT"
+    if text in ("BUY", "LONG"):
+        return "LONG"
+    return "LONG"
+
+
+def normalize_confidence(value):
+    conf = safe_float(value, 0.0)
+    if conf <= 0:
+        return 0.0
+    return round(min(conf, 1.0) if conf <= 1.0 else min(conf / 100.0, 1.0), 4)
+
+
+def get_pick_timestamp(pick):
+    for key in ("timestamp", "detected_at", "generated_at", "entry_date", "entryDate", "created_at", "scan_time"):
+        value = pick.get(key)
+        if value:
+            return str(value)
+    return ""
+
+
+def parse_timestamp(ts_str):
+    if not ts_str:
+        return None
+    try:
+        ts = str(ts_str).strip()
+        if ts.endswith("Z"):
+            ts = ts[:-1] + "+00:00"
+        if " " in ts and "T" not in ts:
+            ts = ts.replace(" ", "T")
+            if "+" not in ts and "-" not in ts[10:]:
+                ts += "+00:00"
+        if "+" not in ts and "-" not in ts[10:] and len(ts) >= 19:
+            ts += "+00:00"
+        dt = datetime.fromisoformat(ts)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def logical_pick_key(pick):
+    raw_id = pick.get("id")
+    source = pick.get("source_system") or pick.get("_ct_source") or ""
+    if raw_id not in (None, ""):
+        return ("id", source, str(raw_id))
+    ts = get_pick_timestamp(pick)
+    ts_key = ts[:19] if ts else ""
+    return (
+        "fallback",
+        source,
+        normalize_symbol(pick.get("symbol", "")),
+        normalize_direction(pick.get("direction", "LONG")),
+        str(pick.get("strategy", "") or ""),
+        round(safe_float(pick.get("entry_price"), 0.0), 8),
+        ts_key,
+    )
+
+
+def normalize_source_pick(raw, src_name):
+    if not isinstance(raw, dict):
+        return None
+    pick = dict(raw)
+    pick["_ct_source"] = pick.get("_ct_source") or src_name
+    pick["source_system"] = pick.get("source_system") or src_name
+    pick["asset_class"] = pick.get("asset_class") or "CRYPTO"
+    pick["category"] = pick.get("category") or "crypto"
+    pick["status"] = str(pick.get("status") or "OPEN").upper().strip()
+    pick["direction"] = normalize_direction(pick.get("direction", pick.get("signal_type", "LONG")))
+    if not pick.get("take_profit"):
+        pick["take_profit"] = pick.get("target_price") or pick.get("targetPrice") or pick.get("tp")
+    if not pick.get("stop_loss"):
+        pick["stop_loss"] = pick.get("stop_price") or pick.get("stopPrice") or pick.get("sl")
+    ts = get_pick_timestamp(pick)
+    if ts and not pick.get("timestamp"):
+        pick["timestamp"] = ts
+    pick["confidence"] = normalize_confidence(pick.get("confidence", pick.get("score", 0)))
+    return pick
+
+
+def is_open_like_pick(pick):
+    status = str(pick.get("status") or "").upper().strip()
+    if status not in OPEN_STATUSES:
+        return False
+    if any(pick.get(key) for key in ("closed_at", "resolved_at", "exit_time", "close_time")):
+        return False
+    pnl = pick.get("pnl_pct")
+    if pnl not in (None, ""):
+        try:
+            if abs(float(pnl)) >= 0.01:
+                return False
+        except (ValueError, TypeError):
+            pass
+    return True
+
+
+def is_recent_copy_pick(pick):
+    dt = parse_timestamp(get_pick_timestamp(pick))
+    if not dt:
+        return False
+    age_hours = (NOW - dt).total_seconds() / 3600
+    return age_hours <= CT_MAX_AGE_HOURS
+
+
 def run():
     print("=" * 70)
     print("  CONSENSUS PICK BUILDER")
@@ -86,16 +211,39 @@ def run():
         ("copy_trader_variations", DATA_DIR / "variation_active_picks.json"),
     ]
 
-    all_ct_picks = []
+    all_ct_picks = {}
+    source_counts = defaultdict(int)
+    rejected_closed = 0
+    rejected_stale = 0
+    rejected_quality = 0
+    deduped_dups = 0
     for src_name, path in sources:
         data = load_json(path)
         if not data:
             continue
         picks = data if isinstance(data, list) else data.get("picks", data.get("active_picks", []))
         for p in picks:
-            if isinstance(p, dict):
-                p["_ct_source"] = src_name
-                all_ct_picks.append(p)
+            pick = normalize_source_pick(p, src_name)
+            if not pick:
+                continue
+            source_counts[src_name] += 1
+            if not is_open_like_pick(pick):
+                rejected_closed += 1
+                continue
+            if not is_recent_copy_pick(pick):
+                rejected_stale += 1
+                continue
+            if not passes_active_gate(pick):
+                rejected_quality += 1
+                continue
+            key = logical_pick_key(pick)
+            existing = all_ct_picks.get(key)
+            if existing:
+                deduped_dups += 1
+                if pick.get("confidence", 0) > existing.get("confidence", 0):
+                    all_ct_picks[key] = pick
+            else:
+                all_ct_picks[key] = pick
 
     # Also check dashboard payload for additional CT picks
     payload = load_json(PAYLOAD_PATH)
@@ -106,19 +254,34 @@ def run():
             if src == "copy_trader_consensus":
                 continue
             if "copy_trader" in src and p.get("_ct_source") is None:
-                p["_ct_source"] = src
-                all_ct_picks.append(p)
+                pick = normalize_source_pick(p, src)
+                if not pick or not is_open_like_pick(pick) or not is_recent_copy_pick(pick) or not passes_active_gate(pick):
+                    continue
+                key = logical_pick_key(pick)
+                existing = all_ct_picks.get(key)
+                if existing:
+                    deduped_dups += 1
+                    if pick.get("confidence", 0) > existing.get("confidence", 0):
+                        all_ct_picks[key] = pick
+                else:
+                    all_ct_picks[key] = pick
 
-    print("  Loaded {} total copy trader picks".format(len(all_ct_picks)))
+    all_ct_picks = list(all_ct_picks.values())
+    print("  Loaded {} quality-gated open copy trader picks".format(len(all_ct_picks)))
+    if source_counts:
+        print("  Source rows read: {}".format(", ".join(f"{src}={count}" for src, count in sorted(source_counts.items()))))
+    if rejected_closed or rejected_stale or rejected_quality or deduped_dups:
+        print("  Filtered rows: closed_or_resolved={}, stale_or_untimestamped={}, quality_gate={}, deduped={}".format(
+            rejected_closed, rejected_stale, rejected_quality, deduped_dups))
 
     # ── Group by (normalized symbol, direction) ──
-    groups = defaultdict(lambda: {"traders": set(), "picks": [], "strategies": set()})
+    groups = defaultdict(lambda: {"traders": set(), "picks": [], "strategies": set(), "timestamps": []})
 
     for p in all_ct_picks:
-        symbol = (p.get("symbol", "") or "").upper().replace("/", "").replace("-", "")
+        symbol = normalize_symbol(p.get("symbol", ""))
         if not symbol:
             continue
-        direction = (p.get("direction", "LONG") or "LONG").upper()
+        direction = normalize_direction(p.get("direction", "LONG"))
         key = (symbol, direction)
 
         trader = normalize_trader_identity(
@@ -130,6 +293,9 @@ def run():
         groups[key]["traders"].add(trader)
         groups[key]["picks"].append(p)
         groups[key]["strategies"].add(p.get("_ct_source", "unknown"))
+        ts = get_pick_timestamp(p)
+        if ts:
+            groups[key]["timestamps"].append(ts)
 
     # ── Build consensus picks where 2+ independent traders agree ──
     consensus_picks = []
@@ -177,10 +343,12 @@ def run():
             "strategy": "ct_consensus_{}_{}".format(symbol.lower(), direction.lower()),
             "symbol": symbol,
             "category": "crypto",
+            "asset_class": "CRYPTO",
             "signal_type": "CONSENSUS",
             "direction": direction,
             "entry_price": round(avg_entry, 8) if avg_entry else None,
             "entry_date": max(dates) if dates else NOW_ISO,
+            "timestamp": max(data["timestamps"]) if data["timestamps"] else NOW_ISO,
             "detected_at": NOW_ISO,
             "take_profit": round(avg_tp, 8) if avg_tp else None,
             "stop_loss": round(avg_sl, 8) if avg_sl else None,
@@ -200,6 +368,7 @@ def run():
     consensus_picks.sort(key=lambda x: -x["consensus_count"])
 
     # ── Save ──
+    consensus_picks = sanitize_active_picks(consensus_picks, "copy_trader_consensus")
     output = {
         "generated_at": NOW_ISO,
         "total_consensus_picks": len(consensus_picks),

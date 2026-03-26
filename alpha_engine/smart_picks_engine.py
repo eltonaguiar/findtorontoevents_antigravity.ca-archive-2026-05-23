@@ -29,7 +29,7 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
-    fwd_wr = float(pick.get("forward_wr", pick.get("strat_fwd_wr", 0)) or 0)
+    fwd_wr = float(_trusted_forward_wr(pick) or 0)
     # Normalise forward_wr from percentage (0-100) to 0-1 if needed
     if fwd_wr > 1.0:
         fwd_wr = fwd_wr / 100.0
@@ -104,7 +104,24 @@ PROVEN_WINNERS = {
     "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
 }
 PROVEN_PREFIXES = {
-    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10, "clone_hl_copy_": 5,
+    "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
+}
+VETTED_COPY_PREFIXES = (
+    "copy_hl_",
+    "copy_hl_lb_",
+    "copy_okx_",
+    "copy_bybit_",
+    "copy_bingx_",
+    "copy_pm_",
+)
+BLOCKED_RAW_COPY_PREFIXES = (
+    "clone_hl_",
+    "bitget_copy",
+    "binance_smart",
+)
+BLOCKED_RAW_COPY_SOURCES = {
+    "copy_trader_bitget",
+    "copy_trader_binance",
 }
 
 FOREX_CODES = {
@@ -122,6 +139,60 @@ EQUITY_SYMBOLS = {
     "MSTR", "RIOT", "MARA", "HUT", "BITF", "BAC", "COST", "PFE", "JNJ",
     "ABBV", "AVGO", "HD", "LLY", "TMO", "ORCL",
 }
+
+
+def _strategy_name(pick: dict) -> str:
+    return str(pick.get("strategy") or "").lower().strip()
+
+
+def _source_name(pick: dict) -> str:
+    return str(pick.get("source_system") or "").lower().strip()
+
+
+def _is_vetted_copy_pick(pick: dict) -> bool:
+    strat = _strategy_name(pick)
+    return any(strat.startswith(prefix) for prefix in VETTED_COPY_PREFIXES)
+
+
+def _is_blocked_raw_copy_pick(pick: dict) -> bool:
+    strat = _strategy_name(pick)
+    source = _source_name(pick)
+    if source in BLOCKED_RAW_COPY_SOURCES:
+        return True
+    return any(strat.startswith(prefix) for prefix in BLOCKED_RAW_COPY_PREFIXES)
+
+
+def _is_unvetted_copy_pick(pick: dict) -> bool:
+    source = _source_name(pick)
+    if _is_blocked_raw_copy_pick(pick):
+        return True
+    return source.startswith("copy_trader") and not _is_vetted_copy_pick(pick)
+
+
+def _trusted_forward_wr(pick: dict):
+    if _is_unvetted_copy_pick(pick):
+        return 0
+    if pick.get("strat_fwd_wr") is not None:
+        return pick.get("strat_fwd_wr")
+    return pick.get("forward_wr", 0)
+
+
+def _trusted_forward_trades(pick: dict):
+    if _is_unvetted_copy_pick(pick):
+        return None
+    if pick.get("strat_fwd_trades") is not None:
+        return pick.get("strat_fwd_trades")
+    return pick.get("forward_trades")
+
+
+def _trusted_forward_pf(pick: dict):
+    if _is_unvetted_copy_pick(pick):
+        return None
+    if pick.get("strat_fwd_pf") is not None:
+        return pick.get("strat_fwd_pf")
+    return pick.get("profit_factor")
+
+
 CRYPTO_SOURCE_HINTS = (
     "claude_gainer", "copy_trader", "coinglass", "crypto", "binance", "bybit",
     "hyperliquid", "okx", "gmx", "drift", "dex", "dune", "copin", "onchain",
@@ -523,10 +594,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     score = min(100, score + winner_boost)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
-    # Copy trader crypto picks have 58% WR vs 37% non-copy, empirically justified.
-    _ct_tags = ("copy_hl_", "clone_hl_", "bitget_copy", "okx_copy", "binance_smart")
-    _source_l = str(pick.get("source_system") or "").lower()
-    is_copy_trader = "copy_trader" in _source_l or any(tag in strat_name.lower() for tag in _ct_tags)
+    # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
+    # sources are intentionally excluded from Smart Picks.
+    is_copy_trader = _is_vetted_copy_pick(pick)
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
@@ -633,9 +703,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             _htf_bias_val = "NEUTRAL"
 
     # ── Strategy forward performance: pass through from source pick ──
-    _strat_fwd_wr = pick.get("strat_fwd_wr") if pick.get("strat_fwd_wr") is not None else pick.get("forward_wr")
-    _strat_fwd_trades = pick.get("strat_fwd_trades") if pick.get("strat_fwd_trades") is not None else pick.get("forward_trades")
-    _strat_fwd_pf = pick.get("strat_fwd_pf") if pick.get("strat_fwd_pf") is not None else pick.get("profit_factor")
+    _strat_fwd_wr = _trusted_forward_wr(pick)
+    _strat_fwd_trades = _trusted_forward_trades(pick)
+    _strat_fwd_pf = _trusted_forward_pf(pick)
     if _strat_fwd_wr is not None:
         _strat_fwd_wr = float(_strat_fwd_wr)
         if 0 < _strat_fwd_wr <= 1.0:
@@ -672,13 +742,21 @@ def run():
     now = datetime.now(timezone.utc)
     # Load picks from MULTIPLE sources to maximize coverage
     picks = []
-    # Source 1: Alpha Engine active picks
+    # Source 1: Alpha Engine active picks (strip raw copy feeds; vetted copy
+    # picks are re-added below through copy_trader_bridge).
     picks_path = _DATA / "active_picks.json"
     if picks_path.exists():
         try:
             ap = json.loads(picks_path.read_text(encoding="utf-8"))
-            if isinstance(ap, list): picks.extend(ap)
-        except Exception: pass
+            if isinstance(ap, list):
+                alpha_clean = [
+                    p for p in ap
+                    if isinstance(p, dict) and not _is_unvetted_copy_pick(p)
+                ]
+                picks.extend(alpha_clean)
+                log.info("Alpha active: kept %d/%d after copy-source hygiene", len(alpha_clean), len(ap))
+        except Exception:
+            pass
     # Source 4: Gainer Momentum Interceptor (real-time top gainers)
     try:
         from alpha_engine.gainer_interceptor import scan_gainers
@@ -688,17 +766,20 @@ def run():
             log.info("Gainer interceptor: added %d momentum signals", len(gainer_signals))
     except Exception as e:
         log.warning("Gainer interceptor failed: %s", e)
-    # Source 2: Copy Trader Intel picks (has SHORTs from whale trackers)
-    ct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "active_picks.json"
-    if ct_path.exists():
+    # Source 2: Vetted copy trader picks only.
+    try:
         try:
-            cp = json.loads(ct_path.read_text(encoding="utf-8"))
-            if isinstance(cp, list):
-                for p in cp:
-                    if isinstance(p, dict):
-                        p.setdefault("source_system", "copy_trader_intel")
-                        picks.append(p)
-        except Exception: pass
+            from alpha_engine.copy_trader_bridge import get_copy_trader_picks
+        except ImportError:
+            from copy_trader_bridge import get_copy_trader_picks
+        vetted_cp = get_copy_trader_picks()
+        if vetted_cp:
+            picks.extend(vetted_cp)
+            log.info("Copy trader bridge: added %d vetted picks", len(vetted_cp))
+        else:
+            log.info("Copy trader bridge: no vetted picks available")
+    except Exception as e:
+        log.warning("Copy trader bridge failed: %s", e)
     # Source 2b: Forex Copy Trader Intel picks (forex-specific strategies)
     fxct_path = Path(__file__).parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
     if fxct_path.exists():
@@ -737,10 +818,10 @@ def run():
         cur = merged.get(key)
         if cur is None or _pick_merge_rank(p) > _pick_merge_rank(cur):
             merged[key] = p
-    picks = list(merged.values())
+    picks = [p for p in merged.values() if not _is_unvetted_copy_pick(p)]
     if not picks:
         log.error("No picks found from any source"); return {}
-    log.info("Loaded %d active picks (from alpha + copy_trader + forex_copytrader + dashboard)", len(picks))
+    log.info("Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)", len(picks))
 
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"
