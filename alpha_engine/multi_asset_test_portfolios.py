@@ -657,8 +657,8 @@ def build_forex_portfolio(prices: dict[str, float], regime: str) -> dict:
         sma_proxy = _simulate_sma20(price, volatility_pct=0.005)
         direction = system_dir or _momentum_direction(price, sma_proxy)
 
-        # Forex: 1% TP, 0.5% SL (2:1 R:R)
-        tp, sl = _compute_tp_sl(price, direction, tp_pct=0.01, sl_pct=0.005)
+        # Forex: 0.3% TP, 0.2% SL (1.5:1 R:R)
+        tp, sl = _compute_tp_sl(price, direction, tp_pct=0.003, sl_pct=0.002)
 
         positions.append({
             "id": f"forex_momentum::{pair}::{datetime.now(timezone.utc).strftime('%Y-%m-%d')}",
