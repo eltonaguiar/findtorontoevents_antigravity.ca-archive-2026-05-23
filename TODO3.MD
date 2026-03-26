@@ -142,7 +142,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [ ] **Implement calibrated P(win) scoring** — replace additive elite_score with logistic regression on top 5 IC-positive predictors.
 - [ ] **R:R >= 1.5 hard gate in strong_signals** — current 1.0 floor is defensive, but data shows 1.5+ lifts WR from 39% to 68%.
 - [ ] **Label unrealized vs resolved WR on dashboard** — dashboard still shows "64% Median WR" mixing unrealized snapshots with real outcomes.
-- [ ] **Fix yfinance "delisted" ticker mappings** — 18 symbols need RNDR→RENDER, PIXEL→PORTAL, FTM→S, etc.
+- [x] **Fix yfinance "delisted" ticker mappings** — 12 tickers remapped across 4 files (config.py, failover_system.py, multi_source_fetcher.py, flow_behavioral_strategies.py). BARD-USD removed (fake token).
 - [x] **Short direction re-analysis (URGENT)** — Bug found: short_trade_validator only checked `signal_type`, missing 24 shorts using `direction`. `macd_crossover` = 90% WR (10 trades). Tiered SHORT gate: 8 exempt strategies (contrarian + data-proven) get soft gate (conf>=0.55), rest get hard gate.
 - [x] **STRONG column empty for crypto** — regime hard gate blocked ALL LONG in BEAR. Changed to soft gate with -40 penalty. Picks now pass through.
 - [x] **RSI/VOL empty for some picks** — Added Binance klines fallback in 6n-dashboard enrichment. Fetches 30x 1h candles, computes RSI-14 + volume ratio locally.
