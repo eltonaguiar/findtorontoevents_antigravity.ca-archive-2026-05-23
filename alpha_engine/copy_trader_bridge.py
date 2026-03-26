@@ -56,6 +56,27 @@ def _load_json(path: str) -> Any:
         return None
 
 
+
+def _is_fresh_position(pick: dict) -> bool:
+    """Only copy positions opened under 2 hours ago."""
+    opened_at = pick.get('timestamp') or pick.get('entry_date') or pick.get('open_time')
+    if not opened_at:
+        return False
+    try:
+        ts = str(opened_at).strip()
+        if ts.endswith("Z"): ts = ts[:-1] + "+00:00"
+        if " " in ts and "T" not in ts: ts = ts.replace(" ", "T", 1)
+        import datetime
+        pt = datetime.datetime.fromisoformat(ts)
+        if pt.tzinfo is None:
+            pt = pt.replace(tzinfo=datetime.timezone.utc)
+        age_hours = (datetime.datetime.now(datetime.timezone.utc) - pt).total_seconds() / 3600
+        if age_hours > 2:
+            return False
+        return True
+    except Exception:
+        return True
+
 def _build_strategy_lookup(extracted: dict) -> Dict[str, dict]:
     """Build a lookup from strategy_id -> strategy metadata."""
     lookup: Dict[str, dict] = {}
@@ -353,6 +374,11 @@ def get_copy_trader_picks() -> List[dict]:
             skipped["low_score"] += 1
             continue
 
+        
+        if not _is_fresh_position(pick):
+            skipped["stale_position"] = skipped.get("stale_position", 0) + 1
+            continue
+
         allowed, reason = _qualify_copy_pick(pick, strategy_perf)
         if not allowed:
             skipped["blocked_source"] += 1
@@ -376,7 +402,7 @@ def get_copy_trader_picks() -> List[dict]:
         f"(from {len(raw_picks)} total | "
         f"blocked: {skipped['blocked_source']} source, {skipped['low_score']} low-score, "
         f"{skipped['low_conf_long']} low-conf LONG, {skipped['low_conf_short']} low-conf SHORT, "
-        f"{skipped['non_crypto']} non-crypto, {skipped['incomplete']} incomplete)"
+        f"{skipped['non_crypto']} non-crypto, {skipped['incomplete']} incomplete, {skipped.get('stale_position', 0)} stale)"
     )
     return filtered
 
