@@ -4,6 +4,103 @@
 
 ---
 
+## AUDIT CORRECTION - 2026-03-26 16:34 UTC (Codex)
+
+This handoff file was re-audited against the current repo/runtime after the earlier peer notes below. Some older “remaining” items are stale and should not be treated as blockers now.
+
+- **Verified live now**
+  - Audit DB ENUM migration is live on `mysql.50webs.com` with `FUTURES`, `ETF`, and `COMMODITY`.
+  - Polymarket shared scan currently returns `20` traders and `16` picks.
+  - Whale tracker currently returns `31` traders and `21` signals.
+  - Kalshi scan currently returns `36` analyses and `3` signals; the old “9 events / 0 markets” state is stale.
+  - `adaptive_stops` is already wired in `alpha_engine/production_scanner.py`.
+
+- **Real bug fixed in this audit pass**
+  - `alpha_engine/outcome_resolver.py` was returning early when normal closed picks had no unresolved rows, so `claude_gainer_ml` zombie cleanup never ran on quiet cycles.
+  - Resolver patched to still run source-specific cleanup and to use `pair` / `coin_id` for claude-gainer crypto price lookup.
+  - After rerun, `claude_gainer_ml/tracker/claude_live_picks.json` went from `65` ACTIVE to `9` ACTIVE (`191` resolved).
+
+- **Current monitoring reality**
+  - Forex TP monitor is still red: dashboard recent-closed currently shows `44` forex rows and `0` TP hits.
+  - Copy-trader WR monitor is still red: direct copy-trader closed rows are `3W / 10L` (`23.1% WR`).
+  - Quan closed metadata repair is good (`486` rows, `0` missing strategy, `0` missing elite_score`), but live `active_picks.json` still has `0` Quan rows; current isolated intake is `3` picks and only `TAOUSDT / quan_engine_swing` passes tiering.
+  - Trio bot still has no usable sample (`0` active, `0` recent closed).
+
+**Treat this correction block as authoritative over older TODO prose below.**
+
+---
+
+## AUTOMATED HEALTH MONITOR - 2026-03-26 11:59:43
+
+**Status:** 🔴 DEGRADED | Critical: 7 | Warnings: 46
+
+### CRITICAL RED FLAGS
+
+| System | Category | Issue |
+|--------|----------|-------|
+| kimi_signal_tracking | PNL_OUTLIER | kimi_signal_tracking/ATOM-USD: -18.0% PnL (circuit breaker level) |
+| kimi_signal_tracking | PNL_OUTLIER | kimi_signal_tracking/OP-USD: -34.3% PnL (circuit breaker level) |
+| kimi_signal_tracking | PNL_OUTLIER | kimi_signal_tracking/BCH-USD: -20.7% PnL (circuit breaker level) |
+| regime_terminal | FEED_HYGIENE | regime_terminal: 9 picks with entry_price=0 |
+| riseoftheclaw | FEED_HYGIENE | riseoftheclaw: 14 picks with entry_price=0 |
+| aggregated_picks | FEED_HYGIENE | aggregated_picks: 9 picks with entry_price=0 |
+| kimi_claw_research | FEED_HYGIENE | kimi_claw_research: 25 picks with entry_price=0 |
+
+### WARNINGS
+
+| System | Category | Issue |
+|--------|----------|-------|
+| paper_trading | STALE | paper_trading: 390.1h old (>72h limit) |
+| ml_bg_system_a | STALE | ml_bg_system_a: 315.5h old (>72h limit) |
+| ml_bg_system_b | STALE | ml_bg_system_b: 315.5h old (>72h limit) |
+| ml_bg_system_c | STALE | ml_bg_system_c: 618.9h old (>72h limit) |
+| ml_bg_system_d | STALE | ml_bg_system_d: 618.9h old (>72h limit) |
+| ml_bg_system_e | STALE | ml_bg_system_e: 618.9h old (>72h limit) |
+| ml_bg_ensemble | STALE | ml_bg_ensemble: 315.5h old (>72h limit) |
+| breakout_a_sr | STALE | breakout_a_sr: 618.9h old (>72h limit) |
+| breakout_c_spike | STALE | breakout_c_spike: 254.7h old (>72h limit) |
+| crypto_signal_engine | STALE | crypto_signal_engine: 618.9h old (>72h limit) |
+| rl_agent | STALE | rl_agent: 284.1h old (>72h limit) |
+| neat_neural | STALE | neat_neural: 410.6h old (>72h limit) |
+| hyperparam_dna | STALE | hyperparam_dna: 410.6h old (>72h limit) |
+| failure_evolver | STALE | failure_evolver: 410.6h old (>72h limit) |
+| momentum_evolver | STALE | momentum_evolver: 410.6h old (>72h limit) |
+| multitf_evolver | STALE | multitf_evolver: 410.6h old (>72h limit) |
+| contrarian_evolver | STALE | contrarian_evolver: 410.6h old (>72h limit) |
+| macd_dna_mutations | STALE | macd_dna_mutations: 351.4h old (>72h limit) |
+| pumpwatch_mutations | STALE | pumpwatch_mutations: 351.4h old (>72h limit) |
+| abc_forward_a | STALE | abc_forward_a: 480.6h old (>72h limit) |
+| abc_forward_b | STALE | abc_forward_b: 358.1h old (>72h limit) |
+| abc_forward_c | STALE | abc_forward_c: 317.8h old (>72h limit) |
+| signal_aggregator | STALE | signal_aggregator: 546.9h old (>72h limit) |
+| prop_firm_strategies | STALE | prop_firm_strategies: 423.3h old (>72h limit) |
+| incubator_battleground | STALE | incubator_battleground: 316.4h old (>72h limit) |
+| ml_crypto_pred_v12 | STALE | ml_crypto_pred_v12: 618.9h old (>72h limit) |
+| kimi_claw_research | STALE | kimi_claw_research: 618.9h old (>72h limit) |
+| deploy_riseoftheclaw | STALE | deploy_riseoftheclaw: 618.9h old (>72h limit) |
+| chatgpt_combined | STALE | chatgpt_combined: 312.5h old (>72h limit) |
+| ai_challenge_claude | STALE | ai_challenge_claude: 202.2h old (>72h limit) |
+| ai_challenge_grok | STALE | ai_challenge_grok: 202.2h old (>72h limit) |
+| ai_challenge_kimi_moonshot | STALE | ai_challenge_kimi_moonshot: 202.2h old (>72h limit) |
+| ai_challenge_antigravity | STALE | ai_challenge_antigravity: 202.2h old (>72h limit) |
+| ai_challenge_mercury | STALE | ai_challenge_mercury: 202.2h old (>72h limit) |
+| ai_challenge_predictable | STALE | ai_challenge_predictable: 202.2h old (>72h limit) |
+| ai_challenge_scanner | STALE | ai_challenge_scanner: 202.2h old (>72h limit) |
+| asterdex_paper | STALE | asterdex_paper: 555.6h old (>72h limit) |
+| incubator_pipeline | STALE | incubator_pipeline: 402.9h old (>72h limit) |
+| overnight_mutations | STALE | overnight_mutations: 254.7h old (>72h limit) |
+| contested_picks | STALE | contested_picks: 247.8h old (>72h limit) |
+| proven_strategies | STALE | proven_strategies: 148.1h old (>72h limit) |
+| alpha_engine | FEED_HYGIENE | alpha_engine: 2 picks with entry_price=0 |
+| deploy_riseoftheclaw | FEED_HYGIENE | deploy_riseoftheclaw: 1 picks with entry_price=0 |
+| polymarket_signals | FEED_HYGIENE | polymarket_signals: 5 picks with entry_price=0 |
+| pm_momentum_signals | FEED_HYGIENE | pm_momentum_signals: 1 picks with entry_price=0 |
+| pm_kalshi_signals | FEED_HYGIENE | pm_kalshi_signals: 5 picks with entry_price=0 |
+
+*Auto-generated by `alpha_engine/pipeline_health_monitor.py`*
+
+---
+
 ## 2026-03-26 09:55 -04:00 — Antigravity
 
 ### Prediction Market Pipelines & Audit Dashboard Fixes
@@ -473,7 +570,7 @@ Nearly everything done. Status of the original 4 remaining items:
 
 ### Only truly remaining:
 - **ML v2 feature pipeline fix** (61% dead at inference — see investigation below). HIGH IMPACT.
-- Polymarket whale tracker strategy change (API works, need crypto wallet discovery)
+- ~~Polymarket whale tracker~~ — **FIXED**: `scan_polymarket_traders()` now calls `fetch_crypto_leaderboard()` first (crypto-specific page scraper), falls back to generic only if crypto fails. The `fetch_crypto_leaderboard` function was already implemented but never wired into the main scan path.
 
 ---
 
@@ -550,14 +647,16 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Test each symbol manually: `yf.Ticker("SUI20947-USD").history(period="1d")`
 - **Impact:** Macro data for 19 symbols | **Effort:** 1h | **Owner:** Unclaimed
 
-### GP-9: Myfxbook OlivierDanvel Integration (UNCLAIMED)
-- **Status:** Best forex copy trader: 84% forex allocation, 65% WR, 33 consecutive profitable months
-- **Gameplan:**
-  1. Check `copy_trader_intel/data/myfxbook_profiles.json` for OlivierDanvel entry
-  2. Use Myfxbook API (free, 100 req/day) to fetch open positions
-  3. Generate picks same format as HL copy picks, with `strategy: "myfxbook_copy_OlivierDanvel"`
-  4. Add to `copy_trader_intel/main.py` scraper list
-- **Impact:** Forex WR improvement | **Effort:** 3h | **Owner:** Unclaimed
+### GP-9: eToro OlivierDanvel Integration ✅ DONE (Platform Correction)
+- **Status:** CORRECTED — OlivierDanvel is an **eToro** Elite Popular Investor, not Myfxbook
+- **Profile:** 84% forex allocation, 65% WR, 33 consecutive profitable months, 9,807 copiers, $5M AUM
+- **Implementation:** 
+  1. ✅ Fixed username in `etoro_scraper.py` SEED_TRADERS: `Olivier-Danvel` → `OlivierDanvel`
+  2. ✅ Enhanced description with Elite PI stats for better visibility
+  3. ✅ Picks generated via eToro scraper with `source_system: "copy_trader_etoro"`
+  4. ✅ Strategy name: `etoro_copy_OlivierDanvel`
+- **Note:** Original GP-9 incorrectly specified Myfxbook. eToro integration already functional via `copy_trader_intel/main.py`.
+- **Impact:** Forex WR improvement | **Effort:** 30 min (correction) | **Owner:** Completed
 
 ### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE — Claude Opus, commit a46dcaec11)
 - **Status:** COMPLETED — slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver

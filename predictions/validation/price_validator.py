@@ -7,11 +7,13 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from db import get_db, get_active_predictions, resolve_prediction, export_leaderboard_json
+from db import get_db, get_active_predictions, resolve_prediction, export_analyst_json, export_leaderboard_json
 
 MAX_HOLD_HOURS = 48  # 2 days — social media predictions are short-lived
 LEADERBOARD_JSON = Path(__file__).parent.parent / "data" / "leaderboard.json"
 ACTIVE_JSON = Path(__file__).parent.parent / "data" / "active_predictions.json"
+ANALYST_LEADERBOARD_JSON = Path(__file__).parent.parent / "data" / "analyst_leaderboard.json"
+ANALYST_ACTIVE_JSON = Path(__file__).parent.parent / "data" / "analyst_active_calls.json"
 
 
 def fetch_binance_prices(symbols: list[str]) -> dict[str, float]:
@@ -26,13 +28,21 @@ def fetch_binance_prices(symbols: list[str]) -> dict[str, float]:
         return {}
 
 
+def _export_prediction_jsons(conn, active_predictions: list[dict]) -> None:
+    """Refresh all prediction payloads consumed by audit/dashboard surfaces."""
+    export_leaderboard_json(conn, LEADERBOARD_JSON)
+    export_analyst_json(conn, ANALYST_LEADERBOARD_JSON, ANALYST_ACTIVE_JSON)
+    ACTIVE_JSON.parent.mkdir(parents=True, exist_ok=True)
+    ACTIVE_JSON.write_text(json.dumps(active_predictions, indent=2, default=str))
+
+
 def validate_all() -> dict:
     conn = get_db()
     active = get_active_predictions(conn)
     if not active:
         print("No active predictions to validate.")
         recalc_all_win_rates(conn)
-        export_leaderboard_json(conn, LEADERBOARD_JSON)
+        _export_prediction_jsons(conn, [])
         conn.close()
         return {"validated": 0, "closed": 0}
 
@@ -166,9 +176,7 @@ def validate_all() -> dict:
 
     # Recalculate all win_rates from actual counts (fixes stale values from pre-fix bug)
     recalc_all_win_rates(conn)
-    export_leaderboard_json(conn, LEADERBOARD_JSON)
-    ACTIVE_JSON.parent.mkdir(parents=True, exist_ok=True)
-    ACTIVE_JSON.write_text(json.dumps(still_active, indent=2, default=str))
+    _export_prediction_jsons(conn, still_active)
     conn.close()
     print(f"Validated {len(active)}: {closed_count} closed, {len(still_active)} active")
     return {"validated": len(active), "closed": closed_count, "still_active": len(still_active)}
