@@ -185,8 +185,12 @@ def _resolve_pick(pick: dict) -> dict:
 
     strategy = pick.get("strategy", "")
     if strategy in BLOCKED_STRATEGIES:
-        log.debug("Skipping blocked strategy: %s", strategy)
-        return pick
+        log.info("Expiring blocked strategy pick: %s %s", strategy, pick.get("symbol", ""))
+        expired = pick.copy()
+        expired["status"] = "EXPIRED"
+        expired["exit_reason"] = "blocked_strategy"
+        expired["exit_date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return expired
 
     symbol = pick.get("symbol", "")
     if not symbol:
