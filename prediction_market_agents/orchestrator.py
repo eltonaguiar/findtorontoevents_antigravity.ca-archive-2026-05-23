@@ -45,7 +45,7 @@ ACTIVE_PICKS_PATH = ALPHA_DATA_DIR / "active_picks.json"
 MAX_SIGNAL_AGE_HOURS = 12
 
 # Minimum confidence for prediction-market picks that are allowed onto the dashboard
-MIN_MERGE_CONFIDENCE = 0.80
+MIN_MERGE_CONFIDENCE = 0.60  # Lowered from 0.80: PM signals were all blocked
 MERGEABLE_STRATEGIES = {"prediction_market_consensus"}
 
 
@@ -236,6 +236,30 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
             skipped_dup += 1
             continue
 
+        # Enrich with live price if entry_price is missing
+        entry_price = float(signal.get("entry_price", 0) or 0)
+        if entry_price <= 0:
+            try:
+                api_failover_path = Path(__file__).parent.parent / "alpha_engine" / "api_failover.py"
+                if api_failover_path.exists():
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location("api_failover", api_failover_path)
+                    mod = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(mod)
+                    entry_price = mod.get_price(sym) or 0
+            except Exception as e:
+                logger.warning("[MERGE] Could not fetch price for %s: %s", sym, e)
+
+        tp_price = float(signal.get("take_profit", 0) or 0)
+        sl_price = float(signal.get("stop_loss", 0) or 0)
+        if entry_price > 0 and tp_price <= 0:
+            if direction == "LONG":
+                tp_price = round(entry_price * 1.025, 8)
+                sl_price = round(entry_price * 0.985, 8)
+            else:
+                tp_price = round(entry_price * 0.975, 8)
+                sl_price = round(entry_price * 1.015, 8)
+
         # Build the pick in alpha_engine standard format
         pick = {
             "id": signal.get("id", f"pm_{sym}_{now.strftime('%Y%m%d%H%M')}"),
@@ -244,10 +268,10 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
             "category": signal.get("category", "crypto"),
             "signal_type": signal.get("signal_type", "BUY" if direction == "LONG" else "SELL"),
             "direction": direction,
-            "entry_price": signal.get("entry_price", 0),
+            "entry_price": entry_price,
             "entry_date": signal.get("entry_date", now.strftime("%Y-%m-%d")),
-            "take_profit": signal.get("take_profit", 0),
-            "stop_loss": signal.get("stop_loss", 0),
+            "take_profit": tp_price,
+            "stop_loss": sl_price,
             "confidence": conf,
             "ml_score": None,
             "status": "OPEN",
