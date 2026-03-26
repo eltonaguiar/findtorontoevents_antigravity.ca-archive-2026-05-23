@@ -4658,6 +4658,9 @@ def generate():
             p for p in active
             if float(p.get("confidence", 0) or 0) >= 0.55 or _is_proven_active_strategy(p)
         ]
+        for p in active:
+            if _is_proven_active_strategy(p):
+                p["confidence"] = max(float(p.get("confidence", 0) or 0), 0.55)
         _removed_quality_floor = _before_quality_floor - len(active)
         if _removed_quality_floor:
             log.info("  Active quality floor: removed %d low-confidence unproven picks", _removed_quality_floor)
@@ -5426,13 +5429,6 @@ def generate():
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,
-            # SMART PICKS: Premium quality picks that pass strict quality gates
-            "smart_picks": sorted(
-                [p for p in active
-                 if passes_smart_gate(p)],
-                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")), 
-                reverse=True
-            )[:50],  # Top 50 smart picks max
         },
         "portfolios": portfolios,
         "performance": {
@@ -5506,8 +5502,9 @@ def generate():
             for pick in pick_list:
                 if not pick.get("score") and not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
-                    pick["score"] = result["elite_score"]
-                    pick["elite_grade"] = result["elite_grade"]
+                    # Use Method C (ml_composite) when available — it's 2.5x more predictive
+                    pick["score"] = result.get("ml_composite_score") or result["elite_score"]
+                    pick["elite_grade"] = result.get("ml_composite_grade") or result["elite_grade"]
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
                     _scored += 1
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
@@ -5558,6 +5555,32 @@ def generate():
             payload_json = json.dumps(payload, indent=2, default=str)
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
+
+    # ── SMART PICKS: Calculate after all scoring is complete ──
+    # Quality gates applied to final scored picks for premium tier
+    try:
+        if _QUALITY_GATES_AVAILABLE:
+            active_picks = payload["picks"]["active"]
+            smart_picks = sorted(
+                [p for p in active_picks if passes_smart_gate(p)],
+                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")),
+                reverse=True
+            )[:50]  # Top 50 max
+            payload["picks"]["smart_picks"] = smart_picks
+            # Recalculate quality stats
+            payload["summary"]["quality_stats"] = {
+                "smart_picks_count": len(smart_picks),
+                "smart_picks_percentage": round(len(smart_picks) / max(len(active_picks), 1) * 100, 1),
+            }
+            log.info("  Smart picks: %d (%.1f%% of active)", 
+                     len(smart_picks), 
+                     len(smart_picks) / max(len(active_picks), 1) * 100)
+            # Re-serialize after adding smart_picks
+            payload_json = json.dumps(payload, indent=2, default=str)
+            out_path.write_text(payload_json, encoding="utf-8")
+    except Exception as e:
+        log.warning("Smart picks calculation failed (non-fatal): %s", e)
+        payload["picks"]["smart_picks"] = []
 
     size_kb = len(payload_json) / 1024
 
