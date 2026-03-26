@@ -1,33 +1,32 @@
 #!/usr/bin/env python3
 """
-ALPHA_ENGINE -- Elite Scorer (IC-calibrated + correlation fix 2026-03-24)
+ALPHA_ENGINE -- Elite Scorer (IC-calibrated v2 — halved, not zeroed 2026-03-26)
 =========================================================================
 IC analysis (ic_weighted_selector) found only 4 of 21 components predict winners.
-8 components were ANTI-PREDICTIVE and have been ZEROED OUT.
-
-Correlation fix (2026-03-24): score-to-PnL r dropped from 0.22 to 0.04.
-Root cause: anti-predictive components (risk_reward IC=-0.13) still active,
-and proven-predictive components (forward_wr) were under-weighted.
-Fix: zero risk_reward, double forward_wr weight (30->40), add fallback score,
-add overconfidence cap for strategies with <10 closed trades.
+v1 (2026-03-24): ZEROED 7 anti-predictive components. RESULT: scoring INVERTED
+  — top-scored picks had 9% WR, bottom-scored had 41% WR.
+  Root cause: regime_bonus dominated unchecked, pushing losing LONGs to top.
+v2 (2026-03-26): HALVED anti-predictive components instead of zeroing.
+  Individual IC was measured on historical data where ALL components were active.
+  Removing them changed dynamics. Halving preserves counterbalancing effect
+  while reducing noise. See decile_test.py.
 
 ACTIVE components:
   - Forward-validated win rate (0-40 pts) -- IC=+0.17, DOUBLED weight
   - Regime bonus (0-20 pts) -- IC=+0.19, BOOSTED
   - Technical alignment (-30 to +5 pts) -- IC=+0.16, BOOSTED penalties
-  - Position performance -- ZEROED (P1-05: backward-looking momentum, not predictive; was double-counted with smart_picks)
+  - ML replacement score (0-9 pts) -- HALVED from IC analysis (v2), was 18
+  - Source system tier (0-10 pts) -- HALVED from IC analysis (v2), was 20
+  - Leverage Safety (0-5 pts) -- HALVED from IC analysis (v2), was 10
+  - Age freshness (-2 to +2 pts) -- HALVED from IC analysis (v2), was -5 to +5
+  - Position performance -- ZEROED (P1-05: backward-looking momentum, not predictive)
   - Volume confirmation (-8 to +5 pts) -- kept (neutral)
   - Signal quality (0-10 pts) -- kept (neutral)
   - Confluence PENALTY (-5 to 0 pts) -- kept (contrarian signal)
 
-ZEROED components (anti-predictive per IC analysis):
-  - ML replacement score: ZEROED (IC=-0.19)
-  - Source system tier: ZEROED (IC=-0.18)
-  - Confidence: ZEROED via ml_replacement (IC=-0.14)
+ZEROED components (truly dead):
+  - Proven strategy bonus: ZEROED (IC=-0.003, basically dead)
   - Risk:Reward ratio: ZEROED (IC=-0.127)
-  - Age freshness: ZEROED (IC=-0.076)
-  - Leverage Safety: ZEROED (IC=-0.05)
-  - Proven strategy bonus: ZEROED (IC=-0.003)
   - Monte Carlo: ZEROED (IC anti-predictive, disabled earlier)
   - Meta-label: ZEROED (disabled earlier)
   - Hindsight winner: ZEROED (disabled earlier)
@@ -944,29 +943,30 @@ def compute_elite_score(
     Compute elite quality score for a pick.
 
     =====================================================================
-    IC ANALYSIS FINDINGS (2026-03-24) + CORRECTION (2026-03-25)
+    IC ANALYSIS v2 (2026-03-26) — HALVED, not zeroed
     =====================================================================
-    Only 4 of 21 scoring components actually predict winners:
+    v1 zeroing caused score INVERSION: top decile 9% WR, bottom 41% WR.
+    Root cause: regime_bonus dominated unchecked, pushing losing LONGs to top.
+    v2 fix: HALVE anti-predictive components instead of zeroing them.
+    They provide necessary counterbalance. See decile_test.py.
+
       PREDICTIVE (KEEP/BOOST):
-        ml_score:              IC=-0.19 (BAD SAMPLE) BUT macro r=+0.337 → RESTORED (15 pts)
+        ml_score:              HALVED to 9 pts max (was 18). r=+0.337 over 367 trades
         regime_bonus:          IC=+0.19  -> boosted max from 15 to 20
-        forward_wr+track_record: IC=+0.17  -> MERGED into single component, max 40 pts
-                                            (P1-03 fix: was 50 pts combined, now 40 capped)
+        forward_wr+track_record: IC=+0.17  -> MERGED, max 40 pts
         technical_alignment:   IC=+0.16  -> boosted misalign penalty -25 -> -30
 
-    NOTE: ml_score was zeroed on 2026-03-24 based on a biased 24h IC sample
-    during a market inversion (42% WR session). SCORE_VALIDATION over 367 trades
-    confirms correlation = +0.337 — the strongest predictor in the system.
-    HEDGE FUND SPRINT FIX (2026-03-25): Restored at weight = 15 pts.
+      HALVED (v2 — zeroing caused inversion):
+        source_system:         IC=-0.18  -> HALVED to max 10 pts (was 20)
+        age_freshness:         IC=-0.076 -> HALVED to -2/+2 pts (was -5/+5)
+        leverage_safety:       IC=-0.05  -> HALVED to max 5 pts (was 10)
 
-      ANTI-PREDICTIVE (ZEROED OUT):
-        source_system:         IC=-0.18  -> ZEROED (was 0-20 pts)
-        age_freshness:         IC=-0.076 -> ZEROED (was -5 to +5 pts)
-        proven_strategy_bonus: IC=-0.003 -> ZEROED (was 0-10 pts)
-        leverage_safety:       IC=-0.05  -> ZEROED (was 0-8 pts)
+      STILL ZEROED (truly dead):
+        proven_strategy_bonus: IC=-0.003 -> ZEROED (basically dead)
+        risk_reward:           IC=-0.127 -> ZEROED
 
       NEUTRAL (kept as-is):
-        position, risk_reward, signal_quality, volume, confluence
+        signal_quality, volume, confluence
     =====================================================================
 
     Returns dict with:
@@ -1023,13 +1023,10 @@ def compute_elite_score(
         breakdown["_original_confidence"] = raw_conf
 
     # =========================================================================
-    # 1. ML replacement score -- RESTORED 2026-03-25 (hedge fund sprint fix)
-    #    Previously ZEROED based on IC=-0.19 from a biased 24h sample window.
-    #    ROOT CAUSE: The IC analysis was run during a market regime inversion
-    #    (42% WR session) — a localized anomaly, NOT the macro signal.
-    #    SCORE_VALIDATION over 367 trades proves: correlation = +0.337 (strongest).
-    #    Restoring with weight = 15 pts max (slightly reduced from 18 to account
-    #    for copy-trader confidence deflation already applied above).
+    # 1. ML replacement score — HALVED from IC analysis (v2)
+    #    Zeroing caused inversion. See decile_test.py.
+    #    SCORE_VALIDATION over 367 trades: correlation = +0.337 (strongest).
+    #    Cap at 9 pts (halved from 18) to prevent regime_bonus domination.
     # =========================================================================
     # Preserve ml_score for downstream consumers (leverage safety etc.)
     ml_score = pick.get("ml_score") or pick.get("confidence") or 0.5
@@ -1039,16 +1036,15 @@ def compute_elite_score(
     _strategy_name_for_ml = pick.get("strategy", "")
     if _strategy_name_for_ml in ML_PROVEN_STRATEGIES:
         _proven_wr = ML_PROVEN_STRATEGIES[_strategy_name_for_ml]
-        # Map proven WR (81-94%) to 12-15 pts
-        ml_pts = int(min(15, (_proven_wr - 75) / 2))
+        # Map proven WR (81-94%) to 3-9 pts — HALVED from IC analysis (v2)
+        ml_pts = int(min(9, (_proven_wr - 75) / 2))
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # Scale to 15 pts max (was 18, slightly reduced for better calibration)
-        ml_pts = min(15, ml_pts)
+        # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
+        ml_pts = min(9, ml_pts)
 
     breakdown["ml_score"] = ml_pts
-    breakdown["_ml_score_restored"] = "correlation=+0.337 over 367 trades (biased IC sample corrected)"
     score += ml_pts
 
     # =========================================================================
@@ -1221,16 +1217,43 @@ def compute_elite_score(
     score += fwd_pts
 
     # =========================================================================
-    # 2b. Source System Tier -- ZEROED: IC=-0.18 (anti-predictive per ic_weighted_selector)
-    #     Was 0-20 pts based on system-level WR tier.
-    #     IC analysis shows source system tier scoring hurts pick selection.
-    #     Keeping SYSTEM_TIERS dict for reference but output is zeroed.
+    # 2b. Source System Tier — HALVED from IC analysis (v2)
+    #     Zeroing caused inversion. See decile_test.py.
+    #     Was 0-20 pts, now 0-10 pts (halved). Provides counterbalance to regime_bonus.
     # =========================================================================
+    SYSTEM_TIERS = {
+        # TIER 1: Proven winners (60%+ WR, 20+ trades) — halved from 20/18
+        "alpha_engine": 10, "super_signals": 10,
+        "claude_gainer_st": 9, "claude_gainer": 9,
+        # TIER 2: Reliable (50-60% WR, 20+ trades) — halved from 15/12
+        "battleground": 8, "baby_strats_forward": 6,
+        "aggregated_picks": 6, "mercury2": 6,
+        # TIER 3: Unproven but active — halved from 8/5/3
+        "kimi_riseoftheclaw": 4, "luxalgo_filters": 4,
+        "kimi_signal_tracking": 4, "quan_engine": 3,
+        "coinglass": 3, "rapid_fire": 2,
+        # TIER 3b: Copy trader systems — halved from 5-10
+        "copy_trader_intel": 3, "copy_trader_bitget": 3,
+        "copy_trader_okx": 3, "copy_trader_clones": 3,
+        "copy_trader_highscore": 4, "copy_trader_consensus": 5,
+        "copy_trader_variations": 2, "okx_futures_leaderboard": 3,
+        # TIER 4: Known losers
+        "alpha_engine_fast": 0, "stocks_competition": 0,
+        "claude_gainer_ml_perf": 0,
+    }
     source_sys = (pick.get("source_system") or "").lower().strip()
-    sys_pts = 0  # ZEROED: IC=-0.18 (anti-predictive per ic_weighted_selector)
-    breakdown["source_system"] = 0
-    breakdown["_source_system_zeroed_reason"] = "IC=-0.18 anti-predictive"
-    # score += 0  # intentionally no contribution
+    sys_pts = 0.0
+    for sys_key, pts in SYSTEM_TIERS.items():
+        if sys_key in source_sys:
+            sys_pts = pts
+            break
+    # Unknown systems get 2 pts (halved from 3)
+    if sys_pts == 0 and source_sys and source_sys not in ("alpha_engine_fast", "stocks_competition", "claude_gainer_ml_perf"):
+        sys_pts = 2
+    # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
+    sys_pts = min(10, sys_pts)
+    breakdown["source_system"] = round(sys_pts, 1)
+    score += sys_pts
 
     # =========================================================================
     # 3. Confluence scoring (-20 to +5 points) -- HERDING PENALTY
@@ -1384,14 +1407,41 @@ def compute_elite_score(
     breakdown["session_bonus"] = 0
 
     # =========================================================================
-    # 3d. Age freshness -- ZEROED: IC=-0.076 (anti-predictive per ic_weighted_selector)
-    #     Was -5 to +5 points. IC analysis shows freshness is anti-predictive:
-    #     fresh picks don't outperform stale ones. Zeroed out.
+    # 3d. Age freshness — HALVED from IC analysis (v2)
+    #     Zeroing caused inversion. See decile_test.py.
+    #     Was -5 to +5 pts, now -2 to +2 pts (halved). Counterbalances regime_bonus.
     # =========================================================================
-    age_pts = 0  # ZEROED: IC=-0.076 (anti-predictive per ic_weighted_selector)
-    breakdown["age_freshness"] = 0
-    breakdown["_age_freshness_zeroed_reason"] = "IC=-0.076 anti-predictive"
-    # score += 0  # intentionally no contribution
+    age_pts = 0
+    try:
+        _ts = pick.get("timestamp", pick.get("generated_at", ""))
+        if _ts:
+            from datetime import datetime, timezone
+            _dt = datetime.fromisoformat(str(_ts).replace("Z", "+00:00"))
+            _age_h = (datetime.now(timezone.utc) - _dt).total_seconds() / 3600
+
+            if _age_h < 1:
+                age_pts = 2    # Very fresh (< 1h) — halved from 5
+            elif _age_h < 4:
+                age_pts = 1    # Fresh (1-4h) — halved from 3
+            elif _age_h < 12:
+                age_pts = 0    # Moderate (4-12h) — neutral
+            elif _age_h < 24:
+                age_pts = 0    # Getting stale (12-24h) — neutral
+            elif _age_h < 48:
+                age_pts = -1   # Stale (24-48h) — halved from -3
+            else:
+                age_pts = -2   # Very stale (>48h) — halved from -5
+
+            # Age immunity for long-duration strategies (swing, position)
+            _tf = str(pick.get("timeframe", "")).upper()
+            if _tf in ("SWING", "POSITION", "1D", "1W"):
+                age_pts = max(0, age_pts)  # Never penalize swing/position for age
+    except Exception:
+        pass
+
+    # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
+    breakdown["age_freshness"] = age_pts
+    score += age_pts
 
     # =========================================================================
     # 4. Risk:Reward ratio -- ZEROED: IC=-0.127 (anti-predictive per ic_weighted_selector)
@@ -1532,14 +1582,40 @@ def compute_elite_score(
     # score += 0  # intentionally no contribution
 
     # =========================================================================
-    # 5b. Leverage Safety -- ZEROED: IC=-0.05 (anti-predictive per ic_weighted_selector)
-    #     Was 0-8 pts. Previously claimed "BEST PREDICTOR" but IC analysis
-    #     shows it has negative information coefficient. Zeroed out.
+    # 5b. Leverage Safety — HALVED from IC analysis (v2)
+    #     Zeroing caused inversion. See decile_test.py.
+    #     Was 0-8 pts, now 0-5 pts (halved). Provides counterbalance to regime_bonus.
+    #     Stop distance sweet spot: 1.5-3% = best WR per 2000-pick audit.
     # =========================================================================
-    lev_pts = 0  # ZEROED: IC=-0.05 (anti-predictive per ic_weighted_selector)
-    breakdown["leverage_safety"] = 0
-    breakdown["_leverage_safety_zeroed_reason"] = "IC=-0.05 anti-predictive"
-    # score += 0  # intentionally no contribution
+    lev_pts = 0.0
+    entry = float(pick.get("entry_price", 0) or 0)
+    sl_price = float(pick.get("stop_loss", 0) or 0)
+
+    if entry > 0 and sl_price > 0:
+        stop_pct = abs(entry - sl_price) / entry
+        if 0.015 <= stop_pct <= 0.030:
+            lev_pts += 5    # 1.5-3% stop -- sweet spot (halved from 10)
+        elif 0.010 <= stop_pct < 0.015:
+            lev_pts += 3    # 1-1.5% -- tight but ok (halved from 6)
+        elif 0.030 < stop_pct <= 0.040:
+            lev_pts += 2    # 3-4% -- wider but still safe (halved from 4)
+        elif stop_pct < 0.010:
+            lev_pts += 1    # Too tight -- gets shaken out (halved from 2)
+
+    # High ML confidence bonus (halved)
+    if ml_score >= 0.80:
+        lev_pts += 3
+    elif ml_score >= 0.70:
+        lev_pts += 1
+
+    # Forward-validated bonus (halved)
+    if fw_trades >= 10 and fw_wr >= 0.60:
+        lev_pts += 2
+
+    # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
+    lev_pts = min(5, lev_pts)
+    breakdown["leverage_safety"] = round(lev_pts, 1)
+    score += lev_pts
 
     # =========================================================================
     # 6. Volume confirmation (0-5 points) -- enhanced with surge detection
@@ -1629,13 +1705,13 @@ def compute_elite_score(
     breakdown["skyrocket_potential"] = 0
 
     # =========================================================================
-    # 10b. Proven Strategy Bonus -- ZEROED: IC=-0.003 (anti-predictive per ic_weighted_selector)
-    #      Was 0-10 pts for academically-backed strategies.
-    #      IC analysis shows no predictive value. Zeroed out.
+    # 10b. Proven Strategy Bonus -- KEPT ZEROED (IC=-0.003, basically dead)
+    #      Unlike other zeroed components, this one has near-zero IC so
+    #      halving it would add noise for no counterbalancing benefit.
+    #      Intentionally kept at 0 in v2 fix. See decile_test.py.
     # =========================================================================
-    proven_pts = 0  # ZEROED: IC=-0.003 (anti-predictive per ic_weighted_selector)
+    proven_pts = 0  # KEPT ZEROED: IC=-0.003 (basically dead, no counterbalance value)
     breakdown["proven_strategy_bonus"] = 0
-    breakdown["_proven_strategy_zeroed_reason"] = "IC=-0.003 anti-predictive"
     # score += 0  # intentionally no contribution
 
     # =========================================================================
@@ -1922,7 +1998,7 @@ def compute_elite_score(
         final_score = 70
 
     # Score health check: detect if scoring is broken
-    # ml_pts and sys_pts are now ZEROED (IC anti-predictive), so only check fwd_pts
+    # Check if all major predictive components are zero (data quality issue)
     score_health = "OK"
     if fwd_pts == 0 and regime_bonus == 0 and tech_pts == 0:
         score_health = "DATA_MISSING"  # No forward data, no regime, no technical data
