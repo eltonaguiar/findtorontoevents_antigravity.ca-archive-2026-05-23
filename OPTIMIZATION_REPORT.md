@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-26T06:56:38.447566
+**Generated:** 2026-03-26T10:00:47.359478
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 51
-- **Accuracy:** 62.5%
+- **Total Signals:** 53
+- **Accuracy:** 60.0%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-03-26T06:56:37**
+**2026-03-26T10:00:46**
 - SYMBOL_DISABLE: AVAX-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
