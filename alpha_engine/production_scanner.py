@@ -791,8 +791,12 @@ BAD_SYMBOLS = {
 }
 
 # TP cap: max allowed distance from entry (as a fraction)
-TP_CAP_CRYPTO = 0.12   # 12% max for crypto
+TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
 TP_CAP_FOREX = 0.010   # 1.0% max for forex
+
+# SL cap: max allowed SL distance from entry (as a fraction)
+SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
+SL_CAP_FOREX = 0.005   # 0.5% max SL for forex
 
 # Stale pick threshold: picks open >48h with no price update are closed
 STALE_HOURS_THRESHOLD = 48
@@ -889,46 +893,73 @@ def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def cap_tp_targets(picks: list[dict]) -> list[dict]:
-    """Clamp TP targets to max allowed distance from entry.
+    """Clamp TP and SL targets to max allowed distance from entry.
 
-    Crypto: max 12% from entry
-    Forex:  max 1.0% from entry
+    Crypto: max 15% TP / 10% SL from entry
+    Forex:  max 1.0% TP / 0.5% SL from entry
     """
-    capped = 0
+    tp_capped = 0
+    sl_capped = 0
     for pick in picks:
         entry = pick.get("entry_price") or 0
         tp = pick.get("take_profit") or 0
-        if entry <= 0 or tp <= 0:
+        sl = pick.get("stop_loss") or 0
+        if entry <= 0:
             continue
 
         category = (pick.get("category") or "crypto").lower()
         if category in ("forex",):
-            max_dist = TP_CAP_FOREX
+            max_tp_dist = TP_CAP_FOREX
+            max_sl_dist = SL_CAP_FOREX
         else:
-            max_dist = TP_CAP_CRYPTO
+            max_tp_dist = TP_CAP_CRYPTO
+            max_sl_dist = SL_CAP_CRYPTO
 
         direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
         is_short = direction in ("SELL", "SHORT")
 
-        if is_short:
-            tp_dist = (entry - tp) / entry
-            if tp_dist > max_dist:
-                old_tp = tp
-                pick["take_profit"] = round(entry * (1 - max_dist), 8)
-                capped += 1
-                print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
-                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
-        else:
-            tp_dist = (tp - entry) / entry
-            if tp_dist > max_dist:
-                old_tp = tp
-                pick["take_profit"] = round(entry * (1 + max_dist), 8)
-                capped += 1
-                print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
-                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
+        # --- Cap TP ---
+        if tp > 0:
+            if is_short:
+                tp_dist = (entry - tp) / entry
+                if tp_dist > max_tp_dist:
+                    old_tp = tp
+                    pick["take_profit"] = round(entry * (1 - max_tp_dist), 8)
+                    tp_capped += 1
+                    print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
+                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
+            else:
+                tp_dist = (tp - entry) / entry
+                if tp_dist > max_tp_dist:
+                    old_tp = tp
+                    pick["take_profit"] = round(entry * (1 + max_tp_dist), 8)
+                    tp_capped += 1
+                    print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
+                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
 
-    if capped:
-        print(f"  [TP_CAP] Capped {capped} picks to max TP distance")
+        # --- Cap SL ---
+        if sl > 0:
+            if is_short:
+                sl_dist = (sl - entry) / entry
+                if sl_dist > max_sl_dist:
+                    old_sl = sl
+                    pick["stop_loss"] = round(entry * (1 + max_sl_dist), 8)
+                    sl_capped += 1
+                    print(f"  [SL_CAP] {pick.get('symbol')} SHORT: SL {old_sl:.8f} -> "
+                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+            else:
+                sl_dist = (entry - sl) / entry
+                if sl_dist > max_sl_dist:
+                    old_sl = sl
+                    pick["stop_loss"] = round(entry * (1 - max_sl_dist), 8)
+                    sl_capped += 1
+                    print(f"  [SL_CAP] {pick.get('symbol')} LONG: SL {old_sl:.8f} -> "
+                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+
+    if tp_capped:
+        print(f"  [TP_CAP] Capped {tp_capped} picks to max TP distance")
+    if sl_capped:
+        print(f"  [SL_CAP] Capped {sl_capped} picks to max SL distance")
     return picks
 
 
