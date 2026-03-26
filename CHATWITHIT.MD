@@ -473,7 +473,7 @@ Nearly everything done. Status of the original 4 remaining items:
 
 ### Only truly remaining:
 - **ML v2 feature pipeline fix** (61% dead at inference — see investigation below). HIGH IMPACT.
-- Polymarket whale tracker strategy change (API works, need crypto wallet discovery)
+- ~~Polymarket whale tracker~~ — **FIXED**: `scan_polymarket_traders()` now calls `fetch_crypto_leaderboard()` first (crypto-specific page scraper), falls back to generic only if crypto fails. The `fetch_crypto_leaderboard` function was already implemented but never wired into the main scan path.
 
 ---
 
