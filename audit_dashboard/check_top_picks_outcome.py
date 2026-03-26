@@ -15,6 +15,30 @@ except ImportError:
     print("ERROR: urllib not available")
     sys.exit(1)
 
+# Dynamic import of alpha_engine failover (5-source chain)
+_failover_price = None
+try:
+    import importlib, types
+    _ae_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "api_failover.py"
+    if _ae_path.exists():
+        spec = importlib.util.spec_from_file_location("api_failover", str(_ae_path))
+        _mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_mod)
+        _failover_price = getattr(_mod, "fetch_price", None)
+        if _failover_price:
+            print("INFO: api_failover loaded — using 5-source price chain")
+except Exception as _e:
+    print(f"WARNING: api_failover import failed ({_e}), falling back to Binance-only")
+
+# Optional yfinance for forex symbols
+_yf_download = None
+try:
+    import yfinance as _yf
+    _yf_download = _yf.download
+    print("INFO: yfinance available for forex fallback")
+except ImportError:
+    pass
+
 ROOT = Path(__file__).resolve().parent.parent
 TOP_PICKS_PATH = Path(__file__).resolve().parent / "data" / "claude_top_picks.json"
 MOMENTUM_PATH = ROOT / "genome" / "data" / "momentum_scalp_picks.json"
@@ -27,10 +51,64 @@ _BINANCE_SPOT_BASES = [
 ]
 
 
+def _is_forex_symbol(sym):
+    """Check if symbol looks like forex (e.g. EURUSD=X, USDJPY, 6-letter pair)."""
+    if "=X" in sym:
+        return True
+    forex_bases = {"EUR", "USD", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK", "DKK", "SGD", "HKD"}
+    s = sym.replace("=X", "").replace("/", "")
+    if len(s) == 6 and s[:3] in forex_bases and s[3:] in forex_bases:
+        return True
+    return False
+
+
+def _fetch_forex_yfinance(sym):
+    """Try fetching forex price via yfinance."""
+    if _yf_download is None:
+        return None
+    try:
+        ticker = sym if "=X" in sym else f"{sym[:3]}{sym[3:]}=X"
+        import yfinance as _yf
+        t = _yf.Ticker(ticker)
+        info = t.info or {}
+        price = info.get("regularMarketPrice") or info.get("previousClose")
+        if price and float(price) > 0:
+            print(f"  yfinance forex: {sym} -> {price}")
+            return float(price)
+    except Exception as e:
+        print(f"  yfinance forex failed for {sym}: {e}")
+    return None
+
+
 def fetch_binance_prices(symbols):
-    """Fetch current prices from Binance API with endpoint failover."""
+    """Fetch current prices using api_failover (5-source) with Binance bulk fallback.
+
+    For forex symbols, also tries yfinance as additional fallback.
+    """
     prices = {}
+
+    # --- Phase 1: Try api_failover per-symbol (5-source chain) ---
+    if _failover_price:
+        remaining = set()
+        for sym in symbols:
+            try:
+                p = _failover_price(sym)
+                if p and p > 0:
+                    prices[sym] = p
+                else:
+                    remaining.add(sym)
+            except Exception:
+                remaining.add(sym)
+    else:
+        remaining = set(symbols)
+
+    if not remaining:
+        return prices
+
+    # --- Phase 2: Binance bulk fetch for remaining symbols ---
     for base in _BINANCE_SPOT_BASES:
+        if not remaining:
+            break
         try:
             req = urllib.request.Request(
                 f"{base}/api/v3/ticker/price",
@@ -39,12 +117,26 @@ def fetch_binance_prices(symbols):
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode())
                 for t in data:
-                    if t["symbol"] in symbols:
+                    if t["symbol"] in remaining:
                         prices[t["symbol"]] = float(t["price"])
-            return prices  # success
+                        remaining.discard(t["symbol"])
+            break  # success
         except Exception as e:
             print(f"WARNING: Binance price fetch from {base} failed: {e}")
             continue
+
+    # --- Phase 3: Forex fallback via yfinance ---
+    if remaining:
+        for sym in list(remaining):
+            if _is_forex_symbol(sym):
+                p = _fetch_forex_yfinance(sym)
+                if p:
+                    prices[sym] = p
+                    remaining.discard(sym)
+
+    if remaining:
+        print(f"WARNING: Could not fetch prices for: {remaining}")
+
     return prices
 
 
