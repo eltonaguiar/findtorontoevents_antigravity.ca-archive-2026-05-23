@@ -30,6 +30,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cross_aggregation.timeframe_classifier import classify_timeframe
 from cross_aggregation.performance_alerts import check_all_alerts
 
+# Quality gates for high-quality picks filtering
+try:
+    from audit_trail.quality_gates import (
+        passes_active_gate, 
+        passes_smart_gate, 
+        calculate_smart_score,
+        classify_pick_quality,
+        get_pick_rationale
+    )
+    _QUALITY_GATES_AVAILABLE = True
+except ImportError:
+    _QUALITY_GATES_AVAILABLE = False
+    def passes_active_gate(p): return True
+    def passes_smart_gate(p): return False
+    def calculate_smart_score(p): return 0
+    def classify_pick_quality(p): return "ACTIVE"
+    def get_pick_rationale(p): return {}
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
@@ -104,6 +122,19 @@ def _normalize_symbol(sym: str) -> str:
         s += "T"
 
     return s
+
+
+_OPEN_ACTIVE_STATUSES = {"", "OPEN", "ACTIVE", "PENDING", "LIVE"}
+
+
+def _is_active_pick(pick: dict) -> bool:
+    status = str(pick.get("status", "") or "").upper().strip()
+    return status in _OPEN_ACTIVE_STATUSES
+
+
+def _has_tradeable_entry(pick: dict) -> bool:
+    entry = _float(pick.get("entry_price", 0))
+    return entry > 0
 
 
 # ── Live price enrichment for active picks ──
@@ -1310,7 +1341,23 @@ JSON_PICK_SOURCES = [
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
     ("funding_rate_arb",             "alpha_engine/data/funding_rate_picks.json",                                None),
     ("btc_breakout",                 "alpha_engine/data/btc_breakout_picks.json",                                None),
-
+    # ── Orphaned sources wired 2026-03-26 (data flow audit found 242 picks not reaching dashboard) ──
+    ("rocket_scanner",               "alpha_engine/data/rocket_picks.json",                                      None),
+    ("short_engine",                 "alpha_engine/data/short_dominant_picks.json",                               None),
+    ("tsmom_strategy",               "alpha_engine/data/tsmom_picks.json",                                       None),
+    ("bbkc_squeeze",                 "alpha_engine/data/bbkc_squeeze_picks.json",                                 None),
+    ("maplestax_cbc",                "alpha_engine/data/maplestax_picks.json",                                    None),
+    ("contrarian_consensus",         "alpha_engine/data/contrarian_picks.json",                                   None),
+    ("inverse_mutations",            "alpha_engine/data/inverse_picks.json",                                      None),
+    ("top_gainer_predictor",         "alpha_engine/data/top_gainer_predictions.json",                              None),
+    ("polymarket_signals",           "alpha_engine/data/polymarket_signals.json",                                  None),
+    # ── Prediction Market Agents — momentum, whale, Kalshi signals ──
+    # consensus_signals.json is handled by a special collector below (field remapping needed).
+    # Keep only the explicit PM source files here; do not double-load generic
+    # aliases or cross-system consensus ledgers under a PM label.
+    ("pm_momentum_signals",          "prediction_market_agents/data/momentum_signals.json",                          None),
+    ("pm_whale_signals",             "prediction_market_agents/data/whale_signals.json",                              None),
+    ("pm_kalshi_signals",            "prediction_market_agents/data/kalshi_signals.json",                             None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -1770,7 +1817,20 @@ def collect_all_picks():
             if data:
                 picks = _extract_picks(data)
                 for p in picks:
-                    active.append(_normalize_pick(p, sys_name, "OPEN"))
+                    if sys_name == "pm_consensus_5plus" and int(p.get("agreement_level", 0)) < 5:
+                        continue
+                    raw_status = str(
+                        p.get("status", p.get("outcome", p.get("exit_reason", "")))
+                    ).strip()
+                    bucket_status = "CLOSED" if _is_closed_status(raw_status) else "OPEN"
+                    normalized = _normalize_pick(p, sys_name, bucket_status)
+                    if bucket_status == "OPEN":
+                        active.append(normalized)
+                    else:
+                        # Some "active" source files are really mixed ledgers with
+                        # resolved rows embedded beside open ones. Route those
+                        # resolved entries into the closed bucket immediately.
+                        closed.append(normalized)
                 sources_loaded += 1
 
         if closed_path:
@@ -2092,6 +2152,43 @@ def collect_all_picks():
             sources_loaded += 1
             log.info("  KIMI live signals: %d", kls_count)
 
+    # ── Prediction Market Consensus Signals (special handler: nested structure + field remapping) ──
+    # consensus_signals.json has top-level keys {consensus: {}, signals: []}.
+    # The signals array has entry_price=0 (live price fetched by JS) and
+    # consensus metadata nested under consensus_data{} rather than at top level.
+    # We remap num_sources → agreement_count and build a high_conviction virtual tier.
+    pm_consensus_raw = _safe_json(ROOT / "prediction_market_agents/data/consensus_signals.json")
+    if pm_consensus_raw and isinstance(pm_consensus_raw, dict):
+        pm_signals = pm_consensus_raw.get("signals", [])
+        pm_count = 0
+        pm_hc_count = 0
+        for p in pm_signals:
+            if not isinstance(p, dict):
+                continue
+            # Remap consensus_data fields to top-level for _normalize_pick
+            cd = p.get("consensus_data", {}) or {}
+            p["agreement_count"] = int(cd.get("num_sources", p.get("agreement_count", 0)) or 0)
+            p["source_systems"] = cd.get("sources", p.get("source_systems", []))
+            high_conviction = bool(cd.get("high_conviction", False))
+            p["high_conviction"] = high_conviction
+            # Boost confidence slightly for high-conviction consensus entries
+            if high_conviction and p.get("confidence", 0) < 0.9:
+                p["confidence"] = min(0.95, _float(p.get("confidence", 0.7)) + 0.08)
+            norm = _normalize_pick(p, "prediction_market_consensus", "OPEN")
+            active.append(norm)
+            pm_count += 1
+            # Virtual high-conviction tier: duplicate into pm_high_conviction for dashboard highlighting
+            if high_conviction:
+                hc_norm = dict(norm)
+                hc_norm["source_system"] = "pm_high_conviction"
+                hc_norm["strategy"] = "pm_consensus_high_conviction"
+                hc_norm["type_label"] = "🔮 PM High Conviction"
+                active.append(hc_norm)
+                pm_hc_count += 1
+        if pm_count:
+            sources_loaded += 1
+            log.info("  PM consensus signals: %d (%d high conviction)", pm_count, pm_hc_count)
+
     # ── Crypto Winners (PHP API) ──
     # Fetches historical picks from the findtorontoevents.ca crypto_winners API
     # and caches the result locally for offline/fast access.
@@ -2316,9 +2413,9 @@ def collect_all_picks():
                     # Normalize resolved pick into dashboard format
                     norm = _normalize_pick(rp, rp.get("source_system", "universal_resolver"), "CLOSED")
                     # Transfer resolved-specific fields
-                    norm["pnl_pct"] = _float(rfloat(p.get("pnl_pct", 0) or 0))
+                    norm["pnl_pct"] = _float(rp.get("pnl_pct", 0) or 0)
                     norm["exit_reason"] = rp.get("exit_reason", "")
-                    norm["exit_price"] = _float(rp.get("exit_price", 0))
+                    norm["exit_price"] = _float(rp.get("exit_price", 0) or 0)
                     norm["resolved_at"] = rp.get("resolved_at", "")
                     closed.append(norm)
                     resolved_count += 1
@@ -2419,10 +2516,16 @@ def collect_all_picks():
 
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
+
     total_dups = active_dups + closed_dups
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
+
+    # Cross-system duplicates are intentionally preserved. They are part of the
+    # audit surface: agreement_count/source_systems are derived from distinct
+    # systems voting on the same symbol+direction, and virtual tiers like
+    # pm_high_conviction must not be erased by a coarse symbol-level dedup.
 
     # ── Filter out resolved picks (TP/SL already hit) ──
     resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
@@ -4426,6 +4529,43 @@ def generate():
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
 
+    # Only unresolved/open trades with a usable entry belong in the active feed.
+    _before_active_hygiene = len(active)
+    active = [p for p in active if _is_active_pick(p) and _has_tradeable_entry(p)]
+    _removed_non_active = _before_active_hygiene - len(active)
+    if _removed_non_active:
+        log.info("  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload", _removed_non_active)
+
+    # Match the production scanner's baseline quality floor for anything shown
+    # as an actionable active pick on /audit. Proven strategies can stay visible
+    # even if their current confidence print is low; unproven sub-floor picks are
+    # noise and were diluting the live active feed.
+    try:
+        _sp_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
+        _sp_data = json.loads(_sp_path.read_text(encoding="utf-8")) if _sp_path.exists() else {}
+
+        def _is_proven_active_strategy(_pick: dict) -> bool:
+            _strat = str(_pick.get("strategy", "") or "")
+            _stats = _sp_data.get(_strat, {})
+            _closed = int(_stats.get("closed_picks", 0) or 0)
+            _wr = float(_stats.get("win_rate", 0) or 0)
+            _avg = _stats.get("avg_pnl_pct")
+            if _avg is None:
+                _avg = _stats.get("avg_pnl", 0) or 0
+            _avg = float(_avg or 0)
+            return _closed >= 10 and _wr >= 0.55 and _avg > 0
+
+        _before_quality_floor = len(active)
+        active = [
+            p for p in active
+            if float(p.get("confidence", 0) or 0) >= 0.55 or _is_proven_active_strategy(p)
+        ]
+        _removed_quality_floor = _before_quality_floor - len(active)
+        if _removed_quality_floor:
+            log.info("  Active quality floor: removed %d low-confidence unproven picks", _removed_quality_floor)
+    except Exception as e:
+        log.warning("  Active quality floor failed (non-fatal): %s", e)
+
     # Use all_closed_including_expired for system stats so that systems with
     # only auto-expired picks show as "monitoring" rather than "empty".
     # The expired_no_pnl / paper_trade flags are already handled inside
@@ -5159,6 +5299,16 @@ def generate():
             # Institutional stats cleaner
             "clean_metrics": clean_metrics if clean_metrics else None,
             "timeframe_stats": timeframe_stats if timeframe_stats else None,
+            # Quality gate statistics
+            "quality_gates_enabled": _QUALITY_GATES_AVAILABLE,
+            "quality_stats": {
+                "total_active_before_gates": len(active),
+                "active_after_gates": sum(1 for p in active if passes_active_gate(p)),
+                "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
+                "smart_picks_percentage": round(
+                    sum(1 for p in active if passes_smart_gate(p)) / max(len(active), 1) * 100, 1
+                ),
+            } if _QUALITY_GATES_AVAILABLE else None,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
@@ -5166,12 +5316,25 @@ def generate():
             # Keep all asset classes in the active feed. The frontend already has
             # dedicated panels/badges for non-crypto assets, so only malformed
             # rows without a usable strategy are filtered here.
+            # 
+            # QUALITY GATES APPLIED (2026-03-26):
+            # - Active Picks: tradeable (entry>0), not stale, not killed strategy
+            # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
             "active": sorted(
                 [p for p in active
-                 if p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
+                 if p.get("strategy") 
+                 and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
+                 and passes_active_gate(p)],
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,
+            # SMART PICKS: Premium quality picks that pass strict quality gates
+            "smart_picks": sorted(
+                [p for p in active
+                 if passes_smart_gate(p)],
+                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")), 
+                reverse=True
+            )[:50],  # Top 50 smart picks max
         },
         "portfolios": portfolios,
         "performance": {
@@ -5252,6 +5415,26 @@ def generate():
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
     except Exception as e:
         print(f"  [DASHBOARD] Elite scorer warning: {e}")
+
+    # ── Fallback scoring for picks still at score=0 after elite scorer ──
+    # External sources (contrarian, tsmom, genome, etc.) lack enrichment data,
+    # so elite_scorer returns 0. Use confidence + PnL as a simple fallback.
+    _fallback_scored = 0
+    for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+        for pick in pick_list:
+            score = pick.get("score") or pick.get("elite_score") or 0
+            if score < 1:
+                conf = pick.get("confidence") or 0.5
+                pnl = pick.get("pnl_pct") or 0
+                # Simple fallback: confidence * 60 + PnL bonus (capped)
+                pnl_bonus = min(max(pnl * 2, -20), 20)  # -20 to +20 from PnL
+                fallback = max(1, min(100, int(conf * 60 + pnl_bonus + 10)))
+                pick["score"] = fallback
+                pick["elite_grade"] = "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
+                pick.setdefault("_scoreBreakdown", {})["_fallback"] = True
+                _fallback_scored += 1
+    if _fallback_scored:
+        print(f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)")
 
     # ── ML enrichment: skyrocket alerts, winner patterns, precursors, momentum ──
     # Applied AFTER elite scoring so ML bonuses stack on top of base scores

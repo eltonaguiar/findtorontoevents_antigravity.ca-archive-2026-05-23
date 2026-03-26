@@ -3693,10 +3693,14 @@ def calc_var_99(equity_history, target_periods=48):
 
 
 def recompute_stats(port):
-    """Recompute wins, losses, and equity from actual data to prevent drift."""
+    """Recompute wins, losses, and equity from actual data to prevent drift.
+
+    WR formula: wins(pnl>0) / (wins+losses) — zero-PnL excluded from BOTH.
+    This matches template.html main WR card and dashboard_generator.py.
+    """
     closed = port.get("closed", [])
-    wins = sum(1 for t in closed if t.get("net_pnl_usd", t.get("pnl_usd", 0)) > 0)
-    losses = len(closed) - wins
+    wins = sum(1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) > 0)
+    losses = sum(1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) < 0)
     port["wins"] = wins
     port["losses"] = losses
 
@@ -3725,7 +3729,7 @@ def calc_portfolio_stats(port):
 
     # Avg win/loss
     wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
-    losses_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) <= 0]
+    losses_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if (c.get("net_pnl_usd", 0) or 0) < 0]
     avg_win = sum(wins_pnl) / len(wins_pnl) if wins_pnl else 0
     avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
     # Profit factor: only compute when both wins AND losses exist with enough trades
@@ -3817,7 +3821,7 @@ def generate_dashboard(all_ports, regime):
             "equity": port["equity"],
             "initial_capital": port["initial_capital"],
             "positions": port["positions"],
-            "recent_closed": port["closed"][-20:],  # last 20 closed
+            "recent_closed": port["closed"][-200:],  # last 200 closed for accurate WR
             "equity_history": port["equity_history"][-100:],  # last 100 points
             # Prop firm specific
             "daily_loss_limit_pct": port.get("daily_loss_limit_pct", 0),
