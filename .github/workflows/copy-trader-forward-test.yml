@@ -49,9 +49,6 @@ jobs:
       - name: Run copy trader raw portfolio tracker
         run: python alpha_engine/portfolio_tracker_copytrader_raw.py
 
-      - name: Resolve copy trader pick outcomes (TP/SL check)
-        run: python copy_trader_intel/outcome_resolver.py
-
       - name: Commit and push changes
         run: |
           # Stage all changed data files first, then use safe push
