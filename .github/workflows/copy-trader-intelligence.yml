@@ -16,7 +16,7 @@ permissions:
 jobs:
   copy-trader-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 30  # Was 14 — all 10 recent runs timed out before saving picks. NMTD (81% WR, 29 positions) never reached dashboard.
 
     steps:
       - name: Checkout

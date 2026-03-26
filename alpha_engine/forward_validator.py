@@ -957,13 +957,17 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
 
         # Non-crypto minimum hold times: these assets move slowly,
         # score-based reduction must NOT go below the floor.
+        # BUG FIX: Previous floors (forex=1d, commodity=1d) were far too short.
+        # Forex moves ~0.5%/day; with 1% TP, need 3-5 days minimum.
+        # Commodities move ~1-2%/day; with 5% TP, need 3+ days.
+        # Old floors caused mass TIME_EXPIRY at 0.65-1.07 days with tiny PnL (±0.03%).
         _NON_CRYPTO_MIN_HOLD = {
-            "forex": 1.0,       # min 1 day (24h) -- forex needs at least a session
-            "equity": 2.0,      # min 2 days (48h) -- earnings/catalysts take time
-            "commodity": 1.0,   # min 1 day
-            "etf": 2.0,         # min 2 days
-            "futures": 1.0,     # min 1 day
-            "bond": 2.0,        # min 2 days
+            "forex": 5.0,       # min 5 days -- forex needs multiple sessions to reach 1% TP
+            "equity": 5.0,      # min 5 days -- swing trades / earnings catalysts need time
+            "commodity": 3.0,   # min 3 days -- commodities are volatile but still need room
+            "etf": 5.0,         # min 5 days -- ETFs track equities
+            "futures": 3.0,     # min 3 days
+            "bond": 5.0,        # min 5 days -- bonds move very slowly
         }
         _min_hold = _NON_CRYPTO_MIN_HOLD.get(category, 0)
 
