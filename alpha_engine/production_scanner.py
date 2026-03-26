@@ -3104,42 +3104,17 @@ def main():
     ]
     if active:
         try:
+            # Write enriched in-memory picks directly to disk.
+            # The old merge-by-ID approach failed when IDs didn't match between
+            # in-memory (feature-populated) and on-disk (stale) picks.
+            # Now we write the in-memory active list which HAS features from step 4i.
             _fv_active_path = DATA_DIR / "active_picks.json"
-            if _fv_active_path.exists():
-                with open(_fv_active_path, "r", encoding="utf-8") as _fv_f:
-                    _fv_picks = json.load(_fv_f)
-
-                # Build lookup: id -> enriched pick
-                _enriched_lookup = {}
-                for _ep in active:
-                    _eid = _ep.get("id")
-                    if _eid:
-                        _enriched_lookup[_eid] = _ep
-
-                # Merge enriched features into the on-disk picks
-                _ml_backfill_count = 0
-                for _fp in _fv_picks:
-                    _fid = _fp.get("id")
-                    _src = _enriched_lookup.get(_fid)
-                    if not _src:
-                        continue
-                    _any_filled = False
-                    for _fk in _ML_FEATURE_KEYS:
-                        _src_val = _src.get(_fk)
-                        if _src_val is not None and _fp.get(_fk) is None:
-                            _fp[_fk] = _src_val
-                            _any_filled = True
-                    if _any_filled:
-                        _ml_backfill_count += 1
-
-                if _ml_backfill_count > 0:
-                    with open(_fv_active_path, "w", encoding="utf-8") as _fv_f:
-                        json.dump(_sanitize_for_json(_fv_picks), _fv_f, indent=2,
-                                  ensure_ascii=False, default=str)
-                    print(f"  [ML PERSIST] Wrote {_ml_backfill_count} enriched picks "
-                          f"back to active_picks.json ({len(_ML_FEATURE_KEYS)} feature keys)")
-                else:
-                    print(f"  [ML PERSIST] All active picks already have ML features")
+            _feat_count = sum(1 for p in active if p.get("rsi_at_entry") is not None)
+            with open(_fv_active_path, "w", encoding="utf-8") as _fv_f:
+                json.dump(_sanitize_for_json(active), _fv_f, indent=2,
+                          ensure_ascii=False, default=str)
+            print(f"  [ML PERSIST] Wrote {len(active)} picks to active_picks.json "
+                  f"({_feat_count} have RSI features)")
         except Exception as _mlp_err:
             print(f"  [ML PERSIST] Write-back failed (non-fatal): {_mlp_err}")
 
