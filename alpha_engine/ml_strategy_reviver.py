@@ -65,6 +65,69 @@ CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 HTTP_TIMEOUT = 10
 
 # ---------------------------------------------------------------------------
+# Hedge-fund risk caps for crypto TP/SL
+# ---------------------------------------------------------------------------
+CRYPTO_TP_CAP_PCT = 0.15   # 15% max TP distance from entry
+CRYPTO_SL_CAP_PCT = 0.10   # 10% max SL distance from entry
+
+
+def _apply_crypto_tp_sl_cap(pick: dict) -> dict:
+    """Cap crypto TP at 15% and SL at 10% from entry price.
+
+    Prevents ML models from generating absurd targets (e.g. 47% TP).
+    Only applies to crypto picks.
+    """
+    category = (pick.get("category") or "").lower()
+    if category != "crypto":
+        return pick
+
+    entry = pick.get("entry_price") or 0
+    tp = pick.get("take_profit") or 0
+    sl = pick.get("stop_loss") or 0
+    if entry <= 0:
+        return pick
+
+    direction = (pick.get("direction") or pick.get("signal_type") or "BUY").upper()
+    is_short = direction in ("SELL", "SHORT")
+
+    # --- Cap TP ---
+    if tp > 0:
+        if is_short:
+            tp_dist = (entry - tp) / entry
+            if tp_dist > CRYPTO_TP_CAP_PCT:
+                old_tp = tp
+                pick["take_profit"] = round(entry * (1 - CRYPTO_TP_CAP_PCT), 8)
+                print(f"  [ML_TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
+                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {CRYPTO_TP_CAP_PCT*100:.0f}%)")
+        else:
+            tp_dist = (tp - entry) / entry
+            if tp_dist > CRYPTO_TP_CAP_PCT:
+                old_tp = tp
+                pick["take_profit"] = round(entry * (1 + CRYPTO_TP_CAP_PCT), 8)
+                print(f"  [ML_TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
+                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {CRYPTO_TP_CAP_PCT*100:.0f}%)")
+
+    # --- Cap SL ---
+    if sl > 0:
+        if is_short:
+            sl_dist = (sl - entry) / entry
+            if sl_dist > CRYPTO_SL_CAP_PCT:
+                old_sl = sl
+                pick["stop_loss"] = round(entry * (1 + CRYPTO_SL_CAP_PCT), 8)
+                print(f"  [ML_SL_CAP] {pick.get('symbol')} SHORT: SL {old_sl:.8f} -> "
+                      f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {CRYPTO_SL_CAP_PCT*100:.0f}%)")
+        else:
+            sl_dist = (entry - sl) / entry
+            if sl_dist > CRYPTO_SL_CAP_PCT:
+                old_sl = sl
+                pick["stop_loss"] = round(entry * (1 - CRYPTO_SL_CAP_PCT), 8)
+                print(f"  [ML_SL_CAP] {pick.get('symbol')} LONG: SL {old_sl:.8f} -> "
+                      f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {CRYPTO_SL_CAP_PCT*100:.0f}%)")
+
+    return pick
+
+
+# ---------------------------------------------------------------------------
 # Proven strategy definitions
 # ---------------------------------------------------------------------------
 # These are the strategies with verified high win rates from closed_picks data.
@@ -527,6 +590,8 @@ def _load_ml_predictor_picks() -> list[dict]:
             "fear_greed": p.get("fear_greed"),
             "btc_regime": p.get("btc_regime"),
         }
+        # Apply hedge-fund crypto TP/SL caps
+        alpha_pick = _apply_crypto_tp_sl_cap(alpha_pick)
         picks.append(alpha_pick)
 
     return picks
@@ -722,7 +787,7 @@ def _generate_standalone_pick(strategy_name: str, config: dict) -> Optional[dict
     reasoning.append(f"TP={tp_pct*100:.2f}% / SL={sl_pct*100:.2f}% (from {config['closed_picks']} closed trades)")
     reasoning.append(f"Reviver standalone signal (ml_crypto_predictor bridge)")
 
-    return {
+    pick = {
         "symbol": symbol,
         "strategy": strategy_name,
         "direction": direction,
@@ -744,6 +809,8 @@ def _generate_standalone_pick(strategy_name: str, config: dict) -> Optional[dict
         "historical_wr": config.get("historical_wr", 0),
         "expires_at": expiry.isoformat(),
     }
+    # Apply hedge-fund crypto TP/SL caps
+    return _apply_crypto_tp_sl_cap(pick)
 
 
 def _generate_inverse_pick(strategy_name: str, config: dict) -> Optional[dict]:
@@ -796,7 +863,7 @@ def _generate_inverse_pick(strategy_name: str, config: dict) -> Optional[dict]:
     reasoning.append(f"Original always lost BUY -> we SHORT instead")
     reasoning.append(f"TP={tp_pct*100:.2f}% / SL={sl_pct*100:.2f}% (inverted)")
 
-    return {
+    pick = {
         "symbol": symbol,
         "strategy": strategy_name,
         "direction": "SELL",
@@ -818,6 +885,8 @@ def _generate_inverse_pick(strategy_name: str, config: dict) -> Optional[dict]:
         "historical_wr_original": config.get("historical_wr_original", 0),
         "expires_at": expiry.isoformat(),
     }
+    # Apply hedge-fund crypto TP/SL caps
+    return _apply_crypto_tp_sl_cap(pick)
 
 
 # ---------------------------------------------------------------------------
