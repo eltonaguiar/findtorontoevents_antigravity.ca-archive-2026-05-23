@@ -49,8 +49,12 @@ log = logging.getLogger("inverse_strategies")
 ENGINE_DIR = Path(__file__).resolve().parent
 DATA_DIR = ENGINE_DIR / "data"
 ACTIVE_PICKS_PATH = DATA_DIR / "active_picks.json"
+CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 MUTATION_BACKTEST_PATH = DATA_DIR / "mutation_backtest.json"
 INVERSE_PICKS_PATH = DATA_DIR / "inverse_picks.json"
+
+# How many days back to look in closed_picks when active_picks has no base signals
+CLOSED_LOOKBACK_DAYS = 7
 
 # ---------------------------------------------------------------------------
 # Validated inverse mutations: strategy_name -> backtest stats
@@ -100,6 +104,14 @@ HARDCODED_PASS_MUTATIONS: Dict[str, Dict[str, Any]] = {
         "pf": 99.99,  # 18W/4L, avg_pnl +0.676%
         "trades": 22,
         "confidence": 0.82,
+    },
+    "quan_engine": {
+        "inverse_name": "inverse_quan_engine_buy",
+        "wr": 0.429,  # SELL WR when BUY is inverted (from CHATWITHIT analysis)
+        "pf": 1.5,
+        "trades": 14,  # 14 SELL trades at 42.9% WR
+        "confidence": 0.65,
+        "invert_direction_only": "BUY",  # Only invert BUY signals, keep SELL as-is
     },
     "atr_regime_rsi": {
         "inverse_name": "inverse_atr_regime_rsi",
@@ -214,10 +226,88 @@ def _flip_signal_type(signal_type: str) -> str:
     return mapping.get(signal_type.upper(), signal_type)
 
 
-def generate_inverse_picks() -> List[Dict[str, Any]]:
-    """Generate inverse picks from active picks of PASS-validated strategies.
+def _get_candidate_picks(pass_mutations: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Get candidate picks to invert: active picks first, then recent closed picks.
 
-    For each active pick whose strategy has a validated inverse mutation:
+    When base strategies are killed/disabled and produce no active picks, we fall
+    back to recently closed picks (within CLOSED_LOOKBACK_DAYS) from those
+    strategies. This allows inverse strategies to generate signals independently
+    of whether the base strategy is currently running.
+
+    Returns list of picks (active OPEN picks preferred, then recent closed picks
+    for strategies that had no active matches).
+    """
+    candidates: List[Dict[str, Any]] = []
+    strategies_with_active: set = set()
+
+    # 1. Check active picks first (original behavior)
+    active_picks = _load_json(ACTIVE_PICKS_PATH)
+    if active_picks and isinstance(active_picks, list):
+        for pick in active_picks:
+            strategy = pick.get("strategy", "")
+            if strategy in pass_mutations and pick.get("status", "").upper() == "OPEN":
+                candidates.append(pick)
+                strategies_with_active.add(strategy)
+
+    # 2. For strategies with NO active picks, check recently closed picks
+    strategies_needing_closed = set(pass_mutations.keys()) - strategies_with_active
+    if not strategies_needing_closed:
+        return candidates
+
+    closed_picks = _load_json(CLOSED_PICKS_PATH)
+    if not closed_picks or not isinstance(closed_picks, list):
+        return candidates
+
+    # Calculate cutoff date for "recent" closed picks
+    cutoff = datetime.now(timezone.utc)
+    try:
+        from datetime import timedelta
+        cutoff = cutoff - timedelta(days=CLOSED_LOOKBACK_DAYS)
+    except Exception:
+        return candidates
+
+    cutoff_str = cutoff.strftime("%Y-%m-%d")
+
+    # Group recent closed picks by strategy, keep most recent per symbol
+    recent_by_strategy: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    for pick in closed_picks:
+        strategy = pick.get("strategy", "")
+        if strategy not in strategies_needing_closed:
+            continue
+        # Check recency: use exit_date or entry_date
+        pick_date = pick.get("exit_date") or pick.get("entry_date") or ""
+        if pick_date < cutoff_str:
+            continue
+        symbol = pick.get("symbol", "")
+        if not symbol:
+            continue
+        if strategy not in recent_by_strategy:
+            recent_by_strategy[strategy] = {}
+        # Keep the most recent pick per symbol
+        existing = recent_by_strategy[strategy].get(symbol)
+        if existing is None or pick_date > (existing.get("exit_date") or existing.get("entry_date") or ""):
+            recent_by_strategy[strategy][symbol] = pick
+
+    for strategy, symbol_picks in recent_by_strategy.items():
+        for symbol, pick in symbol_picks.items():
+            # Mark as sourced from closed picks (use current price logic)
+            pick_copy = dict(pick)
+            pick_copy["_source"] = "closed_pick"
+            candidates.append(pick_copy)
+            log.info("Using recent closed pick from %s on %s as inverse candidate", strategy, symbol)
+
+    return candidates
+
+
+def generate_inverse_picks() -> List[Dict[str, Any]]:
+    """Generate inverse picks from PASS-validated strategies.
+
+    Sources for base signals (in priority order):
+    1. Active picks (OPEN) from base strategies in active_picks.json
+    2. Recently closed picks from base strategies in closed_picks.json
+       (fallback when base strategies are killed/disabled and produce no active picks)
+
+    For each candidate pick:
     1. Flip direction (LONG->SHORT, SHORT->LONG)
     2. Recalculate TP/SL for the new direction
     3. Set confidence from validated WR
@@ -230,10 +320,13 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
         log.info("No validated inverse mutations found")
         return []
 
-    active_picks = _load_json(ACTIVE_PICKS_PATH)
-    if not active_picks or not isinstance(active_picks, list):
-        log.info("No active picks found at %s", ACTIVE_PICKS_PATH)
+    candidates = _get_candidate_picks(pass_mutations)
+    if not candidates:
+        log.info("No candidate picks found (checked active_picks.json and recent closed_picks.json)")
         return []
+
+    log.info("Found %d candidate picks to invert (%d strategies)",
+             len(candidates), len(set(p.get("strategy", "") for p in candidates)))
 
     # Also load existing inverse picks to avoid duplicates
     existing_inverse = _load_json(INVERSE_PICKS_PATH)
@@ -246,13 +339,14 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
 
     inverse_picks: List[Dict[str, Any]] = []
 
-    for pick in active_picks:
+    for pick in candidates:
         strategy = pick.get("strategy", "")
         if strategy not in pass_mutations:
             continue
 
-        # Only invert OPEN picks
-        if pick.get("status", "").upper() != "OPEN":
+        # Only invert OPEN picks from active, or any recent closed pick
+        is_closed_source = pick.get("_source") == "closed_pick"
+        if not is_closed_source and pick.get("status", "").upper() != "OPEN":
             continue
 
         mutation_info = pass_mutations[strategy]
@@ -274,6 +368,13 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
             # Infer from signal_type
             sig_type = pick.get("signal_type", "BUY")
             orig_direction = "LONG" if sig_type.upper() == "BUY" else "SHORT"
+
+        # Support direction-specific inversion (e.g., only invert BUY for quan_engine)
+        invert_only = mutation_info.get("invert_direction_only")
+        if invert_only:
+            sig = pick.get("signal_type", orig_direction).upper()
+            if sig not in (invert_only.upper(), {"BUY": "LONG", "SELL": "SHORT"}.get(invert_only.upper(), "")):
+                continue  # Skip — this direction should NOT be inverted
 
         new_direction = _flip_direction(orig_direction)
         new_signal_type = "SELL" if new_direction == "SHORT" else "BUY"

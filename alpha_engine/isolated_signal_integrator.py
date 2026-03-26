@@ -37,7 +37,7 @@ STABLECOINS = {
     "USDT-USD", "USDC-USD", "BUSD-USD", "DAI-USD", "TUSD-USD",
 }
 
-MIN_CONFIDENCE = 0.60
+MIN_CONFIDENCE = 0.50  # Lowered from 0.60: quan_engine 0.50-0.59 band has BEST WR (36.7%)
 
 # Source definitions: (file_path_relative_to_repo, json_key_or_None, source_name)
 SOURCES: list[tuple[str, str | None, str]] = [
@@ -157,12 +157,47 @@ def _normalize_confidence(val: Any) -> float | None:
     return round(f, 4)
 
 
+def _parse_quan_strategies(raw: Any) -> list[str]:
+    """Normalize quan_engine agreement metadata into a clean strategy list."""
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        parts = raw
+    else:
+        parts = str(raw).replace("|", ",").replace("+", ",").split(",")
+    cleaned: list[str] = []
+    for part in parts:
+        text = str(part).strip()
+        if text:
+            cleaned.append(text)
+    return cleaned
+
+
+def _normalize_quan_strategy_name(raw_strategy: Any, mode: Any) -> str:
+    """Collapse quan_engine metadata to stable strategy IDs."""
+    strategy_text = str(raw_strategy or "").strip().lower()
+    mode_text = str(mode or "").strip().lower()
+    combined = f"{strategy_text} {mode_text}".strip()
+
+    if combined.startswith("quan_engine_"):
+        return combined.split()[0]
+    if "position" in combined:
+        return "quan_engine_position"
+    if "swing" in combined:
+        return "quan_engine_swing"
+    if "scalp" in combined:
+        return "quan_engine_scalp"
+    return "quan_engine_consensus"
+
+
 # ---------------------------------------------------------------------------
 # Per-source normalizers
 # ---------------------------------------------------------------------------
 
 def _normalize_quan_engine(pick: dict) -> dict | None:
     """Normalize a quan_engine pick."""
+    agreed_strategies = _parse_quan_strategies(pick.get("strategies_agreed"))
+    quan_mode = str(pick.get("mode", "") or "").strip().upper()
     return {
         "symbol": _normalize_symbol(pick.get("symbol", "")),
         "direction": _normalize_direction(pick.get("direction")),
@@ -171,10 +206,14 @@ def _normalize_quan_engine(pick: dict) -> dict | None:
         "take_profit": _safe_float(pick.get("take_profit")),
         "stop_loss": _safe_float(pick.get("stop_loss")),
         "confidence": _normalize_confidence(pick.get("confidence")),
-        "strategy": pick.get("strategies_agreed", pick.get("mode", "quan_engine_consensus")),
+        "strategy": _normalize_quan_strategy_name(pick.get("strategies_agreed"), quan_mode),
         "source_system": "quan_engine",
         "category": "crypto",
         "created_at": pick.get("entry_time", pick.get("created_at", "")),
+        "source_strategies": {"quan_engine": agreed_strategies},
+        "agreement_count": max(len(agreed_strategies), 1),
+        "quan_mode": quan_mode.lower() or None,
+        "trade_timeframe": quan_mode or None,
     }
 
 

@@ -36,12 +36,22 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Import standardized win rate calculation
+from shared import calculate_win_rate
+
 import numpy as np
 
 try:
     from alpha_engine.feed_hygiene import sanitize_active_picks
 except ImportError:
     sanitize_active_picks = lambda picks, label="": picks
+
+try:
+    from alpha_engine.crypto_feature_pipeline import compute_crypto_features as _compute_crypto_features
+    _HAS_CRYPTO_FEATURE_PIPELINE = True
+except ImportError:
+    _compute_crypto_features = None
+    _HAS_CRYPTO_FEATURE_PIPELINE = False
 
 # ---------------------------------------------------------------------------
 # Signal frequency throttle -- cap signals per strategy per scan cycle
@@ -674,7 +684,8 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     wins = int(strategy_stats.get("wins", strategy_stats.get("won", 0)))
     losses = int(strategy_stats.get("losses", strategy_stats.get("lost", 0)))
     total = int(strategy_stats.get("closed_picks", wins + losses))
-    wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
+    # Use standardized win rate calculation (excludes zero-PnL)
+    wr = strategy_stats.get("win_rate", calculate_win_rate(wins, total))
 
     # Early suppression: 0-10% WR with 4+ trades = proven loser, don't wait
     if total >= EARLY_SUPPRESS_TRADES and wr <= EARLY_SUPPRESS_MAX_WR:
