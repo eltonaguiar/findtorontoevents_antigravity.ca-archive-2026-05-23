@@ -71,6 +71,26 @@ ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
     ("SUIUSDT", (re.compile(r"\bsui\b", re.I),)),
 )
 
+
+def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float | None, float | None, float | None]:
+    try:
+        from alpha_engine.api_failover import fetch_price
+    except Exception:
+        return (None, None, None)
+
+    entry_price = fetch_price(symbol)
+    if not entry_price:
+        return (None, None, None)
+
+    entry_price = round(float(entry_price), 8)
+    if direction == "SHORT":
+        take_profit = round(entry_price * 0.975, 8)
+        stop_loss = round(entry_price * 1.015, 8)
+    else:
+        take_profit = round(entry_price * 1.025, 8)
+        stop_loss = round(entry_price * 0.985, 8)
+    return (entry_price, take_profit, stop_loss)
+
 UPDOWN_RE = re.compile(r"\bup or down\b", re.I)
 ABOVE_RE = re.compile(r"\b(above|over|reach|hit|at least|exceed|surpass)\b", re.I)
 BELOW_RE = re.compile(r"\b(below|under|dip|drop|fall|crash)\b", re.I)
@@ -578,6 +598,8 @@ def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> li
             data_block["momentum_24h"] = signal.get("momentum_24h")
             data_block["velocity"] = signal.get("velocity")
 
+        entry_price, take_profit, stop_loss = _snapshot_trade_levels(symbol, direction)
+
         picks.append(
             {
                 "id": pick_id,
@@ -586,14 +608,15 @@ def generate_polymarket_picks(markets: list[dict[str, Any]] | None = None) -> li
                 "category": "crypto",
                 "signal_type": "BUY" if direction == "LONG" else "SELL",
                 "direction": direction,
-                "entry_price": None,
+                "entry_price": entry_price,
                 "entry_date": now.strftime("%Y-%m-%d"),
-                "take_profit": None,
-                "stop_loss": None,
+                "take_profit": take_profit,
+                "stop_loss": stop_loss,
                 "confidence": signal["confidence"],
                 "ml_score": None,
-                "status": "SIGNAL",
+                "status": "OPEN" if entry_price else "SIGNAL",
                 "source_system": "polymarket",
+                "type_label": "🔮 PM",
                 "created_at": now.isoformat(),
                 "polymarket_data": data_block,
             }
