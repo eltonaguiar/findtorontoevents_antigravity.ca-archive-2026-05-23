@@ -61,6 +61,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/closed_picks.json alpha_engine/data/outcome_resolver_log.json
+          git add rapid_fire_data/closed_picks.json rapid_fire_data/now_picks.json 2>/dev/null || true
+          git add quan_engine/data/active_signals.json quan_engine/data/quan_engine.db 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
@@ -70,7 +72,12 @@ jobs:
               with open('alpha_engine/data/outcome_resolver_log.json') as f:
                   log = json.load(f)
               last = log[-1] if log else {}
-              print(f\"{last.get('resolved_count', 0)} picks (WR={last.get('win_rate', 0)}%)\")
+              core = last.get('resolved_count', 0)
+              qe = last.get('quan_engine_resolved', 0)
+              rf = last.get('rapid_fire_closed_resolved', 0)
+              rfn = last.get('rapid_fire_now_resolved', 0)
+              total = core + qe + rf + rfn
+              print(f\"{total} picks (WR={last.get('win_rate', 0)}%)\")
           except: print('picks')
           ")
             git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
