@@ -157,6 +157,7 @@ def force_close_toxic_picks(active_picks_path=None, closed_picks_path=None):
     for pick in toxic_picks:
         pick["exit_price"] = pick.get("entry_price", 0)
         pick["exit_date"] = now_str
+        pick["closed_at"] = now_str  # Required for dashboard export
         pick["exit_reason"] = "FORCE_CLOSED_TOXIC"
         pick["pnl_pct"] = 0.0
         pick["pnl_dollar"] = 0.0
