@@ -104,8 +104,11 @@ def main():
 
     output_path = os.path.join(os.path.dirname(__file__), 'data', 'stock_prices.json')
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with open(output_path, 'w') as f:
-        json.dump(output, f, indent=2)
+    tmp_path = f"{output_path}.tmp"
+    with open(tmp_path, 'w', encoding='utf-8') as f:
+        json.dump(output, f, indent=2, sort_keys=True)
+        f.write('\n')
+    os.replace(tmp_path, output_path)
     print(f"Written to {output_path}")
 
 
