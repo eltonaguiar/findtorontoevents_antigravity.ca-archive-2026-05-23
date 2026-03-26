@@ -5,6 +5,25 @@
 
 ---
 
+## TRAJECTORY REVIEW ADDENDUM (2026-03-26, Runtime Audit)
+
+This sprint delivered many real fixes, but the live `/audit` investigation downgraded a few assumptions from `DONE` to `PARTIAL`.
+
+### Status Corrections
+- Prediction markets are **not yet validated** at runtime. Local closed `polymarket_prediction` performance is weak, and live PM rows were leaking into Active Picks as zero-entry signals.
+- Copy trader redesign is **not complete at the product layer**. Raw Bitget/Binance/clone rows were still reaching Smart Picks history and some dashboard surfaces until the latest hygiene patch.
+- Dashboard freshness is **not a single deploy problem**. `/audit` reads independently published GitHub raw artifacts on different schedules.
+
+### Operational Risk Now Identified
+- `dashboard_payload.json`, `smart_picks.json`, and `smart_picks_history.json` can drift apart.
+- `audit-dashboard.yml`, `smart-picks-tracker.yml`, `alpha-engine-live.yml`, and other workflows all touch overlapping runtime data.
+- A clean local payload does not guarantee a clean live page if another workflow republishes an older or dirtier artifact afterward.
+
+### Direction Correction
+- Promote **artifact ownership, source lineage, and KPI integrity** to `P0`.
+- Treat PM and forex as **experimental** until active/closed lineage and execution validation are unified.
+- Use **realized close quality** as the sprint success metric, not snapshot profit or mixed-history dashboard cards.
+
 ## COMPLETED ITEMS
 
 ### Infrastructure & Pipeline
@@ -39,7 +58,7 @@
 - [x] **Prediction market consensus** (`alpha_engine/prediction_market_consensus.py`) — Cross-market aggregation: Polymarket + Kalshi agreement = +0.08 confidence boost.
 - [x] **Prediction market whale tracker** (`alpha_engine/prediction_market_whales.py`) — 6 strategies: polymarket momentum, prob breakout, whale follow, kalshi intraday, smart money divergence, cross-market consensus. 1,545 lines.
 - [x] **Prediction market agent team** (`prediction_market_agents/`) — 5-agent orchestrator: whale tracker, momentum detector, Kalshi MTF, consensus engine. Runs every 2h.
-- [x] **PM forward test** — 6 positions tracked live. Latest at 16.5h: Net -$2.09 (BTC bounced slightly). BTC SHORT +1.15%, ETH SHORT +1.64%, XRP SHORT +1.54%. Peak was +$0.89. 2 LOST (ETH LONG, LINK LONG). Validates consensus SHORT thesis — all 3 SHORT positions profitable.
+- [x] **PM forward test** — 6 positions tracked live. Latest at 16.5h: Net -$2.09 (BTC bounced slightly). BTC SHORT +1.15%, ETH SHORT +1.64%, XRP SHORT +1.54%. Peak was +$0.89. 2 LOST (ETH LONG, LINK LONG). SHORT positions profitable but **NOT validated at runtime** per addendum — zero-entry PM rows leaked into Active Picks. Treat as EXPERIMENTAL until lineage verified.
 
 ### Scoring & Quality
 
