@@ -537,6 +537,11 @@ def load_closed() -> list[dict]:
 
 
 def save_active(picks: list[dict]):
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda p, label="": p
+    picks = sanitize_active_picks(picks, "breakout_arena_b")
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(os.path.join(DATA_DIR, "active_picks.json"), "w") as f:
         json.dump(picks, f, indent=2, default=str)
