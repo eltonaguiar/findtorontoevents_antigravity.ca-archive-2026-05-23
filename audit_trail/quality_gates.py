@@ -28,6 +28,7 @@ SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 72
@@ -322,6 +323,22 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
         logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
         return False
+
+    # 5b. Trust-quality check.
+    # Many feeds already attach trust_score / trust_label after enrichment.
+    # Smart Picks should not surface rows that are explicitly tagged LOW/AVOID.
+    trust_score_raw = pick.get("trust_score")
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    if trust_score_raw not in (None, "") and _float(trust_score_raw) < SMART_PICKS_MIN_TRUST_SCORE:
+        logger.debug(
+            "Smart pick rejected: trust_score=%s < %s",
+            trust_score_raw,
+            SMART_PICKS_MIN_TRUST_SCORE,
+        )
+        return False
+    if trust_label in {"LOW", "AVOID"}:
+        logger.debug(f"Smart pick rejected: trust_label={trust_label}")
+        return False
     
     # 6. Strategy tier check (must be TOP_TIER or PROVEN)
     strategy = pick.get("strategy", "")
@@ -467,6 +484,10 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
             "high_score": score >= SMART_PICKS_MIN_SCORE,
             "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE <= conf <= SMART_PICKS_MAX_CONFIDENCE,
             "ml_validated": ml >= SMART_PICKS_MIN_ML_SCORE,
+            "trustworthy": (
+                pick.get("trust_score") in (None, "")
+                or _float(pick.get("trust_score")) >= SMART_PICKS_MIN_TRUST_SCORE
+            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"},
             "good_rr": True,  # Would need calculation
         }
         checks.update(smart_checks)
