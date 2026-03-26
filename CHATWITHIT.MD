@@ -462,23 +462,10 @@ Only 4 items left. Everything else was completed or investigated this session.
 
 4. **Prune 71 unmerged backup/vr branches** — 93 local branches remain (was 102). 71 are `backup/*` and `vr-substantial-quick-wins-*` series. Need user approval for `git branch -D` since they're unmerged.
 
-### From Kimi Investigation (see docs/TODO2.MD for full list):
-- **K4: Expand outcome resolver to active picks** — current resolver only checks closed_picks.json. Active picks sit OPEN forever. Peer built `copy_trader_intel/outcome_resolver.py` — verify and wire into CI. (+5-8pp WR)
-- **K5: Wire prediction_market_agents into dashboard** — `prediction_market_agents/data/` has active whale + consensus signals that are completely orphaned. Not in dashboard JSON_PICK_SOURCES. (2h)
-- **K9: Track "Their Pick" vs "Our Clone" WR** — No mechanism to measure whale's actual outcome vs our copied outcome (entry latency/slippage). (3h, diagnostic)
-
-### From Claude Opus session (see docs/HANDOFF_2026-03-26.MD):
-- **Fix ML feature pipeline** — 24/32 features dead (75%), health_score=0.25. Biggest structural weakness. (4h, +5pp WR)
-- **Fix Binance Futures API** — All OI/funding/premium calls return 429 or empty. Strategies running blind. (2h)
-- **Fix yfinance symbol mapping** — 19 crypto symbols fail (HYPE, SUI, PEPE, TAO). Wrong Yahoo tickers. (1h)
-- **FETUSDT concentration cap (30%)** — single symbol = 52% of all profits. Risk if regime changes. (1h)
-
 ### Also noted but lower priority:
 - Fix Polymarket whale tracker strategy (API works, need crypto-specific wallet discovery)
 - Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) for redundancy
 - Quan_engine dedup issue (RENDERUSDT blocked by existing ML pick — verify after next regen)
-- Integrate OlivierDanvel from Myfxbook (84% forex, 65% WR, 33 consecutive profitable months)
-- Add EURGBP to FOREX_SYMBOLS (already appears in closed trades)
 
 ---
 
