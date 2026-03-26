@@ -489,7 +489,7 @@ Nearly everything done. Status of the original 4 remaining items:
   4. Add CoinGecko caching to prevent rate-limit failures
 - **Impact:** +5pp WR | **Effort:** 4h | **Owner:** akvsgwvl
 
-### GP-2: Copy Trader Outcome Resolver (ACTIVE: 6zib721b requested)
+### GP-2: Copy Trader Outcome Resolver (DONE — wired into 3 CI workflows)
 - **Status:** `copy_trader_intel/outcome_resolver.py` built by peer but NOT wired into CI
 - **Root cause:** 135+ closed copy picks show 0% WR because no code checks price vs TP/SL
 - **Gameplan:**
@@ -499,7 +499,7 @@ Nearly everything done. Status of the original 4 remaining items:
   4. Test locally with `py_compile` — do NOT run against live data
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-3: Wire prediction_market_agents into Dashboard (ACTIVE: 6zib721b requested)
+### GP-3: Wire prediction_market_agents into Dashboard (DONE — 4 sources already in generator)
 - **Status:** `prediction_market_agents/data/` completely orphaned — has whale + consensus signals
 - **Gameplan:**
   1. Add `prediction_market_agents/data/active_picks.json` to `JSON_PICK_SOURCES` in `dashboard_generator.py`
@@ -507,11 +507,13 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Add "prediction_market" as valid `source_system` in template.html
 - **Impact:** More signal diversity | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-4: Decile Test Calibration (UNCLAIMED — shared with 2f67f6tr)
-- **Status:** D1=39.9%, D5=32.2%, D10=57.3%. Not monotonic — mid-range dip
+### GP-4: Decile Test Calibration (CRITICAL — verdict INVERTED, needs weight rebalance)
+- **Status:** D9=83.3% WR (best) but D10=29.7% (worst!) — top decile is INVERTED
+- **Root cause:** forward_wr gets 40% weight but is 0.0 for 88% of picks. When non-zero = anti-predictive (rho=-0.17). Confidence is the best predictor (rho=+0.28) but only 15% weight.
 - **Gameplan:**
-  1. Run `python alpha_engine/decile_test.py` after ml_score restoration (9→25) to see new distribution
-  2. If D5 dip persists, adjust regime_match weight (currently 10pts) or forward_wr weight
+  1. Rebalance weights: confidence 35%, ml_score 25%, forward_wr 20%, regime 10%, tech 10%
+  2. Backfill forward_wr from strategy-level closed pick WR (not default 0.0)
+  3. Backfill regime_at_entry for all picks (only 12/365 have it)
   3. Target: monotonically increasing WR from D1 to D10
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 2f67f6tr (unclaimed)
 
