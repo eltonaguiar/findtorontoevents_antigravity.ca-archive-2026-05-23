@@ -5,6 +5,63 @@
 
 ---
 
+## 2026-03-26 TRAJECTORY RESET
+
+The latest runtime audit changes the top of the roadmap: the biggest blocker is now **data lineage and artifact integrity**, not lack of strategies.
+
+### New P0 Program Risks
+1. **Single-source-of-truth failure** — `/audit` reads three independently published GitHub raw artifacts.
+2. **Metric integrity failure** — `Smart WR` is snapshot-based and not execution-accurate.
+3. **Feed hygiene failure** — raw copy-trader families and signal-only PM rows can still contaminate user-facing metrics.
+4. **Cross-asset lineage failure** — forex active and closed streams do not reconcile to the same source family.
+5. **Operational publish failure** — multiple workflows can overwrite `dashboard_payload.json` in a last-writer-wins setup.
+
+### Updated P0 Roadmap
+- Consolidate `/audit` to one authoritative publisher for `dashboard_payload.json`, `smart_picks.json`, and `smart_picks_history.json`.
+- Ship active-feed hygiene everywhere: only `OPEN` rows with a real `entry_price` belong in Active Picks.
+- Lock Smart Picks to vetted copy-trader sources only; raw Binance/Bitget/clone copy rows must never reach KPI layers.
+- Rebuild or version-reset `smart_picks_history.json` after feed hygiene is live; until then, relabel `Smart WR` as a snapshot metric.
+- Unify forex `multi_asset_copytrader` active and closed lineage under one source namespace before using forex WR for product claims.
+
+### Updated Success Criteria
+- Live artifact timestamps stay within the same run window.
+- Active Picks contains **0 resolved rows** and **0 zero-entry rows**.
+- Smart WR is either execution-accurate or explicitly labeled as snapshot-based.
+- Copy-trader KPI excludes unvetted raw source families.
+- Forex dashboard active and closed rows reconcile to the same source namespace and file lineage.
+
+### Grok Feedback Review (2026-03-26)
+
+#### Validated
+- Grok is correct that the repo is highly active and that many guardrails have shipped.
+- Grok is correct that the next meaningful win is **honest visibility**: orphan integration, outcome resolution, and audit correctness.
+- Grok is correct that crypto has real edge pockets, but they are being obscured by runtime inconsistency and dirty metric surfaces.
+- Grok is correct that low-volume battle-test output is conservative rather than obviously broken.
+
+#### Underweighted / Needs Correction
+- The biggest blocker is not just "dashboard regeneration + orphan integration". It is **publisher fragmentation**:
+  - `dashboard_payload.json`
+  - `smart_picks.json`
+  - `smart_picks_history.json`
+  are published separately and can drift.
+- Smart WR is **not** an honest execution metric today. Rebuilding trust requires either a history reset/relabel or a true execution-based tracker.
+- Forex should be treated as a **lineage problem** as much as a strategy problem. Active rows currently surface through `multi_asset`, while realized closes are sparse and stored elsewhere under `multi_asset_copytrader`.
+- MySQL fixes help sync/export, but they do not directly fix what the live `/audit` page is rendering.
+- The "ready-to-apply" PM dashboard patch is **partly redundant**: most PM loader entries, PM badges, and consensus-field remapping are already present in the current codebase.
+- The remaining PM blocker is **tradeability + resolution**, not basic UI wiring:
+  - PM consensus rows are still signal-shaped upstream
+  - Active-feed hygiene removes zero-entry rows
+  - coarse dedup can erase PM virtual tiers
+- `cross_aggregation/data/consensus_outcomes.json` should **not** be treated as a PM-only high-conviction source. It is a multi-system consensus artifact and would over-credit PM if used as proof of PM edge.
+
+#### Updated Priority Interpretation
+1. **Publisher unification**
+2. **Active-feed hygiene**
+3. **Orphan + close-history wiring**
+4. **Smart WR history cleanup / relabel**
+5. **Only then** use decile tests and dashboard cards as proof that Method C and copy-trader cleanup are working
+6. **For PM specifically:** upgrade signals into tradeable rows, add PM-aware resolver support, and replace blunt cross-system dedup with PM-aware dedup before claiming PM is boosting crypto WR
+
 ## PEER WORK TRACKER
 
 ### Peer: 1nq79mga — ML 15m Kill + Inverse Strategy Deployment
@@ -103,7 +160,7 @@
 | Kalshi signals | kalshi | — | **0** (API returning empty) |
 
 #### Remaining
-- [ ] **Trigger `audit-dashboard.yml`** — run full regen to push PM signals live to `findtorontoevents.ca/audit/`
+- [ ] **Trigger `audit-dashboard.yml` only after publisher lock** — regen is useful only once runtime artifact ownership is unified and active-feed hygiene is enforced
 - [ ] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge
 - [ ] **Fix Kalshi API** — `events_analyzed=9` but `analyses_completed=0` → format mismatch in `kalshi_signal_agent.py`
 - [ ] **Fix Polymarket whale tracker** — `whale_signals.json` is empty (`[]`); `polymarket_whale_tracker.py` returns 0 wallets. Update to Polymarket Data API `https://data-api.polymarket.com/positions?user=<wallet>`
@@ -116,19 +173,70 @@
 ### Peer: i8mbe7tv (me) — Cross-Asset Autopsy + Pipeline Fixes
 **See TODO2.MD for full details.**
 
-#### Completed (6 fixes shipped)
+#### Completed (10 fixes shipped)
 - [x] SL/TP gap-through fix (commit `47789e577d`)
 - [x] PM merge confidence 0.80→0.60 + inline price enrichment (commit `8719296609`)
 - [x] Copy trader HFT filter: 4h min hold, stale cleanup, conf 0.60 cap (commit `38e4430617`)
 - [x] Forex TP calibration: 0.8%→0.3% across 11 files
 - [x] ML symbol expansion: 4→13 symbols
 - [x] Kill list prefix bug: 7 files fixed
+- [x] Binance-only price → 5-source failover in check_top_picks_outcome.py (commit `9b207efd41`)
+- [x] 20-position cap → 200 in portfolio_manager.py + db_sync.py (commit `9b207efd41`)
+- [x] MySQL ENUM: added FUTURES + ETF + COMMODITY to all 9 tables (schema + migration)
+- [x] Mercury investigation findings cross-referenced and integrated into TODOs
+
+#### Completed (continued — session 2026-03-26 final)
+- [x] **Created `alpha_engine/feed_hygiene.py`** — shared `sanitize_active_picks()` for all active_picks.json writers
+- [x] **Wired feed hygiene into** `alpha_engine/scanner.py` (line 4776), `copy_trader_intel/main.py` (line 387), `copy_trader_intel/consensus_pick_builder.py` (line 208)
+- [x] **Publisher unification** — concurrency groups added to audit-dashboard.yml + smart-picks-tracker.yml; redundant dashboard_generator calls removed from mega-mutation-tracker.yml + fast-variants-master.yml (IN PROGRESS — agent running)
+- [x] **Removed 2 orphaned git worktrees** — `__auditfix` + `__auditfix2`, 9.2 GB reclaimed
+- [x] **Wrote CHATWITHIT.MD handoff** — full briefing for next IDE agent
 
 #### Remaining
 - [ ] Fix Polymarket whale tracker API (returns 0 wallets)
 - [ ] Fix Kalshi markets API (returns empty)
-- [ ] Cap crypto ML TP at 15% (FETUSDT has 47% TP — too aggressive for hedge fund risk)
-- [ ] Recalibrate commodity TP to 2-3% (currently 5-19%)
+- [x] **Cap crypto ML TP at 15%** — DONE: upstream fix in `production_engine.py` + `live_picks_tracker.py` + `non_crypto_policy.py`. Scanner already had 15% cap.
+- [x] **Recalibrate commodity TP** — DONE: 3 files (config.py, non_crypto_policy.py, scanner.py) all set to 3% TP / 2% SL
+- [x] **Smart WR relabel** — DONE: "Smart WR (snapshot)" in template.html with tooltip explaining snapshot limitation
+- [x] **Wire feed_hygiene** — DONE: 18 writers across genome/, ml_battleground/, breakout_arena/, battleground/, coinglass/, crypto_ml_edge/, rl_agent/, prediction_market_agents/. All py_compile clean.
+- [x] **Clean Cursor worktrees** — DONE: removed uot, vas, xtp, xul (~18GB total with auditfix worktrees)
+- [x] **Prune merged branches** — DONE: 9 deleted (102→93)
+- [x] **Forex lineage** — INVESTIGATED: NOT a real break. multi_asset source has both active+closed forex in same tuple. source_system naming is cosmetic.
+- [x] **Gitignore cleanup** — added test-results/, temp scripts, .generator.lock
+- [ ] Standardize WR calculation across 4 locations (agent deployed, may complete)
+- [ ] Wire TP/SL outcome validation for quan_engine + rapid_fire (copy_trader already has resolver)
+- [ ] Run MySQL migration against live DB (migration SQL ready, needs manual execution)
+- [ ] Prune 71 unmerged backup/vr branches (needs user approval for force-delete)
+
+---
+
+### Peer: Claude Opus Session (TODO3) — 10 Root Causes + Scoring Overhaul
+**Session:** 2026-03-24 to 2026-03-26 (~16 hours, 50+ commits)
+**See TODO3.MD for full details.**
+
+#### Completed (50+ items)
+- [x] **10 root causes identified and fixed** — fake traders (40/42 purged), entry price bug, ML 15m kill, kill list prefix, SHORT block, confidence recalibration, yahoo zombie purge, PM pipeline unblocked, ML feature write-back, adaptive stops deployed
+- [x] **Scoring overhaul (36+ commits)** — elite_score (r=-0.001) replaced with ml_composite (r=+0.33). R:R inversion fixed, confidence curve flipped, herding penalized, position perf zeroed
+- [x] **12 new pipeline gates** — R:R, SHORT penalty, drawdown, sector cap, direction conflict, ensemble 2-of-3, HA filter, MTF, correlation caps, non-crypto quarantine, kill list enforcement, confidence normalization
+- [x] **7 new modules** — hurst_exponent, wavelet_trend, pca_factor_model, adaptive_stops, regime_router, deep_mutation_engine, universe_expander
+- [x] **6 proven inverse strategies deployed** — avg 78% WR from structural losers
+- [x] **CI/CD: 7 workflows fixed**, circuit breakers (saves 7-11 min), parallel tech analyzer/FTP
+- [x] **Dashboard: sortable columns**, tooltips, batch WR, trust tiers, non-crypto drill-down sorting
+- [x] **Decile test** — ml_score Spearman +0.33 (best), confidence +0.27, elite_score +0.012 (worthless)
+- [x] **Thompson sampling + FETUSDT outlier exclusion** — honest posteriors across 4 files
+
+#### In Progress (3 agents running)
+- [ ] Wire adaptive_stops into production_scanner (after ATR sizing, whale-widened for copy traders)
+- [ ] Audit untracked signal branches (rapid_fire, genome, quan_engine outcome tracking)
+- [ ] Concentrate copy capital on proven traders (NMTD/whale_1225roi boost, unproven penalty)
+
+#### Remaining
+- [ ] Verify first clean scan cycle with ALL fixes
+- [ ] Post-overhaul decile test (measure Spearman improvement)
+- [ ] Confidence 80-90% band filter (87.3% WR sweet spot)
+- [ ] Volume percentile gating in strong_signals
+- [ ] Claude Gainer ML retrain (AUC=0.4078)
+- [ ] Short direction re-analysis (some shorts may be profitable per user)
 
 ---
 
@@ -142,9 +250,13 @@
 | 3 | ~~Forex TP calibration~~ | i8mbe7tv | DONE |
 | 4 | ~~Kill ML 15m models~~ | 1nq79mga | DONE |
 | 5 | ~~Method C scoring~~ | 9384deiv | DONE |
-| 6 | Kill binance_smart_money + hl_funding_fade | 1nq79mga | TODO |
-| 7 | Verify inverse strategies produce live picks | 1nq79mga | TODO |
+| 6 | Kill binance_smart_money + hl_funding_fade | mssqa07u | IN PROGRESS (Phase 1 Sprint) |
+| 7 | ~~Verify inverse strategies produce live picks~~ | Opus session | DONE (6 inverses wired) |
 | 8 | Verify NMTD picks flowing after timeout fix | 9384deiv | TODO |
+| 9 | ~~Fake trader purge (40/42 market makers)~~ | Opus session | DONE (`1b63c4d69f`) |
+| 10 | ~~Entry price fix (market price, not trader's)~~ | Opus session | DONE (`665b5fcd0d`) |
+| 11 | ~~PM pipeline unblocked (threshold 2→1)~~ | Opus session | DONE (`5bd71382ef`) |
+| 12 | ~~Scoring overhaul (r=-0.001 → r=+0.33)~~ | Opus session | DONE (36+ commits) |
 
 ### P1 — High (improves WR from ~35% toward 55%+)
 | # | Task | Owner | Status |
@@ -158,7 +270,7 @@
 | 13 | Track PM forward test outcomes | fdi8fcyb | IN PROGRESS |
 | 14 | Cap crypto ML TP at 15% | i8mbe7tv | TODO |
 | 15 | Regime-aware TP/SL adjustment | 9384deiv | TODO |
-| 16 | **Trigger full dashboard regen post-PM wiring** | Any | **NEXT ACTION** |
+| 16 | **Unify publishers, then trigger full dashboard regen** | Any | **NEXT ACTION** |
 
 ### P2 — Medium (structural improvements)
 | # | Task | Owner | Status |

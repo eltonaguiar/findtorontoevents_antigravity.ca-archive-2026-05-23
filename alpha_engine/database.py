@@ -80,7 +80,7 @@ class SQLiteStore:
             pnl_pct REAL,
             pnl_dollar REAL,
             high_water_mark REAL,           -- highest price during hold
-            status TEXT DEFAULT 'OPEN',     -- OPEN | WON | LOST | EXPIRED
+            status TEXT DEFAULT 'OPEN',     -- OPEN | WON | LOST | BREAKEVEN | EXPIRED
             regime_at_entry TEXT,
             atr_at_entry REAL,
             rsi_at_entry REAL,
@@ -223,8 +223,14 @@ class SQLiteStore:
         allocation = float(extra.get("allocation", 2000))
         pnl_dollar = net_pnl_pct * allocation
 
-        # Status based on NET P&L (not gross)
-        status = "WON" if net_pnl_pct > 0 else "LOST"
+        # WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
+        # Zero PnL = BREAKEVEN (excluded from win rate calculation)
+        if net_pnl_pct > 0:
+            status = "WON"
+        elif net_pnl_pct < 0:
+            status = "LOST"
+        else:
+            status = "BREAKEVEN"
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         entry_dt = row["entry_date"]
         hold_days = 1
@@ -276,7 +282,7 @@ class SQLiteStore:
     def get_closed_picks(self, strategy: Optional[str] = None,
                          limit: int = 500) -> list[dict]:
         """Get closed picks for ML training."""
-        query = "SELECT * FROM picks WHERE status IN ('WON','LOST','EXPIRED')"
+        query = "SELECT * FROM picks WHERE status IN ('WON','LOST','BREAKEVEN','EXPIRED')"
         params: list = []
         if strategy:
             query += " AND strategy = ?"
@@ -300,7 +306,7 @@ class SQLiteStore:
 
     def compute_strategy_stats(self, strategy: str, cutoff_time: Optional[datetime] = None) -> dict:
         """Compute live performance metrics for a strategy up to cutoff_time (for ML training)."""
-        query = "SELECT * FROM picks WHERE strategy = ? AND status IN ('WON','LOST','EXPIRED')"
+        query = "SELECT * FROM picks WHERE strategy = ? AND status IN ('WON','LOST','BREAKEVEN','EXPIRED')"
         params = [strategy]
         if cutoff_time:
             query += " AND entry_date < ?"
@@ -313,9 +319,11 @@ class SQLiteStore:
         if not pnls:
             return {"strategy": strategy, "closed_picks": len(rows)}
 
+        # WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
         wins = sum(1 for p in pnls if p > 0)
-        losses = sum(1 for p in pnls if p <= 0)
-        win_rate = wins / len(pnls) if pnls else 0
+        losses = sum(1 for p in pnls if p < 0)
+        resolved = wins + losses
+        win_rate = wins / resolved if resolved > 0 else 0
         avg_pnl = sum(pnls) / len(pnls)
         total_pnl = sum(pnls)
 
@@ -369,11 +377,15 @@ class SQLiteStore:
             d_rows = [r for r in rows if (dict(r) if not isinstance(r, dict) else r).get("signal_type") == direction]
             d_pnls = [r["pnl_pct"] for r in d_rows if r["pnl_pct"] is not None]
             if d_pnls:
+                # WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL
                 d_wins = sum(1 for p in d_pnls if p > 0)
+                d_losses = sum(1 for p in d_pnls if p < 0)
+                d_resolved = d_wins + d_losses
                 direction_stats[direction] = {
                     "closed": len(d_pnls),
                     "wins": d_wins,
-                    "win_rate": round(d_wins / len(d_pnls), 4),
+                    "losses": d_losses,
+                    "win_rate": round(d_wins / d_resolved, 4) if d_resolved > 0 else 0,
                     "avg_pnl": round(sum(d_pnls) / len(d_pnls), 6),
                 }
 
@@ -496,7 +508,7 @@ class SQLiteStore:
         imported = 0
         for p in picks:
             status = p.get("status", "")
-            if status not in ("WON", "LOST", "EXPIRED"):
+            if status not in ("WON", "LOST", "BREAKEVEN", "EXPIRED"):
                 continue
             pick_id = p.get("id", f"{p.get('strategy', '')}::{p.get('symbol', '')}::{p.get('entry_date', '')}")
 
@@ -575,7 +587,7 @@ class SQLiteStore:
         """Quick summary of database state."""
         total_signals = self._conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
         open_picks = self._conn.execute("SELECT COUNT(*) FROM picks WHERE status='OPEN'").fetchone()[0]
-        closed_picks = self._conn.execute("SELECT COUNT(*) FROM picks WHERE status IN ('WON','LOST','EXPIRED')").fetchone()[0]
+        closed_picks = self._conn.execute("SELECT COUNT(*) FROM picks WHERE status IN ('WON','LOST','BREAKEVEN','EXPIRED')").fetchone()[0]
         won = self._conn.execute("SELECT COUNT(*) FROM picks WHERE status='WON'").fetchone()[0]
         lost = self._conn.execute("SELECT COUNT(*) FROM picks WHERE status='LOST'").fetchone()[0]
         return {
