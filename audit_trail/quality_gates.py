@@ -260,6 +260,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
         return False
     
+    # 9. Trust-quality check.
+    # Rows explicitly tagged LOW/AVOID by the trust system should not appear
+    # in the actionable active feed. This prevents consensus/equity families
+    # with known poor quality from cluttering the dashboard.
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    if trust_label in {"LOW", "AVOID"}:
+        logger.debug(f"Pick rejected: trust_label={trust_label}")
+        return False
+    
     return True
 
 
