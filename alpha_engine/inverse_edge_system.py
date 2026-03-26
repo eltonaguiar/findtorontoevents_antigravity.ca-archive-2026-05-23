@@ -74,6 +74,12 @@ KNOWN_STRUCTURAL_LOSERS = {
     "momentum_catcher",
     "hl_funding_fade",
     "cta_tsmom_blend",
+    # From inverse_loser_report.json (2026-03-21): proven profitable when inverted
+    "st_multi_day_momentum",            # 15.7% -> 84.3% WR, +361% PnL inverted
+    "claude_gainer_1h",                 # 21.3% -> 78.7% WR, +68% PnL inverted
+    "luxalgo_confluence",               # 30.1% -> 69.9% WR, +64% PnL inverted
+    "crypto_rsi_whaleconfirmed_v1",     # 18.2% -> 81.8% WR, +15% PnL inverted
+    "atr_regime_rsi",                   # 25.9% -> 74.1% WR, +14% PnL inverted
 }
 
 
