@@ -117,6 +117,35 @@
 
 ---
 
+## KIMI AGENT INVESTIGATION FINDINGS (CRITICAL)
+
+The Kimi Agent swarm conducted a 6-pronged investigation into the Crypto/Forex Win Rate discrepancies, uncovering the following root causes:
+
+### 1. Copy Trader System Validation is Missing
+- **135 closed picks display 0% WR** simply because there is NO background job resolving their TP/SL prices against real market data.
+- The forward test workflow timeline is tied out after 10 minutes (insufficient). Picks remain permanently "OPEN".
+- **Immediate Fix Required:** Implement an `outcome_resolver.py` specifically for `copy_trader_intel`.
+
+### 2. Over 1,400 Picks Excluded from Tracking
+- **Systems like `rapid_fire` (334 picks), `predictions` (324 picks), `quan_engine`, and `genome/revival_*`** have zero outcome tracking pipeline.
+- MySQL receives discord event notifications, but system outcomes are never matched properly. 
+
+### 3. Anti-Predictive Meta-Scoring (`MIN_SCORE=80` Inversion)
+- **Highest scored picks LOSE money**, while **unscored ML picks (score=0) perform best** (~70.7% WR). 
+- `alpha_engine/portfolio_tracker_copytrader.py` is potentially inverted. Lower scored picks perform better.
+- **Fix:** `ml_score` (+0.337 correlation) was incorrectly zeroed previously based on biased IC analysis and needs its weight fully restored.
+
+### 4. Junk & Gamed System Purge Needed
+- `binance_smart_money`: NOT a true copy trader. A mere sentiment aggregate picking illiquid alts. **HARD_KILL**.
+- **Bitget Traders**: Game WR via tiny grid trades. Needs block for `PF > 10`.
+- **Whale profiles**: A 2-3% SL triggers repeatedly on market noise. Whales need 8% TP / 4% SL.
+- Limit copy allocations strictly to `NMTD_25M` (60%) and `whale_123M` (30%).
+
+### 5. ML Feature Death Stream
+- **62% of features have failed since March 8th** within `ml_crypto_predictor/production_engine.py`. Models are trading on incomplete data inputs.
+
+---
+
 ## DEEP INVESTIGATION FINDINGS (Added 2026-03-26)
 
 > Source: Multi-agent codebase audit across dashboard JS, DB schema, sync pipeline, copytrader intel, and polymarket scraper.
