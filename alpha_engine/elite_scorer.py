@@ -1486,9 +1486,11 @@ def compute_elite_score(
     _PROVEN_PROFITABLE_SYMBOLS = {
         "FETUSDT": 5,      # 84% WR, +631% PnL — crown jewel
         "RENDERUSDT": 5,   # 95% WR, +258% PnL
+        "TAOUSDT": 5,      # 36% WR BUT +27% PnL on 107 trades in quan_engine — fat tail winner
         "BNBUSDT": 3,      # 79% WR, +82% PnL
+        "HYPEUSDT": 3,     # quan_engine: +42% PnL — consistent winner
         "FARTCOINUSDT": 3, # 83% WR, +8% PnL (small sample)
-        "TRXUSDT": 2,      # 67% WR, +4% PnL
+        "TRXUSDT": 3,      # 55% WR in quan_engine (103 trades) — most consistent
         "LINKUSDT": 2,     # 50% WR, +23% PnL
         "ANKRUSDT": 1,     # 47% WR, +25% PnL (borderline)
     }
@@ -1536,6 +1538,24 @@ def compute_elite_score(
                 _exp_pts = -3
     breakdown["expectancy"] = _exp_pts
     score += _exp_pts
+
+    # =========================================================================
+    # 4c1b. Source-system confidence recalibration (quan_engine specific)
+    #       Investigation (2026-03-26): quan_engine conf 0.50-0.59 has 36.7% WR
+    #       while conf 0.60-0.69 has only 19.8% WR — confidence is INVERTED.
+    #       BUY direction: 24.7% WR (terrible), SELL: 42.9% WR (much better).
+    #       Apply direction penalty for BUY picks from this source.
+    # =========================================================================
+    _source = (pick.get("source_system") or "").lower()
+    _direction_for_source = (pick.get("direction") or pick.get("signal_type") or "").upper()
+    _source_adj = 0
+    if _source == "quan_engine":
+        if _direction_for_source in ("BUY", "LONG"):
+            _source_adj = -5  # BUY has 24.7% WR — penalize
+        elif _direction_for_source in ("SELL", "SHORT"):
+            _source_adj = +5  # SELL has 42.9% WR — reward
+    breakdown["source_direction_adj"] = _source_adj
+    score += _source_adj
 
     # =========================================================================
     # 4c2. Volatility predictability score (-10 to +10 pts)
