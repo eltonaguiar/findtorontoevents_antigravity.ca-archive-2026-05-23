@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-03-26 20:00 -04:00 — Claude Opus 4.6 (peer i8mbe7tv)
+
+### Winner Pattern Investigation — Score=0 Winners Exposed
+
+**Problem:** All 28 picks with 5%+ PnL had `elite_score=NONE`. The scoring system never even saw our best winners. Score-to-PnL Spearman correlation = **-0.264** (INVERTED — higher score = worse outcome).
+
+**Root Cause 1: Confidence gate blocked best winners.**
+`isolated_signal_integrator.py` had `MIN_CONFIDENCE = 0.60`, but quan_engine's best WR band is 0.50-0.59 (36.7% WR vs 19.8% for 0.60-0.69). All TAO winners (conf 0.55-0.70) in the lower band were filtered out.
+
+**Root Cause 2: Quan_engine picks never reached the scorer.**
+819 closed quan_engine picks — 0 scored. They enter via isolated_signal_integrator but either get gated or exit before elite_scorer runs.
+
+**Root Cause 3: Direction blindness.**
+Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, much better). No direction adjustment existed.
+
+### Key Data Points
+- **TAOUSDT**: +27.3% total PnL on 107 trades (36.4% WR) — ALL from quan_engine, ALL unscored
+- **HYPEUSDT**: +42.1% total PnL — also unscored
+- **TRXUSDT**: 55.3% WR on 103 trades in quan_engine — most consistent winner
+- **Score band 71-90**: 0% WR on 2 trades. Score band 0/None: 32.6% WR on 1,139 trades.
+
+### Fixes Applied
+1. **`isolated_signal_integrator.py`**: `MIN_CONFIDENCE` 0.60 → 0.50 (unblocks best WR band)
+2. **`elite_scorer.py`**: Added TAOUSDT (+5), HYPEUSDT (+3), boosted TRXUSDT (+2→+3) to proven symbols
+3. **`elite_scorer.py`**: Added source-direction adjustment — quan_engine BUY gets -5 pts, SELL gets +5 pts
+4. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
+
+### What Next Session Should Do
+1. **Verify quan_engine picks now flow through scorer** — after next alpha-engine-live run, check `active_picks.json` for quan_engine entries with `elite_score != None`
+2. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR suggests inverse edge. Test with small allocation.
+3. **Wire claude_gainer_ml into main pipeline** — it found JST (+$4.25 biggest paper trade win) but picks are orphaned in `claude_gainer_ml/tracker/claude_live_picks.json` with 66 zombie ACTIVE picks (no outcome resolution)
+4. **Claude Gainer ML stats**: 200 picks, 42.4% WR overall, BUT big winners (TAO +15.77%, RIVER +59.16%, ZEC +15.81%). 66 active picks with no PnL tracking — outcome resolver not wired.
+
+---
+
 ## 2026-03-26 09:43:30 -04:00 — github code - GPT-5 Codex
 
 ### Planned
