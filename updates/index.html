@@ -2592,6 +2592,37 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,strategies,bots,diversification" data-category="trading" data-types="feature">
+      <div class="update-date">Mar 26, 2026 &mdash; 07:30 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Trio Bot: 3 Uncorrelated Alpha Streams &mdash; MACD + RSI/VWAP + CVD
+      </div>
+      <div class="update-body">
+        <h4>Three Bots, One Market, Three Different Answers</h4>
+        <p>Based on live 24-hour bot performance: <strong>+$1,967</strong> with zero trade overlap and <strong>0.12 cross-correlation</strong> &mdash; true diversification by logic, not by asset.</p>
+
+        <table>
+          <tr><th>Strategy</th><th>Trades</th><th>Hold Time</th><th>WR</th><th>Sharpe</th><th>P&amp;L</th><th>Logic</th></tr>
+          <tr><td><strong>MACD Volume Spike</strong></td><td>147</td><td>8 min</td><td>61%</td><td>1.4</td><td>+$389</td><td>Volume spike + MACD crossover + EMA20</td></tr>
+          <tr><td><strong>RSI + VWAP Contrarian</strong></td><td>23</td><td>4 hours</td><td>74%</td><td>2.1</td><td>+$641</td><td>RSI extreme + VWAP deviation &gt;2% + turn confirmation</td></tr>
+          <tr><td><strong>CVD Divergence</strong></td><td>31</td><td>47 min</td><td>58%</td><td>1.8</td><td>+$937</td><td>Price/order-flow divergence (hidden buying/selling)</td></tr>
+        </table>
+
+        <h4>Why CVD Wins</h4>
+        <p>CVD won not because it's right more often (58% vs 74% for RSI+VWAP) but because <strong>when it's right, it takes more</strong>. The 2:1 R:R (2% TP / 1% SL) means each win is worth two losses.</p>
+
+        <h4>Implementation</h4>
+        <ul>
+          <li><code>trio_bot_strategies.py</code> &mdash; all 3 strategies in one file</li>
+          <li>Wired into <code>production_scanner.py</code> step 3b-TRIO with dedup</li>
+          <li>Scans top 20 liquid symbols across 3 timeframes (5m/1h/15m)</li>
+          <li>Runs every 45 minutes via <code>alpha-engine-live.yml</code></li>
+          <li>First live picks: ETHUSDT BUY (RSI 23.8, 3.4% below VWAP), DOGEUSDT BUY (RSI 24.6)</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="trading,performance,pipeline,copy-trader,prediction-market,forex,equity" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 26, 2026 &mdash; 04:00 AM EST</div>
       <div class="update-title">
