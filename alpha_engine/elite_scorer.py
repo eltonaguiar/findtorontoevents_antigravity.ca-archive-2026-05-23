@@ -867,11 +867,14 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     # ── 3. Confidence (15% weight, 0-15 points) ──
     conf = float(pick.get("confidence") or 0.5)
     conf = max(0.0, min(1.0, conf))
-    # Empirical sweet spot: 0.60-0.70 = 61% WR. Penalize overconfidence.
-    if 0.55 <= conf <= 0.75:
-        conf_pts = min(15, int(conf * 15))
-    elif conf > 0.75:
-        conf_pts = 10  # Overconfident penalty — capped at 10
+    # Confidence scoring: 0.60-0.70 sweet spot (61% WR), but no harsh penalty
+    # for high confidence — overconfidence penalty was HURTING (per CHATWITHIT.MD)
+    if 0.55 <= conf <= 0.70:
+        conf_pts = 15  # Sweet spot — full points
+    elif 0.70 < conf <= 0.85:
+        conf_pts = 13  # Slight taper, NOT a penalty
+    elif conf > 0.85:
+        conf_pts = 12  # Gentle taper for very high confidence
     else:
         conf_pts = min(15, int(conf * 15))
     breakdown["confidence"] = conf_pts
