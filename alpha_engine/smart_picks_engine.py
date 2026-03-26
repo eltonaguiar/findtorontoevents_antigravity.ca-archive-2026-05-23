@@ -454,6 +454,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
     if not live_price or not entry: return None
 
+    # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
+    if elite > 0 and elite < 20:
+        return None
+
     asset_class = _normalized_asset_class(pick)
 
     # Check if TP or SL already hit
