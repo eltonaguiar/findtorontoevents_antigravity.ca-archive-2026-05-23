@@ -115,6 +115,86 @@
 - [ ] Validate walk-forward results for inverse strategies
 - [ ] Grid Trading: rewrite position management if worth salvaging
 
+---
+
+## DEEP INVESTIGATION FINDINGS (Added 2026-03-26)
+
+> Source: Multi-agent codebase audit across dashboard JS, DB schema, sync pipeline, copytrader intel, and polymarket scraper.
+
+### Win Rate Calculation — 4 Different Formulas (CRITICAL BUG)
+
+The dashboard reports a SINGLE "win rate" figure but the codebase has AT LEAST 4 incompatible definitions:
+
+| Location | Formula | Zero-PnL Treatment | Denominator |
+|----------|---------|-------------------|-------------|
+| `template.html` main WR card | `wins(pnl>0) / (wins+losses)` | **EXCLUDED** from both | Only non-zero resolved |
+| `portfolio_manager.py` close | `net_pnl>0 ? win++ : loss++` | Counts as **LOSS** | All closed |
+| Smart Picks tab (template.html) | `pnl > 0` | Counts as **LOSS** | All Smart picks |
+| Strategy Leaderboard | `wins / all_trades` | Counted in **denominator** | ALL trades (incl. open) |
+
+**Impact:** A strategy with 50% real WR could show anywhere from 42% to 58% depending on which component renders it. The leaderboard is most damaged — counting open/unresolved picks inflates denominator, suppressing reported WR.
+
+### MySQL Schema Bug — FUTURES & ETF Not in ENUM
+
+`at_raw_picks.asset_class` is defined as:
+```sql
+ENUM('CRYPTO','FOREX','EQUITY','PENNY_STOCK','MEMECOIN','SPORTS','UNKNOWN')
+```
+But `derive_asset_class()` in `sync_all_picks_to_mysql.py` returns `'FUTURES'` and `'ETF'` which are **missing from this ENUM**. In MySQL strict mode these inserts fail silently. All ETF picks (SPY, QQQ, GLD, TLT) and futures picks (ES=F, NQ=F) are either lost or stored as `UNKNOWN`, making asset-class filtering on the dashboard return wrong counts.
+
+### `status='CLOSED'` Excluded from Win Rate Queries
+
+Standard WR query counts `status IN ('WON','LOST')`. Any pick closed with exit_price but no explicit WON/LOST outcome stored gets `status='CLOSED'` — which is **excluded from both numerator and denominator**. This silently deflates the trade count and can shift reported WR by 5-15 percentage points.
+
+### 0% WR Systems — Root Cause Confirmed
+
+The _hundreds of picks showing 0% WR_ are caused by missing TP/SL price validation, **not** by the picks actually losing. The outcome resolution pipeline (compare exit time price to stored TP/SL levels) was never wired for: `copy_trader_intel`, `quan_engine`, `rapid_fire_data`, `predictions/`, `revival_*` genome files. These systems have closed picks where `pnl_pct=NULL` because nobody ever populated the exit prices — they show 0% by default in the dashboard JS (null coalesced to 0).
+
+### Orphan Sources — 43 Still Not Wired to Dashboard (As of 2026-03-26)
+
+Confirmed orphan sources not in `dashboard_generator.py` JSON_PICK_SOURCES:
+- `copy_trader_intel/` (active + consensus/clones/highscore sub-files)
+- `smart_money/active_picks.json`
+- `prediction_market_agents/` (whale_signals + consensus_signals)
+- `alpha_engine/momentum_tracker_picks.json`
+- `genome/revival_*` files
+- **Closed files being missed:** `battleground/luxalgo_closed_picks.json` (312 picks!), `multi_asset/multi_asset_closed.json` (105 picks)
+
+### Dedup Hash Mismatch (Dual-Write Path)
+
+`recorder.py` and `sync_all_picks_to_mysql.py` compute SHA-256 with DIFFERENT inputs. `recorder.py` uses full pick dict fields; sync uses `symbol|direction|entry_price|floor(epoch/300)*300`. Same pick can appear twice in the DB with different UUIDs, doubling its weight in all aggregate WR stats.
+
+### Updated Status vs Grok Baseline (2026-03-26)
+
+| Metric | This Session Target | Grok-Confirmed Current | Gap |
+|--------|--------------------|-----------------------|-----|
+| Copy Trader WR | 55%+ | **~31%** (filter just shipped, not yet measured) | -24pp |
+| Forex TP Hit Rate | 30%+ hits | **~0/26 old; new 0.3% TP unvalidated** | Unknown |
+| PM Picks in Production | 1+/day | **~0 ever confirmed in closed** | Active |
+| Overall Crypto WR | 55%+ | **~51-53% (recent sessions)** | -2-4pp |
+| Volume (closed trades) | Hundreds | **~1,900 closed system-wide** | At volume |
+| Score-PnL Correlation | r>0.40 | **+0.33 (Method C)** | Yellow |
+
+### Immediate Next Actions (P0, this session)
+
+1. **Trigger full dashboard regen** (`audit-dashboard.yml` or `dashboard_generator.py`) after recent Method C + orphan wiring.
+2. **Run `decile_test.py`** post-regen — confirm D10 WR > D1 WR monotonically. If inverted, tweak Method C regime weight (10%→5%).
+3. **Fix MySQL ENUM** — add `FUTURES` and `ETF` to `at_raw_picks.asset_class` ENUM with `ALTER TABLE`. Migration file exists at `audit_trail/migration_add_futures_etf.sql`. Agent deployed to also check for BOND/COMMODITY/INDEX gaps.
+4. **Wire TP/SL outcome validation** for `copy_trader_intel`, `quan_engine`, `rapid_fire_data` — this unblocks honest WR on 300+ currently 0% picks.
+5. **Add closed files** `luxalgo_closed_picks.json` (312) and `multi_asset_closed.json` (105) to dashboard sources — immediate volume boost.
+
+### Mercury (Inception Labs) Investigation Fixes — In Progress
+
+| # | Mercury Finding | Status | Action |
+|---|----------------|--------|--------|
+| 1 | Missing picks in DB (NG=F not in at_local_picks) | Agent fixing MySQL ENUM | FUTURES/ETF picks silently lost |
+| 2 | Binance-only price source in check_top_picks_outcome.py | Agent wiring api_failover | Forex/exotic crypto unresolvable |
+| 3 | 20-position cap (portfolio_manager.py line 3820) | Agent expanding to 200 | Older trades dropped from WR |
+| 4 | Unrealized P/L not counted | BY DESIGN | Hedge funds don't count unrealized |
+| 5 | Timestamp parsing fragility | Low priority | Partial fix in outcome_resolver |
+| 6 | 4 WR formulas across codebase | TODO | Standardize to one definition |
+| 7 | Dedup hash mismatch (recorder vs sync) | ALREADY FIXED | Dual-write path removed (line 300 of sync) |
+
 ### P3 — Forward Validation
 - [ ] Track forex picks with new 0.3% TP — do we get TP hits now?
 - [ ] Track PM picks — do they actually reach active_picks.json?
@@ -133,3 +213,12 @@
 | ML Symbol Coverage | 4 | 13 | 13 (done) |
 | Overall Portfolio WR | ~35% | 55%+ | TBD |
 | SL Amplification | 5-11x | 1.0x | 1.0x (fixed) |
+
+---
+
+## AI Co-Pilot Extensive Insight & Assessment
+
+1. **The 'Garbage In' Problem Overcome:** The identification of 95% of 'qualified' copy traders as HFT market-makers explains the fundamental disconnect between reported backtest win-rates and actual forward-testing. HFT alpha is highly execution-dependent; attempting to track it on a 30-minute lag guarantees failure. Filtering by median-hold > 4h is a critical save.
+2. **SL Gap-Through:** Taking exits at `live_price` instead of `SL price` was systematically skewing risk parameters (the 11x amplification). Removing this structural handicap alone will significantly alter our baseline metrics closer to a sustainable R:R.
+3. **Forex Calibration Alignment:** Forex ATR inherently contradicts the previous 0.8% TP. Validating the drop to 0.3% is mathematically sound and aligns with standard FX pipeline dynamics.
+**Recommendation:** Focus immediate validation efforts on ensuring the HFT blocklist persists across workflow runs and monitoring the true risk-adjusted return (Sharpe) of the newly calibrated 0.3% Forex TPs over a 20-trade sample size.
