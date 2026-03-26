@@ -68,6 +68,16 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
+GAMMA_MARKETS_URL = "https://gamma-api.polymarket.com/markets"
+DATA_TRADES_URL = "https://data-api.polymarket.com/trades"
+
+# Minimum USD notional for a trade to count a wallet as active in that market
+_MIN_TRADE_NOTIONAL = 5.0
+# How many top active wallets per discovery pass to collect
+_MAX_DISCOVERY_WALLETS = 20
+# How many top crypto markets to scan when using trade-based discovery
+_MARKETS_TO_SCAN = 8
+
 # Crypto asset matching rules (symbol -> regex patterns on market question text)
 _ASSET_RULES: list[tuple[str, list[re.Pattern[str]]]] = [
     ("BTCUSDT", [re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I)]),
@@ -237,16 +247,16 @@ def positions_to_signals(
     for pos in positions:
         try:
             condition_id = pos.get("conditionId") or pos.get("condition_id") or ""
-            if not condition_id:
-                continue
 
-            # Look up market question
-            market = _lookup_market(condition_id)
-            if not market:
-                logger.debug("  Could not look up market for condition %s", condition_id)
-                continue
+            # Prefer title/question already embedded in the position (Data API returns it).
+            # Fall back to GAMMA lookup only when the position lacks a title — GAMMA lookups
+            # by condition_id are unreliable for Data API position rows.
+            question = pos.get("title") or pos.get("question") or ""
+            if not question and condition_id:
+                market = _lookup_market(condition_id)
+                if market:
+                    question = market.get("question") or market.get("title") or ""
 
-            question = market.get("question") or market.get("title") or ""
             symbol = _match_crypto_symbol(question)
             if not symbol:
                 continue  # not crypto-related
@@ -374,6 +384,96 @@ def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
     return signal
 
 
+def _fetch_active_crypto_condition_ids(max_markets: int = _MARKETS_TO_SCAN) -> list[str]:
+    """Return conditionIds for the top-volume active crypto directional markets."""
+    result = _fetch_json(
+        GAMMA_MARKETS_URL,
+        {
+            "active": "true",
+            "closed": "false",
+            "order": "volume",
+            "ascending": "false",
+            "limit": "500",
+        },
+    )
+    if not isinstance(result, list):
+        return []
+
+    crypto_patterns = [
+        re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I),
+        re.compile(r"\bethereum\b", re.I), re.compile(r"\beth\b", re.I),
+        re.compile(r"\bsolana\b", re.I), re.compile(r"\bsol\b", re.I),
+        re.compile(r"\bxrp\b", re.I), re.compile(r"\bdoge\b", re.I),
+    ]
+    directional_kw = ["up or down", "above", "below", "reach", "dip", "hit", "fall"]
+    condition_ids: list[str] = []
+    for m in result:
+        cid = str(m.get("conditionId") or "")
+        if len(cid) < 20:
+            continue
+        q = (m.get("question") or "").lower()
+        if any(p.search(q) for p in crypto_patterns) and any(kw in q for kw in directional_kw):
+            condition_ids.append(cid)
+            if len(condition_ids) >= max_markets:
+                break
+
+    logger.info("Found %d active crypto directional markets for trade scan", len(condition_ids))
+    return condition_ids
+
+
+def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[dict[str, Any]]:
+    """
+    Discover wallets actively trading crypto Polymarket markets by scanning
+    recent trades on top-volume active crypto directional markets.
+
+    Used when the shared leaderboard scanner finds no qualified profiles
+    (leaderboard leaders typically bet on politics/sports, not crypto).
+    """
+    condition_ids = _fetch_active_crypto_condition_ids()
+    if not condition_ids:
+        logger.warning("No crypto markets found for trade-based wallet discovery")
+        return []
+
+    wallet_notional: dict[str, float] = {}
+    for cid in condition_ids:
+        trades = _fetch_json(DATA_TRADES_URL, {"conditionId": cid, "limit": "200"})
+        if not isinstance(trades, list):
+            continue
+        for t in trades:
+            w = str(t.get("proxyWallet") or "").lower().strip()
+            if len(w) < 10:
+                continue
+            notional = _safe_float(t.get("size")) * _safe_float(t.get("price"))
+            if notional < _MIN_TRADE_NOTIONAL:
+                continue
+            wallet_notional[w] = wallet_notional.get(w, 0.0) + notional
+
+    if not wallet_notional:
+        logger.warning("No wallets found via crypto market trades")
+        return []
+
+    top_wallets = sorted(wallet_notional.items(), key=lambda kv: kv[1], reverse=True)[:max_wallets]
+    profiles = [
+        {
+            "wallet": wallet,
+            "user_name": wallet[:10],
+            "leaderboard_rank": 0,
+            "leaderboard_pnl": 0.0,
+            "leaderboard_volume": notional,
+            "crypto_win_rate": 0.55,
+            "crypto_total_pnl": 0.0,
+            "crypto_decisions": 0,
+        }
+        for wallet, notional in top_wallets
+    ]
+    logger.info(
+        "Discovered %d crypto-active wallets via trades (top notional: $%.0f)",
+        len(profiles),
+        top_wallets[0][1] if top_wallets else 0,
+    )
+    return profiles
+
+
 def scan_whales(top_n: int = 20) -> dict[str, Any]:
     """
     Run the shared Polymarket wallet-intel scan and emit agent-compatible
@@ -392,13 +492,18 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
     profiles, picks = scan_polymarket_traders(max_traders=50)
     save_polymarket_results(profiles, picks)
 
+    # If shared scanner found 0 qualified profiles (leaderboard leaders typically
+    # bet on elections/sports not crypto), fall back to trade-based discovery.
     selected_profiles = profiles[:top_n]
+    if not selected_profiles:
+        logger.info("Shared scanner returned 0 qualified profiles. Switching to trade-based crypto discovery...")
+        selected_profiles = _discover_crypto_traders(max_wallets=top_n)
+
     allowed_wallets = {profile["wallet"] for profile in selected_profiles}
     signals = [_to_agent_signal(pick) for pick in picks if pick.get("trader_address") in allowed_wallets]
 
-    # --- Direct position fetching for whales (fills the gap when shared scanner returns 0 picks) ---
     if not signals:
-        logger.info("Shared scanner returned 0 picks. Fetching whale positions directly...")
+        logger.info("Fetching open positions directly for %d wallets...", len(selected_profiles))
         whale_signals: list[dict[str, Any]] = []
         for profile in selected_profiles:
             wallet = profile.get("wallet", "")
@@ -413,7 +518,7 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
                 logger.warning("Failed to fetch positions for wallet %s: %s", wallet[:10], exc)
                 continue
         signals = whale_signals
-        logger.info("Direct position fetch produced %d signals from %d whales", len(signals), len(selected_profiles))
+        logger.info("Position fetch produced %d signals from %d wallets", len(signals), len(selected_profiles))
     else:
         logger.info("Shared scanner produced %d signals, skipping direct fetch", len(signals))
 
