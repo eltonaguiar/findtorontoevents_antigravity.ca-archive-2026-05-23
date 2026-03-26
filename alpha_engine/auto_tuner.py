@@ -121,7 +121,8 @@ LOW_CONFIDENCE_STRATEGIES = {
     "altcoin_dip_amplifier",             # 0/1=0% WR, -0.02% PnL -- catching falling knives
     # --- Added Mar 23 2026: 20% WR on 104 picks = confirmed net-negative ---
     "winner_pattern_precursor",          # 20% WR on 104 picks -- consistently wrong
-    "inverse_winner_pattern_precursor",  # inverse of same broken pattern -- likely same issue
+    # inverse_winner_pattern_precursor: REMOVED (2026-03-26) — inverse strategies are the
+    # profitable flip of structural losers; killing them defeats the purpose.
     # --- Added Mar 16 2026: 0% WR with 3+ trades, mutate-before-kill applied ---
     # order_book_imbalance: inverted via super_inverse_seasonal_obi (super_strategies.py)
     "order_book_imbalance",              # 0/4=0% WR, 100% SL_HIT -- inverted in super_inverse_seasonal_obi
@@ -171,7 +172,9 @@ PERMANENTLY_KILLED: set = {
     "yahoo_analyst_consensus",          # 0/29=0% WR — 12-month analyst TPs unreachable as swing targets
     "cta_tsmom_blend",                  # 6/27=22.2% WR — 19 active picks confirmed net-negative
     "winner_pattern_precursor",         # 2/39=5.1% WR — confirmed catastrophic by Monte Carlo
-    "inverse_winner_pattern_precursor", # inverse of 5.1% WR pattern — same broken thesis
+    # NOTE: inverse_winner_pattern_precursor REMOVED from kill list (2026-03-26).
+    # Inverse strategies are the PROFITABLE flip of structural losers -- killing the
+    # inverse defeats the purpose. The base is killed; the inverse should run.
     "hl_funding_fade",                  # 0/11=0% WR — consistently wrong on funding rate reversals
 }
 
