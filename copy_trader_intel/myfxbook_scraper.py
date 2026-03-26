@@ -218,6 +218,35 @@ def _get_myfxbook_credentials() -> tuple[str, str]:
     return email, password
 
 
+def _get_myfxbook_browser_context() -> tuple[str, str, str]:
+    cookie_header = _get_env_value("MYFXBOOK_COOKIE_HEADER")
+    user_agent = _get_env_value("MYFXBOOK_USER_AGENT")
+    accept_language = _get_env_value("MYFXBOOK_ACCEPT_LANGUAGE")
+    return cookie_header, user_agent, accept_language
+
+
+def _cookie_header_to_playwright_cookies(cookie_header: str) -> list[dict]:
+    cookies = []
+    for part in cookie_header.split("; "):
+        if "=" not in part:
+            continue
+        name, value = part.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if not name:
+            continue
+        cookies.append({
+            "name": name,
+            "value": value,
+            "domain": ".myfxbook.com",
+            "path": "/",
+            "secure": True,
+            "httpOnly": False,
+            "sameSite": "Lax",
+        })
+    return cookies
+
+
 def login_myfxbook(
     email: str,
     password: str,
@@ -302,6 +331,139 @@ def fetch_community_outlook() -> dict:
         return {k.upper().replace("/", ""): v for k, v in symbols_list.items()}
 
     return {}
+
+
+def fetch_community_outlook_browser(
+    cookie_header: str,
+    user_agent: str = "",
+    accept_language: str = "",
+) -> tuple[dict, str | None]:
+    cookie_header = (cookie_header or "").strip()
+    if not cookie_header:
+        return {}, "missing_cookie_header"
+
+    cookies = _cookie_header_to_playwright_cookies(cookie_header)
+    if not cookies:
+        return {}, "invalid_cookie_header"
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as exc:
+        return {}, f"playwright_import_failed:{exc.__class__.__name__}"
+
+    ua = (user_agent or HEADERS["User-Agent"]).strip()
+    lang = (accept_language or HEADERS["Accept-Language"]).strip()
+    is_mobile = any(token in ua for token in ("Android", "iPhone", "Mobile"))
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            try:
+                context = browser.new_context(
+                    user_agent=ua,
+                    locale="en-CA",
+                    viewport={"width": 393, "height": 851} if is_mobile else {"width": 1440, "height": 1100},
+                    is_mobile=is_mobile,
+                    has_touch=is_mobile,
+                    extra_http_headers={"accept-language": lang},
+                )
+                context.add_cookies(cookies)
+                page = context.new_page()
+                page.goto(
+                    "https://www.myfxbook.com/community/outlook",
+                    wait_until="domcontentloaded",
+                    timeout=120000,
+                )
+                page.wait_for_timeout(4000)
+                title = page.title().lower()
+                if "just a moment" in title:
+                    return {}, "cloudflare_blocked"
+
+                data = page.evaluate(
+                    """
+() => {
+  const asFloat = (value) => {
+    const match = String(value || '').replace(/,/g, '').match(/-?\\d+(?:\\.\\d+)?/);
+    return match ? Number.parseFloat(match[0]) : null;
+  };
+  const asInt = (value) => {
+    const match = String(value || '').replace(/,/g, '').match(/-?\\d+/);
+    return match ? Number.parseInt(match[0], 10) : null;
+  };
+  const rows = Array.from(document.querySelectorAll('tr.outlook-symbol-row'));
+  const result = {};
+
+  for (const row of rows) {
+    const symbol = (
+      row.getAttribute('symbolname') ||
+      row.querySelector('td a')?.textContent ||
+      ''
+    ).trim().toUpperCase();
+    if (!symbol) {
+      continue;
+    }
+
+    const popover = row.querySelector('div[id^="outlookSymbolPopover"]');
+    const detailRows = popover ? Array.from(popover.querySelectorAll('tbody tr')) : [];
+    const actionRows = {};
+
+    for (const tr of detailRows) {
+      const cells = Array.from(tr.querySelectorAll('td'))
+        .map((td) => td.innerText.trim())
+        .filter(Boolean);
+      if (!cells.length) {
+        continue;
+      }
+
+      let baseIndex = 0;
+      if (cells[0] !== 'Short' && cells[0] !== 'Long') {
+        baseIndex = 1;
+      }
+
+      const action = String(cells[baseIndex] || '').toUpperCase();
+      if (action !== 'SHORT' && action !== 'LONG') {
+        continue;
+      }
+
+      actionRows[action] = {
+        percentage: asFloat(cells[baseIndex + 1] || ''),
+        volume: asFloat(cells[baseIndex + 2] || ''),
+        positions: asInt(cells[baseIndex + 3] || ''),
+      };
+    }
+
+    const popularityText = popover ? popover.innerText : '';
+    const popularityMatch = popularityText.match(/(\\d+(?:\\.\\d+)?)% of traders are currently trading/i);
+
+    result[symbol] = {
+      name: symbol,
+      shortPercentage: actionRows.SHORT?.percentage ?? null,
+      longPercentage: actionRows.LONG?.percentage ?? null,
+      shortVolume: actionRows.SHORT?.volume ?? null,
+      longVolume: actionRows.LONG?.volume ?? null,
+      shortPositions: actionRows.SHORT?.positions ?? null,
+      longPositions: actionRows.LONG?.positions ?? null,
+      avgShortPrice: asFloat(row.querySelector('[id^="shortPriceCell"]')?.innerText || ''),
+      avgLongPrice: asFloat(row.querySelector('[id^="longPriceCell"]')?.innerText || ''),
+      currentPrice: asFloat(row.querySelector('[id^="rateCell"]')?.innerText || ''),
+      shortDistancePips: asFloat(row.querySelector('[id^="shortDisCell"]')?.innerText || ''),
+      longDistancePips: asFloat(row.querySelector('[id^="longDisCell"]')?.innerText || ''),
+      symbolPopularity: popularityMatch ? Number.parseFloat(popularityMatch[1]) : null,
+    };
+  }
+
+  return result;
+}
+                    """
+                )
+            finally:
+                browser.close()
+    except Exception as exc:
+        return {}, f"browser_fetch_failed:{exc.__class__.__name__}"
+
+    if not isinstance(data, dict) or not data:
+        return {}, "empty_browser_data"
+    return data, None
 
 
 def outlook_to_picks(outlook: dict) -> list:
@@ -582,7 +744,9 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list, dict]:
         "status": "empty",
         "diagnostic_code": "empty",
         "credentials_configured": False,
+        "browser_cookie_configured": False,
         "auth_status": "not_attempted",
+        "browser_status": "not_attempted",
         "auth_error": None,
         "outlook_source": "none",
         "outlook_error": None,
@@ -592,7 +756,9 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list, dict]:
     }
 
     email, password = _get_myfxbook_credentials()
+    cookie_header, browser_user_agent, browser_accept_language = _get_myfxbook_browser_context()
     status["credentials_configured"] = bool(email and password)
+    status["browser_cookie_configured"] = bool(cookie_header)
     outlook = {}
 
     # === PART 1: Community Outlook (auth-first, preserve cookies) ===
@@ -623,6 +789,26 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list, dict]:
             "MYFXBOOKUSER/MYFXBOOKPASS to enable API access."
         )
         print("  [Myfxbook] No credentials configured")
+
+    if not outlook and cookie_header:
+        print("  [Myfxbook] Fetching community outlook via browser...")
+        outlook, browser_error = fetch_community_outlook_browser(
+            cookie_header,
+            browser_user_agent,
+            browser_accept_language,
+        )
+        if outlook:
+            status["browser_status"] = "ok"
+            status["outlook_source"] = "browser_cookie"
+        else:
+            status["browser_status"] = "failed"
+            status["outlook_error"] = browser_error or status["outlook_error"]
+            print(
+                "  [Myfxbook] Browser outlook unavailable"
+                f" ({browser_error or 'unknown'})"
+            )
+    elif not cookie_header:
+        status["browser_status"] = "not_configured"
 
     if not outlook:
         print("  [Myfxbook] Fetching community outlook...")

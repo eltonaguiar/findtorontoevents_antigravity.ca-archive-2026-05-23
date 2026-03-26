@@ -8306,7 +8306,7 @@ el('btn-export-closed').addEventListener('click', () => {
     'Strategy Description','System Description',
     'Asset Class','Timeframe','Entry Time','Exit Time'
   ];
-  const rows = picks.map(p => {
+  const rowObjects = picks.map(p => {
     const s = computeScore(p);
     const score = s.score ?? 0;
     const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
