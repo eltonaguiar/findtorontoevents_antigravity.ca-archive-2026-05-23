@@ -566,7 +566,13 @@ def _extract_symbol_signals(profile: dict[str, Any]) -> list[dict[str, Any]]:
 
 def scan_polymarket_traders(max_traders: int = LEADERBOARD_LIMIT) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return (qualified_profiles, live_picks)."""
-    leaderboard = fetch_leaderboard(limit=max_traders)
+    # Prefer crypto-specific leaderboard (global leaderboard is politics-heavy)
+    leaderboard = fetch_crypto_leaderboard(limit=max_traders)
+    if leaderboard:
+        print(f"  [PM] Using crypto leaderboard: {len(leaderboard)} wallets")
+    else:
+        print("  [WARN] Crypto leaderboard failed, falling back to generic")
+        leaderboard = fetch_leaderboard(limit=max_traders)
     if not leaderboard:
         print("  [WARN] Polymarket leaderboard returned no rows")
         return [], []

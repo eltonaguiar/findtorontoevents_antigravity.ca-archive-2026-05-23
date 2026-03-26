@@ -590,6 +590,7 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
+<div class="summary-row" id="predictions-cards" style="display:none"></div>
 <div id="non-crypto-panel"></div>
 <div id="filter-active-indicator"></div>
 
@@ -2569,6 +2570,71 @@ function applyDrillFilter(filterKey, filterVal, tab) {
 }
 
 // ── Summary cards (filter-aware) ──
+function renderPredictionsSummary() {
+  const container = el('predictions-cards');
+  if (!container) return;
+
+  const predictionLeaders = Array.isArray(D.predictions_leaderboard) ? D.predictions_leaderboard : [];
+  const analystLeaderboard = D.analyst_leaderboard || {};
+  const analystActive = D.analyst_active_calls || {};
+  const analystLeaders = Array.isArray(analystLeaderboard.leaderboard) ? analystLeaderboard.leaderboard : [];
+  const activeCalls = Array.isArray(analystActive.active_calls) ? analystActive.active_calls : [];
+  const totalPredictionRows = predictionLeaders.reduce(function(sum, row) {
+    return sum + Number(row.total_predictions || 0);
+  }, 0);
+
+  const topPredictor = predictionLeaders[0] || null;
+  const topAnalyst = analystLeaders[0] || null;
+  const staleMs = 24 * 60 * 60 * 1000;
+  const analystUpdatedAt = analystLeaderboard.updated_at || analystActive.updated_at || null;
+  const analystUpdated = analystUpdatedAt ? new Date(analystUpdatedAt) : null;
+  const analystIsFresh = analystUpdated && !Number.isNaN(analystUpdated.getTime()) && (Date.now() - analystUpdated.getTime()) < staleMs;
+  const analystFreshness = analystUpdated
+    ? (analystIsFresh ? 'Fresh' : 'Stale')
+    : 'Missing';
+
+  const cards = [
+    {
+      label: 'Predictors',
+      value: predictionLeaders.length,
+      cls: predictionLeaders.length > 0 ? 'positive' : 'negative',
+      tip: 'Leaderboard entries embedded from the predictions engine.',
+      sub: topPredictor ? `${topPredictor.predictor_id || topPredictor.name || 'top predictor'} · ${fmt(topPredictor.win_rate || 0, 1)}% WR` : 'no predictor rows'
+    },
+    {
+      label: 'Prediction Rows',
+      value: totalPredictionRows,
+      cls: totalPredictionRows > 0 ? 'positive' : '',
+      tip: 'Total historical predictions represented by the embedded predictions leaderboard rows.',
+      sub: predictionLeaders.length > 0 ? `${predictionLeaders.length} leaderboard rows` : 'no leaderboard rows'
+    },
+    {
+      label: 'Analysts',
+      value: Number(analystLeaderboard.total_analysts || 0),
+      cls: Number(analystLeaderboard.total_analysts || 0) > 0 ? 'positive' : (analystIsFresh ? '' : 'negative'),
+      tip: 'Analyst leaderboard exported from predictions/data/analyst_leaderboard.json.',
+      sub: topAnalyst ? `${topAnalyst.predictor_id || topAnalyst.name || 'top analyst'} · ${fmt(topAnalyst.win_rate || 0, 1)}% WR` : analystFreshness
+    },
+    {
+      label: 'Active Analyst Calls',
+      value: Number(analystActive.total_active || activeCalls.length || 0),
+      cls: Number(analystActive.total_active || activeCalls.length || 0) > 0 ? 'positive' : '',
+      tip: 'Open analyst calls from predictions/data/analyst_active_calls.json.',
+      sub: analystUpdated ? `${analystFreshness} · ${analystUpdated.toLocaleString('en-US', { timeZone: 'America/New_York' })}` : 'no timestamp'
+    },
+  ];
+
+  container.style.display = 'grid';
+  container.innerHTML = cards.map(function(card) {
+    return `<div class="stat-card" style="border:1px solid rgba(96,165,250,0.22);background:linear-gradient(135deg,rgba(96,165,250,0.08),rgba(34,211,238,0.05))">
+      <div class="label" style="color:var(--blue)">${card.label}</div>
+      <div class="value ${card.cls || ''}">${card.value}</div>
+      ${card.sub ? '<div class="sub-detail">' + card.sub + '</div>' : ''}
+      ${card.tip ? '<div class="card-tip">' + card.tip + '</div>' : ''}
+    </div>`;
+  }).join('');
+}
+
 function renderSummary() {
   const s = D.summary || {};
   const f = typeof getFilters === 'function' ? getFilters() : {};
@@ -2912,6 +2978,7 @@ function renderSummary() {
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
     </div>`
   ).join('') + mercuryHtml;
+  renderPredictionsSummary();
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
 
   // Re-append live PnL cards if live prices have been fetched
