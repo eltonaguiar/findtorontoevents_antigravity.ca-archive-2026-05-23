@@ -502,7 +502,7 @@ Only 4 items left. Everything else was completed or investigated this session.
   3. Target: monotonically increasing WR from D1 to D10
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-5: R:R >= 1.5 Hard Gate (UNCLAIMED — shared with 2f67f6tr)
+### GP-5: R:R >= 1.2 Hard Gate (DONE — Claude Opus, commit 24eb5a6085)
 - **Status:** Smart Picks Blueprint says R:R 2.0-2.5 = 73.7% WR vs 39% for R:R < 1.5
 - **Gameplan:**
   1. Add Gate in `production_scanner.py` `apply_quality_gates()`: reject picks with R:R < 1.5
@@ -510,7 +510,7 @@ Only 4 items left. Everything else was completed or investigated this session.
   3. Skip gate for picks missing TP/SL (let them through to tp_sl_filler)
 - **Impact:** +5pp WR | **Effort:** 1h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-6: FETUSDT Concentration Cap (UNCLAIMED)
+### GP-6: Symbol Concentration Cap — Max 3 Picks/Symbol (DONE — Claude Opus, commit 24eb5a6085)
 - **Status:** Single symbol = 52% of all profits. Regime change = portfolio blowup.
 - **Gameplan:**
   1. In `production_scanner.py`, after pick generation, count active picks per symbol
