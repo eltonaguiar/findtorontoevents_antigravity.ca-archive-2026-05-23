@@ -863,14 +863,29 @@ def main():
                     p["strategy"] = f"copy_{exchange}"
             all_picks.extend(exchange_picks)
 
-    # Deduplicate by id
-    seen_ids = set()
-    unique_picks = []
+
+    # Also load the closed trades so the dashboard can compute historical win rates
+    closed_files = ['closed_trades.json', 'highscore_closed_picks.json', 'clone_closed_picks.json', 'consensus_closed_picks.json']
+    for cf in closed_files:
+        c_picks = load_json(CT_DATA / cf) or []
+        if isinstance(c_picks, list):
+            all_picks.extend(c_picks)
+        elif isinstance(c_picks, dict):
+            # sometimes wrapper dicts
+            all_picks.extend(c_picks.get('picks', []))
+    # Deduplicate by id (prefer CLOSED statuses over OPEN)
+    pick_map = {}
     for p in all_picks:
         pid = p.get("id", str(id(p)))
-        if pid not in seen_ids:
-            seen_ids.add(pid)
-            unique_picks.append(p)
+        if pid not in pick_map:
+            pick_map[pid] = p
+        else:
+            # If the current mapped pick is OPEN but this new one is CLOSED, overwrite it.
+            existing_status = str(pick_map[pid].get("status", "")).upper()
+            new_status = str(p.get("status", "")).upper()
+            if existing_status in ("", "OPEN", "ACTIVE") and new_status in ("CLOSED", "EXIT", "TP_HIT", "SL_HIT"):
+                pick_map[pid] = p
+    unique_picks = list(pick_map.values())
 
     # Load trader profiles (from multiple sources)
     all_profiles = []
