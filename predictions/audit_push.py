@@ -6,6 +6,7 @@ and predictions/data/active_predictions.json, then pushes them to the
 audit_trail SQLite + MySQL dual-write system.
 """
 
+import argparse
 import json
 import logging
 import os
@@ -30,8 +31,32 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "data", "predictions.db")
 ACTIVE_JSON_PATH = os.path.join(os.path.dirname(__file__), "data", "active_predictions.json")
 
 
-def load_picks() -> list:
+def refresh_active_predictions() -> dict:
+    """Run the source validator so stale ACTIVE rows are closed before export."""
+    try:
+        from predictions.validation.price_validator import validate_all
+    except ImportError:
+        from validation.price_validator import validate_all
+
+    try:
+        summary = validate_all() or {}
+        log.info(
+            "Refreshed predictions source ledger: validated=%s closed=%s active=%s",
+            summary.get("validated", 0),
+            summary.get("closed", 0),
+            summary.get("still_active", 0),
+        )
+        return summary
+    except Exception as exc:
+        log.warning("Prediction refresh failed: %s", exc)
+        return {}
+
+
+def load_picks(refresh: bool = True) -> list:
     """Load active predictions from SQLite, falling back to JSON export."""
+    if refresh:
+        refresh_active_predictions()
+
     picks = []
 
     # Primary: read directly from SQLite
@@ -150,7 +175,19 @@ def push_to_audit(picks: list) -> dict:
 
 
 def main():
-    picks = load_picks()
+    parser = argparse.ArgumentParser(description="Push predictions into the central audit trail")
+    parser.add_argument(
+        "--refresh-only",
+        action="store_true",
+        help="Refresh the predictions source ledger without pushing anything to audit_trail",
+    )
+    args = parser.parse_args()
+
+    refresh_active_predictions()
+    if args.refresh_only:
+        return
+
+    picks = load_picks(refresh=False)
     if not picks:
         log.info("No active predictions to push to audit trail")
         return
