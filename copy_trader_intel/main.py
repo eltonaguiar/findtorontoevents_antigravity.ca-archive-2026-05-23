@@ -22,6 +22,7 @@ Usage:
     python copy_trader_intel/main.py --hl-only    # Hyperliquid only
     python copy_trader_intel/main.py --cex-only   # All CEX (OKX+Bitget+Bybit+BingX)
     python copy_trader_intel/main.py --dex-only   # All DEX (Copin+dYdX+GMX+Drift)
+    python copy_trader_intel/main.py --myfxbook-only  # Myfxbook only
     python copy_trader_intel/main.py --fast        # Quick scan (top 5 per source)
     python copy_trader_intel/main.py --learn       # Run strategy learning engine after scan
     python copy_trader_intel/main.py --variations  # Force variation forward tester (auto when not --fast)
@@ -436,6 +437,7 @@ def main():
     hl_only = "--hl-only" in args
     cex_only = "--cex-only" in args
     dex_only = "--dex-only" in args
+    myfxbook_only = "--myfxbook-only" in args
     fast = "--fast" in args
     learn = "--learn" in args
     variations = "--variations" in args
@@ -444,7 +446,7 @@ def main():
     scraper_results = {}
 
     # -- CEX Scrapers --
-    if not dex_only:
+    if not dex_only and not myfxbook_only:
         # OKX
         if not hl_only:
             print("\n--- OKX Copy Trading ---")
@@ -509,7 +511,7 @@ def main():
             print(f"  Binance: {len(bn_picks)} picks")
 
     # -- DEX Scrapers --
-    if not cex_only and not okx_only and not hl_only:
+    if not cex_only and not okx_only and not hl_only and not myfxbook_only:
         print("\n--- DEX On-Chain (Copin + dYdX + GMX) ---")
         dex_picks = run_dex_scraper()
         all_picks.extend(dex_picks)
@@ -517,7 +519,7 @@ def main():
         print(f"  DEX: {len(dex_picks)} picks")
 
     # -- GMX v2 Standalone (Subsquid GraphQL) --
-    if not cex_only and not okx_only and not hl_only:
+    if not cex_only and not okx_only and not hl_only and not myfxbook_only:
         print("\n--- GMX v2 (Arbitrum) ---")
         gmx_picks = run_gmx_scraper()
         all_picks.extend(gmx_picks)
@@ -525,7 +527,7 @@ def main():
         print(f"  GMX: {len(gmx_picks)} picks")
 
     # -- Drift Protocol (Solana) --
-    if not cex_only and not okx_only and not hl_only:
+    if not cex_only and not okx_only and not hl_only and not myfxbook_only:
         print("\n--- Drift Protocol (Solana) ---")
         drift_picks = run_drift_scraper()
         all_picks.extend(drift_picks)
@@ -533,7 +535,7 @@ def main():
         print(f"  Drift: {len(drift_picks)} picks")
 
     # -- OKX Futures Leaderboard Sentiment --
-    if not okx_only and not hl_only:
+    if not okx_only and not hl_only and not myfxbook_only:
         print("\n--- OKX Futures Leaderboard Sentiment ---")
         okxf_picks = run_okx_futures_scraper()
         all_picks.extend(okxf_picks)
@@ -541,7 +543,7 @@ def main():
         print(f"  OKX-Futures: {len(okxf_picks)} picks")
 
     # -- HTX Elite Trader Sentiment --
-    if not okx_only and not hl_only:
+    if not okx_only and not hl_only and not myfxbook_only:
         print("\n--- HTX (Huobi) Elite Sentiment ---")
         htx_picks = run_htx_scraper()
         all_picks.extend(htx_picks)
@@ -549,7 +551,7 @@ def main():
         print(f"  HTX: {len(htx_picks)} picks")
 
     # -- Nansen Smart Money --
-    if not okx_only and not hl_only:
+    if not okx_only and not hl_only and not myfxbook_only:
         print("\n--- Nansen Smart Money ---")
         nansen_picks = run_nansen_scraper()
         all_picks.extend(nansen_picks)
@@ -557,7 +559,7 @@ def main():
         print(f"  Nansen: {len(nansen_picks)} picks")
 
     # -- CoinGlass Sentiment --
-    if not okx_only and not hl_only:
+    if not okx_only and not hl_only and not myfxbook_only:
         print("\n--- CoinGlass Top Trader Sentiment ---")
         cg_picks = run_coinglass_scraper()
         all_picks.extend(cg_picks)
@@ -565,7 +567,7 @@ def main():
         print(f"  CoinGlass: {len(cg_picks)} picks")
 
     # -- Dune Analytics On-Chain Intelligence --
-    if not okx_only and not hl_only:
+    if not okx_only and not hl_only and not myfxbook_only:
         print("\n--- Dune Analytics On-Chain Intelligence ---")
         dune_picks = run_dune_scraper()
         all_picks.extend(dune_picks)
@@ -573,7 +575,7 @@ def main():
         print(f"  Dune: {len(dune_picks)} picks")
 
     # -- Forex: ZuluTrade copy traders --
-    if not okx_only and not hl_only and not cex_only and not dex_only:
+    if not okx_only and not hl_only and not cex_only and not dex_only and not myfxbook_only:
         print("\n--- ZuluTrade Forex Copy Trading ---")
         zt_picks = run_zulutrade_scraper()
         all_picks.extend(zt_picks)
@@ -581,7 +583,7 @@ def main():
         print(f"  ZuluTrade: {len(zt_picks)} picks")
 
     # -- Forex/Crypto: eToro Popular Investors --
-    if not okx_only and not hl_only and not cex_only and not dex_only:
+    if not okx_only and not hl_only and not cex_only and not dex_only and not myfxbook_only:
         print("\n--- eToro Popular Investors ---")
         et_picks = run_etoro_scraper()
         all_picks.extend(et_picks)
@@ -598,12 +600,26 @@ def main():
             print(f"  [GP-9] Wrapper failed (non-critical): {e}")
 
     # -- Forex: Myfxbook AutoTrade + sentiment --
-    if not okx_only and not hl_only and not cex_only and not dex_only:
+    if myfxbook_only or (not okx_only and not hl_only and not cex_only and not dex_only):
         print("\n--- Myfxbook AutoTrade & Sentiment ---")
         mfx_picks = run_myfxbook_scraper()
         all_picks.extend(mfx_picks)
         scraper_results["Myfxbook"] = len(mfx_picks)
         print(f"  Myfxbook: {len(mfx_picks)} picks")
+
+    # Lightweight fast-path for source-local refreshes.
+    # Myfxbook picks already ship with complete TP/SL, confidence, and metadata,
+    # so the generic copy-trader post-processing adds latency without improving
+    # this feed. Save immediately so downstream consumers can refresh from disk.
+    if myfxbook_only:
+        if not all_picks:
+            print("\n  [WARN] No Myfxbook picks generated")
+            save_consolidated_picks([])
+            return []
+        deduped = deduplicate_picks(all_picks)
+        save_consolidated_picks(deduped)
+        print(f"  [MYFXBOOK-ONLY] Saved {len(deduped)} refreshed Myfxbook picks")
+        return deduped
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")
@@ -890,6 +906,28 @@ def main():
     # while heavily penalizing (but not blocking) unproven traders.
     PROVEN_TRADERS = {
         "NMTD_25M": {
+        "NMTD_25M": {
+            "win_rate": 0.777,
+            "total_trades": 1117,
+            "median_hold_hours": 8.5,
+            "address": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
+            "boost": 1.3,
+        },
+        "whale_1225roi": {
+            "win_rate": 0.655,
+            "total_trades": 476,
+            "median_hold_hours": 3.01,
+            "address": "0xad8be12a452b5b8f9ad9883f6e8e67536627db4b",
+            "boost": 1.3,
+        },
+        "OlivierDanvel": {
+            "win_rate": 0.65,
+            "total_trades": 500,
+            "median_hold_hours": 24.0,
+            "address": "",
+            "boost": 1.4,
+        },
+    }
             "win_rate": 0.777,
             "total_trades": 1117,
             "median_hold_hours": 8.5,
@@ -946,14 +984,24 @@ def main():
             _proven_boosted += 1
             _proven_names_seen.add(proven_name)
         else:
-            # Penalize unproven traders — they still have a path to prove themselves
-            old_conf = pick.get("confidence", 0.5)
-            new_conf = round(old_conf * UNPROVEN_PENALTY, 4)
-            pick["confidence"] = new_conf
-            pick["proven_trader"] = False
-            pick["_conf_reason"] = (pick.get("_conf_reason", "") +
-                                    f" | UNPROVEN penalty {old_conf:.3f} -> {new_conf:.3f}")
-            _unproven_penalized += 1
+            cat = pick.get("category", pick.get("asset_class", "")).lower()
+            if cat in ("forex", "fx"):
+                old_conf = pick.get("confidence", 0.5)
+                # Forex copy traders are verified by default in this domain
+                new_conf = round(min(0.95, old_conf * 1.2), 4) # 20% boost
+                pick["confidence"] = new_conf
+                pick["proven_trader"] = True
+                pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                        f" | FOREX_TRADER boost {old_conf:.3f} -> {new_conf:.3f}")
+            else:
+                # Penalize unproven traders — they still have a path to prove themselves
+                old_conf = pick.get("confidence", 0.5)
+                new_conf = round(old_conf * UNPROVEN_PENALTY, 4)
+                pick["confidence"] = new_conf
+                pick["proven_trader"] = False
+                pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                        f" | UNPROVEN penalty {old_conf:.3f} -> {new_conf:.3f}")
+                _unproven_penalized += 1
 
     print(f"  [PROVEN_TRADER] Boosted {_proven_boosted} picks from "
           f"{len(_proven_names_seen)} proven traders, "
@@ -1658,7 +1706,7 @@ def main():
             traceback.print_exc()
 
     # Strategy Variation Forward Tester (runs when --variations flag or not --fast)
-    if variations or (not fast and not okx_only and not hl_only):
+    if variations or (not fast and not okx_only and not hl_only and not myfxbook_only):
         try:
             from strategy_variation_engine import generate_variations
             from variation_forward_tester import update_all_variations

@@ -103,15 +103,19 @@ def push_to_audit(signals: list) -> dict:
 
     for sig in signals:
         # Normalize the pick dict for the recorder's field extractors
+        _conf = float(sig.get("confidence", sig.get("ml_score", 0.5)) or 0.5)
         pick = {
             "symbol": sig.get("symbol", ""),
             "direction": sig.get("direction", sig.get("signal_type", "BUY")),
             "entry_price": sig.get("entry_price", sig.get("entry", 0)),
             "take_profit": sig.get("tp", sig.get("take_profit", sig.get("tp_price", 0))),
             "stop_loss": sig.get("sl", sig.get("stop_loss", sig.get("sl_price", 0))),
-            "confidence": sig.get("confidence", sig.get("ml_score", 0.5)),
+            "confidence": _conf,
             "strategy": sig.get("strategy", sig.get("mode", "quan_engine")),
             "timestamp": sig.get("timestamp", sig.get("generated_at", "")),
+            # Propagate source score; fall back to confidence*100 so the dashboard
+            # doesn't treat quan_engine picks as unscored (avoids elite_scorer backfill)
+            "score": sig.get("score") or sig.get("elite_score") or round(_conf * 100),
         }
 
         pick_id = record_raw_pick(SOURCE_SYSTEM, pick, run_id)
