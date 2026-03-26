@@ -43,6 +43,18 @@ UPDOWN_BULLISH_THRESHOLD = 0.60
 UPDOWN_BEARISH_THRESHOLD = 0.40
 MOMENTUM_THRESHOLD_4H = 0.05
 
+REJECT_KEYWORDS: tuple[str, ...] = (
+    "nba", "nfl", "mlb", "nhl", "fifa", "world cup", "super bowl",
+    "election", "president", "congress",
+    "gta", "rihanna", "album", "movie", "oscar", "grammy", "emmy",
+    "tennis", "f1", "formula", "ufc", "boxing", "olympics", "medal",
+    "hurricane", "earthquake", "war", "invasion",
+)
+
+PRICE_TARGET_RE = re.compile(
+    r"(\$\s*[\d,]+[kK]?|\babove\s+\$|\bbelow\s+\$|\breach\s+\$|\bdip\s+to\b|\bfall\s+to\b)", re.I,
+)
+
 ASSET_RULES: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = (
     ("BTCUSDT", (re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I))),
     ("ETHUSDT", (re.compile(r"\bethereum\b", re.I), re.compile(r"\beth\b", re.I))),
@@ -199,11 +211,21 @@ def _normalize_market(market: dict[str, Any]) -> dict[str, Any] | None:
     if _is_expired(market):
         return None
 
+    # Reject non-crypto markets (sports, politics, entertainment, etc.)
+    text_lower = _market_text(market).lower()
+    if any(keyword in text_lower for keyword in REJECT_KEYWORDS):
+        return None
+
     symbol = _extract_symbol(market)
     if not symbol:
         return None
 
     question = str(market.get("question") or market.get("title") or "").strip()
+
+    # Require a specific price target or percentage to qualify as a crypto-price signal
+    if not PRICE_TARGET_RE.search(question) and not PRICE_TARGET_RE.search(text_lower):
+        return None
+
     market_type = _classify_market(question)
     if not market_type:
         return None
