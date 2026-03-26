@@ -88,8 +88,8 @@
 
 ### High Priority (Quality Improvement)
 
-- [ ] **Copy trader redesign** — Current approach copies market makers. Need to filter for DIRECTIONAL traders only (hold time >1h, WR <90%, profit from standard crypto not exotic tokens). TP/SL must match actual trader behavior.
-- [ ] **Forex scoring pipeline** — elite_scorer penalizes forex as "micro-cap" (-5 pts) and applies BTC regime. Need: exempt forex from market_cap_tier, skip BTC regime for non-crypto, add forex-specific DXY regime.
+- [x] **Copy trader redesign** — HFT filter deployed (commit `38e4430617`): 4h min hold, stale >24h cleanup, conf cap 0.60. Filters out market makers. SL gap-through also fixed (commit `47789e577d`).
+- [ ] **Forex scoring pipeline** — elite_scorer penalizes forex as "micro-cap" (-5 pts) and applies BTC regime. Need: exempt forex from market_cap_tier, skip BTC regime for non-crypto, add forex-specific DXY regime. *Note: Forex TP calibrated to 0.3% (11 files fixed by i8mbe7tv).*
 - [ ] **Non-crypto RSI enrichment** — alpha-engine-live.yml only fetches RSI for USDT symbols. Forex pairs (`=X` suffix) never get RSI populated.
 - [ ] **Negative-Sharpe strategy kill** — `cta_tsmom_blend` (Sharpe -2.69, WR 31%) and `forex_tsmom_12m` (Sharpe -1.73, WR 34%) still generating picks with only 20% confidence penalty.
 - [ ] **Strategy correlation matrix** — If all 12 survivor strategies are correlated, we have concentration risk disguised as diversification. Not yet measured.
@@ -109,7 +109,7 @@
 - [ ] **Drift Protocol integration** — Solana prediction markets via `driftpy` SDK. Lower priority than Polymarket/Kalshi.
 - [ ] **Manifold Markets sentiment** — Play-money market useful as macro sentiment overlay only.
 - [ ] **Pine Script v6 strategies** — Super Alligator and other TradingView strategies. Lower priority since we have Python equivalents.
-- [ ] **Updates page** — Document recent changes at findtorontoevents.ca/updates/.
+- [x] **Updates page** — Mar 26 cross-asset autopsy entry added (commit `3642e51423`).
 
 ---
 
