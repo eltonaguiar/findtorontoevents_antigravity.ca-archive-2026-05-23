@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""
-Agent 1: Polymarket Whale Tracker
+"""Polymarket whale tracker wrapper.
 
-Thin wrapper around the shared Polymarket wallet-intelligence scanner in
-copy_trader_intel. This keeps the agent workflow and the copy-trader workflow
-on the same trader-vetting logic.
+This module consumes the shared crypto-only wallet scanner in
+`copy_trader_intel.polymarket_scraper` and adds a direct-position fallback for
+wallets that do not already produce vetted copyable picks.
 """
 
 from __future__ import annotations
@@ -32,6 +31,8 @@ if sys.platform == "win32":
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+
+from copy_trader_intel.polymarket_scraper import _evaluate_entry_quality, _parse_dt
 
 logger = logging.getLogger(__name__)
 
@@ -234,6 +235,7 @@ def positions_to_signals(
       3. Infer direction (LONG/SHORT) from question + outcome
       4. Fetch current Binance price for entry
       5. Build signal with TP/SL
+      6. Blend adjusted WR, recency, and copyability metadata from the shared scanner
     """
     now = datetime.now(timezone.utc)
     signals: list[dict[str, Any]] = []
@@ -241,12 +243,49 @@ def positions_to_signals(
 
     wallet = whale_profile.get("wallet", "")
     username = whale_profile.get("user_name") or whale_profile.get("username") or wallet
-    win_rate = _safe_float(whale_profile.get("crypto_win_rate") or whale_profile.get("history_wr"), 0.5)
+    raw_win_rate = _safe_float(whale_profile.get("crypto_win_rate") or whale_profile.get("history_wr"), 0.5)
+    win_rate = _safe_float(
+        whale_profile.get("crypto_win_rate_bayes")
+        or whale_profile.get("history_wr_bayes")
+        or whale_profile.get("history_posterior_wr")
+        or raw_win_rate,
+        raw_win_rate,
+    )
     whale_pnl = _safe_float(whale_profile.get("crypto_total_pnl") or whale_profile.get("leaderboard_pnl"), 0.0)
+    profile_score = _safe_float(whale_profile.get("crypto_profile_score"), 0.0)
+    sample_tier = str(whale_profile.get("crypto_sample_tier") or "insufficient")
+    archetype = str(whale_profile.get("wallet_archetype") or "unknown")
+    copyable_archetype = bool(whale_profile.get("copyable_archetype", True))
+    if not copyable_archetype:
+        return []
 
-    for pos in positions:
+    recent_30d_score = _safe_float(whale_profile.get("crypto_recent_score_30d"), 0.0)
+    recent_90d_score = _safe_float(whale_profile.get("crypto_recent_score_90d"), 0.0)
+    recent_30d_decisions = int(_safe_float(whale_profile.get("crypto_recent_decisions_30d"), 0))
+    recent_90d_decisions = int(_safe_float(whale_profile.get("crypto_recent_decisions_90d"), 0))
+    latency_arb_flag = bool(whale_profile.get("latency_arb_flag", False))
+    latency_arb_score = _safe_float(whale_profile.get("latency_arb_score"), 0.0)
+    copyability_gate_reason = str(whale_profile.get("copyability_gate_reason") or "")
+    archetype_copyable = bool(whale_profile.get("archetype_copyable", copyable_archetype))
+    top_symbol = str(whale_profile.get("crypto_top_symbol") or "")
+    top_symbol_share = _safe_float(whale_profile.get("crypto_top_symbol_pnl_share"), 0.0)
+
+    ranked_positions = sorted(
+        positions,
+        key=lambda pos: abs(
+            _safe_float(pos.get("currentValue"))
+            or (
+                _safe_float(pos.get("size"))
+                * _safe_float(pos.get("curPrice") or pos.get("avgPrice"))
+            )
+        ),
+        reverse=True,
+    )
+
+    for pos in ranked_positions:
         try:
             condition_id = pos.get("conditionId") or pos.get("condition_id") or ""
+            market: dict[str, Any] | None = None
 
             # Prefer title/question already embedded in the position (Data API returns it).
             # Fall back to GAMMA lookup only when the position lacks a title — GAMMA lookups
@@ -260,10 +299,6 @@ def positions_to_signals(
             symbol = _match_crypto_symbol(question)
             if not symbol:
                 continue  # not crypto-related
-
-            if symbol in seen_symbols:
-                continue  # already have a signal for this symbol from this whale
-            seen_symbols.add(symbol)
 
             # Determine outcome (YES/NO) from position
             outcome = pos.get("outcome") or ""
@@ -280,18 +315,74 @@ def positions_to_signals(
                 logger.debug("  Could not infer direction for: %s [%s]", question, outcome)
                 continue
 
+            if symbol in seen_symbols:
+                continue  # already have a signal for this symbol from this whale
+
+            contract_price = _safe_float(pos.get("curPrice") or pos.get("avgPrice"))
+            if contract_price <= 0.0 or contract_price >= 1.0:
+                continue
+
+            pos_value = _safe_float(pos.get("currentValue"), 0.0)
+            if pos_value <= 0:
+                pos_value = abs(_safe_float(pos.get("size")) * contract_price)
+
+            end_date = str(pos.get("endDate") or pos.get("end_date") or "")
+            if not end_date and condition_id:
+                market = market or _lookup_market(condition_id)
+                if market:
+                    end_date = str(market.get("endDate") or market.get("end_date") or "")
+            end_dt = _parse_dt(end_date)
+            if end_dt is None:
+                continue
+            hours_to_expiry = (end_dt - now).total_seconds() / 3600
+            entry_quality = _evaluate_entry_quality(
+                directional_notional=pos_value,
+                lead_notional=pos_value,
+                hours_to_expiry=hours_to_expiry,
+                contract_price=contract_price,
+                market_count=1,
+            )
+            if not entry_quality["entry_quality_pass"]:
+                continue
+
             # Fetch current spot price
             entry_price = _fetch_spot_price(symbol)
             if not entry_price or entry_price <= 0:
                 continue
 
             # Calculate confidence from whale stats
-            # Base 0.55, bonus for high WR, PNL, position size
+            # Base 0.55, then blend adjusted WR, profile quality, recency,
+            # and copyability/concentration penalties from the shared scanner.
             wr_bonus = min(max((win_rate - 0.55) / 0.25, 0.0), 1.0) * 0.15
             pnl_bonus = min(math.log10(max(abs(whale_pnl), 1.0) + 1.0) / 5.0, 1.0) * 0.10
-            pos_value = _safe_float(pos.get("currentValue") or pos.get("size"), 0.0)
             size_bonus = min(pos_value / 5000.0, 1.0) * 0.10
-            confidence = round(min(0.95, 0.55 + wr_bonus + pnl_bonus + size_bonus), 3)
+            profile_bonus = min(profile_score / 0.75, 1.0) * 0.05
+            entry_quality_bonus = min(_safe_float(entry_quality.get("entry_quality_score")) / 0.80, 1.0) * 0.05
+            recent_bonus = 0.0
+            if recent_30d_decisions >= 5:
+                recent_bonus = min(recent_30d_score / 0.85, 1.0) * 0.05
+            elif recent_90d_decisions >= 8:
+                recent_bonus = min(recent_90d_score / 0.85, 1.0) * 0.03
+            concentration_penalty = min(max((top_symbol_share - 0.60) / 0.25, 0.0), 1.0) * 0.07
+            archetype_penalty = 0.08 if not copyable_archetype else 0.0
+            confidence = round(
+                min(
+                    0.95,
+                    max(
+                        0.50,
+                        0.55
+                        + wr_bonus
+                        + pnl_bonus
+                        + size_bonus
+                        + profile_bonus
+                        + entry_quality_bonus
+                        + recent_bonus
+                        - concentration_penalty
+                        - archetype_penalty,
+                    ),
+                ),
+                3,
+            )
 
             # TP/SL: 2.5% / 1.5% standard crypto
             tp_pct, sl_pct = 0.025, 0.015
@@ -318,31 +409,55 @@ def positions_to_signals(
                 "confidence": confidence,
                 "strategy": strategy,
                 "source_system": "polymarket_whale_tracker",
+                "signal_origin": "direct_position_inference",
                 "category": "crypto",
                 "status": "OPEN",
                 "entry_date": now.strftime("%Y-%m-%d"),
                 "timestamp": now.isoformat(),
                 "allocation": 100,
                 "position_sizing": "whale_copy",
-                "risk_per_trade_pct": 0.01,
+                "risk_per_trade_pct": 0.008,
                 "max_safe_leverage": 2,
                 "reason": (
-                    f"Polymarket whale {username} (WR {win_rate:.0%}, PnL ${whale_pnl:,.0f}) "
+                    f"Polymarket whale {username} (adj WR {win_rate:.0%}, raw WR {raw_win_rate:.0%}, "
+                    f"PnL ${whale_pnl:,.0f}, archetype {archetype}, latency risk {latency_arb_score:.2f}, "
+                    f"entry quality {_safe_float(entry_quality.get('entry_quality_score')):.2f}) "
                     f"holds {direction} position on '{question[:80]}' -> {symbol}"
                 ),
+                "entry_quality_pass": entry_quality.get("entry_quality_pass", True),
+                "entry_quality_score": entry_quality.get("entry_quality_score"),
+                "entry_quality_gate_reason": entry_quality.get("entry_quality_gate_reason"),
+                "entry_quality_contract_price": entry_quality.get("entry_quality_contract_price"),
                 "whale_data": {
                     "wallet": wallet,
                     "username": username,
+                    "win_rate_raw": raw_win_rate,
                     "win_rate": win_rate,
                     "pnl": whale_pnl,
+                    "crypto_sample_tier": sample_tier,
+                    "crypto_profile_score": profile_score,
+                    "crypto_recent_score_30d": recent_30d_score,
+                    "crypto_recent_score_90d": recent_90d_score,
+                    "wallet_archetype": archetype,
+                    "archetype_copyable": archetype_copyable,
+                    "copyable_archetype": copyable_archetype,
+                    "copyability_gate_reason": copyability_gate_reason,
+                    "latency_arb_flag": latency_arb_flag,
+                    "latency_arb_score": latency_arb_score,
+                    "crypto_top_symbol": top_symbol,
+                    "crypto_top_symbol_pnl_share": top_symbol_share,
                     "market_question": question,
                     "condition_id": condition_id,
                     "position_outcome": outcome,
                     "position_size": _safe_float(pos.get("size")),
-                    "position_value": _safe_float(pos.get("currentValue")),
+                    "position_value": pos_value,
                     "position_pnl": _safe_float(pos.get("cashPnl") or pos.get("realizedPnl")),
+                    "hours_to_expiry": round(hours_to_expiry, 2),
+                    "market_end_date": end_date,
+                    "entry_quality": entry_quality,
                 },
             }
+            seen_symbols.add(symbol)
             signals.append(signal)
             logger.info(
                 "  SIGNAL: %s %s @ %.2f (conf=%.3f) from whale %s — %s",
@@ -362,23 +477,91 @@ def _save_json(path: Path, payload: Any) -> None:
         json.dump(payload, fh, indent=2, default=str)
 
 
+def _resolve_signal_direction_conflicts(signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_symbol: dict[str, list[dict[str, Any]]] = {}
+    for signal in signals:
+        symbol = str(signal.get("symbol") or "").upper()
+        if not symbol:
+            continue
+        by_symbol.setdefault(symbol, []).append(signal)
+
+    resolved: list[dict[str, Any]] = []
+    for symbol, group in by_symbol.items():
+        directions = {str(s.get("direction") or "").upper() for s in group if s.get("direction")}
+        if len(directions) <= 1:
+            resolved.extend(group)
+            continue
+
+        direction_scores: dict[str, tuple[float, float, int]] = {}
+        for direction in ("LONG", "SHORT"):
+            direction_group = [s for s in group if str(s.get("direction") or "").upper() == direction]
+            if not direction_group:
+                continue
+            total_conf = sum(_safe_float(s.get("confidence")) for s in direction_group)
+            top_conf = max(_safe_float(s.get("confidence")) for s in direction_group)
+            direction_scores[direction] = (total_conf, top_conf, len(direction_group))
+
+        winner_direction = max(
+            direction_scores.items(),
+            key=lambda item: (item[1][0], item[1][1], item[1][2]),
+        )[0]
+        resolved.extend(
+            signal
+            for signal in group
+            if str(signal.get("direction") or "").upper() == winner_direction
+        )
+
+    return resolved
+
+
 def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
     signal = dict(pick)
     signal["source_system"] = "polymarket_whale_tracker"
     signal["status"] = "OPEN"
+    signal["signal_origin"] = "vetted_wallet_copy"
     signal.setdefault("entry_price", 0)
     signal.setdefault("take_profit", 0)
     signal.setdefault("stop_loss", 0)
     signal.setdefault("entry_date", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     signal.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
+    history_wr_bayes = (
+        pick.get("history_wr_bayes")
+        or pick.get("history_posterior_wr")
+        or pick.get("history_wr")
+    )
     signal["whale_data"] = {
         "wallet": pick.get("trader_address"),
         "username": pick.get("trader_name"),
         "leaderboard_rank": pick.get("leaderboard_rank"),
         "leaderboard_pnl": pick.get("trader_pnl"),
+        "leaderboard_source": pick.get("leaderboard_source"),
+        "crypto_profit_rank": pick.get("crypto_profit_rank"),
+        "crypto_volume_rank": pick.get("crypto_volume_rank"),
         "history_trades": pick.get("history_trades"),
         "history_wr": pick.get("history_wr"),
+        "history_wr_bayes": history_wr_bayes,
+        "history_posterior_wr": history_wr_bayes,
         "history_total_pnl": pick.get("history_total_pnl"),
+        "profile_crypto_wr": pick.get("profile_crypto_wr"),
+        "profile_crypto_wr_bayes": pick.get("profile_crypto_wr_bayes"),
+        "profile_crypto_score": pick.get("profile_crypto_score"),
+        "profile_crypto_sample_tier": pick.get("profile_crypto_sample_tier"),
+        "profile_crypto_recent_score_30d": pick.get("profile_crypto_recent_score_30d"),
+        "profile_crypto_recent_score_90d": pick.get("profile_crypto_recent_score_90d"),
+        "wallet_archetype": pick.get("wallet_archetype"),
+        "archetype_copyable": pick.get("archetype_copyable", True),
+        "copyable_archetype": pick.get("copyable_archetype", True),
+        "copyability_gate_reason": pick.get("copyability_gate_reason"),
+        "latency_arb_flag": pick.get("latency_arb_flag", False),
+        "latency_arb_score": pick.get("latency_arb_score"),
+        "entry_quality_pass": pick.get("entry_quality_pass", True),
+        "entry_quality_score": pick.get("entry_quality_score"),
+        "entry_quality_gate_reason": pick.get("entry_quality_gate_reason"),
+        "entry_quality_contract_price": pick.get("entry_quality_contract_price"),
+        "entry_quality_directional_notional": pick.get("entry_quality_directional_notional"),
+        "entry_quality_lead_notional": pick.get("entry_quality_lead_notional"),
+        "crypto_top_symbol": pick.get("crypto_top_symbol"),
+        "crypto_top_symbol_pnl_share": pick.get("crypto_top_symbol_pnl_share"),
         "copy_signal": pick.get("copy_signal", {}),
     }
     return signal
@@ -461,8 +644,17 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
             "leaderboard_pnl": 0.0,
             "leaderboard_volume": notional,
             "crypto_win_rate": 0.55,
+            "crypto_win_rate_bayes": 0.55,
             "crypto_total_pnl": 0.0,
             "crypto_decisions": 0,
+            "crypto_sample_tier": "insufficient",
+            "crypto_profile_score": 0.0,
+            "wallet_archetype": "unknown",
+            "archetype_copyable": True,
+            "copyable_archetype": True,
+            "copyability_gate_reason": "",
+            "latency_arb_flag": False,
+            "latency_arb_score": 0.0,
         }
         for wallet, notional in top_wallets
     ]
@@ -492,50 +684,96 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
     profiles, picks = scan_polymarket_traders(max_traders=50)
     save_polymarket_results(profiles, picks)
 
-    # If shared scanner found 0 qualified profiles (leaderboard leaders typically
-    # bet on elections/sports not crypto), fall back to trade-based discovery.
-    selected_profiles = profiles[:top_n]
-    if not selected_profiles:
-        logger.info("Shared scanner returned 0 qualified profiles. Switching to trade-based crypto discovery...")
-        selected_profiles = _discover_crypto_traders(max_wallets=top_n)
+    selected_profiles = [profile for profile in profiles if profile.get("copyable_archetype", True)][:top_n]
+    existing_wallets = {profile.get("wallet", "").lower() for profile in selected_profiles}
+    
+    if len(selected_profiles) < top_n:
+        logger.info(
+            "Shared scanner returned %d qualified profiles. Backfilling up to %d with trade-based crypto discovery...",
+            len(selected_profiles),
+            top_n,
+        )
+        discovered_profiles = _discover_crypto_traders(max_wallets=top_n * 2)
+        for profile in discovered_profiles:
+            wallet = profile.get("wallet", "").lower()
+            if not wallet or wallet in existing_wallets:
+                continue
+            selected_profiles.append(profile)
+            existing_wallets.add(wallet)
+            if len(selected_profiles) >= top_n:
+                break
 
     allowed_wallets = {profile["wallet"] for profile in selected_profiles}
-    signals = [_to_agent_signal(pick) for pick in picks if pick.get("trader_address") in allowed_wallets]
+    wallet_copy_signals = [_to_agent_signal(pick) for pick in picks if pick.get("trader_address") in allowed_wallets]
 
-    if not signals:
-        logger.info("Fetching open positions directly for %d wallets...", len(selected_profiles))
-        whale_signals: list[dict[str, Any]] = []
-        for profile in selected_profiles:
-            wallet = profile.get("wallet", "")
-            if not wallet:
-                continue
-            try:
-                raw_positions = fetch_wallet_positions(wallet)
-                if raw_positions:
-                    converted = positions_to_signals(raw_positions, profile)
-                    whale_signals.extend(converted)
-            except Exception as exc:
-                logger.warning("Failed to fetch positions for wallet %s: %s", wallet[:10], exc)
-                continue
-        signals = whale_signals
-        logger.info("Position fetch produced %d signals from %d wallets", len(signals), len(selected_profiles))
-    else:
-        logger.info("Shared scanner produced %d signals, skipping direct fetch", len(signals))
+    logger.info("Fetching direct positions for wallets not already represented in vetted picks...")
+    wallets_with_shared_signals = {signal.get("whale_data", {}).get("wallet") for signal in wallet_copy_signals}
+    direct_position_signals: list[dict[str, Any]] = []
+    for profile in selected_profiles:
+        wallet = profile.get("wallet", "")
+        if not wallet or wallet in wallets_with_shared_signals:
+            continue
+        try:
+            raw_positions = fetch_wallet_positions(wallet)
+            if raw_positions:
+                converted = positions_to_signals(raw_positions, profile)
+                direct_position_signals.extend(converted)
+        except Exception as exc:
+            logger.warning("Failed to fetch positions for wallet %s: %s", wallet[:10], exc)
+            continue
 
+    signals = wallet_copy_signals + direct_position_signals
+    pre_conflict_count = len(signals)
+    signals = _resolve_signal_direction_conflicts(signals)
+    logger.info(
+        "Shared scanner produced %d vetted signals; direct fetch added %d inferred signals; conflict-resolved total %d -> %d",
+        len(wallet_copy_signals),
+        len(direct_position_signals),
+        pre_conflict_count,
+        len(signals),
+    )
+    
     summary = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "polymarket_whale_tracker",
         "total_traders_scanned": len(selected_profiles),
         "total_signals": len(signals),
+        "wallet_copy_signals": len(wallet_copy_signals),
+        "direct_position_signals": len(direct_position_signals),
         "traders": [
             {
                 "wallet": profile["wallet"],
                 "username": profile.get("user_name", ""),
                 "rank": profile.get("leaderboard_rank"),
                 "pnl": profile.get("leaderboard_pnl"),
+                "leaderboard_source": profile.get("leaderboard_source"),
+                "crypto_profit_rank": profile.get("crypto_profit_rank"),
+                "crypto_volume_rank": profile.get("crypto_volume_rank"),
                 "crypto_decisions": profile.get("crypto_decisions"),
                 "crypto_win_rate": profile.get("crypto_win_rate"),
+                "crypto_win_rate_bayes": profile.get("crypto_win_rate_bayes"),
+                "crypto_posterior_win_rate": (
+                    profile.get("crypto_win_rate_bayes")
+                    or profile.get("crypto_posterior_win_rate")
+                ),
                 "crypto_total_pnl": profile.get("crypto_total_pnl"),
+                "crypto_profile_score": profile.get("crypto_profile_score"),
+                "wallet_rank_score": (
+                    profile.get("crypto_profile_score")
+                    or profile.get("wallet_rank_score")
+                ),
+                "crypto_sample_tier": profile.get("crypto_sample_tier"),
+                "crypto_recent_score_30d": profile.get("crypto_recent_score_30d"),
+                "crypto_recent_score_90d": profile.get("crypto_recent_score_90d"),
+                "wallet_archetype": profile.get("wallet_archetype"),
+                "archetype_copyable": profile.get("archetype_copyable", True),
+                "copyable_archetype": profile.get("copyable_archetype", True),
+                "copyability_gate_reason": profile.get("copyability_gate_reason"),
+                "latency_arb_flag": profile.get("latency_arb_flag", False),
+                "latency_arb_score": profile.get("latency_arb_score"),
+                "entry_quality_score": profile.get("entry_quality_score"),
+                "crypto_top_symbol": profile.get("crypto_top_symbol"),
+                "crypto_top_symbol_pnl_share": profile.get("crypto_top_symbol_pnl_share"),
             }
             for profile in selected_profiles
         ],
@@ -551,8 +789,16 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     result = scan_whales()
-    print(f"\nWhale Tracker Complete:")
+    print(f"\n{'='*60}")
+    print(f"  Polymarket Whale Tracker Complete")
+    print(f"{'='*60}")
     print(f"  Traders scanned: {result.get('total_traders_scanned', 0)}")
     print(f"  Signals generated: {result.get('total_signals', 0)}")
+    print(f"{'='*60}")
     for sig in result.get("signals", [])[:10]:
-        print(f"  {sig.get('direction','?'):5s} {sig.get('symbol','?'):12s} conf={sig.get('confidence',0):.2f} — {str(sig.get('reason',''))[:80]}")
+        whale_name = sig.get("whale_data", {}).get("username", "Unknown")
+        print(
+            f"  {sig.get('direction','?'):5s} {sig.get('symbol','?'):12s} "
+            f"conf={sig.get('confidence',0):.2f} - {whale_name}"
+        )
+    print(f"\n{'='*60}")
