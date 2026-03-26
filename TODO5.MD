@@ -177,7 +177,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Raw PM direction-conflict cleanup** — DONE: saved PM picks/signals now keep only the winning side per symbol instead of exporting both LONG and SHORT
 - [x] **Latency / arb detector** — DONE: explicit short-expiry + micro-market detector now flags/gates wallets like `coinman2` beyond the coarse archetype labels
 - [x] **Liquidity + entry-quality filter** — DONE: shared evaluator now gates on directional size, lead-market size, contract price quality, and expiry horizon for both vetted picks and direct-position fallback
-- [ ] **PM strategy audit notebook** — profile top wallets (`0x8dxd`, `justdance`, `BoneReader`, `coinman2`, `0xf705...`) by market style and copyability
+- [x] **PM strategy audit notebook** — DONE: added `prediction_market_agents/polymarket_strategy_audit.ipynb` + `prediction_market_agents/polymarket_strategy_audit.py` with live snapshot/backfill audit for `0x8dxd`, `justdance`, `BoneReader`, `coinman2`, and `0xf705...`
 
 ---
 
