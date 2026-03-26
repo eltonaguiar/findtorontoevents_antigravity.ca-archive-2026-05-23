@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-03-26 09:55 -04:00 — Antigravity
+
+### Prediction Market Pipelines & Audit Dashboard Fixes
+
+**Problem 1: Prediction Market APIs Failing Silently**
+`kalshi_signals.py` and `prediction_market_whales.py` were failing to fetch data because of aggressive 429 Too Many Requests rate-limiting from the Kalshi endpoints. This resulted in 0 signals being generated.
+**Fix**: Added a `time.sleep(0.35)` rate-limiting mechanism before making requests to the APIs, ensuring we stay within Kalshi's strict burst limits.
+
+**Problem 2: quan_engine and rapid_fire 0% WR in Dashboard**
+The user noticed that the audit dashboard reported 0% win-rate for `quan_engine` and `rapid_fire` picks, despite them appearing on the dashboard.
+- **quan_engine Root Cause:** Its native file `active_signals.json` contains BOTH `active_picks` and `closed_picks`. But `dashboard_generator.py`'s `_extract_picks` method was eagerly matching only the `"active_picks"` key, completely ignoring the `closed_picks`!
+- **quan_engine Fix:** Updated `dashboard_generator.py` to explicitly extract and ingest `data["closed_picks"]` when the system is `quan_engine`.
+- **rapid_fire Root Cause:** `dashboard_generator.py` loaded `rapid_fire` picks from `now_picks.json`, which had NO valid outcome metrics (like `pnl_pct`). Although `universal_pick_resolver.py` DID resolve `rapid_fire` picks successfully with valid metrics into `universal_resolved_picks.json`, `dashboard_generator.py`'s harsh `_dedup_picks` logic blindly kept the first occurrence (the invalid shadow row from `now_picks.json`) and dropped the fully resolved row from `universal_resolved_picks.json`!
+- **rapid_fire Fix:** Swapped the ordering in `dashboard_generator.py`: called `_prefer_metric_safe_closed_picks` BEFORE `_dedup_picks`, prioritizing the valid resolved subset with `pnl_pct`. 
+
+**Impact**: 
+- `quan_engine` WR is correctly tracked and reporting at ~22.6%.
+- `rapid_fire` WR is correctly tracked and reporting at ~37.6%.
+
+---
+
 ## 2026-03-26 20:00 -04:00 — Claude Opus 4.6 (peer i8mbe7tv)
 
 ### Winner Pattern Investigation — Score=0 Winners Exposed
