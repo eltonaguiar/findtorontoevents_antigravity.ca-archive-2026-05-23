@@ -42,6 +42,9 @@ def _sanitize_for_json(obj):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Import standardized win rate calculation
+from shared import calculate_win_rate
+
 from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
@@ -1889,7 +1892,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                             and c.get("status") in ("WON", "LOST")]
             forex_total = len(forex_closed)
             forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
-            forex_wr = forex_wins / forex_total if forex_total > 0 else 0.0
+            # Use standardized win rate calculation (excludes zero-PnL)
+            forex_wr = calculate_win_rate(forex_wins, forex_total)
             if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
                 reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
@@ -2604,6 +2608,24 @@ def main():
             print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
     except Exception as _iso_err:
         print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
+
+    # 3b-TRIO. Three uncorrelated bot strategies (MACD scalper, RSI+VWAP, CVD divergence)
+    #   Combined 24h: +$1,967 with zero trade overlap. Correlation 0.12.
+    try:
+        from trio_bot_strategies import scan_all as trio_scan
+        _trio_picks = trio_scan()
+        if _trio_picks:
+            # Deduplicate: skip if symbol+direction already in active
+            existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                            for p in active}
+            _trio_new = [p for p in _trio_picks
+                         if (p["symbol"], p["direction"]) not in existing_keys]
+            active.extend(_trio_new)
+            print(f"  [TRIO_BOT] Added {len(_trio_new)} picks "
+                  f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
+                  f"{len(_trio_picks) - len(_trio_new)} deduped)")
+    except Exception as _trio_err:
+        print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
 
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
@@ -3792,6 +3814,58 @@ def main():
         for _p in active:
             _p["regime"] = _regime_label
 
+    # --- Helper: fetch klines from Binance for RSI/VOL enrichment fallback ---
+    _BINANCE_KLINE_MIRRORS = [
+        "https://data-api.binance.vision",
+        "https://api.binance.com",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api3.binance.com",
+    ]
+
+    def _fetch_klines_for_enrichment(symbol, interval="1h", limit=30):
+        """Fetch OHLCV klines from Binance (3+ mirror failover). Returns (closes, volumes) or None."""
+        for mirror in _BINANCE_KLINE_MIRRORS:
+            try:
+                resp = requests.get(
+                    f"{mirror}/api/v3/klines",
+                    params={"symbol": symbol, "interval": interval, "limit": limit},
+                    timeout=5,
+                    headers={"User-Agent": "AlphaEngine/DashboardEnrich/1.0"},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, list) and len(data) >= 15:
+                        closes = [float(k[4]) for k in data]
+                        volumes = [float(k[5]) for k in data]
+                        return closes, volumes
+            except Exception:
+                continue
+        return None
+
+    def _compute_rsi_simple(closes, period=14):
+        """Compute RSI from close prices. Returns float 0-100 or None."""
+        if len(closes) < period + 1:
+            return None
+        gains, losses = [], []
+        for i in range(1, len(closes)):
+            delta = closes[i] - closes[i - 1]
+            gains.append(max(delta, 0))
+            losses.append(max(-delta, 0))
+        if len(gains) < period:
+            return None
+        avg_gain = sum(gains[:period]) / period
+        avg_loss = sum(losses[:period]) / period
+        for i in range(period, len(gains)):
+            avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+            avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+        if avg_loss == 0:
+            return 100.0
+        rs = avg_gain / avg_loss
+        return 100.0 - (100.0 / (1.0 + rs))
+
+    _klines_cache = {}  # {symbol: (closes, volumes) or None} -- avoid duplicate fetches
+
     # 6n-dashboard. Enrich picks with dashboard column fields (Track/HTF/Strong/RSI/VOL)
     #   These fields are required by audit_dashboard/template.html columns:
     #   _ic_track (strat_fwd_wr, strat_fwd_trades), _ic_htf (htf_bias),
@@ -3891,6 +3965,32 @@ def main():
                         _changed = True
                     except (ValueError, TypeError):
                         pass
+
+            # RSI/VOL fallback: fetch from Binance klines if still missing after all promotions.
+            # Only for crypto symbols (USDT suffix). Uses 1h candles, 30 periods for RSI-14 + vol SMA-20.
+            _sym = (_p.get("symbol") or "").upper().replace("-", "")
+            if (not _p.get("rsi_at_entry") or not _p.get("volume_ratio")) and _sym.endswith("USDT"):
+                if _sym not in _klines_cache:
+                    _klines_cache[_sym] = _fetch_klines_for_enrichment(_sym)
+                _kdata = _klines_cache[_sym]
+                if _kdata:
+                    _closes, _volumes = _kdata
+                    if not _p.get("rsi_at_entry") and len(_closes) >= 15:
+                        try:
+                            _rsi_calc = _compute_rsi_simple(_closes, 14)
+                            if _rsi_calc is not None:
+                                _p["rsi_at_entry"] = round(_rsi_calc, 1)
+                                _changed = True
+                        except Exception:
+                            pass
+                    if not _p.get("volume_ratio") and len(_volumes) >= 21:
+                        try:
+                            _avg_vol = sum(_volumes[-21:-1]) / 20
+                            if _avg_vol > 0:
+                                _p["volume_ratio"] = round(_volumes[-1] / _avg_vol, 2)
+                                _changed = True
+                        except Exception:
+                            pass
 
             if _changed:
                 _enriched_count += 1

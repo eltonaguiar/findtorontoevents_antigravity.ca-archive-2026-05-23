@@ -96,6 +96,11 @@ def _fetch_json(url, params=None):
         "User-Agent": "AlphaEngine-KalshiScanner/1.0",
         "Accept": "application/json",
     })
+    
+    # Rate limit Kalshi API to prevent 429 errors
+    import time
+    time.sleep(0.35)
+
     try:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
             return json.loads(resp.read().decode("utf-8"))
