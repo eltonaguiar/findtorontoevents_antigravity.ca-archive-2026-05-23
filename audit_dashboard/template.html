@@ -2724,8 +2724,10 @@ function renderSummary() {
     (function() {
       var spSummary = getEmbeddedSmartSnapshotSummary();
       if (!spSummary) {
-        return { label: '\u{1F9E0} Smart WR (snapshot)', value: 'N/A', cls: '', tip: 'Smart Picks snapshot history is not embedded in this dashboard payload yet.' };
+        return { label: '\u{1F9E0} Smart Snapshot', value: 'N/A', cls: '', tip: 'Smart Picks performance summary is not embedded in this dashboard payload yet.' };
       }
+      var metricType = String(spSummary.metric_type || 'snapshot').toLowerCase();
+      var isSnapshotMetric = metricType !== 'realized';
       var totalPicks = Number(spSummary.total_picks || 0);
       var wr = Number(spSummary.win_rate || 0);
       var resolvedBatches = Number(spSummary.resolved_batches || 0);
@@ -2742,12 +2744,16 @@ function renderSummary() {
         return 'Batch ' + (b.batch_id || '?') + ': ' + Math.round(b.win_rate || 0) + '% (' + (b.wins || 0) + '/' + (b.total || 0) + ')';
       });
       var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
+      var cardLabel = isSnapshotMetric ? '\u{1F9E0} Smart Snapshot' : '\u{1F9E0} Smart WR';
+      var cardTipPrefix = isSnapshotMetric
+        ? 'SNAPSHOT metric — not execution-accurate. Based on price at batch resolution time, not actual fill prices.'
+        : 'Execution-realized Smart Picks performance.';
       return {
-        label: '\u{1F9E0} Smart WR (snapshot)',
+        label: cardLabel,
         value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(totalPicks>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'SNAPSHOT metric — not execution-accurate. Based on price at batch resolution time, not actual fill prices. Embedded from dashboard_payload.json so the page stays on one runtime artifact. Smart Picks win rate across ' + resolvedBatches + ' batches, ' + totalPicks + ' picks.' + trendTip,
-        sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
+        tip: cardTipPrefix + ' Embedded from dashboard_payload.json so the page stays on one runtime artifact. Smart Picks performance summary across ' + resolvedBatches + ' batches, ' + totalPicks + ' picks.' + trendTip,
+        sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">' + (isSnapshotMetric ? '24h snapshot tracker — batches resolve after 24h' : 'Realized trade tracker') + '</span>'
       };
     })(),
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
@@ -3909,7 +3915,7 @@ function picksTable(picks, cols) {
         const tsColor = ts >= 8 ? '#22c55e' : ts >= 7 ? '#3b82f6' : ts >= 5 ? '#f59e0b' : '#ef4444';
         const tsLabel = ts >= 8 ? 'HIGH' : ts >= 7 ? 'TRUST' : ts >= 5 ? 'MOD' : 'LOW';
         const bd = p.trust_breakdown || {};
-        const tsTip = `Trust Score: ${ts}/10 (${tsLabel})\nFreshness: ${bd.freshness ?? '?'}/2\nEdge: ${bd.edge ?? '?'}/3\nAgreement: ${bd.agreement ?? '?'}/3\nRegime: ${bd.regime ?? '?'}/2\n\nOnly trade picks with Trust >= 7`;
+        const tsTip = `Trust Score: ${ts}/10 (${tsLabel})\nFreshness: ${bd.freshness ?? '?'}/2\nEdge: ${bd.edge ?? '?'}/3\nAgreement: ${bd.agreement ?? '?'}/3\nRegime: ${bd.regime ?? '?'}/2\n\nPrefer picks with Trust >= 5`;
         return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:28px;padding:2px 6px;border-radius:8px;font-weight:700;color:#fff;background:${tsColor};font-size:11px;cursor:help" title="${tsTip}">${ts}</span></td>`;
       }
       // ── IC Winner Predictor Columns (based on IC analysis of 1,927 picks) ──
@@ -4388,7 +4394,7 @@ function picksTable(picks, cols) {
 // All available columns — user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'score',label:'Score', default:true},
-  {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: strategy forward WR, agreement count, freshness, and regime alignment. 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), <5 = LOW (unproven). Only trade picks with Trust >= 7.'},
+  {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
   {key:'_ic_track',label:'Track', default:true, tip:'Track record. Shows strategy forward-test WR% if 5+ closed trades exist. Bold = symbol-specific data, italic = strategy-wide.'},
   {key:'_ic_htf',label:'HTF', default:true, tip:'Higher Timeframe alignment. Shows if the 4H/1D trend confirms the pick direction. Aligned = higher WR.'},
@@ -4990,6 +4996,13 @@ function computeScore(p) {
   p.trust_tier = trust.tier;
   p.trust_weight = trust.w;
   p.trust_reason = trust.reason;
+  // Compute trust_score (0-10) from tier weight + pick quality signals
+  const _ts_base = trust.w * 7; // tier weight contributes up to 7 pts
+  const _ts_freshness = (p.age_hours != null && p.age_hours < 4) ? 1.0 : (p.age_hours < 12) ? 0.5 : 0;
+  const _ts_edge = (p.strat_fwd_wr > 55 && (p.strat_fwd_trades||0) >= 5) ? 1.5 : (p.strat_fwd_wr > 45) ? 0.5 : 0;
+  const _ts_regime = (breakdown.regime > 6) ? 0.5 : 0;
+  p.trust_score = Math.min(10, Math.round((_ts_base + _ts_freshness + _ts_edge + _ts_regime) * 10) / 10);
+  p.trust_breakdown = {freshness: Math.round(_ts_freshness*2), edge: Math.round(_ts_edge*2), agreement: Math.round(trust.w*3), regime: Math.round(_ts_regime*4)};
   const afterTrust = Math.round(rawTotal * trust.w);
   breakdown.trust = Math.round(trust.w * 100);
 

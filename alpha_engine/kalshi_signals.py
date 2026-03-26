@@ -150,40 +150,64 @@ def fetch_kalshi_markets_for_event(event_ticker):
 
 
 def _extract_kalshi_probability(market):
-    """Extract YES probability from a Kalshi market object."""
-    # yes_ask / yes_bid / last_price are in cents (0-100)
+    """Extract YES probability from a Kalshi market object.
+
+    Kalshi API v2 (2026) changed field names:
+      yes_ask -> yes_ask_dollars (string, 0-1 dollar range)
+      yes_bid -> yes_bid_dollars, last_price -> last_price_dollars
+    """
+    # Try new dollar fields first (already 0-1 range)
+    for key in ("yes_ask_dollars", "yes_bid_dollars", "last_price_dollars"):
+        val = market.get(key)
+        if val is not None:
+            p = _safe_float(val)
+            if p is not None:
+                return round(p, 4)
+    # Legacy cents format fallback
     for key in ("yes_ask", "last_price", "yes_bid"):
         val = market.get(key)
         if val is not None:
             p = _safe_float(val)
             if p is not None:
-                return round(p / 100.0, 4)  # Convert cents to 0-1
+                return round(p / 100.0, 4)
     return None
 
 
 def _parse_kalshi_strike(market):
     """
-    Extract the price strike from a Kalshi market ticker or question.
+    Extract the price strike from a Kalshi market.
 
-    Kalshi market tickers for price-range markets look like:
-      KXBTC-26MAR2026-T83249  (above $83,249)
-      KXBTCD-25MAR2026-B80000 (below $80,000)
+    Kalshi API v2 (2026) provides structured fields:
+      floor_strike: float (e.g., 61399.99)
+      strike_type: "greater" or "less"
+      subtitle: "$61,400 or above"
 
+    Falls back to ticker pattern and text parsing.
     Returns (float strike, bool is_above) or (None, None)
     """
-    ticker = market.get("ticker") or ""
-    title = market.get("title") or market.get("question") or ""
-    text = (ticker + " " + title).lower()
+    # Prefer structured fields (new API format)
+    floor_strike = market.get("floor_strike")
+    strike_type = market.get("strike_type")
+    if floor_strike is not None and strike_type:
+        strike = _safe_float(floor_strike)
+        if strike is not None:
+            is_above = (strike_type == "greater")
+            return strike, is_above
 
-    # Pattern: T<price> (above/threshold) or B<price> (below)
-    t_match = re.search(r"-t(\d+)", ticker, re.IGNORECASE)
-    b_match = re.search(r"-b(\d+)", ticker, re.IGNORECASE)
+    # Ticker pattern: T<price> or B<price> (may include decimals now)
+    ticker = market.get("ticker") or ""
+    t_match = re.search(r"-t([\d.]+)", ticker, re.IGNORECASE)
+    b_match = re.search(r"-b([\d.]+)", ticker, re.IGNORECASE)
     if t_match:
         return _safe_float(t_match.group(1)), True
     if b_match:
         return _safe_float(b_match.group(1)), False
 
-    # Fallback: text-based parsing
+    # Text fallback: check subtitle first (has strike info), then title
+    subtitle = market.get("subtitle") or ""
+    title = market.get("title") or market.get("question") or ""
+    text = (subtitle + " " + title).lower()
+
     above_match = re.search(r"(above|over|reach|>\s*)\$?\s*([\d,]+)", text)
     below_match = re.search(r"(below|under|<\s*)\$?\s*([\d,]+)", text)
     if above_match:
@@ -231,16 +255,15 @@ def analyze_kalshi_series(series_ticker, symbol, timeframe):
 
             if is_above is True:
                 # "above $X" market: YES prob contributes to bullish weight
-                # Higher probability that price stays above = bullish
-                volume = _safe_float(market.get("volume") or 0) or 0
-                weight = (volume / 100_000) * prob  # volume-weighted
+                volume = _safe_float(market.get("volume_fp") or market.get("volume") or 0) or 0
+                weight = max(volume / 100_000, 0.01) * prob  # volume-weighted, floor to avoid zero
                 bullish_weight += weight
                 markets_analyzed += 1
                 market_details.append(f"above ${strike:,.0f}: {prob:.0%}")
             elif is_above is False:
                 # "below $X" market: YES prob contributes to bearish weight
-                volume = _safe_float(market.get("volume") or 0) or 0
-                weight = (volume / 100_000) * prob
+                volume = _safe_float(market.get("volume_fp") or market.get("volume") or 0) or 0
+                weight = max(volume / 100_000, 0.01) * prob  # volume-weighted, floor to avoid zero
                 bearish_weight += weight
                 markets_analyzed += 1
                 market_details.append(f"below ${strike:,.0f}: {prob:.0%}")
