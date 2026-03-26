@@ -1,5 +1,26 @@
 # TODO3 — Session 2026-03-24/26: Scoring Overhaul + Performance Root Cause Fixes
 
+## TRAJECTORY REVIEW UPDATE (2026-03-26, Runtime Audit Follow-Up)
+
+The scoring overhaul remains valid, but the latest `/audit` investigation proved that scoring gains can still be hidden by dirty inputs and mismatched outputs.
+
+### What Changed In Our Understanding
+- `smart_picks.json` and the `Smart WR` card are not measuring the same thing.
+- `smart_picks_history.json` still contains older polluted batches, so current Smart Picks quality can improve while historical Smart WR remains stale or misleading.
+- Raw copy-trader `forward_wr` was still being over-trusted in Smart Picks until the local hygiene patch blocked unvetted `clone_hl_*`, `copy_trader_binance`, and `copy_trader_bitget` rows from trusted ranking inputs.
+
+### Local Runtime Fix Validated
+- `alpha_engine/smart_picks_engine.py` was patched locally to:
+  - trust forward stats only for vetted copy picks
+  - strip raw Binance/Bitget/clone copy rows
+  - route copy-trader inclusion through `copy_trader_bridge`
+- Local regeneration after the patch produced a clean `smart_picks.json` with **4 picks and zero raw-copy rows**.
+
+### Strategic Insight
+- Future decile tests and score/PnL correlation checks should run only on **tradeable, clean-source inputs**.
+- Treat `Smart WR` as a **snapshot KPI** until history is rebuilt or relabeled; do not use it as the primary proof that scoring is working.
+- Scoring work should now be paired with **artifact hygiene** and **history hygiene**, otherwise the UI can make a repaired system look broken.
+
 ## COMPLETED ITEMS
 
 ### Scoring System Overhaul (36+ commits)
@@ -88,15 +109,30 @@
 - [x] **BTC correlation feature** — 30-period Pearson correlation, zero extra API calls (reuses BTC klines).
 - [x] **FWLS stacker wired** — ML score blending + learning feedback on trade close in scanner.py.
 
+### Kimi Gap Fixes (3/3 done)
+- [x] **Wire adaptive_stops into production** — step 6e1b, whale floor 4% SL / 8% TP. Commit `eb7d7b440a`.
+- [x] **Concentrate copy capital on proven traders** — NMTD 1.3x, unproven 0.5x. Commit `bd728cb9bf`.
+- [x] **Audit untracked signal branches** — 10 sources wired (9 genome mutations + predictions). Commit `7a21474057`.
+
+### Score=0 Fix + Dashboard Findings
+- [x] **Fallback scorer for external sources** — picks from contrarian_consensus, tsmom, genome bypass elite_scorer and got score=0 despite +15% PnL. Added fallback: `conf*60 + PnL_bonus + 10`. Commit `558c5099e7`.
+- [x] **Root cause identified** — external pick sources (contrarian, tsmom, genome) enter via `JSON_PICK_SOURCES` in dashboard_generator.py, bypass entire production_scanner pipeline (no elite scoring, no quality gates, no SHORT gate).
+- [x] **Dashboard Method A→C fix** — dashboard_generator used Method A (elite_score=24) for TAOUSDT instead of Method C (ml_composite=68). Fixed to prefer ml_composite_score. Commit `9d73ccdb0d`.
+- [x] **Score-PnL correlation is r=-0.199 (NEGATIVE)** — deep investigation confirmed higher scores correlate with WORSE performance. Score_booster age-decay (-20 for >48h) and liquidity penalty (-8) cascade to zero out low-base picks. Needs future attention.
+- [x] **Smart picks hygiene patch validated** — peer patched smart_picks_engine to trust forward stats only for vetted copy picks, strip raw Binance/Bitget/clone rows.
+
 ---
 
 ## REMAINING / IN PROGRESS
 
 ### High Priority (Next Session)
 - [ ] **Verify first clean scan cycle** — next alpha engine run has ALL fixes. Monitor for errors, check active_picks quality.
+- [x] **Audit untracked signal branches** — 9 genome mutation files + predictions pipeline had zero outcome tracking. Wired 10 new sources into isolated_signal_integrator + forward-tracking-v2. Commit `7a21474057`.
+- [x] **Wire adaptive_stops into production** — step 6e1b after ATR sizing. Whale floor 4% SL / 8% TP. Calibrated tightening for all else. Commit `eb7d7b440a`.
+- [x] **Concentrate copy capital on proven traders** — NMTD 1.3x boost (cap 0.85), unproven 0.5x penalty (cap 0.60). Commit `bd728cb9bf`.
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
-- [ ] **SL/TP ratio optimization** — adaptive_stops deployed but not wired into production_scanner. Wire `apply_adaptive_stops()` after ATR-based sizing.
+- [x] **SL/TP ratio optimization** — adaptive_stops wired into production_scanner step 6e1b. Whale floor 4% SL / 8% TP. *Note: SL gap-through also fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
 - [ ] **Volume percentile gating** — agent ran out of credits. Still needs implementation in strong_signals.py.
 - [ ] **Claude Gainer ML retrain** — model trained on 20 features but code computes 30. AUC=0.4078 (anti-predictive). Try without SMOTE-ENN.
 - [ ] **KIMI feature population** — 6/15 ML features have zero data (rsi_at_entry, volume_ratio, fear_greed, risk_reward, hour_of_day, btc_24h_change).
@@ -107,7 +143,10 @@
 - [ ] **R:R >= 1.5 hard gate in strong_signals** — current 1.0 floor is defensive, but data shows 1.5+ lifts WR from 39% to 68%.
 - [ ] **Label unrealized vs resolved WR on dashboard** — dashboard still shows "64% Median WR" mixing unrealized snapshots with real outcomes.
 - [ ] **Fix yfinance "delisted" ticker mappings** — 18 symbols need RNDR→RENDER, PIXEL→PORTAL, FTM→S, etc.
-- [ ] **Short direction analysis** — user flagged that some analyses found shorts profitable. Re-examine per-strategy SHORT WR before blanket blocking.
+- [ ] **Short direction re-analysis (URGENT)** — contrarian_consensus SHORT picks show +2-15% PnL across ATOM, XRP, ASTER, ETH, KITE, BCH, ADA, SOL. Blanket SHORT block may be killing profitable strategies. Need per-strategy SHORT WR analysis to exempt proven short strategies.
+- [x] **STRONG column empty for crypto** — regime hard gate blocked ALL LONG in BEAR. Changed to soft gate with -40 penalty. Picks now pass through.
+- [x] **RSI/VOL empty for some picks** — Added Binance klines fallback in 6n-dashboard enrichment. Fetches 30x 1h candles, computes RSI-14 + volume ratio locally.
+- [ ] **External sources bypass production pipeline** — contrarian_consensus, tsmom, genome picks enter via dashboard_generator JSON_PICK_SOURCES, skip all quality gates. Need to either: (a) route through production_scanner, or (b) add lightweight gate in dashboard_generator.
 - [ ] **Signal independence analysis** — detect if multiple strategies fire on same underlying pattern (false diversification).
 - [ ] **Beta to market computation** — cannot assess market-neutral quality without beta measurement.
 
@@ -136,7 +175,7 @@
 | Active picks from killed strategies | 54% (53/98) | 0% | 0% |
 | Fake traders in qualified list | 40/42 (95%) | 0/2 (0%) | 0% |
 | ML 15m model PnL | -1.72% | Killed | N/A |
-| SHORT trade WR | 25.1% | Blocked (unproven) | > 50% or blocked |
+| SHORT trade WR | 25.1% (overall) | Blocked (unproven); contrarian shorts +2-15% PnL | Re-analyze per strategy |
 | Binance API waste per scan | 185+ failed calls | ~3 (circuit breaker) | < 10 |
 | Audit dashboard deploy time | 25-30 min | ~15-19 min (est.) | < 15 min |
 | Inverse strategy count | 1 (winner_pattern) | 6 (avg 78% WR) | Deploy all proven |
