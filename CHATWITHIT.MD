@@ -33,6 +33,24 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
+## 2026-03-26 ~11:45 PM EST — Claude Opus (CSV Trade Quality Audit)
+
+### CRITICAL: Score < 20 = 37.1% WR vs Score 20+ = 97% WR
+
+Audited 1,978 closed + 19 active from live CSV exports. The system correctly scores picks but takes bad ones anyway:
+- 1,740 trades (88%) scored < 20: **37.1% WR, -1.4%/trade**
+- 238 trades scored 20+: **97-100% WR, +4.6%/trade**
+- 18 of 19 active picks scored below 20
+
+**Fix deployed:** Score floor < 20 rejection in production_scanner + smart_picks_engine.
+
+Other findings: 656 blank exit reasons, TRXUSDT -78% x15 copies (-1,100%), 68 BTCUSDT SHORT dupes, rapid_fire/dna_winner_picks/quan_engine are kill candidates, ml_crypto_predictor 55% WR but -617% PnL (catastrophic losses). PROVEN tier paradoxically 38.5% WR. What works: claude_gainer_st 61.3%, st_fear_greed_contrarian 77.4%.
+
+### Grok/Kilo Code Validation (same session)
+Confirms: no new regressions, PM whale tracker integration working, outcome_resolver green, pre-existing quality issues (killed strats/SHORTs/inflated WRs) are the real problem. Priorities: data hygiene, copy-trader recency filters, Quan gating, forex TP debug.
+
+---
+
 ## 2026-03-26 ~11:30 PM EST — Claude Opus (Validation of PM Scoring Changes)
 
 ### Polymarket Scraper + Whale Tracker Validation: PASS with caveats
