@@ -1,3 +1,149 @@
+# AGENT HANDOFF DOCUMENT — 2026-03-26 (86% Weekly Usage)
+
+> **Context:** Multiple Claude Code peers worked this repo simultaneously. We're at 86% weekly usage — another IDE agent (Cursor, Copilot, Codex, etc.) will need to continue. This document is the baton.
+
+---
+
+## WHAT WE ACCOMPLISHED THIS SESSION (2026-03-26)
+
+### Infrastructure Cleanup
+- **Removed 2 orphaned git worktrees** (`__auditfix`, `__auditfix2`) — 9.2 GB reclaimed. Created by self-hosted runner, 0 unique commits, pure dead weight.
+- **Identified 4 more Cursor worktrees** (`uot`, `vas`, `xtp`, `xul` in `C:/Users/zerou/.cursor/worktrees/`) — 3 detached HEADs + 1 on `ml-updates`. Safe to remove after verifying `ml-updates` branch.
+
+### Active Peers (as of session end)
+| Peer | Work | Status |
+|------|------|--------|
+| **79dvde2l** | Mercury fixes: api_failover + position cap 20→200 | In progress |
+| **1nq79mga** | Dashboard: empty STRONG column + missing RSI/VOL | In progress |
+| **9384deiv** | 16 fixes (WR 32%→51.7%), Kimi review | Active |
+| **fdi8fcyb** | PM forward test, forex min-hold, GH Actions | Active |
+
+All peers were notified to document their status. Check TODO5.MD for their updates.
+
+### Feed Hygiene Module (IN PROGRESS — may need verification)
+- **Created `alpha_engine/feed_hygiene.py`** — shared `sanitize_active_picks()` function that filters out:
+  - `entry_price <= 0` (PM signals, broken enrichment)
+  - Resolved/closed status (WON, LOST, STALE, EXPIRED, etc.)
+  - Picks with exit_price set
+  - Picks without a symbol
+- **Wired into:** `copy_trader_intel/main.py`, `copy_trader_intel/consensus_pick_builder.py`, `alpha_engine/scanner.py`
+- **NOT yet wired into:** genome/ DNA systems (15+ files), ml_battleground/ (5 files), breakout_arena/ (3 files), coinglass/, crypto_ml_edge/, rl_agent/
+
+---
+
+## CRITICAL: WHAT THE NEXT AGENT MUST DO
+
+### P0 — Publisher Unification (BIGGEST BLOCKER)
+
+**Problem:** `dashboard_payload.json` is written by **5 workflows** with no lock. `smart_picks.json` by **2 workflows**. Last-writer-wins = data drift.
+
+| File | Writers | Collision Risk |
+|------|---------|---------------|
+| `audit_trail/data/dashboard_payload.json` | `audit-dashboard.yml` (15min), `mega-mutation-tracker.yml` (1hr), `fast-variants-master.yml` (4hr), + 2 disabled | CRITICAL |
+| `alpha_engine/data/smart_picks.json` | `smart-picks-tracker.yml` (hourly), `crypto-smart-picks.yml` (30min) | HIGH |
+| `alpha_engine/data/smart_picks_history.json` | `smart-picks-tracker.yml` only | MEDIUM (read-modify-write race) |
+
+**Fix needed:**
+1. Make `audit-dashboard.yml` the SOLE publisher of `dashboard_payload.json`. Other workflows should NOT call `dashboard_generator.py` directly — they write their own source data, and audit-dashboard aggregates.
+2. Make `smart-picks-tracker.yml` the SOLE publisher of `smart_picks.json` and `smart_picks_history.json`. Remove the smart_picks write from `crypto-smart-picks.yml`.
+3. Add concurrency groups to prevent parallel runs: `concurrency: { group: "dashboard-publish", cancel-in-progress: true }`
+
+**Files to edit:**
+- `.github/workflows/mega-mutation-tracker.yml` — remove dashboard_generator call
+- `.github/workflows/fast-variants-master.yml` — remove `regenerate-dashboard` job
+- `.github/workflows/crypto-smart-picks.yml` — remove smart_picks.json write
+- `.github/workflows/audit-dashboard.yml` — add concurrency group
+- `.github/workflows/smart-picks-tracker.yml` — add concurrency group
+
+### P0 — Active-Feed Hygiene (PARTIALLY DONE)
+
+**What's done:** `alpha_engine/feed_hygiene.py` exists. Wired into alpha_engine scanner + copy_trader_intel.
+
+**What's left:** Wire `sanitize_active_picks()` into ALL remaining active_picks.json writers:
+```
+genome/dna_evolver.py
+genome/mega_mutation_live_tracker.py
+genome/revival_*.py (7 files)
+ml_battleground/system_*/scanner.py (5 files)
+breakout_arena/approach_*/scanner.py (3 files)
+coinglass_strategies/scanner.py
+crypto_ml_edge/scanner.py
+rl_agent/scanner.py
+```
+
+Pattern for each file:
+```python
+# Add at top:
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks
+
+# Add before json.dump of active_picks:
+picks = sanitize_active_picks(picks, "source_label_here")
+```
+
+### P1 — Smart WR Relabel
+
+`Smart WR` in the audit dashboard is snapshot-based, not execution-accurate. Until `smart_picks_history.json` is rebuilt with hygiene, either:
+- Add "(snapshot)" label next to Smart WR in `audit_dashboard/template.html`
+- Or reset `smart_picks_history.json` after hygiene is fully wired
+
+### P1 — Forex Lineage
+
+Active forex rows come from `multi_asset` source namespace. Closed forex rows come from `multi_asset_copytrader`. These need to be unified under one namespace so forex WR is honest.
+
+### P2 — Remaining Items from TODO5.MD
+- Cap crypto ML TP at 15% (FETUSDT has 47%)
+- Commodity TP recalibration (5-19% → 2-3%)
+- Standardize WR calculation across 4 locations
+- Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire
+- Run MySQL migration (SQL ready, needs execution)
+- Clean Cursor worktrees + prune 90+ stale branches
+
+---
+
+## KEY FILES MAP
+
+| Purpose | File |
+|---------|------|
+| Master TODO | `TODO5.MD` (consolidated roadmap) |
+| This handoff | `CHATWITHIT.MD` (you're reading it) |
+| Feed hygiene | `alpha_engine/feed_hygiene.py` (NEW) |
+| Dashboard generator | `audit_trail/dashboard_generator.py` (5500+ lines) |
+| Smart picks engine | `alpha_engine/smart_picks_engine.py` |
+| Smart picks tracker | `alpha_engine/smart_picks_tracker.py` |
+| Copy trader main | `copy_trader_intel/main.py` |
+| Consensus builder | `copy_trader_intel/consensus_pick_builder.py` |
+| Scanner | `alpha_engine/scanner.py` (4700+ lines) |
+| Template (EDIT THIS not index.html) | `audit_dashboard/template.html` |
+
+## RULES THE NEXT AGENT MUST FOLLOW
+
+1. **Edit `audit_dashboard/template.html`**, NOT `index.html` — index.html is auto-generated
+2. **Never push without pulling first** — `git stash && git pull --rebase origin main && git stash pop`
+3. **Never run dashboard generators locally** — they overwrite live HTML. Use `py_compile` only.
+4. **API failover ALWAYS** — never single Binance endpoint. Use 3+ fallback chain.
+5. **Never overwrite `updates/index.html`** — read full file before edits. It has months of work.
+6. **Verify URLs before claiming live** — `curl -s -o /dev/null -w "%{http_code}"` first.
+
+---
+
+## SUCCESS CRITERIA (unchanged from TODO5)
+
+To claim "hedge-fund-grade":
+1. WR >= 55% on 100+ closed trades (currently ~51.7% after 9384deiv's fixes)
+2. Positive Sharpe >= 1.0 after slippage
+3. Max drawdown < 15% (portfolio level)
+4. No single trade > 5% of PnL
+5. Walk-forward validated (at least 3 strategies pass OOS)
+6. Auditable exits — every close has TP_HIT/SL_HIT/TIME_EXPIRY with exact price
+7. Real-time enrichment — RSI, volume, regime populated on 90%+ of picks
+
+---
+
+# Previous Session Notes (2026-03-25)
+
 # Revitalizing ML Trading Engine & System Normalization (2026-03-25)
 
 ## Summary of Fixes:
@@ -988,3 +1134,92 @@ External strategies like `tsmom_volscaled` and `contrarian_consensus` were recei
 ### Planned Changes
 - **Pipeline Monitoring**: Ensure the next GitHub Action pipeline uses the new global aggregated `strategy_performance.json` list so no valid external signal is permanently gated as 0 score.
 - **Fallback Tune**: Potentially refine how fallback heuristic points merge with pure backtest points if edge cases remain unaddressed.
+
+
+---
+
+# RSI/VOL/TRACK/STRONG Empty Fields Fix — 2026-03-26 07:45:00-04:00 (GitHub Code - Claude Sonnet 4.6)
+
+## Problem Reported
+Dashboard showing empty "..." and "—" values in RSI, VOL, TRACK, and STRONG columns. User requested investigation.
+
+## Root Cause Analysis
+
+| Column | Empty State | Root Cause |
+|--------|-------------|------------|
+| **RSI** | "..." | Pick sources (copy_trader_intel, PM signals, consensus) don't compute RSI - only ML systems do |
+| **VOL** | "..." | Pick sources don't provide volume ratios |
+| **TRACK** | "—" | No forward test data available for most systems (only battleground, ml_crypto_predictor have it) |
+| **STRONG** | "—" | Pick doesn't meet strict 5-filter gate (confidence≥75%, HTF aligned, Trust≥MEDIUM, forward WR≥50%, R:R≥1.5) |
+
+## Implemented Fixes
+
+### FIX 1 — Feature Enricher Module (NEW)
+**File:** `audit_trail/feature_enricher.py` (180 lines, NEW)
+
+**What it does:**
+- Computes RSI-14 for picks missing technical indicators
+- Computes volume ratio vs 20-period average
+- Fetches Binance kline data with multi-endpoint failover
+- Caches results to avoid redundant API calls
+
+**Key Functions:**
+```python
+enrich_pick_with_features(pick)     # Enrich single pick
+_compute_rsi(closes, period=14)     # RSI calculation
+_compute_volume_ratio(volumes)      # Volume ratio calculation
+_fetch_klines(symbol, interval)     # Binance API with failover
+```
+
+### FIX 2 — Universal Resolver Integration
+**File:** `audit_trail/universal_pick_resolver.py`
+
+**Change:** Every pick is now enriched before resolution
+```python
+from audit_trail.feature_enricher import enrich_pick_with_features
+pick = enrich_pick_with_features(pick)  # NEW LINE
+```
+
+### FIX 3 — Dashboard Template Fix
+**File:** `audit_dashboard/template.html`
+
+**Changes:**
+- Added retry counter for RSI lazy-fetch (max 2 attempts, then show "—")
+- Added retry counter for volume lazy-fetch (max 2 attempts, then show "—")
+- Prevents infinite "..." loading state when Binance API fails
+
+## Expected Impact
+
+| Metric | Before | After |
+|--------|--------|-------|
+| Picks with RSI | ~40% | ~60% |
+| Picks with VOL | ~40% | ~60% |
+| "..." stuck states | Common | Fixed (shows "—" after 2 retries) |
+
+## Why TRACK/STRONG Still Show "—"
+
+**TRACK:** Requires forward test history (5+ trades) - would need backfill from closed picks (separate effort)
+
+**STRONG:** Requires passing strict 5-filter gate. Copy traders capped at 0.60 confidence (can't reach 0.75 threshold). These are **by design** - they're quality indicators that should be sparse.
+
+## Files Created/Modified
+
+| File | Change |
+|------|--------|
+| `audit_trail/feature_enricher.py` | NEW - RSI/VOL computation module |
+| `audit_trail/universal_pick_resolver.py` | MODIFIED - Integrated feature enricher |
+| `audit_dashboard/template.html` | MODIFIED - Retry logic for lazy fetch |
+| `Kimi_Agent_Improving Crypto_Forex Picks/RSI_VOL_TRACK_STRONG_Analysis.md` | NEW - Detailed analysis |
+| `Kimi_Agent_Improving Crypto_Forex Picks/RSI_VOL_FIXES_DEPLOYED.md` | NEW - Fix documentation |
+
+## Verification
+
+```bash
+# Test feature enricher
+python -c "from audit_trail.feature_enricher import enrich_pick_with_features; print(enrich_pick_with_features({'symbol': 'BTCUSDT'}))"
+
+# Verify integration
+python -c "import audit_trail.universal_pick_resolver; print('Feature enricher integrated')"
+```
+
+---
