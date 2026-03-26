@@ -13,7 +13,7 @@ permissions:
 jobs:
   forward-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -39,6 +39,9 @@ jobs:
           except Exception as e:
               print(f'Bridge not available: {e}')
           "
+
+      - name: Resolve Copy Trader Outcomes
+        run: python copy_trader_intel/outcome_resolver.py
 
       - name: Run copy trader portfolio tracker
         run: python alpha_engine/portfolio_tracker_copytrader.py
