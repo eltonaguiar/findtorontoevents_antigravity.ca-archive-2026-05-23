@@ -37,7 +37,7 @@ STABLECOINS = {
     "USDT-USD", "USDC-USD", "BUSD-USD", "DAI-USD", "TUSD-USD",
 }
 
-MIN_CONFIDENCE = 0.60
+MIN_CONFIDENCE = 0.50  # Lowered from 0.60: quan_engine 0.50-0.59 band has BEST WR (36.7%)
 
 # Source definitions: (file_path_relative_to_repo, json_key_or_None, source_name)
 SOURCES: list[tuple[str, str | None, str]] = [
