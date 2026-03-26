@@ -37,6 +37,14 @@ MIN_WIN_RATE = 0.52       # 52%+ win rate (slightly above random to detect real 
 MAX_DRAWDOWN_PCT = 60     # Max 60% drawdown tolerance
 MIN_TOTAL_PNL = 500       # At least $500 total profit
 
+# Market-maker / HFT detection thresholds
+# These traders profit from bid-ask spreads in sub-minute trades.
+# When we copy positions held for seconds, we hold for days -- their edge doesn't transfer.
+MIN_MEDIAN_HOLD_HOURS = 1.0   # Reject traders with median hold < 1 hour (3600s)
+MM_WIN_RATE_THRESHOLD = 0.99  # WR >= 99% with many trades = market maker pattern
+MM_TRADE_COUNT_THRESHOLD = 50 # ... combined with > 50 trades
+NO_LOSS_TRADE_THRESHOLD = 20  # avg_loss == 0 with > 20 trades = hiding unrealized losses
+
 # Portfolio config
 PORTFOLIO_STARTING_CAPITAL = 1000.0
 MAX_POSITION_PCT = 0.20
@@ -360,20 +368,45 @@ def analyze_trader(address: str, label: str = "") -> dict:
     elif total_pnl > 1000: edge += 8
     elif total_pnl > 500: edge += 3
 
+    # --- Market-Maker / HFT Detection ---
+    # These traders profit from bid-ask spreads in sub-minute trades.
+    # Their edge does NOT transfer to copy trading (we hold days, they hold seconds).
+    mm_reasons = []
+    if median_hold < MIN_MEDIAN_HOLD_HOURS:
+        mm_reasons.append(f"median_hold={median_hold:.2f}h < {MIN_MEDIAN_HOLD_HOURS}h")
+    if win_rate >= MM_WIN_RATE_THRESHOLD and total_closed > MM_TRADE_COUNT_THRESHOLD:
+        mm_reasons.append(f"WR={win_rate:.1%}+trades={total_closed} (market maker pattern)")
+    if avg_loss == 0 and total_closed > NO_LOSS_TRADE_THRESHOLD:
+        mm_reasons.append(f"avg_loss=0+trades={total_closed} (hiding unrealized)")
+    is_market_maker = len(mm_reasons) > 0
+
+    # Penalize edge score for market makers
+    if is_market_maker:
+        edge = max(edge - 50, 0)
+
     # Qualify based on edge metrics -- don't require open positions
     # (traders may be temporarily flat but still have a proven edge worth tracking)
     qualified = (
         total_closed >= MIN_TRADES and
         win_rate >= MIN_WIN_RATE and
         max_dd_pct < MAX_DRAWDOWN_PCT and
-        total_pnl >= MIN_TOTAL_PNL
+        total_pnl >= MIN_TOTAL_PNL and
+        not is_market_maker  # HARD FILTER: reject market makers
     )
     has_positions = len(open_positions) > 0
 
-    status_icon = "[OK+POS]" if qualified and has_positions else "[OK]" if qualified else "[SKIP]"
+    if is_market_maker:
+        status_icon = "[MM-REJECT]"
+    elif qualified and has_positions:
+        status_icon = "[OK+POS]"
+    elif qualified:
+        status_icon = "[OK]"
+    else:
+        status_icon = "[SKIP]"
     pos_note = f"Pos:{len(open_positions)}" if has_positions else "FLAT"
+    mm_note = f" MM:{'; '.join(mm_reasons)}" if mm_reasons else ""
     print(f"{status_icon} WR:{win_rate*100:.0f}% PnL:${total_pnl:,.0f} PF:{profit_factor:.1f} "
-          f"Trades:{total_closed} {pos_note} Edge:{edge}")
+          f"Trades:{total_closed} {pos_note} Edge:{edge}{mm_note}")
 
     return {
         "address": address,
@@ -396,6 +429,8 @@ def analyze_trader(address: str, label: str = "") -> dict:
         "fill_count": len(fills),
         "analysis_time": datetime.now(timezone.utc).isoformat(),
         "qualified": qualified,
+        "is_market_maker": is_market_maker,
+        "mm_reject_reasons": mm_reasons if mm_reasons else [],
     }
 
 
