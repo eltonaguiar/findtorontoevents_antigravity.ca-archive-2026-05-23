@@ -446,7 +446,12 @@ FOREX_SYMBOLS: dict[str, dict] = {
                  "base": "GBP", "quote": "JPY", "carry_yield_diff": 4.75},
     "AUDJPY=X": {"name": "AUD/JPY", "cat": "forex",
                  "base": "AUD", "quote": "JPY", "carry_yield_diff": 5.25},
+    "EURGBP=X": {"name": "EUR/GBP", "cat": "forex",
+                 "base": "EUR", "quote": "GBP", "carry_yield_diff": -0.75},
 }
+
+# Per-symbol PnL concentration cap (FETUSDT was 52% of all profits)
+MAX_SYMBOL_PNL_CONCENTRATION = 0.30
 
 # -- Stocks / Penny / Meme equities --
 EQUITY_SYMBOLS: dict[str, dict] = {
@@ -570,6 +575,45 @@ def resolve_yf_symbols(symbol_keys: list[str],
         yf_to_key[yf_t] = key
 
     return yf_tickers, yf_to_key, binance_only
+
+
+def resolve_single_yf_ticker(symbol: str,
+                              symbol_defs: dict[str, dict] | None = None,
+                              ) -> str:
+    """Resolve a single symbol key to its correct yfinance ticker.
+
+    Handles both canonical keys ("HYPE-USD") and Binance-style ("HYPEUSDT").
+    Returns the correct yfinance ticker (e.g. "HYPE32196-USD") or the naive
+    "{BASE}-USD" fallback if the symbol isn't in the config.
+
+    Usage:
+        from config import resolve_single_yf_ticker
+        yf_sym = resolve_single_yf_ticker("HYPE-USD")   # -> "HYPE32196-USD"
+        yf_sym = resolve_single_yf_ticker("HYPEUSDT")   # -> "HYPE32196-USD"
+        yf_sym = resolve_single_yf_ticker("BTC-USD")    # -> "BTC-USD" (no remap)
+    """
+    if symbol_defs is None:
+        symbol_defs = ALL_SYMBOLS
+
+    # Try direct lookup (canonical key like "HYPE-USD")
+    meta = symbol_defs.get(symbol)
+    if meta:
+        if meta.get("yf_skip"):
+            return symbol  # caller should use Binance instead
+        return meta.get("yf_ticker", symbol)
+
+    # Try converting Binance-style XXXUSDT to XXX-USD canonical key
+    sym = symbol.strip().upper()
+    if sym.endswith("USDT"):
+        canonical = sym[:-4] + "-USD"  # HYPEUSDT -> HYPE-USD
+        meta = symbol_defs.get(canonical)
+        if meta:
+            if meta.get("yf_skip"):
+                return canonical
+            return meta.get("yf_ticker", canonical)
+        return canonical  # fallback: naive conversion
+
+    return symbol  # pass through unchanged (forex =X, stock, etc.)
 
 
 # ---------------------------------------------------------------------------

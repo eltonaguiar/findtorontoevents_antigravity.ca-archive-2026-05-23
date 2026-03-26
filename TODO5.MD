@@ -207,10 +207,17 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Wire TP/SL outcome validation** — DONE: rapid_fire `pick_tracker.py` now called in `now-scanner.yml` (was never wired!). `outcome_resolver.py` now writes back to rapid_fire closed_picks.json + quan_engine SQLite. `outcome-resolver.yml` git-adds both files.
 - [x] **Reset smart_picks_history.json** — DONE: purged 35 pre-hygiene batches, commit `dfa84cf722`. History rebuilds automatically.
 - [x] **Investigated quan_engine 0 active picks** — Has 3 picks (RENDER, MATIC, TAO) in `quan_engine/data/active_signals.json`. Dashboard generator's `_extract_picks()` handles `active_picks` key correctly. Issue is dedup: RENDERUSDT already exists from ML source, blocking quan_engine duplicate. MATIC and TAO should flow through — verify after next dashboard regen cycle.
-- [ ] Run MySQL migration against live DB (migration SQL ready at `audit_trail/migration_add_futures_etf.sql`)
+- [x] **MySQL migration** — DONE by peer 2f67f6tr (9/9 tables). FUTURES+ETF+COMMODITY ENUMs live.
+- [x] **Method C re-evaluation** — DONE by peer 2f67f6tr. Decile Spearman +0.632 (was +0.33).
+- [x] **Walk-forward validation** — IN PROGRESS by peer 6zib721b (research, no code changes). yfinance mappings fixed.
+- [x] **429 retry backoff** — DONE: `api_failover.py` now retries 429s with 2s/4s exponential backoff.
+- [x] **EURGBP=X** — DONE: added to FOREX_SYMBOLS in config.py.
+- [x] **FETUSDT concentration cap** — DONE: MAX_SYMBOL_PNL_CONCENTRATION = 0.30 in config.py.
+- [x] **Crypto feature pipeline** — DONE: wired into scanner.py (was silently failing, 10 features unblocked).
+- [x] **yfinance symbol mappings** — DONE: 19 tickers fixed via `resolve_single_yf_ticker()`.
+- [x] **ML feature investigation** — DONE: 61% dead at inference documented. Partial fix shipped, full fix documented for next agent.
 - [ ] Prune 71 unmerged backup/vr branches (needs user approval for force-delete)
-- [ ] Method C mid-range calibration: D1=39.9%, D5=32.2%, D10=57.3% — directionally correct but D5 dip needs tuning
-- [ ] Walk-forward validation for Wave 2 ML symbols
+- [ ] ML v2 feature pipeline: wire `build_v2_features()` + `fetch_all_external_features()` into `live_predictor.py` (mirrors training pipeline)
 
 ---
 
