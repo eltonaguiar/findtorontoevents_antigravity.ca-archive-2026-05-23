@@ -890,6 +890,11 @@ def _load_closed() -> list[dict]:
 
 
 def _save_active(picks: list[dict]):
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda p, label="": p
+    picks = sanitize_active_picks(picks, "breakout_arena_c")
     _save_json(picks, ACTIVE_PICKS_PATH)
 
 
