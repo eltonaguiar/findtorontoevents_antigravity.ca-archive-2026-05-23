@@ -467,6 +467,19 @@ Only 4 items left. Everything else was completed or investigated this session.
 - Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) for redundancy
 - Quan_engine dedup issue (RENDERUSDT blocked by existing ML pick — verify after next regen)
 
+### HIGH IMPACT: ML Feature Pipeline — 61% Dead at Inference
+
+**Partially fixed:** Wired `crypto_feature_pipeline` into scanner.py (10 features unblocked).
+
+**Still needs Fix 1 (biggest impact):** In `ml_crypto_predictor/enhanced_models/live_predictor.py`, `run_live_scan()` only calls v1 `build_features()` (~76 features). Models were trained with v2+external (~158 features). The missing ~82 features get zero-padded at inference, meaning models predict on 54% zeros.
+
+**To fix:** Mirror `model_trainer.py` lines 578-612 into `live_predictor.py` — add `build_v2_features()` and `fetch_all_external_features()` calls after v1 features. The code already exists, just needs to be called at inference time.
+
+**Other quick fixes:**
+- Add `LUNARCRUSH_API` as GitHub repo secret (unblocks `social_volume_zscore`)
+- Fix BTC cross-correlation index alignment in `feature_engine.py` line 287-303
+- Add CoinGecko caching to prevent rate-limit failures
+
 ---
 
 ## INFRASTRUCTURE NOTE: 250 Active Workflows
