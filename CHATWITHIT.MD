@@ -507,7 +507,7 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Add "prediction_market" as valid `source_system` in template.html
 - **Impact:** More signal diversity | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-4: Decile Test Calibration (CRITICAL — verdict INVERTED, needs weight rebalance)
+### GP-4: Decile Test Calibration (DONE — weights rebalanced by peer: conf 35%, ml 25%, fwr 10%)
 - **Status:** D9=83.3% WR (best) but D10=29.7% (worst!) — top decile is INVERTED
 - **Root cause:** forward_wr gets 40% weight but is 0.0 for 88% of picks. When non-zero = anti-predictive (rho=-0.17). Confidence is the best predictor (rho=+0.28) but only 15% weight.
 - **Gameplan:**
