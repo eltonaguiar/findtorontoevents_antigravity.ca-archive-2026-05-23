@@ -2597,9 +2597,32 @@ def main():
         except Exception as _fxct_err:
             print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
 
+    # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
+    #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
+    #   Must run BEFORE enrichment so breached picks don't waste API calls.
+    #   MUST run BEFORE isolated signal integration so we don't lose integrated picks
+    #   on reload (P0 fix 2026-03-26: integrated picks were being lost here).
+    try:
+        from force_close_breached import force_close_all
+        _fc_summary = force_close_all()
+        _fc_closed = _fc_summary.get("total_closed", 0)
+        if _fc_closed:
+            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
+                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
+                  f"SL={_fc_summary.get('sl_closed', 0)}, "
+                  f"stale={_fc_summary.get('stale_closed', 0)})")
+            # Reload active picks after force-close modified them
+            active = load_active_picks()
+            closed = load_closed_picks()
+        else:
+            print("\n[FORCE CLOSE] No breached picks found")
+    except Exception as _fc_err:
+        print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
+
     # 3b-ISO. Integrate picks from isolated crypto signal sources
     #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
     #   battleground/luxalgo, rapid_fire — normalizes and deduplicates.
+    #   MOVED after force_close (P0 fix 2026-03-26): was losing picks on reload.
     try:
         from isolated_signal_integrator import integrate_isolated_signals
         _iso_new = integrate_isolated_signals(active)
@@ -2626,26 +2649,6 @@ def main():
                   f"{len(_trio_picks) - len(_trio_new)} deduped)")
     except Exception as _trio_err:
         print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
-
-    # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
-    #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
-    #   Must run BEFORE enrichment so breached picks don't waste API calls.
-    try:
-        from force_close_breached import force_close_all
-        _fc_summary = force_close_all()
-        _fc_closed = _fc_summary.get("total_closed", 0)
-        if _fc_closed:
-            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
-                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
-                  f"SL={_fc_summary.get('sl_closed', 0)}, "
-                  f"stale={_fc_summary.get('stale_closed', 0)})")
-            # Reload active picks after force-close modified them
-            active = load_active_picks()
-            closed = load_closed_picks()
-        else:
-            print("\n[FORCE CLOSE] No breached picks found")
-    except Exception as _fc_err:
-        print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
 
     # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
     #   Runs once per hour (checks timestamp of last run). Fetches exit prices
