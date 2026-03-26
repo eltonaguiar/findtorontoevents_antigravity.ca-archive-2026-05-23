@@ -690,6 +690,11 @@ def run_predict_all():
                 pick["inventory_skew"], pick["confidence"],
             )
 
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    picks = sanitize_active_picks(picks, "rl_market_maker")
     picks_path = DATA_DIR / "mm_active_picks.json"
     picks_path.write_text(json.dumps(picks, indent=2, default=str))
     logger.info("Wrote %d market-maker picks to %s", len(picks), picks_path)

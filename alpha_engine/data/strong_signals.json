@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-03-26T08:52:52.357341+00:00",
+  "generated_at": "2026-03-26T12:14:03.409491+00:00",
   "regime": "BEAR",
   "version": "1.0",
   "filter_system": "strong_signals_6filter_v1",
   "filter_stats": {
-    "input": 13,
+    "input": 14,
     "regime_blocked": 9,
     "rr_blocked": 0,
     "strategy_blocked": 0,
     "confidence_blocked": 4,
     "banned_blocked": 0,
     "correlation_blocked": 0,
-    "passed": 0
+    "passed": 1
   },
   "strategy_stats_summary": {
     "winner_pattern_precursor": {
@@ -63,6 +63,130 @@
       "wr": 1.0
     }
   },
-  "total_strong": 0,
-  "picks": []
+  "total_strong": 1,
+  "picks": [
+    {
+      "id": "pm_consensus_BTCUSDT_202603261213",
+      "strategy": "prediction_market_consensus",
+      "symbol": "BTCUSDT",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 69372.22,
+      "entry_date": "2026-03-26",
+      "take_profit": 64169.3,
+      "stop_loss": 72493.97,
+      "confidence": 0.768,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_agents",
+      "source": "prediction_market_agents",
+      "consensus_data": {
+        "score": 0.2726,
+        "num_sources": 2,
+        "sources": [
+          "polymarket_momentum",
+          "polymarket_prediction"
+        ],
+        "high_conviction": false,
+        "long_score": 0,
+        "short_score": 0.2726
+      },
+      "whale_data": null,
+      "momentum_data": null,
+      "kalshi_data": null,
+      "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 0.27, moderate). Sources: polymarket_momentum, polymarket_prediction",
+      "timestamp": "2026-03-26T12:13:47.857935+00:00",
+      "created_at": "2026-03-26T12:13:47.859448+00:00",
+      "current_price": 69372.22,
+      "last_checked": "2026-03-26T12:13:47.918140+00:00",
+      "pnl_pct": 0.0,
+      "unrealized_pnl_pct": 0.0,
+      "tp_progress_pct": 0.0,
+      "sl_progress_pct": 0.0,
+      "high_water_mark": 69372.22,
+      "risk_reward": 1.67,
+      "tp_sl_method": "default_crypto_3.0pct",
+      "tp_sl_filled_at": "2026-03-26T12:13:51.726292+00:00",
+      "elite_score": 57,
+      "elite_breakdown": {
+        "forward_wr": 20,
+        "_forward_wr_raw": 0.5,
+        "ml_score": 19,
+        "confidence": 13,
+        "regime_match": 0,
+        "technical_alignment": 5
+      },
+      "elite_grade": "B",
+      "ml_composite_score": 57,
+      "ml_composite_breakdown": {
+        "forward_wr": 20,
+        "_forward_wr_raw": 0.5,
+        "ml_score": 19,
+        "confidence": 13,
+        "regime_match": 0,
+        "technical_alignment": 5
+      },
+      "ml_composite_grade": "B",
+      "method_a_score": 26,
+      "method_a_grade": "D",
+      "regime_at_entry": "bull",
+      "market_regime": "bull",
+      "trust_level": "NEW",
+      "track_record": "0t",
+      "strong_signal": false,
+      "strong_score": 72,
+      "strong_filters_passed": [
+        "regime_alignment",
+        "risk_reward",
+        "strategy_validation",
+        "confidence",
+        "stop_distance",
+        "volume_liquidity",
+        "correlation_concentration"
+      ],
+      "position_size_pct": 2.0,
+      "kelly_fraction": 0.0,
+      "position_dollar": 200.0,
+      "stop_distance_pct": 4.5,
+      "confidence_norm": 0.768,
+      "_filter_details": [
+        {
+          "filter": "regime_alignment",
+          "passed": true,
+          "reason": "SHORT aligned with bearish regime"
+        },
+        {
+          "filter": "risk_reward",
+          "passed": true,
+          "reason": "R:R 1.67 passed"
+        },
+        {
+          "filter": "strategy_validation",
+          "passed": true,
+          "reason": "strategy 'prediction_market_consensus' unvalidated (0 trades, penalty)"
+        },
+        {
+          "filter": "confidence",
+          "passed": true,
+          "reason": "confidence 0.77 in range"
+        },
+        {
+          "filter": "stop_distance",
+          "passed": true,
+          "reason": "stop 4.5% > 4% (poor risk mgmt)"
+        },
+        {
+          "filter": "volume_liquidity",
+          "passed": true,
+          "reason": "volume_ratio not available (no penalty)"
+        },
+        {
+          "filter": "correlation_concentration",
+          "passed": true,
+          "reason": "passed correlation check"
+        }
+      ]
+    }
+  ]
 }
