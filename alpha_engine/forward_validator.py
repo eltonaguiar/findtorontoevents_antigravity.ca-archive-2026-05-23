@@ -68,6 +68,102 @@ def _sanitize_for_json(obj):
             return None
         return v
     return obj
+
+
+def _repair_standard_streams() -> list[str]:
+    """Reopen stdout/stderr if an imported module closed them."""
+    repaired: list[str] = []
+    stream_specs = (("stdout", 1, sys.__stdout__), ("stderr", 2, sys.__stderr__))
+    for attr, fd, fallback in stream_specs:
+        current = getattr(sys, attr, None)
+        try:
+            if current is not None and not getattr(current, "closed", False):
+                if hasattr(current, "reconfigure"):
+                    current.reconfigure(encoding="utf-8", errors="replace")
+                continue
+        except Exception:
+            pass
+
+        try:
+            if fallback is not None and not getattr(fallback, "closed", False):
+                if hasattr(fallback, "reconfigure"):
+                    fallback.reconfigure(encoding="utf-8", errors="replace")
+                setattr(sys, attr, fallback)
+                repaired.append(attr)
+                continue
+        except Exception:
+            pass
+
+        try:
+            reopened = os.fdopen(os.dup(fd), "w", encoding="utf-8", errors="replace", closefd=True)
+            setattr(sys, attr, reopened)
+            repaired.append(attr)
+        except Exception:
+            pass
+    return repaired
+
+
+def _normalize_quan_strategy_name(raw_strategy, mode=None) -> str:
+    """Collapse quan_engine metadata to stable strategy IDs."""
+    strategy_text = str(raw_strategy or "").strip().lower()
+    mode_text = str(mode or "").strip().lower()
+    combined = f"{strategy_text} {mode_text}".strip()
+
+    if combined.startswith("quan_engine_"):
+        return combined.split()[0]
+    if "position" in combined:
+        return "quan_engine_position"
+    if "swing" in combined:
+        return "quan_engine_swing"
+    if "scalp" in combined:
+        return "quan_engine_scalp"
+    return "quan_engine_consensus"
+
+
+def _backfill_quan_closed_metadata(picks: list[dict]) -> bool:
+    """Repair legacy quan_engine closed picks so tiering/scoring can use them."""
+    dirty = False
+    quan_picks: list[dict] = []
+
+    for pick in picks:
+        source_system = str(pick.get("source_system", "") or "").lower()
+        source = str(pick.get("source", "") or "").lower()
+        strategy = str(pick.get("strategy", "") or "")
+        if source_system != "quan_engine" and source != "quan_engine" and not strategy.startswith("quan_engine_"):
+            continue
+
+        if not pick.get("source_system"):
+            pick["source_system"] = "quan_engine"
+            dirty = True
+        if not pick.get("source"):
+            pick["source"] = "quan_engine"
+            dirty = True
+
+        normalized_strategy = _normalize_quan_strategy_name(
+            pick.get("strategy"),
+            pick.get("quan_mode") or pick.get("mode") or pick.get("trade_timeframe"),
+        )
+        if pick.get("strategy") != normalized_strategy:
+            pick["strategy"] = normalized_strategy
+            dirty = True
+
+        direction = str(pick.get("direction") or pick.get("signal_type") or "").upper()
+        if direction in {"BUY", "LONG"}:
+            direction = "LONG"
+        elif direction in {"SELL", "SHORT"}:
+            direction = "SHORT"
+        if direction and not pick.get("signal_type"):
+            pick["signal_type"] = direction
+            dirty = True
+
+        quan_picks.append(pick)
+
+    missing_scores = [pick for pick in quan_picks if pick.get("elite_score") is None]
+    if missing_scores:
+        enrich_picks_with_elite_score(missing_scores, DATA_DIR)
+        dirty = True
+
+    return dirty
 import pandas as pd
 import yfinance as yf
 
@@ -658,6 +754,8 @@ def load_closed_picks() -> list[dict]:
             if conf is not None and conf > 1.0:
                 p['confidence'] = round(conf / 100.0, 4)
                 dirty = True
+        if _backfill_quan_closed_metadata(picks):
+            dirty = True
         if dirty:
             with open(CLOSED_PICKS_PATH, "w") as f:
                 json.dump(picks, f, indent=2)
@@ -1588,6 +1686,9 @@ def run_generation():
 
     context = fetch_context_data()
     signals = run_strategies(data, context)
+    repaired_streams = _repair_standard_streams()
+    if repaired_streams:
+        print(f"  [STDIO] Repaired closed stream(s): {', '.join(repaired_streams)}")
     print(f"  Raw signals: {len(signals)}")
 
     # Rank with ML
@@ -1595,6 +1696,9 @@ def run_generation():
     ranker = MLSignalRanker()
     ranked = rank_and_filter_signals(signals, ranker, db)
     db.close()
+    repaired_streams = _repair_standard_streams()
+    if repaired_streams:
+        print(f"  [STDIO] Repaired closed stream(s): {', '.join(repaired_streams)}")
     print(f"  After ML filter: {len(ranked)}")
 
     # --- Pre-compute VPIN cache for gate (Task 1) ---
