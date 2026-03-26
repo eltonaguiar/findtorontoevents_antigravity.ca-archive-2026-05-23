@@ -2067,9 +2067,9 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                 _reward = abs(_tp - _entry)
                 _risk = abs(_sl - _entry)
                 _rr = _reward / _risk if _risk > 0 else 0
-                if _rr < 1.0:
-                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.0 "
-                                     f"(negative expectancy, entry={_entry}, tp={_tp}, sl={_sl})")
+                if _rr < 1.2:
+                    reject_reason = (f"[R:R GATE] R:R={_rr:.2f} < 1.2 "
+                                     f"(sub-threshold, entry={_entry}, tp={_tp}, sl={_sl})")
                 # Tag the R:R for downstream use
                 pick["_computed_rr"] = round(_rr, 3)
 
@@ -2143,6 +2143,15 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                                              f"< 55 minimum threshold")
                 except (TypeError, ValueError):
                     pass  # Non-numeric elite_score -- let it through
+
+        # Gate 13: Symbol concentration cap (Mar 26 2026)
+        # FETUSDT = 52% of all profits. Limit any symbol to max 3 active picks.
+        if not reject_reason:
+            _sym_13 = (pick.get("symbol") or "").upper()
+            _sym_count = sum(1 for p in passed if (p.get("symbol") or "").upper() == _sym_13)
+            if _sym_count >= 3:
+                reject_reason = (f"[CONCENTRATION] {_sym_13} already has {_sym_count} active picks "
+                                 f"(max 3 per symbol)")
 
         if reject_reason:
             pick["_quality_gate_rejected"] = reject_reason
