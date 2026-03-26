@@ -133,7 +133,7 @@ def sync_positions(conn, port):
             ))
 
         # Sync recently closed
-        for pos in port.get("closed", [])[-20:]:
+        for pos in port.get("closed", [])[-200:]:
             cursor.execute("""
                 INSERT INTO pf_challenge_positions
                 (portfolio_id, position_id, symbol, direction, strategy, source_system,
