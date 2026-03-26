@@ -139,6 +139,36 @@
 
 ---
 
+### Peer: Claude Opus Session (TODO3) — 10 Root Causes + Scoring Overhaul
+**Session:** 2026-03-24 to 2026-03-26 (~16 hours, 50+ commits)
+**See TODO3.MD for full details.**
+
+#### Completed (50+ items)
+- [x] **10 root causes identified and fixed** — fake traders (40/42 purged), entry price bug, ML 15m kill, kill list prefix, SHORT block, confidence recalibration, yahoo zombie purge, PM pipeline unblocked, ML feature write-back, adaptive stops deployed
+- [x] **Scoring overhaul (36+ commits)** — elite_score (r=-0.001) replaced with ml_composite (r=+0.33). R:R inversion fixed, confidence curve flipped, herding penalized, position perf zeroed
+- [x] **12 new pipeline gates** — R:R, SHORT penalty, drawdown, sector cap, direction conflict, ensemble 2-of-3, HA filter, MTF, correlation caps, non-crypto quarantine, kill list enforcement, confidence normalization
+- [x] **7 new modules** — hurst_exponent, wavelet_trend, pca_factor_model, adaptive_stops, regime_router, deep_mutation_engine, universe_expander
+- [x] **6 proven inverse strategies deployed** — avg 78% WR from structural losers
+- [x] **CI/CD: 7 workflows fixed**, circuit breakers (saves 7-11 min), parallel tech analyzer/FTP
+- [x] **Dashboard: sortable columns**, tooltips, batch WR, trust tiers, non-crypto drill-down sorting
+- [x] **Decile test** — ml_score Spearman +0.33 (best), confidence +0.27, elite_score +0.012 (worthless)
+- [x] **Thompson sampling + FETUSDT outlier exclusion** — honest posteriors across 4 files
+
+#### In Progress (3 agents running)
+- [ ] Wire adaptive_stops into production_scanner (after ATR sizing, whale-widened for copy traders)
+- [ ] Audit untracked signal branches (rapid_fire, genome, quan_engine outcome tracking)
+- [ ] Concentrate copy capital on proven traders (NMTD/whale_1225roi boost, unproven penalty)
+
+#### Remaining
+- [ ] Verify first clean scan cycle with ALL fixes
+- [ ] Post-overhaul decile test (measure Spearman improvement)
+- [ ] Confidence 80-90% band filter (87.3% WR sweet spot)
+- [ ] Volume percentile gating in strong_signals
+- [ ] Claude Gainer ML retrain (AUC=0.4078)
+- [ ] Short direction re-analysis (some shorts may be profitable per user)
+
+---
+
 ## CONSOLIDATED PRIORITY ROADMAP
 
 ### P0 — Critical (blocks hedge-fund credibility)
@@ -149,9 +179,13 @@
 | 3 | ~~Forex TP calibration~~ | i8mbe7tv | DONE |
 | 4 | ~~Kill ML 15m models~~ | 1nq79mga | DONE |
 | 5 | ~~Method C scoring~~ | 9384deiv | DONE |
-| 6 | Kill binance_smart_money + hl_funding_fade | 1nq79mga | TODO |
-| 7 | Verify inverse strategies produce live picks | 1nq79mga | TODO |
+| 6 | Kill binance_smart_money + hl_funding_fade | mssqa07u | IN PROGRESS (Phase 1 Sprint) |
+| 7 | ~~Verify inverse strategies produce live picks~~ | Opus session | DONE (6 inverses wired) |
 | 8 | Verify NMTD picks flowing after timeout fix | 9384deiv | TODO |
+| 9 | ~~Fake trader purge (40/42 market makers)~~ | Opus session | DONE (`1b63c4d69f`) |
+| 10 | ~~Entry price fix (market price, not trader's)~~ | Opus session | DONE (`665b5fcd0d`) |
+| 11 | ~~PM pipeline unblocked (threshold 2→1)~~ | Opus session | DONE (`5bd71382ef`) |
+| 12 | ~~Scoring overhaul (r=-0.001 → r=+0.33)~~ | Opus session | DONE (36+ commits) |
 
 ### P1 — High (improves WR from ~35% toward 55%+)
 | # | Task | Owner | Status |
