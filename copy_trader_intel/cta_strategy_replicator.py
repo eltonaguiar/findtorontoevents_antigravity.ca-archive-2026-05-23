@@ -270,7 +270,7 @@ def tsmom_blended(data: pd.DataFrame, symbol: str) -> Optional[dict]:
     # TP/SL based on asset class with percentage caps
     if asset_cls == "forex":
         tp_mult, sl_mult = 1.2, 1.0
-        max_tp_pct, max_sl_pct = 0.01, 0.005  # 1% / 0.5% for forex
+        max_tp_pct, max_sl_pct = 0.003, 0.002  # 0.3% / 0.2% for forex
     elif asset_cls == "equity":
         tp_mult, sl_mult = 2.0, 1.5
         max_tp_pct, max_sl_pct = 0.05, 0.03  # 5% / 3% for equity/ETFs
@@ -853,7 +853,7 @@ def cross_asset_tsmom(all_data: dict) -> list:
         # TP/SL scaled by asset class with percentage caps
         if asset_cls == "forex":
             tp_mult, sl_mult = 1.2, 1.0
-            max_tp_pct, max_sl_pct = 0.01, 0.005  # 1% / 0.5%
+            max_tp_pct, max_sl_pct = 0.003, 0.002  # 0.3% / 0.2%
         elif asset_cls == "bond":
             tp_mult, sl_mult = 1.5, 1.2
             max_tp_pct, max_sl_pct = 0.03, 0.02  # 3% / 2%
