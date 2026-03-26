@@ -8,6 +8,7 @@ from __future__ import annotations
 import json, logging, sys, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+import importlib
 
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
@@ -325,6 +326,14 @@ def _as_pct(value):
         return val * 100.0
     return val
 
+
+def _import_from_local_or_package(package_name, local_name, attr_name):
+    try:
+        module = importlib.import_module(package_name)
+    except ImportError:
+        module = importlib.import_module(local_name)
+    return getattr(module, attr_name)
+
 def _normalized_asset_class(pick):
     raw_cat = str(pick.get("category") or pick.get("asset_class") or "").strip().lower()
     strategy = str(pick.get("strategy") or "").lower()
@@ -444,6 +453,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
     if not live_price or not entry: return None
+
+    # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
+    if elite > 0 and elite < 20:
+        return None
 
     asset_class = _normalized_asset_class(pick)
 
@@ -759,7 +772,11 @@ def run():
             pass
     # Source 4: Gainer Momentum Interceptor (real-time top gainers)
     try:
-        from alpha_engine.gainer_interceptor import scan_gainers
+        scan_gainers = _import_from_local_or_package(
+            "alpha_engine.gainer_interceptor",
+            "gainer_interceptor",
+            "scan_gainers",
+        )
         gainer_signals = scan_gainers()
         if gainer_signals:
             picks.extend(gainer_signals)
@@ -974,13 +991,12 @@ def run():
         # Use live price if available, otherwise fall back to pick's current_price or entry_price
         lp = prices.get(sym)
         if not lp:
-            # Fallback: use the price already on the pick (from scanner which has Binance access)
+            # Fallback 1: use the price already on the pick (from scanner which has Binance access)
             lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
         if not lp:
-            excluded["no_price"] += 1; continue
-        # Non-crypto picks require a valid live price (not just entry fallback)
-        # This gates them until the price enricher is wired in for their asset class
-        if non_crypto and not prices.get(sym):
+            # Fallback 2: use entry_price as last resort (PnL will show 0% but pick can still score)
+            lp = float(p.get("entry_price", 0) or 0)
+        if not lp:
             excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
         if result is None:
