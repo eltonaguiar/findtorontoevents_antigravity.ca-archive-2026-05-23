@@ -181,23 +181,28 @@ def _now_iso() -> str:
 
 
 def _win_user_env(name: str) -> str:
-    if sys.platform != "win32":
-        return ""
+    """Single-name lookup kept for backward compat (prefer _win_user_env_batch)."""
+    return _win_user_env_batch([name]).get(name, "")
+
+
+def _win_user_env_batch(names: list) -> dict:
+    """Fetch multiple Windows user-scoped env vars in ONE subprocess call."""
+    if sys.platform != "win32" or not names:
+        return {}
+    ps_lines = "; ".join(
+        f"[Environment]::GetEnvironmentVariable('{n}', 'User')" for n in names
+    )
     try:
         result = subprocess.run(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                f"[Environment]::GetEnvironmentVariable('{name}', 'User')",
-            ],
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_lines],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=10,
         )
-        return result.stdout.strip()
+        lines = result.stdout.strip().splitlines()
+        return {names[i]: (lines[i].strip() if i < len(lines) else "") for i in range(len(names))}
     except Exception:
-        return ""
+        return {}
 
 
 def _get_env_value(*names: str) -> str:
@@ -205,16 +210,36 @@ def _get_env_value(*names: str) -> str:
         value = os.environ.get(name, "").strip()
         if value:
             return value
+    # Fall back to Windows user env; use batch lookup to avoid per-call subprocess overhead.
+    win_values = _win_user_env_batch(list(names))
     for name in names:
-        value = _win_user_env(name)
+        value = win_values.get(name, "").strip()
         if value:
             return value
     return ""
 
 
 def _get_myfxbook_credentials() -> tuple[str, str]:
-    email = _get_env_value("MYFXBOOK_EMAIL", "MYFX_EMAIL", "MYFXBOOKUSER")
-    password = _get_env_value("MYFXBOOK_PASSWORD", "MYFX_PASSWORD", "MYFXBOOKPASS")
+    email_names = ["MYFXBOOK_EMAIL", "MYFX_EMAIL", "MYFXBOOKUSER"]
+    pass_names = ["MYFXBOOK_PASSWORD", "MYFX_PASSWORD", "MYFXBOOKPASS"]
+    all_names = email_names + pass_names
+
+    # Fast path: os.environ only (no subprocess)
+    env_values = {n: os.environ.get(n, "").strip() for n in all_names}
+    email = next((env_values[n] for n in email_names if env_values[n]), "")
+    password = next((env_values[n] for n in pass_names if env_values[n]), "")
+    if email and password:
+        return email, password
+
+    # One batch subprocess call for all still-missing names
+    missing = [n for n in all_names if not env_values.get(n)]
+    if missing:
+        win_values = _win_user_env_batch(missing)
+        if not email:
+            email = next((win_values.get(n, "") for n in email_names if win_values.get(n)), "")
+        if not password:
+            password = next((win_values.get(n, "") for n in pass_names if win_values.get(n)), "")
+
     return email, password
 
 
@@ -506,8 +531,8 @@ def outlook_to_picks(outlook: dict) -> list:
         if not direction:
             continue
 
-        # Determine category
-        cat = "COMMODITY" if symbol.startswith("XA") else "FOREX"
+        # Determine category (lowercase to match repo-wide convention)
+        cat = "commodity" if symbol.startswith("XA") else "forex"
         if not symbol or not symbol.replace("-", "").replace("/", "").isalpha():
             continue
 
@@ -553,6 +578,9 @@ def outlook_to_picks(outlook: dict) -> list:
             "direction": direction,
             "entry_price": entry,
             "entry_date": now.strftime("%Y-%m-%d"),
+            "timestamp": now.isoformat(),
+            "created_at": now.isoformat(),
+            "open_time": now.isoformat(),
             "take_profit": tp,
             "stop_loss": sl,
             "confidence": confidence,
@@ -642,7 +670,7 @@ def system_order_to_pick(order: dict, system: dict) -> dict | None:
     if not clean_sym:
         return None
 
-    cat = "COMMODITY" if clean_sym.startswith("XA") else "FOREX"
+    cat = "commodity" if clean_sym.startswith("XA") else "forex"
 
     raw_dir = str(order.get("action") or order.get("type") or order.get("side") or "").upper()
     if "BUY" in raw_dir or raw_dir in ("L", "LONG", "1"):
@@ -691,6 +719,9 @@ def system_order_to_pick(order: dict, system: dict) -> dict | None:
         "direction": direction,
         "entry_price": entry,
         "entry_date": now.strftime("%Y-%m-%d"),
+        "timestamp": now.isoformat(),
+        "created_at": now.isoformat(),
+        "open_time": now.isoformat(),
         "take_profit": tp,
         "stop_loss": sl,
         "confidence": confidence,
