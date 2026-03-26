@@ -34,10 +34,18 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 6. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
 
 ### What Next Session Should Do
-1. **Verify quan_engine picks now flow through scorer** — after next alpha-engine-live run, check `active_picks.json` for quan_engine entries with `elite_score != None`
-2. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR suggests inverse edge. Test with small allocation.
-3. **Wire claude_gainer_ml into main pipeline** — it found JST (+$4.25 biggest paper trade win) but picks are orphaned in `claude_gainer_ml/tracker/claude_live_picks.json` with 66 zombie ACTIVE picks (no outcome resolution)
-4. **Claude Gainer ML stats**: 200 picks, 42.4% WR overall, BUT big winners (TAO +15.77%, RIVER +59.16%, ZEC +15.81%). 66 active picks with no PnL tracking — outcome resolver not wired.
+
+#### ✅ DONE by Kimi (Claude credits ran out)
+1. ~~**Verify quan_engine picks now flow through scorer**~~ — **ROOT CAUSE FOUND & FIXED**
+   - Bug: `force_close_breached()` reloaded `active_picks` from disk AFTER integration, wiping in-memory integrated picks
+   - Fix: Reordered pipeline — force_close first, then integrate isolated signals
+   - Now quan_engine picks will actually reach `active_picks.json` and get scored
+
+#### Still Pending:
+2. **Validate quan_engine picks have elite_score after next run** — Run production_scanner, verify TAO/HYPE picks get scores
+3. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR vs 42.9% SELL WR suggests inverse edge
+4. **Wire claude_gainer_ml into main pipeline** — 66 zombie ACTIVE picks, no outcome resolution
+5. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution
 
 ---
 
