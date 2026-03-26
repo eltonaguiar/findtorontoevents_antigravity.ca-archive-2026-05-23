@@ -254,9 +254,8 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "TURBOUSDT"},
     
     # -- Added 2026-03-16: Expanding crypto universe (missed top gainers + top 30 gaps) --
-    # NOTE: ZRO not on yfinance, use Binance-only (no historical OHLCV from yfinance)
     "ZRO-USD":      {"name": "LayerZero","tier": "alt", "cat": "crypto",
-                     "binance": "ZROUSDT", "yf_skip": True},  # +11.5% top gainer, cross-chain bridging
+                     "binance": "ZROUSDT", "yf_ticker": "ZRO1-USD"},  # ZRO-USD delisted; rebranded ticker
     # NOTE: "HYPE-USD" on yfinance is wrong. Hyperliquid = HYPE32196-USD.
     "HYPE-USD":     {"name": "Hyperliquid","tier": "major", "cat": "crypto",
                      "binance": "HYPEUSDT", "yf_ticker": "HYPE32196-USD"},  # Top-15 by market cap ($9B)
@@ -327,9 +326,8 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "ALGOUSDT"},
     "STRK-USD":     {"name": "StarkNet",   "tier": "alt", "cat": "crypto",
                      "binance": "STRKUSDT"},
-    # NOTE: ZK not on yfinance, use Binance-only (no historical OHLCV from yfinance)
     "ZK-USD":       {"name": "ZKsync",     "tier": "alt", "cat": "crypto",
-                     "binance": "ZKUSDT", "yf_skip": True},
+                     "binance": "ZKUSDT", "yf_ticker": "ZKSYNC-USD"},  # ZK-USD delisted; rebranded
     "CHZ-USD":      {"name": "Chiliz",     "tier": "alt", "cat": "crypto",
                      "binance": "CHZUSDT"},
     "W-USD":        {"name": "Wormhole",   "tier": "alt", "cat": "crypto",
@@ -354,7 +352,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "LDO-USD":      {"name": "Lido",       "tier": "defi", "cat": "crypto", "binance": "LDOUSDT"},
     "MKR-USD":      {"name": "Maker",      "tier": "defi", "cat": "crypto", "binance": "MKRUSDT"},
     "COMP-USD":     {"name": "Compound",   "tier": "defi", "cat": "crypto", "binance": "COMPUSDT",
-                     "yf_skip": True},  # COMP-USD delisted on yfinance; use Binance fallback
+                     "yf_ticker": "COMP1-USD"},  # COMP-USD delisted on yfinance; rebranded ticker
     "SNX-USD":      {"name": "Synthetix",  "tier": "defi", "cat": "crypto", "binance": "SNXUSDT"},
     "ENS-USD":      {"name": "ENS",        "tier": "alt", "cat": "crypto", "binance": "ENSUSDT"},
     "1INCH-USD":    {"name": "1inch",      "tier": "defi", "cat": "crypto", "binance": "1INCHUSDT"},
@@ -362,7 +360,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "BAT-USD":      {"name": "Basic Attention","tier": "alt", "cat": "crypto", "binance": "BATUSDT"},
     "ZRX-USD":      {"name": "0x",         "tier": "defi", "cat": "crypto", "binance": "ZRXUSDT"},
     "IMX-USD":      {"name": "ImmutableX", "tier": "alt", "cat": "crypto", "binance": "IMXUSDT",
-                     "yf_skip": True},  # IMX-USD delisted on yfinance; use Binance fallback
+                     "yf_ticker": "IMX1-USD"},  # IMX-USD delisted on yfinance; rebranded ticker
     "EGLD-USD":     {"name": "MultiversX", "tier": "alt", "cat": "crypto", "binance": "EGLDUSDT"},
     "FLOW-USD":     {"name": "Flow",       "tier": "alt", "cat": "crypto", "binance": "FLOWUSDT"},
     "MINA-USD":     {"name": "Mina",       "tier": "alt", "cat": "crypto", "binance": "MINAUSDT"},
@@ -372,23 +370,26 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "BLUR-USD":     {"name": "Blur",       "tier": "alt", "cat": "crypto", "binance": "BLURUSDT"},
     "JASMY-USD":    {"name": "JasmyCoin",  "tier": "alt", "cat": "crypto", "binance": "JASMYUSDT"},
     "POPCAT-USD":   {"name": "Popcat",     "tier": "meme", "cat": "meme", "binance": "POPCATUSDT",
-                     "yf_skip": True},  # POPCAT-USD delisted on yfinance; use Binance fallback
+                     "yf_ticker": "POPCAT1-USD"},  # POPCAT-USD delisted on yfinance; rebranded ticker
     "MEW-USD":      {"name": "cat in a dogs world","tier": "meme", "cat": "meme", "binance": "MEWUSDT",
-                     "yf_skip": True},  # MEW-USD not on yfinance; use Binance fallback
+                     "yf_ticker": "MEW1-USD"},  # MEW-USD delisted on yfinance; rebranded ticker
     "NEIRO-USD":    {"name": "Neiro",      "tier": "meme", "cat": "meme", "binance": "NEIROUSDT"},
     "PYTH-USD":     {"name": "Pyth",       "tier": "alt", "cat": "crypto", "binance": "PYTHUSDT"},
 
     # -- Added 2026-03-19: Hindsight learner most-missed symbols (17 evals) --
-    "ROBO-USD":     {"name": "Robo",       "tier": "alt", "cat": "crypto", "binance": "ROBOUSDT", "yf_skip": True},
+    "ROBO-USD":     {"name": "Robo",       "tier": "alt", "cat": "crypto", "binance": "ROBOUSDT",
+                     "yf_ticker": "ROBO1-USD"},  # ROBO-USD delisted; rebranded ticker
     "JTO-USD2":     {"name": "Jito",       "tier": "alt", "cat": "crypto", "binance": "JTOUSDT",
-                     "yf_skip": True},  # Duplicate of JTO-USD (workaround key); Binance-only
-    "PIXEL-USD":    {"name": "Pixels",     "tier": "alt", "cat": "crypto", "binance": "PIXELUSDT", "yf_skip": True},
+                     "yf_ticker": "JTO-USD"},  # Duplicate key; maps to real JTO-USD on yfinance
+    "PIXEL-USD":    {"name": "Pixels",     "tier": "alt", "cat": "crypto", "binance": "PIXELUSDT",
+                     "yf_ticker": "PORTAL-USD"},  # PIXEL-USD delisted; rebranded to Portal
     "DEGO-USD":     {"name": "Dego",       "tier": "alt", "cat": "crypto", "binance": "DEGOUSDT", "yf_skip": True},
     "ENJ-USD":      {"name": "Enjin",      "tier": "alt", "cat": "crypto", "binance": "ENJUSDT"},
-    "THE-USD":      {"name": "Thena",      "tier": "alt", "cat": "crypto", "binance": "THEUSDT", "yf_skip": True},
+    "THE-USD":      {"name": "Thena",      "tier": "alt", "cat": "crypto", "binance": "THEUSDT",
+                     "yf_ticker": "THE1-USD"},  # THE-USD delisted; rebranded ticker
     "HOT-USD":      {"name": "Holo",       "tier": "alt", "cat": "crypto", "binance": "HOTUSDT"},
     "SAHARA-USD":   {"name": "Sahara AI",  "tier": "alt", "cat": "crypto", "binance": "SAHARAUSDT", "yf_skip": True},
-    "BARD-USD":     {"name": "Bard",       "tier": "alt", "cat": "crypto", "binance": "BARDUSDT", "yf_skip": True},
+    # BARD-USD removed -- not a real token (fake/non-existent on exchanges)
     "ANKR-USD":     {"name": "Ankr",       "tier": "alt", "cat": "crypto", "binance": "ANKRUSDT"},
 
     # -- Added 2026-03-19: 1h gainer analysis -- high-volume missed movers --
@@ -410,7 +411,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "risk_warning": "BSC DeFi micro-cap, extreme volatility, +12% 1h swings common"},
     "HIFI-USD":     {"name": "Hifi Finance","tier": "defi", "cat": "crypto", "binance": "HIFIUSDT",
                      "risk_warning": "Sub-$1M volume, fixed-rate lending protocol, illiquid",
-                     "yf_skip": True},  # HIFI-USD not on yfinance; use Binance fallback
+                     "yf_ticker": "HIFI1-USD"},  # HIFI-USD delisted on yfinance; rebranded ticker
 
     # -- Tier 7: Top Gainers Discovery (Mar 23, 2026) --
     "KITE-USD":     {"name": "Kite",       "tier": "alt", "cat": "crypto", "binance": "KITEUSDT", "yf_skip": True},
@@ -445,7 +446,12 @@ FOREX_SYMBOLS: dict[str, dict] = {
                  "base": "GBP", "quote": "JPY", "carry_yield_diff": 4.75},
     "AUDJPY=X": {"name": "AUD/JPY", "cat": "forex",
                  "base": "AUD", "quote": "JPY", "carry_yield_diff": 5.25},
+    "EURGBP=X": {"name": "EUR/GBP", "cat": "forex",
+                 "base": "EUR", "quote": "GBP", "carry_yield_diff": -0.75},
 }
+
+# Per-symbol PnL concentration cap (FETUSDT was 52% of all profits)
+MAX_SYMBOL_PNL_CONCENTRATION = 0.30
 
 # -- Stocks / Penny / Meme equities --
 EQUITY_SYMBOLS: dict[str, dict] = {
@@ -569,6 +575,45 @@ def resolve_yf_symbols(symbol_keys: list[str],
         yf_to_key[yf_t] = key
 
     return yf_tickers, yf_to_key, binance_only
+
+
+def resolve_single_yf_ticker(symbol: str,
+                              symbol_defs: dict[str, dict] | None = None,
+                              ) -> str:
+    """Resolve a single symbol key to its correct yfinance ticker.
+
+    Handles both canonical keys ("HYPE-USD") and Binance-style ("HYPEUSDT").
+    Returns the correct yfinance ticker (e.g. "HYPE32196-USD") or the naive
+    "{BASE}-USD" fallback if the symbol isn't in the config.
+
+    Usage:
+        from config import resolve_single_yf_ticker
+        yf_sym = resolve_single_yf_ticker("HYPE-USD")   # -> "HYPE32196-USD"
+        yf_sym = resolve_single_yf_ticker("HYPEUSDT")   # -> "HYPE32196-USD"
+        yf_sym = resolve_single_yf_ticker("BTC-USD")    # -> "BTC-USD" (no remap)
+    """
+    if symbol_defs is None:
+        symbol_defs = ALL_SYMBOLS
+
+    # Try direct lookup (canonical key like "HYPE-USD")
+    meta = symbol_defs.get(symbol)
+    if meta:
+        if meta.get("yf_skip"):
+            return symbol  # caller should use Binance instead
+        return meta.get("yf_ticker", symbol)
+
+    # Try converting Binance-style XXXUSDT to XXX-USD canonical key
+    sym = symbol.strip().upper()
+    if sym.endswith("USDT"):
+        canonical = sym[:-4] + "-USD"  # HYPEUSDT -> HYPE-USD
+        meta = symbol_defs.get(canonical)
+        if meta:
+            if meta.get("yf_skip"):
+                return canonical
+            return meta.get("yf_ticker", canonical)
+        return canonical  # fallback: naive conversion
+
+    return symbol  # pass through unchanged (forex =X, stock, etc.)
 
 
 # ---------------------------------------------------------------------------
