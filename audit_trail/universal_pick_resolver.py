@@ -35,6 +35,11 @@ log = logging.getLogger("universal_resolver")
 # Systems that have their own tracker and should skip universal resolution
 # (unless their picks are stale > 48h)
 SELF_TRACKED_SYSTEMS = {"alpha_engine", "alpha_engine_fast", "rapid_fire", "paper_trading"}
+CLOSED_STATUSES = {
+    "CLOSED", "RESOLVED", "TIME_EXIT", "EXPIRED",
+    "TP_HIT", "SL_HIT", "TRAIL", "MAX_HOLD",
+    "FORCE_CLOSED", "WON", "LOST", "FLAT",
+}
 
 # All system JSON pick sources (system_name, active_path)
 # Must mirror JSON_PICK_SOURCES in dashboard_generator.py so every system's
@@ -50,6 +55,10 @@ SYSTEM_SOURCES = [
     ("coinglass",                "coinglass_strategies/data/active_picks.json"),
     ("crypto_ml_edge",           "crypto_ml_edge/data/active_picks.json"),
     ("rl_agent",                 "rl_agent/data/active_picks.json"),
+    ("copy_trader_intel",        "copy_trader_intel/data/active_picks.json"),
+    ("copy_trader_highscore",    "copy_trader_intel/data/highscore_active_picks.json"),
+    ("copy_trader_clones",       "copy_trader_intel/data/clone_active_picks.json"),
+    ("copy_trader_consensus",    "copy_trader_intel/data/consensus_active_picks.json"),
     ("genome",                   "genome/data/universal_picks.json"),
     ("predictions",              "predictions/data/active_predictions.json"),
     ("super_signals",            "cross_aggregation/data/super_signals.json"),
