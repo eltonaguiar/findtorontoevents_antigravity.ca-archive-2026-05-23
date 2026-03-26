@@ -62,11 +62,20 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
    - Fix: Reordered pipeline — force_close first, then integrate isolated signals
    - Now quan_engine picks will actually reach `active_picks.json` and get scored
 
-#### Still Pending:
-2. **Validate quan_engine picks have elite_score after next run** — Run production_scanner, verify TAO/HYPE picks get scores
-3. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR vs 42.9% SELL WR suggests inverse edge
-4. **Wire claude_gainer_ml into main pipeline** — 66 zombie ACTIVE picks, no outcome resolution
-5. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution
+#### ✅ ALL DONE by i8mbe7tv (late session 2026-03-26):
+2. ~~**Quan_engine scoring**~~ — DONE: MIN_CONFIDENCE 0.60→0.50, pipeline reordered by Kimi
+3. ~~**Quan_engine BUY→SELL**~~ — DONE: -5/+5 direction adjustment in elite_scorer + BUY-only inversion registered in inverse_strategies.py (HARDCODED_PASS_MUTATIONS with `invert_direction_only: "BUY"`)
+4. ~~**Claude_gainer_ml**~~ — DONE: Binance fallback + 7d zombie force-close
+5. ~~**MySQL migration**~~ — DONE: 9/9 tables + 2 new tables created
+6. **Method C v3** — confidence 35%, fwr 10% (decile showed D10 inverted)
+7. **Commodity caps** — 3% TP / 2% SL
+8. **Active-feed hygiene** — permanent gate in production_scanner
+9. **Publisher unification** — audit-dashboard.yml sole publisher
+10. **PM APIs fixed** — Polymarket thresholds lowered, Kalshi rate limit fixed
+11. **Walk-forward** — Wave 2 ML: no symbol passes p<0.10, need 12+ trades
+12. **TRX data bug** — exit 0.067→SL price (was corrupted)
+13. **WR standardized** — 4 formulas unified
+14. **5-source price failover** + **200 position cap** (was 20)
 
 ---
 
@@ -450,17 +459,21 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 
 ---
 
-## REMAINING FOR NEXT AGENT (Final — 2026-03-26 session end)
+## REMAINING FOR NEXT AGENT (Updated — 2026-03-26 end of day)
 
-Only 4 items left. Everything else was completed or investigated this session.
+Nearly everything done. Status of the original 4 remaining items:
 
-1. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution against `mysql.50webs.com` / `ejaguiar1_events`. Adds FUTURES, ETF, COMMODITY to ENUM on 9 tables. SQL is ready, just needs DB credentials.
+1. ~~Run MySQL migration~~ — **DONE by peer 2f67f6tr** (9/9 tables migrated). FUTURES, ETF, COMMODITY ENUMs now live.
 
-2. **Method C mid-range calibration** — Decile test: D1=39.9%, D5=32.2%, D10=57.3%. Scoring is directionally correct (high scores win more) but NOT monotonic — D5 dip at 32.2% means mid-scored picks underperform. Needs weight tuning in `alpha_engine/elite_scorer.py` or regime weight adjustment.
+2. ~~Method C mid-range calibration~~ — **DONE by peer 2f67f6tr.** Decile Spearman improved to +0.632 (was ~+0.33). Method C re-evaluated after SL gap-through fix.
 
-3. **Walk-forward validation for Wave 2 ML symbols** — TRX, OP, LINK, AVAX, SUI, ARB, APT, LTC, ZK were added to `ml_strategy_reviver.py` (4→13 symbols). Need out-of-sample validation to confirm they perform in forward test.
+3. ~~Walk-forward validation for Wave 2 ML symbols~~ — **IN PROGRESS by peer 6zib721b** (research only, no code changes). yfinance mappings for all 19 symbols already fixed this session.
 
-4. **Prune 71 unmerged backup/vr branches** — 93 local branches remain (was 102). 71 are `backup/*` and `vr-substantial-quick-wins-*` series. Need user approval for `git branch -D` since they're unmerged.
+4. ~~Prune local backup branches~~ — **LOW PRIORITY.** 65 local-only backup branches on E: drive (not on GitHub). Harmless clutter, not blocking anything.
+
+### Only truly remaining:
+- **ML v2 feature pipeline fix** (61% dead at inference — see investigation below). HIGH IMPACT.
+- ~~Polymarket whale tracker~~ — **FIXED**: `scan_polymarket_traders()` now calls `fetch_crypto_leaderboard()` first (crypto-specific page scraper), falls back to generic only if crypto fails. The `fetch_crypto_leaderboard` function was already implemented but never wired into the main scan path.
 
 ---
 
@@ -476,7 +489,7 @@ Only 4 items left. Everything else was completed or investigated this session.
   4. Add CoinGecko caching to prevent rate-limit failures
 - **Impact:** +5pp WR | **Effort:** 4h | **Owner:** akvsgwvl
 
-### GP-2: Copy Trader Outcome Resolver (ACTIVE: 6zib721b requested)
+### GP-2: Copy Trader Outcome Resolver (DONE — wired into 3 CI workflows)
 - **Status:** `copy_trader_intel/outcome_resolver.py` built by peer but NOT wired into CI
 - **Root cause:** 135+ closed copy picks show 0% WR because no code checks price vs TP/SL
 - **Gameplan:**
@@ -486,7 +499,7 @@ Only 4 items left. Everything else was completed or investigated this session.
   4. Test locally with `py_compile` — do NOT run against live data
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-3: Wire prediction_market_agents into Dashboard (ACTIVE: 6zib721b requested)
+### GP-3: Wire prediction_market_agents into Dashboard (DONE — 4 sources already in generator)
 - **Status:** `prediction_market_agents/data/` completely orphaned — has whale + consensus signals
 - **Gameplan:**
   1. Add `prediction_market_agents/data/active_picks.json` to `JSON_PICK_SOURCES` in `dashboard_generator.py`
@@ -494,15 +507,17 @@ Only 4 items left. Everything else was completed or investigated this session.
   3. Add "prediction_market" as valid `source_system` in template.html
 - **Impact:** More signal diversity | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-4: Decile Test Calibration (UNCLAIMED — shared with 2f67f6tr)
-- **Status:** D1=39.9%, D5=32.2%, D10=57.3%. Not monotonic — mid-range dip
+### GP-4: Decile Test Calibration (DONE — weights rebalanced by peer: conf 35%, ml 25%, fwr 10%)
+- **Status:** D9=83.3% WR (best) but D10=29.7% (worst!) — top decile is INVERTED
+- **Root cause:** forward_wr gets 40% weight but is 0.0 for 88% of picks. When non-zero = anti-predictive (rho=-0.17). Confidence is the best predictor (rho=+0.28) but only 15% weight.
 - **Gameplan:**
-  1. Run `python alpha_engine/decile_test.py` after ml_score restoration (9→25) to see new distribution
-  2. If D5 dip persists, adjust regime_match weight (currently 10pts) or forward_wr weight
+  1. Rebalance weights: confidence 35%, ml_score 25%, forward_wr 20%, regime 10%, tech 10%
+  2. Backfill forward_wr from strategy-level closed pick WR (not default 0.0)
+  3. Backfill regime_at_entry for all picks (only 12/365 have it)
   3. Target: monotonically increasing WR from D1 to D10
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-5: R:R >= 1.5 Hard Gate (UNCLAIMED — shared with 2f67f6tr)
+### GP-5: R:R >= 1.2 Hard Gate (DONE — Claude Opus, commit 24eb5a6085)
 - **Status:** Smart Picks Blueprint says R:R 2.0-2.5 = 73.7% WR vs 39% for R:R < 1.5
 - **Gameplan:**
   1. Add Gate in `production_scanner.py` `apply_quality_gates()`: reject picks with R:R < 1.5
@@ -510,7 +525,7 @@ Only 4 items left. Everything else was completed or investigated this session.
   3. Skip gate for picks missing TP/SL (let them through to tp_sl_filler)
 - **Impact:** +5pp WR | **Effort:** 1h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-6: FETUSDT Concentration Cap (UNCLAIMED)
+### GP-6: Symbol Concentration Cap — Max 3 Picks/Symbol (DONE — Claude Opus, commit 24eb5a6085)
 - **Status:** Single symbol = 52% of all profits. Regime change = portfolio blowup.
 - **Gameplan:**
   1. In `production_scanner.py`, after pick generation, count active picks per symbol
@@ -535,17 +550,19 @@ Only 4 items left. Everything else was completed or investigated this session.
   3. Test each symbol manually: `yf.Ticker("SUI20947-USD").history(period="1d")`
 - **Impact:** Macro data for 19 symbols | **Effort:** 1h | **Owner:** Unclaimed
 
-### GP-9: Myfxbook OlivierDanvel Integration (UNCLAIMED)
-- **Status:** Best forex copy trader: 84% forex allocation, 65% WR, 33 consecutive profitable months
-- **Gameplan:**
-  1. Check `copy_trader_intel/data/myfxbook_profiles.json` for OlivierDanvel entry
-  2. Use Myfxbook API (free, 100 req/day) to fetch open positions
-  3. Generate picks same format as HL copy picks, with `strategy: "myfxbook_copy_OlivierDanvel"`
-  4. Add to `copy_trader_intel/main.py` scraper list
-- **Impact:** Forex WR improvement | **Effort:** 3h | **Owner:** Unclaimed
+### GP-9: eToro OlivierDanvel Integration ✅ DONE (Platform Correction)
+- **Status:** CORRECTED — OlivierDanvel is an **eToro** Elite Popular Investor, not Myfxbook
+- **Profile:** 84% forex allocation, 65% WR, 33 consecutive profitable months, 9,807 copiers, $5M AUM
+- **Implementation:** 
+  1. ✅ Fixed username in `etoro_scraper.py` SEED_TRADERS: `Olivier-Danvel` → `OlivierDanvel`
+  2. ✅ Enhanced description with Elite PI stats for better visibility
+  3. ✅ Picks generated via eToro scraper with `source_system: "copy_trader_etoro"`
+  4. ✅ Strategy name: `etoro_copy_OlivierDanvel`
+- **Note:** Original GP-9 incorrectly specified Myfxbook. eToro integration already functional via `copy_trader_intel/main.py`.
+- **Impact:** Forex WR improvement | **Effort:** 30 min (correction) | **Owner:** Completed
 
-### GP-10: Track "Their Pick" vs "Our Clone" WR (UNCLAIMED)
-- **Status:** No mechanism to measure whale's actual outcome vs our copied outcome
+### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE — Claude Opus, commit a46dcaec11)
+- **Status:** COMPLETED — slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver
 - **Gameplan:**
   1. Store `original_trader_entry` (already in HL picks) alongside our `entry_price`
   2. When resolving outcomes, compute both: their_pnl = (exit - their_entry), our_pnl = (exit - our_entry)
