@@ -91,9 +91,10 @@ log = logging.getLogger("outcome_resolver")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-PNL_WIN_THRESHOLD = 0.0001   # 0.01% — above this = WON
-PNL_LOSS_THRESHOLD = -0.0001 # -0.01% — below this = LOST
+PNL_WIN_THRESHOLD = 0.00001   # 0.001% — above this = WON (lowered from 0.01%, Kimi K7)
+PNL_LOSS_THRESHOLD = -0.00001 # -0.001% — below this = LOST
 HTTP_TIMEOUT = 10
+RAPID_FIRE_MAX_HOLD_HOURS = 24
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -207,6 +208,37 @@ def fetch_price_for_pick(pick: dict) -> Optional[float]:
         return _fetch_yfinance_price(symbol)
     else:
         return _fetch_crypto_price(symbol)
+
+
+def _parse_utc_timestamp(value: str) -> Optional[datetime]:
+    """Parse common timestamp shapes and normalize them to UTC-aware datetimes."""
+    if not value:
+        return None
+
+    raw = str(value).strip()
+    if not raw:
+        return None
+
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        parsed = None
+        for fmt in (
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%dT%H:%M:%S.%f",
+        ):
+            try:
+                parsed = datetime.strptime(raw, fmt)
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            return None
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -635,6 +667,7 @@ def _load_rapid_fire_now_picks() -> list[dict]:
             outcome_20 = pick.get("outcome_2_0", "PENDING")
             
             if outcome_15 == "PENDING" or outcome_20 == "PENDING":
+                scan_time = pick.get("scan_time", "")
                 pending_picks.append({
                     "symbol": pick.get("symbol", ""),
                     "direction": pick.get("direction", "LONG"),
@@ -643,9 +676,10 @@ def _load_rapid_fire_now_picks() -> list[dict]:
                     "take_profit_20": pick.get("tp_price_2_0", 0),
                     "stop_loss": pick.get("sl_price", 0),
                     "strategy": pick.get("strategy", ""),
-                    "scan_time": pick.get("scan_time", ""),
+                    "scan_time": scan_time,
                     "run_id": pick.get("run_id", ""),
                     "source_system": "rapid_fire_now",
+                    "_scan_dt": _parse_utc_timestamp(scan_time),
                     "_original_pick": pick,
                 })
         log.info("Loaded %d pending picks from rapid_fire now_picks.json", len(pending_picks))
@@ -708,26 +742,47 @@ def _resolve_rapid_fire_now_pick(pick: dict, live_price: Optional[float]) -> Opt
         pnl_pct = (entry - live_price) / entry
     
     result["pnl_pct"] = round(pnl_pct, 6)
+
+    scan_dt = pick.get("_scan_dt") or _parse_utc_timestamp(pick.get("scan_time", ""))
+    aged_out = False
+    if scan_dt is not None:
+        age_hours = max((datetime.now(timezone.utc) - scan_dt).total_seconds() / 3600, 0.0)
+        result["age_hours"] = round(age_hours, 2)
+        aged_out = age_hours >= RAPID_FIRE_MAX_HOLD_HOURS
+
+    def _set_pending(outcome_15: Optional[str] = None, outcome_20: Optional[str] = None) -> None:
+        if outcome_15 is not None and result["outcome_1_5"] == "PENDING":
+            result["outcome_1_5"] = outcome_15
+        if outcome_20 is not None and result["outcome_2_0"] == "PENDING":
+            result["outcome_2_0"] = outcome_20
     
     # Determine outcomes
     if sl_hit:
-        result["outcome_1_5"] = "LOST"
-        result["outcome_2_0"] = "LOST"
+        _set_pending("LOST", "LOST")
         result["exit_reason"] = "SL_HIT"
     elif tp_20_hit:
-        result["outcome_1_5"] = "WON"
-        result["outcome_2_0"] = "WON"
+        _set_pending("WON", "WON")
         result["exit_reason"] = "TP_2_0_HIT"
     elif tp_15_hit:
-        result["outcome_1_5"] = "WON"
-        result["exit_reason"] = "TP_1_5_HIT"
-        # 2.0 still pending unless TP_2_0 also hit
-        if not tp_20_hit:
-            result["outcome_2_0"] = "PENDING"
+        _set_pending("WON")
+        if result["outcome_2_0"] == "PENDING" and aged_out:
+            _set_pending(outcome_20=classify_outcome(pnl_pct))
+            result["exit_reason"] = "TIME_EXIT_AFTER_TP_1_5"
+        else:
+            result["exit_reason"] = "TP_1_5_HIT"
     else:
-        # No exit hit - still pending
+        if not aged_out:
+            return None
+        time_exit_outcome = classify_outcome(pnl_pct)
+        _set_pending(time_exit_outcome, time_exit_outcome)
+        result["exit_reason"] = "TIME_EXIT"
+
+    if (
+        result["outcome_1_5"] == original.get("outcome_1_5", "PENDING")
+        and result["outcome_2_0"] == original.get("outcome_2_0", "PENDING")
+    ):
         return None
-    
+
     return result
 
 
@@ -762,6 +817,10 @@ def _update_rapid_fire_now_picks(resolved_results: list[dict], dry_run: bool = F
                 if "exit_reason" in res:
                     pick["_resolved_exit_reason"] = res["exit_reason"]
                     pick["_resolved_at"] = datetime.now(timezone.utc).isoformat()
+                if "pnl_pct" in res:
+                    pick["_resolved_pnl_pct"] = res["pnl_pct"]
+                if "current_price" in res:
+                    pick["_resolved_price"] = res["current_price"]
                 updated += 1
         
         with open(RAPID_FIRE_NOW_FILE, "w", encoding="utf-8") as f:

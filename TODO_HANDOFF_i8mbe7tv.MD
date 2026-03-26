@@ -104,4 +104,29 @@ TODO1.MD, TODO2.MD, TODO3.MD, TODO4.MD, TODO5.MD — All updated
 
 ---
 
-*End of tour. Over and out. -- i8mbe7tv*
+---
+
+## LATE SESSION UPDATE: Winner Investigation + Scoring Fixes (20:00 EST)
+
+### Finding: ALL 28 picks with 5%+ PnL had score=NONE
+- Spearman score-to-PnL = -0.264 (INVERTED)
+- All big winners from quan_engine (TAO +27%, HYPE +42%, TRX consistent)
+- Root cause: `MIN_CONFIDENCE=0.60` blocked best WR band (0.50-0.59 = 36.7% WR)
+- Quan_engine BUY 24.7% WR vs SELL 42.9% — direction blindness
+
+### Fixes Shipped (commit `589dcd5fe7`)
+- `isolated_signal_integrator.py`: MIN_CONFIDENCE 0.60→0.50
+- `elite_scorer.py`: TAO(+5), HYPE(+3), TRX(+3) proven symbols + source-direction adj
+- `trio_bot_strategies.py`: 3 uncorrelated strategies deployed
+- `CHATWITHIT.MD`: full investigation + next-session guidance
+
+### P0 PLAN FOR NEXT SESSION
+1. Verify quan_engine picks appear in active_picks.json WITH elite_score
+2. Wire claude_gainer_ml outcome resolver (66 zombie ACTIVE picks, no PnL tracking)
+3. Consider inverting quan_engine BUY→SELL (24.7% WR = inverse edge)
+4. Run MySQL migration: `audit_trail/migration_add_futures_etf.sql`
+5. Consolidate /audit to one authoritative publisher for dashboard artifacts
+6. Active-feed hygiene: only OPEN rows with real entry_price
+7. Rebuild smart_picks_history.json after feed hygiene
+
+*Final sign-off. 16+ fixes shipped. -- i8mbe7tv*

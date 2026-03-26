@@ -4,6 +4,102 @@
 
 ---
 
+## 2026-03-26 09:55 -04:00 — Antigravity
+
+### Prediction Market Pipelines & Audit Dashboard Fixes
+
+**Problem 1: Prediction Market APIs Failing Silently**
+`kalshi_signals.py` and `prediction_market_whales.py` were failing to fetch data because of aggressive 429 Too Many Requests rate-limiting from the Kalshi endpoints. This resulted in 0 signals being generated.
+**Fix**: Added a `time.sleep(0.35)` rate-limiting mechanism before making requests to the APIs, ensuring we stay within Kalshi's strict burst limits.
+
+**Problem 2: quan_engine and rapid_fire 0% WR in Dashboard**
+The user noticed that the audit dashboard reported 0% win-rate for `quan_engine` and `rapid_fire` picks, despite them appearing on the dashboard.
+- **quan_engine Root Cause:** Its native file `active_signals.json` contains BOTH `active_picks` and `closed_picks`. But `dashboard_generator.py`'s `_extract_picks` method was eagerly matching only the `"active_picks"` key, completely ignoring the `closed_picks`!
+- **quan_engine Fix:** Updated `dashboard_generator.py` to explicitly extract and ingest `data["closed_picks"]` when the system is `quan_engine`.
+- **rapid_fire Root Cause:** `dashboard_generator.py` loaded `rapid_fire` picks from `now_picks.json`, which had NO valid outcome metrics (like `pnl_pct`). Although `universal_pick_resolver.py` DID resolve `rapid_fire` picks successfully with valid metrics into `universal_resolved_picks.json`, `dashboard_generator.py`'s harsh `_dedup_picks` logic blindly kept the first occurrence (the invalid shadow row from `now_picks.json`) and dropped the fully resolved row from `universal_resolved_picks.json`!
+- **rapid_fire Fix:** Swapped the ordering in `dashboard_generator.py`: called `_prefer_metric_safe_closed_picks` BEFORE `_dedup_picks`, prioritizing the valid resolved subset with `pnl_pct`. 
+
+**Impact**: 
+- `quan_engine` WR is correctly tracked and reporting at ~22.6%.
+- `rapid_fire` WR is correctly tracked and reporting at ~37.6%.
+
+---
+
+## 2026-03-26 20:00 -04:00 — Claude Opus 4.6 (peer i8mbe7tv)
+
+### Winner Pattern Investigation — Score=0 Winners Exposed
+
+**Problem:** All 28 picks with 5%+ PnL had `elite_score=NONE`. The scoring system never even saw our best winners. Score-to-PnL Spearman correlation = **-0.264** (INVERTED — higher score = worse outcome).
+
+**Root Cause 1: Confidence gate blocked best winners.**
+`isolated_signal_integrator.py` had `MIN_CONFIDENCE = 0.60`, but quan_engine's best WR band is 0.50-0.59 (36.7% WR vs 19.8% for 0.60-0.69). All TAO winners (conf 0.55-0.70) in the lower band were filtered out.
+
+**Root Cause 2: Quan_engine picks never reached the scorer.**
+819 closed quan_engine picks — 0 scored. They enter via isolated_signal_integrator but either get gated or exit before elite_scorer runs.
+
+**Root Cause 3: Direction blindness.**
+Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, much better). No direction adjustment existed.
+
+### Key Data Points
+- **TAOUSDT**: +27.3% total PnL on 107 trades (36.4% WR) — ALL from quan_engine, ALL unscored
+- **HYPEUSDT**: +42.1% total PnL — also unscored
+- **TRXUSDT**: 55.3% WR on 103 trades in quan_engine — most consistent winner
+- **Score band 71-90**: 0% WR on 2 trades. Score band 0/None: 32.6% WR on 1,139 trades.
+
+### Fixes Applied
+1. **`isolated_signal_integrator.py`**: `MIN_CONFIDENCE` 0.60 → 0.50 (unblocks best WR band)
+2. **`elite_scorer.py`**: Added TAOUSDT (+5), HYPEUSDT (+3), boosted TRXUSDT (+2→+3) to proven symbols
+3. **`elite_scorer.py`**: Added source-direction adjustment — quan_engine BUY gets -5 pts, SELL gets +5 pts
+4. **`elite_scorer.py`**: Boosted quan_engine tier 3→7 (proven alpha source with +27% PnL on TAO)
+5. **`elite_scorer.py`**: Added source-specific confidence calibration — quan_engine 0.50-0.59 gets +8 pts (was +2), 0.60-0.69 gets +2 (was +8) — confidence was INVERTED for this source
+6. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
+
+### What Next Session Should Do
+
+#### ✅ DONE by Kimi (Claude credits ran out)
+1. ~~**Verify quan_engine picks now flow through scorer**~~ — **ROOT CAUSE FOUND & FIXED**
+   - Bug: `force_close_breached()` reloaded `active_picks` from disk AFTER integration, wiping in-memory integrated picks
+   - Fix: Reordered pipeline — force_close first, then integrate isolated signals
+   - Now quan_engine picks will actually reach `active_picks.json` and get scored
+
+#### Still Pending:
+2. **Validate quan_engine picks have elite_score after next run** — Run production_scanner, verify TAO/HYPE picks get scores
+3. **Consider inverting quan_engine BUY→SELL** — 24.7% BUY WR vs 42.9% SELL WR suggests inverse edge
+4. **Wire claude_gainer_ml into main pipeline** — 66 zombie ACTIVE picks, no outcome resolution
+5. **Run MySQL migration** — `audit_trail/migration_add_futures_etf.sql` needs manual execution
+
+---
+
+## 2026-03-26 09:43:30 -04:00 — github code - GPT-5 Codex
+
+### Planned
+- Fix the trust-model blind spot that was collapsing Smart Picks to zero by treating broad cross-system lineage as single-source noise.
+- Rebuild `/audit` artifacts and verify the final published payload, not just local code paths.
+
+### Implemented
+- Updated `alpha_engine/trust_score.py` so trust scoring now:
+  - uses `source_systems` / merged lineage as a fallback agreement signal when `agreement_count` is under-populated
+  - uses `regime_at_entry` / `htf_bias` before falling back to older regime fields
+- Rebuilt `audit_trail/data/dashboard_payload.json`, `audit_dashboard/data/dashboard_data.json`, and `audit_dashboard/index.html`.
+
+### Validation
+- Active picks moved from `13` to `19`.
+- Smart Picks moved from `0-1` to `7`.
+- Final payload checks:
+  - `active_fail_gate = 0`
+  - `smart_fail_gate = 0`
+  - active trust labels: `13 MODERATE`, `6 LOW`
+  - smart trust labels: `7 MODERATE`
+- Current Smart Picks after rebuild:
+  - `IWM` / `cta_golden_cross_200`
+  - `GOOGL` / `stocks_rsi2_pullback`
+  - `BTCUSDT`, `SOLUSDT` / `copy_pm_pm_f705fa04`
+  - `NZDUSD=X`, `USDCHF=X`, `AUDUSD=X` / `forex_rsi2_mean_reversion`
+
+### Remaining
+- Trust scoring still does not use sample-aware forward validation or strategy track-record depth; that is the next upgrade if Smart Picks needs to be tighter without shrinking to zero again.
+- Payload size is still very large (`~12 MB`) and publisher/artifact ownership is still a separate operational concern.
+
 ## 2026-03-26 08:15:00 -04:00 - GitHub Code - Claude Sonnet 4.6
 
 ### High Priority Tasks Completed
@@ -347,9 +443,9 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 - Forex lineage: INVESTIGATED — NOT a real break. `multi_asset` source has both active (18 forex) and closed (31 forex) in same source tuple. `source_system=multi_asset_copytrader` inside picks is cosmetic.
 - Run MySQL migration (SQL ready at `audit_trail/migration_add_futures_etf.sql`, needs manual execution against `ejaguiar1_events`)
 - Force-delete 71 unmerged backup/vr branches (needs user approval)
-- Fix Kalshi API: `prediction_market_agents/data/kalshi_signals.json` shows `events_analyzed=9, analyses_completed=0`. Events come back from `https://api.elections.kalshi.com/trade-api/v2/events` but markets endpoint returns empty. Likely API format change. Check `prediction_market_agents/kalshi_signal_agent.py` and `alpha_engine/kalshi_signals.py`.
-- Fix Polymarket whale tracker: `prediction_market_agents/data/whale_signals.json` is `[]`. Scraper returns 0 wallets. Needs update to Polymarket Data API.
-- **Inverse strategies: 0/6 generating picks.** 2 blocked by kill_list (`winner_pattern_precursor`, `luxalgo_confluence`). 4 base strategies not active. The inverse system requires base strategy picks to exist in order to invert them — fix by either un-killing base strategies or making inverses generate independently. See `alpha_engine/inverse_strategies.py`.
+- ~~Fix Kalshi API~~ — **FIXED**: Kalshi v2 renamed fields (`yes_ask`→`yes_ask_dollars`, `volume`→`volume_fp`, added `floor_strike`/`strike_type`). Plus critical NameError (`title` undefined after refactor — every market silently caught). Now: 36 analyses (was 0), 6 signals generated.
+- Fix Polymarket whale tracker: **APIs work fine** (leaderboard+positions both return data). Root cause: top Polymarket traders are in politics/sports, NOT crypto. `_extract_symbol()` regex correctly finds 0 crypto among them. **Fix options:** (A) Query crypto-specific Polymarket event slugs to find crypto wallets, (B) curate known crypto whale wallet addresses, or (C) track non-crypto PM markets too.
+- ~~Inverse strategies: 0/6 generating picks~~ — **FIXED**: (1) `inverse_edge_system.py` now generates independently via RSI/ATR, (2) `inverse_strategies.py` falls back to 7-day closed picks, (3) un-killed `inverse_winner_pattern_precursor` from kill list.
 - Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) — some may be redundant. Only 2 use self-hosted runner; rest use `ubuntu-latest`.
 
 ---

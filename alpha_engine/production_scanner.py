@@ -2597,21 +2597,11 @@ def main():
         except Exception as _fxct_err:
             print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
 
-    # 3b-ISO. Integrate picks from isolated crypto signal sources
-    #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
-    #   battleground/luxalgo, rapid_fire — normalizes and deduplicates.
-    try:
-        from isolated_signal_integrator import integrate_isolated_signals
-        _iso_new = integrate_isolated_signals(active)
-        if _iso_new:
-            active.extend(_iso_new)
-            print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
-    except Exception as _iso_err:
-        print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
-
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
     #   Must run BEFORE enrichment so breached picks don't waste API calls.
+    #   MUST run BEFORE isolated signal integration so we don't lose integrated picks
+    #   on reload (P0 fix 2026-03-26: integrated picks were being lost here).
     try:
         from force_close_breached import force_close_all
         _fc_summary = force_close_all()
@@ -2628,6 +2618,37 @@ def main():
             print("\n[FORCE CLOSE] No breached picks found")
     except Exception as _fc_err:
         print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
+
+    # 3b-ISO. Integrate picks from isolated crypto signal sources
+    #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
+    #   battleground/luxalgo, rapid_fire — normalizes and deduplicates.
+    #   MOVED after force_close (P0 fix 2026-03-26): was losing picks on reload.
+    try:
+        from isolated_signal_integrator import integrate_isolated_signals
+        _iso_new = integrate_isolated_signals(active)
+        if _iso_new:
+            active.extend(_iso_new)
+            print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
+    except Exception as _iso_err:
+        print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
+
+    # 3b-TRIO. Three uncorrelated bot strategies (MACD scalper, RSI+VWAP, CVD divergence)
+    #   Combined 24h: +$1,967 with zero trade overlap. Correlation 0.12.
+    try:
+        from trio_bot_strategies import scan_all as trio_scan
+        _trio_picks = trio_scan()
+        if _trio_picks:
+            # Deduplicate: skip if symbol+direction already in active
+            existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                            for p in active}
+            _trio_new = [p for p in _trio_picks
+                         if (p["symbol"], p["direction"]) not in existing_keys]
+            active.extend(_trio_new)
+            print(f"  [TRIO_BOT] Added {len(_trio_new)} picks "
+                  f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
+                  f"{len(_trio_picks) - len(_trio_new)} deduped)")
+    except Exception as _trio_err:
+        print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
 
     # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
     #   Runs once per hour (checks timestamp of last run). Fetches exit prices

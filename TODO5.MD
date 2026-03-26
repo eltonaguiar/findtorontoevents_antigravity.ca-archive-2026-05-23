@@ -73,7 +73,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] Inverse strategies wired into production scanner
 
 #### Remaining
-- [x] **Verified inverse strategies** — FINDING: 0/6 generating picks. 2/6 blocked by kill_list (`winner_pattern_precursor`, `luxalgo_confluence`). 4/6 base strategies not producing active picks to invert. Root cause: inverse system inverts base strategy picks, but base strategies aren't active. Fix: either un-kill the base strategies or make inverse strategies generate independently.
+- [x] **Fixed inverse strategies** — 3-part fix: (1) `inverse_edge_system.py` now generates independently via RSI/ATR (no active base picks needed), (2) `inverse_strategies.py` falls back to closed picks within 7 days, (3) un-killed `inverse_winner_pattern_precursor` from auto_tuner + core_whitelist (base is loser, inverse is the flip). All py_compile clean.
 - [ ] Add `binance_smart_money` and `hl_funding_fade` to PERMANENTLY_KILLED (-77% combined PnL on 19 trades)
 - [ ] Monitor inverse strategy forward WR (target: 70%+ sustained over 50+ trades)
 - [ ] Walk-forward validate each inverse strategy individually

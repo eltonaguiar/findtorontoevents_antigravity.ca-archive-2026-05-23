@@ -1614,6 +1614,7 @@ _NON_PERFORMANCE_EXIT_REASONS = {
 }
 _NON_PERFORMANCE_STATUSES = {"KILLED"}
 _MIN_REALIZED_PNL_PCT = 0.01
+_MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -1711,12 +1712,26 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         return False
     if _is_closed_status(raw.get("status", "")):
         return True
-    if raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
+    if raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
         return True
-    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    exit_price = _float(
+        raw.get(
+            "exit_price",
+            raw.get(
+                "close_price",
+                raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))),
+            ),
+        )
+    )
     if exit_price > 0:
         return True
-    pnl_raw = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("pnl_dollar", None)))))
+    pnl_raw = raw.get(
+        "pnl_pct",
+        raw.get(
+            "actual_pnl_pct",
+            raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", None)))),
+        ),
+    )
     try:
         if pnl_raw not in (None, "") and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT:
             return True
@@ -1781,6 +1796,36 @@ def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
 
+def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class: str) -> str:
+    """Map bridge-managed rows back to the logical dashboard system.
+
+    The multi-asset bridge mirrors non-crypto picks into both alpha-engine and the
+    dedicated multi-asset files. We need one stable logical system name so actives and
+    realized closes line up on /audit. Preserve the explicit multi-asset subsystem
+    (`multi_asset_copytrader`, `multi_asset_scanner`, etc.) instead of collapsing those
+    rows into a generic `multi_asset` bucket.
+    """
+    if source_system != "alpha_engine" or not isinstance(raw, dict):
+        if source_system == "multi_asset":
+            raw_source = str(raw.get("source_system", "") or "").strip()
+            if asset_class.upper() != "CRYPTO" and raw_source.startswith("multi_asset_"):
+                return raw_source
+        return source_system
+
+    raw_source = str(raw.get("source_system", "") or "").strip()
+    if not raw_source:
+        return source_system
+
+    if asset_class.upper() == "CRYPTO":
+        return source_system
+
+    if raw_source.startswith("multi_asset_"):
+        return raw_source
+    if raw_source.startswith("cta_"):
+        return "multi_asset"
+
+    return source_system
+
 def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
     BUG FIX: _normalize_pick was destroying original status values, causing Agreement Matrix
@@ -1788,14 +1833,14 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     if caller_status != "CLOSED":
         return caller_status
     # Check original status from source data
-    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", "")))).upper().strip()
-    if orig in ("WIN", "WON", "TP_HIT", "CLOSED_TP", "TAKE_PROFIT"):
+    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", raw.get("_resolved_exit_reason", ""))))).upper().strip()
+    if orig in ("WIN", "WON", "TP_HIT", "TP_1_5_HIT", "TP_2_0_HIT", "CLOSED_TP", "TAKE_PROFIT"):
         return "WON"
     if orig in ("LOSS", "LOST", "SL_HIT", "CLOSED_SL", "STOP_LOSS"):
         return "LOST"
     if orig in ("TRAIL_SL", "TRAILING_STOP"):
         return "LOST"
-    if orig in ("EXPIRED", "TIMEOUT", "TIME"):
+    if orig in ("EXPIRED", "TIMEOUT", "TIME", "TIME_EXIT", "TIME_EXIT_AFTER_TP_1_5"):
         # Use PnL to determine win/loss for expired picks
         if pnl_val > 0:
             return "WON"
@@ -1875,14 +1920,16 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             strategy = f"{consensus_tier.lower()} consensus"
     if not strategy:
         strategy = raw.get("source") or raw.get("source_system") or source_system
+    asset_class = _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy)
+    dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
-    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
-    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", "")))
+    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
+    exit_reason = raw.get("exit_reason", raw.get("close_reason", raw.get("resolved_reason", raw.get("_resolved_exit_reason", ""))))
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
-    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))))))
 
     # PnL normalization: prefer calculating from prices (no ambiguity),
     # fall back to reported value with careful fraction detection.
@@ -2015,13 +2062,14 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "stop_loss": sl_val,
         "confidence": conf_val,
         "strategy": str(strategy),
-        "source_system": source_system,
-        "asset_class": _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy),
+        "source_system": dashboard_source_system,
+        "asset_class": asset_class,
+        "source_subsystem": raw.get("source_system") if dashboard_source_system != source_system else raw.get("source_subsystem"),
         "status": _resolve_status(raw, status, pnl_val),
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
-        "closed_at": raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
+        "closed_at": raw.get("resolved_at") or raw.get("_resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time") or "",
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
@@ -2063,6 +2111,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "_metaWinProb": raw.get("_metaWinProb"),
         "_metaGrade": raw.get("_metaGrade"),
         "trust_score": raw.get("trust_score"),
+        "trust_label": raw.get("trust_label"),
         "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
         # Leverage safety gate
@@ -2071,7 +2120,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "leverage_warning": raw.get("leverage_warning", ""),
         # Paper-only flag: set True for frozen/research portfolios that should not
         # count toward forward-tested performance metrics (WR, trade count, expectancy).
-        "paper_trade": source_system in _PAPER_ONLY_SYSTEMS,
+        "paper_trade": dashboard_source_system in _PAPER_ONLY_SYSTEMS,
         # ── Winner-predictor columns (IC-validated): regime, RSI, volume, HTF, strong ──
         # These fields come from source scanners (alpha_engine, KIMI, etc.) and must be
         # passed through so the dashboard template can render Trust/Regime/Track/HTF/Strong/RSI/VOL columns.
@@ -2836,6 +2885,10 @@ def collect_all_picks():
                 deduped.append(p)
             return deduped, dup_count
 
+    closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
+    if shadow_drops:
+        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
+
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
 
@@ -2843,10 +2896,6 @@ def collect_all_picks():
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
-
-    closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
-    if shadow_drops:
-        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
 
     # Cross-system duplicates are intentionally preserved. They are part of the
     # audit surface: agreement_count/source_systems are derived from distinct
@@ -2881,11 +2930,14 @@ def collect_all_picks():
         wl_path = ROOT / "alpha_engine" / "data" / "core_whitelist.json"
         if wl_path.exists():
             wl_data = json.loads(wl_path.read_text(encoding="utf-8"))
+            core_strats = {s.lower() for s in wl_data.get("core_strategies", [])}
             kill_set = set()
             for s in wl_data.get("kill_list", []):
                 kill_set.add(s.lower())
                 if "::" in s:
-                    kill_set.add(s.split("::", 1)[1].lower())
+                    bare = s.split("::", 1)[1].lower()
+                    if bare not in core_strats:  # Don't kill core strategies via namespace spill
+                        kill_set.add(bare)
             pre = len(active)
             active = [p for p in active if p.get("strategy", "").lower() not in kill_set]
             killed = pre - len(active)
@@ -3006,11 +3058,12 @@ def collect_portfolios():
     return portfolios
 
 
-def collect_system_stats(active, closed):
-    """Compute per-system stats from collected picks."""
+def collect_system_stats(active, closed, all_closed=None):
+    """Compute per-system stats from active picks, resolved closed picks, and shadow closed rows."""
     systems = {}
     sys_strategies = {}
-    for pick in active + closed:
+
+    def _ensure_buckets(pick):
         sys_name = pick["source_system"]
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
@@ -3042,6 +3095,10 @@ def collect_system_stats(active, closed):
         strat = sys_strategies[sys_name][strat_name]
         if ts and ts > strat["last_ts"]:
             strat["last_ts"] = ts
+        return sys_name, s, strat
+
+    for pick in active:
+        _, s, strat = _ensure_buckets(pick)
         if pick["status"] == "OPEN":
             s["active"] += 1
             strat["active"] += 1
@@ -3050,65 +3107,75 @@ def collect_system_stats(active, closed):
             if abs(unrealized) > 500:
                 unrealized = 500.0 if unrealized > 0 else -500.0
             s["unrealized_pnl"] += unrealized
-        else:
-            s["closed"] += 1
-            if not _is_valid_resolved_pick(pick):
-                s["excluded_closed"] += 1
-                continue
 
-            pnl = pick.get("pnl_pct", 0)
-            # Guard: cap per-pick PnL at ±500% — anything beyond is almost
-            # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
-            # Log and clamp rather than discard so the trade still counts in W/L.
-            MAX_PNL = 500.0
-            if abs(pnl) > MAX_PNL:
-                logger.warning(
-                    f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
-                    f"{MAX_PNL if pnl > 0 else -MAX_PNL:.1f}% "
-                    f"(entry={pick.get('entry_price')}, system={sys_name})"
-                )
-                pnl = MAX_PNL if pnl > 0 else -MAX_PNL
-            s["total_pnl"] += pnl
-            s["pnl_series"].append(pnl)
-            strat["total_pnl"] += pnl
-            # Per-symbol tracking within strategy
-            if symbol not in strat["symbols"]:
-                strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
-            strat["symbols"][symbol]["pnl"] += pnl
-            direction = pick.get("direction", "LONG")
-            outcome_bucket = _outcome_bucket_from_pnl(pnl)
-            if outcome_bucket == "win":
-                s["wins"] += 1
-                strat["wins"] += 1
-                strat["symbols"][symbol]["wins"] += 1
-                s["win_pnl"] += pnl
-                if direction == "SHORT":
-                    s["short_wins"] += 1
-                    strat["short_wins"] += 1
-                else:
-                    s["long_wins"] += 1
-                    strat["long_wins"] += 1
-            elif outcome_bucket == "loss":
-                s["losses"] += 1
-                strat["losses"] += 1
-                strat["symbols"][symbol]["losses"] += 1
-                s["loss_pnl"] += pnl
-                if direction == "SHORT":
-                    s["short_losses"] += 1
-                    strat["short_losses"] += 1
-                else:
-                    s["long_losses"] += 1
-                    strat["long_losses"] += 1
+    for pick in closed:
+        sys_name, s, strat = _ensure_buckets(pick)
+        s["closed"] += 1
+        if not _is_valid_resolved_pick(pick):
+            s["excluded_closed"] += 1
+            continue
+
+        pnl = pick.get("pnl_pct", 0)
+        # Guard: cap per-pick PnL at ±500% — anything beyond is almost
+        # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
+        # Log and clamp rather than discard so the trade still counts in W/L.
+        MAX_PNL = 500.0
+        if abs(pnl) > MAX_PNL:
+            log.warning(
+                f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
+                f"{MAX_PNL if pnl > 0 else -MAX_PNL:.1f}% "
+                f"(entry={pick.get('entry_price')}, system={sys_name})"
+            )
+            pnl = MAX_PNL if pnl > 0 else -MAX_PNL
+        s["total_pnl"] += pnl
+        s["pnl_series"].append(pnl)
+        strat["total_pnl"] += pnl
+        symbol = pick.get("symbol", "")
+        if symbol not in strat["symbols"]:
+            strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
+        strat["symbols"][symbol]["pnl"] += pnl
+        direction = pick.get("direction", "LONG")
+        outcome_bucket = _outcome_bucket_from_pnl(pnl)
+        if outcome_bucket == "win":
+            s["wins"] += 1
+            strat["wins"] += 1
+            strat["symbols"][symbol]["wins"] += 1
+            s["win_pnl"] += pnl
+            if direction == "SHORT":
+                s["short_wins"] += 1
+                strat["short_wins"] += 1
             else:
-                s["zero_pnl"] += 1
-                strat["flat"] += 1
-                strat["symbols"][symbol]["flat"] += 1
-                if direction == "SHORT":
-                    s["short_flat"] += 1
-                    strat["short_flat"] += 1
-                else:
-                    s["long_flat"] += 1
-                    strat["long_flat"] += 1
+                s["long_wins"] += 1
+                strat["long_wins"] += 1
+        elif outcome_bucket == "loss":
+            s["losses"] += 1
+            strat["losses"] += 1
+            strat["symbols"][symbol]["losses"] += 1
+            s["loss_pnl"] += pnl
+            if direction == "SHORT":
+                s["short_losses"] += 1
+                strat["short_losses"] += 1
+            else:
+                s["long_losses"] += 1
+                strat["long_losses"] += 1
+        else:
+            s["zero_pnl"] += 1
+            strat["flat"] += 1
+            strat["symbols"][symbol]["flat"] += 1
+            if direction == "SHORT":
+                s["short_flat"] += 1
+                strat["short_flat"] += 1
+            else:
+                s["long_flat"] += 1
+                strat["long_flat"] += 1
+
+    if all_closed:
+        for pick in all_closed:
+            if not isinstance(pick, dict) or _is_valid_resolved_pick(pick):
+                continue
+            _, s, _ = _ensure_buckets(pick)
+            s["closed"] += 1
+            s["excluded_closed"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
     # (skip hidden/inactive systems)
@@ -4897,11 +4964,9 @@ def generate():
     except Exception as e:
         log.warning("  Active quality floor failed (non-fatal): %s", e)
 
-    # Use all_closed_including_expired for system stats so that systems with
-    # only auto-expired picks show as "monitoring" rather than "empty".
-    # The expired_no_pnl / paper_trade flags are already handled inside
-    # collect_system_stats (they increment zero_pnl and skip PnL tracking).
-    systems = collect_system_stats(active, all_closed_including_expired)
+    # Use metric-grade closed trades for WR/PnL, but also pass the full shadow
+    # closed bucket so auto-expired rows still show up as excluded transparency counts.
+    systems = collect_system_stats(active, closed, all_closed_including_expired)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)

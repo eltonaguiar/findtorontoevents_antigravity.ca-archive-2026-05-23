@@ -36,8 +36,8 @@ POLYMARKET_WALLET_PICKS = ROOT_DIR / "copy_trader_intel" / "data" / "polymarket_
 POLYMARKET_SIGNAL_FILE = DATA_DIR / "polymarket_signals.json"
 KALSHI_SIGNAL_FILE = DATA_DIR / "kalshi_signals.json"
 
-MIN_CONFIDENCE = 0.60
-MAX_CONFIDENCE = 0.90
+MIN_CONFIDENCE = 0.55  # Lowered from 0.60 — was filtering 80%+ of valid PM signals (Kimi K6)
+MAX_CONFIDENCE = 0.95  # Raised from 0.90 — high-conf PM signals are often correct
 MIN_SOURCE_CATEGORIES = 2
 MIN_SCORE_GAP = 0.08
 
