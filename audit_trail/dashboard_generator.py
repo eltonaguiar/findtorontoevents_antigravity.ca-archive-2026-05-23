@@ -468,7 +468,7 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
 
 
 def _fetch_equity_prices(equity_symbols: set) -> dict:
-    """Fetch stock/equity prices via pre-cached stock_prices.json, yfinance batch, or FMP fallback.
+    """Fetch prices for yfinance/FMP-addressable non-crypto symbols.
 
     Priority:
       0. Read audit_trail/data/stock_prices.json (written by fetch_stock_prices.py in CI)
@@ -713,6 +713,101 @@ def _safe_json(path: Path):
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
+
+
+def _claude_perf_sort_ts(raw: dict) -> float:
+    """Best-effort timestamp sort key for Claude tracker rows."""
+    for key in ("exit_time", "resolved_at", "closed_at", "entry_time", "timestamp", "created_at"):
+        value = raw.get(key)
+        if not value:
+            continue
+        try:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        except Exception:
+            continue
+    return 0.0
+
+
+def _build_claude_perf_index(*datasets) -> dict[tuple[str, str], list[dict]]:
+    """Index rich Claude tracker rows so recent_10 can inherit real entry/exit data."""
+    index: dict[tuple[str, str], list[dict]] = {}
+    seen_keys = set()
+    for dataset in datasets:
+        if not isinstance(dataset, list):
+            continue
+        for raw in dataset:
+            if not isinstance(raw, dict):
+                continue
+            symbol = str(raw.get("symbol", "")).upper().strip()
+            exit_reason = str(raw.get("exit_reason", raw.get("resolved_reason", ""))).upper().strip()
+            if not symbol or not exit_reason:
+                continue
+            dedupe_key = (
+                raw.get("pick_id") or raw.get("id") or "",
+                symbol,
+                exit_reason,
+                round(_float(raw.get("pnl_pct", 0)), 4),
+                round(_claude_perf_sort_ts(raw), 0),
+            )
+            if dedupe_key in seen_keys:
+                continue
+            seen_keys.add(dedupe_key)
+            index.setdefault((symbol, exit_reason), []).append(raw)
+
+    for candidates in index.values():
+        candidates.sort(key=_claude_perf_sort_ts, reverse=True)
+    return index
+
+
+def _match_claude_perf_row(summary_trade: dict, perf_index: dict[tuple[str, str], list[dict]]) -> dict | None:
+    """Find the rich history row backing a recent_10 Claude performance summary item."""
+    symbol = str(summary_trade.get("symbol", "")).upper().strip()
+    exit_reason = str(summary_trade.get("exit_reason", "")).upper().strip()
+    target_pnl = round(_float(summary_trade.get("pnl_pct", 0)), 4)
+    if not symbol:
+        return None
+
+    candidates = list(perf_index.get((symbol, exit_reason), []))
+    if not candidates:
+        for (candidate_symbol, _candidate_reason), rows in perf_index.items():
+            if candidate_symbol == symbol:
+                candidates.extend(rows)
+
+    best = None
+    best_delta = None
+    for row in candidates:
+        delta = abs(round(_float(row.get("pnl_pct", 0)), 4) - target_pnl)
+        if best is None or delta < best_delta:
+            best = row
+            best_delta = delta
+            if delta < 0.02:
+                break
+
+    if best is None or best_delta is None or best_delta > 0.5:
+        return None
+    return dict(best)
+
+
+def _build_claude_perf_pick(summary_trade: dict, matched_row: dict | None, fallback_timestamp: str) -> dict:
+    """Merge recent_10 summary fields with the richer tracker/history row when available."""
+    pick = dict(matched_row or {})
+    pick.setdefault("symbol", summary_trade.get("symbol", ""))
+    pick.setdefault("direction", "BUY")
+    pick.setdefault("strategy", "claude_gainer_ml")
+    pick.setdefault("entry_price", summary_trade.get("entry_price", 0))
+    pick.setdefault("exit_price", summary_trade.get("exit_price", 0))
+    pick.setdefault("pnl_pct", summary_trade.get("pnl_pct", 0))
+    pick.setdefault("exit_reason", summary_trade.get("exit_reason", ""))
+    if not pick.get("confidence"):
+        pick["confidence"] = summary_trade.get("confidence", "")
+    if not any(pick.get(k) for k in ("entry_time", "timestamp", "created_at")) and fallback_timestamp:
+        pick["timestamp"] = fallback_timestamp
+    if not any(pick.get(k) for k in ("exit_time", "resolved_at", "closed_at")) and fallback_timestamp:
+        pick["resolved_at"] = fallback_timestamp
+    return pick
 
 
 def _maybe_refresh_universal_resolved():
