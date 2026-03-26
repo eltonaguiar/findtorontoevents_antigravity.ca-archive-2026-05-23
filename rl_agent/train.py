@@ -327,6 +327,14 @@ def run_predict_all():
             logger.info("Signal: %s %s (conf=%.3f)", pick["direction"], symbol, pick["confidence"])
 
     picks_path = DATA_DIR / "active_picks.json"
+    # Feed hygiene: strip resolved/zero-entry picks before persisting
+    try:
+        import sys as _sys
+        _sys.path.insert(0, str(DATA_DIR.parent.parent))
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+        picks = sanitize_active_picks(picks)
+    except Exception:
+        picks = [p for p in picks if float(p.get("entry_price") or 0) > 0]
     picks_path.write_text(json.dumps(picks, indent=2, default=str))
     logger.info("Wrote %d picks to %s (%d carried, %d new)",
                 len(picks), picks_path, len(still_active), len(picks) - len(still_active))

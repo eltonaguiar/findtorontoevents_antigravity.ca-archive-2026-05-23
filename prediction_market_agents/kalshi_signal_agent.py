@@ -10,6 +10,9 @@ API: GET https://api.elections.kalshi.com/trade-api/v2/events
      GET https://api.elections.kalshi.com/trade-api/v2/markets
 
 No API key required for market data.
+
+FIXED: Changed from keyword-based filtering to series_ticker-based fetching
+for reliable crypto event discovery (was returning 0 events before).
 """
 
 import json
@@ -120,43 +123,46 @@ def _fetch(url: str, params: Optional[dict] = None) -> Optional[Any]:
         return None
 
 
+def fetch_events_for_series(series_ticker: str) -> List[Dict]:
+    """Fetch all open events for a specific series ticker.
+    
+    FIXED: This replaces the broken keyword-based filtering approach.
+    We now query directly by series_ticker which is reliable.
+    """
+    result = _fetch(f"{KALSHI_API}/events", params={
+        "status": "open",
+        "series_ticker": series_ticker,
+        "limit": "20",
+    })
+    if result and isinstance(result, dict):
+        return result.get("events", [])
+    return []
+
+
 def fetch_crypto_events() -> List[Dict]:
-    """Fetch all open crypto events from Kalshi."""
+    """Fetch all open crypto events from Kalshi.
+    
+    FIXED: Instead of keyword filtering (which fails because titles don't
+    contain obvious keywords), we query each known crypto series directly.
+    """
     events = []
-    cursor = None
-
-    for _ in range(5):  # Max 5 pages
-        params = {
-            "status": "open",
-            "limit": "100",
-        }
-        if cursor:
-            params["cursor"] = cursor
-
-        result = _fetch(f"{KALSHI_API}/events", params=params)
-        if not result or not isinstance(result, dict):
-            break
-
-        page_events = result.get("events", [])
-        if not page_events:
-            break
-
-        # Filter for crypto-related
-        crypto_keywords = {"bitcoin", "btc", "ethereum", "eth", "solana", "sol",
-                          "crypto", "xrp", "dogecoin", "doge", "bnb", "avax",
-                          "link", "dot", "ada", "cardano", "chainlink"}
-        for event in page_events:
-            title = (event.get("title", "") + " " + event.get("category", "")).lower()
-            series = event.get("series_ticker", "")
-            if (any(kw in title for kw in crypto_keywords) or
-                    series in CRYPTO_SERIES or series in EVENT_SERIES):
-                events.append(event)
-
-        cursor = result.get("cursor")
-        if not cursor:
-            break
-        time.sleep(0.3)
-
+    
+    # Query each crypto series directly
+    all_series = list(CRYPTO_SERIES.keys()) + list(EVENT_SERIES.keys())
+    
+    for series_ticker in all_series:
+        series_events = fetch_events_for_series(series_ticker)
+        if series_events:
+            logger.debug("Found %d events for series %s", len(series_events), series_ticker)
+            for event in series_events:
+                # Add series info to the event for later use
+                event["_series_info"] = CRYPTO_SERIES.get(series_ticker) or EVENT_SERIES.get(series_ticker)
+                event["_series_ticker"] = series_ticker
+            events.extend(series_events)
+        
+        # Rate limiting
+        time.sleep(0.2)
+    
     return events
 
 
@@ -164,6 +170,7 @@ def fetch_event_markets(event_ticker: str) -> List[Dict]:
     """Fetch all markets (strike prices) for a specific event."""
     result = _fetch(f"{KALSHI_API}/markets", params={
         "event_ticker": event_ticker,
+        "limit": "200",
     })
     if result and isinstance(result, dict):
         return result.get("markets", [])
@@ -370,7 +377,7 @@ def scan_kalshi() -> Dict[str, Any]:
 
     now = datetime.now(timezone.utc)
 
-    # Step 1: Fetch crypto events
+    # Step 1: Fetch crypto events (FIXED: uses series_ticker filtering)
     events = fetch_crypto_events()
     logger.info("Found %d crypto events on Kalshi", len(events))
 
@@ -378,22 +385,15 @@ def scan_kalshi() -> Dict[str, Any]:
     all_analyses = []
     for event in events:
         event_ticker = event.get("event_ticker", "")
-        series = event.get("series_ticker", "")
+        series_info = event.get("_series_info", {})
+        series_ticker = event.get("_series_ticker", "")
 
-        series_info = CRYPTO_SERIES.get(series, EVENT_SERIES.get(series, {}))
         if not series_info:
-            # Try to infer
-            title = event.get("title", "").lower()
-            for kw, sym in [("bitcoin", "BTCUSDT"), ("ethereum", "ETHUSDT"),
-                            ("solana", "SOLUSDT"), ("xrp", "XRPUSDT"), ("doge", "DOGEUSDT")]:
-                if kw in title:
-                    series_info = {"symbol": sym, "timeframe": "unknown", "asset": kw.upper()}
-                    break
-            if not series_info:
-                continue
+            continue
 
         markets = fetch_event_markets(event_ticker)
         if not markets:
+            logger.debug("No markets for %s", event_ticker)
             continue
 
         analysis = analyze_event_markets(markets, series_info)
@@ -407,7 +407,7 @@ def scan_kalshi() -> Dict[str, Any]:
                 analysis["num_markets"],
             )
 
-        time.sleep(0.3)
+        time.sleep(0.2)  # Rate limiting
 
     # Step 3: Build consensus
     consensus = build_timeframe_consensus(all_analyses)
