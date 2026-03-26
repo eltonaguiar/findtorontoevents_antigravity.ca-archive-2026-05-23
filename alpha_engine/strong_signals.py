@@ -247,10 +247,13 @@ def compute_strategy_stats(closed_picks):
 # 5-Filter Pipeline
 # ---------------------------------------------------------------------------
 def _filter1_regime(pick, regime):
-    """Filter 1: Regime Alignment (Hard Gate).
-    LONG only in BULLISH/LEANING_BULL.
-    SHORT only in BEARISH/LEANING_BEAR.
-    NEUTRAL regime: both allowed but half-scored.
+    """Filter 1: Regime Alignment (Soft Gate with heavy penalty).
+    LONG in BULLISH/LEANING_BULL = full score.
+    SHORT in BEARISH/LEANING_BEAR = full score.
+    NEUTRAL regime: both allowed, half-scored (-25 pts).
+    Contra-regime: allowed but heavily penalized (-40 pts) so the STRONG
+    column still shows data during prolonged bear/bull regimes instead of
+    being permanently empty.
     """
     direction = _pick_direction(pick)
     r = regime.lower()
@@ -260,13 +263,15 @@ def _filter1_regime(pick, regime):
             return True, "LONG aligned with bullish regime", 0
         if r in _NEUTRAL_REGIMES:
             return True, "LONG in neutral (half-scored)", -25  # half of 50 pts
-        return False, f"LONG blocked in {regime} regime", 0
+        # Contra-regime: allow with heavy penalty instead of hard-block
+        return True, f"LONG contra-regime in {regime} (heavy penalty)", -40
     else:
         if r in _BEAR_REGIMES:
             return True, "SHORT aligned with bearish regime", 0
         if r in _NEUTRAL_REGIMES:
             return True, "SHORT in neutral (half-scored)", -25
-        return False, f"SHORT blocked in {regime} regime", 0
+        # Contra-regime: allow with heavy penalty instead of hard-block
+        return True, f"SHORT contra-regime in {regime} (heavy penalty)", -40
 
 
 def _filter2_rr(pick):
@@ -516,6 +521,7 @@ def filter_strong_signals(picks, regime, closed_picks):
     filter_counts = {
         "input": len(picks),
         "regime_blocked": 0,
+        "regime_penalized": 0,
         "rr_blocked": 0,
         "strategy_blocked": 0,
         "confidence_blocked": 0,
@@ -540,10 +546,14 @@ def filter_strong_signals(picks, regime, closed_picks):
 
         filters_passed = []
         blocked = False
+        score_adj = 0  # cumulative score adjustment from filter penalties
 
-        # Filter 1: Regime
+        # Filter 1: Regime (soft gate -- penalizes but never blocks)
         passed, reason, adj = _filter1_regime(pick, regime)
         filters_passed.append({"filter": "regime_alignment", "passed": passed, "reason": reason})
+        score_adj += adj
+        if adj <= -30:
+            filter_counts["regime_penalized"] += 1  # track contra-regime picks
         if not passed:
             filter_counts["regime_blocked"] += 1
             blocked = True
@@ -552,6 +562,7 @@ def filter_strong_signals(picks, regime, closed_picks):
         if not blocked:
             passed, reason, adj2 = _filter2_rr(pick)
             filters_passed.append({"filter": "risk_reward", "passed": passed, "reason": reason})
+            score_adj += adj2
             if not passed:
                 filter_counts["rr_blocked"] += 1
                 blocked = True
@@ -560,6 +571,7 @@ def filter_strong_signals(picks, regime, closed_picks):
         if not blocked:
             passed, reason, adj3 = _filter3_strategy(pick, strategy_stats)
             filters_passed.append({"filter": "strategy_validation", "passed": passed, "reason": reason})
+            score_adj += adj3
             if not passed:
                 filter_counts["strategy_blocked"] += 1
                 blocked = True
@@ -568,6 +580,7 @@ def filter_strong_signals(picks, regime, closed_picks):
         if not blocked:
             passed, reason, adj4 = _filter4_confidence(pick)
             filters_passed.append({"filter": "confidence", "passed": passed, "reason": reason})
+            score_adj += adj4
             if not passed:
                 filter_counts["confidence_blocked"] += 1
                 blocked = True
@@ -576,13 +589,16 @@ def filter_strong_signals(picks, regime, closed_picks):
         if not blocked:
             passed, reason, adj5 = _filter5_stop_distance(pick)
             filters_passed.append({"filter": "stop_distance", "passed": passed, "reason": reason})
+            score_adj += adj5
 
         # Filter 5b: Volume liquidity (soft gate -- never blocks, penalizes score)
         if not blocked:
             passed, reason, adj5b = _filter5b_volume_liquidity(pick)
             filters_passed.append({"filter": "volume_liquidity", "passed": passed, "reason": reason})
+            score_adj += adj5b
 
         if not blocked:
+            pick["_score_adj"] = score_adj  # carry forward for scoring step
             filter_counts["passed"] += 1
             survivors.append((pick, filters_passed, strategy_stats))
 
@@ -599,6 +615,9 @@ def filter_strong_signals(picks, regime, closed_picks):
     pre_f6_picks = []
     for pick, filter_details, _ in survivors:
         strong_score = score_strong_signal(pick, regime, strategy_stats)
+        # Apply cumulative filter penalty/bonus (regime contra-penalty, etc.)
+        score_adj = pick.pop("_score_adj", 0)
+        strong_score = max(0, strong_score + score_adj)
         pick["strong_score"] = strong_score
         pick["_filter_details_pre6"] = filter_details
         pre_f6_picks.append(pick)

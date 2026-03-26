@@ -49,6 +49,20 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("battleground/data/luxalgo_active_picks.json", None, "battleground_luxalgo"),
     ("rapid_fire_data/active_picks.json", None, "rapid_fire"),
     ("alpha_engine/data/ml_reviver_picks.json", None, "ml_reviver"),
+    # --- Genome mutation pick files (previously untracked) ---
+    ("genome/data/dna_winner_picks.json", "picks", "genome_mutations"),
+    ("genome/data/macd_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/pumpwatch_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/signal_engine_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/pumpwatch_v2_picks.json", "picks", "genome_mutations"),
+    ("genome/data/rapid_fire_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/confluence_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/battleground_mutation_picks.json", "picks", "genome_mutations"),
+    ("genome/data/mega_mutation_picks.json", "open_picks", "genome_mega_mutation"),
+    ("genome/data/mutation_lab_picks.json", "picks", "genome_mutation_lab"),
+    ("genome/data/momentum_scalp_picks.json", "picks", "genome_mutations"),
+    # --- Predictions (social media / analyst predictions — self-tracked but isolated) ---
+    ("predictions/data/active_predictions.json", None, "predictions"),
 ]
 
 
@@ -284,6 +298,89 @@ def _normalize_ml_reviver(pick: dict) -> dict | None:
     return pick
 
 
+def _normalize_genome_mutations(pick: dict) -> dict | None:
+    """Normalize a genome mutation pick (dna_winner, macd, pumpwatch, etc.)."""
+    # Skip closed/resolved picks from mega_mutation tracker
+    status = str(pick.get("status", "")).upper()
+    if status in ("CLOSED", "RESOLVED", "TP_HIT", "SL_HIT", "EXPIRED"):
+        return None
+    # Genome mutations use signal_type=BUY/SELL or direction=LONG/SHORT
+    direction = pick.get("direction", pick.get("signal", pick.get("signal_type")))
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(direction),
+        "signal_type": _normalize_direction(direction),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit", pick.get("tp_price"))),
+        "stop_loss": _safe_float(pick.get("stop_loss", pick.get("sl_price"))),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", pick.get("mutation_name", "genome_mutation")),
+        "source_system": pick.get("source_system", "genome_mutations"),
+        "category": "crypto",
+        "created_at": pick.get("timestamp", pick.get("opened_at", pick.get("generated_at", ""))),
+    }
+
+
+def _normalize_genome_mega_mutation(pick: dict) -> dict | None:
+    """Normalize a mega mutation open pick."""
+    status = str(pick.get("status", "")).upper()
+    if status in ("CLOSED", "RESOLVED", "TP_HIT", "SL_HIT", "EXPIRED"):
+        return None
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("signal", pick.get("direction"))),
+        "signal_type": _normalize_direction(pick.get("signal", pick.get("direction"))),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("tp_price")),
+        "stop_loss": _safe_float(pick.get("sl_price")),
+        "confidence": _normalize_confidence(pick.get("signal_strength", 0.70)),
+        "strategy": f"mega_mut_{pick.get('mutation_name', 'unknown')}",
+        "source_system": "genome_mega_mutation",
+        "category": "crypto",
+        "created_at": pick.get("opened_at", ""),
+    }
+
+
+def _normalize_genome_mutation_lab(pick: dict) -> dict | None:
+    """Normalize a mutation lab pick."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", "mutation_lab"),
+        "source_system": "genome_mutation_lab",
+        "category": "crypto",
+        "created_at": pick.get("timestamp", pick.get("generated_at", "")),
+    }
+
+
+def _normalize_predictions(pick: dict) -> dict | None:
+    """Normalize a social media / analyst prediction pick."""
+    status = str(pick.get("status", "")).upper()
+    if status in ("CLOSED", "RESOLVED", "EXPIRED", "TP_HIT", "SL_HIT",
+                   "EXPIRED_WIN", "EXPIRED_LOSS"):
+        return None
+    predictor = pick.get("predictor_id", "unknown")
+    platform = pick.get("platform", "social")
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("take_profit")),
+        "stop_loss": _safe_float(pick.get("stop_loss")),
+        "confidence": _normalize_confidence(pick.get("sentiment_score", 0.65)),
+        "strategy": f"pred_{platform}/{predictor}",
+        "source_system": "predictions",
+        "category": "crypto",
+        "created_at": pick.get("scraped_at", ""),
+    }
+
+
 # Map source name -> normalizer function
 _NORMALIZERS: dict[str, Any] = {
     "quan_engine": _normalize_quan_engine,
@@ -294,6 +391,10 @@ _NORMALIZERS: dict[str, Any] = {
     "battleground_luxalgo": _normalize_battleground,
     "rapid_fire": _normalize_rapid_fire,
     "ml_reviver": _normalize_ml_reviver,
+    "genome_mutations": _normalize_genome_mutations,
+    "genome_mega_mutation": _normalize_genome_mega_mutation,
+    "genome_mutation_lab": _normalize_genome_mutation_lab,
+    "predictions": _normalize_predictions,
 }
 
 

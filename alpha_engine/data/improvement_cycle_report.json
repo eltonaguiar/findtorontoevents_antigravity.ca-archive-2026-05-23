@@ -1,7 +1,7 @@
 {
   "latest": {
-    "timestamp": "2026-03-24T10:07:57.799608+00:00",
-    "health_score": 35,
+    "timestamp": "2026-03-26T08:08:26.034689+00:00",
+    "health_score": 29,
     "trend": "insufficient_data",
     "breakdown": {
       "score_pnl_spearman": {
@@ -11,8 +11,8 @@
         "max": 20
       },
       "decile_monotonicity": {
-        "d1_wr": 59.67,
-        "d10_wr": 50.55,
+        "d1_wr": 62.31,
+        "d10_wr": 26.0,
         "monotonic": false,
         "points": 0,
         "max": 15
@@ -24,10 +24,10 @@
         "max": 15
       },
       "regime_confidence": {
-        "regime": "BULLISH",
-        "confidence": 0.85,
+        "regime": "CHOPPY",
+        "confidence": 0.5,
         "threshold": ">0.7",
-        "points": 10,
+        "points": 7,
         "max": 10
       },
       "forward_portfolios_positive": {
@@ -43,15 +43,15 @@
         "max": 10
       },
       "feature_population": {
-        "value_pct": 37.5,
+        "value_pct": 25.0,
         "threshold": ">30%",
-        "points": 15,
+        "points": 12,
         "max": 15
       }
     },
     "errors": null,
     "summary": [
-      "[+] Strong: regime_confidence, github_actions, feature_population",
+      "[+] Strong: github_actions, feature_population",
       "[!] Needs attention: score_pnl_spearman \u2014 0/20 pts",
       "[!] Needs attention: decile_monotonicity \u2014 0/15 pts",
       "[!] Needs attention: top_trader_wr \u2014 0/15 pts",
@@ -187,20 +187,180 @@
         "    -> Score-PnL Spearman=0.0000, target >0.10. Review scoring weights.",
         "    -> D10 WR <= D1 WR: score is NOT separating winners. Run ic_weighted_selector to find anti-predictive components."
       ]
+    },
+    {
+      "timestamp": "2026-03-26T08:08:26.034689+00:00",
+      "health_score": 29,
+      "trend": "insufficient_data",
+      "breakdown": {
+        "score_pnl_spearman": {
+          "value": 0,
+          "threshold": ">0.10",
+          "points": 0,
+          "max": 20
+        },
+        "decile_monotonicity": {
+          "d1_wr": 62.31,
+          "d10_wr": 26.0,
+          "monotonic": false,
+          "points": 0,
+          "max": 15
+        },
+        "top_trader_wr": {
+          "value": 0,
+          "threshold": ">60%",
+          "points": 0,
+          "max": 15
+        },
+        "regime_confidence": {
+          "regime": "CHOPPY",
+          "confidence": 0.5,
+          "threshold": ">0.7",
+          "points": 7,
+          "max": 10
+        },
+        "forward_portfolios_positive": {
+          "positive": 0,
+          "total": 8,
+          "pct_positive": 0.0,
+          "points": 0,
+          "max": 15
+        },
+        "github_actions": {
+          "failed_count": 0,
+          "points": 10,
+          "max": 10
+        },
+        "feature_population": {
+          "value_pct": 25.0,
+          "threshold": ">30%",
+          "points": 12,
+          "max": 15
+        }
+      },
+      "errors": null,
+      "summary": [
+        "[+] Strong: github_actions, feature_population",
+        "[!] Needs attention: score_pnl_spearman \u2014 0/20 pts",
+        "[!] Needs attention: decile_monotonicity \u2014 0/15 pts",
+        "[!] Needs attention: top_trader_wr \u2014 0/15 pts",
+        "[!] Needs attention: forward_portfolios_positive \u2014 0/15 pts",
+        "    -> Score-PnL Spearman=0.0000, target >0.10. Review scoring weights.",
+        "    -> D10 WR <= D1 WR: score is NOT separating winners. Run ic_weighted_selector to find anti-predictive components."
+      ]
     }
   ],
   "metrics_snapshot": {
     "check_active_picks": {
-      "timestamp": "2026-03-24T10:06:39.545211+00:00",
-      "score_pnl_correlation": "<dict, len=7>",
+      "timestamp": "2026-03-26T08:07:45.344330+00:00",
+      "score_pnl_correlation": {
+        "correlation_r": -0.25440078695111173,
+        "sample_size": 163,
+        "anomaly_count": 12,
+        "anomalies_low_score_high_pnl": [
+          {
+            "symbol": "MRK",
+            "strategy": "goldmine_6x_consensus",
+            "score": 11.0,
+            "pnl_pct": 3.16,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "SLB",
+            "strategy": "goldmine_2x_consensus",
+            "score": 11.0,
+            "pnl_pct": 9.99,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "MS",
+            "strategy": "goldmine_2x_consensus",
+            "score": 11.0,
+            "pnl_pct": 3.69,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "CAT",
+            "strategy": "goldmine_2x_consensus",
+            "score": 11.0,
+            "pnl_pct": 3.08,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "GS",
+            "strategy": "goldmine_2x_consensus",
+            "score": 11.0,
+            "pnl_pct": 4.16,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "WFC",
+            "strategy": "goldmine_1x_consensus",
+            "score": 11.0,
+            "pnl_pct": 4.28,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "AMD",
+            "strategy": "goldmine_1x_consensus",
+            "score": 11.0,
+            "pnl_pct": 4.74,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "JPM",
+            "strategy": "goldmine_1x_consensus",
+            "score": 11.0,
+            "pnl_pct": 3.23,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "ARM",
+            "strategy": "goldmine_1x_consensus",
+            "score": 10.0,
+            "pnl_pct": 11.72,
+            "direction": "LONG"
+          },
+          {
+            "symbol": "AVAXUSDT",
+            "strategy": "ml_enhanced_AVAXUSDT_4h_B_lightgbm",
+            "score": 0.0,
+            "pnl_pct": 3.08,
+            "direction": "SHORT"
+          },
+          {
+            "symbol": "TIAUSDT",
+            "strategy": "ml_enhanced_TIAUSDT_4h_E_catboost_v3",
+            "score": 10.0,
+            "pnl_pct": 3.69,
+            "direction": "SHORT"
+          },
+          {
+            "symbol": "APEUSDT",
+            "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+            "score": 32.0,
+            "pnl_pct": 3.62,
+            "direction": "SHORT"
+          }
+        ],
+        "anomalies_high_score_low_pnl": [],
+        "trend": "DECLINING (recent avg r=-0.063 vs older avg r=0.017)",
+        "history_length": 17
+      },
       "regime_performance": {
-        "current_regime": "RANGING",
+        "current_regime": "TRENDING_DOWN",
         "regime_win_rates": {
-          "RANGING": {
-            "win_rate": 42.0,
-            "wins": 4538,
-            "losses": 6266,
-            "trades": 10804
+          "TRENDING_DOWN": {
+            "win_rate": 50.0,
+            "wins": 7,
+            "losses": 7,
+            "trades": 14
+          },
+          "TRENDING_UP": {
+            "win_rate": 20.0,
+            "wins": 1,
+            "losses": 4,
+            "trades": 5
           }
         },
         "smart_picks_wr": 0,
@@ -210,93 +370,120 @@
       "loser_patterns": "<dict, len=4>",
       "strategy_dna": "<dict, len=5>",
       "summary": {
-        "health_score": 57,
-        "grade": "C - Average",
+        "health_score": 42,
+        "grade": "D - Below Average",
         "components": {
-          "score_pnl_correlation": 10,
+          "score_pnl_correlation": 0,
           "win_rate": 10,
-          "catching_gainers": 15,
+          "catching_gainers": 10,
           "strategy_quality": 20,
           "smart_picks": 2
         },
-        "overall_wr": 42.0,
-        "profit_factor": 1.2,
-        "expectancy": 0.29
+        "overall_wr": 43.8,
+        "profit_factor": 1.29,
+        "expectancy": 0.42
       }
     },
     "decile_test": {
-      "generated_at": "2026-03-24T10:06:39.649605+00:00",
+      "generated_at": "2026-03-26T08:07:45.441945+00:00",
       "test": "Decile Separation Test v1.0",
-      "total_picks_analyzed": 1816,
+      "total_picks_analyzed": 1991,
       "overall": "<dict, len=10>",
       "segments": "<dict, len=10>",
       "cross_validation": {
         "prior_Q4_wr": 75.3,
         "prior_Q1_wr": 50.7,
-        "actual_Q4_wr": 42.95,
-        "actual_Q1_wr": 31.94,
+        "actual_Q4_wr": 51.61,
+        "actual_Q1_wr": 53.52,
         "prior_score_pnl_r": 0.0425,
-        "actual_score_pnl_spearman": 0.1483
+        "actual_score_pnl_spearman": 0.033
       }
     },
     "ic_weights": {
-      "generated_at": "2026-03-24T10:06:39.766741+00:00",
-      "total_picks_analyzed": 1896,
-      "strategy_ic": "<dict, len=29>",
+      "generated_at": "2026-03-26T08:07:45.551138+00:00",
+      "total_picks_analyzed": 1862,
+      "strategy_ic": "<dict, len=25>",
       "component_ic": "<dict, len=21>",
       "recommended_promotions": [
         {
-          "strategy": "winner_pattern_precursor",
-          "ic": 0.53,
-          "n_trades": 40,
-          "avg_pnl": -1.3987,
-          "win_rate": 12.5,
-          "source_system": "alpha_engine"
-        },
-        {
-          "strategy": "crypto_bayesian_regime_transition_momentum_v1",
-          "ic": 0.289,
-          "n_trades": 34,
-          "avg_pnl": 0.2157,
-          "win_rate": 58.8,
-          "source_system": "baby_strats_forward"
+          "strategy": "luxalgo_confluence",
+          "ic": 0.2393,
+          "n_trades": 99,
+          "avg_pnl": 0.093,
+          "win_rate": 38.4,
+          "source_system": "luxalgo_filters"
         }
       ],
       "recommended_kills": [
         {
-          "strategy": "luxalgo_confluence",
-          "ic": -0.1385,
-          "n_trades": 84,
-          "avg_pnl": 0.0243,
-          "source_system": "luxalgo_filters"
+          "strategy": "cta_tsmom_blend",
+          "ic": -0.2292,
+          "n_trades": 22,
+          "avg_pnl": -0.3395,
+          "source_system": "alpha_engine"
+        },
+        {
+          "strategy": "st_obv_support_divergence",
+          "ic": -0.2036,
+          "n_trades": 113,
+          "avg_pnl": 1.2622,
+          "source_system": "claude_gainer_st"
+        },
+        {
+          "strategy": "yahoo_analyst_consensus",
+          "ic": -0.1925,
+          "n_trades": 40,
+          "avg_pnl": -0.0346,
+          "source_system": "alpha_engine"
+        },
+        {
+          "strategy": "st_rsi_momentum_confluence",
+          "ic": -0.16,
+          "n_trades": 258,
+          "avg_pnl": 0.7641,
+          "source_system": "claude_gainer_st"
+        },
+        {
+          "strategy": "crypto_bayesian_regime_transition_momentum_v1",
+          "ic": -0.1211,
+          "n_trades": 22,
+          "avg_pnl": 0.6865,
+          "source_system": "baby_strats_forward"
         },
         {
           "strategy": "st_fear_greed_contrarian",
-          "ic": -0.0654,
-          "n_trades": 616,
-          "avg_pnl": 0.2486,
+          "ic": -0.1182,
+          "n_trades": 350,
+          "avg_pnl": 1.3371,
           "source_system": "claude_gainer_st"
         }
       ],
       "anti_predictive_components": [
         {
-          "component": "confidence",
-          "ic": -0.0597,
-          "n_samples": 1896,
-          "mean_value": 0.6525,
+          "component": "forward_wr",
+          "ic": -0.0146,
+          "n_samples": 1862,
+          "mean_value": 5.7451,
+          "status": "anti_predictive"
+        },
+        {
+          "component": "ml_score",
+          "ic": -0.0805,
+          "n_samples": 1862,
+          "mean_value": 4.435,
           "status": "anti_predictive"
         }
       ],
-      "ranked_strategies": "<list, len=29>",
+      "ranked_strategies": "<list, len=25>",
       "ranked_components": "<list, len=21>"
     },
     "regime": {
-      "regime": "BULLISH",
-      "flipped": true,
+      "regime": "CHOPPY",
+      "flipped": false,
       "confidence": {
-        "long_conf": 0.85,
-        "short_conf": 0.15,
-        "size_mult": 1.0
+        "long_conf": 0.5,
+        "short_conf": 0.5,
+        "size_mult": 0.5
       }
     },
     "forward_portfolios": {
@@ -307,16 +494,16 @@
         "closed_count": 0
       },
       "MTF_GATED": {
-        "equity": 1000.0,
+        "equity": 1000.3,
         "pnl_pct": -90.0,
         "open_positions": 0,
-        "closed_count": 0
+        "closed_count": 11
       },
       "ENSEMBLE_2OF3": {
-        "equity": 999.61,
-        "pnl_pct": -90.0,
+        "equity": 1002.98,
+        "pnl_pct": -89.97,
         "open_positions": 0,
-        "closed_count": 2
+        "closed_count": 13
       },
       "SHORT_DOMINANT": {
         "equity": 1000.0,
@@ -355,11 +542,11 @@
       "failed_runs": []
     },
     "feature_health": {
-      "generated_at": "2026-03-24T10:07:57.786407+00:00",
+      "generated_at": "2026-03-26T08:08:26.025788+00:00",
       "total_features": 32,
-      "alive_features": 12,
-      "dead_features": 20,
-      "health_score": 0.375,
+      "alive_features": 8,
+      "dead_features": 24,
+      "health_score": 0.25,
       "health_stage": "alpha",
       "health_thresholds": {
         "max_dead_features": 10,
@@ -368,12 +555,12 @@
         "min_health_score": 0.3,
         "correlation_threshold": 0.85
       },
-      "total_picks_analyzed": 703,
-      "picks_with_features": 703,
+      "total_picks_analyzed": 456,
+      "picks_with_features": 456,
       "features": "<dict, len=32>",
       "activation_summary": {
-        "alive": 1,
-        "weak": 4,
+        "alive": 4,
+        "weak": 1,
         "dead": 27
       },
       "correlation_audit": {

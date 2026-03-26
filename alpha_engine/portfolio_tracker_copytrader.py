@@ -642,6 +642,11 @@ def run_check():
         if not isinstance(pick, dict):
             continue
 
+        status_value = str(pick.get("status", "") or "").strip().upper()
+        open_like_statuses = {"", "OPEN", "ACTIVE", "PENDING", "LIVE", "RUNNING"}
+        if status_value not in open_like_statuses:
+            continue
+
         # Cooldown after consecutive losses
         if cooldown_active:
             print(f"  [COOLDOWN] Skipping all new entries -- loss cooldown active")
