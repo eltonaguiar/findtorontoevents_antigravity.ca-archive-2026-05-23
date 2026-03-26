@@ -1,10 +1,16 @@
 {
   "alerts": [
     {
+      "type": "PREDICTION_DRIFT",
+      "severity": "WARNING",
+      "message": "Mean ml_score shifted by 0.151 (baseline=0.651, current=0.499)",
+      "timestamp": "2026-03-26T08:29:20.856916+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 5.243 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-26T06:57:28.573264+00:00"
+      "message": "PSI = 5.137 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-26T08:29:20.856916+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -12,7 +18,7 @@
       "message": "Strategy 'binance_smart_money' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "binance_smart_money",
       "streak": 5,
-      "timestamp": "2026-03-26T06:57:28.586418+00:00"
+      "timestamp": "2026-03-26T08:29:20.894596+00:00"
     }
   ],
   "summary": {
@@ -28,9 +34,9 @@
     "center_line": 0.4455
   },
   "prediction_dist": {
-    "psi": 5.2427,
-    "mean_shift": 0.1,
-    "current_var": 0.0767
+    "psi": 5.1372,
+    "mean_shift": 0.1515,
+    "current_var": 0.0644
   },
-  "updated_at": "2026-03-26T06:57:28.573264+00:00"
+  "updated_at": "2026-03-26T08:29:20.856916+00:00"
 }
