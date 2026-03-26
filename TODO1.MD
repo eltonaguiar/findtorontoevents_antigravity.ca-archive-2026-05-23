@@ -5,6 +5,34 @@
 
 ---
 
+## TRAJECTORY REVIEW UPDATE (2026-03-26, Post-Runtime Audit)
+
+This document is still directionally useful, but the latest runtime investigation changed the priority order.
+
+### What The Runtime Audit Corrected
+- `/audit` is **not** primarily powered by `mysql.50webs.com / ejaguiar1_stocks`. The live page reads GitHub raw JSON artifacts directly.
+- The site is mixing **three different runtime artifacts** on different cadences:
+  - `audit_trail/data/dashboard_payload.json`
+  - `alpha_engine/data/smart_picks.json`
+  - `alpha_engine/data/smart_picks_history.json`
+- The `Smart WR` card is **not an execution-accurate trade metric**. It is a 24-hour snapshot-based history metric derived from `smart_picks_history.json`.
+- Crypto underperformance is no longer best explained by "bad scoring alone." The bigger issue is **polluted raw copy-trader inputs + stale artifact ownership + metric mismatch**.
+- Forex validation is structurally split: active rows come from the `multi_asset` mirror, while realized closes land elsewhere under a different source label.
+
+### Verified Evidence From This Session
+- Live `dashboard_payload.json` at `2026-03-26T11:13:21Z` contained **215 active rows**, but only **153 were actually OPEN**; the rest were `SL_HIT` / `TP_HIT`, plus 4 prediction-market rows with `entry_price = 0`.
+- Live `smart_picks_history.json` reported **54.37% Smart WR on 263 picks**, but those historical batches still include older raw copy-trader and prediction-market rows.
+- Realized close data contradicts the "copy winners" story:
+  - `copy_trader_binance`: **37.5% WR**, negative total PnL
+  - `copy_trader_bitget`: **0% WR**, negative total PnL
+  - `polymarket_prediction`: **33.3% WR**, slightly negative total PnL
+  - vetted `copy_hl_*`: materially better than the raw copy families
+
+### Direction Change
+- Treat **data integrity and artifact ownership** as `P0`.
+- Do **not** trust Smart WR or Active Picks unrealized P/L as primary KPIs until the publisher split is fixed.
+- Pause broad strategy expansion if the dashboard still mixes stale, resolved, or signal-only rows into user-facing metrics.
+
 ## COMPLETED
 
 ### 1. Investigation Phase (4 Parallel Subagents)
@@ -117,6 +145,35 @@
 
 ---
 
+## KIMI AGENT INVESTIGATION FINDINGS (CRITICAL)
+
+The Kimi Agent swarm conducted a 6-pronged investigation into the Crypto/Forex Win Rate discrepancies, uncovering the following root causes:
+
+### 1. Copy Trader System Validation is Missing
+- **135 closed picks display 0% WR** simply because there is NO background job resolving their TP/SL prices against real market data.
+- The forward test workflow timeline is tied out after 10 minutes (insufficient). Picks remain permanently "OPEN".
+- **Immediate Fix Required:** Implement an `outcome_resolver.py` specifically for `copy_trader_intel`.
+
+### 2. Over 1,400 Picks Excluded from Tracking
+- **Systems like `rapid_fire` (334 picks), `predictions` (324 picks), `quan_engine`, and `genome/revival_*`** have zero outcome tracking pipeline.
+- MySQL receives discord event notifications, but system outcomes are never matched properly. 
+
+### 3. Anti-Predictive Meta-Scoring (`MIN_SCORE=80` Inversion)
+- **Highest scored picks LOSE money**, while **unscored ML picks (score=0) perform best** (~70.7% WR). 
+- `alpha_engine/portfolio_tracker_copytrader.py` is potentially inverted. Lower scored picks perform better.
+- **Fix:** `ml_score` (+0.337 correlation) was incorrectly zeroed previously based on biased IC analysis and needs its weight fully restored.
+
+### 4. Junk & Gamed System Purge Needed
+- `binance_smart_money`: NOT a true copy trader. A mere sentiment aggregate picking illiquid alts. **HARD_KILL**.
+- **Bitget Traders**: Game WR via tiny grid trades. Needs block for `PF > 10`.
+- **Whale profiles**: A 2-3% SL triggers repeatedly on market noise. Whales need 8% TP / 4% SL.
+- Limit copy allocations strictly to `NMTD_25M` (60%) and `whale_123M` (30%).
+
+### 5. ML Feature Death Stream
+- **62% of features have failed since March 8th** within `ml_crypto_predictor/production_engine.py`. Models are trading on incomplete data inputs.
+
+---
+
 ## DEEP INVESTIGATION FINDINGS (Added 2026-03-26)
 
 > Source: Multi-agent codebase audit across dashboard JS, DB schema, sync pipeline, copytrader intel, and polymarket scraper.
@@ -177,11 +234,11 @@ Confirmed orphan sources not in `dashboard_generator.py` JSON_PICK_SOURCES:
 
 ### Immediate Next Actions (P0, this session)
 
-1. **Trigger full dashboard regen** (`audit-dashboard.yml` or `dashboard_generator.py`) after recent Method C + orphan wiring.
-2. **Run `decile_test.py`** post-regen — confirm D10 WR > D1 WR monotonically. If inverted, tweak Method C regime weight (10%→5%).
-3. **Fix MySQL ENUM** — add `FUTURES` and `ETF` to `at_raw_picks.asset_class` ENUM with `ALTER TABLE`. Migration file exists at `audit_trail/migration_add_futures_etf.sql`. Agent deployed to also check for BOND/COMMODITY/INDEX gaps.
+1. **Unify runtime artifact ownership first** — designate one authoritative publisher for `dashboard_payload.json`, `smart_picks.json`, and `smart_picks_history.json` so the live page stops mixing mismatched run states.
+2. **Ship active-feed hygiene everywhere, then regenerate** — only `OPEN` rows with a real `entry_price` should survive into Active Picks before any dashboard regen is used as evidence of improvement.
+3. **Reset or relabel `Smart WR` history** — current `smart_picks_history.json` still carries older polluted batches, so it should not be treated as execution proof until rebuilt or explicitly labeled snapshot-based.
 4. **Wire TP/SL outcome validation** for `copy_trader_intel`, `quan_engine`, `rapid_fire_data` — this unblocks honest WR on 300+ currently 0% picks.
-5. **Add closed files** `luxalgo_closed_picks.json` (312) and `multi_asset_closed.json` (105) to dashboard sources — immediate volume boost.
+5. **Unify forex active/closed lineage and add missing close files** — bring `multi_asset` / `multi_asset_copytrader` naming and close-history sources into one coherent namespace before using forex WR as a product KPI.
 
 ### Mercury (Inception Labs) Investigation Fixes — In Progress
 

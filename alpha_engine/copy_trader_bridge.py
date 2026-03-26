@@ -33,7 +33,9 @@ SHORT_MIN_CONFIDENCE = 0.90
 FINAL_SCORE_THRESHOLD = 55
 
 # Source hygiene
-BLACKLISTED_STRATEGIES = {"binance_smart_money"}
+# binance_smart_money: 45.8% WR, -0.21% PnL — net loser
+# hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
+BLACKLISTED_STRATEGIES = {"binance_smart_money", "hl_funding_fade"}
 BLOCKED_EXCHANGE_TAGS = ("bitget",)
 PROVEN_TRADERS = {
     "copy_hl_NMTD_25M",

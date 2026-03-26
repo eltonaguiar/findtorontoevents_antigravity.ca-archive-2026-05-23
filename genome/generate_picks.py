@@ -473,6 +473,11 @@ def generate_picks(
     }
     
     # Write to file
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    output["picks"] = sanitize_active_picks(output.get("picks", []), "genome_generate")
     with open(output_path, 'w') as f:
         json.dump(output, f, indent=2)
     
