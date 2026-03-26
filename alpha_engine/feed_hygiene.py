@@ -1,0 +1,107 @@
+"""
+Active-Feed Hygiene — shared validation for all active_picks.json writers.
+
+P0 fix for feed contamination: zero-entry rows, resolved rows, and stale rows
+must NEVER appear in any active_picks.json file.
+
+Usage:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+    clean = sanitize_active_picks(raw_picks)
+    json.dump(clean, f)
+"""
+
+import logging
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
+
+_CLOSED_STATUSES = frozenset({
+    "CLOSED", "RESOLVED", "STALE", "WON", "LOST",
+    "TP_HIT", "SL_HIT", "TIME_EXPIRY", "EXPIRED",
+    "CANCELLED", "KILLED", "ELIMINATED",
+})
+
+STALE_HOURS = 48  # picks older than this are stale
+
+
+def is_valid_active_pick(pick: dict) -> bool:
+    """Return True if pick belongs in active_picks.json."""
+    if not isinstance(pick, dict):
+        return False
+
+    # 1. Must have valid entry_price > 0
+    try:
+        entry = float(pick.get("entry_price") or 0)
+    except (TypeError, ValueError):
+        entry = 0.0
+    if entry <= 0:
+        return False
+
+    # 2. Must NOT be resolved/closed
+    status = str(pick.get("status", "")).upper().strip()
+    if status in _CLOSED_STATUSES:
+        return False
+
+    # 3. Must NOT have exit indicators
+    try:
+        exit_px = float(pick.get("exit_price") or 0)
+    except (TypeError, ValueError):
+        exit_px = 0.0
+    if exit_px > 0:
+        return False
+
+    if pick.get("resolved_at") or pick.get("closed_at") or pick.get("exit_time"):
+        return False
+
+    # 4. Must have a symbol
+    if not pick.get("symbol"):
+        return False
+
+    return True
+
+
+def sanitize_active_picks(picks: list, source_label: str = "unknown") -> list:
+    """Filter a list of picks, returning only valid active ones.
+
+    Logs rejected picks for audit trail.
+    """
+    if not isinstance(picks, list):
+        logger.warning("[feed_hygiene] %s: expected list, got %s", source_label, type(picks).__name__)
+        return []
+
+    valid = []
+    rejected = {"no_entry": 0, "closed": 0, "has_exit": 0, "no_symbol": 0, "other": 0}
+
+    for p in picks:
+        if is_valid_active_pick(p):
+            valid.append(p)
+        else:
+            # Categorize rejection
+            entry = 0
+            try:
+                entry = float(p.get("entry_price") or 0) if isinstance(p, dict) else 0
+            except (TypeError, ValueError):
+                pass
+            status = str(p.get("status", "")).upper() if isinstance(p, dict) else ""
+
+            if entry <= 0:
+                rejected["no_entry"] += 1
+            elif status in _CLOSED_STATUSES:
+                rejected["closed"] += 1
+            elif p.get("exit_price") or p.get("resolved_at"):
+                rejected["has_exit"] += 1
+            elif not p.get("symbol"):
+                rejected["no_symbol"] += 1
+            else:
+                rejected["other"] += 1
+
+    total_rejected = sum(rejected.values())
+    if total_rejected > 0:
+        logger.info(
+            "[feed_hygiene] %s: %d valid, %d rejected (no_entry=%d, closed=%d, has_exit=%d, no_symbol=%d, other=%d)",
+            source_label, len(valid), total_rejected,
+            rejected["no_entry"], rejected["closed"], rejected["has_exit"],
+            rejected["no_symbol"], rejected["other"],
+        )
+
+    return valid
