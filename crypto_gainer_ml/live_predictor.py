@@ -59,6 +59,7 @@ SCORECARD_FILE = TRACKER_DIR / "scorecard.json"
 HISTORY_FILE = TRACKER_DIR / "pick_history.json"
 PERFORMANCE_FILE = TRACKER_DIR / "performance_summary.json"
 WEIGHTS_FILE = TRACKER_DIR / "learned_weights.json"
+SCAN_STATE_FILE = TRACKER_DIR / "last_scan_state.json"
 
 
 # ─── AsterDEX API (Primary Price Source) ─────────────────────
@@ -360,6 +361,9 @@ def load_feedback_config() -> Dict:
         "sl_buffer_multiplier": 0.5,     # [LESSON 4] SL = low - 0.5×ATR (buffer)
         "cooldown_hours": 48,            # [LESSON 3] no re-pick within 48h of SL
         "max_concurrent_picks": 10,
+        "confidence_band_min": 80.0,
+        "confidence_band_max": 90.0,
+        "enforce_confidence_band": False,
         "win_rate_threshold_for_increase": 50,  # if WR > 50%, lower threshold
         "win_rate_threshold_for_decrease": 30,  # if WR < 30%, raise threshold
         "last_adjustment": None,
@@ -384,6 +388,23 @@ def save_feedback_config(config: Dict):
     """Save feedback configuration."""
     with open(FEEDBACK_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
+
+
+def load_scan_state() -> Dict:
+    """Load previous scan summary for clean-cycle diagnostics."""
+    if SCAN_STATE_FILE.exists():
+        try:
+            with open(SCAN_STATE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+
+def save_scan_state(state: Dict):
+    """Persist scan summary for next-cycle comparison."""
+    with open(SCAN_STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
 
 
 def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
@@ -706,6 +727,11 @@ def compute_gainer_score(coin: Dict, feedback_config: Dict = None) -> Dict:
     
     # Cap score (floor at 0 due to penalties)
     score = max(0, min(100, score))
+
+    confidence_band_min = float(feedback_config.get("confidence_band_min", 80.0) or 80.0)
+    confidence_band_max = float(feedback_config.get("confidence_band_max", 90.0) or 90.0)
+    coin_confidence = max(0.0, min(1.0, score / 100.0))
+    in_confidence_band = confidence_band_min <= score <= confidence_band_max
     
     # Calculate TP/SL
     if high_24h > 0 and low_24h > 0:
@@ -722,6 +748,8 @@ def compute_gainer_score(coin: Dict, feedback_config: Dict = None) -> Dict:
     
     coin.update({
         "gainer_score": round(score, 1),
+        "confidence": round(coin_confidence, 4),
+        "in_confidence_band": in_confidence_band,
         "signals": signals,
         "tp_price": round(tp, 6),
         "sl_price": round(max(sl, price * 0.9), 6),  # Floor SL at -10% max
@@ -1067,8 +1095,15 @@ def run_live_prediction():
     min_score = feedback_config["min_pick_score"]
     max_picks = feedback_config["max_concurrent_picks"]
     cooldown_hours = feedback_config["cooldown_hours"]
+    enforce_confidence_band = bool(feedback_config.get("enforce_confidence_band", False))
+    band_min = float(feedback_config.get("confidence_band_min", 80.0) or 80.0)
+    band_max = float(feedback_config.get("confidence_band_max", 90.0) or 90.0)
     print(f"  Feedback config: min_score={min_score}, max_picks={max_picks}, "
           f"cooldown={cooldown_hours}h, SL_buffer={feedback_config['sl_buffer_multiplier']}x ATR")
+    print(
+        f"  Confidence band: {band_min:.0f}-{band_max:.0f} "
+        f"({'enabled' if enforce_confidence_band else 'disabled'})"
+    )
     
     # 1. Fetch live prices
     print("\n[1/6] Fetching live market data...")
@@ -1098,6 +1133,7 @@ def run_live_prediction():
     active_coin_ids = {p["coin_id"] for p in active_picks}
     history = load_history()
     cooldown_coins = _get_cooldown_coins(history, cooldown_hours)
+    filtered_by_band = 0
     if cooldown_coins:
         print(f"  Cooldown active for: {', '.join(cooldown_coins)}")
     
@@ -1111,6 +1147,9 @@ def run_live_prediction():
             continue
         if coin["coin_id"] in cooldown_coins:  # [LESSON 3] Cooldown
             print(f"  SKIPPED (cooldown): {coin['coin_id']} — SL hit within {cooldown_hours}h")
+            continue
+        if enforce_confidence_band and not coin.get("in_confidence_band", False):
+            filtered_by_band += 1
             continue
         
         new_picks.append(coin)
@@ -1161,6 +1200,8 @@ def run_live_prediction():
     print("="*60)
     print(f"  Active picks: {len(all_active)}")
     print(f"  New picks: {len(new_picks)}")
+    if enforce_confidence_band:
+        print(f"  Band-filtered candidates: {filtered_by_band}")
     print(f"  Completed picks: {scorecard.get('total_picks', 0)}")
     print(f"  Win rate: {scorecard.get('win_rate', 'N/A')}%")
     print(f"  Total P/L: {scorecard.get('total_pnl_pct', 'N/A')}%")
@@ -1174,6 +1215,26 @@ def run_live_prediction():
               f"24h={coin['pct_24h']:>7.2f}% Signals={','.join(coin['signals'][:3])}")
     
     print(f"\nResults saved to {TRACKER_DIR}")
+
+    previous_scan = load_scan_state()
+    scan_state = {
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+        "min_pick_score": min_score,
+        "enforce_confidence_band": enforce_confidence_band,
+        "confidence_band_min": band_min,
+        "confidence_band_max": band_max,
+        "scored_count": len(scored),
+        "active_count": len(all_active),
+        "new_pick_count": len(new_picks),
+        "filtered_by_band": filtered_by_band,
+        "top_coin_ids": [coin.get("coin_id") for coin in scored[:10]],
+        "top_pick_ids": [coin.get("coin_id") for coin in new_picks[:10]],
+    }
+    if previous_scan:
+        repeated_top = scan_state["top_pick_ids"] == previous_scan.get("top_pick_ids", [])
+        if repeated_top and scan_state["new_pick_count"] == 0:
+            print("  Scan cycle note: top picks unchanged and no new picks emitted")
+    save_scan_state(scan_state)
 
     # 6. Send Discord notification (isolated — Bot API, own channel)
     print("\n[6/6] Sending Discord notification...")
