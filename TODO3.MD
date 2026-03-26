@@ -140,7 +140,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 ### Medium Priority
 - [x] **Wire drawdown tracker into strategy gating** — auto_tuner step 1/4: demote at -100% DD or 15 loss streak, restore at -50% DD + 10 streak. Commit `5e2e6ef7c3`.
 - [ ] **Implement calibrated P(win) scoring** — replace additive elite_score with logistic regression on top 5 IC-positive predictors.
-- [ ] **R:R >= 1.5 hard gate in strong_signals** — current 1.0 floor is defensive, but data shows 1.5+ lifts WR from 39% to 68%.
+- [x] **R:R >= 1.5 hard gate in strong_signals** — already implemented as `RR_HARD_MIN = 1.5` at line 52 of strong_signals.py.
 - [x] **Label unrealized vs resolved WR on dashboard** — Split into "Resolved WR" (TP/SL/TRAILING/EXPIRY only) as primary and "Unrealized" as subtitle. Drill-down modal updated.
 - [x] **Fix yfinance "delisted" ticker mappings** — 12 tickers remapped across 4 files (config.py, failover_system.py, multi_source_fetcher.py, flow_behavioral_strategies.py). BARD-USD removed (fake token).
 - [x] **Short direction re-analysis (URGENT)** — Bug found: short_trade_validator only checked `signal_type`, missing 24 shorts using `direction`. `macd_crossover` = 90% WR (10 trades). Tiered SHORT gate: 8 exempt strategies (contrarian + data-proven) get soft gate (conf>=0.55), rest get hard gate.
@@ -162,7 +162,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 
 ### CI/CD Remaining
 - [ ] **Self-hosted runner** — configured but checkout was too slow on full clone. Needs shallow clone or pre-cached work directory.
-- [ ] **Score booster circuit breaker** — has its own Binance calls that bypass config.py circuit breaker. Needs the same 3-fail-skip pattern.
+- [x] **Score booster circuit breaker** — 3-fail module-level breaker, instant trip on 451/CI. Commit `b5499adb75`.
 - [ ] **Reduce strategy count** — 185 symbols x 100+ strategies = massive scan time. Consider top-30 symbol focus for non-core strategies.
 
 ---
