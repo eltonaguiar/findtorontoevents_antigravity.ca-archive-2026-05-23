@@ -121,10 +121,12 @@ def main():
     
     # Move purged picks to closed with status KILLED
     closed = load_json(CLOSED_PICKS)
+    now_str = datetime.now(timezone.utc).isoformat()
     for pick, reason in purged:
         pick["status"] = "KILLED"
         pick["exit_reason"] = "mc_quality_purge"
-        pick["exit_date"] = datetime.now(timezone.utc).isoformat()
+        pick["exit_date"] = now_str
+        pick["closed_at"] = now_str  # Required for dashboard export
         pick["purge_reason"] = reason
         closed.append(pick)
     
