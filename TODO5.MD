@@ -157,14 +157,14 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 | BTCUSDT SHORT | pm_momentum (Polymarket CLOB) | SHORT | 0.693 |
 | ETHUSDT SHORT | pm_momentum | SHORT | 0.642 |
 | XRPUSDT SHORT | pm_momentum | SHORT | 0.601 |
-| PM whale signals | pm_whale | mixed | **9 live** (4 vetted + 7 direct before conflict resolution) |
+| PM whale signals | pm_whale | mixed | **5 live** (4 vetted + 1 direct after entry-quality filter) |
 | Kalshi signals | kalshi | — | **0** (API returning empty) |
 
 #### Remaining
 - [ ] **Trigger `audit-dashboard.yml` only after publisher lock** — regen is useful only once runtime artifact ownership is unified and active-feed hygiene is enforced
 - [ ] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge
 - [ ] **Fix Kalshi API** — `events_analyzed=9` but `analyses_completed=0` → format mismatch in `kalshi_signal_agent.py`
-- [x] **Fix Polymarket whale tracker** — DONE: crypto-only leaderboard discovery, Data API direct positions, shared-scan/direct-fetch merge, non-copyable HFT/MM wallets blocked, raw symbol conflicts resolved, latency-arb wallets gated, adjusted WR + archetype/recent-form/concentration metadata wired through outputs
+- [x] **Fix Polymarket whale tracker** — DONE: crypto-only leaderboard discovery, Data API direct positions, shared-scan/direct-fetch merge, non-copyable HFT/MM wallets blocked, raw symbol conflicts resolved, latency-arb wallets gated, liquidity/entry-quality filter applied to both vetted picks and direct fallback, adjusted WR + archetype/recent-form/concentration metadata wired through outputs
 - [ ] **Wire TP/SL outcome resolution for PM picks** — picks have `entry_price=0`; after JS fetches live price, store it as snapshot entry; resolver needs PM-aware price validation
 - [ ] **Monitor PM forward test** — until 50+ closed PM trades, keep separate from main WR stats
 - [x] ~~Wire PM sources to dashboard_generator.py~~ — **DONE (this session)**
@@ -176,7 +176,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Non-copyable archetype hard gate** — DONE: `hft_micro` and `market_maker_systematic` now score but do not emit copy picks/signals
 - [x] **Raw PM direction-conflict cleanup** — DONE: saved PM picks/signals now keep only the winning side per symbol instead of exporting both LONG and SHORT
 - [x] **Latency / arb detector** — DONE: explicit short-expiry + micro-market detector now flags/gates wallets like `coinman2` beyond the coarse archetype labels
-- [ ] **Liquidity + entry-quality filter** — only copy PM positions with acceptable contract quality, expiry horizon, and size
+- [x] **Liquidity + entry-quality filter** — DONE: shared evaluator now gates on directional size, lead-market size, contract price quality, and expiry horizon for both vetted picks and direct-position fallback
 - [ ] **PM strategy audit notebook** — profile top wallets (`0x8dxd`, `justdance`, `BoneReader`, `coinman2`, `0xf705...`) by market style and copyability
 
 ---
@@ -204,7 +204,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Wrote CHATWITHIT.MD handoff** — full briefing for next IDE agent
 
 #### Remaining
-- [x] **Fix Polymarket whale tracker API** — DONE: crypto-wallet discovery repaired; `scan_whales(top_n=15)` now yields 15 traders / 9 conflict-resolved signals with archetype + recent-form + latency metadata
+- [x] **Fix Polymarket whale tracker API** — DONE: crypto-wallet discovery repaired; `scan_whales(top_n=15)` now yields 15 traders / 5 conflict-resolved signals with archetype + recent-form + latency + entry-quality metadata
 - [ ] Fix Kalshi markets API (returns empty)
 - [x] **Cap crypto ML TP at 15%** — DONE: upstream fix in `production_engine.py` + `live_picks_tracker.py` + `non_crypto_policy.py`. Scanner already had 15% cap.
 - [x] **Recalibrate commodity TP** — DONE: 3 files (config.py, non_crypto_policy.py, scanner.py) all set to 3% TP / 2% SL

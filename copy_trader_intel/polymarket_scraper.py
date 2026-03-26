@@ -75,6 +75,10 @@ CONCENTRATION_WARN_SHARE = 0.75
 MIN_DIRECTIONAL_DOMINANCE = 0.65
 MIN_SIGNAL_NOTIONAL = 100.0
 MAX_SIGNAL_HOURS = 24 * 14
+MIN_COPYABLE_SIGNAL_HOURS = 4.0
+MIN_COPYABLE_DIRECTIONAL_NOTIONAL = 2_500.0
+MIN_COPYABLE_LEAD_NOTIONAL = 500.0
+MIN_ENTRY_QUALITY_SCORE = 0.45
 
 _SPOT_CACHE: dict[str, float | None] = {}
 
@@ -816,6 +820,90 @@ def _apply_copyability_gate(
     }
 
 
+def _score_contract_price_quality(contract_price: float) -> float:
+    if contract_price <= 0.0 or contract_price >= 1.0:
+        return 0.0
+    if 0.05 <= contract_price <= 0.95:
+        return 1.0
+    if 0.02 <= contract_price <= 0.98:
+        return 0.8
+    if 0.01 <= contract_price <= 0.99:
+        return 0.45
+    return 0.15
+
+
+def _score_expiry_quality(hours_to_expiry: float) -> float:
+    if hours_to_expiry < MIN_COPYABLE_SIGNAL_HOURS or hours_to_expiry > MAX_SIGNAL_HOURS:
+        return 0.0
+    if 12.0 <= hours_to_expiry <= 24.0 * 10.0:
+        return 1.0
+    if hours_to_expiry < 12.0:
+        return max(
+            0.0,
+            min((hours_to_expiry - MIN_COPYABLE_SIGNAL_HOURS) / (12.0 - MIN_COPYABLE_SIGNAL_HOURS), 1.0),
+        )
+    trailing_window = max(MAX_SIGNAL_HOURS - 24.0 * 10.0, 1.0)
+    decay = (hours_to_expiry - 24.0 * 10.0) / trailing_window
+    return max(0.4, 1.0 - 0.6 * decay)
+
+
+def _evaluate_entry_quality(
+    *,
+    directional_notional: float,
+    lead_notional: float,
+    hours_to_expiry: float,
+    contract_price: float,
+    market_count: int,
+) -> dict[str, Any]:
+    directional_size_score = min(max(directional_notional, 0.0) / 10_000.0, 1.0)
+    lead_size_score = min(max(lead_notional, 0.0) / 2_500.0, 1.0)
+    expiry_score = _score_expiry_quality(hours_to_expiry)
+    price_score = _score_contract_price_quality(contract_price)
+    breadth_score = min(max(market_count, 0) / 3.0, 1.0)
+    score = min(
+        1.0,
+        0.35 * directional_size_score
+        + 0.25 * lead_size_score
+        + 0.20 * expiry_score
+        + 0.15 * price_score
+        + 0.05 * breadth_score,
+    )
+
+    gate_reason = ""
+    entry_quality_pass = True
+    if hours_to_expiry < MIN_COPYABLE_SIGNAL_HOURS or hours_to_expiry > MAX_SIGNAL_HOURS:
+        entry_quality_pass = False
+        gate_reason = "expiry_horizon"
+    elif directional_notional < MIN_COPYABLE_DIRECTIONAL_NOTIONAL:
+        entry_quality_pass = False
+        gate_reason = "thin_directional_notional"
+    elif lead_notional < MIN_COPYABLE_LEAD_NOTIONAL:
+        entry_quality_pass = False
+        gate_reason = "thin_lead_market"
+    elif contract_price <= 0.0 or contract_price >= 1.0:
+        entry_quality_pass = False
+        gate_reason = "bad_contract_price"
+    elif score < MIN_ENTRY_QUALITY_SCORE:
+        entry_quality_pass = False
+        gate_reason = "entry_quality_low"
+
+    return {
+        "entry_quality_pass": entry_quality_pass,
+        "entry_quality_score": round(score, 4),
+        "entry_quality_gate_reason": gate_reason,
+        "entry_quality_directional_notional": round(directional_notional, 2),
+        "entry_quality_lead_notional": round(lead_notional, 2),
+        "entry_quality_contract_price": round(contract_price, 4),
+        "entry_quality_hours_to_expiry": round(hours_to_expiry, 2),
+        "entry_quality_market_count": int(market_count),
+        "entry_quality_directional_size_score": round(directional_size_score, 4),
+        "entry_quality_lead_size_score": round(lead_size_score, 4),
+        "entry_quality_expiry_score": round(expiry_score, 4),
+        "entry_quality_price_score": round(price_score, 4),
+        "entry_quality_breadth_score": round(breadth_score, 4),
+    }
+
+
 def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
     wallet = str(row.get("proxyWallet") or "").lower()
     if not wallet:
@@ -960,6 +1048,8 @@ def _build_pick(
 ) -> dict[str, Any] | None:
     if not profile.get("copyable_archetype", True):
         return None
+    if not symbol_signal.get("entry_quality_pass", True):
+        return None
 
     symbol = symbol_signal["symbol"]
     direction = symbol_signal["direction"]
@@ -1026,7 +1116,8 @@ def _build_pick(
         f"is net {direction} {symbol} across {symbol_signal['market_count']} open markets; "
         f"{stats['decisions']} closed crypto decisions, adj WR {wr:.1%} "
         f"(raw {wr_raw:.1%}), PnL ${stats['total_pnl']:,.0f}, archetype {archetype}, "
-        f"latency risk {profile.get('latency_arb_score', 0):.2f}. "
+        f"latency risk {profile.get('latency_arb_score', 0):.2f}, "
+        f"entry quality {symbol_signal.get('entry_quality_score', 0):.2f}. "
         f"Lead market: {symbol_signal['lead_title']}"
     )
 
@@ -1072,6 +1163,12 @@ def _build_pick(
         "latency_arb_title_share": profile.get("latency_arb_title_share"),
         "latency_arb_short_expiry_share": profile.get("latency_arb_short_expiry_share"),
         "latency_arb_ultrashort_share": profile.get("latency_arb_ultrashort_share"),
+        "entry_quality_pass": symbol_signal.get("entry_quality_pass", True),
+        "entry_quality_score": symbol_signal.get("entry_quality_score"),
+        "entry_quality_gate_reason": symbol_signal.get("entry_quality_gate_reason"),
+        "entry_quality_contract_price": symbol_signal.get("entry_quality_contract_price"),
+        "entry_quality_directional_notional": symbol_signal.get("entry_quality_directional_notional"),
+        "entry_quality_lead_notional": symbol_signal.get("entry_quality_lead_notional"),
         "crypto_top_symbol": profile.get("crypto_top_symbol"),
         "crypto_top_symbol_pnl_share": profile.get("crypto_top_symbol_pnl_share"),
         "history_trades": stats["decisions"],
@@ -1090,15 +1187,22 @@ def _build_pick(
         "copy_source": "polymarket_wallet",
         "copy_signal": {
             "lead_market": symbol_signal["lead_title"],
+            "lead_market_direction": symbol_signal["lead_market_direction"],
             "lead_market_end": symbol_signal["lead_end_date"],
             "hours_to_expiry": round(hours_to_expiry, 2),
             "dominance": round(symbol_signal["dominance"], 4),
             "total_notional": round(symbol_signal["total_notional"], 2),
+            "directional_notional": round(symbol_signal["directional_notional"], 2),
+            "lead_notional": round(symbol_signal["lead_notional"], 2),
+            "lead_contract_price": symbol_signal.get("lead_contract_price"),
             "market_titles": symbol_signal["market_titles"][:5],
             "wallet_archetype": archetype,
             "latency_arb_flag": profile.get("latency_arb_flag", False),
             "latency_arb_score": profile.get("latency_arb_score"),
             "copyable_archetype": profile.get("copyable_archetype", True),
+            "entry_quality_pass": symbol_signal.get("entry_quality_pass", True),
+            "entry_quality_score": symbol_signal.get("entry_quality_score"),
+            "entry_quality_gate_reason": symbol_signal.get("entry_quality_gate_reason"),
         },
     }
 
@@ -1165,21 +1269,31 @@ def _extract_symbol_signals(profile: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "symbol": symbol,
                 "notional_by_direction": defaultdict(float),
+                "price_x_notional_by_direction": defaultdict(float),
                 "market_count": 0,
                 "market_titles": [],
-                "lead_title": market["title"],
-                "lead_end_date": market["end_date"],
-                "lead_notional": 0.0,
+                "lead_title_by_direction": {},
+                "lead_end_date_by_direction": {},
+                "lead_notional_by_direction": defaultdict(float),
+                "lead_contract_price_by_direction": {},
             },
         )
         bucket["notional_by_direction"][market["direction"]] += market["dominant_notional"]
+        bucket["price_x_notional_by_direction"][market["direction"]] += (
+            market["dominant_notional"] * _safe_float(market.get("dominant_avg_price"))
+        )
         bucket["market_count"] += 1
         if len(bucket["market_titles"]) < 8:
             bucket["market_titles"].append(market["title"])
-        if market["dominant_notional"] > bucket["lead_notional"]:
-            bucket["lead_notional"] = market["dominant_notional"]
-            bucket["lead_title"] = market["title"]
-            bucket["lead_end_date"] = market["end_date"]
+        direction = market["direction"]
+        if market["dominant_notional"] > bucket["lead_notional_by_direction"][direction]:
+            bucket["lead_notional_by_direction"][direction] = market["dominant_notional"]
+            bucket["lead_title_by_direction"][direction] = market["title"]
+            bucket["lead_end_date_by_direction"][direction] = market["end_date"]
+            bucket["lead_contract_price_by_direction"][direction] = round(
+                _safe_float(market.get("dominant_avg_price")),
+                4,
+            )
 
     signals: list[dict[str, Any]] = []
     for bucket in by_symbol.values():
@@ -1190,13 +1304,33 @@ def _extract_symbol_signals(profile: dict[str, Any]) -> list[dict[str, Any]]:
             continue
 
         direction = "LONG" if long_notional >= short_notional else "SHORT"
-        dominance = max(long_notional, short_notional) / total_notional
+        directional_notional = max(long_notional, short_notional)
+        dominance = directional_notional / total_notional
         if dominance < 0.60:
             continue
 
-        lead_dt = _parse_dt(bucket["lead_end_date"])
+        lead_end_date = str(bucket["lead_end_date_by_direction"].get(direction) or "")
+        lead_dt = _parse_dt(lead_end_date)
         if lead_dt is None:
             continue
+        hours_to_expiry = (lead_dt - datetime.now(timezone.utc)).total_seconds() / 3600
+        lead_notional = _safe_float(bucket["lead_notional_by_direction"].get(direction))
+        lead_contract_price = _safe_float(bucket["lead_contract_price_by_direction"].get(direction))
+        entry_quality = _evaluate_entry_quality(
+            directional_notional=directional_notional,
+            lead_notional=lead_notional,
+            hours_to_expiry=hours_to_expiry,
+            contract_price=lead_contract_price,
+            market_count=bucket["market_count"],
+        )
+        if not entry_quality["entry_quality_pass"]:
+            continue
+
+        directional_avg_price = 0.0
+        if directional_notional > 0:
+            directional_avg_price = (
+                _safe_float(bucket["price_x_notional_by_direction"].get(direction)) / directional_notional
+            )
 
         signals.append(
             {
@@ -1204,11 +1338,17 @@ def _extract_symbol_signals(profile: dict[str, Any]) -> list[dict[str, Any]]:
                 "direction": direction,
                 "dominance": dominance,
                 "total_notional": total_notional,
+                "directional_notional": directional_notional,
                 "market_count": bucket["market_count"],
                 "market_titles": bucket["market_titles"],
-                "lead_title": bucket["lead_title"],
-                "lead_end_date": bucket["lead_end_date"],
-                "hours_to_expiry": (lead_dt - datetime.now(timezone.utc)).total_seconds() / 3600,
+                "lead_title": str(bucket["lead_title_by_direction"].get(direction) or ""),
+                "lead_market_direction": direction,
+                "lead_end_date": lead_end_date,
+                "lead_notional": lead_notional,
+                "lead_contract_price": round(lead_contract_price, 4),
+                "directional_avg_contract_price": round(directional_avg_price, 4),
+                "hours_to_expiry": hours_to_expiry,
+                **entry_quality,
             }
         )
 
