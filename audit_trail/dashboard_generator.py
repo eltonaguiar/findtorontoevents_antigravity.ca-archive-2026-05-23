@@ -2785,12 +2785,13 @@ def collect_system_stats(active, closed):
         sys_name = pick["source_system"]
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
+                                  "excluded_closed": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": set(), "last_ts": "",
                                   "pnl_series": [],
                                   # Direction-based stats for F1 score
-                                  "long_wins": 0, "long_losses": 0,
-                                  "short_wins": 0, "short_losses": 0}
+                                  "long_wins": 0, "long_losses": 0, "long_flat": 0,
+                                  "short_wins": 0, "short_losses": 0, "short_flat": 0}
         s = systems[sys_name]
         if sys_name not in sys_strategies:
             sys_strategies[sys_name] = {}
@@ -2804,8 +2805,9 @@ def collect_system_stats(active, closed):
         symbol = pick.get("symbol", "")
         if strat_name not in sys_strategies[sys_name]:
             sys_strategies[sys_name][strat_name] = {
-                "active": 0, "wins": 0, "losses": 0, "total_pnl": 0.0,
-                "long_wins": 0, "long_losses": 0, "short_wins": 0, "short_losses": 0,
+                "active": 0, "wins": 0, "losses": 0, "flat": 0, "total_pnl": 0.0,
+                "long_wins": 0, "long_losses": 0, "long_flat": 0,
+                "short_wins": 0, "short_losses": 0, "short_flat": 0,
                 "symbols": {}, "last_ts": "",
             }
         strat = sys_strategies[sys_name][strat_name]
@@ -2822,7 +2824,7 @@ def collect_system_stats(active, closed):
         else:
             s["closed"] += 1
             if not _is_valid_resolved_pick(pick):
-                s["zero_pnl"] += 1
+                s["excluded_closed"] += 1
                 continue
 
             pnl = pick.get("pnl_pct", 0)
@@ -2842,13 +2844,11 @@ def collect_system_stats(active, closed):
             strat["total_pnl"] += pnl
             # Per-symbol tracking within strategy
             if symbol not in strat["symbols"]:
-                strat["symbols"][symbol] = {"wins": 0, "losses": 0, "pnl": 0.0}
+                strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
             strat["symbols"][symbol]["pnl"] += pnl
             direction = pick.get("direction", "LONG")
-            # Minimum PnL threshold: trades with |pnl| < 0.01% are effectively flat
-            # (e.g., +0.0001% forex trades that expired at entry price)
-            _MIN_PNL_THRESHOLD = 0.01  # 0.01% minimum to count as win/loss
-            if pnl > _MIN_PNL_THRESHOLD:
+            outcome_bucket = _outcome_bucket_from_pnl(pnl)
+            if outcome_bucket == "win":
                 s["wins"] += 1
                 strat["wins"] += 1
                 strat["symbols"][symbol]["wins"] += 1
@@ -2859,7 +2859,7 @@ def collect_system_stats(active, closed):
                 else:
                     s["long_wins"] += 1
                     strat["long_wins"] += 1
-            elif pnl < -_MIN_PNL_THRESHOLD:
+            elif outcome_bucket == "loss":
                 s["losses"] += 1
                 strat["losses"] += 1
                 strat["symbols"][symbol]["losses"] += 1
@@ -2872,6 +2872,14 @@ def collect_system_stats(active, closed):
                     strat["long_losses"] += 1
             else:
                 s["zero_pnl"] += 1
+                strat["flat"] += 1
+                strat["symbols"][symbol]["flat"] += 1
+                if direction == "SHORT":
+                    s["short_flat"] += 1
+                    strat["short_flat"] += 1
+                else:
+                    s["long_flat"] += 1
+                    strat["long_flat"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
     # (skip hidden/inactive systems)
@@ -2880,23 +2888,24 @@ def collect_system_stats(active, closed):
             continue
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
+                                  "excluded_closed": 0,
                                   "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
                                   "asset_classes": {"CRYPTO"}, "last_ts": "",
                                   "pnl_series": [],
-                                  "long_wins": 0, "long_losses": 0,
-                                  "short_wins": 0, "short_losses": 0}
+                                  "long_wins": 0, "long_losses": 0, "long_flat": 0,
+                                  "short_wins": 0, "short_losses": 0, "short_flat": 0}
 
     result = []
     for name, s in sorted(systems.items()):
         if name in _HIDDEN_SYSTEMS:
             continue
-        total = s["wins"] + s["losses"]
-        wr = (s["wins"] / total * 100) if total > 0 else 0
+        total = s["wins"] + s["losses"] + s["zero_pnl"]
+        wr = _calculate_win_rate_pct(s["wins"], s["losses"], s["zero_pnl"])
         avg_pnl = (s["total_pnl"] / total) if total > 0 else 0
         avg_win = round(s["win_pnl"] / s["wins"], 2) if s["wins"] > 0 else 0
         avg_loss = round(abs(s["loss_pnl"]) / s["losses"], 2) if s["losses"] > 0 else 0
         pf = round(s["win_pnl"] / abs(s["loss_pnl"]), 2) if s["loss_pnl"] < 0 else None
-        expectancy = round((wr / 100 * avg_win) - ((1 - wr / 100) * avg_loss), 2) if total > 0 else 0
+        expectancy = _calculate_expectancy_pct(s["total_pnl"], s["wins"], s["losses"], s["zero_pnl"])
         # Common Sense Ratio: (WR × AvgWin) / (LR × AvgLoss) — >1 profitable, >2 strong, >3 excellent
         csr = None
         if total >= 5 and s["wins"] > 0 and s["losses"] > 0 and avg_loss > 0:
@@ -2956,6 +2965,8 @@ def collect_system_stats(active, closed):
             "closed_picks": s["closed"],
             "resolved_picks": total,
             "zero_pnl": s["zero_pnl"],
+            "flat_picks": s["zero_pnl"],
+            "excluded_closed": s["excluded_closed"],
             "wins": s["wins"],
             "losses": s["losses"],
             "win_rate": round(wr, 1),
@@ -2978,7 +2989,7 @@ def collect_system_stats(active, closed):
             "last_signal_at": s["last_ts"],
             "status": (
                 "active" if s["active"] > 0
-                else "monitoring" if s["wins"] + s["losses"] > 0  # has real resolved trades
+                else "monitoring" if total > 0  # has real resolved trades
                 else "stale" if s["closed"] > 0  # has picks but all auto-expired / zero PnL
                 else "empty"
             ),
@@ -2992,24 +3003,25 @@ def _build_strategy_breakdown(strat_dict):
     """Build per-strategy stats list from raw strategy dict."""
     result = []
     for strat_name, sd in sorted(strat_dict.items()):
-        resolved = sd["wins"] + sd["losses"]
+        resolved = sd["wins"] + sd["losses"] + sd["flat"]
         if resolved == 0 and sd["active"] == 0:
             continue
-        wr = round(sd["wins"] / resolved * 100, 1) if resolved > 0 else 0
+        wr = _calculate_win_rate_pct(sd["wins"], sd["losses"], sd["flat"])
         avg_pnl = round(sd["total_pnl"] / resolved, 2) if resolved > 0 else 0
-        long_total = sd["long_wins"] + sd["long_losses"]
-        short_total = sd["short_wins"] + sd["short_losses"]
+        long_total = sd["long_wins"] + sd["long_losses"] + sd["long_flat"]
+        short_total = sd["short_wins"] + sd["short_losses"] + sd["short_flat"]
         long_wr = round(sd["long_wins"] / long_total * 100, 1) if long_total > 0 else None
         short_wr = round(sd["short_wins"] / short_total * 100, 1) if short_total > 0 else None
         # Top symbols by trade count (max 5)
-        top_symbols = sorted(sd["symbols"].items(), key=lambda x: x[1]["wins"] + x[1]["losses"], reverse=True)[:5]
+        top_symbols = sorted(sd["symbols"].items(), key=lambda x: x[1]["wins"] + x[1]["losses"] + x[1]["flat"], reverse=True)[:5]
         top_syms = []
         for sym, sym_stats in top_symbols:
-            sym_res = sym_stats["wins"] + sym_stats["losses"]
+            sym_res = sym_stats["wins"] + sym_stats["losses"] + sym_stats["flat"]
             top_syms.append({
                 "symbol": sym,
                 "wins": sym_stats["wins"],
                 "losses": sym_stats["losses"],
+                "flat": sym_stats["flat"],
                 "wr": round(sym_stats["wins"] / sym_res * 100, 1) if sym_res > 0 else 0,
                 "pnl": round(sym_stats["pnl"], 2),
             })
@@ -3019,6 +3031,7 @@ def _build_strategy_breakdown(strat_dict):
             "resolved": resolved,
             "wins": sd["wins"],
             "losses": sd["losses"],
+            "flat": sd["flat"],
             "win_rate": wr,
             "avg_pnl": avg_pnl,
             "total_pnl": round(sd["total_pnl"], 2),
@@ -4703,8 +4716,8 @@ def generate():
     wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > _SUMMARY_MIN_PNL)
     losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < -_SUMMARY_MIN_PNL)
     zero_pnl_count = sum(1 for p in resolved_closed if abs(float(p.get("pnl_pct", 0) or 0)) <= _SUMMARY_MIN_PNL)
-    total_resolved = wins + losses  # Picks with actual outcomes (excludes zero-PnL unresolved)
-    overall_wr = round(wins / total_resolved * 100, 1) if total_resolved > 0 else 0
+    total_resolved = wins + losses + zero_pnl_count
+    overall_wr = _calculate_win_rate_pct(wins, losses, zero_pnl_count)
     # Apply same MAX_PNL cap (500%) as system-level aggregation to avoid summary inflation
     _MAX_PNL_SUMMARY = 500
     total_pnl = round(sum(max(-_MAX_PNL_SUMMARY, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed), 2)
@@ -4713,8 +4726,7 @@ def generate():
     overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
-    wr_f = overall_wr / 100
-    overall_expectancy = round((wr_f * overall_avg_win) - ((1 - wr_f) * overall_avg_loss), 2) if total_resolved > 0 else 0
+    overall_expectancy = _calculate_expectancy_pct(total_pnl, wins, losses, zero_pnl_count)
 
     # ── Mercury Validation Metrics ──
     # Group closed picks by date for daily P&L computation
@@ -5356,6 +5368,7 @@ def generate():
             "integrity_excluded": invalid_closed_count,
             "total_resolved": total_resolved,
             "zero_pnl_count": zero_pnl_count,
+            "flat_count": zero_pnl_count,
             "auto_expired_excluded": len(all_closed_including_expired) - total_closed,
             "overall_win_rate": overall_wr,
             "total_pnl_pct": total_pnl,

@@ -159,15 +159,22 @@ This sprint delivered many real fixes, but the live `/audit` investigation downg
 
 ---
 
-## PEER COORDINATION STATUS
+## PEER COORDINATION STATUS (Final — 2026-03-26 11:45 UTC)
 
-| Peer | Summary | Last Seen |
-|------|---------|-----------|
-| ms6wyhav | IC-scored scoring (Spearman 0.616), feature populator, inverse mutations | Active |
-| i8mbe7tv | 15+ root causes found, SL gap-through fix, master report | Active |
-| 5zajmzss | Deep investigation: per-asset WR, signal freshness | Active |
-| 1nq79mga | Fixing fake trader qualification, entry price bug, inverse strategies | Active |
-| 4 others | Various tasks | Active |
+| Peer | Summary | Status |
+|------|---------|--------|
+| 79dvde2l | Mercury fixes: api_failover, closed position cap 20->200 | Active — notified of handoff |
+| 1nq79mga | Fixing STRONG column + RSI/VOL gaps in active_picks | Active — received full handoff |
+| 9384deiv | 16 fixes deployed (WR 32%->51.7%), RSI 6-mirror failover, NMTD injection | Active — received full handoff |
+| prxmx7sg | Cleaned 9.2GB worktrees, checking TODO5 roadmap | Active — notified |
+| ms6wyhav | IC-scored scoring (Spearman 0.616), feature populator | Signed off |
+| i8mbe7tv | 15+ root causes, SL gap-through, forex TP calibration (11 files) | Signed off |
+
+### Handoff Items Sent to Active Peers
+1. **Kill switch 0/20 WR** — force-closed picks may poison rolling loss count
+2. **PM zero-entry leak** — polymarket picks reaching active_picks with entry_price=0
+3. **Verify forex/equity in next cycle** — conf floor (0.50) + cull exemption deployed
+4. **Forex elite_scorer** — still has micro-cap penalty + BTC regime on forex
 
 ---
 
