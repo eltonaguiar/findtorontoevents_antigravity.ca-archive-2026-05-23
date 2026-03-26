@@ -1,27 +1,60 @@
 {
-  "generated_at": "2026-03-26T05:14:21.455854+00:00",
+  "generated_at": "2026-03-26T06:11:40.313502+00:00",
   "source": "cross_market_consensus",
-  "total_signals_aggregated": 3,
+  "total_signals_aggregated": 5,
   "symbols_analyzed": 3,
-  "consensus_signals": 0,
-  "high_conviction_count": 0,
+  "consensus_signals": 1,
+  "high_conviction_count": 1,
   "consensus": {
-    "BTCUSDT": {
+    "ETHUSDT": {
       "direction": "SHORT",
-      "score": 0.164,
-      "sources": 1,
-      "blocked_reason": "only 1 source(s), need 2"
+      "score": 0.4494,
+      "sources": 2,
+      "source_list": [
+        "polymarket_prediction",
+        "polymarket_momentum"
+      ],
+      "high_conviction": true
+    },
+    "BTCUSDT": {
+      "direction": "NEUTRAL",
+      "score": 0,
+      "sources": 0
     },
     "LINKUSDT": {
       "direction": "NEUTRAL",
       "score": 0,
       "sources": 0
-    },
-    "ETHUSDT": {
-      "direction": "NEUTRAL",
-      "score": 0,
-      "sources": 0
     }
   },
-  "signals": []
+  "signals": [
+    {
+      "id": "pm_consensus_ETHUSDT_202603260611",
+      "symbol": "ETHUSDT",
+      "direction": "SHORT",
+      "confidence": 0.91,
+      "strategy": "prediction_market_consensus",
+      "source_system": "prediction_market_agents",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "consensus_data": {
+        "score": 0.4494,
+        "num_sources": 2,
+        "sources": [
+          "polymarket_prediction",
+          "polymarket_momentum"
+        ],
+        "high_conviction": true,
+        "long_score": 0,
+        "short_score": 0.4494
+      },
+      "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.45, HIGH CONVICTION). Sources: polymarket_prediction, polymarket_momentum",
+      "timestamp": "2026-03-26T06:11:40.313502+00:00",
+      "entry_date": "2026-03-26"
+    }
+  ]
 }

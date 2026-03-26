@@ -2051,14 +2051,22 @@ def enrich_picks_with_elite_score(
                     rr_computed += 1
 
             result = compute_elite_score(pick, mc_results, strat_perf, copy_trader_scorebook)
-            pick["elite_score"] = result["elite_score"]
-            pick["elite_breakdown"] = result["elite_breakdown"]
-            pick["elite_grade"] = result["elite_grade"]
-            # Method C dual scoring — store alongside Method A
+            # Method C is PRIMARY — use it for elite_score (48% separation vs 26% for Method A)
             if "ml_composite_score" in result:
+                pick["elite_score"] = result["ml_composite_score"]
+                pick["elite_breakdown"] = result["ml_composite_breakdown"]
+                pick["elite_grade"] = result["ml_composite_grade"]
                 pick["ml_composite_score"] = result["ml_composite_score"]
                 pick["ml_composite_breakdown"] = result["ml_composite_breakdown"]
                 pick["ml_composite_grade"] = result["ml_composite_grade"]
+                # Keep Method A as backup for comparison
+                pick["method_a_score"] = result["elite_score"]
+                pick["method_a_grade"] = result["elite_grade"]
+            else:
+                # Fallback to Method A if Method C not available
+                pick["elite_score"] = result["elite_score"]
+                pick["elite_breakdown"] = result["elite_breakdown"]
+                pick["elite_grade"] = result["elite_grade"]
             scored_count += 1
         except Exception as _score_err:
             # Per-pick error: assign fallback score so this pick doesn't stay
