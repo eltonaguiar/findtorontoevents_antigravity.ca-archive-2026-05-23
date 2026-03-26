@@ -13,6 +13,21 @@ from .data_fetcher import fetch_klines
 from .feature_engine import build_features
 from .meta_labeler import apply_meta_filter
 
+# v2 Feature pipeline imports (mirrors model_trainer.py lines 578-612)
+try:
+    from .feature_engine_v2 import build_v2_features, build_advanced_volatility_features
+    HAS_V2_FEATURES = True
+except ImportError:
+    HAS_V2_FEATURES = False
+
+try:
+    from .external_data import fetch_all_external_features
+    HAS_EXTERNAL_DATA = True
+except ImportError:
+    HAS_EXTERNAL_DATA = False
+
+print(f"[live_predictor] v2 features: {HAS_V2_FEATURES}, external data: {HAS_EXTERNAL_DATA}")
+
 # Cache the expected feature names from the first successful model load
 _MODEL_FEATURE_CACHE: dict[str, list[str]] = {}
 
@@ -139,6 +154,48 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
         features = build_features(df, btc_df=btc_arg)
         if features.empty:
             continue
+
+        # === v2 Integration: add 52+ enhanced features (mirrors model_trainer.py) ===
+        if HAS_V2_FEATURES:
+            try:
+                # Fetch external data sources
+                fear_greed = 50.0  # Default neutral, could fetch from alternative.me
+                funding = 0.0  # Could fetch from Binance API
+                
+                v2_dict = build_v2_features(df, btc_df=btc_arg,
+                                            fear_greed=fear_greed,
+                                            funding_rate=funding,
+                                            include_v1=False)  # v1 already added above
+                # Flatten v2 features into features DataFrame
+                for group_name, group_df in v2_dict.items():
+                    if isinstance(group_df, pd.DataFrame):
+                        for col in group_df.columns:
+                            if col not in features.columns:
+                                features[col] = group_df[col].values
+                    elif isinstance(group_df, dict):
+                        for col, series in group_df.items():
+                            if col not in features.columns:
+                                features[col] = series.values if hasattr(series, 'values') else series
+
+                # Advanced volatility estimators (Parkinson, GK, RS, YZ)
+                adv_vol = build_advanced_volatility_features(df)
+                for col, series in adv_vol.items():
+                    if col not in features.columns:
+                        features[col] = series.values if hasattr(series, 'values') else series
+                        
+            except Exception as e:
+                print(f"  [WARN] v2 features failed for {pair}: {e}")
+
+        # === External data: OI, DVOL, SPX/VIX, Coinbase premium, etc. ===
+        if HAS_EXTERNAL_DATA:
+            try:
+                ext_features = fetch_all_external_features(pair)
+                # Broadcast scalar features to all rows
+                for col, val in ext_features.items():
+                    if col not in features.columns:
+                        features[col] = float(val)
+            except Exception as e:
+                print(f"  [WARN] External data failed for {pair}: {e}")
 
         latest_features = features.iloc[-1:]  # Last row
 
