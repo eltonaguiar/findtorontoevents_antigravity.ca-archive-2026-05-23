@@ -104,16 +104,23 @@ def _normalize(value: float, min_val: float, max_val: float) -> float:
 
 
 def _rolling_win_rate(picks: list[dict], window: int = 50) -> float:
-    """Compute win rate over the last `window` picks."""
+    """Compute win rate over the last `window` RESOLVED picks.
+
+    Standardized formula: wins(pnl>0) / (wins+losses).
+    Zero-PnL and open/unresolved picks excluded from both numerator and denominator.
+    Matches template.html main WR card and portfolio_manager.py.
+    """
     recent = picks[-window:]
     if not recent:
         return 0.0
     wins = sum(1 for p in recent if _is_win(p))
-    return wins / len(recent)
+    losses = sum(1 for p in recent if _is_loss(p))
+    resolved = wins + losses
+    return wins / resolved if resolved > 0 else 0.0
 
 
 def _is_win(pick: dict) -> bool:
-    """Determine if a pick was a win."""
+    """Determine if a pick was a win (pnl > 0)."""
     status = str(pick.get("status", "")).upper()
     if status in ("WON", "WIN", "TP_HIT"):
         return True
@@ -122,6 +129,20 @@ def _is_win(pick: dict) -> bool:
         return True
     exit_reason = str(pick.get("exit_reason", "")).upper()
     if exit_reason == "TP_HIT":
+        return True
+    return False
+
+
+def _is_loss(pick: dict) -> bool:
+    """Determine if a pick was a loss (pnl < 0). Zero-PnL is NOT a loss."""
+    status = str(pick.get("status", "")).upper()
+    if status in ("LOST", "LOSS", "SL_HIT"):
+        return True
+    pnl = _safe_float(pick.get("pnl_pct"), None)
+    if pnl is not None and pnl < 0:
+        return True
+    exit_reason = str(pick.get("exit_reason", "")).upper()
+    if exit_reason == "SL_HIT":
         return True
     return False
 
