@@ -3,11 +3,11 @@
   "total_closed_analyzed": 2000,
   "time_windows": {
     "last_1h": {
-      "total_trades": 0,
+      "total_trades": 1,
       "baseline": {
-        "wr": 0,
-        "pnl": 0,
-        "avg_pnl": 0
+        "wr": 100.0,
+        "pnl": 0.41,
+        "avg_pnl": 0.4059
       },
       "best_single_filter": null,
       "best_2_combo": null,
@@ -16,7 +16,7 @@
       "winning_symbols": [],
       "avoid": [],
       "additional_filters": [],
-      "tldr_summary": "No closed trades in last_1h."
+      "tldr_summary": "In last_1h, 1 trades closed (baseline WR 100.0%, PnL +0.4%)."
     },
     "last_4h": {
       "total_trades": 35,
@@ -112,7 +112,7 @@
           "losses": 3
         },
         {
-          "name": "crypto_drawdown_convexity_recovery_v1",
+          "name": "funding_momentum",
           "best_symbol": "BTCUSDT",
           "trades": 5,
           "wr": 40.0,
@@ -178,6 +178,28 @@
           "wins": 0,
           "losses": 5,
           "reason": "worst filter (0.0% WR)"
+        },
+        {
+          "name": "conf>=0.65",
+          "filter": "conf>=0.65",
+          "trades": 3,
+          "wr": 0.0,
+          "pnl": -8.32,
+          "avg_pnl": -2.7725,
+          "wins": 0,
+          "losses": 3,
+          "reason": "worst filter (0.0% WR)"
+        },
+        {
+          "name": "BTCUSDT",
+          "best_symbol": "BTCUSDT",
+          "trades": 28,
+          "wr": 42.9,
+          "pnl": -4.99,
+          "avg_pnl": -0.1781,
+          "wins": 12,
+          "losses": 16,
+          "reason": "worst performing symbol"
         },
         {
           "name": "crypto_volume_spike_momentum_v1",
@@ -1183,6 +1205,17 @@
           "wins": 261,
           "losses": 389,
           "reason": "worst performing symbol"
+        },
+        {
+          "name": "SHORT",
+          "filter": "SHORT",
+          "trades": 545,
+          "wr": 36.7,
+          "pnl": -129.82,
+          "avg_pnl": -0.2382,
+          "wins": 198,
+          "losses": 341,
+          "reason": "worst filter (36.7% WR)"
         },
         {
           "name": "family=copy_trader",

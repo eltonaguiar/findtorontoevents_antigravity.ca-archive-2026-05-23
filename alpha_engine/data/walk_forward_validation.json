@@ -280,6 +280,141 @@
       "leaderboard_health": "healthy"
     },
     {
+      "strategy": "funding_momentum",
+      "trades_in_data": 98,
+      "trades_in_leaderboard": 715,
+      "source_systems": [
+        "baby_strats_forward"
+      ],
+      "verdict": "FRAGILE",
+      "consistency_score": 18,
+      "consistency_detail": {
+        "positive_pnl_windows": 3,
+        "wr_above_45_windows": 3,
+        "pf_above_1_windows": 3,
+        "min_window_wr": 15.8
+      },
+      "overall_metrics": {
+        "wr": 51.0,
+        "pf": 0.98,
+        "avg_pnl": -0.013,
+        "sharpe": -0.006,
+        "n": 98,
+        "wins": 50,
+        "losses": 48,
+        "gross_win": 67.54,
+        "gross_loss": 68.84,
+        "total_pnl": -1.3
+      },
+      "windows": [
+        {
+          "wr": 95.0,
+          "pf": 14.73,
+          "avg_pnl": 0.824,
+          "sharpe": 1.351,
+          "n": 20,
+          "wins": 19,
+          "losses": 1,
+          "gross_win": 17.68,
+          "gross_loss": 1.2,
+          "total_pnl": 16.48,
+          "window_idx": 0,
+          "from_ts": "2026-03-22 11:00",
+          "to_ts": "2026-03-23 05:00"
+        },
+        {
+          "wr": 20.0,
+          "pf": 0.58,
+          "avg_pnl": -0.451,
+          "sharpe": -0.189,
+          "n": 20,
+          "wins": 4,
+          "losses": 16,
+          "gross_win": 12.43,
+          "gross_loss": 21.45,
+          "total_pnl": -9.02,
+          "window_idx": 1,
+          "from_ts": "2026-03-23 05:00",
+          "to_ts": "2026-03-24 02:00"
+        },
+        {
+          "wr": 60.0,
+          "pf": 1.07,
+          "avg_pnl": 0.052,
+          "sharpe": 0.021,
+          "n": 20,
+          "wins": 12,
+          "losses": 8,
+          "gross_win": 15.19,
+          "gross_loss": 14.14,
+          "total_pnl": 1.05,
+          "window_idx": 2,
+          "from_ts": "2026-03-24 03:00",
+          "to_ts": "2026-03-24 16:00"
+        },
+        {
+          "wr": 15.8,
+          "pf": 0.21,
+          "avg_pnl": -0.822,
+          "sharpe": -0.747,
+          "n": 19,
+          "wins": 3,
+          "losses": 16,
+          "gross_win": 4.19,
+          "gross_loss": 19.8,
+          "total_pnl": -15.61,
+          "window_idx": 3,
+          "from_ts": "2026-03-24 16:00",
+          "to_ts": "2026-03-25 17:00"
+        },
+        {
+          "wr": 63.2,
+          "pf": 1.47,
+          "avg_pnl": 0.306,
+          "sharpe": 0.104,
+          "n": 19,
+          "wins": 12,
+          "losses": 7,
+          "gross_win": 18.05,
+          "gross_loss": 12.25,
+          "total_pnl": 5.81,
+          "window_idx": 4,
+          "from_ts": "2026-03-25 18:00",
+          "to_ts": "2026-03-26 01:00"
+        }
+      ],
+      "edge_decay": {
+        "decaying": true,
+        "reasons": [
+          "WR dropped 10.9pp (57.5% -> 46.6%)",
+          "Avg PnL flipped negative (0.187 -> -0.151)"
+        ],
+        "first_half": {
+          "wr": 57.5,
+          "pf": 1.329,
+          "avg_pnl": 0.187,
+          "n": 40
+        },
+        "second_half": {
+          "wr": 46.552,
+          "pf": 0.81,
+          "avg_pnl": -0.151,
+          "n": 58
+        }
+      },
+      "regime_robustness": {
+        "multi_direction": false,
+        "long_count": 0,
+        "short_count": 98,
+        "short_wr": 51.0,
+        "short_avg_pnl": -0.013,
+        "single_regime_only": null
+      },
+      "leaderboard_wr": 48.8,
+      "leaderboard_pf": 0.9,
+      "leaderboard_health": "healthy"
+    },
+    {
       "strategy": "st_obv_support_divergence",
       "trades_in_data": 115,
       "trades_in_leaderboard": 316,
@@ -2735,6 +2870,17 @@
       "verdict": "INSUFFICIENT",
       "consistency_score": null,
       "reason": "Only 1 trades in data (need 20+)"
+    },
+    {
+      "strategy": "crypto_rsi_whaleconfirmed_v1",
+      "trades_in_data": 17,
+      "trades_in_leaderboard": 95,
+      "source_systems": [
+        "baby_strats_forward"
+      ],
+      "verdict": "INSUFFICIENT",
+      "consistency_score": null,
+      "reason": "Only 17 trades in data (need 20+)"
     },
     {
       "strategy": "multi_period_rsi_confluence_xrp",
