@@ -410,6 +410,8 @@ def positions_to_signals(
                 "strategy": strategy,
                 "source_system": "polymarket_whale_tracker",
                 "signal_origin": "direct_position_inference",
+                "trader_label": username,
+                "type_label": "🔮 PM Whale",
                 "category": "crypto",
                 "status": "OPEN",
                 "entry_date": now.strftime("%Y-%m-%d"),
@@ -519,6 +521,8 @@ def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
     signal["source_system"] = "polymarket_whale_tracker"
     signal["status"] = "OPEN"
     signal["signal_origin"] = "vetted_wallet_copy"
+    signal["trader_label"] = pick.get("trader_name") or pick.get("trader_address")
+    signal["type_label"] = "🔮 PM Vetted"
     signal.setdefault("entry_price", 0)
     signal.setdefault("take_profit", 0)
     signal.setdefault("stop_loss", 0)
@@ -618,6 +622,8 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
         return []
 
     wallet_notional: dict[str, float] = {}
+    wallet_trade_count: dict[str, int] = {}
+    wallet_market_count: dict[str, set] = {}
     for cid in condition_ids:
         trades = _fetch_json(DATA_TRADES_URL, {"conditionId": cid, "limit": "200"})
         if not isinstance(trades, list):
@@ -630,12 +636,44 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
             if notional < _MIN_TRADE_NOTIONAL:
                 continue
             wallet_notional[w] = wallet_notional.get(w, 0.0) + notional
+            wallet_trade_count[w] = wallet_trade_count.get(w, 0) + 1
+            wallet_market_count.setdefault(w, set()).add(cid)
 
     if not wallet_notional:
         logger.warning("No wallets found via crypto market trades")
         return []
 
-    top_wallets = sorted(wallet_notional.items(), key=lambda kv: kv[1], reverse=True)[:max_wallets]
+    # Filter likely HFT / latency-arb bots before ranking.
+    # Heuristic 1: avg notional-per-trade < $25 AND trade count > 30 → HFT scalper.
+    # Heuristic 2: traded across > 60% of scanned markets with > 20 trades → cross-market arb.
+    total_markets = max(len(condition_ids), 1)
+    filtered_notional: dict[str, float] = {}
+    wallet_arb_scores: dict[str, float] = {}
+    for w, total_n in wallet_notional.items():
+        tc = wallet_trade_count.get(w, 1)
+        mc = len(wallet_market_count.get(w, set()))
+        avg_n = total_n / tc if tc else total_n
+        spread = mc / total_markets
+        # Compute a continuous arb score in [0, 1]
+        hft_signal = min(max(30.0 - avg_n, 0.0) / 30.0, 1.0) if tc > 10 else 0.0
+        arb_signal = spread if tc > 20 else 0.0
+        arb_score = round(max(hft_signal, arb_signal), 3)
+        wallet_arb_scores[w] = arb_score
+        is_hft = (avg_n < 25.0 and tc > 30)
+        is_arb = (spread > 0.60 and tc > 20)
+        if not (is_hft or is_arb):
+            filtered_notional[w] = total_n
+
+    hft_excluded = len(wallet_notional) - len(filtered_notional)
+    if hft_excluded:
+        logger.info("Excluded %d likely HFT/arb wallets from discovery", hft_excluded)
+
+    # Safety fallback: if everything was filtered, keep top 5 by raw notional
+    if not filtered_notional:
+        logger.warning("All discovery wallets classified as HFT/arb; retaining top 5 by notional")
+        filtered_notional = dict(sorted(wallet_notional.items(), key=lambda kv: kv[1], reverse=True)[:5])
+
+    top_wallets = sorted(filtered_notional.items(), key=lambda kv: kv[1], reverse=True)[:max_wallets]
     profiles = [
         {
             "wallet": wallet,
@@ -645,23 +683,26 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
             "leaderboard_volume": notional,
             "crypto_win_rate": 0.55,
             "crypto_win_rate_bayes": 0.55,
+            "crypto_posterior_win_rate": 0.55,
+            "wallet_rank_score": 0.55,
             "crypto_total_pnl": 0.0,
             "crypto_decisions": 0,
-            "crypto_sample_tier": "insufficient",
-            "crypto_profile_score": 0.0,
-            "wallet_archetype": "unknown",
+            "discovery_trade_count": wallet_trade_count.get(wallet, 0),
+            "discovery_market_count": len(wallet_market_count.get(wallet, set())),
+            "latency_arb_score": wallet_arb_scores.get(wallet, 0.0),
+            "latency_arb_flag": wallet_arb_scores.get(wallet, 0.0) >= 0.5,
+            "wallet_archetype": "crypto_trader",
             "archetype_copyable": True,
             "copyable_archetype": True,
             "copyability_gate_reason": "",
-            "latency_arb_flag": False,
-            "latency_arb_score": 0.0,
         }
         for wallet, notional in top_wallets
     ]
     logger.info(
-        "Discovered %d crypto-active wallets via trades (top notional: $%.0f)",
+        "Discovered %d crypto-active wallets via trades (top notional: $%.0f, %d HFT excluded)",
         len(profiles),
         top_wallets[0][1] if top_wallets else 0,
+        hft_excluded,
     )
     return profiles
 
