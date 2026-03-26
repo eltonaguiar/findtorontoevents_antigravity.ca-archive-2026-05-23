@@ -58,6 +58,7 @@ PROVEN_SIZE = 10
 ELITE_MIN_CONFIDENCE = 0.65
 PROVEN_MIN_CONFIDENCE = 0.70   # same as current QUALITY_GATE_MIN_CONFIDENCE
 EXPERIMENTAL_MIN_CONFIDENCE = 0.80
+QUAN_ENGINE_MIN_CONFIDENCE = 0.50
 
 # Tier position multipliers
 ELITE_MULTIPLIER = 3.0
@@ -126,7 +127,14 @@ def _compute_strategy_stats(closed_picks: list[dict]) -> dict[str, dict]:
             pnl_val = float(pnl)
             pnls.append(pnl_val)
 
-            if p.get("status") == "WON":
+            status = str(p.get("status", "") or "").upper()
+            if status in {"WON", "TP_HIT", "EXPIRED_WIN"}:
+                wins += 1
+                gross_wins += abs(pnl_val)
+            elif status in {"LOST", "SL_HIT", "EXPIRED_LOSS"}:
+                losses += 1
+                gross_losses += abs(pnl_val)
+            elif pnl_val > 0:
                 wins += 1
                 gross_wins += abs(pnl_val)
             else:
@@ -533,6 +541,15 @@ def get_confidence_gate(strategy_name: str) -> float:
     return EXPERIMENTAL_MIN_CONFIDENCE
 
 
+def get_pick_confidence_gate(pick: dict) -> float:
+    """Return the effective confidence gate for a specific pick."""
+    strat = str(pick.get("strategy", "") or "")
+    source = str(pick.get("source_system", "") or "").lower()
+    if source == "quan_engine" or strat.startswith("quan_engine_"):
+        return QUAN_ENGINE_MIN_CONFIDENCE
+    return get_confidence_gate(strat)
+
+
 def get_auto_kill_list() -> list[str]:
     """Return list of strategies that should be HARD_DISABLED.
 
@@ -655,7 +672,7 @@ def apply_tier_gates(picks: list[dict]) -> tuple[list[dict], list[dict]]:
 
         # Tier assignment
         tier = get_strategy_tier(strat)
-        min_conf = get_confidence_gate(strat)
+        min_conf = get_pick_confidence_gate(pick)
 
         # Tier-specific confidence gate
         if conf < min_conf:
