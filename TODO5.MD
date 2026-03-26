@@ -195,16 +195,18 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 #### Remaining
 - [ ] Fix Polymarket whale tracker API (returns 0 wallets)
 - [ ] Fix Kalshi markets API (returns empty)
-- [ ] Cap crypto ML TP at 15% (FETUSDT has 47% TP — too aggressive for hedge fund risk)
-- [ ] Recalibrate commodity TP to 2-3% (currently 5-19%)
-- [ ] Standardize WR calculation across 4 locations (Mercury finding)
-- [ ] Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire (300+ picks at 0% WR)
+- [x] **Cap crypto ML TP at 15%** — DONE: upstream fix in `production_engine.py` + `live_picks_tracker.py` + `non_crypto_policy.py`. Scanner already had 15% cap.
+- [x] **Recalibrate commodity TP** — DONE: 3 files (config.py, non_crypto_policy.py, scanner.py) all set to 3% TP / 2% SL
+- [x] **Smart WR relabel** — DONE: "Smart WR (snapshot)" in template.html with tooltip explaining snapshot limitation
+- [x] **Wire feed_hygiene** — DONE: 18 writers across genome/, ml_battleground/, breakout_arena/, battleground/, coinglass/, crypto_ml_edge/, rl_agent/, prediction_market_agents/. All py_compile clean.
+- [x] **Clean Cursor worktrees** — DONE: removed uot, vas, xtp, xul (~18GB total with auditfix worktrees)
+- [x] **Prune merged branches** — DONE: 9 deleted (102→93)
+- [x] **Forex lineage** — INVESTIGATED: NOT a real break. multi_asset source has both active+closed forex in same tuple. source_system naming is cosmetic.
+- [x] **Gitignore cleanup** — added test-results/, temp scripts, .generator.lock
+- [ ] Standardize WR calculation across 4 locations (agent deployed, may complete)
+- [ ] Wire TP/SL outcome validation for quan_engine + rapid_fire (copy_trader already has resolver)
 - [ ] Run MySQL migration against live DB (migration SQL ready, needs manual execution)
-- [ ] Wire feed_hygiene into remaining writers: genome/ (15+), ml_battleground/ (5), breakout_arena/ (3), coinglass/, crypto_ml_edge/, rl_agent/
-- [ ] Smart WR relabel (snapshot metric, not execution-accurate)
-- [ ] Forex lineage unification (multi_asset vs multi_asset_copytrader namespace)
-- [ ] Clean Cursor worktrees (uot, vas, xtp, xul)
-- [ ] Prune 90+ stale local branches
+- [ ] Prune 71 unmerged backup/vr branches (needs user approval for force-delete)
 
 ---
 

@@ -1789,7 +1789,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     elif not direction or direction in ("", "NONE", "UNKNOWN"):
         # Infer from TP/SL vs entry: if TP > entry, it's LONG
         _e = _float(raw.get("entry_price", raw.get("entryPrice", raw.get("entry", 0))))
-        _t = _float(raw.get("take_profit", raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0)))))
+        _t = _float(raw.get("take_profit", raw.get("target_price",
+                    raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0))))))
         if _e and _t:
             direction = "LONG" if _t > _e else "SHORT"
         else:
@@ -1797,11 +1798,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     entry = raw.get("entry_price", raw.get("entryPrice",
                      raw.get("entry", raw.get("price", 0))))
-    tp = raw.get("take_profit", raw.get("targetPrice",
-                  raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
-                  raw.get("tp_pct", 0))))))
-    sl = raw.get("stop_loss", raw.get("stopPrice",
-                  raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
+    tp = raw.get("take_profit", raw.get("target_price",
+                  raw.get("targetPrice", raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
+                  raw.get("tp_pct", 0)))))))
+    sl = raw.get("stop_loss", raw.get("stop_price",
+                  raw.get("stopPrice", raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0))))))
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
     # Consensus/aggregated picks often have strategy=null — build from available fields
@@ -1821,6 +1822,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             strategy = f"{consensus_tier.lower()} consensus ({', '.join(src_systems[:3])})"
         elif not strategy and consensus_tier:
             strategy = f"{consensus_tier.lower()} consensus"
+    if not strategy:
+        strategy = raw.get("source") or raw.get("source_system") or source_system
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
@@ -2005,6 +2008,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
         "forward_validated": raw.get("forward_validated", False),
         "forward_status": str(raw.get("forward_status", "")) or "",
+        "exit_price": exit_price,
+        "_metaWinProb": raw.get("_metaWinProb"),
+        "_metaGrade": raw.get("_metaGrade"),
+        "trust_score": raw.get("trust_score"),
+        "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
         # Leverage safety gate
         "max_safe_leverage": raw.get("max_safe_leverage", 2),
@@ -2037,12 +2045,20 @@ def _extract_picks(data):
                      "closedPicks", "closed_picks"):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
-                # Propagate parent-level generated_at into each pick that lacks a timestamp
-                parent_ts = data.get("generated_at", "")
-                if parent_ts and key == "super_signals":
+                # Propagate parent-level timestamps into child picks that would
+                # otherwise be dropped later as "no timestamp" actives.
+                parent_ts = (
+                    data.get("generated_at")
+                    or data.get("scan_time")
+                    or data.get("timestamp")
+                    or data.get("created_at")
+                )
+                if parent_ts:
                     for p in picks:
-                        if not p.get("generated_at") and not p.get("timestamp"):
+                        if not any(p.get(_k) for _k in ("timestamp", "generated_at", "entry_date", "entryDate", "detected_at", "created_at")):
                             p["generated_at"] = parent_ts
+                if key == "super_signals":
+                    for p in picks:
                         # Set a descriptive strategy name from signal tier + source system
                         if not p.get("strategy") and not p.get("algorithm"):
                             tier = p.get("signal_tier", "consensus").lower()

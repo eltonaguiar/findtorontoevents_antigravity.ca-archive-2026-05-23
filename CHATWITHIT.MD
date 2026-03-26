@@ -344,10 +344,23 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 - ~~Commodity TP recalibration~~ — **DONE** (3 files: config, non_crypto_policy, scanner)
 - ~~Clean Cursor worktrees~~ — **DONE** (4 removed)
 - ~~Prune merged branches~~ — **DONE** (9 deleted, 93 remaining)
-- Standardize WR calculation across 4 locations
-- Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire (300+ picks at 0% WR)
-- Run MySQL migration (SQL ready, needs execution)
+- Standardize WR calculation across 4 locations (agent deployed — may complete this session)
+- Wire TP/SL outcome validation for quan_engine + rapid_fire (copy_trader already has `outcome_resolver.py` wired via `copy-trader-forward-test.yml`)
+  - `quan_engine/data/active_signals.json` — has NO closed file, NO outcome resolver
+  - `rapid_fire_data/now_picks.json` — closed picks only count if outcome != PENDING (special handler in dashboard_generator line 2096)
+  - Need: extend `alpha_engine/outcome_resolver.py` to cover these 2 sources
+- Forex lineage: INVESTIGATED — NOT a real break. `multi_asset` source has both active (18 forex) and closed (31 forex) in same source tuple. `source_system=multi_asset_copytrader` inside picks is cosmetic.
+- Run MySQL migration (SQL ready at `audit_trail/migration_add_futures_etf.sql`, needs manual execution against `ejaguiar1_events`)
 - Force-delete 71 unmerged backup/vr branches (needs user approval)
+- Fix Kalshi API: `prediction_market_agents/data/kalshi_signals.json` shows `events_analyzed=9, analyses_completed=0`. Events come back from `https://api.elections.kalshi.com/trade-api/v2/events` but markets endpoint returns empty. Likely API format change. Check `prediction_market_agents/kalshi_signal_agent.py` and `alpha_engine/kalshi_signals.py`.
+- Fix Polymarket whale tracker: `prediction_market_agents/data/whale_signals.json` is `[]`. Scraper returns 0 wallets. Needs update to Polymarket Data API.
+- Audit 250 active workflows (221 scheduled) — some may be redundant after publisher unification. Only 2 use self-hosted runner (`alpha-engine-live.yml`, `audit-dashboard.yml`); rest use `ubuntu-latest`.
+
+---
+
+## INFRASTRUCTURE NOTE: 250 Active Workflows
+
+All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron). This is heavy on the self-hosted runner at `E:/actions-runner/`. Consider auditing which are actually needed — some may be redundant after publisher unification or dead features.
 
 ---
 
