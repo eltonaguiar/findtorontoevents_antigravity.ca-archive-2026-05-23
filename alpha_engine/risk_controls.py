@@ -318,16 +318,25 @@ def apply_daily_loss_limit(
         status = daily_tracker.get("circuit_breaker_status", "NORMAL")
 
         if status == "DAILY_CLOSE":
-            # Close the bottom 30% by elite_score
+            # Close the bottom 30% by elite_score -- but exempt unscored non-crypto
+            # Non-crypto picks often lack elite_score (different scoring pipeline).
+            # Killing them for score=0 creates a death spiral where they never accumulate data.
             if not active_picks:
                 return active_picks
+            _NON_CRYPTO_CATS = {"forex", "equity", "commodity", "futures", "bond", "etf"}
+            _scorable = [p for p in active_picks
+                         if (p.get("category", "crypto")).lower() not in _NON_CRYPTO_CATS
+                         or float(p.get("elite_score", p.get("score", 0)) or 0) > 0]
+            _exempt = [p for p in active_picks
+                       if (p.get("category", "crypto")).lower() in _NON_CRYPTO_CATS
+                       and float(p.get("elite_score", p.get("score", 0)) or 0) == 0]
             sorted_picks = sorted(
-                active_picks,
+                _scorable,
                 key=lambda p: float(p.get("elite_score", p.get("score", 0)) or 0),
             )
-            close_count = max(1, len(sorted_picks) // 3)
+            close_count = max(1, len(sorted_picks) // 3) if sorted_picks else 0
             to_close = sorted_picks[:close_count]
-            to_keep = sorted_picks[close_count:]
+            to_keep = sorted_picks[close_count:] + _exempt
 
             for p in to_close:
                 print(f"  [DAILY LIMIT] Closing low-conviction: {p.get('symbol')} "

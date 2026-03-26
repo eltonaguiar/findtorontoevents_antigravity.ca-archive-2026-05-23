@@ -387,8 +387,8 @@ def community_ema_8_21_scalp_forex(data: dict[str, pd.DataFrame],
 
         if e8_prev <= e21_prev and e8_cur > e21_cur and 40 <= rsi_val <= 70:
             # Forex-appropriate: 1.2x ATR TP, 1.0x ATR SL with % caps
-            tp_dist = min(1.2 * atr_val, price * 0.008)
-            sl_dist = min(1.0 * atr_val, price * 0.005)
+            tp_dist = min(1.2 * atr_val, price * 0.003)  # cap 0.3%
+            sl_dist = min(1.0 * atr_val, price * 0.002)  # cap 0.2%
             tp = price + tp_dist
             sl = price - sl_dist
             rr = (tp - price) / (price - sl) if price > sl else 0

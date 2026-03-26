@@ -200,7 +200,7 @@ def _apply_tp_sl(price: float, atr_val: float, direction: str,
     """Compute TP/SL with asset-class-aware caps.
 
     Crypto: 2.5x ATR TP, 1.5x ATR SL (no hard cap beyond scanner global).
-    Forex:  cap at 1% TP, 0.5% SL.
+    Forex:  cap at 0.3% TP, 0.2% SL.
     Equity: cap at 5% TP, 3% SL.
     """
     asset_class = _classify_asset(symbol)
@@ -210,8 +210,8 @@ def _apply_tp_sl(price: float, atr_val: float, direction: str,
 
     # Cap by asset class
     if asset_class == "forex":
-        tp_amount = min(tp_amount, price * 0.01)
-        sl_amount = min(sl_amount, price * 0.005)
+        tp_amount = min(tp_amount, price * 0.003)   # 0.3% cap
+        sl_amount = min(sl_amount, price * 0.002)   # 0.2% cap
     elif asset_class == "equity":
         tp_amount = min(tp_amount, price * 0.05)
         sl_amount = min(sl_amount, price * 0.03)
