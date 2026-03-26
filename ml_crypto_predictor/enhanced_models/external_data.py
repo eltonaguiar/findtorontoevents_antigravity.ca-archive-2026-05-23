@@ -134,13 +134,16 @@ def fetch_spx_vix(days: int = 60) -> Dict[str, float]:
         spy = yf.download("SPY", period=f"{days}d", interval="1d", progress=False)
         vix = yf.download("^VIX", period=f"{days}d", interval="1d", progress=False)
 
-        spx_ret_1d = float(spy["Close"].pct_change().iloc[-1]) if len(spy) > 1 else 0.0
-        spx_ret_5d = float((spy["Close"].iloc[-1] / spy["Close"].iloc[-6] - 1)) if len(spy) > 5 else 0.0
+        spx_close = spy["Close"].iloc[:, 0] if isinstance(spy["Close"], pd.DataFrame) else spy["Close"]
+        vix_close = vix["Close"].iloc[:, 0] if isinstance(vix["Close"], pd.DataFrame) else vix["Close"]
 
-        vix_current = float(vix["Close"].iloc[-1]) if len(vix) > 0 else 20.0
-        vix_hist = vix["Close"].dropna().values
+        spx_ret_1d = float(spx_close.pct_change().iloc[-1]) if len(spx_close) > 1 else 0.0
+        spx_ret_5d = float((spx_close.iloc[-1] / spx_close.iloc[-6] - 1)) if len(spx_close) > 5 else 0.0
+
+        vix_current = float(vix_close.iloc[-1]) if len(vix_close) > 0 else 20.0
+        vix_hist = vix_close.dropna().values
         vix_pctile = float(np.sum(vix_hist < vix_current) / max(len(vix_hist), 1))
-        vix_5d = float(vix_current - vix["Close"].iloc[-6]) if len(vix) > 5 else 0.0
+        vix_5d = float(vix_current - vix_close.iloc[-6]) if len(vix_close) > 5 else 0.0
 
         # Regime: 0=low vol, 1=normal, 2=high, 3=extreme
         if vix_current < 15: regime = 0
