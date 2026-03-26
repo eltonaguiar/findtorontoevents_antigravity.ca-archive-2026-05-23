@@ -104,6 +104,18 @@ jobs:
           echo "============================================"
           python production_scanner.py
 
+      # ── ML Strategy Reviver ──
+      - name: ML Strategy Reviver
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python ml_strategy_reviver.py || echo 'ML Reviver failed (non-fatal)'
+
+      # ── Isolated Signal Integrator ──
+      - name: Isolated Signal Integrator
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: alpha_engine
+        run: python isolated_signal_integrator.py || echo 'Isolated integrator failed (non-fatal)'
+
       # ── Merge ML Crypto Predictor picks into alpha_engine data ──
       - name: Merge ML Predictor picks
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
