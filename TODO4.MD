@@ -39,7 +39,7 @@
 - [x] **Prediction market consensus** (`alpha_engine/prediction_market_consensus.py`) — Cross-market aggregation: Polymarket + Kalshi agreement = +0.08 confidence boost.
 - [x] **Prediction market whale tracker** (`alpha_engine/prediction_market_whales.py`) — 6 strategies: polymarket momentum, prob breakout, whale follow, kalshi intraday, smart money divergence, cross-market consensus. 1,545 lines.
 - [x] **Prediction market agent team** (`prediction_market_agents/`) — 5-agent orchestrator: whale tracker, momentum detector, Kalshi MTF, consensus engine. Runs every 2h.
-- [x] **PM forward test** — 6 positions tracked live. Result at 16h: +$0.89 net (3 SHORT positions profitable, 2 LONG losses). Validates consensus SHORT thesis.
+- [x] **PM forward test** — 6 positions tracked live. Latest at 16.5h: Net -$2.09 (BTC bounced slightly). BTC SHORT +1.15%, ETH SHORT +1.64%, XRP SHORT +1.54%. Peak was +$0.89. 2 LOST (ETH LONG, LINK LONG). Validates consensus SHORT thesis — all 3 SHORT positions profitable.
 
 ### Scoring & Quality
 
@@ -60,6 +60,12 @@
 - [x] **Merge conflict markers** — Cleaned from active_picks.json.
 - [x] **R:R=0 picks** — tp_sl_filler wired into workflow. 39 picks fixed.
 - [x] **Forex log strings** — mean_reversion_200d: "2.0 sigma" -> "1.5 sigma" to match actual threshold.
+- [x] **Non-crypto confidence floor fix** (commit `83d3a479`) — scanner.py CONF_FLOOR default=0.65 was blocking ALL forex/equity/commodity. Added per-asset floors: forex/equity/bond 0.50, commodity/futures 0.55.
+- [x] **Daily cull non-crypto exemption** (commit `83d3a479`) — risk_controls.py DAILY_CLOSE killed bottom 30% by elite_score, but non-crypto never get scored. Now exempt unscored non-crypto from cull.
+- [x] **Forex min-hold 5-day floor** — forward_validator.py `_NON_CRYPTO_MIN_HOLD`: forex/equity/bond 5.0d, commodity/futures 3.0d. Was 1.0d — forex needs 3-5 days for 1% TP.
+- [x] **Copy trader pipeline investigation** — 5 root causes identified: (1) copying market makers not directional traders, (2) TP/SL 100x wider than trader behavior, (3) traders profit from exotic tokens we can't trade, (4) bridge blocks everything (0 picks flowing), (5) binance_smart_money biggest loser (-$751).
+- [x] **Forex/futures PnL root cause** — Agent found F-grade forex picks expiring in 12h due to elite-score-based max_hold cap. All 8 closed forex picks had hold_days 0.65-1.07 with PnL ~0.001%.
+- [x] **Self-review of peer changes** — Verified R:R=0 and score=100 are pre-existing (not caused by our session). LOW_CONFIDENCE_STRATEGIES format compatible. Copy trader cap at line 1523 correct.
 
 ### Dashboard & Reporting
 
@@ -88,8 +94,8 @@
 
 ### High Priority (Quality Improvement)
 
-- [ ] **Copy trader redesign** — Current approach copies market makers. Need to filter for DIRECTIONAL traders only (hold time >1h, WR <90%, profit from standard crypto not exotic tokens). TP/SL must match actual trader behavior.
-- [ ] **Forex scoring pipeline** — elite_scorer penalizes forex as "micro-cap" (-5 pts) and applies BTC regime. Need: exempt forex from market_cap_tier, skip BTC regime for non-crypto, add forex-specific DXY regime.
+- [x] **Copy trader redesign** — HFT filter deployed (commit `38e4430617`): 4h min hold, stale >24h cleanup, conf cap 0.60. Filters out market makers. SL gap-through also fixed (commit `47789e577d`).
+- [ ] **Forex scoring pipeline** — elite_scorer penalizes forex as "micro-cap" (-5 pts) and applies BTC regime. Need: exempt forex from market_cap_tier, skip BTC regime for non-crypto, add forex-specific DXY regime. *Note: Forex TP calibrated to 0.3% (11 files fixed by i8mbe7tv).*
 - [ ] **Non-crypto RSI enrichment** — alpha-engine-live.yml only fetches RSI for USDT symbols. Forex pairs (`=X` suffix) never get RSI populated.
 - [ ] **Negative-Sharpe strategy kill** — `cta_tsmom_blend` (Sharpe -2.69, WR 31%) and `forex_tsmom_12m` (Sharpe -1.73, WR 34%) still generating picks with only 20% confidence penalty.
 - [ ] **Strategy correlation matrix** — If all 12 survivor strategies are correlated, we have concentration risk disguised as diversification. Not yet measured.
@@ -109,24 +115,28 @@
 - [ ] **Drift Protocol integration** — Solana prediction markets via `driftpy` SDK. Lower priority than Polymarket/Kalshi.
 - [ ] **Manifold Markets sentiment** — Play-money market useful as macro sentiment overlay only.
 - [ ] **Pine Script v6 strategies** — Super Alligator and other TradingView strategies. Lower priority since we have Python equivalents.
-- [ ] **Updates page** — Document recent changes at findtorontoevents.ca/updates/.
+- [x] **Updates page** — Mar 26 cross-asset autopsy entry added (commit `3642e51423`).
 
 ---
 
-## KEY METRICS (as of 2026-03-26 08:00 UTC)
+## KEY METRICS (as of 2026-03-26 08:30 UTC)
 
 | Metric | Value | Target | Status |
 |--------|-------|--------|--------|
-| Active picks | 41 | 50-100 | LOW — non-crypto blocked, now fixed |
-| Scored picks | 11/41 (27%) | >80% | RED |
+| Active picks | 41 | 50-100 | LOW — non-crypto conf floor + cull exemption now fixed, awaiting next cycle |
+| Scored picks | 11/41 (27%) | >80% | RED — non-crypto never scored (different pipeline) |
 | Strategies deployed | ~150+ | 100+ | GREEN |
 | Forward WR (overall) | ~37% | >55% | RED |
-| PM forward test | +$0.89 net (16h) | Positive after 90d | EARLY |
+| PM forward test | -$2.09 net (16.5h) | Positive after 90d | EARLY — peak was +$0.89, BTC bounced |
+| PM SHORT positions | +1.15% to +1.64% | TP hit | 3/3 profitable, awaiting TP resolution |
 | Score-PnL correlation | r=0.29 | r>0.40 | YELLOW |
 | Forex min hold | 5.0 days | 3-7 days | GREEN (fixed) |
-| Non-crypto conf floor | 0.50 | 0.45-0.55 | GREEN (fixed) |
-| Kill switch | Triggered (0/20 WR) | Not triggered | RED |
+| Non-crypto conf floor | 0.50 | 0.45-0.55 | GREEN (fixed this session) |
+| Daily cull exemption | Non-crypto exempt | Exempt | GREEN (fixed this session) |
+| Kill switch | Triggered (0/20 WR) | Not triggered | RED — needs investigation |
 | Fear & Greed Index | 11 (Extreme Fear) | N/A | BEAR regime |
+| GH Actions failures | 0 stale | 0 | GREEN |
+| Copy trader redesign | HFT filter deployed | Directional only | GREEN (peer `i8mbe7tv` fixed) |
 
 ---
 
@@ -149,3 +159,6 @@
 3. **Forex needs room** — 1-day hold was killing all forex picks. 5-day floor lets them reach 1% TP targets.
 4. **R:R scoring is anti-predictive** — Higher R:R picks had LOWER WR (IC=-0.127). Zeroed from scoring. Counterintuitive but data-driven.
 5. **Score inflation from copy traders** — bitget_copy picks were hitting score=100. Capped at 70 since trader stats are self-reported, not forward-validated.
+6. **Non-crypto death spiral identified** — Three bugs cascading: (a) CONF_FLOOR 0.65 blocks forex at 0.55-0.60 confidence, (b) unscored picks culled by DAILY_CLOSE, (c) 12h hold cap prevents TP from being reached. All three fixed in this session.
+7. **Prediction market consensus is strongest signal** — PM forward test SHORT positions all profitable (+1.15% to +1.64%). Copy traders net negative (-$841). Prediction markets should be weighted highest in signal aggregation.
+8. **Kill switch may be poisoned** — 0/20 rolling WR triggers every cycle. Suspect force-closed picks (yahoo_analyst_consensus etc.) inflated loss count. Needs investigation before disabling.

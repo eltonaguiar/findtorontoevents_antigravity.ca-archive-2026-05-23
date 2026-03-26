@@ -4,7 +4,7 @@
 
 ---
 
-## COMPLETED (This Session — 15 Items)
+## COMPLETED (This Session — 18 Items)
 
 ### Scoring & Gates
 | # | Item | Impact | Commit |
@@ -36,6 +36,13 @@
 | 13 | **Polymarket crypto-only filter** — 28 reject keywords (NBA, FIFA, GTA, elections), requires price targets | 92→3 signals (removed garbage) | Pushed |
 | 14 | **Forex deadlock gate fixed** — gate blocked all forex when <10 trades (catch-22), now lets picks through | Forex picks flow | `547881e462` |
 | 15 | **Consensus outcome tracker KeyError fix** — `outcomes["closed"]` → `outcomes.get("closed", [])` | Workflow no longer crashes | Pushed |
+
+### Post-TODO2 Additions (same session)
+| # | Item | Impact | Commit |
+|---|------|--------|--------|
+| 16 | **RSI 6-mirror Binance failover in CI** — single mirror was rate-limited, now tries 6 | RSI always populated | `8ca9185414` |
+| 17 | **Smart picks direction normalization** — BUY/SELL→LONG/SHORT matching + loose key fallback | Smart picks 1→4 entries | `42c6c58960` |
+| 18 | **JS TypeError fix** — `htf_bias.toLowerCase()` crashed on non-string values, wrapped with `String()` | Dashboard render no longer crashes | `42c6c58960` |
 
 ---
 
@@ -91,6 +98,20 @@
 | 18 | Echo State Networks for short-horizon | Trains in <1 second |
 | 19 | FinBERT sentiment analysis | 75-85% accuracy on financial text |
 | 20 | Genetic Programming strategy discovery | DEAP library |
+
+### Kimi Investigation Findings (NEW — Not Yet Addressed)
+| # | Item | Impact | Effort | Priority |
+|---|------|--------|--------|----------|
+| K1 | **Block Bitget traders** — all 0% WR, game stats (PF=99.99). Require PF<=10, closed>=10, days>=7. | +2pp WR | 30min | P0 |
+| K2 | **Widen whale copy TP/SL to 8%/4%** — 35% of copy picks exit via premature SL_HIT at -4.66% avg | +4-5pp WR | 1h | P0 |
+| K3 | **Position-age filter for copy trades** — only copy positions <2h old | +3-5pp WR | 1h | P1 |
+| K4 | **Expand outcome resolver to active picks** — active picks sit OPEN forever | +5-8pp WR | 2h | P1 |
+| K5 | **Wire prediction_market_agents into dashboard** — orphaned directory | More signals | 2h | P1 |
+| K6 | **Lower PM MIN_CONFIDENCE 0.60→0.55** | More PM signals | 15min | P2 |
+| K7 | **Lower PnL threshold 0.01%→0.001%** | Accurate WR | 15min | P2 |
+| K8 | **Kill winner_pattern_precursor** — 17.7% WR on 96 trades | +2pp WR | 30min | P0 |
+| K9 | **Track "Their Pick" vs "Our Clone" WR** | Diagnostic | 3h | P2 |
+| K10 | **Increase outcome resolver frequency 2h→30min** | Better resolution | 1h | P2 |
 
 ---
 
