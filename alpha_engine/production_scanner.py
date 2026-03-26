@@ -914,6 +914,12 @@ def cap_tp_targets(picks: list[dict]) -> list[dict]:
         if category in ("forex",):
             max_tp_dist = TP_CAP_FOREX
             max_sl_dist = SL_CAP_FOREX
+        elif category in ("commodity",):
+            max_tp_dist = TP_CAP_COMMODITY
+            max_sl_dist = SL_CAP_COMMODITY
+        elif category in ("equity", "stock", "etf"):
+            max_tp_dist = TP_CAP_EQUITY
+            max_sl_dist = SL_CAP_EQUITY
         else:
             max_tp_dist = TP_CAP_CRYPTO
             max_sl_dist = SL_CAP_CRYPTO
