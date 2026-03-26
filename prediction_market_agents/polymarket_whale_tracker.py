@@ -251,7 +251,7 @@ SEED_WALLETS: list[dict[str, Any]] = [
     
     # === TIER 2: CRYPTO-SPECIFIC HIGH PERFORMERS ===
     {
-        "wallet": "0x8dxd",  # Placeholder - actual address not disclosed in research
+        "wallet": "0x63ce342161250d705dc0b16df89036c8e5f9ba9a"
         "name": "0x8dxd",
         "strategy": "micro_arbitrage",
         "expected_wr": 0.98,
@@ -265,7 +265,7 @@ SEED_WALLETS: list[dict[str, Any]] = [
         "notes": "Top-ranked crypto profit +$2.38M, ~98% WR, 6K-20K trades, automated bot exploiting CEX-Polymarket latency",
     },
     {
-        "wallet": "justdance",
+        "wallet": "0xcc500cbcc8b7cf5bd21975ebbea34f21b5644c82",
         "name": "justdance",
         "strategy": "fade_extreme_optimism",
         "expected_wr": 0.70,
@@ -279,7 +279,7 @@ SEED_WALLETS: list[dict[str, Any]] = [
         "notes": "+$1.44M profit, directional BTC bets, fades extreme optimism by taking under on ambitious targets",
     },
     {
-        "wallet": "BoneReader",
+        "wallet": "0xd84c2b6d65dc596f49c7b6aadd6d74ca91e407b9",
         "name": "BoneReader",
         "strategy": "high_frequency_crypto",
         "expected_wr": 0.75,
@@ -684,6 +684,10 @@ def positions_to_signals(
     recent_90d_score = _safe_float(whale_profile.get("crypto_recent_score_90d"), 0.0)
     recent_30d_decisions = int(_safe_float(whale_profile.get("crypto_recent_decisions_30d"), 0))
     recent_90d_decisions = int(_safe_float(whale_profile.get("crypto_recent_decisions_90d"), 0))
+    latency_arb_flag = bool(whale_profile.get("latency_arb_flag", False))
+    latency_arb_score = _safe_float(whale_profile.get("latency_arb_score"), 0.0)
+    copyability_gate_reason = str(whale_profile.get("copyability_gate_reason") or "")
+    archetype_copyable = bool(whale_profile.get("archetype_copyable", copyable_archetype))
     top_symbol = str(whale_profile.get("crypto_top_symbol") or "")
     top_symbol_share = _safe_float(whale_profile.get("crypto_top_symbol_pnl_share"), 0.0)
 
@@ -797,7 +801,7 @@ def positions_to_signals(
                 "max_safe_leverage": 2,
                 "reason": (
                     f"Polymarket whale {username} (adj WR {win_rate:.0%}, raw WR {raw_win_rate:.0%}, "
-                    f"PnL ${whale_pnl:,.0f}, archetype {archetype}) "
+                    f"PnL ${whale_pnl:,.0f}, archetype {archetype}, latency risk {latency_arb_score:.2f}) "
                     f"holds {direction} position on '{question[:80]}' -> {symbol}"
                 ),
                 "whale_data": {
@@ -811,7 +815,11 @@ def positions_to_signals(
                     "crypto_recent_score_30d": recent_30d_score,
                     "crypto_recent_score_90d": recent_90d_score,
                     "wallet_archetype": archetype,
+                    "archetype_copyable": archetype_copyable,
                     "copyable_archetype": copyable_archetype,
+                    "copyability_gate_reason": copyability_gate_reason,
+                    "latency_arb_flag": latency_arb_flag,
+                    "latency_arb_score": latency_arb_score,
                     "crypto_top_symbol": top_symbol,
                     "crypto_top_symbol_pnl_share": top_symbol_share,
                     "market_question": question,
@@ -913,7 +921,11 @@ def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
         "profile_crypto_recent_score_30d": pick.get("profile_crypto_recent_score_30d"),
         "profile_crypto_recent_score_90d": pick.get("profile_crypto_recent_score_90d"),
         "wallet_archetype": pick.get("wallet_archetype"),
+        "archetype_copyable": pick.get("archetype_copyable", True),
         "copyable_archetype": pick.get("copyable_archetype", True),
+        "copyability_gate_reason": pick.get("copyability_gate_reason"),
+        "latency_arb_flag": pick.get("latency_arb_flag", False),
+        "latency_arb_score": pick.get("latency_arb_score"),
         "crypto_top_symbol": pick.get("crypto_top_symbol"),
         "crypto_top_symbol_pnl_share": pick.get("crypto_top_symbol_pnl_share"),
         "copy_signal": pick.get("copy_signal", {}),
@@ -1004,7 +1016,11 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
             "crypto_sample_tier": "insufficient",
             "crypto_profile_score": 0.0,
             "wallet_archetype": "unknown",
+            "archetype_copyable": True,
             "copyable_archetype": True,
+            "copyability_gate_reason": "",
+            "latency_arb_flag": False,
+            "latency_arb_score": 0.0,
         }
         for wallet, notional in top_wallets
     ]
@@ -1116,7 +1132,11 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
                 "crypto_recent_score_30d": profile.get("crypto_recent_score_30d"),
                 "crypto_recent_score_90d": profile.get("crypto_recent_score_90d"),
                 "wallet_archetype": profile.get("wallet_archetype"),
+                "archetype_copyable": profile.get("archetype_copyable", True),
                 "copyable_archetype": profile.get("copyable_archetype", True),
+                "copyability_gate_reason": profile.get("copyability_gate_reason"),
+                "latency_arb_flag": profile.get("latency_arb_flag", False),
+                "latency_arb_score": profile.get("latency_arb_score"),
                 "crypto_top_symbol": profile.get("crypto_top_symbol"),
                 "crypto_top_symbol_pnl_share": profile.get("crypto_top_symbol_pnl_share"),
             }

@@ -5377,6 +5377,44 @@ def generate():
         del b["win_pnl"]
         del b["loss_pnl"]
 
+    # =========================================================================
+    # Strategy Pruning: Remove noise / dead strategies from dashboard payload
+    # =========================================================================
+    _strat_pnl = defaultdict(lambda: {"wins": 0, "losses": 0, "total": 0, "pnl": 0.0})
+    for p in resolved_closed:
+        s = p.get("strategy", "unknown")
+        pnl = float(p.get("pnl_pct", 0) or 0)
+        _strat_pnl[s]["total"] += 1
+        _strat_pnl[s]["pnl"] += pnl
+        if p.get("status") in ("WON", "WIN", "TP_HIT"):
+            _strat_pnl[s]["wins"] += 1
+        elif p.get("status") in ("LOST", "LOSS", "SL_HIT"):
+            _strat_pnl[s]["losses"] += 1
+
+    _active_strats = {p.get("strategy", "unknown") for p in active}
+    
+    _dead_strats = set()
+    for s, stats in _strat_pnl.items():
+        if s in _active_strats:
+            continue  # Keep anything currently active
+        
+        wr = stats["wins"] / stats["total"] if stats["total"] else 0
+        avg_pnl = stats["pnl"] / stats["total"] if stats["total"] else 0
+        
+        # Kill if: (low sample) OR (proven loser) OR (negative pnl)
+        if stats["total"] < 3:
+            _dead_strats.add(s)
+        elif stats["total"] >= 5 and wr < 0.30:
+            _dead_strats.add(s)
+        elif stats["total"] >= 3 and avg_pnl < -3.0:
+            _dead_strats.add(s)
+
+    if _dead_strats:
+        log.info("Pruning %d dead/noise strategies from dashboard payload", len(_dead_strats))
+        resolved_closed = [p for p in resolved_closed if p.get("strategy", "unknown") not in _dead_strats]
+        # Also clean `closed` just in case some other loops use it down below
+        closed = [p for p in closed if p.get("strategy", "unknown") not in _dead_strats]
+
     # Cap closed picks for payload size — include auto-expired picks in display
     # (they have _auto_expired=True flag) but metrics above are computed from real_closed only
     recent_closed = sorted(resolved_closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]

@@ -1,42 +1,164 @@
 {
   "alerts": [
     {
-      "type": "PREDICTION_DRIFT",
-      "severity": "WARNING",
-      "message": "Mean ml_score shifted by 0.148 (baseline=0.651, current=0.503)",
-      "timestamp": "2026-03-26T11:46:04.441863+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 5.129 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-26T11:46:04.441863+00:00"
+      "message": "PSI = 2.631 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-26T17:33:48.150023+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "FETUSDT (ml_enhanced_FETUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "FETUSDT",
+      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+      "timestamp": "2026-03-26T17:33:48.151538+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "RENDERUSDT (ml_enhanced_RENDERUSDT_1h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "RENDERUSDT",
+      "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+      "timestamp": "2026-03-26T17:33:48.151538+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "JTOUSDT (ml_enhanced_JTOUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "JTOUSDT",
+      "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "timestamp": "2026-03-26T17:33:48.154076+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "POLUSDT (ml_enhanced_POLUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "POLUSDT",
+      "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
+      "timestamp": "2026-03-26T17:33:48.155080+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "BTCUSDT (hs_PensionFund_24M) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "BTCUSDT",
+      "strategy": "hs_PensionFund_24M",
+      "timestamp": "2026-03-26T17:33:48.157583+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "TIAUSDT (ml_enhanced_TIAUSDT_4h_E_catboost_v3) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "TIAUSDT",
+      "strategy": "ml_enhanced_TIAUSDT_4h_E_catboost_v3",
+      "timestamp": "2026-03-26T17:33:48.158087+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "APEUSDT (ml_enhanced_APEUSDT_1d_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "APEUSDT",
+      "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "timestamp": "2026-03-26T17:33:48.158596+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "CL=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CL=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-26T17:33:48.173010+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NG=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NG=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-26T17:33:48.173513+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZW=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZW=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-26T17:33:48.174023+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZC=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-26T17:33:48.174023+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZS=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZS=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
+      "streak": 13,
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_scalp' has 35 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_scalp",
+      "streak": 35,
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_swing' has 18 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 18,
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "WARNING",
-      "message": "Strategy 'binance_smart_money' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "binance_smart_money",
-      "streak": 5,
-      "timestamp": "2026-03-26T11:46:04.477667+00:00"
+      "message": "Strategy 'clone_hl_copy_Auros_66M' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "clone_hl_copy_Auros_66M",
+      "streak": 6,
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
+    },
+    {
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "12 consecutive LONG trades system-wide -- possible herding / directional bias",
+      "direction": "LONG",
+      "streak": 12,
+      "timestamp": "2026-03-26T17:33:48.175027+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 3,
-    "critical": 1,
-    "warning": 2,
+    "total_alerts": 18,
+    "critical": 4,
+    "warning": 14,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.6,
-    "center_line": 0.4458
+    "rolling_wr": 0.25,
+    "center_line": 0.222
   },
   "prediction_dist": {
-    "psi": 5.129,
-    "mean_shift": 0.1478,
-    "current_var": 0.0664
+    "psi": 2.6311,
+    "mean_shift": 0.0216,
+    "current_var": 0.0243
   },
-  "updated_at": "2026-03-26T11:46:04.441863+00:00"
+  "updated_at": "2026-03-26T17:33:48.150023+00:00"
 }

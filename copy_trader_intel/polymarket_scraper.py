@@ -117,6 +117,17 @@ _MILESTONE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bsurpass\b", re.I),
     re.compile(r"\bexceed\b", re.I),
 )
+_LATENCY_ARB_TITLE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bup or down\b", re.I),
+    re.compile(r"\b(?:5|10|15|30)\s*min", re.I),
+    re.compile(r"\b(?:1|one)\s*hour\b", re.I),
+    re.compile(r"\bhourly\b", re.I),
+)
+
+LATENCY_ARB_MIN_MARKETS = 10
+LATENCY_ARB_SHORT_EXPIRY_HOURS = 1.0
+LATENCY_ARB_ULTRASHORT_HOURS = 0.35
+LATENCY_ARB_SCORE_THRESHOLD = 0.55
 
 
 def _fetch_json(url: str, params: dict[str, Any] | None = None) -> Any:
@@ -238,6 +249,7 @@ def _profile_rank_sort_key(profile: dict[str, Any]) -> tuple[float, ...]:
         recent_30d,
         has_recent_90d,
         recent_90d,
+        -_safe_float(profile.get("latency_arb_score")),
         elite_quality,
         good_quality,
         _safe_float(profile.get("crypto_total_pnl")),
@@ -641,6 +653,95 @@ def _compute_concentration_metrics(qualified_symbols: dict[str, dict[str, Any]])
     }
 
 
+def _market_hours_to_expiry_at_trade(market: dict[str, Any]) -> float | None:
+    end_dt = _parse_dt(market.get("end_date"))
+    market_dt = _parse_dt(market.get("market_ts"))
+    if end_dt is None or market_dt is None:
+        return None
+    hours = (end_dt - market_dt).total_seconds() / 3600
+    if hours < 0:
+        return None
+    return hours
+
+
+def _detect_latency_arb(
+    directional_history: list[dict[str, Any]],
+    leaderboard_volume: float,
+) -> dict[str, Any]:
+    if not directional_history:
+        return {
+            "latency_arb_flag": False,
+            "latency_arb_score": 0.0,
+            "latency_arb_title_share": 0.0,
+            "latency_arb_short_expiry_share": 0.0,
+            "latency_arb_ultrashort_share": 0.0,
+            "latency_arb_midprice_share": 0.0,
+            "latency_arb_avg_hours_to_expiry": None,
+            "latency_arb_tracked_market_share": 0.0,
+        }
+
+    total_markets = len(directional_history)
+    title_hits = 0
+    short_expiry_hits = 0
+    ultrashort_hits = 0
+    midprice_hits = 0
+    tracked_hours: list[float] = []
+
+    for market in directional_history:
+        title = str(market.get("title") or "")
+        if any(pattern.search(title) for pattern in _LATENCY_ARB_TITLE_PATTERNS):
+            title_hits += 1
+
+        dominant_avg_price = _safe_float(market.get("dominant_avg_price"))
+        if 0.40 <= dominant_avg_price <= 0.60:
+            midprice_hits += 1
+
+        hours_to_expiry = _market_hours_to_expiry_at_trade(market)
+        if hours_to_expiry is None:
+            continue
+        tracked_hours.append(hours_to_expiry)
+        if hours_to_expiry <= LATENCY_ARB_SHORT_EXPIRY_HOURS:
+            short_expiry_hits += 1
+        if hours_to_expiry <= LATENCY_ARB_ULTRASHORT_HOURS:
+            ultrashort_hits += 1
+
+    title_share = title_hits / total_markets
+    short_expiry_share = short_expiry_hits / total_markets
+    ultrashort_share = ultrashort_hits / total_markets
+    midprice_share = midprice_hits / total_markets
+    tracked_market_share = len(tracked_hours) / total_markets
+    avg_hours_to_expiry = round(sum(tracked_hours) / len(tracked_hours), 2) if tracked_hours else None
+    volume_scale = min(max(leaderboard_volume, 0.0) / 100_000_000.0, 1.0)
+
+    score = min(
+        1.0,
+        0.45 * title_share
+        + 0.25 * short_expiry_share
+        + 0.15 * ultrashort_share
+        + 0.10 * midprice_share
+        + 0.05 * volume_scale,
+    )
+    flagged = bool(
+        total_markets >= LATENCY_ARB_MIN_MARKETS
+        and (
+            (title_share >= 0.45 and short_expiry_share >= 0.30)
+            or (ultrashort_share >= 0.20 and title_share >= 0.25)
+            or score >= LATENCY_ARB_SCORE_THRESHOLD
+        )
+    )
+
+    return {
+        "latency_arb_flag": flagged,
+        "latency_arb_score": round(score, 4),
+        "latency_arb_title_share": round(title_share, 4),
+        "latency_arb_short_expiry_share": round(short_expiry_share, 4),
+        "latency_arb_ultrashort_share": round(ultrashort_share, 4),
+        "latency_arb_midprice_share": round(midprice_share, 4),
+        "latency_arb_avg_hours_to_expiry": avg_hours_to_expiry,
+        "latency_arb_tracked_market_share": round(tracked_market_share, 4),
+    }
+
+
 def _infer_market_style(market: dict[str, Any]) -> str:
     title = str(market.get("title") or "")
     title_l = title.lower()
@@ -691,6 +792,27 @@ def _classify_wallet_archetype(
         "wallet_archetype_milestone_share": round(milestone_share, 4),
         "wallet_archetype_bond_share": round(bond_share, 4),
         "wallet_archetype_news_share": round(news_share, 4),
+    }
+
+
+def _apply_copyability_gate(
+    archetype: dict[str, Any],
+    latency_arb: dict[str, Any],
+) -> dict[str, Any]:
+    archetype_copyable = bool(archetype.get("copyable_archetype", True))
+    gate_reason = ""
+    copyable = archetype_copyable
+
+    if not archetype_copyable:
+        gate_reason = str(archetype.get("wallet_archetype") or "archetype_gate")
+    elif latency_arb.get("latency_arb_flag"):
+        copyable = False
+        gate_reason = "latency_arb"
+
+    return {
+        "archetype_copyable": archetype_copyable,
+        "copyable_archetype": copyable,
+        "copyability_gate_reason": gate_reason,
     }
 
 
@@ -769,6 +891,11 @@ def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
         qualified_symbols,
         _safe_float(row.get("vol")),
     )
+    latency_arb = _detect_latency_arb(
+        directional_history,
+        _safe_float(row.get("vol")),
+    )
+    copyability = _apply_copyability_gate(archetype, latency_arb)
     sample_tier = _profile_sample_tier(total_decisions)
     base_profile_score = _profile_rank_score(wins=total_wins, decisions=total_decisions)
     adjusted_profile_score = base_profile_score * (1.0 - _safe_float(concentration.get("crypto_concentration_penalty")))
@@ -796,6 +923,8 @@ def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
         **recent,
         **concentration,
         **archetype,
+        **latency_arb,
+        **copyability,
         "qualified_symbols": qualified_symbols,
     }
 
@@ -896,7 +1025,8 @@ def _build_pick(
         f"Polymarket wallet {profile['user_name']} rank #{profile['leaderboard_rank']} "
         f"is net {direction} {symbol} across {symbol_signal['market_count']} open markets; "
         f"{stats['decisions']} closed crypto decisions, adj WR {wr:.1%} "
-        f"(raw {wr_raw:.1%}), PnL ${stats['total_pnl']:,.0f}, archetype {archetype}. "
+        f"(raw {wr_raw:.1%}), PnL ${stats['total_pnl']:,.0f}, archetype {archetype}, "
+        f"latency risk {profile.get('latency_arb_score', 0):.2f}. "
         f"Lead market: {symbol_signal['lead_title']}"
     )
 
@@ -934,7 +1064,14 @@ def _build_pick(
         "profile_crypto_recent_score_30d": profile.get("crypto_recent_score_30d"),
         "profile_crypto_recent_score_90d": profile.get("crypto_recent_score_90d"),
         "wallet_archetype": archetype,
+        "archetype_copyable": profile.get("archetype_copyable", True),
         "copyable_archetype": profile.get("copyable_archetype", True),
+        "copyability_gate_reason": profile.get("copyability_gate_reason"),
+        "latency_arb_flag": profile.get("latency_arb_flag", False),
+        "latency_arb_score": profile.get("latency_arb_score"),
+        "latency_arb_title_share": profile.get("latency_arb_title_share"),
+        "latency_arb_short_expiry_share": profile.get("latency_arb_short_expiry_share"),
+        "latency_arb_ultrashort_share": profile.get("latency_arb_ultrashort_share"),
         "crypto_top_symbol": profile.get("crypto_top_symbol"),
         "crypto_top_symbol_pnl_share": profile.get("crypto_top_symbol_pnl_share"),
         "history_trades": stats["decisions"],
@@ -959,6 +1096,8 @@ def _build_pick(
             "total_notional": round(symbol_signal["total_notional"], 2),
             "market_titles": symbol_signal["market_titles"][:5],
             "wallet_archetype": archetype,
+            "latency_arb_flag": profile.get("latency_arb_flag", False),
+            "latency_arb_score": profile.get("latency_arb_score"),
             "copyable_archetype": profile.get("copyable_archetype", True),
         },
     }
@@ -1095,6 +1234,7 @@ def scan_polymarket_traders(max_traders: int = LEADERBOARD_LIMIT) -> tuple[list[
                 f"adj {profile['crypto_win_rate_bayes']:.1%}, "
                 f"30d {profile.get('crypto_recent_decisions_30d', 0)}d/{profile.get('crypto_recent_pnl_30d', 0):,.0f}, "
                 f"{profile.get('wallet_archetype', 'unknown')}, "
+                f"lat {profile.get('latency_arb_score', 0):.2f}/{profile.get('copyability_gate_reason') or 'ok'}, "
                 f"PnL ${profile['crypto_total_pnl']:,.0f}"
             )
         time.sleep(0.10)
