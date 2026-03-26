@@ -654,45 +654,154 @@ def main():
         import traceback
         traceback.print_exc()
 
-    # --- Fix 0: Propagate HFT flag from qualified_traders.json ---
-    # Read median_hold_hours from trader profiles and tag picks so HFT filter can detect them
+    # --- Fix 0: Propagate trader stats from qualified_traders.json + trader_profiles.json ---
+    # Tag picks with median_hold_hours, avg_loss, win_rate, total_trades so MM filter works
+    # v2.2: Also reject traders with median_hold < 4h at qualification stage
     try:
-        qt_path = DATA_DIR / "qualified_traders.json"
-        if qt_path.exists():
-            with open(qt_path, encoding="utf-8") as _qf:
-                qt_data = json.load(_qf)
-            qt_traders = qt_data.get("traders", []) if isinstance(qt_data, dict) else qt_data
-            # Build lookup: address/label -> median_hold_hours
-            hold_hours_map = {}
-            for t in qt_traders:
-                addr = t.get("address", "")
-                label = t.get("label", "")
-                mhh = t.get("median_hold_hours")
-                if mhh is not None:
-                    if addr:
-                        hold_hours_map[addr.lower()] = float(mhh)
-                    if label:
-                        hold_hours_map[label.lower()] = float(mhh)
-            # Tag picks with avg_hold_hours from their trader
-            tagged_hft = 0
+        trader_stats_map = {}
+        _hft_traders_rejected = 0
+
+        # Load from both qualified_traders.json AND trader_profiles.json
+        # (some picks come from traders not in qualified list)
+        for stats_file, key in [
+            (DATA_DIR / "qualified_traders.json", "traders"),
+            (DATA_DIR / "trader_profiles.json", "profiles"),
+        ]:
+            if stats_file.exists():
+                with open(stats_file, encoding="utf-8") as _sf:
+                    _sdata = json.load(_sf)
+                _traders = _sdata.get(key, []) if isinstance(_sdata, dict) else _sdata
+                for t in _traders:
+                    addr = t.get("address", "")
+                    label = t.get("label", "")
+
+                    # v2.2: Reject HFT/scalper traders at qualification stage
+                    # Traders with median hold < 4h cannot be replicated at our scan interval
+                    _mhh = t.get("median_hold_hours")
+                    if _mhh is not None and float(_mhh) < 4.0:
+                        _hft_traders_rejected += 1
+                        t["qualified"] = False
+                        t["disqualify_reason"] = f"HFT/scalper: median_hold={float(_mhh):.2f}h < 4h minimum"
+                        # Still add to stats map so the HFT filter can cross-reference
+                        # and reject their picks downstream
+
+                    stats = {
+                        "median_hold_hours": t.get("median_hold_hours"),
+                        "avg_loss": t.get("avg_loss"),
+                        "win_rate": t.get("win_rate"),
+                        "total_trades": t.get("total_trades"),
+                    }
+                    # Only add if we have at least one useful field
+                    if any(v is not None for v in stats.values()):
+                        if addr:
+                            trader_stats_map.setdefault(addr.lower(), stats)
+                        if label:
+                            trader_stats_map.setdefault(label.lower(), stats)
+
+        if _hft_traders_rejected:
+            print(f"  [HFT-QUALIFY] Disqualified {_hft_traders_rejected} traders with median_hold < 4h")
+
+            # Persist disqualification back to qualified_traders.json
+            try:
+                _qt_path = DATA_DIR / "qualified_traders.json"
+                if _qt_path.exists():
+                    with open(_qt_path, encoding="utf-8") as _qf:
+                        _qt_data = json.load(_qf)
+                    _qt_list = _qt_data.get("traders", []) if isinstance(_qt_data, dict) else _qt_data
+                    _updated = False
+                    for _t in _qt_list:
+                        _mhh = _t.get("median_hold_hours")
+                        if _mhh is not None and float(_mhh) < 4.0:
+                            _t["qualified"] = False
+                            _t["disqualify_reason"] = f"HFT/scalper: median_hold={float(_mhh):.2f}h < 4h minimum"
+                            _updated = True
+                    if _updated:
+                        if isinstance(_qt_data, dict):
+                            _qt_data["traders"] = _qt_list
+                            _qt_data["hft_disqualified_count"] = sum(
+                                1 for _t in _qt_list if not _t.get("qualified", True))
+                        with open(_qt_path, "w", encoding="utf-8") as _qf:
+                            json.dump(_qt_data, _qf, indent=2)
+                        print(f"  [HFT-QUALIFY] Updated qualified_traders.json — HFT traders marked disqualified")
+            except Exception as _persist_err:
+                print(f"  [WARN] Could not persist disqualification to qualified_traders.json: {_persist_err}")
+            # Tag picks with trader stats for the MM filter
+            tagged_count = 0
             for pick in all_picks:
                 if not isinstance(pick, dict):
                     continue
-                if pick.get("avg_hold_hours") is not None or pick.get("trader_avg_hold_hours") is not None:
-                    continue  # Already has hold data
                 trader_addr = (pick.get("trader_address", "") or "").lower()
-                trader_name = (pick.get("trader_name", "") or "").lower()
-                mhh = hold_hours_map.get(trader_addr) or hold_hours_map.get(trader_name)
-                if mhh is not None and mhh < 1.0:
-                    pick["avg_hold_hours"] = mhh
-                    tagged_hft += 1
-            if tagged_hft:
-                print(f"  [HFT-TAG] Tagged {tagged_hft} picks with avg_hold_hours from qualified_traders.json")
+                trader_nm = (pick.get("trader_name", "") or "").lower()
+                # Also try extracting trader name from strategy field (e.g. "clone_hl_copy_whale_433roi")
+                strategy = pick.get("strategy", "")
+                strategy_trader = ""
+                for prefix in ["clone_hl_copy_", "copy_hl_", "clone_"]:
+                    if strategy.startswith(prefix):
+                        strategy_trader = strategy[len(prefix):].lower()
+                        break
+                stats = (trader_stats_map.get(trader_addr) or
+                         trader_stats_map.get(trader_nm) or
+                         trader_stats_map.get(strategy_trader))
+                if stats is None:
+                    continue
+                changed = False
+                if pick.get("avg_hold_hours") is None and pick.get("trader_avg_hold_hours") is None:
+                    mhh = stats.get("median_hold_hours")
+                    if mhh is not None:
+                        pick["avg_hold_hours"] = float(mhh)
+                        changed = True
+                if pick.get("trader_avg_loss") is None:
+                    al = stats.get("avg_loss")
+                    if al is not None:
+                        pick["trader_avg_loss"] = float(al)
+                        changed = True
+                if pick.get("trader_win_rate") is None and pick.get("clone_expected_wr") is None:
+                    wr = stats.get("win_rate")
+                    if wr is not None:
+                        pick["trader_win_rate"] = float(wr)
+                        changed = True
+                if pick.get("trader_total_trades") is None and pick.get("forward_trades") is None:
+                    tt = stats.get("total_trades")
+                    if tt is not None:
+                        pick["trader_total_trades"] = int(tt)
+                        changed = True
+                if changed:
+                    tagged_count += 1
+            if tagged_count:
+                print(f"  [STATS-TAG] Tagged {tagged_count} picks with trader stats from qualified_traders.json")
     except Exception as _qt_err:
-        print(f"  [WARN] Could not load qualified_traders.json for HFT tagging: {_qt_err}")
+        print(f"  [WARN] Could not load qualified_traders.json for trader stats tagging: {_qt_err}")
 
-    # --- Fix 1: Filter out HFT traders from directional cloning ---
-    print(f"\n--- HFT Filter ---")
+    # --- Fix 1: Filter out HFT / market-maker traders from directional cloning ---
+    # Market makers profit from bid-ask spreads in sub-minute trades.
+    # Their edge does NOT transfer to copy trading (we hold days, they hold seconds).
+    # v2.2: Also cross-reference qualified_traders.json median_hold_hours for each
+    # trader — the per-pick avg_hold_hours is often None (trader_entry_time missing),
+    # so we must check the trader profile directly.
+    print(f"\n--- Market-Maker / HFT Filter (v2.2 — trader profile cross-ref) ---")
+
+    # Build trader hold-time lookup from qualified_traders.json
+    _hft_hold_lookup = {}
+    try:
+        _qt_path = DATA_DIR / "qualified_traders.json"
+        if _qt_path.exists():
+            with open(_qt_path, encoding="utf-8") as _qf:
+                _qt_data = json.load(_qf)
+            _qt_traders = _qt_data.get("traders", []) if isinstance(_qt_data, dict) else _qt_data
+            for _t in _qt_traders:
+                _mhh = _t.get("median_hold_hours")
+                if _mhh is not None:
+                    _addr = (_t.get("address", "") or "").lower()
+                    _label = (_t.get("label", "") or "").lower()
+                    if _addr:
+                        _hft_hold_lookup[_addr] = float(_mhh)
+                    if _label:
+                        _hft_hold_lookup[_label] = float(_mhh)
+    except Exception as _hft_err:
+        print(f"  [WARN] Could not load qualified_traders.json for HFT lookup: {_hft_err}")
+
+    MIN_HOLD_HOURS = 4.0  # Minimum median hold time — our scan interval is 15-30 min
+
     pre_hft = len(all_picks)
     filtered_picks = []
     for pick in all_picks:
@@ -701,29 +810,56 @@ def main():
         trader_wr = pick.get("trader_win_rate", pick.get("clone_expected_wr", 0))
         trader_trades = pick.get("trader_total_trades", pick.get("forward_trades", 0))
         avg_hold = pick.get("trader_avg_hold_hours", pick.get("avg_hold_hours", None))
+        avg_loss = pick.get("trader_avg_loss", None)
 
-        # Check 1: Median/avg hold time < 1 hour = HFT/market-maker, skip
-        if avg_hold is not None and avg_hold < 1.0:
-            print(f"  [HFT] Skipping {pick.get('symbol','')} from {pick.get('trader_name', pick.get('strategy',''))}: "
-                  f"avg_hold={avg_hold:.2f}h < 1h (HFT/market-maker)")
+        trader_name = pick.get('trader_name', pick.get('strategy', 'unknown'))
+        trader_addr = (pick.get("trader_address", "") or "").lower()
+        trader_nm = (pick.get("trader_name", "") or "").lower()
+
+        # Cross-reference trader profile median_hold_hours if per-pick value is missing
+        if avg_hold is None:
+            # Try address, then name, then strategy-extracted name
+            profile_hold = _hft_hold_lookup.get(trader_addr) or _hft_hold_lookup.get(trader_nm)
+            if profile_hold is None:
+                strategy = pick.get("strategy", "")
+                for prefix in ["clone_hl_copy_", "copy_hl_", "clone_"]:
+                    if strategy.startswith(prefix):
+                        _strat_name = strategy[len(prefix):].lower()
+                        profile_hold = _hft_hold_lookup.get(_strat_name)
+                        break
+            if profile_hold is not None:
+                avg_hold = profile_hold
+                pick["avg_hold_hours"] = profile_hold  # Tag for downstream filters
+
+        # HARD REJECT 1: Median/avg hold time < 4 hours = HFT/scalper
+        # (was < 1h — raised to 4h because our 15-30 min scan interval cannot
+        #  replicate entries of traders who hold < 4 hours)
+        if avg_hold is not None and avg_hold < MIN_HOLD_HOURS:
+            print(f"  [HFT-REJECT] {pick.get('symbol','')} from {trader_name}: "
+                  f"avg_hold={avg_hold:.2f}h < {MIN_HOLD_HOURS}h (HFT/scalper — unreplicable at our scan interval)")
             continue
 
-        # Check 2: 100% WR + >500 trades = likely HFT, reduce confidence
+        # HARD REJECT 2: WR >= 99% AND > 50 trades = market maker pattern
         if trader_wr is not None and trader_trades is not None:
-            if float(trader_wr) >= 0.99 and int(trader_trades) > 500:
-                old_conf = pick.get("confidence", 0.95)
-                pick["confidence"] = 0.60
-                pick["ml_score"] = 0.60
-                print(f"  [HFT] {pick.get('symbol','')}: 100% WR + {trader_trades} trades = likely HFT, "
-                      f"confidence {old_conf:.2f} -> 0.60")
+            if float(trader_wr) >= 0.99 and int(trader_trades) > 50:
+                print(f"  [MM-REJECT] {pick.get('symbol','')} from {trader_name}: "
+                      f"WR={float(trader_wr):.1%} + {trader_trades} trades (market maker pattern)")
+                continue
+
+        # HARD REJECT 3: avg_loss == 0 AND > 20 trades = hiding unrealized losses
+        if avg_loss is not None and trader_trades is not None:
+            if float(avg_loss) == 0 and int(trader_trades) > 20:
+                print(f"  [MM-REJECT] {pick.get('symbol','')} from {trader_name}: "
+                      f"avg_loss=0 + {trader_trades} trades (never takes a loss = hiding unrealized)")
+                continue
 
         filtered_picks.append(pick)
     all_picks = filtered_picks
     hft_removed = pre_hft - len(all_picks)
     if hft_removed:
-        print(f"  HFT filter: removed {hft_removed} picks from HFT/market-maker traders")
+        print(f"  MM/HFT filter: removed {hft_removed} picks from market-maker/HFT/scalper traders")
     else:
-        print(f"  HFT filter: all {len(all_picks)} picks passed")
+        print(f"  MM/HFT filter: all {len(all_picks)} picks passed")
 
     # --- Fix 2: Score copy trader picks based on per-symbol performance ---
     print(f"\n--- Per-Symbol Confidence Scoring ---")
@@ -766,8 +902,11 @@ def main():
                 pick["ml_score"] = None  # FIX: ml_score must come from real ML, not confidence
                 pick["_conf_reason"] = "no per-symbol history, capped at 0.70"
                 rescored += 1
-    # Safety net: if confidence is still > 0.90 after all scoring checks,
-    # force it down to 0.70 — no copy trader pick should bypass with inflated 0.95
+    # Safety net: cap ALL copy trader picks at 0.60 confidence.
+    # Rationale: elite_scorer already caps copy traders at 0.60, but picks that
+    # bypass scoring (e.g., consensus-boosted) can arrive at 0.85-0.95.
+    # Copy trader edge is unproven (elite_score r=-0.001), so hard-cap here.
+    COPY_TRADER_CONF_CAP = 0.60
     safety_capped = 0
     for pick in all_picks:
         if not isinstance(pick, dict):
@@ -775,14 +914,16 @@ def main():
         source = pick.get("source_system", "")
         if "copy_trader" not in source and "clone_" not in pick.get("strategy", ""):
             continue
-        if pick.get("confidence", 0) > 0.90:
-            pick["confidence"] = 0.70
-            pick["ml_score"] = 0.70
-            pick["_conf_reason"] = pick.get("_conf_reason", "") + " | safety-net capped from >0.90 to 0.70"
+        old_conf = pick.get("confidence", 0)
+        if old_conf > COPY_TRADER_CONF_CAP:
+            pick["confidence"] = COPY_TRADER_CONF_CAP
+            pick["ml_score"] = None  # Must come from real ML
+            pick["_conf_reason"] = (pick.get("_conf_reason", "") +
+                                    f" | hard-capped from {old_conf:.3f} to {COPY_TRADER_CONF_CAP}")
             safety_capped += 1
     if safety_capped:
         rescored += safety_capped
-        print(f"  Safety net: capped {safety_capped} copy trader picks from >0.90 to 0.70")
+        print(f"  Safety net: capped {safety_capped} copy trader picks to {COPY_TRADER_CONF_CAP} (was >0.60)")
 
     if rescored:
         print(f"  Re-scored {rescored} copy trader picks based on per-symbol performance")
@@ -863,29 +1004,37 @@ def main():
         print(f"  No directional conflicts found")
 
     # --- Fix 4: Reject stale position copies (entry price drift > 10%) ---
+    # NOTE: entry_price is now the CURRENT MARKET price (our actual entry).
+    # original_trader_entry is the trader's historical entry.
+    # We reject picks where the trader's entry has drifted >10% from current
+    # market price -- meaning the position has moved too far to safely copy.
     print(f"\n--- Stale Position Filter ---")
     pre_stale = len(deduped)
     fresh_picks = []
     for p in deduped:
         our_entry = p.get("entry_price", 0)
-        trader_entry = p.get("trader_entry_price", p.get("original_entry_price",
-                        p.get("original_trader_entry", None)))
+        trader_entry = p.get("original_trader_entry",
+                        p.get("trader_entry_price",
+                        p.get("original_entry_price", None)))
 
-        # Handle position_is_stale boolean flag
-        if p.get("position_is_stale", False):
-            trader_entry_stale = p.get("trader_entry_price", p.get("original_trader_entry", 0))
-            our_entry_stale = p.get("entry_price", 0)
-            if trader_entry_stale and our_entry_stale and abs(our_entry_stale - trader_entry_stale) / max(trader_entry_stale, 0.0001) > 0.10:
-                print(f"  Stale+drifted rejected: {p.get('symbol','')} flagged stale, "
-                      f"entry ${our_entry_stale:.4f} vs trader ${trader_entry_stale:.4f} "
-                      f"(drift {abs(our_entry_stale - trader_entry_stale) / max(trader_entry_stale, 0.0001) * 100:.1f}%)")
-                continue
+        # Handle position_is_stale boolean flag (from hyperliquid_scraper)
+        if p.get("position_is_stale", False) and trader_entry:
+            trader_entry_val = float(trader_entry)
+            our_entry_val = float(our_entry) if our_entry else 0
+            if trader_entry_val > 0 and our_entry_val > 0:
+                drift = abs(our_entry_val - trader_entry_val) / trader_entry_val
+                if drift > 0.10:
+                    print(f"  Stale+drifted rejected: {p.get('symbol','')} flagged stale, "
+                          f"market ${our_entry_val:.4f} vs trader ${trader_entry_val:.4f} "
+                          f"(drift {drift * 100:.1f}%)")
+                    continue
 
-        if our_entry and trader_entry and trader_entry > 0:
-            diff_pct = abs(our_entry - trader_entry) / trader_entry * 100
+        # Reject if trader's entry has drifted >10% from current market price
+        if our_entry and trader_entry and float(trader_entry) > 0:
+            diff_pct = abs(float(our_entry) - float(trader_entry)) / float(trader_entry) * 100
             if diff_pct > 10.0:
-                print(f"  Stale position rejected: {p.get('symbol','')} entry ${our_entry:.4f} vs "
-                      f"trader ${trader_entry:.4f} ({diff_pct:.1f}%)")
+                print(f"  Stale position rejected: {p.get('symbol','')} market ${float(our_entry):.4f} vs "
+                      f"trader ${float(trader_entry):.4f} ({diff_pct:.1f}% drift -- too late to copy)")
                 continue
         # Update entry_drift_pct now that we have both prices
         if our_entry and p.get("original_trader_entry"):
@@ -899,6 +1048,39 @@ def main():
         print(f"  Removed {stale_removed} stale position copies (entry drift > 10%)")
     else:
         print(f"  All picks are fresh (no stale positions)")
+
+    # --- Fix 4b: Mark/reject stale active picks (>24h old) ---
+    # Copy trader picks with timestamp > 24 hours old are stale — the trader
+    # has likely already exited. Mark them and remove from active pool.
+    STALE_HOURS = 24
+    print(f"\n--- Stale Age Filter (>{STALE_HOURS}h old) ---")
+    now_utc = datetime.now(timezone.utc)
+    pre_stale_age = len(deduped)
+    non_stale_picks = []
+    stale_count = 0
+    for p in deduped:
+        if not isinstance(p, dict):
+            continue
+        ts_str = p.get("timestamp") or p.get("generated_at") or p.get("entry_date")
+        if ts_str:
+            try:
+                pick_time = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+                age_hours = (now_utc - pick_time).total_seconds() / 3600
+                if age_hours > STALE_HOURS:
+                    p["status"] = "STALE"
+                    p["stale_reason"] = f"pick is {age_hours:.1f}h old (>{STALE_HOURS}h limit)"
+                    stale_count += 1
+                    print(f"  [STALE] {p.get('symbol','')} from {p.get('source_system','')}: "
+                          f"{age_hours:.1f}h old — removed from active pool")
+                    continue
+            except (ValueError, TypeError):
+                pass  # Unparseable timestamp, keep the pick
+        non_stale_picks.append(p)
+    deduped = non_stale_picks
+    if stale_count:
+        print(f"  Stale age filter: removed {stale_count} picks older than {STALE_HOURS}h")
+    else:
+        print(f"  Stale age filter: all {len(deduped)} picks are fresh")
 
     # --- Whale TP/SL widening (Mercury sprint) ---
     # Whale positions on Hyperliquid use 10-40x leverage, 2-3% SL trips on noise.
@@ -1086,10 +1268,13 @@ def main():
                         and "copy_okx_" not in p.get("strategy", "")
                         and "clone_" not in p.get("strategy", "")]
             # Normalize confidence before merge (hs_* picks report raw scores 0-100)
+            # Also enforce 0.60 hard cap for copy trader picks at merge time
             for _p in ct_all:
                 _conf = _p.get("confidence")
                 if _conf is not None and _conf > 1.0:
-                    _p["confidence"] = round(min(_conf / 100.0, 0.95), 4)
+                    _p["confidence"] = round(min(_conf / 100.0, 0.60), 4)
+                elif _conf is not None and _conf > 0.60:
+                    _p["confidence"] = 0.60
             ae_picks.extend(ct_all)
 
             # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol
