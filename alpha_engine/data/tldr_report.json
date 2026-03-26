@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-26T00:04:43.365384+00:00",
+  "generated_at": "2026-03-26T05:14:33.241292+00:00",
   "total_closed_analyzed": 2000,
   "time_windows": {
     "last_1h": {
@@ -19,278 +19,257 @@
       "tldr_summary": "No closed trades in last_1h."
     },
     "last_4h": {
-      "total_trades": 37,
+      "total_trades": 35,
       "baseline": {
-        "wr": 45.9,
-        "pnl": -94.25,
-        "avg_pnl": -2.5474
+        "wr": 42.9,
+        "pnl": -32.61,
+        "avg_pnl": -0.9317
       },
       "best_single_filter": {
-        "filter": "score>=40",
-        "trades": 23,
-        "wr": 65.2,
-        "pnl": 10.41,
-        "avg_pnl": 0.4525,
-        "wins": 15,
-        "losses": 8,
-        "improvement": "+104.7% PnL vs baseline"
+        "filter": "family=trend_following",
+        "trades": 2,
+        "wr": 0.0,
+        "pnl": -0.81,
+        "avg_pnl": -0.406,
+        "wins": 0,
+        "losses": 2,
+        "improvement": "+31.8% PnL vs baseline"
       },
       "best_2_combo": {
         "filters": [
-          "SHORT",
-          "score>=30"
+          "LONG",
+          "family=trend_following"
         ],
-        "trades": 23,
-        "wr": 65.2,
-        "pnl": 10.41,
-        "avg_pnl": 0.4525,
-        "wins": 15,
-        "losses": 8
+        "trades": 2,
+        "wr": 0.0,
+        "pnl": -0.81,
+        "avg_pnl": -0.406,
+        "wins": 0,
+        "losses": 2
       },
       "best_3_combo": {
         "filters": [
-          "score>=40",
-          "score>=30",
-          "SHORT"
+          "family=trend_following",
+          "LONG",
+          "SWING"
         ],
-        "trades": 23,
-        "wr": 65.2,
-        "pnl": 10.41,
-        "avg_pnl": 0.4525,
-        "wins": 15,
-        "losses": 8
+        "trades": 2,
+        "wr": 0.0,
+        "pnl": -0.81,
+        "avg_pnl": -0.406,
+        "wins": 0,
+        "losses": 2
       },
       "winning_strategies": [
         {
-          "name": "funding_momentum",
+          "name": "crypto_mtf_ema_slope_alignment_v1",
           "best_symbol": "BTCUSDT",
-          "trades": 13,
-          "wr": 69.2,
-          "pnl": 6.8,
-          "avg_pnl": 0.523,
-          "wins": 9,
+          "trades": 5,
+          "wr": 20.0,
+          "pnl": 3.56,
+          "avg_pnl": 0.7128,
+          "wins": 1,
           "losses": 4
         },
         {
-          "name": "crypto_rsi_whaleconfirmed_v1",
+          "name": "crypto_adx_pullback_trendresume_v1",
           "best_symbol": "BTCUSDT",
-          "trades": 4,
-          "wr": 100.0,
-          "pnl": 2.79,
-          "avg_pnl": 0.6986,
-          "wins": 4,
-          "losses": 0
+          "trades": 2,
+          "wr": 0.0,
+          "pnl": -0.81,
+          "avg_pnl": -0.406,
+          "wins": 0,
+          "losses": 2
+        },
+        {
+          "name": "strong consensus (alpha_engine, ml_crypto_pred)",
+          "best_symbol": "ARBUSDT",
+          "trades": 2,
+          "wr": 0.0,
+          "pnl": -3.28,
+          "avg_pnl": -1.6401,
+          "wins": 0,
+          "losses": 2
+        },
+        {
+          "name": "crypto_volume_spike_momentum_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 2,
+          "wr": 0.0,
+          "pnl": -6.47,
+          "avg_pnl": -3.2328,
+          "wins": 0,
+          "losses": 2
+        },
+        {
+          "name": "funding_momentum",
+          "best_symbol": "BTCUSDT",
+          "trades": 14,
+          "wr": 78.6,
+          "pnl": -8.3,
+          "avg_pnl": -0.5928,
+          "wins": 11,
+          "losses": 3
         },
         {
           "name": "crypto_drawdown_convexity_recovery_v1",
           "best_symbol": "BTCUSDT",
           "trades": 5,
           "wr": 40.0,
-          "pnl": 0.93,
-          "avg_pnl": 0.1857,
+          "pnl": -13.07,
+          "avg_pnl": -2.6145,
           "wins": 2,
           "losses": 3
-        },
-        {
-          "name": "crypto_volume_spike_momentum_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -0.68,
-          "avg_pnl": -0.3422,
-          "wins": 0,
-          "losses": 2
-        },
-        {
-          "name": "crypto_mtf_ema_slope_alignment_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 3,
-          "wr": 33.3,
-          "pnl": -0.91,
-          "avg_pnl": -0.3017,
-          "wins": 1,
-          "losses": 2
-        },
-        {
-          "name": "crypto_roc_acceleration_trend_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -1.06,
-          "avg_pnl": -0.5292,
-          "wins": 0,
-          "losses": 2
-        },
-        {
-          "name": "lower_wick_absorption",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -6.58,
-          "avg_pnl": -3.2892,
-          "wins": 0,
-          "losses": 2
-        },
-        {
-          "name": "unknown",
-          "best_symbol": "JTOUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -84.83,
-          "avg_pnl": -42.4139,
-          "wins": 0,
-          "losses": 2
         }
       ],
       "winning_symbols": [
         {
           "name": "BTCUSDT",
           "best_symbol": "BTCUSDT",
-          "trades": 32,
-          "wr": 50.0,
-          "pnl": 0.72,
-          "avg_pnl": 0.0226,
-          "wins": 16,
-          "losses": 16
+          "trades": 29,
+          "wr": 48.3,
+          "pnl": -25.59,
+          "avg_pnl": -0.8824,
+          "wins": 14,
+          "losses": 15
         }
       ],
       "avoid": [
         {
-          "name": "LONG",
-          "filter": "LONG",
-          "trades": 13,
-          "wr": 15.4,
-          "pnl": -98.51,
-          "avg_pnl": -7.5774,
+          "name": "BTCUSDT",
+          "best_symbol": "BTCUSDT",
+          "trades": 29,
+          "wr": 48.3,
+          "pnl": -25.59,
+          "avg_pnl": -0.8824,
+          "wins": 14,
+          "losses": 15,
+          "reason": "worst performing symbol"
+        },
+        {
+          "name": "crypto_drawdown_convexity_recovery_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 5,
+          "wr": 40.0,
+          "pnl": -13.07,
+          "avg_pnl": -2.6145,
           "wins": 2,
-          "losses": 11,
-          "reason": "worst filter (15.4% WR)"
-        },
-        {
-          "name": "unknown",
-          "best_symbol": "JTOUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -84.83,
-          "avg_pnl": -42.4139,
-          "wins": 0,
-          "losses": 2,
+          "losses": 3,
           "reason": "consistently losing strategy"
         },
         {
-          "name": "lower_wick_absorption",
+          "name": "funding_momentum",
           "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -6.58,
-          "avg_pnl": -3.2892,
-          "wins": 0,
-          "losses": 2,
+          "trades": 14,
+          "wr": 78.6,
+          "pnl": -8.3,
+          "avg_pnl": -0.5928,
+          "wins": 11,
+          "losses": 3,
           "reason": "consistently losing strategy"
         },
         {
-          "name": "crypto_roc_acceleration_trend_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
+          "name": "conf>=0.65",
+          "filter": "conf>=0.65",
+          "trades": 5,
           "wr": 0.0,
-          "pnl": -1.06,
-          "avg_pnl": -0.5292,
+          "pnl": -7.43,
+          "avg_pnl": -1.4852,
           "wins": 0,
-          "losses": 2,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "crypto_mtf_ema_slope_alignment_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 3,
-          "wr": 33.3,
-          "pnl": -0.91,
-          "avg_pnl": -0.3017,
-          "wins": 1,
-          "losses": 2,
-          "reason": "consistently losing strategy"
+          "losses": 5,
+          "reason": "worst filter (0.0% WR)"
         },
         {
           "name": "crypto_volume_spike_momentum_v1",
           "best_symbol": "BTCUSDT",
           "trades": 2,
           "wr": 0.0,
-          "pnl": -0.68,
-          "avg_pnl": -0.3422,
+          "pnl": -6.47,
+          "avg_pnl": -3.2328,
           "wins": 0,
           "losses": 2,
           "reason": "consistently losing strategy"
+        },
+        {
+          "name": "LONG",
+          "filter": "LONG",
+          "trades": 15,
+          "wr": 13.3,
+          "pnl": -5.4,
+          "avg_pnl": -0.3598,
+          "wins": 2,
+          "losses": 13,
+          "reason": "worst filter (13.3% WR)"
+        },
+        {
+          "name": "score>=30",
+          "filter": "score>=30",
+          "trades": 3,
+          "wr": 0.0,
+          "pnl": -5.35,
+          "avg_pnl": -1.7826,
+          "wins": 0,
+          "losses": 3,
+          "reason": "worst filter (0.0% WR)"
+        },
+        {
+          "name": "score>=40",
+          "filter": "score>=40",
+          "trades": 3,
+          "wr": 0.0,
+          "pnl": -5.35,
+          "avg_pnl": -1.7826,
+          "wins": 0,
+          "losses": 3,
+          "reason": "worst filter (0.0% WR)"
         }
       ],
-      "additional_filters": [
-        "Adding 'family=copy_trader' to best combo would boost WR from 65.2% to 100.0% (4 trades, PnL +2.8%)",
-        "Adding 'SWING' to best combo would boost WR from 65.2% to 72.2% (18 trades, PnL +9.5%)"
-      ],
-      "tldr_summary": "In last_4h, 37 trades closed (baseline WR 45.9%, PnL -94.2%). Best single filter: score>=40 (65.2% WR, +10.4% PnL, 23 trades). Best 2-filter combo: SHORT + score>=30 (65.2% WR, +10.4%). Top strategy: funding_momentum (69.2% WR, +6.8% on BTCUSDT). AVOID: LONG (15.4% WR, -98.5% PnL)."
+      "additional_filters": [],
+      "tldr_summary": "In last_4h, 35 trades closed (baseline WR 42.9%, PnL -32.6%). Best single filter: family=trend_following (0.0% WR, -0.8% PnL, 2 trades). Best 2-filter combo: LONG + family=trend_following (0.0% WR, -0.8%). Top strategy: crypto_mtf_ema_slope_alignment_v1 (20.0% WR, +3.6% on BTCUSDT). AVOID: BTCUSDT (48.3% WR, -25.6% PnL)."
     },
     "last_24h": {
-      "total_trades": 217,
+      "total_trades": 222,
       "baseline": {
-        "wr": 47.9,
-        "pnl": 476.74,
-        "avg_pnl": 2.197
+        "wr": 40.5,
+        "pnl": 46.74,
+        "avg_pnl": 0.2106
       },
       "best_single_filter": {
         "filter": "conf_0.75-0.85",
-        "trades": 38,
-        "wr": 71.1,
-        "pnl": 726.67,
-        "avg_pnl": 19.1229,
-        "wins": 27,
-        "losses": 11,
-        "improvement": "+249.9% PnL vs baseline"
+        "trades": 35,
+        "wr": 60.0,
+        "pnl": 626.32,
+        "avg_pnl": 17.8949,
+        "wins": 21,
+        "losses": 14,
+        "improvement": "+579.6% PnL vs baseline"
       },
       "best_2_combo": {
         "filters": [
-          "LONG",
-          "conf>=0.50"
+          "score>=30",
+          "conf_0.75-0.85"
         ],
-        "trades": 111,
-        "wr": 53.2,
-        "pnl": 733.42,
-        "avg_pnl": 6.6074,
-        "wins": 59,
-        "losses": 52
+        "trades": 31,
+        "wr": 64.5,
+        "pnl": 628.69,
+        "avg_pnl": 20.2805,
+        "wins": 20,
+        "losses": 11
       },
       "best_3_combo": {
         "filters": [
-          "conf>=0.50",
-          "LONG",
-          "CRYPTO"
+          "conf_0.75-0.85",
+          "conf>=0.65",
+          "score>=30"
         ],
-        "trades": 103,
-        "wr": 55.3,
-        "pnl": 737.85,
-        "avg_pnl": 7.1636,
-        "wins": 57,
-        "losses": 46
+        "trades": 31,
+        "wr": 64.5,
+        "pnl": 628.69,
+        "avg_pnl": 20.2805,
+        "wins": 20,
+        "losses": 11
       },
       "winning_strategies": [
-        {
-          "name": "unknown",
-          "best_symbol": "FETUSDT",
-          "trades": 41,
-          "wr": 63.4,
-          "pnl": 114.8,
-          "avg_pnl": 2.8,
-          "wins": 26,
-          "losses": 15
-        },
-        {
-          "name": "moderate consensus (quan_engine, incubator_gainer)",
-          "best_symbol": "TAOUSDT",
-          "trades": 2,
-          "wr": 100.0,
-          "pnl": 13.76,
-          "avg_pnl": 6.8811,
-          "wins": 2,
-          "losses": 0
-        },
         {
           "name": "yahoo_analyst_consensus",
           "best_symbol": "HOOD",
@@ -300,16 +279,6 @@
           "avg_pnl": 0.4253,
           "wins": 13,
           "losses": 12
-        },
-        {
-          "name": "mean_reversion_momentum",
-          "best_symbol": "BTCUSDT",
-          "trades": 3,
-          "wr": 100.0,
-          "pnl": 4.01,
-          "avg_pnl": 1.3373,
-          "wins": 3,
-          "losses": 0
         },
         {
           "name": "crypto_soc_orderflow_absorption_a04_v1",
@@ -322,86 +291,126 @@
           "losses": 0
         },
         {
-          "name": "crypto_rsi_whaleconfirmed_v1",
+          "name": "crypto_mtf_ema_slope_alignment_v1",
           "best_symbol": "BTCUSDT",
-          "trades": 8,
-          "wr": 75.0,
-          "pnl": 3.23,
-          "avg_pnl": 0.4039,
-          "wins": 6,
-          "losses": 2
-        },
-        {
-          "name": "crypto_soc_delta_divergence_a08_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 100.0,
-          "pnl": 3.09,
-          "avg_pnl": 1.5433,
-          "wins": 2,
-          "losses": 0
-        },
-        {
-          "name": "crypto_soc_orderflow_absorption_a08_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 100.0,
-          "pnl": 3.09,
-          "avg_pnl": 1.5433,
-          "wins": 2,
-          "losses": 0
-        },
-        {
-          "name": "crypto_adx_pullback_trendresume_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 2,
-          "wr": 50.0,
-          "pnl": 0.86,
-          "avg_pnl": 0.4284,
+          "trades": 6,
+          "wr": 16.7,
+          "pnl": 2.56,
+          "avg_pnl": 0.427,
           "wins": 1,
-          "losses": 1
+          "losses": 5
         },
         {
           "name": "crypto_roc_acceleration_trend_v1",
           "best_symbol": "BTCUSDT",
-          "trades": 7,
-          "wr": 42.9,
-          "pnl": 0.68,
-          "avg_pnl": 0.0968,
+          "trades": 6,
+          "wr": 50.0,
+          "pnl": 1.97,
+          "avg_pnl": 0.3277,
           "wins": 3,
+          "losses": 3
+        },
+        {
+          "name": "crypto_adx_pullback_trendresume_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 3,
+          "wr": 33.3,
+          "pnl": 0.62,
+          "avg_pnl": 0.2051,
+          "wins": 1,
+          "losses": 2
+        },
+        {
+          "name": "st_bb_squeeze_expansion",
+          "best_symbol": "TRXUSDT",
+          "trades": 2,
+          "wr": 50.0,
+          "pnl": -0.01,
+          "avg_pnl": -0.0049,
+          "wins": 1,
+          "losses": 1
+        },
+        {
+          "name": "claude_gainer_ml",
+          "best_symbol": "FET",
+          "trades": 9,
+          "wr": 55.6,
+          "pnl": -0.87,
+          "avg_pnl": -0.0967,
+          "wins": 5,
           "losses": 4
+        },
+        {
+          "name": "st_fear_greed_contrarian",
+          "best_symbol": "NEARUSDT",
+          "trades": 4,
+          "wr": 25.0,
+          "pnl": -1.06,
+          "avg_pnl": -0.2641,
+          "wins": 1,
+          "losses": 3
+        },
+        {
+          "name": "crypto_shortterm_nr_er_rsi_ignition_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 2,
+          "wr": 0.0,
+          "pnl": -1.55,
+          "avg_pnl": -0.7768,
+          "wins": 0,
+          "losses": 2
+        },
+        {
+          "name": "crypto_winners",
+          "best_symbol": "FET_USDT",
+          "trades": 2,
+          "wr": 0.0,
+          "pnl": -1.55,
+          "avg_pnl": -0.7735,
+          "wins": 0,
+          "losses": 2
         }
       ],
       "winning_symbols": [
         {
-          "name": "FETUSDT",
-          "best_symbol": "FETUSDT",
-          "trades": 5,
-          "wr": 100.0,
-          "pnl": 290.67,
-          "avg_pnl": 58.1337,
-          "wins": 5,
-          "losses": 0
+          "name": "APTUSDT",
+          "best_symbol": "APTUSDT",
+          "trades": 6,
+          "wr": 16.7,
+          "pnl": 353.01,
+          "avg_pnl": 58.8355,
+          "wins": 1,
+          "losses": 5
         },
         {
-          "name": "RENDERUSDT",
-          "best_symbol": "RENDERUSDT",
-          "trades": 14,
-          "wr": 92.9,
-          "pnl": 64.15,
-          "avg_pnl": 4.582,
-          "wins": 13,
-          "losses": 1
+          "name": "FETUSDT",
+          "best_symbol": "FETUSDT",
+          "trades": 4,
+          "wr": 100.0,
+          "pnl": 232.53,
+          "avg_pnl": 58.1337,
+          "wins": 4,
+          "losses": 0
         },
         {
           "name": "BNBUSDT",
           "best_symbol": "BNBUSDT",
-          "trades": 15,
-          "wr": 66.7,
-          "pnl": 28.44,
-          "avg_pnl": 1.8961,
+          "trades": 14,
+          "wr": 71.4,
+          "pnl": 23.61,
+          "avg_pnl": 1.6867,
           "wins": 10,
-          "losses": 5
+          "losses": 4
+        },
+        {
+          "name": "RENDERUSDT",
+          "best_symbol": "RENDERUSDT",
+          "trades": 6,
+          "wr": 83.3,
+          "pnl": 17.35,
+          "avg_pnl": 2.891,
+          "wins": 5,
+          "losses": 1
         },
         {
           "name": "AMD",
@@ -422,16 +431,6 @@
           "avg_pnl": 2.568,
           "wins": 2,
           "losses": 0
-        },
-        {
-          "name": "TAOUSDT",
-          "best_symbol": "TAOUSDT",
-          "trades": 2,
-          "wr": 50.0,
-          "pnl": 1.56,
-          "avg_pnl": 0.7812,
-          "wins": 1,
-          "losses": 1
         },
         {
           "name": "MSTR",
@@ -478,142 +477,140 @@
         {
           "name": "TRXUSDT",
           "best_symbol": "TRXUSDT",
-          "trades": 5,
-          "wr": 20.0,
-          "pnl": -235.5,
-          "avg_pnl": -47.0997,
+          "trades": 7,
+          "wr": 14.3,
+          "pnl": -470.94,
+          "avg_pnl": -67.2767,
           "wins": 1,
-          "losses": 4,
+          "losses": 6,
           "reason": "worst performing symbol"
+        },
+        {
+          "name": "unknown",
+          "best_symbol": "FETUSDT",
+          "trades": 51,
+          "wr": 45.1,
+          "pnl": -220.07,
+          "avg_pnl": -4.3151,
+          "wins": 23,
+          "losses": 28,
+          "reason": "consistently losing strategy"
         },
         {
           "name": "JTOUSDT",
           "best_symbol": "JTOUSDT",
-          "trades": 4,
+          "trades": 7,
           "wr": 0.0,
-          "pnl": -31.71,
-          "avg_pnl": -7.928,
+          "pnl": -42.13,
+          "avg_pnl": -6.0182,
           "wins": 0,
-          "losses": 4,
+          "losses": 7,
           "reason": "worst performing symbol"
         },
         {
-          "name": "family=momentum",
-          "filter": "family=momentum",
+          "name": "INTRADAY",
+          "filter": "INTRADAY",
           "trades": 43,
-          "wr": 32.6,
-          "pnl": -15.99,
-          "avg_pnl": -0.372,
-          "wins": 14,
-          "losses": 29,
-          "reason": "worst filter (32.6% WR)"
+          "wr": 25.6,
+          "pnl": -35.13,
+          "avg_pnl": -0.8169,
+          "wins": 11,
+          "losses": 32,
+          "reason": "worst filter (25.6% WR)"
+        },
+        {
+          "name": "BTCUSDT",
+          "best_symbol": "BTCUSDT",
+          "trades": 78,
+          "wr": 42.3,
+          "pnl": -28.63,
+          "avg_pnl": -0.367,
+          "wins": 33,
+          "losses": 45,
+          "reason": "worst performing symbol"
+        },
+        {
+          "name": "crypto_drawdown_convexity_recovery_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 5,
+          "wr": 40.0,
+          "pnl": -13.07,
+          "avg_pnl": -2.6145,
+          "wins": 2,
+          "losses": 3,
+          "reason": "consistently losing strategy"
         },
         {
           "name": "funding_momentum",
           "best_symbol": "BTCUSDT",
-          "trades": 31,
-          "wr": 35.5,
-          "pnl": -12.29,
-          "avg_pnl": -0.3965,
-          "wins": 11,
-          "losses": 20,
+          "trades": 30,
+          "wr": 60.0,
+          "pnl": -10.58,
+          "avg_pnl": -0.3525,
+          "wins": 18,
+          "losses": 12,
           "reason": "consistently losing strategy"
         },
         {
-          "name": "lower_wick_absorption",
-          "best_symbol": "BTCUSDT",
-          "trades": 4,
+          "name": "st_rsi_momentum_confluence",
+          "best_symbol": "OPUSDT",
+          "trades": 6,
           "wr": 0.0,
-          "pnl": -7.67,
-          "avg_pnl": -1.9182,
+          "pnl": -10.11,
+          "avg_pnl": -1.6843,
           "wins": 0,
-          "losses": 4,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "st_multi_day_momentum",
-          "best_symbol": "SOLUSDT",
-          "trades": 4,
-          "wr": 0.0,
-          "pnl": -6.67,
-          "avg_pnl": -1.6676,
-          "wins": 0,
-          "losses": 4,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "SOLUSDT",
-          "best_symbol": "SOLUSDT",
-          "trades": 4,
-          "wr": 0.0,
-          "pnl": -6.67,
-          "avg_pnl": -1.6676,
-          "wins": 0,
-          "losses": 4,
-          "reason": "worst performing symbol"
-        },
-        {
-          "name": "luxalgo_confluence",
-          "best_symbol": "JUPUSDT",
-          "trades": 7,
-          "wr": 28.6,
-          "pnl": -5.54,
-          "avg_pnl": -0.7908,
-          "wins": 2,
-          "losses": 5,
+          "losses": 6,
           "reason": "consistently losing strategy"
         }
       ],
       "additional_filters": [
-        "Adding 'score>=40' to best combo would boost WR from 53.2% to 100.0% (4 trades, PnL +430.7%)",
-        "Adding 'score>=50' to best combo would boost WR from 53.2% to 100.0% (3 trades, PnL +68.6%)",
-        "Adding 'score>=60' to best combo would boost WR from 53.2% to 100.0% (3 trades, PnL +68.6%)",
-        "Adding 'score>=70' to best combo would boost WR from 53.2% to 100.0% (3 trades, PnL +68.6%)",
-        "Adding 'SCALP' to best combo would boost WR from 53.2% to 100.0% (4 trades, PnL +430.7%)"
+        "Adding 'score>=60' to best combo would boost WR from 64.5% to 100.0% (3 trades, PnL +68.6%)",
+        "Adding 'score>=70' to best combo would boost WR from 64.5% to 100.0% (3 trades, PnL +68.6%)",
+        "Adding 'SCALP' to best combo would boost WR from 64.5% to 100.0% (4 trades, PnL +430.7%)"
       ],
-      "tldr_summary": "In last_24h, 217 trades closed (baseline WR 47.9%, PnL +476.7%). Best single filter: conf_0.75-0.85 (71.1% WR, +726.7% PnL, 38 trades). Best 2-filter combo: LONG + conf>=0.50 (53.2% WR, +733.4%). Top strategy: unknown (63.4% WR, +114.8% on FETUSDT). AVOID: TRXUSDT (20.0% WR, -235.5% PnL)."
+      "tldr_summary": "In last_24h, 222 trades closed (baseline WR 40.5%, PnL +46.7%). Best single filter: conf_0.75-0.85 (60.0% WR, +626.3% PnL, 35 trades). Best 2-filter combo: score>=30 + conf_0.75-0.85 (64.5% WR, +628.7%). Top strategy: yahoo_analyst_consensus (52.0% WR, +10.6% on HOOD). AVOID: TRXUSDT (14.3% WR, -470.9% PnL)."
     },
     "last_48h": {
-      "total_trades": 601,
+      "total_trades": 464,
       "baseline": {
-        "wr": 55.4,
-        "pnl": 667.18,
-        "avg_pnl": 1.1101
+        "wr": 47.2,
+        "pnl": 294.5,
+        "avg_pnl": 0.6347
       },
       "best_single_filter": {
-        "filter": "conf>=0.50",
-        "trades": 546,
-        "wr": 56.0,
-        "pnl": 903.8,
-        "avg_pnl": 1.6553,
-        "wins": 306,
-        "losses": 240,
-        "improvement": "+236.6% PnL vs baseline"
+        "filter": "conf>=0.65",
+        "trades": 226,
+        "wr": 50.4,
+        "pnl": 827.62,
+        "avg_pnl": 3.662,
+        "wins": 114,
+        "losses": 112,
+        "improvement": "+533.1% PnL vs baseline"
       },
       "best_2_combo": {
         "filters": [
-          "CRYPTO",
-          "conf>=0.50"
+          "LONG",
+          "conf>=0.65"
         ],
-        "trades": 487,
-        "wr": 57.7,
-        "pnl": 930.04,
-        "avg_pnl": 1.9097,
-        "wins": 281,
-        "losses": 206
+        "trades": 204,
+        "wr": 52.5,
+        "pnl": 836.27,
+        "avg_pnl": 4.0994,
+        "wins": 107,
+        "losses": 97
       },
       "best_3_combo": {
         "filters": [
-          "conf>=0.50",
+          "conf>=0.65",
           "LONG",
           "CRYPTO"
         ],
-        "trades": 358,
-        "wr": 60.3,
-        "pnl": 907.07,
-        "avg_pnl": 2.5337,
-        "wins": 216,
-        "losses": 142
+        "trades": 191,
+        "wr": 53.9,
+        "pnl": 843.45,
+        "avg_pnl": 4.416,
+        "wins": 103,
+        "losses": 88
       },
       "winning_strategies": [
         {
@@ -625,16 +622,6 @@
           "avg_pnl": 74.0621,
           "wins": 5,
           "losses": 0
-        },
-        {
-          "name": "unknown",
-          "best_symbol": "FETUSDT",
-          "trades": 51,
-          "wr": 64.7,
-          "pnl": 116.67,
-          "avg_pnl": 2.2877,
-          "wins": 33,
-          "losses": 18
         },
         {
           "name": "strong consensus (alpha_engine, quan_engine)",
@@ -649,31 +636,21 @@
         {
           "name": "strong consensus (alpha_engine, ml_crypto_pred)",
           "best_symbol": "JTOUSDT",
-          "trades": 5,
-          "wr": 80.0,
-          "pnl": 60.47,
-          "avg_pnl": 12.0931,
+          "trades": 8,
+          "wr": 50.0,
+          "pnl": 54.67,
+          "avg_pnl": 6.834,
           "wins": 4,
-          "losses": 1
-        },
-        {
-          "name": "st_rsi_momentum_confluence",
-          "best_symbol": "ARBUSDT",
-          "trades": 78,
-          "wr": 60.3,
-          "pnl": 48.79,
-          "avg_pnl": 0.6255,
-          "wins": 47,
-          "losses": 31
+          "losses": 4
         },
         {
           "name": "st_atr_vol_breakout",
           "best_symbol": "APTUSDT",
-          "trades": 13,
+          "trades": 9,
           "wr": 100.0,
-          "pnl": 23.54,
-          "avg_pnl": 1.8108,
-          "wins": 13,
+          "pnl": 14.74,
+          "avg_pnl": 1.6378,
+          "wins": 9,
           "losses": 0
         },
         {
@@ -687,33 +664,53 @@
           "losses": 0
         },
         {
-          "name": "st_fear_greed_contrarian",
-          "best_symbol": "XRPUSDT",
-          "trades": 15,
-          "wr": 80.0,
-          "pnl": 13.27,
-          "avg_pnl": 0.8844,
-          "wins": 12,
-          "losses": 3
-        },
-        {
-          "name": "mean_reversion_momentum",
+          "name": "strong consensus (genome, kimi, incubator_fwd)",
           "best_symbol": "BTCUSDT",
-          "trades": 4,
+          "trades": 2,
           "wr": 100.0,
-          "pnl": 12.6,
-          "avg_pnl": 3.1505,
-          "wins": 4,
+          "pnl": 11.29,
+          "avg_pnl": 5.6441,
+          "wins": 2,
           "losses": 0
         },
         {
-          "name": "crypto_kalman_trend_residual_reversion_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 4,
+          "name": "quality-minus-junk",
+          "best_symbol": "XOM",
+          "trades": 3,
           "wr": 100.0,
-          "pnl": 12.48,
-          "avg_pnl": 3.1198,
-          "wins": 4,
+          "pnl": 11.05,
+          "avg_pnl": 3.6829,
+          "wins": 3,
+          "losses": 0
+        },
+        {
+          "name": "yahoo_analyst_consensus",
+          "best_symbol": "HOOD",
+          "trades": 25,
+          "wr": 52.0,
+          "pnl": 10.63,
+          "avg_pnl": 0.4253,
+          "wins": 13,
+          "losses": 12
+        },
+        {
+          "name": "ensemble",
+          "best_symbol": "ENJUSDT",
+          "trades": 2,
+          "wr": 100.0,
+          "pnl": 8.56,
+          "avg_pnl": 4.2817,
+          "wins": 2,
+          "losses": 0
+        },
+        {
+          "name": "rs-breakout-scout",
+          "best_symbol": "CVX",
+          "trades": 2,
+          "wr": 100.0,
+          "pnl": 7.65,
+          "avg_pnl": 3.8266,
+          "wins": 2,
           "losses": 0
         }
       ],
@@ -722,11 +719,11 @@
           "name": "APTUSDT",
           "best_symbol": "APTUSDT",
           "trades": 18,
-          "wr": 83.3,
-          "pnl": 391.6,
-          "avg_pnl": 21.7557,
-          "wins": 15,
-          "losses": 3
+          "wr": 61.1,
+          "pnl": 373.09,
+          "avg_pnl": 20.7273,
+          "wins": 11,
+          "losses": 7
         },
         {
           "name": "FETUSDT",
@@ -741,52 +738,42 @@
         {
           "name": "RENDERUSDT",
           "best_symbol": "RENDERUSDT",
-          "trades": 25,
-          "wr": 72.0,
-          "pnl": 72.99,
-          "avg_pnl": 2.9196,
-          "wins": 18,
-          "losses": 7
+          "trades": 22,
+          "wr": 72.7,
+          "pnl": 62.45,
+          "avg_pnl": 2.8385,
+          "wins": 16,
+          "losses": 6
         },
         {
           "name": "TAOUSDT",
           "best_symbol": "TAOUSDT",
-          "trades": 5,
-          "wr": 80.0,
-          "pnl": 56.56,
-          "avg_pnl": 11.3128,
+          "trades": 6,
+          "wr": 66.7,
+          "pnl": 54.1,
+          "avg_pnl": 9.0171,
           "wins": 4,
-          "losses": 1
-        },
-        {
-          "name": "ARBUSDT",
-          "best_symbol": "ARBUSDT",
-          "trades": 13,
-          "wr": 92.3,
-          "pnl": 31.59,
-          "avg_pnl": 2.4299,
-          "wins": 12,
-          "losses": 1
+          "losses": 2
         },
         {
           "name": "BNBUSDT",
           "best_symbol": "BNBUSDT",
-          "trades": 25,
-          "wr": 76.0,
-          "pnl": 29.54,
-          "avg_pnl": 1.1818,
-          "wins": 19,
+          "trades": 29,
+          "wr": 79.3,
+          "pnl": 32.41,
+          "avg_pnl": 1.1175,
+          "wins": 23,
           "losses": 6
         },
         {
-          "name": "BTCUSDT",
-          "best_symbol": "BTCUSDT",
-          "trades": 206,
-          "wr": 52.9,
-          "pnl": 21.53,
-          "avg_pnl": 0.1045,
-          "wins": 109,
-          "losses": 97
+          "name": "ETHUSDT",
+          "best_symbol": "ETHUSDT",
+          "trades": 8,
+          "wr": 37.5,
+          "pnl": 30.56,
+          "avg_pnl": 3.8198,
+          "wins": 3,
+          "losses": 5
         },
         {
           "name": "AMD",
@@ -799,175 +786,163 @@
           "losses": 0
         },
         {
-          "name": "ETHUSDT",
-          "best_symbol": "ETHUSDT",
-          "trades": 12,
-          "wr": 83.3,
-          "pnl": 15.28,
-          "avg_pnl": 1.2737,
-          "wins": 10,
+          "name": "ARBUSDT",
+          "best_symbol": "ARBUSDT",
+          "trades": 7,
+          "wr": 71.4,
+          "pnl": 12.4,
+          "avg_pnl": 1.7719,
+          "wins": 5,
           "losses": 2
         },
         {
-          "name": "AVAXUSDT",
-          "best_symbol": "AVAXUSDT",
-          "trades": 8,
+          "name": "HYPEUSDT",
+          "best_symbol": "HYPEUSDT",
+          "trades": 2,
           "wr": 100.0,
-          "pnl": 13.85,
-          "avg_pnl": 1.7312,
-          "wins": 8,
+          "pnl": 11.54,
+          "avg_pnl": 5.7708,
+          "wins": 2,
           "losses": 0
+        },
+        {
+          "name": "ZROUSDT",
+          "best_symbol": "ZROUSDT",
+          "trades": 3,
+          "wr": 33.3,
+          "pnl": 10.21,
+          "avg_pnl": 3.4047,
+          "wins": 1,
+          "losses": 2
         }
       ],
       "avoid": [
         {
           "name": "TRXUSDT",
           "best_symbol": "TRXUSDT",
-          "trades": 14,
-          "wr": 57.1,
-          "pnl": -227.34,
-          "avg_pnl": -16.2387,
-          "wins": 8,
-          "losses": 6,
+          "trades": 15,
+          "wr": 33.3,
+          "pnl": -471.08,
+          "avg_pnl": -31.4052,
+          "wins": 5,
+          "losses": 10,
           "reason": "worst performing symbol"
         },
         {
-          "name": "binance_smart_money",
-          "best_symbol": "RIVERUSDT",
-          "trades": 6,
-          "wr": 16.7,
-          "pnl": -48.38,
-          "avg_pnl": -8.0639,
-          "wins": 1,
-          "losses": 5,
+          "name": "unknown",
+          "best_symbol": "FETUSDT",
+          "trades": 70,
+          "wr": 54.3,
+          "pnl": -127.95,
+          "avg_pnl": -1.8278,
+          "wins": 38,
+          "losses": 32,
           "reason": "consistently losing strategy"
+        },
+        {
+          "name": "binance_smart_money",
+          "best_symbol": "BTRUSDT",
+          "trades": 4,
+          "wr": 0.0,
+          "pnl": -50.73,
+          "avg_pnl": -12.6834,
+          "wins": 0,
+          "losses": 4,
+          "reason": "consistently losing strategy"
+        },
+        {
+          "name": "family=copy_trader",
+          "filter": "family=copy_trader",
+          "trades": 4,
+          "wr": 0.0,
+          "pnl": -50.73,
+          "avg_pnl": -12.6834,
+          "wins": 0,
+          "losses": 4,
+          "reason": "worst filter (0.0% WR)"
+        },
+        {
+          "name": "BTCUSDT",
+          "best_symbol": "BTCUSDT",
+          "trades": 155,
+          "wr": 43.2,
+          "pnl": -39.93,
+          "avg_pnl": -0.2576,
+          "wins": 67,
+          "losses": 88,
+          "reason": "worst performing symbol"
         },
         {
           "name": "DOTUSDT",
           "best_symbol": "DOTUSDT",
-          "trades": 24,
-          "wr": 20.8,
-          "pnl": -29.02,
-          "avg_pnl": -1.2093,
+          "trades": 21,
+          "wr": 23.8,
+          "pnl": -27.54,
+          "avg_pnl": -1.3116,
           "wins": 5,
-          "losses": 19,
-          "reason": "worst performing symbol"
-        },
-        {
-          "name": "JCTUSDT",
-          "best_symbol": "JCTUSDT",
-          "trades": 2,
-          "wr": 0.0,
-          "pnl": -20.52,
-          "avg_pnl": -10.2596,
-          "wins": 0,
-          "losses": 2,
+          "losses": 16,
           "reason": "worst performing symbol"
         },
         {
           "name": "st_obv_support_divergence",
-          "best_symbol": "ATOMUSDT",
-          "trades": 31,
-          "wr": 41.9,
-          "pnl": -15.17,
-          "avg_pnl": -0.4895,
-          "wins": 13,
-          "losses": 18,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "futures_momentum",
-          "best_symbol": "PL=F",
-          "trades": 3,
-          "wr": 0.0,
-          "pnl": -9.0,
-          "avg_pnl": -3.0,
-          "wins": 0,
-          "losses": 3,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "crypto_roc_acceleration_trend_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 10,
-          "wr": 40.0,
-          "pnl": -8.37,
-          "avg_pnl": -0.8371,
+          "best_symbol": "UNIUSDT",
+          "trades": 20,
+          "wr": 20.0,
+          "pnl": -19.85,
+          "avg_pnl": -0.9927,
           "wins": 4,
-          "losses": 6,
+          "losses": 16,
           "reason": "consistently losing strategy"
         },
         {
-          "name": "crypto_volume_spike_momentum_v1",
+          "name": "funding_momentum",
           "best_symbol": "BTCUSDT",
-          "trades": 4,
-          "wr": 25.0,
-          "pnl": -8.15,
-          "avg_pnl": -2.0376,
-          "wins": 1,
-          "losses": 3,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "crypto_roc_acceleration_trend_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 10,
-          "wr": 40.0,
-          "pnl": -8.37,
-          "avg_pnl": -0.8371,
-          "wins": 4,
-          "losses": 6,
-          "reason": "consistently losing strategy"
-        },
-        {
-          "name": "crypto_volume_spike_momentum_v1",
-          "best_symbol": "BTCUSDT",
-          "trades": 4,
-          "wr": 25.0,
-          "pnl": -8.15,
-          "avg_pnl": -2.0376,
-          "wins": 1,
-          "losses": 3,
+          "trades": 58,
+          "wr": 55.2,
+          "pnl": -14.52,
+          "avg_pnl": -0.2503,
+          "wins": 32,
+          "losses": 26,
           "reason": "consistently losing strategy"
         }
       ],
       "additional_filters": [
-        "Adding 'POSITION' to best combo would boost WR from 57.7% to 100.0% (3 trades, PnL +70.6%)",
-        "Adding 'family=ml_enhanced' to best combo would boost WR from 57.7% to 85.7% (14 trades, PnL +142.3%)",
-        "Adding 'score>=60' to best combo would boost WR from 57.7% to 80.0% (5 trades, PnL +67.3%)",
-        "Adding 'score>=70' to best combo would boost WR from 57.7% to 80.0% (5 trades, PnL +67.3%)",
-        "Adding 'family=mean_reversion' to best combo would boost WR from 57.7% to 80.0% (15 trades, PnL +13.3%)"
+        "Adding 'POSITION' to best combo would boost WR from 52.5% to 100.0% (3 trades, PnL +70.6%)",
+        "Adding 'SCALP' to best combo would boost WR from 52.5% to 83.3% (6 trades, PnL +429.4%)",
+        "Adding 'score>=70' to best combo would boost WR from 52.5% to 80.0% (5 trades, PnL +67.3%)",
+        "Adding 'score>=60' to best combo would boost WR from 52.5% to 66.7% (6 trades, PnL +66.3%)",
+        "Adding 'conf_0.75-0.85' to best combo would boost WR from 52.5% to 64.5% (76 trades, PnL +778.3%)"
       ],
-      "tldr_summary": "In last_48h, 601 trades closed (baseline WR 55.4%, PnL +667.2%). Best single filter: conf>=0.50 (56.0% WR, +903.8% PnL, 546 trades). Best 2-filter combo: CRYPTO + conf>=0.50 (57.7% WR, +930.0%). Top strategy: emergency_gainer_capture (100.0% WR, +370.3% on APTUSDT). AVOID: TRXUSDT (57.1% WR, -227.3% PnL)."
+      "tldr_summary": "In last_48h, 464 trades closed (baseline WR 47.2%, PnL +294.5%). Best single filter: conf>=0.65 (50.4% WR, +827.6% PnL, 226 trades). Best 2-filter combo: LONG + conf>=0.65 (52.5% WR, +836.3%). Top strategy: emergency_gainer_capture (100.0% WR, +370.3% on APTUSDT). AVOID: TRXUSDT (33.3% WR, -471.1% PnL)."
     },
     "all_time": {
       "total_trades": 2000,
       "baseline": {
-        "wr": 46.5,
-        "pnl": 1806.69,
-        "avg_pnl": 0.9033
+        "wr": 46.8,
+        "pnl": 1620.72,
+        "avg_pnl": 0.8104
       },
       "best_single_filter": {
-        "filter": "conf>=0.50",
-        "trades": 1918,
-        "wr": 46.6,
-        "pnl": 2087.52,
-        "avg_pnl": 1.0884,
-        "wins": 889,
-        "losses": 1020,
-        "improvement": "+280.8% PnL vs baseline"
+        "filter": "conf>=0.65",
+        "trades": 1120,
+        "wr": 51.6,
+        "pnl": 2161.89,
+        "avg_pnl": 1.9303,
+        "wins": 578,
+        "losses": 542,
+        "improvement": "+541.2% PnL vs baseline"
       },
       "best_2_combo": {
         "filters": [
           "LONG",
           "conf>=0.50"
         ],
-        "trades": 1389,
-        "wr": 49.8,
-        "pnl": 2164.25,
-        "avg_pnl": 1.5581,
-        "wins": 690,
-        "losses": 696
+        "trades": 1372,
+        "wr": 50.6,
+        "pnl": 2254.69,
+        "avg_pnl": 1.6434,
+        "wins": 693,
+        "losses": 676
       },
       "best_3_combo": {
         "filters": [
@@ -975,12 +950,12 @@
           "LONG",
           "CRYPTO"
         ],
-        "trades": 1340,
-        "wr": 50.0,
-        "pnl": 2203.85,
-        "avg_pnl": 1.6447,
-        "wins": 669,
-        "losses": 668
+        "trades": 1321,
+        "wr": 50.9,
+        "pnl": 2296.99,
+        "avg_pnl": 1.7388,
+        "wins": 671,
+        "losses": 647
       },
       "winning_strategies": [
         {
@@ -994,44 +969,34 @@
           "losses": 0
         },
         {
-          "name": "unknown",
-          "best_symbol": "FETUSDT",
-          "trades": 82,
-          "wr": 68.3,
-          "pnl": 367.22,
-          "avg_pnl": 4.4783,
-          "wins": 56,
-          "losses": 26
-        },
-        {
           "name": "st_fear_greed_contrarian",
           "best_symbol": "APTUSDT",
-          "trades": 478,
-          "wr": 38.3,
-          "pnl": 279.42,
-          "avg_pnl": 0.5846,
+          "trades": 435,
+          "wr": 42.1,
+          "pnl": 346.01,
+          "avg_pnl": 0.7954,
           "wins": 183,
-          "losses": 295
+          "losses": 252
         },
         {
           "name": "st_rsi_momentum_confluence",
           "best_symbol": "APTUSDT",
-          "trades": 252,
-          "wr": 66.3,
-          "pnl": 205.08,
-          "avg_pnl": 0.8138,
-          "wins": 167,
-          "losses": 85
+          "trades": 258,
+          "wr": 65.1,
+          "pnl": 197.13,
+          "avg_pnl": 0.7641,
+          "wins": 168,
+          "losses": 90
         },
         {
           "name": "st_obv_support_divergence",
           "best_symbol": "AVAXUSDT",
-          "trades": 110,
-          "wr": 53.6,
-          "pnl": 148.58,
-          "avg_pnl": 1.3507,
+          "trades": 115,
+          "wr": 51.3,
+          "pnl": 140.18,
+          "avg_pnl": 1.219,
           "wins": 59,
-          "losses": 51
+          "losses": 56
         },
         {
           "name": "strong consensus (mercury2, quan_engine)",
@@ -1044,6 +1009,16 @@
           "losses": 0
         },
         {
+          "name": "unknown",
+          "best_symbol": "FETUSDT",
+          "trades": 101,
+          "wr": 60.4,
+          "pnl": 122.6,
+          "avg_pnl": 1.2139,
+          "wins": 61,
+          "losses": 40
+        },
+        {
           "name": "ml_enhanced_FETUSDT_1d_B_lightgbm",
           "best_symbol": "FETUSDT",
           "trades": 2,
@@ -1054,16 +1029,6 @@
           "losses": 0
         },
         {
-          "name": "strong consensus (alpha_engine, ml_crypto_pred)",
-          "best_symbol": "JTOUSDT",
-          "trades": 6,
-          "wr": 83.3,
-          "pnl": 76.0,
-          "avg_pnl": 12.6664,
-          "wins": 5,
-          "losses": 1
-        },
-        {
           "name": "super consensus (alpha_engine, mercury2, quan_engine)",
           "best_symbol": "TAOUSDT",
           "trades": 2,
@@ -1072,6 +1037,16 @@
           "avg_pnl": 34.9151,
           "wins": 2,
           "losses": 0
+        },
+        {
+          "name": "strong consensus (alpha_engine, ml_crypto_pred)",
+          "best_symbol": "JTOUSDT",
+          "trades": 11,
+          "wr": 45.5,
+          "pnl": 66.19,
+          "avg_pnl": 6.0169,
+          "wins": 5,
+          "losses": 6
         },
         {
           "name": "strong consensus (alpha_engine, quan_engine)",
@@ -1088,12 +1063,12 @@
         {
           "name": "APTUSDT",
           "best_symbol": "APTUSDT",
-          "trades": 65,
-          "wr": 70.8,
-          "pnl": 578.47,
-          "avg_pnl": 8.8995,
-          "wins": 46,
-          "losses": 19
+          "trades": 69,
+          "wr": 71.0,
+          "pnl": 595.67,
+          "avg_pnl": 8.633,
+          "wins": 49,
+          "losses": 20
         },
         {
           "name": "FETUSDT",
@@ -1108,117 +1083,117 @@
         {
           "name": "TAOUSDT",
           "best_symbol": "TAOUSDT",
-          "trades": 12,
-          "wr": 91.7,
-          "pnl": 285.23,
-          "avg_pnl": 23.7695,
+          "trades": 13,
+          "wr": 84.6,
+          "pnl": 282.77,
+          "avg_pnl": 21.7517,
           "wins": 11,
-          "losses": 1
+          "losses": 2
         },
         {
           "name": "RENDERUSDT",
           "best_symbol": "RENDERUSDT",
-          "trades": 45,
-          "wr": 80.0,
-          "pnl": 170.77,
-          "avg_pnl": 3.7949,
-          "wins": 36,
+          "trades": 43,
+          "wr": 79.1,
+          "pnl": 157.83,
+          "avg_pnl": 3.6705,
+          "wins": 34,
           "losses": 9
         },
         {
           "name": "AVAXUSDT",
           "best_symbol": "AVAXUSDT",
-          "trades": 67,
-          "wr": 70.1,
-          "pnl": 132.5,
-          "avg_pnl": 1.9776,
+          "trades": 66,
+          "wr": 71.2,
+          "pnl": 136.49,
+          "avg_pnl": 2.0681,
           "wins": 47,
-          "losses": 20
+          "losses": 19
         },
         {
           "name": "ARBUSDT",
           "best_symbol": "ARBUSDT",
-          "trades": 78,
-          "wr": 66.7,
-          "pnl": 105.99,
-          "avg_pnl": 1.3589,
+          "trades": 72,
+          "wr": 72.2,
+          "pnl": 116.22,
+          "avg_pnl": 1.6141,
           "wins": 52,
-          "losses": 26
+          "losses": 20
         },
         {
           "name": "ADAUSDT",
           "best_symbol": "ADAUSDT",
           "trades": 83,
-          "wr": 59.0,
-          "pnl": 102.62,
-          "avg_pnl": 1.2363,
-          "wins": 49,
-          "losses": 34
+          "wr": 60.2,
+          "pnl": 115.79,
+          "avg_pnl": 1.395,
+          "wins": 50,
+          "losses": 33
         },
         {
           "name": "ETHUSDT",
           "best_symbol": "ETHUSDT",
-          "trades": 73,
-          "wr": 49.3,
-          "pnl": 73.83,
-          "avg_pnl": 1.0114,
+          "trades": 74,
+          "wr": 48.6,
+          "pnl": 103.14,
+          "avg_pnl": 1.3937,
           "wins": 36,
-          "losses": 37
+          "losses": 38
         },
         {
           "name": "BNBUSDT",
           "best_symbol": "BNBUSDT",
-          "trades": 59,
-          "wr": 66.1,
-          "pnl": 68.2,
-          "avg_pnl": 1.1559,
-          "wins": 39,
-          "losses": 20
+          "trades": 64,
+          "wr": 67.2,
+          "pnl": 71.56,
+          "avg_pnl": 1.1181,
+          "wins": 43,
+          "losses": 21
         },
         {
           "name": "UNIUSDT",
           "best_symbol": "UNIUSDT",
-          "trades": 49,
-          "wr": 65.3,
-          "pnl": 49.32,
-          "avg_pnl": 1.0066,
+          "trades": 48,
+          "wr": 66.7,
+          "pnl": 51.02,
+          "avg_pnl": 1.0628,
           "wins": 32,
-          "losses": 17
+          "losses": 16
         }
       ],
       "avoid": [
         {
           "name": "TRXUSDT",
           "best_symbol": "TRXUSDT",
-          "trades": 48,
-          "wr": 52.1,
-          "pnl": -215.49,
-          "avg_pnl": -4.4894,
+          "trades": 53,
+          "wr": 47.2,
+          "pnl": -448.34,
+          "avg_pnl": -8.4592,
           "wins": 25,
-          "losses": 23,
+          "losses": 28,
+          "reason": "worst performing symbol"
+        },
+        {
+          "name": "BTCUSDT",
+          "best_symbol": "BTCUSDT",
+          "trades": 650,
+          "wr": 40.2,
+          "pnl": -68.38,
+          "avg_pnl": -0.1052,
+          "wins": 261,
+          "losses": 389,
           "reason": "worst performing symbol"
         },
         {
           "name": "family=copy_trader",
           "filter": "family=copy_trader",
-          "trades": 38,
-          "wr": 31.6,
-          "pnl": -70.82,
-          "avg_pnl": -1.8637,
-          "wins": 12,
-          "losses": 26,
-          "reason": "worst filter (31.6% WR)"
-        },
-        {
-          "name": "BTCUSDT",
-          "best_symbol": "BTCUSDT",
-          "trades": 672,
-          "wr": 39.6,
-          "pnl": -60.93,
-          "avg_pnl": -0.0907,
-          "wins": 266,
-          "losses": 406,
-          "reason": "worst performing symbol"
+          "trades": 9,
+          "wr": 11.1,
+          "pnl": -56.66,
+          "avg_pnl": -6.2955,
+          "wins": 1,
+          "losses": 8,
+          "reason": "worst filter (11.1% WR)"
         },
         {
           "name": "binance_smart_money",
@@ -1234,12 +1209,12 @@
         {
           "name": "DOTUSDT",
           "best_symbol": "DOTUSDT",
-          "trades": 75,
-          "wr": 25.3,
-          "pnl": -42.23,
-          "avg_pnl": -0.563,
+          "trades": 74,
+          "wr": 25.7,
+          "pnl": -45.76,
+          "avg_pnl": -0.6184,
           "wins": 19,
-          "losses": 56,
+          "losses": 55,
           "reason": "worst performing symbol"
         },
         {
@@ -1254,36 +1229,36 @@
           "reason": "consistently losing strategy"
         },
         {
-          "name": "crypto_rsi_whaleconfirmed_v1",
+          "name": "crypto_volume_spike_momentum_v1",
           "best_symbol": "BTCUSDT",
-          "trades": 29,
-          "wr": 37.9,
-          "pnl": -14.16,
-          "avg_pnl": -0.4883,
-          "wins": 11,
-          "losses": 18,
+          "trades": 8,
+          "wr": 37.5,
+          "pnl": -13.87,
+          "avg_pnl": -1.7333,
+          "wins": 3,
+          "losses": 5,
           "reason": "consistently losing strategy"
         },
         {
-          "name": "stoch-rsi-crypto",
-          "best_symbol": "BNB-USD",
-          "trades": 3,
-          "wr": 0.0,
-          "pnl": -13.03,
-          "avg_pnl": -4.3434,
-          "wins": 0,
-          "losses": 3,
+          "name": "crypto_drawdown_convexity_recovery_v1",
+          "best_symbol": "BTCUSDT",
+          "trades": 8,
+          "wr": 37.5,
+          "pnl": -13.19,
+          "avg_pnl": -1.6486,
+          "wins": 3,
+          "losses": 5,
           "reason": "consistently losing strategy"
         }
       ],
       "additional_filters": [
-        "Adding 'POSITION' to best combo would boost WR from 49.8% to 100.0% (3 trades, PnL +70.6%)",
-        "Adding 'score>=40' to best combo would boost WR from 49.8% to 92.3% (13 trades, PnL +505.2%)",
-        "Adding 'score>=50' to best combo would boost WR from 49.8% to 90.9% (11 trades, PnL +142.7%)",
-        "Adding 'score>=60' to best combo would boost WR from 49.8% to 90.9% (11 trades, PnL +142.7%)",
-        "Adding 'family=ml_enhanced' to best combo would boost WR from 49.8% to 89.5% (19 trades, PnL +258.8%)"
+        "Adding 'POSITION' to best combo would boost WR from 50.6% to 100.0% (3 trades, PnL +70.6%)",
+        "Adding 'score>=70' to best combo would boost WR from 50.6% to 87.5% (8 trades, PnL +136.5%)",
+        "Adding 'conf_0.75-0.85' to best combo would boost WR from 50.6% to 81.0% (305 trades, PnL +1870.5%)",
+        "Adding 'score>=60' to best combo would boost WR from 50.6% to 77.8% (9 trades, PnL +135.5%)",
+        "Adding 'family=scalp' to best combo would boost WR from 50.6% to 71.4% (7 trades, PnL +0.7%)"
       ],
-      "tldr_summary": "In all_time, 2000 trades closed (baseline WR 46.5%, PnL +1806.7%). Best single filter: conf>=0.50 (46.6% WR, +2087.5% PnL, 1918 trades). Best 2-filter combo: LONG + conf>=0.50 (49.8% WR, +2164.2%). Top strategy: emergency_gainer_capture (100.0% WR, +370.3% on APTUSDT). AVOID: TRXUSDT (52.1% WR, -215.5% PnL)."
+      "tldr_summary": "In all_time, 2000 trades closed (baseline WR 46.8%, PnL +1620.7%). Best single filter: conf>=0.65 (51.6% WR, +2161.9% PnL, 1120 trades). Best 2-filter combo: LONG + conf>=0.50 (50.6% WR, +2254.7%). Top strategy: emergency_gainer_capture (100.0% WR, +370.3% on APTUSDT). AVOID: TRXUSDT (47.2% WR, -448.3% PnL)."
     }
   }
 }

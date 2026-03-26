@@ -1,14 +1,19 @@
 {
-  "is_killed": false,
-  "kill_reason": "Dead features: 24/32 (75%) -- health_score=0.25",
-  "severity": "warning",
-  "recommended_action": "reduce_size",
+  "is_killed": true,
+  "kill_reason": "5 consecutive losses across all strategies",
+  "severity": "critical",
+  "recommended_action": "pause_new_entries",
   "conditions": [
     {
       "condition": "feature_health_degraded",
       "severity": "warning",
       "detail": "Dead features: 24/32 (75%) -- health_score=0.25"
+    },
+    {
+      "condition": "consecutive_losses",
+      "severity": "critical",
+      "detail": "5 consecutive losses across all strategies"
     }
   ],
-  "checked_at": "2026-03-25T23:37:01.231805+00:00"
+  "checked_at": "2026-03-26T04:47:24.324487+00:00"
 }
