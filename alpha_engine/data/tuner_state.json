@@ -315,24 +315,6 @@
         "closed_picks": 0
       }
     },
-    "cot_positioning": {
-      "disabled_at": "2026-03-18T01:23:34.761714+00:00",
-      "reason": "HARD DISABLED (confirmed net-negative by audit)",
-      "stats_at_disable": {
-        "win_rate": 0,
-        "sharpe": 0,
-        "closed_picks": 0
-      }
-    },
-    "bollinger_keltner_squeeze_breakout": {
-      "disabled_at": "2026-03-18T02:16:05.948926+00:00",
-      "reason": "Sharpe -4.12 < 0.0 threshold. Consider: mutate params, invert signal, or rotate symbols before killing.",
-      "stats_at_disable": {
-        "win_rate": 0.4,
-        "sharpe": -4.119,
-        "closed_picks": 5
-      }
-    },
     "proven_propfirm_conservative": {
       "disabled_at": "2026-03-18T22:09:28.598767+00:00",
       "reason": "Win rate 20.0% < 40.0% threshold (5+ picks). Consider: mutate params, invert signal, or rotate symbols before killing.",
@@ -884,10 +866,22 @@
       "type": "RE-ENABLED",
       "strategy": "day_of_week_effect",
       "reason": "7-day cooldown expired, giving another chance"
+    },
+    {
+      "timestamp": "2026-03-26T04:33:37.659493+00:00",
+      "type": "RE-ENABLED",
+      "strategy": "cot_positioning",
+      "reason": "7-day cooldown expired, giving another chance"
+    },
+    {
+      "timestamp": "2026-03-26T04:33:37.659509+00:00",
+      "type": "RE-ENABLED",
+      "strategy": "bollinger_keltner_squeeze_breakout",
+      "reason": "7-day cooldown expired, giving another chance"
     }
   ],
   "created_at": "2026-02-17T20:23:39.161869+00:00",
-  "last_updated": "2026-03-26T00:04:46.505003+00:00",
+  "last_updated": "2026-03-26T04:33:37.659859+00:00",
   "direction_restrictions": {
     "widened_tp_momentum_carry": {
       "allowed_direction": "BUY",
