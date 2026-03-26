@@ -301,6 +301,11 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
     )
 
     if removed_raw > 0 or removed_conflicts > 0 or merged > 0:
+        try:
+            from alpha_engine.feed_hygiene import sanitize_active_picks
+        except ImportError:
+            sanitize_active_picks = lambda picks, label="": picks
+        active_picks = sanitize_active_picks(active_picks, "prediction_market")
         _save_json(ACTIVE_PICKS_PATH, active_picks)
         logger.info("[MERGE] Saved %d total picks to %s", len(active_picks), ACTIVE_PICKS_PATH)
     elif not signals:
