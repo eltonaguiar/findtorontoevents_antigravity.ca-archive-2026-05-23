@@ -11,7 +11,7 @@
 
 ### Crypto
 - ❌ **BTC-USD**: 50.0% (2 signals)
-- ✅ **ETH-USD**: 66.7% (5 signals)
+- ✅ **ETH-USD**: 66.7% (6 signals)
 - ✅ **SOL-USD**: 100.0% (4 signals)
 - ❌ **ADA-USD**: 50.0% (4 signals)
 - ✅ **DOT-USD**: 100.0% (7 signals)
