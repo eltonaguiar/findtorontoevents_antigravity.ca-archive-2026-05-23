@@ -28,6 +28,7 @@ SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 72
@@ -47,6 +48,57 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "yahoo_analyst_consensus",
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
+    
+    # 0% WR strategies ( bleeding capital, identified 2026-03-26)
+    "stoch-rsi-crypto",                           # 0% WR, -$4,000
+    "keltner_compression_expansion_doge",         # 2.2% WR, -$57
+    "keltner_compression_expansion_doge_v1",      # 0% WR baseline
+    "macd-momentum",                              # 0% WR, -$28,340
+    "MeanReversionBB",                            # 0% rolling WR (killed by 5-loss rule)
+    "battleground_vwap_1h_mut",                   # 0% WR, -$24,000
+    "vwap_deviation_reversion_doge",              # 0% WR
+    "st_multi_day_momentum",                      # 0% rolling WR
+    "hh-hl-scout",                                # 0% rolling WR
+    "claude_ml_moderate_mut",                     # 8% WR, -$24,000
+    
+    # crypto_soc family - extensive 0% WR bleeders
+    "crypto_soc_delta_divergence_a03_v1",
+    "crypto_soc_dynamic_risk_heat_a02_v1",
+    "crypto_soc_dynamic_risk_heat_a03_v1",
+    "crypto_soc_dynamic_risk_heat_a06_v1",
+    "crypto_soc_dynamic_risk_heat_a07_v1",
+    "crypto_soc_dynamic_risk_heat_a08_v1",
+    "crypto_soc_dynamic_risk_heat_a09_v1",
+    "crypto_soc_dynamic_risk_heat_a10_v1",
+    "crypto_soc_mtf_orb_pivots_a02_v1",
+    "crypto_soc_mtf_orb_pivots_a03_v1",
+    "crypto_soc_mtf_orb_pivots_a04_v1",
+    "crypto_soc_mtf_orb_pivots_a06_v1",
+    "crypto_soc_mtf_orb_pivots_a07_v1",
+    "crypto_soc_mtf_orb_pivots_a08_v1",
+    "crypto_soc_mtf_orb_pivots_a09_v1",
+    "crypto_soc_mtf_orb_pivots_a10_v1",
+    "crypto_soc_proxy_decoupling_a03_v1",
+    "crypto_soc_proxy_decoupling_a06_v1",
+    "crypto_soc_regime_filters_a01_v1",
+    "crypto_soc_regime_filters_a02_v1",
+    "crypto_soc_regime_filters_a03_v1",
+    "crypto_soc_regime_filters_a06_v1",
+    "crypto_soc_regime_filters_a07_v1",
+    "crypto_soc_regime_filters_a08_v1",
+    "crypto_soc_regime_filters_a10_v1",
+    "crypto_soc_vol_expansion_index_a08_v1",
+    
+    # Additional 0% WR strategies from kill list analysis
+    "kimi_lgbm_features",                         # 0% WR, -$43,420
+    "stocktwits:QuietZonePlayers",                # 0% WR, -$36,000
+    "ttm_squeeze",                                # 0% WR, -$35,560
+    "irb_hoffman",                                # 0% WR, -$35,500
+    "corr_kama_adaptive",                         # 0% WR, -$32,000
+    "Meta Learner",                               # 0% WR, -$32,000
+    "multi_timeframe_ema_stack",                  # 0% WR, -$29,040
+    "GPX_Gen10_2a4b0b",                           # 0% WR, -$24,000
+    "lower_wick_absorption",                      # 13% WR, -$24,000
     
     # Anti-predictive ML timeframes
     # (block all 15m models, keep 1h/4h/1d)
@@ -98,6 +150,15 @@ def _float(value: Any) -> float:
         return float(value)
     except (ValueError, TypeError):
         return 0.0
+
+
+def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
+    """Return (score_value, has_explicit_score_field)."""
+    for key in ("elite_score", "score"):
+        raw = pick.get(key)
+        if raw not in (None, ""):
+            return _float(raw), True
+    return 0.0, False
 
 
 def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
@@ -170,6 +231,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     NOTE: Profitable SHORT strategies (PROFITABLE_SHORT_STRATEGIES) are exempt
     from SHORT-specific penalties based on empirical performance data.
     """
+    # 0. Must have a valid pick ID (for tracking and deduplication)
+    pick_id = str(pick.get("id", "") or "").strip()
+    if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
+        logger.debug(f"Pick rejected: missing or invalid id")
+        return False
+    
     # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE"}:
@@ -238,10 +305,24 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: tier={tier}")
         return False
     
-    # 8. Basic score floor (optional - can be 0 for unscored picks)
-    score = pick.get("elite_score") or pick.get("score") or 0
-    if score and score < ACTIVE_PICKS_MIN_SCORE:
+    # 8. Final score floor.
+    # Missing scores are allowed for feeds that have not been enriched yet, but
+    # an explicit score of 0 means the pick has already been zeroed/penalized
+    # downstream and should not stay in the actionable active feed.
+    score, has_explicit_score = _extract_final_score(pick)
+    if has_explicit_score and score <= 0:
+        logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
+        return False
+    if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
         logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
+        return False
+    
+    # 9. Trust-quality check.
+    # The active feed can still include LOW-trust ideas, but rows explicitly
+    # tagged AVOID should not appear as actionable.
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    if trust_label == "AVOID":
+        logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
     
     return True
@@ -259,7 +340,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 2. Elite score floor (top quartile)
-    score = pick.get("elite_score") or pick.get("score") or 0
+    score, _ = _extract_final_score(pick)
     if score < SMART_PICKS_MIN_SCORE:
         logger.debug(f"Smart pick rejected: score={score} < {SMART_PICKS_MIN_SCORE}")
         return False
@@ -306,6 +387,22 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # If ML score IS populated, it should meet minimum threshold
     if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
         logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
+        return False
+
+    # 5b. Trust-quality check.
+    # Many feeds already attach trust_score / trust_label after enrichment.
+    # Smart Picks should not surface rows that are explicitly tagged LOW/AVOID.
+    trust_score_raw = pick.get("trust_score")
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    if trust_score_raw not in (None, "") and _float(trust_score_raw) < SMART_PICKS_MIN_TRUST_SCORE:
+        logger.debug(
+            "Smart pick rejected: trust_score=%s < %s",
+            trust_score_raw,
+            SMART_PICKS_MIN_TRUST_SCORE,
+        )
+        return False
+    if trust_label in {"LOW", "AVOID"}:
+        logger.debug(f"Smart pick rejected: trust_label={trust_label}")
         return False
     
     # 6. Strategy tier check (must be TOP_TIER or PROVEN)
@@ -444,7 +541,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     
     # Smart gate checks (if applicable)
     if all(checks.values()):
-        score = pick.get("elite_score") or pick.get("score") or 0
+        score, _ = _extract_final_score(pick)
         conf = _float(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
         
@@ -452,6 +549,10 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
             "high_score": score >= SMART_PICKS_MIN_SCORE,
             "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE <= conf <= SMART_PICKS_MAX_CONFIDENCE,
             "ml_validated": ml >= SMART_PICKS_MIN_ML_SCORE,
+            "trustworthy": (
+                pick.get("trust_score") in (None, "")
+                or _float(pick.get("trust_score")) >= SMART_PICKS_MIN_TRUST_SCORE
+            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"},
             "good_rr": True,  # Would need calculation
         }
         checks.update(smart_checks)

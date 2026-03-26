@@ -7,12 +7,22 @@ from collections import defaultdict
 
 def _ts(s):
     """Parse ISO timestamp to UTC datetime."""
-    if not s: return None
+    if not s:
+        return None
     try:
-        t = str(s).strip().replace("Z", "+00:00")
-        if "+" not in t and "-" not in t[10:]: t += "+00:00"
-        return datetime.fromisoformat(t)
-    except Exception: return None
+        t = str(s).strip()
+        if not t:
+            return None
+        if t.endswith("Z"):
+            t = t[:-1] + "+00:00"
+        if " " in t and "T" not in t:
+            t = t.replace(" ", "T", 1)
+        dt = datetime.fromisoformat(t)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
 
 def _alert(sev, typ, msg, action, **kw):
     return {"severity": sev, "type": typ, "message": msg, "action": action, "details": kw}
