@@ -72,6 +72,42 @@ HARDCODED_PASS_MUTATIONS: Dict[str, Dict[str, Any]] = {
         "trades": 10,
         "confidence": 0.80,
     },
+    # From inverse_loser_report.json (2026-03-21): proven profitable when inverted
+    "st_multi_day_momentum": {
+        "inverse_name": "inverse_st_multi_day_momentum",
+        "wr": 0.843,
+        "pf": 99.99,  # 102W/19L, avg_pnl +2.984%
+        "trades": 121,
+        "confidence": 0.84,
+    },
+    "claude_gainer_1h": {
+        "inverse_name": "inverse_claude_gainer_1h",
+        "wr": 0.787,
+        "pf": 99.99,  # 37W/10L, avg_pnl +1.453%
+        "trades": 47,
+        "confidence": 0.79,
+    },
+    "luxalgo_confluence": {
+        "inverse_name": "inverse_luxalgo_confluence",
+        "wr": 0.699,
+        "pf": 99.99,  # 51W/22L, avg_pnl +0.875%
+        "trades": 73,
+        "confidence": 0.70,
+    },
+    "crypto_rsi_whaleconfirmed_v1": {
+        "inverse_name": "inverse_crypto_rsi_whaleconfirmed_v1",
+        "wr": 0.818,
+        "pf": 99.99,  # 18W/4L, avg_pnl +0.676%
+        "trades": 22,
+        "confidence": 0.82,
+    },
+    "atr_regime_rsi": {
+        "inverse_name": "inverse_atr_regime_rsi",
+        "wr": 0.741,
+        "pf": 99.99,  # 20W/7L, avg_pnl +0.528%
+        "trades": 27,
+        "confidence": 0.74,
+    },
 }
 
 # Default ATR multipliers for inverse TP/SL when no ATR data available
