@@ -469,11 +469,10 @@ Nearly everything done. Status of the original 4 remaining items:
 
 3. ~~Walk-forward validation for Wave 2 ML symbols~~ — **IN PROGRESS by peer 6zib721b** (research only, no code changes). yfinance mappings for all 19 symbols already fixed this session.
 
-4. **Prune 71 unmerged backup/vr branches** — Still needs user approval for `git branch -D` since they're unmerged.
+4. ~~Prune local backup branches~~ — **LOW PRIORITY.** 65 local-only backup branches on E: drive (not on GitHub). Harmless clutter, not blocking anything.
 
 ### Only truly remaining:
-- Branch pruning (needs user OK)
-- ML v2 feature pipeline fix (61% dead at inference — see investigation below)
+- **ML v2 feature pipeline fix** (61% dead at inference — see investigation below). HIGH IMPACT.
 - Polymarket whale tracker strategy change (API works, need crypto wallet discovery)
 
 ---
