@@ -429,6 +429,7 @@ def scan_kalshi() -> Dict[str, Any]:
 
     # Step 2: Analyze each event
     all_analyses = []
+    zero_market_events: list = []
     for event in events:
         event_ticker = event.get("event_ticker", "")
         series_info = event.get("_series_info", {})
@@ -439,7 +440,8 @@ def scan_kalshi() -> Dict[str, Any]:
 
         markets = fetch_event_markets(event_ticker)
         if not markets:
-            logger.debug("No markets for %s", event_ticker)
+            zero_market_events.append(event_ticker)
+            logger.warning("No markets returned for event %s (series: %s)", event_ticker, series_ticker)
             continue
 
         analysis = analyze_event_markets(markets, series_info)
@@ -454,6 +456,17 @@ def scan_kalshi() -> Dict[str, Any]:
             )
 
         time.sleep(0.2)  # Rate limiting
+
+    if zero_market_events:
+        logger.warning(
+            "Zero-market events (%d): %s",
+            len(zero_market_events),
+            ", ".join(zero_market_events),
+        )
+    logger.info(
+        "Event analysis complete: %d analyzed, %d zero-market skipped",
+        len(all_analyses), len(zero_market_events),
+    )
 
     # Step 3: Build consensus
     consensus = build_timeframe_consensus(all_analyses)
