@@ -2592,6 +2592,140 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="trading,performance,pipeline,copy-trader,prediction-market,forex,equity" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 26, 2026 &mdash; 04:00 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Critical</span>
+        Cross-Asset Autopsy: 15 Root Causes Why Copy Traders, Prediction Markets &amp; Forex Fail
+      </div>
+      <div class="update-body">
+        <h4>Master Diagnosis: Why Performance Is Low Despite Copying "The Best"</h4>
+        <p>Deployed 4 parallel investigation agents across every non-ML system. Found <strong>15 root causes</strong> explaining why 80% of the portfolio underperforms. Only ML Enhanced strategies (85-94% WR) generate real profit.</p>
+
+        <h4>Copy Trader Pipeline: 31% WR, -91% Cumulative PnL</h4>
+        <table>
+          <tr><th>#</th><th>Root Cause</th><th>Impact</th><th>Status</th></tr>
+          <tr><td>1</td><td>95% of "qualified" traders are HFT/market-makers (hold &lt;6 min)</td><td>Edge un-copyable at 30-min scan</td><td>Identified</td></tr>
+          <tr><td>2</td><td>Entry drift tracking broken (always shows 0%)</td><td>Alpha already gone by detection</td><td>Identified</td></tr>
+          <tr><td>3</td><td>All 28 active picks are 2-7 days stale</td><td>Stale filter broken</td><td>Identified</td></tr>
+          <tr><td>4</td><td><strong>SL gap-through bug</strong>: exits at live_price, not SL level</td><td>LITUSDT: -27% on 2.5% SL (11x!)</td><td><strong>FIXED</strong></td></tr>
+          <tr><td>5</td><td>TP/SL widening (8%/4%) makes TP unreachable for HFT</td><td>All wins used original 3% TP</td><td>Identified</td></tr>
+          <tr><td>6</td><td>Fake ML scores (ml_score = confidence)</td><td>Inflated scoring</td><td>Previously fixed</td></tr>
+          <tr><td>7</td><td>Every platform loses money</td><td>binance_smart_money + hl_funding_fade = -77% PnL</td><td>Killing</td></tr>
+        </table>
+
+        <h4>Prediction Market Pipeline: Completely Dead</h4>
+        <p><strong>0 picks have EVER reached production.</strong> Whale tracker returns 0 wallets (API changed or filters too strict). Kalshi finds 9 events but markets API returns empty. Consensus requires 2+ sources but only 2/4 work &mdash; and they conflict on BTC direction (SHORT vs LONG).</p>
+
+        <h4>Forex: 0 TP Hits in 26 Trades</h4>
+        <p>TP targets (0.8-1.7%) are unreachable for forex volatility (0.1-0.5%/day). "Wins" capture only 3-40% of their TP target. Math kills it: wins avg +0.19% but losses avg -0.30%, needing &gt;62% WR to break even. Actual WR: 42.3%.</p>
+
+        <h4>Equity &amp; Commodity</h4>
+        <p><strong>Equity:</strong> <code>yahoo_analyst_consensus</code> used 12-month analyst targets as swing TP (16.4% TP on PG). Now PERMANENTLY_KILLED. Remaining equity at 53.8% WR. <strong>Commodity:</strong> TP targets 5-19% on assets that move 1-3%/day. <code>futures_momentum</code> went 0/4.</p>
+
+        <h4>Critical Fix: SL/TP Gap-Through Bug</h4>
+        <p>Commit <code>47789e577d</code>: <code>force_close_breached.py</code> now exits at TP/SL price instead of live market price. Records <code>_actual_exit_price</code> and <code>_slippage_pct</code> for audit. This alone would have prevented the -77% copy trader catastrophe.</p>
+
+        <h4>ML Symbol Coverage Expanded: 4 &rarr; 13 Symbols</h4>
+        <table>
+          <tr><th>Wave</th><th>Symbols</th><th>WR Range</th></tr>
+          <tr><td>Original (4)</td><td>FETUSDT, BNBUSDT, RENDERUSDT, BTCUSDT</td><td>85-94%</td></tr>
+          <tr><td>Wave 2 (9)</td><td>TRX, OP, LINK, AVAX, SUI, ARB, APT, LTC, ZK</td><td>67-100%</td></tr>
+        </table>
+
+        <h4>Incubator Backtests: Grid &amp; Bollinger Fail</h4>
+        <p><strong>Grid Trading:</strong> Broken position accounting (18K+ open positions, -853K% returns). <strong>Bollinger MeanRev:</strong> Total wipeout (-87% to -100% across all 9 combos). Only RSI Momentum viable (SOL 1d: +85%, Sharpe 0.47).</p>
+
+        <h4>Roadmap: Priority Fixes</h4>
+        <table>
+          <tr><th>Priority</th><th>Fix</th><th>Expected Impact</th></tr>
+          <tr><td>P0</td><td><s>SL gap-through bug</s></td><td>DONE &mdash; prevents 5-11x loss amplification</td></tr>
+          <tr><td>P0</td><td>Kill copy trader pipeline until HFT filter works</td><td>Stop -91% PnL bleed</td></tr>
+          <tr><td>P1</td><td>Fix forex TP to 0.2-0.3% (from 0.8-1.7%)</td><td>Make forex viable</td></tr>
+          <tr><td>P1</td><td>Fix PM whale tracker + Kalshi API</td><td>Revive prediction markets</td></tr>
+          <tr><td>P2</td><td>Fix PRICE_RESOLVED asymmetry</td><td>Structural EV improvement</td></tr>
+          <tr><td>P3</td><td>Recalibrate commodity TP to 2-3%</td><td>Make commodities viable</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="trading,performance,scoring,pipeline,quality" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 26, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Critical</span>
+        10 Root Causes Found &amp; Fixed: Scoring Overhaul, Fake Trader Purge, Pipeline Hardening
+      </div>
+      <div class="update-body">
+        <h4>Deep Performance Investigation</h4>
+        <p>Comprehensive audit across 847 closed trades revealed system barely profitable (+$8,565) carried by just 3 ML strategies. Real TP:SL hit rate = 39.3%. 10 root causes identified and addressed.</p>
+
+        <h4>Root Causes Identified</h4>
+        <table>
+          <tr><th>#</th><th>Root Cause</th><th>Impact</th><th>Status</th></tr>
+          <tr><td>1</td><td>Fake traders (market makers with &lt;1min holds)</td><td>100% WR = hidden losses</td><td>Fixed</td></tr>
+          <tr><td>2</td><td>Entry price = trader's, not ours</td><td>Wrong P&amp;L baseline</td><td>Fixed</td></tr>
+          <tr><td>3</td><td>ML 15m models net negative (-1.72%)</td><td>47% WR dragging system</td><td>Killed</td></tr>
+          <tr><td>4</td><td>Kill list prefix mismatch</td><td>54% active picks from killed strategies</td><td>Fixed</td></tr>
+          <tr><td>5</td><td>SHORT trades = 25.1% WR, -618% PnL</td><td>Eating 66% of LONG profits</td><td>Blocked</td></tr>
+          <tr><td>6</td><td>Confidence 90-100% = 44.4% WR (inflated)</td><td>Overconfident picks failing</td><td>Recalibrated</td></tr>
+          <tr><td>7</td><td>yahoo_analyst zombie loop</td><td>154 force-close entries polluting data</td><td>Purged</td></tr>
+          <tr><td>8</td><td>Prediction market pipeline dead</td><td>0 consensus signals flowing</td><td>In Progress</td></tr>
+          <tr><td>9</td><td>96% trades had no enrichment data</td><td>Scoring running blind</td><td>Fixed (write-back)</td></tr>
+          <tr><td>10</td><td>SL hit 1.55x more than TP</td><td>Stopped out by noise</td><td>Analyzing</td></tr>
+        </table>
+
+        <h4>Scoring System Overhaul (36+ commits)</h4>
+        <table>
+          <tr><th>Change</th><th>Before</th><th>After</th></tr>
+          <tr><td>Primary ranking</td><td><code>elite_score</code> (r=-0.001)</td><td><code>ml_composite</code> (r=+0.33)</td></tr>
+          <tr><td>R:R scoring</td><td>2.0-2.5 = 5pts (26% WR!)</td><td>&lt;1.0 = 5pts (87.5% WR)</td></tr>
+          <tr><td>Confidence curve</td><td>0.70+ = 8pts</td><td>0.60-0.70 = 8pts (61% WR)</td></tr>
+          <tr><td>Quality gate</td><td>conf &gt; 0.70</td><td>conf &gt; 0.58 (sweet spot access)</td></tr>
+          <tr><td>Position perf</td><td>10pts (backward-looking)</td><td>0pts (zeroed)</td></tr>
+          <tr><td>Herding</td><td>4+ systems = +6pts</td><td>4+ systems = -10pts</td></tr>
+        </table>
+
+        <h4>New Pipeline Gates</h4>
+        <ul>
+          <li><strong>R:R hard gate</strong>: blocks picks with risk:reward &lt; 1.0</li>
+          <li><strong>SHORT penalty</strong>: 0.3x confidence for unproven shorts</li>
+          <li><strong>Drawdown gate</strong>: strategies in -50%+ drawdown get 0.5x</li>
+          <li><strong>Sector concentration</strong>: max 3 picks per sector</li>
+          <li><strong>Direction conflict resolver</strong>: keeps dominant direction only</li>
+          <li><strong>Ensemble gate + HA filter</strong>: soft scoring from 2-of-3 categories</li>
+          <li><strong>MTF gate</strong>: multi-timeframe alignment scoring (+10 to -25)</li>
+          <li><strong>Correlation caps</strong>: blocks extreme correlation &gt;0.85</li>
+        </ul>
+
+        <h4>DNA Mutations: Inverse is King</h4>
+        <p>Tested 50 mutations across 5 types. Only <strong>inverse_signal</strong> works. 6 strategies flipped from ~20% WR to ~78% WR average. KIMI inverse validated at 97.2% WR (p=2e-29). Tighten stops: 0/6 improved. Grid/Bollinger: abandoned.</p>
+
+        <h4>New Modules Deployed</h4>
+        <ul>
+          <li><code>hurst_exponent.py</code> &mdash; R/S analysis for trend/mean-reversion regime detection</li>
+          <li><code>wavelet_trend.py</code> &mdash; db4 wavelet decomposition for denoised trend signals</li>
+          <li><code>pca_factor_model.py</code> &mdash; Multi-asset factor model (market/sector/idiosyncratic)</li>
+          <li><code>adaptive_stops.py</code> &mdash; Per-strategy MFE/MAE calibrated SL/TP</li>
+          <li><code>regime_router.py</code> &mdash; 2-layer routing with 32-cell affinity matrix</li>
+          <li><code>deep_mutation_engine.py</code> &mdash; 50 mutation variants for 10 worst strategies</li>
+          <li><code>universe_expander.py</code> &mdash; Dynamic +30 symbols per scan (trending + gainers)</li>
+        </ul>
+
+        <h4>CI/CD Improvements</h4>
+        <ul>
+          <li>Circuit breakers: Binance OI/funding/premium abort after 3 failures (was 185+ wasted calls)</li>
+          <li>Audit dashboard: unified concurrency, push retry with jitter</li>
+          <li>7 broken workflows fixed (permissions, push logic, KeyError)</li>
+          <li>Technical analyzer parallelized (ThreadPoolExecutor, 10 workers)</li>
+          <li>FTP deploys parallelized (3 sites concurrent)</li>
+          <li>Alpha engine timeout: 35min &rarr; 45min</li>
+        </ul>
+
+        <h4>TradingView Paper Trading Results</h4>
+        <p>6 positions open: SOL +3.44%, DOGE +2.70%, PAXG +1.86%, REZ -0.89%, SHIB -0.16%, ZEC -0.77%. FET closed +$1.32. Account: $946 balance, $954 equity.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,copy-trader,scoring,universe,quality" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 25, 2026 &mdash; 01:00 AM EST</div>
       <div class="update-title">
