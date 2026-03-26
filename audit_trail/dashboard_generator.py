@@ -1614,6 +1614,7 @@ _NON_PERFORMANCE_EXIT_REASONS = {
 }
 _NON_PERFORMANCE_STATUSES = {"KILLED"}
 _MIN_REALIZED_PNL_PCT = 0.01
+_MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -1781,6 +1782,36 @@ def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
 
+def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class: str) -> str:
+    """Map bridge-managed rows back to the logical dashboard system.
+
+    The multi-asset bridge mirrors non-crypto picks into both alpha-engine and the
+    dedicated multi-asset files. We need one stable logical system name so actives and
+    realized closes line up on /audit. Preserve the explicit multi-asset subsystem
+    (`multi_asset_copytrader`, `multi_asset_scanner`, etc.) instead of collapsing those
+    rows into a generic `multi_asset` bucket.
+    """
+    if source_system != "alpha_engine" or not isinstance(raw, dict):
+        if source_system == "multi_asset":
+            raw_source = str(raw.get("source_system", "") or "").strip()
+            if asset_class.upper() != "CRYPTO" and raw_source.startswith("multi_asset_"):
+                return raw_source
+        return source_system
+
+    raw_source = str(raw.get("source_system", "") or "").strip()
+    if not raw_source:
+        return source_system
+
+    if asset_class.upper() == "CRYPTO":
+        return source_system
+
+    if raw_source.startswith("multi_asset_"):
+        return raw_source
+    if raw_source.startswith("cta_"):
+        return "multi_asset"
+
+    return source_system
+
 def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
     BUG FIX: _normalize_pick was destroying original status values, causing Agreement Matrix
@@ -1875,6 +1906,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             strategy = f"{consensus_tier.lower()} consensus"
     if not strategy:
         strategy = raw.get("source") or raw.get("source_system") or source_system
+    asset_class = _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy)
+    dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
@@ -2015,8 +2048,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "stop_loss": sl_val,
         "confidence": conf_val,
         "strategy": str(strategy),
-        "source_system": source_system,
-        "asset_class": _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy),
+        "source_system": dashboard_source_system,
+        "asset_class": asset_class,
+        "source_subsystem": raw.get("source_system") if dashboard_source_system != source_system else raw.get("source_subsystem"),
         "status": _resolve_status(raw, status, pnl_val),
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
@@ -2071,7 +2105,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "leverage_warning": raw.get("leverage_warning", ""),
         # Paper-only flag: set True for frozen/research portfolios that should not
         # count toward forward-tested performance metrics (WR, trade count, expectancy).
-        "paper_trade": source_system in _PAPER_ONLY_SYSTEMS,
+        "paper_trade": dashboard_source_system in _PAPER_ONLY_SYSTEMS,
         # ── Winner-predictor columns (IC-validated): regime, RSI, volume, HTF, strong ──
         # These fields come from source scanners (alpha_engine, KIMI, etc.) and must be
         # passed through so the dashboard template can render Trust/Regime/Track/HTF/Strong/RSI/VOL columns.
