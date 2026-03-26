@@ -3182,6 +3182,85 @@ def main():
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
 
+    # 6e1b. Adaptive stops -- MFE/MAE-calibrated SL/TP override (tighter only)
+    #   Loads per-strategy calibration from data/adaptive_stops_calibration.json,
+    #   then tightens SL/TP for picks whose strategy has enough historical trades.
+    #   Copy/clone strategies get wider minimums (8% TP / 4% SL) to give whales room.
+    try:
+        from adaptive_stops import apply_adaptive_stops, CALIBRATION_OUTPUT_PATH
+        _adaptive_cal = {}
+        if CALIBRATION_OUTPUT_PATH.exists():
+            with open(CALIBRATION_OUTPUT_PATH, "r", encoding="utf-8") as _cal_f:
+                _cal_data = json.loads(_cal_f.read())
+                _adaptive_cal = _cal_data.get("calibration", {})
+
+        if _adaptive_cal:
+            _adapt_applied = 0
+            _adapt_whale_widened = 0
+            _adapt_total = len(active)
+            _WHALE_MIN_TP_PCT = 0.08   # 8% minimum TP for copy/clone strategies
+            _WHALE_MIN_SL_PCT = 0.04   # 4% minimum SL for copy/clone strategies
+
+            for _p in active:
+                _strat = _p.get("strategy", "").lower()
+                _is_whale = ("copy" in _strat or "clone" in _strat)
+
+                # Widen whale stops BEFORE adaptive tightening so the floor holds
+                if _is_whale:
+                    _entry = float(_p.get("entry_price", 0) or 0)
+                    _cur_sl = float(_p.get("stop_loss", 0) or 0)
+                    _cur_tp = float(_p.get("take_profit", 0) or 0)
+                    if _entry > 0 and _cur_sl > 0 and _cur_tp > 0:
+                        _is_long = _cur_sl < _entry
+                        _sl_dist_pct = abs(_cur_sl - _entry) / _entry
+                        _tp_dist_pct = abs(_cur_tp - _entry) / _entry
+                        _widened = False
+                        if _sl_dist_pct < _WHALE_MIN_SL_PCT:
+                            if _is_long:
+                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                            else:
+                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
+                            _widened = True
+                        if _tp_dist_pct < _WHALE_MIN_TP_PCT:
+                            if _is_long:
+                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                            else:
+                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+                            _widened = True
+                        if _widened:
+                            _adapt_whale_widened += 1
+                            _p["whale_stops_widened"] = True
+
+                # Apply adaptive tightening (skips if no calibration for this strategy)
+                _before_sl = _p.get("stop_loss")
+                _before_tp = _p.get("take_profit")
+                apply_adaptive_stops(_p, _adaptive_cal)
+                if _p.get("adaptive_stops_applied"):
+                    _adapt_applied += 1
+
+                    # For whale picks, enforce the floor AFTER adaptive tightening
+                    if _is_whale and _entry > 0:
+                        _new_sl = float(_p.get("stop_loss", 0) or 0)
+                        _new_tp = float(_p.get("take_profit", 0) or 0)
+                        _is_long = _new_sl < _entry
+                        if _new_sl > 0 and abs(_new_sl - _entry) / _entry < _WHALE_MIN_SL_PCT:
+                            if _is_long:
+                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                            else:
+                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
+                        if _new_tp > 0 and abs(_new_tp - _entry) / _entry < _WHALE_MIN_TP_PCT:
+                            if _is_long:
+                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                            else:
+                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+
+            print(f"  [ADAPTIVE_STOPS] Applied to {_adapt_applied}/{_adapt_total} picks, "
+                  f"{_adapt_whale_widened} whale-widened")
+        else:
+            print("  [ADAPTIVE_STOPS] No calibration data found -- skipped")
+    except Exception as e:
+        print(f"  [ADAPTIVE_STOPS] Failed (non-fatal): {e}")
+
     # 6e2. Pump-and-Dump detection guard -- add pump_risk_score to each pick
     try:
         from pump_guard import enrich_picks_with_pump_risk
