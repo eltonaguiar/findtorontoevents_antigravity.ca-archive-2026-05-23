@@ -1076,13 +1076,13 @@ def compute_elite_score(
     _strategy_name_for_ml = pick.get("strategy", "")
     if _strategy_name_for_ml in ML_PROVEN_STRATEGIES:
         _proven_wr = ML_PROVEN_STRATEGIES[_strategy_name_for_ml]
-        # Map proven WR (81-94%) to 3-9 pts — HALVED from IC analysis (v2)
-        ml_pts = int(min(9, (_proven_wr - 75) / 2))
+        # Map proven WR (81-94%) to 5-25 pts — RESTORED (r=+0.337 on 1927 picks)
+        ml_pts = int(min(25, (_proven_wr - 75) * 25 / 19))
         breakdown["_ml_proven_override"] = f"{_strategy_name_for_ml} WR={_proven_wr}%"
     else:
         ml_pts = compute_ml_replacement_score(pick)
-        # HALVED from IC analysis (v2) — zeroing caused inversion. See decile_test.py
-        ml_pts = min(9, ml_pts)
+        # RESTORED from 9→25 pts — ml_score is strongest predictor (Spearman +0.337)
+        ml_pts = min(25, ml_pts)
 
     breakdown["ml_score"] = ml_pts
     score += ml_pts

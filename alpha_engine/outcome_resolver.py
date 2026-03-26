@@ -91,8 +91,8 @@ log = logging.getLogger("outcome_resolver")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-PNL_WIN_THRESHOLD = 0.0001   # 0.01% — above this = WON
-PNL_LOSS_THRESHOLD = -0.0001 # -0.01% — below this = LOST
+PNL_WIN_THRESHOLD = 0.00001   # 0.001% — above this = WON (lowered from 0.01%, Kimi K7)
+PNL_LOSS_THRESHOLD = -0.00001 # -0.001% — below this = LOST
 HTTP_TIMEOUT = 10
 RAPID_FIRE_MAX_HOLD_HOURS = 24
 

@@ -156,60 +156,101 @@ _EXTERNAL_SOURCES = {
     "contrarian_evolver", "macd_dna_mutations", "mutation_lab", "short_engine"
 }
 
-# Minimum quality thresholds for external sources
-_EXTERNAL_MIN_CONFIDENCE = 0.55
-_EXTERNAL_MIN_RR = 1.0
-_EXTERNAL_MAX_AGE_HOURS = 72
+# R:R floor — below this we tag _low_rr but don't hard-block
+_EXTERNAL_RR_FLOOR = 0.8
+# Stale threshold — picks older than this get _stale tag + score penalty
+_EXTERNAL_STALE_DAYS = 7
+_EXTERNAL_STALE_SCORE_PENALTY = 30
+
+# Lazy-loaded kill list from core_whitelist.json (populated on first call)
+_ext_kill_set_cache = None
 
 
-def _passes_external_source_gate(pick: dict, source_system: str) -> bool:
+def _load_external_kill_set():
+    """Load kill list from core_whitelist.json, cache for reuse."""
+    global _ext_kill_set_cache
+    if _ext_kill_set_cache is not None:
+        return _ext_kill_set_cache
+    _ext_kill_set_cache = set()
+    try:
+        kl_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "core_whitelist.json"
+        if kl_path.exists():
+            kl_data = json.loads(kl_path.read_text(encoding="utf-8"))
+            core_strats = {s.lower() for s in kl_data.get("core_strategies", [])}
+            for s in kl_data.get("kill_list", []):
+                _ext_kill_set_cache.add(s.lower())
+                # Also add the bare name after :: prefix, unless it's a core strategy
+                if "::" in s:
+                    bare = s.split("::", 1)[1].lower()
+                    if bare not in core_strats:
+                        _ext_kill_set_cache.add(bare)
+    except Exception as e:
+        log.warning("[DASHBOARD GATE] Failed to load kill list: %s", e)
+    return _ext_kill_set_cache
+
+
+def _apply_external_source_gate(pick: dict, source_system: str):
     """
-    Lightweight quality gate for external source picks.
-    These picks bypass production_scanner, so we apply basic checks here.
-    
-    Returns (passed: bool, reason: str)
+    Lightweight quality gate for external source picks that bypass production_scanner.
+
+    Instead of hard-blocking on R:R / staleness, this gate:
+      - Removes picks from killed strategies (returns "killed")
+      - Tags _low_rr if R:R > 0 but < 0.8
+      - Normalizes confidence (>1.0 divide by 100, cap at 0.95)
+      - Tags _stale and reduces score by 30 if age > 7 days
+
+    Returns: (action, reason)
+      action = "pass" | "killed" | "tagged"
+      reason = human-readable explanation
     """
     # Only apply to known external sources
     if source_system not in _EXTERNAL_SOURCES:
-        return True, "not external source"
-    
-    # 1. Must have entry price > 0 (tradeable)
-    entry = _float(pick.get("entry_price", 0))
-    if entry <= 0:
-        return False, "no entry price"
-    
-    # 2. Must have TP/SL defined
-    tp = _float(pick.get("take_profit", 0))
-    sl = _float(pick.get("stop_loss", 0))
-    if tp <= 0 or sl <= 0:
-        return False, "no TP/SL"
-    
-    # 3. R:R check
-    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
-        direction = str(pick.get("direction", "LONG")).upper()
-        if direction == "LONG":
-            rr = (tp - entry) / (entry - sl) if entry > sl else 0
-        else:
-            rr = (entry - tp) / (sl - entry) if sl > entry else 0
-        
-        if 0 < rr < _EXTERNAL_MIN_RR:
-            return False, f"R:R {rr:.2f} < {_EXTERNAL_MIN_RR}"
-    
-    # 4. Confidence check
+        return "pass", "not external source"
+
+    tags = []
+
+    # 1. Kill list filter — load from core_whitelist.json
+    kill_set = _load_external_kill_set()
+    strategy = str(pick.get("strategy", "") or "").lower()
+    # Strip :: prefix for matching (e.g. "aggregated_picks::foo" -> "foo")
+    bare_strategy = strategy.split("::")[-1] if "::" in strategy else strategy
+    if strategy in kill_set or bare_strategy in kill_set:
+        return "killed", f"strategy '{pick.get('strategy')}' in kill list"
+
+    # 2. Confidence normalization — before any confidence-based checks
     conf = _float(pick.get("confidence", 0))
-    if conf > 0 and conf < _EXTERNAL_MIN_CONFIDENCE:
-        return False, f"confidence {conf:.2f} < {_EXTERNAL_MIN_CONFIDENCE}"
-    
-    # 5. Kill list check (if strategy available)
-    strategy = pick.get("strategy", "")
-    _KILLED_STRATEGIES = {
-        "binance_smart_money", "hl_funding_fade", "cta_tsmom_blend",
-        "yahoo_analyst_consensus", "winner_pattern_precursor"
-    }
-    if strategy in _KILLED_STRATEGIES:
-        return False, "killed strategy"
-    
-    return True, "passed"
+    if conf > 1.0:
+        conf = conf / 100.0
+    conf = min(conf, 0.95)
+    pick["confidence"] = round(conf, 4)
+
+    # 3. R:R floor — tag but don't hard-block
+    rr = _float(pick.get("rr_ratio", 0))
+    if rr <= 0:
+        # Compute from entry/tp/sl if rr_ratio not set
+        entry = _float(pick.get("entry_price", 0))
+        tp = _float(pick.get("take_profit", 0))
+        sl = _float(pick.get("stop_loss", 0))
+        if entry > 0 and tp > 0 and sl > 0 and abs(entry - sl) > 0:
+            rr = abs(tp - entry) / abs(entry - sl)
+    if 0 < rr < _EXTERNAL_RR_FLOOR:
+        pick["_low_rr"] = True
+        tags.append(f"low_rr={rr:.2f}")
+
+    # 4. Stale pick filter — age > 7 days
+    age_hours = pick.get("age_hours")
+    if age_hours is not None and age_hours > _EXTERNAL_STALE_DAYS * 24:
+        pick["_stale"] = True
+        # Reduce score by penalty (score may be set later; store penalty for downstream)
+        existing_score = _float(pick.get("score", 0))
+        if existing_score > 0:
+            pick["score"] = max(0, existing_score - _EXTERNAL_STALE_SCORE_PENALTY)
+        pick["_stale_penalty"] = _EXTERNAL_STALE_SCORE_PENALTY
+        tags.append(f"stale={age_hours:.0f}h")
+
+    if tags:
+        return "tagged", ", ".join(tags)
+    return "pass", "all checks passed"
 
 
 # ── Live price enrichment for active picks ──
@@ -2175,6 +2216,9 @@ def collect_all_picks():
     active, closed = [], []
     sources_loaded = 0
 
+    # Counters for external source gate summary
+    _gate_killed, _gate_stale, _gate_low_rr = 0, 0, 0
+
     for sys_name, active_path, closed_path in JSON_PICK_SOURCES:
         if sys_name in _HIDDEN_SYSTEMS:
             continue
@@ -2187,14 +2231,21 @@ def collect_all_picks():
                         continue
                     bucket_status = "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
                     normalized = _normalize_pick(p, sys_name, bucket_status)
-                    
+
                     # Apply external source quality gate for picks bypassing production_scanner
                     if sys_name in _EXTERNAL_SOURCES and bucket_status == "OPEN":
-                        passed, reason = _passes_external_source_gate(normalized, sys_name)
-                        if not passed:
-                            log.debug(f"External source gate blocked {sys_name} pick: {reason}")
-                            continue  # Skip this pick - doesn't meet quality bar
-                    
+                        action, reason = _apply_external_source_gate(normalized, sys_name)
+                        if action == "killed":
+                            _gate_killed += 1
+                            log.debug("[DASHBOARD GATE] Killed %s pick: %s", sys_name, reason)
+                            continue  # Hard-remove killed strategy picks
+                        if action == "tagged":
+                            log.debug("[DASHBOARD GATE] Tagged %s pick: %s", sys_name, reason)
+                            if normalized.get("_stale"):
+                                _gate_stale += 1
+                            if normalized.get("_low_rr"):
+                                _gate_low_rr += 1
+
                     if bucket_status == "OPEN":
                         active.append(normalized)
                     else:
@@ -2951,6 +3002,18 @@ def collect_all_picks():
             log.info("  SHORT picks: %d (not blocked — selective gating in production_scanner)", short_count)
     except Exception as e:
         log.warning("  Quality gates failed (non-fatal): %s", e)
+
+    # ── Apply deferred stale penalty to picks whose score was set after tagging ──
+    for p in active:
+        if p.get("_stale") and p.get("_stale_penalty"):
+            score = _float(p.get("score", 0))
+            if score > 0:
+                p["score"] = max(0, score - p["_stale_penalty"])
+
+    # ── External source gate summary ──
+    if _gate_killed or _gate_stale or _gate_low_rr:
+        log.info("[DASHBOARD GATE] Filtered %d killed, %d stale, %d low-R:R from external sources",
+                 _gate_killed, _gate_stale, _gate_low_rr)
 
     return active, closed, all_closed_including_expired
 
@@ -5741,6 +5804,8 @@ def generate():
         "consensus": consensus,
         "volatility": volatility,
         "predictions_leaderboard": predictions_lb,
+        "analyst_active_calls": _safe_json(ROOT / "predictions/data/analyst_active_calls.json") or {},
+        "analyst_leaderboard": _safe_json(ROOT / "predictions/data/analyst_leaderboard.json") or {},
         "cross_system_permutations": cross_system_perms,
         "cross_strategy_permutations": cross_strategy_perms,
         "audit_events": audit_events,

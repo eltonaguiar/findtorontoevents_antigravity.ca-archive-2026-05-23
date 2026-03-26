@@ -205,8 +205,12 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] **Gitignore cleanup** — added test-results/, temp scripts, .generator.lock
 - [x] **Standardize WR calculation** — DONE: 4 locations unified to `wins(pnl>0) / resolved(pnl!=0)`, zero-PnL excluded. Files: `template.html` (main WR, Smart Picks, Strategy Leaderboard, sys/month/tier tables), `alpha_engine/database.py` (close_pick → BREAKEVEN status, compute_strategy_stats)
 - [x] **Wire TP/SL outcome validation** — DONE: rapid_fire `pick_tracker.py` now called in `now-scanner.yml` (was never wired!). `outcome_resolver.py` now writes back to rapid_fire closed_picks.json + quan_engine SQLite. `outcome-resolver.yml` git-adds both files.
+- [x] **Reset smart_picks_history.json** — DONE: purged 35 pre-hygiene batches, commit `dfa84cf722`. History rebuilds automatically.
+- [x] **Investigated quan_engine 0 active picks** — Has 3 picks (RENDER, MATIC, TAO) in `quan_engine/data/active_signals.json`. Dashboard generator's `_extract_picks()` handles `active_picks` key correctly. Issue is dedup: RENDERUSDT already exists from ML source, blocking quan_engine duplicate. MATIC and TAO should flow through — verify after next dashboard regen cycle.
 - [ ] Run MySQL migration against live DB (migration SQL ready at `audit_trail/migration_add_futures_etf.sql`)
 - [ ] Prune 71 unmerged backup/vr branches (needs user approval for force-delete)
+- [ ] Method C mid-range calibration: D1=39.9%, D5=32.2%, D10=57.3% — directionally correct but D5 dip needs tuning
+- [ ] Walk-forward validation for Wave 2 ML symbols
 
 ---
 
