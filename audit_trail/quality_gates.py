@@ -28,6 +28,7 @@ SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 72
@@ -98,6 +99,15 @@ def _float(value: Any) -> float:
         return float(value)
     except (ValueError, TypeError):
         return 0.0
+
+
+def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
+    """Return (score_value, has_explicit_score_field)."""
+    for key in ("elite_score", "score"):
+        raw = pick.get(key)
+        if raw not in (None, ""):
+            return _float(raw), True
+    return 0.0, False
 
 
 def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
@@ -238,9 +248,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: tier={tier}")
         return False
     
-    # 8. Basic score floor (optional - can be 0 for unscored picks)
-    score = pick.get("elite_score") or pick.get("score") or 0
-    if score and score < ACTIVE_PICKS_MIN_SCORE:
+    # 8. Final score floor.
+    # Missing scores are allowed for feeds that have not been enriched yet, but
+    # an explicit score of 0 means the pick has already been zeroed/penalized
+    # downstream and should not stay in the actionable active feed.
+    score, has_explicit_score = _extract_final_score(pick)
+    if has_explicit_score and score <= 0:
+        logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
+        return False
+    if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
         logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
         return False
     
@@ -259,7 +275,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 2. Elite score floor (top quartile)
-    score = pick.get("elite_score") or pick.get("score") or 0
+    score, _ = _extract_final_score(pick)
     if score < SMART_PICKS_MIN_SCORE:
         logger.debug(f"Smart pick rejected: score={score} < {SMART_PICKS_MIN_SCORE}")
         return False
@@ -306,6 +322,22 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # If ML score IS populated, it should meet minimum threshold
     if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
         logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
+        return False
+
+    # 5b. Trust-quality check.
+    # Many feeds already attach trust_score / trust_label after enrichment.
+    # Smart Picks should not surface rows that are explicitly tagged LOW/AVOID.
+    trust_score_raw = pick.get("trust_score")
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    if trust_score_raw not in (None, "") and _float(trust_score_raw) < SMART_PICKS_MIN_TRUST_SCORE:
+        logger.debug(
+            "Smart pick rejected: trust_score=%s < %s",
+            trust_score_raw,
+            SMART_PICKS_MIN_TRUST_SCORE,
+        )
+        return False
+    if trust_label in {"LOW", "AVOID"}:
+        logger.debug(f"Smart pick rejected: trust_label={trust_label}")
         return False
     
     # 6. Strategy tier check (must be TOP_TIER or PROVEN)
@@ -444,7 +476,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     
     # Smart gate checks (if applicable)
     if all(checks.values()):
-        score = pick.get("elite_score") or pick.get("score") or 0
+        score, _ = _extract_final_score(pick)
         conf = _float(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
         
@@ -452,6 +484,10 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
             "high_score": score >= SMART_PICKS_MIN_SCORE,
             "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE <= conf <= SMART_PICKS_MAX_CONFIDENCE,
             "ml_validated": ml >= SMART_PICKS_MIN_ML_SCORE,
+            "trustworthy": (
+                pick.get("trust_score") in (None, "")
+                or _float(pick.get("trust_score")) >= SMART_PICKS_MIN_TRUST_SCORE
+            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"},
             "good_rr": True,  # Would need calculation
         }
         checks.update(smart_checks)

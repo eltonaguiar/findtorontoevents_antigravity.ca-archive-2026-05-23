@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -22,6 +23,10 @@ from typing import Optional
 import pandas as pd
 
 from config import DATA_DIR, DB_PATH
+
+# Import standardized win rate calculation
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared import calculate_win_rate
 
 
 class SQLiteStore:
@@ -323,7 +328,8 @@ class SQLiteStore:
         wins = sum(1 for p in pnls if p > 0)
         losses = sum(1 for p in pnls if p < 0)
         resolved = wins + losses
-        win_rate = wins / resolved if resolved > 0 else 0
+        # Use standardized win rate calculation
+        win_rate = calculate_win_rate(wins, resolved)
         avg_pnl = sum(pnls) / len(pnls)
         total_pnl = sum(pnls)
 
@@ -385,7 +391,7 @@ class SQLiteStore:
                     "closed": len(d_pnls),
                     "wins": d_wins,
                     "losses": d_losses,
-                    "win_rate": round(d_wins / d_resolved, 4) if d_resolved > 0 else 0,
+                    "win_rate": round(calculate_win_rate(d_wins, d_resolved), 4),
                     "avg_pnl": round(sum(d_pnls) / len(d_pnls), 6),
                 }
 
@@ -595,7 +601,7 @@ class SQLiteStore:
             "open_picks": open_picks,
             "closed_picks": closed_picks,
             "won": won, "lost": lost,
-            "win_rate": round(won / closed_picks, 4) if closed_picks > 0 else 0,
+            "win_rate": round(calculate_win_rate(won, closed_picks), 4),
         }
 
     def close(self):

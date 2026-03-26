@@ -30,6 +30,14 @@ jobs:
       - name: Install dependencies
         run: pip install pymysql
 
+      - name: Track existing picks (TP/SL/time exits)
+        run: |
+          echo "============================================"
+          echo "  RAPID FIRE — Pick Tracker (TP/SL resolve)"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python rapid_fire_data/pick_tracker.py
+
       - name: Run Rapid Fire Scanner
         env:
           AUDIT_DB_HOST: mysql.50webs.com

@@ -42,6 +42,9 @@ def _sanitize_for_json(obj):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Import standardized win rate calculation
+from shared import calculate_win_rate
+
 from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
@@ -1889,7 +1892,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                             and c.get("status") in ("WON", "LOST")]
             forex_total = len(forex_closed)
             forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
-            forex_wr = forex_wins / forex_total if forex_total > 0 else 0.0
+            # Use standardized win rate calculation (excludes zero-PnL)
+            forex_wr = calculate_win_rate(forex_wins, forex_total)
             if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
                 reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
