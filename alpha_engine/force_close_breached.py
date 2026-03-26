@@ -606,26 +606,42 @@ def force_close_all(dry_run: bool = False) -> dict:
 
         if tp_hit:
             pick["exit_reason"] = "TP_HIT"
-            pick["exit_price"] = live_price
+            # Exit at TP level (not live_price which may have overshot)
+            pick["exit_price"] = tp
             pick["exit_date"] = now_iso
             pick["status"] = "CLOSED"
             pick["closed_at"] = now_iso
-            pick["pnl_pct"] = round(pnl_pct, 4)
+            # Recalculate PnL at TP level for accurate accounting
+            if is_long:
+                tp_pnl = round((tp - entry) / entry, 4)
+            else:
+                tp_pnl = round((entry - tp) / entry, 4)
+            pick["pnl_pct"] = tp_pnl
+            pick["_actual_exit_price"] = live_price  # Record actual price for audit
             newly_closed.append(pick)
             tp_closed += 1
             print(f"  [TP HIT] {sym} entry={entry} tp={tp} cur={live_price} "
-                  f"PnL={pnl_pct:+.2f}% [{pick.get('strategy', '?')}]")
+                  f"PnL={tp_pnl:+.2f}% [{pick.get('strategy', '?')}]")
         elif sl_hit:
             pick["exit_reason"] = "SL_HIT"
-            pick["exit_price"] = live_price
+            # Exit at SL level (not live_price which may have gapped far beyond SL)
+            # This prevents micro-cap gaps from causing 5-11x larger losses than intended
+            pick["exit_price"] = sl
             pick["exit_date"] = now_iso
             pick["status"] = "CLOSED"
             pick["closed_at"] = now_iso
-            pick["pnl_pct"] = round(pnl_pct, 4)
+            # Recalculate PnL at SL level — this is the INTENDED max loss
+            if is_long:
+                sl_pnl = round((sl - entry) / entry, 4)
+            else:
+                sl_pnl = round((entry - sl) / entry, 4)
+            pick["pnl_pct"] = sl_pnl
+            pick["_actual_exit_price"] = live_price  # Record actual price for audit
+            pick["_slippage_pct"] = round(abs(live_price - sl) / sl * 100, 2)
             newly_closed.append(pick)
             sl_closed += 1
             print(f"  [SL HIT] {sym} entry={entry} sl={sl} cur={live_price} "
-                  f"PnL={pnl_pct:+.2f}% [{pick.get('strategy', '?')}]")
+                  f"PnL={sl_pnl:+.2f}% slippage={pick['_slippage_pct']:.1f}% [{pick.get('strategy', '?')}]")
         else:
             # Check stale (>7 days without meaningful price movement or update)
             _check_stale(pick, now, still_active, newly_closed)

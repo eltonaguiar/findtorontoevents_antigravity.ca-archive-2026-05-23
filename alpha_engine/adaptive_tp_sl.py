@@ -57,7 +57,7 @@ MAX_SL_PCT = 0.10             # 10% cap
 # Default TP/SL by asset class (fractions)
 DEFAULTS = {
     "crypto":    {"tp_pct": 0.04,  "sl_pct": 0.025},  # 4% TP, 2.5% SL
-    "forex":     {"tp_pct": 0.008, "sl_pct": 0.005},   # 0.8% TP, 0.5% SL
+    "forex":     {"tp_pct": 0.003, "sl_pct": 0.002},   # 0.3% TP, 0.2% SL
     "equity":    {"tp_pct": 0.03,  "sl_pct": 0.02},    # 3% TP, 2% SL
     "stock":     {"tp_pct": 0.03,  "sl_pct": 0.02},
     "commodity": {"tp_pct": 0.03,  "sl_pct": 0.02},
