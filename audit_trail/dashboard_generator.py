@@ -2097,6 +2097,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "_metaWinProb": raw.get("_metaWinProb"),
         "_metaGrade": raw.get("_metaGrade"),
         "trust_score": raw.get("trust_score"),
+        "trust_label": raw.get("trust_label"),
         "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
         # Leverage safety gate

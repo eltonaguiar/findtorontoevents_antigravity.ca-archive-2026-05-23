@@ -49,6 +49,57 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
     
+    # 0% WR strategies ( bleeding capital, identified 2026-03-26)
+    "stoch-rsi-crypto",                           # 0% WR, -$4,000
+    "keltner_compression_expansion_doge",         # 2.2% WR, -$57
+    "keltner_compression_expansion_doge_v1",      # 0% WR baseline
+    "macd-momentum",                              # 0% WR, -$28,340
+    "MeanReversionBB",                            # 0% rolling WR (killed by 5-loss rule)
+    "battleground_vwap_1h_mut",                   # 0% WR, -$24,000
+    "vwap_deviation_reversion_doge",              # 0% WR
+    "st_multi_day_momentum",                      # 0% rolling WR
+    "hh-hl-scout",                                # 0% rolling WR
+    "claude_ml_moderate_mut",                     # 8% WR, -$24,000
+    
+    # crypto_soc family - extensive 0% WR bleeders
+    "crypto_soc_delta_divergence_a03_v1",
+    "crypto_soc_dynamic_risk_heat_a02_v1",
+    "crypto_soc_dynamic_risk_heat_a03_v1",
+    "crypto_soc_dynamic_risk_heat_a06_v1",
+    "crypto_soc_dynamic_risk_heat_a07_v1",
+    "crypto_soc_dynamic_risk_heat_a08_v1",
+    "crypto_soc_dynamic_risk_heat_a09_v1",
+    "crypto_soc_dynamic_risk_heat_a10_v1",
+    "crypto_soc_mtf_orb_pivots_a02_v1",
+    "crypto_soc_mtf_orb_pivots_a03_v1",
+    "crypto_soc_mtf_orb_pivots_a04_v1",
+    "crypto_soc_mtf_orb_pivots_a06_v1",
+    "crypto_soc_mtf_orb_pivots_a07_v1",
+    "crypto_soc_mtf_orb_pivots_a08_v1",
+    "crypto_soc_mtf_orb_pivots_a09_v1",
+    "crypto_soc_mtf_orb_pivots_a10_v1",
+    "crypto_soc_proxy_decoupling_a03_v1",
+    "crypto_soc_proxy_decoupling_a06_v1",
+    "crypto_soc_regime_filters_a01_v1",
+    "crypto_soc_regime_filters_a02_v1",
+    "crypto_soc_regime_filters_a03_v1",
+    "crypto_soc_regime_filters_a06_v1",
+    "crypto_soc_regime_filters_a07_v1",
+    "crypto_soc_regime_filters_a08_v1",
+    "crypto_soc_regime_filters_a10_v1",
+    "crypto_soc_vol_expansion_index_a08_v1",
+    
+    # Additional 0% WR strategies from kill list analysis
+    "kimi_lgbm_features",                         # 0% WR, -$43,420
+    "stocktwits:QuietZonePlayers",                # 0% WR, -$36,000
+    "ttm_squeeze",                                # 0% WR, -$35,560
+    "irb_hoffman",                                # 0% WR, -$35,500
+    "corr_kama_adaptive",                         # 0% WR, -$32,000
+    "Meta Learner",                               # 0% WR, -$32,000
+    "multi_timeframe_ema_stack",                  # 0% WR, -$29,040
+    "GPX_Gen10_2a4b0b",                           # 0% WR, -$24,000
+    "lower_wick_absorption",                      # 13% WR, -$24,000
+    
     # Anti-predictive ML timeframes
     # (block all 15m models, keep 1h/4h/1d)
 }
@@ -180,6 +231,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     NOTE: Profitable SHORT strategies (PROFITABLE_SHORT_STRATEGIES) are exempt
     from SHORT-specific penalties based on empirical performance data.
     """
+    # 0. Must have a valid pick ID (for tracking and deduplication)
+    pick_id = str(pick.get("id", "") or "").strip()
+    if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
+        logger.debug(f"Pick rejected: missing or invalid id")
+        return False
+    
     # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE"}:
@@ -261,11 +318,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 9. Trust-quality check.
-    # Rows explicitly tagged LOW/AVOID by the trust system should not appear
-    # in the actionable active feed. This prevents consensus/equity families
-    # with known poor quality from cluttering the dashboard.
+    # The active feed can still include LOW-trust ideas, but rows explicitly
+    # tagged AVOID should not appear as actionable.
     trust_label = str(pick.get("trust_label", "") or "").upper()
-    if trust_label in {"LOW", "AVOID"}:
+    if trust_label == "AVOID":
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
     
