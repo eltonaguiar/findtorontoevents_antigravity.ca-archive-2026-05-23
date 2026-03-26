@@ -217,6 +217,13 @@ def load_json_picks(cur, filepath, source_system, is_closed=False):
             exit_price = p.get("exit_price", p.get("close_price"))
             exit_reason = p.get("exit_reason", p.get("close_reason"))
             pnl = p.get("pnl_pct", p.get("net_pnl_pct", p.get("return_pct")))
+            # Infer WON/LOST from pnl when status is still ambiguous (CLOSED)
+            if status == "CLOSED" and pnl is not None:
+                pnl_f = safe_float(pnl)
+                if pnl_f is not None and pnl_f > 0:
+                    status = "WON"
+                elif pnl_f is not None and pnl_f < 0:
+                    status = "LOST"
 
         ts = p.get("timestamp", p.get("signal_timestamp", p.get("date",
              p.get("created_at", p.get("generated_at", p.get("pick_date"))))))
@@ -349,6 +356,9 @@ def main():
         ("genome/active_picks.json", "genome", False),
         ("crypto_signal_engine/data/active_picks.json", "crypto_signal_engine", False),
         ("crypto_signal_engine/data/closed_picks.json", "crypto_signal_engine", True),
+        # Multi-asset (forex + equity + institutional) — active and closed
+        ("multi_asset/data/active_picks.json", "multi_asset_copytrader", False),
+        ("multi_asset/data/multi_asset_closed.json", "multi_asset_copytrader", True),
     ]
 
     # ML Battleground systems
