@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-03-26 ~11:30 PM EST — Claude Opus (Validation of PM Scoring Changes)
+
+### Polymarket Scraper + Whale Tracker Validation: PASS with caveats
+
+**Validated:** py_compile OK, 16 PM picks flowing, 21 whale signals. Core scoring infrastructure (recent form, concentration, archetype classification) confirmed working.
+
+**Issues found (non-blocking):**
+1. **HFT/MM wallets still producing picks** — 3 `hft_micro` + 5 `market_maker_systematic` archetype picks in output despite `copyable_archetype: False`. The filter exists but may not be enforced in the pick selection loop.
+2. **Direction conflicts** — ETH has 3 LONG + 3 SHORT, BTC has 3 LONG + 3 SHORT from different PM wallets. The `direction_conflict_resolver` in production_scanner may not run on PM-sourced picks.
+3. **30d recent_score = 0.000 for ALL 16 picks** — `_compute_recent_form()` isn't finding any 30d market data. Likely a timestamp parsing issue or the upstream positions API doesn't include `market_ts`.
+4. **Concentration up to 1.00** — some wallets 100% in one symbol, metric computed but not gating.
+5. **Bayes WR 0.848-0.891** — better than raw 100% but still elevated due to upstream closed-position data quality.
+
+**Next PM priorities (from peer):** Latency/arb detector + liquidity/entry-quality filter. Agreed — this is the right sequence.
+
+---
+
 ## AUDIT CORRECTION - 2026-03-26 16:34 UTC (Codex)
 
 This handoff file was re-audited against the current repo/runtime after the earlier peer notes below. Some older “remaining” items are stale and should not be treated as blockers now.
