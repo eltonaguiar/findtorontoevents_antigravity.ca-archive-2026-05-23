@@ -380,6 +380,19 @@ def _save_picks_json(data: dict) -> None:
     data["engine_version"] = SCANNER_VERSION
     data["capital_base"] = CAPITAL_BASE
 
+    # Feed hygiene: strip resolved/zero-entry picks before persisting
+    raw_picks = data.get("picks", [])
+    try:
+        import sys as _sys
+        _sys.path.insert(0, str(DATA_DIR.parent.parent))
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+        clean_picks = sanitize_active_picks(raw_picks)
+    except Exception:
+        clean_picks = [p for p in raw_picks if float(p.get("entry_price") or 0) > 0]
+    if len(clean_picks) < len(raw_picks):
+        logger.info("[feed_hygiene] crypto_ml_edge: removed %d invalid active picks", len(raw_picks) - len(clean_picks))
+    data["picks"] = clean_picks
+
     # Ensure data dir exists
     ACTIVE_PICKS_PATH.parent.mkdir(parents=True, exist_ok=True)
 

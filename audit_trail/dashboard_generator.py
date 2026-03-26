@@ -18,6 +18,7 @@ import logging
 import math
 import os
 import sqlite3
+import subprocess
 import sys
 import traceback
 import urllib.request
@@ -52,6 +53,12 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
 PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
+UNIVERSAL_RESOLVER_MAX_AGE_MINUTES = 30
+UNIVERSAL_RESOLVER_WATCH_FILES = (
+    "predictions/data/active_predictions.json",
+    "rapid_fire_data/active_picks.json",
+    "quan_engine/data/active_signals.json",
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -135,6 +142,74 @@ def _is_active_pick(pick: dict) -> bool:
 def _has_tradeable_entry(pick: dict) -> bool:
     entry = _float(pick.get("entry_price", 0))
     return entry > 0
+
+
+# ── External Source Quality Gates ──
+# These gates apply to picks from external sources (contrarian_consensus, tsmom, genome, etc.)
+# that bypass the production_scanner pipeline. They ensure basic quality standards.
+
+# External sources that bypass production_scanner (from HANDOFF_OPUS_SESSION.MD)
+_EXTERNAL_SOURCES = {
+    "contrarian_consensus", "contrarian", "tsmom", "genome", "genetic_programmer",
+    "audit_ensemble", "mape_evolver", "ensemble_evolver", "neat_neural",
+    "hyperparam_dna", "failure_evolver", "momentum_evolver", "multitf_evolver",
+    "contrarian_evolver", "macd_dna_mutations", "mutation_lab", "short_engine"
+}
+
+# Minimum quality thresholds for external sources
+_EXTERNAL_MIN_CONFIDENCE = 0.55
+_EXTERNAL_MIN_RR = 1.0
+_EXTERNAL_MAX_AGE_HOURS = 72
+
+
+def _passes_external_source_gate(pick: dict, source_system: str) -> bool:
+    """
+    Lightweight quality gate for external source picks.
+    These picks bypass production_scanner, so we apply basic checks here.
+    
+    Returns (passed: bool, reason: str)
+    """
+    # Only apply to known external sources
+    if source_system not in _EXTERNAL_SOURCES:
+        return True, "not external source"
+    
+    # 1. Must have entry price > 0 (tradeable)
+    entry = _float(pick.get("entry_price", 0))
+    if entry <= 0:
+        return False, "no entry price"
+    
+    # 2. Must have TP/SL defined
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if tp <= 0 or sl <= 0:
+        return False, "no TP/SL"
+    
+    # 3. R:R check
+    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        direction = str(pick.get("direction", "LONG")).upper()
+        if direction == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+        
+        if 0 < rr < _EXTERNAL_MIN_RR:
+            return False, f"R:R {rr:.2f} < {_EXTERNAL_MIN_RR}"
+    
+    # 4. Confidence check
+    conf = _float(pick.get("confidence", 0))
+    if conf > 0 and conf < _EXTERNAL_MIN_CONFIDENCE:
+        return False, f"confidence {conf:.2f} < {_EXTERNAL_MIN_CONFIDENCE}"
+    
+    # 5. Kill list check (if strategy available)
+    strategy = pick.get("strategy", "")
+    _KILLED_STRATEGIES = {
+        "binance_smart_money", "hl_funding_fade", "cta_tsmom_blend",
+        "yahoo_analyst_consensus", "winner_pattern_precursor"
+    }
+    if strategy in _KILLED_STRATEGIES:
+        return False, "killed strategy"
+    
+    return True, "passed"
 
 
 # ── Live price enrichment for active picks ──
@@ -597,6 +672,136 @@ def _safe_json(path: Path):
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
+
+
+def _maybe_refresh_universal_resolved():
+    """Refresh universal_resolved_picks.json when it is stale versus key source ledgers."""
+    resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
+    refresh_reasons = []
+    resolved_mtime = resolved_path.stat().st_mtime if resolved_path.exists() else 0.0
+    now_ts = datetime.now(timezone.utc).timestamp()
+
+    if not resolved_path.exists():
+        refresh_reasons.append("resolved file missing")
+    else:
+        age_minutes = (now_ts - resolved_mtime) / 60.0
+        if age_minutes > UNIVERSAL_RESOLVER_MAX_AGE_MINUTES:
+            refresh_reasons.append(f"resolved file is {age_minutes:.0f}m old")
+
+    newer_sources = []
+    for rel_path in UNIVERSAL_RESOLVER_WATCH_FILES:
+        src_path = ROOT / rel_path
+        if src_path.exists() and src_path.stat().st_mtime > resolved_mtime + 1:
+            newer_sources.append(src_path.name)
+    if newer_sources:
+        refresh_reasons.append("newer source ledgers: " + ", ".join(sorted(newer_sources)))
+
+    if not refresh_reasons:
+        return
+
+    log.info("Refreshing universal pick resolver (%s)", "; ".join(refresh_reasons))
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "audit_trail.universal_pick_resolver"],
+            cwd=str(ROOT),
+            check=True,
+            timeout=600,
+        )
+        if resolved_path.exists():
+            age_seconds = datetime.now(timezone.utc).timestamp() - resolved_path.stat().st_mtime
+            log.info("  Universal resolver refreshed successfully (age %.0fs)", age_seconds)
+    except subprocess.TimeoutExpired:
+        log.warning("  Universal resolver timed out after 600s; using existing resolved file")
+    except subprocess.CalledProcessError as e:
+        log.warning("  Universal resolver failed with exit code %s; using existing resolved file", e.returncode)
+    except Exception as e:
+        log.warning("  Universal resolver refresh failed: %s", e)
+
+
+def _load_smart_picks_feed():
+    """Load the current Smart Picks feed for embedding into the dashboard payload."""
+    path = ROOT / "alpha_engine" / "data" / "smart_picks.json"
+    data = _safe_json(path)
+    return data if isinstance(data, dict) else {"picks": []}
+
+
+def _summarize_smart_picks_history():
+    """Build a compact Smart Picks snapshot summary for the dashboard card."""
+    path = ROOT / "alpha_engine" / "data" / "smart_picks_history.json"
+    data = _safe_json(path)
+    if not isinstance(data, dict):
+        return None
+
+    batches = data.get("batches", [])
+    resolved = [b for b in batches if isinstance(b, dict) and b.get("resolved")]
+    tier_stats = {
+        "SCALP": {"wins": 0, "total": 0},
+        "SWING": {"wins": 0, "total": 0},
+        "POSITION": {"wins": 0, "total": 0},
+    }
+    total_wins = 0
+    total_picks = 0
+    flat_count = 0
+    recent_batches = []
+
+    def _pick_pnl(pick, idx, last_snapshot):
+        raw = pick.get("final_pnl")
+        if raw is None:
+            raw = pick.get("pnl_pct")
+        if raw is None and isinstance(last_snapshot, dict):
+            snap_pnls = last_snapshot.get("picks_pnl", [])
+            if idx < len(snap_pnls):
+                raw = snap_pnls[idx]
+        return _float(raw)
+
+    for batch in resolved:
+        last_snapshot = batch.get("snapshots", [])[-1] if batch.get("snapshots") else None
+        batch_wins = 0
+        batch_total = 0
+        for idx, pick in enumerate(batch.get("picks", [])):
+            if not isinstance(pick, dict):
+                continue
+            pnl = _pick_pnl(pick, idx, last_snapshot)
+            tier = str(pick.get("tier", "SWING") or "SWING").upper()
+            if tier not in tier_stats:
+                tier = "SWING"
+            tier_stats[tier]["total"] += 1
+            total_picks += 1
+            batch_total += 1
+            if pnl > 0:
+                tier_stats[tier]["wins"] += 1
+                total_wins += 1
+                batch_wins += 1
+            elif abs(pnl) <= 1e-9:
+                flat_count += 1
+
+        recent_batches.append({
+            "batch_id": batch.get("batch_id") or batch.get("batch_number"),
+            "generated_at": batch.get("generated_at"),
+            "wins": batch_wins,
+            "total": batch_total,
+            "win_rate": round(batch_wins / batch_total * 100, 1) if batch_total else 0.0,
+        })
+
+    updated_at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat() if path.exists() else None
+    return {
+        "metric_type": "snapshot",
+        "updated_at": updated_at,
+        "resolved_batches": len(resolved),
+        "total_picks": total_picks,
+        "wins": total_wins,
+        "flat": flat_count,
+        "win_rate": round(total_wins / total_picks * 100, 1) if total_picks else 0.0,
+        "tiers": {
+            tier: {
+                "wins": stats["wins"],
+                "total": stats["total"],
+                "win_rate": round(stats["wins"] / stats["total"] * 100, 1) if stats["total"] else 0.0,
+            }
+            for tier, stats in tier_stats.items()
+        },
+        "last_batches": list(reversed(recent_batches[-3:])),
+    }
 
 
 def _safe_sqlite(db_path: Path, query: str):
@@ -1328,15 +1533,15 @@ JSON_PICK_SOURCES = [
     ("live_position_monitor",        "live_monitor/data/position_state.json",                                   None),
     ("alpha_engine_daily",           "alpha_engine/output/latest_picks.json",                                   None),
     # ── Copy Trader Intelligence — Hyperliquid top trader positions (on-chain verified) ──
-    ("copy_trader_intel",            "copy_trader_intel/data/active_picks.json",                                None),
+    ("copy_trader_intel",            "copy_trader_intel/data/active_picks.json",                                "copy_trader_intel/data/closed_trades.json"),
     # ── Copy Trader High-Score: proven edge picks from verified high-WR traders ──
-    ("copy_trader_highscore",        "copy_trader_intel/data/highscore_active_picks.json",                      None),
+    ("copy_trader_highscore",        "copy_trader_intel/data/highscore_active_picks.json",                      "copy_trader_intel/data/highscore_closed_picks.json"),
     # ── Copy Trader Clones: our reverse-engineered versions (lower confidence until proven) ──
-    ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          None),
+    ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          "copy_trader_intel/data/clone_closed_picks.json"),
     # ── Copy Trader Variations: paper-trading strategy mutations (process-of-elimination tournament) ──
     ("copy_trader_variations",       "copy_trader_intel/data/variation_active_picks.json",                       None),
     # ── Copy Trader Consensus: 2+ independent traders agree on same symbol+direction (highest conviction) ──
-    ("copy_trader_consensus",        "copy_trader_intel/data/consensus_active_picks.json",                       None),
+    ("copy_trader_consensus",        "copy_trader_intel/data/consensus_active_picks.json",                       "copy_trader_intel/data/consensus_closed_picks.json"),
     # ── Proven Strategies (backtested, research-backed: RSI-BB, TSMOM, Forex RSI-2) ──
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
     ("funding_rate_arb",             "alpha_engine/data/funding_rate_picks.json",                                None),
@@ -1635,7 +1840,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     elif not direction or direction in ("", "NONE", "UNKNOWN"):
         # Infer from TP/SL vs entry: if TP > entry, it's LONG
         _e = _float(raw.get("entry_price", raw.get("entryPrice", raw.get("entry", 0))))
-        _t = _float(raw.get("take_profit", raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0)))))
+        _t = _float(raw.get("take_profit", raw.get("target_price",
+                    raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0))))))
         if _e and _t:
             direction = "LONG" if _t > _e else "SHORT"
         else:
@@ -1643,11 +1849,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     entry = raw.get("entry_price", raw.get("entryPrice",
                      raw.get("entry", raw.get("price", 0))))
-    tp = raw.get("take_profit", raw.get("targetPrice",
-                  raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
-                  raw.get("tp_pct", 0))))))
-    sl = raw.get("stop_loss", raw.get("stopPrice",
-                  raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))))
+    tp = raw.get("take_profit", raw.get("target_price",
+                  raw.get("targetPrice", raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
+                  raw.get("tp_pct", 0)))))))
+    sl = raw.get("stop_loss", raw.get("stop_price",
+                  raw.get("stopPrice", raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0))))))
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
     # Consensus/aggregated picks often have strategy=null — build from available fields
@@ -1667,6 +1873,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             strategy = f"{consensus_tier.lower()} consensus ({', '.join(src_systems[:3])})"
         elif not strategy and consensus_tier:
             strategy = f"{consensus_tier.lower()} consensus"
+    if not strategy:
+        strategy = raw.get("source") or raw.get("source_system") or source_system
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("pnl_dollar", 0)))))
@@ -1851,6 +2059,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
         "forward_validated": raw.get("forward_validated", False),
         "forward_status": str(raw.get("forward_status", "")) or "",
+        "exit_price": exit_price,
+        "_metaWinProb": raw.get("_metaWinProb"),
+        "_metaGrade": raw.get("_metaGrade"),
+        "trust_score": raw.get("trust_score"),
+        "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
         # Leverage safety gate
         "max_safe_leverage": raw.get("max_safe_leverage", 2),
@@ -1883,12 +2096,20 @@ def _extract_picks(data):
                      "closedPicks", "closed_picks"):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
-                # Propagate parent-level generated_at into each pick that lacks a timestamp
-                parent_ts = data.get("generated_at", "")
-                if parent_ts and key == "super_signals":
+                # Propagate parent-level timestamps into child picks that would
+                # otherwise be dropped later as "no timestamp" actives.
+                parent_ts = (
+                    data.get("generated_at")
+                    or data.get("scan_time")
+                    or data.get("timestamp")
+                    or data.get("created_at")
+                )
+                if parent_ts:
                     for p in picks:
-                        if not p.get("generated_at") and not p.get("timestamp"):
+                        if not any(p.get(_k) for _k in ("timestamp", "generated_at", "entry_date", "entryDate", "detected_at", "created_at")):
                             p["generated_at"] = parent_ts
+                if key == "super_signals":
+                    for p in picks:
                         # Set a descriptive strategy name from signal tier + source system
                         if not p.get("strategy") and not p.get("algorithm"):
                             tier = p.get("signal_tier", "consensus").lower()
@@ -1917,6 +2138,14 @@ def collect_all_picks():
                         continue
                     bucket_status = "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
                     normalized = _normalize_pick(p, sys_name, bucket_status)
+                    
+                    # Apply external source quality gate for picks bypassing production_scanner
+                    if sys_name in _EXTERNAL_SOURCES and bucket_status == "OPEN":
+                        passed, reason = _passes_external_source_gate(normalized, sys_name)
+                        if not passed:
+                            log.debug(f"External source gate blocked {sys_name} pick: {reason}")
+                            continue  # Skip this pick - doesn't meet quality bar
+                    
                     if bucket_status == "OPEN":
                         active.append(normalized)
                     else:
@@ -2777,11 +3006,12 @@ def collect_portfolios():
     return portfolios
 
 
-def collect_system_stats(active, closed):
-    """Compute per-system stats from collected picks."""
+def collect_system_stats(active, closed, all_closed=None):
+    """Compute per-system stats from active picks, resolved closed picks, and shadow closed rows."""
     systems = {}
     sys_strategies = {}
-    for pick in active + closed:
+
+    def _ensure_buckets(pick):
         sys_name = pick["source_system"]
         if sys_name not in systems:
             systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
@@ -2813,6 +3043,10 @@ def collect_system_stats(active, closed):
         strat = sys_strategies[sys_name][strat_name]
         if ts and ts > strat["last_ts"]:
             strat["last_ts"] = ts
+        return sys_name, s, strat
+
+    for pick in active:
+        _, s, strat = _ensure_buckets(pick)
         if pick["status"] == "OPEN":
             s["active"] += 1
             strat["active"] += 1
@@ -2821,65 +3055,75 @@ def collect_system_stats(active, closed):
             if abs(unrealized) > 500:
                 unrealized = 500.0 if unrealized > 0 else -500.0
             s["unrealized_pnl"] += unrealized
-        else:
-            s["closed"] += 1
-            if not _is_valid_resolved_pick(pick):
-                s["excluded_closed"] += 1
-                continue
 
-            pnl = pick.get("pnl_pct", 0)
-            # Guard: cap per-pick PnL at ±500% — anything beyond is almost
-            # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
-            # Log and clamp rather than discard so the trade still counts in W/L.
-            MAX_PNL = 500.0
-            if abs(pnl) > MAX_PNL:
-                logger.warning(
-                    f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
-                    f"{MAX_PNL if pnl > 0 else -MAX_PNL:.1f}% "
-                    f"(entry={pick.get('entry_price')}, system={sys_name})"
-                )
-                pnl = MAX_PNL if pnl > 0 else -MAX_PNL
-            s["total_pnl"] += pnl
-            s["pnl_series"].append(pnl)
-            strat["total_pnl"] += pnl
-            # Per-symbol tracking within strategy
-            if symbol not in strat["symbols"]:
-                strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
-            strat["symbols"][symbol]["pnl"] += pnl
-            direction = pick.get("direction", "LONG")
-            outcome_bucket = _outcome_bucket_from_pnl(pnl)
-            if outcome_bucket == "win":
-                s["wins"] += 1
-                strat["wins"] += 1
-                strat["symbols"][symbol]["wins"] += 1
-                s["win_pnl"] += pnl
-                if direction == "SHORT":
-                    s["short_wins"] += 1
-                    strat["short_wins"] += 1
-                else:
-                    s["long_wins"] += 1
-                    strat["long_wins"] += 1
-            elif outcome_bucket == "loss":
-                s["losses"] += 1
-                strat["losses"] += 1
-                strat["symbols"][symbol]["losses"] += 1
-                s["loss_pnl"] += pnl
-                if direction == "SHORT":
-                    s["short_losses"] += 1
-                    strat["short_losses"] += 1
-                else:
-                    s["long_losses"] += 1
-                    strat["long_losses"] += 1
+    for pick in closed:
+        sys_name, s, strat = _ensure_buckets(pick)
+        s["closed"] += 1
+        if not _is_valid_resolved_pick(pick):
+            s["excluded_closed"] += 1
+            continue
+
+        pnl = pick.get("pnl_pct", 0)
+        # Guard: cap per-pick PnL at ±500% — anything beyond is almost
+        # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
+        # Log and clamp rather than discard so the trade still counts in W/L.
+        MAX_PNL = 500.0
+        if abs(pnl) > MAX_PNL:
+            log.warning(
+                f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
+                f"{MAX_PNL if pnl > 0 else -MAX_PNL:.1f}% "
+                f"(entry={pick.get('entry_price')}, system={sys_name})"
+            )
+            pnl = MAX_PNL if pnl > 0 else -MAX_PNL
+        s["total_pnl"] += pnl
+        s["pnl_series"].append(pnl)
+        strat["total_pnl"] += pnl
+        symbol = pick.get("symbol", "")
+        if symbol not in strat["symbols"]:
+            strat["symbols"][symbol] = {"wins": 0, "losses": 0, "flat": 0, "pnl": 0.0}
+        strat["symbols"][symbol]["pnl"] += pnl
+        direction = pick.get("direction", "LONG")
+        outcome_bucket = _outcome_bucket_from_pnl(pnl)
+        if outcome_bucket == "win":
+            s["wins"] += 1
+            strat["wins"] += 1
+            strat["symbols"][symbol]["wins"] += 1
+            s["win_pnl"] += pnl
+            if direction == "SHORT":
+                s["short_wins"] += 1
+                strat["short_wins"] += 1
             else:
-                s["zero_pnl"] += 1
-                strat["flat"] += 1
-                strat["symbols"][symbol]["flat"] += 1
-                if direction == "SHORT":
-                    s["short_flat"] += 1
-                    strat["short_flat"] += 1
-                else:
-                    s["long_flat"] += 1
-                    strat["long_flat"] += 1
+                s["long_wins"] += 1
+                strat["long_wins"] += 1
+        elif outcome_bucket == "loss":
+            s["losses"] += 1
+            strat["losses"] += 1
+            strat["symbols"][symbol]["losses"] += 1
+            s["loss_pnl"] += pnl
+            if direction == "SHORT":
+                s["short_losses"] += 1
+                strat["short_losses"] += 1
+            else:
+                s["long_losses"] += 1
+                strat["long_losses"] += 1
+        else:
+            s["zero_pnl"] += 1
+            strat["flat"] += 1
+            strat["symbols"][symbol]["flat"] += 1
+            if direction == "SHORT":
+                s["short_flat"] += 1
+                strat["short_flat"] += 1
+            else:
+                s["long_flat"] += 1
+                strat["long_flat"] += 1
+
+    if all_closed:
+        for pick in all_closed:
+            if not isinstance(pick, dict) or _is_valid_resolved_pick(pick):
+                continue
+            _, s, _ = _ensure_buckets(pick)
+            s["closed"] += 1
+            s["excluded_closed"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
     # (skip hidden/inactive systems)
@@ -4576,6 +4820,7 @@ def generate():
     """Main entry point: collect all data, write payload JSON."""
     now = datetime.now(timezone.utc).isoformat()
     log.info("Generating unified audit dashboard payload...")
+    _maybe_refresh_universal_resolved()
 
     active, closed, all_closed_including_expired = collect_all_picks()
 
@@ -4658,17 +4903,18 @@ def generate():
             p for p in active
             if float(p.get("confidence", 0) or 0) >= 0.55 or _is_proven_active_strategy(p)
         ]
+        for p in active:
+            if _is_proven_active_strategy(p):
+                p["confidence"] = max(float(p.get("confidence", 0) or 0), 0.55)
         _removed_quality_floor = _before_quality_floor - len(active)
         if _removed_quality_floor:
             log.info("  Active quality floor: removed %d low-confidence unproven picks", _removed_quality_floor)
     except Exception as e:
         log.warning("  Active quality floor failed (non-fatal): %s", e)
 
-    # Use all_closed_including_expired for system stats so that systems with
-    # only auto-expired picks show as "monitoring" rather than "empty".
-    # The expired_no_pnl / paper_trade flags are already handled inside
-    # collect_system_stats (they increment zero_pnl and skip PnL tracking).
-    systems = collect_system_stats(active, all_closed_including_expired)
+    # Use metric-grade closed trades for WR/PnL, but also pass the full shadow
+    # closed bucket so auto-expired rows still show up as excluded transparency counts.
+    systems = collect_system_stats(active, closed, all_closed_including_expired)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)
@@ -4681,6 +4927,8 @@ def generate():
     cross_system_perms = collect_cross_system_permutations(active, closed)
     cross_strategy_perms = collect_cross_strategy_permutations(active, closed)
     regime_validation = compute_regime_validation(active, closed)
+    smart_picks_feed = _load_smart_picks_feed()
+    smart_picks_snapshot_summary = _summarize_smart_picks_history()
 
     # ── Performance Alerts ──
     try:
@@ -5358,11 +5606,20 @@ def generate():
     except Exception as e:
         log.warning("ML health collection failed: %s", e)
 
+    final_active_picks = sorted(
+        [p for p in active
+         if p.get("strategy")
+         and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
+         and passes_active_gate(p)],
+        key=lambda x: x.get("timestamp", ""), reverse=True
+    )
+    total_active_final = len(final_active_picks)
+
     payload = {
         "generated_at": now,
         "summary": {
             "total_systems": len(systems),
-            "total_active_picks": total_active,
+            "total_active_picks": total_active_final,
             "total_closed_picks": total_closed,
             "valid_closed_picks": len(resolved_closed),
             "integrity_excluded": invalid_closed_count,
@@ -5401,10 +5658,10 @@ def generate():
             "quality_gates_enabled": _QUALITY_GATES_AVAILABLE,
             "quality_stats": {
                 "total_active_before_gates": len(active),
-                "active_after_gates": sum(1 for p in active if passes_active_gate(p)),
+                "active_after_gates": total_active_final,
                 "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
                 "smart_picks_percentage": round(
-                    sum(1 for p in active if passes_smart_gate(p)) / max(len(active), 1) * 100, 1
+                    sum(1 for p in active if passes_smart_gate(p)) / max(total_active_final, 1) * 100, 1
                 ),
             } if _QUALITY_GATES_AVAILABLE else None,
         },
@@ -5418,21 +5675,8 @@ def generate():
             # QUALITY GATES APPLIED (2026-03-26):
             # - Active Picks: tradeable (entry>0), not stale, not killed strategy
             # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
-            "active": sorted(
-                [p for p in active
-                 if p.get("strategy") 
-                 and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
-                 and passes_active_gate(p)],
-                key=lambda x: x.get("timestamp", ""), reverse=True
-            ),
+            "active": final_active_picks,
             "recent_closed": recent_closed,
-            # SMART PICKS: Premium quality picks that pass strict quality gates
-            "smart_picks": sorted(
-                [p for p in active
-                 if passes_smart_gate(p)],
-                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")), 
-                reverse=True
-            )[:50],  # Top 50 smart picks max
         },
         "portfolios": portfolios,
         "performance": {
@@ -5453,6 +5697,8 @@ def generate():
         "performance_alerts": perf_alerts,
         "ml_health": ml_health,
         "data_freshness": _compute_data_freshness(ROOT / "alpha_engine" / "data" / "active_picks.json"),
+        "smart_picks_feed": smart_picks_feed,
+        "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
     }
 
     # Write payload
@@ -5506,8 +5752,9 @@ def generate():
             for pick in pick_list:
                 if not pick.get("score") and not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
-                    pick["score"] = result["elite_score"]
-                    pick["elite_grade"] = result["elite_grade"]
+                    # Use Method C (ml_composite) when available — it's 2.5x more predictive
+                    pick["score"] = result.get("ml_composite_score") or result["elite_score"]
+                    pick["elite_grade"] = result.get("ml_composite_grade") or result["elite_grade"]
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
                     _scored += 1
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
@@ -5559,12 +5806,69 @@ def generate():
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
+    # Score boosting and downstream penalties can change a pick's final score
+    # after the first active-gate pass. Re-apply the active gates here so the
+    # published active feed reflects the final scored state, not the pre-boost
+    # snapshot.
+    published_active_count = len(payload["picks"]["active"])
+    if _QUALITY_GATES_AVAILABLE:
+        regated_active = [
+            p for p in payload["picks"]["active"]
+            if passes_active_gate(p)
+        ]
+        removed_postscore = published_active_count - len(regated_active)
+        if removed_postscore:
+            payload["picks"]["active"] = sorted(
+                regated_active,
+                key=lambda x: x.get("timestamp", ""),
+                reverse=True,
+            )
+            payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
+            quality_stats = dict(payload["summary"].get("quality_stats") or {})
+            quality_stats.update({
+                "active_after_gates": len(payload["picks"]["active"]),
+                "postscore_removed": removed_postscore,
+            })
+            payload["summary"]["quality_stats"] = quality_stats
+            published_active_count = len(payload["picks"]["active"])
+            log.info(
+                "  Post-score quality gate: removed %d picks that no longer passed active gates",
+                removed_postscore,
+            )
+
+    # ── SMART PICKS: Calculate after all scoring is complete ──
+    # Quality gates applied to final scored picks for premium tier
+    smart_picks = []
+    try:
+        if _QUALITY_GATES_AVAILABLE:
+            active_picks = payload["picks"]["active"]
+            smart_picks = sorted(
+                [p for p in active_picks if passes_smart_gate(p)],
+                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")),
+                reverse=True
+            )[:50]  # Top 50 max
+    except Exception as e:
+        log.warning("Smart picks calculation failed (non-fatal): %s", e)
+    payload["picks"]["smart_picks"] = smart_picks
+    if _QUALITY_GATES_AVAILABLE:
+        quality_stats = dict(payload["summary"].get("quality_stats") or {})
+        quality_stats.update({
+            "smart_picks_count": len(smart_picks),
+            "smart_picks_percentage": round(len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100, 1),
+        })
+        payload["summary"]["quality_stats"] = quality_stats
+        log.info("  Smart picks: %d (%.1f%% of active)",
+                 len(smart_picks),
+                 len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100)
+        payload_json = json.dumps(payload, indent=2, default=str)
+        out_path.write_text(payload_json, encoding="utf-8")
+
     size_kb = len(payload_json) / 1024
 
     if size_kb > PAYLOAD_SIZE_WARN_KB:
         log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
 
-    log.info("  Active picks:  %d", total_active)
+    log.info("  Active picks:  %d", published_active_count)
     auto_expired_count = len(all_closed_including_expired) - total_closed
     log.info("  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
              total_closed, auto_expired_count, len(recent_closed))
