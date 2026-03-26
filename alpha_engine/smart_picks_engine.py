@@ -8,6 +8,7 @@ from __future__ import annotations
 import json, logging, sys, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+import importlib
 
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
@@ -324,6 +325,14 @@ def _as_pct(value):
     if 0 < val <= 1:
         return val * 100.0
     return val
+
+
+def _import_from_local_or_package(package_name, local_name, attr_name):
+    try:
+        module = importlib.import_module(package_name)
+    except ImportError:
+        module = importlib.import_module(local_name)
+    return getattr(module, attr_name)
 
 def _normalized_asset_class(pick):
     raw_cat = str(pick.get("category") or pick.get("asset_class") or "").strip().lower()
@@ -759,7 +768,11 @@ def run():
             pass
     # Source 4: Gainer Momentum Interceptor (real-time top gainers)
     try:
-        from alpha_engine.gainer_interceptor import scan_gainers
+        scan_gainers = _import_from_local_or_package(
+            "alpha_engine.gainer_interceptor",
+            "gainer_interceptor",
+            "scan_gainers",
+        )
         gainer_signals = scan_gainers()
         if gainer_signals:
             picks.extend(gainer_signals)
@@ -977,10 +990,6 @@ def run():
             # Fallback: use the price already on the pick (from scanner which has Binance access)
             lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
         if not lp:
-            excluded["no_price"] += 1; continue
-        # Non-crypto picks require a valid live price (not just entry fallback)
-        # This gates them until the price enricher is wired in for their asset class
-        if non_crypto and not prices.get(sym):
             excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
         if result is None:
