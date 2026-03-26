@@ -6636,6 +6636,28 @@
         },
         {
           "symbol": "BTCUSDT",
+          "entry_time": "2026-03-25T15:00:00+00:00",
+          "exit_time": "2026-03-25T22:00:00+00:00",
+          "direction": "SHORT",
+          "entry_price": 70834.0,
+          "exit_price": 71027.9,
+          "pnl_pct": -0.2737,
+          "exit_reason": "TIME",
+          "bars_held": 10
+        },
+        {
+          "symbol": "BTCUSDT",
+          "entry_time": "2026-03-25T17:00:00+00:00",
+          "exit_time": "2026-03-25T22:00:00+00:00",
+          "direction": "SHORT",
+          "entry_price": 70775.7,
+          "exit_price": 71027.9,
+          "pnl_pct": -0.3563,
+          "exit_reason": "TIME",
+          "bars_held": 5
+        },
+        {
+          "symbol": "BTCUSDT",
           "entry_time": "2026-03-25T18:00:00+00:00",
           "exit_time": "2026-03-26T01:00:00+00:00",
           "direction": "SHORT",
@@ -10362,11 +10384,11 @@
         },
         {
           "date": "2026-03-25",
-          "pnl": -20.848131,
-          "pnl_pct": -0.3019,
-          "trades": 5,
-          "wins": 2,
-          "losses": 3
+          "pnl": -100.987911,
+          "pnl_pct": -1.4298,
+          "trades": 4,
+          "wins": 3,
+          "losses": 1
         }
       ],
       "forward_metrics": {
@@ -44905,8 +44927,8 @@
           "pnl": -48.71124,
           "pnl_pct": -0.6881,
           "trades": 2,
-          "wins": 0,
-          "losses": 2
+          "wins": 1,
+          "losses": 1
         }
       ],
       "forward_metrics": {
@@ -122146,7 +122168,7 @@
           ],
           "backtest": {
             "sharpe": 0,
-            "win_rate": 48.8,
+            "win_rate": 48.4,
             "max_dd": 0,
             "trades": 715,
             "total_return": -37.92
@@ -122155,7 +122177,7 @@
             "status": "paper",
             "start_date": "2026-02-27",
             "sharpe": 0,
-            "win_rate": 48.8,
+            "win_rate": 48.4,
             "max_dd": 0,
             "trades": 715,
             "realized_pnl": -37.92,
@@ -122165,12 +122187,54 @@
           "trade_breakdown": {
             "forward_trades": 715,
             "backtest_trades": 0,
-            "forward_wr": 48.8,
+            "forward_wr": 48.4,
             "backtest_wr": null,
-            "blended_wr": 48.8
+            "blended_wr": 48.4
           },
-          "quality_score": 48.8,
+          "quality_score": 48.4,
           "rank": 2
+        },
+        {
+          "bundle_id": "bundle_volume_momentum_20260304",
+          "name": "Volume & Momentum Blend",
+          "classification": {
+            "symbol_scope": "multi_symbol",
+            "timeframe_scope": "single_timeframe",
+            "direction_bias": "both_directions"
+          },
+          "strategies": [
+            "crypto_volume_spike_momentum_v1",
+            "crypto_mtf_ema_slope_alignment_v1",
+            "mean_reversion_momentum",
+            "volume_breakout_regime_switch"
+          ],
+          "backtest": {
+            "sharpe": 0,
+            "win_rate": 46.0,
+            "max_dd": 0,
+            "trades": 215,
+            "total_return": 17.23
+          },
+          "forward": {
+            "status": "paper",
+            "start_date": "2026-02-27",
+            "sharpe": 0,
+            "win_rate": 46.0,
+            "max_dd": 0,
+            "trades": 215,
+            "realized_pnl": 17.23,
+            "unrealized_pnl": 0
+          },
+          "confidence": "forward-confirmed",
+          "trade_breakdown": {
+            "forward_trades": 215,
+            "backtest_trades": 0,
+            "forward_wr": 46.0,
+            "backtest_wr": null,
+            "blended_wr": 46.0
+          },
+          "quality_score": 46.0,
+          "rank": 3
         },
         {
           "bundle_id": "bundle_orderflow_absorption_20260304",
@@ -122212,7 +122276,7 @@
             "blended_wr": 45.6
           },
           "quality_score": 45.6,
-          "rank": 3
+          "rank": 4
         },
         {
           "bundle_id": "bundle_volume_momentum_20260304",
