@@ -2592,6 +2592,83 @@
 
     <div class="section-year">March 2026</div>
 
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="trading,performance,scoring,pipeline,quality" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 26, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Critical</span>
+        10 Root Causes Found &amp; Fixed: Scoring Overhaul, Fake Trader Purge, Pipeline Hardening
+      </div>
+      <div class="update-body">
+        <h4>Deep Performance Investigation</h4>
+        <p>Comprehensive audit across 847 closed trades revealed system barely profitable (+$8,565) carried by just 3 ML strategies. Real TP:SL hit rate = 39.3%. 10 root causes identified and addressed.</p>
+
+        <h4>Root Causes Identified</h4>
+        <table>
+          <tr><th>#</th><th>Root Cause</th><th>Impact</th><th>Status</th></tr>
+          <tr><td>1</td><td>Fake traders (market makers with &lt;1min holds)</td><td>100% WR = hidden losses</td><td>Fixed</td></tr>
+          <tr><td>2</td><td>Entry price = trader's, not ours</td><td>Wrong P&amp;L baseline</td><td>Fixed</td></tr>
+          <tr><td>3</td><td>ML 15m models net negative (-1.72%)</td><td>47% WR dragging system</td><td>Killed</td></tr>
+          <tr><td>4</td><td>Kill list prefix mismatch</td><td>54% active picks from killed strategies</td><td>Fixed</td></tr>
+          <tr><td>5</td><td>SHORT trades = 25.1% WR, -618% PnL</td><td>Eating 66% of LONG profits</td><td>Blocked</td></tr>
+          <tr><td>6</td><td>Confidence 90-100% = 44.4% WR (inflated)</td><td>Overconfident picks failing</td><td>Recalibrated</td></tr>
+          <tr><td>7</td><td>yahoo_analyst zombie loop</td><td>154 force-close entries polluting data</td><td>Purged</td></tr>
+          <tr><td>8</td><td>Prediction market pipeline dead</td><td>0 consensus signals flowing</td><td>In Progress</td></tr>
+          <tr><td>9</td><td>96% trades had no enrichment data</td><td>Scoring running blind</td><td>Fixed (write-back)</td></tr>
+          <tr><td>10</td><td>SL hit 1.55x more than TP</td><td>Stopped out by noise</td><td>Analyzing</td></tr>
+        </table>
+
+        <h4>Scoring System Overhaul (36+ commits)</h4>
+        <table>
+          <tr><th>Change</th><th>Before</th><th>After</th></tr>
+          <tr><td>Primary ranking</td><td><code>elite_score</code> (r=-0.001)</td><td><code>ml_composite</code> (r=+0.33)</td></tr>
+          <tr><td>R:R scoring</td><td>2.0-2.5 = 5pts (26% WR!)</td><td>&lt;1.0 = 5pts (87.5% WR)</td></tr>
+          <tr><td>Confidence curve</td><td>0.70+ = 8pts</td><td>0.60-0.70 = 8pts (61% WR)</td></tr>
+          <tr><td>Quality gate</td><td>conf &gt; 0.70</td><td>conf &gt; 0.58 (sweet spot access)</td></tr>
+          <tr><td>Position perf</td><td>10pts (backward-looking)</td><td>0pts (zeroed)</td></tr>
+          <tr><td>Herding</td><td>4+ systems = +6pts</td><td>4+ systems = -10pts</td></tr>
+        </table>
+
+        <h4>New Pipeline Gates</h4>
+        <ul>
+          <li><strong>R:R hard gate</strong>: blocks picks with risk:reward &lt; 1.0</li>
+          <li><strong>SHORT penalty</strong>: 0.3x confidence for unproven shorts</li>
+          <li><strong>Drawdown gate</strong>: strategies in -50%+ drawdown get 0.5x</li>
+          <li><strong>Sector concentration</strong>: max 3 picks per sector</li>
+          <li><strong>Direction conflict resolver</strong>: keeps dominant direction only</li>
+          <li><strong>Ensemble gate + HA filter</strong>: soft scoring from 2-of-3 categories</li>
+          <li><strong>MTF gate</strong>: multi-timeframe alignment scoring (+10 to -25)</li>
+          <li><strong>Correlation caps</strong>: blocks extreme correlation &gt;0.85</li>
+        </ul>
+
+        <h4>DNA Mutations: Inverse is King</h4>
+        <p>Tested 50 mutations across 5 types. Only <strong>inverse_signal</strong> works. 6 strategies flipped from ~20% WR to ~78% WR average. KIMI inverse validated at 97.2% WR (p=2e-29). Tighten stops: 0/6 improved. Grid/Bollinger: abandoned.</p>
+
+        <h4>New Modules Deployed</h4>
+        <ul>
+          <li><code>hurst_exponent.py</code> &mdash; R/S analysis for trend/mean-reversion regime detection</li>
+          <li><code>wavelet_trend.py</code> &mdash; db4 wavelet decomposition for denoised trend signals</li>
+          <li><code>pca_factor_model.py</code> &mdash; Multi-asset factor model (market/sector/idiosyncratic)</li>
+          <li><code>adaptive_stops.py</code> &mdash; Per-strategy MFE/MAE calibrated SL/TP</li>
+          <li><code>regime_router.py</code> &mdash; 2-layer routing with 32-cell affinity matrix</li>
+          <li><code>deep_mutation_engine.py</code> &mdash; 50 mutation variants for 10 worst strategies</li>
+          <li><code>universe_expander.py</code> &mdash; Dynamic +30 symbols per scan (trending + gainers)</li>
+        </ul>
+
+        <h4>CI/CD Improvements</h4>
+        <ul>
+          <li>Circuit breakers: Binance OI/funding/premium abort after 3 failures (was 185+ wasted calls)</li>
+          <li>Audit dashboard: unified concurrency, push retry with jitter</li>
+          <li>7 broken workflows fixed (permissions, push logic, KeyError)</li>
+          <li>Technical analyzer parallelized (ThreadPoolExecutor, 10 workers)</li>
+          <li>FTP deploys parallelized (3 sites concurrent)</li>
+          <li>Alpha engine timeout: 35min &rarr; 45min</li>
+        </ul>
+
+        <h4>TradingView Paper Trading Results</h4>
+        <p>6 positions open: SOL +3.44%, DOGE +2.70%, PAXG +1.86%, REZ -0.89%, SHIB -0.16%, ZEC -0.77%. FET closed +$1.32. Account: $946 balance, $954 equity.</p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="trading,copy-trader,scoring,universe,quality" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 25, 2026 &mdash; 01:00 AM EST</div>
       <div class="update-title">

@@ -3005,6 +3005,16 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         "crypto_SELL": 0.80,
         "meme_BUY": 0.80,
         "meme_SELL": 999.0,   # Block all meme shorts
+        "forex_BUY": 0.50,    # Forex strategies naturally produce 0.55-0.60 conf
+        "forex_SELL": 0.50,   # Lower floor — forex is less volatile, needs room
+        "equity_BUY": 0.50,
+        "equity_SELL": 0.50,
+        "commodity_BUY": 0.55,
+        "commodity_SELL": 0.55,
+        "futures_BUY": 0.55,
+        "futures_SELL": 0.55,
+        "bond_BUY": 0.50,
+        "bond_SELL": 0.50,
         "default": 0.65,
     }
     conf_filtered = []
