@@ -30,6 +30,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cross_aggregation.timeframe_classifier import classify_timeframe
 from cross_aggregation.performance_alerts import check_all_alerts
 
+# Quality gates for high-quality picks filtering
+try:
+    from audit_trail.quality_gates import (
+        passes_active_gate, 
+        passes_smart_gate, 
+        calculate_smart_score,
+        classify_pick_quality,
+        get_pick_rationale
+    )
+    _QUALITY_GATES_AVAILABLE = True
+except ImportError:
+    _QUALITY_GATES_AVAILABLE = False
+    def passes_active_gate(p): return True
+    def passes_smart_gate(p): return False
+    def calculate_smart_score(p): return 0
+    def classify_pick_quality(p): return "ACTIVE"
+    def get_pick_rationale(p): return {}
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
@@ -1335,14 +1353,11 @@ JSON_PICK_SOURCES = [
     ("polymarket_signals",           "alpha_engine/data/polymarket_signals.json",                                  None),
     # ── Prediction Market Agents — momentum, whale, Kalshi signals ──
     # consensus_signals.json is handled by a special collector below (field remapping needed).
-    # These three are flat-array / signals-key compatible with the generic _extract_picks loader.
+    # Keep only the explicit PM source files here; do not double-load generic
+    # aliases or cross-system consensus ledgers under a PM label.
     ("pm_momentum_signals",          "prediction_market_agents/data/momentum_signals.json",                          None),
     ("pm_whale_signals",             "prediction_market_agents/data/whale_signals.json",                              None),
     ("pm_kalshi_signals",            "prediction_market_agents/data/kalshi_signals.json",                             None),
-    # ── Added 2026-03-26: Prediction Market Intelligence ──
-    ("prediction_market_agents",     "prediction_market_agents/data/whale_signals.json",                           None),
-    ("prediction_market_agents",     "prediction_market_agents/data/consensus_signals.json",                       None),
-    ("pm_consensus_5plus",           "cross_aggregation/data/consensus_outcomes.json",                             None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -2501,35 +2516,16 @@ def collect_all_picks():
 
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
-    
-    # Custom dedup for overlapping sources (Prediction Markets vs others)
-    seen = set()
-    deduped_active = []
-    for pick in active:
-        key = (pick.get('symbol'), pick.get('direction'), pick.get('entry_price'))
-        if key not in seen:
-            seen.add(key)
-            deduped_active.append(pick)
-    active = deduped_active
-
-    seen = set()
-    deduped_closed = []
-    for pick in closed:
-        key = (pick.get('symbol'), pick.get('direction'), pick.get('entry_price'))
-        if key not in seen:
-            seen.add(key)
-            deduped_closed.append(pick)
-    closed = deduped_closed
 
     total_dups = active_dups + closed_dups
     if total_dups:
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
 
-    # ── Cross-system dedup: PM consensus signals with entry_price=0 should not
-    # be collapsed against same-symbol picks from other systems that have a real
-    # entry price. The pm_high_conviction virtual tier is intentionally preserved
-    # (different source_system key), so no extra action needed here. ──
+    # Cross-system duplicates are intentionally preserved. They are part of the
+    # audit surface: agreement_count/source_systems are derived from distinct
+    # systems voting on the same symbol+direction, and virtual tiers like
+    # pm_high_conviction must not be erased by a coarse symbol-level dedup.
 
     # ── Filter out resolved picks (TP/SL already hit) ──
     resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
@@ -5303,6 +5299,16 @@ def generate():
             # Institutional stats cleaner
             "clean_metrics": clean_metrics if clean_metrics else None,
             "timeframe_stats": timeframe_stats if timeframe_stats else None,
+            # Quality gate statistics
+            "quality_gates_enabled": _QUALITY_GATES_AVAILABLE,
+            "quality_stats": {
+                "total_active_before_gates": len(active),
+                "active_after_gates": sum(1 for p in active if passes_active_gate(p)),
+                "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
+                "smart_picks_percentage": round(
+                    sum(1 for p in active if passes_smart_gate(p)) / max(len(active), 1) * 100, 1
+                ),
+            } if _QUALITY_GATES_AVAILABLE else None,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
@@ -5310,12 +5316,25 @@ def generate():
             # Keep all asset classes in the active feed. The frontend already has
             # dedicated panels/badges for non-crypto assets, so only malformed
             # rows without a usable strategy are filtered here.
+            # 
+            # QUALITY GATES APPLIED (2026-03-26):
+            # - Active Picks: tradeable (entry>0), not stale, not killed strategy
+            # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
             "active": sorted(
                 [p for p in active
-                 if p.get("strategy") and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")],
+                 if p.get("strategy") 
+                 and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
+                 and passes_active_gate(p)],
                 key=lambda x: x.get("timestamp", ""), reverse=True
             ),
             "recent_closed": recent_closed,
+            # SMART PICKS: Premium quality picks that pass strict quality gates
+            "smart_picks": sorted(
+                [p for p in active
+                 if passes_smart_gate(p)],
+                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")), 
+                reverse=True
+            )[:50],  # Top 50 smart picks max
         },
         "portfolios": portfolios,
         "performance": {

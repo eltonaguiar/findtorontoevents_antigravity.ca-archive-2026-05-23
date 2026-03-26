@@ -6,6 +6,49 @@
 
 ---
 
+## RUNTIME REALITY CHECK (2026-03-26, Supersedes Part Of The Original Autopsy)
+
+The original autopsy was directionally correct, but the live `/audit` runtime path exposed additional issues that now outrank pure model/strategy work.
+
+### Corrections To Keep In Mind
+- Prediction markets are **not literally "0 ever" anymore**. There are realized `polymarket_prediction` closes in `alpha_engine/data/closed_picks.json`, but the sample is weak and negative enough that PM should still be treated as experimental.
+- The live dashboard was showing prediction-market rows in Active Picks that were **signals, not trades** (`entry_price = 0`, no live execution context).
+- Forex is more structurally broken than a simple TP calibration problem:
+  - actives surface through the `multi_asset` mirror
+  - realized closes mostly live in a different file/source family
+  - current realized forex copy-trader validation is sparse and poor
+- MySQL is **not** the runtime source for `/audit`. The page is driven by GitHub raw artifacts, so DB fixes alone will not correct the live dashboard.
+
+### What This Means For Development Trajectory
+- Cross-asset edge cannot be judged honestly from dashboard cards until **active/closed lineage is unified per source family**.
+- For crypto, vetting must happen at the **source-family level**, not at the trader-profile-win-rate level.
+- For forex, the current "copytrader" naming is misleading. Most of the live forex path behaves more like a **multi-asset model portfolio feed** than true external trader replication.
+
+### New P0 Additions
+- Unify `/audit` artifact ownership so dashboard payload, Smart Picks, and Smart WR history come from one coherent run.
+- Purge or version-reset polluted `smart_picks_history.json` after feed hygiene is deployed.
+- Separate **signal-only** prediction-market rows from **tradeable** active picks.
+- Unify forex active and closed lineage under one consistent source namespace before using forex WR for product claims.
+
+### Grok Cross-Check (2026-03-26)
+- **Validated:** Grok is right that the repo is shipping fixes quickly, that non-crypto bleeding has been reduced, that copy-trader cleanup happened, and that the next leverage point is honest outcome visibility.
+- **Validated:** The `0% WR / no PnL` problem is still largely a resolution/lineage issue, not just bad trading. Missing outcome wiring keeps hundreds of rows from showing honest W/L.
+- **Validated:** The battle-test output is now conservative and low-volume, which matches the current quality-first posture.
+- **Correction:** A simple dashboard regeneration is **not sufficient**. The page is reading multiple independently published GitHub raw artifacts, so regeneration without publisher unification can still leave the live page inconsistent.
+- **Correction:** Forex should not be described as merely "low volume but improving." The more important problem is that active and closed forex copy rows do not reconcile to the same source family.
+- **Correction:** Method C verification should happen only after active-feed hygiene and Smart WR/history hygiene, otherwise old polluted batches can obscure current gains.
+
+### Additional PM Integration Review (2026-03-26)
+- **Already implemented in part:** `audit_trail/dashboard_generator.py` already contains PM loader entries for `momentum_signals.json`, `whale_signals.json`, `kalshi_signals.json`, plus a special handler for `consensus_signals.json` that remaps `num_sources -> agreement_count` and duplicates `high_conviction` rows into a virtual PM tier.
+- **Main blocker is not source wiring anymore:** Active-feed hygiene now removes rows without a real `entry_price`, so zero-entry PM signals will not survive into Active Picks unless they are enriched into tradeable rows **before** dashboard generation.
+- **Critical correction:** `cross_aggregation/data/consensus_outcomes.json` is a broad cross-system consensus file, not a prediction-market-only file. Treating it as a PM-only `5+` source would contaminate PM metrics with unrelated systems.
+- **Critical correction:** the coarse post-load dedup key `(symbol, direction, entry_price)` is too blunt. It can collapse distinct PM tiers and other cross-system agreement rows, which defeats the goal of making PM visibility more truthful.
+- **Implementation implication:** the next PM work should be:
+  1. real entry/TP/SL enrichment upstream,
+  2. PM-aware outcome resolution,
+  3. PM-specific dedup that preserves `pm_high_conviction`,
+  4. only then dashboard promotion.
+
 ## COMPLETED ITEMS
 
 ### Investigation Phase (4 Parallel Subagents)
@@ -19,8 +62,8 @@
 - [x] **Root cause 6: Fake ML scores** — `ml_score = confidence` in copy_trader_intel. Previously fixed in 5 locations.
 - [x] **Root cause 7: Every platform loses** — `binance_smart_money` (-37.59%) + `hl_funding_fade` (-39.44%) = -77% PnL on just 19 trades.
 
-#### Prediction Market Pipeline — Completely Dead
-- [x] **0 picks have EVER reached production** — 0 in active_picks.json, 0 in closed_picks.json.
+#### Prediction Market Pipeline — Previously Dead, Still Experimental
+- [x] **At investigation time, production flow was effectively dead** — later runtime audit found sparse realized `polymarket_prediction` closes, but the sample is still weak/negative and not fit for product claims.
 - [x] **Whale tracker dead** — `polymarket_scraper.scan_polymarket_traders()` returns `([], [])`. API changed or crypto-qualification filter too strict.
 - [x] **Kalshi dead** — Finds 9 events but `fetch_event_markets()` returns empty for all. Silent failure (no logging for "0 markets found").
 - [x] **Consensus blocked** — Required 2+ sources (lowered to 1 by peer). Only 2/4 sources work, and they conflict on BTC (SHORT vs LONG).
