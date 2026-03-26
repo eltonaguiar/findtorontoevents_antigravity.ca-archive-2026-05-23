@@ -48,10 +48,11 @@ jobs:
           cd mercury2 || exit
           python mercury2_fast.py
 
-      - name: Regenerate Dashboard
-        run: |
-          echo "=== Regenerating Audit Dashboard ==="
-          python -m audit_trail.dashboard_generator
+      # SKIP: dashboard_payload.json is owned by audit-dashboard.yml (P0 publisher unification 2026-03-26)
+      # - name: Regenerate Dashboard
+      #   run: |
+      #     echo "=== Regenerating Audit Dashboard ==="
+      #     python -m audit_trail.dashboard_generator
 
       - name: Commit and push changes
         run: |
@@ -66,8 +67,10 @@ jobs:
             git add mercury2/mercury2_fast_picks.json
             git add mercury2/data/closed_picks.json 2>/dev/null || true
             git add ml_battleground/retrain_trigger.json ml_battleground/baseline_metrics.json 2>/dev/null || true
-            git add audit_trail/data/dashboard_payload.json
-            git add audit_dashboard/index.html
+            # SKIP: dashboard_payload.json and index.html are owned by audit-dashboard.yml
+            # (P0 publisher unification 2026-03-26)
+            # git add audit_trail/data/dashboard_payload.json
+            # git add audit_dashboard/index.html
             git commit -m "🚀 Mercury2 Fast: $(date +'%Y-%m-%d %H:%M') [AUTO]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
