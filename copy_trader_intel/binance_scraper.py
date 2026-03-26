@@ -393,11 +393,11 @@ def analysis_to_pick(analysis: dict) -> dict:
     ls_ratio = analysis.get("top_trader_ls_ratio", 0)
     funding = analysis.get("funding_rate", 0)
 
-    pick_id = f"binance_smart_money::{symbol}::{now.strftime('%Y-%m-%d_%H%M')}"
+    pick_id = f"binance_ls_ratio::{symbol}::{now.strftime('%Y-%m-%d_%H%M')}"
 
     return {
         "id": pick_id,
-        "strategy": "binance_smart_money",
+        "strategy": "binance_ls_ratio",
         "symbol": symbol,
         "category": "crypto",
         "signal_type": "BUY" if direction == "LONG" else "SELL",
