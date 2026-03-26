@@ -558,6 +558,76 @@ The whale tracker now uses the **official Polymarket Data API**:
 
 Top traders tracked (March 25):
 1. **0x8dxd** — $2,382,769 P&L, $199M volume
+
+---
+
+# Kimi Agent Investigation Review + Critical Fixes (2026-03-26)
+
+## Investigation Source
+A 6-pronged Kimi Agent swarm reviewed the full signal pipeline. Reports saved in:
+`Kimi_Agent_Investigating Crypto_Forex Win-Rate/`
+
+---
+
+## What Was Already Fixed (Previous Copilot Sessions)
+
+| Fix | File | Notes |
+|-----|------|-------|
+| `binance_smart_money` in `HARD_KILL_STRATEGIES` | `alpha_engine/crypto_risk_gates.py` | Was aggregate sentiment, NOT copy trading |
+| Whale pipeline TP 8% / SL 4% | `alpha_engine/dual_execution_engine.py` | Old 2-3% triggered on noise |
+| ML pipeline isolated (BNBUSDT/FETUSDT/RENDERUSDT) | `alpha_engine/dual_execution_engine.py` | 85-94% WR sequestered |
+| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | 🔮 High Conviction tier added |
+
+---
+
+## Fixes Applied This Session
+
+### FIX 1 — Copy Trader Workflow Timeout: 10 → 30 min
+**File:** `.github/workflows/copy-trader-forward-test.yml`  
+**Why:** Kimi confirmed the 10-min limit caused NMTD_25M & whale_123M runs to never finish. `forward_validated` stayed permanently `false`.
+
+### FIX 2 — Block Bitget Gamed-Stats Traders
+**File:** `alpha_engine/bitget_scraper.py` → `filter_traders()`  
+**Added blocks:**
+- `profit_factor > 10` → blocked (grid-trading scam: only closes winners, leaves losers open)
+- `closed_trades < 10` → blocked (insufficient sample)  
+**Why:** Kimi found ALL Bitget picks LOST (0% WR). Traders claim 91%+ WR by gaming stats.
+
+### FIX 3 — Copy Trader Outcome Resolver (NEW FILE)
+**File:** `copy_trader_intel/outcome_resolver.py`  
+**Wired into:** `.github/workflows/copy-trader-forward-test.yml` (new step)  
+**What it does:** Fetches live Binance price (4-mirror failover) for each OPEN pick and checks TP/SL hit. Force-expires picks >72h old.  
+**Why:** **135 closed copy trader picks showed 0% WR** because no code ever checked if TP/SL was hit. `pnl_pct` was always `null`. This was the #1 root cause of copy trader failure.
+
+---
+
+## Signal Quality Status (Post-Fixes)
+
+| Strategy | Asset | WR | Sample | Status |
+|----------|-------|----|--------|--------|
+| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | ✅ Isolated ML pipeline |
+| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | ✅ Isolated ML pipeline |
+| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | ✅ Isolated ML pipeline |
+| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | ✅ Outcome resolver now running |
+| whale_123M_87roi | CRYPTO | 100% | 4 | ✅ Outcome resolver now running |
+| 5+ source consensus | CRYPTO | 82-100% | 25 | ✅ High conviction |
+| ml_crypto_predictor | CRYPTO | 57.4% | 985 | ✅ Best volume tracker |
+| Bitget traders | ANY | 0% | 5 | ❌ BLOCKED permanently |
+| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ❌ No edge confirmed |
+
+---
+
+## Remaining High-Priority Bugs
+
+| Issue | Impact | Priority |
+|-------|--------|----------|
+| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) — no outcome resolver | All show 0% WR | P0 |
+| ML features 62% dead since March 8 | Best strategies running blind | P0 |
+| MySQL ENUM missing FUTURES/ETF | Silent data loss on all futures/ETF picks | P0 |
+| Scoring system anti-predictive (highest score = worst PnL) | Wrong picks promoted | P0 |
+| Polymarket whale tracker returns 0 wallets | 0 whale signals | P1 |
+| Kalshi API silent fail (9 events, 0 signals) | Missing PM source | P1 |
+| status='CLOSED' excluded from WR queries | Deflates WR denominator 5-15pp | P1 |
 2. **0xf705fa...** — $1,814,000 P&L, $60M volume
 3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
 4. **justdance** — $1,444,937 P&L, $92M volume

@@ -3872,7 +3872,7 @@ function picksTable(picks, cols) {
         const _fwt = p.strat_fwd_trades || 0;
         const _trkLvl = p.track_level || 'none';
         const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
-        const _htfB = (p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
+        const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
         const _ssD = window._strongSignals ? window._strongSignals[_ssK] : null;
@@ -4233,7 +4233,15 @@ function picksTable(picks, cols) {
         // Style killed systems with dimmed/strikethrough text
         const nameStyle = isKilled ? 'opacity:0.5;text-decoration:line-through' : '';
         const link = sUrl ? `<a href="${sUrl}" target="_blank" style="color:var(--cyan);${nameStyle}" title="${sysTip}">${sDisp}</a>` : `<span style="${nameStyle}" title="${sysTip}">${sDisp}</span>`;
-        return `<td style="cursor:help">${link}${tierBadge}</td>`;
+        let pmBadge = '';
+        if ((v||'').toLowerCase().includes('prediction_market') || (v||'').toLowerCase().startsWith('pm_')) {
+          let pmConfText = '';
+          if (p.agreement_level) pmConfText += ' | Agree: ' + p.agreement_level;
+          if (p.consensus_wr) pmConfText += ' | WR: ' + p.consensus_wr + '%';
+          if (p.agreement_count) pmConfText += ' | Count: ' + p.agreement_count;
+          pmBadge = ` <span style="font-size:9px;background:#9333ea33;color:#c084fc;border:1px solid #9333ea66;border-radius:3px;padding:0 3px;font-weight:700" title="Prediction Market Signal${pmConfText}">\ud83d\udd2e PM</span>`;
+        }
+        return `<td style="cursor:help">${link}${pmBadge}${tierBadge}</td>`;
       }
       if (c.key === 'timestamp') return `<td style="white-space:nowrap;font-size:11px">${toEST(v)}</td>`;
       if (c.key === 'closed_at') {
@@ -4279,7 +4287,11 @@ function picksTable(picks, cols) {
     const si = p._signalInsight;
     let trStyle = '';
     let insightBadge = '';
-    if (si) {
+    const _pmHigh = (p.source_system === 'pm_consensus_5plus' || parseInt(p.agreement_level||0) >= 5);
+    if (_pmHigh && (!si || si.tier !== 'GOLDEN')) {
+        trStyle = ' style="background:linear-gradient(90deg,rgba(147,51,234,0.1) 0%,transparent 60%);box-shadow:inset 4px 0 0 #c084fc"';
+    }
+    if (si && !trStyle) {
       if (si.tier === 'GOLDEN') {
         trStyle = ' style="background:linear-gradient(90deg,rgba(251,191,36,0.08) 0%,transparent 60%);box-shadow:inset 3px 0 0 #fbbf24"';
         insightBadge = `<span title="${si.detail}" style="cursor:help;font-size:9px;font-weight:700;background:#fbbf2433;color:#fbbf24;border:1px solid #fbbf2466;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap;animation:goldPulse 2s ease-in-out infinite">${si.icon} ${si.label}</span>`;
@@ -6833,11 +6845,22 @@ el('f-search').addEventListener('input', onFilterChange);
 const _smartPickState = { active: false, keySet: null, liveRows: [], rowMap: null, raw: null };
 
 function smartPickKey(pick) {
+  var dir = (pick.direction || pick.signal_type || '').toUpperCase();
+  // Normalize BUY/SELL to LONG/SHORT for matching
+  if (dir === 'BUY') dir = 'LONG';
+  if (dir === 'SELL') dir = 'SHORT';
   return [
     (pick.symbol || '').toUpperCase(),
-    (pick.direction || pick.signal_type || '').toUpperCase(),
+    dir,
     pick.strategy || ''
   ].join('|');
+}
+
+function smartPickLooseKey(pick) {
+  var dir = (pick.direction || pick.signal_type || '').toUpperCase();
+  if (dir === 'BUY') dir = 'LONG';
+  if (dir === 'SELL') dir = 'SHORT';
+  return (pick.symbol || '').toUpperCase() + '|' + dir;
 }
 
 function smartPickNum(v, fallback) {
@@ -6849,12 +6872,20 @@ function resolveLiveSmartPicks(data) {
   const rawPicks = (data && data.picks) || [];
   const active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
   const activeMap = new Map();
-  active.forEach(function(p) { activeMap.set(smartPickKey(p), p); });
+  const activeLooseMap = new Map();
+  active.forEach(function(p) {
+    activeMap.set(smartPickKey(p), p);
+    // Loose map: symbol+direction only (ignores strategy name differences)
+    var lk = smartPickLooseKey(p);
+    if (!activeLooseMap.has(lk)) activeLooseMap.set(lk, p);
+  });
 
   const liveRows = [];
   const staleRows = [];
   rawPicks.forEach(function(sp) {
-    const ap = activeMap.get(smartPickKey(sp));
+    var ap = activeMap.get(smartPickKey(sp));
+    // Fallback: try loose match (symbol+direction) if exact key fails
+    if (!ap) ap = activeLooseMap.get(smartPickLooseKey(sp));
     if (!ap) {
       staleRows.push(sp);
       return;
