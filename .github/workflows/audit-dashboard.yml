@@ -137,6 +137,10 @@ jobs:
         run: python copy_trader_intel/technical_analyzer.py || echo "Technical analyzer warning (non-fatal)"
         continue-on-error: true
 
+      - name: Run non-crypto consensus engine
+        run: python -m copy_trader_intel.non_crypto_consensus || echo "Non-crypto consensus warning (non-fatal)"
+        continue-on-error: true
+
       - name: Generate dashboard payload and build HTML
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"

@@ -557,6 +557,10 @@ jobs:
         run: python alpha_engine/audit_verify.py || echo "Audit verify failed"
         continue-on-error: true
 
+      - name: Pipeline Health Monitor
+        run: python alpha_engine/pipeline_health_monitor.py --json --write-flags || echo "Health monitor failed (non-fatal)"
+        continue-on-error: true
+
       - name: Push Alpha Engine picks to Audit Trail
         env:
           PYTHONPATH: ${{ github.workspace }}
