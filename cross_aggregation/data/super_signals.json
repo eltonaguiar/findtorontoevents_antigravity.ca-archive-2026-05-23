@@ -751,7 +751,7 @@
       }
     },
     {
-      "symbol": "RENDERUSDT",
+      "symbol": "TRXUSDT",
       "direction": "LONG",
       "confidence": 0.93,
       "raw_confidence": 0.8,
@@ -760,8 +760,8 @@
       "stop_loss": 1.75392857,
       "agreeing_systems": [
         "alpha_engine",
-        "ml_crypto_pred",
-        "quan_engine"
+        "chatgpt_combined",
+        "ml_crypto_pred"
       ],
       "agreement_count": 3,
       "cross_pair_ratio": 0.8,
@@ -771,7 +771,7 @@
       "strategy": "super signal (super) via alpha_engine",
       "conflict_resolution": {
         "recommended_direction": "LONG",
-        "conflict_confidence": 0.7297,
+        "conflict_confidence": 1.0,
         "rules_applied": [],
         "overrides": [],
         "warnings": [],
@@ -2277,22 +2277,49 @@
       "long": 3,
       "short": 0,
       "systems": [
-        "mercury2",
         "alpha_engine",
-        "ml_crypto_pred"
+        "quan_engine",
+        "luxalgo_filters"
       ],
       "system_details": [
         {
-          "system": "mercury2",
+          "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ensemble",
+          "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
         {
+          "system": "quan_engine",
+          "direction": "LONG",
+          "strategy": "",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "SHORT",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "ARBUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 3,
+      "long": 3,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred",
+        "luxalgo_filters"
+      ],
+      "system_details": [
+        {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+          "strategy": "ml_enhanced_ARBUSDT_1h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
@@ -2302,6 +2329,13 @@
           "strategy": "enhanced_ml_A_xgboost",
           "trust_tier": "WATCH",
           "vote_weight": 1.0
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "LONG",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
         }
       ]
     },
@@ -2409,6 +2443,32 @@
           "system": "luxalgo_filters",
           "direction": "LONG",
           "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "JTOUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "mercury2",
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "mercury2",
+          "direction": "LONG",
+          "strategy": "ensemble",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -2583,7 +2643,7 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ml_enhanced_ZKUSDT",
+          "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
@@ -2726,6 +2786,58 @@
         }
       ]
     },
+    "ETCUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_ETCUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "STRKUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_STRKUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
     "MATICUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 2,
@@ -2824,6 +2936,24 @@
         }
       ]
     },
+    "INJUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_INJUSDT_1d_B_lightgbm",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "ONDOUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
@@ -2837,6 +2967,24 @@
           "system": "alpha_engine",
           "direction": "LONG",
           "strategy": "clone_hl_copy_Auros_66M",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "POLUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_POLUSDT_1d_B_lightgbm",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3943,10 +4091,10 @@
         "rules_count": 0,
         "warnings_count": 2
       },
-      "AVAXUSDT": {
+      "SOLUSDT": {
         "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
+        "lessons_dir": "SHORT",
+        "aligned": false,
         "rules_count": 0,
         "warnings_count": 2
       },
@@ -4139,14 +4287,14 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "ZROUSDT": {
+      "DYDXUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
         "rules_count": 0,
         "warnings_count": 0
       },
-      "TONUSDT": {
+      "ZROUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -4231,6 +4379,34 @@
         "warnings_count": 0
       },
       "CHZUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "FILUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "ETCUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "AAVEUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "WUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
