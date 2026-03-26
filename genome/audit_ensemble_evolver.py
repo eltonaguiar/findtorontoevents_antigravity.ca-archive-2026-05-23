@@ -302,14 +302,22 @@ class AuditEnsembleEvolver:
 
         # Save 30 picks (top 6 per symbol x 5)
         picks.sort(key=lambda p: p['confidence'], reverse=True)
+        top_picks = picks[:30]
+        # Feed hygiene: strip zero-entry or resolved picks
+        try:
+            sys.path.insert(0, str(ROOT))
+            from alpha_engine.feed_hygiene import sanitize_active_picks
+            top_picks = sanitize_active_picks(top_picks)
+        except Exception:
+            top_picks = [p for p in top_picks if float(p.get('entry_price') or 0) > 0]
         output = {
-            'total_picks': len(picks),
+            'total_picks': len(top_picks),
             'timestamp': datetime.utcnow().isoformat(),
             'top_ensemble_fitness': float(np.max([w[1] for w in winners])),
-            'picks': picks[:30]
+            'picks': top_picks
         }
         (ROOT / 'genome/data/ae_active_picks.json').write_text(json.dumps(output, indent=2))
-        logger.info(f'Saved {len(picks)} ensemble picks')
+        logger.info(f'Saved {len(top_picks)} ensemble picks')
 
     def _save_results(self, history: List[Dict], winners: List[Tuple]):
         log_path = Path(__file__).parent / 'ae_results' / 'evolution_log.json'

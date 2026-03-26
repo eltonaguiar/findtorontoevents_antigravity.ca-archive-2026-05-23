@@ -46,14 +46,14 @@
       "pct_constant": 0.0,
       "is_stale": false,
       "critical": true,
-      "activation_rate": 0.9977,
+      "activation_rate": 0.9978,
       "activation_class": "alive"
     },
     "rsi_at_entry": {
       "status": "healthy",
-      "n_samples": 42,
-      "mean": 52.67881,
-      "variance": 95.26822538,
+      "n_samples": 82,
+      "mean": 39.411098,
+      "variance": 276.92755557,
       "pct_zero": 0.0,
       "pct_constant": 0.0,
       "is_stale": false,
@@ -64,10 +64,10 @@
     },
     "volume_ratio": {
       "status": "healthy",
-      "n_samples": 49,
-      "mean": 1.531382,
-      "variance": 4.67594424,
-      "pct_zero": 0.0,
+      "n_samples": 89,
+      "mean": 0.865592,
+      "variance": 3.10083468,
+      "pct_zero": 0.2247,
       "pct_constant": 0.0,
       "is_stale": false,
       "critical": true,
@@ -105,7 +105,7 @@
       "variance": 0.04576594,
       "pct_zero": 0.9533,
       "pct_constant": 0.0,
-      "is_stale": false,
+      "is_stale": true,
       "critical": true,
       "activation_rate": 0.0466,
       "activation_class": "dead"
@@ -273,10 +273,10 @@
     },
     "mfe_pct": {
       "status": "mostly_zero",
-      "n_samples": 245,
-      "mean": 0.000276,
-      "variance": 2.65e-06,
-      "pct_zero": 0.9673,
+      "n_samples": 243,
+      "mean": 0.000278,
+      "variance": 2.67e-06,
+      "pct_zero": 0.9671,
       "pct_constant": 0.0,
       "is_stale": false,
       "critical": false,
@@ -285,10 +285,10 @@
     },
     "mae_pct": {
       "status": "mostly_zero",
-      "n_samples": 245,
-      "mean": -0.000273,
-      "variance": 2.72e-06,
-      "pct_zero": 0.9673,
+      "n_samples": 243,
+      "mean": -0.000275,
+      "variance": 2.74e-06,
+      "pct_zero": 0.9671,
       "pct_constant": 0.0,
       "is_stale": false,
       "critical": false,
@@ -368,8 +368,8 @@
     }
   },
   "activation_summary": {
-    "alive": 5,
-    "weak": 0,
+    "alive": 4,
+    "weak": 1,
     "dead": 27
   },
   "correlation_audit": {
@@ -382,7 +382,7 @@
     "quality_score": 0.63,
     "issues": [
       "High missing rate: 45 features above 1%",
-      "Price jump anomalies: 43 instances",
+      "Price jump anomalies: 49 instances",
       "Volume anomalies: 2 picks above 3-sigma"
     ],
     "details": {
@@ -399,9 +399,9 @@
           "direction_encoded: 17.7% missing",
           "ema_position: 100.0% missing",
           "entry_distance_vwap: 100.0% missing",
-          "forward_trades: 82.5% missing",
-          "forward_wr: 82.5% missing",
-          "funding_rate: 97.9% missing",
+          "forward_trades: 83.6% missing",
+          "forward_wr: 83.6% missing",
+          "funding_rate: 98.0% missing",
           "funding_rate_raw: 99.8% missing",
           "galaxy_score: 100.0% missing",
           "hma_slope: 100.0% missing",
@@ -448,6 +448,8 @@
           "TIAUSDT: 10.9% jump (0.3171 -> 0.3516)",
           "TIAUSDT: 5.1% jump (0.3516 -> 0.3337)",
           "NEARUSDT: 22.5% jump (1.3140 -> 1.0190)",
+          "NEARUSDT: 23.8% jump (1.0170 -> 1.2590)",
+          "LINKUSDT: 6.1% jump (8.7300 -> 9.2630)",
           "BTCUSDT: 5.7% jump (66413.5000 -> 70212.9000)",
           "ETHUSDT: 9.4% jump (2159.6100 -> 1957.0300)",
           "ETHUSDT: 11.7% jump (1949.1000 -> 2177.2400)",
@@ -458,24 +460,22 @@
           "ADAUSDT: 6.5% jump (0.2731 -> 0.2553)",
           "BCHUSDT: 20.7% jump (474.5000 -> 572.6000)",
           "ZROUSDT: 16.1% jump (2.0380 -> 1.7090)",
+          "ZROUSDT: 25.2% jump (1.7130 -> 2.1450)",
           "FETUSDT: 29.3% jump (0.2262 -> 0.1599)",
-          "FETUSDT: 10.9% jump (0.1597 -> 0.1423)",
-          "FETUSDT: 12.9% jump (0.1442 -> 0.1628)",
-          "FETUSDT: 48.1% jump (0.1586 -> 0.2349)",
-          "FETUSDT: 32.5% jump (0.2349 -> 0.1586)"
+          "FETUSDT: 10.9% jump (0.1597 -> 0.1423)"
         ],
-        "total": 43,
+        "total": 49,
         "threshold": "5%"
       },
       "volume_anomalies": {
         "alerts": [
-          "ANIMEUSDT: volume_ratio=8.68 (3-sigma=8.17)",
-          "BEATUSDT: volume_ratio=12.54 (3-sigma=8.17)"
+          "ANIMEUSDT: volume_ratio=8.68 (3-sigma=6.31)",
+          "BEATUSDT: volume_ratio=12.54 (3-sigma=6.31)"
         ],
         "total": 2,
-        "mean": 1.5898,
-        "std": 2.1927,
-        "threshold_3sig": 8.1678
+        "mean": 0.9054,
+        "std": 1.8,
+        "threshold_3sig": 6.3055
       }
     },
     "total_picks": 429,
@@ -507,11 +507,11 @@
     "'atr_x_regime' has no data -- may need extraction or removal",
     "'direction_x_regime' has no data -- may need extraction or removal",
     "'rsi_at_entry' has 100% values outside expected range [0.0, 1.0]",
-    "'volume_ratio' has 43% values outside expected range [0.0, 1.0]",
+    "'volume_ratio' has 24% values outside expected range [0.0, 1.0]",
     "'risk_reward' has 100% values outside expected range [0.0, 1.0]",
-    "'hold_duration_hours' has 61% values outside expected range [0.0, 1.0]",
+    "'hold_duration_hours' has 62% values outside expected range [0.0, 1.0]",
     "Data quality: High missing rate: 45 features above 1%",
-    "Data quality: Price jump anomalies: 43 instances",
+    "Data quality: Price jump anomalies: 49 instances",
     "Data quality: Volume anomalies: 2 picks above 3-sigma"
   ]
 }
