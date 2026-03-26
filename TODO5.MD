@@ -116,19 +116,26 @@
 ### Peer: i8mbe7tv (me) — Cross-Asset Autopsy + Pipeline Fixes
 **See TODO2.MD for full details.**
 
-#### Completed (6 fixes shipped)
+#### Completed (10 fixes shipped)
 - [x] SL/TP gap-through fix (commit `47789e577d`)
 - [x] PM merge confidence 0.80→0.60 + inline price enrichment (commit `8719296609`)
 - [x] Copy trader HFT filter: 4h min hold, stale cleanup, conf 0.60 cap (commit `38e4430617`)
 - [x] Forex TP calibration: 0.8%→0.3% across 11 files
 - [x] ML symbol expansion: 4→13 symbols
 - [x] Kill list prefix bug: 7 files fixed
+- [x] Binance-only price → 5-source failover in check_top_picks_outcome.py (commit `9b207efd41`)
+- [x] 20-position cap → 200 in portfolio_manager.py + db_sync.py (commit `9b207efd41`)
+- [x] MySQL ENUM: added FUTURES + ETF + COMMODITY to all 9 tables (schema + migration)
+- [x] Mercury investigation findings cross-referenced and integrated into TODOs
 
 #### Remaining
 - [ ] Fix Polymarket whale tracker API (returns 0 wallets)
 - [ ] Fix Kalshi markets API (returns empty)
 - [ ] Cap crypto ML TP at 15% (FETUSDT has 47% TP — too aggressive for hedge fund risk)
 - [ ] Recalibrate commodity TP to 2-3% (currently 5-19%)
+- [ ] Standardize WR calculation across 4 locations (Mercury finding)
+- [ ] Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire (300+ picks at 0% WR)
+- [ ] Run MySQL migration against live DB (migration SQL ready, needs manual execution)
 
 ---
 

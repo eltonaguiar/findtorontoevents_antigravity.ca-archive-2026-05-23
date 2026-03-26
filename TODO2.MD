@@ -67,6 +67,10 @@
 | 4 | Copy trader HFT filter | `copy_trader_intel/main.py` | `38e4430617` | 4h min hold, stale cleanup, conf cap 0.60 |
 | 5 | Forex TP calibration (11 files) | `forex_strategies.py` + 10 more | pushed | TP 0.8%→0.3%, SL 0.6%→0.2% |
 | 6 | Updates page entry | `updates/index.html` | `3642e51423` | Documented all findings |
+| 7 | Binance-only price → 5-source failover | `check_top_picks_outcome.py` | `9b207efd41` | Forex/exotic crypto now resolvable |
+| 8 | 20-position cap → 200 | `portfolio_manager.py` + `db_sync.py` | `9b207efd41` | Full trade history for WR |
+| 9 | MySQL ENUM + COMMODITY | `mysql_schema.sql` + migration | pushed | FUTURES/ETF/COMMODITY no longer lost |
+| 10 | TODO files created | `TODO2.MD` + `TODO5.MD` | pushed | Master roadmap consolidated |
 
 ---
 
