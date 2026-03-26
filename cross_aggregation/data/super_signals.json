@@ -588,7 +588,7 @@
     {
       "symbol": "ARBUSDT",
       "direction": "LONG",
-      "confidence": 0.862,
+      "confidence": 0.866,
       "raw_confidence": 0.735,
       "entry_price": 0.0969,
       "take_profit": 0.0993225,
@@ -2663,24 +2663,6 @@
       ]
     },
     "USDJPY=X": {
-      "dominant_direction": "SHORT",
-      "system_agreement": 1,
-      "long": 0,
-      "short": 1,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "forex_rsi2_mean_reversion",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "AUDUSD=X": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
       "long": 1,
@@ -2692,79 +2674,43 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "forex_rsi2_mean_reversion",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "NZDUSD=X": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "forex_rsi2_mean_reversion",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "USDCAD=X": {
-      "dominant_direction": "SHORT",
-      "system_agreement": 1,
-      "long": 0,
-      "short": 1,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "forex_rsi2_mean_reversion",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "USDCHF=X": {
-      "dominant_direction": "SHORT",
-      "system_agreement": 1,
-      "long": 0,
-      "short": 1,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "forex_rsi2_mean_reversion",
+          "strategy": "forex_carry_momentum",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
       ]
     },
     "GBPJPY=X": {
-      "dominant_direction": "SHORT",
+      "dominant_direction": "LONG",
       "system_agreement": 1,
-      "long": 0,
-      "short": 1,
+      "long": 1,
+      "short": 0,
       "systems": [
         "alpha_engine"
       ],
       "system_details": [
         {
           "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "forex_rsi2_mean_reversion",
+          "direction": "LONG",
+          "strategy": "forex_carry_momentum",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "SI=F": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "cta_commodity_momentum_term",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -2932,6 +2878,42 @@
         }
       ]
     },
+    "NZDUSD=X": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ig_contrarian_sentiment",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "USDCHF=X": {
+      "dominant_direction": "SHORT",
+      "system_agreement": 1,
+      "long": 0,
+      "short": 1,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "SHORT",
+          "strategy": "ig_contrarian_sentiment",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "EURJPY=X": {
       "dominant_direction": "SHORT",
       "system_agreement": 1,
@@ -3052,7 +3034,7 @@
         {
           "system": "alpha_engine",
           "direction": "SHORT",
-          "strategy": "futures_momentum",
+          "strategy": "cta_commodity_momentum_term",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3088,7 +3070,7 @@
         {
           "system": "alpha_engine",
           "direction": "SHORT",
-          "strategy": "futures_momentum",
+          "strategy": "cta_cross_asset_tsmom",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
