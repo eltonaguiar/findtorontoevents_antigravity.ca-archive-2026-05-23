@@ -105,25 +105,26 @@ jobs:
                   f.write(f"\n**Symbols tracked:** " + ", ".join(symbols) + "\n")
           PYEOF
 
-      - name: Rebuild audit dashboard payload
-        continue-on-error: true
-        run: |
-          pip install requests 2>/dev/null || true
-          python -m audit_trail.dashboard_generator || echo "Dashboard generator skipped"
+      # REMOVED 2026-03-26: publisher unification — only audit-dashboard.yml publishes dashboard_payload.json
+      # - name: Rebuild audit dashboard payload
+      #   continue-on-error: true
+      #   run: |
+      #     pip install requests 2>/dev/null || true
+      #     python -m audit_trail.dashboard_generator || echo "Dashboard generator skipped"
 
       - name: Auto-commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # REMOVED 2026-03-26: audit_trail/data/dashboard_payload.json and audit_dashboard/index.html
+          # — only audit-dashboard.yml publishes these files
           git add \
             genome/data/mega_mutation_picks.json \
             genome/data/active_picks.json \
             genome/data/closed_picks.json \
-            battleground/data/incubator_ledger.json \
-            audit_trail/data/dashboard_payload.json \
-            audit_dashboard/index.html || true
+            battleground/data/incubator_ledger.json || true
           git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore: mega mutation tracker hourly update + audit refresh"
+          git commit -m "chore: mega mutation tracker hourly update"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
             bash .github/scripts/safe_push.sh && break
