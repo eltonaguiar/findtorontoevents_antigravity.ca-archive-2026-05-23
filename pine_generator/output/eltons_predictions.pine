@@ -1,11 +1,11 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0
 // https://mozilla.org/MPL/2.0/
 // (c) Elton Aguiar — findtorontoevents.ca/alpha-engine
-// Generated: 2026-03-26T08:11:59Z
+// Generated: 2026-03-26T10:21:46Z
 // Template version: 5.0
 
 //@version=6
-indicator("Elton's Predictions v6.0.1279 [30 Strategies | 2 Proven] Decision Engine", "Elton's v6.0.1279 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
+indicator("Elton's Predictions v6.0.1280 [30 Strategies | 2 Proven] Decision Engine", "Elton's v6.0.1280 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
 
 // ============================================================================
 //                          INPUT SECTION
@@ -2577,7 +2577,7 @@ var table decPanel = table.new(decPos, 2, 17, bgcolor=#0a0a14, border_color=#2a2
 
 if barstate.islast and i_showDecisionPanel
     // Row 0: Title with proven count + engine version
-    table.cell(decPanel, 0, 0, "DECISION ENGINE v6.0.1279 [2/30] Bayesian", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
+    table.cell(decPanel, 0, 0, "DECISION ENGINE v6.0.1280 [2/30] Bayesian", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
     table.merge_cells(decPanel, 0, 0, 1, 0)
 
     // Row 1: VERDICT (BUY NOW / SELL NOW / LEAN BUY / LEAN SELL / WAIT)
@@ -2954,11 +2954,11 @@ var table dash = table.new(dashPos, 12, 35, bgcolor=#0f0f1a, border_color=#2a2a4
 
 if barstate.islast and i_showDashboard
     // --- Title row ---
-    table.cell(dash, 0, 0, "Elton's Predictions v6.0.1279 | 2/30 Strategies Proven", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
+    table.cell(dash, 0, 0, "Elton's Predictions v6.0.1280 | 2/30 Strategies Proven", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
     table.merge_cells(dash, 0, 0, 11, 0)
 
     // --- Generated date row ---
-    table.cell(dash, 0, 1, "Generated: 2026-03-26T08:11:59Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 0, 1, "Generated: 2026-03-26T10:21:46Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 1, 11, 1)
 
     // --- Header row ---
@@ -3142,9 +3142,9 @@ if barstate.islast and _effectiveStrategy == "Multi-Strategy Consensus" and i_sh
 //   true .. false          bool   true if real backtest with p<0.05
 //
 // Global placeholders:
-//   6.0.1279          string  Version number (e.g. "5.0.0")
+//   6.0.1280          string  Version number (e.g. "5.0.0")
 //   30   string  Number of strategies (e.g. "24")
 //   2     string  Number of proven strategies (e.g. "2")
 //   30      string  Total number of strategies (e.g. "24")
-//   2026-03-26T08:11:59Z   string  ISO date of generation (e.g. "2026-02-20")
+//   2026-03-26T10:21:46Z   string  ISO date of generation (e.g. "2026-02-20")
 //   5.0 string  Template version (e.g. "4.0")

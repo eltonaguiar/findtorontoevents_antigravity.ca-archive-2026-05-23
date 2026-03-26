@@ -42,6 +42,9 @@ def _sanitize_for_json(obj):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Import standardized win rate calculation
+from shared import calculate_win_rate
+
 from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
@@ -791,8 +794,12 @@ BAD_SYMBOLS = {
 }
 
 # TP cap: max allowed distance from entry (as a fraction)
-TP_CAP_CRYPTO = 0.12   # 12% max for crypto
-TP_CAP_FOREX = 0.010   # 1.0% max for forex
+TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
+TP_CAP_FOREX = 0.003   # 0.3% max for forex (aligned with forex_strategies.py calibration)
+
+# SL cap: max allowed SL distance from entry (as a fraction)
+SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
+SL_CAP_FOREX = 0.002   # 0.2% max SL for forex (aligned with forex_strategies.py calibration)
 
 # Stale pick threshold: picks open >48h with no price update are closed
 STALE_HOURS_THRESHOLD = 48
@@ -889,46 +896,73 @@ def close_stale_picks(picks: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def cap_tp_targets(picks: list[dict]) -> list[dict]:
-    """Clamp TP targets to max allowed distance from entry.
+    """Clamp TP and SL targets to max allowed distance from entry.
 
-    Crypto: max 12% from entry
-    Forex:  max 1.0% from entry
+    Crypto: max 15% TP / 10% SL from entry
+    Forex:  max 1.0% TP / 0.5% SL from entry
     """
-    capped = 0
+    tp_capped = 0
+    sl_capped = 0
     for pick in picks:
         entry = pick.get("entry_price") or 0
         tp = pick.get("take_profit") or 0
-        if entry <= 0 or tp <= 0:
+        sl = pick.get("stop_loss") or 0
+        if entry <= 0:
             continue
 
         category = (pick.get("category") or "crypto").lower()
         if category in ("forex",):
-            max_dist = TP_CAP_FOREX
+            max_tp_dist = TP_CAP_FOREX
+            max_sl_dist = SL_CAP_FOREX
         else:
-            max_dist = TP_CAP_CRYPTO
+            max_tp_dist = TP_CAP_CRYPTO
+            max_sl_dist = SL_CAP_CRYPTO
 
         direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
         is_short = direction in ("SELL", "SHORT")
 
-        if is_short:
-            tp_dist = (entry - tp) / entry
-            if tp_dist > max_dist:
-                old_tp = tp
-                pick["take_profit"] = round(entry * (1 - max_dist), 8)
-                capped += 1
-                print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
-                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
-        else:
-            tp_dist = (tp - entry) / entry
-            if tp_dist > max_dist:
-                old_tp = tp
-                pick["take_profit"] = round(entry * (1 + max_dist), 8)
-                capped += 1
-                print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
-                      f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_dist*100:.1f}%)")
+        # --- Cap TP ---
+        if tp > 0:
+            if is_short:
+                tp_dist = (entry - tp) / entry
+                if tp_dist > max_tp_dist:
+                    old_tp = tp
+                    pick["take_profit"] = round(entry * (1 - max_tp_dist), 8)
+                    tp_capped += 1
+                    print(f"  [TP_CAP] {pick.get('symbol')} SHORT: TP {old_tp:.8f} -> "
+                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
+            else:
+                tp_dist = (tp - entry) / entry
+                if tp_dist > max_tp_dist:
+                    old_tp = tp
+                    pick["take_profit"] = round(entry * (1 + max_tp_dist), 8)
+                    tp_capped += 1
+                    print(f"  [TP_CAP] {pick.get('symbol')} LONG: TP {old_tp:.8f} -> "
+                          f"{pick['take_profit']:.8f} (capped from {tp_dist*100:.1f}% to {max_tp_dist*100:.1f}%)")
 
-    if capped:
-        print(f"  [TP_CAP] Capped {capped} picks to max TP distance")
+        # --- Cap SL ---
+        if sl > 0:
+            if is_short:
+                sl_dist = (sl - entry) / entry
+                if sl_dist > max_sl_dist:
+                    old_sl = sl
+                    pick["stop_loss"] = round(entry * (1 + max_sl_dist), 8)
+                    sl_capped += 1
+                    print(f"  [SL_CAP] {pick.get('symbol')} SHORT: SL {old_sl:.8f} -> "
+                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+            else:
+                sl_dist = (entry - sl) / entry
+                if sl_dist > max_sl_dist:
+                    old_sl = sl
+                    pick["stop_loss"] = round(entry * (1 - max_sl_dist), 8)
+                    sl_capped += 1
+                    print(f"  [SL_CAP] {pick.get('symbol')} LONG: SL {old_sl:.8f} -> "
+                          f"{pick['stop_loss']:.8f} (capped from {sl_dist*100:.1f}% to {max_sl_dist*100:.1f}%)")
+
+    if tp_capped:
+        print(f"  [TP_CAP] Capped {tp_capped} picks to max TP distance")
+    if sl_capped:
+        print(f"  [SL_CAP] Capped {sl_capped} picks to max SL distance")
     return picks
 
 
@@ -1858,7 +1892,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                             and c.get("status") in ("WON", "LOST")]
             forex_total = len(forex_closed)
             forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
-            forex_wr = forex_wins / forex_total if forex_total > 0 else 0.0
+            # Use standardized win rate calculation (excludes zero-PnL)
+            forex_wr = calculate_win_rate(forex_wins, forex_total)
             if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
                 reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
@@ -3182,6 +3217,85 @@ def main():
     except Exception as e:
         print(f"  [RISK] Dynamic risk failed (non-fatal): {e}")
 
+    # 6e1b. Adaptive stops -- MFE/MAE-calibrated SL/TP override (tighter only)
+    #   Loads per-strategy calibration from data/adaptive_stops_calibration.json,
+    #   then tightens SL/TP for picks whose strategy has enough historical trades.
+    #   Copy/clone strategies get wider minimums (8% TP / 4% SL) to give whales room.
+    try:
+        from adaptive_stops import apply_adaptive_stops, CALIBRATION_OUTPUT_PATH
+        _adaptive_cal = {}
+        if CALIBRATION_OUTPUT_PATH.exists():
+            with open(CALIBRATION_OUTPUT_PATH, "r", encoding="utf-8") as _cal_f:
+                _cal_data = json.loads(_cal_f.read())
+                _adaptive_cal = _cal_data.get("calibration", {})
+
+        if _adaptive_cal:
+            _adapt_applied = 0
+            _adapt_whale_widened = 0
+            _adapt_total = len(active)
+            _WHALE_MIN_TP_PCT = 0.08   # 8% minimum TP for copy/clone strategies
+            _WHALE_MIN_SL_PCT = 0.04   # 4% minimum SL for copy/clone strategies
+
+            for _p in active:
+                _strat = _p.get("strategy", "").lower()
+                _is_whale = ("copy" in _strat or "clone" in _strat)
+
+                # Widen whale stops BEFORE adaptive tightening so the floor holds
+                if _is_whale:
+                    _entry = float(_p.get("entry_price", 0) or 0)
+                    _cur_sl = float(_p.get("stop_loss", 0) or 0)
+                    _cur_tp = float(_p.get("take_profit", 0) or 0)
+                    if _entry > 0 and _cur_sl > 0 and _cur_tp > 0:
+                        _is_long = _cur_sl < _entry
+                        _sl_dist_pct = abs(_cur_sl - _entry) / _entry
+                        _tp_dist_pct = abs(_cur_tp - _entry) / _entry
+                        _widened = False
+                        if _sl_dist_pct < _WHALE_MIN_SL_PCT:
+                            if _is_long:
+                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                            else:
+                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
+                            _widened = True
+                        if _tp_dist_pct < _WHALE_MIN_TP_PCT:
+                            if _is_long:
+                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                            else:
+                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+                            _widened = True
+                        if _widened:
+                            _adapt_whale_widened += 1
+                            _p["whale_stops_widened"] = True
+
+                # Apply adaptive tightening (skips if no calibration for this strategy)
+                _before_sl = _p.get("stop_loss")
+                _before_tp = _p.get("take_profit")
+                apply_adaptive_stops(_p, _adaptive_cal)
+                if _p.get("adaptive_stops_applied"):
+                    _adapt_applied += 1
+
+                    # For whale picks, enforce the floor AFTER adaptive tightening
+                    if _is_whale and _entry > 0:
+                        _new_sl = float(_p.get("stop_loss", 0) or 0)
+                        _new_tp = float(_p.get("take_profit", 0) or 0)
+                        _is_long = _new_sl < _entry
+                        if _new_sl > 0 and abs(_new_sl - _entry) / _entry < _WHALE_MIN_SL_PCT:
+                            if _is_long:
+                                _p["stop_loss"] = round(_entry * (1.0 - _WHALE_MIN_SL_PCT), 8)
+                            else:
+                                _p["stop_loss"] = round(_entry * (1.0 + _WHALE_MIN_SL_PCT), 8)
+                        if _new_tp > 0 and abs(_new_tp - _entry) / _entry < _WHALE_MIN_TP_PCT:
+                            if _is_long:
+                                _p["take_profit"] = round(_entry * (1.0 + _WHALE_MIN_TP_PCT), 8)
+                            else:
+                                _p["take_profit"] = round(_entry * (1.0 - _WHALE_MIN_TP_PCT), 8)
+
+            print(f"  [ADAPTIVE_STOPS] Applied to {_adapt_applied}/{_adapt_total} picks, "
+                  f"{_adapt_whale_widened} whale-widened")
+        else:
+            print("  [ADAPTIVE_STOPS] No calibration data found -- skipped")
+    except Exception as e:
+        print(f"  [ADAPTIVE_STOPS] Failed (non-fatal): {e}")
+
     # 6e2. Pump-and-Dump detection guard -- add pump_risk_score to each pick
     try:
         from pump_guard import enrich_picks_with_pump_risk
@@ -3682,6 +3796,58 @@ def main():
         for _p in active:
             _p["regime"] = _regime_label
 
+    # --- Helper: fetch klines from Binance for RSI/VOL enrichment fallback ---
+    _BINANCE_KLINE_MIRRORS = [
+        "https://data-api.binance.vision",
+        "https://api.binance.com",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api3.binance.com",
+    ]
+
+    def _fetch_klines_for_enrichment(symbol, interval="1h", limit=30):
+        """Fetch OHLCV klines from Binance (3+ mirror failover). Returns (closes, volumes) or None."""
+        for mirror in _BINANCE_KLINE_MIRRORS:
+            try:
+                resp = requests.get(
+                    f"{mirror}/api/v3/klines",
+                    params={"symbol": symbol, "interval": interval, "limit": limit},
+                    timeout=5,
+                    headers={"User-Agent": "AlphaEngine/DashboardEnrich/1.0"},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, list) and len(data) >= 15:
+                        closes = [float(k[4]) for k in data]
+                        volumes = [float(k[5]) for k in data]
+                        return closes, volumes
+            except Exception:
+                continue
+        return None
+
+    def _compute_rsi_simple(closes, period=14):
+        """Compute RSI from close prices. Returns float 0-100 or None."""
+        if len(closes) < period + 1:
+            return None
+        gains, losses = [], []
+        for i in range(1, len(closes)):
+            delta = closes[i] - closes[i - 1]
+            gains.append(max(delta, 0))
+            losses.append(max(-delta, 0))
+        if len(gains) < period:
+            return None
+        avg_gain = sum(gains[:period]) / period
+        avg_loss = sum(losses[:period]) / period
+        for i in range(period, len(gains)):
+            avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+            avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+        if avg_loss == 0:
+            return 100.0
+        rs = avg_gain / avg_loss
+        return 100.0 - (100.0 / (1.0 + rs))
+
+    _klines_cache = {}  # {symbol: (closes, volumes) or None} -- avoid duplicate fetches
+
     # 6n-dashboard. Enrich picks with dashboard column fields (Track/HTF/Strong/RSI/VOL)
     #   These fields are required by audit_dashboard/template.html columns:
     #   _ic_track (strat_fwd_wr, strat_fwd_trades), _ic_htf (htf_bias),
@@ -3781,6 +3947,32 @@ def main():
                         _changed = True
                     except (ValueError, TypeError):
                         pass
+
+            # RSI/VOL fallback: fetch from Binance klines if still missing after all promotions.
+            # Only for crypto symbols (USDT suffix). Uses 1h candles, 30 periods for RSI-14 + vol SMA-20.
+            _sym = (_p.get("symbol") or "").upper().replace("-", "")
+            if (not _p.get("rsi_at_entry") or not _p.get("volume_ratio")) and _sym.endswith("USDT"):
+                if _sym not in _klines_cache:
+                    _klines_cache[_sym] = _fetch_klines_for_enrichment(_sym)
+                _kdata = _klines_cache[_sym]
+                if _kdata:
+                    _closes, _volumes = _kdata
+                    if not _p.get("rsi_at_entry") and len(_closes) >= 15:
+                        try:
+                            _rsi_calc = _compute_rsi_simple(_closes, 14)
+                            if _rsi_calc is not None:
+                                _p["rsi_at_entry"] = round(_rsi_calc, 1)
+                                _changed = True
+                        except Exception:
+                            pass
+                    if not _p.get("volume_ratio") and len(_volumes) >= 21:
+                        try:
+                            _avg_vol = sum(_volumes[-21:-1]) / 20
+                            if _avg_vol > 0:
+                                _p["volume_ratio"] = round(_volumes[-1] / _avg_vol, 2)
+                                _changed = True
+                        except Exception:
+                            pass
 
             if _changed:
                 _enriched_count += 1

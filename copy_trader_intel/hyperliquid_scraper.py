@@ -500,9 +500,9 @@ def generate_picks(profile: dict) -> list:
         elif position_is_stale:
             print(f"  [WARN] {coin} looks stale (PnL:{current_pnl_pct*100:.1f}%) but market price fetch failed -- using HL entry")
 
-        # TP/SL: use 3% TP, 2% SL (1.5:1 R:R) from effective entry
-        tp_pct = 0.03 if edge >= 60 else 0.025
-        sl_pct = 0.02 if edge >= 60 else 0.018
+        # TP/SL: widened to 8% TP, 4% SL (2:1 R:R) for whale copy picks to prevent premature SL_HIT
+        tp_pct = 0.08 if edge >= 60 else 0.06
+        sl_pct = 0.04 if edge >= 60 else 0.03
 
         if direction == "LONG":
             tp = round(effective_entry * (1 + tp_pct), 8)
@@ -647,9 +647,10 @@ def run_full_scan():
     with open(DATA_DIR / "portfolio_tracker.json", "w") as f:
         json.dump({"generated_at": now_iso, "portfolios": portfolios}, f, indent=2, default=str)
 
+    mm_rejected = sum(1 for p in all_profiles if p.get("is_market_maker"))
     print(f"\n{'='*70}")
     print(f"  RESULTS")
-    print(f"  Scanned: {len(all_profiles)} | Qualified: {len(qualified)} | Picks: {len(all_picks)}")
+    print(f"  Scanned: {len(all_profiles)} | MM-Rejected: {mm_rejected} | Qualified: {len(qualified)} | Picks: {len(all_picks)}")
     print(f"  Files saved to: {DATA_DIR}")
     print(f"{'='*70}\n")
 

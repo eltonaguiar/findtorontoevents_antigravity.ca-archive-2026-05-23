@@ -422,6 +422,11 @@ class PicksGenerator:
         """Save picks to JSON file."""
         try:
             os.makedirs(os.path.dirname(self.output_path), exist_ok=True)
+            try:
+                from alpha_engine.feed_hygiene import sanitize_active_picks
+            except ImportError:
+                sanitize_active_picks = lambda picks, label="": picks
+            output["picks"] = sanitize_active_picks(output.get("picks", []), "genome_picks")
             with open(self.output_path, 'w') as f:
                 json.dump(output, f, indent=2)
             print(f"  [OK] Saved picks to {self.output_path}")

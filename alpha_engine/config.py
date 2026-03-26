@@ -175,7 +175,9 @@ TRAIL_ACTIVATE_PCT = 0.04
 # ---------------------------------------------------------------------------
 # Priority 1: Stop the Bleeding - Junk Signal Filters
 # ---------------------------------------------------------------------------
-BLACKLISTED_STRATEGIES = ['binance_smart_money']
+# binance_smart_money: 45.8% WR, -0.21% PnL — net loser
+# hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
+BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade']
 BLACKLISTED_EXCHANGES = ['bitget']
 MIN_COPY_TRADER_PF = 10.01
 MIN_CLOSED_TRADES = 50
