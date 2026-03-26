@@ -9,7 +9,7 @@ import joblib
 from datetime import datetime, timezone
 
 from .config import CRYPTO_PAIRS, TIMEFRAMES, MODELS_DIR, RESULTS_DIR
-from .data_fetcher import fetch_klines
+from .data_fetcher import fetch_klines, fetch_fear_greed, fetch_funding_rates
 from .feature_engine import build_features
 from .meta_labeler import apply_meta_filter
 
@@ -145,6 +145,20 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
             json.dump(result, f, indent=2)
         return result
 
+    # --- Pre-fetch shared market context once for the whole scan ---
+    fear_greed = 50.0
+    funding_rates: dict = {}
+    if HAS_V2_FEATURES:
+        try:
+            fear_greed = fetch_fear_greed()
+            print(f"  [v2] Fear & Greed: {fear_greed:.0f}")
+        except Exception as e:
+            print(f"  [WARN] Fear & Greed fetch failed: {e}")
+        try:
+            funding_rates = fetch_funding_rates()
+        except Exception as e:
+            print(f"  [WARN] Funding rates fetch failed: {e}")
+
     for pair in CRYPTO_PAIRS:
         df = fetch_klines(pair, timeframe, limit=100)  # Last 100 bars for features
         if df.empty:
@@ -158,8 +172,7 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
         # === v2 Integration: add 52+ enhanced features (mirrors model_trainer.py) ===
         if HAS_V2_FEATURES:
             try:
-                fear_greed = 50.0
-                funding = 0.0
+                funding = funding_rates.get(pair, 0.0)
                 
                 v2_dict = build_v2_features(df, btc_df=btc_arg,
                                             fear_greed=fear_greed,
