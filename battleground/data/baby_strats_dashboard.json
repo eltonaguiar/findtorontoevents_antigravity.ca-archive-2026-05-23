@@ -6422,8 +6422,8 @@
           "pnl": 10.03995,
           "pnl_pct": 0.1318,
           "trades": 5,
-          "wins": 2,
-          "losses": 3
+          "wins": 1,
+          "losses": 4
         }
       ],
       "forward_metrics": {
@@ -6774,7 +6774,7 @@
           "exit_price": 71027.9,
           "pnl_pct": -0.2737,
           "exit_reason": "TIME",
-          "bars_held": 7
+          "bars_held": 10
         },
         {
           "symbol": "BTCUSDT",
@@ -10619,8 +10619,8 @@
           "pnl": -100.987911,
           "pnl_pct": -1.4298,
           "trades": 4,
-          "wins": 1,
-          "losses": 3
+          "wins": 3,
+          "losses": 1
         }
       ],
       "forward_metrics": {
@@ -45800,8 +45800,8 @@
           "pnl": -48.71124,
           "pnl_pct": -0.6855,
           "trades": 2,
-          "wins": 0,
-          "losses": 2
+          "wins": 1,
+          "losses": 1
         }
       ],
       "forward_metrics": {
@@ -128582,8 +128582,8 @@
           "pnl": -103.050846,
           "pnl_pct": -1.4451,
           "trades": 4,
-          "wins": 0,
-          "losses": 4
+          "wins": 1,
+          "losses": 3
         }
       ],
       "forward_metrics": {
@@ -161332,7 +161332,7 @@
           ],
           "backtest": {
             "sharpe": 0,
-            "win_rate": 48.9,
+            "win_rate": 48.4,
             "max_dd": 0,
             "trades": 712,
             "total_return": -33.38
@@ -161341,7 +161341,7 @@
             "status": "paper",
             "start_date": "2026-02-27",
             "sharpe": 0,
-            "win_rate": 48.9,
+            "win_rate": 48.4,
             "max_dd": 0,
             "trades": 712,
             "realized_pnl": -33.38,
@@ -161351,12 +161351,54 @@
           "trade_breakdown": {
             "forward_trades": 712,
             "backtest_trades": 0,
-            "forward_wr": 48.9,
+            "forward_wr": 48.4,
             "backtest_wr": null,
-            "blended_wr": 48.9
+            "blended_wr": 48.4
           },
-          "quality_score": 48.9,
+          "quality_score": 48.4,
           "rank": 2
+        },
+        {
+          "bundle_id": "bundle_volume_momentum_20260304",
+          "name": "Volume & Momentum Blend",
+          "classification": {
+            "symbol_scope": "multi_symbol",
+            "timeframe_scope": "single_timeframe",
+            "direction_bias": "both_directions"
+          },
+          "strategies": [
+            "crypto_volume_spike_momentum_v1",
+            "crypto_mtf_ema_slope_alignment_v1",
+            "mean_reversion_momentum",
+            "volume_breakout_regime_switch"
+          ],
+          "backtest": {
+            "sharpe": 0,
+            "win_rate": 46.0,
+            "max_dd": 0,
+            "trades": 215,
+            "total_return": 17.23
+          },
+          "forward": {
+            "status": "paper",
+            "start_date": "2026-02-27",
+            "sharpe": 0,
+            "win_rate": 46.0,
+            "max_dd": 0,
+            "trades": 215,
+            "realized_pnl": 17.23,
+            "unrealized_pnl": 0
+          },
+          "confidence": "forward-confirmed",
+          "trade_breakdown": {
+            "forward_trades": 215,
+            "backtest_trades": 0,
+            "forward_wr": 46.0,
+            "backtest_wr": null,
+            "blended_wr": 46.0
+          },
+          "quality_score": 46.0,
+          "rank": 3
         },
         {
           "bundle_id": "bundle_orderflow_absorption_20260304",
@@ -161398,7 +161440,7 @@
             "blended_wr": 45.6
           },
           "quality_score": 45.6,
-          "rank": 3
+          "rank": 4
         },
         {
           "bundle_id": "bundle_kalman_vwap_meanrev_20260304",
@@ -161793,7 +161835,7 @@
           ],
           "backtest": {
             "sharpe": 0,
-            "win_rate": 45.5,
+            "win_rate": 42.4,
             "max_dd": 0,
             "trades": 33,
             "total_return": 0.11
@@ -161802,7 +161844,7 @@
             "status": "paper",
             "start_date": "2026-02-27",
             "sharpe": 0,
-            "win_rate": 45.5,
+            "win_rate": 42.4,
             "max_dd": 0,
             "trades": 33,
             "realized_pnl": 0.11,
@@ -161812,11 +161854,11 @@
           "trade_breakdown": {
             "forward_trades": 33,
             "backtest_trades": 0,
-            "forward_wr": 45.5,
+            "forward_wr": 42.4,
             "backtest_wr": null,
-            "blended_wr": 45.5
+            "blended_wr": 42.4
           },
-          "quality_score": 30.0,
+          "quality_score": 28.0,
           "rank": 13
         },
         {
