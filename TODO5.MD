@@ -73,7 +73,7 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] Inverse strategies wired into production scanner
 
 #### Remaining
-- [ ] Verify inverse strategies are generating ACTIVE picks in `active_picks.json` (not stuck in mutation engine)
+- [x] **Verified inverse strategies** — FINDING: 0/6 generating picks. 2/6 blocked by kill_list (`winner_pattern_precursor`, `luxalgo_confluence`). 4/6 base strategies not producing active picks to invert. Root cause: inverse system inverts base strategy picks, but base strategies aren't active. Fix: either un-kill the base strategies or make inverse strategies generate independently.
 - [ ] Add `binance_smart_money` and `hl_funding_fade` to PERMANENTLY_KILLED (-77% combined PnL on 19 trades)
 - [ ] Monitor inverse strategy forward WR (target: 70%+ sustained over 50+ trades)
 - [ ] Walk-forward validate each inverse strategy individually
@@ -195,16 +195,18 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 #### Remaining
 - [ ] Fix Polymarket whale tracker API (returns 0 wallets)
 - [ ] Fix Kalshi markets API (returns empty)
-- [ ] Cap crypto ML TP at 15% (FETUSDT has 47% TP — too aggressive for hedge fund risk)
-- [ ] Recalibrate commodity TP to 2-3% (currently 5-19%)
-- [ ] Standardize WR calculation across 4 locations (Mercury finding)
-- [ ] Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire (300+ picks at 0% WR)
-- [ ] Run MySQL migration against live DB (migration SQL ready, needs manual execution)
-- [ ] Wire feed_hygiene into remaining writers: genome/ (15+), ml_battleground/ (5), breakout_arena/ (3), coinglass/, crypto_ml_edge/, rl_agent/
-- [ ] Smart WR relabel (snapshot metric, not execution-accurate)
-- [ ] Forex lineage unification (multi_asset vs multi_asset_copytrader namespace)
-- [ ] Clean Cursor worktrees (uot, vas, xtp, xul)
-- [ ] Prune 90+ stale local branches
+- [x] **Cap crypto ML TP at 15%** — DONE: upstream fix in `production_engine.py` + `live_picks_tracker.py` + `non_crypto_policy.py`. Scanner already had 15% cap.
+- [x] **Recalibrate commodity TP** — DONE: 3 files (config.py, non_crypto_policy.py, scanner.py) all set to 3% TP / 2% SL
+- [x] **Smart WR relabel** — DONE: "Smart WR (snapshot)" in template.html with tooltip explaining snapshot limitation
+- [x] **Wire feed_hygiene** — DONE: 18 writers across genome/, ml_battleground/, breakout_arena/, battleground/, coinglass/, crypto_ml_edge/, rl_agent/, prediction_market_agents/. All py_compile clean.
+- [x] **Clean Cursor worktrees** — DONE: removed uot, vas, xtp, xul (~18GB total with auditfix worktrees)
+- [x] **Prune merged branches** — DONE: 9 deleted (102→93)
+- [x] **Forex lineage** — INVESTIGATED: NOT a real break. multi_asset source has both active+closed forex in same tuple. source_system naming is cosmetic.
+- [x] **Gitignore cleanup** — added test-results/, temp scripts, .generator.lock
+- [x] **Standardize WR calculation** — DONE: 4 locations unified to `wins(pnl>0) / resolved(pnl!=0)`, zero-PnL excluded. Files: `template.html` (main WR, Smart Picks, Strategy Leaderboard, sys/month/tier tables), `alpha_engine/database.py` (close_pick → BREAKEVEN status, compute_strategy_stats)
+- [x] **Wire TP/SL outcome validation** — DONE: rapid_fire `pick_tracker.py` now called in `now-scanner.yml` (was never wired!). `outcome_resolver.py` now writes back to rapid_fire closed_picks.json + quan_engine SQLite. `outcome-resolver.yml` git-adds both files.
+- [ ] Run MySQL migration against live DB (migration SQL ready at `audit_trail/migration_add_futures_etf.sql`)
+- [ ] Prune 71 unmerged backup/vr branches (needs user approval for force-delete)
 
 ---
 

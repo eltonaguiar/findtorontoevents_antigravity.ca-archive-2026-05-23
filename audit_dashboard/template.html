@@ -1282,6 +1282,15 @@ if (!window.DASHBOARD_DATA || !window.DASHBOARD_DATA.generated_at) {
 }
 const D = window.DASHBOARD_DATA || {};
 
+function getEmbeddedSmartPicksFeed() {
+  var data = (window.DASHBOARD_DATA || {}).smart_picks_feed || D.smart_picks_feed || null;
+  return data && Array.isArray(data.picks) ? data : null;
+}
+
+function getEmbeddedSmartSnapshotSummary() {
+  return (window.DASHBOARD_DATA || {}).smart_picks_snapshot_summary || D.smart_picks_snapshot_summary || null;
+}
+
 const sysLinks = {
   // ── Live pages (verified Mar 13 2026) ──
   'battleground': '/battleground/',
@@ -2481,18 +2490,20 @@ function computeOutcomeStats(trades, opts) {
   });
 
   const resolved = wins + losses + flat;
+  const totalClosed = wins + losses + flat;
   return {
     wins,
     losses,
     flat,
     resolved,
+    totalClosed,
     winRate: resolved > 0 ? (wins / resolved * 100) : null,
     totalPnl,
     winPnl,
     lossPnl: lossPnlAbs,
     avgWin: wins > 0 ? winPnl / wins : 0,
     avgLoss: losses > 0 ? lossPnlAbs / losses : 0,
-    expectancy: resolved > 0 ? totalPnl / resolved : 0,
+    expectancy: totalClosed > 0 ? totalPnl / totalClosed : 0,
   };
 }
 
@@ -2691,64 +2702,33 @@ function renderSummary() {
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> · <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' — Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
-    // Smart Picks WR — fetches from smart_picks_history.json
+    // Smart Picks WR — embedded from dashboard_payload.json so /audit stays on one runtime artifact
     (function() {
-      var spData = window._smartPicksHistory || null;
-      if (!spData) {
-        // Async fetch — re-render overview cards when data arrives
-        if (!window._smartWrFetching) {
-          window._smartWrFetching = true;
-          fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks_history.json?' + Date.now())
-            .then(function(r) { return r.json(); })
-            .then(function(d) { window._smartPicksHistory = d; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); })
-            .catch(function() { window._smartPicksHistory = { batches: [] }; window._smartWrFetching = false; if (typeof renderSummary === 'function') renderSummary(); });
-        }
-        return { label: '\u{1F9E0} Smart WR (snapshot)', value: '...', cls: '', tip: 'Smart Picks win rate — loading...' };
+      var spSummary = getEmbeddedSmartSnapshotSummary();
+      if (!spSummary) {
+        return { label: '\u{1F9E0} Smart WR (snapshot)', value: 'N/A', cls: '', tip: 'Smart Picks snapshot history is not embedded in this dashboard payload yet.' };
       }
-      var batches = spData.batches || [];
-      var resolved = batches.filter(function(b) { return b.resolved; });
-      var allPicks = [];
-      var scalpWins = 0, scalpTotal = 0, swingWins = 0, swingTotal = 0, posWins = 0, posTotal = 0;
-      resolved.forEach(function(b) {
-        var lastSnap = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
-        var snapPnls = lastSnap ? (lastSnap.picks_pnl || []) : [];
-        (b.picks || []).forEach(function(p, idx) {
-          var pnl = p.final_pnl || p.pnl_pct || (idx < snapPnls.length ? snapPnls[idx] : 0) || 0;
-          var won = pnl > 0;
-          allPicks.push(won);
-          var tier = (p.tier || 'SWING').toUpperCase();
-          if (tier === 'SCALP') { scalpTotal++; if (won) scalpWins++; }
-          else if (tier === 'POSITION') { posTotal++; if (won) posWins++; }
-          else { swingTotal++; if (won) swingWins++; }
-        });
-      });
-      var totalWins = allPicks.filter(function(w) { return w; }).length;
-      var wr = allPicks.length > 0 ? (totalWins / allPicks.length * 100) : 0;
+      var totalPicks = Number(spSummary.total_picks || 0);
+      var wr = Number(spSummary.win_rate || 0);
+      var resolvedBatches = Number(spSummary.resolved_batches || 0);
+      var tiers = spSummary.tiers || {};
+      var scalp = tiers.SCALP || {};
+      var swing = tiers.SWING || {};
+      var position = tiers.POSITION || {};
       var subParts = [];
-      if (scalpTotal > 0) subParts.push('\u{1F525} Scalp: ' + (scalpTotal > 0 ? Math.round(scalpWins/scalpTotal*100) : 0) + '% (' + scalpTotal + ')');
-      if (swingTotal > 0) subParts.push('\u{26A1} Swing: ' + (swingTotal > 0 ? Math.round(swingWins/swingTotal*100) : 0) + '% (' + swingTotal + ')');
-      if (posTotal > 0) subParts.push('\u{1F3AF} Pos: ' + (posTotal > 0 ? Math.round(posWins/posTotal*100) : 0) + '% (' + posTotal + ')');
-      // Last 3 batches trend for tooltip
-      var last3 = resolved.slice(-3).reverse();
-      var last3Parts = last3.map(function(b, idx) {
-        var bNum = b.batch_id || b.batch_number || (resolved.length - idx);
-        var bWins = 0, bTotal = 0;
-        var lastSnap2 = (b.snapshots || []).length > 0 ? b.snapshots[b.snapshots.length - 1] : null;
-        var snapPnls2 = lastSnap2 ? (lastSnap2.picks_pnl || []) : [];
-        (b.picks || []).forEach(function(p, i) {
-          var pnl2 = p.final_pnl || p.pnl_pct || (i < snapPnls2.length ? snapPnls2[i] : 0) || 0;
-          bTotal++;
-          if (pnl2 > 0) bWins++;
-        });
-        var bWr = bTotal > 0 ? Math.round(bWins / bTotal * 100) : 0;
-        return 'Batch ' + bNum + ': ' + bWr + '% (' + bWins + '/' + bTotal + ')';
+      if ((scalp.total || 0) > 0) subParts.push('\u{1F525} Scalp: ' + Math.round(scalp.win_rate || 0) + '% (' + scalp.total + ')');
+      if ((swing.total || 0) > 0) subParts.push('\u{26A1} Swing: ' + Math.round(swing.win_rate || 0) + '% (' + swing.total + ')');
+      if ((position.total || 0) > 0) subParts.push('\u{1F3AF} Pos: ' + Math.round(position.win_rate || 0) + '% (' + position.total + ')');
+      var last3 = spSummary.last_batches || [];
+      var last3Parts = last3.map(function(b) {
+        return 'Batch ' + (b.batch_id || '?') + ': ' + Math.round(b.win_rate || 0) + '% (' + (b.wins || 0) + '/' + (b.total || 0) + ')';
       });
       var trendTip = last3Parts.length > 0 ? '\n\nLast 3 batches:\n' + last3Parts.join('\n') : '';
       return {
         label: '\u{1F9E0} Smart WR (snapshot)',
-        value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(allPicks.length>0?fmt(wr)+'%':'N/A'); })(),
+        value: (function(){ var _af=(document.getElementById('f-asset')||{}).value||''; return (_af&&_af!=='CRYPTO')?'N/A':(totalPicks>0?fmt(wr)+'%':'N/A'); })(),
         cls: wr >= 50 ? 'positive' : wr > 0 ? 'negative' : '',
-        tip: 'SNAPSHOT metric — not execution-accurate. Based on price at batch resolution time, not actual fill prices. Smart Picks win rate across ' + resolved.length + ' batches, ' + allPicks.length + ' picks. Will be upgraded to execution-based after feed hygiene rollout.' + trendTip,
+        tip: 'SNAPSHOT metric — not execution-accurate. Based on price at batch resolution time, not actual fill prices. Embedded from dashboard_payload.json so the page stays on one runtime artifact. Smart Picks win rate across ' + resolvedBatches + ' batches, ' + totalPicks + ' picks.' + trendTip,
         sub: subParts.length > 0 ? '<span style="font-size:9px;color:var(--text-dim)">' + subParts.join(' | ') + '</span>' : '<span style="font-size:9px;color:var(--text-dim)">Tracking in progress — batches resolve after 24h</span>'
       };
     })(),
@@ -5246,16 +5226,19 @@ function renderPicks() {
   (D.picks?.closed || []).forEach(p => {
     const strat = p.strategy || '';
     if (!strat) return;
-    if (!_strategyStats[strat]) _strategyStats[strat] = { trades: 0, wins: 0, totalPnl: 0, totalWinPnl: 0, totalLossPnl: 0 };
+    // WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
+    if (!_strategyStats[strat]) _strategyStats[strat] = { trades: 0, wins: 0, losses: 0, totalPnl: 0, totalWinPnl: 0, totalLossPnl: 0 };
     const s = _strategyStats[strat];
     s.trades++;
     const pnl = p.pnl_pct ?? 0;
     s.totalPnl += pnl;
     if (pnl > 0) { s.wins++; s.totalWinPnl += pnl; }
-    else { s.totalLossPnl += Math.abs(pnl); }
+    else if (pnl < 0) { s.losses++; s.totalLossPnl += Math.abs(pnl); }
+    // pnl === 0 (breakeven) excluded from wins and losses
   });
   Object.values(_strategyStats).forEach(s => {
-    s.wr = s.trades > 0 ? (s.wins / s.trades * 100) : 0;
+    const resolved = s.wins + s.losses;
+    s.wr = resolved > 0 ? (s.wins / resolved * 100) : 0;
     s.avgPnl = s.trades > 0 ? s.totalPnl / s.trades : 0;
     s.pf = s.totalLossPnl > 0 ? s.totalWinPnl / s.totalLossPnl : (s.totalWinPnl > 0 ? 99 : 0);
     s.proven = s.trades >= 50 && s.wr >= 50 && s.avgPnl > 0;
@@ -6994,44 +6977,43 @@ function resolveLiveSmartPicks(data) {
 
 // ── Smart Picks button ──
 function applySmartPicks() {
-  fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks.json?' + Date.now())
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      var resolved = resolveLiveSmartPicks(data);
-      _smartPickState.active = true;
-      _smartPickState.raw = data;
-      _smartPickState.liveRows = resolved.liveRows;
-      _smartPickState.rowMap = resolved.rowMap;
-      // Include both exact and loose keys so matchFilter finds picks regardless of strategy name
-      var spKeyArr = resolved.liveRows.map(smartPickKey).concat(resolved.liveRows.map(smartPickLooseKey));
-      _smartPickState.keySet = new Set(spKeyArr);
+  var data = getEmbeddedSmartPicksFeed();
+  if (!data) {
+    _smartPickState.active = false;
+    _smartPickState.keySet = null;
+    _smartPickState.rowMap = null;
+    return;
+  }
 
-      var assetEl = document.getElementById('f-asset');
-      if (assetEl) assetEl.value = 'CRYPTO';
-      var dirEl = document.getElementById('f-dir');
-      if (dirEl) dirEl.value = '';
-      var ageEl = document.getElementById('f-age');
-      if (ageEl) ageEl.value = '';
-      var sortEl = document.getElementById('f-sort');
-      if (sortEl) sortEl.value = 'smart_score_desc';
-      var scoreTierEl = document.getElementById('f-score-tier');
-      if (scoreTierEl) scoreTierEl.value = '';
-      var hnp = document.getElementById('f-hide-no-price');
-      if (hnp) hnp.checked = true;
+  var resolved = resolveLiveSmartPicks(data);
+  _smartPickState.active = true;
+  _smartPickState.raw = data;
+  _smartPickState.liveRows = resolved.liveRows;
+  _smartPickState.rowMap = resolved.rowMap;
+  // Include both exact and loose keys so matchFilter finds picks regardless of strategy name
+  var spKeyArr = resolved.liveRows.map(smartPickKey).concat(resolved.liveRows.map(smartPickLooseKey));
+  _smartPickState.keySet = new Set(spKeyArr);
 
-      if (typeof onFilterChange === 'function') onFilterChange();
+  var assetEl = document.getElementById('f-asset');
+  if (assetEl) assetEl.value = 'CRYPTO';
+  var dirEl = document.getElementById('f-dir');
+  if (dirEl) dirEl.value = '';
+  var ageEl = document.getElementById('f-age');
+  if (ageEl) ageEl.value = '';
+  var sortEl = document.getElementById('f-sort');
+  if (sortEl) sortEl.value = 'smart_score_desc';
+  var scoreTierEl = document.getElementById('f-score-tier');
+  if (scoreTierEl) scoreTierEl.value = '';
+  var hnp = document.getElementById('f-hide-no-price');
+  if (hnp) hnp.checked = true;
 
-      var toast = document.createElement('div');
-      toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
-      toast.textContent = '\u{1F9E0} Smart Picks: showing ' + resolved.liveRows.length + ' live curated picks in Active Picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '');
-      document.body.appendChild(toast);
-      setTimeout(function() { toast.remove(); }, 4000);
-    })
-    .catch(function() {
-      _smartPickState.active = false;
-      _smartPickState.keySet = null;
-      _smartPickState.rowMap = null;
-    });
+  if (typeof onFilterChange === 'function') onFilterChange();
+
+  var toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
+  toast.textContent = '\u{1F9E0} Smart Picks: showing ' + resolved.liveRows.length + ' live curated picks in Active Picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '');
+  document.body.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 4000);
 }
 
 // ── Smart Picks sort state ──
@@ -7167,108 +7149,105 @@ function loadSmartPicks() {
   var regimeInfo = document.getElementById('smart-picks-regime-info');
   var conflictCheck = document.getElementById('smart-picks-conflict-check');
   if (!container) return;
+  var data = getEmbeddedSmartPicksFeed();
+  if (!data) {
+    container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Smart picks data is not embedded in this dashboard payload yet.</div>';
+    return;
+  }
+  if (tsEl) {
+    var rawTs = data.generated_at || data.updated_at || '';
+    var dt = rawTs ? new Date(rawTs) : null;
+    if (dt && !isNaN(dt.getTime())) {
+      var ageMin = Math.round((Date.now() - dt.getTime()) / 60000);
+      var label = dt.toLocaleString('en-US', {
+        timeZone: 'America/Toronto',
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZoneName: 'short'
+      });
+      tsEl.textContent = 'Last updated: ' + label + (ageMin > 90 ? ' (' + ageMin + ' min old)' : '');
+    } else {
+      tsEl.textContent = 'Last updated: unavailable';
+    }
+  }
+  if (regimeInfo) {
+    regimeInfo.innerHTML = '<br>Current regime: <strong style="color:' + (data.regime === 'BEAR' ? '#ef4444' : '#22c55e') + '">' + (data.regime || 'UNKNOWN') + '</strong> | F&amp;G: ' + (data.fear_greed || '?') + ' | BTC: $' + (data.btc_price ? data.btc_price.toLocaleString() : '?');
+  }
 
-  fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/smart_picks.json?' + Date.now())
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (tsEl) {
-        var rawTs = data.generated_at || data.updated_at || '';
-        var dt = rawTs ? new Date(rawTs) : null;
-        if (dt && !isNaN(dt.getTime())) {
-          var ageMin = Math.round((Date.now() - dt.getTime()) / 60000);
-          var label = dt.toLocaleString('en-US', {
-            timeZone: 'America/Toronto',
-            month: 'short',
-            day: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true,
-            timeZoneName: 'short'
-          });
-          tsEl.textContent = 'Last updated: ' + label + (ageMin > 90 ? ' (' + ageMin + ' min old)' : '');
-        } else {
-          tsEl.textContent = 'Last updated: unavailable';
-        }
-      }
-      if (regimeInfo) {
-        regimeInfo.innerHTML = '<br>Current regime: <strong style="color:' + (data.regime === 'BEAR' ? '#ef4444' : '#22c55e') + '">' + (data.regime || 'UNKNOWN') + '</strong> | F&amp;G: ' + (data.fear_greed || '?') + ' | BTC: $' + (data.btc_price ? data.btc_price.toLocaleString() : '?');
-      }
-
-      var resolved = resolveLiveSmartPicks(data);
-      _smartPickState.raw = data;
-      _smartPickState.liveRows = resolved.liveRows;
-      _smartPickState.rowMap = resolved.rowMap;
-      var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
-      if (conflictCheck) {
-        var active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
-        var bestRows = active.filter(function(p) {
-          var entry = smartPickNum(p.entry_price, 0);
-          var age = smartPickNum(p.age_hours, 999);
-          var status = String(p._resolved_live || p.status || p.outcome || '').toUpperCase();
-          var asset = String(p.asset_class || '').toUpperCase();
-          if (asset !== 'CRYPTO') return false;
-          if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
-          if (entry <= 0 || entry > 1000000) return false;
-          if (status === 'TP_HIT' || status === 'SL_HIT') return false;
-          return age <= 48;
-        }).sort(function(a, b) {
-          var as = smartPickNum(a.score, 0);
-          var bs = smartPickNum(b.score, 0);
-          if (bs !== as) return bs - as;
-          return smartPickNum(a.age_hours, 999) - smartPickNum(b.age_hours, 999);
-        }).slice(0, 15);
-        var smartAvgPnl = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / picks.length : 0;
-        var bestAvgPnl = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / bestRows.length : 0;
-        var smartAvgScore = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.validated_score, smartPickNum(p.smart_score, 0)); }, 0) / picks.length : 0;
-        var bestAvgScore = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.score, 0); }, 0) / bestRows.length : 0;
-        var smartPos = picks.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
-        var bestPos = bestRows.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
-        var leader = smartAvgPnl > bestAvgPnl
-          ? 'Smart Picks are leading on this live snapshot.'
-          : smartAvgPnl < bestAvgPnl
-            ? 'The Best Score preset is leading on this live snapshot.'
-            : 'Both baskets are flat on this live snapshot.';
-        conflictCheck.style.display = 'block';
-        conflictCheck.innerHTML =
-          '<strong style="color:#93c5fd">Conflict Check:</strong> these are different baskets. ' +
-          'Smart Picks = curated backend. Best Score = dashboard-score preset.<br>' +
-          '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">' +
-            '<div style="flex:1;min-width:220px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase;cursor:help" title="Smart Picks Live Basket: Top picks selected by the backend AI engine (ml_composite ranking). These are the validated, highest-conviction picks. Updated every scan cycle (~30 min).">Smart Picks Live Basket' +
-                (function() {
-                  var spTs = data.generated_at || data.updated_at || '';
-                  if (spTs) {
-                    var spDt = new Date(spTs);
-                    if (!isNaN(spDt.getTime())) {
-                      var estLabel = spDt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true, timeZoneName: 'short' });
-                      return ' <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:6px" title="Basket symbols: ' + picks.map(function(p) { return p.symbol || ''; }).filter(Boolean).join(', ') + '">(' + estLabel + ')</span>';
-                    }
-                  }
-                  return '';
-                })() +
-              '</div>' +
-              '<div style="font-size:13px;font-weight:700;color:' + (smartAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (smartAvgPnl >= 0 ? '+' : '') + smartAvgPnl.toFixed(2) + '%</div>' +
-              '<div style="font-size:11px;color:var(--text-dim)">' + smartPos + '/' + picks.length + ' green | avg validated score ' + smartAvgScore.toFixed(1) + '</div>' +
-            '</div>' +
-            '<div style="flex:1;min-width:220px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.20);border-radius:8px;padding:8px 10px">' +
-              '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase;cursor:help" title="Best Score Preset: Top 15 picks ranked by the dashboard&#39;s computed score (combines strategy track record, signal freshness, regime alignment, and consensus). Updated in real-time in your browser.">Best Score Preset</div>' +
-              '<div style="font-size:13px;font-weight:700;color:' + (bestAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (bestAvgPnl >= 0 ? '+' : '') + bestAvgPnl.toFixed(2) + '%</div>' +
-              '<div style="font-size:11px;color:var(--text-dim)">' + bestPos + '/' + bestRows.length + ' green | avg dashboard score ' + bestAvgScore.toFixed(1) + '</div>' +
-            '</div>' +
+  var resolved = resolveLiveSmartPicks(data);
+  _smartPickState.raw = data;
+  _smartPickState.liveRows = resolved.liveRows;
+  _smartPickState.rowMap = resolved.rowMap;
+  var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
+  if (conflictCheck) {
+    var active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
+    var bestRows = active.filter(function(p) {
+      var entry = smartPickNum(p.entry_price, 0);
+      var age = smartPickNum(p.age_hours, 999);
+      var status = String(p._resolved_live || p.status || p.outcome || '').toUpperCase();
+      var asset = String(p.asset_class || '').toUpperCase();
+      if (asset !== 'CRYPTO') return false;
+      if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
+      if (entry <= 0 || entry > 1000000) return false;
+      if (status === 'TP_HIT' || status === 'SL_HIT') return false;
+      return age <= 48;
+    }).sort(function(a, b) {
+      var as = smartPickNum(a.score, 0);
+      var bs = smartPickNum(b.score, 0);
+      if (bs !== as) return bs - as;
+      return smartPickNum(a.age_hours, 999) - smartPickNum(b.age_hours, 999);
+    }).slice(0, 15);
+    var smartAvgPnl = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / picks.length : 0;
+    var bestAvgPnl = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.pnl_pct, 0); }, 0) / bestRows.length : 0;
+    var smartAvgScore = picks.length ? picks.reduce(function(acc, p) { return acc + smartPickNum(p.validated_score, smartPickNum(p.smart_score, 0)); }, 0) / picks.length : 0;
+    var bestAvgScore = bestRows.length ? bestRows.reduce(function(acc, p) { return acc + smartPickNum(p.score, 0); }, 0) / bestRows.length : 0;
+    var smartPos = picks.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
+    var bestPos = bestRows.filter(function(p) { return smartPickNum(p.pnl_pct, 0) > 0; }).length;
+    var leader = smartAvgPnl > bestAvgPnl
+      ? 'Smart Picks are leading on this live snapshot.'
+      : smartAvgPnl < bestAvgPnl
+        ? 'The Best Score preset is leading on this live snapshot.'
+        : 'Both baskets are flat on this live snapshot.';
+    conflictCheck.style.display = 'block';
+    conflictCheck.innerHTML =
+      '<strong style="color:#93c5fd">Conflict Check:</strong> these are different baskets. ' +
+      'Smart Picks = curated backend. Best Score = dashboard-score preset.<br>' +
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">' +
+        '<div style="flex:1;min-width:220px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);border-radius:8px;padding:8px 10px">' +
+          '<div style="font-size:10px;color:#fcd34d;text-transform:uppercase;cursor:help" title="Smart Picks Live Basket: Top picks selected by the backend AI engine (ml_composite ranking). These are the validated, highest-conviction picks. Embedded from the same dashboard payload as the rest of /audit.">Smart Picks Live Basket' +
+            (function() {
+              var spTs = data.generated_at || data.updated_at || '';
+              if (spTs) {
+                var spDt = new Date(spTs);
+                if (!isNaN(spDt.getTime())) {
+                  var estLabel = spDt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+                  return ' <span style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;margin-left:6px" title="Basket symbols: ' + picks.map(function(p) { return p.symbol || ''; }).filter(Boolean).join(', ') + '">(' + estLabel + ')</span>';
+                }
+              }
+              return '';
+            })() +
           '</div>' +
-          '<div style="margin-top:8px;font-size:11px;color:var(--text-dim)">' + leader + ' Live PnL is noisy; use Smart Picks for the curated quality decision and Best Score as an exploratory shortlist.</div>';
-      }
-      if (picks.length === 0) {
-        container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
-        return;
-      }
+          '<div style="font-size:13px;font-weight:700;color:' + (smartAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (smartAvgPnl >= 0 ? '+' : '') + smartAvgPnl.toFixed(2) + '%</div>' +
+          '<div style="font-size:11px;color:var(--text-dim)">' + smartPos + '/' + picks.length + ' green | avg validated score ' + smartAvgScore.toFixed(1) + '</div>' +
+        '</div>' +
+        '<div style="flex:1;min-width:220px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.20);border-radius:8px;padding:8px 10px">' +
+          '<div style="font-size:10px;color:#fca5a5;text-transform:uppercase;cursor:help" title="Best Score Preset: Top 15 picks ranked by the dashboard&#39;s computed score (combines strategy track record, signal freshness, regime alignment, and consensus). Updated in real-time in your browser.">Best Score Preset</div>' +
+          '<div style="font-size:13px;font-weight:700;color:' + (bestAvgPnl >= 0 ? '#22c55e' : '#ef4444') + '">Avg live PnL ' + (bestAvgPnl >= 0 ? '+' : '') + bestAvgPnl.toFixed(2) + '%</div>' +
+          '<div style="font-size:11px;color:var(--text-dim)">' + bestPos + '/' + bestRows.length + ' green | avg dashboard score ' + bestAvgScore.toFixed(1) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="margin-top:8px;font-size:11px;color:var(--text-dim)">' + leader + ' Live PnL is noisy; use Smart Picks for the curated quality decision and Best Score as an exploratory shortlist.</div>';
+  }
+  if (picks.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
+    return;
+  }
 
-      renderSmartPicksTable(picks, resolved.staleRows, data);
-    })
-    .catch(function(err) {
-      container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">Smart picks data not available yet. Run: python alpha_engine/smart_picks_engine.py</div>';
-    });
+  renderSmartPicksTable(picks, resolved.staleRows, data);
 }
 
 // Auto-load smart picks when tab is clicked
@@ -7487,11 +7466,12 @@ window.showWrDrillDown = function() {
   const wrClr = v => v >= 60 ? '#22c55e' : v >= 50 ? '#fbbf24' : '#ef4444';
   const pnlClr = v => v >= 0 ? '#22c55e' : '#ef4444';
 
+  // WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
   function buildSysTable(sysCounts) {
     const arr = Object.entries(sysCounts).map(([sys,d]) => {
-      const res = d.wins + d.losses + d.flat;
-      return {sys,...d, wr: res > 0 ? d.wins/res*100 : 0, avgPnl: res > 0 ? d.pnl/res : 0,
-        stratArr: Object.entries(d.strategies||{}).map(([st,sd]) => { const sr = sd.wins + sd.losses + sd.flat; return {strat:st,...sd, wr:sr>0?sd.wins/sr*100:0, avgPnl:sr>0?sd.pnl/sr:0}; }).sort((a,b)=>b.wr-a.wr)};
+      const res = d.wins + d.losses;
+      return {sys,...d, wr: res > 0 ? d.wins/res*100 : 0, avgPnl: (d.wins+d.losses+d.flat) > 0 ? d.pnl/(d.wins+d.losses+d.flat) : 0,
+        stratArr: Object.entries(d.strategies||{}).map(([st,sd]) => { const sr = sd.wins + sd.losses; return {strat:st,...sd, wr:sr>0?sd.wins/sr*100:0, avgPnl:(sd.wins+sd.losses+sd.flat)>0?sd.pnl/(sd.wins+sd.losses+sd.flat):0}; }).sort((a,b)=>b.wr-a.wr)};
     }).sort((a,b) => b.wr - a.wr);
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'" data-wrsort="sys">System / Strategy \u2195</th>';
@@ -7535,8 +7515,9 @@ window.showWrDrillDown = function() {
     return h;
   }
 
+  // WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
   function buildMonthTable(mc) {
-    const arr = Object.entries(mc).map(([m,d]) => { const r = d.wins + d.losses + d.flat; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:r>0?d.pnl/r:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
+    const arr = Object.entries(mc).map(([m,d]) => { const r = d.wins + d.losses; const total = d.wins + d.losses + d.flat; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:total>0?d.pnl/total:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'">Month</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th></tr></thead><tbody>';
     arr.forEach(d => { const r = d.wins + d.losses + d.flat; h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
@@ -7547,8 +7528,9 @@ window.showWrDrillDown = function() {
   function buildTierTable(tc) {
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'">Score Tier</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th><th style="'+thS+'">Leverage</th></tr></thead><tbody>';
-    tc.forEach(t => { const r = t.wins + t.losses + t.flat; if(!r) return; const wr=t.wins/r*100, ap=t.pnl/r; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
-      h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+t.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
+    // WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
+    tc.forEach(t => { const total = t.wins + t.losses + t.flat; if(!total) return; const resolved = t.wins + t.losses; const wr=resolved>0?t.wins/resolved*100:0, ap=t.pnl/total; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
+      h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+total+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+t.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
     h += '</tbody></table>';
     return h;
   }
