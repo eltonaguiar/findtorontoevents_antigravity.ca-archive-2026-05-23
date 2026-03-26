@@ -160,20 +160,25 @@ def fetch_crypto_events() -> List[Dict]:
                 event["_series_ticker"] = series_ticker
             events.extend(series_events)
         
-        # Rate limiting
-        time.sleep(0.2)
-    
+        # Rate limiting — Kalshi enforces strict rate limits (429 errors)
+        time.sleep(1.0)
+
     return events
 
 
 def fetch_event_markets(event_ticker: str) -> List[Dict]:
     """Fetch all markets (strike prices) for a specific event."""
+    time.sleep(1.0)  # Rate limit before each markets fetch
     result = _fetch(f"{KALSHI_API}/markets", params={
         "event_ticker": event_ticker,
         "limit": "200",
     })
     if result and isinstance(result, dict):
-        return result.get("markets", [])
+        markets = result.get("markets", [])
+        if not markets:
+            logger.warning("[KALSHI] 0 markets for event %s (API may have changed format)", event_ticker)
+        return markets
+    logger.warning("[KALSHI] No response for event %s markets", event_ticker)
     return []
 
 
