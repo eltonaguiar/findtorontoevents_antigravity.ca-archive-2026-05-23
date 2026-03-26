@@ -647,9 +647,10 @@ def run_full_scan():
     with open(DATA_DIR / "portfolio_tracker.json", "w") as f:
         json.dump({"generated_at": now_iso, "portfolios": portfolios}, f, indent=2, default=str)
 
+    mm_rejected = sum(1 for p in all_profiles if p.get("is_market_maker"))
     print(f"\n{'='*70}")
     print(f"  RESULTS")
-    print(f"  Scanned: {len(all_profiles)} | Qualified: {len(qualified)} | Picks: {len(all_picks)}")
+    print(f"  Scanned: {len(all_profiles)} | MM-Rejected: {mm_rejected} | Qualified: {len(qualified)} | Picks: {len(all_picks)}")
     print(f"  Files saved to: {DATA_DIR}")
     print(f"{'='*70}\n")
 
