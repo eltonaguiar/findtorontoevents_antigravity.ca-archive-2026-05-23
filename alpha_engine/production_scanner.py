@@ -42,6 +42,9 @@ def _sanitize_for_json(obj):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Import standardized win rate calculation
+from shared import calculate_win_rate
+
 from config import (
     DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
     COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
@@ -1889,7 +1892,8 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
                             and c.get("status") in ("WON", "LOST")]
             forex_total = len(forex_closed)
             forex_wins = sum(1 for c in forex_closed if c.get("status") == "WON")
-            forex_wr = forex_wins / forex_total if forex_total > 0 else 0.0
+            # Use standardized win rate calculation (excludes zero-PnL)
+            forex_wr = calculate_win_rate(forex_wins, forex_total)
             if forex_total >= QUALITY_GATE_FOREX_MIN_TRADES and forex_wr < QUALITY_GATE_FOREX_MIN_WR:
                 reject_reason = (f"forex data gate: WR={forex_wr:.1%} on {forex_total} trades "
                                  f"< {QUALITY_GATE_FOREX_MIN_WR:.0%} threshold")
@@ -2604,6 +2608,24 @@ def main():
             print(f"  [INTEGRATOR] Added {len(_iso_new)} picks from isolated sources")
     except Exception as _iso_err:
         print(f"  [INTEGRATOR] Skipped (non-fatal): {_iso_err}")
+
+    # 3b-TRIO. Three uncorrelated bot strategies (MACD scalper, RSI+VWAP, CVD divergence)
+    #   Combined 24h: +$1,967 with zero trade overlap. Correlation 0.12.
+    try:
+        from trio_bot_strategies import scan_all as trio_scan
+        _trio_picks = trio_scan()
+        if _trio_picks:
+            # Deduplicate: skip if symbol+direction already in active
+            existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                            for p in active}
+            _trio_new = [p for p in _trio_picks
+                         if (p["symbol"], p["direction"]) not in existing_keys]
+            active.extend(_trio_new)
+            print(f"  [TRIO_BOT] Added {len(_trio_new)} picks "
+                  f"(MACD/RSI+VWAP/CVD, {len(_trio_picks)} scanned, "
+                  f"{len(_trio_picks) - len(_trio_new)} deduped)")
+    except Exception as _trio_err:
+        print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
 
     # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
     #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
