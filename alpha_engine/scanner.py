@@ -38,6 +38,11 @@ from pathlib import Path
 
 import numpy as np
 
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks
+
 # ---------------------------------------------------------------------------
 # Signal frequency throttle -- cap signals per strategy per scan cycle
 # ---------------------------------------------------------------------------
@@ -633,6 +638,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 GENERATOR_HARD_KILL: set = {
     "binance_smart_money",      # 45.8% WR, 44% copy volume picking illiquid alts, -0.21% PnL
+    "winner_pattern_precursor", # 17.7% WR on 96 trades, -91.9% PnL (added 2026-03-26)
 }
 
 VERSION = "2.0"
@@ -4768,6 +4774,7 @@ def main():
         for _ap in active_export:
             _ap["kill_switch_active"] = _ks_active
             _ap["kill_switch_severity"] = _ks_severity
+        active_export = sanitize_active_picks(active_export, "alpha_engine_scanner")
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:
             json.dump(active_export, f, indent=2, ensure_ascii=False, default=str)
