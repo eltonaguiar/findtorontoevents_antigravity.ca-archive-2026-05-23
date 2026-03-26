@@ -3872,7 +3872,7 @@ function picksTable(picks, cols) {
         const _fwt = p.strat_fwd_trades || 0;
         const _trkLvl = p.track_level || 'none';
         const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
-        const _htfB = (p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
+        const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
         const _ssD = window._strongSignals ? window._strongSignals[_ssK] : null;
@@ -6845,11 +6845,22 @@ el('f-search').addEventListener('input', onFilterChange);
 const _smartPickState = { active: false, keySet: null, liveRows: [], rowMap: null, raw: null };
 
 function smartPickKey(pick) {
+  var dir = (pick.direction || pick.signal_type || '').toUpperCase();
+  // Normalize BUY/SELL to LONG/SHORT for matching
+  if (dir === 'BUY') dir = 'LONG';
+  if (dir === 'SELL') dir = 'SHORT';
   return [
     (pick.symbol || '').toUpperCase(),
-    (pick.direction || pick.signal_type || '').toUpperCase(),
+    dir,
     pick.strategy || ''
   ].join('|');
+}
+
+function smartPickLooseKey(pick) {
+  var dir = (pick.direction || pick.signal_type || '').toUpperCase();
+  if (dir === 'BUY') dir = 'LONG';
+  if (dir === 'SELL') dir = 'SHORT';
+  return (pick.symbol || '').toUpperCase() + '|' + dir;
 }
 
 function smartPickNum(v, fallback) {
@@ -6861,12 +6872,20 @@ function resolveLiveSmartPicks(data) {
   const rawPicks = (data && data.picks) || [];
   const active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
   const activeMap = new Map();
-  active.forEach(function(p) { activeMap.set(smartPickKey(p), p); });
+  const activeLooseMap = new Map();
+  active.forEach(function(p) {
+    activeMap.set(smartPickKey(p), p);
+    // Loose map: symbol+direction only (ignores strategy name differences)
+    var lk = smartPickLooseKey(p);
+    if (!activeLooseMap.has(lk)) activeLooseMap.set(lk, p);
+  });
 
   const liveRows = [];
   const staleRows = [];
   rawPicks.forEach(function(sp) {
-    const ap = activeMap.get(smartPickKey(sp));
+    var ap = activeMap.get(smartPickKey(sp));
+    // Fallback: try loose match (symbol+direction) if exact key fails
+    if (!ap) ap = activeLooseMap.get(smartPickLooseKey(sp));
     if (!ap) {
       staleRows.push(sp);
       return;
