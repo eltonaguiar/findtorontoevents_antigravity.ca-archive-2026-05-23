@@ -26,8 +26,13 @@ import json
 import logging
 import math
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Import standardized win rate calculation
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared import calculate_win_rate_from_picks as _shared_calc_wr
 
 logger = logging.getLogger(__name__)
 
@@ -106,17 +111,11 @@ def _normalize(value: float, min_val: float, max_val: float) -> float:
 def _rolling_win_rate(picks: list[dict], window: int = 50) -> float:
     """Compute win rate over the last `window` RESOLVED picks.
 
-    Standardized formula: wins(pnl>0) / (wins+losses).
-    Zero-PnL and open/unresolved picks excluded from both numerator and denominator.
-    Matches template.html main WR card and portfolio_manager.py.
+    Standardized formula: wins / (wins + losses).
+    Zero-PnL trades are excluded from BOTH; open/unresolved picks are excluded.
+    Uses shared.calculate_win_rate_from_picks for consistency.
     """
-    recent = picks[-window:]
-    if not recent:
-        return 0.0
-    wins = sum(1 for p in recent if _is_win(p))
-    losses = sum(1 for p in recent if _is_loss(p))
-    resolved = wins + losses
-    return wins / resolved if resolved > 0 else 0.0
+    return _shared_calc_wr(picks, pnl_key="pnl_pct", status_key="status", window=window)
 
 
 def _is_win(pick: dict) -> bool:
@@ -145,6 +144,17 @@ def _is_loss(pick: dict) -> bool:
     if exit_reason == "SL_HIT":
         return True
     return False
+
+
+def _is_flat(pick: dict) -> bool:
+    """Determine if a pick resolved flat (near-zero pnl) rather than win/loss."""
+    if _is_win(pick) or _is_loss(pick):
+        return False
+    status = str(pick.get("status", "")).upper()
+    if status == "FLAT":
+        return True
+    pnl = _safe_float(pick.get("pnl_pct"), None)
+    return pnl is not None and abs(pnl) <= 0.01
 
 
 def _get_regime_label(pick: dict) -> str:
