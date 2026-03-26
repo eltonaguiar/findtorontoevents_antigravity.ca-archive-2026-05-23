@@ -160,19 +160,29 @@ _HTTP_TIMEOUT = 5  # 5 seconds per source
 _USER_AGENT = "AlphaEngine-Failover/1.0"
 
 
-def _http_get_json(url: str, timeout: int = _HTTP_TIMEOUT) -> Optional[dict | list]:
-    """Fetch JSON from URL. Returns None on any failure."""
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            code = resp.getcode()
-            if code == 451:
-                _log.debug("Geo-blocked (451): %s", url)
-                return None
-            return json.loads(resp.read())
-    except Exception as exc:
-        _log.debug("HTTP failed %s: %s", url, exc)
-        return None
+def _http_get_json(url: str, timeout: int = _HTTP_TIMEOUT, _retries: int = 2) -> Optional[dict | list]:
+    """Fetch JSON from URL. Retries on 429 with exponential backoff. Returns None on any failure."""
+    for attempt in range(_retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                code = resp.getcode()
+                if code == 451:
+                    _log.debug("Geo-blocked (451): %s", url)
+                    return None
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429 and attempt < _retries:
+                wait = (attempt + 1) * 2  # 2s, 4s backoff
+                _log.info("Rate-limited (429) on %s, retrying in %ds...", url, wait)
+                time.sleep(wait)
+                continue
+            _log.debug("HTTP %d %s: %s", exc.code, url, exc)
+            return None
+        except Exception as exc:
+            _log.debug("HTTP failed %s: %s", url, exc)
+            return None
+    return None
 
 
 # ---------------------------------------------------------------------------
