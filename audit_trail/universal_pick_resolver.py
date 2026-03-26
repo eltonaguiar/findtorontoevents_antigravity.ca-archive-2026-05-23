@@ -424,6 +424,14 @@ def main():
                 continue
 
             pick = _extract_pick_fields(raw, system_name)
+            
+            # Enrich with RSI/volume if missing (for better dashboard display)
+            try:
+                from audit_trail.feature_enricher import enrich_pick_with_features
+                pick = enrich_pick_with_features(pick)
+            except Exception as e:
+                log.debug("Feature enrichment failed for %s: %s", pick.get("symbol", "?"), e)
+            
             pick_id = make_pick_id(pick)
 
             # Skip if already resolved

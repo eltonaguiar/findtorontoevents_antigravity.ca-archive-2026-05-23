@@ -769,6 +769,201 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 - **Heartbeat Execution**: Ran `portfolio_manager.py` to evaluate forward-testing performance across automated portfolios. Detected negative average PnL (e.g., Score Leaders at -1.5%).
 - **DNA Strategy Evolution**: Following instructions in `HEARTBEAT.md`, proactively spawned the `genome/mutate_top_performers.py` mutation engine to evolve 64 new strategies based on robust top-performing DNA sourced directly from the MySQL historical outcomes database.
 - **Telemetry and Memory Logging**: 
+| Whale pipeline TP 8% / SL 4% | `alpha_engine/dual_execution_engine.py` | Old 2-3% triggered on noise |
+| ML pipeline isolated (BNBUSDT/FETUSDT/RENDERUSDT) | `alpha_engine/dual_execution_engine.py` | 85-94% WR sequestered |
+| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | 🔮 High Conviction tier added |
+
+---
+
+## Fixes Applied This Session
+
+### FIX 1 — Copy Trader Workflow Timeout: 10 → 30 min
+**File:** `.github/workflows/copy-trader-forward-test.yml`  
+**Why:** Kimi confirmed the 10-min limit caused NMTD_25M & whale_123M runs to never finish. `forward_validated` stayed permanently `false`.
+
+### FIX 2 — Block Bitget Gamed-Stats Traders
+**File:** `alpha_engine/bitget_scraper.py` → `filter_traders()`  
+**Added blocks:**
+- `profit_factor > 10` → blocked (grid-trading scam: only closes winners, leaves losers open)
+- `closed_trades < 10` → blocked (insufficient sample)  
+**Why:** Kimi found ALL Bitget picks LOST (0% WR). Traders claim 91%+ WR by gaming stats.
+
+### FIX 3 — Copy Trader Outcome Resolver (NEW FILE)
+**File:** `copy_trader_intel/outcome_resolver.py`  
+**Wired into:** `.github/workflows/copy-trader-forward-test.yml` (new step)  
+**What it does:** Fetches live Binance price (4-mirror failover) for each OPEN pick and checks TP/SL hit. Force-expires picks >72h old.  
+**Why:** **135 closed copy trader picks showed 0% WR** because no code ever checked if TP/SL was hit. `pnl_pct` was always `null`. This was the #1 root cause of copy trader failure.
+
+---
+
+## Signal Quality Status (Post-Fixes)
+
+| Strategy | Asset | WR | Sample | Status |
+|----------|-------|----|--------|--------|
+| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | ✅ Isolated ML pipeline |
+| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | ✅ Isolated ML pipeline |
+| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | ✅ Isolated ML pipeline |
+| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | ✅ Outcome resolver now running |
+| whale_123M_87roi | CRYPTO | 100% | 4 | ✅ Outcome resolver now running |
+| 5+ source consensus | CRYPTO | 82-100% | 25 | ✅ High conviction |
+| ml_crypto_predictor | CRYPTO | 57.4% | 985 | ✅ Best volume tracker |
+| Bitget traders | ANY | 0% | 5 | ❌ BLOCKED permanently |
+| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ❌ No edge confirmed |
+
+---
+
+## Remaining High-Priority Bugs
+
+| Issue | Impact | Priority |
+|-------|--------|----------|
+| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) — no outcome resolver | All show 0% WR | P0 |
+| ML features 62% dead since March 8 | Best strategies running blind | P0 |
+| MySQL ENUM missing FUTURES/ETF | Silent data loss on all futures/ETF picks | P0 |
+| Scoring system anti-predictive (highest score = worst PnL) | Wrong picks promoted | P0 |
+| Polymarket whale tracker returns 0 wallets | 0 whale signals | P1 |
+| Kalshi API silent fail (9 events, 0 signals) | Missing PM source | P1 |
+| status='CLOSED' excluded from WR queries | Deflates WR denominator 5-15pp | P1 |
+2. **0xf705fa...** — $1,814,000 P&L, $60M volume
+3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
+4. **justdance** — $1,444,937 P&L, $92M volume
+5. **BoneReader** — $954,106 P&L, $162M volume
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `prediction_market_agents/__init__.py` | Package init |
+| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard → positions → copy signals |
+| `prediction_market_agents/polymarket_momentum_agent.py` | CLOB probability momentum detection |
+| `prediction_market_agents/kalshi_signal_agent.py` | Multi-timeframe Kalshi consensus |
+| `prediction_market_agents/cross_market_consensus.py` | Weighted cross-platform aggregation |
+| `prediction_market_agents/orchestrator.py` | Runs all agents, merges to pipeline |
+| `.github/workflows/prediction-market-agents.yml` | Cron every 2h, commits results |
+
+### GitHub Actions Schedule
+
+- **Every 2 hours** at :15 — `prediction-market-agents.yml`
+- Commits: `prediction_market_agents/data/*.json` + `alpha_engine/data/active_picks.json`
+- Runs after the existing `polymarket-signals.yml` (every 30 min) so there's fresh data to aggregate
+
+### Why This Is Cutting Edge
+
+1. **Skin-in-the-game signals**: All Polymarket positions are backed by real USDC on Polygon. These traders have $1M+ of their own money riding on these predictions.
+2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
+3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
+4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
+5. **Quality gates**: Only `prediction_market_consensus` signals with 2+ agreeing sources and dashboard confidence >=0.80 make it to the live dashboard feed.
+
+### Enhancement Pass — Audit Feed Hardening (2026-03-25, Antigravity / Codex)
+
+The first deployment proved the data path, but it still allowed too much raw prediction-market noise into `active_picks.json`. This pass hardened the live audit feed so `/audit` gets cleaner crypto picks while preserving the research outputs.
+
+**Hardening changes**
+- `prediction_market_agents/orchestrator.py`
+  - raw whale / momentum / Kalshi rows are no longer merged directly into `alpha_engine/data/active_picks.json`
+  - minimum dashboard merge confidence raised from `0.60` to `0.80`
+  - only `prediction_market_consensus` is allowed into the live dashboard feed
+  - if two prediction-market systems disagree on the same symbol, only the higher-confidence direction survives
+- `alpha_engine/prediction_market_consensus.py`
+  - if cached `copy_trader_intel/data/polymarket_picks.json` exists but is empty, fall back to a live wallet scan instead of trusting the empty cache
+  - stale `prediction_market_consensus` rows are removed before each merge so old BTC views do not accumulate forever in `active_picks.json`
+- `audit_trail/dashboard_generator.py`
+  - the final active-picks payload no longer hard-filters to only `crypto` + `forex`
+  - `ETF` and `BOND` hints now normalize to their own asset classes instead of being flattened into `EQUITY`
+- Workflow refresh
+  - `.github/workflows/audit-dashboard.yml` now refreshes Polymarket wallet scan, Polymarket reverse-engineered signals, Kalshi, alpha consensus, and the prediction-market agent orchestrator before rebuilding `/audit`
+  - `.github/workflows/prediction-market-agents.yml` now persists the Polymarket wallet cache files too
+
+**Verified live state after rebuild**
+- `copy_trader_intel/data/polymarket_picks.json`: 3 live Polymarket wallet-copy crypto picks on the last run
+- `prediction_market_agents/data/consensus_signals.json`: 2 consensus signals generated
+  - `BTCUSDT SHORT` confidence `0.95`
+  - `XRPUSDT SHORT` confidence `0.789`
+- `/audit` payload is now clean:
+  - `audit_trail/data/dashboard_payload.json` active picks span `CRYPTO`, `EQUITY`, `FOREX`, `COMMODITY`, `FUTURES`, and `BOND`
+  - prediction-market live feed on the dashboard is down to **one** surviving crypto signal: `BTCUSDT SHORT` at `0.95`
+  - opposite BTC long/short rows no longer coexist in the live dashboard feed
+
+**Net result**
+- Research data remains broad in `prediction_market_agents/data/*.json` and `copy_trader_intel/data/*.json`
+- The production audit dashboard only receives the strongest surviving prediction-market consensus picks
+- This is now usable as a real smart-money crypto feed instead of a noisy experimental side-channel
+
+---
+
+## Monte Carlo Audit & Quality Purge — 2026-03-25 (Antigravity)
+
+### The Devastating Truth (Before Fix)
+
+| Metric | Value | Problem |
+|--------|-------|---------|
+| Verified edge strategies generating picks | **0 out of 88** | 0% of portfolio uses proven edge |
+| Picks from LOSING strategies | 31 (cta_tsmom 19, yahoo_analyst 12) | 35% of portfolio actively destroying value |
+| Best strategies (BNB 94.4%, FET 94.1%, RENDER 88.2% WR) | **0 active picks** | ML predictor engine not generating |
+
+### Monte Carlo Results (Crypto Only — 275 Trades)
+
+| Strategy Type | Trades | WR | Sharpe | MC Profitable | Verdict |
+|---------------|--------|-----|--------|---------------|---------|
+| **ML Enhanced** | 199 | 52.8% | +0.247 | 93% | **REAL EDGE** |
+| Copy Trader | 5 | 60.0% | +0.360 | 65% | Too few trades |
+| Momentum/Gainer | 7 | 42.9% | -0.217 | 31% | NO EDGE |
+| Other Algorithmic | 24 | 25.0% | -0.449 | 1% | LOSING |
+| Winner Pattern | 40 | 12.5% | -0.498 | 1% | CATASTROPHIC |
+
+### Actions Taken
+
+**1. PERMANENTLY_KILLED List Updated** (`alpha_engine/auto_tuner.py`)
+
+Added to PERMANENTLY_KILLED (hard-blocked at scanner level, never generate again):
+- `yahoo_analyst_consensus` — 0/29=0% WR (was 12 active picks wasting capital)
+- `cta_tsmom_blend` — 6/27=22.2% WR (was 19 active picks destroying portfolio)
+- `winner_pattern_precursor` — 2/39=5.1% WR (Monte Carlo: 1% profitable)
+- `inverse_winner_pattern_precursor` — inverse of broken pattern
+- `hl_funding_fade` — 0/11=0% WR (funding rate thesis fundamentally wrong)
+
+Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
+- `futures_bb_mean_reversion` — 1/5=20% WR
+- `futures_ema_stack_momentum` — 0/4=0% WR
+
+**2. MC Quality Purge Script Created** (`alpha_engine/mc_quality_purge.py`)
+
+- Runs after auto-tuner in the alpha-engine-live workflow
+- Removes any active picks from PERMANENTLY_KILLED strategies
+- Moves them to closed_picks.json with status=KILLED for audit trail
+- First run result: **31 garbage picks purged** (19 cta_tsmom + 12 yahoo_analyst)
+- Portfolio reduced from 88 → 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
+
+**3. Workflow Updated** (`.github/workflows/alpha-engine-live.yml`)
+
+Added `Monte Carlo Quality Purge` step after score floor filter — ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
+
+### Proven Winners — TRAPPED (ML Predictor Engine Dead)
+
+| Strategy | WR | Trades | PnL% | Status |
+|----------|----|--------|------|--------|
+| `ml_enhanced_BNBUSDT_15m_B_lightgbm` | 94.4% | 18 | +1.1% | **0 active picks** |
+| `ml_enhanced_FETUSDT_1d_B_lightgbm` | 94.1% | 17 | +6.7% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_1h_D_ensemble_stack` | 88.2% | 17 | +1.8% | **0 active picks** |
+| `ml_enhanced_RENDERUSDT_4h_D_ensemble_stack` | 85.7% | 7 | +0.8% | **0 active picks** |
+
+**Root cause:** `enhanced-ml-crypto.yml` runs every 6h for predictions, daily for training. Models exist (1,745 .joblib files). But the predictor resolves existing picks quickly (tight TP/SL) and has difficulty generating new ones due to confidence requirements. The ml_forward_test workflow generates picks every 4h but only produces 3 active at any time.
+
+**Next steps:** The ML Enhanced models are the ONLY statistically verified edge. Everything else is either:
+- Too few trades to judge (copy trader 5 trades, forex 9 trades)
+- Actively losing money (cta, yahoo_analyst — now killed)
+- At best break-even (momentum, gainer)
+
+The priority is ensuring ML Enhanced picks dominate the portfolio composition on findtorontoevents.ca/audit.
+
+---
+
+# Heartbeat Status & DNA Mutations — 2026-03-26 07:39:43-04:00 (Google Antigravity)
+
+## Implemented Changes
+- **Heartbeat Execution**: Ran `portfolio_manager.py` to evaluate forward-testing performance across automated portfolios. Detected negative average PnL (e.g., Score Leaders at -1.5%).
+- **DNA Strategy Evolution**: Following instructions in `HEARTBEAT.md`, proactively spawned the `genome/mutate_top_performers.py` mutation engine to evolve 64 new strategies based on robust top-performing DNA sourced directly from the MySQL historical outcomes database.
+- **Telemetry and Memory Logging**: 
   - Logged performance metrics and alerts to `audit_dashboard/data/heartbeat_log.txt`.
   - Added operational tracking and mutation outcomes to `walkthrough.md`.
   - Stored a long-term memory entry in `MEMORY.md` to ensure future agents utilize the new strategy DNA.
@@ -776,3 +971,20 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 ## Planned Changes
 - **Strategy Validation**: Rotate through the generated 64 DNA mutations, put them in a sandboxed forward-test, and observe their regime performance before authorizing full weights.
 - **Continuous Monitoring**: Proceed with the scheduled heartbeat rotations every 10 minutes, pruning any consistently losing portfolios and favoring the newly injected mutated strategies.
+
+---
+
+## Session Update — 2026-03-26 07:40:00-04:00 (Google Antigravity)
+
+### Problem Reported
+External strategies like `tsmom_volscaled` and `contrarian_consensus` were receiving a `score` of 0 on the dashboard despite having strong PnL. The `compute_elite_score` function was failing to price their score because it relies on `strategy_performance.json`, which only aggregated closed picks natively from `alpha_engine` via `closed_picks.json`.
+
+### Implemented Fixes
+1. **Aggregated External Closed Picks**: Modified `rebuild_strategy_performance()` in `alpha_engine/elite_scorer.py` to ingest closed picks from external systems (e.g., `audit_trail/data/universal_resolved_picks.json`, `luxalgo_closed_picks.json`, `rapid_fire`).
+2. **Dashboard Fallback Scorer Review**: Reviewed the `max(1, min(100, int(conf * 60 + pnl_bonus + 10)))` fallback scorer to handle edge cases where scoring data is unavailable.
+3. **Data Regeneration**: Forced regeneration of `strategy_performance.json`, which instantly increased tracked strategies from ~20 to 130+.
+4. **Dashboard Generation**: Reran `dashboard_generator.py` so the `strategy_performance.json` mapping correctly assigns strategy-based metric confidence across the board.
+
+### Planned Changes
+- **Pipeline Monitoring**: Ensure the next GitHub Action pipeline uses the new global aggregated `strategy_performance.json` list so no valid external signal is permanently gated as 0 score.
+- **Fallback Tune**: Potentially refine how fallback heuristic points merge with pure backtest points if edge cases remain unaddressed.

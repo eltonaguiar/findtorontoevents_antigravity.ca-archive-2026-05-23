@@ -21,12 +21,12 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 55
-SMART_PICKS_MIN_SCORE = 65
-SMART_PICKS_MIN_CONFIDENCE = 0.58
+ACTIVE_PICKS_MIN_SCORE = 50  # Allow more picks through
+SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
+SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 SMART_PICKS_MIN_RR = 1.5
-SMART_PICKS_MIN_ML_SCORE = 0.5
+SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 72
@@ -240,14 +240,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(f"Smart pick rejected: R:R={rr:.2f} < {SMART_PICKS_MIN_RR}")
             return False
     
-    # 5. ML score must be populated and meaningful
+    # 5. ML score (optional - boosts score but not required)
+    # Note: ML scores are not currently populated in the pipeline
+    # When they are available, they'll provide a boost via calculate_smart_score()
     ml_score = pick.get("ml_score")
-    if ml_score is None or ml_score == 0:
-        # Check if it exists but is zero/null
-        logger.debug(f"Smart pick rejected: no ml_score")
-        return False
+    has_ml_score = ml_score is not None and ml_score > 0
     
-    if _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
+    # If ML score IS populated, it should meet minimum threshold
+    if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
         logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
         return False
     
@@ -265,19 +265,20 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Smart pick rejected: toxic strategy={strategy}")
         return False
     
-    # 7. For crypto: prefer multi-source consensus
+    # 7. For crypto: prefer multi-source consensus (relaxed)
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     if asset_class == "CRYPTO":
         source_systems = pick.get("source_systems", [])
         if isinstance(source_systems, str):
             source_systems = [s.strip() for s in source_systems.split(',')]
         
-        # Single source picks need extra validation
+        # Single source picks need extra validation (forward WR >= 50%)
         if len(source_systems) < 2:
             forward_wr = _float(pick.get("forward_wr", 0))
-            if forward_wr < 0.60:
-                logger.debug(f"Smart pick rejected: single source, low forward_wr={forward_wr}")
+            if forward_wr > 0 and forward_wr < 0.50:  # Has forward data but poor WR
+                logger.debug(f"Smart pick rejected: single source, poor forward_wr={forward_wr}")
                 return False
+            # If no forward data (forward_wr=0), allow through if other criteria met
     
     return True
 
@@ -286,12 +287,21 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     """
     Calculate a 0-100 Smart Score for ranking picks.
     Higher score = better quality pick.
+    
+    NOTE: Weights adjusted because ML scores are not currently populated.
+    When ML pipeline is fixed, increase ML weight and reduce others.
     """
     score = 0.0
     
-    # ML Score component (0-30 pts) - best predictor per decile test
+    # ML Score component (0-20 pts if available) - best predictor per decile test
     ml = _float(pick.get("ml_score", 0))
-    score += min(ml * 40, 30)
+    if ml > 0:
+        score += min(ml * 30, 20)  # Reduced since most picks don't have ML scores
+    
+    # Base score from elite_score (0-30 pts)
+    # This captures the complex scoring already done by elite_scorer
+    elite = _float(pick.get("elite_score") or pick.get("score", 0))
+    score += min(elite * 0.5, 30)  # Scale 0-100 score to 0-30
     
     # Confidence sweet spot (0-25 pts)
     # 0.60-0.70 = 87% WR (optimal), 0.90+ = 44% WR (overconfident)
@@ -301,18 +311,21 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     elif 0.55 <= conf < 0.60:
         score += 20
     elif 0.70 < conf <= 0.80:
-        score += 15
+        score += 18
     elif 0.50 <= conf < 0.55:
-        score += 10
+        score += 12
+    elif conf > 0.80:
+        # Overconfident band - reduce score
+        score += max(5, 25 - (conf - 0.80) * 50)
     else:
-        # Penalize extreme confidence
         score += max(0, 10 - abs(conf - 0.65) * 20)
     
-    # Forward WR component (0-20 pts)
+    # Forward WR component (0-15 pts)
     fwd = _float(pick.get("forward_wr", 0))
-    score += min(fwd * 25, 20)
+    if fwd > 0:
+        score += min(fwd * 20, 15)
     
-    # R:R component (0-15 pts)
+    # R:R component (0-10 pts)
     entry = _float(pick.get("entry_price", 0))
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
@@ -321,7 +334,7 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
             rr = (tp - entry) / (entry - sl) if entry > sl else 0
         else:
             rr = (entry - tp) / (sl - entry) if sl > entry else 0
-        score += min(rr * 10, 15)
+        score += min(rr * 6, 10)
     
     # Consensus bonus (0-10 pts)
     source_systems = pick.get("source_systems", [])

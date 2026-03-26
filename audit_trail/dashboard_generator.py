@@ -1408,6 +1408,7 @@ _NON_PERFORMANCE_EXIT_REASONS = {
     "MC_QUALITY_PURGE",
 }
 _NON_PERFORMANCE_STATUSES = {"KILLED"}
+_MIN_REALIZED_PNL_PCT = 0.01
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -1476,6 +1477,100 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
 def _filter_valid_resolved_picks(picks):
     """Filter a pick list down to realized, metric-safe resolved trades."""
     return [pick for pick in picks if _is_valid_resolved_pick(pick)]
+
+
+def _outcome_bucket_from_pnl(pnl: float, threshold: float = _MIN_REALIZED_PNL_PCT) -> str:
+    """Classify a realized trade as win/loss/flat using a small noise threshold."""
+    if pnl > threshold:
+        return "win"
+    if pnl < -threshold:
+        return "loss"
+    return "flat"
+
+
+def _calculate_win_rate_pct(wins: int, losses: int, flat: int = 0) -> float:
+    """Standardized WR formula: wins / (wins + losses + flat)."""
+    total = wins + losses + flat
+    return round(wins / total * 100, 1) if total > 0 else 0.0
+
+
+def _calculate_expectancy_pct(total_pnl: float, wins: int, losses: int, flat: int = 0) -> float:
+    """Average PnL per resolved trade, including flat outcomes in the denominator."""
+    total = wins + losses + flat
+    return round(total_pnl / total, 2) if total > 0 else 0.0
+
+
+def _looks_resolved_source_pick(raw: dict) -> bool:
+    """Detect closed/resolved rows embedded inside an "active" source file."""
+    if not isinstance(raw, dict):
+        return False
+    if _is_closed_status(raw.get("status", "")):
+        return True
+    if raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
+        return True
+    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    if exit_price > 0:
+        return True
+    pnl_raw = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("pnl_dollar", None)))))
+    try:
+        if pnl_raw not in (None, "") and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT:
+            return True
+    except (TypeError, ValueError):
+        pass
+    return False
+
+
+def _pick_identity_key(pick: dict):
+    """Stable logical identity used to match active picks to resolved outcomes."""
+    raw_id = pick.get("id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", ""))))
+    if raw_id not in (None, ""):
+        return ("id", pick.get("source_system", ""), str(raw_id))
+    ts = str(pick.get("timestamp", "") or "").strip()
+    ts_key = ts[:19] if ts else ""
+    entry = _float(pick.get("entry_price", 0) or 0)
+    return (
+        "fallback",
+        pick.get("source_system", ""),
+        _normalize_symbol(pick.get("symbol", "")),
+        str(pick.get("direction", "")).upper(),
+        str(pick.get("strategy", "") or ""),
+        round(entry, 8) if entry else 0.0,
+        ts_key,
+    )
+
+
+def _closed_conflict_key(pick: dict):
+    """Broader key used to drop stale shadow rows when a real resolved twin exists."""
+    raw_id = pick.get("id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", ""))))
+    if raw_id not in (None, ""):
+        return ("id", pick.get("source_system", ""), str(raw_id))
+    entry = _float(pick.get("entry_price", 0) or 0)
+    return (
+        "fallback",
+        pick.get("source_system", ""),
+        _normalize_symbol(pick.get("symbol", "")),
+        str(pick.get("direction", "")).upper(),
+        str(pick.get("strategy", "") or ""),
+        round(entry, 8) if entry else 0.0,
+    )
+
+
+def _prefer_metric_safe_closed_picks(picks: list[dict]) -> tuple[list[dict], int]:
+    """When the same logical pick appears twice, keep the metric-safe resolved version."""
+    grouped = defaultdict(list)
+    for pick in picks:
+        grouped[_closed_conflict_key(pick)].append(pick)
+
+    kept = []
+    dropped = 0
+    for group in grouped.values():
+        valid = [p for p in group if _is_valid_resolved_pick(p)]
+        if valid:
+            kept.extend(valid)
+            dropped += len(group) - len(valid)
+        else:
+            kept.extend(group)
+    return kept, dropped
 
 def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
@@ -1703,6 +1798,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             pass
 
     return {
+        "id": raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or "",
         "symbol": str(symbol),
         "direction": direction,
         "entry_price": entry_val,
@@ -1819,10 +1915,7 @@ def collect_all_picks():
                 for p in picks:
                     if sys_name == "pm_consensus_5plus" and int(p.get("agreement_level", 0)) < 5:
                         continue
-                    raw_status = str(
-                        p.get("status", p.get("outcome", p.get("exit_reason", "")))
-                    ).strip()
-                    bucket_status = "CLOSED" if _is_closed_status(raw_status) else "OPEN"
+                    bucket_status = "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
                     normalized = _normalize_pick(p, sys_name, bucket_status)
                     if bucket_status == "OPEN":
                         active.append(normalized)
@@ -2522,6 +2615,10 @@ def collect_all_picks():
         log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
                  total_dups, active_dups, closed_dups)
 
+    closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
+    if shadow_drops:
+        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
+
     # Cross-system duplicates are intentionally preserved. They are part of the
     # audit surface: agreement_count/source_systems are derived from distinct
     # systems voting on the same symbol+direction, and virtual tiers like
@@ -2536,26 +2633,14 @@ def collect_all_picks():
             rlist = rdata if isinstance(rdata, list) else rdata.get("resolved", [])
             for r in rlist:
                 if isinstance(r, dict):
-                    # Use same key as dedup: (system, symbol, direction, strategy)
-                    rid = (
-                        r.get("source_system", ""),
-                        _normalize_symbol(r.get("symbol", "")),
-                        r.get("direction", ""),
-                        r.get("strategy", ""),
-                    )
-                    resolved_ids.add(rid)
+                    resolved_ids.add(_pick_identity_key(r))
             log.info("  Loaded %d resolved pick IDs from universal_resolved_picks.json", len(resolved_ids))
         except Exception as e:
             log.warning("  Failed to load resolved picks: %s", e)
 
     if resolved_ids:
         pre = len(active)
-        active = [p for p in active if (
-            p.get("source_system", ""),
-            _normalize_symbol(p.get("symbol", "")),
-            p.get("direction", ""),
-            p.get("strategy", ""),
-        ) not in resolved_ids]
+        active = [p for p in active if _pick_identity_key(p) not in resolved_ids]
         removed = pre - len(active)
         if removed:
             log.info("  Filtered out %d resolved picks (TP/SL already hit)", removed)
