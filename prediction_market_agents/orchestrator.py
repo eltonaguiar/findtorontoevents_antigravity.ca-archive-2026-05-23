@@ -250,6 +250,12 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
             except Exception as e:
                 logger.warning("[MERGE] Could not fetch price for %s: %s", sym, e)
 
+        # Hard gate: never merge a pick with zero entry price
+        if entry_price <= 0:
+            logger.warning("[MERGE] BLOCKED %s %s: entry_price=0 after price fetch — cannot trade without entry", sym, direction)
+            skipped_conf += 1
+            continue
+
         tp_price = float(signal.get("take_profit", 0) or 0)
         sl_price = float(signal.get("stop_loss", 0) or 0)
         if entry_price > 0 and tp_price <= 0:
