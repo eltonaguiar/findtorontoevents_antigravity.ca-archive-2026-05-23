@@ -58,6 +58,33 @@ jobs:
             --system kimi \
             --db-path forward_tracking.db
         fi
+
+        # Import genome mutation pick files (previously untracked)
+        for mutfile in \
+          genome/data/macd_mutation_picks.json \
+          genome/data/pumpwatch_mutation_picks.json \
+          genome/data/signal_engine_mutation_picks.json \
+          genome/data/pumpwatch_v2_picks.json \
+          genome/data/rapid_fire_mutation_picks.json \
+          genome/data/confluence_mutation_picks.json \
+          genome/data/battleground_mutation_picks.json \
+          genome/data/mutation_lab_picks.json \
+          genome/data/momentum_scalp_picks.json; do
+          if [ -f "$mutfile" ]; then
+            python forward_trade_executor_v2.py \
+              --import-json "$mutfile" \
+              --system genome_mutations \
+              --db-path forward_tracking.db || echo "Warning: failed to import $mutfile"
+          fi
+        done
+
+        # Import predictions (social media / analyst picks)
+        if [ -f predictions/data/active_predictions.json ]; then
+          python forward_trade_executor_v2.py \
+            --import-json predictions/data/active_predictions.json \
+            --system predictions \
+            --db-path forward_tracking.db || echo "Warning: failed to import predictions"
+        fi
         
     - name: Check signal resolutions
       env:

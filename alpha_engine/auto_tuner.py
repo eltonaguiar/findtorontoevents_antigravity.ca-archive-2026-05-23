@@ -180,6 +180,7 @@ PERMANENTLY_KILLED: set = {
 # 1d models gained +401%. Keep *_15m_B_lightgbm (BNBUSDT 86% WR).
 HARD_DISABLED_PATTERNS = [
     "_15m_D_ensemble_stack",   # frozen ml_score bug, 0% WR across all symbols
+    "_15m_B_lightgbm",         # curve-fit: BNBUSDT 94% WR but PF=99.99, only 18 trades
 ]
 
 # March 2026: forex re-enabled after fixing crypto-scale TP/SL targets.
