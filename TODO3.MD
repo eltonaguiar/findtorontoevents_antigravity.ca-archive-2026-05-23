@@ -142,8 +142,8 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [ ] **Label unrealized vs resolved WR on dashboard** — dashboard still shows "64% Median WR" mixing unrealized snapshots with real outcomes.
 - [ ] **Fix yfinance "delisted" ticker mappings** — 18 symbols need RNDR→RENDER, PIXEL→PORTAL, FTM→S, etc.
 - [ ] **Short direction re-analysis (URGENT)** — contrarian_consensus SHORT picks show +2-15% PnL across ATOM, XRP, ASTER, ETH, KITE, BCH, ADA, SOL. Blanket SHORT block may be killing profitable strategies. Need per-strategy SHORT WR analysis to exempt proven short strategies.
-- [ ] **STRONG column empty for crypto** — strong_signals.json not matching picks or not being generated. Agent investigating.
-- [ ] **RSI/VOL empty for some picks** — enrichment not reaching all picks from external sources (contrarian, tsmom).
+- [x] **STRONG column empty for crypto** — regime hard gate blocked ALL LONG in BEAR. Changed to soft gate with -40 penalty. Picks now pass through.
+- [x] **RSI/VOL empty for some picks** — Added Binance klines fallback in 6n-dashboard enrichment. Fetches 30x 1h candles, computes RSI-14 + volume ratio locally.
 - [ ] **External sources bypass production pipeline** — contrarian_consensus, tsmom, genome picks enter via dashboard_generator JSON_PICK_SOURCES, skip all quality gates. Need to either: (a) route through production_scanner, or (b) add lightweight gate in dashboard_generator.
 - [ ] **Signal independence analysis** — detect if multiple strategies fire on same underlying pattern (false diversification).
 - [ ] **Beta to market computation** — cannot assess market-neutral quality without beta measurement.
