@@ -8,6 +8,7 @@ Follows the same pattern as cross_aggregation/aggregator.py:
   4. WAL checkpoint so git picks up the SQLite changes
 """
 
+import argparse
 import json
 import logging
 import os
@@ -33,8 +34,42 @@ SIGNALS_PATH = os.path.join(
 SOURCE_SYSTEM = "QuanEngine"
 
 
-def load_signals() -> list:
+def refresh_active_signals() -> dict:
+    """Validate active signals and re-export the source ledger before pushing."""
+    try:
+        from quan_engine.forward_tracker import ForwardTracker
+    except ImportError:
+        from forward_tracker import ForwardTracker
+
+    tracker = ForwardTracker()
+    try:
+        closed = tracker.validate_active_signals()
+        output_path = tracker.export_active_json()
+        active = tracker.get_active_signals()
+        summary = {
+            "closed": len(closed),
+            "active": len(active),
+            "output_path": output_path,
+        }
+        log.info(
+            "Refreshed QuanEngine source ledger: closed=%d active=%d output=%s",
+            summary["closed"],
+            summary["active"],
+            summary["output_path"],
+        )
+        return summary
+    except Exception as exc:
+        log.warning("QuanEngine refresh failed: %s", exc)
+        return {}
+    finally:
+        tracker.close()
+
+
+def load_signals(refresh: bool = True) -> list:
     """Load active_signals.json, handling both list and dict formats."""
+    if refresh:
+        refresh_active_signals()
+
     if not os.path.exists(SIGNALS_PATH):
         log.warning("No active_signals.json found at %s", SIGNALS_PATH)
         return []
@@ -118,7 +153,19 @@ def push_to_audit(signals: list) -> dict:
 
 
 def main():
-    signals = load_signals()
+    parser = argparse.ArgumentParser(description="Push QuanEngine signals into the central audit trail")
+    parser.add_argument(
+        "--refresh-only",
+        action="store_true",
+        help="Refresh active_signals.json without pushing anything to audit_trail",
+    )
+    args = parser.parse_args()
+
+    refresh_active_signals()
+    if args.refresh_only:
+        return
+
+    signals = load_signals(refresh=False)
     if not signals:
         log.info("No active signals to push to audit trail")
         return
