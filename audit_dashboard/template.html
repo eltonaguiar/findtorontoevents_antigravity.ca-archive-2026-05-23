@@ -4028,8 +4028,8 @@ function picksTable(picks, cols) {
             copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;border-radius:3px;padding:0 4px;white-space:nowrap" title="COPY TRADER CONSENSUS: Multiple traders on the same exchange are taking the same position. Higher confidence signal — not just one trader\'s opinion.">CONSENSUS</span>';
           } else if (_sys === 'copy_trader_highscore') {
             copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644;border-radius:3px;padding:0 4px;white-space:nowrap" title="HIGH-SCORE FILTER: This pick originated from a live copy trader position, then passed through an additional quality filter selecting only the highest-scoring picks from the copy trader pool.">HI-SCORE</span>';
-          } else if (_strat.startsWith('copy_') || _strat.startsWith('bitget_copy') || _strat.startsWith('bingx_copy')) {
-            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;white-space:nowrap" title="REAL LIVE TRADER COPY: This is an actual current position from a real trader on the exchange (Hyperliquid/Bitget/BingX). Entry price and direction match their live account.">\u2705 REAL COPY</span>';
+          } else if (_strat.startsWith('copy_') || _strat.startsWith('bitget_copy') || _strat.startsWith('bingx_copy') || _sys.includes('copy_trader') || _sys.includes('copytrader')) {
+            copyBadge = ' <span style="cursor:help;font-size:8px;font-weight:700;background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;border-radius:3px;padding:0 4px;white-space:nowrap" title="REAL LIVE TRADER COPY: This is an actual current position from a real trader on the exchange (Hyperliquid/Bitget/BingX/Forex). Entry price and direction match their live account.">\u2705 REAL COPY</span>';
           }
         }
         // Strong Signals badge — pick passed 5-filter institutional quality gate
@@ -7871,14 +7871,146 @@ const _STRATEGY_DESCRIPTIONS = {
   'smart_money_consensus': 'Smart Money Consensus — combines analyst ratings (Strong Buy/Buy/Hold/Sell), insider MSPR sentiment, price momentum, and social sentiment into a 0-100 conviction score. Signals generated when score exceeds 60 with MODERATE+ confidence.',
 };
 
+function _normalizeExportText(v) {
+  return v == null ? '' : String(v).trim();
+}
+
+function _normalizeExportKey(v) {
+  return _normalizeExportText(v).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function _humanizeExportKey(v) {
+  const normalized = _normalizeExportKey(v);
+  if (!normalized) return '';
+  return normalized.split('_').filter(Boolean).map(part => {
+    if (part.length <= 3) return part.toUpperCase();
+    return part.charAt(0).toUpperCase() + part.slice(1);
+  }).join(' ');
+}
+
+function _lookupMappedDescription(value, maps, fallback = '') {
+  const raw = _normalizeExportText(value);
+  const normalized = _normalizeExportKey(raw);
+  if (!normalized) return fallback;
+
+  for (const map of maps) {
+    if (!map) continue;
+    if (Object.prototype.hasOwnProperty.call(map, raw) && map[raw]) return map[raw];
+    if (Object.prototype.hasOwnProperty.call(map, normalized) && map[normalized]) return map[normalized];
+    for (const [key, desc] of Object.entries(map)) {
+      if (_normalizeExportKey(key) === normalized && desc) return desc;
+    }
+  }
+
+  for (const map of maps) {
+    if (!map) continue;
+    for (const [key, desc] of Object.entries(map)) {
+      const keyNorm = _normalizeExportKey(key);
+      if (!keyNorm || !desc) continue;
+      if (normalized.includes(keyNorm) || keyNorm.includes(normalized)) return desc;
+    }
+  }
+
+  return fallback;
+}
+
+function _lookupSystemDescription(name) {
+  return _lookupMappedDescription(
+    name,
+    [_SYSTEM_DESCRIPTIONS, typeof sysDescriptions !== 'undefined' ? sysDescriptions : null],
+    _humanizeExportKey(name)
+  );
+}
+
+function _lookupStrategyDescription(name) {
+  return _lookupMappedDescription(name, [_STRATEGY_DESCRIPTIONS], _humanizeExportKey(name));
+}
+
+function _parseExportNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function _formatExportNumber(value) {
+  const n = _parseExportNumber(value);
+  if (n == null) return '';
+  return String(parseFloat(n.toFixed(8)));
+}
+
+function _deriveConfluenceCount(p) {
+  const counts = [
+    _parseExportNumber(p.agreement_count),
+    _parseExportNumber(p.system_agreement_count),
+    Array.isArray(p.source_systems) ? p.source_systems.length : null,
+    p.source_strategies && typeof p.source_strategies === 'object' ? Object.keys(p.source_strategies).length : null,
+    Array.isArray(p.confluence_strategies) ? p.confluence_strategies.length : null,
+  ].filter(v => Number.isFinite(v));
+  return counts.length ? Math.max(...counts) : 0;
+}
+
+function _deriveActiveLivePrice(p) {
+  for (const value of [p.live_price, p.current_price, p.price, p.mark_price, p.last_price, p.close_price]) {
+    const n = _parseExportNumber(value);
+    if (n != null && n > 0) return _formatExportNumber(n);
+  }
+  return '';
+}
+
+function _deriveClosedExitPrice(p) {
+  const directExit = _parseExportNumber(p.exit_price);
+  if (directExit != null && directExit > 0) return _formatExportNumber(directExit);
+
+  const entry = _parseExportNumber(p.entry_price);
+  const pnlPct = _parseExportNumber(p.pnl_pct);
+  if (entry != null && entry > 0 && pnlPct != null) {
+    const dir = _normalizeExportText(p.direction).toUpperCase();
+    const multiplier = (dir === 'SHORT' || dir === 'SELL') ? (1 - pnlPct / 100) : (1 + pnlPct / 100);
+    if (multiplier > 0) return _formatExportNumber(entry * multiplier);
+  }
+
+  const fallbackExit = _parseExportNumber(p.current_price);
+  return fallbackExit != null && fallbackExit > 0 ? _formatExportNumber(fallbackExit) : '';
+}
+
+function _deriveClosedExitReason(p) {
+  const explicit = _normalizeExportText(p.exit_reason || p.close_reason || p.resolution_reason);
+  if (explicit) return explicit;
+  const status = _normalizeExportText(p.status).toUpperCase();
+  if (status === 'WON' || status === 'LOST' || status === 'FLAT' || status === 'BREAKEVEN' || status === 'PUSH') {
+    return `STATUS_${status}`;
+  }
+  return '';
+}
+
+function _deriveClosedExitTime(p) {
+  return _normalizeExportText(p.exit_time || p.closed_at || p.resolved_at);
+}
+
+function _deriveRegimeSentinel(p, scoreResult) {
+  return _normalizeExportText(scoreResult?.breakdown?.regimeLabel || p.sentinel_regime || p.regime || p.regime_at_entry);
+}
+
+function _deriveRegimeAdjustment(scoreResult) {
+  const adj = _parseExportNumber(scoreResult?.breakdown?.regimeAdj);
+  return adj == null ? '' : `${adj}%`;
+}
+
+function _hasCsvValue(v) {
+  return !(v == null || (typeof v === 'string' && v.trim() === ''));
+}
+
+function _downloadCsvObjects(filename, headerRow, rowObjects) {
+  const keptHeaders = headerRow.filter(h => rowObjects.some(row => _hasCsvValue(row[h])));
+  const rows = rowObjects.map(row => keptHeaders.map(h => csvEscape(row[h])).join(','));
+  downloadCSV(filename, keptHeaders, rows);
+}
+
 function _buildPickReason(p) {
   const parts = [];
   const reason = p.reason || p.signal_reason || p.entry_reason || '';
   if (reason) parts.push('ENTRY: ' + reason);
-  const strat = (p.strategy || '').toLowerCase();
-  for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
-    if (strat.includes(key.toLowerCase())) { parts.push('STRATEGY: ' + desc); break; }
-  }
+  const stratDesc = _lookupMappedDescription(p.strategy, [_STRATEGY_DESCRIPTIONS]);
+  if (stratDesc) parts.push('STRATEGY: ' + stratDesc);
   const trust = getTrustTier(p);
   if (trust && trust.tier) parts.push('TRUST: ' + trust.tier + ' (' + (trust.reason || '') + ')');
   if (p.forward_wr != null) {
@@ -7896,10 +8028,11 @@ function _buildPickReason(p) {
     });
     parts.push('CONFLUENCE (' + cs.length + ' strategies agree): ' + csDescs.join(' | '));
   }
-  const sys = (p.source_system || '').toLowerCase();
-  for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-    if (sys.includes(key.toLowerCase())) { parts.push('SYSTEM: ' + desc); break; }
-  }
+  const sysDesc = _lookupMappedDescription(
+    p.source_system,
+    [_SYSTEM_DESCRIPTIONS, typeof sysDescriptions !== 'undefined' ? sysDescriptions : null]
+  );
+  if (sysDesc) parts.push('SYSTEM: ' + sysDesc);
   return parts.join(' /// ') || 'No entry reason available';
 }
 
@@ -8029,33 +8162,21 @@ function _buildConsensusSystemReasons(p) {
   const srcSystems = p.source_systems || [];
   if (Object.keys(srcStrats).length === 0 && srcSystems.length <= 1) {
     // Solo pick — explain the single system
-    const sys = (p.source_system || '').toLowerCase();
-    const strat = (p.strategy || '').toLowerCase();
-    let sysDesc = '';
-    for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-      if (sys.includes(key.toLowerCase())) { sysDesc = desc; break; }
-    }
-    let stratDesc = '';
-    for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
-      if (strat.includes(key.toLowerCase())) { stratDesc = desc; break; }
-    }
+    const sysDesc = _lookupMappedDescription(
+      p.source_system,
+      [_SYSTEM_DESCRIPTIONS, typeof sysDescriptions !== 'undefined' ? sysDescriptions : null]
+    );
+    const stratDesc = _lookupMappedDescription(p.strategy, [_STRATEGY_DESCRIPTIONS]);
     return `[Solo pick] ${p.source_system || 'unknown'} → ${p.strategy || 'unknown'}${stratDesc ? ': ' + stratDesc : ''}${sysDesc ? ' | System: ' + sysDesc : ''}`;
   }
   // Multi-system consensus pick
   const explanations = [];
   for (const [sysName, stratName] of Object.entries(srcStrats)) {
-    const sysLower = sysName.toLowerCase();
-    const stratLower = (stratName || '').toLowerCase();
-    // Find system description
-    let sysDesc = '';
-    for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-      if (sysLower.includes(key.toLowerCase())) { sysDesc = desc.split('.')[0]; break; }
-    }
-    // Find strategy description
-    let stratDesc = '';
-    for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
-      if (stratLower.includes(key.toLowerCase())) { stratDesc = desc.split('.')[0]; break; }
-    }
+    const sysDesc = (_lookupMappedDescription(
+      sysName,
+      [_SYSTEM_DESCRIPTIONS, typeof sysDescriptions !== 'undefined' ? sysDescriptions : null]
+    ) || '').split('.')[0];
+    const stratDesc = (_lookupMappedDescription(stratName, [_STRATEGY_DESCRIPTIONS]) || '').split('.')[0];
     // Build explanation per system
     let explanation = `[${sysName}] strategy=${stratName}`;
     if (stratDesc) explanation += ` — ${stratDesc}`;
@@ -8072,11 +8193,10 @@ function _buildConsensusSystemReasons(p) {
   // Also include systems from source_systems not in source_strategies
   for (const sysName of srcSystems) {
     if (!srcStrats[sysName]) {
-      let sysDesc = '';
-      const sysLower = sysName.toLowerCase();
-      for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-        if (sysLower.includes(key.toLowerCase())) { sysDesc = desc.split('.')[0]; break; }
-      }
+      const sysDesc = (_lookupMappedDescription(
+        sysName,
+        [_SYSTEM_DESCRIPTIONS, typeof sysDescriptions !== 'undefined' ? sysDescriptions : null]
+      ) || '').split('.')[0];
       explanations.push(`[${sysName}] agreed (${sysDesc || 'no description'})`);
     }
   }
@@ -8107,7 +8227,7 @@ el('btn-export-excel').addEventListener('click', () => {
     'Strategy Description','System Description',
     'Status','Asset Class','Timeframe','Age (hours)','Picked At'
   ];
-  const rows = picks.map(p => {
+  const rowObjects = picks.map(p => {
     const s = computeScore(p);
     const score = s.score ?? 0;
     const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
@@ -8119,49 +8239,55 @@ el('btn-export-excel').addEventListener('click', () => {
     const rr = (entry && tp && sl && slDist > 0.001) ? (Math.abs(tp - entry) / slDist).toFixed(2) : '';
     const fwdWR = p.forward_wr != null ? (p.forward_wr > 1 ? p.forward_wr : p.forward_wr * 100).toFixed(1) + '%' : (p.strat_fwd_wr ? p.strat_fwd_wr.toFixed(1) + '%' : '');
     const fwdTrades = p.forward_trades ?? p.strat_fwd_trades ?? '';
-    const confluenceCount = (p.agreement_count || 0) || Object.keys(p.source_strategies || {}).length || '';
+    const confluenceCount = _deriveConfluenceCount(p);
     const scoreBreakdown = _buildScoreBreakdown(p, s);
     const directionReason = _buildDirectionReason(p);
     const consensusReasons = _buildConsensusSystemReasons(p);
     const rawReason = p.reason || p.signal_reason || p.entry_reason || '';
     const fullAudit = _buildPickReason(p);
     const mktRegime = typeof _marketRegime !== 'undefined' ? _marketRegime : '';
-    const sentinelRegime = p.regime || p.sentinel_regime || '';
-    const regimeAdj = s.breakdown.regimeLabel || '';
-    const stratLower = (p.strategy || '').toLowerCase();
-    let stratDesc = '';
-    for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
-      if (stratLower.includes(key.toLowerCase())) { stratDesc = desc; break; }
-    }
-    const sysLower = (p.source_system || '').toLowerCase();
-    let sysDesc = '';
-    for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-      if (sysLower.includes(key.toLowerCase())) { sysDesc = desc; break; }
-    }
-    return [
-      p.symbol, p.direction, directionReason, p.source_system, p.strategy,
-      p.entry_price, p.live_price ?? p.current_price ?? '',
-      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
-      p.take_profit, p.stop_loss, rr,
-      score, grade, p.trust_score != null ? p.trust_score : '',
-      p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
-      p._metaGrade || '',
-      scoreBreakdown,
-      p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
-      trust ? trust.tier : '', trust ? (trust.reason || '') : '',
-      fwdWR, fwdTrades, p.forward_validated ? 'YES' : 'NO',
-      confluenceCount, consensusReasons,
-      rawReason, fullAudit,
-      mktRegime, sentinelRegime, regimeAdj,
-      stratDesc, sysDesc,
-      p.status || 'OPEN', p.asset_class || '',
-      p.trade_timeframe || p.timeframe || '',
-      p.age_hours != null ? p.age_hours.toFixed(1) : '',
-      p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
-    ].map(csvEscape).join(',');
+    return {
+      'Symbol': p.symbol,
+      'Direction': p.direction,
+      'Direction Reason': directionReason,
+      'System': p.source_system,
+      'Strategy': p.strategy,
+      'Entry Price': p.entry_price,
+      'Live Price': _deriveActiveLivePrice(p),
+      'PnL%': p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      'TP': p.take_profit,
+      'SL': p.stop_loss,
+      'R:R': rr,
+      'Score': score,
+      'Grade': grade,
+      'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
+      'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
+      'Meta Grade': p._metaGrade || '',
+      'Score Breakdown (English)': scoreBreakdown,
+      'Confidence': p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      'Trust Tier': trust ? trust.tier : '',
+      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Forward WR': fwdWR,
+      'Forward Trades': fwdTrades,
+      'Forward Validated': p.forward_validated ? 'YES' : 'NO',
+      'Confluence Count': confluenceCount,
+      'Consensus System Reasons': consensusReasons,
+      'Entry Reason (Raw)': rawReason,
+      'Entry Reason (Full Audit)': fullAudit,
+      'Market Regime': mktRegime,
+      'Regime Sentinel': _deriveRegimeSentinel(p, s),
+      'Regime Adjustment': _deriveRegimeAdjustment(s),
+      'Strategy Description': _lookupStrategyDescription(p.strategy),
+      'System Description': _lookupSystemDescription(p.source_system),
+      'Status': p.status || 'OPEN',
+      'Asset Class': p.asset_class || '',
+      'Timeframe': p.trade_timeframe || p.timeframe || '',
+      'Age (hours)': p.age_hours != null ? p.age_hours.toFixed(1) : '',
+      'Picked At': p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+    };
   });
   const dateStr = new Date().toISOString().slice(0,10);
-  downloadCSV(`antigravity_active_picks_${dateStr}.csv`, headers, rows);
+  _downloadCsvObjects(`antigravity_active_picks_${dateStr}.csv`, headers, rowObjects);
 });
 
 el('btn-export-closed').addEventListener('click', () => {
@@ -8187,44 +8313,46 @@ el('btn-export-closed').addEventListener('click', () => {
     const trust = getTrustTier(p);
     const fwdWR = p.forward_wr != null ? (p.forward_wr > 1 ? p.forward_wr : p.forward_wr * 100).toFixed(1) + '%' : (p.strat_fwd_wr ? p.strat_fwd_wr.toFixed(1) + '%' : '');
     const fwdTrades = p.forward_trades ?? p.strat_fwd_trades ?? '';
-    const confluenceCount = (p.agreement_count || 0) || Object.keys(p.source_strategies || {}).length || '';
+    const confluenceCount = _deriveConfluenceCount(p);
     const scoreBreakdown = _buildScoreBreakdown(p, s);
     const directionReason = _buildDirectionReason(p);
     const consensusReasons = _buildConsensusSystemReasons(p);
     const rawReason = p.reason || p.signal_reason || p.entry_reason || '';
     const fullAudit = _buildPickReason(p);
-    const stratLower = (p.strategy || '').toLowerCase();
-    let stratDesc = '';
-    for (const [key, desc] of Object.entries(_STRATEGY_DESCRIPTIONS)) {
-      if (stratLower.includes(key.toLowerCase())) { stratDesc = desc; break; }
-    }
-    const sysLower = (p.source_system || '').toLowerCase();
-    let sysDesc = '';
-    for (const [key, desc] of Object.entries(_SYSTEM_DESCRIPTIONS)) {
-      if (sysLower.includes(key.toLowerCase())) { sysDesc = desc; break; }
-    }
-    return [
-      p.symbol, p.direction, directionReason, p.source_system, p.strategy,
-      p.entry_price, p.exit_price ?? '',
-      p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
-      p.exit_reason || '',
-      score, grade, p.trust_score != null ? p.trust_score : '',
-      p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
-      p._metaGrade || '',
-      scoreBreakdown,
-      trust ? trust.tier : '', trust ? (trust.reason || '') : '',
-      fwdWR, fwdTrades,
-      confluenceCount, consensusReasons,
-      rawReason, fullAudit,
-      stratDesc, sysDesc,
-      p.asset_class || '',
-      p.trade_timeframe || p.timeframe || '',
-      p.entry_time || p.timestamp || '',
-      p.exit_time || p.closed_at || ''
-    ].map(csvEscape).join(',');
+    return {
+      'Symbol': p.symbol,
+      'Direction': p.direction,
+      'Direction Reason': directionReason,
+      'System': p.source_system,
+      'Strategy': p.strategy,
+      'Entry Price': p.entry_price,
+      'Exit Price': _deriveClosedExitPrice(p),
+      'PnL%': p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      'Exit Reason': _deriveClosedExitReason(p),
+      'Score': score,
+      'Grade': grade,
+      'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
+      'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
+      'Meta Grade': p._metaGrade || '',
+      'Score Breakdown (English)': scoreBreakdown,
+      'Trust Tier': trust ? trust.tier : '',
+      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Forward WR': fwdWR,
+      'Forward Trades': fwdTrades,
+      'Confluence Count': confluenceCount,
+      'Consensus System Reasons': consensusReasons,
+      'Entry Reason (Raw)': rawReason,
+      'Entry Reason (Full Audit)': fullAudit,
+      'Strategy Description': _lookupStrategyDescription(p.strategy),
+      'System Description': _lookupSystemDescription(p.source_system),
+      'Asset Class': p.asset_class || '',
+      'Timeframe': p.trade_timeframe || p.timeframe || '',
+      'Entry Time': p.entry_time || p.timestamp || '',
+      'Exit Time': _deriveClosedExitTime(p)
+    };
   });
   const dateStr = new Date().toISOString().slice(0,10);
-  downloadCSV(`antigravity_closed_picks_${dateStr}.csv`, headers, rows);
+  _downloadCsvObjects(`antigravity_closed_picks_${dateStr}.csv`, headers, rowObjects);
 });
 
 // ── Column Settings gear icon ──
