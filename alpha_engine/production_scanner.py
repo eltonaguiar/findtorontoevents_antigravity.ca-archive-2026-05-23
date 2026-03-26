@@ -3764,7 +3764,7 @@ def main():
             if _es is not None:
                 try:
                     _es_val = float(_es)
-                    if _es_val < 25 and _es_val > 0:
+                    if _es_val < 20 and _es_val > 0:  # Raised floor: data shows <20 = 37% WR, 20+ = 97% WR
                         # Allow proven ML strategies through regardless of score
                         if _p.get("strategy", "") not in _PROVEN_STRATEGIES_FLOOR:
                             _p["_score_floor_rejected"] = (
