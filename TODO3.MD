@@ -96,7 +96,7 @@
 - [ ] **Verify first clean scan cycle** — next alpha engine run has ALL fixes. Monitor for errors, check active_picks quality.
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
-- [ ] **SL/TP ratio optimization** — adaptive_stops deployed but not wired into production_scanner. Wire `apply_adaptive_stops()` after ATR-based sizing.
+- [ ] **SL/TP ratio optimization** — adaptive_stops deployed but not wired into production_scanner. Wire `apply_adaptive_stops()` after ATR-based sizing. *Note: SL gap-through fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
 - [ ] **Volume percentile gating** — agent ran out of credits. Still needs implementation in strong_signals.py.
 - [ ] **Claude Gainer ML retrain** — model trained on 20 features but code computes 30. AUC=0.4078 (anti-predictive). Try without SMOTE-ENN.
 - [ ] **KIMI feature population** — 6/15 ML features have zero data (rsi_at_entry, volume_ratio, fear_greed, risk_reward, hour_of_day, btc_24h_change).

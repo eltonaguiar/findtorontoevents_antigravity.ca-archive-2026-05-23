@@ -3817,7 +3817,7 @@ def generate_dashboard(all_ports, regime):
             "equity": port["equity"],
             "initial_capital": port["initial_capital"],
             "positions": port["positions"],
-            "recent_closed": port["closed"][-20:],  # last 20 closed
+            "recent_closed": port["closed"][-200:],  # last 200 closed for accurate WR
             "equity_history": port["equity_history"][-100:],  # last 100 points
             # Prop firm specific
             "daily_loss_limit_pct": port.get("daily_loss_limit_pct", 0),

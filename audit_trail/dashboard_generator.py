@@ -1310,6 +1310,16 @@ JSON_PICK_SOURCES = [
     ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
     ("funding_rate_arb",             "alpha_engine/data/funding_rate_picks.json",                                None),
     ("btc_breakout",                 "alpha_engine/data/btc_breakout_picks.json",                                None),
+    # ── Orphaned sources wired 2026-03-26 (data flow audit found 242 picks not reaching dashboard) ──
+    ("rocket_scanner",               "alpha_engine/data/rocket_picks.json",                                      None),
+    ("short_engine",                 "alpha_engine/data/short_dominant_picks.json",                               None),
+    ("tsmom_strategy",               "alpha_engine/data/tsmom_picks.json",                                       None),
+    ("bbkc_squeeze",                 "alpha_engine/data/bbkc_squeeze_picks.json",                                 None),
+    ("maplestax_cbc",                "alpha_engine/data/maplestax_picks.json",                                    None),
+    ("contrarian_consensus",         "alpha_engine/data/contrarian_picks.json",                                   None),
+    ("inverse_mutations",            "alpha_engine/data/inverse_picks.json",                                      None),
+    ("top_gainer_predictor",         "alpha_engine/data/top_gainer_predictions.json",                              None),
+    ("polymarket_signals",           "alpha_engine/data/polymarket_signals.json",                                  None),
 
 ]
 
