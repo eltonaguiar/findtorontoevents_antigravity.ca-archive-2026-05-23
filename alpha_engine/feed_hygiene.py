@@ -29,12 +29,17 @@ def is_valid_active_pick(pick: dict) -> bool:
     if not isinstance(pick, dict):
         return False
 
-    # 1. Must have valid entry_price > 0
+    # 1. Must have valid entry_price > 0 (UNLESS it's an exempt pick type)
+    is_classifier = pick.get("regime") is not None and pick.get("signal") in ["LONG", "SHORT", "NEUTRAL"]
+    is_aggregated = pick.get("source_system") == "aggregated_picks" or pick.get("strategy") == "SignalAggregator"
+    is_research = "KIMI_CLAW" in str(pick.get("source_file", "")) or pick.get("paper_only") is True
+
     try:
         entry = float(pick.get("entry_price") or 0)
     except (TypeError, ValueError):
         entry = 0.0
-    if entry <= 0:
+
+    if entry <= 0 and not (is_classifier or is_aggregated or is_research):
         return False
 
     # 2. Must NOT be resolved/closed
