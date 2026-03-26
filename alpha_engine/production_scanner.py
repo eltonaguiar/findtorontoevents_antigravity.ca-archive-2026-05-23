@@ -2605,7 +2605,33 @@ def main():
     active = deduplicate_picks(active)
     active = resolve_direction_conflicts(active)
 
+    # NOTE: Forex CT merge moved AFTER force_close (see 3b-FOREX-CT below line ~2660)
+    # to prevent reload from wiping merged picks (same fix as isolated signals P0).
+
+    # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
+    #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
+    #   Must run BEFORE enrichment so breached picks don't waste API calls.
+    #   MUST run BEFORE isolated signal integration so we don't lose integrated picks
+    #   on reload (P0 fix 2026-03-26: integrated picks were being lost here).
+    try:
+        from force_close_breached import force_close_all
+        _fc_summary = force_close_all()
+        _fc_closed = _fc_summary.get("total_closed", 0)
+        if _fc_closed:
+            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
+                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
+                  f"SL={_fc_summary.get('sl_closed', 0)}, "
+                  f"stale={_fc_summary.get('stale_closed', 0)})")
+            # Reload active picks after force-close modified them
+            active = load_active_picks()
+            closed = load_closed_picks()
+        else:
+            print("\n[FORCE CLOSE] No breached picks found")
+    except Exception as _fc_err:
+        print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
+
     # 3b-FOREX-CT. Merge forex copy trader picks into active pipeline
+    #   MOVED after force_close (P0 fix: reload at line ~2651 was wiping merged picks)
     _fxct_path = Path(__file__).resolve().parent.parent / "copy_trader_intel" / "data" / "forex_copytrader_picks.json"
     if _fxct_path.exists():
         try:
@@ -2632,28 +2658,6 @@ def main():
                     print(f"  [FOREX CT] Merged {_fxct_count} forex copy trader picks into pipeline")
         except Exception as _fxct_err:
             print(f"  [FOREX CT] Failed to load forex_copytrader_picks.json (non-fatal): {_fxct_err}")
-
-    # 3c. Force-close breached picks: TP/SL hit, stale >7d, missing data backfill
-    #   Uses Binance (4 mirrors) -> CoinGecko -> KuCoin -> CryptoCompare failover.
-    #   Must run BEFORE enrichment so breached picks don't waste API calls.
-    #   MUST run BEFORE isolated signal integration so we don't lose integrated picks
-    #   on reload (P0 fix 2026-03-26: integrated picks were being lost here).
-    try:
-        from force_close_breached import force_close_all
-        _fc_summary = force_close_all()
-        _fc_closed = _fc_summary.get("total_closed", 0)
-        if _fc_closed:
-            print(f"\n[FORCE CLOSE] Closed {_fc_closed} breached picks "
-                  f"(TP={_fc_summary.get('tp_closed', 0)}, "
-                  f"SL={_fc_summary.get('sl_closed', 0)}, "
-                  f"stale={_fc_summary.get('stale_closed', 0)})")
-            # Reload active picks after force-close modified them
-            active = load_active_picks()
-            closed = load_closed_picks()
-        else:
-            print("\n[FORCE CLOSE] No breached picks found")
-    except Exception as _fc_err:
-        print(f"  [FORCE CLOSE] Failed (non-fatal): {_fc_err}")
 
     # 3b-ISO. Integrate picks from isolated crypto signal sources
     #   Pulls from quan_engine, crypto_ml_edge, genome, regime_terminal,
