@@ -68,6 +68,16 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
+GAMMA_MARKETS_URL = "https://gamma-api.polymarket.com/markets"
+DATA_TRADES_URL = "https://data-api.polymarket.com/trades"
+
+# Minimum USD notional for a trade to count a wallet as active in that market
+_MIN_TRADE_NOTIONAL = 5.0
+# How many top active wallets per discovery pass to collect
+_MAX_DISCOVERY_WALLETS = 20
+# How many top crypto markets to scan when using trade-based discovery
+_MARKETS_TO_SCAN = 8
+
 # Crypto asset matching rules (symbol -> regex patterns on market question text)
 _ASSET_RULES: list[tuple[str, list[re.Pattern[str]]]] = [
     ("BTCUSDT", [re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I)]),
