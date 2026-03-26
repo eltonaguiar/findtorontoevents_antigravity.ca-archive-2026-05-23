@@ -613,6 +613,47 @@ def main():
     if _drift_tagged:
         print(f"  [DRIFT] Tagged {_drift_tagged}/{len(all_picks)} picks with original_trader_entry")
 
+    # --- Fix -0.5: Replace entry_price with CURRENT market price ---
+    # The trader's entry price is historical — by the time our 30-min scanner
+    # detects the position, the price has already moved. Use the current Binance
+    # spot price as our entry_price (the price we'd actually get if we copied now).
+    # The trader's original entry is preserved as original_trader_entry.
+    print(f"\n--- Market Price Entry Correction ---")
+    try:
+        from market_price import replace_entry_with_market_price
+        _market_replaced = 0
+        _market_failed = 0
+        for pick in all_picks:
+            if not isinstance(pick, dict):
+                continue
+            # Only replace for NEW picks (status=OPEN, no exit yet)
+            if pick.get("status", "OPEN") != "OPEN":
+                continue
+            if pick.get("exit_price") is not None:
+                continue
+            # Only for crypto picks (forex/equity use different price sources)
+            category = pick.get("category", "crypto").lower()
+            if category not in ("crypto", "cryptocurrency"):
+                continue
+            old_entry = pick.get("entry_price", 0)
+            replace_entry_with_market_price(pick)
+            if pick.get("entry_price_source") == "market":
+                _market_replaced += 1
+                new_entry = pick.get("entry_price", 0)
+                deviation = pick.get("trader_entry_deviation_pct", 0)
+                if deviation > 1.0:
+                    print(f"  [REPRICED] {pick.get('symbol','')}: "
+                          f"trader ${old_entry:.4f} -> market ${new_entry:.4f} "
+                          f"({deviation:.1f}% drift)")
+            elif pick.get("entry_price_source") == "trader_fallback":
+                _market_failed += 1
+        print(f"  Market price applied to {_market_replaced} crypto picks "
+              f"({_market_failed} fallbacks to trader entry)")
+    except Exception as _mp_err:
+        print(f"  [WARN] Market price correction failed (using trader entries): {_mp_err}")
+        import traceback
+        traceback.print_exc()
+
     # --- Fix 0: Propagate HFT flag from qualified_traders.json ---
     # Read median_hold_hours from trader profiles and tag picks so HFT filter can detect them
     try:
