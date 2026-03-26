@@ -1512,6 +1512,7 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
     raw_symbol = str(symbol or "").strip().upper()
     compact_symbol = _compact_symbol(symbol)
     stripped_symbol = compact_symbol
+    is_explicit_futures_contract = raw_symbol.endswith("=F") or compact_symbol.endswith("=F")
 
     # Strip common venue suffixes before applying the symbol heuristics.
     for suffix in ("=X", "=F", ".TO", ".L", ".AX"):
@@ -1559,6 +1560,10 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         return "COMMODITY"
     if stripped_symbol in _KNOWN_EQUITY:
         return "EQUITY"
+    if any(stripped_symbol.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
+        return "CRYPTO"
+    if stripped_symbol in _KNOWN_CRYPTO:
+        return "CRYPTO"
     if len(stripped_symbol) >= 6:
         base, quote = stripped_symbol[:3], stripped_symbol[3:6]
         if base in {"XAU", "XAG", "XPD", "XPT"}:
@@ -1566,32 +1571,34 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
             return "FOREX"
 
-    # Futures and commodity futures should not collapse into equity.
+    # Futures roots like CO / HO / SI overlap with legitimate equity and crypto
+    # tickers, so only treat them as futures when the contract or context is explicit.
     futures_root = stripped_symbol[:2]
-    if futures_root in _COMMODITY_ROOTS:
+    if futures_root in _COMMODITY_ROOTS and (
+        is_explicit_futures_contract
+        or any(token in hint_blob for token in ("futures", "future", "commodity", "commod", "cta", "cot"))
+    ):
         return "COMMODITY"
-    if compact_symbol.endswith("=F") or futures_root in _INDEX_FUTURES_ROOTS:
+    if is_explicit_futures_contract or futures_root in _INDEX_FUTURES_ROOTS:
         return "FUTURES"
 
     # 3. Source/strategy hints disambiguate plain tickers like TAO, XMR, FET.
     if any(token in hint_blob for token in ("forex", "fx", "oanda", "myfxbook")):
         return "FOREX"
-    if any(token in hint_blob for token in ("futures", "future", "cta", "cot", "commodity", "commod")):
+    if any(token in hint_blob for token in ("commodity", "commod")):
+        return "COMMODITY"
+    if any(token in hint_blob for token in ("futures", "future", "cta", "cot")):
         return "FUTURES"
     if any(token in hint_blob for token in ("crypto", "copy_trader", "copy_hl", "clone_hl", "whale", "smart_money", "coinglass", "claude_gainer", "crypto_signal", "crypto_ml", "binance", "rapid_fire", "genome")):
         return "CRYPTO"
     if any(token in hint_blob for token in ("equity", "stock", "stocks", "earnings", "analyst", "penny", "dividend", "sector")):
         return "EQUITY"
 
-    # 4. Symbol fallbacks: FX pairs first, then crypto suffixes/roots, then equity.
+    # 4. Symbol fallbacks: FX pairs first, then equity.
     if len(stripped_symbol) == 6:
         base, quote = stripped_symbol[:3], stripped_symbol[3:6]
         if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
             return "FOREX"
-    if any(stripped_symbol.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
-        return "CRYPTO"
-    if stripped_symbol in _KNOWN_CRYPTO:
-        return "CRYPTO"
 
     # Default to equity only after all more-specific evidence failed.
     return "EQUITY"
@@ -1768,7 +1775,7 @@ JSON_PICK_SOURCES = [
     ("contrarian_consensus",         "alpha_engine/data/contrarian_picks.json",                                   None),
     ("inverse_mutations",            "alpha_engine/data/inverse_picks.json",                                      None),
     ("top_gainer_predictor",         "alpha_engine/data/top_gainer_predictions.json",                              None),
-    ("polymarket_signals",           "alpha_engine/data/polymarket_signals.json",                                  None),
+    ("polymarket_signals",           "copy_trader_intel/data/polymarket_picks.json",                                  None),
     # ── Prediction Market Agents — momentum, whale, Kalshi signals ──
     # consensus_signals.json is handled by a special collector below (field remapping needed).
     # Keep only the explicit PM source files here; do not double-load generic
@@ -1972,7 +1979,7 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         "pnl_pct",
         raw.get(
             "actual_pnl_pct",
-            raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", None)))),
+            raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", raw.get("unrealized_pnl_pct", None))))),
         ),
     )
     try:
@@ -2406,8 +2413,18 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     if not exit_reason and resolved_status in {"WON", "LOST", "FLAT", "EXPIRED", "TP_HIT", "SL_HIT", "UNRESOLVED"}:
         exit_reason = resolved_status
 
+    pick_id = raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or ""
+    if not pick_id:
+        safe_symbol = str(symbol or "").strip().upper() or "UNKNOWN"
+        safe_direction = direction or "LONG"
+        safe_strategy = str(strategy or source_system or "pick").strip().lower().replace(" ", "_")
+        safe_ts = str(ts or raw.get("generated_at") or raw.get("created_at") or "").replace(":", "").replace("-", "")
+        pick_id = f"{dashboard_source_system}_{safe_symbol}_{safe_direction}_{safe_strategy}"
+        if safe_ts:
+            pick_id += f"_{safe_ts}"
+
     return {
-        "id": raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or "",
+        "id": pick_id,
         "symbol": str(symbol),
         "direction": direction,
         "entry_price": entry_val,
