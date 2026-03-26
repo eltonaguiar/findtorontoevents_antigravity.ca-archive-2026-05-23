@@ -28,6 +28,8 @@ Rate limit: 500ms between calls.
 """
 
 import json
+import os
+import subprocess
 import time
 import sys
 from datetime import datetime, timezone
@@ -40,6 +42,7 @@ if sys.platform == "win32":
 
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
+STATUS_PATH = DATA_DIR / "myfxbook_status.json"
 
 RATE_LIMIT_SEC = 0.5
 
@@ -142,12 +145,18 @@ SENTIMENT_CONFIDENCE = 0.68
 # HTTP helpers
 # ---------------------------------------------------------------------------
 
-def mfx_get(path: str, params: dict = None, retries: int = 3) -> dict | list | None:
-    """GET from Myfxbook API with retry."""
+def mfx_get(
+    path: str,
+    params: dict = None,
+    retries: int = 3,
+    http_session: requests.Session | None = None,
+) -> dict | list | None:
+    """GET from Myfxbook API with retry, preserving cookies when a session is provided."""
     url = f"{MYFXBOOK_BASE}{path}"
+    requester = http_session or requests
     for attempt in range(retries):
         try:
-            resp = requests.get(url, params=params, headers=HEADERS, timeout=15)
+            resp = requester.get(url, params=params, headers=HEADERS, timeout=15)
             if resp.status_code == 200:
                 try:
                     return resp.json()
@@ -165,6 +174,131 @@ def mfx_get(path: str, params: dict = None, retries: int = 3) -> dict | list | N
             if attempt < retries - 1:
                 time.sleep(2)
     return None
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _win_user_env(name: str) -> str:
+    if sys.platform != "win32":
+        return ""
+    try:
+        result = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"[Environment]::GetEnvironmentVariable('{name}', 'User')",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return result.stdout.strip()
+    except Exception:
+        return ""
+
+
+def _get_env_value(*names: str) -> str:
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    for name in names:
+        value = _win_user_env(name)
+        if value:
+            return value
+    return ""
+
+
+def _get_myfxbook_credentials() -> tuple[str, str]:
+    email = _get_env_value("MYFXBOOK_EMAIL", "MYFX_EMAIL", "MYFXBOOKUSER")
+    password = _get_env_value("MYFXBOOK_PASSWORD", "MYFX_PASSWORD", "MYFXBOOKPASS")
+    return email, password
+
+
+def _get_myfxbook_browser_context() -> tuple[str, str, str]:
+    cookie_header = _get_env_value("MYFXBOOK_COOKIE_HEADER")
+    user_agent = _get_env_value("MYFXBOOK_USER_AGENT")
+    accept_language = _get_env_value("MYFXBOOK_ACCEPT_LANGUAGE")
+    return cookie_header, user_agent, accept_language
+
+
+def _cookie_header_to_playwright_cookies(cookie_header: str) -> list[dict]:
+    cookies = []
+    for part in cookie_header.split("; "):
+        if "=" not in part:
+            continue
+        name, value = part.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if not name:
+            continue
+        cookies.append({
+            "name": name,
+            "value": value,
+            "domain": ".myfxbook.com",
+            "path": "/",
+            "secure": True,
+            "httpOnly": False,
+            "sameSite": "Lax",
+        })
+    return cookies
+
+
+def login_myfxbook(
+    email: str,
+    password: str,
+    http_session: requests.Session,
+) -> tuple[str | None, str | None]:
+    data = mfx_get(
+        "/api/login.json",
+        {"email": email, "password": password},
+        retries=2,
+        http_session=http_session,
+    )
+    if not isinstance(data, dict):
+        return None, "invalid_response"
+    if data.get("error"):
+        return None, str(data.get("message") or "login_failed")
+    session_id = data.get("session") or data.get("sessionId") or data.get("session_id")
+    if not session_id:
+        return None, "missing_session"
+    return str(session_id), None
+
+
+def fetch_community_outlook_api(
+    session_id: str,
+    http_session: requests.Session,
+) -> tuple[dict, str | None]:
+    data = mfx_get(
+        "/api/get-community-outlook.json",
+        {"session": session_id},
+        retries=2,
+        http_session=http_session,
+    )
+    if not isinstance(data, dict):
+        return {}, "invalid_response"
+    if data.get("error"):
+        return {}, str(data.get("message") or "api_error")
+
+    symbols_list = data.get("symbols", {})
+    if isinstance(symbols_list, list):
+        result = {}
+        for entry in symbols_list:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("name", "").upper().replace("/", "")
+            if name:
+                result[name] = entry
+        return result, None if result else "empty_symbols"
+
+    if isinstance(symbols_list, dict):
+        result = {k.upper().replace("/", ""): v for k, v in symbols_list.items()}
+        return result, None if result else "empty_symbols"
+
+    return {}, "empty_symbols"
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +331,139 @@ def fetch_community_outlook() -> dict:
         return {k.upper().replace("/", ""): v for k, v in symbols_list.items()}
 
     return {}
+
+
+def fetch_community_outlook_browser(
+    cookie_header: str,
+    user_agent: str = "",
+    accept_language: str = "",
+) -> tuple[dict, str | None]:
+    cookie_header = (cookie_header or "").strip()
+    if not cookie_header:
+        return {}, "missing_cookie_header"
+
+    cookies = _cookie_header_to_playwright_cookies(cookie_header)
+    if not cookies:
+        return {}, "invalid_cookie_header"
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as exc:
+        return {}, f"playwright_import_failed:{exc.__class__.__name__}"
+
+    ua = (user_agent or HEADERS["User-Agent"]).strip()
+    lang = (accept_language or HEADERS["Accept-Language"]).strip()
+    is_mobile = any(token in ua for token in ("Android", "iPhone", "Mobile"))
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            try:
+                context = browser.new_context(
+                    user_agent=ua,
+                    locale="en-CA",
+                    viewport={"width": 393, "height": 851} if is_mobile else {"width": 1440, "height": 1100},
+                    is_mobile=is_mobile,
+                    has_touch=is_mobile,
+                    extra_http_headers={"accept-language": lang},
+                )
+                context.add_cookies(cookies)
+                page = context.new_page()
+                page.goto(
+                    "https://www.myfxbook.com/community/outlook",
+                    wait_until="domcontentloaded",
+                    timeout=120000,
+                )
+                page.wait_for_timeout(4000)
+                title = page.title().lower()
+                if "just a moment" in title:
+                    return {}, "cloudflare_blocked"
+
+                data = page.evaluate(
+                    """
+() => {
+  const asFloat = (value) => {
+    const match = String(value || '').replace(/,/g, '').match(/-?\\d+(?:\\.\\d+)?/);
+    return match ? Number.parseFloat(match[0]) : null;
+  };
+  const asInt = (value) => {
+    const match = String(value || '').replace(/,/g, '').match(/-?\\d+/);
+    return match ? Number.parseInt(match[0], 10) : null;
+  };
+  const rows = Array.from(document.querySelectorAll('tr.outlook-symbol-row'));
+  const result = {};
+
+  for (const row of rows) {
+    const symbol = (
+      row.getAttribute('symbolname') ||
+      row.querySelector('td a')?.textContent ||
+      ''
+    ).trim().toUpperCase();
+    if (!symbol) {
+      continue;
+    }
+
+    const popover = row.querySelector('div[id^="outlookSymbolPopover"]');
+    const detailRows = popover ? Array.from(popover.querySelectorAll('tbody tr')) : [];
+    const actionRows = {};
+
+    for (const tr of detailRows) {
+      const cells = Array.from(tr.querySelectorAll('td'))
+        .map((td) => td.innerText.trim())
+        .filter(Boolean);
+      if (!cells.length) {
+        continue;
+      }
+
+      let baseIndex = 0;
+      if (cells[0] !== 'Short' && cells[0] !== 'Long') {
+        baseIndex = 1;
+      }
+
+      const action = String(cells[baseIndex] || '').toUpperCase();
+      if (action !== 'SHORT' && action !== 'LONG') {
+        continue;
+      }
+
+      actionRows[action] = {
+        percentage: asFloat(cells[baseIndex + 1] || ''),
+        volume: asFloat(cells[baseIndex + 2] || ''),
+        positions: asInt(cells[baseIndex + 3] || ''),
+      };
+    }
+
+    const popularityText = popover ? popover.innerText : '';
+    const popularityMatch = popularityText.match(/(\\d+(?:\\.\\d+)?)% of traders are currently trading/i);
+
+    result[symbol] = {
+      name: symbol,
+      shortPercentage: actionRows.SHORT?.percentage ?? null,
+      longPercentage: actionRows.LONG?.percentage ?? null,
+      shortVolume: actionRows.SHORT?.volume ?? null,
+      longVolume: actionRows.LONG?.volume ?? null,
+      shortPositions: actionRows.SHORT?.positions ?? null,
+      longPositions: actionRows.LONG?.positions ?? null,
+      avgShortPrice: asFloat(row.querySelector('[id^="shortPriceCell"]')?.innerText || ''),
+      avgLongPrice: asFloat(row.querySelector('[id^="longPriceCell"]')?.innerText || ''),
+      currentPrice: asFloat(row.querySelector('[id^="rateCell"]')?.innerText || ''),
+      shortDistancePips: asFloat(row.querySelector('[id^="shortDisCell"]')?.innerText || ''),
+      longDistancePips: asFloat(row.querySelector('[id^="longDisCell"]')?.innerText || ''),
+      symbolPopularity: popularityMatch ? Number.parseFloat(popularityMatch[1]) : null,
+    };
+  }
+
+  return result;
+}
+                    """
+                )
+            finally:
+                browser.close()
+    except Exception as exc:
+        return {}, f"browser_fetch_failed:{exc.__class__.__name__}"
+
+    if not isinstance(data, dict) or not data:
+        return {}, "empty_browser_data"
+    return data, None
 
 
 def outlook_to_picks(outlook: dict) -> list:
@@ -459,7 +726,7 @@ def system_order_to_pick(order: dict, system: dict) -> dict | None:
 # Core scanner
 # ---------------------------------------------------------------------------
 
-def scan_myfxbook(max_systems: int = 20) -> tuple[list, list]:
+def scan_myfxbook(max_systems: int = 20) -> tuple[list, list, dict]:
     """
     Scan Myfxbook for copy-trading signals.
 
@@ -472,13 +739,87 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list]:
     """
     profiles = []
     picks = []
+    status = {
+        "generated_at": _now_iso(),
+        "status": "empty",
+        "diagnostic_code": "empty",
+        "credentials_configured": False,
+        "browser_cookie_configured": False,
+        "auth_status": "not_attempted",
+        "browser_status": "not_attempted",
+        "auth_error": None,
+        "outlook_source": "none",
+        "outlook_error": None,
+        "community_outlook_pairs": 0,
+        "community_outlook_picks": 0,
+        "notes": [],
+    }
 
-    # === PART 1: Community Outlook (always available, no auth) ===
-    print("  [Myfxbook] Fetching community outlook...")
-    outlook = fetch_community_outlook()
+    email, password = _get_myfxbook_credentials()
+    cookie_header, browser_user_agent, browser_accept_language = _get_myfxbook_browser_context()
+    status["credentials_configured"] = bool(email and password)
+    status["browser_cookie_configured"] = bool(cookie_header)
+    outlook = {}
+
+    # === PART 1: Community Outlook (auth-first, preserve cookies) ===
+    if status["credentials_configured"]:
+        print("  [Myfxbook] Logging in for API access...")
+        http_session = requests.Session()
+        session_id, auth_error = login_myfxbook(email, password, http_session)
+        if session_id:
+            status["auth_status"] = "login_ok"
+            outlook, api_error = fetch_community_outlook_api(session_id, http_session)
+            if outlook:
+                status["outlook_source"] = "api"
+            else:
+                status["auth_status"] = "api_failed"
+                status["outlook_error"] = api_error
+                print(
+                    "  [Myfxbook] API outlook unavailable"
+                    f" ({api_error or 'unknown'})"
+                )
+        else:
+            status["auth_status"] = "login_failed"
+            status["auth_error"] = auth_error
+            print(f"  [Myfxbook] Login failed ({auth_error or 'unknown'})")
+    else:
+        status["auth_status"] = "not_configured"
+        status["notes"].append(
+            "Set MYFXBOOK_EMAIL/MYFXBOOK_PASSWORD or "
+            "MYFXBOOKUSER/MYFXBOOKPASS to enable API access."
+        )
+        print("  [Myfxbook] No credentials configured")
+
+    if not outlook and cookie_header:
+        print("  [Myfxbook] Fetching community outlook via browser...")
+        outlook, browser_error = fetch_community_outlook_browser(
+            cookie_header,
+            browser_user_agent,
+            browser_accept_language,
+        )
+        if outlook:
+            status["browser_status"] = "ok"
+            status["outlook_source"] = "browser_cookie"
+        else:
+            status["browser_status"] = "failed"
+            status["outlook_error"] = browser_error or status["outlook_error"]
+            print(
+                "  [Myfxbook] Browser outlook unavailable"
+                f" ({browser_error or 'unknown'})"
+            )
+    elif not cookie_header:
+        status["browser_status"] = "not_configured"
+
+    if not outlook:
+        print("  [Myfxbook] Fetching community outlook...")
+        outlook = fetch_community_outlook()
     if outlook:
         sentiment_picks = outlook_to_picks(outlook)
         picks.extend(sentiment_picks)
+        status["community_outlook_pairs"] = len(outlook)
+        status["community_outlook_picks"] = len(sentiment_picks)
+        if status["outlook_source"] == "none":
+            status["outlook_source"] = "legacy_noauth"
         print(
             f"  [Myfxbook] Community outlook: {len(outlook)} symbols → "
             f"{len(sentiment_picks)} fade picks"
@@ -488,6 +829,8 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list]:
             "symbols_tracked": len(outlook),
             "fade_signals": len(sentiment_picks),
             "platform": "Myfxbook",
+            "source_mode": status["outlook_source"],
+            "auth_status": status["auth_status"],
         })
     else:
         print("  [Myfxbook] Community outlook unavailable")
@@ -523,22 +866,47 @@ def scan_myfxbook(max_systems: int = 20) -> tuple[list, list]:
                 f"{len(orders)} orders → {len(sys_picks)} picks"
             )
 
-    print(f"  [Myfxbook] Done: {len(profiles)} sources, {len(picks)} picks")
-    return profiles, picks
+    if picks:
+        status["status"] = "ok"
+        status["diagnostic_code"] = "ok"
+    elif status["auth_status"] == "login_failed":
+        status["diagnostic_code"] = "auth_failed"
+    elif status["auth_status"] == "api_failed":
+        status["diagnostic_code"] = "api_unavailable"
+    elif not status["credentials_configured"]:
+        status["diagnostic_code"] = "no_credentials"
+    else:
+        status["diagnostic_code"] = "no_data"
+
+    print(
+        f"  [Myfxbook] Done: {len(profiles)} sources, {len(picks)} picks "
+        f"({status['diagnostic_code']})"
+    )
+    return profiles, picks, status
 
 
-def save_myfxbook_results(profiles: list, picks: list) -> None:
-    """Save Myfxbook results to JSON files."""
+def save_myfxbook_results(profiles: list, picks: list, status: dict | None = None) -> None:
+    """Save Myfxbook results and scraper status to JSON files."""
     profiles_path = DATA_DIR / "myfxbook_profiles.json"
     picks_path = DATA_DIR / "myfxbook_picks.json"
+    payload = dict(status or {})
+    payload.setdefault("generated_at", _now_iso())
+    payload["profiles_saved"] = len(profiles)
+    payload["picks_saved"] = len(picks)
 
     with open(profiles_path, "w", encoding="utf-8") as f:
         json.dump(profiles, f, indent=2, default=str)
     with open(picks_path, "w", encoding="utf-8") as f:
         json.dump(picks, f, indent=2, default=str)
+    with open(STATUS_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, default=str)
 
     print(f"  [Myfxbook] Saved {len(profiles)} profiles → {profiles_path.name}")
     print(f"  [Myfxbook] Saved {len(picks)} picks    → {picks_path.name}")
+    print(
+        f"  [Myfxbook] Saved status ({payload.get('diagnostic_code', 'unknown')})"
+        f" → {STATUS_PATH.name}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -548,9 +916,12 @@ def save_myfxbook_results(profiles: list, picks: list) -> None:
 if __name__ == "__main__":
     print("=== Myfxbook AutoTrade & Sentiment Scraper ===")
     t0 = time.time()
-    profiles, picks = scan_myfxbook(max_systems=15)
-    save_myfxbook_results(profiles, picks)
-    print(f"\nDone in {time.time()-t0:.1f}s | {len(profiles)} sources | {len(picks)} picks")
+    profiles, picks, status = scan_myfxbook(max_systems=15)
+    save_myfxbook_results(profiles, picks, status)
+    print(
+        f"\nDone in {time.time()-t0:.1f}s | {len(profiles)} sources | "
+        f"{len(picks)} picks | status={status['diagnostic_code']}"
+    )
     if picks:
         print("\nSample picks:")
         for p in picks[:3]:
