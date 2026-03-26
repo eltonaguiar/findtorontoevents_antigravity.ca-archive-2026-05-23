@@ -137,6 +137,74 @@ def _has_tradeable_entry(pick: dict) -> bool:
     return entry > 0
 
 
+# ── External Source Quality Gates ──
+# These gates apply to picks from external sources (contrarian_consensus, tsmom, genome, etc.)
+# that bypass the production_scanner pipeline. They ensure basic quality standards.
+
+# External sources that bypass production_scanner (from HANDOFF_OPUS_SESSION.MD)
+_EXTERNAL_SOURCES = {
+    "contrarian_consensus", "contrarian", "tsmom", "genome", "genetic_programmer",
+    "audit_ensemble", "mape_evolver", "ensemble_evolver", "neat_neural",
+    "hyperparam_dna", "failure_evolver", "momentum_evolver", "multitf_evolver",
+    "contrarian_evolver", "macd_dna_mutations", "mutation_lab", "short_engine"
+}
+
+# Minimum quality thresholds for external sources
+_EXTERNAL_MIN_CONFIDENCE = 0.55
+_EXTERNAL_MIN_RR = 1.0
+_EXTERNAL_MAX_AGE_HOURS = 72
+
+
+def _passes_external_source_gate(pick: dict, source_system: str) -> bool:
+    """
+    Lightweight quality gate for external source picks.
+    These picks bypass production_scanner, so we apply basic checks here.
+    
+    Returns (passed: bool, reason: str)
+    """
+    # Only apply to known external sources
+    if source_system not in _EXTERNAL_SOURCES:
+        return True, "not external source"
+    
+    # 1. Must have entry price > 0 (tradeable)
+    entry = _float(pick.get("entry_price", 0))
+    if entry <= 0:
+        return False, "no entry price"
+    
+    # 2. Must have TP/SL defined
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if tp <= 0 or sl <= 0:
+        return False, "no TP/SL"
+    
+    # 3. R:R check
+    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        direction = str(pick.get("direction", "LONG")).upper()
+        if direction == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+        
+        if 0 < rr < _EXTERNAL_MIN_RR:
+            return False, f"R:R {rr:.2f} < {_EXTERNAL_MIN_RR}"
+    
+    # 4. Confidence check
+    conf = _float(pick.get("confidence", 0))
+    if conf > 0 and conf < _EXTERNAL_MIN_CONFIDENCE:
+        return False, f"confidence {conf:.2f} < {_EXTERNAL_MIN_CONFIDENCE}"
+    
+    # 5. Kill list check (if strategy available)
+    strategy = pick.get("strategy", "")
+    _KILLED_STRATEGIES = {
+        "binance_smart_money", "hl_funding_fade", "cta_tsmom_blend",
+        "yahoo_analyst_consensus", "winner_pattern_precursor"
+    }
+    if strategy in _KILLED_STRATEGIES:
+        return False, "killed strategy"
+    
+    return True, "passed"
+
+
 # ── Live price enrichment for active picks ──
 def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
     """Fetch prices from multiple APIs with failover. Returns {SYMBOL: price}.
@@ -597,6 +665,92 @@ def _safe_json(path: Path):
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
+
+
+def _load_smart_picks_feed():
+    """Load the current Smart Picks feed for embedding into the dashboard payload."""
+    path = ROOT / "alpha_engine" / "data" / "smart_picks.json"
+    data = _safe_json(path)
+    return data if isinstance(data, dict) else {"picks": []}
+
+
+def _summarize_smart_picks_history():
+    """Build a compact Smart Picks snapshot summary for the dashboard card."""
+    path = ROOT / "alpha_engine" / "data" / "smart_picks_history.json"
+    data = _safe_json(path)
+    if not isinstance(data, dict):
+        return None
+
+    batches = data.get("batches", [])
+    resolved = [b for b in batches if isinstance(b, dict) and b.get("resolved")]
+    tier_stats = {
+        "SCALP": {"wins": 0, "total": 0},
+        "SWING": {"wins": 0, "total": 0},
+        "POSITION": {"wins": 0, "total": 0},
+    }
+    total_wins = 0
+    total_picks = 0
+    flat_count = 0
+    recent_batches = []
+
+    def _pick_pnl(pick, idx, last_snapshot):
+        raw = pick.get("final_pnl")
+        if raw is None:
+            raw = pick.get("pnl_pct")
+        if raw is None and isinstance(last_snapshot, dict):
+            snap_pnls = last_snapshot.get("picks_pnl", [])
+            if idx < len(snap_pnls):
+                raw = snap_pnls[idx]
+        return _float(raw)
+
+    for batch in resolved:
+        last_snapshot = batch.get("snapshots", [])[-1] if batch.get("snapshots") else None
+        batch_wins = 0
+        batch_total = 0
+        for idx, pick in enumerate(batch.get("picks", [])):
+            if not isinstance(pick, dict):
+                continue
+            pnl = _pick_pnl(pick, idx, last_snapshot)
+            tier = str(pick.get("tier", "SWING") or "SWING").upper()
+            if tier not in tier_stats:
+                tier = "SWING"
+            tier_stats[tier]["total"] += 1
+            total_picks += 1
+            batch_total += 1
+            if pnl > 0:
+                tier_stats[tier]["wins"] += 1
+                total_wins += 1
+                batch_wins += 1
+            elif abs(pnl) <= 1e-9:
+                flat_count += 1
+
+        recent_batches.append({
+            "batch_id": batch.get("batch_id") or batch.get("batch_number"),
+            "generated_at": batch.get("generated_at"),
+            "wins": batch_wins,
+            "total": batch_total,
+            "win_rate": round(batch_wins / batch_total * 100, 1) if batch_total else 0.0,
+        })
+
+    updated_at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat() if path.exists() else None
+    return {
+        "metric_type": "snapshot",
+        "updated_at": updated_at,
+        "resolved_batches": len(resolved),
+        "total_picks": total_picks,
+        "wins": total_wins,
+        "flat": flat_count,
+        "win_rate": round(total_wins / total_picks * 100, 1) if total_picks else 0.0,
+        "tiers": {
+            tier: {
+                "wins": stats["wins"],
+                "total": stats["total"],
+                "win_rate": round(stats["wins"] / stats["total"] * 100, 1) if stats["total"] else 0.0,
+            }
+            for tier, stats in tier_stats.items()
+        },
+        "last_batches": list(reversed(recent_batches[-3:])),
+    }
 
 
 def _safe_sqlite(db_path: Path, query: str):
@@ -1917,6 +2071,14 @@ def collect_all_picks():
                         continue
                     bucket_status = "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
                     normalized = _normalize_pick(p, sys_name, bucket_status)
+                    
+                    # Apply external source quality gate for picks bypassing production_scanner
+                    if sys_name in _EXTERNAL_SOURCES and bucket_status == "OPEN":
+                        passed, reason = _passes_external_source_gate(normalized, sys_name)
+                        if not passed:
+                            log.debug(f"External source gate blocked {sys_name} pick: {reason}")
+                            continue  # Skip this pick - doesn't meet quality bar
+                    
                     if bucket_status == "OPEN":
                         active.append(normalized)
                     else:
@@ -4684,6 +4846,8 @@ def generate():
     cross_system_perms = collect_cross_system_permutations(active, closed)
     cross_strategy_perms = collect_cross_strategy_permutations(active, closed)
     regime_validation = compute_regime_validation(active, closed)
+    smart_picks_feed = _load_smart_picks_feed()
+    smart_picks_snapshot_summary = _summarize_smart_picks_history()
 
     # ── Performance Alerts ──
     try:
@@ -5452,6 +5616,8 @@ def generate():
         "performance_alerts": perf_alerts,
         "ml_health": ml_health,
         "data_freshness": _compute_data_freshness(ROOT / "alpha_engine" / "data" / "active_picks.json"),
+        "smart_picks_feed": smart_picks_feed,
+        "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
     }
 
     # Write payload
@@ -5559,6 +5725,36 @@ def generate():
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
 
+    # Score boosting and downstream penalties can change a pick's final score
+    # after the first active-gate pass. Re-apply the active gates here so the
+    # published active feed reflects the final scored state, not the pre-boost
+    # snapshot.
+    published_active_count = len(payload["picks"]["active"])
+    if _QUALITY_GATES_AVAILABLE:
+        regated_active = [
+            p for p in payload["picks"]["active"]
+            if passes_active_gate(p)
+        ]
+        removed_postscore = published_active_count - len(regated_active)
+        if removed_postscore:
+            payload["picks"]["active"] = sorted(
+                regated_active,
+                key=lambda x: x.get("timestamp", ""),
+                reverse=True,
+            )
+            payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
+            quality_stats = dict(payload["summary"].get("quality_stats") or {})
+            quality_stats.update({
+                "active_after_gates": len(payload["picks"]["active"]),
+                "postscore_removed": removed_postscore,
+            })
+            payload["summary"]["quality_stats"] = quality_stats
+            published_active_count = len(payload["picks"]["active"])
+            log.info(
+                "  Post-score quality gate: removed %d picks that no longer passed active gates",
+                removed_postscore,
+            )
+
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
     smart_picks = []
@@ -5591,7 +5787,7 @@ def generate():
     if size_kb > PAYLOAD_SIZE_WARN_KB:
         log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
 
-    log.info("  Active picks:  %d", total_active_final)
+    log.info("  Active picks:  %d", published_active_count)
     auto_expired_count = len(all_closed_including_expired) - total_closed
     log.info("  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
              total_closed, auto_expired_count, len(recent_closed))
