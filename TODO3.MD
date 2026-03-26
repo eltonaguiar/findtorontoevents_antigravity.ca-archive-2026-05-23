@@ -135,13 +135,13 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [x] **SL/TP ratio optimization** — adaptive_stops wired into production_scanner step 6e1b. Whale floor 4% SL / 8% TP. *Note: SL gap-through also fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
 - [x] **Volume percentile gating** — 7-filter pipeline. volume_ratio <0.3 = HARD BLOCK, 0.3-0.5 = -15 penalty, >2.0 = +5 bonus.
 - [ ] **Claude Gainer ML retrain** — model trained on 20 features but code computes 30. AUC=0.4078 (anti-predictive). Try without SMOTE-ENN.
-- [ ] **KIMI feature population** — 6/15 ML features have zero data (rsi_at_entry, volume_ratio, fear_greed, risk_reward, hour_of_day, btc_24h_change).
+- [x] **KIMI feature population** — Root cause: single try/except block killed all 6 features if one failed. Now each has independent error handling + NaN guards + defaults. Commit `bef18fe88a`.
 
 ### Medium Priority
-- [ ] **Wire drawdown tracker into strategy gating** — module deployed but not connected to production_scanner's strategy enable/disable.
+- [x] **Wire drawdown tracker into strategy gating** — auto_tuner step 1/4: demote at -100% DD or 15 loss streak, restore at -50% DD + 10 streak. Commit `5e2e6ef7c3`.
 - [ ] **Implement calibrated P(win) scoring** — replace additive elite_score with logistic regression on top 5 IC-positive predictors.
-- [ ] **R:R >= 1.5 hard gate in strong_signals** — current 1.0 floor is defensive, but data shows 1.5+ lifts WR from 39% to 68%.
-- [ ] **Label unrealized vs resolved WR on dashboard** — dashboard still shows "64% Median WR" mixing unrealized snapshots with real outcomes.
+- [x] **R:R >= 1.5 hard gate in strong_signals** — already implemented as `RR_HARD_MIN = 1.5` at line 52 of strong_signals.py.
+- [x] **Label unrealized vs resolved WR on dashboard** — Split into "Resolved WR" (TP/SL/TRAILING/EXPIRY only) as primary and "Unrealized" as subtitle. Drill-down modal updated.
 - [x] **Fix yfinance "delisted" ticker mappings** — 12 tickers remapped across 4 files (config.py, failover_system.py, multi_source_fetcher.py, flow_behavioral_strategies.py). BARD-USD removed (fake token).
 - [x] **Short direction re-analysis (URGENT)** — Bug found: short_trade_validator only checked `signal_type`, missing 24 shorts using `direction`. `macd_crossover` = 90% WR (10 trades). Tiered SHORT gate: 8 exempt strategies (contrarian + data-proven) get soft gate (conf>=0.55), rest get hard gate.
 - [x] **STRONG column empty for crypto** — regime hard gate blocked ALL LONG in BEAR. Changed to soft gate with -40 penalty. Picks now pass through.
@@ -162,7 +162,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 
 ### CI/CD Remaining
 - [ ] **Self-hosted runner** — configured but checkout was too slow on full clone. Needs shallow clone or pre-cached work directory.
-- [ ] **Score booster circuit breaker** — has its own Binance calls that bypass config.py circuit breaker. Needs the same 3-fail-skip pattern.
+- [x] **Score booster circuit breaker** — 3-fail module-level breaker, instant trip on 451/CI. Commit `b5499adb75`.
 - [ ] **Reduce strategy count** — 185 symbols x 100+ strategies = massive scan time. Consider top-30 symbol focus for non-core strategies.
 
 ---
