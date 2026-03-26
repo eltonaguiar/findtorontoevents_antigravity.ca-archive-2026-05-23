@@ -45,6 +45,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks  # graceful fallback
+
 
 def run_okx_scraper() -> list:
     """Run OKX copy trader scraper, return list of picks."""
@@ -378,6 +383,8 @@ def deduplicate_picks(all_picks: list) -> list:
 def save_consolidated_picks(picks: list):
     """Save final consolidated picks to active_picks.json."""
     now_iso = datetime.now(timezone.utc).isoformat()
+
+    picks = sanitize_active_picks(picks, "copy_trader_consolidated")
 
     output_path = DATA_DIR / "active_picks.json"
     with open(output_path, "w", encoding="utf-8") as f:

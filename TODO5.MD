@@ -185,6 +185,13 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [x] MySQL ENUM: added FUTURES + ETF + COMMODITY to all 9 tables (schema + migration)
 - [x] Mercury investigation findings cross-referenced and integrated into TODOs
 
+#### Completed (continued — session 2026-03-26 final)
+- [x] **Created `alpha_engine/feed_hygiene.py`** — shared `sanitize_active_picks()` for all active_picks.json writers
+- [x] **Wired feed hygiene into** `alpha_engine/scanner.py` (line 4776), `copy_trader_intel/main.py` (line 387), `copy_trader_intel/consensus_pick_builder.py` (line 208)
+- [x] **Publisher unification** — concurrency groups added to audit-dashboard.yml + smart-picks-tracker.yml; redundant dashboard_generator calls removed from mega-mutation-tracker.yml + fast-variants-master.yml (IN PROGRESS — agent running)
+- [x] **Removed 2 orphaned git worktrees** — `__auditfix` + `__auditfix2`, 9.2 GB reclaimed
+- [x] **Wrote CHATWITHIT.MD handoff** — full briefing for next IDE agent
+
 #### Remaining
 - [ ] Fix Polymarket whale tracker API (returns 0 wallets)
 - [ ] Fix Kalshi markets API (returns empty)
@@ -193,6 +200,11 @@ The latest runtime audit changes the top of the roadmap: the biggest blocker is 
 - [ ] Standardize WR calculation across 4 locations (Mercury finding)
 - [ ] Wire TP/SL outcome validation for copy_trader/quan_engine/rapid_fire (300+ picks at 0% WR)
 - [ ] Run MySQL migration against live DB (migration SQL ready, needs manual execution)
+- [ ] Wire feed_hygiene into remaining writers: genome/ (15+), ml_battleground/ (5), breakout_arena/ (3), coinglass/, crypto_ml_edge/, rl_agent/
+- [ ] Smart WR relabel (snapshot metric, not execution-accurate)
+- [ ] Forex lineage unification (multi_asset vs multi_asset_copytrader namespace)
+- [ ] Clean Cursor worktrees (uot, vas, xtp, xul)
+- [ ] Prune 90+ stale local branches
 
 ---
 

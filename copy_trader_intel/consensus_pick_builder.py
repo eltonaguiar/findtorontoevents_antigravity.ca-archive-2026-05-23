@@ -27,6 +27,11 @@ if sys.platform == "win32":
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(__file__).resolve().parent / "data"
 ALPHA_DATA = ROOT / "alpha_engine" / "data"
+
+try:
+    from alpha_engine.feed_hygiene import sanitize_active_picks
+except ImportError:
+    sanitize_active_picks = lambda picks, label="": picks  # graceful fallback
 PAYLOAD_PATH = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
 
 NOW = datetime.now(timezone.utc)
@@ -200,6 +205,7 @@ def run():
     consensus_picks.sort(key=lambda x: -x["consensus_count"])
 
     # ── Save ──
+    consensus_picks = sanitize_active_picks(consensus_picks, "copy_trader_consensus")
     output = {
         "generated_at": NOW_ISO,
         "total_consensus_picks": len(consensus_picks),

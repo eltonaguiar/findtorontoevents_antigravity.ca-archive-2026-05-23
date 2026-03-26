@@ -2449,6 +2449,53 @@ function getBaseVisibleClosedPicks() {
   return (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
 }
 
+const FLAT_PNL_THRESHOLD = 0.01;
+
+function getResolvedTradePnl(pick) {
+  const raw = pick && pick.net_pnl_pct != null ? pick.net_pnl_pct : (pick ? pick.pnl_pct : 0);
+  const pnl = Number(raw);
+  return Number.isFinite(pnl) ? pnl : 0;
+}
+
+function computeOutcomeStats(trades, opts) {
+  const options = opts || {};
+  const threshold = options.flatThreshold ?? FLAT_PNL_THRESHOLD;
+  const capPnl = typeof options.capPnl === 'function' ? options.capPnl : (v => v);
+  const getPnl = typeof options.getPnl === 'function' ? options.getPnl : getResolvedTradePnl;
+  let wins = 0, losses = 0, flat = 0;
+  let totalPnl = 0, winPnl = 0, lossPnlAbs = 0;
+
+  (trades || []).forEach(p => {
+    const pnl = getPnl(p);
+    const capped = capPnl(pnl);
+    totalPnl += capped;
+    if (pnl > threshold) {
+      wins++;
+      winPnl += capped;
+    } else if (pnl < -threshold) {
+      losses++;
+      lossPnlAbs += Math.abs(capped);
+    } else {
+      flat++;
+    }
+  });
+
+  const resolved = wins + losses + flat;
+  return {
+    wins,
+    losses,
+    flat,
+    resolved,
+    winRate: resolved > 0 ? (wins / resolved * 100) : null,
+    totalPnl,
+    winPnl,
+    lossPnl: lossPnlAbs,
+    avgWin: wins > 0 ? winPnl / wins : 0,
+    avgLoss: losses > 0 ? lossPnlAbs / losses : 0,
+    expectancy: resolved > 0 ? totalPnl / resolved : 0,
+  };
+}
+
 function resetPickFilters() {
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
@@ -2530,22 +2577,24 @@ function renderSummary() {
   else if (summaryScoreTier === 'trade') { activePicks = activePicks.filter(p => (p.score || 0) >= 50); closedPicks = closedPicks.filter(p => (p.score || 0) >= 50); }
   else if (summaryScoreTier === 'conviction') { activePicks = activePicks.filter(p => (p.score || 0) >= 70); closedPicks = closedPicks.filter(p => (p.score || 0) >= 70); }
 
-  // Compute filtered stats (exclude zero-PnL picks from win rate, matching backend methodology)
+  // Compute filtered stats using the same win/loss/flat treatment as the backend.
   const totalActive = activePicks.length;
   const totalClosed = closedPicks.length;
-  const wins = closedPicks.filter(p => (p.pnl_pct || 0) > 0).length;
-  const losses = closedPicks.filter(p => (p.pnl_pct || 0) < 0).length;
-  const resolved = wins + losses;
-  const winRate = resolved > 0 ? (wins / resolved * 100) : (hasFilters ? 0 : s.overall_win_rate);
   // Apply 500% per-trade cap to match backend summary methodology (line 4173 of dashboard_generator.py)
   const _capPnl = v => Math.max(-500, Math.min(500, v || 0));
-  const totalPnl = closedPicks.length > 0 ? closedPicks.reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0) : (hasFilters ? 0 : s.total_pnl_pct);
-  const winPnl = closedPicks.filter(p => (p.pnl_pct||0) > 0).reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0);
-  const lossPnl = Math.abs(closedPicks.filter(p => (p.pnl_pct||0) < 0).reduce((sum, p) => sum + _capPnl(p.pnl_pct), 0));
+  const outcomeStats = computeOutcomeStats(closedPicks, { capPnl: _capPnl, getPnl: p => Number(p?.pnl_pct || 0) });
+  const wins = outcomeStats.wins;
+  const losses = outcomeStats.losses;
+  const flat = outcomeStats.flat;
+  const resolved = outcomeStats.resolved;
+  const winRate = resolved > 0 ? outcomeStats.winRate : (hasFilters ? 0 : s.overall_win_rate);
+  const totalPnl = closedPicks.length > 0 ? outcomeStats.totalPnl : (hasFilters ? 0 : s.total_pnl_pct);
+  const winPnl = outcomeStats.winPnl;
+  const lossPnl = outcomeStats.lossPnl;
   const profitFactor = lossPnl > 0 ? winPnl / lossPnl : (winPnl > 0 ? Infinity : 0);
-  const avgWin = wins > 0 ? winPnl / wins : 0;
-  const avgLoss = losses > 0 ? lossPnl / losses : 0;
-  const expectancy = closedPicks.length > 0 ? totalPnl / closedPicks.length : 0;
+  const avgWin = outcomeStats.avgWin;
+  const avgLoss = outcomeStats.avgLoss;
+  const expectancy = closedPicks.length > 0 ? outcomeStats.expectancy : 0;
   const uniqueSystems = new Set(activePicks.map(p => p.source_system)).size;
 
   // Proven vs probation breakdown for active picks
@@ -2584,6 +2633,7 @@ function renderSummary() {
   const displayAvgLoss = hasFilters ? avgLoss : (s.avg_loss || 0);
   const displayWins = hasFilters ? wins : (s.wins || 0);
   const displayLosses = hasFilters ? losses : (s.losses || 0);
+  const displayFlat = hasFilters ? flat : (s.flat_count ?? s.zero_pnl_count ?? 0);
   const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
 
   // ── Institutional clean metrics (filter-aware) ──
@@ -2627,12 +2677,12 @@ function renderSummary() {
   const cardTips = {
     active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n───── PROVEN BREAKDOWN ─────\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
-    winRate: `Percentage of closed trades that were profitable. Calculated from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
+    winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
     totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
     profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
     expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
-    wl: `Raw count of winning vs losing closed trades. ${displayWins}W at avg +${fmt(displayAvgWin,2)}% vs ${displayLosses}L at avg -${fmt(displayAvgLoss,2)}%.`,
+    wl: `Resolved trade mix. ${displayWins}W at avg +${fmt(displayAvgWin,2)}% vs ${displayLosses}L at avg -${fmt(displayAvgLoss,2)}% with ${displayFlat} flat outcomes in the denominator.`,
     systems: `Number of unique trading systems with active picks ${hasFilters ? 'matching current filters' : ''}. Each system runs different algorithms/strategies.`,
   };
 
@@ -2709,7 +2759,7 @@ function renderSummary() {
     { label: 'Expectancy', value: displayExpectancy != null ? (displayExpectancy >= 0 ? '+' : '') + fmt(displayExpectancy, 2) + '%' : '\u2014', cls: displayExpectancy >= 0 ? 'positive' : 'negative', tip: cardTips.expectancy },
     { label: 'Avg Win / Loss', value: `+${fmt(displayAvgWin, 2)}% / -${fmt(displayAvgLoss, 2)}%`, tip: cardTips.avgWinLoss,
       sub: winLossRatio != null ? `<span style="color:var(--text-dim);font-size:10px">W/L Ratio: <span style="color:${winLossRatio >= 1 ? 'var(--green)' : 'var(--red)'}; font-weight:600">${fmt(winLossRatio, 2)}</span></span>` : '' },
-    { label: 'W / L', value: `${displayWins} / ${displayLosses}`, tip: cardTips.wl },
+    { label: 'W / L / F', value: `${displayWins} / ${displayLosses} / ${displayFlat}`, tip: cardTips.wl },
     { label: 'Systems', value: displaySystems, tip: cardTips.systems },
   ];
 
@@ -2935,11 +2985,16 @@ function renderNonCryptoPanel() {
     var cat = categories[i];
     var catActive = activePicks.filter(function(p) { return matchCategory(p, cat.key); });
     var catClosed = closedPicks.filter(function(p) { return matchCategory(p, cat.key); });
-    var wins = catClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct || 0)) > 0; }).length;
-    var losses = catClosed.filter(function(p) { return (p.net_pnl_pct != null ? p.net_pnl_pct : (p.pnl_pct || 0)) < 0; }).length;
-    var resolved = wins + losses;
-    var wr = resolved > 0 ? (wins / resolved * 100) : null;
-    var totalPnl = catClosed.reduce(function(sum, p) { return sum + Math.max(-500, Math.min(500, p.pnl_pct || 0)); }, 0);
+    var catStats = computeOutcomeStats(catClosed, {
+      capPnl: function(v) { return Math.max(-500, Math.min(500, v || 0)); },
+      getPnl: getResolvedTradePnl
+    });
+    var wins = catStats.wins;
+    var losses = catStats.losses;
+    var flat = catStats.flat;
+    var resolved = catStats.resolved;
+    var wr = catStats.winRate;
+    var totalPnl = catStats.totalPnl;
 
     if (catActive.length === 0 && catClosed.length === 0) continue;
     hasAnyData = true;
@@ -2966,7 +3021,7 @@ function renderNonCryptoPanel() {
     } else if (resolved > 0) {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + catClosed.length + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">W / L</span><span class="nc-val">' + wins + ' / ' + losses + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Total PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
     } else {
       cardsHtml += '<div class="nc-nodata">No data</div>';
@@ -3056,12 +3111,13 @@ function showNcDrillDown(catKey) {
   var getPnl = function(p) { return p.net_pnl_pct != null ? parseFloat(p.net_pnl_pct) : parseFloat(p.pnl_pct || 0); };
 
   // ── Summary stats ──
-  var wins = catClosed.filter(function(p) { return getPnl(p) > 0; }).length;
-  var losses = catClosed.filter(function(p) { return getPnl(p) < 0; }).length;
-  var flat = catClosed.filter(function(p) { return getPnl(p) === 0; }).length;
-  var resolved = wins + losses;
-  var wr = resolved > 0 ? (wins / resolved * 100) : null;
-  var totalPnl = catClosed.reduce(function(s, p) { return s + capPnl(p.pnl_pct); }, 0);
+  var catStats = computeOutcomeStats(catClosed, { capPnl: capPnl, getPnl: getPnl });
+  var wins = catStats.wins;
+  var losses = catStats.losses;
+  var flat = catStats.flat;
+  var resolved = catStats.resolved;
+  var wr = catStats.winRate;
+  var totalPnl = catStats.totalPnl;
 
   // Unrealized PnL from active picks
   var unrealizedPnl = catActive.reduce(function(s, p) { return s + parseFloat(p.pnl_pct || 0); }, 0);
@@ -3122,10 +3178,10 @@ function showNcDrillDown(catKey) {
 
   // Summary stat cards
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
-  // W/L + WR
+  // W/L/F + WR
   var wrColor = wr === null ? 'var(--text-dim)' : wr >= 50 ? '#22c55e' : wr >= 40 ? 'var(--yellow)' : '#ef4444';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Win Rate</span><span class="nc-ds-val" style="color:' + wrColor + '">' + (wr !== null ? wr.toFixed(1) + '%' : 'N/A') + '</span></div>';
-  h += '<div class="nc-drill-stat"><span class="nc-ds-label">W / L</span><span class="nc-ds-val" style="font-size:16px"><span style="color:#22c55e">' + wins + '</span> / <span style="color:#ef4444">' + losses + '</span>' + (flat > 0 ? ' / <span style="color:var(--text-dim)">' + flat + '</span>' : '') + '</span></div>';
+  h += '<div class="nc-drill-stat"><span class="nc-ds-label">W / L / F</span><span class="nc-ds-val" style="font-size:16px"><span style="color:#22c55e">' + wins + '</span> / <span style="color:#ef4444">' + losses + '</span>' + (flat > 0 ? ' / <span style="color:var(--text-dim)">' + flat + '</span>' : '') + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Realized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(totalPnl) + '">' + fmtP(totalPnl) + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Unrealized PnL</span><span class="nc-ds-val" style="color:' + pnlClr(unrealizedPnl) + ';font-size:16px">' + fmtP(unrealizedPnl) + '</span></div>';
   h += '<div class="nc-drill-stat"><span class="nc-ds-label">Avg Duration</span><span class="nc-ds-val" style="color:var(--text);font-size:16px">' + fmtDurationH(avgDurationH) + '</span></div>';
@@ -3451,18 +3507,20 @@ function showStratHistory(strategy, system) {
   title.textContent = strategy || system || 'Strategy History';
 
   // Compute stats
-  const wins = trades.filter(t => (t.pnl_pct || 0) > 0).length;
-  const losses = trades.length - wins;
-  const totalPnl = trades.reduce((s, t) => s + (t.pnl_pct || 0), 0);
-  const wr = trades.length > 0 ? (wins / trades.length * 100).toFixed(1) : '—';
-  const winPnl = trades.filter(t => (t.pnl_pct||0) > 0).reduce((s,t) => s + t.pnl_pct, 0);
-  const lossPnl = Math.abs(trades.filter(t => (t.pnl_pct||0) < 0).reduce((s,t) => s + t.pnl_pct, 0));
+  const tradeStats = computeOutcomeStats(trades, { getPnl: p => Number(p?.pnl_pct || 0) });
+  const wins = tradeStats.wins;
+  const losses = tradeStats.losses;
+  const flat = tradeStats.flat;
+  const totalPnl = tradeStats.totalPnl;
+  const wr = tradeStats.resolved > 0 && tradeStats.winRate != null ? tradeStats.winRate.toFixed(1) : '—';
+  const winPnl = tradeStats.winPnl;
+  const lossPnl = tradeStats.lossPnl;
   const pf = lossPnl > 0 ? (winPnl / lossPnl).toFixed(2) : '—';
 
   stats.innerHTML = `
     <span style="color:var(--text)"><b>${trades.length}</b> closed trades</span> &bull;
     <span>WR: <b style="color:${parseFloat(wr)>=50?'var(--green)':'var(--red)'}">${wr}%</b></span> &bull;
-    <span>W/L: <b style="color:var(--green)">${wins}</b>/<b style="color:var(--red)">${losses}</b></span> &bull;
+    <span>W/L/F: <b style="color:var(--green)">${wins}</b>/<b style="color:var(--red)">${losses}</b>/<b style="color:var(--text-dim)">${flat}</b></span> &bull;
     <span>PF: <b>${pf}</b></span> &bull;
     <span>Total PnL: <b class="${totalPnl>=0?'pnl-pos':'pnl-neg'}">${totalPnl>=0?'+':''}${totalPnl.toFixed(2)}%</b></span>
   `;
@@ -4420,11 +4478,12 @@ function sysLink(name) {
     const wr = sys.win_rate != null ? fmt(Math.min(100, sys.win_rate), 1) + '% WR' : '';
     const pf = sys.profit_factor != null ? 'PF ' + fmt(sys.profit_factor, 2) : '';
     const pnl = sys.total_pnl_pct != null ? fmtPct(sys.total_pnl_pct) + ' PnL' : '';
-    const wins = sys.wins ?? Math.round(closed * (sys.win_rate || 0) / 100);
-    const losses = closed - wins;
+    const wins = sys.wins ?? 0;
+    const losses = sys.losses ?? 0;
+    const flat = sys.flat_picks ?? sys.zero_pnl ?? 0;
     const hoverText = [
       `${active} active / ${closed} closed`,
-      `W:${wins} L:${losses}`,
+      `W:${wins} L:${losses} F:${flat}`,
       wr, pf, pnl,
       tierInfo ? `Tier: ${tierInfo}` : 'Tier: SANDBOX'
     ].filter(Boolean).join(' | ');
@@ -7334,7 +7393,7 @@ el('f-score-tier').addEventListener('change', () => {
   renderPicks();
 });
 
-// ── WR Drill-Down Modal (v2 — age filter, strategy breakdown, excludes zero-PnL) ──
+// ── WR Drill-Down Modal (v2 — age filter, strategy breakdown, includes flat trades) ──
 window.showWrDrillDown = function() {
   const allClosed = (D.picks||{}).recent_closed || [];
   const active = (D.picks||{}).active || [];
@@ -7352,33 +7411,38 @@ window.showWrDrillDown = function() {
 
   function buildStats(maxH) {
     const closed = maxH > 0 ? allClosed.filter(p => { const h = getTradeAgeH(p); return h !== null && h <= maxH; }) : allClosed;
-    const wins = closed.filter(p => parseFloat(p.pnl_pct||0) > 0).length;
-    const losses = closed.filter(p => parseFloat(p.pnl_pct||0) < 0).length;
-    const resolved = wins + losses;
-    const zeroPnl = closed.length - resolved;
-    const wr = resolved > 0 ? (wins/resolved*100).toFixed(1) : '0.0';
-    const totalPnl = closed.reduce((s,p) => s + parseFloat(p.pnl_pct||0), 0);
-    const avgPnl = resolved > 0 ? (totalPnl/resolved).toFixed(2) : '0.00';
+    const overall = computeOutcomeStats(closed, { flatThreshold: FLAT_PNL_THRESHOLD });
+    const wins = overall.wins;
+    const losses = overall.losses;
+    const flat = overall.flat;
+    const resolved = overall.resolved;
+    const wr = resolved > 0 ? overall.winRate.toFixed(1) : '0.0';
+    const totalPnl = overall.totalPnl;
+    const avgPnl = overall.expectancy.toFixed(2);
 
     const sysCounts = {};
     closed.forEach(p => {
       const sys = p.source_system || 'unknown';
       const strat = p.strategy || p.signal_type || 'default';
-      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,total:0,pnl:0,lastClosed:null,strategies:{}};
+      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,flat:0,total:0,pnl:0,lastClosed:null,strategies:{}};
       sysCounts[sys].total++;
-      const pnl = parseFloat(p.pnl_pct||0);
+      const pnl = getResolvedTradePnl(p);
       sysCounts[sys].pnl += pnl;
-      if (pnl > 0) sysCounts[sys].wins++; else if (pnl < 0) sysCounts[sys].losses++;
+      if (pnl > FLAT_PNL_THRESHOLD) sysCounts[sys].wins++;
+      else if (pnl < -FLAT_PNL_THRESHOLD) sysCounts[sys].losses++;
+      else sysCounts[sys].flat++;
       const ts = p.timestamp || p.closed_at || '';
       if (ts && (!sysCounts[sys].lastClosed || ts > sysCounts[sys].lastClosed)) sysCounts[sys].lastClosed = ts;
-      if (!sysCounts[sys].strategies[strat]) sysCounts[sys].strategies[strat] = {wins:0,losses:0,total:0,pnl:0};
+      if (!sysCounts[sys].strategies[strat]) sysCounts[sys].strategies[strat] = {wins:0,losses:0,flat:0,total:0,pnl:0};
       sysCounts[sys].strategies[strat].total++;
       sysCounts[sys].strategies[strat].pnl += pnl;
-      if (pnl > 0) sysCounts[sys].strategies[strat].wins++; else if (pnl < 0) sysCounts[sys].strategies[strat].losses++;
+      if (pnl > FLAT_PNL_THRESHOLD) sysCounts[sys].strategies[strat].wins++;
+      else if (pnl < -FLAT_PNL_THRESHOLD) sysCounts[sys].strategies[strat].losses++;
+      else sysCounts[sys].strategies[strat].flat++;
     });
     active.forEach(p => {
       const sys = p.source_system || 'unknown';
-      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,total:0,pnl:0,lastClosed:null,strategies:{}};
+      if (!sysCounts[sys]) sysCounts[sys] = {wins:0,losses:0,flat:0,total:0,pnl:0,lastClosed:null,strategies:{}};
       const ts = p.timestamp || '';
       if (!sysCounts[sys].lastActive || (ts && ts > sysCounts[sys].lastActive)) sysCounts[sys].lastActive = ts;
     });
@@ -7387,21 +7451,31 @@ window.showWrDrillDown = function() {
     closed.forEach(p => {
       const ts = p.timestamp || ''; if (!ts) return;
       const month = ts.substring(0,7);
-      if (!monthCounts[month]) monthCounts[month] = {wins:0,losses:0,total:0,pnl:0};
+      if (!monthCounts[month]) monthCounts[month] = {wins:0,losses:0,flat:0,total:0,pnl:0};
       monthCounts[month].total++;
-      const pnl = parseFloat(p.pnl_pct||0);
+      const pnl = getResolvedTradePnl(p);
       monthCounts[month].pnl += pnl;
-      if (pnl > 0) monthCounts[month].wins++; else if (pnl < 0) monthCounts[month].losses++;
+      if (pnl > FLAT_PNL_THRESHOLD) monthCounts[month].wins++;
+      else if (pnl < -FLAT_PNL_THRESHOLD) monthCounts[month].losses++;
+      else monthCounts[month].flat++;
     });
 
     const tierDefs = [{label:'< 25 (noise)',lo:0,hi:25},{label:'25-29',lo:25,hi:30},{label:'30-49 (paper)',lo:30,hi:50},{label:'50-69 (trade)',lo:50,hi:70},{label:'70+ (conviction)',lo:70,hi:999}];
-    const tierCounts = tierDefs.map(t=>({...t,wins:0,losses:0,total:0,pnl:0}));
+    const tierCounts = tierDefs.map(t=>({...t,wins:0,losses:0,flat:0,total:0,pnl:0}));
     closed.forEach(p => {
-      const sc = parseFloat(p.score||0), pnl = parseFloat(p.pnl_pct||0);
-      tierCounts.forEach(t => { if (sc >= t.lo && sc < t.hi) { t.total++; t.pnl += pnl; if (pnl > 0) t.wins++; else if (pnl < 0) t.losses++; } });
+      const sc = parseFloat(p.score||0), pnl = getResolvedTradePnl(p);
+      tierCounts.forEach(t => {
+        if (sc >= t.lo && sc < t.hi) {
+          t.total++;
+          t.pnl += pnl;
+          if (pnl > FLAT_PNL_THRESHOLD) t.wins++;
+          else if (pnl < -FLAT_PNL_THRESHOLD) t.losses++;
+          else t.flat++;
+        }
+      });
     });
 
-    return {closed, wins, losses, resolved, zeroPnl, wr, totalPnl, avgPnl, sysCounts, monthCounts, tierCounts};
+    return {closed, wins, losses, flat, resolved, wr, totalPnl, avgPnl, sysCounts, monthCounts, tierCounts};
   }
 
   const fmtTs = (ts) => {
@@ -7415,39 +7489,41 @@ window.showWrDrillDown = function() {
 
   function buildSysTable(sysCounts) {
     const arr = Object.entries(sysCounts).map(([sys,d]) => {
-      const res = d.wins+d.losses;
+      const res = d.wins + d.losses + d.flat;
       return {sys,...d, wr: res > 0 ? d.wins/res*100 : 0, avgPnl: res > 0 ? d.pnl/res : 0,
-        stratArr: Object.entries(d.strategies||{}).map(([st,sd]) => { const sr=sd.wins+sd.losses; return {strat:st,...sd, wr:sr>0?sd.wins/sr*100:0, avgPnl:sr>0?sd.pnl/sr:0}; }).sort((a,b)=>b.wr-a.wr)};
+        stratArr: Object.entries(d.strategies||{}).map(([st,sd]) => { const sr = sd.wins + sd.losses + sd.flat; return {strat:st,...sd, wr:sr>0?sd.wins/sr*100:0, avgPnl:sr>0?sd.pnl/sr:0}; }).sort((a,b)=>b.wr-a.wr)};
     }).sort((a,b) => b.wr - a.wr);
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'" data-wrsort="sys">System / Strategy \u2195</th>';
     h += '<th style="'+thS+'" data-wrsort="resolved">Trades \u2195</th>';
-    h += '<th style="'+thS+'" data-wrsort="wins">W</th><th style="'+thS+'" data-wrsort="losses">L</th>';
+    h += '<th style="'+thS+'" data-wrsort="wins">W</th><th style="'+thS+'" data-wrsort="losses">L</th><th style="'+thS+'" data-wrsort="flat">F</th>';
     h += '<th style="'+thS+'" data-wrsort="wr">WR % \u2195</th>';
     h += '<th style="'+thS+'" data-wrsort="avgPnl">Avg PnL \u2195</th>';
     h += '<th style="'+thS+'" data-wrsort="lastClosed">Last Closed \u2195</th>';
     h += '</tr></thead><tbody>';
     arr.forEach(d => {
-      const res = d.wins+d.losses;
+      const res = d.wins + d.losses + d.flat;
       const hasS = d.stratArr.length > 1;
       const rid = 'wr-s-' + d.sys.replace(/[^a-zA-Z0-9]/g,'_');
       h += '<tr style="border-bottom:1px solid var(--border);cursor:'+(hasS?'pointer':'default')+'" '+(hasS?'onclick="var e=document.getElementById(\''+rid+'\');e.style.display=e.style.display===\'none\'?\'table-row-group\':\'none\';this.querySelector(\'.wr-arrow\').textContent=e.style.display===\'none\'?\'\u25B6\':\'\u25BC\'"':'')+'>';
       h += '<td style="padding:5px;color:var(--text);font-weight:600">'+(hasS?'<span class="wr-arrow" style="font-size:10px;color:var(--text-dim);margin-right:4px">\u25B6</span>':'')+d.sys.replace(/_/g,' ')+'</td>';
-      h += '<td style="text-align:right;padding:5px">'+res+(d.total-res>0?' <span style="color:#666;font-size:10px">(+'+(d.total-res)+' zero)</span>':'')+'</td>';
+      h += '<td style="text-align:right;padding:5px">'+res+'</td>';
       h += '<td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td>';
       h += '<td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td>';
+      h += '<td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td>';
       h += '<td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td>';
       h += '<td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td>';
       h += '<td style="text-align:right;padding:5px;font-size:11px;color:#9ca3af">'+fmtTs(d.lastClosed)+'</td></tr>';
       if (hasS) {
         h += '<tbody id="'+rid+'" style="display:none">';
         d.stratArr.forEach(st => {
-          const sr = st.wins+st.losses;
+          const sr = st.wins + st.losses + st.flat;
           h += '<tr style="border-bottom:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02)">';
           h += '<td style="padding:4px 5px 4px 24px;color:var(--text-dim);font-size:11px">\u2514 '+st.strat.replace(/_/g,' ')+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px">'+sr+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#22c55e">'+st.wins+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#ef4444">'+st.losses+'</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:var(--text-dim)">'+st.flat+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+wrClr(st.wr)+';font-weight:600">'+st.wr.toFixed(1)+'%</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+pnlClr(st.avgPnl)+'">'+(st.avgPnl>=0?'+':'')+st.avgPnl.toFixed(2)+'%</td>';
           h += '<td></td></tr>';
@@ -7460,19 +7536,19 @@ window.showWrDrillDown = function() {
   }
 
   function buildMonthTable(mc) {
-    const arr = Object.entries(mc).map(([m,d]) => { const r=d.wins+d.losses; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:r>0?d.pnl/r:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
+    const arr = Object.entries(mc).map(([m,d]) => { const r = d.wins + d.losses + d.flat; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:r>0?d.pnl/r:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
-    h += '<th style="'+thSL+'">Month</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th></tr></thead><tbody>';
-    arr.forEach(d => { const r=d.wins+d.losses; h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
+    h += '<th style="'+thSL+'">Month</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th></tr></thead><tbody>';
+    arr.forEach(d => { const r = d.wins + d.losses + d.flat; h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
     h += '</tbody></table>';
     return h;
   }
 
   function buildTierTable(tc) {
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
-    h += '<th style="'+thSL+'">Score Tier</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th><th style="'+thS+'">Leverage</th></tr></thead><tbody>';
-    tc.forEach(t => { const r=t.wins+t.losses; if(!r) return; const wr=t.wins/r*100, ap=t.pnl/r; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
-      h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
+    h += '<th style="'+thSL+'">Score Tier</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th><th style="'+thS+'">Leverage</th></tr></thead><tbody>';
+    tc.forEach(t => { const r = t.wins + t.losses + t.flat; if(!r) return; const wr=t.wins/r*100, ap=t.pnl/r; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
+      h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+t.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
     h += '</tbody></table>';
     return h;
   }
@@ -7485,11 +7561,11 @@ window.showWrDrillDown = function() {
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Overall Win Rate</div><div style="font-size:32px;font-weight:800;color:'+wrClr(st.wr)+'">'+st.wr+'%</div></div>'
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Avg PnL / Trade</div><div style="font-size:24px;font-weight:700;color:'+pnlClr(st.avgPnl)+'">'+(parseFloat(st.avgPnl)>=0?'+':'')+st.avgPnl+'%</div></div>'
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Resolved Trades</div><div style="font-size:24px;font-weight:700;color:var(--text)">'+st.resolved.toLocaleString()+'</div></div>'
-      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">W / L</div><div style="font-size:20px;font-weight:700"><span style="color:#22c55e">'+st.wins+'</span> / <span style="color:#ef4444">'+st.losses+'</span></div></div>'
+      + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">W / L / F</div><div style="font-size:20px;font-weight:700"><span style="color:#22c55e">'+st.wins+'</span> / <span style="color:#ef4444">'+st.losses+'</span> / <span style="color:var(--text-dim)">'+st.flat+'</span></div></div>'
       + '<div style="text-align:center"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Systems</div><div style="font-size:24px;font-weight:700;color:var(--text)">'+Object.keys(st.sysCounts).length+'</div></div>'
       + '</div>'
       + '<div style="font-size:10px;color:var(--text-dim);margin-top:4px">\ud83d\udcca <strong>Closed trades only</strong> \u2014 active/open positions are NOT included. WR and PnL reflect only trades that have hit TP, SL, or been manually closed.</div>'
-      + (st.zeroPnl > 0 ? '<div style="font-size:10px;color:var(--text-dim);margin-top:2px">'+st.zeroPnl+' zero-PnL trades excluded from WR (unresolved/no outcome)</div>' : '')
+      + '<div style="font-size:10px;color:var(--text-dim);margin-top:2px">Flat trades are counted in the denominator as wins / (wins + losses + flat).</div>'
       + (summaryNote ? '<div style="font-size:10px;color:var(--yellow);margin-top:2px">'+summaryNote+'</div>' : '')
       + (maxH > 0 ? '<div style="font-size:10px;color:var(--cyan);margin-top:2px">Filtered to trades held \u2264 '+maxH+'h</div>' : '');
     modal.querySelector('#wr-tab-system').innerHTML = buildSysTable(st.sysCounts);

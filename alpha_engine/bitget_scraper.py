@@ -694,6 +694,12 @@ class BitgetScraper:
                     t.get("name", t.get("trader_id", "?")), closed_trades
                 )
                 continue
+            if days < 7:
+                logger.info(
+                    "[BitgetScraper] Blocking %s: only %d days active (need 7+)",
+                    t.get("name", t.get("trader_id", "?")), days
+                )
+                continue
 
             if (wr >= MIN_WIN_RATE and roi >= MIN_ROI_30D
                     and dd <= MAX_DRAWDOWN and days >= MIN_DAYS_ACTIVE):
