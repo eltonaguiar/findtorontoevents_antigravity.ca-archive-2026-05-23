@@ -60,3 +60,62 @@ def test_normalize_pick_backfills_pm_kalshi_badge() -> None:
     norm = dashboard_generator._normalize_pick(raw, "pm_kalshi_signals", "OPEN")
 
     assert norm["type_label"] == "🔮 PM Kalshi"
+
+
+def test_derive_asset_class_keeps_equity_tickers_out_of_commodity_bucket() -> None:
+    assert (
+        dashboard_generator._derive_asset_class(
+            "COP",
+            raw={"ticker": "COP"},
+            source_system="goldmine_stocks",
+            strategy="goldmine_1x_consensus",
+        )
+        == "EQUITY"
+    )
+    assert (
+        dashboard_generator._derive_asset_class(
+            "HON",
+            raw={"ticker": "HON"},
+            source_system="goldmine_stocks",
+            strategy="goldmine_2x_consensus",
+        )
+        == "EQUITY"
+    )
+
+
+def test_derive_asset_class_keeps_crypto_pairs_out_of_commodity_bucket() -> None:
+    assert (
+        dashboard_generator._derive_asset_class(
+            "SIGNUSDT",
+            raw={},
+            source_system="rapid_fire",
+            strategy="macd_crossover",
+        )
+        == "CRYPTO"
+    )
+
+
+def test_derive_asset_class_keeps_explicit_futures_as_commodity() -> None:
+    assert (
+        dashboard_generator._derive_asset_class(
+            "CL=F",
+            raw={},
+            source_system="multi_asset_copytrader",
+            strategy="cftc_cot_commercial_signal",
+        )
+        == "COMMODITY"
+    )
+
+
+def test_normalize_pick_synthesizes_id_for_kalshi_signal() -> None:
+    raw = {
+        "symbol": "BTCUSDT",
+        "direction": "SHORT",
+        "confidence": 0.903,
+        "strategy": "kalshi_mtf_consensus",
+        "timestamp": "2026-03-26T16:30:35.160360+00:00",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "pm_kalshi_signals", "OPEN")
+
+    assert norm["id"].startswith("pm_kalshi_signals_BTCUSDT_SHORT_kalshi_mtf_consensus")

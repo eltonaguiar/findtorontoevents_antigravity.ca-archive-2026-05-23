@@ -238,6 +238,7 @@ def build_model_v4(variant: str, n_features: int = 95):
         base = [
             ("xgb", XGBClassifier(n_estimators=200, max_depth=5, learning_rate=0.02,
                                    use_label_encoder=False, eval_metric="logloss",
+                                   early_stopping_rounds=None,
                                    verbosity=0, random_state=42)),
             ("rf", RandomForestClassifier(n_estimators=150, max_depth=10,
                                           min_samples_leaf=15, random_state=42, n_jobs=-1)),
