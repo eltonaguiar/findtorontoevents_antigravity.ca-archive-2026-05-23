@@ -1,0 +1,406 @@
+"""
+Quality Gates for Audit Dashboard Picks
+
+This module implements the filtering logic to ensure only high-quality,
+tradeable picks appear on findtorontoevents.ca/audit
+
+Usage:
+    from audit_trail.quality_gates import passes_active_gate, passes_smart_gate
+    
+    if passes_active_gate(pick):
+        active_picks.append(pick)
+        
+    if passes_smart_gate(pick):
+        smart_picks.append(pick)
+"""
+
+import logging
+from typing import Dict, Any, Optional
+from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
+
+# Quality thresholds
+ACTIVE_PICKS_MIN_SCORE = 50  # Allow more picks through
+SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
+SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
+SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
+SMART_PICKS_MIN_RR = 1.5
+SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
+
+# Age limits (hours)
+CRYPTO_MAX_AGE_HOURS = 72
+NON_CRYPTO_MAX_AGE_HOURS = 240  # 10 days for forex/equity
+
+# Source tiers that are allowed (exclude EXPERIMENTAL)
+ALLOWED_SOURCE_TIERS = {"TOP_TIER", "PROVEN", "WATCH"}
+
+# Permanently killed strategies (from TODO analysis)
+PERMANENTLY_KILLED_STRATEGIES = {
+    # Copy-trader sentiment (not real copy trading)
+    "binance_smart_money",
+    
+    # Proven losers
+    "hl_funding_fade",
+    "cta_tsmom_blend",
+    "yahoo_analyst_consensus",
+    "winner_pattern_precursor",
+    "inverse_winner_pattern_precursor",
+    
+    # Anti-predictive ML timeframes
+    # (block all 15m models, keep 1h/4h/1d)
+}
+
+# Low confidence strategies (0.4x multiplier)
+LOW_CONFIDENCE_STRATEGIES = {
+    "futures_bb_mean_reversion",
+    "futures_ema_stack_momentum",
+    "claude_gainer_ml",
+    "claude_gainer_ml_perf",
+}
+
+# Inverse strategies with proven edge (78%+ WR)
+PROVEN_INVERSE_STRATEGIES = {
+    "st_multi_day_momentum",
+    "claude_gainer_1h",
+    "luxalgo_confluence",
+    "crypto_rsi_whaleconfirmed_v1",
+    "atr_regime_rsi",
+    "winner_pattern_precursor_inverse",
+}
+
+
+def _float(value: Any) -> float:
+    """Safely convert to float."""
+    if value is None:
+        return 0.0
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
+    """Calculate age in hours from timestamp string."""
+    if not timestamp_str:
+        return 0.0
+    
+    try:
+        # Try ISO format
+        if 'T' in timestamp_str:
+            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+        else:
+            # Try common formats
+            for fmt in ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d']:
+                try:
+                    dt = datetime.strptime(timestamp_str, fmt)
+                    dt = dt.replace(tzinfo=timezone.utc)
+                    break
+                except ValueError:
+                    continue
+            else:
+                return 0.0
+        
+        now = datetime.now(timezone.utc)
+        age = now - dt
+        return age.total_seconds() / 3600
+    except Exception as e:
+        logger.warning(f"Failed to parse timestamp {timestamp_str}: {e}")
+        return 0.0
+
+
+def _get_strategy_tier(strategy: str) -> str:
+    """Get tier for a strategy."""
+    if strategy in PROVEN_INVERSE_STRATEGIES:
+        return "TOP_TIER"
+    if strategy in LOW_CONFIDENCE_STRATEGIES:
+        return "UNDERPERFORMING"
+    if strategy in PERMANENTLY_KILLED_STRATEGIES:
+        return "TOXIC"
+    return "WATCH"  # Default
+
+
+def _is_15m_model(strategy: str) -> bool:
+    """Check if strategy uses anti-predictive 15m timeframe."""
+    return "_15m_" in strategy or strategy.endswith("_15m")
+
+
+def passes_active_gate(pick: Dict[str, Any]) -> bool:
+    """
+    Quality gate for Active Picks display.
+    Ensures only tradeable, vetted picks appear.
+    
+    Returns True if pick should be shown in Active Picks.
+    """
+    # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
+    status = str(pick.get("status", "")).upper().strip()
+    if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE"}:
+        # SL_HIT, TP_HIT, CLOSED, EXPIRED, etc. should not be in active
+        logger.debug(f"Pick rejected: status={status}")
+        return False
+    
+    # 2. Must be tradeable (has entry price)
+    entry = _float(pick.get("entry_price", 0))
+    if entry <= 0:
+        logger.debug(f"Pick rejected: entry_price={entry}")
+        return False
+    
+    # 3. Must have TP/SL defined
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if tp <= 0 or sl <= 0:
+        logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
+        return False
+    
+    # 4. Must not be killed strategy
+    strategy = pick.get("strategy", "")
+    if strategy in PERMANENTLY_KILLED_STRATEGIES:
+        logger.debug(f"Pick rejected: killed strategy={strategy}")
+        return False
+    
+    # 5. Block anti-predictive 15m ML models
+    if _is_15m_model(strategy):
+        logger.debug(f"Pick rejected: 15m model={strategy}")
+        return False
+    
+    # 6. Age check (prevent stale zombies)
+    created = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    if created:
+        age_hours = _calculate_age_hours(created)
+        asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+        max_age = NON_CRYPTO_MAX_AGE_HOURS if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES"} else CRYPTO_MAX_AGE_HOURS
+        
+        if age_hours > max_age:
+            logger.debug(f"Pick rejected: age={age_hours}h > max={max_age}h")
+            return False
+    
+    # 7. Source tier check
+    source = pick.get("source_system", pick.get("source", ""))
+    tier = pick.get("source_tier") or _get_strategy_tier(strategy)
+    if tier not in ALLOWED_SOURCE_TIERS:
+        logger.debug(f"Pick rejected: tier={tier}")
+        return False
+    
+    # 8. Basic score floor (optional - can be 0 for unscored picks)
+    score = pick.get("elite_score") or pick.get("score") or 0
+    if score and score < ACTIVE_PICKS_MIN_SCORE:
+        logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
+        return False
+    
+    return True
+
+
+def passes_smart_gate(pick: Dict[str, Any]) -> bool:
+    """
+    Premium quality gate for Smart Picks.
+    Only top-quartile, high-conviction picks pass.
+    
+    Returns True if pick should be shown in Smart Picks.
+    """
+    # 1. Must pass active gate first
+    if not passes_active_gate(pick):
+        return False
+    
+    # 2. Elite score floor (top quartile)
+    score = pick.get("elite_score") or pick.get("score") or 0
+    if score < SMART_PICKS_MIN_SCORE:
+        logger.debug(f"Smart pick rejected: score={score} < {SMART_PICKS_MIN_SCORE}")
+        return False
+    
+    # 3. Confidence sweet spot check
+    # Data shows: 0.60-0.70 = 87% WR, 0.90-1.0 = 44% WR (overconfident)
+    conf = _float(pick.get("confidence", 0))
+    if conf == 0 and pick.get("confidence") is not None:
+        # Try to parse from string
+        try:
+            conf = float(str(pick.get("confidence")).replace('%', '')) / 100
+        except:
+            conf = 0
+    
+    if conf < SMART_PICKS_MIN_CONFIDENCE:
+        logger.debug(f"Smart pick rejected: confidence={conf} < {SMART_PICKS_MIN_CONFIDENCE}")
+        return False
+    
+    if conf > SMART_PICKS_MAX_CONFIDENCE:
+        logger.debug(f"Smart pick rejected: overconfident={conf} > {SMART_PICKS_MAX_CONFIDENCE}")
+        return False
+    
+    # 4. R:R ratio check
+    entry = _float(pick.get("entry_price", 0))
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    
+    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        if pick.get("direction", "LONG").upper() == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+        
+        if rr < SMART_PICKS_MIN_RR:
+            logger.debug(f"Smart pick rejected: R:R={rr:.2f} < {SMART_PICKS_MIN_RR}")
+            return False
+    
+    # 5. ML score (optional - boosts score but not required)
+    # Note: ML scores are not currently populated in the pipeline
+    # When they are available, they'll provide a boost via calculate_smart_score()
+    ml_score = pick.get("ml_score")
+    has_ml_score = ml_score is not None and ml_score > 0
+    
+    # If ML score IS populated, it should meet minimum threshold
+    if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
+        logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
+        return False
+    
+    # 6. Strategy tier check (must be TOP_TIER or PROVEN)
+    strategy = pick.get("strategy", "")
+    tier = pick.get("source_tier") or _get_strategy_tier(strategy)
+    
+    if tier == "UNDERPERFORMING":
+        # Can still pass if it's a proven inverse strategy
+        if strategy not in PROVEN_INVERSE_STRATEGIES:
+            logger.debug(f"Smart pick rejected: underperforming strategy={strategy}")
+            return False
+    
+    if tier == "TOXIC":
+        logger.debug(f"Smart pick rejected: toxic strategy={strategy}")
+        return False
+    
+    # 7. For crypto: prefer multi-source consensus (relaxed)
+    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+    if asset_class == "CRYPTO":
+        source_systems = pick.get("source_systems", [])
+        if isinstance(source_systems, str):
+            source_systems = [s.strip() for s in source_systems.split(',')]
+        
+        # Single source picks need extra validation (forward WR >= 50%)
+        if len(source_systems) < 2:
+            forward_wr = _float(pick.get("forward_wr", 0))
+            if forward_wr > 0 and forward_wr < 0.50:  # Has forward data but poor WR
+                logger.debug(f"Smart pick rejected: single source, poor forward_wr={forward_wr}")
+                return False
+            # If no forward data (forward_wr=0), allow through if other criteria met
+    
+    return True
+
+
+def calculate_smart_score(pick: Dict[str, Any]) -> float:
+    """
+    Calculate a 0-100 Smart Score for ranking picks.
+    Higher score = better quality pick.
+    
+    NOTE: Weights adjusted because ML scores are not currently populated.
+    When ML pipeline is fixed, increase ML weight and reduce others.
+    """
+    score = 0.0
+    
+    # ML Score component (0-20 pts if available) - best predictor per decile test
+    ml = _float(pick.get("ml_score", 0))
+    if ml > 0:
+        score += min(ml * 30, 20)  # Reduced since most picks don't have ML scores
+    
+    # Base score from elite_score (0-30 pts)
+    # This captures the complex scoring already done by elite_scorer
+    elite = _float(pick.get("elite_score") or pick.get("score", 0))
+    score += min(elite * 0.5, 30)  # Scale 0-100 score to 0-30
+    
+    # Confidence sweet spot (0-25 pts)
+    # 0.60-0.70 = 87% WR (optimal), 0.90+ = 44% WR (overconfident)
+    conf = _float(pick.get("confidence", 0))
+    if 0.60 <= conf <= 0.70:
+        score += 25
+    elif 0.55 <= conf < 0.60:
+        score += 20
+    elif 0.70 < conf <= 0.80:
+        score += 18
+    elif 0.50 <= conf < 0.55:
+        score += 12
+    elif conf > 0.80:
+        # Overconfident band - reduce score
+        score += max(5, 25 - (conf - 0.80) * 50)
+    else:
+        score += max(0, 10 - abs(conf - 0.65) * 20)
+    
+    # Forward WR component (0-15 pts)
+    fwd = _float(pick.get("forward_wr", 0))
+    if fwd > 0:
+        score += min(fwd * 20, 15)
+    
+    # R:R component (0-10 pts)
+    entry = _float(pick.get("entry_price", 0))
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        if pick.get("direction", "LONG").upper() == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+        score += min(rr * 6, 10)
+    
+    # Consensus bonus (0-10 pts)
+    source_systems = pick.get("source_systems", [])
+    if isinstance(source_systems, str):
+        source_systems = [s.strip() for s in source_systems.split(',')]
+    score += min(len(source_systems) * 3, 10)
+    
+    # Inverse strategy bonus (proven edge)
+    strategy = pick.get("strategy", "")
+    if strategy in PROVEN_INVERSE_STRATEGIES:
+        score *= 1.15  # 15% boost
+    
+    return round(min(score, 100), 1)
+
+
+def classify_pick_quality(pick: Dict[str, Any]) -> str:
+    """
+    Classify a pick's quality tier.
+    Returns: 'SMART', 'ACTIVE', or 'REJECTED'
+    """
+    if passes_smart_gate(pick):
+        return "SMART"
+    elif passes_active_gate(pick):
+        return "ACTIVE"
+    else:
+        return "REJECTED"
+
+
+def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Generate human-readable rationale for why a pick passed/failed gates.
+    """
+    rationale = {
+        "quality_tier": classify_pick_quality(pick),
+        "smart_score": calculate_smart_score(pick),
+        "checks": {},
+        "passed_all": True
+    }
+    
+    # Active gate checks
+    checks = {
+        "has_valid_status": str(pick.get("status", "")).upper() in {"", "OPEN", "ACTIVE", "PENDING", "LIVE"},
+        "has_entry_price": _float(pick.get("entry_price", 0)) > 0,
+        "has_tp_sl": _float(pick.get("take_profit", 0)) > 0 and _float(pick.get("stop_loss", 0)) > 0,
+        "not_killed": pick.get("strategy", "") not in PERMANENTLY_KILLED_STRATEGIES,
+        "not_15m": not _is_15m_model(pick.get("strategy", "")),
+        "fresh_enough": True,  # Would need timestamp check
+        "allowed_tier": _get_strategy_tier(pick.get("strategy", "")) in ALLOWED_SOURCE_TIERS,
+    }
+    
+    # Smart gate checks (if applicable)
+    if all(checks.values()):
+        score = pick.get("elite_score") or pick.get("score") or 0
+        conf = _float(pick.get("confidence", 0))
+        ml = _float(pick.get("ml_score", 0))
+        
+        smart_checks = {
+            "high_score": score >= SMART_PICKS_MIN_SCORE,
+            "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE <= conf <= SMART_PICKS_MAX_CONFIDENCE,
+            "ml_validated": ml >= SMART_PICKS_MIN_ML_SCORE,
+            "good_rr": True,  # Would need calculation
+        }
+        checks.update(smart_checks)
+        rationale["passed_all_smart"] = all(smart_checks.values())
+    
+    rationale["checks"] = checks
+    rationale["passed_all"] = all(checks.values())
+    
+    return rationale

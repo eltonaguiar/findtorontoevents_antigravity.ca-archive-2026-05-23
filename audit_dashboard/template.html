@@ -4075,7 +4075,10 @@ function picksTable(picks, cols) {
         if (sym && sym.endsWith('USDT') && !window._rsiFetching) {
           window._rsiFetching = true;
           if (!window._rsiCache) window._rsiCache = {};
-          if (!window._rsiCache[sym]) {
+          if (!window._rsiFetchAttempts) window._rsiFetchAttempts = {};
+          window._rsiFetchAttempts[sym] = (window._rsiFetchAttempts[sym] || 0) + 1;
+          
+          if (!window._rsiCache[sym] && window._rsiFetchAttempts[sym] <= 2) {
             fetchBinanceKlinesWithFailover(sym, '1h', 15)
               .then(function(k){
                 if(!k||!k.length)return;
@@ -4095,8 +4098,12 @@ function picksTable(picks, cols) {
             var rc2=rv>70?'#ef4444':rv<30?'#22c55e':'var(--text)';
             return '<td class="num" style="color:'+rc2+'" title="RSI-14 (live): '+rv+'">'+rv+'</td>';
           }
+          // Show loading only on first attempt, then dash
+          if (window._rsiFetchAttempts[sym] <= 2) {
+            return '<td class="num" style="color:var(--text-dim)" title="RSI loading...">...</td>';
+          }
         }
-        return '<td class="num" style="color:var(--text-dim)" title="RSI loading...">...</td>';
+        return '<td class="num" style="color:#6b7280" title="RSI unavailable">—</td>';
       }
       if (c.key === 'volume_ratio') {
         let vol = p.volume_ratio || p.vol_ratio || p.volume_acceleration || null;
@@ -4111,7 +4118,10 @@ function picksTable(picks, cols) {
         if (sym2 && sym2.endsWith('USDT') && !window._volFetching) {
           window._volFetching = true;
           if (!window._volCache) window._volCache = {};
-          if (!window._volCache[sym2]) {
+          if (!window._volFetchAttempts) window._volFetchAttempts = {};
+          window._volFetchAttempts[sym2] = (window._volFetchAttempts[sym2] || 0) + 1;
+          
+          if (!window._volCache[sym2] && window._volFetchAttempts[sym2] <= 2) {
             fetchBinanceKlinesWithFailover(sym2, '1h', 21)
               .then(function(k){
                 if(!k||k.length<21)return;
@@ -4127,8 +4137,12 @@ function picksTable(picks, cols) {
             var vc2=vv>2?'#22c55e':vv<1?'#6b7280':'var(--text)';
             return '<td class="num" style="color:'+vc2+'" title="Vol ratio (live): '+vv+'x">'+vv+'x</td>';
           }
+          // Show loading only on first attempts
+          if (window._volFetchAttempts[sym2] <= 2) {
+            return '<td class="num" style="color:var(--text-dim)" title="Volume loading...">...</td>';
+          }
         }
-        return '<td class="num" style="color:var(--text-dim)" title="Volume loading...">...</td>';
+        return '<td class="num" style="color:#6b7280" title="Volume unavailable">—</td>';
       }
       if (c.key === 'regime_at_entry') {
         const reg = p.regime_at_entry || p.regime_trend_direction || p.hmm_regime || p.regime_at_signal || window._marketRegime || '';

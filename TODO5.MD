@@ -5,6 +5,63 @@
 
 ---
 
+## 2026-03-26 TRAJECTORY RESET
+
+The latest runtime audit changes the top of the roadmap: the biggest blocker is now **data lineage and artifact integrity**, not lack of strategies.
+
+### New P0 Program Risks
+1. **Single-source-of-truth failure** — `/audit` reads three independently published GitHub raw artifacts.
+2. **Metric integrity failure** — `Smart WR` is snapshot-based and not execution-accurate.
+3. **Feed hygiene failure** — raw copy-trader families and signal-only PM rows can still contaminate user-facing metrics.
+4. **Cross-asset lineage failure** — forex active and closed streams do not reconcile to the same source family.
+5. **Operational publish failure** — multiple workflows can overwrite `dashboard_payload.json` in a last-writer-wins setup.
+
+### Updated P0 Roadmap
+- Consolidate `/audit` to one authoritative publisher for `dashboard_payload.json`, `smart_picks.json`, and `smart_picks_history.json`.
+- Ship active-feed hygiene everywhere: only `OPEN` rows with a real `entry_price` belong in Active Picks.
+- Lock Smart Picks to vetted copy-trader sources only; raw Binance/Bitget/clone copy rows must never reach KPI layers.
+- Rebuild or version-reset `smart_picks_history.json` after feed hygiene is live; until then, relabel `Smart WR` as a snapshot metric.
+- Unify forex `multi_asset_copytrader` active and closed lineage under one source namespace before using forex WR for product claims.
+
+### Updated Success Criteria
+- Live artifact timestamps stay within the same run window.
+- Active Picks contains **0 resolved rows** and **0 zero-entry rows**.
+- Smart WR is either execution-accurate or explicitly labeled as snapshot-based.
+- Copy-trader KPI excludes unvetted raw source families.
+- Forex dashboard active and closed rows reconcile to the same source namespace and file lineage.
+
+### Grok Feedback Review (2026-03-26)
+
+#### Validated
+- Grok is correct that the repo is highly active and that many guardrails have shipped.
+- Grok is correct that the next meaningful win is **honest visibility**: orphan integration, outcome resolution, and audit correctness.
+- Grok is correct that crypto has real edge pockets, but they are being obscured by runtime inconsistency and dirty metric surfaces.
+- Grok is correct that low-volume battle-test output is conservative rather than obviously broken.
+
+#### Underweighted / Needs Correction
+- The biggest blocker is not just "dashboard regeneration + orphan integration". It is **publisher fragmentation**:
+  - `dashboard_payload.json`
+  - `smart_picks.json`
+  - `smart_picks_history.json`
+  are published separately and can drift.
+- Smart WR is **not** an honest execution metric today. Rebuilding trust requires either a history reset/relabel or a true execution-based tracker.
+- Forex should be treated as a **lineage problem** as much as a strategy problem. Active rows currently surface through `multi_asset`, while realized closes are sparse and stored elsewhere under `multi_asset_copytrader`.
+- MySQL fixes help sync/export, but they do not directly fix what the live `/audit` page is rendering.
+- The "ready-to-apply" PM dashboard patch is **partly redundant**: most PM loader entries, PM badges, and consensus-field remapping are already present in the current codebase.
+- The remaining PM blocker is **tradeability + resolution**, not basic UI wiring:
+  - PM consensus rows are still signal-shaped upstream
+  - Active-feed hygiene removes zero-entry rows
+  - coarse dedup can erase PM virtual tiers
+- `cross_aggregation/data/consensus_outcomes.json` should **not** be treated as a PM-only high-conviction source. It is a multi-system consensus artifact and would over-credit PM if used as proof of PM edge.
+
+#### Updated Priority Interpretation
+1. **Publisher unification**
+2. **Active-feed hygiene**
+3. **Orphan + close-history wiring**
+4. **Smart WR history cleanup / relabel**
+5. **Only then** use decile tests and dashboard cards as proof that Method C and copy-trader cleanup are working
+6. **For PM specifically:** upgrade signals into tradeable rows, add PM-aware resolver support, and replace blunt cross-system dedup with PM-aware dedup before claiming PM is boosting crypto WR
+
 ## PEER WORK TRACKER
 
 ### Peer: 1nq79mga — ML 15m Kill + Inverse Strategy Deployment
@@ -103,7 +160,7 @@
 | Kalshi signals | kalshi | — | **0** (API returning empty) |
 
 #### Remaining
-- [ ] **Trigger `audit-dashboard.yml`** — run full regen to push PM signals live to `findtorontoevents.ca/audit/`
+- [ ] **Trigger `audit-dashboard.yml` only after publisher lock** — regen is useful only once runtime artifact ownership is unified and active-feed hygiene is enforced
 - [ ] **Verify PM picks appear** in dashboard under Asset: crypto filter with `🔮 PM` badge
 - [ ] **Fix Kalshi API** — `events_analyzed=9` but `analyses_completed=0` → format mismatch in `kalshi_signal_agent.py`
 - [ ] **Fix Polymarket whale tracker** — `whale_signals.json` is empty (`[]`); `polymarket_whale_tracker.py` returns 0 wallets. Update to Polymarket Data API `https://data-api.polymarket.com/positions?user=<wallet>`
@@ -199,7 +256,7 @@
 | 13 | Track PM forward test outcomes | fdi8fcyb | IN PROGRESS |
 | 14 | Cap crypto ML TP at 15% | i8mbe7tv | TODO |
 | 15 | Regime-aware TP/SL adjustment | 9384deiv | TODO |
-| 16 | **Trigger full dashboard regen post-PM wiring** | Any | **NEXT ACTION** |
+| 16 | **Unify publishers, then trigger full dashboard regen** | Any | **NEXT ACTION** |
 
 ### P2 — Medium (structural improvements)
 | # | Task | Owner | Status |
