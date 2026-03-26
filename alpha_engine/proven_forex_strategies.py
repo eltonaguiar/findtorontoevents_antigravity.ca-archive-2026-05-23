@@ -86,13 +86,14 @@ def _forex_tp_sl(
     """ATR-based TP/SL for forex -- tight targets.
 
     Forex ATR ~0.3-0.8% of price. TP=1.5x ATR, SL=1.0x ATR => R:R=1.5.
-    Hard caps: 0.8% TP, 0.6% SL.
+    Hard caps: 0.3% TP, 0.2% SL -- achievable in 1-2 days.
+    Previous 0.8% TP had 0 TP hits in 26 closed trades.
     """
     atr_ser = atr(high, low, close, 14)
     current_atr = float(atr_ser.iloc[-1])
     price = float(close.iloc[-1])
-    tp_distance = min(tp_mult * current_atr, price * 0.008)  # cap 0.8%
-    sl_distance = min(sl_mult * current_atr, price * 0.006)  # cap 0.6%
+    tp_distance = min(tp_mult * current_atr, price * 0.003)  # cap 0.3%
+    sl_distance = min(sl_mult * current_atr, price * 0.002)  # cap 0.2%
 
     if direction == "BUY":
         tp = price + tp_distance

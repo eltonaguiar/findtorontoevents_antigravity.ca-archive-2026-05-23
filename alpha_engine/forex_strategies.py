@@ -14,7 +14,7 @@ References:
 - Mean Reversion: Poterba & Summers (1988) + FX central bank policy anchor
 
 CRITICAL: Forex ATR is 0.3-0.8% of price daily.
-TP must use 1.2-1.5x ATR (not 3x crypto-scale). Max TP cap = 0.8%.
+TP must use 1.2-1.5x ATR (not 3x crypto-scale). Max TP cap = 0.3%.
 Hold: 4-7 bars max for momentum plays, up to 14 bars for mean-reversion.
 """
 
@@ -59,14 +59,15 @@ def _forex_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
     """ATR-based TP/SL for forex -- tight targets for 0.3-0.8% daily moves.
 
     Forex ATR ~0.3-0.8% of price. TP=1.5x, SL=1.0x ATR gives R:R=1.5.
-    Hard caps: 0.8% TP, 0.6% SL -- prevents unreachable targets.
+    Hard caps: 0.3% TP, 0.2% SL -- achievable in 1-2 days of forex movement.
     v1_tight_scalp with 0.3% TP / 0.2% SL showed 64.2% WR (backtest).
+    Previous 0.8% TP had 0 TP hits in 26 closed trades.
     """
     atr_ser = atr(high, low, close, 14)
     current_atr = float(atr_ser.iloc[-1])
     price = float(close.iloc[-1])
-    tp_distance = min(tp_mult * current_atr, price * 0.008)  # cap 0.8%
-    sl_distance = min(sl_mult * current_atr, price * 0.006)  # cap 0.6%
+    tp_distance = min(tp_mult * current_atr, price * 0.003)  # cap 0.3%
+    sl_distance = min(sl_mult * current_atr, price * 0.002)  # cap 0.2%
     tp = price + tp_distance
     sl = price - sl_distance
     return price, tp, sl
@@ -224,8 +225,8 @@ def asian_range_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 continue  # Ranging market — breakout likely false
 
             # Forex-appropriate TP: 1.5x ATR (not 2x), SL just below breakout level
-            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
-            sl_dist = min(current - high_5d, current * 0.006)  # cap 0.6%
+            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
+            sl_dist = min(current - high_5d, current * 0.002)  # cap 0.2%
             tp = current + tp_dist
             sl = high_5d - atr_val * 0.2  # slight buffer below breakout
             rr = tp_dist / max(current - sl, 0.0001)
@@ -285,7 +286,7 @@ def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:  # noqa: C901
 
             # TP = 1.5x ORB range (forex-appropriate), SL = 0.5x ORB range back
             atr_val = float(atr(high, low, close).iloc[-1])
-            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.008)
+            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.003)
             sl = orb_high - orb_range * 0.5
             rr = (tp - current) / max(current - sl, 0.0001)
             if rr < 1.0:
@@ -622,8 +623,8 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         if current > asia_high * 1.0002 and trend_up and rsi_val < 72:
             # Bullish London breakout
-            tp_dist = min(1.5 * atr_val, current * 0.008)
-            sl_dist = min(0.8 * atr_val, current * 0.005)
+            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
+            sl_dist = min(0.8 * atr_val, current * 0.002)  # cap 0.2%
             tp = current + tp_dist
             sl = asia_high - sl_dist  # SL just below breakout level
             rr = tp_dist / max(current - sl, 0.0001)
@@ -654,8 +655,8 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         elif current < asia_low * 0.9998 and not trend_up and rsi_val > 28:
             # Bearish London breakout
-            tp_dist = min(1.5 * atr_val, current * 0.008)
-            sl_dist = min(0.8 * atr_val, current * 0.005)
+            tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
+            sl_dist = min(0.8 * atr_val, current * 0.002)  # cap 0.2%
             tp = current - tp_dist
             sl = asia_low + sl_dist
             rr = tp_dist / max(sl - current, 0.0001)
