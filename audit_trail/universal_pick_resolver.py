@@ -35,6 +35,11 @@ log = logging.getLogger("universal_resolver")
 # Systems that have their own tracker and should skip universal resolution
 # (unless their picks are stale > 48h)
 SELF_TRACKED_SYSTEMS = {"alpha_engine", "alpha_engine_fast", "rapid_fire", "paper_trading"}
+CLOSED_STATUSES = {
+    "CLOSED", "RESOLVED", "TIME_EXIT", "EXPIRED",
+    "TP_HIT", "SL_HIT", "TRAIL", "MAX_HOLD",
+    "FORCE_CLOSED", "WON", "LOST", "FLAT",
+}
 
 # All system JSON pick sources (system_name, active_path)
 # Must mirror JSON_PICK_SOURCES in dashboard_generator.py so every system's
@@ -50,6 +55,10 @@ SYSTEM_SOURCES = [
     ("coinglass",                "coinglass_strategies/data/active_picks.json"),
     ("crypto_ml_edge",           "crypto_ml_edge/data/active_picks.json"),
     ("rl_agent",                 "rl_agent/data/active_picks.json"),
+    ("copy_trader_intel",        "copy_trader_intel/data/active_picks.json"),
+    ("copy_trader_highscore",    "copy_trader_intel/data/highscore_active_picks.json"),
+    ("copy_trader_clones",       "copy_trader_intel/data/clone_active_picks.json"),
+    ("copy_trader_consensus",    "copy_trader_intel/data/consensus_active_picks.json"),
     ("genome",                   "genome/data/universal_picks.json"),
     ("predictions",              "predictions/data/active_predictions.json"),
     ("super_signals",            "cross_aggregation/data/super_signals.json"),
@@ -311,15 +320,18 @@ def _extract_pick_fields(raw, system_name):
     # Timestamp
     ts = ""
     for k in ("timestamp", "entry_date", "created_at", "generated_at",
-              "signal_time", "opened_at", "scan_time", "entry_time"):
+              "signal_time", "opened_at", "scan_time", "entry_time",
+              "scraped_at", "entryDate", "resolution_date", "resolved_at"):
         if raw.get(k):
             ts = str(raw[k])
             break
 
     strategy = raw.get("strategy", raw.get("strategy_name",
-                raw.get("algorithm", "unknown")))
+                raw.get("algorithm", raw.get("predictor_id",
+                raw.get("analyst_category", raw.get("platform", "unknown"))))))
 
     return {
+        "id": raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or "",
         "symbol": symbol,
         "direction": direction,
         "entry_price": entry,
@@ -371,9 +383,36 @@ def load_existing_resolved():
 
 def make_pick_id(pick):
     """Create a unique ID for a pick to detect duplicates.
-    Uses (source_system, symbol, direction, strategy) to match dashboard_generator's dedup key."""
+    Prefer a stable raw id when available; otherwise fall back to a richer signature."""
+    raw_id = pick.get("id", "")
+    if raw_id not in (None, ""):
+        return f"id::{pick.get('source_system', '')}::{raw_id}"
     sym = _normalize_symbol(pick.get('symbol', ''))
-    return f"{pick.get('source_system', '')}_{sym}_{pick.get('direction', '')}_{pick.get('strategy', '')}"
+    entry = round(_float(pick.get("entry_price", 0) or 0), 8)
+    ts = str(pick.get("timestamp", "") or "").strip()[:19]
+    return (
+        f"fallback::{pick.get('source_system', '')}::{sym}::{pick.get('direction', '')}"
+        f"::{pick.get('strategy', '')}::{entry}::{ts}"
+    )
+
+
+def _is_closed_like_raw_pick(raw: dict) -> bool:
+    """Skip rows that are already resolved inside mixed active ledgers."""
+    status = str(raw.get("status", "") or raw.get("outcome", raw.get("exit_reason", ""))).upper().strip()
+    if status in CLOSED_STATUSES:
+        return True
+    if raw.get("resolved_at") or raw.get("closed_at") or raw.get("exit_time") or raw.get("close_time"):
+        return True
+    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", 0)))))
+    if exit_price > 0:
+        return True
+    pnl_raw = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("outcome_pnl_pct", raw.get("pnlPct", None))))
+    try:
+        if pnl_raw not in (None, "") and abs(float(pnl_raw)) > 0.01:
+            return True
+    except (TypeError, ValueError):
+        pass
+    return False
 
 
 def main():
@@ -422,8 +461,18 @@ def main():
         for raw in picks_list:
             if not isinstance(raw, dict):
                 continue
+            if _is_closed_like_raw_pick(raw):
+                continue
 
             pick = _extract_pick_fields(raw, system_name)
+            
+            # Enrich with RSI/volume if missing (for better dashboard display)
+            try:
+                from audit_trail.feature_enricher import enrich_pick_with_features
+                pick = enrich_pick_with_features(pick)
+            except Exception as e:
+                log.debug("Feature enrichment failed for %s: %s", pick.get("symbol", "?"), e)
+            
             pick_id = make_pick_id(pick)
 
             # Skip if already resolved

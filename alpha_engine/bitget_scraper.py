@@ -678,6 +678,29 @@ class BitgetScraper:
                 qualified.append(t)
                 continue
 
+            # Block Bitget traders that game stats (PF > 10 = grid-trading scam)
+            # They close only winners, leave losers open → PF artificially inflated
+            pf = t.get("profit_factor", 1.0)
+            closed_trades = t.get("closed_trades", t.get("total_trades", 0))
+            if pf > 10:
+                logger.info(
+                    "[BitgetScraper] Blocking %s: profit_factor %.1f > 10 (gamed stats)",
+                    t.get("name", t.get("trader_id", "?")), pf
+                )
+                continue
+            if closed_trades < 10:
+                logger.info(
+                    "[BitgetScraper] Blocking %s: only %d closed trades (need 10+)",
+                    t.get("name", t.get("trader_id", "?")), closed_trades
+                )
+                continue
+            if days < 7:
+                logger.info(
+                    "[BitgetScraper] Blocking %s: only %d days active (need 7+)",
+                    t.get("name", t.get("trader_id", "?")), days
+                )
+                continue
+
             if (wr >= MIN_WIN_RATE and roi >= MIN_ROI_30D
                     and dd <= MAX_DRAWDOWN and days >= MIN_DAYS_ACTIVE):
                 qualified.append(t)

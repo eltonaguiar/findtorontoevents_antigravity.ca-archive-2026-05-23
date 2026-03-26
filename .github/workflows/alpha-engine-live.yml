@@ -152,6 +152,11 @@ jobs:
         working-directory: alpha_engine
         run: python tp_sl_filler.py || echo "TP/SL filler failed (non-fatal)"
 
+      # ── Check Top Picks Outcome: resolve TP/SL hits with multi-source price check ──
+      - name: Check top picks outcomes
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        run: python audit_dashboard/check_top_picks_outcome.py || echo "Outcome check failed (non-fatal)"
+
       # ── Elite Scorer: score ALL picks (including copy trader / CTA / multi-asset) ──
       - name: Score all picks with elite_scorer
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
@@ -221,13 +226,18 @@ jobs:
               else:
                   p.setdefault('trust_level', 'NEW')
                   p.setdefault('track_record', '0t')
-              # RSI from Binance (crypto only)
+              # RSI from Binance (crypto only) — 6-mirror failover
               if sym.endswith('USDT') and not p.get('rsi') and sym.isascii():
+                  klines = None
+                  for _mirror in ['https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com','https://api4.binance.com','https://data-api.binance.vision']:
+                      try:
+                          url = f'{_mirror}/api/v3/klines?symbol={sym}&interval=1h&limit=15'
+                          req = urllib.request.Request(url, headers={'User-Agent': 'AE/1.0'})
+                          with urllib.request.urlopen(req, timeout=5) as resp:
+                              klines = json.loads(resp.read())
+                          if klines: break
+                      except: continue
                   try:
-                      url = f'https://api.binance.com/api/v3/klines?symbol={sym}&interval=1h&limit=15'
-                      req = urllib.request.Request(url, headers={'User-Agent': 'AE/1.0'})
-                      with urllib.request.urlopen(req, timeout=5) as resp:
-                          klines = json.loads(resp.read())
                       closes = [float(k[4]) for k in klines]
                       volumes = [float(k[5]) for k in klines]
                       if len(closes) >= 14:
@@ -555,6 +565,17 @@ jobs:
           AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
           AUDIT_DB_NAME: ejaguiar1_stocks
         run: python alpha_engine/audit_push.py 2>&1 || echo "Alpha audit push failed (non-fatal)"
+
+      # ── Full MySQL Sync: sync ALL pick sources to ejaguiar1_stocks ──
+      - name: Full MySQL sync (all sources)
+        if: steps.mode.outputs.mode == 'full-cycle'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DB_HOST: mysql.50webs.com
+          DB_USER: ejaguiar1_stocks
+          DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
+          DB_NAME: ejaguiar1_stocks
+        run: python sync_all_picks_to_mysql.py 2>&1 || echo "Full MySQL sync failed (non-fatal)"
 
       # ── Commit results to git ──
       - name: Commit results
