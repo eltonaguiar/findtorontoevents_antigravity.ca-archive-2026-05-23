@@ -157,6 +157,11 @@ def _fetch_json(url, params=None, timeout=None):
         "User-Agent": "AlphaEngine-WhaleTracker/2.0",
         "Accept": "application/json",
     })
+    
+    # Rate limit API
+    import time
+    time.sleep(0.35)
+    
     try:
         with urllib.request.urlopen(req, timeout=timeout or REQUEST_TIMEOUT) as resp:
             data = resp.read().decode("utf-8")

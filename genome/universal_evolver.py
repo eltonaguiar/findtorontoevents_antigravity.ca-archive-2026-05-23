@@ -278,6 +278,23 @@ def run_universal_evolution(
         "picks": all_picks,
     }
 
+    # Feed hygiene: strip resolved/zero-entry picks before persisting
+    try:
+        import sys as _sys
+        _sys.path.insert(0, str(PROJECT_ROOT))
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+        raw_count = len(all_picks)
+        all_picks = sanitize_active_picks(all_picks)
+        consensus = sanitize_active_picks(consensus)
+        output["picks"] = all_picks
+        output["consensus_picks"] = consensus
+        output["total_picks"] = len(all_picks)
+        output["consensus_count"] = len(consensus)
+        if raw_count != len(all_picks):
+            logger.info("Feed hygiene: removed %d invalid picks", raw_count - len(all_picks))
+    except Exception as _fh_exc:
+        logger.warning("Feed hygiene unavailable: %s", _fh_exc)
+
     # Save
     with open(str(OUTPUT_PATH), "w") as f:
         json.dump(output, f, indent=2, default=str)

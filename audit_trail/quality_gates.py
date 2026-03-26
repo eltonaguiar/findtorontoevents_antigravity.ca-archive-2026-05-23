@@ -25,6 +25,7 @@ ACTIVE_PICKS_MIN_SCORE = 50  # Allow more picks through
 SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
+ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 
@@ -69,6 +70,25 @@ PROVEN_INVERSE_STRATEGIES = {
     "winner_pattern_precursor_inverse",
 }
 
+# SHORT strategy exemptions - these have proven profitable SHORT performance
+# Based on analysis: 13 strategies with WR >= 50% and positive avg PnL
+# See: analyze_short_strategies.py
+PROFITABLE_SHORT_STRATEGIES = {
+    "funding_momentum",  # 60.4% WR, +0.12% avg PnL, 106 trades
+    "crypto_bayesian_regime_transition_momentum_v1",  # 100% WR, +1.16% avg PnL, 10 trades
+    "crypto_kalman_trend_residual_reversion_v1",  # 80% WR, +2.20% avg PnL, 5 trades
+    "crypto_keltner_compression_expansion_v1",  # 75% WR, +0.66% avg PnL, 8 trades
+    "vwap_deviation_reversion_xrp_v1",  # 66.7% WR, +0.73% avg PnL, 6 trades
+    "crypto_soc_orderflow_absorption_a01_v1",  # 60% WR, +0.36% avg PnL, 10 trades
+    "crypto_soc_delta_divergence_a01_v1",  # 66.7% WR, +0.52% avg PnL, 6 trades
+    "crypto_soc_delta_divergence_a04_v1",  # 57.1% WR, +0.36% avg PnL, 7 trades
+    "crypto_soc_proxy_decoupling_a04_v1",  # 60% WR, +0.50% avg PnL, 5 trades
+    "crypto_soc_delta_divergence_a07_v1",  # 60% WR, +0.37% avg PnL, 5 trades
+    "crypto_soc_orderflow_absorption_a10_v1",  # 57.1% WR, +0.21% avg PnL, 7 trades
+    "crypto_soc_delta_divergence_a10_v1",  # 60% WR, +0.26% avg PnL, 5 trades
+    "crypto_soc_orderflow_absorption_a05_v1",  # 60% WR, +0.05% avg PnL, 5 trades
+}
+
 
 def _float(value: Any) -> float:
     """Safely convert to float."""
@@ -89,6 +109,8 @@ def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
         # Try ISO format
         if 'T' in timestamp_str:
             dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
         else:
             # Try common formats
             for fmt in ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d']:
@@ -125,12 +147,28 @@ def _is_15m_model(strategy: str) -> bool:
     return "_15m_" in strategy or strategy.endswith("_15m")
 
 
+def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
+    """
+    Check if a SHORT pick is from a proven profitable short strategy.
+    These strategies are exempt from blanket SHORT penalties.
+    """
+    direction = pick.get("direction", "LONG").upper()
+    if direction != "SHORT":
+        return False
+    
+    strategy = pick.get("strategy", "")
+    return strategy in PROFITABLE_SHORT_STRATEGIES
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Quality gate for Active Picks display.
     Ensures only tradeable, vetted picks appear.
     
     Returns True if pick should be shown in Active Picks.
+    
+    NOTE: Profitable SHORT strategies (PROFITABLE_SHORT_STRATEGIES) are exempt
+    from SHORT-specific penalties based on empirical performance data.
     """
     # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
     status = str(pick.get("status", "")).upper().strip()
@@ -138,6 +176,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # SL_HIT, TP_HIT, CLOSED, EXPIRED, etc. should not be in active
         logger.debug(f"Pick rejected: status={status}")
         return False
+    
+    # 1b. Check for profitable SHORT strategy exemption
+    is_exempt_short = is_profitable_short_strategy(pick)
+    if is_exempt_short:
+        logger.debug(f"Pick exempted: profitable SHORT strategy={pick.get('strategy')}")
     
     # 2. Must be tradeable (has entry price)
     entry = _float(pick.get("entry_price", 0))
@@ -151,15 +194,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if tp <= 0 or sl <= 0:
         logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
         return False
+
+    # 3b. Basic R:R floor for anything shown as actionable on the active feed.
+    # Profitable SHORT strategies get relaxed R:R threshold
+    rr = _float(pick.get("rr_ratio", 0))
+    if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        if pick.get("direction", "LONG").upper() == "LONG":
+            rr = (tp - entry) / (entry - sl) if entry > sl else 0
+        else:
+            rr = (entry - tp) / (sl - entry) if sl > entry else 0
     
+    min_rr = 0.8 if is_exempt_short else ACTIVE_PICKS_MIN_RR  # Relaxed for exempt shorts
+    if rr > 0 and rr < min_rr:
+        logger.debug(f"Pick rejected: rr_ratio={rr:.2f} < {min_rr}")
+        return False
+
     # 4. Must not be killed strategy
     strategy = pick.get("strategy", "")
     if strategy in PERMANENTLY_KILLED_STRATEGIES:
         logger.debug(f"Pick rejected: killed strategy={strategy}")
         return False
     
-    # 5. Block anti-predictive 15m ML models
-    if _is_15m_model(strategy):
+    # 5. Block anti-predictive 15m ML models (except profitable SHORTs)
+    if _is_15m_model(strategy) and not is_exempt_short:
         logger.debug(f"Pick rejected: 15m model={strategy}")
         return False
     
