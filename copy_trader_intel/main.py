@@ -580,6 +580,15 @@ def main():
         all_picks.extend(et_picks)
         scraper_results["eToro"] = len(et_picks)
         print(f"  eToro: {len(et_picks)} picks")
+        
+        # GP-9: Generate Myfxbook-compatible output for OlivierDanvel (eToro Elite PI)
+        try:
+            from olivierdanvel_wrapper import save_myfxbook_format_picks
+            print("  [GP-9] Generating Myfxbook-compatible OlivierDanvel picks...")
+            wrapper_result = save_myfxbook_format_picks()
+            print(f"  [GP-9] OlivierDanvel wrapper: {wrapper_result['count']} picks (platform: {wrapper_result['actual_platform']})")
+        except Exception as e:
+            print(f"  [GP-9] Wrapper failed (non-critical): {e}")
 
     # -- Forex: Myfxbook AutoTrade + sentiment --
     if not okx_only and not hl_only and not cex_only and not dex_only:

@@ -581,22 +581,24 @@ def train_full_suite(pairs: Optional[List[str]] = None,
                     v2_dict = build_v2_features(df, btc_df=btc_df,
                                                 fear_greed=fear_greed,
                                                 funding_rate=funding)
-                    # v2 returns dict of {group: DataFrame}, flatten into features
+                    v2_frames = []
                     for group_name, group_df in v2_dict.items():
                         if isinstance(group_df, pd.DataFrame):
-                            for col in group_df.columns:
-                                if col not in features.columns:
-                                    features[col] = group_df[col]
+                            new_cols = [c for c in group_df.columns if c not in features.columns]
+                            if new_cols:
+                                v2_frames.append(group_df[new_cols])
                         elif isinstance(group_df, dict):
-                            for col, series in group_df.items():
-                                if col not in features.columns:
-                                    features[col] = series
+                            new_data = {c: s for c, s in group_df.items() if c not in features.columns}
+                            if new_data:
+                                v2_frames.append(pd.DataFrame(new_data, index=features.index))
 
-                    # Advanced volatility estimators (Parkinson, GK, RS, YZ)
                     adv_vol = build_advanced_volatility_features(df)
-                    for col, series in adv_vol.items():
-                        if col not in features.columns:
-                            features[col] = series
+                    adv_data = {c: s for c, s in adv_vol.items() if c not in features.columns}
+                    if adv_data:
+                        v2_frames.append(pd.DataFrame(adv_data, index=features.index))
+
+                    if v2_frames:
+                        features = pd.concat([features] + v2_frames, axis=1).copy()
                 except Exception as e:
                     print(f"    [WARN] v2 features failed for {pair}/{tf_name}: {e}")
 
@@ -604,10 +606,10 @@ def train_full_suite(pairs: Optional[List[str]] = None,
             if HAS_EXTERNAL_DATA:
                 try:
                     ext_features = fetch_all_external_features(pair)
-                    # Broadcast scalar features to all rows
-                    for col, val in ext_features.items():
-                        if col not in features.columns:
-                            features[col] = float(val)
+                    ext_data = {c: float(v) for c, v in ext_features.items() if c not in features.columns}
+                    if ext_data:
+                        ext_df = pd.DataFrame(ext_data, index=features.index)
+                        features = pd.concat([features, ext_df], axis=1).copy()
                 except Exception as e:
                     print(f"    [WARN] External data failed for {pair}: {e}")
 

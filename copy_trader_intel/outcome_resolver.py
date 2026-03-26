@@ -273,6 +273,26 @@ def _resolve_pick(pick: dict) -> dict:
             "closed_at": datetime.now(timezone.utc).isoformat(),
             "forward_validated": True,
         })
+        # GP-10: Slippage tracking — compare trader's entry vs our entry
+        original_entry = pick.get("original_trader_entry")
+        if original_entry is not None:
+            try:
+                orig = float(original_entry)
+                if orig > 0 and entry > 0:
+                    slippage = abs(entry - orig) / orig
+                    pick["slippage_pct"] = round(slippage * 100, 4)
+                    # Compute what the trader's PnL would have been
+                    if direction == "LONG":
+                        their_pnl = (exit_price - orig) / orig
+                    else:
+                        their_pnl = (orig - exit_price) / orig
+                    pick["trader_pnl_pct"] = round(their_pnl, 4)
+                    pick["pnl_gap_pct"] = round(their_pnl - pnl, 4)
+                    if slippage > 0.02:
+                        log.warning("HIGH SLIPPAGE %s: our_entry=%.6f trader_entry=%.6f slip=%.2f%%",
+                                    symbol, entry, orig, slippage * 100)
+            except (TypeError, ValueError):
+                pass
         log.info("%s %s %s %s → %s pnl=%.4f", symbol, direction, strategy, outcome, result, pnl)
     else:
         log.debug("OPEN %s %s current=%.6f entry=%.6f tp=%.6f sl=%.6f",
