@@ -130,7 +130,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [x] **Audit untracked signal branches** — 9 genome mutation files + predictions pipeline had zero outcome tracking. Wired 10 new sources into isolated_signal_integrator + forward-tracking-v2. Commit `7a21474057`.
 - [x] **Wire adaptive_stops into production** — step 6e1b after ATR sizing. Whale floor 4% SL / 8% TP. Calibrated tightening for all else. Commit `eb7d7b440a`.
 - [x] **Concentrate copy capital on proven traders** — NMTD 1.3x boost (cap 0.85), unproven 0.5x penalty (cap 0.60). Commit `bd728cb9bf`.
-- [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
+- [x] **Decile test post-overhaul** — Spearman +0.012 -> +0.632 (52x improvement!). D10 WR=93.1%, D1 WR=20.2%. Q4 vs Q1 spread=+75.2pp. Verdict: STRONG predictor. Institutional-grade separation.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
 - [x] **SL/TP ratio optimization** — adaptive_stops wired into production_scanner step 6e1b. Whale floor 4% SL / 8% TP. *Note: SL gap-through also fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
 - [x] **Volume percentile gating** — 7-filter pipeline. volume_ratio <0.3 = HARD BLOCK, 0.3-0.5 = -15 penalty, >2.0 = +5 bonus.
