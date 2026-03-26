@@ -1,19 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-26T04:32:46.693961+00:00
+Generated: 2026-03-26T05:13:55.683228+00:00
 
 ## Topline
 - Open positions: 78
 - Price coverage: 97.44%
-- Open average PnL: 16.3119%
-- Directional correctness: 52.63%
+- Open average PnL: -5.4862%
+- Directional correctness: 44.74%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (268.0m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (2298.3m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (27831.8m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (309.1m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (2339.4m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (27873.0m old)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 3})
 
 ## Recommendations
