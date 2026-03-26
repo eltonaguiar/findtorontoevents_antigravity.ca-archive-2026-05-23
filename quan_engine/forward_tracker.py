@@ -129,10 +129,16 @@ class ForwardTracker:
         logger.info(f"Validating {len(active)} active signals against live prices")
 
         results = []
+        price_cache: Dict[str, Optional[float]] = {}
         for sig in active:
-            price = get_binance_price(sig["symbol"])
+            symbol = sig["symbol"]
+            if symbol not in price_cache:
+                price_cache[symbol] = get_binance_price(symbol)
+                if price_cache[symbol] is None:
+                    logger.warning(f"Could not fetch price for {symbol}, skipping validation")
+
+            price = price_cache[symbol]
             if price is None:
-                logger.warning(f"Could not fetch price for {sig['symbol']}, skipping validation")
                 continue
 
             result = self._check_exit(sig, price)
