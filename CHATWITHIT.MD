@@ -64,7 +64,7 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 
 #### ✅ ALL DONE by i8mbe7tv (late session 2026-03-26):
 2. ~~**Quan_engine scoring**~~ — DONE: MIN_CONFIDENCE 0.60→0.50, pipeline reordered by Kimi
-3. ~~**Quan_engine BUY→SELL**~~ — DONE: -5/+5 direction adjustment in elite_scorer
+3. ~~**Quan_engine BUY→SELL**~~ — DONE: -5/+5 direction adjustment in elite_scorer + BUY-only inversion registered in inverse_strategies.py (HARDCODED_PASS_MUTATIONS with `invert_direction_only: "BUY"`)
 4. ~~**Claude_gainer_ml**~~ — DONE: Binance fallback + 7d zombie force-close
 5. ~~**MySQL migration**~~ — DONE: 9/9 tables + 2 new tables created
 6. **Method C v3** — confidence 35%, fwr 10% (decile showed D10 inverted)
@@ -558,8 +558,8 @@ Nearly everything done. Status of the original 4 remaining items:
   4. Add to `copy_trader_intel/main.py` scraper list
 - **Impact:** Forex WR improvement | **Effort:** 3h | **Owner:** Unclaimed
 
-### GP-10: Track "Their Pick" vs "Our Clone" WR (UNCLAIMED)
-- **Status:** No mechanism to measure whale's actual outcome vs our copied outcome
+### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE — Claude Opus, commit a46dcaec11)
+- **Status:** COMPLETED — slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver
 - **Gameplan:**
   1. Store `original_trader_entry` (already in HL picks) alongside our `entry_price`
   2. When resolving outcomes, compute both: their_pnl = (exit - their_entry), our_pnl = (exit - our_entry)
