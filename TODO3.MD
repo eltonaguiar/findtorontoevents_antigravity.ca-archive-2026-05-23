@@ -95,11 +95,11 @@
 ### High Priority (Next Session)
 - [ ] **Verify first clean scan cycle** — next alpha engine run has ALL fixes. Monitor for errors, check active_picks quality.
 - [ ] **Audit untracked signal branches** — Kimi found ~1,400+ signals from rapid_fire, predictions, quan_engine, genome with zero outcome trackers. Verify these flow through forward_validator or add tracking.
-- [ ] **Wire adaptive_stops into production** — deployed but not called. Apply per-strategy MFE/MAE calibrated SL/TP after ATR-based sizing. Whale copy trades need wider limits (8% TP / 4% SL per Kimi).
-- [ ] **Concentrate copy capital on proven traders** — only NMTD_25M and whale_1225roi survive our filters. Route 90%+ of copy allocation to verified accounts.
+- [x] **Wire adaptive_stops into production** — step 6e1b after ATR sizing. Whale floor 4% SL / 8% TP. Calibrated tightening for all else. Commit `eb7d7b440a`.
+- [x] **Concentrate copy capital on proven traders** — NMTD 1.3x boost (cap 0.85), unproven 0.5x penalty (cap 0.60). Commit `bd728cb9bf`.
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
-- [ ] **SL/TP ratio optimization** — adaptive_stops deployed but not wired into production_scanner. Wire `apply_adaptive_stops()` after ATR-based sizing. *Note: SL gap-through fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
+- [x] **SL/TP ratio optimization** — adaptive_stops wired into production_scanner step 6e1b. Whale floor 4% SL / 8% TP. *Note: SL gap-through also fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
 - [ ] **Volume percentile gating** — agent ran out of credits. Still needs implementation in strong_signals.py.
 - [ ] **Claude Gainer ML retrain** — model trained on 20 features but code computes 30. AUC=0.4078 (anti-predictive). Try without SMOTE-ENN.
 - [ ] **KIMI feature population** — 6/15 ML features have zero data (rsi_at_entry, volume_ratio, fear_greed, risk_reward, hour_of_day, btc_24h_change).
