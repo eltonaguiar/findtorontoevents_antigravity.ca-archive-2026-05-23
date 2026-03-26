@@ -533,11 +533,11 @@
       "long_count": 31,
       "short_count": 10,
       "top_symbols": [
-        "LINKUSDT",
-        "AVAXUSDT",
-        "SUIUSDT",
         "RENDERUSDT",
-        "ONDOUSDT"
+        "ONDOUSDT",
+        "BTCUSDT",
+        "BNBUSDT",
+        "XRPUSDT"
       ]
     }
   },
@@ -650,23 +650,60 @@
           "paper_trading"
         ],
         "direction_counts": {
-          "LONG": 1,
+          "LONG": 3,
           "SHORT": 3
         },
         "strategies": [
-          "clone_hl_copy_whale_13M_new",
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "corr_vwap_reversion",
           "irb_hoffman",
-          "kimi_lgbm_features",
-          "ml_enhanced_ETHUSDT"
+          "kimi_vol_momentum_blend",
+          "leap_elliott_impulse"
+        ]
+      },
+      {
+        "symbol": "AVAXUSDT",
+        "peers": [
+          "copy_trader_intel",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "LONG": 3,
+          "SHORT": 2
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "corr_kama_adaptive",
+          "irb_hoffman",
+          "leap_elliott_impulse"
+        ]
+      },
+      {
+        "symbol": "LINKUSDT",
+        "peers": [
+          "copy_trader_intel",
+          "paper_trading"
+        ],
+        "direction_counts": {
+          "LONG": 3,
+          "SHORT": 1
+        },
+        "strategies": [
+          "clone_hl_copy_Auros_66M",
+          "clone_hl_copy_PensionFund_24M",
+          "corr_zscore_extreme",
+          "leap_elliott_impulse"
         ]
       }
     ],
     "aligned": [
       {
-        "symbol": "SUIUSDT",
+        "symbol": "ETHUSDT",
         "peers": [
-          "alpha_engine",
-          "copy_trader_intel"
+          "copy_trader_intel",
+          "paper_trading"
         ],
         "direction_counts": {
           "LONG": 4
@@ -677,7 +714,7 @@
           "ml_enhanced_SUIUSDT",
           "ml_enhanced_SUIUSDT_1h_A_xgboost"
         ],
-        "consensus_direction": "LONG"
+        "consensus_direction": "SHORT"
       }
     ],
     "conflict_count": 6,
@@ -730,7 +767,6 @@
       "details": {
         "symbol": "BTCUSDT",
         "peers": [
-          "alpha_engine",
           "copy_trader_intel",
           "paper_trading"
         ],

@@ -1763,7 +1763,7 @@ def _correct_pick_prices(pick: dict, old_entry: float, new_entry: float):
 # ---------------------------------------------------------------------------
 
 QUALITY_GATE_MIN_CONFIDENCE = 0.55  # Lowered from 0.70: decile test shows 0.60-0.70 = best WR (61%)
-QUALITY_GATE_MIN_ML_SCORE = 0.50
+QUALITY_GATE_MIN_ML_SCORE = 0.40  # Lowered from 0.50 — 75% dead ML features make 0.50 too strict
 QUALITY_GATE_MAX_VOL_RATIO = 5.0
 # Forex gate is now DATA-DRIVEN (see Gate 3 below) -- no longer config-based
 # This prevents auto_tuner from re-enabling forex while forward WR is still terrible
