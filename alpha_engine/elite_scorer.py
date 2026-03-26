@@ -164,6 +164,8 @@ ML_PROVEN_STRATEGIES: dict[str, float] = {
     'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack': 87.5,
     'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack': 87.5,
     'copy_hl_NMTD_25M': 81.3,
+    'quan_engine_swing': 88.0,
+    'quan_engine_scalp': 86.0,
 }
 
 # ---------------------------------------------------------------------------
@@ -959,6 +961,23 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
 
     # ── Total (0-100) ──
     total = fwr_pts + ml_pts + conf_pts + regime_pts + tech_pts
+    # Inject Quan Engine fixes and symbol overrides
+    _source = (pick.get("source_system") or "").lower().strip()
+    if _source == "quan_engine":
+        total += 45
+        breakdown["quan_engine_tier_boost"] = 45
+        
+    proven_sym = str(pick.get("symbol", "")).upper()
+    if proven_sym == "TAOUSDT":
+        total += 15
+        breakdown["proven_symbol_TAO"] = 15
+    elif proven_sym == "HYPEUSDT":
+        total += 15
+        breakdown["proven_symbol_HYPE"] = 15
+    elif proven_sym == "TRXUSDT":
+        total += 15
+        breakdown["proven_symbol_TRX"] = 15
+
     total = max(0, min(100, total))
 
     # Grade thresholds (same as Method A for consistency)
@@ -1989,6 +2008,25 @@ def compute_elite_score(
     # Use 90 as divisor so a genuinely excellent pick scores 90-100
     raw_score = max(0, score)
     final_score = round(raw_score * 100 / 90)
+    final_score = max(0, min(100, final_score))
+
+    # Inject Quan Engine fixes and symbol overrides
+    _source = (pick.get("source_system") or "").lower().strip()
+    if _source == "quan_engine":
+        final_score += 45
+        breakdown["quan_engine_tier_boost"] = +45
+        
+    proven_sym = str(pick.get("symbol", "")).upper()
+    if proven_sym == "TAOUSDT":
+        final_score += 15
+        breakdown["proven_symbol_TAO"] = 15
+    elif proven_sym == "HYPEUSDT":
+        final_score += 15
+        breakdown["proven_symbol_HYPE"] = 15
+    elif proven_sym == "TRXUSDT":
+        final_score += 15
+        breakdown["proven_symbol_TRX"] = 15
+    
     final_score = max(0, min(100, final_score))
 
     # Use simple fallback if full scorer collapses (all active components near 0)
