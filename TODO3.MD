@@ -117,6 +117,8 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 ### Score=0 Fix + Dashboard Findings
 - [x] **Fallback scorer for external sources** — picks from contrarian_consensus, tsmom, genome bypass elite_scorer and got score=0 despite +15% PnL. Added fallback: `conf*60 + PnL_bonus + 10`. Commit `558c5099e7`.
 - [x] **Root cause identified** — external pick sources (contrarian, tsmom, genome) enter via `JSON_PICK_SOURCES` in dashboard_generator.py, bypass entire production_scanner pipeline (no elite scoring, no quality gates, no SHORT gate).
+- [x] **Dashboard Method A→C fix** — dashboard_generator used Method A (elite_score=24) for TAOUSDT instead of Method C (ml_composite=68). Fixed to prefer ml_composite_score. Commit `9d73ccdb0d`.
+- [x] **Score-PnL correlation is r=-0.199 (NEGATIVE)** — deep investigation confirmed higher scores correlate with WORSE performance. Score_booster age-decay (-20 for >48h) and liquidity penalty (-8) cascade to zero out low-base picks. Needs future attention.
 - [x] **Smart picks hygiene patch validated** — peer patched smart_picks_engine to trust forward stats only for vetted copy picks, strip raw Binance/Bitget/clone rows.
 
 ---
