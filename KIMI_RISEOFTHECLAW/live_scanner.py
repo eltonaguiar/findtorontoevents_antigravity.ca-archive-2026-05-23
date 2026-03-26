@@ -9083,44 +9083,72 @@ def run_scanner() -> int:
             }
 
             # v11.7: Populate ML market-context features at entry time
-            # These feed the RF model's 6 market-context columns (previously all zeros)
+            # These feed the RF model's 6 market-context columns.
+            # v11.8-fix: Each feature in its own try/except so one failure
+            # doesn't blank the rest. Defaults set first, then overwritten.
+
+            # --- Defaults (always present, even if all computations fail) ---
+            pick["rsi_at_entry"] = 50.0
+            pick["volume_ratio"] = 1.0
+            pick["fear_greed"] = 50.0
+            pick["risk_reward"] = pick.get("riskReward", 1.5)
+            pick["hour_of_day"] = now.hour
+            pick["btc_24h_change"] = 0.0
+
+            # --- RSI-14 from OHLCV history ---
             try:
-                # RSI-14 from OHLCV history
                 if df is not None and len(df) >= 15:
                     _delta = df["Close"].diff()
-                    _gain = _delta.clip(lower=0).rolling(14).mean()
-                    _loss = (-_delta.clip(upper=0)).rolling(14).mean()
-                    _rs = _gain.iloc[-1] / max(_loss.iloc[-1], 1e-10)
-                    pick["rsi_at_entry"] = round(100 - 100 / (1 + _rs), 2)
-                else:
-                    pick["rsi_at_entry"] = 50.0
+                    _gain = _delta.clip(lower=0).rolling(14).mean().iloc[-1]
+                    _loss = (-_delta.clip(upper=0)).rolling(14).mean().iloc[-1]
+                    if pd.notna(_gain) and pd.notna(_loss):
+                        _rs = _gain / max(_loss, 1e-10)
+                        _rsi_val = 100 - 100 / (1 + _rs)
+                        if pd.notna(_rsi_val) and 0 <= _rsi_val <= 100:
+                            pick["rsi_at_entry"] = round(float(_rsi_val), 2)
+            except Exception:
+                pass  # keeps default 50.0
 
-                # Volume ratio: current volume / 20-day avg volume
+            # --- Volume ratio: current volume / 20-period SMA ---
+            try:
                 if df is not None and "Volume" in df.columns and len(df) >= 20:
                     _vol_avg = df["Volume"].rolling(20).mean().iloc[-1]
                     _vol_now = df["Volume"].iloc[-1]
-                    pick["volume_ratio"] = round(float(_vol_now / max(_vol_avg, 1)), 4)
-                else:
-                    pick["volume_ratio"] = 1.0
+                    if pd.notna(_vol_avg) and pd.notna(_vol_now) and _vol_avg > 0:
+                        _vr = float(_vol_now) / float(_vol_avg)
+                        pick["volume_ratio"] = round(min(max(_vr, 0.01), 50.0), 4)
+            except Exception:
+                pass  # keeps default 1.0
 
-                # Fear & Greed: use crypto F&G for crypto/meme, CNN for stocks
+            # --- Fear & Greed: crypto F&G for crypto/meme, CNN for stocks ---
+            try:
                 _pick_cat = spec.get("category", "stock")
                 if _pick_cat in ("crypto", "meme", "skyrocket"):
-                    pick["fear_greed"] = float(fng_val)
+                    _fg = float(fng_val)
                 else:
-                    pick["fear_greed"] = float(cnn_score)
+                    _fg = float(cnn_score)
+                if 0 <= _fg <= 100:
+                    pick["fear_greed"] = _fg
+            except Exception:
+                pass  # keeps default 50.0
 
-                # Risk/reward already in the pick dict — copy for ML consumption
-                pick["risk_reward"] = pick.get("riskReward", 1.5)
+            # --- Risk/reward from TP/SL distances (already computed above) ---
+            try:
+                _rr = pick.get("riskReward")
+                if _rr is not None and float(_rr) > 0:
+                    pick["risk_reward"] = round(float(_rr), 2)
+            except Exception:
+                pass  # keeps default 1.5
 
-                # Hour of day (UTC)
-                pick["hour_of_day"] = now.hour
+            # --- Hour of day (UTC) — already set in defaults ---
 
-                # BTC 24h change from CoinGecko global data
-                pick["btc_24h_change"] = round(float(mc_change_24h), 4)
-            except Exception as _ml_feat_err:
-                # Non-fatal: ML features default to sensible values in _extract_market_context
-                pass
+            # --- BTC 24h change from CoinGecko global data ---
+            try:
+                _btc_chg = float(mc_change_24h)
+                if not math.isnan(_btc_chg):
+                    pick["btc_24h_change"] = round(_btc_chg, 4)
+            except Exception:
+                pass  # keeps default 0.0
 
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
