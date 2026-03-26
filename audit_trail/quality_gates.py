@@ -29,6 +29,7 @@ ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
+ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 72
@@ -141,6 +142,20 @@ PROFITABLE_SHORT_STRATEGIES = {
     "crypto_soc_orderflow_absorption_a05_v1",  # 60% WR, +0.05% avg PnL, 5 trades
 }
 
+# Asset-aware blocks for systems/strategies that are dragging down low-WR
+# non-crypto books. Keep this narrow so verified PM/pro-trader sources still flow.
+BLOCKED_ASSET_SOURCE_PAIRS = {
+    ("FOREX", "signal_validation"),
+    ("EQUITY", "stocks_competition"),
+}
+
+BLOCKED_ASSET_STRATEGY_PAIRS = {
+    ("FOREX", "MomentumEMA"),
+    ("FOREX", "volume_spike_breakout"),
+    ("FOREX", "myfxbook_retail_contrarian"),
+    ("EQUITY", "ML Ranker"),
+}
+
 
 def _float(value: Any) -> float:
     """Safely convert to float."""
@@ -154,7 +169,9 @@ def _float(value: Any) -> float:
 
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
     """Return (score_value, has_explicit_score_field)."""
-    for key in ("elite_score", "score"):
+    # Prefer the final post-penalty score. elite_score may be stale after later
+    # score adjustments and should not keep a degraded pick alive.
+    for key in ("score", "elite_score"):
         raw = pick.get(key)
         if raw not in (None, ""):
             return _float(raw), True
@@ -249,16 +266,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if is_exempt_short:
         logger.debug(f"Pick exempted: profitable SHORT strategy={pick.get('strategy')}")
     
-    # 2. Must be tradeable (has entry price)
+    # 2. Must be tradeable (has entry price) UNLESS exempt
+    is_exempt_hygiene = (
+        pick.get("regime") is not None and pick.get("signal") in ["LONG", "SHORT", "NEUTRAL"]
+        or pick.get("source_system") == "aggregated_picks"
+        or pick.get("strategy") == "SignalAggregator"
+        or "KIMI_CLAW" in str(pick.get("source_file", ""))
+        or pick.get("paper_only") is True
+        or "pm_" in str(pick.get("source_system", "")).lower()
+        or "kalshi" in str(pick.get("strategy", "")).lower()
+        or "polymarket" in str(pick.get("strategy", "")).lower()
+        or "prediction_market" in str(pick.get("source_system", "")).lower()
+        or "prediction_market_consensus" in str(pick.get("strategy", "")).lower()
+    )
+
     entry = _float(pick.get("entry_price", 0))
-    if entry <= 0:
+    if entry <= 0 and not is_exempt_hygiene:
         logger.debug(f"Pick rejected: entry_price={entry}")
         return False
     
-    # 3. Must have TP/SL defined
+    # 3. Must have TP/SL defined (UNLESS exempt)
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    if tp <= 0 or sl <= 0:
+    if (tp <= 0 or sl <= 0) and not is_exempt_hygiene:
         logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
         return False
 
@@ -278,8 +308,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # 4. Must not be killed strategy
     strategy = pick.get("strategy", "")
+    strategy_l = str(strategy or "").lower()
     if strategy in PERMANENTLY_KILLED_STRATEGIES:
         logger.debug(f"Pick rejected: killed strategy={strategy}")
+        return False
+
+    if strategy_l.startswith("myfxbook_fade_"):
+        logger.debug("Pick rejected: myfxbook community fade is not an auditable pro-trader source")
         return False
     
     # 5. Block anti-predictive 15m ML models (except profitable SHORTs)
@@ -304,11 +339,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if tier not in ALLOWED_SOURCE_TIERS:
         logger.debug(f"Pick rejected: tier={tier}")
         return False
+
+    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+    if (asset_class, str(source)) in BLOCKED_ASSET_SOURCE_PAIRS:
+        logger.debug("Pick rejected: blocked source=%s for asset_class=%s", source, asset_class)
+        return False
+    if (asset_class, str(strategy)) in BLOCKED_ASSET_STRATEGY_PAIRS:
+        logger.debug("Pick rejected: blocked strategy=%s for asset_class=%s", strategy, asset_class)
+        return False
     
     # 8. Final score floor.
-    # Missing scores are allowed for feeds that have not been enriched yet, but
-    # an explicit score of 0 means the pick has already been zeroed/penalized
-    # downstream and should not stay in the actionable active feed.
     score, has_explicit_score = _extract_final_score(pick)
     if has_explicit_score and score <= 0:
         logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
@@ -324,6 +364,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if trust_label == "AVOID":
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
+
+    if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:
+        trust_score_raw = pick.get("trust_score")
+        if trust_score_raw not in (None, "") and _float(trust_score_raw) < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
+            logger.debug(
+                "Pick rejected: non-crypto trust_score=%s < %s",
+                trust_score_raw,
+                ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
+            )
+            return False
+        if trust_label in {"LOW", "AVOID"}:
+            logger.debug("Pick rejected: non-crypto trust_label=%s", trust_label)
+            return False
     
     return True
 
@@ -437,6 +490,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     return True
 
 
+def _is_verified_pm_or_copy_pick(pick: Dict[str, Any]) -> bool:
+    """Return True for audited PM / pro-trader style sources we want to surface."""
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+
+    if strategy.startswith("copy_pm_"):
+        return True
+    if source in {"pm_whale_signals", "pm_kalshi_signals", "prediction_market_consensus", "polymarket_signals"}:
+        return True
+    if source == "multi_asset_copytrader" and strategy in {
+        "forex_rsi2_mean_reversion",
+        "stocks_rsi2_pullback",
+        "cftc_cot_commercial_signal",
+    }:
+        return True
+    return False
+
+
 def calculate_smart_score(pick: Dict[str, Any]) -> float:
     """
     Calculate a 0-100 Smart Score for ranking picks.
@@ -452,10 +523,9 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if ml > 0:
         score += min(ml * 30, 20)  # Reduced since most picks don't have ML scores
     
-    # Base score from elite_score (0-30 pts)
-    # This captures the complex scoring already done by elite_scorer
-    elite = _float(pick.get("elite_score") or pick.get("score", 0))
-    score += min(elite * 0.5, 30)  # Scale 0-100 score to 0-30
+    # Base score from the final post-penalty score (0-30 pts).
+    final_score, _ = _extract_final_score(pick)
+    score += min(final_score * 0.5, 30)  # Scale 0-100 score to 0-30
     
     # Confidence sweet spot (0-25 pts)
     # 0.60-0.70 = 87% WR (optimal), 0.90+ = 44% WR (overconfident)
@@ -500,6 +570,11 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     strategy = pick.get("strategy", "")
     if strategy in PROVEN_INVERSE_STRATEGIES:
         score *= 1.15  # 15% boost
+
+    # Verified PM / pro-trader copy sources should rank ahead of generic feeds
+    # when all else is comparable.
+    if _is_verified_pm_or_copy_pick(pick):
+        score += 8
     
     return round(min(score, 100), 1)
 
