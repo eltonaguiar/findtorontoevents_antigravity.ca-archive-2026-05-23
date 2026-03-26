@@ -89,13 +89,20 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
         except (json.JSONDecodeError, TypeError):
             extra = {}
 
-    # Check for multi-source agreement
+    # Check for multi-source agreement.
+    # Some pipelines under-populate agreement_count but do preserve merged
+    # source lineage, so use the broader lineage as a fallback signal.
+    source_systems = pick.get("source_systems") or extra.get("sources") or []
+    if isinstance(source_systems, str):
+        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
+    unique_source_count = len({str(s).strip() for s in source_systems if str(s).strip()})
+
     consensus = extra.get("consensus_count") or agree_count
-    if consensus >= 3:
+    if consensus >= 3 or unique_source_count >= 5:
         agreement = 3
-    elif consensus >= 2:
+    elif consensus >= 2 or unique_source_count >= 3:
         agreement = 2
-    elif consensus >= 1:
+    elif consensus >= 1 or unique_source_count >= 2:
         agreement = 1
 
     # Boost if multiple independent methodologies agree
@@ -112,7 +119,14 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     # --- Component 4: Regime Alignment (0-2) ---
     regime_pts = 0
     direction = (pick.get("signal_type", "") or pick.get("direction", "")).upper()
-    pick_regime = regime or extra.get("fast_regime") or extra.get("regime") or "UNKNOWN"
+    pick_regime = (
+        regime
+        or pick.get("regime_at_entry")
+        or pick.get("htf_bias")
+        or extra.get("fast_regime")
+        or extra.get("regime")
+        or "UNKNOWN"
+    )
     pick_regime_upper = str(pick_regime).upper()
 
     if direction in ("BUY", "LONG"):

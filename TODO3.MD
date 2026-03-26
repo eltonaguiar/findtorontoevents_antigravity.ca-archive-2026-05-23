@@ -133,7 +133,7 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [ ] **Decile test post-overhaul** — re-run decile separation test to measure if scoring changes improved Spearman correlation beyond +0.012.
 - [ ] **Confidence band filter** — only 80-90% band has 87.3% WR. Consider hard-gating to this range or at least heavily weighting it.
 - [x] **SL/TP ratio optimization** — adaptive_stops wired into production_scanner step 6e1b. Whale floor 4% SL / 8% TP. *Note: SL gap-through also fixed (commit `47789e577d`), forex TP calibrated to 0.3% (11 files).*
-- [ ] **Volume percentile gating** — agent ran out of credits. Still needs implementation in strong_signals.py.
+- [x] **Volume percentile gating** — 7-filter pipeline. volume_ratio <0.3 = HARD BLOCK, 0.3-0.5 = -15 penalty, >2.0 = +5 bonus.
 - [ ] **Claude Gainer ML retrain** — model trained on 20 features but code computes 30. AUC=0.4078 (anti-predictive). Try without SMOTE-ENN.
 - [ ] **KIMI feature population** — 6/15 ML features have zero data (rsi_at_entry, volume_ratio, fear_greed, risk_reward, hour_of_day, btc_24h_change).
 
@@ -142,11 +142,11 @@ The scoring overhaul remains valid, but the latest `/audit` investigation proved
 - [ ] **Implement calibrated P(win) scoring** — replace additive elite_score with logistic regression on top 5 IC-positive predictors.
 - [ ] **R:R >= 1.5 hard gate in strong_signals** — current 1.0 floor is defensive, but data shows 1.5+ lifts WR from 39% to 68%.
 - [ ] **Label unrealized vs resolved WR on dashboard** — dashboard still shows "64% Median WR" mixing unrealized snapshots with real outcomes.
-- [ ] **Fix yfinance "delisted" ticker mappings** — 18 symbols need RNDR→RENDER, PIXEL→PORTAL, FTM→S, etc.
-- [ ] **Short direction re-analysis (URGENT)** — contrarian_consensus SHORT picks show +2-15% PnL across ATOM, XRP, ASTER, ETH, KITE, BCH, ADA, SOL. Blanket SHORT block may be killing profitable strategies. Need per-strategy SHORT WR analysis to exempt proven short strategies.
+- [x] **Fix yfinance "delisted" ticker mappings** — 12 tickers remapped across 4 files (config.py, failover_system.py, multi_source_fetcher.py, flow_behavioral_strategies.py). BARD-USD removed (fake token).
+- [x] **Short direction re-analysis (URGENT)** — Bug found: short_trade_validator only checked `signal_type`, missing 24 shorts using `direction`. `macd_crossover` = 90% WR (10 trades). Tiered SHORT gate: 8 exempt strategies (contrarian + data-proven) get soft gate (conf>=0.55), rest get hard gate.
 - [x] **STRONG column empty for crypto** — regime hard gate blocked ALL LONG in BEAR. Changed to soft gate with -40 penalty. Picks now pass through.
 - [x] **RSI/VOL empty for some picks** — Added Binance klines fallback in 6n-dashboard enrichment. Fetches 30x 1h candles, computes RSI-14 + volume ratio locally.
-- [ ] **External sources bypass production pipeline** — contrarian_consensus, tsmom, genome picks enter via dashboard_generator JSON_PICK_SOURCES, skip all quality gates. Need to either: (a) route through production_scanner, or (b) add lightweight gate in dashboard_generator.
+- [x] **External sources bypass production pipeline** — Added lightweight gate in dashboard_generator: kill list filter (from core_whitelist.json), confidence normalization, R:R tagging, stale pick penalty (-30 for >7 days).
 - [ ] **Signal independence analysis** — detect if multiple strategies fire on same underlying pattern (false diversification).
 - [ ] **Beta to market computation** — cannot assess market-neutral quality without beta measurement.
 
