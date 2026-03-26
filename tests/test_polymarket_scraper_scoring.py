@@ -10,6 +10,7 @@ from copy_trader_intel.polymarket_scraper import (
     _compute_concentration_metrics,
     _compute_recent_form,
     _detect_latency_arb,
+    _evaluate_entry_quality,
     _profile_rank_score,
     _profile_rank_sort_key,
     _resolve_direction_conflicts,
@@ -162,3 +163,30 @@ def test_detect_latency_arb_flags_short_expiry_micro_markets() -> None:
     assert latency["latency_arb_short_expiry_share"] == 1.0
     assert gate["copyable_archetype"] is False
     assert gate["copyability_gate_reason"] == "latency_arb"
+
+
+def test_entry_quality_passes_liquid_multiday_contract() -> None:
+    quality = _evaluate_entry_quality(
+        directional_notional=18_000.0,
+        lead_notional=6_500.0,
+        hours_to_expiry=96.0,
+        contract_price=0.82,
+        market_count=4,
+    )
+
+    assert quality["entry_quality_pass"] is True
+    assert quality["entry_quality_gate_reason"] == ""
+    assert quality["entry_quality_score"] >= 0.75
+
+
+def test_entry_quality_blocks_micro_expiry_even_with_size() -> None:
+    quality = _evaluate_entry_quality(
+        directional_notional=9_000.0,
+        lead_notional=4_000.0,
+        hours_to_expiry=0.2,
+        contract_price=0.52,
+        market_count=1,
+    )
+
+    assert quality["entry_quality_pass"] is False
+    assert quality["entry_quality_gate_reason"] == "expiry_horizon"

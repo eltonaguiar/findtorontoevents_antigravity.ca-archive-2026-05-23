@@ -1,72 +1,9 @@
 #!/usr/bin/env python3
-"""
-Agent 1: Polymarket Whale Tracker
+"""Polymarket whale tracker wrapper.
 
-Thin wrapper around the shared Polymarket wallet-intelligence scanner in
-copy_trader_intel. This keeps the agent workflow and the copy-trader workflow
-on the same trader-vetting logic.
-
-===============================================================================
-RESEARCH INTEGRATION (2026-03-26)
-===============================================================================
-
-This module integrates comprehensive research from POLY.MD and Kimi Agent
-analysis identifying top Polymarket crypto predictors with exceptional
-consistency and win rates.
-
-DATA SOURCES:
-- POLY.MD: Primary research document with trader profiles and strategies
-- Kimi Agent Research: Multi-source analysis from polymarketanalytics.com,
-  Dune Analytics, and on-chain forensics
-- CSV Summary: Top 20 wallets with verified PnL, win rates, and strategies
-
-TIER 1 ELITE PERFORMERS (Integrated into SEED_WALLETS):
-┌─────────────────┬────────────┬──────────┬─────────────────────────────┐
-│ Trader          │ PnL        │ Win Rate │ Strategy                    │
-├─────────────────┼────────────┼──────────┼─────────────────────────────┤
-│ Theo4           │ $22.05M    │ 88.9%    │ High-conviction politics    │
-│ Fredi9999       │ $16.62M    │ 73.3%    │ Political event specialist  │
-│ kch123          │ $11.36M    │ 53.9%    │ Sports volume specialist    │
-│ Len9311238      │ $8.71M     │ 100%     │ Ultra-selective (perfect)   │
-│ zxgngl          │ $7.81M     │ 80.0%    │ Macro event timing          │
-│ RepTrump        │ $7.53M     │ 100%     │ Trump market focus          │
-│ PrincessCaro    │ $6.08M     │ 100%     │ Conservative high-prob      │
-└─────────────────┴────────────┴──────────┴─────────────────────────────┘
-
-CRYPTO-SPECIFIC HIGH PERFORMERS:
-┌─────────────────┬────────────┬──────────┬─────────────────────────────┐
-│ Trader          │ PnL        │ Win Rate │ Strategy                    │
-├─────────────────┼────────────┼──────────┼─────────────────────────────┤
-│ 0x8dxd          │ $2.38M     │ 98%      │ Micro-arbitrage (bot)       │
-│ justdance       │ $1.44M     │ 70%      │ Fade extreme optimism       │
-│ BoneReader      │ $972K      │ 75%      │ High-frequency crypto       │
-└─────────────────┴────────────┴──────────┴─────────────────────────────┘
-
-STRATEGY ARCHETYPES:
-1. Disaster Short Seller (LucasMeow) - 96% WR on crash predictions
-2. Noise Farmer (tsybka) - 85% WR fading retail panic
-3. Micro-Arbitrageur (0xQuantTrader) - 98% WR exploiting latency
-4. Information Arbitrage - Early news/data feed advantages
-5. Domain Specialization - Deep expertise in specific markets
-
-KEY INSIGHTS FROM RESEARCH:
-- Only 0.51% of wallets generate profits >$1,000
-- Only 1.74% of whale accounts (>$50K volume) are profitable
-- Top traders maintain 55-70% actual win rates (not 80-90% as commonly believed)
-- French cluster (Theo4, Fredi9999, etc.) dominates with $28.6M combined
-- High-frequency bots achieve 70-98% WR through speed advantages
-
-IMPLEMENTATION:
-- SEED_WALLETS: Research-backed wallet database with proven track records
-- STRATEGY_CONFIDENCE_RULES: Strategy-specific boost rules for signal enhancement
-- apply_strategy_boost(): Applies research-backed confidence adjustments
-- scan_whales(): Prioritizes seed wallets in discovery process
-
-For more details, see:
-- POLY.MD (root directory)
-- Kimi_Agent_Top Polymarket Crypto Predictors/ (research folder)
-- polymarket_top_wallets_summary.csv (wallet data)
-===============================================================================
+This module consumes the shared crypto-only wallet scanner in
+`copy_trader_intel.polymarket_scraper` and adds a direct-position fallback for
+wallets that do not already produce vetted copyable picks.
 """
 
 from __future__ import annotations
@@ -94,6 +31,8 @@ if sys.platform == "win32":
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+
+from copy_trader_intel.polymarket_scraper import _evaluate_entry_quality, _parse_dt
 
 logger = logging.getLogger(__name__)
 
@@ -140,289 +79,6 @@ _MAX_DISCOVERY_WALLETS = 20
 # How many top crypto markets to scan when using trade-based discovery
 _MARKETS_TO_SCAN = 8
 
-# ---------------------------------------------------------------------------
-# Research-Backed Top Performers (from POLY.MD and Kimi Agent analysis)
-# ---------------------------------------------------------------------------
-# These wallets have been identified through comprehensive analysis of
-# Polymarket trading data, on-chain forensics, and analytics platforms.
-# Source: POLY.MD, Kimi Agent Research (2026-03-26)
-# ---------------------------------------------------------------------------
-
-SEED_WALLETS: list[dict[str, Any]] = [
-    # === TIER 1: ELITE PERFORMERS ($5M+ Profits, Exceptional Win Rates) ===
-    {
-        "wallet": "0x56687bf447db6ffa42ffe2204a05edaa20f55839",
-        "name": "Theo4",
-        "strategy": "high_conviction_politics",
-        "expected_wr": 0.889,
-        "max_position": 500000,
-        "confidence_boost": 0.20,
-        "specialty": "politics",
-        "pnl": 22053934,
-        "volume": 43013259,
-        "win_rate": 0.889,
-        "positions": 22,
-        "notes": "French trader cluster leader, $28.6M Trump bets, highest absolute returns",
-    },
-    {
-        "wallet": "0x1f2dd6d473f3e824cd2f8a89d9c69fb96f6ad0cf",
-        "name": "Fredi9999",
-        "strategy": "political_event_specialist",
-        "expected_wr": 0.733,
-        "max_position": 400000,
-        "confidence_boost": 0.15,
-        "specialty": "politics",
-        "pnl": 16619507,
-        "volume": 76611317,
-        "win_rate": 0.733,
-        "positions": 66,
-        "notes": "Top human trader, $9.7M biggest win, large-scale consistency",
-    },
-    {
-        "wallet": "0x6a72f61820b26b1fe4d956e17b6dc2a1ea3033ee",
-        "name": "kch123",
-        "strategy": "sports_volume_specialist",
-        "expected_wr": 0.539,
-        "max_position": 300000,
-        "confidence_boost": 0.12,
-        "specialty": "sports",
-        "pnl": 11362558,
-        "volume": 260509944,
-        "win_rate": 0.539,
-        "positions": 3457,
-        "notes": "Highest volume winner, $1.8M in one day Super Bowl 2026, NFL specialist",
-    },
-    {
-        "wallet": "0x78b9ac44a6d7d7a076c14e0ad518b301b63c6b76",
-        "name": "Len9311238",
-        "strategy": "ultra_selective",
-        "expected_wr": 1.0,
-        "max_position": 200000,
-        "confidence_boost": 0.25,
-        "specialty": "high_conviction",
-        "pnl": 8709973,
-        "volume": 8709973,
-        "win_rate": 1.0,
-        "positions": 8,
-        "notes": "Perfect win rate (8/8), ultra-selective large positions",
-    },
-    {
-        "wallet": "0xd235973291b2b75ff4070e9c0b01728c520b0f29",
-        "name": "zxgngl",
-        "strategy": "macro_event_timing",
-        "expected_wr": 0.80,
-        "max_position": 180000,
-        "confidence_boost": 0.15,
-        "specialty": "politics",
-        "pnl": 7807266,
-        "volume": 11448023,
-        "win_rate": 0.80,
-        "positions": 8,
-        "notes": "French trader cluster, balanced high returns",
-    },
-    {
-        "wallet": "0x863134d00841b2e200492805a01e1e2f5defaa53",
-        "name": "RepTrump",
-        "strategy": "trump_market_focus",
-        "expected_wr": 1.0,
-        "max_position": 150000,
-        "confidence_boost": 0.20,
-        "specialty": "politics",
-        "pnl": 7532410,
-        "volume": 7532410,
-        "win_rate": 1.0,
-        "positions": 8,
-        "notes": "Perfect win rate, Trump-related markets specialist",
-    },
-    {
-        "wallet": "0x8119010a6e589062aa03583bb3f39ca632d9f887",
-        "name": "PrincessCaro",
-        "strategy": "conservative_high_probability",
-        "expected_wr": 1.0,
-        "max_position": 150000,
-        "confidence_boost": 0.20,
-        "specialty": "politics",
-        "pnl": 6083643,
-        "volume": 6083643,
-        "win_rate": 1.0,
-        "positions": 21,
-        "notes": "French trader cluster, perfect win rate, conservative plays",
-    },
-    
-    # === TIER 2: CRYPTO-SPECIFIC HIGH PERFORMERS ===
-    {
-        "wallet": "0x63ce342161250d705dc0b16df89036c8e5f9ba9a"
-        "name": "0x8dxd",
-        "strategy": "micro_arbitrage",
-        "expected_wr": 0.98,
-        "max_position": 20000,
-        "confidence_boost": 0.20,
-        "specialty": "crypto",
-        "pnl": 2380000,
-        "volume": 200000000,
-        "win_rate": 0.98,
-        "positions": 15000,
-        "notes": "Top-ranked crypto profit +$2.38M, ~98% WR, 6K-20K trades, automated bot exploiting CEX-Polymarket latency",
-    },
-    {
-        "wallet": "0xcc500cbcc8b7cf5bd21975ebbea34f21b5644c82",
-        "name": "justdance",
-        "strategy": "fade_extreme_optimism",
-        "expected_wr": 0.70,
-        "max_position": 50000,
-        "confidence_boost": 0.12,
-        "specialty": "crypto",
-        "pnl": 1440000,
-        "volume": 92000000,
-        "win_rate": 0.70,
-        "positions": 12000,
-        "notes": "+$1.44M profit, directional BTC bets, fades extreme optimism by taking under on ambitious targets",
-    },
-    {
-        "wallet": "0xd84c2b6d65dc596f49c7b6aadd6d74ca91e407b9",
-        "name": "BoneReader",
-        "strategy": "high_frequency_crypto",
-        "expected_wr": 0.75,
-        "max_position": 30000,
-        "confidence_boost": 0.12,
-        "specialty": "crypto",
-        "pnl": 972000,
-        "volume": 164000000,
-        "win_rate": 0.75,
-        "positions": 8000,
-        "notes": "+$972K profit, top in 5-min crypto volume, automated/high-frequency",
-    },
-    
-    # === TIER 3: HIGH WIN-RATE SPECIALISTS ===
-    {
-        "wallet": "0x204f72f35326db932158cba6adff0b9a1da95e14",
-        "name": "swisstony",
-        "strategy": "market_making_arbitrage",
-        "expected_wr": 0.534,
-        "max_position": 100000,
-        "confidence_boost": 0.08,
-        "specialty": "multi_category",
-        "pnl": 5605483,
-        "volume": 41782276,
-        "win_rate": 0.534,
-        "positions": 115623,
-        "notes": "115K+ positions, likely arbitrage bot, market maker style",
-    },
-    {
-        "wallet": "0x9d84ce0306f8551e02efef1680475fc0f1dc1344",
-        "name": "ImJustKen",
-        "strategy": "small_bets_diversified",
-        "expected_wr": 0.634,
-        "max_position": 25000,
-        "confidence_boost": 0.10,
-        "specialty": "multi_category",
-        "pnl": 2799017,
-        "volume": 5596857,
-        "win_rate": 0.634,
-        "positions": 19086,
-        "notes": "Domer, 19K+ positions, 'small bets' strategy, combines news analysis + sentiment",
-    },
-    {
-        "wallet": "0x17db3fcd93ba12d38382a0cade24b200185c5f6d",
-        "name": "fengdubiying",
-        "strategy": "domain_specialization_esports",
-        "expected_wr": 0.69,
-        "max_position": 35000,
-        "confidence_boost": 0.12,
-        "specialty": "esports",
-        "pnl": 3133968,
-        "volume": 3611120,
-        "win_rate": 0.69,
-        "positions": 123,
-        "notes": "Deep esports expertise (LoL), 74.4% win rate in specialty",
-    },
-    
-    # === STRATEGY ARCHETYPES FROM RESEARCH (Wallet addresses to be verified) ===
-    {
-        "wallet": "0xlucasmeow",
-        "name": "LucasMeow",
-        "strategy": "disaster_short",
-        "expected_wr": 0.96,
-        "max_position": 20000,
-        "confidence_boost": 0.15,
-        "specialty": "crypto",
-        "pnl": 243000,
-        "volume": 500000,
-        "win_rate": 0.96,
-        "positions": 54,
-        "notes": "Disaster Short Seller - shorts overpriced 'crypto crash' binaries, 96% WR on crash predictions",
-    },
-    {
-        "wallet": "0xtsybka",
-        "name": "tsybka",
-        "strategy": "noise_farmer",
-        "expected_wr": 0.85,
-        "max_position": 2000,
-        "confidence_boost": 0.12,
-        "specialty": "geopolitics",
-        "pnl": 180000,
-        "volume": 800000,
-        "win_rate": 0.85,
-        "positions": 400,
-        "notes": "Noise Farmer - systematic contrarian in chaotic markets, fades retail panic/euphoria",
-    },
-    {
-        "wallet": "0xquant",
-        "name": "0xQuantTrader",
-        "strategy": "micro_arbitrage_15min",
-        "expected_wr": 0.98,
-        "max_position": 500,
-        "confidence_boost": 0.20,
-        "specialty": "crypto",
-        "pnl": 85000,
-        "volume": 250000,
-        "win_rate": 0.98,
-        "positions": 250,
-        "notes": "15-Minute Arbitrageur - exploits PM-Binance 30-60s latency, 10-20 trades/day",
-    },
-]
-
-# Strategy-specific confidence boost rules
-STRATEGY_CONFIDENCE_RULES: dict[str, dict[str, Any]] = {
-    "disaster_short": {
-        "market_keywords": ["crash", "flash crash", "exchange failure", "black swan"],
-        "confidence_boost": 0.15,
-        "max_hold_minutes": 1440,  # 24 hours
-        "edge_note": "Disaster short: 96% historical WR on crash predictions",
-    },
-    "noise_farmer": {
-        "market_keywords": ["election", "regulatory", "etf approval", "geopolitical"],
-        "confidence_boost": 0.12,
-        "max_hold_minutes": 2880,  # 48 hours
-        "edge_note": "Noise farming: Systematic contrarian in chaotic markets",
-    },
-    "micro_arbitrage": {
-        "market_keywords": ["15 min", "5 min", "hourly", "up or down"],
-        "confidence_boost": 0.20,
-        "max_hold_minutes": 15,
-        "position_size_limit": 500,
-        "edge_note": "Micro-arbitrage: Exploits CEX-PM latency (30-60s)",
-    },
-    "high_conviction_politics": {
-        "market_keywords": ["trump", "election", "biden", "vote"],
-        "confidence_boost": 0.18,
-        "max_hold_minutes": 10080,  # 7 days
-        "edge_note": "Political specialist: French cluster proven edge",
-    },
-    "ultra_selective": {
-        "market_keywords": [],  # Any market
-        "confidence_boost": 0.25,
-        "max_hold_minutes": 4320,  # 3 days
-        "edge_note": "Ultra-selective: 100% historical win rate",
-    },
-    "fade_extreme_optimism": {
-        "market_keywords": ["reach", "hit", "all time high", "100k", "200k"],
-        "confidence_boost": 0.12,
-        "max_hold_minutes": 4320,
-        "edge_note": "Fade optimism: Sells dreams to bulls at inflated premiums",
-    },
-}
-
 # Crypto asset matching rules (symbol -> regex patterns on market question text)
 _ASSET_RULES: list[tuple[str, list[re.Pattern[str]]]] = [
     ("BTCUSDT", [re.compile(r"\bbitcoin\b", re.I), re.compile(r"\bbtc\b", re.I)]),
@@ -464,83 +120,6 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
-
-
-def get_seed_wallet(wallet_address: str) -> dict[str, Any] | None:
-    """Look up a wallet in the SEED_WALLETS research database."""
-    if not wallet_address:
-        return None
-    wallet_lower = wallet_address.lower()
-    for wallet in SEED_WALLETS:
-        if wallet.get("wallet", "").lower() == wallet_lower:
-            return wallet
-    return None
-
-
-def apply_strategy_boost(signal: dict[str, Any], wallet_data: dict[str, Any]) -> dict[str, Any]:
-    """
-    Apply strategy-specific confidence boosts based on research-backed rules.
-    
-    This enhances signals from known high-performing wallets with proven edges.
-    """
-    strategy = wallet_data.get("strategy", "")
-    market_question = signal.get("whale_data", {}).get("market_question", "").lower()
-    
-    if not strategy or strategy not in STRATEGY_CONFIDENCE_RULES:
-        return signal
-    
-    rules = STRATEGY_CONFIDENCE_RULES[strategy]
-    keywords = rules.get("market_keywords", [])
-    
-    # Check if market question matches strategy keywords
-    matches_strategy = any(kw in market_question for kw in keywords) if keywords else True
-    
-    if matches_strategy:
-        # Apply confidence boost
-        current_conf = signal.get("confidence", 0.55)
-        boost = rules.get("confidence_boost", 0.0)
-        new_conf = min(0.95, current_conf + boost)
-        signal["confidence"] = round(new_conf, 3)
-        
-        # Add edge note
-        signal["edge_note"] = rules.get("edge_note", "")
-        
-        # Apply position sizing limits for micro-arbitrage
-        if "position_size_limit" in rules:
-            signal["max_position_usd"] = rules["position_size_limit"]
-        
-        # Apply max hold time
-        if "max_hold_minutes" in rules:
-            signal["max_hold_minutes"] = rules["max_hold_minutes"]
-    
-    return signal
-
-
-def process_disaster_short_signal(signal: dict[str, Any]) -> dict[str, Any]:
-    """LucasMeow-style: Boost confidence on 'crypto crash' shorts."""
-    question = signal.get("whale_data", {}).get("market_question", "").lower()
-    if any(kw in question for kw in ["crash", "flash crash", "exchange failure"]):
-        signal["confidence"] = min(0.95, signal.get("confidence", 0.55) + 0.15)
-        signal["edge_note"] = "Disaster short: 96% historical WR on crash predictions"
-        signal["max_hold_minutes"] = 1440  # 24 hours
-    return signal
-
-
-def process_micro_arb_signal(signal: dict[str, Any]) -> dict[str, Any]:
-    """0xQuantTrader-style: Ultra-short duration, small size."""
-    signal["max_hold_minutes"] = 15
-    signal["position_size_usd"] = min(signal.get("position_size_usd", 1000), 500)
-    signal["confidence"] = min(0.98, signal.get("confidence", 0.55) + 0.20)
-    signal["edge_note"] = "Micro-arbitrage: Exploits 30-60s CEX-PM latency"
-    return signal
-
-
-def process_noise_farmer_signal(signal: dict[str, Any]) -> dict[str, Any]:
-    """tsybka-style: Contrarian in chaotic markets."""
-    signal["confidence"] = min(0.90, signal.get("confidence", 0.55) + 0.12)
-    signal["edge_note"] = "Noise farming: Systematic contrarian, 85% WR"
-    signal["contrarian_signal"] = True
-    return signal
 
 
 def _fetch_spot_price(symbol: str) -> float | None:
@@ -691,9 +270,22 @@ def positions_to_signals(
     top_symbol = str(whale_profile.get("crypto_top_symbol") or "")
     top_symbol_share = _safe_float(whale_profile.get("crypto_top_symbol_pnl_share"), 0.0)
 
-    for pos in positions:
+    ranked_positions = sorted(
+        positions,
+        key=lambda pos: abs(
+            _safe_float(pos.get("currentValue"))
+            or (
+                _safe_float(pos.get("size"))
+                * _safe_float(pos.get("curPrice") or pos.get("avgPrice"))
+            )
+        ),
+        reverse=True,
+    )
+
+    for pos in ranked_positions:
         try:
             condition_id = pos.get("conditionId") or pos.get("condition_id") or ""
+            market: dict[str, Any] | None = None
 
             # Prefer title/question already embedded in the position (Data API returns it).
             # Fall back to GAMMA lookup only when the position lacks a title — GAMMA lookups
@@ -707,10 +299,6 @@ def positions_to_signals(
             symbol = _match_crypto_symbol(question)
             if not symbol:
                 continue  # not crypto-related
-
-            if symbol in seen_symbols:
-                continue  # already have a signal for this symbol from this whale
-            seen_symbols.add(symbol)
 
             # Determine outcome (YES/NO) from position
             outcome = pos.get("outcome") or ""
@@ -727,6 +315,36 @@ def positions_to_signals(
                 logger.debug("  Could not infer direction for: %s [%s]", question, outcome)
                 continue
 
+            if symbol in seen_symbols:
+                continue  # already have a signal for this symbol from this whale
+
+            contract_price = _safe_float(pos.get("curPrice") or pos.get("avgPrice"))
+            if contract_price <= 0.0 or contract_price >= 1.0:
+                continue
+
+            pos_value = _safe_float(pos.get("currentValue"), 0.0)
+            if pos_value <= 0:
+                pos_value = abs(_safe_float(pos.get("size")) * contract_price)
+
+            end_date = str(pos.get("endDate") or pos.get("end_date") or "")
+            if not end_date and condition_id:
+                market = market or _lookup_market(condition_id)
+                if market:
+                    end_date = str(market.get("endDate") or market.get("end_date") or "")
+            end_dt = _parse_dt(end_date)
+            if end_dt is None:
+                continue
+            hours_to_expiry = (end_dt - now).total_seconds() / 3600
+            entry_quality = _evaluate_entry_quality(
+                directional_notional=pos_value,
+                lead_notional=pos_value,
+                hours_to_expiry=hours_to_expiry,
+                contract_price=contract_price,
+                market_count=1,
+            )
+            if not entry_quality["entry_quality_pass"]:
+                continue
+
             # Fetch current spot price
             entry_price = _fetch_spot_price(symbol)
             if not entry_price or entry_price <= 0:
@@ -737,9 +355,9 @@ def positions_to_signals(
             # and copyability/concentration penalties from the shared scanner.
             wr_bonus = min(max((win_rate - 0.55) / 0.25, 0.0), 1.0) * 0.15
             pnl_bonus = min(math.log10(max(abs(whale_pnl), 1.0) + 1.0) / 5.0, 1.0) * 0.10
-            pos_value = _safe_float(pos.get("currentValue") or pos.get("size"), 0.0)
             size_bonus = min(pos_value / 5000.0, 1.0) * 0.10
             profile_bonus = min(profile_score / 0.75, 1.0) * 0.05
+            entry_quality_bonus = min(_safe_float(entry_quality.get("entry_quality_score")) / 0.80, 1.0) * 0.05
             recent_bonus = 0.0
             if recent_30d_decisions >= 5:
                 recent_bonus = min(recent_30d_score / 0.85, 1.0) * 0.05
@@ -757,6 +375,7 @@ def positions_to_signals(
                         + pnl_bonus
                         + size_bonus
                         + profile_bonus
+                        + entry_quality_bonus
                         + recent_bonus
                         - concentration_penalty
                         - archetype_penalty,
@@ -801,9 +420,14 @@ def positions_to_signals(
                 "max_safe_leverage": 2,
                 "reason": (
                     f"Polymarket whale {username} (adj WR {win_rate:.0%}, raw WR {raw_win_rate:.0%}, "
-                    f"PnL ${whale_pnl:,.0f}, archetype {archetype}, latency risk {latency_arb_score:.2f}) "
+                    f"PnL ${whale_pnl:,.0f}, archetype {archetype}, latency risk {latency_arb_score:.2f}, "
+                    f"entry quality {_safe_float(entry_quality.get('entry_quality_score')):.2f}) "
                     f"holds {direction} position on '{question[:80]}' -> {symbol}"
                 ),
+                "entry_quality_pass": entry_quality.get("entry_quality_pass", True),
+                "entry_quality_score": entry_quality.get("entry_quality_score"),
+                "entry_quality_gate_reason": entry_quality.get("entry_quality_gate_reason"),
+                "entry_quality_contract_price": entry_quality.get("entry_quality_contract_price"),
                 "whale_data": {
                     "wallet": wallet,
                     "username": username,
@@ -826,10 +450,14 @@ def positions_to_signals(
                     "condition_id": condition_id,
                     "position_outcome": outcome,
                     "position_size": _safe_float(pos.get("size")),
-                    "position_value": _safe_float(pos.get("currentValue")),
+                    "position_value": pos_value,
                     "position_pnl": _safe_float(pos.get("cashPnl") or pos.get("realizedPnl")),
+                    "hours_to_expiry": round(hours_to_expiry, 2),
+                    "market_end_date": end_date,
+                    "entry_quality": entry_quality,
                 },
             }
+            seen_symbols.add(symbol)
             signals.append(signal)
             logger.info(
                 "  SIGNAL: %s %s @ %.2f (conf=%.3f) from whale %s — %s",
@@ -926,6 +554,12 @@ def _to_agent_signal(pick: dict[str, Any]) -> dict[str, Any]:
         "copyability_gate_reason": pick.get("copyability_gate_reason"),
         "latency_arb_flag": pick.get("latency_arb_flag", False),
         "latency_arb_score": pick.get("latency_arb_score"),
+        "entry_quality_pass": pick.get("entry_quality_pass", True),
+        "entry_quality_score": pick.get("entry_quality_score"),
+        "entry_quality_gate_reason": pick.get("entry_quality_gate_reason"),
+        "entry_quality_contract_price": pick.get("entry_quality_contract_price"),
+        "entry_quality_directional_notional": pick.get("entry_quality_directional_notional"),
+        "entry_quality_lead_notional": pick.get("entry_quality_lead_notional"),
         "crypto_top_symbol": pick.get("crypto_top_symbol"),
         "crypto_top_symbol_pnl_share": pick.get("crypto_top_symbol_pnl_share"),
         "copy_signal": pick.get("copy_signal", {}),
@@ -1137,6 +771,7 @@ def scan_whales(top_n: int = 20) -> dict[str, Any]:
                 "copyability_gate_reason": profile.get("copyability_gate_reason"),
                 "latency_arb_flag": profile.get("latency_arb_flag", False),
                 "latency_arb_score": profile.get("latency_arb_score"),
+                "entry_quality_score": profile.get("entry_quality_score"),
                 "crypto_top_symbol": profile.get("crypto_top_symbol"),
                 "crypto_top_symbol_pnl_share": profile.get("crypto_top_symbol_pnl_share"),
             }

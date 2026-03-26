@@ -991,8 +991,11 @@ def run():
         # Use live price if available, otherwise fall back to pick's current_price or entry_price
         lp = prices.get(sym)
         if not lp:
-            # Fallback: use the price already on the pick (from scanner which has Binance access)
+            # Fallback 1: use the price already on the pick (from scanner which has Binance access)
             lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
+        if not lp:
+            # Fallback 2: use entry_price as last resort (PnL will show 0% but pick can still score)
+            lp = float(p.get("entry_price", 0) or 0)
         if not lp:
             excluded["no_price"] += 1; continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
