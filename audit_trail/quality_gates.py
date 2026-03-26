@@ -100,6 +100,15 @@ def _float(value: Any) -> float:
         return 0.0
 
 
+def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
+    """Return (score_value, has_explicit_score_field)."""
+    for key in ("elite_score", "score"):
+        raw = pick.get(key)
+        if raw not in (None, ""):
+            return _float(raw), True
+    return 0.0, False
+
+
 def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
     """Calculate age in hours from timestamp string."""
     if not timestamp_str:
@@ -238,9 +247,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: tier={tier}")
         return False
     
-    # 8. Basic score floor (optional - can be 0 for unscored picks)
-    score = pick.get("elite_score") or pick.get("score") or 0
-    if score and score < ACTIVE_PICKS_MIN_SCORE:
+    # 8. Final score floor.
+    # Missing scores are allowed for feeds that have not been enriched yet, but
+    # an explicit score of 0 means the pick has already been zeroed/penalized
+    # downstream and should not stay in the actionable active feed.
+    score, has_explicit_score = _extract_final_score(pick)
+    if has_explicit_score and score <= 0:
+        logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
+        return False
+    if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
         logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
         return False
     
@@ -259,7 +274,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 2. Elite score floor (top quartile)
-    score = pick.get("elite_score") or pick.get("score") or 0
+    score, _ = _extract_final_score(pick)
     if score < SMART_PICKS_MIN_SCORE:
         logger.debug(f"Smart pick rejected: score={score} < {SMART_PICKS_MIN_SCORE}")
         return False
@@ -444,7 +459,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     
     # Smart gate checks (if applicable)
     if all(checks.values()):
-        score = pick.get("elite_score") or pick.get("score") or 0
+        score, _ = _extract_final_score(pick)
         conf = _float(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
         

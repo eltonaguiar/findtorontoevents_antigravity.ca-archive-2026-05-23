@@ -126,13 +126,8 @@ All peers were notified to document their status. Check TODO5.MD for their updat
   - Resolved/closed status (WON, LOST, STALE, EXPIRED, etc.)
   - Picks with exit_price set
   - Picks without a symbol
-- **Wired into 18 active_picks writers (ALL pass py_compile):**
-  - `alpha_engine/scanner.py`, `copy_trader_intel/main.py`, `copy_trader_intel/consensus_pick_builder.py`
-  - `genome/generate_picks.py`, `genome/picks_generator.py`, `genome/revive_stale_systems.py`, `genome/mega_mutation_live_tracker.py`
-  - `ml_battleground/monitor_picks.py`, `ml_battleground/shared/validator.py`
-  - `breakout_arena/approach_a_sr_breakout/scanner.py`, `approach_b_ml_breakout/scanner.py`, `approach_c_spike_reverse/scanner.py`
-  - `battleground/export_top_picks.py`, `coinglass_strategies/signal_engine.py`, `crypto_ml_edge/scanner.py`
-  - `rl_agent/market_maker.py`, `rl_agent/train.py`, `prediction_market_agents/orchestrator.py`
+- **FULLY WIRED: 19 files (18 writers + source module) + 1 inline = 20 total coverage**
+- Plus `ml_battleground/shared/validator.py` has inline hygiene logic (same checks, not using import)
 - **Coverage: COMPLETE** — all known active_picks.json writers now sanitized
 
 ### Publisher Unification (DONE)
@@ -344,8 +339,8 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 - ~~Commodity TP recalibration~~ — **DONE** (3 files: config, non_crypto_policy, scanner)
 - ~~Clean Cursor worktrees~~ — **DONE** (4 removed)
 - ~~Prune merged branches~~ — **DONE** (9 deleted, 93 remaining)
-- Standardize WR calculation across 4 locations (agent deployed — may complete this session)
-- Wire TP/SL outcome validation for quan_engine + rapid_fire (copy_trader already has `outcome_resolver.py` wired via `copy-trader-forward-test.yml`)
+- ~~Standardize WR calculation~~ — **DONE** (4 locations: template.html main/smart/leaderboard/tables + database.py — all use `wins(pnl>0)/resolved(pnl!=0)`, zero-PnL=BREAKEVEN excluded)
+- ~~Wire TP/SL outcome validation~~ — **DONE**: rapid_fire `pick_tracker.py` wired into `now-scanner.yml` (was never called!), `outcome_resolver.py` write-back added for both systems, `outcome-resolver.yml` updated to commit results
   - `quan_engine/data/active_signals.json` — has NO closed file, NO outcome resolver
   - `rapid_fire_data/now_picks.json` — closed picks only count if outcome != PENDING (special handler in dashboard_generator line 2096)
   - Need: extend `alpha_engine/outcome_resolver.py` to cover these 2 sources
@@ -354,7 +349,8 @@ Active forex rows come from `multi_asset` source namespace. Closed forex rows co
 - Force-delete 71 unmerged backup/vr branches (needs user approval)
 - Fix Kalshi API: `prediction_market_agents/data/kalshi_signals.json` shows `events_analyzed=9, analyses_completed=0`. Events come back from `https://api.elections.kalshi.com/trade-api/v2/events` but markets endpoint returns empty. Likely API format change. Check `prediction_market_agents/kalshi_signal_agent.py` and `alpha_engine/kalshi_signals.py`.
 - Fix Polymarket whale tracker: `prediction_market_agents/data/whale_signals.json` is `[]`. Scraper returns 0 wallets. Needs update to Polymarket Data API.
-- Audit 250 active workflows (221 scheduled) — some may be redundant after publisher unification. Only 2 use self-hosted runner (`alpha-engine-live.yml`, `audit-dashboard.yml`); rest use `ubuntu-latest`.
+- **Inverse strategies: 0/6 generating picks.** 2 blocked by kill_list (`winner_pattern_precursor`, `luxalgo_confluence`). 4 base strategies not active. The inverse system requires base strategy picks to exist in order to invert them — fix by either un-killing base strategies or making inverses generate independently. See `alpha_engine/inverse_strategies.py`.
+- Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) — some may be redundant. Only 2 use self-hosted runner; rest use `ubuntu-latest`.
 
 ---
 

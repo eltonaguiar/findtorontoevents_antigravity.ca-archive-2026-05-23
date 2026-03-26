@@ -353,6 +353,11 @@ def main():
     # ── Active picks ─────────────────────────────────────────────────
     active = build_active_picks(qualifying)
     ACTIVE_OUT.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    active = sanitize_active_picks(active, "battleground")
     with open(ACTIVE_OUT, "w", encoding="utf-8") as f:
         json.dump(active, f, indent=2, default=str)
     print(f"[baby_battleground] Wrote {len(active)} active picks -> {ACTIVE_OUT}")

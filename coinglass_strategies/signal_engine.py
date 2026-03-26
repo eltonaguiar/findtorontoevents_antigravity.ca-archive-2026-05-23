@@ -116,6 +116,11 @@ def scan_all() -> List[Dict]:
     for sig in deduped:
         ratio_store.store_signal(sig.to_dict())
     picks = [sig.to_dict() for sig in deduped if sig.entry_price > 0]
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    picks = sanitize_active_picks(picks, "coinglass")
     ACTIVE_PICKS_PATH.write_text(json.dumps(picks, indent=2, default=str))
     logger.info("Wrote %d picks to %s", len(picks), ACTIVE_PICKS_PATH)
     return picks

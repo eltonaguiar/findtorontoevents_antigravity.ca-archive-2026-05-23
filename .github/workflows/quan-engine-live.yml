@@ -51,6 +51,15 @@ jobs:
         run: python quan_engine/audit_push.py
         continue-on-error: true
 
+      - name: Resolve TP/SL outcomes
+        run: |
+          echo "============================================"
+          echo "  RESOLVING TP/SL OUTCOMES"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python alpha_engine/outcome_resolver.py
+        continue-on-error: true
+
       - name: Commit results
         run: |
           # Stagger start: hash workflow name to get a unique delay (0-30s) to avoid concurrent push storms

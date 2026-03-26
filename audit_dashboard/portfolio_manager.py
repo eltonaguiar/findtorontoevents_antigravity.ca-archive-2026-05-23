@@ -16,6 +16,10 @@ from copy import deepcopy
 import math
 import hashlib
 
+# Import standardized win rate calculation
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from shared import calculate_win_rate, calculate_win_rate_from_picks
+
 def normalize_production_score(raw: float) -> float:
     """Sigmoid normalization of unbounded production score to 0-100 for beta comparison."""
     return 100.0 / (1.0 + math.exp(-0.1 * (raw - 50)))
@@ -3696,7 +3700,7 @@ def recompute_stats(port):
     """Recompute wins, losses, and equity from actual data to prevent drift.
 
     WR formula: wins(pnl>0) / (wins+losses) — zero-PnL excluded from BOTH.
-    This matches template.html main WR card and dashboard_generator.py.
+    Uses standardized calculate_win_rate from shared module.
     """
     closed = port.get("closed", [])
     wins = sum(1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) > 0)
@@ -3719,7 +3723,8 @@ def calc_portfolio_stats(port):
     recompute_stats(port)  # Always recompute before calculating stats
     total_trades = port["wins"] + port["losses"]
     enough_trades = total_trades >= MIN_TRADES_FOR_METRICS
-    wr = (port["wins"] / total_trades * 100) if total_trades > 0 else 0
+    # Use standardized win rate calculation (excludes zero-PnL)
+    wr = calculate_win_rate(port["wins"], total_trades) * 100
     pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
     sharpe = calc_sharpe(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
     sortino = calc_sortino(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
@@ -3742,7 +3747,8 @@ def calc_portfolio_stats(port):
     ls = port.get("lifetime_stats", {})
     lifetime_trades = ls.get("total_trades", 0) + total_trades
     lifetime_wins = ls.get("total_wins", 0) + port.get("wins", 0)
-    lifetime_wr = (lifetime_wins / lifetime_trades * 100) if lifetime_trades > 0 else 0
+    # Use standardized win rate calculation (excludes zero-PnL)
+    lifetime_wr = calculate_win_rate(lifetime_wins, lifetime_trades) * 100
 
     return {
         "wins": port["wins"],

@@ -185,7 +185,7 @@ _CG_MAP = {
     "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
     "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai", "INJUSDT": "injective-protocol",
     "FILUSDT": "filecoin", "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
-    "HBARUSDT": "hedera-hashgraph", "SEIUSDT": "sei-network",
+    "HBARUSDT": "hedera-hashgraph", "SEIUSDT": "sei-network", "KASUSDT": "kaspa",
     "WIFUSDT": "dogwifcoin", "BONKUSDT": "bonk", "FLOKIUSDT": "floki",
     "UNIUSDT": "uniswap", "AAVEUSDT": "aave",
 }
@@ -193,9 +193,11 @@ _CG_MAP = {
 
 def _fetch_prices_failover():
     """Fetch prices with multi-API failover chain.
-    Order: Binance → Binance.us → data-api → Bybit → CoinGecko → CryptoCompare.
+    Order: Binance → Binance.us → data-api → Bybit, then backfill gaps with
+    CoinGecko and CryptoCompare for symbols missing from the primary source.
     Returns {SYMBOL: price} dict."""
     prices = {}
+    primary_source = None
 
     # 1. Binance (multiple hosts for region failover)
     for host in ("api.binance.com", "api1.binance.com", "api2.binance.com",
@@ -209,31 +211,34 @@ def _fetch_prices_failover():
                 data = json.loads(resp.read())
             prices = {t["symbol"]: float(t["price"]) for t in data if "symbol" in t and "price" in t}
             if prices:
-                log.info("Prices from %s: %d tickers", host, len(prices))
-                return prices
+                primary_source = host
+                break
         except Exception as e:
             log.warning("Binance %s failed: %s", host, e)
 
     # 2. Bybit (no geo-block issues)
-    try:
-        req = urllib.request.Request(
-            "https://api.bybit.com/v5/market/tickers?category=spot",
-            headers={"User-Agent": "UniversalResolver/1.0"}
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read())
-        for t in data.get("result", {}).get("list", []):
-            sym = t.get("symbol", "")
-            lp = t.get("lastPrice")
-            if sym and lp:
-                prices[sym] = float(lp)
-        if prices:
-            log.info("Prices from Bybit: %d tickers", len(prices))
-            return prices
-    except Exception as e:
-        log.warning("Bybit failed: %s", e)
+    if not prices:
+        try:
+            req = urllib.request.Request(
+                "https://api.bybit.com/v5/market/tickers?category=spot",
+                headers={"User-Agent": "UniversalResolver/1.0"}
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read())
+            for t in data.get("result", {}).get("list", []):
+                sym = t.get("symbol", "")
+                lp = t.get("lastPrice")
+                if sym and lp:
+                    prices[sym] = float(lp)
+            if prices:
+                primary_source = "Bybit"
+        except Exception as e:
+            log.warning("Bybit failed: %s", e)
 
-    # 3. CoinGecko (free, no auth, limited symbols)
+    if primary_source:
+        log.info("Primary prices from %s: %d tickers", primary_source, len(prices))
+
+    # 3. CoinGecko backfill for symbols missing from the primary source.
     try:
         ids_str = ",".join(set(_CG_MAP.values()))
         url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
@@ -241,31 +246,42 @@ def _fetch_prices_failover():
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read())
         id_to_sym = {v: k for k, v in _CG_MAP.items()}
+        cg_filled = 0
         for cg_id, price_data in data.items():
             sym = id_to_sym.get(cg_id)
-            if sym and "usd" in price_data:
+            if sym and sym not in prices and "usd" in price_data:
                 prices[sym] = float(price_data["usd"])
-        if prices:
+                cg_filled += 1
+        if cg_filled:
+            log.info("CoinGecko backfilled %d missing symbols", cg_filled)
+        elif not primary_source and prices:
             log.info("Prices from CoinGecko: %d tickers", len(prices))
-            return prices
     except Exception as e:
         log.warning("CoinGecko failed: %s", e)
 
-    # 4. CryptoCompare (last resort)
+    # 4. CryptoCompare final backfill for any still-missing mapped symbols.
     try:
         bases = list({sym.replace("USDT", "") for sym in _CG_MAP.keys()})
         url = f"https://min-api.cryptocompare.com/data/pricemulti?fsyms={','.join(bases[:30])}&tsyms=USD"
         req = urllib.request.Request(url, headers={"User-Agent": "UniversalResolver/1.0"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read())
+        cc_filled = 0
         for base, obj in data.items():
             if isinstance(obj, dict) and "USD" in obj:
-                prices[base + "USDT"] = float(obj["USD"])
-        if prices:
+                sym = base + "USDT"
+                if sym not in prices:
+                    prices[sym] = float(obj["USD"])
+                    cc_filled += 1
+        if cc_filled:
+            log.info("CryptoCompare backfilled %d missing symbols", cc_filled)
+        elif not primary_source and prices:
             log.info("Prices from CryptoCompare: %d tickers", len(prices))
-            return prices
     except Exception as e:
         log.warning("CryptoCompare failed: %s", e)
+
+    if prices:
+        return prices
 
     log.error("ALL price APIs failed — no live prices available")
     return prices

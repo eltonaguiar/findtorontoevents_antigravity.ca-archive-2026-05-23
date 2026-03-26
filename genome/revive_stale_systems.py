@@ -571,6 +571,11 @@ def save_revival_picks(
         return None
 
     # Save to genome data
+    try:
+        from alpha_engine.feed_hygiene import sanitize_active_picks
+    except ImportError:
+        sanitize_active_picks = lambda picks, label="": picks
+    all_picks = sanitize_active_picks(all_picks, "genome_revival")
     output_file = OUTPUT_DIR / f"revival_{system_name}_picks.json"
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(all_picks, f, indent=2, default=str)
@@ -790,6 +795,11 @@ def main() -> int:
     total_picks = post_filter_count
 
     if all_revival_picks:
+        try:
+            from alpha_engine.feed_hygiene import sanitize_active_picks
+        except ImportError:
+            sanitize_active_picks = lambda picks, label="": picks
+        all_revival_picks = sanitize_active_picks(all_revival_picks, "genome_revival")
         consolidated = OUTPUT_DIR / "revival_all_picks.json"
         with open(consolidated, "w", encoding="utf-8") as f:
             json.dump(all_revival_picks, f, indent=2, default=str)

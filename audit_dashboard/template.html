@@ -1282,6 +1282,15 @@ if (!window.DASHBOARD_DATA || !window.DASHBOARD_DATA.generated_at) {
 }
 const D = window.DASHBOARD_DATA || {};
 
+function getEmbeddedSmartPicksFeed() {
+  var data = (window.DASHBOARD_DATA || {}).smart_picks_feed || D.smart_picks_feed || null;
+  return data && Array.isArray(data.picks) ? data : null;
+}
+
+function getEmbeddedSmartSnapshotSummary() {
+  return (window.DASHBOARD_DATA || {}).smart_picks_snapshot_summary || D.smart_picks_snapshot_summary || null;
+}
+
 const sysLinks = {
   // ── Live pages (verified Mar 13 2026) ──
   'battleground': '/battleground/',
