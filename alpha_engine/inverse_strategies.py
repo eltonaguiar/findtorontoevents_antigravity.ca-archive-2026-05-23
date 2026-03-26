@@ -105,6 +105,14 @@ HARDCODED_PASS_MUTATIONS: Dict[str, Dict[str, Any]] = {
         "trades": 22,
         "confidence": 0.82,
     },
+    "quan_engine": {
+        "inverse_name": "inverse_quan_engine_buy",
+        "wr": 0.429,  # SELL WR when BUY is inverted (from CHATWITHIT analysis)
+        "pf": 1.5,
+        "trades": 14,  # 14 SELL trades at 42.9% WR
+        "confidence": 0.65,
+        "invert_direction_only": "BUY",  # Only invert BUY signals, keep SELL as-is
+    },
     "atr_regime_rsi": {
         "inverse_name": "inverse_atr_regime_rsi",
         "wr": 0.741,
@@ -360,6 +368,13 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
             # Infer from signal_type
             sig_type = pick.get("signal_type", "BUY")
             orig_direction = "LONG" if sig_type.upper() == "BUY" else "SHORT"
+
+        # Support direction-specific inversion (e.g., only invert BUY for quan_engine)
+        invert_only = mutation_info.get("invert_direction_only")
+        if invert_only:
+            sig = pick.get("signal_type", orig_direction).upper()
+            if sig not in (invert_only.upper(), {"BUY": "LONG", "SELL": "SHORT"}.get(invert_only.upper(), "")):
+                continue  # Skip — this direction should NOT be inverted
 
         new_direction = _flip_direction(orig_direction)
         new_signal_type = "SELL" if new_direction == "SHORT" else "BUY"
