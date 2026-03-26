@@ -1804,7 +1804,18 @@ def collect_all_picks():
                 for p in picks:
                     if sys_name == "pm_consensus_5plus" and int(p.get("agreement_level", 0)) < 5:
                         continue
-                    active.append(_normalize_pick(p, sys_name, "OPEN"))
+                    raw_status = str(
+                        p.get("status", p.get("outcome", p.get("exit_reason", "")))
+                    ).strip()
+                    bucket_status = "CLOSED" if _is_closed_status(raw_status) else "OPEN"
+                    normalized = _normalize_pick(p, sys_name, bucket_status)
+                    if bucket_status == "OPEN":
+                        active.append(normalized)
+                    else:
+                        # Some "active" source files are really mixed ledgers with
+                        # resolved rows embedded beside open ones. Route those
+                        # resolved entries into the closed bucket immediately.
+                        closed.append(normalized)
                 sources_loaded += 1
 
         if closed_path:
@@ -4529,6 +4540,36 @@ def generate():
     if _removed_non_active:
         log.info("  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload", _removed_non_active)
 
+    # Match the production scanner's baseline quality floor for anything shown
+    # as an actionable active pick on /audit. Proven strategies can stay visible
+    # even if their current confidence print is low; unproven sub-floor picks are
+    # noise and were diluting the live active feed.
+    try:
+        _sp_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
+        _sp_data = json.loads(_sp_path.read_text(encoding="utf-8")) if _sp_path.exists() else {}
+
+        def _is_proven_active_strategy(_pick: dict) -> bool:
+            _strat = str(_pick.get("strategy", "") or "")
+            _stats = _sp_data.get(_strat, {})
+            _closed = int(_stats.get("closed_picks", 0) or 0)
+            _wr = float(_stats.get("win_rate", 0) or 0)
+            _avg = _stats.get("avg_pnl_pct")
+            if _avg is None:
+                _avg = _stats.get("avg_pnl", 0) or 0
+            _avg = float(_avg or 0)
+            return _closed >= 10 and _wr >= 0.55 and _avg > 0
+
+        _before_quality_floor = len(active)
+        active = [
+            p for p in active
+            if float(p.get("confidence", 0) or 0) >= 0.55 or _is_proven_active_strategy(p)
+        ]
+        _removed_quality_floor = _before_quality_floor - len(active)
+        if _removed_quality_floor:
+            log.info("  Active quality floor: removed %d low-confidence unproven picks", _removed_quality_floor)
+    except Exception as e:
+        log.warning("  Active quality floor failed (non-fatal): %s", e)
+
     # Use all_closed_including_expired for system stats so that systems with
     # only auto-expired picks show as "monitoring" rather than "empty".
     # The expired_no_pnl / paper_trade flags are already handled inside
@@ -5355,6 +5396,26 @@ def generate():
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
     except Exception as e:
         print(f"  [DASHBOARD] Elite scorer warning: {e}")
+
+    # ── Fallback scoring for picks still at score=0 after elite scorer ──
+    # External sources (contrarian, tsmom, genome, etc.) lack enrichment data,
+    # so elite_scorer returns 0. Use confidence + PnL as a simple fallback.
+    _fallback_scored = 0
+    for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+        for pick in pick_list:
+            score = pick.get("score") or pick.get("elite_score") or 0
+            if score < 1:
+                conf = pick.get("confidence") or 0.5
+                pnl = pick.get("pnl_pct") or 0
+                # Simple fallback: confidence * 60 + PnL bonus (capped)
+                pnl_bonus = min(max(pnl * 2, -20), 20)  # -20 to +20 from PnL
+                fallback = max(1, min(100, int(conf * 60 + pnl_bonus + 10)))
+                pick["score"] = fallback
+                pick["elite_grade"] = "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
+                pick.setdefault("_scoreBreakdown", {})["_fallback"] = True
+                _fallback_scored += 1
+    if _fallback_scored:
+        print(f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)")
 
     # ── ML enrichment: skyrocket alerts, winner patterns, precursors, momentum ──
     # Applied AFTER elite scoring so ML bonuses stack on top of base scores
