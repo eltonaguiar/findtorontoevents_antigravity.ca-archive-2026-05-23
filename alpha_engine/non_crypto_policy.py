@@ -85,7 +85,7 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
 # non-crypto picks in realistic swing-trade territory.
 NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     # (max_tp_pct, max_sl_pct) relative to entry price
-    "forex":     (0.010, 0.005),   # 1.0% TP, 0.5% SL
+    "forex":     (0.003, 0.002),   # 0.3% TP, 0.2% SL
     "equity":    (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "commodity": (0.050, 0.030),   # 5.0% TP, 3.0% SL

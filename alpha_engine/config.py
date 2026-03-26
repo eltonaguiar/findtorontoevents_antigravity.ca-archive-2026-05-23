@@ -144,7 +144,7 @@ CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.08, 0.15, 7),
     "meme":    (-0.15, 0.35, 3),
     "penny":   (-0.12, 0.25, 5),
-    "forex":   (-0.005, 0.010, 14),    # 0.5% SL, 1.0% TP, 14-day hold (forex moves slowly over days)
+    "forex":   (-0.002, 0.003, 7),     # 0.2% SL, 0.3% TP, 7-day hold (0.3% achievable in 1-2 days)
     "stock":   (-0.06, 0.12, 10),
     "equity":  (-0.03, 0.05, 14),      # 3% SL, 5% TP, 14-day hold (earnings/catalysts need time)
 }
@@ -155,7 +155,7 @@ CATEGORY_RISK_FAST: dict[str, tuple[float, float, int]] = {
     "crypto":  (-0.04, 0.075, 3),
     "meme":    (-0.075, 0.175, 2),
     "penny":   (-0.06, 0.125, 3),
-    "forex":   (-0.003, 0.005, 7),     # 0.3% SL, 0.5% TP, 7-day hold
+    "forex":   (-0.002, 0.003, 5),     # 0.2% SL, 0.3% TP, 5-day hold
     "stock":   (-0.03, 0.06, 5),
     "equity":  (-0.015, 0.025, 7),     # 1.5% SL, 2.5% TP, 7-day hold
 }

@@ -69,7 +69,7 @@ TURBO_RISK = {
     "crypto":  {"stop_loss": -0.04, "take_profit": 0.06, "max_hold": 3},
     "meme":    {"stop_loss": -0.08, "take_profit": 0.15, "max_hold": 2},
     "penny":   {"stop_loss": -0.06, "take_profit": 0.12, "max_hold": 3},
-    "forex":   {"stop_loss": -0.015, "take_profit": 0.03, "max_hold": 5},
+    "forex":   {"stop_loss": -0.002, "take_profit": 0.003, "max_hold": 3},
     "stock":   {"stop_loss": -0.035, "take_profit": 0.07, "max_hold": 5},
 }
 
@@ -78,7 +78,7 @@ NORMAL_RISK = {
     "crypto":  {"stop_loss": -0.08, "take_profit": 0.20, "max_hold": 7},
     "meme":    {"stop_loss": -0.15, "take_profit": 0.35, "max_hold": 5},
     "penny":   {"stop_loss": -0.12, "take_profit": 0.25, "max_hold": 7},
-    "forex":   {"stop_loss": -0.025, "take_profit": 0.05, "max_hold": 10},
+    "forex":   {"stop_loss": -0.002, "take_profit": 0.003, "max_hold": 5},
     "stock":   {"stop_loss": -0.06, "take_profit": 0.12, "max_hold": 10},
 }
 
