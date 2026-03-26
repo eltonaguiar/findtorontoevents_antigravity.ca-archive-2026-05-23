@@ -29,7 +29,9 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 1. **`isolated_signal_integrator.py`**: `MIN_CONFIDENCE` 0.60 → 0.50 (unblocks best WR band)
 2. **`elite_scorer.py`**: Added TAOUSDT (+5), HYPEUSDT (+3), boosted TRXUSDT (+2→+3) to proven symbols
 3. **`elite_scorer.py`**: Added source-direction adjustment — quan_engine BUY gets -5 pts, SELL gets +5 pts
-4. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
+4. **`elite_scorer.py`**: Boosted quan_engine tier 3→7 (proven alpha source with +27% PnL on TAO)
+5. **`elite_scorer.py`**: Added source-specific confidence calibration — quan_engine 0.50-0.59 gets +8 pts (was +2), 0.60-0.69 gets +2 (was +8) — confidence was INVERTED for this source
+6. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
 
 ### What Next Session Should Do
 1. **Verify quan_engine picks now flow through scorer** — after next alpha-engine-live run, check `active_picks.json` for quan_engine entries with `elite_score != None`
