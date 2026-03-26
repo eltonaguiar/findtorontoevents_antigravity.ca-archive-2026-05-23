@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import DATA_DIR
 from database import SQLiteStore
+from drawdown_tracker import compute_all_drawdowns
 from ml_ranker import MLSignalRanker
 
 # ---------------------------------------------------------------------------
@@ -893,6 +894,106 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Drawdown Gating — auto-demote/restore via LOW_CONFIDENCE_STRATEGIES
+# ---------------------------------------------------------------------------
+
+# Thresholds for drawdown-based demotion and restoration
+DRAWDOWN_GATE_CONFIG = {
+    "demote_drawdown_pct": 100.0,    # Demote if current drawdown >= 100%
+    "demote_loss_streak": 15,         # Demote if longest losing streak >= 15
+    "restore_drawdown_pct": 50.0,     # Restore if current drawdown < 50%
+    "restore_loss_streak": 10,        # Restore if loss streak < 10
+}
+
+
+def apply_drawdown_gating(state: dict) -> tuple[int, int]:
+    """Check per-strategy drawdowns and demote/restore from LOW_CONFIDENCE.
+
+    Demote: drawdown >= 100% OR loss streak >= 15 → add to LOW_CONFIDENCE_STRATEGIES
+    Restore: drawdown < 50% AND loss streak < 10 → remove from LOW_CONFIDENCE_STRATEGIES
+
+    Per mutate-before-kill policy: we demote to LOW_CONFIDENCE (0.4x multiplier),
+    never hard-kill. The strategy keeps running at reduced confidence.
+
+    Returns:
+        (demoted_count, restored_count)
+    """
+    cfg = DRAWDOWN_GATE_CONFIG
+    report = compute_all_drawdowns()
+    per_strategy = report.get("per_strategy", {})
+
+    demoted = []
+    restored = []
+
+    # Track which strategies were demoted by drawdown gating (vs manually listed)
+    if "drawdown_gated_strategies" not in state:
+        state["drawdown_gated_strategies"] = []
+
+    previously_gated = set(state.get("drawdown_gated_strategies", []))
+
+    for strategy_name, metrics in per_strategy.items():
+        current_dd = metrics.get("current_drawdown_pct", 0.0)
+        loss_streak = metrics.get("longest_losing_streak", 0)
+
+        # Skip permanently killed — they're already blocked at a higher level
+        if strategy_name in PERMANENTLY_KILLED:
+            continue
+
+        in_low_confidence = strategy_name in LOW_CONFIDENCE_STRATEGIES
+        was_gated_by_dd = strategy_name in previously_gated
+
+        # --- DEMOTE CHECK ---
+        should_demote = (
+            current_dd >= cfg["demote_drawdown_pct"]
+            or loss_streak >= cfg["demote_loss_streak"]
+        )
+
+        if should_demote and not in_low_confidence:
+            LOW_CONFIDENCE_STRATEGIES.add(strategy_name)
+            previously_gated.add(strategy_name)
+            reason_parts = []
+            if current_dd >= cfg["demote_drawdown_pct"]:
+                reason_parts.append(f"drawdown={current_dd:.1f}%>={cfg['demote_drawdown_pct']}%")
+            if loss_streak >= cfg["demote_loss_streak"]:
+                reason_parts.append(f"loss_streak={loss_streak}>={cfg['demote_loss_streak']}")
+            reason = ", ".join(reason_parts)
+            demoted.append(strategy_name)
+            log_event(state, "DRAWDOWN_DEMOTE", strategy_name,
+                      f"Demoted to LOW_CONFIDENCE: {reason}",
+                      {"current_drawdown_pct": current_dd, "longest_losing_streak": loss_streak})
+
+        # --- RESTORE CHECK ---
+        # Only restore strategies that were demoted BY drawdown gating,
+        # not ones that were manually added to LOW_CONFIDENCE_STRATEGIES.
+        elif was_gated_by_dd and in_low_confidence:
+            should_restore = (
+                current_dd < cfg["restore_drawdown_pct"]
+                and loss_streak < cfg["restore_loss_streak"]
+            )
+            if should_restore:
+                LOW_CONFIDENCE_STRATEGIES.discard(strategy_name)
+                previously_gated.discard(strategy_name)
+                restored.append(strategy_name)
+                log_event(state, "DRAWDOWN_RESTORE", strategy_name,
+                          f"Restored from LOW_CONFIDENCE: drawdown={current_dd:.1f}%<{cfg['restore_drawdown_pct']}%, "
+                          f"loss_streak={loss_streak}<{cfg['restore_loss_streak']}",
+                          {"current_drawdown_pct": current_dd, "longest_losing_streak": loss_streak})
+
+    state["drawdown_gated_strategies"] = sorted(previously_gated)
+
+    if demoted or restored:
+        print(f"  [DRAWDOWN_GATING] Demoted {len(demoted)} strategies, restored {len(restored)} strategies")
+        if demoted:
+            print(f"    Demoted: {', '.join(sorted(demoted))}")
+        if restored:
+            print(f"    Restored: {', '.join(sorted(restored))}")
+    else:
+        print("  [DRAWDOWN_GATING] No changes (0 demoted, 0 restored)")
+
+    return len(demoted), len(restored)
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -904,16 +1005,20 @@ def main():
     ranker = MLSignalRanker()
     state = load_tuner_state()
 
-    # Step 1: Evaluate all strategies
-    print("\n[1/3] Evaluating strategy performance...")
+    # Step 1: Drawdown gating — demote/restore strategies based on drawdown metrics
+    print("\n[1/4] Drawdown gating (demote/restore LOW_CONFIDENCE)...")
+    apply_drawdown_gating(state)
+
+    # Step 2: Evaluate all strategies
+    print("\n[2/4] Evaluating strategy performance...")
     actions = evaluate_strategies(db, state)
 
-    # Step 2: Apply tuning actions
-    print("\n[2/3] Applying tuning actions...")
+    # Step 3: Apply tuning actions
+    print("\n[3/4] Applying tuning actions...")
     apply_actions(state, actions)
 
-    # Step 3: ML model training
-    print("\n[3/3] Checking ML model...")
+    # Step 4: ML model training
+    print("\n[4/4] Checking ML model...")
     maybe_train_ml(db, state, ranker)
 
     # Generate and print report

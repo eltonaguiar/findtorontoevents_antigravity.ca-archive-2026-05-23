@@ -48,6 +48,71 @@ except ImportError:
         _HAS_MTF_GATE = True
     except ImportError:
         _HAS_MTF_GATE = False
+
+# ──────────────────────────────────────────────────────────────────────
+# Binance circuit breaker (module-level)
+# ──────────────────────────────────────────────────────────────────────
+# Problem: mtf_gate and ensemble_gate make Binance API calls that bypass
+# config.py's circuit breaker. In CI (geo-blocked) this wastes 3+ minutes.
+# Solution: track failures here and disable all Binance-dependent gates
+# after 3 consecutive failures or an immediate 451 geo-block response.
+_BINANCE_FAIL_COUNT: int = 0
+_BINANCE_DISABLED: bool = False
+_BINANCE_FAIL_THRESHOLD: int = 3
+_IN_CI: bool = os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def _binance_gate_call(fn, *args, **kwargs):
+    """Wrap a Binance-dependent gate call with circuit breaker logic.
+
+    On success: resets the failure counter.
+    On failure: increments counter; after 3 consecutive failures (or a
+    single HTTP 451 in CI) disables ALL remaining Binance calls for this run.
+    Returns the gate result dict on success, or None when the breaker is open.
+    """
+    global _BINANCE_FAIL_COUNT, _BINANCE_DISABLED
+
+    if _BINANCE_DISABLED:
+        return None
+
+    try:
+        result = fn(*args, **kwargs)
+        # Success — reset counter
+        _BINANCE_FAIL_COUNT = 0
+        return result
+    except Exception as exc:
+        _BINANCE_FAIL_COUNT += 1
+
+        # Immediate disable on 451 geo-block (especially in CI)
+        exc_str = str(exc)
+        if "451" in exc_str or "geo" in exc_str.lower():
+            _BINANCE_DISABLED = True
+            logging.getLogger("score_booster").warning(
+                "Binance geo-blocked (451) — circuit breaker OPEN, skipping all remaining Binance calls"
+            )
+            return None
+
+        # Immediate disable in CI on any HTTP error (Binance is always geo-blocked in GitHub Actions)
+        if _IN_CI and ("HTTP" in exc_str or "URLError" in exc_str or "timeout" in exc_str.lower()):
+            _BINANCE_DISABLED = True
+            logging.getLogger("score_booster").warning(
+                "Binance unreachable in CI — circuit breaker OPEN, skipping all remaining Binance calls"
+            )
+            return None
+
+        if _BINANCE_FAIL_COUNT >= _BINANCE_FAIL_THRESHOLD:
+            _BINANCE_DISABLED = True
+            logging.getLogger("score_booster").warning(
+                "Binance circuit breaker OPEN after %d consecutive failures — skipping all remaining calls",
+                _BINANCE_FAIL_COUNT,
+            )
+        else:
+            logging.getLogger("score_booster").debug(
+                "Binance call failed (%d/%d): %s", _BINANCE_FAIL_COUNT, _BINANCE_FAIL_THRESHOLD, exc
+            )
+        return None
+
+
 PAYLOAD_PATH = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
 BOOST_LOG_PATH = ROOT / "alpha_engine" / "data" / "score_boost_log.json"
 
@@ -671,8 +736,10 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
     mtf_boosted = 0
     mtf_penalized = 0
-    if _HAS_MTF_GATE:
+    if _HAS_MTF_GATE and not _BINANCE_DISABLED:
         for pick in active_picks:
+            if _BINANCE_DISABLED:
+                break  # Circuit breaker tripped mid-loop
             asset_class = str(pick.get("asset_class", "")).upper()
             if asset_class and asset_class != "CRYPTO":
                 continue  # Only apply to crypto picks
@@ -687,8 +754,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
                 mtf_dir = "BEAR"
             else:
                 continue
-            try:
-                mtf_result = _check_mtf(sym, mtf_dir)
+            mtf_result = _binance_gate_call(_check_mtf, sym, mtf_dir)
+            if mtf_result is not None:
                 adj = int(mtf_result.get("score_adjustment", 0))
                 old = _float(pick.get("score", 0))
                 pick["score"] = max(0, int(old + adj))
@@ -698,13 +765,15 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
                     mtf_boosted += 1
                 elif adj < 0:
                     mtf_penalized += 1
-            except Exception as exc:
-                log.debug("MTF gate failed for %s: %s", sym, exc)
-                pick["mtf_aligned"] = True  # Don't block on errors
-                pick["mtf_agreement_ratio"] = "ERROR"
-        log.info("MTF gate: %d picks boosted, %d picks penalized (crypto only)", mtf_boosted, mtf_penalized)
+            else:
+                pick["mtf_aligned"] = True  # Don't block on errors / circuit open
+                pick["mtf_agreement_ratio"] = "SKIPPED" if _BINANCE_DISABLED else "ERROR"
+        log.info("MTF gate: %d picks boosted, %d picks penalized (crypto only)%s",
+                 mtf_boosted, mtf_penalized,
+                 " [circuit breaker tripped]" if _BINANCE_DISABLED else "")
     else:
-        log.info("MTF gate: skipped (mtf_gate module not available)")
+        reason = "Binance circuit breaker open" if _BINANCE_DISABLED else "mtf_gate module not available"
+        log.info("MTF gate: skipped (%s)", reason)
 
     # ── Ensemble gate: 2-of-3 independent signal confirmation (crypto only) ──
     ens_boosted = 0
@@ -719,12 +788,13 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         except ImportError:
             _HAS_ENSEMBLE_GATE = False
 
-    # Skip ensemble gate in CI — it makes 100+ Binance futures API calls per symbol
-    # that always fail from GitHub Actions (geo-blocked), wasting 3+ minutes.
-    import os
-    _in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
-    if _HAS_ENSEMBLE_GATE and not _in_ci:
+    # Skip ensemble gate in CI or when Binance circuit breaker is open —
+    # it makes 100+ Binance futures API calls per symbol that always fail
+    # from GitHub Actions (geo-blocked), wasting 3+ minutes.
+    if _HAS_ENSEMBLE_GATE and not _IN_CI and not _BINANCE_DISABLED:
         for pick in active_picks:
+            if _BINANCE_DISABLED:
+                break  # Circuit breaker tripped mid-loop
             asset_class = str(pick.get("asset_class", "")).upper()
             if asset_class and asset_class != "CRYPTO":
                 continue  # Only apply to crypto picks
@@ -738,8 +808,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
                 ens_dir = "SHORT"
             else:
                 continue
-            try:
-                ens_result = _check_ensemble(sym, ens_dir)
+            ens_result = _binance_gate_call(_check_ensemble, sym, ens_dir)
+            if ens_result is not None:
                 aligned = ens_result.get("signals_aligned", 0)
                 old = _float(pick.get("score", 0))
                 if aligned >= 3:
@@ -752,12 +822,19 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
                     pick["score"] = max(0, int(old - 20))
                     ens_penalized += 1
                 pick["ensemble_aligned"] = aligned
-            except Exception as exc:
-                log.debug("Ensemble gate failed for %s: %s", sym, exc)
-                pick["ensemble_aligned"] = -1  # Error marker
-        log.info("Ensemble gate: %d picks boosted (+5), %d picks penalized (crypto only)", ens_boosted, ens_penalized)
+            else:
+                pick["ensemble_aligned"] = -1  # Circuit breaker / error marker
+        log.info("Ensemble gate: %d picks boosted (+5), %d picks penalized (crypto only)%s",
+                 ens_boosted, ens_penalized,
+                 " [circuit breaker tripped]" if _BINANCE_DISABLED else "")
     else:
-        log.info("Ensemble gate: skipped (ensemble_gate module not available)")
+        if _IN_CI:
+            reason = "running in CI (Binance geo-blocked)"
+        elif _BINANCE_DISABLED:
+            reason = "Binance circuit breaker open"
+        else:
+            reason = "ensemble_gate module not available"
+        log.info("Ensemble gate: skipped (%s)", reason)
 
     # ── System-level score caps (prevent weak systems from reaching Q5) ──
     # IC analysis + Q5 investigation (2026-03-24): baby_strats_forward (39.8% WR)
