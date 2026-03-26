@@ -5,6 +5,32 @@
 
 ---
 
+## AUDIT CORRECTION — 2026-03-26 16:34 UTC (Codex)
+
+This handoff was re-audited against the live repo and runtime after the original note was written. Some items below are stale.
+
+- **Verified live now**
+  - MySQL ENUM migration is live on `mysql.50webs.com` for the audit tables, including `FUTURES`, `ETF`, and `COMMODITY`.
+  - `scan_polymarket_traders(max_traders=30)` currently returns `20` traders and `16` picks.
+  - `scan_whales(top_n=15)` currently returns `31` traders and `21` signals.
+  - `scan_kalshi()` currently returns `36` analyses and `3` signals. The old “9 events, 0 markets” blocker is stale.
+  - `adaptive_stops` is already wired in `alpha_engine/production_scanner.py`.
+
+- **Actually fixed in this audit pass**
+  - `alpha_engine/outcome_resolver.py` had a real bug: it returned early when `closed_picks.json` had no unresolved rows, so `claude_gainer_ml` zombie cleanup never ran on quiet cycles.
+  - Resolver patched to continue source-specific cleanup and to use `pair` / `coin_id` for claude-gainer crypto price lookup.
+  - After rerun: `claude_gainer_ml/tracker/claude_live_picks.json` dropped from `65` ACTIVE to `9` ACTIVE (`191` resolved).
+
+- **Current reality to use instead of older tables below**
+  - Forex monitor is still red: dashboard recent-closed currently shows `44` forex rows and `0` TP hits.
+  - Copy-trader monitor is still red: direct copy-trader closed rows are `3W / 10L` (`23.1% WR`).
+  - Quan monitor is partial: closed metadata repair is good (`486` rows, `0` missing strategy, `0` missing elite_score`), but live `active_picks.json` still has `0` Quan rows; current isolated intake is `3` picks and only `TAOUSDT / quan_engine_swing` passes tiering.
+  - Trio bot has `0` active and `0` recent-closed rows, so there is no usable forward sample yet.
+
+**Use this correction block as the authoritative state.**
+
+---
+
 ## WHAT I ACCOMPLISHED (15 Fixes Shipped)
 
 ### Critical Pipeline Fixes

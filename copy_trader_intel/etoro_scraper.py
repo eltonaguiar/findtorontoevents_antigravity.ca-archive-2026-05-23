@@ -87,7 +87,7 @@ SEED_TRADERS = [
     ("CatarinaG",       "Catarina Grilo – Portugal, FX + crypto hybrid"),
     ("TomaszFX",        "Tomasz – Poland, EUR/USD scalper"),
     ("JeppeKirkBonde",  "Jeppe Kirk Bonde – Denmark, systematic quant"),
-    ("Olivier-Danvel",  "Olivier Danvel – France, macroFX"),
+    ("OlivierDanvel",  "Olivier Danvel – France, macroFX | Elite Popular Investor, 84% forex, 65% WR, 33 months profitable"),
     ("alexarganda",     "Alex Arganda – Spain, diversified growth"),
     ("MariuszMazurek",  "Mariusz Mazurek – Poland, EUR/GBP focus"),
     ("Nikoo87",         "Niko – Finland, Nordic stocks + EUR"),

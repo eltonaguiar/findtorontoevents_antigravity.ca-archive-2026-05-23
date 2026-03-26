@@ -860,9 +860,15 @@ def _load_claude_gainer_ml_active_picks() -> list[dict]:
             entry = _safe_float(pick.get("entry_price"))
             if entry <= 0:
                 continue
+            price_symbol = (
+                pick.get("pair")
+                or pick.get("coin_id")
+                or pick.get("symbol", "")
+            )
             active_picks.append({
                 "pick_id": pick.get("pick_id", ""),
-                "symbol": pick.get("symbol", ""),
+                "symbol": price_symbol,
+                "display_symbol": pick.get("symbol", "") or price_symbol,
                 "direction": "LONG",  # claude_gainer_ml is always long
                 "entry_price": entry,
                 "take_profit": pick.get("tp1_price", 0),
@@ -1099,78 +1105,78 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
     unresolved_before = sum(1 for p in closed_picks if is_unresolved(p))
     report["unresolved_found"] = unresolved_before
 
+    resolved = []
     if unresolved_before == 0:
         log.info("All %d closed picks already have outcomes. Nothing to resolve.", len(closed_picks))
-        return report
+    else:
+        log.info("Found %d unresolved picks. Starting resolution...", unresolved_before)
 
-    log.info("Found %d unresolved picks. Starting resolution...", unresolved_before)
+        # 3. Resolve
+        resolved = resolve_outcomes(closed_picks, fetch_prices=True, dry_run=dry_run)
 
-    # 3. Resolve
-    resolved = resolve_outcomes(closed_picks, fetch_prices=True, dry_run=dry_run)
+        # 4. Build report
+        per_system: dict[str, dict] = defaultdict(lambda: {"resolved": 0, "won": 0, "lost": 0, "flat": 0})
+        won = lost = flat = 0
 
-    # 4. Build report
-    per_system: dict[str, dict] = defaultdict(lambda: {"resolved": 0, "won": 0, "lost": 0, "flat": 0})
-    won = lost = flat = 0
+        for pick in resolved:
+            outcome = str(pick.get("status", pick.get("outcome", ""))).upper()
+            system = pick.get("source_system", pick.get("strategy", "unknown"))
 
-    for pick in resolved:
-        outcome = str(pick.get("status", pick.get("outcome", ""))).upper()
-        system = pick.get("source_system", pick.get("strategy", "unknown"))
+            if outcome == "WON":
+                won += 1
+                per_system[system]["won"] += 1
+            elif outcome == "LOST":
+                lost += 1
+                per_system[system]["lost"] += 1
+            else:
+                flat += 1
+                per_system[system]["flat"] += 1
+            per_system[system]["resolved"] += 1
 
-        if outcome == "WON":
-            won += 1
-            per_system[system]["won"] += 1
-        elif outcome == "LOST":
-            lost += 1
-            per_system[system]["lost"] += 1
-        else:
-            flat += 1
-            per_system[system]["flat"] += 1
-        per_system[system]["resolved"] += 1
+        report["resolved_count"] = len(resolved)
+        report["won"] = won
+        report["lost"] = lost
+        report["flat"] = flat
+        report["win_rate"] = round(won / max(won + lost, 1) * 100, 1)
+        report["no_price_available"] = unresolved_before - len(resolved)
 
-    report["resolved_count"] = len(resolved)
-    report["won"] = won
-    report["lost"] = lost
-    report["flat"] = flat
-    report["win_rate"] = round(won / max(won + lost, 1) * 100, 1)
-    report["no_price_available"] = unresolved_before - len(resolved)
+        # Per-system breakdown with WR
+        for sys_name, counts in per_system.items():
+            w = counts["won"]
+            l = counts["lost"]
+            counts["win_rate"] = round(w / max(w + l, 1) * 100, 1)
+        report["per_system"] = dict(per_system)
 
-    # Per-system breakdown with WR
-    for sys_name, counts in per_system.items():
-        w = counts["won"]
-        l = counts["lost"]
-        counts["win_rate"] = round(w / max(w + l, 1) * 100, 1)
-    report["per_system"] = dict(per_system)
+        # 5. Save back to closed_picks.json (unless dry run)
+        if not dry_run and resolved:
+            try:
+                # Sanitize NaN/Inf
+                def _sanitize(obj):
+                    if isinstance(obj, dict):
+                        return {k: _sanitize(v) for k, v in obj.items()}
+                    if isinstance(obj, list):
+                        return [_sanitize(v) for v in obj]
+                    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+                        return None
+                    return obj
 
-    # 5. Save back to closed_picks.json (unless dry run)
-    if not dry_run and resolved:
-        try:
-            # Sanitize NaN/Inf
-            def _sanitize(obj):
-                if isinstance(obj, dict):
-                    return {k: _sanitize(v) for k, v in obj.items()}
-                if isinstance(obj, list):
-                    return [_sanitize(v) for v in obj]
-                if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
-                    return None
-                return obj
+                with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
+                    json.dump(_sanitize(closed_picks), f, indent=2)
+                log.info("Saved %d picks to closed_picks.json (%d resolved)",
+                         len(closed_picks), len(resolved))
+            except Exception as e:
+                log.error("Failed to save closed_picks.json: %s", e)
 
-            with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
-                json.dump(_sanitize(closed_picks), f, indent=2)
-            log.info("Saved %d picks to closed_picks.json (%d resolved)",
-                     len(closed_picks), len(resolved))
-        except Exception as e:
-            log.error("Failed to save closed_picks.json: %s", e)
+            # 5b. Write resolved picks back to their source system files
+            rf_resolved = [p for p in resolved if p.get("source_system") == "rapid_fire"]
+            if rf_resolved:
+                rf_updated = _update_rapid_fire_closed_picks(rf_resolved, dry_run=dry_run)
+                report["rapid_fire_updated"] = rf_updated
 
-        # 5b. Write resolved picks back to their source system files
-        rf_resolved = [p for p in resolved if p.get("source_system") == "rapid_fire"]
-        if rf_resolved:
-            rf_updated = _update_rapid_fire_closed_picks(rf_resolved, dry_run=dry_run)
-            report["rapid_fire_updated"] = rf_updated
-
-        qe_resolved = [p for p in resolved if p.get("source_system") == "quan_engine"]
-        if qe_resolved:
-            qe_updated = _update_quan_engine_db_resolved(qe_resolved, dry_run=dry_run)
-            report["quan_engine_updated"] = qe_updated
+            qe_resolved = [p for p in resolved if p.get("source_system") == "quan_engine"]
+            if qe_resolved:
+                qe_updated = _update_quan_engine_db_resolved(qe_resolved, dry_run=dry_run)
+                report["quan_engine_updated"] = qe_updated
 
     # 6. Resolve quan_engine DB closed signals (separate from main closed_picks)
     log.info("Checking quan_engine DB for unresolved closed signals...")
