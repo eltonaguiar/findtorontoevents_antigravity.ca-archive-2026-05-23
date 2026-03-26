@@ -59,9 +59,9 @@ MAX_QUALIFIED_TRADERS = 10
 CLOSED_POSITIONS_LIMIT = 200
 OPEN_POSITIONS_LIMIT = 200
 
-MIN_SYMBOL_DECISIONS = 5
-MIN_SYMBOL_WIN_RATE = 0.60
-MIN_SYMBOL_TOTAL_PNL = 500.0
+MIN_SYMBOL_DECISIONS = 2   # Lowered from 5: PM whales rarely have 5+ crypto-specific decisions
+MIN_SYMBOL_WIN_RATE = 0.50  # Lowered from 0.60: 50% WR with positive PnL is still an edge
+MIN_SYMBOL_TOTAL_PNL = 50.0  # Lowered from 500: $50+ total PnL per symbol is meaningful for PM
 MIN_DIRECTIONAL_DOMINANCE = 0.65
 MIN_SIGNAL_NOTIONAL = 100.0
 MAX_SIGNAL_HOURS = 24 * 14
@@ -566,7 +566,13 @@ def _extract_symbol_signals(profile: dict[str, Any]) -> list[dict[str, Any]]:
 
 def scan_polymarket_traders(max_traders: int = LEADERBOARD_LIMIT) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return (qualified_profiles, live_picks)."""
-    leaderboard = fetch_leaderboard(limit=max_traders)
+    # Prefer crypto-specific leaderboard (global leaderboard is politics-heavy)
+    leaderboard = fetch_crypto_leaderboard(limit=max_traders)
+    if leaderboard:
+        print(f"  [PM] Using crypto leaderboard: {len(leaderboard)} wallets")
+    else:
+        print("  [WARN] Crypto leaderboard failed, falling back to generic")
+        leaderboard = fetch_leaderboard(limit=max_traders)
     if not leaderboard:
         print("  [WARN] Polymarket leaderboard returned no rows")
         return [], []
