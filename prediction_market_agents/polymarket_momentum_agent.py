@@ -38,6 +38,30 @@ def _save_json(path: Path, payload: Any) -> None:
         json.dump(payload, fh, indent=2, default=str)
 
 
+def _snapshot_trade_levels(symbol: str, direction: str) -> tuple[float, float, float]:
+    try:
+        from alpha_engine.api_failover import fetch_price
+    except Exception:
+        return (0.0, 0.0, 0.0)
+
+    entry_price = fetch_price(symbol)
+    if not entry_price:
+        return (0.0, 0.0, 0.0)
+
+    entry_price = round(float(entry_price), 8)
+    if direction == "SHORT":
+        return (
+            entry_price,
+            round(entry_price * 0.975, 8),
+            round(entry_price * 1.015, 8),
+        )
+    return (
+        entry_price,
+        round(entry_price * 1.025, 8),
+        round(entry_price * 0.985, 8),
+    )
+
+
 def scan_momentum() -> dict[str, Any]:
     try:
         from alpha_engine.polymarket_signals import fetch_crypto_markets, get_clob_momentum_signals
@@ -54,6 +78,7 @@ def scan_momentum() -> dict[str, Any]:
 
     signals = []
     for signal in raw_signals:
+        entry_price, take_profit, stop_loss = _snapshot_trade_levels(signal["symbol"], signal["direction"])
         signals.append(
             {
                 "id": f"pm_momentum_{signal['symbol']}_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}",
@@ -64,10 +89,11 @@ def scan_momentum() -> dict[str, Any]:
                 "source_system": "polymarket_momentum",
                 "category": "crypto",
                 "signal_type": "BUY" if signal["direction"] == "LONG" else "SELL",
-                "status": "OPEN",
-                "entry_price": 0,
-                "take_profit": 0,
-                "stop_loss": 0,
+                "status": "OPEN" if entry_price > 0 else "SIGNAL",
+                "entry_price": entry_price,
+                "take_profit": take_profit,
+                "stop_loss": stop_loss,
+                "type_label": "🔮 PM Momentum",
                 "momentum_data": {
                     "question": signal["question"],
                     "market_id": signal["market_id"],
