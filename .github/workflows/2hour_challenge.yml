@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   real-strategy-challenge:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 135  # 2 hours + buffer
 
     steps:
@@ -58,3 +58,4 @@ jobs:
         See REAL_CHALLENGE_FINAL.md for results." || echo "No changes"
 
         bash .github/scripts/safe_push.sh
+

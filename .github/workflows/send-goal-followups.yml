@@ -18,7 +18,7 @@ on:
 
 jobs:
   send-followups:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     env:
       EVENT_NOTIFY_API_KEY: ${{ secrets.EVENT_NOTIFY_API_KEY }}
 
@@ -164,3 +164,4 @@ jobs:
             for e in data['errors']:
                 print(f\"Error: {e}\")
         "
+

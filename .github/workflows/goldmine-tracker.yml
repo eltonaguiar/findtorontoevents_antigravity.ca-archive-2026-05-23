@@ -10,7 +10,7 @@ on:
 
 jobs:
   track-and-maintain:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -51,3 +51,4 @@ jobs:
           
           echo ""
           echo "✅ Goldmine tracker maintenance complete"
+

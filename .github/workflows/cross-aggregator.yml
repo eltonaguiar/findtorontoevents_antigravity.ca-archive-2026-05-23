@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   aggregate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -244,3 +244,4 @@ jobs:
               }]
             }" "$DISCORD_WEBHOOK_SANDBOX" || true
           fi
+

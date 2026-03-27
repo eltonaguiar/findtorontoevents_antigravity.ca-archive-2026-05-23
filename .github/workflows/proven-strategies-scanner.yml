@@ -6,7 +6,7 @@ on:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -87,11 +87,38 @@ jobs:
               print('Relative Strength strategy not yet deployed -- skipping')
           "
 
+      - name: Run Proven Strategies Engine (VWAP Scalper Pro, RSI-BB, TSMOM)
+        run: |
+          cd proven_strategies
+          python proven_strategies.py
+          # Merge generated picks into alpha_engine active_picks.json
+          python -c "
+          import json, os
+          if os.path.exists('data/proven_strategy_picks.json'):
+              with open('data/proven_strategy_picks.json') as f:
+                  data = json.load(f)
+              picks = data.get('picks', [])
+              print(f'Proven strategies generated {len(picks)} picks')
+              if picks:
+                  ap_path = '../alpha_engine/data/active_picks.json'
+                  existing = json.load(open(ap_path)) if os.path.exists(ap_path) else []
+                  existing_ids = {p.get('id','') for p in existing}
+                  new = [p for p in picks if p.get('id') and p['id'] not in existing_ids]
+                  if new:
+                      existing.extend(new)
+                      with open(ap_path, 'w') as f: json.dump(existing, f, indent=2)
+                      print(f'Merged {len(new)} new proven strategy picks')
+                  else:
+                      print('No new proven strategy picks to merge')
+          else:
+              print('No proven_strategy_picks.json found')
+          "
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/data/active_picks.json alpha_engine/data/rsi_cap_picks.json alpha_engine/data/beaten_majors_picks.json alpha_engine/data/rel_strength_picks.json 2>/dev/null || true
+          git add alpha_engine/data/active_picks.json alpha_engine/data/rsi_cap_picks.json alpha_engine/data/beaten_majors_picks.json alpha_engine/data/rel_strength_picks.json proven_strategies/data/proven_strategy_picks.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No new picks"
           else
@@ -99,3 +126,4 @@ jobs:
             git commit -m "Proven strategies scan $(date -u '+%Y-%m-%d %H:%M') UTC"
             bash .github/scripts/safe_push.sh
           fi
+
