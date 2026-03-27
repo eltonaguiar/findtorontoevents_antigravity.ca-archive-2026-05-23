@@ -29,8 +29,9 @@ jobs:
         run: pip install requests
 
       - name: Run adaptive trust tuner
-        working-directory: alpha_engine
-        run: python adaptive_trust_tuner.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/adaptive_trust_tuner.py
 
       - name: Commit trust adjustments
         run: |
