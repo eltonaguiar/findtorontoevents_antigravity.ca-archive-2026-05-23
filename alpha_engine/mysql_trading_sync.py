@@ -43,7 +43,7 @@ CLOSED_PICKS_FILE = DATA_DIR / "closed_picks.json"
 DB_HOST = os.environ.get("DB_HOST", "mysql.50webs.com")
 DB_PORT = int(os.environ.get("DB_PORT", "3306"))
 DB_USER = os.environ.get("DB_USER", "ejaguiar1_stocks")
-DB_PASS = os.environ.get("DB_PASS") or "stocks"
+DB_PASS = os.environ.get("DB_PASS") or os.environ.get("AUDIT_DB_PASS") or "stocks"
 DB_NAME = os.environ.get("DB_NAME", "ejaguiar1_stocks")
 
 # Retry settings (50webs can be unreliable)
@@ -200,13 +200,43 @@ def load_picks(filepath):
         if isinstance(data, list):
             return data
         if isinstance(data, dict):
-            for key in ("picks", "active_picks", "closed_picks", "signals", 
-                        "active", "closed", "forward_picks", "activeSignals", 
-                        "closedSignals", "super_signals", "data", "results", 
-                        "positions", "winners", "items", "rows"):
+            for key in (
+                "picks",
+                "active_picks",
+                "closed_picks",
+                "signals",
+                "active",
+                "closed",
+                "forward_picks",
+                "activeSignals",
+                "closedSignals",
+                "super_signals",
+                "data",
+                "results",
+                "positions",
+                "winners",
+                "items",
+                "rows",
+                "contested_picks",
+                "top_picks",
+                "trades",
+                "closed_trades",
+            ):
                 if key in data and isinstance(data[key], list):
                     return data[key]
-        log_err(f"Expected list in {filepath.name}, got {type(data).__name__}")
+            nested_picks = data.get("picks")
+            if isinstance(nested_picks, dict):
+                for key in ("active", "recent_closed", "smart_picks", "closed"):
+                    if isinstance(nested_picks.get(key), list):
+                        return nested_picks[key]
+
+            list_values = [v for v in data.values() if isinstance(v, list)]
+            if len(list_values) == 1:
+                return list_values[0]
+
+            log_info(f"No pick list found in {filepath.name}, skipping object payload")
+            return []
+        log_err(f"Expected list/object in {filepath.name}, got {type(data).__name__}")
         return []
     except (json.JSONDecodeError, OSError) as e:
         log_err(f"Failed to read {filepath.name}: {e}")
