@@ -374,3 +374,86 @@ def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> N
     assert len(recent) == 4
     assert "multi_asset_copytrader" in recent_sources
     assert "prediction_market_consensus" in recent_sources
+
+
+def test_build_btc_strategy_replication_report_flags_contradictions(
+    tmp_path,
+) -> None:
+    (tmp_path / "FINAL_INVESTIGATION_REPORT.txt").write_text(
+        "\n".join(
+            [
+                "Win Rate: 91.67%",
+                "Only 2 of 12 trades matched real BTC market data.",
+                "Estimated $216-324 in unreported costs",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "FINAL_STRATEGY.txt").write_text(
+        "Win Rate: 60-75%\nThe practical replacement is VWAP Scalper Pro.",
+        encoding="utf-8",
+    )
+    (tmp_path / "backtest_results.txt").write_text(
+        "\n".join(
+            [
+                "DATASET 1",
+                "Win Rate: 40.00%",
+                "DATASET 2",
+                "Win Rate: 86.67%",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "timing_analysis_report.txt").write_text(
+        "CONFIDENCE LEVEL: 95%",
+        encoding="utf-8",
+    )
+    (tmp_path / "FINAL_DELIVERABLES.txt").write_text(
+        "EXPECTED WIN RATE:         91.67%",
+        encoding="utf-8",
+    )
+    (tmp_path / "strategy_synthesis_summary.txt").write_text(
+        "The 91.67% win rate is achievable",
+        encoding="utf-8",
+    )
+    (tmp_path / "bybit_microstructure_scalper.py").write_text(
+        "Target: 91.67% Win Rate Replication",
+        encoding="utf-8",
+    )
+    (tmp_path / "bybit_price_discrepancy_investigation_report.md").write_text(
+        "Bybit testnet likely explains the mismatch.",
+        encoding="utf-8",
+    )
+    (tmp_path / "final_strategy.py").write_text(
+        "# production-ready replacement",
+        encoding="utf-8",
+    )
+
+    report = dashboard_generator._build_btc_strategy_replication_report(tmp_path)
+
+    assert report is not None
+    assert report["verdict"]["status"] == "not_replicable"
+    assert report["metrics"]["matched_real_trades"] == 2
+    assert report["metrics"]["trade_count"] == 12
+    assert report["metrics"]["best_backtest_win_rate_pct"] == 86.67
+    assert report["metrics"]["automation_confidence_pct"] == 95.0
+    assert report["metrics"]["realistic_win_rate_range"] == "60-75%"
+    assert report["metrics"]["contradiction_count"] == 3
+    assert any(
+        finding["severity"] == "high" for finding in report["review_findings"]
+    )
+    assert {
+        artifact["name"] for artifact in report["superseded_artifacts"]
+    } == {
+        "FINAL_DELIVERABLES.txt",
+        "strategy_synthesis_summary.txt",
+        "bybit_microstructure_scalper.py",
+    }
+    assert {
+        artifact["name"] for artifact in report["final_artifacts"]
+    } >= {
+        "FINAL_INVESTIGATION_REPORT.txt",
+        "FINAL_STRATEGY.txt",
+        "backtest_results.txt",
+        "final_strategy.py",
+    }
