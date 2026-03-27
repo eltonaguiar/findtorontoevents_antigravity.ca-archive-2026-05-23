@@ -5,8 +5,8 @@ concurrency:
   cancel-in-progress: true
 on:
   schedule:
-    # Scan every 30 minutes (reduced frequency to avoid overload)
-    - cron: '*/30 * * * *'
+    # Scan every 2 hours (reduced from */30 to ease queue pressure)
+    - cron: '0 */2 * * *'
     # Resolve past signals every 3 hours (2h window + buffer)
     - cron: '0 */3 * * *'
   workflow_dispatch:  # Manual trigger

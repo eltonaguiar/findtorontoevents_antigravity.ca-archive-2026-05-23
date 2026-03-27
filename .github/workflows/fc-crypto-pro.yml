@@ -2,9 +2,9 @@ name: FC-CRYPTO PRO — Top Actionable Picks
 
 on:
   workflow_dispatch:
-  # Also run every 30 min for auto-refresh
+  # Run every 2 hours (reduced from 30min to ease queue pressure)
   schedule:
-    - cron: '5,35 * * * *'
+    - cron: '0 */2 * * *'
 
 permissions:
   contents: write

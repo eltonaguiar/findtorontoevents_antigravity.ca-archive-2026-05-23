@@ -2,8 +2,8 @@ name: Dynamic Universe Scanner
 
 on:
   schedule:
-    # Every 30 minutes — refresh the hot symbol list
-    - cron: '*/30 * * * *'
+    # Every 2 hours — refresh the hot symbol list (was */30, reduced to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 permissions:

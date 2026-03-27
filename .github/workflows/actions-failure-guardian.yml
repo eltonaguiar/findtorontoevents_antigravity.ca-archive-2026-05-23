@@ -2,7 +2,7 @@ name: Actions Failure Guardian
 
 on:
   schedule:
-    - cron: '0 * * * *'     # Hourly (was */30 — failures don't need 30min detection)
+    - cron: '0 */4 * * *'     # Every 4h (was hourly — failures don't need hourly detection)
   workflow_dispatch:
 
 permissions:

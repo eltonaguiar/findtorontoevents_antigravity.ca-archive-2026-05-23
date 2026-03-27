@@ -2,8 +2,8 @@ name: EMA Retracement Mean Reversion Scanner
 
 on:
   schedule:
-    # Every 30 minutes — EMA retracement signals on 4H timeframe
-    - cron: '15,45 * * * *'
+    # Every hour — EMA retracement signals on 4H timeframe (was every 30 min)
+    - cron: '15 * * * *'
   workflow_dispatch:
     inputs:
       mode:

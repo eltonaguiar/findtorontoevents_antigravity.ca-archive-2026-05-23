@@ -2,8 +2,8 @@ name: Winner Pattern Precursor Scanner
 
 on:
   schedule:
-    # Every 15 minutes — catch pre-pump patterns early
-    - cron: '*/15 * * * *'
+    # Every 30 minutes — catch pre-pump patterns (was */15, reduced to ease queue pressure)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       top_n:
