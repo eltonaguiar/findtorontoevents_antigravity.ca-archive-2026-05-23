@@ -197,21 +197,30 @@ def _verified_alpha_bonus(pick: dict) -> int:
     """Score bonus for verified PM / auditable pro-trader rows."""
     source = str(pick.get("source_system", "") or "").lower()
     strategy = str(pick.get("strategy", "") or "").lower()
+    audited_wr = _float(
+        pick.get("history_wr_bayes")
+        or pick.get("profile_crypto_wr_bayes")
+        or pick.get("history_wr")
+        or pick.get("profile_crypto_wr")
+        or 0
+    )
+    audited_trades = int(_float(pick.get("history_trades") or pick.get("forward_trades") or 0))
+    audited_edge = audited_wr >= 0.60 and audited_trades >= 5
 
     if source == "prediction_market_consensus":
-        return 16
+        return 22 if audited_edge else 16
     if source == "pm_kalshi_signals":
-        return 12
+        return 6
     if source == "pm_whale_signals" and strategy.startswith("copy_pm_"):
-        return 15
+        return 18 if audited_edge else 15
     if source == "pm_whale_signals":
-        return 12
-    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
-        return 14
-    if source == "polymarket_signals":
         return 10
+    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
+        return 18 if audited_edge else 14
+    if source == "polymarket_signals":
+        return 12 if audited_edge else 8
     if strategy.startswith("copy_pm_"):
-        return 12
+        return 14 if audited_edge else 12
     if source == "multi_asset_copytrader" and strategy in {
         "forex_rsi2_mean_reversion",
         "stocks_rsi2_pullback",
@@ -219,6 +228,112 @@ def _verified_alpha_bonus(pick: dict) -> int:
     }:
         return 10
     return 0
+
+
+def _verified_alpha_score_floor(pick: dict) -> int:
+    """Late-stage display floor so audited PM edge is reflected in the visible score.
+
+    These rows can survive active/smart gates on audited edge even after later
+    Binance/ensemble penalties, which made excellent audited PM picks display as
+    single-digit garbage. The floor keeps the published score aligned with the
+    gating intent without giving them elite scores by default.
+    """
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+    if _verified_alpha_bonus(pick) <= 0:
+        return 0
+
+    wr = _float(
+        pick.get("history_wr_bayes")
+        or pick.get("profile_crypto_wr_bayes")
+        or pick.get("history_wr")
+        or pick.get("profile_crypto_wr")
+        or pick.get("forward_wr")
+        or 0
+    )
+    trades = int(_float(pick.get("history_trades") or pick.get("forward_trades") or 0))
+    if wr > 1.5:
+        wr /= 100.0
+
+    if trades >= 10 and wr >= 0.80:
+        return 60
+    if trades >= 5 and wr >= 0.70:
+        return 55
+    if trades >= 5 and wr >= 0.60:
+        return 50
+    if source == "prediction_market_consensus" and trades >= 2 and wr >= 0.60:
+        return 50
+    if source == "multi_asset_copytrader" and strategy in {
+        "forex_rsi2_mean_reversion",
+        "stocks_rsi2_pullback",
+        "cftc_cot_commercial_signal",
+    } and trades >= 5 and wr >= 0.55:
+        return 50
+    return 0
+
+
+def _apply_verified_alpha_score_floor(active_picks: list[dict]) -> int:
+    floored = 0
+    for pick in active_picks:
+        floor = _verified_alpha_score_floor(pick)
+        if floor <= 0:
+            continue
+        old = _float(pick.get("score", 0))
+        if old >= floor:
+            continue
+        pick["score"] = floor
+        pick["_verified_alpha_floor"] = floor
+        pick["_verified_alpha_floor_from"] = old
+        floored += 1
+    return floored
+
+
+def _normalize_direction(pick: dict) -> str:
+    direction = str(pick.get("direction", pick.get("signal_type", ""))).upper()
+    if direction == "BUY":
+        return "LONG"
+    if direction == "SELL":
+        return "SHORT"
+    return direction
+
+
+def _apply_symbol_hard_cap(active_picks: list[dict], max_per_symbol: int = 3) -> int:
+    """Cap symbol crowding while preserving the best pick on each side first."""
+    symbol_groups: dict[str, list[dict]] = defaultdict(list)
+    for pick in active_picks:
+        sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+        if sym:
+            symbol_groups[sym].append(pick)
+
+    symbol_capped_count = 0
+    for sym, group in symbol_groups.items():
+        if len(group) <= max_per_symbol:
+            continue
+
+        group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
+        kept_ids = set()
+
+        # Keep the best long and best short first when both exist.
+        for direction in ("LONG", "SHORT"):
+            for pick in group:
+                if _normalize_direction(pick) == direction:
+                    kept_ids.add(id(pick))
+                    break
+
+        # Fill the remaining slots by score.
+        for pick in group:
+            if len(kept_ids) >= max_per_symbol:
+                break
+            kept_ids.add(id(pick))
+
+        for pick in group:
+            if id(pick) in kept_ids:
+                continue
+            pick["symbol_capped"] = True
+            pick["score"] = 0
+            symbol_capped_count += 1
+
+    return symbol_capped_count
 
 
 def _compute_live_wr(picks: list[dict], family: str) -> dict:
@@ -714,25 +829,9 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
                  tp_sl_flagged, rr_penalized)
 
     # ── Mercury 2: Max 3 picks per symbol (hard cap) ──
-    # Stricter than the -20 dedup penalty above. Combines all directions.
-    _sym_all: dict[str, list] = defaultdict(list)
-    for pick in active_picks:
-        sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
-        if sym:
-            _sym_all[sym].append(pick)
-
-    symbol_capped_count = 0
-    for sym, group in _sym_all.items():
-        if len(group) <= 3:
-            continue
-        # Sort by score descending — keep top 3
-        group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
-        for i, pick in enumerate(group):
-            if i < 3:
-                continue  # Keep top 3
-            pick["symbol_capped"] = True
-            pick["score"] = 0
-            symbol_capped_count += 1
+    # Preserve the best long and best short first so one crowded side does not
+    # erase the only valid opposite-direction pick on the symbol.
+    symbol_capped_count = _apply_symbol_hard_cap(active_picks, max_per_symbol=3)
     if symbol_capped_count:
         log.info("Symbol hard cap: %d excess picks zeroed (max 3 per symbol)",
                  symbol_capped_count)
@@ -883,6 +982,13 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             reason = "ensemble_gate module not available"
         log.info("Ensemble gate: skipped (%s)", reason)
 
+    # ── Late verified-alpha floor ──
+    # Apply after all major penalties so audited PM / pro-trader rows that still
+    # pass the quality gates don't publish as deceptive single-digit scores.
+    verified_alpha_floored = _apply_verified_alpha_score_floor(active_picks)
+    if verified_alpha_floored:
+        log.info("Verified-alpha score floor: %d picks lifted to the audited floor", verified_alpha_floored)
+
     # ── System-level score caps (prevent weak systems from reaching Q5) ──
     # IC analysis + Q5 investigation (2026-03-24): baby_strats_forward (39.8% WR)
     # and claude_gainer_st (28.3% WR) get inflated scores. Cap them to prevent
@@ -952,6 +1058,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "ensemble_boosted": ens_boosted,
         "ensemble_penalized": ens_penalized,
         "proven_winner_boosted": proven_winner_boosted,
+        "verified_alpha_floored": verified_alpha_floored,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
