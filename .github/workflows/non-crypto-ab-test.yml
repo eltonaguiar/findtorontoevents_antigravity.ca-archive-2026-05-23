@@ -12,7 +12,7 @@ on:
       force:
         description: 'Force snapshot even outside market hours'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 concurrency:
@@ -42,9 +42,10 @@ jobs:
       - name: Run A/B Portfolio Tracker
         env:
           ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+          FORCE_INPUT: ${{ inputs.force }}
         run: |
           ARGS="--report"
-          if [ "${{ inputs.force }}" = "true" ]; then
+          if [ "$FORCE_INPUT" = "true" ]; then
             ARGS="$ARGS --force"
           fi
           python -m alpha_engine.non_crypto_ab_tester $ARGS

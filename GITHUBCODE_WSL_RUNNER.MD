@@ -69,3 +69,79 @@ jobs:
 
 - Current failing workflow observed during investigation was not runner-capacity related; it failed due to git push/rebase conflicts in job logic.
 - VS Code may still show `Context access might be invalid: ACTIONS_RUNNER_LABEL`; this is a linter warning when the variable is not yet defined, not a runtime blocker.
+
+---
+
+## 2026-03-27 Update: Dynamic Runner Routing (Cloud Default + Local Override)
+
+All workflows were updated to use this runner selector:
+
+```yaml
+runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+```
+
+### Routing behavior
+
+| ACTIONS_RUNNER_LABEL | Result |
+|----------------------|--------|
+| **Unset / empty** | Cloud runner (`ubuntu-latest`) |
+| `wsl` | Local WSL runner (`wsl-ubuntu`, label `wsl`) |
+| `self-hosted` | Any matching self-hosted runner |
+
+### Recommended operating mode
+
+1. Keep cloud as default by leaving `ACTIONS_RUNNER_LABEL` unset.
+2. Set `ACTIONS_RUNNER_LABEL=wsl` only when you want jobs routed locally.
+3. Use workflow dispatch for priority local runs, especially when cloud queue is busy.
+
+### Set/unset runner variable
+
+```powershell
+# Set local routing to WSL
+gh variable set ACTIONS_RUNNER_LABEL --body "wsl" --repo eltonaguiar/findtorontoevents_antigravity.ca
+
+# View current variables
+gh variable list --repo eltonaguiar/findtorontoevents_antigravity.ca
+
+# Remove override to return to cloud default
+gh variable delete ACTIONS_RUNNER_LABEL --repo eltonaguiar/findtorontoevents_antigravity.ca
+```
+
+### Start a local run quickly
+
+```powershell
+gh workflow run actions-failure-guardian.yml --ref main --repo eltonaguiar/findtorontoevents_antigravity.ca
+```
+
+### Monitor jobs (CLI)
+
+```powershell
+# Latest runs
+gh run list --limit 10 --repo eltonaguiar/findtorontoevents_antigravity.ca
+
+# Latest run for one workflow
+gh run list --workflow actions-failure-guardian.yml --limit 1 --repo eltonaguiar/findtorontoevents_antigravity.ca
+
+# Poll one run status
+gh api repos/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/<RUN_ID> --jq '"status=\(.status) conclusion=\(.conclusion)"'
+
+# Confirm which runner executed a job
+gh api repos/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/<RUN_ID>/jobs --jq '.jobs[] | "job=\(.name) runner=\(.runner_name) labels=\(.labels|join(",")) status=\(.status)"'
+```
+
+### Monitor jobs (GitHub UI)
+
+1. Open `https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions`
+2. Click a run, then open the job.
+3. Check the job header for runner name (example: `wsl-ubuntu`) and labels.
+
+### Optional smart skip pattern (queue protection)
+
+Add a pre-check job in critical workflows that:
+1. checks if a recent successful self-hosted run already completed,
+2. skips scheduled cloud run when that local run is fresh,
+3. still allows manual dispatch at all times.
+
+---
+
+*Updated 2026-03-27 by GitHub Copilot (GPT-5.3-Codex) — mirrored runner routing and monitoring instructions from SELF_HOSTED_RUNNER_USAGE.md.*
