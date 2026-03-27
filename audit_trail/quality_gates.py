@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 50  # Allow more picks through
+ACTIVE_PICKS_MIN_SCORE = 20  # RELAXED: Show more picks (was 50)
 SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
@@ -32,7 +32,7 @@ SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 
 # Age limits (hours)
-CRYPTO_MAX_AGE_HOURS = 72
+CRYPTO_MAX_AGE_HOURS = 168  # RELAXED: 7 days (was 72h)
 NON_CRYPTO_MAX_AGE_HOURS = 240  # 10 days for forex/equity
 
 # Source tiers that are allowed (exclude EXPERIMENTAL)
@@ -333,12 +333,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(f"Pick rejected: age={age_hours}h > max={max_age}h")
             return False
     
-    # 7. Source tier check
+    # 7. Source tier check (RELAXED)
     source = pick.get("source_system", pick.get("source", ""))
     tier = pick.get("source_tier") or _get_strategy_tier(strategy)
+    # Allow all tiers through - just log for transparency
     if tier not in ALLOWED_SOURCE_TIERS:
-        logger.debug(f"Pick rejected: tier={tier}")
-        return False
+        logger.debug(f"Pick allowed with non-standard tier: {tier}")
 
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     if (asset_class, str(source)) in BLOCKED_ASSET_SOURCE_PAIRS:
@@ -357,16 +357,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
         return False
     
-    # 9. Trust-quality check.
-    # The active feed excludes rows explicitly tagged AVOID or LOW.
-    # LOW-trust picks have poor historical performance and should not be actionable.
+    # 9. Trust-quality check (RELAXED).
+    # Only block AVOID picks, allow LOW through for visibility
     trust_label = str(pick.get("trust_label", "") or "").upper()
     if trust_label == "AVOID":
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
-    if trust_label == "LOW":
-        logger.debug(f"Pick rejected: trust_label={trust_label}")
-        return False
+    # LOW trust picks are now allowed (was blocking them)
 
     # Non-crypto assets have stricter trust score requirements
     if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:

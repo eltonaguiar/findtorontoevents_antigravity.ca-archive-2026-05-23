@@ -1,15 +1,20 @@
 """
-PriceActionPatternRecognition - Aggressive Scalp Strategy
-=========================================================
+Scalp Price Action Pattern Strategy
+--------------------------------------
+Only two high-probability patterns: engulfing and pin bar (dropped
+noisy inside-bar and 3-bar patterns).
 
-Detects candlestick micro-structure patterns combined with volume and trend context.
-Patterns: engulfing, pin bar/hammer, inside bar breakout, three-bar reversal.
+EVERY pattern must occur AT a key level (EMA proximity AND Bollinger
+Band proximity).  Volume must be > 1.5x average.
+
+TP: 2.0 ATR | SL: 0.6 ATR  =>  R:R ~3.3:1
+Confidence floor: 0.80
 """
 
 import numpy as np
 import pandas as pd
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List
 
 
 @dataclass
@@ -24,122 +29,212 @@ class Signal:
 
 
 NAME = "scalp_price_action_pattern"
-DESCRIPTION = "Candlestick pattern recognition (engulf, pin bar, inside bar) + volume + level context"
+DESCRIPTION = "Price action: engulfing/pin bar AT key level (EMA+BB proximity) + vol 1.5x (all required)"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+# ---------- tunables ----------
+EMA_FAST = 9
+EMA_SLOW = 21
+EMA_TREND = 50
 
-def _ema(series: np.ndarray, period: int) -> np.ndarray:
-    k = 2 / (period + 1)
-    ema = np.full_like(series, np.nan, dtype=float)
-    ema[period - 1] = np.mean(series[:period])
-    for i in range(period, len(series)):
-        ema[i] = series[i] * k + ema[i - 1] * (1 - k)
-    return ema
+BB_PERIOD = 20
+BB_STD = 2.0
+BB_PROXIMITY_ATR = 0.5     # must be within 0.5 ATR of a BB band
+
+EMA_PROXIMITY_ATR = 0.6    # must be within 0.6 ATR of EMA
+
+ATR_PERIOD = 14
+VOL_SPIKE_MULT = 1.5
+
+# Pin bar thresholds
+PIN_WICK_MIN = 0.60         # wick must be >= 60% of total range
+PIN_BODY_MAX = 0.25         # body must be <= 25% of total range
+
+TP_ATR_MULT = 2.0
+SL_ATR_MULT = 0.6
+CONF_FLOOR = 0.80
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    c = df["close"].values
-    o = df["open"].values
-    h = df["high"].values
-    l = df["low"].values
-    v = df["volume"].values
 
-    prev_c = np.roll(c, 1)
-    tr = np.maximum(h - l, np.maximum(np.abs(h - prev_c), np.abs(l - prev_c)))
-    df["atr_14"] = pd.Series(tr).rolling(14).mean().values
+    # EMAs
+    df["ema_fast"] = df["close"].ewm(span=EMA_FAST, adjust=False).mean()
+    df["ema_slow"] = df["close"].ewm(span=EMA_SLOW, adjust=False).mean()
+    df["ema_trend"] = df["close"].ewm(span=EMA_TREND, adjust=False).mean()
 
-    df["bb_mid"] = pd.Series(c).rolling(20).mean().values
-    bb_std = pd.Series(c).rolling(20).std().values
-    df["bb_upper"] = df["bb_mid"] + 2 * bb_std
-    df["bb_lower"] = df["bb_mid"] - 2 * bb_std
+    # Bollinger Bands
+    df["bb_mid"] = df["close"].rolling(BB_PERIOD).mean()
+    bb_std = df["close"].rolling(BB_PERIOD).std()
+    df["bb_upper"] = df["bb_mid"] + BB_STD * bb_std
+    df["bb_lower"] = df["bb_mid"] - BB_STD * bb_std
 
-    df["ema21"] = _ema(c, 21)
-    df["ema55"] = _ema(c, 55)
-    df["vol_sma20"] = pd.Series(v).rolling(20).mean().values
-    df["vol_ratio"] = v / (df["vol_sma20"] + 1e-10)
+    # ATR
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(ATR_PERIOD).mean()
 
-    df["body"] = c - o
-    df["abs_body"] = np.abs(c - o)
-    df["range"] = h - l + 1e-10
-    df["body_pct"] = df["abs_body"] / df["range"]
-    df["upper_wick_pct"] = (h - np.maximum(c, o)) / df["range"]
-    df["lower_wick_pct"] = (np.minimum(c, o) - l) / df["range"]
+    # Volume
+    df["vol_ma"] = df["volume"].rolling(20).mean()
+    df["vol_spike"] = df["volume"] / df["vol_ma"]
+
+    # Candle components
+    df["body"] = (df["close"] - df["open"]).abs()
+    df["full_range"] = (df["high"] - df["low"]).replace(0, np.nan)
+    df["body_ratio"] = df["body"] / df["full_range"]
+    df["upper_wick"] = df["high"] - df[["close", "open"]].max(axis=1)
+    df["lower_wick"] = df[["close", "open"]].min(axis=1) - df["low"]
+    df["upper_wick_ratio"] = df["upper_wick"] / df["full_range"]
+    df["lower_wick_ratio"] = df["lower_wick"] / df["full_range"]
+
     return df
 
 
+def _is_bullish_engulfing(curr, prev) -> bool:
+    """Current bar fully engulfs previous bar's body, bullish close."""
+    prev_body_low = min(prev["open"], prev["close"])
+    prev_body_high = max(prev["open"], prev["close"])
+    curr_open = curr["open"]
+    curr_close = curr["close"]
+    return (
+        curr_close > curr_open  # bullish bar
+        and prev["close"] < prev["open"]  # previous was bearish
+        and curr_open <= prev_body_low
+        and curr_close >= prev_body_high
+        and curr["body_ratio"] > 0.50  # substantial body
+    )
+
+
+def _is_bearish_engulfing(curr, prev) -> bool:
+    prev_body_low = min(prev["open"], prev["close"])
+    prev_body_high = max(prev["open"], prev["close"])
+    curr_open = curr["open"]
+    curr_close = curr["close"]
+    return (
+        curr_close < curr_open  # bearish bar
+        and prev["close"] > prev["open"]  # previous was bullish
+        and curr_open >= prev_body_high
+        and curr_close <= prev_body_low
+        and curr["body_ratio"] > 0.50
+    )
+
+
+def _is_bullish_pin_bar(curr) -> bool:
+    """Long lower wick, tiny body at top -- hammer pattern."""
+    return (
+        curr["lower_wick_ratio"] >= PIN_WICK_MIN
+        and curr["body_ratio"] <= PIN_BODY_MAX
+    )
+
+
+def _is_bearish_pin_bar(curr) -> bool:
+    """Long upper wick, tiny body at bottom -- shooting star."""
+    return (
+        curr["upper_wick_ratio"] >= PIN_WICK_MIN
+        and curr["body_ratio"] <= PIN_BODY_MAX
+    )
+
+
 def generate_signals(data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
-    if len(data) < 30:
-        return []
     df = compute_indicators(data)
-    signals = []
-    i = len(df) - 1
-    if i < 3:
-        return []
+    signals: List[Signal] = []
 
-    curr = df.iloc[i]
-    prev = df.iloc[i - 1]
-    prev2 = df.iloc[i - 2]
+    if len(df) < EMA_TREND + 10:
+        return signals
 
-    required = ["atr_14", "ema21", "ema55", "bb_upper", "bb_lower", "vol_ratio", "body", "abs_body", "range"]
-    if any(pd.isna(curr[k]) for k in required):
-        return []
+    curr = df.iloc[-2]
+    prev = df.iloc[-3]
 
-    atr = curr["atr_14"]
+    if pd.isna(curr["atr"]) or curr["atr"] <= 0:
+        return signals
+
+    atr = curr["atr"]
     price = curr["close"]
-    if curr["vol_ratio"] < 1.2:
-        return []
 
-    near_ema = abs(price - curr["ema21"]) < 0.5 * atr or abs(price - curr["ema55"]) < 0.5 * atr
-    near_bb = abs(price - curr["bb_lower"]) < 0.5 * atr or abs(price - curr["bb_upper"]) < 0.5 * atr
-    at_level = near_ema or near_bb
+    # ---- KEY LEVEL CHECKS (both required) ----
+    # EMA proximity: price within EMA_PROXIMITY_ATR of any EMA
+    near_ema = (
+        abs(price - curr["ema_fast"]) < EMA_PROXIMITY_ATR * atr
+        or abs(price - curr["ema_slow"]) < EMA_PROXIMITY_ATR * atr
+        or abs(price - curr["ema_trend"]) < EMA_PROXIMITY_ATR * atr
+    )
 
-    patterns = []
+    # BB proximity: price within BB_PROXIMITY_ATR of upper or lower band
+    near_bb_lower = abs(price - curr["bb_lower"]) < BB_PROXIMITY_ATR * atr
+    near_bb_upper = abs(price - curr["bb_upper"]) < BB_PROXIMITY_ATR * atr
+    near_bb = near_bb_lower or near_bb_upper
 
-    # Bullish engulfing
-    if (prev["body"] < 0 and curr["body"] > 0 and curr["close"] > prev["open"]
-            and curr["open"] < prev["close"] and curr["abs_body"] > prev["abs_body"] * 1.2):
-        patterns.append(("BUY", "bull_engulf", 0.75))
+    if not (near_ema and near_bb):
+        return signals  # NOT at a key level -- skip
 
-    # Bearish engulfing
-    if (prev["body"] > 0 and curr["body"] < 0 and curr["close"] < prev["open"]
-            and curr["open"] > prev["close"] and curr["abs_body"] > prev["abs_body"] * 1.2):
-        patterns.append(("SELL", "bear_engulf", 0.75))
+    # ---- VOLUME GATE ----
+    if curr["vol_spike"] < VOL_SPIKE_MULT:
+        return signals
 
-    # Hammer (bullish pin bar)
-    if curr["lower_wick_pct"] > 0.6 and curr["body_pct"] < 0.25 and curr["upper_wick_pct"] < 0.15:
-        patterns.append(("BUY", "hammer", 0.70))
+    # ---- TREND FILTER ----
+    trend_up = curr["ema_fast"] > curr["ema_slow"] > curr["ema_trend"]
+    trend_down = curr["ema_fast"] < curr["ema_slow"] < curr["ema_trend"]
 
-    # Shooting star (bearish pin bar)
-    if curr["upper_wick_pct"] > 0.6 and curr["body_pct"] < 0.25 and curr["lower_wick_pct"] < 0.15:
-        patterns.append(("SELL", "shooting_star", 0.70))
+    # ===================== BULLISH PATTERNS =====================
+    bull_engulf = _is_bullish_engulfing(curr, prev)
+    bull_pin = _is_bullish_pin_bar(curr)
 
-    # Inside bar breakout
-    if prev["high"] <= prev2["high"] and prev["low"] >= prev2["low"]:
-        if curr["close"] > prev2["high"]:
-            patterns.append(("BUY", "inside_bar_break", 0.65))
-        elif curr["close"] < prev2["low"]:
-            patterns.append(("SELL", "inside_bar_break", 0.65))
+    if (bull_engulf or bull_pin) and near_bb_lower:
+        pattern_name = "engulfing" if bull_engulf else "pin_bar"
+        conf = 0.81
+        if bull_engulf and bull_pin:
+            conf += 0.05  # both patterns = extra conviction
+        if trend_up:
+            conf += 0.05  # with trend bonus
+        if curr["vol_spike"] > 2.0:
+            conf += 0.03
+        conf = min(conf, 0.97)
 
-    # Three-bar reversal
-    if (prev2["body"] < 0 and prev2["abs_body"] > prev2["range"] * 0.5
-            and prev["body_pct"] < 0.2 and curr["body"] > 0
-            and curr["abs_body"] > curr["range"] * 0.5 and curr["close"] > prev2["open"]):
-        patterns.append(("BUY", "morning_star", 0.72))
-    if (prev2["body"] > 0 and prev2["abs_body"] > prev2["range"] * 0.5
-            and prev["body_pct"] < 0.2 and curr["body"] < 0
-            and curr["abs_body"] > curr["range"] * 0.5 and curr["close"] < prev2["open"]):
-        patterns.append(("SELL", "evening_star", 0.72))
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="LONG",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price + TP_ATR_MULT * atr, 6),
+                stop_loss=round(price - SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"PA LONG: {pattern_name} at BB_lower+EMA, "
+                    f"vol={curr['vol_spike']:.1f}x, "
+                    f"trend={'UP' if trend_up else 'neutral'}"
+                ),
+            ))
 
-    for direction, name, base_conf in patterns:
-        conf = base_conf + (0.10 if at_level else 0.0)
-        conf = min(0.92, conf + (curr["vol_ratio"] - 1.2) * 0.05)
-        if direction == "BUY":
-            tp, sl = price + atr * 2.0, price - atr * 1.2
-        else:
-            tp, sl = price - atr * 2.0, price + atr * 1.2
-        level_str = "@ EMA" if near_ema else ("@ BB" if near_bb else "")
-        signals.append(Signal(symbol=symbol, direction=direction, confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"{name} {level_str} vol={curr['vol_ratio']:.1f}x"))
+    # ===================== BEARISH PATTERNS =====================
+    bear_engulf = _is_bearish_engulfing(curr, prev)
+    bear_pin = _is_bearish_pin_bar(curr)
+
+    if (bear_engulf or bear_pin) and near_bb_upper:
+        pattern_name = "engulfing" if bear_engulf else "pin_bar"
+        conf = 0.81
+        if bear_engulf and bear_pin:
+            conf += 0.05
+        if trend_down:
+            conf += 0.05
+        if curr["vol_spike"] > 2.0:
+            conf += 0.03
+        conf = min(conf, 0.97)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="SHORT",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price - TP_ATR_MULT * atr, 6),
+                stop_loss=round(price + SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"PA SHORT: {pattern_name} at BB_upper+EMA, "
+                    f"vol={curr['vol_spike']:.1f}x, "
+                    f"trend={'DOWN' if trend_down else 'neutral'}"
+                ),
+            ))
+
     return signals

@@ -1,16 +1,17 @@
 """
-MomentumExhaustionReversalScalper - Aggressive Scalp Strategy
-=============================================================
+Scalp Momentum Exhaustion Reversal Strategy
+----------------------------------------------
+Counter-trend reversal that waits for EXTREME exhaustion signals
+before fading a move.  Requires 4 of 5 exhaustion conditions PLUS
+a mandatory consecutive-bars filter (3+ bars in one direction).
 
-Fades momentum moves at statistical extremes. Detects when price has moved
-too far, too fast and is likely to snap back.
+This is the ONLY strategy that trades counter-trend, but it does so
+only at genuine exhaustion points where mean-reversion is near-certain.
 
-Conditions (need 3 of 5):
-1. Price deviation from VWAP > 2 ATR
-2. RSI extreme (>80 short, <20 long)
-3. Volume climax (>2.5x median)
-4. Wick rejection (long wick, small body)
-5. Stochastic K/D crossover in extreme zone
+TP: 1.0 ATR (tight -- mean reversion target, not trend continuation)
+SL: 0.5 ATR (very tight -- if it doesn't snap back fast, we're wrong)
+=> R:R 2.0:1
+Confidence floor: 0.80
 """
 
 import numpy as np
@@ -31,115 +32,205 @@ class Signal:
 
 
 NAME = "scalp_momentum_exhaustion_reversal"
-DESCRIPTION = "Fade overextended moves using RSI + VWAP deviation + volume climax + wick rejection"
+DESCRIPTION = "Exhaustion reversal: 4/5 conditions + 3-bar consecutive run + volume climax (ultra selective)"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+# ---------- tunables ----------
+RSI_PERIOD = 14
+RSI_OB = 80          # extreme overbought (not 70)
+RSI_OS = 20          # extreme oversold (not 30)
 
-def _rsi(close: np.ndarray, period: int) -> np.ndarray:
-    delta = np.diff(close, prepend=close[0])
-    gain = np.where(delta > 0, delta, 0)
-    loss = np.where(delta < 0, -delta, 0)
-    avg_gain = pd.Series(gain).rolling(period).mean().values
-    avg_loss = pd.Series(loss).rolling(period).mean().values
-    rs = avg_gain / (avg_loss + 1e-10)
-    return 100 - (100 / (1 + rs))
+BB_PERIOD = 20
+BB_STD = 2.0
+
+ATR_PERIOD = 14
+VOL_SPIKE_MULT = 2.0    # volume climax required
+
+CONSEC_BARS_MIN = 3      # minimum consecutive same-direction bars
+MIN_EXHAUSTION = 4       # need 4 of 5 conditions
+
+TP_ATR_MULT = 1.0        # tight TP -- mean reversion target
+SL_ATR_MULT = 0.5        # very tight SL
+CONF_FLOOR = 0.80
+
+
+def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = (-delta.clip(upper=0)).rolling(period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    c = df["close"].values
-    o = df["open"].values
-    h = df["high"].values
-    l = df["low"].values
-    v = df["volume"].values
 
-    prev_c = np.roll(c, 1)
-    tr = np.maximum(h - l, np.maximum(np.abs(h - prev_c), np.abs(l - prev_c)))
-    df["atr_14"] = pd.Series(tr).rolling(14).mean().values
+    # RSI
+    df["rsi"] = _rsi(df["close"], RSI_PERIOD)
 
-    cum_vol = pd.Series(v).rolling(30).sum().values
-    cum_vp = pd.Series(c * v).rolling(30).sum().values
-    df["vwap"] = cum_vp / (cum_vol + 1e-10)
-    df["vwap_dev"] = (c - df["vwap"]) / (df["atr_14"] + 1e-10)
+    # Bollinger Bands
+    df["bb_mid"] = df["close"].rolling(BB_PERIOD).mean()
+    bb_std = df["close"].rolling(BB_PERIOD).std()
+    df["bb_upper"] = df["bb_mid"] + BB_STD * bb_std
+    df["bb_lower"] = df["bb_mid"] - BB_STD * bb_std
 
-    df["rsi6"] = _rsi(c, 6)
-    df["median_vol_20"] = pd.Series(v).rolling(20).median().values
-    df["vol_ratio"] = v / (df["median_vol_20"] + 1e-10)
+    # ATR
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(ATR_PERIOD).mean()
 
-    body = np.abs(c - o)
-    full_range = h - l + 1e-10
+    # Volume
+    df["vol_ma"] = df["volume"].rolling(20).mean()
+    df["vol_spike"] = df["volume"] / df["vol_ma"]
+
+    # Consecutive bars in same direction
+    df["bar_dir"] = np.sign(df["close"] - df["open"])
+    consec = []
+    count = 0
+    prev_dir = 0
+    for d in df["bar_dir"]:
+        if d == prev_dir and d != 0:
+            count += 1
+        else:
+            count = 1
+        consec.append(count)
+        prev_dir = d
+    df["consec_bars"] = consec
+
+    # Price rate of change (for deceleration check)
+    df["roc_1"] = df["close"].pct_change(1)
+    df["roc_3"] = df["close"].pct_change(3)
+
+    # Wick ratio (rejection candle detection)
+    body = (df["close"] - df["open"]).abs()
+    full_range = (df["high"] - df["low"]).replace(0, np.nan)
     df["body_ratio"] = body / full_range
-    df["upper_wick_ratio"] = (h - np.maximum(c, o)) / full_range
-    df["lower_wick_ratio"] = (np.minimum(c, o) - l) / full_range
+    # Upper wick for bearish rejection
+    df["upper_wick"] = (df["high"] - df[["close", "open"]].max(axis=1)) / full_range
+    # Lower wick for bullish rejection
+    df["lower_wick"] = (df[["close", "open"]].min(axis=1) - df["low"]) / full_range
 
-    lowest_low = pd.Series(l).rolling(14).min().values
-    highest_high = pd.Series(h).rolling(14).max().values
-    k_val = 100 * (c - lowest_low) / (highest_high - lowest_low + 1e-10)
-    d_val = pd.Series(k_val).rolling(3).mean().values
-    df["stoch_k"] = k_val
-    df["stoch_d"] = d_val
-    df["stoch_k_prev"] = pd.Series(k_val).shift(1).values
-    df["stoch_d_prev"] = pd.Series(d_val).shift(1).values
     return df
 
 
 def generate_signals(data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
-    if len(data) < 40:
-        return []
     df = compute_indicators(data)
-    signals = []
-    i = len(df) - 1
-    row = df.iloc[i]
-    required = ["atr_14", "vwap_dev", "rsi6", "vol_ratio", "body_ratio",
-                 "upper_wick_ratio", "lower_wick_ratio", "stoch_k", "stoch_d",
-                 "stoch_k_prev", "stoch_d_prev"]
-    if any(pd.isna(row[k]) for k in required):
-        return []
+    signals: List[Signal] = []
 
-    atr = row["atr_14"]
-    price = row["close"]
+    if len(df) < BB_PERIOD + 20:
+        return signals
 
-    # LONG FADE (bearish exhaustion -> buy dip)
-    lc = []
-    reasons = []
-    if row["vwap_dev"] < -2.0:
-        lc.append(True); reasons.append(f"VWAP={row['vwap_dev']:.1f}")
-    if row["rsi6"] < 20:
-        lc.append(True); reasons.append(f"RSI={row['rsi6']:.1f}")
-    if row["vol_ratio"] > 2.5:
-        lc.append(True); reasons.append(f"vol={row['vol_ratio']:.1f}x")
-    if row["lower_wick_ratio"] > 0.5 and row["body_ratio"] < 0.3:
-        lc.append(True); reasons.append("wick")
-    if (row["stoch_k_prev"] < 20 and row["stoch_k"] > row["stoch_d"]
-            and row["stoch_k_prev"] <= row["stoch_d_prev"]):
-        lc.append(True); reasons.append(f"stoch={row['stoch_k']:.0f}")
-    if sum(lc) >= 3:
-        n = sum(lc)
-        conf = min(0.90, 0.55 + n * 0.08)
-        signals.append(Signal(symbol=symbol, direction="BUY", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(price + atr * 1.5, 2),
-            stop_loss=round(price - atr * 1.8, 2),
-            reason=f"Exhaust_LONG({n}/5): {'+'.join(reasons)}"))
+    curr = df.iloc[-2]
+    prev = df.iloc[-3]
 
-    # SHORT FADE (bullish exhaustion -> sell rip)
-    sc = []
-    reasons = []
-    if row["vwap_dev"] > 2.0:
-        sc.append(True); reasons.append(f"VWAP={row['vwap_dev']:.1f}")
-    if row["rsi6"] > 80:
-        sc.append(True); reasons.append(f"RSI={row['rsi6']:.1f}")
-    if row["vol_ratio"] > 2.5:
-        sc.append(True); reasons.append(f"vol={row['vol_ratio']:.1f}x")
-    if row["upper_wick_ratio"] > 0.5 and row["body_ratio"] < 0.3:
-        sc.append(True); reasons.append("wick")
-    if (row["stoch_k_prev"] > 80 and row["stoch_k"] < row["stoch_d"]
-            and row["stoch_k_prev"] >= row["stoch_d_prev"]):
-        sc.append(True); reasons.append(f"stoch={row['stoch_k']:.0f}")
-    if sum(sc) >= 3:
-        n = sum(sc)
-        conf = min(0.90, 0.55 + n * 0.08)
-        signals.append(Signal(symbol=symbol, direction="SELL", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(price - atr * 1.5, 2),
-            stop_loss=round(price + atr * 1.8, 2),
-            reason=f"Exhaust_SHORT({n}/5): {'+'.join(reasons)}"))
+    if pd.isna(curr["atr"]) or curr["atr"] <= 0:
+        return signals
+
+    atr = curr["atr"]
+    price = curr["close"]
+
+    # ===================== BEARISH EXHAUSTION (go SHORT) =====================
+    # MANDATORY: 3+ consecutive up bars
+    consec_up = curr["consec_bars"] >= CONSEC_BARS_MIN and curr["bar_dir"] > 0
+
+    if consec_up:
+        exhaust_count = 0
+        details = []
+
+        # E1 - RSI extreme overbought
+        if curr["rsi"] >= RSI_OB:
+            exhaust_count += 1
+            details.append(f"RSI={curr['rsi']:.0f}")
+
+        # E2 - Price at or above upper Bollinger Band
+        if curr["close"] >= curr["bb_upper"]:
+            exhaust_count += 1
+            details.append("above_BB_upper")
+
+        # E3 - Volume climax (spike on exhaustion bar)
+        if curr["vol_spike"] >= VOL_SPIKE_MULT:
+            exhaust_count += 1
+            details.append(f"vol={curr['vol_spike']:.1f}x")
+
+        # E4 - Deceleration: ROC_1 < ROC_3 / 3 (momentum fading)
+        if abs(curr["roc_1"]) < abs(curr["roc_3"]) / 3:
+            exhaust_count += 1
+            details.append("deceleration")
+
+        # E5 - Rejection wick (long upper wick > 40% of bar)
+        if curr["upper_wick"] > 0.40:
+            exhaust_count += 1
+            details.append(f"wick={curr['upper_wick']:.0%}")
+
+        if exhaust_count >= MIN_EXHAUSTION:
+            conf = 0.80 + 0.04 * (exhaust_count - MIN_EXHAUSTION)
+            if curr["consec_bars"] >= 5:
+                conf += 0.03
+            conf = min(conf, 0.97)
+
+            if conf >= CONF_FLOOR:
+                signals.append(Signal(
+                    symbol=symbol,
+                    direction="SHORT",
+                    confidence=round(conf, 3),
+                    entry_price=round(price, 6),
+                    take_profit=round(price - TP_ATR_MULT * atr, 6),
+                    stop_loss=round(price + SL_ATR_MULT * atr, 6),
+                    reason=(
+                        f"Exhaustion SHORT: {exhaust_count}/5 signals "
+                        f"[{', '.join(details)}], "
+                        f"consec_up={curr['consec_bars']:.0f}"
+                    ),
+                ))
+
+    # ===================== BULLISH EXHAUSTION (go LONG) =====================
+    consec_down = curr["consec_bars"] >= CONSEC_BARS_MIN and curr["bar_dir"] < 0
+
+    if consec_down:
+        exhaust_count = 0
+        details = []
+
+        if curr["rsi"] <= RSI_OS:
+            exhaust_count += 1
+            details.append(f"RSI={curr['rsi']:.0f}")
+
+        if curr["close"] <= curr["bb_lower"]:
+            exhaust_count += 1
+            details.append("below_BB_lower")
+
+        if curr["vol_spike"] >= VOL_SPIKE_MULT:
+            exhaust_count += 1
+            details.append(f"vol={curr['vol_spike']:.1f}x")
+
+        if abs(curr["roc_1"]) < abs(curr["roc_3"]) / 3:
+            exhaust_count += 1
+            details.append("deceleration")
+
+        if curr["lower_wick"] > 0.40:
+            exhaust_count += 1
+            details.append(f"wick={curr['lower_wick']:.0%}")
+
+        if exhaust_count >= MIN_EXHAUSTION:
+            conf = 0.80 + 0.04 * (exhaust_count - MIN_EXHAUSTION)
+            if curr["consec_bars"] >= 5:
+                conf += 0.03
+            conf = min(conf, 0.97)
+
+            if conf >= CONF_FLOOR:
+                signals.append(Signal(
+                    symbol=symbol,
+                    direction="LONG",
+                    confidence=round(conf, 3),
+                    entry_price=round(price, 6),
+                    take_profit=round(price + TP_ATR_MULT * atr, 6),
+                    stop_loss=round(price - SL_ATR_MULT * atr, 6),
+                    reason=(
+                        f"Exhaustion LONG: {exhaust_count}/5 signals "
+                        f"[{', '.join(details)}], "
+                        f"consec_down={curr['consec_bars']:.0f}"
+                    ),
+                ))
+
     return signals
