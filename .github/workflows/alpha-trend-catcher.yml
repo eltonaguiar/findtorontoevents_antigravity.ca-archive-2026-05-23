@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   trend-catcher:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -81,3 +81,4 @@ jobs:
           git add alpha_engine/data/trend_catcher_backtest.json || true
           git diff --cached --quiet || git commit -m "data: trend catcher backtest results $(date -u '+%Y-%m-%d')"
           git push || echo "Push failed (non-fatal)"
+

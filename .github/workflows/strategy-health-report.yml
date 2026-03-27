@@ -7,7 +7,7 @@ on:
 
 jobs:
   report:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -30,3 +30,4 @@ jobs:
           MYSQL_DB: ejaguiar1_stocks
           DISCORD_HEALTH_WEBHOOK: ${{ secrets.DISCORD_HEALTH_WEBHOOK }}
         run: python -m strategy_health.discord_report
+

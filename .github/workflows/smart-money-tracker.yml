@@ -11,7 +11,7 @@ on:
 jobs:
   # ── Job 1: Fetch Finnhub analyst ratings + insider sentiment (PHP-side) ──
   finnhub-data:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     if: github.event.schedule != '0 14 * * 0'
     steps:
@@ -75,7 +75,7 @@ jobs:
 
   # ── Job 2: SEC 13F filings (weekly, Sunday only) ──
   sec-13f:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     if: github.event.schedule == '0 14 * * 0' || github.event_name == 'workflow_dispatch'
     steps:
@@ -106,7 +106,7 @@ jobs:
 
   # ── Job 3: Social sentiment (daily, if Reddit credentials exist) ──
   social-sentiment:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     if: github.event.schedule != '0 14 * * 0'
     steps:
@@ -138,7 +138,7 @@ jobs:
 
   # ── Job 4: Calculate consensus + generate challenger signals ──
   consensus:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     needs: [finnhub-data]
     if: always() && (needs.finnhub-data.result == 'success' || needs.finnhub-data.result == 'skipped')
@@ -231,3 +231,4 @@ jobs:
           echo "========================================="
           echo ""
           echo "Dashboard: https://findtorontoevents.ca/live-monitor/smart-money.html"
+

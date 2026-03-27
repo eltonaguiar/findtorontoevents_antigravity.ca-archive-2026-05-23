@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   winner-pattern-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -59,3 +59,4 @@ jobs:
           git commit -m "Winner pattern scan ${TIMESTAMP} - ${PICK_COUNT} picks" || echo "No changes to commit"
           git pull --rebase origin main
           bash .github/scripts/safe_push.sh
+

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -151,3 +151,4 @@ jobs:
             s=$(curl -o /dev/null -s -w "%{http_code}" --max-time 30 "https://findtorontoevents.ca/findcryptopairs/$page" || echo "timeout")
             echo "findtorontoevents.ca/findcryptopairs/$page: $s"
           done
+
