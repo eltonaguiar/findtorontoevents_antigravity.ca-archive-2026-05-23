@@ -119,3 +119,175 @@ def test_normalize_pick_synthesizes_id_for_kalshi_signal() -> None:
     norm = dashboard_generator._normalize_pick(raw, "pm_kalshi_signals", "OPEN")
 
     assert norm["id"].startswith("pm_kalshi_signals_BTCUSDT_SHORT_kalshi_mtf_consensus")
+
+
+def test_snapshot_prediction_market_entry_backfills_trade_levels() -> None:
+    pick = {
+        "symbol": "BTCUSDT",
+        "direction": "SHORT",
+        "source_system": "pm_kalshi_signals",
+        "strategy": "kalshi_mtf_consensus",
+        "confidence": 0.903,
+        "entry_price": 0,
+        "take_profit": 0,
+        "stop_loss": 0,
+        "consensus_data": {"num_sources": 4},
+    }
+
+    updated = dashboard_generator._snapshot_prediction_market_entry(pick, 68000.0)
+
+    assert updated is True
+    assert pick["entry_price"] == 68000.0
+    assert pick["take_profit"] < pick["entry_price"]
+    assert pick["stop_loss"] > pick["entry_price"]
+
+
+def test_compute_verified_alpha_summary_segments_pm_and_curated_copy_rows() -> None:
+    active = [
+        {
+            "symbol": "BTCUSDT",
+            "source_system": "pm_whale_signals",
+            "strategy": "copy_pm_elpolloloco",
+            "history_wr_bayes": 0.67,
+            "history_trades": 48,
+        },
+        {
+            "symbol": "NZDUSD=X",
+            "source_system": "multi_asset_copytrader",
+            "strategy": "forex_rsi2_mean_reversion",
+            "forward_wr": 0.61,
+            "forward_trades": 12,
+        },
+        {
+            "symbol": "SOLUSDT",
+            "source_system": "super_signals",
+            "strategy": "super_signal_trend",
+        },
+    ]
+    smart = [
+        {
+            "symbol": "BTCUSDT",
+            "source_system": "pm_whale_signals",
+            "strategy": "copy_pm_elpolloloco",
+        }
+    ]
+    closed = [
+        {
+            "symbol": "BTCUSDT",
+            "source_system": "pm_whale_signals",
+            "strategy": "copy_pm_elpolloloco",
+            "pnl_pct": 4.2,
+        },
+        {
+            "symbol": "NZDUSD=X",
+            "source_system": "multi_asset_copytrader",
+            "strategy": "forex_rsi2_mean_reversion",
+            "pnl_pct": -1.1,
+        },
+        {
+            "symbol": "SOLUSDT",
+            "source_system": "super_signals",
+            "strategy": "super_signal_trend",
+            "pnl_pct": 9.0,
+        },
+    ]
+
+    summary = dashboard_generator._compute_verified_alpha_summary(active, smart, closed)
+
+    assert summary["active_count"] == 2
+    assert summary["smart_count"] == 1
+    assert summary["unique_sources"] == 2
+    assert summary["source_mix"]["pm_whale_signals"] == 1
+    assert summary["source_mix"]["multi_asset_copytrader"] == 1
+    assert summary["realized"]["trades"] == 2
+    assert summary["realized"]["win_rate"] == 50.0
+    assert summary["audited"]["covered_active_picks"] == 2
+    assert summary["audited"]["weighted_wr_pct"] is not None
+
+
+def test_collect_system_stats_uses_audited_wr_for_verified_alpha_without_realized_closes() -> None:
+    active = [
+        dashboard_generator._normalize_pick(
+            {
+                "symbol": "BTCUSDT",
+                "direction": "LONG",
+                "entry_price": 68000.0,
+                "take_profit": 72000.0,
+                "stop_loss": 66000.0,
+                "strategy": "copy_pm_elpolloloco",
+                "timestamp": "2026-03-26T18:40:16+00:00",
+                "history_wr_bayes": 0.68,
+                "history_trades": 48,
+            },
+            "pm_whale_signals",
+            "OPEN",
+        )
+    ]
+
+    systems = dashboard_generator.collect_system_stats(active, [], [])
+    row = next(s for s in systems if s["name"] == "pm_whale_signals")
+
+    assert row["resolved_picks"] == 0
+    assert row["win_rate_basis"] == "audited"
+    assert row["audited_wr_pct"] is not None
+    assert row["display_win_rate_pct"] == row["audited_wr_pct"]
+
+
+def test_refresh_verified_alpha_system_stats_uses_forward_wr_fallback() -> None:
+    systems = [{
+        "name": "multi_asset_copytrader",
+        "resolved_picks": 0,
+        "win_rate_basis": "none",
+        "audited_wr_pct": None,
+        "audited_wr_coverage": 0,
+        "display_win_rate_pct": None,
+    }]
+    active = [
+        dashboard_generator._normalize_pick(
+            {
+                "symbol": "NZDUSD=X",
+                "direction": "LONG",
+                "entry_price": 0.57,
+                "take_profit": 0.58,
+                "stop_loss": 0.56,
+                "strategy": "forex_rsi2_mean_reversion",
+                "timestamp": "2026-03-26T18:40:16+00:00",
+                "forward_wr": 100.0,
+                "forward_trades": 6,
+            },
+            "multi_asset_copytrader",
+            "OPEN",
+        )
+    ]
+
+    dashboard_generator._refresh_verified_alpha_system_stats(systems, active)
+    row = systems[0]
+
+    assert row["win_rate_basis"] == "audited"
+    assert row["audited_wr_pct"] == 65.0
+    assert row["audited_wr_coverage"] == 1
+    assert row["display_win_rate_pct"] == 65.0
+
+
+def test_prepare_prediction_market_consensus_signal_prefers_source_count_and_label() -> None:
+    raw = {
+        "symbol": "ETHUSDT",
+        "direction": "LONG",
+        "strategy": "prediction_market_consensus",
+        "source_count": 2,
+        "sources": ["wallet_copy", "polymarket_reverse"],
+        "type_label": "🔮 PM Consensus",
+        "consensus_data": {
+            "source_category_count": 99,
+            "num_sources": 99,
+            "high_conviction": False,
+        },
+    }
+
+    prepared = dashboard_generator._prepare_prediction_market_consensus_signal(raw)
+
+    assert prepared["agreement_count"] == 2
+    assert prepared["source_count"] == 2
+    assert prepared["source_systems"] == ["wallet_copy", "polymarket_reverse"]
+    assert prepared["type_label"] == "🔮 PM Consensus"
+    assert prepared["high_conviction"] is False
