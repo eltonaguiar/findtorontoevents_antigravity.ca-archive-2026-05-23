@@ -408,6 +408,55 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalty = int((1.0 - rr) * 15)
         score -= penalty
         penalties.append(f"low_rr({rr:.1f}):-{penalty}")
+    elif 2.0 <= rr <= 3.0:
+        # R:R 2.0-3.0 is the sweet spot: 71.6% WR, +2.20% avg PnL
+        score += 10
+        penalties.append(f"optimal_rr({rr:.1f}):+10")
+    elif 1.0 <= rr < 1.5:
+        # R:R 1.0-1.5: 57.3% WR — decent
+        score += 3
+        penalties.append(f"decent_rr({rr:.1f}):+3")
+
+    # Confidence sweet spot: 0.7-0.8 = 61.8% WR; 0.6-0.7 = 29.3% WR (worst populated bucket)
+    conf = _float(pick.get("confidence", 0))
+    if 0.7 <= conf <= 0.8:
+        score += 8
+        penalties.append(f"conf_sweetspot({conf:.2f}):+8")
+    elif 0.6 <= conf < 0.7:
+        score -= 5
+        penalties.append(f"conf_deadzone({conf:.2f}):-5")
+
+    # Technical alignment: 2/3 SELL = 76.2% WR; 1/3 mixed = catastrophic
+    tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
+    if tech_align:
+        if "2/3 SELL" in tech_align or "3/3 SELL" in tech_align:
+            score += 8
+            penalties.append(f"tech_strong_sell:+8")
+        elif "3/3 BUY" in tech_align or "2/3 BUY" in tech_align:
+            score += 5
+            penalties.append(f"tech_strong_buy:+5")
+        elif "1/3" in tech_align:
+            # 1/3 alignment is catastrophic: -15 to -29 avg PnL
+            score -= 8
+            penalties.append(f"tech_weak_alignment:-8")
+
+    # Health at entry: panic = 24% WR, caution = 60% WR
+    health = str(pick.get("health_at_entry", "") or "").lower()
+    if health == "panic":
+        score -= 8
+        penalties.append("health_panic:-8")
+    elif health == "caution":
+        score += 5
+        penalties.append("health_caution:+5")
+
+    # Volume ratio: 1.5-2.0x is the only profitable bucket; spikes >2x are bad
+    vol_ratio = _float(pick.get("volume_ratio", 0))
+    if 1.5 <= vol_ratio <= 2.0:
+        score += 5
+        penalties.append(f"vol_sweetspot({vol_ratio:.1f}):+5")
+    elif vol_ratio > 3.0:
+        score -= 5
+        penalties.append(f"vol_spike({vol_ratio:.1f}):-5")
 
     # Age penalty (stale picks score lower)
     created = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
@@ -536,6 +585,39 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 5
         penalties.append("short_penalty:-5")
 
+    # 8. TRADE MODE (SWING +0.013% avg vs SCALP -0.171% avg, 24.8% WR)
+    # SCALP mode produces 85% of picks but only 24.8% WR — massive drag
+    mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
+    if mode == "SCALP":
+        score -= 10
+        penalties.append("scalp_mode:-10")
+    elif mode == "SWING":
+        score += 5
+        penalties.append("swing_mode:+5")
+
+    # 9. STRATEGY FORWARD WR (strongest Q1->Q4 spread: 19.1% -> 56.2%)
+    # KiloCode analysis: strategy_fwd_wr has the largest WR spread of any metric
+    strat_fwd_wr = _float(pick.get("strat_fwd_wr", 0) or pick.get("strategy_fwd_wr", 0))
+    strat_fwd_trades = _float(pick.get("strat_fwd_trades", 0))
+    if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
+        score += 12
+        penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
+    elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
+        score += 6
+        penalties.append(f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+6")
+    elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+        score -= 10
+        penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10")
+
+    # 10. MULTI-TF BUY ALIGNMENT (2nd strongest predictor: 12.7% -> 86.1% WR spread)
+    tech_buy_tfs = _float(pick.get("technical_buy_tfs", 0))
+    if tech_buy_tfs >= 3 and direction in ("LONG", "BUY"):
+        score += 10
+        penalties.append(f"multi_tf_buy({tech_buy_tfs:.0f}tf):+10")
+    elif tech_buy_tfs == 0 and direction in ("LONG", "BUY"):
+        score -= 5
+        penalties.append("no_tf_support:-5")
+
     # Legacy bonuses
     if _has_strong_audited_pm_history(pick):
         score += AUDITED_PM_SCORE_BONUS
@@ -578,10 +660,14 @@ _SOURCE_SYSTEM_SCORES = {
 
 # Individual strategies with proven track records
 _STRATEGY_SCORES = {
-    "enhanced_ml_a_xgboost": 15,    # 80.0% WR, +2.08% avg PnL
-    "copy_hl_whale_24.5m": 12,      # 68.8% WR, +1.44% avg PnL
-    "momentumema": 10,               # 63.2% WR, +1.06% avg PnL
-    "meanreversionbb": 8,            # 54.4% WR, +0.80% avg PnL
+    "enhanced_ml_a_xgboost": 15,         # 70.5% WR, +1.59% avg PnL, n=44
+    "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
+    "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
+    "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
+    "st_rsi_momentum_confluence": 8,     # 62.8% WR, +0.63% avg PnL, n=258
+    "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
+    "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
+    "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
 }
 
 # Strategy family patterns (partial match)
