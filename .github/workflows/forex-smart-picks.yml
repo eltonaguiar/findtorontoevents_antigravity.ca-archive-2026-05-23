@@ -36,14 +36,17 @@ jobs:
         run: python alpha_engine/forex_smart_picks.py
 
       - name: Commit updated picks
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/active_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
-          else
-            git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan"
-            bash .github/scripts/safe_push.sh
+            exit 0
           fi
+          git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          bash .github/scripts/safe_push.sh
 
