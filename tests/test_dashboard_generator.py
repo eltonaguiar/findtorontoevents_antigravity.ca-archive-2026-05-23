@@ -122,6 +122,49 @@ def test_normalize_pick_synthesizes_id_for_kalshi_signal() -> None:
     assert norm["id"].startswith("pm_kalshi_signals_BTCUSDT_SHORT_kalshi_mtf_consensus")
 
 
+def test_normalize_pick_preserves_upstream_alpha_scores() -> None:
+    raw = {
+        "symbol": "FETUSDT",
+        "direction": "LONG",
+        "entry_price": 0.2271,
+        "take_profit": 0.33506429,
+        "stop_loss": 0.16232143,
+        "confidence": 0.8,
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+        "ml_score": 0.9287,
+        "elite_score": 85.0,
+        "ml_composite_score": 85.0,
+        "method_a_score": 94,
+        "elite_grade": "A",
+        "trust_level": "HIGH",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "alpha_engine", "OPEN")
+
+    assert norm["score"] == 85.0
+    assert norm["elite_score"] == 85.0
+    assert norm["ml_score"] == 0.9287
+    assert norm["elite_grade"] == "A"
+    assert norm["trust_label"] == "HIGH"
+
+
+def test_normalize_pick_does_not_treat_probability_as_final_score() -> None:
+    raw = {
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "entry_price": 68000.0,
+        "take_profit": 70000.0,
+        "stop_loss": 66800.0,
+        "confidence": 0.82,
+        "score": 0.82,
+        "strategy": "probability_only_signal",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "ml_crypto_pred", "OPEN")
+
+    assert norm["score"] is None
+
+
 def test_snapshot_prediction_market_entry_backfills_trade_levels() -> None:
     pick = {
         "symbol": "BTCUSDT",

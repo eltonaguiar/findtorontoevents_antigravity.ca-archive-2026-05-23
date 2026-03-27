@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   refresh-competition:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -123,3 +123,4 @@ jobs:
           bye
           FTPEOF
           echo "Live: https://findtorontoevents.ca/STOCKS/competition/"
+

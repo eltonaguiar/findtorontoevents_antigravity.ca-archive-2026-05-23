@@ -22,7 +22,7 @@ on:
 
 jobs:
   backfill:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: write
@@ -66,3 +66,4 @@ jobs:
             git pull --rebase origin main
             bash .github/scripts/safe_push.sh
           fi
+

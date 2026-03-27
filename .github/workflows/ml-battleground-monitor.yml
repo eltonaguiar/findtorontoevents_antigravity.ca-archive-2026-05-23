@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   monitor:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -54,3 +54,4 @@ jobs:
             git rebase --abort 2>/dev/null || true
             git pull --rebase origin main || true
           done
+

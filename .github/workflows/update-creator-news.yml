@@ -8,8 +8,7 @@ on:
 
 jobs:
   update-news:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Trigger News Aggregation
         run: |
@@ -44,3 +43,4 @@ jobs:
             cat /tmp/result.json
             exit 1
           fi
+
