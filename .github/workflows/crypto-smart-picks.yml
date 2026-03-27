@@ -1,4 +1,4 @@
-﻿name: CRYPTO SMART PICKS - Portfolio A/B/C/D Scanner
+name: CRYPTO SMART PICKS - Portfolio A/B/C/D Scanner
 
 on:
   schedule:
@@ -31,8 +31,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-          with:
-            token: ${{ secrets.GH_PAT || github.token }}
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -1,4 +1,4 @@
-﻿name: What Worked â€” Active Picks Insights
+name: What Worked â€” Active Picks Insights
 
 on:
   schedule:
@@ -16,8 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-          with:
-            token: ${{ secrets.GH_PAT || github.token }}
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -1,4 +1,4 @@
-﻿name: Pine Script Generator
+name: Pine Script Generator
 
 on:
   workflow_run:
@@ -19,8 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-          with:
-            token: ${{ secrets.GH_PAT || github.token }}
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

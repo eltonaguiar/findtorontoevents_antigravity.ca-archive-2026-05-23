@@ -1,4 +1,4 @@
-﻿name: ðŸ”´ LIVE SPIKE TRADING - Autonomous Crypto Monitor
+name: ðŸ”´ LIVE SPIKE TRADING - Autonomous Crypto Monitor
 
 on:
   # Run every 2 hours (reduced from hourly to ease queue pressure)
@@ -17,8 +17,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT || github.token }}
+      with:
+        token: ${{ secrets.GH_PAT || github.token }}
       
     - name: Set up Python
       uses: actions/setup-python@v5

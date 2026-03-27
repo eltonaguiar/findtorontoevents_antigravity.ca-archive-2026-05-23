@@ -1,4 +1,4 @@
-﻿name: "[torontoevent.net] Run Backtests & Deploy Dashboards (ROOCODE)"
+name: "[torontoevent.net] Run Backtests & Deploy Dashboards (ROOCODE)"
 
 on:
   schedule:
@@ -31,8 +31,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-          with:
-            token: ${{ secrets.GH_PAT || github.token }}
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |

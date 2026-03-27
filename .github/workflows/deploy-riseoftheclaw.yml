@@ -1,4 +1,4 @@
-﻿name: Deploy Rise of the Claw Dashboard
+name: Deploy Rise of the Claw Dashboard
 
 on:
   # Run every 20 minutes (scanner + deploy takes 15-27 min, so */15 caused cancellations)
@@ -67,8 +67,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-          with:
-            token: ${{ secrets.GH_PAT || github.token }}
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
