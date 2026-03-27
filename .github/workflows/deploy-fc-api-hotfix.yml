@@ -46,7 +46,7 @@ jobs:
                   lines.append(extras)
               return '\n'.join(lines)
 
-          # 50webs .env â try FINDTORONTOEVENTS_DB_CREDENTIALS first, then DB_PASSWORD fallback
+          # 50webs .env  try FINDTORONTOEVENTS_DB_CREDENTIALS first, then DB_PASSWORD fallback
           db_user_50 = 'ejaguiar1_favcreators'
           db_pass_50 = ''
           try:
@@ -272,7 +272,7 @@ jobs:
             "https://tdotevent.ca/fc/api/google_auth.php" \
             "https://tdotevent.ca/fc/api/google_signin.php"; do
             STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "$URL" || echo "000")
-            echo "$URL â HTTP $STATUS"
+            echo "$URL  HTTP $STATUS"
           done
 
           echo ""

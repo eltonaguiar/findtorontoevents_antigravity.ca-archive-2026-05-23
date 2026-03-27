@@ -1,4 +1,4 @@
-name: №Џ Market Beating System - Crypto & Forex Priority
+name:  Market Beating System - Crypto & Forex Priority
 
 on:
   # Run every 2 hours for continuous validation
@@ -48,34 +48,34 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         
-    - name: №Џ Run Market Beating System
+    - name:  Run Market Beating System
       env:
         COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
-        echo "тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттт"
-        echo "т     №Џ MARKET BEATING TRADING SYSTEM                            т"
-        echo "т тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттЃ"
-        echo "т  № Priority: Crypto (BTC, ETH, SOL, XRP, ADA...)               т"
-        echo "т  №Б Secondary: Forex (EUR/USD, GBP/USD, USD/JPY...)             т"
-        echo "т  №Џ Goal: Consistently beat buy-and-hold                         т"
-        echo "т  №Ї Method: Track т Validate т Tweak т Repeat                   т"
-        echo "тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттт"
+        echo ""
+        echo "      MARKET BEATING TRADING SYSTEM                            "
+        echo ""
+        echo "   Priority: Crypto (BTC, ETH, SOL, XRP, ADA...)               "
+        echo "   Secondary: Forex (EUR/USD, GBP/USD, USD/JPY...)             "
+        echo "   Goal: Consistently beat buy-and-hold                         "
+        echo "   Method: Track  Validate  Tweak  Repeat                   "
+        echo ""
         echo ""
         python market_beating_bot.py
         
-    - name: № Display Market Beating Report
+    - name:  Display Market Beating Report
       run: |
         if [ -f MARKET_BEATING_REPORT.md ]; then
-          echo "№ MARKET BEATING REPORT:"
+          echo " MARKET BEATING REPORT:"
           echo "========================"
           cat MARKET_BEATING_REPORT.md
         else
-          echo "т яИ Report not generated yet"
+          echo " Report not generated yet"
         fi
         
-    - name: № Upload all data
+    - name:  Upload all data
       uses: actions/upload-artifact@v4
       with:
         name: market-beating-data-${{ github.run_number }}
@@ -88,10 +88,10 @@ jobs:
           market_beating_bot.log
         retention-days: 90
         
-    - name: №О Commit all data
+    - name:  Commit all data
       run: |
         git config --local user.email "bot@market-beating.ai"
-        git config --local user.name "№Џ Market Beating Bot"
+        git config --local user.name " Market Beating Bot"
         
         # Add all tracking files
         git add signals_database.json || true
@@ -104,30 +104,30 @@ jobs:
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
         
         # Generate commit message with stats
-        COMMIT_MSG="№Џ Auto: Market beating cycle - $TIMESTAMP
+        COMMIT_MSG=" Auto: Market beating cycle - $TIMESTAMP
 
-        № Crypto + №Б Forex Analysis
-        № Signals tracked and validated
-        №Ї Parameters auto-tweaked
-        №Џ Progress toward beating market
+         Crypto +  Forex Analysis
+         Signals tracked and validated
+         Parameters auto-tweaked
+         Progress toward beating market
 
         Run #${{ github.run_number }}"
         
         git commit -m "$COMMIT_MSG" || echo "No changes to commit"
         bash .github/scripts/safe_push.sh
         
-    - name: № Final Status
+    - name:  Final Status
       run: |
         echo ""
-        echo "тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттт"
-        echo "т     №Џ MARKET BEATING CYCLE COMPLETE                            т"
-        echo "т тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттЃ"
-        echo "т  т Signals Generated & Tracked                                  т"
-        echo "т  т Predictions Validated Against Market                         т"
-        echo "т  т Accuracy Calculated per Asset per Strategy                   т"
-        echo "т  №Ї Parameters Tweaked for Better Performance                    т"
-        echo "т  № Progress Toward Beating Market Recorded                      т"
-        echo "тттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттттт"
+        echo ""
+        echo "      MARKET BEATING CYCLE COMPLETE                            "
+        echo ""
+        echo "   Signals Generated & Tracked                                  "
+        echo "   Predictions Validated Against Market                         "
+        echo "   Accuracy Calculated per Asset per Strategy                   "
+        echo "   Parameters Tweaked for Better Performance                    "
+        echo "   Progress Toward Beating Market Recorded                      "
+        echo ""
         echo ""
         
         # Show current stats if available
@@ -146,14 +146,14 @@ jobs:
             if validated > 0:
                 correct = sum(1 for v in validations if v.get('correct', False))
                 accuracy = (correct / validated) * 100
-                print(f"№ Current Stats: {total} signals, {validated} validated, {accuracy:.1f}% accuracy")
+                print(f" Current Stats: {total} signals, {validated} validated, {accuracy:.1f}% accuracy")
             else:
-                print(f"№ Building database: {total} signals tracked")
+                print(f" Building database: {total} signals tracked")
         except:
-            print("№ Database building...")
+            print(" Database building...")
         EOF
         fi
         
         echo ""
-        echo "тА Next run: $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')"
+        echo " Next run: $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')"
 

@@ -60,7 +60,7 @@ jobs:
             echo "mode=scan" >> $GITHUB_OUTPUT
           fi
 
-      # √¢‚‚¨√¢‚‚¨ SCAN: Generate new signals √¢‚‚¨√¢‚‚¨
+      # √¢√¢ SCAN: Generate new signals √¢√¢
       - name: Scan for signals
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         working-directory: KIMI_FEB172026
@@ -88,17 +88,17 @@ jobs:
           asyncio.run(scan())
           " || echo "Scan completed with warnings"
 
-      # √¢‚‚¨√¢‚‚¨ UNDERDOG ALPHA: Deploy small-capacity strategies √¢‚‚¨√¢‚‚¨
+      # √¢√¢ UNDERDOG ALPHA: Deploy small-capacity strategies √¢√¢
       - name: Run Underdog Alpha Strategies
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  √∞≈∏¬¬∫ UNDERDOG ALPHA STRATEGIES"
+          echo "  √∞≈∏¬∫ UNDERDOG ALPHA STRATEGIES"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  √¢≈°¬†√Ø¬∏¬  COMPETITION: Renaissance, Citadel, Jump"
-          echo "  √∞≈∏‚¬° Our edge: Capacity they can't touch"
+          echo "  √¢≈°¬†√Ø¬∏  COMPETITION: Renaissance, Citadel, Jump"
+          echo "  √∞≈∏¬° Our edge: Capacity they can't touch"
           echo "============================================"
           python deploy_underdog_strategies.py || echo "Underdog deployment completed"
           echo ""
@@ -109,18 +109,18 @@ jobs:
           echo "  4. Robinhood Momentum Crash (Sharpe 1.1)"
           echo "  5. Options Max Pain (Sharpe 0.9)"
 
-      # √¢‚‚¨√¢‚‚¨ FORWARD TEST: Real-time validation with audit trail √¢‚‚¨√¢‚‚¨
+      # √¢√¢ FORWARD TEST: Real-time validation with audit trail √¢√¢
       - name: Forward Test with Audit Trail
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  √∞≈∏‚¬ UNIFIED FORWARD TEST - ALL SYSTEMS"
+          echo "  √∞≈∏ UNIFIED FORWARD TEST - ALL SYSTEMS"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  √¢≈°¬†√Ø¬∏¬  NO BACKTESTS. NO CURVE-FITTING."
-          echo "  √¢≈°¬†√Ø¬∏¬  FORWARD-LOOKING PERFORMANCE ONLY."
-          echo "  √∞≈∏‚‚π FULL AUDIT TRAIL ATTACHED."
+          echo "  √¢≈°¬†√Ø¬∏  NO BACKTESTS. NO CURVE-FITTING."
+          echo "  √¢≈°¬†√Ø¬∏  FORWARD-LOOKING PERFORMANCE ONLY."
+          echo "  √∞≈∏ FULL AUDIT TRAIL ATTACHED."
           echo "============================================"
           echo ""
           echo "  Systems Monitored:"
@@ -134,14 +134,14 @@ jobs:
           python unified_forward_test.py || echo "Forward test cycle completed"
           
           echo ""
-          echo "√∞≈∏‚≈† Unified Forward Test Status:"
+          echo "√∞≈∏≈† Unified Forward Test Status:"
           python check_unified_status.py || echo "Status check completed"
           
           echo ""
-          echo "√∞≈∏‚‚ Data Files:"
+          echo "√∞≈∏ Data Files:"
           ls -la data/unified_*.json 2>/dev/null || echo "  Initializing..."
 
-      # √¢‚‚¨√¢‚‚¨ FreshPicks: Send new picks to #fresh-picks Discord channel √¢‚‚¨√¢‚‚¨
+      # √¢√¢ FreshPicks: Send new picks to #fresh-picks Discord channel √¢√¢
       - name: Send FreshPicks for new KIMI picks
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         env:
@@ -262,7 +262,7 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
-      # √¢‚‚¨√¢‚‚¨ VALIDATE: Check outcomes √¢‚‚¨√¢‚‚¨
+      # √¢√¢ VALIDATE: Check outcomes √¢√¢
       - name: Validate signal outcomes
         if: steps.mode.outputs.mode == 'validate' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
@@ -286,7 +286,7 @@ jobs:
           asyncio.run(validate())
           " || echo "Validation completed"
 
-      # √¢‚‚¨√¢‚‚¨ OPTIMIZE: Parameter tuning √¢‚‚¨√¢‚‚¨
+      # √¢√¢ OPTIMIZE: Parameter tuning √¢√¢
       - name: Optimize parameters
         if: steps.mode.outputs.mode == 'optimize'
         working-directory: KIMI_FEB172026
@@ -310,7 +310,7 @@ jobs:
           asyncio.run(optimize())
           " || echo "Optimization completed"
 
-      # √¢‚‚¨√¢‚‚¨ DEPLOY: Push to 50webs (findtorontoevents.ca) √¢‚‚¨√¢‚‚¨
+      # √¢√¢ DEPLOY: Push to 50webs (findtorontoevents.ca) √¢√¢
       - name: Deploy to 50webs
         if: steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -333,7 +333,7 @@ jobs:
           "
           echo "50webs deployment complete"
 
-      # √¢‚‚¨√¢‚‚¨ DEPLOY: Push to GoDaddy (torontoevent.net) √¢‚‚¨√¢‚‚¨
+      # √¢√¢ DEPLOY: Push to GoDaddy (torontoevent.net) √¢√¢
       - name: Deploy to GoDaddy
         if: steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -356,7 +356,7 @@ jobs:
           "
           echo "GoDaddy deployment complete"
 
-      # √¢‚‚¨√¢‚‚¨ Commit results to git √¢‚‚¨√¢‚‚¨
+      # √¢√¢ Commit results to git √¢√¢
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
@@ -396,7 +396,7 @@ jobs:
             done
           fi
 
-      # √¢‚‚¨√¢‚‚¨ Summary √¢‚‚¨√¢‚‚¨
+      # √¢√¢ Summary √¢√¢
       - name: Print summary
         if: always()
         working-directory: KIMI_FEB172026

@@ -24,7 +24,7 @@ on:
           - 'meta'
 
 jobs:
-  # ттт JOB 1: Regime Detection + Position Sizing ттттттттттттттттттттт
+  #  JOB 1: Regime Detection + Position Sizing 
   regime:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -49,7 +49,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== REGIME DETECTION т $(date -u) ==="
+          echo "=== REGIME DETECTION  $(date -u) ==="
           cd scripts && python regime_detector.py
 
       - name: Run Position Sizer
@@ -57,10 +57,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== POSITION SIZING т $(date -u) ==="
+          echo "=== POSITION SIZING  $(date -u) ==="
           cd scripts && python position_sizer.py
 
-  # ттт JOB 2: WorldQuant Alphas + Cross-Asset тттттттттттттттттттттттт
+  #  JOB 2: WorldQuant Alphas + Cross-Asset 
   alphas:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -94,10 +94,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== WORLDQUANT ALPHAS т $(date -u) ==="
+          echo "=== WORLDQUANT ALPHAS  $(date -u) ==="
           cd scripts && python worldquant_alphas.py
 
-  # ттт JOB 3: Signal Bundle Consolidation тттттттттттттттттттттттттттт
+  #  JOB 3: Signal Bundle Consolidation 
   bundles:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -122,10 +122,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== SIGNAL BUNDLES т $(date -u) ==="
+          echo "=== SIGNAL BUNDLES  $(date -u) ==="
           cd scripts && python signal_bundles.py
 
-  # ттт JOB 3b: Sprint 1+2 Intelligence Scripts тттттттттттттттттттттт
+  #  JOB 3b: Sprint 1+2 Intelligence Scripts 
   intelligence:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -147,7 +147,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== FINBERT SENTIMENT т $(date -u) ==="
+          echo "=== FINBERT SENTIMENT  $(date -u) ==="
           cd scripts && python finbert_sentiment.py
 
       - name: CUSUM Change-Point Detection
@@ -156,7 +156,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== CUSUM DETECTION т $(date -u) ==="
+          echo "=== CUSUM DETECTION  $(date -u) ==="
           cd scripts && python cusum_detector.py
 
       - name: Congressional Trading Tracker
@@ -165,7 +165,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== CONGRESSIONAL TRACKER т $(date -u) ==="
+          echo "=== CONGRESSIONAL TRACKER  $(date -u) ==="
           cd scripts && python congress_tracker.py
 
       - name: Options Flow / GEX
@@ -174,7 +174,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== OPTIONS FLOW / GEX т $(date -u) ==="
+          echo "=== OPTIONS FLOW / GEX  $(date -u) ==="
           cd scripts && python options_flow.py
 
       - name: On-Chain Crypto Analytics
@@ -183,7 +183,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== ON-CHAIN ANALYTICS т $(date -u) ==="
+          echo "=== ON-CHAIN ANALYTICS  $(date -u) ==="
           cd scripts && python onchain_analytics.py
 
       - name: Portfolio Optimizer
@@ -192,7 +192,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== PORTFOLIO OPTIMIZER т $(date -u) ==="
+          echo "=== PORTFOLIO OPTIMIZER  $(date -u) ==="
           cd scripts && python portfolio_optimizer.py
 
       - name: Transfer Entropy Analyzer
@@ -201,7 +201,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== TRANSFER ENTROPY т $(date -u) ==="
+          echo "=== TRANSFER ENTROPY  $(date -u) ==="
           cd scripts && python transfer_entropy_analyzer.py
 
       - name: FRED Macro Overlay
@@ -211,10 +211,10 @@ jobs:
           SM_ADMIN_KEY: livetrader2026
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
-          echo "=== FRED MACRO OVERLAY т $(date -u) ==="
+          echo "=== FRED MACRO OVERLAY  $(date -u) ==="
           cd scripts && python fred_macro.py
 
-  # ттт JOB 4: Validation + Meta-Labeler (Sunday only) ттттттттттттттт
+  #  JOB 4: Validation + Meta-Labeler (Sunday only) 
   validate:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
@@ -247,7 +247,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== VALIDATION т $(date -u) ==="
+          echo "=== VALIDATION  $(date -u) ==="
           cd scripts && python walk_forward_validator.py
 
       - name: Train Meta-Labeler
@@ -255,10 +255,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== META-LABELER TRAINING т $(date -u) ==="
+          echo "=== META-LABELER TRAINING  $(date -u) ==="
           cd scripts && python meta_labeler.py
 
-  # ттт JOB 6: Summary тттттттттттттттттттттттттттттттттттттттттттттттт
+  #  JOB 6: Summary 
   summary:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     needs: [regime, alphas, bundles, intelligence]

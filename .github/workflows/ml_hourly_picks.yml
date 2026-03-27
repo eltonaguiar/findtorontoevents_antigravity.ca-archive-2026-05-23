@@ -1,8 +1,8 @@
-name: ML Picks в Hourly Discord Alert
+name: ML Picks  Hourly Discord Alert
 
 on:
   schedule:
-    - cron: '10 */4 * * *'  # Every 4 hours (was hourly в webhook disabled, no-op most runs)
+    - cron: '10 */4 * * *'  # Every 4 hours (was hourly  webhook disabled, no-op most runs)
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
 
     - name: Send hourly picks to Discord
       # env:
-        # DISABLED: noisy/underperforming в DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # DISABLED: noisy/underperforming  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: |
         python3 << 'PYEOF'
         import json, os, requests
@@ -76,31 +76,31 @@ jobs:
 
             # Confidence emoji
             if conf == 'STRONG BUY':
-                emoji = 'рў'
+                emoji = ''
             elif conf == 'BUY':
-                emoji = 'рµ'
+                emoji = ''
             elif conf == 'WATCH':
-                emoji = 'рЎ'
+                emoji = ''
             else:
-                emoji = 'вЄ'
+                emoji = ''
 
             # Signal descriptions
             sig_text = []
             for s in signals:
                 if s == 'OVERSOLD':
-                    sig_text.append('р RSI oversold в mean reversion candidate')
+                    sig_text.append(' RSI oversold  mean reversion candidate')
                 elif s == 'VOL_COMPRESSION':
-                    sig_text.append('р Vol compression в breakout setup')
+                    sig_text.append(' Vol compression  breakout setup')
                 elif 'HIGH_VOLUME' in s:
-                    sig_text.append('р Volume spike above 20d avg')
+                    sig_text.append(' Volume spike above 20d avg')
                 elif s == 'BB_SQUEEZE':
-                    sig_text.append('р BB squeeze в explosive move imminent')
+                    sig_text.append(' BB squeeze  explosive move imminent')
                 elif s == 'MACD_BULLISH':
-                    sig_text.append('р MACD bullish в momentum building')
+                    sig_text.append(' MACD bullish  momentum building')
                 elif 'GREEN_STREAK' in s:
-                    sig_text.append(f'рў {s} в sustained buying')
+                    sig_text.append(f' {s}  sustained buying')
                 else:
-                    sig_text.append(f'р¤ {s}')
+                    sig_text.append(f' {s}')
 
             # Format entry
             if entry > 100:
@@ -123,7 +123,7 @@ jobs:
                 f"Backtest: WR={bt_val.get('win_rate', 0):.0%} PF={bt_val.get('profit_factor', 0):.2f} Sharpe={bt_val.get('sharpe', 0):.1f}\n"
             )
             if sig_text:
-                field_value += "Signals: " + " вў ".join(sig_text[:3])
+                field_value += "Signals: " + "  ".join(sig_text[:3])
 
             fields.append({
                 'name': f'{sym}/USDT',
@@ -142,13 +142,13 @@ jobs:
         hold_signals = sum(1 for p in picks if p.get('confidence') == 'HOLD')
 
         if buy_signals > 0:
-            market_stance = "рў ACTIVE в Entry signals detected"
+            market_stance = " ACTIVE  Entry signals detected"
             color = 0x22c55e
         elif watch_signals > 0:
-            market_stance = "рЎ MONITORING в Approaching entry conditions"
+            market_stance = " MONITORING  Approaching entry conditions"
             color = 0xf59e0b
         else:
-            market_stance = "вЄ WAITING в No edge, staying flat"
+            market_stance = " WAITING  No edge, staying flat"
             color = 0x6b7280
 
         description = (
@@ -156,13 +156,13 @@ jobs:
             f"Model scanned **{len(picks)}** backtest-validated pairs\n"
             f"Walk-forward validated: **{profitable_pairs}/{total_pairs}** profitable\n"
             f"BUY: {buy_signals} | WATCH: {watch_signals} | HOLD: {hold_signals}\n\n"
-            f"[р Full Dashboard](https://findtorontoevents.ca/updates/ml-picks-dashboard.html) | "
-            f"[р Scanner](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html)"
+            f"[ Full Dashboard](https://findtorontoevents.ca/updates/ml-picks-dashboard.html) | "
+            f"[ Scanner](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html)"
         )
 
         payload = {
             'embeds': [{
-                'title': f'впё Antigravity ML в Hourly Picks ({hour})',
+                'title': f' Antigravity ML  Hourly Picks ({hour})',
                 'description': description,
                 'color': color,
                 'fields': fields,
@@ -175,7 +175,7 @@ jobs:
 
         try:
             r = requests.post(webhook, json=payload, timeout=15)
-            print(f"Discord: {r.status_code} в {len(picks)} picks sent at {hour}")
+            print(f"Discord: {r.status_code}  {len(picks)} picks sent at {hour}")
             if r.status_code != 204:
                 print(f"Response: {r.text[:200]}")
         except Exception as e:

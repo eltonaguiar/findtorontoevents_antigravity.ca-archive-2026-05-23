@@ -1,4 +1,4 @@
-name: ├░┼╕┬дт Autonomous Trading Bot - Runs Automatically Every 4 Hours
+name: Autonomous Trading Bot - Runs Automatically Every 4 Hours
 
 on:
   # Run automatically every 4 hours (no user action needed!)
@@ -53,7 +53,7 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         
-    - name: ├░┼╕┬дт Run Autonomous Trading Bot
+    - name: ├░┼╕┬д Run Autonomous Trading Bot
       env:
         # FREE DATA MODE - No exchange account needed!
         PRIMARY_EXCHANGE: 'FREE_DATA'
@@ -70,14 +70,14 @@ jobs:
         INITIAL_CAPITAL: '10000'
         
       run: |
-        echo "├░┼╕┼бтм Starting Autonomous Trading Bot..."
-        echo "├░┼╕т┼а Data Source: CoinGecko + CryptoCompare (FREE)"
-        echo "├░┼╕т┬░ Mode: Paper Trading (Simulated)"
-        echo "├в┬┬░ Schedule: Every 4 hours"
+        echo "├░┼╕┼б Starting Autonomous Trading Bot..."
+        echo "├░┼╕┼а Data Source: CoinGecko + CryptoCompare (FREE)"
+        echo "├░┼╕┬░ Mode: Paper Trading (Simulated)"
+        echo "├в┬░ Schedule: Every 4 hours"
         echo ""
         python live_trading_bot_canada.py
         
-    - name: ├░┼╕т┬ Upload trading results
+    - name: ├░┼╕ Upload trading results
       uses: actions/upload-artifact@v4
       with:
         name: trading-results-${{ github.run_number }}-${{ github.run_id }}
@@ -86,11 +86,11 @@ jobs:
           trading_bot.log
         retention-days: 90
         
-    - name: ├░┼╕т┼а Generate Performance Report
+    - name: ├░┼╕┼а Generate Performance Report
       run: |
-        echo "├░┼╕т╦ Generating performance summary..."
+        echo "├░┼╕ Generating performance summary..."
         if [ -f trading_results.json ]; then
-          echo "### ├░┼╕т┼а Latest Trading Results" > PERFORMANCE_REPORT.md
+          echo "### ├░┼╕┼а Latest Trading Results" > PERFORMANCE_REPORT.md
           echo "" >> PERFORMANCE_REPORT.md
           echo "**Last Updated:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> PERFORMANCE_REPORT.md
           echo "" >> PERFORMANCE_REPORT.md
@@ -103,10 +103,10 @@ jobs:
           echo "*This report is auto-generated every 4 hours by the autonomous trading bot.*" >> PERFORMANCE_REPORT.md
         fi
         
-    - name: ├░┼╕т┬╛ Commit results back to repository
+    - name: ├░┼╕┬╛ Commit results back to repository
       run: |
         git config --local user.email "bot@trading-system.ai"
-        git config --local user.name "├░┼╕┬дт Autonomous Trading Bot"
+        git config --local user.name "├░┼╕┬д Autonomous Trading Bot"
         
         # Add all result files
         git add trading_results.json || true
@@ -118,9 +118,9 @@ jobs:
         if git diff --cached --quiet; then
           echo "No changes to commit"
         else
-          git commit -m "├░┼╕┬дт Auto: Trading cycle complete - $TIMESTAMP
+          git commit -m "├░┼╕┬д Auto: Trading cycle complete - $TIMESTAMP
 
-        ├░┼╕т┼а Results:
+        ├░┼╕┼а Results:
         - Data: CoinGecko + CryptoCompare (FREE)
         - Mode: Paper Trading
         - Run: #${{ github.run_number }}
@@ -130,21 +130,21 @@ jobs:
           bash .github/scripts/safe_push.sh
         fi
         
-    - name: ├░┼╕тт Summary
+    - name: ├░┼╕ Summary
       run: |
         echo ""
-        echo "├втвт├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втвт"
-        echo "├втвт     ├░┼╕┬дт AUTONOMOUS TRADING BOT - CYCLE COMPLETE            ├втвт"
-        echo "├втв┬а├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬г"
-        echo "├втвт  ├в┼тж Data Source: CoinGecko + CryptoCompare (FREE)         ├втвт"
-        echo "├втвт  ├в┼тж Mode: Paper Trading (No Real Money)                   ├втвт"
-        echo "├втвт  ├в┼тж Schedule: Every 4 hours automatically                 ├втвт"
-        echo "├втвт  ├в┼тж Results: Committed to repository                      ├втвт"
-        echo "├втвт  ├в┼тж Next Run: $(date -u -d '+4 hours' '+%Y-%m-%d %H:%M UTC')              ├втвт"
-        echo "├втв┼б├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬"
+        echo "├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в"
+        echo "├в     ├░┼╕┬д AUTONOMOUS TRADING BOT - CYCLE COMPLETE            ├в"
+        echo "├в┬а├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в┬г"
+        echo "├в  ├в Data Source: CoinGecko + CryptoCompare (FREE)         ├в"
+        echo "├в  ├в Mode: Paper Trading (No Real Money)                   ├в"
+        echo "├в  ├в Schedule: Every 4 hours automatically                 ├в"
+        echo "├в  ├в Results: Committed to repository                      ├в"
+        echo "├в  ├в Next Run: $(date -u -d '+4 hours' '+%Y-%m-%d %H:%M UTC')              ├в"
+        echo "├в┼б├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в"
         echo ""
         if [ -f trading_results.json ]; then
-          echo "├░┼╕т┼а Current Portfolio Status:"
+          echo "├░┼╕┼а Current Portfolio Status:"
           python3 -c "import json; data=json.load(open('trading_results.json')); print(f\"   Equity: \${data['portfolio']['equity']:,.2f}\"); print(f\"   Return: {data['portfolio']['return_pct']:+.2f}%\"); print(f\"   Trades: {data['stats']['total_trades']}\")"
         fi
 

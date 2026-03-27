@@ -2,7 +2,7 @@ name: Deploy & Refresh MOVIESHOWS3
 
 on:
   schedule:
-    # Run daily at 7:00 AM UTC (2:00 AM EST) â after the 6 AM MOVIESHOWS2 fetch
+    # Run daily at 7:00 AM UTC (2:00 AM EST)  after the 6 AM MOVIESHOWS2 fetch
     - cron: '0 7 * * *'
   workflow_dispatch:
     inputs:
@@ -57,7 +57,7 @@ jobs:
           SYNC_KEY: ${{ secrets.MS2_SYNC_KEY }}
         run: |
           if [ -z "$SYNC_KEY" ]; then
-            echo "::warning::MS2_SYNC_KEY secret not configured â skipping TMDB fetch"
+            echo "::warning::MS2_SYNC_KEY secret not configured  skipping TMDB fetch"
             exit 0
           fi
 
@@ -78,7 +78,7 @@ jobs:
           elif echo "$RESPONSE" | grep -q "Status: failed"; then
             echo "::warning::Fetch completed with failures"
           elif echo "$RESPONSE" | grep -q "Unauthorized"; then
-            echo "::warning::Authentication failed â check MS2_SYNC_KEY secret"
+            echo "::warning::Authentication failed  check MS2_SYNC_KEY secret"
           fi
 
       - name: Verify MOVIESHOWS3 database status

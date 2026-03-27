@@ -2,7 +2,7 @@ name: Cross-System Signal Aggregator
 
 on:
   schedule:
-    - cron: '8,38 * * * *'  # Every 30 min (was */10 Ã¢â¬â sources update every 15-20min)
+    - cron: '8,38 * * * *'  # Every 30 min (was */10 Ã¢ sources update every 15-20min)
   workflow_dispatch:          # Manual trigger
 
 permissions:
@@ -197,7 +197,7 @@ jobs:
           python -m cross_aggregation.forward_test_tracker || echo "Forward test tracking failed (non-fatal)"
         continue-on-error: true
 
-      - name: DNA Master Picks Ã¢â¬â check exits
+      - name: DNA Master Picks Ã¢ check exits
         env:
           DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}

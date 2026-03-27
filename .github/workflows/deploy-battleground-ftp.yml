@@ -152,7 +152,7 @@ jobs:
         continue-on-error: true
         run: |
           sleep 8
-          echo "=== Checking live URLs (non-fatal â FTP hosts can be slow) ==="
+          echo "=== Checking live URLs (non-fatal  FTP hosts can be slow) ==="
           s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 30 "https://findtorontoevents.ca/battleground/" || echo "timeout")
           s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 30 "https://torontoevent.net/battleground/" || echo "timeout")
           s3=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/")
