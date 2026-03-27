@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from audit_trail import dashboard_generator
+from audit_trail import quality_gates
 
 
 def test_normalize_pick_backfills_pm_vetted_badge_and_trader_label() -> None:
@@ -140,6 +141,48 @@ def test_snapshot_prediction_market_entry_backfills_trade_levels() -> None:
     assert pick["entry_price"] == 68000.0
     assert pick["take_profit"] < pick["entry_price"]
     assert pick["stop_loss"] > pick["entry_price"]
+
+
+def test_prepare_prediction_market_consensus_signal_preserves_pm_source_lineage() -> None:
+    raw = {
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "confidence": 0.82,
+        "strategy": "prediction_market_consensus",
+        "source_system": "prediction_market_agents",
+        "consensus_data": {
+            "num_sources": 2,
+            "sources": ["kalshi_signal_agent", "polymarket_prediction"],
+            "high_conviction": True,
+        },
+    }
+
+    prepared = dashboard_generator._prepare_prediction_market_consensus_signal(raw)
+
+    assert prepared["source_system"] == "prediction_market_consensus"
+    assert prepared["source_count"] == 2
+    assert prepared["agreement_count"] == 2
+    assert prepared["pm_source_systems"] == ["kalshi_signal_agent", "polymarket_prediction"]
+    assert prepared["high_conviction"] is True
+
+
+def test_pre_score_active_candidate_keeps_valid_zero_score_pick_alive() -> None:
+    pick = {
+        "id": "pm_consensus_BTCUSDT_202603270550",
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "entry_price": 68000.0,
+        "take_profit": 70000.0,
+        "stop_loss": 66800.0,
+        "confidence": 0.82,
+        "strategy": "prediction_market_consensus",
+        "source_system": "prediction_market_consensus",
+        "status": "OPEN",
+        "score": 0,
+    }
+
+    assert dashboard_generator._is_pre_score_active_candidate(pick) is True
+    assert quality_gates.passes_active_gate(pick) is False
 
 
 def test_compute_verified_alpha_summary_segments_pm_and_curated_copy_rows() -> None:
@@ -291,3 +334,43 @@ def test_prepare_prediction_market_consensus_signal_prefers_source_count_and_lab
     assert prepared["source_systems"] == ["wallet_copy", "polymarket_reverse"]
     assert prepared["type_label"] == "🔮 PM Consensus"
     assert prepared["high_conviction"] is False
+
+
+def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> None:
+    resolved = []
+    for i in range(5):
+        resolved.append({
+            "symbol": f"GEN{i}USDT",
+            "direction": "LONG",
+            "source_system": "baby_strats_forward",
+            "strategy": "generic",
+            "timestamp": f"2026-03-27T09:0{i}:00+00:00",
+            "status": "WON",
+        })
+    resolved.append({
+        "symbol": "NZDUSD=X",
+        "direction": "LONG",
+        "source_system": "multi_asset_copytrader",
+        "strategy": "forex_rsi2_mean_reversion",
+        "timestamp": "2026-03-20T09:00:00+00:00",
+        "status": "WON",
+    })
+    resolved.append({
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "source_system": "prediction_market_consensus",
+        "strategy": "prediction_market_consensus",
+        "timestamp": "2026-03-19T09:00:00+00:00",
+        "status": "WON",
+    })
+
+    recent = dashboard_generator._build_recent_closed_picks(
+        resolved,
+        max_picks=4,
+        reserved_slots=2,
+    )
+
+    recent_sources = {row["source_system"] for row in recent}
+    assert len(recent) == 4
+    assert "multi_asset_copytrader" in recent_sources
+    assert "prediction_market_consensus" in recent_sources
