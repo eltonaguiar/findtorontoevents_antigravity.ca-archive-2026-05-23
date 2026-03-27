@@ -71,12 +71,20 @@ jobs:
           PYEOF
       
       - name: Commit results
+        env:
+          # Ensures git push uses the same credential as checkout (PAT when set; else GITHUB_TOKEN).
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config --local user.email "bot@findtorontoevents.ca"
           git config --local user.name "Buy Now Bot"
           git add signal_aggregator/data/buy_now_report.txt
           git add signal_aggregator/data/pick_tracking.json
-          git diff --cached --quiet || git commit -m "Update buy-now analysis [skip ci]"
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Update buy-now analysis [skip ci]"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           bash .github/scripts/safe_push.sh
       
       - name: Post summary to Discord
