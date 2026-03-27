@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - name: Checkout
@@ -180,3 +180,4 @@ jobs:
           FTPEOF
 
           echo "=== Mirrored audit files to tdotevent.ca ==="
+

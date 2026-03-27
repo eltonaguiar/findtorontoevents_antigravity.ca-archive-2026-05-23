@@ -658,6 +658,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks ‚Äî your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">üîÆ Verified Alpha</button>
   <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="research" style="color:#c084fc;background:linear-gradient(135deg,rgba(192,132,252,0.16),rgba(96,165,250,0.08));border:1px solid rgba(192,132,252,0.3);border-radius:6px;font-weight:700">BTC Audit</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios & Funds ‚Äî 30 simulated portfolios, strategy funds, forward-test tracking">üìä Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
@@ -689,6 +690,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-overview" class="tab-content active"></div>
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-verifiedalpha" class="tab-content"></div>
+<div id="tab-research" class="tab-content"></div>
 <div id="tab-closed" class="tab-content"></div>
 <div id="tab-portfolios" class="tab-content"></div>
 <div id="tab-dashboards" class="tab-content"></div>
@@ -742,10 +744,10 @@ a:hover { text-decoration: underline; }
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
 
-    <!-- ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê
+    <!-- ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?
          WHAT MAKES A WINNER ‚Äî Decile Test Results (2026-03-24)
          Backtested on 1,927 closed picks. Spearman rank correlation + WR by decile.
-         ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê -->
+         ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï? -->
     <div id="decile-results-panel" style="margin-bottom:16px">
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">
         <div onclick="this.parentElement.querySelector('.decile-body').classList.toggle('collapsed')" style="padding:14px 18px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(239,68,68,0.06))">
@@ -1144,7 +1146,7 @@ a:hover { text-decoration: underline; }
           <div><strong>Audit Trail</strong><br><span style="color:var(--text-dim)">Historical audit records</span></div>
         </a>
         <a href="https://findtorontoevents.ca/audit/funds.html" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
-          <span style="font-size:18px">üè¶</span>
+          <span style="font-size:18px">ü?¶</span>
           <div><strong>Fund-of-Funds View</strong><br><span style="color:var(--text-dim)">BlackRock-inspired system allocation &amp; AUM</span></div>
         </a>
       </div>
@@ -1161,7 +1163,7 @@ a:hover { text-decoration: underline; }
           <div><strong>KIMI Rise of the Claw</strong><br><span style="color:var(--text-dim)">81 algorithms ‚Äî live scanner &amp; competition</span></div>
         </a>
         <a href="https://findtorontoevents.ca/findcryptopairs/algo-competition-enhanced.html" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
-          <span style="font-size:18px">üèÜ</span>
+          <span style="font-size:18px">ü?Ü</span>
           <div><strong>Algorithm Competition</strong><br><span style="color:var(--text-dim)">Enhanced algo leaderboard &amp; rankings</span></div>
         </a>
         <a href="https://findtorontoevents.ca/investments/all-dashboards.html" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
@@ -1178,7 +1180,7 @@ a:hover { text-decoration: underline; }
           <div><strong>QuanEngine Prop Firm Dashboard</strong><br><span style="color:var(--text-dim)">Regime-aware ensemble ‚Äî 50% consensus gate (conservative, may be empty in low-signal markets)</span></div>
         </a>
         <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/alpha_engine/proven_scanner_strategies.py" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
-          <span style="font-size:18px">üèÖ</span>
+          <span style="font-size:18px">ü?Ö</span>
           <div><strong>Wave 20 Proven Strategies</strong><br><span style="color:var(--text-dim)">6 prop-firm elite ‚Äî 61-85% WR across crypto/equity/futures</span></div>
         </a>
         <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/alpha_engine/new_proven_strategies.py" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
@@ -1186,7 +1188,7 @@ a:hover { text-decoration: underline; }
           <div><strong>Backtest Source &amp; Results</strong><br><span style="color:var(--text-dim)">162 combos tested ‚Äî 37 prop-firm worthy, 76 general winners</span></div>
         </a>
         <a href="https://findtorontoevents.ca/updates/" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
-          <span style="font-size:18px">üìù</span>
+          <span style="font-size:18px">üì?</span>
           <div><strong>Strategy Updates &amp; Changelog</strong><br><span style="color:var(--text-dim)">Full deployment history &amp; performance reports</span></div>
         </a>
       </div>
@@ -1203,7 +1205,7 @@ a:hover { text-decoration: underline; }
           <div><strong>Rapid Fire JSON</strong><br><span style="color:var(--text-dim)">Real-time scanner picks feed</span></div>
         </a>
         <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
-          <span style="font-size:18px">‚öôÔ∏è</span>
+          <span style="font-size:18px">‚öôÔ∏?</span>
           <div><strong>GitHub Actions</strong><br><span style="color:var(--text-dim)">Workflow runs &amp; automation status</span></div>
         </a>
         <a href="https://findtorontoevents.ca/updates/" target="_blank" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
@@ -1271,22 +1273,34 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
 // __DASHBOARD_DATA_PLACEHOLDER__
-// If no embedded data, try loading from external JSON file (prevents merge conflicts)
-if (!window.DASHBOARD_DATA || !window.DASHBOARD_DATA.generated_at) {
-  (function() {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', 'data/dashboard_data.json?' + Date.now(), false); // synchronous for initial load
-    try {
-      xhr.send();
-      if (xhr.status === 200) {
-        window.DASHBOARD_DATA = JSON.parse(xhr.responseText);
-        console.log('[Audit] Loaded external dashboard_data.json (' + (window.DASHBOARD_DATA.generated_at || 'unknown') + ')');
-      }
-    } catch(e) {
-      console.warn('[Audit] Failed to load external data/dashboard_data.json:', e.message);
+// Always try to load external JSON ó use whichever data is fresher
+// The embedded DASHBOARD_DATA is a fast-start fallback; external JSON is the live source.
+(function() {
+  var _embedded = window.DASHBOARD_DATA || null;
+  var _ext = null;
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'data/dashboard_data.json?' + Date.now(), false);
+  try {
+    xhr.send();
+    if (xhr.status === 200) {
+      _ext = JSON.parse(xhr.responseText);
     }
-  })();
-}
+  } catch(e) {
+    console.warn('[Audit] External data/dashboard_data.json fetch failed:', e.message);
+  }
+  if (_ext && _ext.generated_at) {
+    var _extActive = ((_ext.picks || {}).active || []).length;
+    var _embActive = ((_embedded || {}).picks || {}).active ? ((_embedded || {}).picks || {}).active.length : 0;
+    if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
+      window.DASHBOARD_DATA = _ext;
+      console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + _ext.generated_at + ')');
+    } else {
+      console.log('[Audit] Using embedded data (' + _embActive + ' active picks, generated ' + _embedded.generated_at + ')');
+    }
+  } else if (!_embedded) {
+    window.DASHBOARD_DATA = {};
+  }
+})();
 const D = window.DASHBOARD_DATA || {};
 
 function getEmbeddedSmartPicksFeed() {
@@ -1300,6 +1314,11 @@ function getEmbeddedSmartSnapshotSummary() {
 
 function getVerifiedAlphaSummary() {
   return (window.DASHBOARD_DATA || {}).verified_alpha || D.verified_alpha || null;
+}
+
+function getResearchReports() {
+  const reports = (window.DASHBOARD_DATA || {}).research_reports || D.research_reports || [];
+  return Array.isArray(reports) ? reports : [];
 }
 
 function isVerifiedAlphaPick(pick) {
@@ -3133,7 +3152,7 @@ function renderSummary() {
 
   el('summary-cards').innerHTML = cards.map(c =>
     `<div class="stat-card" ${c.clickFn ? 'onclick="'+c.clickFn+'()" style="cursor:pointer;border:1px solid rgba(34,211,238,0.3);transition:all 0.2s" onmouseover="this.style.borderColor=\'var(--cyan)\';this.style.boxShadow=\'0 0 12px rgba(34,211,238,0.2)\'" onmouseout="this.style.borderColor=\'rgba(34,211,238,0.3)\';this.style.boxShadow=\'none\'"' : ''}>
-      <div class="label">${c.label}${c.clickFn ? ' <span style="font-size:10px;opacity:0.6">üîç</span>' : ''}</div>
+      <div class="label">${c.label}${c.clickFn ? ' <span style="font-size:10px;opacity:0.6">üî?</span>' : ''}</div>
       <div class="value ${c.cls||''}">${c.value}</div>
       ${c.sub ? '<div class="sub-detail">' + c.sub + '</div>' : ''}
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
@@ -4633,7 +4652,7 @@ function picksTable(picks, cols) {
         const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + ' ‚Äî auto-refreshes every 30s">‚ö°</span>' : '';
         let breachBadge = '';
         if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT ‚úÖ</span>';
-        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT ‚ùå</span>';
+        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT ‚?å</span>';
         else if (p.status === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px">TP HIT</span>';
         else if (p.status === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border-radius:3px;padding:0 3px">SL HIT</span>';
         return `<td class="num" style="color:${priceColor};font-weight:600">${liveIcon}${Number(lp).toPrecision(6)}${breachBadge}</td>`;
@@ -5000,9 +5019,9 @@ function getTrustTier(p) {
         if (liveData && (liveData.closed_picks || 0) >= 10) {
           const liveWR = liveData.win_rate || 0;
           const livePF = liveData.profit_factor || 0;
-          if (liveWR < 45) return {tier: 'SANDBOX', w: 0.35, reason: `‚ö†Ô∏è DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades ‚Äî LOSING system despite manual PROVEN entry`};
-          if (liveWR < 50 && (liveData.closed_picks || 0) >= 20) return {tier: 'WATCH', w: 0.55, reason: `‚ö†Ô∏è DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades ‚Äî marginal edge`};
-          if (livePF < 1.0) return {tier: 'WATCH', w: 0.50, reason: `‚ö†Ô∏è DATA OVERRIDE: Live PF=${livePF.toFixed(2)} ‚Äî losing money overall despite manual PROVEN entry`};
+          if (liveWR < 45) return {tier: 'SANDBOX', w: 0.35, reason: `‚ö†Ô∏? DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades ‚Äî LOSING system despite manual PROVEN entry`};
+          if (liveWR < 50 && (liveData.closed_picks || 0) >= 20) return {tier: 'WATCH', w: 0.55, reason: `‚ö†Ô∏? DATA OVERRIDE: Live WR=${liveWR.toFixed(1)}% on ${liveData.closed_picks} trades ‚Äî marginal edge`};
+          if (livePF < 1.0) return {tier: 'WATCH', w: 0.50, reason: `‚ö†Ô∏? DATA OVERRIDE: Live PF=${livePF.toFixed(2)} ‚Äî losing money overall despite manual PROVEN entry`};
         }
       }
       return {tier: 'PROVEN', ...v};
@@ -5025,7 +5044,7 @@ function getTrustTier(p) {
     const shrunkWR = (rawWR * stratTrades + PRIOR_WR * PRIOR_WEIGHT) / (stratTrades + PRIOR_WEIGHT);
     // Auto-disable gate (Perplexity #2): PF < 1.1 with enough data = losing system
     if (stratTrades >= 20 && stratPF < 1.1) {
-      return {tier: 'SANDBOX', w: 0.25, reason: `‚ö†Ô∏è AUTO-DISABLE: PF ${stratPF.toFixed(2)} < 1.1 on ${stratTrades} trades ‚Äî no edge (Bayesian WR: ${shrunkWR.toFixed(0)}%)`};
+      return {tier: 'SANDBOX', w: 0.25, reason: `‚ö†Ô∏? AUTO-DISABLE: PF ${stratPF.toFixed(2)} < 1.1 on ${stratTrades} trades ‚Äî no edge (Bayesian WR: ${shrunkWR.toFixed(0)}%)`};
     }
     if (stratTrades >= 5) {
       // v99: RAISED WEIGHTS ‚Äî 0.25 weights were crushing scores to F grades
@@ -5073,7 +5092,7 @@ function getTrustTier(p) {
 }
 
 function computeScore(p) {
-  // ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê
+  // ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?
   // SCORING FRAMEWORK MAPPING (see docs/evaluation_framework.md)
   // Industry benchmarks per Kimi Evaluation Framework v1.0:
   //   Sharpe: 0.5 min, 1.0 good, 1.5+ excellent
@@ -5096,7 +5115,7 @@ function computeScore(p) {
   // Direction bias ‚Üí Criteria 5 (Market Regime Performance)
   // NOT TRACKED: Criteria 6 (Methodology transparency), 8 (Cost), 9 (Risk Disclosure),
   //              11 (Support), 12 (Credentials), 13-15 (Red flags / due diligence)
-  // ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê
+  // ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?
   const breakdown = {};
   // 1. Strategy Performance (25%) ‚Äî maps to Criteria 2+4
   const fwdWr = p.strat_fwd_wr ?? 0;
@@ -6175,6 +6194,7 @@ function renderOverview() {
   const drillClosedPicks = getBaseVisibleClosedPicks();
   const drillCountsByAsset = {};
   const drillCountsBySystem = {};
+  const ovEsc = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   function addDrillCount(bucket, key, field) {
     if (!key) return;
@@ -6537,7 +6557,42 @@ function renderOverview() {
     </div>`;
   }
 
-  el('tab-overview').innerHTML = breakdownHTML + activePositiveHTML + `
+  let researchOverviewHTML = '';
+  const researchReports = getResearchReports();
+  if (researchReports.length > 0) {
+    const report = researchReports[0];
+    const metrics = report.metrics || {};
+    const claim = report.claim || {};
+    const contradictionCount = metrics.contradiction_count || 0;
+    const realMatchText = metrics.matched_real_trades != null && metrics.trade_count != null
+      ? metrics.matched_real_trades + '/' + metrics.trade_count
+      : 'n/a';
+    researchOverviewHTML = `
+    <div style="margin:0 0 20px;padding:14px 16px;background:linear-gradient(135deg,rgba(88,28,135,0.14),rgba(30,41,59,0.18));border:1px solid rgba(192,132,252,0.25);border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+        <div style="min-width:260px;flex:1 1 420px;">
+          <div style="font-size:11px;color:#c4b5fd;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Latest Research Dossier</div>
+          <h3 style="margin:0 0 6px;color:#f5f3ff;font-size:18px">${ovEsc(report.title || 'Research Dossier')}</h3>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">${ovEsc((report.verdict || {}).summary || '')}</div>
+          <div style="font-size:11px;color:#94a3b8">Source folder: ${ovEsc(report.folder_name || '')}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:220px;">
+          <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);border-radius:999px;padding:6px 12px;font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.8px;font-weight:700">${esc((report.verdict || {}).label || 'Reviewed')}</div>
+          <button onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.querySelector('.tab-btn[data-tab=&quot;research&quot;]').classList.add('active');document.getElementById('tab-research').classList.add('active');" style="background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer">Open BTC Audit</button>
+        </div>
+      </div>
+      <div class="summary-row" style="margin:14px 0 0">
+        <div class="stat-card"><div class="label">Claimed WR</div><div class="value">${claim.win_rate_pct != null ? fmt(claim.win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">${claim.trade_count || metrics.trade_count || 0} reported trades</div></div>
+        <div class="stat-card"><div class="label">Real Match</div><div class="value">${realMatchText}</div><div class="sub-detail">trades matched real BTC data</div></div>
+        <div class="stat-card"><div class="label">Best Backtest</div><div class="value">${metrics.best_backtest_win_rate_pct != null ? fmt(metrics.best_backtest_win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">strongest observed rerun</div></div>
+        <div class="stat-card"><div class="label">Practical WR</div><div class="value">${ovEsc(metrics.realistic_win_rate_range || 'n/a')}</div><div class="sub-detail">replacement strategy target</div></div>
+        <div class="stat-card"><div class="label">Automation</div><div class="value">${metrics.automation_confidence_pct != null ? fmt(metrics.automation_confidence_pct, 0) + '%' : 'n/a'}</div><div class="sub-detail">bot-trading confidence</div></div>
+        <div class="stat-card"><div class="label">Conflicts</div><div class="value">${contradictionCount}</div><div class="sub-detail">intermediate files contradict final report</div></div>
+      </div>
+    </div>`;
+  }
+
+  el('tab-overview').innerHTML = researchOverviewHTML + breakdownHTML + activePositiveHTML + `
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:8px" onclick="var t=document.getElementById('ov-ac-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">Asset Class Breakdown</h2>
@@ -6977,7 +7032,7 @@ function renderBundles() {
       <div class="row"><span class="lbl">Total PnL</span><span class="val ${pnlClass(bt.total_return)}">${fmtPct(bt.total_return)}</span></div>
       <div class="row"><span class="lbl">FWD Trades</span><span class="val">${tb.forward_trades || 0}</span></div>
       <div class="row"><span class="lbl">BT Trades</span><span class="val">${tb.backtest_trades || 0}</span></div>
-      <div class="row"><span class="lbl" title="Quality Score = weighted blend of: Win Rate (40%), Sharpe Ratio (25%), Forward Confirmation (20%), Trade Count Depth (15%). Higher = more reliable.">Quality Score ‚ÑπÔ∏è</span><span class="val" style="color:${(b.quality_score||0) >= 7 ? 'var(--green)' : (b.quality_score||0) >= 5 ? 'var(--yellow)' : 'var(--red)'}">${fmt(b.quality_score)}</span></div>
+      <div class="row"><span class="lbl" title="Quality Score = weighted blend of: Win Rate (40%), Sharpe Ratio (25%), Forward Confirmation (20%), Trade Count Depth (15%). Higher = more reliable.">Quality Score ‚ÑπÔ∏?</span><span class="val" style="color:${(b.quality_score||0) >= 7 ? 'var(--green)' : (b.quality_score||0) >= 5 ? 'var(--yellow)' : 'var(--red)'}">${fmt(b.quality_score)}</span></div>
       <div class="row"><span class="lbl">Strategies</span><span class="val">${(b.strategies||[]).length}</span></div>
     </div>`;
   }).join('') + '</div>';
@@ -7109,6 +7164,128 @@ function renderDashboards() {
 
   renderDiscordAlerts();
   document.getElementById('f-discord-channel')?.addEventListener('change', renderDiscordAlerts);
+}
+
+// ‚îÄ‚îÄ Research dossier tab ‚îÄ‚îÄ
+function renderResearchReports() {
+  const container = el('tab-research');
+  if (!container) return;
+  const escapeText = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const reports = getResearchReports();
+  if (!reports.length) {
+    container.innerHTML = '<div class="empty-state">No research dossiers available.</div>';
+    return;
+  }
+
+  const html = reports.map(report => {
+    const verdict = report.verdict || {};
+    const metrics = report.metrics || {};
+    const claim = report.claim || {};
+    const keyFindings = Array.isArray(report.key_findings) ? report.key_findings : [];
+    const reviewFindings = Array.isArray(report.review_findings) ? report.review_findings : [];
+    const finalArtifacts = Array.isArray(report.final_artifacts) ? report.final_artifacts : [];
+    const supersededArtifacts = Array.isArray(report.superseded_artifacts) ? report.superseded_artifacts : [];
+    const chartArtifacts = Array.isArray(report.chart_artifacts) ? report.chart_artifacts.slice(0, 6) : [];
+    const artifacts = Array.isArray(report.artifacts) ? report.artifacts : [];
+
+    const artifactRows = artifacts.map(a => `
+      <tr>
+        <td style="font-weight:600"><a href="${a.href}" target="_blank" rel="noopener noreferrer">${escapeText(a.name || '')}</a></td>
+        <td>${escapeText((a.category || 'note').replace(/_/g, ' '))}</td>
+        <td class="num">${a.size_kb != null ? fmt(a.size_kb, 1) + ' KB' : '‚Äî'}</td>
+      </tr>
+    `).join('');
+
+    const renderArtifactList = list => {
+      if (!list.length) return '<div class="empty-state" style="padding:20px 0">None</div>';
+      return list.map(a => `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)"><a href="${a.href}" target="_blank" rel="noopener noreferrer">${escapeText(a.name || '')}</a><span style="float:right;color:var(--text-dim);font-size:11px">${escapeText((a.category || '').replace(/_/g, ' '))}</span></div>`).join('');
+    };
+
+    return `
+      <div style="margin-bottom:24px">
+        <div style="padding:18px 20px;background:linear-gradient(135deg,rgba(88,28,135,0.18),rgba(15,23,42,0.18));border:1px solid rgba(192,132,252,0.28);border-radius:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <div style="min-width:280px;flex:1 1 480px">
+              <div style="font-size:11px;color:#c4b5fd;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Research Dossier</div>
+              <h2 style="margin:0 0 6px;color:#f5f3ff">${escapeText(report.title || 'Research Dossier')}</h2>
+              <div style="font-size:13px;color:#cbd5e1;margin-bottom:8px">${escapeText(report.subtitle || '')}</div>
+              <div style="font-size:12px;color:#e2e8f0;max-width:860px">${escapeText(verdict.summary || '')}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;min-width:220px">
+              <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.35);border-radius:999px;padding:6px 12px;font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.8px;font-weight:700">${escapeText(verdict.label || 'Reviewed')}</div>
+              <div style="font-size:11px;color:#94a3b8">Updated ${report.updated_at ? toEST(report.updated_at) : '‚Äî'}</div>
+            </div>
+          </div>
+          <div class="summary-row" style="margin:16px 0 0">
+            <div class="stat-card"><div class="label">Claimed WR</div><div class="value">${claim.win_rate_pct != null ? fmt(claim.win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">${claim.trade_count || metrics.trade_count || 0} reported trades</div></div>
+            <div class="stat-card"><div class="label">Real Match</div><div class="value">${metrics.matched_real_trades != null && metrics.trade_count != null ? metrics.matched_real_trades + '/' + metrics.trade_count : 'n/a'}</div><div class="sub-detail">trades matched real BTC data</div></div>
+            <div class="stat-card"><div class="label">Best Backtest</div><div class="value">${metrics.best_backtest_win_rate_pct != null ? fmt(metrics.best_backtest_win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">strongest observed rerun</div></div>
+            <div class="stat-card"><div class="label">Practical WR</div><div class="value">${escapeText(metrics.realistic_win_rate_range || 'n/a')}</div><div class="sub-detail">replacement strategy target</div></div>
+            <div class="stat-card"><div class="label">Automation</div><div class="value">${metrics.automation_confidence_pct != null ? fmt(metrics.automation_confidence_pct, 0) + '%' : 'n/a'}</div><div class="sub-detail">bot-trading confidence</div></div>
+            <div class="stat-card"><div class="label">Hidden Costs</div><div class="value">${escapeText(metrics.unreported_cost_range || 'n/a')}</div><div class="sub-detail">fees excluded from screenshot</div></div>
+          </div>
+        </div>
+
+        <div class="card-grid" style="margin-bottom:14px">
+          <div class="info-card">
+            <h3>Key Findings</h3>
+            <ul style="margin:10px 0 0 18px;color:var(--text-dim);font-size:13px;line-height:1.6">
+              ${keyFindings.map(item => `<li>${escapeText(item)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="info-card">
+            <h3>Review Notes</h3>
+            ${reviewFindings.length ? reviewFindings.map(item => `
+              <div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+                <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:4px">
+                  <strong style="color:${item.severity === 'high' ? '#fca5a5' : '#fde047'}">${escapeText(item.title || '')}</strong>
+                  <span style="font-size:10px;text-transform:uppercase;color:${item.severity === 'high' ? '#ef4444' : '#f59e0b'}">${escapeText(item.severity || '')}</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-dim);line-height:1.5">${escapeText(item.detail || '')}</div>
+                ${Array.isArray(item.files) && item.files.length ? `<div style="font-size:11px;color:#94a3b8;margin-top:6px">Files: ${item.files.map(f => escapeText(f)).join(', ')}</div>` : ''}
+              </div>
+            `).join('') : '<div class="empty-state" style="padding:20px 0">No review flags.</div>'}
+          </div>
+        </div>
+
+        <div class="card-grid" style="margin-bottom:14px">
+          <div class="info-card">
+            <h3>Source Of Truth</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${escapeText(report.recommended_next_step || '')}</div>
+            ${renderArtifactList(finalArtifacts)}
+          </div>
+          <div class="info-card">
+            <h3>Superseded Files</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">These files still carry the optimistic 91.67% thesis and should not drive decisions.</div>
+            ${renderArtifactList(supersededArtifacts)}
+          </div>
+          <div class="info-card">
+            <h3>Charts</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Underlying visuals from the research folder.</div>
+            ${renderArtifactList(chartArtifacts)}
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>All Artifacts</h3>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Every file from ${escapeText(report.folder_name || 'the dossier folder')} is linked below.</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Category</th>
+                <th class="num">Size</th>
+              </tr>
+            </thead>
+            <tbody>${artifactRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = html;
 }
 
 // ‚îÄ‚îÄ Strategy Leaderboard tab ‚îÄ‚îÄ
@@ -11338,6 +11515,7 @@ async function init() {
 
   renderAgreementMatrix();
   renderOverview();
+  renderResearchReports();
   renderPicks();
   renderVerifiedAlpha();
   // Fetch live prices and update PnL after initial render
@@ -11806,9 +11984,9 @@ init();
 })();
 </script>
 
-<!-- ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê
+<!-- ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?
      AI PICK ANALYSIS MODAL ‚Äî Institutional-grade pick analysis
-     ‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê‚ïê -->
+     ‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï?‚ï? -->
 <div id="ai-analysis-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);overflow-y:auto">
   <div id="ai-analysis-content" style="max-width:720px;margin:40px auto;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:0;box-shadow:0 8px 32px rgba(0,0,0,0.6);font-size:13px;color:#e2e8f0;line-height:1.5">
   </div>
@@ -12188,7 +12366,7 @@ init();
         html += `<tr style="border-bottom:1px solid #1e293b22;${isOpposing?'background:#ef444410':''}">
           <td style="padding:4px">${(r.source_system||'').replace(/_/g,' ')}</td>
           <td style="text-align:center"><span style="color:${tierColor(r.trust_tier||'SANDBOX')};font-size:10px;font-weight:600">${r.trust_tier||'SANDBOX'}</span></td>
-          <td style="text-align:center;color:${rDir==='LONG'?'#22c55e':'#ef4444'}">${rDir}${isOpposing?' ‚ö†Ô∏è':''}</td>
+          <td style="text-align:center;color:${rDir==='LONG'?'#22c55e':'#ef4444'}">${rDir}${isOpposing?' ‚ö†Ô∏?':''}</td>
           <td style="text-align:center">${r.entry_price ? '$'+(parseFloat(r.entry_price)>1?fmt(parseFloat(r.entry_price),2):fmt(parseFloat(r.entry_price),6)) : '‚Äî'}</td>
           <td style="text-align:center">${fmt(r.confidence,2)}</td>
           <td style="font-size:10px">${(r.strategy||'').replace(/_/g,' ')}</td>
@@ -12218,14 +12396,14 @@ init();
         </div>
         <div style="background:#1e293b;border-radius:6px;padding:8px">
           <div style="font-size:10px;color:#64748b">Direction Alignment</div>
-          <div style="font-size:13px;font-weight:600;color:${directionMismatch?'#ef4444':'#22c55e'}">${directionMismatch?'‚ö†Ô∏è MISALIGNED':'‚úì Aligned'}</div>
+          <div style="font-size:13px;font-weight:600;color:${directionMismatch?'#ef4444':'#22c55e'}">${directionMismatch?'‚ö†Ô∏? MISALIGNED':'‚úì Aligned'}</div>
         </div>
         <div style="background:#1e293b;border-radius:6px;padding:8px">
           <div style="font-size:10px;color:#64748b">Signal Age</div>
           <div style="font-size:13px;font-weight:600;color:${age<=1?'#22c55e':age<=4?'#84cc16':age<=12?'#eab308':'#ef4444'}">${age < 1 ? Math.round(age*60)+'m' : fmt(age,1)+'h'}</div>
         </div>
       </div>
-      ${directionMismatch ? `<div style="margin-top:8px;padding:8px;background:#ef444415;border:1px solid #ef444440;border-radius:6px;font-size:12px;color:#fca5a5"><strong>‚ö†Ô∏è Regime Warning:</strong> Going ${dir} in a ${regime} market increases risk. Consider reduced position size or tighter stops.</div>` : ''}
+      ${directionMismatch ? `<div style="margin-top:8px;padding:8px;background:#ef444415;border:1px solid #ef444440;border-radius:6px;font-size:12px;color:#fca5a5"><strong>‚ö†Ô∏? Regime Warning:</strong> Going ${dir} in a ${regime} market increases risk. Consider reduced position size or tighter stops.</div>` : ''}
       ${typeof isMeme === 'function' && isMeme(p.symbol) ? `<div style="margin-top:8px;padding:8px;background:#f59e0b15;border:1px solid #f59e0b40;border-radius:6px;font-size:12px;color:#fbbf24"><strong>‚ö° Meme Coin:</strong> High volatility, thin liquidity, vulnerable to social media sentiment. Wider stops and smaller position size recommended.</div>` : ''}
     </div>`;
 

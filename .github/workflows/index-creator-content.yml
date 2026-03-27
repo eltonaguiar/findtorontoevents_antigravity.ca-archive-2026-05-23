@@ -9,7 +9,7 @@ on:
 
 jobs:
   index-content:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -68,3 +68,4 @@ jobs:
           echo ""
           echo "📈 Total new content added: $TOTAL_ADDED"
           echo "✅ Creator content indexing complete"
+
