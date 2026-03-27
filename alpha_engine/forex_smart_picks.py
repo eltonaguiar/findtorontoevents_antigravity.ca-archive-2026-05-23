@@ -15,8 +15,8 @@ Runs 6 academic strategies:
   5. cta_tsmom_blend           — TSMOM 1/3/12 month blend
   6. ig_contrarian_sentiment   — IG RSI-extreme contrarian
 
-TP/SL: 1.2x ATR(14) TP capped at 0.8%, 1.0x ATR(14) SL capped at 0.5%.
-Max hold: 10 trading days.
+TP/SL: 1.2x ATR(14) TP capped at 0.5%, 1.0x ATR(14) SL capped at 0.3%.
+Max hold: 2 days (48h). Forex moves 0.3-0.8%/day; edge gone after 2 days.
 
 Output: Appends forex picks to alpha_engine/data/active_picks.json
 Standalone: python alpha_engine/forex_smart_picks.py
@@ -59,9 +59,9 @@ PAIRS = {
 
 TP_MULT = 1.2
 SL_MULT = 1.0
-TP_CAP_PCT = 0.008  # 0.8%
-SL_CAP_PCT = 0.005  # 0.5%
-MAX_HOLD_DAYS = 10
+TP_CAP_PCT = 0.005  # 0.5% — tightened from 0.8% for better close rate (forex moves 0.3-0.8%/day)
+SL_CAP_PCT = 0.003  # 0.3% — tightened from 0.5% for better R:R ratio
+MAX_HOLD_DAYS = 2  # 48h max hold — forex moves 0.3-0.8%/day; edge gone after 2 days
 
 DATA_DIR = Path(__file__).parent / "data"
 ACTIVE_PICKS_FILE = DATA_DIR / "active_picks.json"
@@ -494,6 +494,13 @@ def main():
     now = datetime.now(timezone.utc)
     if now.weekday() >= 5:  # Saturday or Sunday
         print("Weekend — forex markets closed. Skipping.")
+        return
+
+    # Session filter: only generate picks during London/NY overlap (13-16 UTC)
+    # This is when forex liquidity + volatility peak — best signal quality
+    if not (13 <= now.hour < 16):
+        print(f"Outside London/NY overlap window (current: {now.hour}:00 UTC, required: 13-16 UTC). Skipping.")
+        print("Forex signals are highest quality during London/NY overlap.")
         return
 
     data = download_forex_data()

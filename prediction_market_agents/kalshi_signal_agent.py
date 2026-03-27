@@ -123,42 +123,6 @@ def _fetch(url: str, params: Optional[dict] = None) -> Optional[Any]:
         return None
 
 
-def _fetch_spot_price(symbol: str, cache: dict[str, float]) -> float:
-    """Fetch a live spot price for a crypto symbol with failover."""
-    sym = str(symbol or "").upper().strip()
-    if not sym:
-        return 0.0
-    if sym in cache:
-        return cache[sym]
-    try:
-        from alpha_engine.api_failover import fetch_price
-    except Exception:
-        fetch_price = None
-    if fetch_price is not None:
-        try:
-            price = float(fetch_price(sym) or 0.0)
-            if price > 0:
-                cache[sym] = price
-                return price
-        except Exception as e:
-            logger.debug("api_failover price fetch failed for %s: %s", sym, e)
-    cache[sym] = 0.0
-    return 0.0
-
-
-def _derive_trade_levels(entry_price: float, direction: str, confidence: float, agreement_pct: float) -> tuple[float, float]:
-    """Convert Kalshi sentiment into a tradeable TP/SL frame."""
-    if entry_price <= 0:
-        return (0.0, 0.0)
-    conf = max(0.55, min(0.95, float(confidence or 0.70)))
-    agree = max(0.50, min(1.0, float(agreement_pct or 0.60)))
-    tp_pct = min(0.035, max(0.015, 0.012 + agree * 0.018 + max(0.0, conf - 0.70) * 0.015))
-    sl_pct = max(0.009, tp_pct / 1.67)
-    if str(direction).upper() == "SHORT":
-        return (round(entry_price * (1 - tp_pct), 8), round(entry_price * (1 + sl_pct), 8))
-    return (round(entry_price * (1 + tp_pct), 8), round(entry_price * (1 - sl_pct), 8))
-
-
 def fetch_events_for_series(series_ticker: str) -> List[Dict]:
     """Fetch all open events for a specific series ticker.
     
@@ -509,18 +473,9 @@ def scan_kalshi() -> Dict[str, Any]:
 
     # Step 4: Generate signals
     signals = []
-    spot_cache: dict[str, float] = {}
     for sym, cons in consensus.items():
         if cons["direction"] == "NEUTRAL":
             continue
-
-        entry_price = _fetch_spot_price(sym, spot_cache)
-        take_profit, stop_loss = _derive_trade_levels(
-            entry_price,
-            cons["direction"],
-            cons["confidence"],
-            cons["agreement_pct"],
-        )
 
         signal = {
             "symbol": sym,
@@ -530,11 +485,10 @@ def scan_kalshi() -> Dict[str, Any]:
             "source_system": "kalshi_signal_agent",
             "category": "crypto",
             "signal_type": "BUY" if cons["direction"] == "LONG" else "SELL",
-            "status": "OPEN" if entry_price > 0 else "SIGNAL",
-            "entry_price": round(entry_price, 8) if entry_price > 0 else 0,
-            "take_profit": take_profit,
-            "stop_loss": stop_loss,
-            "type_label": "🔮 PM Kalshi",
+            "status": "OPEN",
+            "entry_price": 0,
+            "take_profit": 0,
+            "stop_loss": 0,
             "kalshi_data": {
                 "net_score": cons["net_score"],
                 "agreement_pct": cons["agreement_pct"],
