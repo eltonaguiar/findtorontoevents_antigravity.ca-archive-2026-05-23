@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   manage-portfolios:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -122,3 +122,4 @@ jobs:
               print(f"FTP failed: {e}")
               sys.exit(1)
           PYEOF
+

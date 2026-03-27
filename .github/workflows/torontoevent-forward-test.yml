@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   forward-test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -104,3 +104,4 @@ jobs:
           bye
           FTPEOF
           echo "Live: https://torontoevent.net/STOCKS/competition/"
+

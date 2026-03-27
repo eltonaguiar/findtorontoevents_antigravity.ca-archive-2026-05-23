@@ -20,7 +20,7 @@ on:
 
 jobs:
   run-exhaustive-simulation:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 60
 
     steps:
@@ -187,3 +187,4 @@ jobs:
 
         echo ""
         echo "Full results: https://findtorontoevents.ca/findstocks/portfolio/report.html"
+

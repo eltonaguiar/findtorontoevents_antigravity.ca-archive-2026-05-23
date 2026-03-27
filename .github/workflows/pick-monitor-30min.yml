@@ -17,7 +17,7 @@ env:
 
 jobs:
   monitor-and-validate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -59,3 +59,4 @@ jobs:
               sleep 5
             done
           fi
+

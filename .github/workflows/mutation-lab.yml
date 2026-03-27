@@ -21,7 +21,7 @@ jobs:
   # Stage 1: SCOUT — Identify top winners & worst losers
   # ──────────────────────────────────────────────
   scout:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +55,7 @@ jobs:
   # ──────────────────────────────────────────────
   mutate-amplify:
     needs: scout
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       matrix:
@@ -97,7 +97,7 @@ jobs:
   # ──────────────────────────────────────────────
   mutate-invert:
     needs: scout
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       matrix:
@@ -139,7 +139,7 @@ jobs:
   # ──────────────────────────────────────────────
   mutate-hybrid:
     needs: scout
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       matrix:
@@ -182,7 +182,7 @@ jobs:
   promote:
     needs: [mutate-amplify, mutate-invert, mutate-hybrid]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -236,3 +236,4 @@ jobs:
             "Mutation Lab: evolution $(date -u +'%Y-%m-%d %H:%M') UTC [skip ci]" \
             genome/data/mutation_lab_picks.json \
             genome/data/mutation_lab_summary.json
+

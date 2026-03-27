@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   run-bot:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 355  # 5h 55m (under GitHub's 6h limit)
 
     steps:
@@ -53,3 +53,4 @@ jobs:
         run: |
           echo "Bot session ended. Dispatching restart..."
           gh workflow run discord-bot.yml --repo ${{ github.repository }} || true
+

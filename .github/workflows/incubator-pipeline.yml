@@ -7,7 +7,7 @@ on:
 
 jobs:
   incubator:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -192,3 +192,4 @@ jobs:
           echo " Dashboard: https://findtorontoevents.ca/findcryptopairs/incubator.html"
           echo " Mirror:    https://torontoevent.net/findcryptopairs/incubator.html"
           echo "======================================================"
+

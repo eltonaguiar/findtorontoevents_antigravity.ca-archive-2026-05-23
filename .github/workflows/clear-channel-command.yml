@@ -26,7 +26,7 @@ env:
 
 jobs:
   clear-channel:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     
     steps:
@@ -58,3 +58,4 @@ jobs:
         if: always()
         run: |
           echo "Clear channel command completed at $(date -u +"%Y-%m-%d %H:%M UTC")"
+
