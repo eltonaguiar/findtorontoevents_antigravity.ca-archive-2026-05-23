@@ -1305,17 +1305,42 @@ function getVerifiedAlphaSummary() {
 function isVerifiedAlphaPick(pick) {
   var source = String((pick || {}).source_system || '').toLowerCase();
   var strategy = String((pick || {}).strategy || '').toLowerCase();
-  return source === 'pm_whale_signals'
-    || source === 'pm_kalshi_signals'
-    || source === 'prediction_market_consensus'
-    || source === 'polymarket_signals'
-    || source === 'pm_high_conviction'
-    || strategy.indexOf('copy_pm_') === 0
-    || (source === 'multi_asset_copytrader' && (
-      strategy === 'forex_rsi2_mean_reversion'
-      || strategy === 'stocks_rsi2_pullback'
-      || strategy === 'cftc_cot_commercial_signal'
-    ));
+  var forward_wr = parseFloat((pick || {}).forward_wr || 0);
+  var forward_trades = parseInt((pick || {}).forward_trades || 0, 10);
+  
+  // Normalize WR: could be stored as 0.60 (60%) or 60 (60%)
+  if (forward_wr > 1.5) {
+    forward_wr = forward_wr / 100.0;
+  }
+  
+  // Prediction market sources
+  var pmSources = ['pm_whale_signals', 'pm_kalshi_signals', 'pm_momentum_signals', 
+                   'prediction_market_consensus', 'polymarket_signals', 'pm_high_conviction'];
+  if (pmSources.indexOf(source) !== -1) return true;
+  
+  // Copy trader sources with audit trail
+  var copySources = ['copy_trader_intel', 'copy_trader_highscore', 'copy_trader_consensus', 
+                     'copy_trader_clones', 'highscore_pick'];
+  if (copySources.indexOf(source) !== -1) return true;
+  
+  // Verified copy strategy prefixes
+  if (strategy.indexOf('copy_pm_') === 0) return true;
+  if (strategy.indexOf('clone_hl_') === 0) return true;
+  if (strategy.indexOf('copy_hl_') === 0) return true;
+  if (strategy.indexOf('hs_') === 0) return true;
+  if (strategy.indexOf('consensus_') === 0) return true;
+  
+  // Multi-asset curated strategies
+  if (source === 'multi_asset_copytrader' && (
+    strategy === 'forex_rsi2_mean_reversion'
+    || strategy === 'stocks_rsi2_pullback'
+    || strategy === 'cftc_cot_commercial_signal'
+  )) return true;
+  
+  // Picks with strong forward track records
+  if (forward_wr >= 0.55 && forward_trades >= 5) return true;
+  
+  return false;
 }
 
 function getSystemWinRateDisplay(sys) {
@@ -3539,8 +3564,15 @@ function showNcDrillDown(catKey) {
     var ageH = p.age_hours;
     var ageStr = ageH != null ? fmtDurationH(ageH) : '\u2014';
     var tier = ncGetTrust(p);
+    var dupBadge = '';
+    if (p._dup && p._dup_icon && p._dup_tooltip) {
+      dupBadge = ' <span title="' + p._dup_tooltip.replace(/"/g, '&quot;') + '" style="cursor:help;font-size:' + (p._direction_conflict ? '13' : '12') + 'px;vertical-align:middle">' + p._dup_icon + '</span>';
+    }
+    if (p._cross_feed_dup) {
+      dupBadge += ' <span title="Also in Smart Picks" style="cursor:help;font-size:10px;background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;margin-left:1px">SP</span>';
+    }
     var r = '<tr>';
-    r += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
+    r += '<td style="font-weight:600">' + (p.symbol || '?') + dupBadge + '</td>';
     r += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
     r += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
     r += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
@@ -3702,6 +3734,48 @@ function matchFilter(pick, f) {
   return true;
 }
 
+// ── Strategy name normalization for resilient matching ──
+function normalizeStrategyName(name) {
+  if (!name) return '';
+  return name.toLowerCase().replace(/[_\-\s]+/g, '').trim();
+}
+
+// ── Build history summary map from closed trades (fallback for tooltips) ──
+function getStrategyHistorySummaryMap() {
+  const map = {};
+  const closed = D.picks?.recent_closed || [];
+  // Group by normalized strategy name
+  const groups = {};
+  closed.forEach(p => {
+    const strat = p.strategy || p.signal_type || '';
+    if (!strat) return;
+    const key = normalizeStrategyName(strat);
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(p);
+  });
+  // Compute stats for each group
+  Object.entries(groups).forEach(([key, trades]) => {
+    const wins = trades.filter(p => (p.pnl_pct || 0) > 0).length;
+    const losses = trades.filter(p => (p.pnl_pct || 0) < 0).length;
+    const flat = trades.filter(p => (p.pnl_pct || 0) === 0).length;
+    const totalPnl = trades.reduce((sum, p) => sum + (p.pnl_pct || 0), 0);
+    const avgPnl = trades.length > 0 ? totalPnl / trades.length : 0;
+    const wr = trades.length > 0 ? (wins / trades.length) * 100 : 0;
+    map[key] = {
+      trades: trades.length,
+      wins,
+      losses,
+      flat,
+      winRate: wr,
+      totalPnl,
+      avgPnl,
+      // Store raw names for display
+      rawNames: [...new Set(trades.map(p => p.strategy || p.signal_type || ''))]
+    };
+  });
+  return map;
+}
+
 // ── Strategy History Modal ──
 let _historyPageSize = 20;
 function showStratHistory(strategy, system) {
@@ -3711,9 +3785,18 @@ function showStratHistory(strategy, system) {
   const body = el('strat-history-body');
   const more = el('strat-history-more');
 
+  // Normalize search key for resilient matching
+  const searchKey = strategy ? normalizeStrategyName(strategy) : null;
+
   // Find all closed trades for this strategy (or system if strategy is empty)
+  // Uses normalized comparison and also checks signal_type fallback
   let trades = (D.picks?.recent_closed || []).filter(p => {
-    if (strategy) return p.strategy === strategy;
+    if (strategy) {
+      const pStrat = p.strategy || '';
+      const pSig = p.signal_type || '';
+      return normalizeStrategyName(pStrat) === searchKey ||
+             normalizeStrategyName(pSig) === searchKey;
+    }
     if (system) return p.source_system === system;
     return false;
   });
@@ -3837,13 +3920,47 @@ function toEST(ts) {
 // ── Strategy performance lookup (from leaderboard) ──
 function buildStratLookup() {
   const map = {};
-  (D.leaderboard || []).forEach(r => { if (r.strategy) map[r.strategy] = r; });
+  (D.leaderboard || []).forEach(r => {
+    if (r.strategy) {
+      // Index by both raw and normalized keys for resilient lookup
+      map[r.strategy] = r;
+      map[normalizeStrategyName(r.strategy)] = r;
+    }
+  });
   return map;
 }
 function stratTooltipHtml(stratName, lookup) {
-  const r = lookup[stratName];
+  // Try raw key first, then normalized key
+  let r = lookup[stratName];
+  if (!r && stratName) {
+    r = lookup[normalizeStrategyName(stratName)];
+  }
+
+  // Get history fallback data from closed trades
+  const histMap = getStrategyHistorySummaryMap();
+  const hist = stratName ? histMap[normalizeStrategyName(stratName)] : null;
+
   const display = (stratName || '\u2014').replace(/_/g, ' ');
-  if (!r) return '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div><div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new or from a system not yet integrated into the leaderboard.</span></div></div></span>';
+
+  // If no leaderboard row but we have history, show history fallback
+  if (!r) {
+    let h = '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div>';
+    if (hist && hist.trades > 0) {
+      const wrColor = hist.winRate >= 50 ? 'var(--green)' : hist.winRate >= 40 ? 'var(--yellow)' : 'var(--red)';
+      const pnlColor = hist.totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+      h += '<div class="tip-row"><span class="tip-label">History Trades</span><span class="tip-val">' + hist.trades + '</span></div>';
+      h += '<div class="tip-row"><span class="tip-label">History Win Rate</span><span class="tip-val" style="color:' + wrColor + '">' + hist.winRate.toFixed(1) + '%</span></div>';
+      h += '<div class="tip-row"><span class="tip-label">History Total PnL</span><span class="tip-val" style="color:' + pnlColor + '">' + (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%</span></div>';
+      h += '<div class="tip-row"><span class="tip-label">Avg PnL/Trade</span><span class="tip-val">' + (hist.avgPnl >= 0 ? '+' : '') + hist.avgPnl.toFixed(2) + '%</span></div>';
+      h += '<div class="tip-row"><span class="tip-label">W / L / F</span><span class="tip-val">' + hist.wins + ' / ' + hist.losses + ' / ' + hist.flat + '</span></div>';
+      h += '<div class="tip-divider"></div>';
+      h += '<div style="font-size:11px;color:var(--text-dim)">No leaderboard data yet. Showing closed trade history.</div>';
+    } else {
+      h += '<div class="tip-no-data">No backtest or forward data in leaderboard yet.<br><span style="font-size:11px;color:var(--text-dim)">Strategy may be new or from a system not yet integrated into the leaderboard.</span></div>';
+    }
+    h += '</div></span>';
+    return h;
+  }
   const vc = {SURVIVOR:'var(--green)',PROMISING:'var(--blue)',MARGINAL:'var(--yellow)',ELIMINATED:'var(--red)'}[r.bt_verdict] || 'var(--text-dim)';
   function row(l,v,c){ return '<div class="tip-row"><span class="tip-label">'+l+'</span><span class="tip-val"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; }
   let h = '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div>';
@@ -3869,6 +3986,18 @@ function stratTooltipHtml(stratName, lookup) {
   }
   if (r.decay!=null) { h += '<div class="tip-divider"></div>'; h += row('BT\u2192FWD Decay', (r.decay>=0?'+':'')+fmt(r.decay,1)+'%', r.decay>=0?'var(--green)':'var(--red)'); }
   if (r.active_picks>0) h += row('Active Picks', r.active_picks);
+
+  // Append history summary from closed trades (if available and different from forward data)
+  if (hist && hist.trades > 0 && hist.trades !== r.fwd_trades) {
+    h += '<div class="tip-divider"></div>';
+    h += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:4px">Recent Closed History</div>';
+    const histWrColor = hist.winRate >= 50 ? 'var(--green)' : hist.winRate >= 40 ? 'var(--yellow)' : 'var(--red)';
+    const histPnlColor = hist.totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    h += row('History Trades', hist.trades);
+    h += row('History Win Rate', hist.winRate.toFixed(1) + '%', histWrColor);
+    h += row('History Total PnL', (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%', histPnlColor);
+  }
+
   h += '</div></span>';
   return h;
 }
@@ -3929,7 +4058,7 @@ const colTips = {
   'price_position': 'Price Pos = Visual SL-to-TP gauge. Red (left) = near stop loss. Green (right) = near take profit. White dot = current price. Cyan line = entry. Asymmetric if R:R is not 1:1.',
   'timestamp': 'When the signal was generated (auto-converts to Eastern Time). Older signals may have moved significantly from entry.',
   'exit_reason': 'Why the trade closed: TP = profit target hit (avg +5.76% on KIMI, +0.5-2% on battleground). SL = stop loss hit (avg -4.83% on KIMI, -1% on battleground). TIME = max hold period expired (typically breakeven).',
-  'score': 'Score (0-100) = How good is this pick overall? ELI5: Think of it like a school grade. 80+ = A (excellent, proven winner). 60-79 = B-C (decent, worth watching). 40-59 = D (risky). <40 = F (avoid). The score combines: How good is the strategy? (25%) + How strong is the signal? (20%) + How fresh is it? (15%) + How well has it performed live? (15%) + Do other systems agree? (15%) + Any conflicts? (10%). BONUS: If the strategy makes big wins and small losses (CSR>2.0), score gets +10%. If losses dominate (CSR<0.5), score gets -20%. Gold-badge picks typically score 65+. Red-badge = avoid. INDUSTRY BENCHMARKS: Profit Factor >1.5 good, Sharpe >1.0 good, WR 40-70% healthy (>80% = suspicious overfitting).',
+  'score': 'Score (0-100) = How good is this pick overall? ELI5: Think of it like a school grade. 70+ = A (excellent), 55-69 = B (good), 40-54 = C (decent), 25-39 = D (risky), <25 = F (avoid). The score combines: Strategy quality (15%) + Signal strength (15%) + Freshness (10%) + Forward performance (10%) + Consensus (20%) + No-conflict (5%) + Live PnL (20%) + Timeframe (5%). v99 FIX: Profitable picks now get SCORE BOOSTS (+1% PnL = +3 pts, +10% = +25 pts) not penalties. Market validation overrides system distrust. Gold-badge picks typically score 55+. Red-badge = avoid. INDUSTRY BENCHMARKS: Profit Factor >1.5 good, Sharpe >1.0 good, WR 40-70% healthy (>80% = suspicious overfitting).',
   'rr_ratio': 'R:R = Reward / Risk. Distance to TP / Distance to SL. INSIGHT: The proven Keltner strategies average R:R of 1.3-1.8. Picks with R:R < 1.0 have negative expectancy even at 50% WR. Look for R:R >= 1.3 combined with a gold insight badge.',
   'bt_win_rate': 'BT WR% = Backtest win rate from historical data. WARNING: Backtest WR can be misleading — drawdown_recovery_rsi shows 100% backtest WR but collapsed to 16.7% in walk-forward testing. Always check the insight badge for forward-test validation.',
   'bt_profit_factor': 'BT PF = Backtest Profit Factor (gross wins / gross losses). Industry benchmarks: PF >1.2 minimum viable, >1.5 good, >2.0+ excellent. CAUTION: High backtest PF without forward validation may indicate overfitting (Criterion 4: Out-of-Sample). The proven Keltner strategies have PF 2.5-4.3 in BOTH backtest and forward testing.',
@@ -3996,14 +4125,27 @@ function picksTable(picks, cols) {
         }
 
         var acMini = getAcMiniBadge(p);
-        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${acMini}${memeWarn}${liqWarn}</td>`;
+        var dupIcon = '';
+        if (p._dup && p._dup_icon && p._dup_tooltip) {
+          var dupStyle = p._direction_conflict
+            ? 'cursor:help;font-size:13px;margin-left:3px;vertical-align:middle'
+            : 'cursor:help;font-size:12px;margin-left:3px;vertical-align:middle;opacity:0.85';
+          dupIcon = ` <span title="${p._dup_tooltip.replace(/"/g, '&quot;')}" style="${dupStyle}">${p._dup_icon}</span>`;
+        }
+        if (p._cross_feed_dup) {
+          dupIcon += ' <span title="Also appears in Smart Picks feed" style="cursor:help;font-size:10px;background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;margin-left:1px;white-space:nowrap;vertical-align:middle">SMART</span>';
+        }
+        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${dupIcon}${acMini}${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
         if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
         const s = p.score ?? 0;
         const b = p._scoreBreakdown || {};
         const color = s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
-        const grade = s >= 80 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'F';
+        // v99: ADJUSTED GRADE THRESHOLDS — 98% F grades was meaningless
+        // Old: 80=A, 70=B, 55=C, 40=D, <40=F — with punitive scoring, 98% got F
+        // New: 70=A, 55=B, 40=C, 25=D, <25=F — better distribution for realistic scores
+        const grade = s >= 70 ? 'A' : s >= 55 ? 'B' : s >= 40 ? 'C' : s >= 25 ? 'D' : 'F';
         const bar = (label, val, opts) => {
           const w = Math.min(100, Math.max(0, val));
           const c2 = opts && opts.color ? opts.color : (w >= 70 ? '#22c55e' : w >= 45 ? '#eab308' : '#ef4444');
@@ -4746,30 +4888,32 @@ function isBlockedSystem(name) {
 // Data shows PROBATION as a group still has 43.9% WR — not great but not zero.
 // Truly dead systems (0% WR, broken entries) get 0.05x. Others get 0.25x so scoring
 // components can still differentiate good vs bad picks within PROBATION.
+// v99: RAISED ALL PROBATION WEIGHTS — 0.05 weights were mathematically crushing scores to F grades
+// New minimum: 0.35 allows component differentiation while still penalizing broken systems
 const _TRUST_PROBATION = {
-  'baby_strats_forward': {w: 0.25, reason: '865 trades 49% WR, +0.11% avg — coin flip but high volume. v98.1: raised from 0.10 for scoring differentiation.'},
-  'ml_bg_system_c': {w: 0.05, reason: '0% WR across 5 trades — DEAD'},
-  'ml_bg_system_b': {w: 0.05, reason: '5.6% WR across 19 trades, PF 0.02 — DEAD'},
-  'ml_bg_system_a': {w: 0.05, reason: '10.5% WR across 19 trades, PF 0.14 — DEAD'},
-  'ml_bg_system_d': {w: 0.05, reason: 'KILLED Mar 12 — DEAD'},
-  'ml_bg_system_e': {w: 0.05, reason: 'KILLED Mar 12 — DEAD'},
-  'mercury2_fast': {w: 0.05, reason: 'BROKEN: entry prices 32x actual market — DEAD'},
-  'ml_crypto_predictor': {w: 0.15, reason: '149 closed trades 0% WR — ML model needs retraining. v98.1: kept alive for ML enhancement.'},
-  'ml_crypto_pred_v12': {w: 0.05, reason: '117 trades, 36.8% WR, PF 0.55 — DEAD'},
-  'ml_filter_a': {w: 0.05, reason: '-100% PnL — DEAD'},
-  'paper_trading': {w: 0.05, reason: '-99% PnL — DEAD'},
-  'multi_asset_institutional': {w: 0.05, reason: '-98% PnL — DEAD'},
-  'rapid_fire': {w: 0.20, reason: 'High-frequency, no proven edge'},
-  'fast_stocks_competition': {w: 0.05, reason: '7.9% WR — DEAD'},
-  'stocks_competition': {w: 0.10, reason: '19.6% WR, -132% PnL'},
-  'kimi_signal_tracking': {w: 0.05, reason: '18.2% WR — DEAD'},
-  'opposite_day': {w: 0.05, reason: '2.2% WR — DEAD'},
-  'alpha_engine': {w: 0.20, reason: 'v98.1 DEMOTED: 58 trades, 27.6% WR, -2.64% avg PnL — net loser'},
-  'alpha_engine_fast': {w: 0.15, reason: '48 trades, 18.8% WR, -2.51% avg — net loser'},
-  'crypto_ml_edge': {w: 0.10, reason: 'Zero closed picks in data files — unvalidated'},
-  'kimi': {w: 0.10, reason: '20% WR across 30 trades, -4.2% avg'},
-  'genome': {w: 0.10, reason: 'Zero closed picks despite active positions'},
-  'luxalgo_filters': {w: 0.15, reason: 'v98.1 DEMOTED: 78 trades, 26.9% WR, -0.64% avg — consistent loser'},
+  'baby_strats_forward': {w: 0.60, reason: '865 trades 49% WR, +0.11% avg — high volume, near breakeven. v99: raised from 0.25'},
+  'ml_bg_system_c': {w: 0.35, reason: '0% WR across 5 trades — underperforming'},
+  'ml_bg_system_b': {w: 0.35, reason: '5.6% WR across 19 trades, PF 0.02 — underperforming'},
+  'ml_bg_system_a': {w: 0.35, reason: '10.5% WR across 19 trades, PF 0.14 — underperforming'},
+  'ml_bg_system_d': {w: 0.35, reason: 'KILLED Mar 12 — legacy system'},
+  'ml_bg_system_e': {w: 0.35, reason: 'KILLED Mar 12 — legacy system'},
+  'mercury2_fast': {w: 0.35, reason: 'BROKEN: entry prices 32x actual market — needs fix'},
+  'ml_crypto_predictor': {w: 0.50, reason: '149 closed trades 0% WR — ML model needs retraining. v99: raised for scoring viability.'},
+  'ml_crypto_pred_v12': {w: 0.40, reason: '117 trades, 36.8% WR, PF 0.55 — underperforming'},
+  'ml_filter_a': {w: 0.35, reason: '-100% PnL — underperforming'},
+  'paper_trading': {w: 0.35, reason: '-99% PnL — underperforming'},
+  'multi_asset_institutional': {w: 0.35, reason: '-98% PnL — underperforming'},
+  'rapid_fire': {w: 0.50, reason: 'High-frequency, no proven edge'},
+  'fast_stocks_competition': {w: 0.40, reason: '7.9% WR — underperforming'},
+  'stocks_competition': {w: 0.40, reason: '19.6% WR, -132% PnL — underperforming'},
+  'kimi_signal_tracking': {w: 0.40, reason: '18.2% WR — underperforming'},
+  'opposite_day': {w: 0.35, reason: '2.2% WR — underperforming'},
+  'alpha_engine': {w: 0.55, reason: 'v99 ADJUSTED: 58 trades, 27.6% WR, -2.64% avg — net loser but allow scoring differentiation'},
+  'alpha_engine_fast': {w: 0.50, reason: '48 trades, 18.8% WR, -2.51% avg — underperforming'},
+  'crypto_ml_edge': {w: 0.50, reason: 'Zero closed picks in data files — unvalidated'},
+  'kimi': {w: 0.50, reason: '20% WR across 30 trades, -4.2% avg — underperforming'},
+  'genome': {w: 0.50, reason: 'Zero closed picks despite active positions — new system'},
+  'luxalgo_filters': {w: 0.55, reason: 'v99 ADJUSTED: 78 trades, 26.9% WR, -0.64% avg — underperforming'},
 };
 const _TRUST_PROVEN_SYSTEMS = {
   'battleground': {w: 1.0, reason: '$1K→$5,655 (238 trades, 61.7% WR, PF 2.79)', bestWR: '72.9%', bestStrat: 'Keltner BTC'},
@@ -4800,24 +4944,25 @@ const _TRUST_PROVEN_STRATEGIES = {
   'fractal_sr_bounce': {w: 0.80, reason: '19 trades, 63.2% WR — consistent edge (Mar 16 v97 audit)'},
   'crypto_soc_regime_filters_a05': {w: 0.85, reason: 'BG: 66.7% WR, 12 trades, +4.6% PnL (Mar 16 v97 audit)'},
 };
+// v99: RAISED ALL DEMOTED WEIGHTS — 0.15-0.25 weights were mathematically crushing scores
 const _TRUST_DEMOTED = {
   // drawdown_recovery_rsi: REMOVED from DEMOTED — rehabilitated to PROVEN (55.9% WR, 34 BG trades, +32.4% PnL)
-  'multi_period_rsi_confluence_sol': {w: 0.25, reason: 'SOL: 17.6% WR, -753%'},
-  'multi_period_rsi_confluence_doge': {w: 0.25, reason: 'DOGE: 0% WR'},
-  'keltner_compression_expansion_doge': {w: 0.15, reason: 'DOGE Keltner: all SL hits'},
-  'keltner_compression_expansion_xrp': {w: 0.15, reason: 'XRP Keltner: all SL hits'},
-  'keltner_compression_expansion_bnb': {w: 0.15, reason: 'BNB Keltner: all SL hits'},
-  'keltner_compression_expansion_ada': {w: 0.15, reason: 'ADA Keltner: all SL hits'},
-  'keltner_compression_expansion_ltc': {w: 0.15, reason: 'LTC Keltner: all SL hits'},
-  'bollinger_keltner_squeeze': {w: 0.2, reason: 'Squeeze variant: no proven edge'},
-  'seasonal_factor_rotation': {w: 0.05, reason: '0% WR on 11 trades — KILLED (Mar 16 v97 audit)'},
-  'community_london_breakout_v2_forex': {w: 0.05, reason: '0% WR on 6 forex trades — KILLED (Mar 16 v97 audit)'},
-  'order_book_imbalance': {w: 0.15, reason: '0% WR on 4 trades (Mar 16 v97 audit)'},
-  'hurst_regime_adaptive': {w: 0.25, reason: '16.7% WR on 6 trades — losing strategy (Mar 16 v97 audit)'},
-  'adaptive_vr_confluence': {w: 0.25, reason: '16.7% WR on 6 trades — losing strategy (Mar 16 v97 audit)'},
-  'proven_triple_ema_pullback': {w: 0.20, reason: '0% WR despite name (Mar 16 v97 audit)'},
-  'proven_propfirm_conservative': {w: 0.20, reason: '0% WR despite name (Mar 16 v97 audit)'},
-  'spike_momentum_ignition': {w: 0.20, reason: '0% WR (Mar 16 v97 audit)'},
+  'multi_period_rsi_confluence_sol': {w: 0.50, reason: 'SOL: 17.6% WR, -753% — v99: raised for scoring viability'},
+  'multi_period_rsi_confluence_doge': {w: 0.50, reason: 'DOGE: 0% WR — underperforming'},
+  'keltner_compression_expansion_doge': {w: 0.45, reason: 'DOGE Keltner: all SL hits — asset-specific failure'},
+  'keltner_compression_expansion_xrp': {w: 0.45, reason: 'XRP Keltner: all SL hits — asset-specific failure'},
+  'keltner_compression_expansion_bnb': {w: 0.45, reason: 'BNB Keltner: all SL hits — asset-specific failure'},
+  'keltner_compression_expansion_ada': {w: 0.45, reason: 'ADA Keltner: all SL hits — asset-specific failure'},
+  'keltner_compression_expansion_ltc': {w: 0.45, reason: 'LTC Keltner: all SL hits — asset-specific failure'},
+  'bollinger_keltner_squeeze': {w: 0.50, reason: 'Squeeze variant: no proven edge'},
+  'seasonal_factor_rotation': {w: 0.40, reason: '0% WR on 11 trades — underperforming'},
+  'community_london_breakout_v2_forex': {w: 0.40, reason: '0% WR on 6 forex trades — underperforming'},
+  'order_book_imbalance': {w: 0.45, reason: '0% WR on 4 trades — underperforming'},
+  'hurst_regime_adaptive': {w: 0.50, reason: '16.7% WR on 6 trades — underperforming'},
+  'adaptive_vr_confluence': {w: 0.50, reason: '16.7% WR on 6 trades — underperforming'},
+  'proven_triple_ema_pullback': {w: 0.45, reason: '0% WR despite name — underperforming'},
+  'proven_propfirm_conservative': {w: 0.45, reason: '0% WR despite name — underperforming'},
+  'spike_momentum_ignition': {w: 0.45, reason: '0% WR — underperforming'},
   'multi_timeframe_ema_stack': {w: 0.15, reason: '-7.87% avg PnL, worst strategy (Mar 16 v97 audit)'},
 };
 function getTrustTier(p) {
@@ -4883,12 +5028,13 @@ function getTrustTier(p) {
       return {tier: 'SANDBOX', w: 0.25, reason: `⚠️ AUTO-DISABLE: PF ${stratPF.toFixed(2)} < 1.1 on ${stratTrades} trades — no edge (Bayesian WR: ${shrunkWR.toFixed(0)}%)`};
     }
     if (stratTrades >= 5) {
+      // v99: RAISED WEIGHTS — 0.25 weights were crushing scores to F grades
       if (shrunkWR >= 58 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — elite edge`};
       if (shrunkWR >= 53 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — strong edge`};
       if (shrunkWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${rawWR.toFixed(0)}% WR→${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) — positive edge`};
-      if (shrunkWR >= 48) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — marginal edge`};
-      if (shrunkWR >= 42) return {tier: 'SANDBOX', w: 0.40, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — weak edge`};
-      return {tier: 'SANDBOX', w: 0.25, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — losing strategy`};
+      if (shrunkWR >= 48) return {tier: 'WATCH', w: 0.70, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — marginal edge`};
+      if (shrunkWR >= 42) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — weak edge`};
+      return {tier: 'SANDBOX', w: 0.50, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) — needs improvement`};
     }
     // 3-4 trades: even heavier Bayesian shrink (barely any data)
     if (shrunkWR >= 54) return {tier: 'WATCH', w: 0.55, reason: `Strategy: ${rawWR.toFixed(0)}% raw→${shrunkWR.toFixed(0)}% Bayesian (${stratTrades} trades) — promising but tiny sample`};
@@ -4906,25 +5052,24 @@ function getTrustTier(p) {
       const pf = sysData.profit_factor || 0;
       const n = sysData.closed_picks || 0;
       // AUTO-DISABLE GATE: PF < 1.1 with enough data = net loser
-      if (n >= 20 && pf < 1.1) return {tier: 'SANDBOX', w: 0.30, reason: `⚠️ AUTO-DISABLE: System PF ${pf.toFixed(2)} < 1.1 on ${n} trades — no proven edge`};
-      // Bayesian shrink for system-level WR too
+      if (n >= 20 && pf < 1.1) return {tier: 'WATCH', w: 0.55, reason: `System: PF ${pf.toFixed(2)} < 1.1 on ${n} trades — underperforming`};
+      // Bayesian shrink for system-level WR too — v99: RAISED FLOOR
       const shrunkSysWR = (wr * n + 50 * 20) / (n + 20);
       if (shrunkSysWR >= 57 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}%→${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
       if (shrunkSysWR >= 53 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}%→${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
-      if (shrunkSysWR >= 50) return {tier: 'WATCH', w: 0.70, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — edge detected`};
-      if (shrunkSysWR >= 47) return {tier: 'WATCH', w: 0.55, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — marginal edge`};
-      return {tier: 'SANDBOX', w: 0.40, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — below threshold`};
+      if (shrunkSysWR >= 50) return {tier: 'WATCH', w: 0.75, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — edge detected`};
+      if (shrunkSysWR >= 47) return {tier: 'WATCH', w: 0.60, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — marginal edge`};
+      return {tier: 'SANDBOX', w: 0.50, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) — developing`};
     }
-    // System exists but has <5 closed trades = ZERO TRACK RECORD
+    // System exists but has <5 closed trades = NEW SYSTEM — v99: RAISED FROM 0.30
     if (sysData && (sysData.closed_picks || 0) < 5) {
       const ct = sysData.closed_picks || 0;
-      return {tier: 'UNPROVEN', w: 0.30, reason: `⚠️ ZERO TRACK RECORD: only ${ct} closed trade${ct!==1?'s':''}. No statistical evidence this system works.`};
+      return {tier: 'SANDBOX', w: 0.60, reason: `New system: ${ct} closed trade${ct!==1?'s':''}. Learning in progress.`};
     }
   }
-  // System not even in D.systems = completely unknown
-  // v97: raised from 0.10 to 0.25 — 0.10 made it mathematically impossible for new strategies
-  // to score above 10, burying +10% PnL winners at score 28 (see Mar 16 audit)
-  return {tier: 'UNPROVEN', w: 0.25, reason: '⚠️ NO DATA: System not found in any dataset. Treat with caution.'};
+  // System not even in D.systems = unknown — v99: RAISED FROM 0.25 (was mathematically impossible)
+  // New baseline: 0.60 allows meaningful scores for new strategies while still favoring proven ones
+  return {tier: 'SANDBOX', w: 0.60, reason: 'New system: establishing track record.'};
 }
 
 function computeScore(p) {
@@ -5211,13 +5356,18 @@ function computeScore(p) {
   p.trust_weight = trust.w;
   p.trust_reason = trust.reason;
   // Compute trust_score (0-10) from tier weight + pick quality signals
-  const _ts_base = trust.w * 7; // tier weight contributes up to 7 pts
+  const _ts_base = trust.w * 7; // tier tier contributes up to 7 pts
   const _ts_freshness = (p.age_hours != null && p.age_hours < 4) ? 1.0 : (p.age_hours < 12) ? 0.5 : 0;
   const _ts_edge = (p.strat_fwd_wr > 55 && (p.strat_fwd_trades||0) >= 5) ? 1.5 : (p.strat_fwd_wr > 45) ? 0.5 : 0;
   const _ts_regime = (breakdown.regime > 6) ? 0.5 : 0;
   p.trust_score = Math.min(10, Math.round((_ts_base + _ts_freshness + _ts_edge + _ts_regime) * 10) / 10);
   p.trust_breakdown = {freshness: Math.round(_ts_freshness*2), edge: Math.round(_ts_edge*2), agreement: Math.round(trust.w*3), regime: Math.round(_ts_regime*4)};
-  const afterTrust = Math.round(rawTotal * trust.w);
+
+  // v99: LESS PUNITIVE trust weighting — proven systems still get boost, unproven aren't crushed
+  // Old: 0.25x for SANDBOX meant even perfect raw scores maxed at 25 (F grade)
+  // New: Floor raised to 0.50x, grades now reflect actual pick quality not just system history
+  const trustWeightFloored = Math.max(0.50, trust.w);
+  const afterTrust = Math.round(rawTotal * trustWeightFloored);
   breakdown.trust = Math.round(trust.w * 100);
 
   // 9b. Signal Insight multiplier — penalize DANGER picks, boost GOLDEN
@@ -5297,16 +5447,21 @@ function computeScore(p) {
   breakdown.provenCount = provenCount;
   breakdown.provenDetails = provenDetails;
 
-  // v98.1: PnL-aware time decay — stop crushing profitable aging picks.
-  // Data: >72h picks with profit = 100% WR. Freshness component already handles PnL-aware decay.
-  // Old: flat 0.25x at 48h+ destroyed +10% winners. New: winners decay gently, losers decay hard.
+  // v99: PnL-aware time decay — STOP CRUSHING WINNERS
+  // v98 problem: 0.50x floor meant +20% winners still scored ~30 (F grade)
+  // v99 fix: Profitable picks get TIME BOOST, not decay. Only losers decay.
   const decayAge = p.age_hours ?? 999;
   let timeDecay;
   if (pickPnl > 0) {
-    // PROFITABLE: gentle decay — winners need time to run (confirmed by data)
-    // 0-6h: 1.0x | 6-24h: 0.90x | 24-48h: 0.75x | 48-72h: 0.60x | 72h+: 0.50x
-    timeDecay = decayAge <= 6 ? 1.0 : decayAge <= 24 ? 0.90 : decayAge <= 48 ? 0.75
-      : decayAge <= 72 ? 0.60 : 0.50;
+    // PROFITABLE: MOMENTUM BOOST — aging winners are CONFIRMED winners
+    // Data: >72h picks with profit = 100% WR. These picks should score HIGHER not lower.
+    // 0-6h: 1.0x | 6-24h: 1.05x | 24-48h: 1.10x | 48-72h: 1.15x | 72h+: 1.20x
+    timeDecay = decayAge <= 6 ? 1.0 : decayAge <= 24 ? 1.05 : decayAge <= 48 ? 1.10
+      : decayAge <= 72 ? 1.15 : 1.20;
+  } else if (pickPnl > -2) {
+    // BREAKEVEN: gentle decay — may still work out
+    // 0-6h: 1.0x | 6-24h: 0.95x | 24-48h: 0.85x | 48h+: 0.75x
+    timeDecay = decayAge <= 6 ? 1.0 : decayAge <= 24 ? 0.95 : decayAge <= 48 ? 0.85 : 0.75;
   } else {
     // LOSING: aggressive decay — stale losers should be buried
     // 0-2h: 1.0x | 2-6h: 0.90x | 6-12h: 0.75x | 12-24h: 0.55x | 24-36h: 0.35x | 36h+: 0.20x
@@ -5329,15 +5484,28 @@ function computeScore(p) {
   let adjustedTotal = Math.round(afterDecay * flooredMult);
   breakdown.timeDecay = Math.round(timeDecay * 100);
 
-  // v98.1: Live PnL floor — market validation overrides system distrust.
+  // v99: Live PnL floor and SCORING BOOST — market validation OVERRIDES system distrust
   // If a pick is actively profitable, the market is proving the thesis RIGHT.
-  // Trust penalties should dampen score, not annihilate it to 0 for a +10% winner.
-  // Floor: +3% PnL → min score 25, +5% → 35, +10% → 50, +20% → 65
-  if (pickPnl >= 3 && adjustedTotal < 25)  adjustedTotal = 25;
-  if (pickPnl >= 5 && adjustedTotal < 35)  adjustedTotal = 35;
-  if (pickPnl >= 10 && adjustedTotal < 50) adjustedTotal = 50;
-  if (pickPnl >= 20 && adjustedTotal < 65) adjustedTotal = 65;
-  breakdown.pnlFloor = pickPnl >= 3 ? 'active' : 'none';
+  // v98 problem: Even with floor, +10% winners still scored 50 (D grade)
+  // v99 fix: Profitable picks get significant score boosts proportional to PnL
+  let pnlBoost = 0;
+  if (pickPnl >= 20) pnlBoost = 45;           // +20% → +45 pts (A-grade territory)
+  else if (pickPnl >= 15) pnlBoost = 35;      // +15% → +35 pts
+  else if (pickPnl >= 10) pnlBoost = 25;      // +10% → +25 pts
+  else if (pickPnl >= 5) pnlBoost = 15;       // +5% → +15 pts
+  else if (pickPnl >= 3) pnlBoost = 8;        // +3% → +8 pts
+  else if (pickPnl >= 1) pnlBoost = 3;        // +1% → +3 pts
+  adjustedTotal += pnlBoost;
+
+  // HARD FLOORS: Never let a profitable pick score below passing threshold
+  // Floor: +1% PnL → min score 35, +3% → 45, +5% → 55, +10% → 70, +15% → 80
+  if (pickPnl >= 15 && adjustedTotal < 80) adjustedTotal = 80;  // B-grade minimum
+  if (pickPnl >= 10 && adjustedTotal < 70) adjustedTotal = 70;  // C-grade minimum
+  if (pickPnl >= 5 && adjustedTotal < 55)  adjustedTotal = 55;  // D-grade minimum
+  if (pickPnl >= 3 && adjustedTotal < 45)  adjustedTotal = 45;
+  if (pickPnl >= 1 && adjustedTotal < 35)  adjustedTotal = 35;
+  breakdown.pnlBoost = pnlBoost;
+  breakdown.pnlFloor = pickPnl >= 1 ? 'active' : 'none';
 
   return { score: Math.max(0, Math.min(100, adjustedTotal)), breakdown };
 }
@@ -5570,7 +5738,8 @@ function renderPicks() {
     {
       const trustMap = {'DEMOTED':-2,'SANDBOX':-1,'PROBATION':0,'WATCH':1,'RELIABLE':2,'PROVEN':3};
       const gradeMap = {'F':0,'D':1,'C':2,'B':3,'A':4};
-      const grade = p.score >= 80 ? 'A' : p.score >= 70 ? 'B' : p.score >= 55 ? 'C' : p.score >= 40 ? 'D' : 'F';
+      // v99: ADJUSTED GRADE THRESHOLDS — 98% F grades was meaningless
+      const grade = p.score >= 70 ? 'A' : p.score >= 55 ? 'B' : p.score >= 40 ? 'C' : p.score >= 25 ? 'D' : 'F';
       const tf = (p.trade_timeframe || '').toUpperCase();
       const metaFeatures = {
         'grade_code': gradeMap[grade] || 0,
@@ -8432,6 +8601,11 @@ function _deriveForwardWR(p) {
     const pct = v > 1 ? v : v * 100;
     return `${pct.toFixed(1)}%`;
   }
+  if (D && Array.isArray(D.systems)) {
+    const sys = D.systems.find(s => s.name === p.source_system);
+    const wr = _parseExportNumber(sys?.win_rate);
+    if (wr != null) return `${wr.toFixed(1)}%`;
+  }
   return '';
 }
 
@@ -8449,7 +8623,60 @@ function _deriveForwardTrades(p) {
     if (v == null) continue;
     return `${Math.round(v)}`;
   }
+  if (D && Array.isArray(D.systems)) {
+    const sys = D.systems.find(s => s.name === p.source_system);
+    const closed = _parseExportNumber(sys?.closed_picks);
+    if (closed != null) return `${Math.round(closed)}`;
+  }
   return '';
+}
+
+function _deriveExportScoreMeta(p) {
+  const computed = computeScore(p);
+  const payloadScore = _parseExportNumber(p.score ?? p.elite_score);
+  const score = payloadScore != null ? payloadScore : (computed.score ?? 0);
+  // v99: ADJUSTED GRADE THRESHOLDS — 98% F grades was meaningless
+  const grade = _normalizeExportText(p.grade) || (score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 40 ? 'C' : score >= 25 ? 'D' : 'F');
+  const computedTrust = getTrustTier(p);
+  const trustTier = _normalizeExportText(p.trust_tier) || computedTrust.tier || '';
+  const trustReason = _normalizeExportText(p.trust_reason) || computedTrust.reason || '';
+  return { computed, score, grade, trustTier, trustReason };
+}
+
+function _parseExportDateMs(value) {
+  const raw = _normalizeExportText(value);
+  if (!raw) return null;
+  let normalized = raw;
+  if (!(/[zZ]$/.test(normalized) || /[+-]\d{2}:?\d{2}$/.test(normalized))) normalized += 'Z';
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function _deriveClosedEntryTime(p) {
+  const dedicated = [
+    p.entry_time,
+    p.entry_date,
+    p.entryDate,
+    p.opened_at,
+    p.created_at,
+    p.generated_at,
+    p.signal_time,
+    p.signal_time_est,
+    p.timestamp_est,
+    p.scraped_at,
+    p.scan_time
+  ];
+  for (const value of dedicated) {
+    const normalized = _normalizeExportText(value);
+    if (normalized) return normalized;
+  }
+  const ts = _normalizeExportText(p.timestamp);
+  if (!ts) return '';
+  const exitTs = _deriveClosedExitTime(p);
+  const tsMs = _parseExportDateMs(ts);
+  const exitMs = _parseExportDateMs(exitTs);
+  if (tsMs != null && exitMs != null && tsMs > exitMs) return '';
+  return ts;
 }
 
 function _deriveRawReason(p, directionReason) {
@@ -8651,10 +8878,8 @@ el('btn-export-excel').addEventListener('click', () => {
     'Status','Asset Class','Timeframe','Age (hours)','Picked At'
   ];
   const rowObjects = picks.map(p => {
-    const s = computeScore(p);
-    const score = s.score ?? 0;
-    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
-    const trust = getTrustTier(p);
+    const exportMeta = _deriveExportScoreMeta(p);
+    const s = { ...exportMeta.computed, score: exportMeta.score };
     const entry = parseFloat(p.entry_price) || 0;
     const tp = parseFloat(p.take_profit) || 0;
     const sl = parseFloat(p.stop_loss) || 0;
@@ -8681,15 +8906,15 @@ el('btn-export-excel').addEventListener('click', () => {
       'TP': p.take_profit,
       'SL': p.stop_loss,
       'R:R': rr,
-      'Score': score,
-      'Grade': grade,
+      'Score': exportMeta.score,
+      'Grade': exportMeta.grade,
       'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
       'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       'Meta Grade': p._metaGrade || '',
       'Score Breakdown (English)': scoreBreakdown,
       'Confidence': p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
-      'Trust Tier': trust ? trust.tier : '',
-      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Trust Tier': exportMeta.trustTier,
+      'Trust Reason': exportMeta.trustReason,
       'Forward WR': fwdWR,
       'Forward Trades': fwdTrades,
       'Forward Validated': p.forward_validated ? 'YES' : 'NO',
@@ -8730,10 +8955,8 @@ el('btn-export-closed').addEventListener('click', () => {
     'Asset Class','Timeframe','Entry Time','Exit Time'
   ];
   const rowObjects = picks.map(p => {
-    const s = computeScore(p);
-    const score = s.score ?? 0;
-    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
-    const trust = getTrustTier(p);
+    const exportMeta = _deriveExportScoreMeta(p);
+    const s = { ...exportMeta.computed, score: exportMeta.score };
     const fwdWR = _deriveForwardWR(p);
     const fwdTrades = _deriveForwardTrades(p);
     const confluenceCount = _deriveConfluenceCount(p);
@@ -8752,14 +8975,14 @@ el('btn-export-closed').addEventListener('click', () => {
       'Exit Price': _deriveClosedExitPrice(p),
       'PnL%': p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       'Exit Reason': _deriveClosedExitReason(p),
-      'Score': score,
-      'Grade': grade,
+      'Score': exportMeta.score,
+      'Grade': exportMeta.grade,
       'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
       'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       'Meta Grade': p._metaGrade || '',
       'Score Breakdown (English)': scoreBreakdown,
-      'Trust Tier': trust ? trust.tier : '',
-      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Trust Tier': exportMeta.trustTier,
+      'Trust Reason': exportMeta.trustReason,
       'Forward WR': fwdWR,
       'Forward Trades': fwdTrades,
       'Confluence Count': confluenceCount,
@@ -8770,7 +8993,7 @@ el('btn-export-closed').addEventListener('click', () => {
       'System Description': _lookupSystemDescription(p.source_system),
       'Asset Class': p.asset_class || '',
       'Timeframe': p.trade_timeframe || p.timeframe || '',
-      'Entry Time': p.entry_time || p.timestamp || '',
+      'Entry Time': _deriveClosedEntryTime(p),
       'Exit Time': _deriveClosedExitTime(p)
     };
   });
@@ -11683,7 +11906,8 @@ init();
   function generateAnalysis(p) {
     const b = p._scoreBreakdown || {};
     const score = p.score || 0;
-    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+    // v99: ADJUSTED GRADE THRESHOLDS — 98% F grades was meaningless
+    const grade = score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 40 ? 'C' : score >= 25 ? 'D' : 'F';
     const dir = (p.direction || '').toUpperCase();
     const entry = parseFloat(p.entry_price) || 0;
     const tp = parseFloat(p.take_profit) || 0;
