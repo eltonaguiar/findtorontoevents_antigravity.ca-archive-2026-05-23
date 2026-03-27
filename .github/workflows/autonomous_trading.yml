@@ -111,20 +111,23 @@ jobs:
         git add trading_results.json || true
         git add trading_bot.log || true
         git add PERFORMANCE_REPORT.md || true
-        
+
         # Create a nice commit message with timestamp
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-        git commit -m "🤖 Auto: Trading cycle complete - $TIMESTAMP
+        if git diff --cached --quiet; then
+          echo "No changes to commit"
+        else
+          git commit -m "🤖 Auto: Trading cycle complete - $TIMESTAMP
 
         📊 Results:
         - Data: CoinGecko + CryptoCompare (FREE)
         - Mode: Paper Trading
         - Run: #${{ github.run_number }}
 
-        [skip ci]" || echo "No changes to commit"
-        
-        # Push back to repo
-        bash .github/scripts/safe_push.sh
+        [skip ci]"
+          # Push back to repo with retry logic
+          bash .github/scripts/safe_push.sh
+        fi
         
     - name: 🔔 Summary
       run: |

@@ -19,17 +19,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
         run: |
-          pip install --quiet requests
+          python -m pip install --quiet requests
 
       - name: Run Isolated Signal Integrator
         env:
@@ -38,14 +37,13 @@ jobs:
 
       - name: Commit integration report
         run: |
-          git config user.name "Signal Integrator Bot"
-          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A alpha_engine/data/integration_report.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
             git commit -m "auto: signal integrator report $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 
