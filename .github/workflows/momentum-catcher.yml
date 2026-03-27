@@ -1,8 +1,8 @@
-name: MOMENTUM CATCHER - Real-time Pump Detector
+﻿name: MOMENTUM CATCHER - Real-time Pump Detector
 
 on:
   schedule:
-    # Every 30 minutes — catch pumps (was */10, reduced to ease queue pressure)
+    # Every 30 minutes â€” catch pumps (was */10, reduced to ease queue pressure)
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -77,10 +79,10 @@ jobs:
               combo = f\"{pick.get('symbol')}_{pick.get('signal_type', 'BUY')}\"
 
               if pid in existing_ids:
-                  print(f'  Skip {pick[\"symbol\"]} — ID already exists')
+                  print(f'  Skip {pick[\"symbol\"]} â€” ID already exists')
                   continue
               if combo in existing_combos:
-                  print(f'  Skip {pick[\"symbol\"]} — already has open {pick.get(\"signal_type\", \"BUY\")} position')
+                  print(f'  Skip {pick[\"symbol\"]} â€” already has open {pick.get(\"signal_type\", \"BUY\")} position')
                   continue
 
               active.append(pick)

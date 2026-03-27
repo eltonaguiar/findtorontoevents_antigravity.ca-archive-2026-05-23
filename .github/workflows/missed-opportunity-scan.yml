@@ -1,4 +1,4 @@
-name: "Missed Opportunity Analyzer — Hourly Self-Improvement"
+﻿name: "Missed Opportunity Analyzer â€” Hourly Self-Improvement"
 
 on:
   schedule:
@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Setup Python
         uses: actions/setup-python@v5

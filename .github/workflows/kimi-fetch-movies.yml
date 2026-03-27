@@ -1,4 +1,4 @@
-name: Kimi Fetch Movies/TV
+﻿name: Kimi Fetch Movies/TV
 
 on:
   workflow_dispatch:
@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
