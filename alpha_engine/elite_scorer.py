@@ -54,6 +54,16 @@ from typing import Optional
 OUTLIER_SYMBOLS: set[str] = {"FETUSDT", "RENDERUSDT"}
 
 # ---------------------------------------------------------------------------
+# Source-level concentration guards.
+# Some source families have real edge, but only on a narrow symbol subset.
+# Penalize non-core symbols so that one source's winning niche does not
+# overpromote unrelated symbols into the active/smart baskets.
+# ---------------------------------------------------------------------------
+SOURCE_CORE_SYMBOLS: dict[str, set[str]] = {
+    "quan_engine": {"TAOUSDT", "HYPEUSDT", "TRXUSDT"},
+}
+
+# ---------------------------------------------------------------------------
 # Market cap tier lookup (updated quarterly).
 # Paper trade analysis: large-cap coins (PAXG, SOL, ZEC, DOGE) ALL won,
 # micro-caps (REZ, RESOLV) ALL lost — regardless of score.
@@ -518,7 +528,12 @@ def load_strategy_performance(data_dir: Optional[str | Path] = None) -> dict:
         perf_path = data_dir / "strategy_performance.json"
         if perf_path.exists():
             with open(perf_path) as f:
-                return json.load(f)
+                perf = json.load(f)
+            if isinstance(perf, dict):
+                sample = next((v for v in perf.values() if isinstance(v, dict)), None)
+                if sample and "concentration_penalty" not in sample:
+                    return _enrich_strategy_performance_concentration(perf)
+                return perf
     except Exception:
         pass
     return {}
@@ -579,6 +594,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
     # trades *only* FETUSDT -- excluding that symbol wipes the entire strategy from the
     # leaderboard, which is worse than including the outlier.
     strategy_pnls: dict[str, list[float]] = {}
+    strategy_rows: dict[str, list[dict]] = {}
     strategy_outcomes: dict[str, list[str]] = {}  # ordered WON/LOST list
     for pick in closed_picks:
         strat = pick.get("strategy") or ""
@@ -591,6 +607,7 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
         except (ValueError, TypeError):
             continue
         strategy_pnls.setdefault(strat, []).append(pnl)
+        strategy_rows.setdefault(strat, []).append(pick)
         if status in ("WON", "LOST"):
             strategy_outcomes.setdefault(strat, []).append(status)
 
@@ -614,13 +631,50 @@ def rebuild_strategy_performance(closed_picks_path: Optional[str | Path] = None)
             else:
                 break
 
+        distinct_symbols = len({
+            str((row or {}).get("symbol", "") or "").upper()
+            for row in strategy_rows.get(strat, [])
+            if str((row or {}).get("symbol", "") or "").strip()
+        })
+
+        clean_metrics = {}
+        try:
+            try:
+                from alpha_engine.stats_cleaner import compute_clean_metrics as _compute_clean_metrics
+            except ImportError:
+                from stats_cleaner import compute_clean_metrics as _compute_clean_metrics
+            clean_metrics = _compute_clean_metrics(strategy_rows.get(strat, []), cap_pct=10.0) or {}
+        except Exception:
+            clean_metrics = {}
+
+        symbol_pnls: dict[str, float] = {}
+        for row in strategy_rows.get(strat, []):
+            sym = str((row or {}).get("symbol", "") or "").upper()
+            if not sym:
+                continue
+            try:
+                row_pnl = float((row or {}).get("pnl_pct", (row or {}).get("final_pnl", (row or {}).get("current_pnl", 0))) or 0)
+            except (ValueError, TypeError):
+                continue
+            symbol_pnls[sym] = symbol_pnls.get(sym, 0.0) + row_pnl
+        total_pnl = sum(pnls)
+        concentration = _compute_concentration_metrics(symbol_pnls, total_pnl, len(pnls))
+
         performance[strat] = {
             "closed_picks": len(pnls),
             "win_rate": round(len(wins) / len(pnls), 4),
             "avg_pnl": round(sum(pnls) / len(pnls), 4),
             "profit_factor": round(profit_factor, 4),
+            "total_pnl": round(total_pnl, 4),
             "last_outcome": last_outcome,
             "win_streak": win_streak,
+            "distinct_symbols": distinct_symbols,
+            "top_symbol": concentration.get("top_symbol") or clean_metrics.get("top_symbol", ""),
+            "top_symbol_pnl_pct": round(float(concentration.get("top_symbol_pnl_pct", clean_metrics.get("top_symbol_pnl_pct", 0)) or 0), 1),
+            "pnl_ex_top_symbol": round(float(concentration.get("pnl_ex_top_symbol", total_pnl) or 0), 4),
+            "concentration_penalty": round(float(concentration.get("concentration_penalty", 0) or 0), 1),
+            "concentration_level": concentration.get("concentration_level", "NONE"),
+            "concentration_warning": concentration.get("concentration_warning") or clean_metrics.get("concentration_warning"),
         }
 
     # Save
@@ -656,6 +710,194 @@ def _summarize_pnls(pnls: list[float]) -> dict:
         "win_rate": wins / len(pnls) if pnls else 0.0,
         "avg_pnl": sum(pnls) / len(pnls) if pnls else 0.0,
     }
+
+
+def _compute_concentration_metrics(
+    symbol_pnls: dict[str, float],
+    total_pnl: float,
+    trade_count: int,
+) -> dict:
+    """Summarize single-symbol dependence for a strategy track record."""
+    if not symbol_pnls or trade_count < 5 or total_pnl == 0:
+        return {
+            "top_symbol": None,
+            "top_symbol_pnl_pct": 0.0,
+            "pnl_ex_top_symbol": round(total_pnl, 4),
+            "concentration_penalty": 0.0,
+            "concentration_level": "NONE",
+            "concentration_warning": None,
+        }
+
+    top_symbol, top_symbol_pnl = max(symbol_pnls.items(), key=lambda kv: abs(kv[1]))
+    top_symbol_pnl_pct = round(abs(top_symbol_pnl) / abs(total_pnl) * 100, 1)
+    pnl_ex_top_symbol = total_pnl - top_symbol_pnl
+
+    penalty = 0.0
+    level = "NONE"
+    if top_symbol_pnl_pct >= 100:
+        penalty = 12.0
+        level = "HIGH"
+    elif top_symbol_pnl_pct >= 75:
+        penalty = 9.0
+        level = "HIGH"
+    elif top_symbol_pnl_pct >= 50:
+        penalty = 6.0
+        level = "HIGH"
+    elif top_symbol_pnl_pct >= 35:
+        penalty = 3.0
+        level = "MODERATE"
+    elif top_symbol_pnl_pct >= 25:
+        penalty = 1.5
+        level = "MODERATE"
+
+    if penalty > 0 and pnl_ex_top_symbol <= 0:
+        penalty = min(15.0, penalty + (3.0 if top_symbol_pnl_pct >= 50 else 1.5))
+
+    warning = None
+    if top_symbol_pnl_pct >= 25:
+        warning = (
+            f"WARNING: {top_symbol_pnl_pct}% of total PnL comes from {top_symbol}. "
+            f"Removing {top_symbol} changes strategy PnL from "
+            f"{total_pnl:+.1f}% to {pnl_ex_top_symbol:+.1f}%."
+        )
+
+    return {
+        "top_symbol": top_symbol,
+        "top_symbol_pnl_pct": top_symbol_pnl_pct,
+        "pnl_ex_top_symbol": round(pnl_ex_top_symbol, 4),
+        "concentration_penalty": round(penalty, 1),
+        "concentration_level": level,
+        "concentration_warning": warning,
+    }
+
+
+def _enrich_strategy_performance_concentration(perf: dict) -> dict:
+    """Backfill concentration fields for older strategy_performance formats."""
+    enriched: dict = {}
+    for strat, stats in (perf or {}).items():
+        if not isinstance(stats, dict):
+            enriched[strat] = stats
+            continue
+
+        row = dict(stats)
+        by_symbol = row.get("by_symbol") or {}
+        symbol_pnls: dict[str, float] = {}
+        if isinstance(by_symbol, dict):
+            for sym, meta in by_symbol.items():
+                if not sym:
+                    continue
+                total_pnl = 0.0
+                if isinstance(meta, dict):
+                    try:
+                        total_pnl = float(meta.get("total_pnl", 0) or 0)
+                    except (ValueError, TypeError):
+                        total_pnl = 0.0
+                symbol_pnls[str(sym).upper()] = total_pnl
+
+        if "distinct_symbols" not in row:
+            row["distinct_symbols"] = len(symbol_pnls) if symbol_pnls else int(row.get("distinct_symbols", 0) or 0)
+
+        try:
+            total_pnl = float(
+                row.get("total_pnl")
+                or row.get("total_pnl_pct")
+                or (float(row.get("avg_pnl", row.get("avg_pnl_pct", 0)) or 0) * float(row.get("closed_picks", 0) or 0))
+            )
+        except (ValueError, TypeError):
+            total_pnl = 0.0
+
+        concentration = _compute_concentration_metrics(
+            symbol_pnls,
+            total_pnl,
+            int(row.get("closed_picks", 0) or 0),
+        )
+        for key, value in concentration.items():
+            row.setdefault(key, value)
+
+        enriched[strat] = row
+
+    return enriched
+
+
+def _get_strategy_concentration_profile(
+    strategy_name: str,
+    strategy_perf: Optional[dict],
+) -> dict:
+    """Return concentration metadata + score penalty for a strategy."""
+    profile = {
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0,
+        "strategy_concentration_multiplier": 1.0,
+    }
+    if not strategy_perf or not strategy_name:
+        return profile
+
+    stats = strategy_perf.get(strategy_name) or {}
+    closed_picks = int(stats.get("closed_picks", 0) or 0)
+    top_symbol_pnl_pct = float(stats.get("top_symbol_pnl_pct", 0) or 0)
+    distinct_symbols = int(stats.get("distinct_symbols", 0) or 0)
+    stored_penalty = int(round(float(stats.get("concentration_penalty", 0) or 0)))
+    stored_level = str(stats.get("concentration_level", "NONE") or "NONE").upper()
+
+    profile.update({
+        "strategy_top_symbol": str(stats.get("top_symbol") or ""),
+        "strategy_top_symbol_pnl_pct": round(top_symbol_pnl_pct, 1),
+        "strategy_distinct_symbols": distinct_symbols,
+        "strategy_concentration_warning": str(stats.get("concentration_warning") or ""),
+    })
+
+    if closed_picks < 5 or top_symbol_pnl_pct <= 0:
+        return profile
+
+    if stored_penalty > 0:
+        profile["strategy_concentration_risk"] = stored_level if stored_level in {"MODERATE", "HIGH"} else "MODERATE"
+        profile["strategy_concentration_penalty"] = -stored_penalty
+        if stored_penalty >= 12:
+            multiplier = 0.25
+        elif stored_penalty >= 9:
+            multiplier = 0.40
+        elif stored_penalty >= 6:
+            multiplier = 0.55
+        elif stored_penalty >= 3:
+            multiplier = 0.70
+        else:
+            multiplier = 0.85
+        profile["strategy_concentration_multiplier"] = multiplier
+        return profile
+
+    if top_symbol_pnl_pct >= 150:
+        risk = "HIGH"
+        penalty = -12
+        multiplier = 0.25
+    elif top_symbol_pnl_pct >= 100:
+        risk = "HIGH"
+        penalty = -10
+        multiplier = 0.40
+    elif top_symbol_pnl_pct >= 75:
+        risk = "HIGH"
+        penalty = -8
+        multiplier = 0.55
+    elif top_symbol_pnl_pct >= 50:
+        risk = "MODERATE"
+        penalty = -5
+        multiplier = 0.70
+    elif top_symbol_pnl_pct >= 30:
+        risk = "MODERATE"
+        penalty = -2
+        multiplier = 0.85
+    else:
+        risk = "NONE"
+        penalty = 0
+        multiplier = 1.0
+
+    profile["strategy_concentration_risk"] = risk
+    profile["strategy_concentration_penalty"] = penalty
+    profile["strategy_concentration_multiplier"] = multiplier
+    return profile
 
 
 def load_copy_trader_scorebook(root_dir: Optional[str | Path] = None) -> dict:
@@ -931,9 +1173,18 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     #   88% of picks have fwr=0.0. When populated, it's anti-predictive (rho=-0.17).
     #   winner_pattern_precursor (11.1% WR) inflated D10 with fake high fwr.
     fwr = _get_strategy_forward_wr(pick, strategy_perf)
-    fwr_pts = min(10, int(fwr * 10))  # 100% WR = 10 points (was 40)
+    fwr_pts_raw = min(10, int(fwr * 10))  # 100% WR = 10 points (was 40)
+    concentration_profile = _get_strategy_concentration_profile(
+        str(pick.get("strategy", "") or ""),
+        strategy_perf,
+    )
+    fwr_pts = round(
+        fwr_pts_raw * float(concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0),
+        1,
+    )
     breakdown["forward_wr"] = fwr_pts
     breakdown["_forward_wr_raw"] = round(fwr, 4)
+    breakdown["_forward_wr_pre_concentration"] = fwr_pts_raw
 
     # ── 5. Technical alignment (15% weight, 0-15 points) — bumped from 10% ──
     tech_pts = 0
@@ -961,13 +1212,20 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
 
     # ── Total (0-100) ──
     total = fwr_pts + ml_pts + conf_pts + regime_pts + tech_pts
-    # Inject Quan Engine fixes and symbol overrides
+    # Inject source-level concentration guards and symbol overrides.
+    # quan_engine has proven edge, but current live evidence is concentrated in
+    # TAO / HYPE / TRX. Do not let that source-level reputation lift unrelated
+    # symbols into Smart Picks.
     _source = (pick.get("source_system") or "").lower().strip()
-    if _source == "quan_engine":
-        total += 45
-        breakdown["quan_engine_tier_boost"] = 45
-        
     proven_sym = str(pick.get("symbol", "")).upper()
+    source_core_symbols = SOURCE_CORE_SYMBOLS.get(_source)
+    if source_core_symbols and proven_sym not in source_core_symbols:
+        total -= 18
+        breakdown["source_concentration_penalty"] = -18
+        breakdown["_source_concentration_reason"] = (
+            f"{_source} edge is concentrated in {sorted(source_core_symbols)}"
+        )
+
     if proven_sym == "TAOUSDT":
         total += 15
         breakdown["proven_symbol_TAO"] = 15
@@ -977,6 +1235,16 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     elif proven_sym == "TRXUSDT":
         total += 15
         breakdown["proven_symbol_TRX"] = 15
+
+    concentration_penalty = int(concentration_profile.get("strategy_concentration_penalty", 0) or 0)
+    if concentration_penalty:
+        total += concentration_penalty
+    breakdown["strategy_concentration_penalty"] = concentration_penalty
+    breakdown["_strategy_top_symbol"] = concentration_profile.get("strategy_top_symbol", "")
+    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get("strategy_top_symbol_pnl_pct", 0.0)
+    breakdown["_strategy_distinct_symbols"] = concentration_profile.get("strategy_distinct_symbols", 0)
+    breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
+    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
 
     total = max(0, min(100, total))
 
@@ -998,6 +1266,7 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
         "ml_composite_score": total,
         "ml_composite_breakdown": breakdown,
         "ml_composite_grade": grade,
+        **concentration_profile,
     }
 
 
@@ -1234,6 +1503,11 @@ def compute_elite_score(
         fwd_pts = max(fwd_pts, 5)  # At least 5 pts even with few trades
         fwd_pts = min(fwd_pts, 10)  # Cap at 10 until 10+ trades
 
+    concentration_profile = _get_strategy_concentration_profile(strategy_name, strategy_perf)
+    fwd_pts_pre_concentration = fwd_pts
+    if fwd_pts > 0:
+        fwd_pts *= float(concentration_profile.get("strategy_concentration_multiplier", 1.0) or 1.0)
+
     # =========================================================================
     # MERGED: Track Record into Forward WR (2026-03-24)
     # Previously Forward WR (0-30 pts) and Track Record (-5 to +20 pts) were
@@ -1283,6 +1557,7 @@ def compute_elite_score(
     breakdown["_forward_wr_includes_track_record"] = True
     breakdown["_track_record_adj"] = _track_adj
     breakdown["_track_record_basis"] = _track_basis
+    breakdown["_forward_wr_pre_concentration"] = round(fwd_pts_pre_concentration, 1)
     score += fwd_pts
 
     # =========================================================================
@@ -2146,6 +2421,18 @@ def compute_elite_score(
             breakdown["_ml_proven_pre_override_score"] = final_score
             final_score = min_score
 
+    concentration_profile = _get_strategy_concentration_profile(strategy_name, strategy_perf)
+    concentration_penalty = int(concentration_profile.get("strategy_concentration_penalty", 0) or 0)
+    if concentration_penalty:
+        final_score += concentration_penalty
+        final_score = max(0, min(100, final_score))
+    breakdown["strategy_concentration_penalty"] = concentration_penalty
+    breakdown["_strategy_top_symbol"] = concentration_profile.get("strategy_top_symbol", "")
+    breakdown["_strategy_top_symbol_pnl_pct"] = concentration_profile.get("strategy_top_symbol_pnl_pct", 0.0)
+    breakdown["_strategy_distinct_symbols"] = concentration_profile.get("strategy_distinct_symbols", 0)
+    breakdown["_strategy_concentration_risk"] = concentration_profile.get("strategy_concentration_risk", "NONE")
+    breakdown["_strategy_concentration_multiplier"] = concentration_profile.get("strategy_concentration_multiplier", 1.0)
+
     # Grade thresholds on 0-100 normalized scale:
     # S (90+), A (75+), B (55+), C (40+), D (25+), F (<25)
     if final_score >= 90:
@@ -2165,6 +2452,7 @@ def compute_elite_score(
         "elite_score": final_score,
         "elite_breakdown": breakdown,
         "elite_grade": grade,
+        **concentration_profile,
     }
 
     # =========================================================================
@@ -2256,6 +2544,16 @@ def enrich_picks_with_elite_score(
                 pick["elite_score"] = result["elite_score"]
                 pick["elite_breakdown"] = result["elite_breakdown"]
                 pick["elite_grade"] = result["elite_grade"]
+            for meta_key in (
+                "strategy_top_symbol",
+                "strategy_top_symbol_pnl_pct",
+                "strategy_distinct_symbols",
+                "strategy_concentration_warning",
+                "strategy_concentration_risk",
+                "strategy_concentration_penalty",
+            ):
+                if meta_key in result:
+                    pick[meta_key] = result[meta_key]
             scored_count += 1
         except Exception as _score_err:
             # Per-pick error: assign fallback score so this pick doesn't stay
