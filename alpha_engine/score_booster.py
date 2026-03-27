@@ -193,6 +193,34 @@ def _float(v) -> float:
         return 0.0
 
 
+def _verified_alpha_bonus(pick: dict) -> int:
+    """Score bonus for verified PM / auditable pro-trader rows."""
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+
+    if source == "prediction_market_consensus":
+        return 16
+    if source == "pm_kalshi_signals":
+        return 12
+    if source == "pm_whale_signals" and strategy.startswith("copy_pm_"):
+        return 15
+    if source == "pm_whale_signals":
+        return 12
+    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
+        return 14
+    if source == "polymarket_signals":
+        return 10
+    if strategy.startswith("copy_pm_"):
+        return 12
+    if source == "multi_asset_copytrader" and strategy in {
+        "forex_rsi2_mean_reversion",
+        "stocks_rsi2_pullback",
+        "cftc_cot_commercial_signal",
+    }:
+        return 10
+    return 0
+
+
 def _compute_live_wr(picks: list[dict], family: str) -> dict:
     """Compute live win rate for a family from active picks with PnL."""
     family_picks = [p for p in picks if _classify_family(p) == family]
@@ -584,6 +612,22 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if low_wr_penalized:
         log.info("Low WR System penalty: %d picks penalized (-10 score)", low_wr_penalized)
 
+    # ── Verified-alpha bonus: prediction markets + auditable pro-trader rows ──
+    # The product goal is not generic signal breadth. It is to surface the
+    # PM / verified-copy cohort ahead of legacy broad-market feeds when the
+    # symbol contest is close.
+    verified_alpha_boosted = 0
+    for pick in active_picks:
+        bonus = _verified_alpha_bonus(pick)
+        if bonus <= 0:
+            continue
+        old = _float(pick.get("score", 0))
+        pick["score"] = min(100, int(old + bonus))
+        pick["_verified_alpha_bonus"] = bonus
+        verified_alpha_boosted += 1
+    if verified_alpha_boosted:
+        log.info("Verified-alpha bonus: %d picks boosted (+10 to +16)", verified_alpha_boosted)
+
     # ── Per-symbol deduplication: keep only best pick per symbol+direction ──
     # Prevents concentration risk (e.g. XRPUSDT x3, SUIUSDT x3 → Gini 0.51).
     # For each symbol+direction combo, the highest-scored pick is kept as-is.
@@ -757,6 +801,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             mtf_result = _binance_gate_call(_check_mtf, sym, mtf_dir)
             if mtf_result is not None:
                 adj = int(mtf_result.get("score_adjustment", 0))
+                if _verified_alpha_bonus(pick) > 0 and adj < 0:
+                    adj = max(adj, -5)
                 old = _float(pick.get("score", 0))
                 pick["score"] = max(0, int(old + adj))
                 pick["mtf_aligned"] = bool(mtf_result.get("aligned", True))
@@ -811,15 +857,16 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             ens_result = _binance_gate_call(_check_ensemble, sym, ens_dir)
             if ens_result is not None:
                 aligned = ens_result.get("signals_aligned", 0)
+                is_verified_alpha = _verified_alpha_bonus(pick) > 0
                 old = _float(pick.get("score", 0))
                 if aligned >= 3:
                     pick["score"] = int(old + 5)
                     ens_boosted += 1
                 elif aligned == 1:
-                    pick["score"] = max(0, int(old - 10))
+                    pick["score"] = max(0, int(old - (5 if is_verified_alpha else 10)))
                     ens_penalized += 1
                 elif aligned == 0:
-                    pick["score"] = max(0, int(old - 20))
+                    pick["score"] = max(0, int(old - (8 if is_verified_alpha else 20)))
                     ens_penalized += 1
                 pick["ensemble_aligned"] = aligned
             else:
