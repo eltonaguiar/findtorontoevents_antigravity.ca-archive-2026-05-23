@@ -652,7 +652,14 @@ def run(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Run all proven forex strategies. Returns list of picks.
 
     PAPER-TRADE ONLY until each strategy proves 50%+ WR on 50+ trades.
+    Only generates picks during London/NY overlap (13-16 UTC) for best liquidity.
     """
+    # Session filter: only generate picks during London/NY overlap (13-16 UTC)
+    now = datetime.now(timezone.utc)
+    if not (13 <= now.hour < 16):
+        print(f"[proven_forex] Outside London/NY overlap ({now.hour}:00 UTC, need 13-16). Skipping.")
+        return []
+
     all_signals: list[dict] = []
     for name, strategy_fn in PROVEN_FOREX_STRATEGIES.items():
         try:

@@ -30,7 +30,7 @@ RESERVE_PCT = 0.20  # 20% stablecoin reserve -- never deploy full equity
 # Compromise: longer than before, trailing stops as primary exit
 OPTIMAL_HOLD_HOURS_20X = 12       # 12h -- lock profits (was 6h, closed winners too early)
 MAX_HOLD_HOURS_CRYPTO_20X = 72    # 3 days -- where directional edge starts (was 24h)
-MAX_HOLD_HOURS_FOREX_20X = 168    # 7 days -- peak directional accuracy (was 72h)
+MAX_HOLD_HOURS_FOREX_20X = 48     # 48h -- forex moves 0.3-0.8%/day; edge gone after 2 days
 
 # Trailing stop parameters (static fallback when ATR not available)
 TRAILING_STOP_ACTIVATION = 0.004  # Lowered: +0.4% spot (+8% at 20x) -- FETUSDT peaked at +0.5% but missed 0.8%

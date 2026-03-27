@@ -48,6 +48,75 @@ SOURCE_WEIGHTS = {
 }
 
 
+def _float(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _fetch_spot_price(symbol: str) -> float:
+    try:
+        from alpha_engine.api_failover import fetch_price
+    except Exception:
+        fetch_price = None
+    if fetch_price is None:
+        return 0.0
+    try:
+        return _float(fetch_price(str(symbol or "").upper().strip()))
+    except Exception:
+        return 0.0
+
+
+def _derive_trade_levels(
+    entry_price: float,
+    direction: str,
+    confidence: float,
+    source_count: int,
+) -> tuple[float, float]:
+    if entry_price <= 0:
+        return (0.0, 0.0)
+
+    conf = max(0.55, min(0.95, _float(confidence or 0.70)))
+    source_bonus = max(0, min(int(source_count or 1) - 1, 3))
+    tp_pct = min(0.04, max(0.015, 0.014 + (conf - 0.55) * 0.04 + source_bonus * 0.0025))
+    sl_pct = max(0.009, tp_pct / 1.67)
+
+    if str(direction).upper() == "SHORT":
+        return (
+            round(entry_price * (1 - tp_pct), 8),
+            round(entry_price * (1 + sl_pct), 8),
+        )
+    return (
+        round(entry_price * (1 + tp_pct), 8),
+        round(entry_price * (1 - sl_pct), 8),
+    )
+
+
+def _extract_trade_levels(
+    symbol: str,
+    direction: str,
+    confidence: float,
+    winning_entries: list[dict[str, Any]],
+    source_count: int,
+) -> tuple[float, float, float]:
+    for entry in sorted(winning_entries, key=lambda item: float(item.get("confidence", 0) or 0), reverse=True):
+        best_pick = entry.get("best_pick") if isinstance(entry.get("best_pick"), dict) else {}
+        entry_price = _float(best_pick.get("entry_price"))
+        take_profit = _float(best_pick.get("take_profit", best_pick.get("target_price", best_pick.get("tp"))))
+        stop_loss = _float(best_pick.get("stop_loss", best_pick.get("stop_price", best_pick.get("sl"))))
+        if entry_price > 0:
+            if take_profit <= 0 or stop_loss <= 0:
+                take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
+            return (round(entry_price, 8), take_profit, stop_loss)
+
+    entry_price = _fetch_spot_price(symbol)
+    if entry_price > 0:
+        take_profit, stop_loss = _derive_trade_levels(entry_price, direction, confidence, source_count)
+        return (round(entry_price, 8), take_profit, stop_loss)
+    return (0.0, 0.0, 0.0)
+
+
 def _load_json(path: Path) -> Any:
     if not path.exists():
         return None
@@ -130,6 +199,99 @@ def _collapse_source_picks(
             }
         )
     return collapsed
+
+
+def _normalize_wr_fraction(value: Any) -> float | None:
+    wr = _float(value)
+    if wr <= 0:
+        return None
+    if wr > 100:
+        return None
+    if wr > 1.5:
+        wr /= 100.0
+    return round(wr, 4)
+
+
+def _max_sample_size(pick: dict[str, Any], *fields: str) -> int:
+    return max((int(_float(pick.get(field))) for field in fields), default=0)
+
+
+def _pick_first_wr_fraction(pick: dict[str, Any], fields: tuple[str, ...]) -> float | None:
+    for field in fields:
+        wr = _normalize_wr_fraction(pick.get(field))
+        if wr is not None:
+            return wr
+    return None
+
+
+def _aggregate_consensus_audit_metadata(
+    winning_entries: list[dict[str, Any]],
+    wallet_support: dict[str, Any] | None,
+) -> dict[str, Any]:
+    history_sum = 0.0
+    history_weight = 0.0
+    forward_sum = 0.0
+    forward_weight = 0.0
+    history_sample_max = 0
+    forward_sample_max = 0
+    contributor_total = 0
+    source_systems: set[str] = set()
+    type_labels: set[str] = set()
+
+    for entry in winning_entries:
+        contributor_total += max(1, int(_float(entry.get("contributor_count"))))
+        best_pick = entry.get("best_pick") if isinstance(entry.get("best_pick"), dict) else {}
+        items = entry.get("items") if isinstance(entry.get("items"), list) and entry.get("items") else [best_pick]
+
+        for pick in items:
+            if not isinstance(pick, dict):
+                continue
+            source_system = str(pick.get("source_system") or "").strip()
+            if source_system:
+                source_systems.add(source_system)
+            type_label = str(pick.get("type_label") or "").strip()
+            if type_label:
+                type_labels.add(type_label)
+
+            history_wr = _pick_first_wr_fraction(
+                pick,
+                ("history_wr_bayes", "profile_crypto_wr_bayes", "history_wr", "profile_crypto_wr"),
+            )
+            history_sample = _max_sample_size(pick, "history_trades", "consensus_count")
+            if history_wr is not None:
+                weight = float(max(1, history_sample))
+                history_sum += history_wr * weight
+                history_weight += weight
+                history_sample_max = max(history_sample_max, history_sample)
+
+            forward_wr = _pick_first_wr_fraction(pick, ("forward_wr",))
+            forward_sample = _max_sample_size(pick, "forward_trades")
+            if forward_wr is not None and forward_sample > 0:
+                weight = float(max(1, forward_sample))
+                forward_sum += forward_wr * weight
+                forward_weight += weight
+                forward_sample_max = max(forward_sample_max, forward_sample)
+
+    wallet_pick = wallet_support.get("best_pick") if isinstance(wallet_support, dict) else {}
+    trader_label = (
+        wallet_pick.get("trader_label")
+        or wallet_pick.get("trader_name")
+        or wallet_pick.get("username")
+        or wallet_pick.get("strategy")
+        or None
+    ) if isinstance(wallet_pick, dict) else None
+
+    return {
+        "history_wr_bayes": round(history_sum / history_weight, 4) if history_weight > 0 else None,
+        "history_trades": history_sample_max or None,
+        "forward_wr": round(forward_sum / forward_weight, 4) if forward_weight > 0 else None,
+        "forward_trades": forward_sample_max or None,
+        "consensus_count": contributor_total or None,
+        "source_systems": sorted(source_systems) or None,
+        "type_label": "🔮 PM Consensus",
+        "trader_label": str(trader_label) if trader_label else None,
+        "agreeing_sources": sorted(type_labels) or None,
+    }
 
 
 def _get_polymarket_wallet_picks() -> list[dict[str, Any]]:
@@ -229,6 +391,7 @@ def aggregate_signals(
             continue
 
         wallet_support = next((entry for entry in winning_entries if entry["source_category"] == "wallet_copy"), None)
+        audit_meta = _aggregate_consensus_audit_metadata(winning_entries, wallet_support)
         base_id = f"pmconsensus_{symbol}_{winning_direction[:1]}_{now.strftime('%Y%m%d%H%M')}"
         pick_id = base_id
         suffix = 0
@@ -261,6 +424,15 @@ def aggregate_signals(
             trader_name = wallet_pick.get("trader_name") or wallet_pick.get("strategy") or "wallet cluster"
             reason += f"; lead wallet source={trader_name}"
 
+        entry_price, take_profit, stop_loss = _extract_trade_levels(
+            symbol,
+            winning_direction,
+            final_confidence,
+            winning_entries,
+            len(source_categories),
+        )
+        status = "OPEN" if entry_price > 0 else "SIGNAL"
+
         consensus_picks.append(
             {
                 "id": pick_id,
@@ -269,19 +441,29 @@ def aggregate_signals(
                 "category": "crypto",
                 "signal_type": "BUY" if winning_direction == "LONG" else "SELL",
                 "direction": winning_direction,
-                "entry_price": None,
+                "entry_price": entry_price or None,
                 "entry_date": now.strftime("%Y-%m-%d"),
-                "take_profit": None,
-                "stop_loss": None,
+                "take_profit": take_profit or None,
+                "stop_loss": stop_loss or None,
                 "confidence": round(final_confidence, 3),
                 "ml_score": None,
-                "status": "SIGNAL",
+                "status": status,
                 "source_system": "prediction_market_consensus",
                 "created_at": now.isoformat(),
                 "has_conflict": bool(losing_entries),
+                "type_label": audit_meta.get("type_label"),
+                "trader_label": audit_meta.get("trader_label"),
                 "cross_source_agreement": True,
                 "sources": sorted(source_categories),
+                "source_count": len(source_categories),
+                "source_systems": audit_meta.get("source_systems"),
                 "strategies": sorted(set(strategies)),
+                "consensus_count": audit_meta.get("consensus_count"),
+                "history_wr_bayes": audit_meta.get("history_wr_bayes"),
+                "history_trades": audit_meta.get("history_trades"),
+                "forward_wr": audit_meta.get("forward_wr"),
+                "forward_trades": audit_meta.get("forward_trades"),
+                "agreeing_sources": audit_meta.get("agreeing_sources"),
                 "consensus_data": {
                     "winner_score": round(winner_score, 4),
                     "loser_score": round(loser_score, 4),
@@ -358,7 +540,7 @@ def merge_into_active_picks(consensus_picks: list[dict[str, Any]]) -> int:
             continue
 
         merged_pick = dict(pick)
-        merged_pick["status"] = "ACTIVE"
+        merged_pick["status"] = "ACTIVE" if _float(merged_pick.get("entry_price")) > 0 else "SIGNAL"
         merged_pick["entry_price"] = merged_pick.get("entry_price") or 0
         merged_pick["take_profit"] = merged_pick.get("take_profit") or 0
         merged_pick["stop_loss"] = merged_pick.get("stop_loss") or 0
