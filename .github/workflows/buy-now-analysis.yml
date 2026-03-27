@@ -71,9 +71,12 @@ jobs:
           PYEOF
       
       - name: Commit results
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config --local user.email "bot@findtorontoevents.ca"
           git config --local user.name "Buy Now Bot"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git add signal_aggregator/data/buy_now_report.txt
           git add signal_aggregator/data/pick_tracking.json
           git diff --cached --quiet || git commit -m "Update buy-now analysis [skip ci]"
