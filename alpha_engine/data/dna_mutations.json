@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-03-27T09:49:25.399334+00:00",
+  "candidates": [
+    {
+      "strategy": "quan_engine_position",
+      "total_trades": 13,
+      "win_rate": 0.0,
+      "avg_pnl_pct": -0.0383,
+      "total_pnl_pct": -0.4979
+    },
+    {
+      "strategy": "quan_engine_scalp",
+      "total_trades": 437,
+      "win_rate": 0.2426,
+      "avg_pnl_pct": -0.0102,
+      "total_pnl_pct": -4.4469
+    }
+  ],
+  "donors": [],
+  "mutations": [
+    {
+      "parent": "quan_engine_position",
+      "type": "inverse",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_inverse_g1",
+      "created_at": "2026-03-27T09:49:25.399203+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 13,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "tighter_stops",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_tight_g1",
+      "created_at": "2026-03-27T09:49:25.399217+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 13,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "regime_gate",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_regime_g1",
+      "created_at": "2026-03-27T09:49:25.399234+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 13,
+      "params": {
+        "required_regime": "any",
+        "best_regime_wr": 0.0
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "inverse",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_inverse_g1",
+      "created_at": "2026-03-27T09:49:25.399239+00:00",
+      "parent_wr": 0.2426,
+      "parent_trades": 437,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "tighter_stops",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_tight_g1",
+      "created_at": "2026-03-27T09:49:25.399242+00:00",
+      "parent_wr": 0.2426,
+      "parent_trades": 437,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "regime_gate",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_regime_g1",
+      "created_at": "2026-03-27T09:49:25.399330+00:00",
+      "parent_wr": 0.2426,
+      "parent_trades": 437,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2426
+      }
+    }
+  ],
+  "promoted": [],
+  "killed": [],
+  "summary": {
+    "total_candidates": 2,
+    "total_donors": 0,
+    "new_mutations_created": 6,
+    "total_active_mutations": 6,
+    "total_promoted": 0,
+    "total_killed": 0
+  },
+  "evaluated_at": "2026-03-27T09:49:25.467465+00:00"
+}
