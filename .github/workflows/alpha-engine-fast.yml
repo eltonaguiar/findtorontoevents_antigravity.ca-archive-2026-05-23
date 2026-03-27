@@ -1,8 +1,8 @@
-name: ALPHA ENGINE FAST — Tighter TP/SL, Shorter Holds
+name: ALPHA ENGINE FAST Tighter TP/SL, Shorter Holds
 
 on:
   schedule:
-    - cron: '2,32 * * * *'  # Every 30 min — catch entries before gap widens
+    - cron: '2,32 * * * *' # Every 30 min catch entries before gap widens
   workflow_dispatch:
 
 permissions:
@@ -20,10 +20,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -31,19 +34,19 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn joblib requests
 
       - name: Run Alpha Engine FAST variant
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           ALPHA_FAST_MODE: "1"
           ALPHA_CONFLUENCE: "1"
           ALPHA_TOURNAMENT: "1"
           ALPHA_MIN_FAMILIES: "2"
         run: |
           echo "============================================"
-          echo "  ALPHA ENGINE FAST — Tight TP/SL Variant"
-          echo "  50% tighter TP/SL, 50% shorter holds"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " ALPHA ENGINE FAST Tight TP/SL Variant"
+          echo " 50% tighter TP/SL, 50% shorter holds"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python production_scanner.py
+          python alpha_engine/production_scanner.py
 
       - name: Commit fast variant data
         run: |

@@ -22,6 +22,12 @@ fi
 git config user.name "github-actions[bot]"
 git config user.email "github-actions[bot]@users.noreply.github.com"
 
+# Auto-inject PAT into origin URL if available (fixes 403 for workflows without explicit token)
+_TOKEN="${TOKEN_FOR_PUSH:-${GH_PAT:-}}"
+if [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    git remote set-url origin "https://x-access-token:${_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
+fi
+
 # Stage files
 for f in "${files_to_add[@]}"; do
     git add "$f" 2>/dev/null || true

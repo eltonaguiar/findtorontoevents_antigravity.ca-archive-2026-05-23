@@ -22,7 +22,7 @@ def load_template_descriptions():
     t = Path(__file__).resolve().parent / "template.html"
     if not t.exists():
         return {}
-    text = t.read_text(encoding="utf-8")
+    text = t.read_text(encoding="utf-8", errors="replace")
     # Find sysDescriptions block
     start = text.find("const sysDescriptions = {")
     if start < 0:

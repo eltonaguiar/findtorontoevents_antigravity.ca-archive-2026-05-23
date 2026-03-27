@@ -21,8 +21,8 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 50  # Active feed should only show fully scored, tradeable ideas
-SMART_PICKS_MIN_SCORE = 50
+ACTIVE_PICKS_MIN_SCORE = 35  # RELAXED: 35 captures median picks (was 50, median is 47)
+SMART_PICKS_MIN_SCORE = 45   # RELAXED: 45 for premium tier (was 50)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -199,12 +199,19 @@ def _as_list(value: Any) -> list[str]:
 
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
     """Return (score_value, has_explicit_score_field)."""
-    # Prefer the final post-penalty score. elite_score may be stale after later
-    # score adjustments and should not keep a degraded pick alive.
-    for key in ("score", "elite_score"):
+    # Prefer the final post-penalty score, then fall back through scoring fields
+    for key in ("score", "elite_score", "smart_score", "ml_score"):
         raw = pick.get(key)
         if raw not in (None, ""):
             return _float(raw), True
+    # Confidence (0-1 scale) → map to 0-100 scale
+    conf = pick.get("confidence")
+    if conf not in (None, ""):
+        val = _float(conf)
+        if 0 < val <= 1:
+            return val * 100, True
+        elif val > 1:
+            return val, True
     return 0.0, False
 
 
@@ -354,278 +361,375 @@ def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
     return strategy in PROFITABLE_SHORT_STRATEGIES
 
 
-def passes_active_gate(pick: Dict[str, Any]) -> bool:
+def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     """
-    Quality gate for Active Picks display.
-    Ensures only tradeable, vetted picks appear.
-    
-    Returns True if pick should be shown in Active Picks.
-    
-    NOTE: Profitable SHORT strategies (PROFITABLE_SHORT_STRATEGIES) are exempt
-    from SHORT-specific penalties based on empirical performance data.
-    """
-    # 0. Must have a valid pick ID (for tracking and deduplication)
-    pick_id = str(pick.get("id", "") or "").strip()
-    if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
-        logger.debug(f"Pick rejected: missing or invalid id")
-        return False
-    
-    # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
-    status = str(pick.get("status", "")).upper().strip()
-    if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE"}:
-        # SL_HIT, TP_HIT, CLOSED, EXPIRED, etc. should not be in active
-        logger.debug(f"Pick rejected: status={status}")
-        return False
-    
-    # 1b. Check for profitable SHORT strategy exemption
-    is_exempt_short = is_profitable_short_strategy(pick)
-    if is_exempt_short:
-        logger.debug(f"Pick exempted: profitable SHORT strategy={pick.get('strategy')}")
-    
-    # 2. Must be tradeable (has entry price) UNLESS exempt
-    is_exempt_hygiene = (
-        pick.get("regime") is not None and pick.get("signal") in ["LONG", "SHORT", "NEUTRAL"]
-        or pick.get("source_system") == "aggregated_picks"
-        or pick.get("strategy") == "SignalAggregator"
-        or "KIMI_CLAW" in str(pick.get("source_file", ""))
-        or pick.get("paper_only") is True
-        or "pm_" in str(pick.get("source_system", "")).lower()
-        or "kalshi" in str(pick.get("strategy", "")).lower()
-        or "polymarket" in str(pick.get("strategy", "")).lower()
-        or "prediction_market" in str(pick.get("source_system", "")).lower()
-        or "prediction_market_consensus" in str(pick.get("strategy", "")).lower()
-    )
+    Apply score penalties/bonuses to a pick based on quality signals.
 
+    Philosophy: ALL picks reach the dashboard. Quality signals adjust the
+    score so weaker picks sort lower rather than being hidden entirely.
+    Penalties are stored in pick["_penalties"] for transparency.
+    """
+    penalties = []
+    score, has_score = _extract_final_score(pick)
+    if not has_score:
+        score = 50.0  # Default baseline for unscored picks
+
+    strategy = pick.get("strategy", "")
+
+    # Killed strategies get heavy penalty but still show (so user sees them flagged)
+    if strategy in PERMANENTLY_KILLED_STRATEGIES:
+        score -= 40
+        penalties.append("killed_strategy:-40")
+
+    # 15m anti-predictive models
+    if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
+        score -= 30
+        penalties.append("15m_model:-30")
+
+    # Missing entry price / TP/SL — less actionable
     entry = _float(pick.get("entry_price", 0))
-    if entry <= 0 and not is_exempt_hygiene:
-        logger.debug(f"Pick rejected: entry_price={entry}")
-        return False
-    
-    # 3. Must have TP/SL defined (UNLESS exempt)
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    if (tp <= 0 or sl <= 0) and not is_exempt_hygiene:
-        logger.debug(f"Pick rejected: TP={tp}, SL={sl}")
-        return False
+    if entry <= 0:
+        score -= 10
+        penalties.append("no_entry:-10")
+    if tp <= 0 or sl <= 0:
+        score -= 10
+        penalties.append("no_tp_sl:-10")
 
-    # 3b. Basic R:R floor for anything shown as actionable on the active feed.
-    # Profitable SHORT strategies get relaxed R:R threshold
+    # R:R penalty for poor risk/reward
     rr = _float(pick.get("rr_ratio", 0))
     if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
         if pick.get("direction", "LONG").upper() == "LONG":
             rr = (tp - entry) / (entry - sl) if entry > sl else 0
         else:
             rr = (entry - tp) / (sl - entry) if sl > entry else 0
-    
-    min_rr = 0.8 if is_exempt_short else ACTIVE_PICKS_MIN_RR  # Relaxed for exempt shorts
-    if rr > 0 and rr < min_rr:
-        logger.debug(f"Pick rejected: rr_ratio={rr:.2f} < {min_rr}")
-        return False
+    if 0 < rr < 1.0:
+        penalty = int((1.0 - rr) * 15)
+        score -= penalty
+        penalties.append(f"low_rr({rr:.1f}):-{penalty}")
+    elif 2.0 <= rr <= 3.0:
+        # R:R 2.0-3.0 is the sweet spot: 71.6% WR, +2.20% avg PnL
+        score += 10
+        penalties.append(f"optimal_rr({rr:.1f}):+10")
+    elif 1.0 <= rr < 1.5:
+        # R:R 1.0-1.5: 57.3% WR — decent
+        score += 3
+        penalties.append(f"decent_rr({rr:.1f}):+3")
 
-    # 4. Must not be killed strategy
-    strategy = pick.get("strategy", "")
-    strategy_l = str(strategy or "").lower()
-    if strategy in PERMANENTLY_KILLED_STRATEGIES:
-        logger.debug(f"Pick rejected: killed strategy={strategy}")
-        return False
+    # Confidence sweet spot: 0.7-0.8 = 61.8% WR; 0.6-0.7 = 29.3% WR (worst populated bucket)
+    conf = _float(pick.get("confidence", 0))
+    if 0.7 <= conf <= 0.8:
+        score += 8
+        penalties.append(f"conf_sweetspot({conf:.2f}):+8")
+    elif 0.6 <= conf < 0.7:
+        score -= 5
+        penalties.append(f"conf_deadzone({conf:.2f}):-5")
 
-    if strategy_l.startswith("myfxbook_fade_"):
-        logger.debug("Pick rejected: myfxbook community fade is not an auditable pro-trader source")
-        return False
-    
-    # 5. Block anti-predictive 15m ML models (except profitable SHORTs)
-    if _is_15m_model(strategy) and not is_exempt_short:
-        logger.debug(f"Pick rejected: 15m model={strategy}")
-        return False
-    
-    # 6. Age check (prevent stale zombies)
+    # Technical alignment: 2/3 SELL = 76.2% WR; 1/3 mixed = catastrophic
+    tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
+    if tech_align:
+        if "2/3 SELL" in tech_align or "3/3 SELL" in tech_align:
+            score += 8
+            penalties.append(f"tech_strong_sell:+8")
+        elif "3/3 BUY" in tech_align or "2/3 BUY" in tech_align:
+            score += 5
+            penalties.append(f"tech_strong_buy:+5")
+        elif "1/3" in tech_align:
+            # 1/3 alignment is catastrophic: -15 to -29 avg PnL
+            score -= 8
+            penalties.append(f"tech_weak_alignment:-8")
+
+    # Health at entry: panic = 24% WR, caution = 60% WR
+    health = str(pick.get("health_at_entry", "") or "").lower()
+    if health == "panic":
+        score -= 8
+        penalties.append("health_panic:-8")
+    elif health == "caution":
+        score += 5
+        penalties.append("health_caution:+5")
+
+    # Volume ratio: 1.5-2.0x is the only profitable bucket; spikes >2x are bad
+    vol_ratio = _float(pick.get("volume_ratio", 0))
+    if 1.5 <= vol_ratio <= 2.0:
+        score += 5
+        penalties.append(f"vol_sweetspot({vol_ratio:.1f}):+5")
+    elif vol_ratio > 3.0:
+        score -= 5
+        penalties.append(f"vol_spike({vol_ratio:.1f}):-5")
+
+    # Age penalty (stale picks score lower)
     created = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
     if created:
         age_hours = _calculate_age_hours(created)
         asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
         max_age = NON_CRYPTO_MAX_AGE_HOURS if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES"} else CRYPTO_MAX_AGE_HOURS
-        
         if age_hours > max_age:
-            logger.debug(f"Pick rejected: age={age_hours}h > max={max_age}h")
-            return False
-    
-    # 7. Source tier check (RELAXED)
-    source = pick.get("source_system", pick.get("source", ""))
-    tier = pick.get("source_tier") or _get_strategy_tier(strategy)
-    # Allow all tiers through - just log for transparency
-    if tier not in ALLOWED_SOURCE_TIERS:
-        logger.debug(f"Pick allowed with non-standard tier: {tier}")
+            score -= 25
+            penalties.append(f"stale({age_hours:.0f}h):-25")
+        elif age_hours > max_age * 0.75:
+            score -= 10
+            penalties.append(f"aging({age_hours:.0f}h):-10")
 
-    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
-    if (asset_class, str(source)) in BLOCKED_ASSET_SOURCE_PAIRS:
-        logger.debug("Pick rejected: blocked source=%s for asset_class=%s", source, asset_class)
-        return False
-    if (asset_class, str(strategy)) in BLOCKED_ASSET_STRATEGY_PAIRS:
-        logger.debug("Pick rejected: blocked strategy=%s for asset_class=%s", strategy, asset_class)
-        return False
-    
-    # 8. Final score floor.
-    score, has_explicit_score = _extract_final_score(pick)
-    if not has_explicit_score:
-        logger.debug("Pick rejected: missing final score")
-        return False
-    if has_explicit_score and score <= 0:
-        logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
-        return False
-    active_floor_score = _active_floor_score(pick)
-    if active_floor_score < ACTIVE_PICKS_MIN_SCORE:
-        logger.debug(
-            "Pick rejected: active_floor_score=%.1f < %s",
-            active_floor_score,
-            ACTIVE_PICKS_MIN_SCORE,
-        )
-        return False
-    
-    # 9. Trust-quality check.
+    # Trust penalties
     trust_label = str(pick.get("trust_label", "") or "").upper()
-    if trust_label in BLOCKED_ACTIVE_TRUST_LABELS:
-        logger.debug(f"Pick rejected: trust_label={trust_label}")
-        return False
+    if trust_label == "AVOID":
+        score -= 20
+        penalties.append("trust_AVOID:-20")
+    elif trust_label == "LOW":
+        score -= 10
+        penalties.append("trust_LOW:-10")
 
     trust_tier = _trust_tier(pick)
-    if trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
-        logger.debug("Pick rejected: trust_tier=%s", trust_tier)
+    if trust_tier == "BANNED":
+        score -= 25
+        penalties.append("tier_BANNED:-25")
+    elif trust_tier == "AVOID":
+        score -= 15
+        penalties.append("tier_AVOID:-15")
+
+    # Blocked asset/strategy pairs get penalty
+    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+    source = pick.get("source_system", pick.get("source", ""))
+    if (asset_class, str(source)) in BLOCKED_ASSET_SOURCE_PAIRS:
+        score -= 20
+        penalties.append("blocked_source:-20")
+    if (asset_class, str(strategy)) in BLOCKED_ASSET_STRATEGY_PAIRS:
+        score -= 20
+        penalties.append("blocked_strategy:-20")
+
+    # Concentration penalty
+    conc_penalty = _concentration_penalty(pick)
+    if conc_penalty > 0:
+        score -= conc_penalty
+        penalties.append(f"concentration:-{conc_penalty:.0f}")
+
+    # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
+
+    # 1. SOURCE SYSTEM PERFORMANCE (strongest predictor: source determines WR)
+    source = str(pick.get("source_system", pick.get("source", "")) or "").lower()
+    source_bonus = _SOURCE_SYSTEM_SCORES.get(source, 0)
+    if source_bonus > 0:
+        score += source_bonus
+        penalties.append(f"proven_source({source}):+{source_bonus}")
+    elif source_bonus < 0:
+        score += source_bonus
+        penalties.append(f"weak_source({source}):{source_bonus}")
+
+    # 2. STRATEGY PERFORMANCE (second strongest predictor)
+    strategy_l = str(strategy or "").lower()
+    strat_bonus = _STRATEGY_SCORES.get(strategy_l, 0)
+    if not strat_bonus:
+        # Partial match for strategy families
+        for pattern, bonus in _STRATEGY_FAMILY_SCORES.items():
+            if pattern in strategy_l:
+                strat_bonus = bonus
+                break
+    if strat_bonus > 0:
+        score += strat_bonus
+        penalties.append(f"proven_strat:+{strat_bonus}")
+    elif strat_bonus < 0:
+        score += strat_bonus
+        penalties.append(f"weak_strat:{strat_bonus}")
+
+    # 3. TRUST SCORE (strongest single scalar correlate: Spearman r=0.21)
+    trust_score = _float(pick.get("trust_score", 0))
+    if trust_score > 0:
+        trust_bonus = min(15, int(trust_score * 1.5))
+        score += trust_bonus
+        penalties.append(f"trust_score({trust_score:.0f}):+{trust_bonus}")
+
+    # 4. MULTI-SOURCE CONSENSUS (55.6% WR vs 34.3% baseline)
+    agreement = _float(pick.get("agreement_count", 0))
+    source_systems = pick.get("source_systems", [])
+    if isinstance(source_systems, str):
+        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
+    n_sources = max(len(source_systems), int(agreement))
+    if n_sources >= 3:
+        score += 12
+        penalties.append(f"multi_consensus({n_sources}):+12")
+    elif n_sources == 2:
+        score += 6
+        penalties.append(f"dual_source({n_sources}):+6")
+
+    # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
+    direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
+    tech_verdict = str(pick.get("technical_verdict", "") or "").upper()
+    htf_bias = str(pick.get("htf_bias", "") or "").upper()
+    bias = htf_bias or tech_verdict
+    if bias and direction:
+        bullish_bias = bias in ("BULL", "BULLISH", "BUY", "STRONG BUY", "STRONG_BUY")
+        bearish_bias = bias in ("BEAR", "BEARISH", "SELL", "STRONG SELL", "STRONG_SELL")
+        if (direction in ("LONG", "BUY") and bullish_bias) or \
+           (direction in ("SHORT", "SELL") and bearish_bias):
+            score += 8
+            penalties.append("htf_aligned:+8")
+        elif (direction in ("LONG", "BUY") and bearish_bias) or \
+             (direction in ("SHORT", "SELL") and bullish_bias):
+            score -= 8
+            penalties.append("htf_misaligned:-8")
+
+    # 6. OVERFITTING PENALTY (forward_wr r=-0.49 with PnL — high backtest WR = worse live)
+    fwd_wr = _float(pick.get("forward_wr", 0) or pick.get("strat_fwd_wr", 0))
+    fwd_trades = _float(pick.get("forward_trades", 0) or pick.get("strat_fwd_trades", 0))
+    if fwd_wr > 0.75 and fwd_trades < 20:
+        score -= 10
+        penalties.append(f"overfit_risk(wr={fwd_wr:.0%},n={fwd_trades:.0f}):-10")
+    elif fwd_wr > 0 and fwd_trades >= 20 and fwd_wr >= 0.50:
+        # Genuine track record with enough trades — small bonus
+        score += 5
+        penalties.append(f"proven_track(wr={fwd_wr:.0%},n={fwd_trades:.0f}):+5")
+
+    # 7. DIRECTION BIAS (LONG +0.17% avg vs SHORT -0.43% avg)
+    if direction in ("SHORT", "SELL") and not is_profitable_short_strategy(pick):
+        score -= 5
+        penalties.append("short_penalty:-5")
+
+    # 8. TRADE MODE (SWING +0.013% avg vs SCALP -0.171% avg, 24.8% WR)
+    # SCALP mode produces 85% of picks but only 24.8% WR — massive drag
+    mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
+    if mode == "SCALP":
+        score -= 10
+        penalties.append("scalp_mode:-10")
+    elif mode == "SWING":
+        score += 5
+        penalties.append("swing_mode:+5")
+
+    # 9. STRATEGY FORWARD WR (strongest Q1->Q4 spread: 19.1% -> 56.2%)
+    # KiloCode analysis: strategy_fwd_wr has the largest WR spread of any metric
+    strat_fwd_wr = _float(pick.get("strat_fwd_wr", 0) or pick.get("strategy_fwd_wr", 0))
+    strat_fwd_trades = _float(pick.get("strat_fwd_trades", 0))
+    if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
+        score += 12
+        penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
+    elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
+        score += 6
+        penalties.append(f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+6")
+    elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+        score -= 10
+        penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10")
+
+    # 10. MULTI-TF BUY ALIGNMENT (2nd strongest predictor: 12.7% -> 86.1% WR spread)
+    tech_buy_tfs = _float(pick.get("technical_buy_tfs", 0))
+    if tech_buy_tfs >= 3 and direction in ("LONG", "BUY"):
+        score += 10
+        penalties.append(f"multi_tf_buy({tech_buy_tfs:.0f}tf):+10")
+    elif tech_buy_tfs == 0 and direction in ("LONG", "BUY"):
+        score -= 5
+        penalties.append("no_tf_support:-5")
+
+    # Legacy bonuses
+    if _has_strong_audited_pm_history(pick):
+        score += AUDITED_PM_SCORE_BONUS
+        penalties.append(f"audited_pm:+{AUDITED_PM_SCORE_BONUS}")
+
+    verified_bonus = _verified_pm_or_copy_bonus(pick)
+    if verified_bonus:
+        score += verified_bonus
+        penalties.append(f"verified_source:+{verified_bonus}")
+
+    if strategy in PROVEN_INVERSE_STRATEGIES:
+        score += 10
+        penalties.append("proven_inverse:+10")
+
+    # Clamp to 0-100
+    score = max(0.0, min(100.0, score))
+
+    # Write back
+    pick["score"] = round(score, 1)
+    pick["_penalties"] = penalties
+
+
+# ── DATA-DRIVEN LOOKUP TABLES (from closed-pick analysis of 2,256 trades) ──
+
+# Source systems ranked by historical WR and avg PnL
+_SOURCE_SYSTEM_SCORES = {
+    # Proven winners (>50% WR, positive PnL, 10+ trades)
+    "revival_all": 20,          # 97.8% WR, +2.33% avg PnL
+    "ml_crypto_pred": 18,       # 76.2% WR, +1.87% avg PnL
+    "kimi_signal_tracking": 12, # 50.9% WR, +1.67% avg PnL
+    "signal_validation": 10,    # 56.6% WR, +0.86% avg PnL
+    "ml_crypto_pred_v12": 5,    # 43.5% WR, +0.31% avg PnL
+    # Multi-source / consensus
+    "prediction_market_consensus": 10,
+    "cross_aggregation": 8,
+    # Underperformers (penalty)
+    "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks
+    "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
+}
+
+# Individual strategies with proven track records
+_STRATEGY_SCORES = {
+    "enhanced_ml_a_xgboost": 15,         # 70.5% WR, +1.59% avg PnL, n=44
+    "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
+    "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
+    "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
+    "st_rsi_momentum_confluence": 8,     # 62.8% WR, +0.63% avg PnL, n=258
+    "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
+    "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
+    "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
+}
+
+# Strategy family patterns (partial match)
+_STRATEGY_FAMILY_SCORES = {
+    "enhanced_ml_": 10,         # ML enhanced family generally strong
+    "copy_hl_whale": 8,         # Copy trader whale family
+    "revival_": 8,              # Revival systems strong
+    "quan_engine_scalp": -12,   # Scalp strategies underperform
+}
+
+
+def passes_active_gate(pick: Dict[str, Any]) -> bool:
+    """
+    Permissive gate for Active Picks display.
+
+    Philosophy: Let ALL picks through to the dashboard. Quality differences
+    are expressed via score (applied by _apply_score_penalties), not by
+    hiding picks. Only reject picks that are structurally invalid — i.e.
+    they aren't real active picks at all.
+
+    Hard rejects (structural):
+    - Missing/closed status (SL_HIT, TP_HIT, CLOSED, EXPIRED)
+    - No symbol
+    """
+    # Auto-generate ID if missing
+    pick_id = str(pick.get("id", "") or "").strip()
+    if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
+        sym = pick.get("symbol", "UNK")
+        strat = pick.get("strategy", "unk")
+        ts = pick.get("created_at", pick.get("timestamp", ""))[:16]
+        pick["id"] = f"{sym}_{strat}_{ts}".replace(" ", "_")
+
+    # Must have a symbol
+    symbol = str(pick.get("symbol", "") or "").strip()
+    if not symbol:
+        logger.debug("Pick rejected: no symbol")
         return False
 
-    # Non-crypto assets have stricter trust score requirements
-    if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:
-        trust_score_raw = pick.get("trust_score")
-        if trust_score_raw not in (None, "") and _float(trust_score_raw) < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
-            logger.debug(
-                "Pick rejected: non-crypto trust_score=%s < %s",
-                trust_score_raw,
-                ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
-            )
-            return False
-    
+    # Must not be closed/resolved
+    status = str(pick.get("status", "")).upper().strip()
+    if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
+        logger.debug(f"Pick rejected: closed status={status}")
+        return False
+
+    # Apply score penalties (quality signals adjust score, not visibility)
+    _apply_score_penalties(pick)
+
     return True
 
 
 def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     """
-    Premium quality gate for Smart Picks.
-    Only top-quartile, high-conviction picks pass.
-    
-    Returns True if pick should be shown in Smart Picks.
+    Smart Picks gate — selects the top-scoring picks from those that
+    passed the active gate. Uses score threshold only (all quality
+    signals are already baked into the score by _apply_score_penalties).
     """
-    # 1. Must pass active gate first
     if not passes_active_gate(pick):
         return False
-    
-    # 2. Elite score floor (top quartile), with an audited PM exception and
-    # concentration-aware penalties so "smart" rows stay meaningfully premium.
-    smart_floor_score = _smart_floor_score(pick)
-    if smart_floor_score < SMART_PICKS_MIN_SCORE:
-        logger.debug(
-            "Smart pick rejected: smart_floor_score=%.1f < %s",
-            smart_floor_score,
-            SMART_PICKS_MIN_SCORE,
-        )
-        return False
 
-    # 3. Confidence sweet spot check
-    # Data shows: 0.60-0.70 = 87% WR, 0.90-1.0 = 44% WR (overconfident)
-    conf = _float(pick.get("confidence", 0))
-    if conf == 0 and pick.get("confidence") is not None:
-        # Try to parse from string
-        try:
-            conf = float(str(pick.get("confidence")).replace('%', '')) / 100
-        except:
-            conf = 0
-    
-    if conf < SMART_PICKS_MIN_CONFIDENCE:
-        logger.debug(f"Smart pick rejected: confidence={conf} < {SMART_PICKS_MIN_CONFIDENCE}")
-        return False
-    
-    if conf > SMART_PICKS_MAX_CONFIDENCE:
-        logger.debug(f"Smart pick rejected: overconfident={conf} > {SMART_PICKS_MAX_CONFIDENCE}")
-        return False
-    
-    # 4. R:R ratio check
-    entry = _float(pick.get("entry_price", 0))
-    tp = _float(pick.get("take_profit", 0))
-    sl = _float(pick.get("stop_loss", 0))
-    
-    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
-        if pick.get("direction", "LONG").upper() == "LONG":
-            rr = (tp - entry) / (entry - sl) if entry > sl else 0
-        else:
-            rr = (entry - tp) / (sl - entry) if sl > entry else 0
-        
-        if rr < SMART_PICKS_MIN_RR:
-            logger.debug(f"Smart pick rejected: R:R={rr:.2f} < {SMART_PICKS_MIN_RR}")
-            return False
-    
-    # 5. ML score (optional - boosts score but not required)
-    # Note: ML scores are not currently populated in the pipeline
-    # When they are available, they'll provide a boost via calculate_smart_score()
-    ml_score = pick.get("ml_score")
-    has_ml_score = ml_score is not None and ml_score > 0
-    
-    # If ML score IS populated, it should meet minimum threshold
-    if has_ml_score and _float(ml_score) < SMART_PICKS_MIN_ML_SCORE:
-        logger.debug(f"Smart pick rejected: ml_score={ml_score} < {SMART_PICKS_MIN_ML_SCORE}")
-        return False
-
-    # 5b. Trust-quality check.
-    # Many feeds already attach trust_score / trust_label after enrichment.
-    # Smart Picks should not surface rows that are explicitly tagged LOW/AVOID.
-    trust_score_raw = pick.get("trust_score")
-    trust_label = str(pick.get("trust_label", "") or "").upper()
-    if trust_score_raw not in (None, "") and _float(trust_score_raw) < SMART_PICKS_MIN_TRUST_SCORE:
-        logger.debug(
-            "Smart pick rejected: trust_score=%s < %s",
-            trust_score_raw,
-            SMART_PICKS_MIN_TRUST_SCORE,
-        )
-        return False
-    if trust_label in {"LOW", "AVOID"}:
-        logger.debug(f"Smart pick rejected: trust_label={trust_label}")
-        return False
-
-    concentration_risk = _concentration_risk(pick)
-    if concentration_risk == "HIGH" and not _is_verified_pm_or_copy_pick(pick):
-        logger.debug(
-            "Smart pick rejected: non-verified high concentration risk=%s",
-            concentration_risk,
-        )
-        return False
-    
-    # 6. Strategy tier check (must be TOP_TIER or PROVEN)
-    strategy = pick.get("strategy", "")
-    tier = pick.get("source_tier") or _get_strategy_tier(strategy)
-    
-    if tier == "UNDERPERFORMING":
-        # Can still pass if it's a proven inverse strategy
-        if strategy not in PROVEN_INVERSE_STRATEGIES:
-            logger.debug(f"Smart pick rejected: underperforming strategy={strategy}")
-            return False
-    
-    if tier == "TOXIC":
-        logger.debug(f"Smart pick rejected: toxic strategy={strategy}")
-        return False
-    
-    # 7. For crypto: prefer multi-source consensus (relaxed)
-    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
-    if asset_class == "CRYPTO":
-        source_systems = pick.get("source_systems", [])
-        if isinstance(source_systems, str):
-            source_systems = [s.strip() for s in source_systems.split(',')]
-        
-        # Single source picks need extra validation (forward WR >= 50%)
-        if len(source_systems) < 2:
-            forward_wr = _float(pick.get("forward_wr", 0))
-            if forward_wr > 0 and forward_wr < 0.50:  # Has forward data but poor WR
-                logger.debug(f"Smart pick rejected: single source, poor forward_wr={forward_wr}")
-                return False
-            # If no forward data (forward_wr=0), allow through if other criteria met
-    
-    return True
+    # Smart picks = top tier by score (penalties already applied)
+    score = _float(pick.get("score", 0))
+    return score >= SMART_PICKS_MIN_SCORE
 
 
 def _is_verified_pm_or_copy_pick(pick: Dict[str, Any]) -> bool:
@@ -739,15 +843,18 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
     """
-    Classify a pick's quality tier.
+    Classify a pick's quality tier based on score.
     Returns: 'SMART', 'ACTIVE', or 'REJECTED'
+
+    All valid picks pass through to the dashboard. Tier is determined
+    by score (which includes all quality penalties/bonuses).
     """
-    if passes_smart_gate(pick):
-        return "SMART"
-    elif passes_active_gate(pick):
-        return "ACTIVE"
-    else:
+    if not passes_active_gate(pick):
         return "REJECTED"
+    score = _float(pick.get("score", 0))
+    if score >= SMART_PICKS_MIN_SCORE:
+        return "SMART"
+    return "ACTIVE"
 
 
 def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:

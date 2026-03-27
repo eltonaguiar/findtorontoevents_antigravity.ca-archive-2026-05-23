@@ -46,6 +46,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -86,7 +87,7 @@ jobs:
           TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
           git commit -m "backtest: mass sweep results [$TIMESTAMP]" || { echo "No changes to commit"; exit 0; }
 
-          # Push with conflict resolution — our backtest results take priority
+          # Push with conflict resolution  our backtest results take priority
           for i in 1 2 3 4 5; do
             echo "Push attempt $i..."
             git fetch origin main

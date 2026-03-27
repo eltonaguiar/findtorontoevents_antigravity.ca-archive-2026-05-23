@@ -1,9 +1,9 @@
 name: "BTCC Live Position Monitor (REAL MONEY)"
 
 on:
-  schedule:
-    - cron: '0,30 * * * *'   # Every 30 minutes
-  workflow_dispatch:          # Manual trigger
+  # schedule:
+  #   - cron: '0,30 * * * *'   # Every 30 minutes (DISABLED 2026-03-27)
+  workflow_dispatch:          # Manual trigger only
 
 permissions:
   contents: write
@@ -20,6 +20,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run position monitor

@@ -20,10 +20,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # secrets.GITHUB_TOKEN is not defined  use github.token or PAT for push
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -33,7 +37,7 @@ jobs:
       - name: Track existing picks (TP/SL/time exits)
         run: |
           echo "============================================"
-          echo "  RAPID FIRE — Pick Tracker (TP/SL resolve)"
+          echo "  RAPID FIRE  Pick Tracker (TP/SL resolve)"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python rapid_fire_data/pick_tracker.py
@@ -46,7 +50,7 @@ jobs:
           AUDIT_DB_NAME: ejaguiar1_stocks
         run: |
           echo "============================================"
-          echo "  RAPID FIRE — Real-Time 1h Crypto Scanner"
+          echo "  RAPID FIRE  Real-Time 1h Crypto Scanner"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python NOW.py
@@ -107,8 +111,8 @@ jobs:
           else
             git stash
             git pull --rebase -X theirs origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+              git rebase --abort 2>/dev/null || true
+              git checkout --theirs -- alpha_engine/data/ 2>/dev/null || true
               git add alpha_engine/data/ 2>/dev/null
               git pull --no-rebase -X theirs origin main 2>/dev/null || true
             }
@@ -118,8 +122,8 @@ jobs:
             git commit -m "Rapid Fire scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             for i in 1 2 3 4 5; do
               git pull --rebase -X theirs origin main 2>/dev/null || {
-                git rebase --abort 2>/dev/null
-                git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+                git rebase --abort 2>/dev/null || true
+                git checkout --theirs -- alpha_engine/data/ 2>/dev/null || true
                 git add alpha_engine/data/ 2>/dev/null
                 git pull --no-rebase -X theirs origin main 2>/dev/null || true
               }

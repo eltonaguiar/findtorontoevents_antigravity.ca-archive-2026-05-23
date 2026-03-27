@@ -3,7 +3,7 @@ name: "ML Battleground Pick Monitor"
 on:
   # DISABLED 2026-03-12: ml_battleground has 1.9% WR across 107 trades = CATASTROPHIC. Kill per Antigravity audit.
   # schedule:
-  #   - cron: "20 * * * *"
+  # - cron: "20 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,9 +19,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -46,7 +49,7 @@ jobs:
           git add ml_battleground/ensemble_data/ || true
           git add ml_battleground/shared_data/ || true
           git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "⚡ Superpowers Monitor: pick validation $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m " Superpowers Monitor: pick validation $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do
             bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying in ${i}0s..."

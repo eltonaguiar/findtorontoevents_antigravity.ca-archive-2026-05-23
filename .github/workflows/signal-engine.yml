@@ -2,8 +2,8 @@ name: Crypto Signal Engine
 
 on:
   schedule:
-    - cron: '*/30 * * * *'    # Every 30 minutes (scan)
-    - cron: '0 2 * * *'       # Daily 02:00 UTC (retrain)
+    - cron: '*/30 * * * *' # Every 30 minutes (scan)
+    - cron: '0 2 * * *' # Daily 02:00 UTC (retrain)
   workflow_dispatch:
     inputs:
       mode:
@@ -15,7 +15,7 @@ on:
 
 concurrency:
   group: crypto-signal-engine-writer
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -23,13 +23,16 @@ permissions:
 jobs:
   signal-engine:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
@@ -71,7 +74,7 @@ jobs:
           d = json.load(open(p)) if os.path.exists(p) else []
           print(len(d))
           " 2>/dev/null || echo "0")
-            git commit -m "Signal Engine ${{ steps.mode.outputs.mode }} [$(date -u '+%Y-%m-%d %H:%M UTC')] — ${ACTIVE} active picks"
+            git commit -m "Signal Engine ${{ steps.mode.outputs.mode }} [$(date -u '+%Y-%m-%d %H:%M UTC')] ${ACTIVE} active picks"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying in 5s..."

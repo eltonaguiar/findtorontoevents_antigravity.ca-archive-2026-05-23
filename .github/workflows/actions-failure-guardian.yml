@@ -2,7 +2,7 @@ name: Actions Failure Guardian
 
 on:
   schedule:
-    - cron: '0 * * * *'     # Hourly (was */30 — failures don't need 30min detection)
+    - cron: '0 */4 * * *'     # Every 4h (was hourly  failures don't need hourly detection)
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install deps
