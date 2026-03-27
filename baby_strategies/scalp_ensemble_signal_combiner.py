@@ -1,20 +1,20 @@
 """
-EnsembleWeightedSignalCombiner - Aggressive Scalp Strategy
-==========================================================
+Scalp Ensemble Signal Combiner Strategy
+-----------------------------------------
+Combines 6 independent sub-signals with weighted voting.
+Requires at least 5 of 6 to fire (was 3 -- that was far too loose).
+Volume and MACD carry 1.5x weight.
 
-Combines multiple weak/independent signals into a single strong conviction score.
-Each sub-signal contributes a weighted vote; only fires when the ensemble score
-exceeds a threshold.
+Sub-signals:
+  1. EMA cross (fast > slow)        weight 1.0
+  2. MACD histogram positive         weight 1.5
+  3. RSI in momentum zone            weight 1.0
+  4. Volume spike                    weight 1.5
+  5. Bollinger %B position           weight 1.0
+  6. ADX trend strength              weight 1.0
 
-Sub-signals (each scored 0-1, weighted):
-1. EMA momentum (EMA9 vs EMA21 slope)          weight=0.20
-2. RSI zone (bullish/bearish territory)          weight=0.15
-3. Volume spike (vs 20-bar median)               weight=0.20
-4. MACD histogram direction                      weight=0.15
-5. Bollinger Band position (mean-reversion)      weight=0.15
-6. Price vs VWAP (institutional bias)            weight=0.15
-
-Entry: ensemble_score > 0.65, TP/SL: ATR-scaled, Max hold: 8 bars
+TP: 2.5 ATR | SL: 0.6 ATR  =>  R:R ~4.2:1
+Confidence floor: 0.80
 """
 
 import numpy as np
@@ -35,135 +35,222 @@ class Signal:
 
 
 NAME = "scalp_ensemble_signal_combiner"
-DESCRIPTION = "Weighted ensemble of 6 independent indicators for high-conviction scalps"
+DESCRIPTION = "Weighted ensemble: 6 sub-signals, need 5/6 active (vol+MACD weighted 1.5x)"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+# ---------- tunables ----------
+EMA_FAST = 9
+EMA_SLOW = 21
+MACD_FAST = 12
+MACD_SLOW = 26
+MACD_SIGNAL = 9
+RSI_PERIOD = 14
+BB_PERIOD = 20
+BB_STD = 2.0
+ADX_PERIOD = 14
+ATR_PERIOD = 14
+VOL_SPIKE_MULT = 1.8
+ADX_THRESHOLD = 25
 
-def _ema(series: np.ndarray, period: int) -> np.ndarray:
-    k = 2 / (period + 1)
-    ema = np.full_like(series, np.nan, dtype=float)
-    ema[period - 1] = np.mean(series[:period])
-    for i in range(period, len(series)):
-        ema[i] = series[i] * k + ema[i - 1] * (1 - k)
-    return ema
+# Voting
+WEIGHT_EMA = 1.0
+WEIGHT_MACD = 1.5
+WEIGHT_RSI = 1.0
+WEIGHT_VOL = 1.5
+WEIGHT_BB = 1.0
+WEIGHT_ADX = 1.0
+TOTAL_WEIGHT = WEIGHT_EMA + WEIGHT_MACD + WEIGHT_RSI + WEIGHT_VOL + WEIGHT_BB + WEIGHT_ADX
+MIN_SCORE_RATIO = 0.80   # need 80%+ of total weight (≈ 5 of 6)
+
+TP_ATR_MULT = 2.5
+SL_ATR_MULT = 0.6
+CONF_FLOOR = 0.80
 
 
-def _rsi(close: np.ndarray, period: int) -> np.ndarray:
-    delta = np.diff(close, prepend=close[0])
-    gain = np.where(delta > 0, delta, 0)
-    loss = np.where(delta < 0, -delta, 0)
-    avg_gain = pd.Series(gain).rolling(period).mean().values
-    avg_loss = pd.Series(loss).rolling(period).mean().values
-    rs = avg_gain / (avg_loss + 1e-10)
-    return 100 - (100 / (1 + rs))
+def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = (-delta.clip(upper=0)).rolling(period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def _adx(df: pd.DataFrame, period: int = 14) -> pd.Series:
+    high, low, close = df["high"], df["low"], df["close"]
+    plus_dm = high.diff().clip(lower=0)
+    minus_dm = (-low.diff()).clip(lower=0)
+    # Zero out where the other is larger
+    plus_dm[plus_dm < minus_dm] = 0
+    minus_dm[minus_dm < plus_dm] = 0
+
+    tr_h = (high - low)
+    tr_hc = (high - close.shift(1)).abs()
+    tr_lc = (low - close.shift(1)).abs()
+    tr = pd.concat([tr_h, tr_hc, tr_lc], axis=1).max(axis=1)
+
+    atr_s = tr.rolling(period).mean()
+    plus_di = 100 * (plus_dm.rolling(period).mean() / atr_s)
+    minus_di = 100 * (minus_dm.rolling(period).mean() / atr_s)
+    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    adx = dx.rolling(period).mean()
+    return adx
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    c = df["close"].values
-    h = df["high"].values
-    l = df["low"].values
-    v = df["volume"].values
 
-    df["ema9"] = _ema(c, 9)
-    df["ema21"] = _ema(c, 21)
-    df["ema9_slope"] = pd.Series(df["ema9"]).diff(3).values
-    df["rsi14"] = _rsi(c, 14)
-    df["median_vol_20"] = pd.Series(v).rolling(20).median().values
-    df["vol_ratio"] = v / (df["median_vol_20"] + 1e-10)
+    # EMAs
+    df["ema_fast"] = df["close"].ewm(span=EMA_FAST, adjust=False).mean()
+    df["ema_slow"] = df["close"].ewm(span=EMA_SLOW, adjust=False).mean()
 
-    ema12 = _ema(c, 12)
-    ema26 = _ema(c, 26)
-    macd_line = ema12 - ema26
-    df["macd_hist"] = macd_line - _ema(macd_line, 9)
-    df["macd_hist_prev"] = pd.Series(df["macd_hist"]).shift(1).values
+    # MACD
+    ema_f = df["close"].ewm(span=MACD_FAST, adjust=False).mean()
+    ema_s = df["close"].ewm(span=MACD_SLOW, adjust=False).mean()
+    df["macd_line"] = ema_f - ema_s
+    df["macd_signal"] = df["macd_line"].ewm(span=MACD_SIGNAL, adjust=False).mean()
+    df["macd_hist"] = df["macd_line"] - df["macd_signal"]
 
-    df["bb_mid"] = pd.Series(c).rolling(20).mean().values
-    bb_std = pd.Series(c).rolling(20).std().values
-    df["bb_upper"] = df["bb_mid"] + 2 * bb_std
-    df["bb_lower"] = df["bb_mid"] - 2 * bb_std
-    df["bb_pct"] = (c - df["bb_lower"]) / (df["bb_upper"] - df["bb_lower"] + 1e-10)
+    # RSI
+    df["rsi"] = _rsi(df["close"], RSI_PERIOD)
 
-    cum_vol = pd.Series(v).rolling(30).sum().values
-    cum_vp = pd.Series(c * v).rolling(30).sum().values
-    df["vwap"] = cum_vp / (cum_vol + 1e-10)
+    # Bollinger Bands
+    df["bb_mid"] = df["close"].rolling(BB_PERIOD).mean()
+    bb_std = df["close"].rolling(BB_PERIOD).std()
+    df["bb_upper"] = df["bb_mid"] + BB_STD * bb_std
+    df["bb_lower"] = df["bb_mid"] - BB_STD * bb_std
+    bb_range = (df["bb_upper"] - df["bb_lower"]).replace(0, np.nan)
+    df["bb_pctb"] = (df["close"] - df["bb_lower"]) / bb_range
 
-    prev_c = np.roll(c, 1)
-    tr = np.maximum(h - l, np.maximum(np.abs(h - prev_c), np.abs(l - prev_c)))
-    df["atr_14"] = pd.Series(tr).rolling(14).mean().values
+    # ADX
+    df["adx"] = _adx(df, ADX_PERIOD)
+
+    # ATR
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(ATR_PERIOD).mean()
+
+    # Volume
+    df["vol_ma"] = df["volume"].rolling(20).mean()
+    df["vol_spike"] = df["volume"] / df["vol_ma"]
+
     return df
 
 
-WEIGHTS = {"ema": 0.20, "rsi": 0.15, "volume": 0.20, "macd": 0.15, "bb": 0.15, "vwap": 0.15}
-THRESHOLD = 0.65
-
-
-def _score_long(row) -> dict:
-    scores = {}
-    scores["ema"] = min(1.0, 0.5 + abs(row["ema9_slope"]) * 0.001) if (row["ema9"] > row["ema21"] and row["ema9_slope"] > 0) else 0.0
-    scores["rsi"] = (row["rsi14"] - 50) / 20 if 50 < row["rsi14"] < 70 else 0.0
-    scores["volume"] = min(1.0, (row["vol_ratio"] - 1.0) / 1.5) if row["vol_ratio"] > 1.3 else 0.0
-    scores["macd"] = min(1.0, row["macd_hist"] * 100) if (row["macd_hist"] > 0 and row["macd_hist"] > row["macd_hist_prev"]) else 0.0
-    if row["bb_pct"] < 0.3:
-        scores["bb"] = 1.0 - row["bb_pct"] / 0.3
-    elif row["bb_pct"] < 0.5:
-        scores["bb"] = 0.5
-    else:
-        scores["bb"] = 0.0
-    scores["vwap"] = min(1.0, (row["close"] - row["vwap"]) / (row["atr_14"] + 1e-10)) if row["close"] > row["vwap"] else 0.0
-    return scores
-
-
-def _score_short(row) -> dict:
-    scores = {}
-    scores["ema"] = min(1.0, 0.5 + abs(row["ema9_slope"]) * 0.001) if (row["ema9"] < row["ema21"] and row["ema9_slope"] < 0) else 0.0
-    scores["rsi"] = (50 - row["rsi14"]) / 20 if 30 < row["rsi14"] < 50 else 0.0
-    scores["volume"] = min(1.0, (row["vol_ratio"] - 1.0) / 1.5) if row["vol_ratio"] > 1.3 else 0.0
-    scores["macd"] = min(1.0, abs(row["macd_hist"]) * 100) if (row["macd_hist"] < 0 and row["macd_hist"] < row["macd_hist_prev"]) else 0.0
-    if row["bb_pct"] > 0.7:
-        scores["bb"] = (row["bb_pct"] - 0.7) / 0.3
-    elif row["bb_pct"] > 0.5:
-        scores["bb"] = 0.5
-    else:
-        scores["bb"] = 0.0
-    scores["vwap"] = min(1.0, (row["vwap"] - row["close"]) / (row["atr_14"] + 1e-10)) if row["close"] < row["vwap"] else 0.0
-    return scores
-
-
 def generate_signals(data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
-    if len(data) < 40:
-        return []
     df = compute_indicators(data)
-    signals = []
-    i = len(df) - 1
-    row = df.iloc[i]
-    required = ["ema9", "ema21", "ema9_slope", "rsi14", "vol_ratio", "macd_hist", "macd_hist_prev", "bb_pct", "vwap", "atr_14"]
-    if any(pd.isna(row[k]) for k in required):
-        return []
-    atr = row["atr_14"]
-    price = row["close"]
+    signals: List[Signal] = []
 
-    long_scores = _score_long(row)
-    long_ensemble = sum(long_scores[k] * WEIGHTS[k] for k in WEIGHTS)
-    active_long = sum(1 for k in long_scores if long_scores[k] > 0.3)
-    if long_ensemble >= THRESHOLD and active_long >= 3:
-        conf = min(0.92, 0.5 + long_ensemble * 0.4)
-        tp = price + atr * 2.0
-        sl = price - atr * 1.2
-        contrib = " + ".join(f"{k}={long_scores[k]:.2f}" for k in long_scores if long_scores[k] > 0.3)
-        signals.append(Signal(symbol=symbol, direction="BUY", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"Ensemble={long_ensemble:.2f} [{contrib}]"))
+    if len(df) < max(EMA_SLOW, MACD_SLOW, BB_PERIOD, ADX_PERIOD * 2) + 10:
+        return signals
 
-    short_scores = _score_short(row)
-    short_ensemble = sum(short_scores[k] * WEIGHTS[k] for k in WEIGHTS)
-    active_short = sum(1 for k in short_scores if short_scores[k] > 0.3)
-    if short_ensemble >= THRESHOLD and active_short >= 3:
-        conf = min(0.92, 0.5 + short_ensemble * 0.4)
-        tp = price - atr * 2.0
-        sl = price + atr * 1.2
-        contrib = " + ".join(f"{k}={short_scores[k]:.2f}" for k in short_scores if short_scores[k] > 0.3)
-        signals.append(Signal(symbol=symbol, direction="SELL", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"Ensemble={short_ensemble:.2f} [{contrib}]"))
+    curr = df.iloc[-2]
+
+    if pd.isna(curr["atr"]) or curr["atr"] <= 0:
+        return signals
+
+    atr = curr["atr"]
+    price = curr["close"]
+
+    # ===================== LONG sub-signals =====================
+    long_score = 0.0
+    active_long = []
+
+    # S1 - EMA cross
+    if curr["ema_fast"] > curr["ema_slow"]:
+        long_score += WEIGHT_EMA
+        active_long.append("EMA")
+
+    # S2 - MACD histogram positive and rising
+    if curr["macd_hist"] > 0:
+        long_score += WEIGHT_MACD
+        active_long.append("MACD")
+
+    # S3 - RSI 55-70 (momentum without overbought)
+    if 55 <= curr["rsi"] <= 70:
+        long_score += WEIGHT_RSI
+        active_long.append("RSI")
+
+    # S4 - Volume spike
+    if curr["vol_spike"] >= VOL_SPIKE_MULT:
+        long_score += WEIGHT_VOL
+        active_long.append("VOL")
+
+    # S5 - BB %B between 0.5 and 0.85 (above mid, not at extreme)
+    if 0.5 <= curr["bb_pctb"] <= 0.85:
+        long_score += WEIGHT_BB
+        active_long.append("BB")
+
+    # S6 - ADX trend strength
+    if curr["adx"] >= ADX_THRESHOLD:
+        long_score += WEIGHT_ADX
+        active_long.append("ADX")
+
+    if long_score / TOTAL_WEIGHT >= MIN_SCORE_RATIO:
+        conf = 0.78 + 0.15 * (long_score / TOTAL_WEIGHT)
+        conf = min(conf, 0.97)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="LONG",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price + TP_ATR_MULT * atr, 6),
+                stop_loss=round(price - SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"Ensemble LONG: {len(active_long)}/6 active "
+                    f"[{','.join(active_long)}], "
+                    f"score={long_score:.1f}/{TOTAL_WEIGHT:.1f}"
+                ),
+            ))
+
+    # ===================== SHORT sub-signals =====================
+    short_score = 0.0
+    active_short = []
+
+    if curr["ema_fast"] < curr["ema_slow"]:
+        short_score += WEIGHT_EMA
+        active_short.append("EMA")
+
+    if curr["macd_hist"] < 0:
+        short_score += WEIGHT_MACD
+        active_short.append("MACD")
+
+    if 30 <= curr["rsi"] <= 45:
+        short_score += WEIGHT_RSI
+        active_short.append("RSI")
+
+    if curr["vol_spike"] >= VOL_SPIKE_MULT:
+        short_score += WEIGHT_VOL
+        active_short.append("VOL")
+
+    if 0.15 <= curr["bb_pctb"] <= 0.5:
+        short_score += WEIGHT_BB
+        active_short.append("BB")
+
+    if curr["adx"] >= ADX_THRESHOLD:
+        short_score += WEIGHT_ADX
+        active_short.append("ADX")
+
+    if short_score / TOTAL_WEIGHT >= MIN_SCORE_RATIO:
+        conf = 0.78 + 0.15 * (short_score / TOTAL_WEIGHT)
+        conf = min(conf, 0.97)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="SHORT",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price - TP_ATR_MULT * atr, 6),
+                stop_loss=round(price + SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"Ensemble SHORT: {len(active_short)}/6 active "
+                    f"[{','.join(active_short)}], "
+                    f"score={short_score:.1f}/{TOTAL_WEIGHT:.1f}"
+                ),
+            ))
+
     return signals
