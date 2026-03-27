@@ -4,7 +4,7 @@ name: "[torontoevent.net] Deploy Rise of the Claw"
 
 on:
   schedule:
-    - cron: '*/30 * * * *'  # Was */15 â main scanner at */20 deploys, this just mirrors
+    - cron: '*/30 * * * *'  # Was */15  main scanner at */20 deploys, this just mirrors
   workflow_dispatch:
   push:
     branches:
@@ -42,7 +42,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          echo "ð¦ Installing dependencies..."
+          echo " Installing dependencies..."
           pip install pandas numpy yfinance "ccxt>=4.3.80,<4.4" requests statsmodels pytz \
             scikit-learn joblib telethon tweepy
 
@@ -54,27 +54,27 @@ jobs:
           COINDESK_API_KEY: ${{ secrets.COINDESK_API_KEY }}
           CRYPTOSCAN_API_KEY: ${{ secrets.CRYPTOSCAN_API_KEY }}
         run: |
-          echo "ð Running live trading pipeline..."
+          echo " Running live trading pipeline..."
           python KIMI_RISEOFTHECLAW/live_scanner.py
 
           if [ $? -ne 0 ]; then
-            echo "â Pipeline failed!"
+            echo " Pipeline failed!"
             exit 1
           fi
 
-          echo "â Pipeline complete â v11.0 Â· 81 algorithms (ML Signal Ranking + Pump Accel + Order Book Imbalance + Liq Cascade + BTC 4H RSI/MACD + Altseason Rotation + Fear&Greed Rev + BB Squeeze + London Breakout + DXY Reversal + Carry Trade + Forex RSI/EMA + SQLite + Auto-Elimination + CoinGecko Pro + CryptoQuant + CurrencyLayer)"
+          echo " Pipeline complete  v11.0 Â· 81 algorithms (ML Signal Ranking + Pump Accel + Order Book Imbalance + Liq Cascade + BTC 4H RSI/MACD + Altseason Rotation + Fear&Greed Rev + BB Squeeze + London Breakout + DXY Reversal + Carry Trade + Forex RSI/EMA + SQLite + Auto-Elimination + CoinGecko Pro + CryptoQuant + CurrencyLayer)"
           echo "   Sortino+Sharpe | ML Weights | Pump Detector | OrderBook Imbalance | Liq Cascade | Funding Rate Rev | BTC RSI/MACD 4H | Altseason | Fear/Greed Rev | BB Squeeze | RSI Div | BTCDom Rev | London Breakout | DXY Rev | Carry Trade | Forex RSI/EMA | VIX | VIX Term | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Intermarket | Macro | PCR | Reddit WSB | Trailing | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom"
 
       - name: Run Signal Tracker (validate TP/SL outcomes)
         run: |
-          echo "ð Running signal tracker to validate TP/SL outcomes..."
+          echo " Running signal tracker to validate TP/SL outcomes..."
           # Run one-shot check (no --loop since we run on schedule)
           python KIMI_RISEOFTHECLAW/signal_tracker.py || echo "Signal tracker warning (non-fatal)"
-          echo "â Signal tracking complete"
+          echo " Signal tracking complete"
 
       - name: Prepare deployment directory
         run: |
-          echo "ð¦ Preparing Rise of the Claw deployment for torontoevent.net..."
+          echo " Preparing Rise of the Claw deployment for torontoevent.net..."
 
           mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
           mkdir -p deploy_riseoftheclaw/alpha
@@ -93,7 +93,7 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/data/* deploy_riseoftheclaw/riseoftheclaw/data/
 
           # Copy Alpha Engine dashboard (optional - may not exist)
-          cp alpha_engine/live_dashboard.html deploy_riseoftheclaw/alpha/index.html || echo "â ï¸ alpha_engine/live_dashboard.html not found, skipping"
+          cp alpha_engine/live_dashboard.html deploy_riseoftheclaw/alpha/index.html || echo " alpha_engine/live_dashboard.html not found, skipping"
 
           # Wired-up trading dashboards (all fetch from GitHub raw JSON)
           cp pair-fingerprints.html deploy_riseoftheclaw/pair-fingerprints.html
@@ -115,7 +115,7 @@ jobs:
           cp genome/dashboard/paper_portfolios.html deploy_riseoftheclaw/genome/dashboard/paper_portfolios.html 2>/dev/null || true
           cp genome/data/*.json deploy_riseoftheclaw/genome/data/ 2>/dev/null || true
 
-          echo "â Deployment directory ready"
+          echo " Deployment directory ready"
 
       - name: Deploy to torontoevent.net via FTP
         env:
@@ -132,15 +132,15 @@ jobs:
           pwd  = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("â ï¸  FTP credentials not set, skipping deploy")
+              print("  FTP credentials not set, skipping deploy")
               exit(0)
 
           src = Path("deploy_riseoftheclaw")
 
-          print(f"ð Connecting to {host} (torontoevent.net)...")
+          print(f" Connecting to {host} (torontoevent.net)...")
           ftp = ftplib.FTP(host)
           ftp.login(user, pwd)
-          print("â Connected")
+          print(" Connected")
 
           def ensure_dir(ftp, remote_dir):
               ftp.cwd("/")
@@ -153,7 +153,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"  â ï¸ mkd {part}: {e}")
+                          print(f"   mkd {part}: {e}")
                           return False
               return True
 
@@ -166,7 +166,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {parts[-1]}", f)
-              print(f"  ð¤ {remote_path}")
+              print(f"   {remote_path}")
 
           uploaded = 0
 
@@ -210,7 +210,7 @@ jobs:
               uploaded += 1
 
           ftp.quit()
-          print(f"\nâ Deployed {uploaded} files to torontoevent.net")
+          print(f"\n Deployed {uploaded} files to torontoevent.net")
           PYEOF
 
       - name: Deploy to findtorontoevents.ca (50webs) via FTP
@@ -229,15 +229,15 @@ jobs:
           pwd  = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("â ï¸  FTP credentials not set for findtorontoevents.ca, skipping")
+              print("  FTP credentials not set for findtorontoevents.ca, skipping")
               exit(0)
 
           src = Path("deploy_riseoftheclaw")
 
-          print(f"ð Connecting to {host} (findtorontoevents.ca / 50webs)...")
+          print(f" Connecting to {host} (findtorontoevents.ca / 50webs)...")
           ftp = ftplib.FTP(host)
           ftp.login(user, pwd)
-          print("â Connected")
+          print(" Connected")
 
           # 50webs path is /findtorontoevents.ca/ for site root
           SITE_ROOT = "findtorontoevents.ca"
@@ -253,7 +253,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"  â  mkd {part}: {e}")
+                          print(f"   mkd {part}: {e}")
                           return False
               return True
 
@@ -266,7 +266,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {parts[-1]}", f)
-              print(f"  ð¤ {remote_path}")
+              print(f"   {remote_path}")
 
           uploaded = 0
 
@@ -310,12 +310,12 @@ jobs:
               uploaded += 1
 
           ftp.quit()
-          print(f"\nâ Deployed {uploaded} files to findtorontoevents.ca (50webs)")
+          print(f"\n Deployed {uploaded} files to findtorontoevents.ca (50webs)")
           PYEOF
 
       - name: Verify deployment
         run: |
-          echo "â Checking deployments..."
+          echo " Checking deployments..."
           sleep 10
 
           status=$(curl -o /dev/null -s -w "%{http_code}" "https://torontoevent.net/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
@@ -325,25 +325,25 @@ jobs:
           echo "findtorontoevents.ca main: $status2"
 
           if [ "$status" = "200" ]; then
-            echo "â Rise of the Claw live on torontoevent.net!"
+            echo " Rise of the Claw live on torontoevent.net!"
           else
-            echo "â ï¸ torontoevent.net returned $status"
+            echo " torontoevent.net returned $status"
           fi
           if [ "$status2" = "200" ]; then
-            echo "â Rise of the Claw live on findtorontoevents.ca!"
+            echo " Rise of the Claw live on findtorontoevents.ca!"
           else
-            echo "â ï¸ findtorontoevents.ca returned $status2 (may need time)"
+            echo " findtorontoevents.ca returned $status2 (may need time)"
           fi
 
           echo ""
-          echo "ð Wired dashboards (torontoevent.net):"
+          echo " Wired dashboards (torontoevent.net):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/${page}?_=${GITHUB_RUN_NUMBER}")
             echo "  ${page}: $pg_status"
           done
 
           echo ""
-          echo "ð Wired dashboards (findtorontoevents.ca):"
+          echo " Wired dashboards (findtorontoevents.ca):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/${page}?_=${GITHUB_RUN_NUMBER}")
             echo "  ${page}: $pg_status"
@@ -351,7 +351,7 @@ jobs:
 
       - name: Summary
         run: |
-          echo "## ð Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "##  Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Site | URL |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY

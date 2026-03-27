@@ -74,7 +74,7 @@ jobs:
           d = json.load(open(p)) if os.path.exists(p) else []
           print(len(d))
           " 2>/dev/null || echo "0")
-            git commit -m "Signal Engine ${{ steps.mode.outputs.mode }} [$(date -u '+%Y-%m-%d %H:%M UTC')] Ã¢â¬â ${ACTIVE} active picks"
+            git commit -m "Signal Engine ${{ steps.mode.outputs.mode }} [$(date -u '+%Y-%m-%d %H:%M UTC')] Ã¢ ${ACTIVE} active picks"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying in 5s..."

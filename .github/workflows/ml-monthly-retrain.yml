@@ -27,15 +27,15 @@ jobs:
           pip install -r ml_battleground/requirements.txt
           pip install -r mercury2/requirements.txt 2>/dev/null || true
 
-      - name: Full retrain Ã¢â¬â ML Battleground (Systems A/B/C)
+      - name: Full retrain Ã¢ ML Battleground (Systems A/B/C)
         run: python -m ml_battleground.bootstrap.run_bootstrap
         timeout-minutes: 60
 
-      - name: Full retrain Ã¢â¬â Mercury2
+      - name: Full retrain Ã¢ Mercury2
         run: python -m mercury2.trainer
         timeout-minutes: 30
 
-      - name: Full retrain Ã¢â¬â ML Crypto Predictor
+      - name: Full retrain Ã¢ ML Crypto Predictor
         run: python -m ml_crypto_predictor.enhanced_models.main train
         timeout-minutes: 60
 

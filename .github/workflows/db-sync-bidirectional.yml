@@ -45,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: sudo apt-get install -y lftp
 
-      # тт Deploy sync scripts to SOURCE (findtorontoevents.ca) тттттттттт
+      #  Deploy sync scripts to SOURCE (findtorontoevents.ca) 
       - name: Deploy sync scripts to findtorontoevents.ca
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -99,7 +99,7 @@ jobs:
                   f.write(content)
               print(f"  Prepared: {basename}")
 
-          print(f"т {len(glob.glob(f'{dst_dir}/*.php'))} scripts prepared for source")
+          print(f" {len(glob.glob(f'{dst_dir}/*.php'))} scripts prepared for source")
           PYEOF
 
           # Upload to source server
@@ -114,9 +114,9 @@ jobs:
           quit
           LFTPEOF
           lftp -f /tmp/lftp_src.script
-          echo "т Sync scripts deployed to findtorontoevents.ca/$SYNC_SCRIPT_DIR/"
+          echo " Sync scripts deployed to findtorontoevents.ca/$SYNC_SCRIPT_DIR/"
 
-      # тт Deploy sync scripts to TARGET (torontoevent.net) тттттттттттттт
+      #  Deploy sync scripts to TARGET (torontoevent.net) 
       - name: Deploy sync scripts to torontoevent.net
         env:
           DST_FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
@@ -153,7 +153,7 @@ jobs:
                   f.write(content)
               print(f"  Prepared: {basename}")
 
-          print(f"т {len(glob.glob(f'{dst_dir}/*.php'))} scripts prepared for target")
+          print(f" {len(glob.glob(f'{dst_dir}/*.php'))} scripts prepared for target")
           PYEOF
 
           cat > /tmp/lftp_dst.script << LFTPEOF
@@ -166,14 +166,14 @@ jobs:
           quit
           LFTPEOF
           lftp -f /tmp/lftp_dst.script
-          echo "т Sync scripts deployed to torontoevent.net/$SYNC_SCRIPT_DIR/"
+          echo " Sync scripts deployed to torontoevent.net/$SYNC_SCRIPT_DIR/"
 
-      # тт Ensure sync tables exist on both sites тттттттттттттттттттттттт
+      #  Ensure sync tables exist on both sites 
       - name: Ensure sync tables on both sites
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "№Ї Setting up sync tables..."
+          echo " Setting up sync tables..."
 
           python3 - <<'PYEOF'
           import urllib.request, json, time
@@ -187,7 +187,7 @@ jobs:
           ]
 
           for name, url in sites:
-              print(f"\n№ {name}:")
+              print(f"\n {name}:")
               for attempt in range(3):
                   try:
                       req = urllib.request.Request(url)
@@ -199,13 +199,13 @@ jobs:
                   except Exception as e:
                       print(f"  Attempt {attempt+1} failed: {e}")
                       if attempt == 2:
-                          print(f"  т яИ Could not set up tables on {name}")
+                          print(f"   Could not set up tables on {name}")
                       else:
                           time.sleep(5)
           PYEOF
 
-      # тт Bi-directional sync: A т B ттттттттттттттттттттттттттттттттттт
-      - name: Sync findtorontoevents.ca т torontoevent.net
+      #  Bi-directional sync: A  B 
+      - name: Sync findtorontoevents.ca  torontoevent.net
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
@@ -222,7 +222,7 @@ jobs:
 
           for dbname in databases:
               print(f"\n{'='*60}")
-              print(f"Syncing {dbname}: findtorontoevents.ca т torontoevent.net")
+              print(f"Syncing {dbname}: findtorontoevents.ca  torontoevent.net")
               print(f"{'='*60}")
 
               # Step 1: Export unsynced from source
@@ -288,10 +288,10 @@ jobs:
                           total_errors += stats.get('errors', 0)
                           if apply_data.get('safeguard_warnings'):
                               for w in apply_data['safeguard_warnings']:
-                                  print(f"  т яИ SAFEGUARD: {w}")
+                                  print(f"   SAFEGUARD: {w}")
                           if apply_data.get('conflict_details'):
                               for c in apply_data['conflict_details']:
-                                  print(f"  тЁ CONFLICT: {c}")
+                                  print(f"   CONFLICT: {c}")
                           break
                       except Exception as e:
                           print(f"  Chunk {ci+1}/{len(chunks)} attempt {attempt+1} failed: {e}")
@@ -320,13 +320,13 @@ jobs:
                           mark_data = json.loads(resp.read())
                       print(f"  Marked {mark_data.get('marked', 0)} entries as synced on source")
                   except Exception as e:
-                      print(f"  т яИ Mark-synced failed: {e}")
+                      print(f"   Mark-synced failed: {e}")
 
-          print("\nт A т B sync complete")
+          print("\n A  B sync complete")
           PYEOF
 
-      # тт Bi-directional sync: B т A ттттттттттттттттттттттттттттттттттт
-      - name: Sync torontoevent.net т findtorontoevents.ca
+      #  Bi-directional sync: B  A 
+      - name: Sync torontoevent.net  findtorontoevents.ca
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
@@ -343,7 +343,7 @@ jobs:
 
           for dbname in databases:
               print(f"\n{'='*60}")
-              print(f"Syncing {dbname}: torontoevent.net т findtorontoevents.ca")
+              print(f"Syncing {dbname}: torontoevent.net  findtorontoevents.ca")
               print(f"{'='*60}")
 
               export_url = f'{source_base}/db_sync_export.php?token={token}&db={dbname}&dest=findtorontoevents.ca&limit=1000&dry_run={dry_param}'
@@ -408,10 +408,10 @@ jobs:
                           total_errors += stats.get('errors', 0)
                           if apply_data.get('safeguard_warnings'):
                               for w in apply_data['safeguard_warnings']:
-                                  print(f"  т яИ SAFEGUARD: {w}")
+                                  print(f"   SAFEGUARD: {w}")
                           if apply_data.get('conflict_details'):
                               for c in apply_data['conflict_details']:
-                                  print(f"  тЁ CONFLICT: {c}")
+                                  print(f"   CONFLICT: {c}")
                           break
                       except Exception as e:
                           print(f"  Chunk {ci+1}/{len(chunks)} attempt {attempt+1} failed: {e}")
@@ -439,12 +439,12 @@ jobs:
                           mark_data = json.loads(resp.read())
                       print(f"  Marked {mark_data.get('marked', 0)} entries as synced on source")
                   except Exception as e:
-                      print(f"  т яИ Mark-synced failed: {e}")
+                      print(f"   Mark-synced failed: {e}")
 
-          print("\nт B т A sync complete")
+          print("\n B  A sync complete")
           PYEOF
 
-      # тт Prune old changelog entries ттттттттттттттттттттттттттттттттттт
+      #  Prune old changelog entries 
       - name: Prune old changelog entries
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
@@ -468,10 +468,10 @@ jobs:
                   for r in data.get('results', []):
                       print(f"  {name}/{r.get('db')}: total={r.get('total')}, pruned={r.get('deleted')}")
               except Exception as e:
-                  print(f"  т яИ Prune {name} failed: {e}")
+                  print(f"   Prune {name} failed: {e}")
           PYEOF
 
-      # тт Clean up temp sync scripts тттттттттттттттттттттттттттттттттттт
+      #  Clean up temp sync scripts 
       - name: Clean up temp scripts
         if: always()
         env:
@@ -482,7 +482,7 @@ jobs:
           DST_FTP_USER: ${{ secrets.FTPGODADDYUSER }}
           DST_FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
-          echo "№ЇЙ Cleaning up sync scripts..."
+          echo " Cleaning up sync scripts..."
 
           cat > /tmp/lftp_clean_src.script << LFTPEOF
           set ftp:ssl-force true
@@ -492,7 +492,7 @@ jobs:
           rm -rf $SYNC_SCRIPT_DIR
           quit
           LFTPEOF
-          lftp -f /tmp/lftp_clean_src.script 2>/dev/null || echo "т яИ Source cleanup attempted"
+          lftp -f /tmp/lftp_clean_src.script 2>/dev/null || echo " Source cleanup attempted"
 
           cat > /tmp/lftp_clean_dst.script << LFTPEOF
           set ftp:ssl-force true
@@ -501,19 +501,19 @@ jobs:
           rm -rf $SYNC_SCRIPT_DIR
           quit
           LFTPEOF
-          lftp -f /tmp/lftp_clean_dst.script 2>/dev/null || echo "т яИ Target cleanup attempted"
+          lftp -f /tmp/lftp_clean_dst.script 2>/dev/null || echo " Target cleanup attempted"
 
-          echo "т Cleanup complete"
+          echo " Cleanup complete"
 
-      # тт Summary ттттттттттттттттттттттттттттттттттттттттттттттттттттттт
+      #  Summary 
       - name: Summary
         if: always()
         run: |
-          echo "## № Bi-directional User Data Sync" >> $GITHUB_STEP_SUMMARY
+          echo "##  Bi-directional User Data Sync" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| | |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Sites** | findtorontoevents.ca т torontoevent.net |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Sites** | findtorontoevents.ca  torontoevent.net |" >> $GITHUB_STEP_SUMMARY
           echo "| **Databases** | ejaguiar1_favcreators, ejaguiar1_tvmoviestrailers |" >> $GITHUB_STEP_SUMMARY
           echo "| **Mode** | ${{ env.DRY_RUN == 'true' && 'DRY RUN' || 'LIVE' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Run time** | $(date -u '+%Y-%m-%d %H:%M UTC') |" >> $GITHUB_STEP_SUMMARY

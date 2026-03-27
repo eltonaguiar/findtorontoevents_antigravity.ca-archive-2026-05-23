@@ -1,7 +1,7 @@
-# Mirror findtorontoevents.ca т torontoevent.net via FTP
+# Mirror findtorontoevents.ca  torontoevent.net via FTP
 # Downloads all files from 50webs source FTP (/findtorontoevents.ca)
 # and uploads to GoDaddy mirror FTP (/ root)
-name: "Mirror: findtorontoevents.ca т torontoevent.net"
+name: "Mirror: findtorontoevents.ca  torontoevent.net"
 
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
           SRC_USER: ${{ secrets.FTP_USER }}
           SRC_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          echo "Ёе Downloading from findtorontoevents.ca т /tmp/site_mirror ..."
+          echo " Downloading from findtorontoevents.ca  /tmp/site_mirror ..."
           mkdir -p /tmp/site_mirror
 
           # Write lftp script to file (avoids shell quoting issues with credentials)
@@ -55,7 +55,7 @@ jobs:
           LFTPEOF
 
           lftp -f /tmp/lftp_download.script
-          echo "т Downloaded $(find /tmp/site_mirror -type f | wc -l) files"
+          echo " Downloaded $(find /tmp/site_mirror -type f | wc -l) files"
 
       - name: Upload to torontoevent.net (GoDaddy FTP)
         env:
@@ -63,7 +63,7 @@ jobs:
           DST_USER: ${{ secrets.FTPGODADDYUSER }}
           DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
-          echo "Ёд Uploading to torontoevent.net ..."
+          echo " Uploading to torontoevent.net ..."
 
           cat > /tmp/lftp_upload.script << LFTPEOF
           set ftp:ssl-force true
@@ -87,7 +87,7 @@ jobs:
           LFTPEOF
 
           lftp -f /tmp/lftp_upload.script
-          echo "т Upload to torontoevent.net complete"
+          echo " Upload to torontoevent.net complete"
 
       - name: Upload to tdotevent.ca (50webs FTP, /tdotevent.ca)
         env:
@@ -95,9 +95,9 @@ jobs:
           SRC_USER: ${{ secrets.FTP_USER }}
           SRC_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          echo "Ёд Uploading to tdotevent.ca (/tdotevent.ca) ..."
+          echo " Uploading to tdotevent.ca (/tdotevent.ca) ..."
 
-          # tdotevent.ca is on the same 50webs host as the source т mirror directly FTP-to-FTP
+          # tdotevent.ca is on the same 50webs host as the source  mirror directly FTP-to-FTP
           cat > /tmp/lftp_tdote.script << LFTPEOF
           set ftp:ssl-force true
           set ssl:verify-certificate no
@@ -120,7 +120,7 @@ jobs:
           LFTPEOF
 
           lftp -f /tmp/lftp_tdote.script
-          echo "т Upload to tdotevent.ca complete"
+          echo " Upload to tdotevent.ca complete"
 
       - name: Deploy fc/api/.env to GoDaddy (GoDaddy MySQL creds)
         env:
@@ -178,15 +178,15 @@ jobs:
           for URL in "https://torontoevent.net/" "https://tdotevent.ca/"; do
             STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "$URL" || echo "000")
             if [ "$STATUS" = "200" ] || [ "$STATUS" = "301" ] || [ "$STATUS" = "302" ]; then
-              echo "т $URL т HTTP $STATUS"
+              echo " $URL  HTTP $STATUS"
             else
-              echo "тая╕  $URL т HTTP $STATUS (may need time to propagate)"
+              echo "  $URL  HTTP $STATUS (may need time to propagate)"
             fi
           done
 
       - name: Summary
         run: |
-          echo "## т Site Mirror Complete" >> $GITHUB_STEP_SUMMARY
+          echo "##  Site Mirror Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| | |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY

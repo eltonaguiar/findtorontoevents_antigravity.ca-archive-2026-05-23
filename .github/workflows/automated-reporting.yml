@@ -301,14 +301,14 @@ jobs:
               </style>
           </head>
           <body>
-              <h1>ðŸ�Š {data['period']} Crypto System Report</h1>
+              <h1>ðŸŠ {data['period']} Crypto System Report</h1>
               <p>Generated: {data['generated_at'][:19]}</p>
           '''
           
           # Signal Performance Section
           signals = data['sections']['signals']['data']
           html += f'''
-              <h2>ðŸ�� Signal Performance</h2>
+              <h2>ðŸ Signal Performance</h2>
               <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
                   <div class="metric">
                       <div class="metric-label">Total Signals</div>
@@ -360,7 +360,7 @@ jobs:
           health = data['sections']['health']['data']
           status_class = f"status-{health.get('overall_status', 'unknown').lower()}"
           html += f'''
-              <h2>ðŸ�¥ System Health</h2>
+              <h2>ðŸ¥ System Health</h2>
               <div class="metric">
                   <div class="metric-label">Overall Status</div>
                   <div class="metric-value {status_class}">{health.get('overall_status', 'UNKNOWN')}</div>
@@ -386,7 +386,7 @@ jobs:
           
           REPORT_TYPE="${{ steps.report-type.outputs.type }}"
           git add reports/$REPORT_TYPE/
-          git diff --cached --quiet || git commit -m "ðŸ�Š $REPORT_TYPE report [skip ci]"
+          git diff --cached --quiet || git commit -m "ðŸŠ $REPORT_TYPE report [skip ci]"
           bash .github/scripts/safe_push.sh
       
       - name: Upload report artifacts
@@ -411,7 +411,7 @@ jobs:
           curl -H "Content-Type: application/json" \
                -d "{
                  \"embeds\": [{
-                   \"title\": \"ðŸ�Š ${TYPE^} Report Ready\",
+                   \"title\": \"ðŸŠ ${TYPE^} Report Ready\",
                    \"color\": 3447003,
                    \"description\": \"New ${TYPE} report generated for crypto system\",
                    \"fields\": [

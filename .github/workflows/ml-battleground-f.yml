@@ -1,10 +1,10 @@
-name: ML Battleground Ã¢â¬â System F (Claws of Doom)
+name: ML Battleground System F (Claws of Doom)
 
 on:
-  # RE-ENABLED 2026-03-13: System F has 52.5% WR, +41% PnL Ã¢â¬â wrongly killed in blanket disable.
+  # RE-ENABLED 2026-03-13: System F has 52.5% WR, +41% PnL Ã¢ wrongly killed in blanket disable.
   # This is a SYNC job only (fetches from external CLAWSOFDOOM repo), not a scanner.
   schedule:
-    - cron: '50 * * * *'  # Every hour Ã¢â¬â our best performing system
+    - cron: '50 * * * *'  # Every hour Ã¢ our best performing system
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
 
       - name: Sync Claws of Doom data
         run: |
-          echo "=== System F: Claws of Doom Ã¢â¬â Syncing from CLAWSOFDOOM repo ==="
+          echo "=== System F: Claws of Doom Ã¢ Syncing from CLAWSOFDOOM repo ==="
           mkdir -p ml_battleground/system_f_clawsofdoom/data
 
           # Fetch active_picks.json
@@ -141,10 +141,10 @@ jobs:
               fields.append({'name': 'Latest Scan Picks', 'value': '\n'.join(np_lines)})
 
           embed = {
-              'title': 'CLAWS OF DOOM v3 Ã¢â¬â System F Status',
+              'title': 'CLAWS OF DOOM v3 Ã¢ System F Status',
               'color': color,
               'fields': fields,
-              'footer': {'text': 'System F Ã¢â¬â Claws of Doom | https://eltonaguiar.github.io/CLAWSOFDOOM/'},
+              'footer': {'text': 'System F Ã¢ Claws of Doom | https://eltonaguiar.github.io/CLAWSOFDOOM/'},
               'url': 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
           }
 
@@ -154,7 +154,7 @@ jobs:
           except Exception as e:
               print(f'  Discord status: failed ({e})')
 
-          # FreshPicks channel Ã¢â¬â new picks only
+          # FreshPicks channel Ã¢ new picks only
           fp_webhook = os.environ.get('DISCORD_WEBHOOK_FRESHPICKS', '')
           if fp_webhook and new_picks:
               now_est = datetime.now(EST).strftime('%Y-%m-%d %I:%M %p EST')

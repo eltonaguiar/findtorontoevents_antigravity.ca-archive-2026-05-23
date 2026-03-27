@@ -56,13 +56,13 @@ jobs:
         if: github.event.schedule == '0 6 * * *' || github.event_name != 'schedule'
         working-directory: KIMI_CLAW_RESEARCH_FEB162026
         run: |
-          echo "ð Running Tier 1 strategy backtests..."
+          echo " Running Tier 1 strategy backtests..."
           python generate_dashboard_data.py
 
       - name: Run live market scanner
         working-directory: KIMI_RISEOFTHECLAW
         run: |
-          echo "ð Running live market scanner..."
+          echo " Running live market scanner..."
           python live_scanner.py
 
       - name: Commit updated results
@@ -103,17 +103,17 @@ jobs:
           pwd  = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("â ï¸  FTP credentials not set, skipping deploy")
+              print("  FTP credentials not set, skipping deploy")
               exit(0)
 
           SRC = Path("KIMI_CLAW_RESEARCH_FEB162026")
-          # torontoevent.net FTP root IS the document root â no subdirectory prefix
+          # torontoevent.net FTP root IS the document root  no subdirectory prefix
           REMOTE_BASE = os.environ.get("FTP_REMOTE_BASE", "")
 
-          print(f"ð Connecting to {host}...")
+          print(f" Connecting to {host}...")
           ftp = ftplib.FTP(host)
           ftp.login(user, pwd)
-          print("â Connected")
+          print(" Connected")
 
           def ensure_dir(ftp, remote_dir):
               ftp.cwd("/")
@@ -127,7 +127,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"  â ï¸ mkd {part}: {e}")
+                          print(f"   mkd {part}: {e}")
                           return False
               return True
 
@@ -140,7 +140,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {remote_name}", f)
-              print(f"  ð¤ {remote_path}")
+              print(f"   {remote_path}")
 
           def rpath(*parts):
               segments = ([REMOTE_BASE] + list(parts)) if REMOTE_BASE else list(parts)
@@ -173,7 +173,7 @@ jobs:
               uploaded += 1
 
           ftp.quit()
-          print(f"\nâ Deployed {uploaded} files to kimi-claw/ on {host}")
+          print(f"\n Deployed {uploaded} files to kimi-claw/ on {host}")
           PYEOF
 
       - name: Deploy Rise of the Claw dashboard
@@ -183,7 +183,7 @@ jobs:
           FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           if [ -f "tools/deploy_riseoftheclaw.py" ]; then
-            echo "ð¾ Deploying Rise of the Claw..."
+            echo " Deploying Rise of the Claw..."
 
             # Prepare deployment directory
             mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
@@ -196,7 +196,7 @@ jobs:
 
             python tools/deploy_riseoftheclaw.py
           else
-            echo "â ï¸ deploy_riseoftheclaw.py not found, skipping"
+            echo " deploy_riseoftheclaw.py not found, skipping"
           fi
 
       - name: Deploy updates page
@@ -234,13 +234,13 @@ jobs:
 
           with open(local, "rb") as f:
               ftp.storbinary("STOR index.html", f)
-          print("ð¤ Deployed updates/index.html")
+          print(" Deployed updates/index.html")
           ftp.quit()
           PYEOF
 
       - name: Verify deployments
         run: |
-          echo "ð Verifying deployments..."
+          echo " Verifying deployments..."
 
           for url in \
             "https://torontoevent.net/kimi-claw/" \
@@ -249,22 +249,22 @@ jobs:
             "https://torontoevent.net/riseoftheclaw/data/live_competition.json"; do
             status=$(curl -o /dev/null -s -w "%{http_code}" "$url")
             if [ "$status" = "200" ]; then
-              echo "  â $url ($status)"
+              echo "   $url ($status)"
             else
-              echo "  â ï¸ $url ($status)"
+              echo "   $url ($status)"
             fi
           done
 
       - name: Summary
         run: |
-          echo "## ð Backtest & Deploy Complete" >> $GITHUB_STEP_SUMMARY
+          echo "##  Backtest & Deploy Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Dashboards" >> $GITHUB_STEP_SUMMARY
-          echo "- ð¾ [Rise of the Claw](https://torontoevent.net/riseoftheclaw.html)" >> $GITHUB_STEP_SUMMARY
-          echo "- ð [KIMI Claw Research](https://torontoevent.net/kimi-claw/)" >> $GITHUB_STEP_SUMMARY
-          echo "- ð [Updates Page](https://torontoevent.net/updates/)" >> $GITHUB_STEP_SUMMARY
+          echo "-  [Rise of the Claw](https://torontoevent.net/riseoftheclaw.html)" >> $GITHUB_STEP_SUMMARY
+          echo "-  [KIMI Claw Research](https://torontoevent.net/kimi-claw/)" >> $GITHUB_STEP_SUMMARY
+          echo "-  [Updates Page](https://torontoevent.net/updates/)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Data" >> $GITHUB_STEP_SUMMARY
           echo "- [Live Competition JSON](https://torontoevent.net/riseoftheclaw/data/live_competition.json)" >> $GITHUB_STEP_SUMMARY

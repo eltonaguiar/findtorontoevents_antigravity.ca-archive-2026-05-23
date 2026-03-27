@@ -99,7 +99,7 @@ jobs:
             print(f"  Merged .env to /{path}/ ({len(ordered_lines)} lines)")
 
         ftp.quit()
-        print("Done â existing DB credentials preserved")
+        print("Done  existing DB credentials preserved")
         PYEOF
 
     - name: Send Morning Goal Follow-Up DMs
@@ -109,7 +109,7 @@ jobs:
 
         if [ "$DRY_RUN" = "true" ]; then
           URL="${URL}?dry_run=1"
-          echo "Dry run mode â no DMs will be sent"
+          echo "Dry run mode  no DMs will be sent"
         fi
 
         echo "Sending morning goal follow-ups..."

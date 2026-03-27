@@ -43,7 +43,7 @@ jobs:
           """
           with open('rapid_validation/api/db_config.php', 'w') as f:
               f.write(config)
-          print("â db_config.php written for torontoevent.net")
+          print(" db_config.php written for torontoevent.net")
           PYEOF
 
       - name: Deploy PHP validation scripts to torontoevent.net
@@ -67,7 +67,7 @@ jobs:
                   --user "$FTP_USER:$FTP_PASS" --ftp-create-dirs --insecure || true
           done
 
-          echo "â Files deployed to torontoevent.net"
+          echo " Files deployed to torontoevent.net"
 
       - name: Trigger validation on torontoevent.net server
         run: |

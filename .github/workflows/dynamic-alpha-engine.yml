@@ -48,7 +48,7 @@ jobs:
       - name: Run Alpha Engine directly in WSL
         shell: powershell
         run: |
-          Write-Host "ð Running Alpha Engine directly in WSL (bypassing GitHub Actions)..." -ForegroundColor Cyan
+          Write-Host " Running Alpha Engine directly in WSL (bypassing GitHub Actions)..." -ForegroundColor Cyan
           
           $mode = "${{ github.event.inputs.mode || 'full-cycle' }}"
           $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm"
@@ -83,7 +83,7 @@ jobs:
             echo '========================================'
           "
           
-          Write-Host "â WSL Direct execution complete" -ForegroundColor Green
+          Write-Host " WSL Direct execution complete" -ForegroundColor Green
 
   # Job 2: Standard GitHub Actions with dynamic runner selection
   alpha-engine:

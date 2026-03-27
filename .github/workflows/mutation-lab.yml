@@ -1,4 +1,4 @@
-name: "Mutation Lab т Strategy Evolution Pipeline"
+name: "Mutation Lab  Strategy Evolution Pipeline"
 
 on:
   schedule:
@@ -17,9 +17,9 @@ env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
-  # тттттттттттттттттттттттттттттттттттттттттттттт
-  # Stage 1: SCOUT т Identify top winners & worst losers
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
+  # Stage 1: SCOUT  Identify top winners & worst losers
+  # 
   scout:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -51,9 +51,9 @@ jobs:
           path: mutation_targets.json
           retention-days: 1
 
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   # Stage 2A: Winner Amplification (20% budget)
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   mutate-amplify:
     needs: scout
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -94,9 +94,9 @@ jobs:
           path: mutation_results_a_${{ matrix.symbol }}.json
           retention-days: 1
 
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   # Stage 2B: Loser Inversion + Pure Flip (30% budget)
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   mutate-invert:
     needs: scout
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -137,9 +137,9 @@ jobs:
           path: mutation_results_b_${{ matrix.symbol }}.json
           retention-days: 1
 
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   # Stage 2C: Loser Fix + Crossbreed (40% budget)
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
   mutate-hybrid:
     needs: scout
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -180,9 +180,9 @@ jobs:
           path: mutation_results_c_${{ matrix.symbol }}.json
           retention-days: 1
 
-  # тттттттттттттттттттттттттттттттттттттттттттттт
-  # Stage 3: PROMOTE т Quality gates + live picks
-  # тттттттттттттттттттттттттттттттттттттттттттттт
+  # 
+  # Stage 3: PROMOTE  Quality gates + live picks
+  # 
   promote:
     needs: [mutate-amplify, mutate-invert, mutate-hybrid]
     if: ${{ !cancelled() }}

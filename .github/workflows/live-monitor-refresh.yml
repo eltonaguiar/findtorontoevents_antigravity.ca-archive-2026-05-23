@@ -1,10 +1,10 @@
-name: Live Trading Monitor т Auto Refresh
+name: Live Trading Monitor  Auto Refresh
 
 on:
   schedule:
-    # Every 30 minutes т fetch prices, track positions, scan signals
+    # Every 30 minutes  fetch prices, track positions, scan signals
     # Crypto & forex run 24/7; stocks only during market hours (handled server-side)
-    - cron: '42 * * * *'  # Reduced from */15 т doesn't feed audit
+    - cron: '42 * * * *'  # Reduced from */15  doesn't feed audit
     # Weekly hour-learning analysis on Sunday at 2 AM UTC
     - cron: '0 2 * * 0'
   workflow_dispatch:  # Allow manual trigger
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
-    # ттт Step 1: Fetch real-time prices (all 36 assets) ттт
+    #  Step 1: Fetch real-time prices (all 36 assets) 
     - name: Fetch live prices
       continue-on-error: true
       run: |
@@ -36,7 +36,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Price fetch: $RESULT"
 
-    # ттт Step 2: Track open positions (check SL/TP/max-hold auto-close) ттт
+    #  Step 2: Track open positions (check SL/TP/max-hold auto-close) 
     - name: Track positions
       continue-on-error: true
       run: |
@@ -54,7 +54,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Track: $RESULT"
 
-    # ттт Step 3: Scan for new signals ттт
+    #  Step 3: Scan for new signals 
     - name: Scan signals
       continue-on-error: true
       run: |
@@ -72,7 +72,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Scan: $RESULT"
 
-    # ттт Step 4: Auto-execute high-strength signals into paper trades ттт
+    #  Step 4: Auto-execute high-strength signals into paper trades 
     - name: Auto-execute signals
       continue-on-error: true
       run: |
@@ -93,19 +93,19 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Auto-exec: $RESULT"
 
-    # ттт Step 5: Expire old signals ттт
+    #  Step 5: Expire old signals 
     - name: Expire old signals
       continue-on-error: true
       run: |
         curl -s --max-time 10 "https://findtorontoevents.ca/live-monitor/api/live_signals.php?action=expire" > /dev/null 2>&1 || true
 
-    # ттт Step 6: Recalculate Kelly fractions ттт
+    #  Step 6: Recalculate Kelly fractions 
     - name: Recalculate Kelly fractions
       continue-on-error: true
       run: |
         curl -s --max-time 15 "https://findtorontoevents.ca/live-monitor/api/live_trade.php?action=recalculate_kelly&key=livetrader2026" > /dev/null 2>&1 || true
 
-    # ттт Step 7: Check circuit breakers (was Step 6) ттт
+    #  Step 7: Check circuit breakers (was Step 6) 
     - name: Check circuit breakers
       continue-on-error: true
       run: |
@@ -124,7 +124,7 @@ jobs:
                 print('No active circuit breakers - trading allowed')
         " || echo "Breakers: $RESULT"
 
-    # ттт Step 7: Print portfolio summary ттт
+    #  Step 7: Print portfolio summary 
     - name: Portfolio summary
       continue-on-error: true
       run: |
@@ -146,7 +146,7 @@ jobs:
                 print(f'  {p[\"symbol\"]:8s} {p[\"direction\"]:5s} entry={p[\"entry_price\"]} PnL={p[\"unrealized_pnl_usd\"]} ({p[\"unrealized_pct\"]}%)')
         " || echo "Dashboard: $RESULT"
 
-  # ттт Weekly job: Hour Learning Analysis ттт
+  #  Weekly job: Hour Learning Analysis 
   hour-learning:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
