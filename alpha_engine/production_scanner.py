@@ -40,7 +40,7 @@ def _sanitize_for_json(obj):
         return v
     return obj
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root for shared/
 
 # Import standardized win rate calculation
 from shared import calculate_win_rate
