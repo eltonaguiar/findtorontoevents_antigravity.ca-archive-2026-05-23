@@ -37,22 +37,7 @@ jobs:
             exit 0
           fi
           git commit -m "Update battleground from main"
-          # Retry push with exponential backoff (gh-pages target)
-          MAX_RETRIES=5
-          backoff=3
-          for attempt in $(seq 1 $MAX_RETRIES); do
-            if git push origin HEAD:gh-pages 2>&1; then
-              echo "Push succeeded on attempt $attempt"
-              exit 0
-            fi
-            echo "Push failed (attempt $attempt), backing off ${backoff}s..."
-            git pull --rebase origin gh-pages 2>/dev/null || {
-              git rebase --abort 2>/dev/null || true
-              git pull --no-rebase origin gh-pages 2>/dev/null || true
-            }
-            sleep $backoff
-            backoff=$((backoff * 2))
-          done
-          echo "ERROR: All $MAX_RETRIES push attempts failed"
-          exit 1
+          # Force push to gh-pages (deployment branch - content should be overwritten)
+          # Use --force-with-lease for safety
+          git push origin HEAD:gh-pages --force-with-lease
 
