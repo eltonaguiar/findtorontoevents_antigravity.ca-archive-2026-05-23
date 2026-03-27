@@ -41,7 +41,8 @@ jobs:
         run: pip install requests numpy
 
       - name: Run portfolio tracker
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  CRYPTO TEST PORTFOLIOS"

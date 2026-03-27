@@ -35,7 +35,8 @@ jobs:
         run: python -m alpha_engine.momentum_catcher
 
       - name: Merge momentum picks into active_picks.json
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
           import json, os

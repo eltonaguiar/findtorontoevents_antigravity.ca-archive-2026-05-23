@@ -53,7 +53,8 @@ jobs:
       # ── Backtest mode ──
       - name: Run 90-day backtest
         if: steps.mode.outputs.mode == 'backtest'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  QUANT STACK BACKTEST - KAMA+ATR+Regime"
@@ -64,7 +65,8 @@ jobs:
       # ── Scan mode (default): run via production scanner ──
       - name: Run quant stack scan
         if: steps.mode.outputs.mode == 'scan'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  QUANT STACK SCAN - KAMA+ATR+Regime Switch"

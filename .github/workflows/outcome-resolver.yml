@@ -44,7 +44,8 @@ jobs:
           PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Run Outcome Resolver
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  OUTCOME RESOLVER - Validate Closed Picks"

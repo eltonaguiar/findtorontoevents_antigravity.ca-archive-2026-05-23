@@ -52,12 +52,14 @@ jobs:
 
       - name: Run backtest
         if: steps.mode.outputs.mode == 'backtest'
-        working-directory: alpha_engine
-        run: python ema_retracement_strategy.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/ema_retracement_strategy.py
 
       - name: Run live scan (import check)
         if: steps.mode.outputs.mode == 'scan'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
           from ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES

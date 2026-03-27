@@ -32,7 +32,8 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn joblib requests
 
       - name: Run Sustained Gainer Confluence Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  SUSTAINED GAINER CONFLUENCE SCANNER"

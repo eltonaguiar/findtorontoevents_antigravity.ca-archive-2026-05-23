@@ -35,7 +35,8 @@ jobs:
           python-version: '3.11'
 
       - name: Run Momentum Tracker
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  MOMENTUM TRACKER - Gainer Acceleration"
@@ -91,7 +92,8 @@ jobs:
 
       - name: Print summary
         if: always()
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
           import json

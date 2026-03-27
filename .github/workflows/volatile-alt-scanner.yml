@@ -32,7 +32,8 @@ jobs:
         run: pip install requests numpy
 
       - name: Run Volatile Alt Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  VOLATILE ALT SCANNER — Hyperliquid"

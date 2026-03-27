@@ -24,8 +24,9 @@ jobs:
           python-version: '3.11'
 
       - name: Generate recommended portfolio
-        working-directory: alpha_engine
-        run: python generate_recommended_portfolio.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/generate_recommended_portfolio.py
 
       - name: Commit and push
         run: |

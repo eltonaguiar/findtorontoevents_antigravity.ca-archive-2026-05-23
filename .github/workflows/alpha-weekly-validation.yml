@@ -35,7 +35,8 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn requests
 
       - name: Run Risk Metrics (Sortino + Realistic Sharpe + IC)
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  GAP 1 & 2: Risk Metrics + IC"
@@ -43,7 +44,8 @@ jobs:
           python risk_metrics.py
 
       - name: Run Rolling Walk-Forward Validation
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           WINDOW_DAYS="${{ github.event.inputs.window_days || '30' }}"
           echo "============================================"

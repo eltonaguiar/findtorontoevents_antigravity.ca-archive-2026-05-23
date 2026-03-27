@@ -33,8 +33,9 @@ jobs:
         run: pip install requests yfinance
 
       - name: Run correlation monitor
-        working-directory: alpha_engine
-        run: python correlation_monitor.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/correlation_monitor.py
 
       - name: Commit correlation report
         run: |

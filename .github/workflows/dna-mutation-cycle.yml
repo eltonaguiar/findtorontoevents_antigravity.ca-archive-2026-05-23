@@ -32,16 +32,19 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Generate mutations from underperforming strategies
-        working-directory: alpha_engine
-        run: python dna_mutation_engine.py --closed-picks data/closed_picks.json
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/dna_mutation_engine.py --closed-picks data/closed_picks.json
 
       - name: Evaluate existing mutations
-        working-directory: alpha_engine
-        run: python dna_mutation_engine.py --evaluate --closed-picks data/closed_picks.json
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/dna_mutation_engine.py --evaluate --closed-picks data/closed_picks.json
 
       - name: Print mutation report
-        working-directory: alpha_engine
-        run: python dna_mutation_engine.py --report
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/dna_mutation_engine.py --report
 
       - name: Commit mutation data
         run: |

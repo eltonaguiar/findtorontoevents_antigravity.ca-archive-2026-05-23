@@ -49,7 +49,8 @@ jobs:
           python ml_strategy_reviver.py
 
       - name: Merge reviver picks into active_picks.json
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 - <<'PYEOF'
           import json, os

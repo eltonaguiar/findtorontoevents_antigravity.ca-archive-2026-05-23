@@ -28,8 +28,9 @@ jobs:
         run: pip install requests numpy pandas
 
       - name: Run dynamic universe scanner
-        working-directory: alpha_engine
-        run: python -m alpha_engine.dynamic_universe || python dynamic_universe.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m alpha_engine.dynamic_universe || python alpha_engine/dynamic_universe.py
 
       - name: Commit updated universe
         run: |

@@ -32,8 +32,9 @@ jobs:
         run: python -m py_compile alpha_engine/incubator_strategies.py
 
       - name: Run incubator strategies
-        working-directory: alpha_engine
-        run: python incubator_strategies.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/incubator_strategies.py
 
       - name: Commit results
         run: |
