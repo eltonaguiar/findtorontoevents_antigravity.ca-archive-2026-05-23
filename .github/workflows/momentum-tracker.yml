@@ -48,7 +48,7 @@ jobs:
             DRY_RUN_FLAG="--dry-run"
           fi
 
-          python momentum_tracker.py $DRY_RUN_FLAG --verbose
+          python alpha_engine/momentum_tracker.py $DRY_RUN_FLAG --verbose
 
       - name: Commit results
         if: inputs.dry_run != 'true'
@@ -98,7 +98,7 @@ jobs:
           python -c "
           import json
           try:
-              picks = json.load(open('data/momentum_tracker_picks.json'))
+              picks = json.load(open('alpha_engine/data/momentum_tracker_picks.json'))
               active = [p for p in picks if p.get('status') == 'active']
               closed = [p for p in picks if p.get('status','').startswith('closed')]
               print(f'Active: {len(active)} | Closed: {len(closed)}')

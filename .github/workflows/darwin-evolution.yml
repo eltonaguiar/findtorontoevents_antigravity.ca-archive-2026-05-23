@@ -14,6 +14,9 @@ on:
         required: false
         default: 'true'
 
+permissions:
+  contents: write
+
 jobs:
   evolve:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -77,7 +80,9 @@ jobs:
             echo "No new picks to commit"
           else
             git commit -m "DARWIN ENGINE: Hourly DNA evolution cycle $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git stash 2>/dev/null || true
             git pull --rebase origin main || true
+            git stash pop 2>/dev/null || true
             bash .github/scripts/safe_push.sh
           fi
 
