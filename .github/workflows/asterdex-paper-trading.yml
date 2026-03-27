@@ -2,7 +2,7 @@ name: AsterDEX Paper Trading
 
 on:
   schedule:
-    - cron: '5 * * * *'  # Every hour at :05
+    - cron: '5 * * * *' # Every hour at :05
   workflow_dispatch:
     inputs:
       mode:
@@ -221,7 +221,7 @@ jobs:
           ]
 
           embed = {
-              "title": "AsterDEX Paper Trading â Daily Summary",
+              "title": "AsterDEX Paper Trading Daily Summary",
               "color": 0x22c55e if d.get("total_pnl_usd", 0) >= 0 else 0xef4444,
               "fields": fields,
               "footer": {"text": f"Mode: {d.get('mode', 'PAPER')} | {d.get('generated_at', '')}"},

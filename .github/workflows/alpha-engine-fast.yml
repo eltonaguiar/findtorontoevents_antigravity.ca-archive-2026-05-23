@@ -2,7 +2,7 @@ name: ALPHA ENGINE FAST Tighter TP/SL, Shorter Holds
 
 on:
   schedule:
-    - cron: '2,32 * * * *'  # Every 30 min â catch entries before gap widens
+    - cron: '2,32 * * * *' # Every 30 min catch entries before gap widens
   workflow_dispatch:
 
 permissions:
@@ -42,9 +42,9 @@ jobs:
           ALPHA_MIN_FAMILIES: "2"
         run: |
           echo "============================================"
-          echo "  ALPHA ENGINE FAST â Tight TP/SL Variant"
-          echo "  50% tighter TP/SL, 50% shorter holds"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " ALPHA ENGINE FAST Tight TP/SL Variant"
+          echo " 50% tighter TP/SL, 50% shorter holds"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python alpha_engine/production_scanner.py
 

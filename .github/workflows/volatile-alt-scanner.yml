@@ -2,7 +2,7 @@ name: VOLATILE ALT SCANNER Hyperliquid High-Vol Alts
 
 on:
   schedule:
-    - cron: '3 * * * *'  # Every hour (was 4x/hr, reduced to ease queue pressure)
+    - cron: '3 * * * *' # Every hour (was 4x/hr, reduced to ease queue pressure)
   workflow_dispatch:
 
 permissions:
@@ -37,9 +37,9 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
-          echo "  VOLATILE ALT SCANNER â Hyperliquid"
-          echo "  High-Vol Mid-Cap Altcoins"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " VOLATILE ALT SCANNER Hyperliquid"
+          echo " High-Vol Mid-Cap Altcoins"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python alpha_engine/volatile_alt_scanner.py
 

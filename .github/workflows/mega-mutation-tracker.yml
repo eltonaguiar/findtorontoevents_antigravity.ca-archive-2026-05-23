@@ -78,7 +78,7 @@ jobs:
       - name: Build summary
         run: |
           python genome/mega_mutation_live_tracker.py report || true
-          echo "## ðŸ Mega Mutation Tracker" >> $GITHUB_STEP_SUMMARY
+          echo "## Mega Mutation Tracker" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           python - <<'PYEOF'
@@ -108,19 +108,19 @@ jobs:
                   f.write(f"\n**Symbols tracked:** " + ", ".join(symbols) + "\n")
           PYEOF
 
-      # REMOVED 2026-03-26: publisher unification â only audit-dashboard.yml publishes dashboard_payload.json
+      # REMOVED 2026-03-26: publisher unification only audit-dashboard.yml publishes dashboard_payload.json
       # - name: Rebuild audit dashboard payload
-      #   continue-on-error: true
-      #   run: |
-      #     pip install requests 2>/dev/null || true
-      #     python -m audit_trail.dashboard_generator || echo "Dashboard generator skipped"
+      # continue-on-error: true
+      # run: |
+      # pip install requests 2>/dev/null || true
+      # python -m audit_trail.dashboard_generator || echo "Dashboard generator skipped"
 
       - name: Auto-commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # REMOVED 2026-03-26: audit_trail/data/dashboard_payload.json and audit_dashboard/index.html
-          # â only audit-dashboard.yml publishes these files
+          # only audit-dashboard.yml publishes these files
           git add \
             genome/data/mega_mutation_picks.json \
             genome/data/active_picks.json \

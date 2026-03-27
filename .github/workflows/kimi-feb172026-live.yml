@@ -60,14 +60,14 @@ jobs:
             echo "mode=scan" >> $GITHUB_OUTPUT
           fi
 
-      # ââ SCAN: Generate new signals ââ
+      # SCAN: Generate new signals 
       - name: Scan for signals
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  KIMI_FEB172026 - Signal Generation"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " KIMI_FEB172026 - Signal Generation"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python -c "
           import asyncio
@@ -88,60 +88,60 @@ jobs:
           asyncio.run(scan())
           " || echo "Scan completed with warnings"
 
-      # ââ UNDERDOG ALPHA: Deploy small-capacity strategies ââ
+      # UNDERDOG ALPHA: Deploy small-capacity strategies 
       - name: Run Underdog Alpha Strategies
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  ðŸº UNDERDOG ALPHA STRATEGIES"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " UNDERDOG ALPHA STRATEGIES"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  âš ï¸  COMPETITION: Renaissance, Citadel, Jump"
-          echo "  ðŸ¡ Our edge: Capacity they can't touch"
+          echo " COMPETITION: Renaissance, Citadel, Jump"
+          echo " Our edge: Capacity they can't touch"
           echo "============================================"
           python deploy_underdog_strategies.py || echo "Underdog deployment completed"
           echo ""
           echo "Strategies deployed:"
-          echo "  1. Crypto Funding Arbitrage (Sharpe 1.8)"
-          echo "  2. Earnings Vol Crush (Sharpe 1.5)"
-          echo "  3. WSB Sentiment Fade (Sharpe 1.2)"
-          echo "  4. Robinhood Momentum Crash (Sharpe 1.1)"
-          echo "  5. Options Max Pain (Sharpe 0.9)"
+          echo " 1. Crypto Funding Arbitrage (Sharpe 1.8)"
+          echo " 2. Earnings Vol Crush (Sharpe 1.5)"
+          echo " 3. WSB Sentiment Fade (Sharpe 1.2)"
+          echo " 4. Robinhood Momentum Crash (Sharpe 1.1)"
+          echo " 5. Options Max Pain (Sharpe 0.9)"
 
-      # ââ FORWARD TEST: Real-time validation with audit trail ââ
+      # FORWARD TEST: Real-time validation with audit trail 
       - name: Forward Test with Audit Trail
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  ðŸ UNIFIED FORWARD TEST - ALL SYSTEMS"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " UNIFIED FORWARD TEST - ALL SYSTEMS"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  âš ï¸  NO BACKTESTS. NO CURVE-FITTING."
-          echo "  âš ï¸  FORWARD-LOOKING PERFORMANCE ONLY."
-          echo "  ðŸ FULL AUDIT TRAIL ATTACHED."
+          echo " NO BACKTESTS. NO CURVE-FITTING."
+          echo " FORWARD-LOOKING PERFORMANCE ONLY."
+          echo " FULL AUDIT TRAIL ATTACHED."
           echo "============================================"
           echo ""
-          echo "  Systems Monitored:"
-          echo "    [LIVE] Crypto Funding Arbitrage"
-          echo "    [LIVE] Forex Momentum (70% WR proven)"
-          echo "    [LIVE] Connors RSI-2 (75.7% WR proven)"
-          echo "    [LIVE] VIX Spike Reversal (72% WR proven)"
-          echo "    [LIVE] BTC-ETH Pairs (Sharpe 4.99 proven)"
+          echo " Systems Monitored:"
+          echo " [LIVE] Crypto Funding Arbitrage"
+          echo " [LIVE] Forex Momentum (70% WR proven)"
+          echo " [LIVE] Connors RSI-2 (75.7% WR proven)"
+          echo " [LIVE] VIX Spike Reversal (72% WR proven)"
+          echo " [LIVE] BTC-ETH Pairs (Sharpe 4.99 proven)"
           echo "============================================"
           
           python unified_forward_test.py || echo "Forward test cycle completed"
           
           echo ""
-          echo "ðŸŠ Unified Forward Test Status:"
+          echo " Unified Forward Test Status:"
           python check_unified_status.py || echo "Status check completed"
           
           echo ""
-          echo "ðŸ Data Files:"
-          ls -la data/unified_*.json 2>/dev/null || echo "  Initializing..."
+          echo " Data Files:"
+          ls -la data/unified_*.json 2>/dev/null || echo " Initializing..."
 
-      # ââ FreshPicks: Send new picks to #fresh-picks Discord channel ââ
+      # FreshPicks: Send new picks to #fresh-picks Discord channel 
       - name: Send FreshPicks for new KIMI picks
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         env:
@@ -262,14 +262,14 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
-      # ââ VALIDATE: Check outcomes ââ
+      # VALIDATE: Check outcomes 
       - name: Validate signal outcomes
         if: steps.mode.outputs.mode == 'validate' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  KIMI_FEB172026 - Outcome Validation"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " KIMI_FEB172026 - Outcome Validation"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python -c "
           import asyncio
@@ -286,14 +286,14 @@ jobs:
           asyncio.run(validate())
           " || echo "Validation completed"
 
-      # ââ OPTIMIZE: Parameter tuning ââ
+      # OPTIMIZE: Parameter tuning 
       - name: Optimize parameters
         if: steps.mode.outputs.mode == 'optimize'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  KIMI_FEB172026 - Parameter Optimization"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " KIMI_FEB172026 - Parameter Optimization"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python -c "
           import asyncio
@@ -310,7 +310,7 @@ jobs:
           asyncio.run(optimize())
           " || echo "Optimization completed"
 
-      # ââ DEPLOY: Push to 50webs (findtorontoevents.ca) ââ
+      # DEPLOY: Push to 50webs (findtorontoevents.ca) 
       - name: Deploy to 50webs
         if: steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -319,7 +319,7 @@ jobs:
           FTP_HOST: ${{ secrets.FTP_HOST }}
         run: |
           echo "============================================"
-          echo "  Deploying to 50webs (findtorontoevents.ca)"
+          echo " Deploying to 50webs (findtorontoevents.ca)"
           echo "============================================"
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           
@@ -333,7 +333,7 @@ jobs:
           "
           echo "50webs deployment complete"
 
-      # ââ DEPLOY: Push to GoDaddy (torontoevent.net) ââ
+      # DEPLOY: Push to GoDaddy (torontoevent.net) 
       - name: Deploy to GoDaddy
         if: steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -342,7 +342,7 @@ jobs:
           FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
         run: |
           echo "============================================"
-          echo "  Deploying to GoDaddy (torontoevent.net)"
+          echo " Deploying to GoDaddy (torontoevent.net)"
           echo "============================================"
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           
@@ -356,7 +356,7 @@ jobs:
           "
           echo "GoDaddy deployment complete"
 
-      # ââ Commit results to git ââ
+      # Commit results to git 
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
@@ -396,14 +396,14 @@ jobs:
             done
           fi
 
-      # ââ Summary ââ
+      # Summary 
       - name: Print summary
         if: always()
         working-directory: KIMI_FEB172026
         run: |
           echo ""
           echo "============================================"
-          echo "  KIMI_FEB172026 - Status Summary"
+          echo " KIMI_FEB172026 - Status Summary"
           echo "============================================"
           python -c "
           import json
@@ -414,10 +414,10 @@ jobs:
               with open('data/latest_signals.json') as f:
                   data = json.load(f)
                   signals = data.get('signals', [])
-                  print(f'  Latest signals:   {len(signals)}')
+                  print(f' Latest signals: {len(signals)}')
                   if signals:
                       high_conf = sum(1 for s in signals if s.get('win_probability', 0) >= 0.65)
-                      print(f'  High confidence:  {high_conf}')
+                      print(f' High confidence: {high_conf}')
           except:
               pass
 
@@ -427,37 +427,37 @@ jobs:
                   data = json.load(f)
                   active = len(data.get('active', {}))
                   completed = len(data.get('completed', []))
-                  print(f'  Active signals:   {active}')
-                  print(f'  Completed:        {completed}')
+                  print(f' Active signals: {active}')
+                  print(f' Completed: {completed}')
 
                   if completed > 0:
                       wins = sum(1 for s in data['completed'] if s.get('pnl_pct', 0) > 0)
                       wr = wins / completed * 100
-                      print(f'  Win rate:         {wr:.1f}%')
+                      print(f' Win rate: {wr:.1f}%')
           except:
-              print('  Signal tracking:  No data yet')
+              print(' Signal tracking: No data yet')
 
           # Unified Forward Test Results (Real Data Only)
           print('')
-          print('  -- UNIFIED FORWARD TEST (Real Data, All Systems) --')
+          print(' -- UNIFIED FORWARD TEST (Real Data, All Systems) --')
           try:
               with open('data/unified_status.json') as f:
                   data = json.load(f)
                   summary = data.get('summary', {})
-                  print(f\"  Total Signals:    {summary.get('total_signals', 0)}\")
-                  print(f\"  Active Signals:   {summary.get('active_signals', 0)}\")
-                  print(f\"  Closed Trades:    {summary.get('closed_trades', 0)}\")
-                  print(f\"  Systems Active:   {summary.get('systems_active', 0)}/5\")
+                  print(f\" Total Signals: {summary.get('total_signals', 0)}\")
+                  print(f\" Active Signals: {summary.get('active_signals', 0)}\")
+                  print(f\" Closed Trades: {summary.get('closed_trades', 0)}\")
+                  print(f\" Systems Active: {summary.get('systems_active', 0)}/5\")
 
                   # Show by system
                   by_system = data.get('by_system', {})
                   if by_system:
                       print('')
-                      print('  By System:')
+                      print(' By System:')
                       for sys, stats in by_system.items():
-                          print(f\"    {sys:20} {stats.get('total', 0):3} signals | {stats.get('wins', 0)} wins | P&L: {stats.get('total_pnl', 0):+.2%}\")
+                          print(f\" {sys:20} {stats.get('total', 0):3} signals | {stats.get('wins', 0)} wins | P&L: {stats.get('total_pnl', 0):+.2%}\")
           except:
-              print('  Unified forward test:  Initializing...')
+              print(' Unified forward test: Initializing...')
 
           # Data Files
           try:
@@ -465,7 +465,7 @@ jobs:
               unified_files = glob.glob('data/unified_*.json')
               if unified_files:
                   print(f'')
-                  print(f'  Data Files:       {len(unified_files)} files')
+                  print(f' Data Files: {len(unified_files)} files')
           except:
               pass
 
@@ -476,8 +476,8 @@ jobs:
                   if data:
                       latest = data[-1]
                       print(f'')
-                      print(f'  Last validation:  {latest.get(\"timestamp\", \"unknown\")}')
-                      print(f'  Status:           {latest.get(\"status\", \"unknown\")}')
+                      print(f' Last validation: {latest.get(\"timestamp\", \"unknown\")}')
+                      print(f' Status: {latest.get(\"status\", \"unknown\")}')
           except:
               pass
 
@@ -486,8 +486,8 @@ jobs:
               with open('data/system_status.json') as f:
                   data = json.load(f)
                   print(f'')
-                  print(f'  System:           {data.get(\"status\", \"unknown\")}')
-                  print(f'  Scan count:       {data.get(\"scan_count\", 0)}')
+                  print(f' System: {data.get(\"status\", \"unknown\")}')
+                  print(f' Scan count: {data.get(\"scan_count\", 0)}')
           except:
               pass
 

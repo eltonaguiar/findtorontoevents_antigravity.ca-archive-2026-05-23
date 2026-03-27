@@ -1,7 +1,7 @@
 name: ML Monthly Full Retrain
 on:
   schedule:
-    - cron: '0 4 1 * *'  # 1st of each month at 04:00 UTC
+    - cron: '0 4 1 * *' # 1st of each month at 04:00 UTC
   workflow_dispatch:
 
 permissions:
@@ -27,15 +27,15 @@ jobs:
           pip install -r ml_battleground/requirements.txt
           pip install -r mercury2/requirements.txt 2>/dev/null || true
 
-      - name: Full retrain â ML Battleground (Systems A/B/C)
+      - name: Full retrain ML Battleground (Systems A/B/C)
         run: python -m ml_battleground.bootstrap.run_bootstrap
         timeout-minutes: 60
 
-      - name: Full retrain â Mercury2
+      - name: Full retrain Mercury2
         run: python -m mercury2.trainer
         timeout-minutes: 30
 
-      - name: Full retrain â ML Crypto Predictor
+      - name: Full retrain ML Crypto Predictor
         run: python -m ml_crypto_predictor.enhanced_models.main train
         timeout-minutes: 60
 
