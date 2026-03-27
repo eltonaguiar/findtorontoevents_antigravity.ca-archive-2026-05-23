@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   run-scanners:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -69,3 +69,4 @@ jobs:
           git config user.email "actions@github.com"
           git add alpha_engine/data/rocket_picks.json alpha_engine/data/short_dominant_picks.json alpha_engine/data/tsmom_picks.json 2>/dev/null || true
           git diff --cached --quiet || (git commit -m "data: specialized scanner picks update [$(date -u +%Y-%m-%d_%H:%M)]" && git push)
+

@@ -19,7 +19,7 @@ on:
 
 jobs:
   send-daily:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     # Run daily job every day except when manually triggered
     if: github.event_name == 'schedule' && github.event.schedule == '0 13 * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.notification_type == 'daily')
     env:
@@ -59,7 +59,7 @@ jobs:
         "
 
   send-weekly:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     # Run weekly job on Mondays or when manually triggered
     if: github.event_name == 'schedule' && github.event.schedule == '0 13 * * 1' || (github.event_name == 'workflow_dispatch' && github.event.inputs.notification_type == 'weekly')
     env:
@@ -97,3 +97,4 @@ jobs:
         if data.get('errors'):
             print(f\"Errors: {data.get('errors')}\")
         "
+

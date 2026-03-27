@@ -24,7 +24,7 @@ on:
 
 jobs:
   refresh-stock-data:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:
@@ -228,3 +228,4 @@ jobs:
         echo "║ Report:   https://findtorontoevents.ca/findstocks/portfolio/report.html"
         echo "║ Portfolio: https://findtorontoevents.ca/findstocks/portfolio/"
         echo "╚══════════════════════════════════════════╝"
+

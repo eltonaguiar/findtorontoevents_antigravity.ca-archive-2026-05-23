@@ -24,8 +24,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -361,3 +360,4 @@ jobs:
           echo "**Deployed:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Files:** HTML, CSS, JS (incl. jobs-log.js), data/live_competition.json, data/scan_runs.json" >> $GITHUB_STEP_SUMMARY
+

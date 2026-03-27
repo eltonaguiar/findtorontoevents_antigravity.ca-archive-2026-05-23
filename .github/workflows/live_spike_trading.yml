@@ -13,8 +13,7 @@ permissions:
 
 jobs:
   spike-trading:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -141,3 +140,4 @@ jobs:
         git commit -m "Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC')" || echo "No changes"
 
         bash .github/scripts/safe_push.sh
+

@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -133,3 +133,4 @@ jobs:
             git stash pop 2>/dev/null || true
             sleep ${i}0
           done
+
