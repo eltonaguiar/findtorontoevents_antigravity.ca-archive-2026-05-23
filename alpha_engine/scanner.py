@@ -4196,8 +4196,8 @@ def main():
         # category -> (max_tp_pct, max_sl_pct)
         "crypto": (15.0, 8.0),
         "meme": (15.0, 8.0),
-        "forex": (1.0, 0.5),
-        "equity": (5.0, 3.0),
+        "forex": (1.5, 1.0),
+        "equity": (8.0, 5.0),
         "stocks": (5.0, 3.0),
         "stock": (5.0, 3.0),
         "penny": (8.0, 5.0),
