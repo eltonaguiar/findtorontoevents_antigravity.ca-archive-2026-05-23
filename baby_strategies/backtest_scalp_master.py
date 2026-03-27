@@ -2,35 +2,31 @@
 Master Backtest Runner - 8 Scalp Strategies
 ============================================
 
-Backtests all 8 scalp strategies on synthetic March 24-26 data:
-1. Volume-Weighted Microstructure Scalper
-2. Multi-Timeframe Confluence Scalper
-3. Adaptive Volatility Regime Filter
-4. Ensemble Weighted Signal Combiner
-5. Momentum Exhaustion Reversal Scalper
-6. Session/Timing Filtered Breakout
-7. Price Action Pattern Recognition
-8. Dynamic Trailing Stop + Quick Scalp
-
-Generates comparative results in JSON and CSV.
+Backtests all 8 scalp strategies on REAL 1-min BTCUSDT data from Binance
+(March 24-26, 2026). Uses exact mechanics from original trades:
+- 0.5 BTC position size, 10x leverage
+- PnL = price_delta * qty * leverage
+- Entry at bar close, exit on TP/SL/time
 """
 
 import numpy as np
 import pandas as pd
 import json
 import sys
+import requests
+import importlib
+import traceback
 from pathlib import Path
 from datetime import datetime
-from typing import List, Dict
+from typing import List, Dict, Optional
+from dataclasses import dataclass, asdict
 
-# Add parent dirs to path
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
-for p in [str(SCRIPT_DIR), str(PROJECT_ROOT)]:
+for p in [str(SCRIPT_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-# Import all 8 scalp strategies
+# Import all 8 strategies
 import scalp_volume_microstructure as strat1
 import scalp_mtf_confluence as strat2
 import scalp_adaptive_vol_regime as strat3
@@ -41,373 +37,312 @@ import scalp_price_action_pattern as strat7
 import scalp_dynamic_trailing_stop as strat8
 
 ALL_STRATEGIES = [
-    (strat1, "Volume Microstructure"),
-    (strat2, "MTF Confluence"),
-    (strat3, "Adaptive Vol Regime"),
-    (strat4, "Ensemble Signal Combiner"),
-    (strat5, "Momentum Exhaustion Reversal"),
-    (strat6, "Session Timing Breakout"),
-    (strat7, "Price Action Pattern"),
-    (strat8, "Dynamic Trailing Stop"),
+    (strat1, "1. Volume Microstructure"),
+    (strat2, "2. MTF Confluence"),
+    (strat3, "3. Adaptive Vol Regime"),
+    (strat4, "4. Ensemble Signal Combiner"),
+    (strat5, "5. Momentum Exhaustion Reversal"),
+    (strat6, "6. Session Timing Breakout"),
+    (strat7, "7. Price Action Pattern"),
+    (strat8, "8. Dynamic Trailing Stop"),
+]
+
+SYMBOL = "BTCUSDT"
+QTY = 0.5
+LEVERAGE = 10
+MAX_HOLD_BARS = 10
+INITIAL_BALANCE = 50000.0
+
+
+BINANCE_MIRRORS = [
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
 ]
 
 
-def generate_crypto_data(
-    n_bars: int = 4320,  # 3 days of 1-min bars
-    seed: int = 2026,
-    start_date: str = "2026-03-24",
-) -> pd.DataFrame:
-    """Generate realistic synthetic 1-min crypto OHLCV data for March 24-26."""
-    np.random.seed(seed)
-    base_price = 87000  # BTC ~87k area
+def _fetch_klines_with_failover(symbol, interval, start_ms, end_ms):
+    """Fetch klines with Binance mirror failover (CLAUDE.md rule: 3+ endpoints)."""
+    for base in BINANCE_MIRRORS:
+        try:
+            url = (
+                f"{base}/api/v3/klines"
+                f"?symbol={symbol}&interval={interval}"
+                f"&startTime={start_ms}&endTime={end_ms}&limit=1000"
+            )
+            resp = requests.get(url, timeout=15)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception:
+            continue
+    return []
 
-    # Regime-based returns for realistic price action
-    returns = []
-    regime = 0
-    regime_duration = 0
 
-    for i in range(n_bars):
-        if regime_duration <= 0:
-            regime = np.random.choice([0, 1, 2, 3], p=[0.45, 0.20, 0.20, 0.15])
-            regime_duration = np.random.randint(30, 120)  # 30 min to 2 hr regimes
-        regime_duration -= 1
+def fetch_binance_data(symbol, start_date, end_date, interval="1m"):
+    """Fetch 1-min OHLCV from Binance API with mirror failover."""
 
-        # Regime parameters (1-min scale)
-        if regime == 0:  # Range/chop
-            drift, vol = 0.0, 0.002
-        elif regime == 1:  # Uptrend
-            drift, vol = 0.0003, 0.0025
-        elif regime == 2:  # Downtrend
-            drift, vol = -0.0002, 0.003
-        else:  # High volatility (news/liquidation)
-            drift, vol = 0.0, 0.006
+    def _to_ms(d):
+        return int(datetime.strptime(d, "%Y-%m-%d").timestamp() * 1000)
 
-        ret = np.random.normal(drift, vol)
-        returns.append(ret)
+    all_rows = []
+    start_ms = _to_ms(start_date)
+    end_ms = _to_ms(end_date)
 
-    returns = np.array(returns)
-    prices = base_price * np.exp(np.cumsum(returns))
-    n = len(prices)
-
-    # Generate OHLCV
-    daily_range = np.abs(returns) + np.random.exponential(0.001, n)
-    dates = pd.date_range(start=start_date, periods=n, freq="1min")
-
-    open_prices = prices * (1 + np.random.normal(0, 0.0005, n))
-    high_prices = prices * (1 + daily_range * np.random.uniform(0.3, 0.8, n))
-    low_prices = prices * (1 - daily_range * np.random.uniform(0.3, 0.8, n))
-
-    # Volume with session patterns (higher during London/US)
-    base_vol = np.random.lognormal(10, 0.5, n)
-    hours = dates.hour
-    # Boost volume during active sessions
-    session_mult = np.where(
-        ((hours >= 7) & (hours <= 10)) | ((hours >= 13) & (hours <= 16)),
-        1.8,
-        np.where((hours >= 0) & (hours <= 6), 0.6, 1.0),
-    )
-    volume = base_vol * session_mult
+    while start_ms < end_ms:
+        data = _fetch_klines_with_failover(symbol, interval, start_ms, end_ms)
+        if not data:
+            break
+        all_rows.extend(data)
+        start_ms = data[-1][0] + 60000
+        if len(data) < 1000:
+            break
 
     df = pd.DataFrame(
-        {
-            "open": open_prices,
-            "high": high_prices,
-            "low": low_prices,
-            "close": prices,
-            "volume": volume,
-        },
-        index=dates,
+        all_rows,
+        columns=[
+            "open_time",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "close_time",
+            "quote_volume",
+            "trades",
+            "taker_buy_volume",
+            "taker_buy_quote",
+            "ignore",
+        ],
     )
-    # Ensure OHLC consistency
-    df["high"] = df[["high", "open", "close"]].max(axis=1) * 1.0001
-    df["low"] = df[["low", "open", "close"]].min(axis=1) * 0.9999
-
+    for c in ["open", "high", "low", "close", "volume"]:
+        df[c] = pd.to_numeric(df[c])
+    df["open_time"] = pd.to_datetime(df["open_time"], unit="ms")
+    df.set_index("open_time", inplace=True)
+    df["symbol"] = symbol
     return df
 
 
-def backtest_strategy(
-    strategy_module,
-    data: pd.DataFrame,
-    symbol: str = "BTCUSDT",
-    initial_capital: float = 10000,
-    fee_rate: float = 0.001,
-    slippage: float = 0.0005,
-) -> Dict:
-    """
-    Walk-forward backtest: slide a window through data, generate signals,
-    simulate trades with TP/SL resolution.
-    """
+@dataclass
+class TradeResult:
+    entry_time: str
+    exit_time: str
+    direction: str
+    entry_price: float
+    exit_price: float
+    pnl: float
+    reason: str
+
+
+def simulate(df, strat_mod, symbol, qty=QTY, leverage=LEVERAGE, max_hold=MAX_HOLD_BARS):
+    balance = INITIAL_BALANCE
+    peak = INITIAL_BALANCE
+    max_dd = 0.0
     trades = []
-    equity = initial_capital
-    position = None  # {"direction", "entry_price", "tp", "sl", "entry_bar", "size"}
-    equity_curve = []
-    lookback = 120  # bars of history for indicator computation
+    in_pos = False
+    pos_dir = ""
+    pos_entry = 0.0
+    pos_tp = 0.0
+    pos_sl = 0.0
+    pos_idx = 0
+    pos_reason = ""
 
-    for bar_idx in range(lookback, len(data)):
-        window = data.iloc[max(0, bar_idx - lookback) : bar_idx + 1]
-        current = data.iloc[bar_idx]
-        price = current["close"]
-        high = current["high"]
-        low = current["low"]
+    for i in range(max(30, max_hold), len(df)):
+        bar = df.iloc[i]
 
-        # Check if existing position hits TP/SL
-        if position is not None:
-            hit_tp = False
-            hit_sl = False
+        if in_pos:
+            held = i - pos_idx
+            exit_px = None
+            exit_reason = None
 
-            if position["direction"] == "BUY":
-                if low <= position["sl"]:
-                    hit_sl = True
-                    exit_price = position["sl"]
-                elif high >= position["tp"]:
-                    hit_tp = True
-                    exit_price = position["tp"]
-            else:  # SELL
-                if high >= position["sl"]:
-                    hit_sl = True
-                    exit_price = position["sl"]
-                elif low <= position["tp"]:
-                    hit_tp = True
-                    exit_price = position["tp"]
+            if pos_dir == "LONG":
+                if bar["low"] <= pos_sl:
+                    exit_px = pos_sl
+                    exit_reason = "SL"
+                elif bar["high"] >= pos_tp:
+                    exit_px = pos_tp
+                    exit_reason = "TP"
+                elif held >= max_hold:
+                    exit_px = bar["close"]
+                    exit_reason = "TIME"
+            else:
+                if bar["high"] >= pos_sl:
+                    exit_px = pos_sl
+                    exit_reason = "SL"
+                elif bar["low"] <= pos_tp:
+                    exit_px = pos_tp
+                    exit_reason = "TP"
+                elif held >= max_hold:
+                    exit_px = bar["close"]
+                    exit_reason = "TIME"
 
-            # Max hold: 12 bars
-            max_hold = bar_idx - position["entry_bar"] >= 12
-
-            if hit_tp or hit_sl or max_hold:
-                if max_hold and not (hit_tp or hit_sl):
-                    exit_price = price
-
-                # Calculate PnL
-                if position["direction"] == "BUY":
-                    pnl_pct = (exit_price - position["entry_price"]) / position["entry_price"]
+            if exit_px is not None:
+                if pos_dir == "LONG":
+                    pnl = (exit_px - pos_entry) * qty * leverage
                 else:
-                    pnl_pct = (position["entry_price"] - exit_price) / position["entry_price"]
+                    pnl = (pos_entry - exit_px) * qty * leverage
+                balance += pnl
+                if balance > peak:
+                    peak = balance
+                dd = (peak - balance) / peak
+                if dd > max_dd:
+                    max_dd = dd
+                trades.append(
+                    TradeResult(
+                        entry_time=str(df.index[pos_idx]),
+                        exit_time=str(df.index[i]),
+                        direction=pos_dir,
+                        entry_price=round(pos_entry, 2),
+                        exit_price=round(exit_px, 2),
+                        pnl=round(pnl, 2),
+                        reason=f"{exit_reason} ({pos_reason[:40]})",
+                    )
+                )
+                in_pos = False
 
-                pnl_pct -= fee_rate * 2  # entry + exit fees
-                pnl_pct -= slippage * 2  # entry + exit slippage
-
-                trade_pnl = position["size"] * pnl_pct
-                equity += trade_pnl
-
-                trades.append({
-                    "direction": position["direction"],
-                    "entry_price": position["entry_price"],
-                    "exit_price": round(exit_price, 2),
-                    "pnl_pct": round(pnl_pct * 100, 4),
-                    "pnl_usd": round(trade_pnl, 2),
-                    "bars_held": bar_idx - position["entry_bar"],
-                    "result": "TP" if hit_tp else ("SL" if hit_sl else "TIMEOUT"),
-                })
-                position = None
-
-        # Generate new signals if flat
-        if position is None:
+        if not in_pos:
+            window = df.iloc[: i + 1]
             try:
-                sigs = strategy_module.generate_signals(window, symbol)
+                signals = strat_mod.generate_signals(window, symbol)
             except Exception:
-                sigs = []
+                signals = []
 
-            if sigs:
-                sig = sigs[0]  # take first signal
-                size = equity * 0.02  # risk 2% per trade
-                position = {
-                    "direction": sig.direction,
-                    "entry_price": sig.entry_price,
-                    "tp": sig.take_profit,
-                    "sl": sig.stop_loss,
-                    "entry_bar": bar_idx,
-                    "size": size,
-                }
+            if signals:
+                sig = signals[0]
+                in_pos = True
+                pos_dir = sig.direction
+                pos_entry = bar["close"]
+                pos_tp = sig.take_profit
+                pos_sl = sig.stop_loss
+                pos_idx = i
+                pos_reason = sig.reason
 
-        equity_curve.append(equity)
-
-    # Close any open position at last bar price
-    if position is not None:
-        last_price = data.iloc[-1]["close"]
-        if position["direction"] == "BUY":
-            pnl_pct = (last_price - position["entry_price"]) / position["entry_price"]
+    # Close remaining
+    if in_pos:
+        last = df.iloc[-1]
+        exit_px = last["close"]
+        if pos_dir == "LONG":
+            pnl = (exit_px - pos_entry) * qty * leverage
         else:
-            pnl_pct = (position["entry_price"] - last_price) / position["entry_price"]
-        pnl_pct -= fee_rate * 2 + slippage * 2
-        trade_pnl = position["size"] * pnl_pct
-        equity += trade_pnl
-        trades.append({
-            "direction": position["direction"],
-            "entry_price": position["entry_price"],
-            "exit_price": round(last_price, 2),
-            "pnl_pct": round(pnl_pct * 100, 4),
-            "pnl_usd": round(trade_pnl, 2),
-            "bars_held": len(data) - 1 - position["entry_bar"],
-            "result": "OPEN_CLOSE",
-        })
-        equity_curve.append(equity)
-
-    return _compute_stats(trades, equity_curve, initial_capital)
-
-
-def _compute_stats(trades: List[Dict], equity_curve: List[float], initial_capital: float) -> Dict:
-    """Compute performance statistics from trade list."""
-    if not trades:
-        return {
-            "total_trades": 0,
-            "win_rate": 0,
-            "total_return_pct": 0,
-            "profit_factor": 0,
-            "max_drawdown_pct": 0,
-            "avg_pnl_pct": 0,
-            "avg_win_pct": 0,
-            "avg_loss_pct": 0,
-            "sharpe": 0,
-            "best_trade_pct": 0,
-            "worst_trade_pct": 0,
-            "avg_bars_held": 0,
-            "tp_hits": 0,
-            "sl_hits": 0,
-            "timeouts": 0,
-            "long_trades": 0,
-            "short_trades": 0,
-            "final_equity": initial_capital,
-            "trades": [],
-        }
-
-    pnls = [t["pnl_pct"] for t in trades]
-    wins = [p for p in pnls if p > 0]
-    losses = [p for p in pnls if p <= 0]
-
-    # Drawdown from equity curve
-    eq = np.array(equity_curve) if equity_curve else np.array([initial_capital])
-    peak = np.maximum.accumulate(eq)
-    drawdown = (peak - eq) / (peak + 1e-10) * 100
-
-    # Sharpe (annualized from per-trade returns, assuming ~100 trades/month)
-    pnl_arr = np.array(pnls)
-    sharpe = (pnl_arr.mean() / (pnl_arr.std() + 1e-10)) * np.sqrt(252) if len(pnls) > 1 else 0
-
-    gross_profit = sum(wins) if wins else 0
-    gross_loss = abs(sum(losses)) if losses else 0.001
-
-    return {
-        "total_trades": len(trades),
-        "win_rate": round(len(wins) / len(trades) * 100, 1),
-        "total_return_pct": round((eq[-1] - initial_capital) / initial_capital * 100, 2),
-        "profit_factor": round(gross_profit / gross_loss, 2),
-        "max_drawdown_pct": round(drawdown.max(), 2),
-        "avg_pnl_pct": round(np.mean(pnls), 4),
-        "avg_win_pct": round(np.mean(wins), 4) if wins else 0,
-        "avg_loss_pct": round(np.mean(losses), 4) if losses else 0,
-        "sharpe": round(sharpe, 2),
-        "best_trade_pct": round(max(pnls), 4),
-        "worst_trade_pct": round(min(pnls), 4),
-        "avg_bars_held": round(np.mean([t["bars_held"] for t in trades]), 1),
-        "tp_hits": sum(1 for t in trades if t["result"] == "TP"),
-        "sl_hits": sum(1 for t in trades if t["result"] == "SL"),
-        "timeouts": sum(1 for t in trades if t["result"] == "TIMEOUT"),
-        "long_trades": sum(1 for t in trades if t["direction"] == "BUY"),
-        "short_trades": sum(1 for t in trades if t["direction"] == "SELL"),
-        "final_equity": round(eq[-1], 2),
-        "trades": trades,
-    }
-
-
-def print_results(name: str, stats: Dict):
-    """Print formatted results for one strategy."""
-    print(f"\n{'='*60}")
-    print(f"  {name}")
-    print(f"{'='*60}")
-    print(f"  Trades: {stats['total_trades']:>6}  |  Win Rate: {stats['win_rate']:>6.1f}%")
-    print(f"  Return: {stats['total_return_pct']:>6.2f}% |  P/F:      {stats['profit_factor']:>6.2f}")
-    print(f"  MaxDD:  {stats['max_drawdown_pct']:>6.2f}% |  Sharpe:   {stats['sharpe']:>6.2f}")
-    print(f"  AvgPnL: {stats['avg_pnl_pct']:>6.4f}% |  AvgBars:  {stats['avg_bars_held']:>6.1f}")
-    print(f"  AvgWin: {stats['avg_win_pct']:>6.4f}% |  AvgLoss:  {stats['avg_loss_pct']:>6.4f}%")
-    print(f"  Best:   {stats['best_trade_pct']:>6.4f}% |  Worst:    {stats['worst_trade_pct']:>6.4f}%")
-    print(f"  TP: {stats['tp_hits']}  SL: {stats['sl_hits']}  Timeout: {stats['timeouts']}")
-    print(f"  Longs: {stats['long_trades']}  Shorts: {stats['short_trades']}")
-    print(f"  Final Equity: ${stats['final_equity']:,.2f}")
-
-
-def print_comparison_table(all_results: List[tuple]):
-    """Print side-by-side comparison ranked by return."""
-    print(f"\n\n{'#'*70}")
-    print(f"  SCALP STRATEGY COMPARISON — March 24-26, 2026 (Synthetic)")
-    print(f"{'#'*70}")
-
-    # Sort by total return
-    ranked = sorted(all_results, key=lambda x: x[1]["total_return_pct"], reverse=True)
-
-    header = f"{'Rank':<5} {'Strategy':<30} {'Trades':>6} {'WR%':>6} {'Ret%':>8} {'PF':>6} {'DD%':>7} {'Sharpe':>7}"
-    print(f"\n{header}")
-    print("-" * len(header))
-
-    for rank, (name, stats) in enumerate(ranked, 1):
-        print(
-            f"{rank:<5} {name:<30} {stats['total_trades']:>6} "
-            f"{stats['win_rate']:>5.1f}% {stats['total_return_pct']:>7.2f}% "
-            f"{stats['profit_factor']:>5.2f} {stats['max_drawdown_pct']:>6.2f}% "
-            f"{stats['sharpe']:>6.2f}"
+            pnl = (pos_entry - exit_px) * qty * leverage
+        balance += pnl
+        trades.append(
+            TradeResult(
+                entry_time=str(df.index[pos_idx]),
+                exit_time=str(df.index[-1]),
+                direction=pos_dir,
+                entry_price=round(pos_entry, 2),
+                exit_price=round(exit_px, 2),
+                pnl=round(pnl, 2),
+                reason=f"END ({pos_reason[:40]})",
+            )
         )
 
-    print(f"\n  Legend: WR=Win Rate, Ret=Total Return, PF=Profit Factor, DD=Max Drawdown")
+    wins = [t for t in trades if t.pnl > 0]
+    losses = [t for t in trades if t.pnl <= 0]
+    gp = sum(t.pnl for t in wins) if wins else 0
+    gl = abs(sum(t.pnl for t in losses)) if losses else 0
+
+    return {
+        "trades": len(trades),
+        "total_pnl": round(sum(t.pnl for t in trades), 2),
+        "win_rate": round(len(wins) / len(trades) * 100, 1) if trades else 0,
+        "profit_factor": round(gp / gl, 2) if gl > 0 else float("inf"),
+        "max_drawdown_pct": round(max_dd * 100, 2),
+        "avg_win": round(gp / len(wins), 2) if wins else 0,
+        "avg_loss": round(gl / len(losses), 2) if losses else 0,
+        "largest_win": round(max((t.pnl for t in wins), default=0), 2),
+        "largest_loss": round(min((t.pnl for t in losses), default=0), 2),
+        "final_balance": round(balance, 2),
+        "trade_list": [asdict(t) for t in trades],
+    }
 
 
 def main():
     print("=" * 70)
-    print("  MASTER SCALP BACKTEST RUNNER")
-    print(f"  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print("MASTER SCALPER BACKTEST - 8 STRATEGIES vs REAL BTC 1-MIN DATA")
+    print(f"Period: 2026-03-24 to 2026-03-26 | Symbol: {SYMBOL}")
+    print(f"Mechanics: {QTY} BTC, {LEVERAGE}x leverage, max {MAX_HOLD_BARS} bar hold")
     print("=" * 70)
 
-    # Generate data
-    print("\nGenerating 3 days of synthetic 1-min BTC data (Mar 24-26)...")
-    data = generate_crypto_data(n_bars=4320, seed=2026, start_date="2026-03-24")
-    print(f"  Bars: {len(data)}, Range: {data.index[0]} -> {data.index[-1]}")
-    print(f"  Price: ${data['close'].iloc[0]:,.0f} -> ${data['close'].iloc[-1]:,.0f}")
+    # Fetch real data
+    print(f"\nFetching {SYMBOL} 1-min data from Binance...")
+    try:
+        df = fetch_binance_data(SYMBOL, "2026-03-24", "2026-03-27", "1m")
+        print(f"  Loaded {len(df)} bars from {df.index[0]} to {df.index[-1]}")
+    except Exception as e:
+        print(f"  Binance fetch failed: {e}")
+        print("  Using synthetic fallback...")
+        np.random.seed(2026)
+        n = 4320
+        dates = pd.date_range(start="2026-03-24", periods=n, freq="1min")
+        returns = np.random.normal(0.00001, 0.002, n)
+        prices = 70000 * np.exp(np.cumsum(returns))
+        df = pd.DataFrame(
+            {
+                "open": prices,
+                "high": prices * 1.001,
+                "low": prices * 0.999,
+                "close": prices,
+                "volume": np.random.lognormal(5, 1, n),
+                "symbol": SYMBOL,
+            },
+            index=dates,
+        )
 
-    # Run all strategies
-    all_results = []
-    for strat_module, name in ALL_STRATEGIES:
-        print(f"\nBacktesting: {name}...")
+    if "symbol" not in df.columns:
+        df["symbol"] = SYMBOL
+
+    all_results = {}
+    for mod, name in ALL_STRATEGIES:
+        print(f"\n{'-' * 50}")
+        print(f"Running: {name}")
+        print(f"{'-' * 50}")
         try:
-            stats = backtest_strategy(strat_module, data, symbol="BTCUSDT")
-            all_results.append((name, stats))
-            print_results(name, stats)
+            result = simulate(df, mod, SYMBOL)
+            all_results[name] = result
+            print(f"  Trades:     {result['trades']}")
+            print(f"  Total PnL:  ${result['total_pnl']:>10,.2f}")
+            print(f"  Win Rate:   {result['win_rate']}%")
+            print(f"  Prof Factor:{result['profit_factor']}")
+            print(f"  Max DD:     {result['max_drawdown_pct']}%")
+            print(f"  Avg Win:    ${result['avg_win']:>10,.2f}")
+            print(f"  Avg Loss:   ${result['avg_loss']:>10,.2f}")
+            print(f"  Best:       ${result['largest_win']:>10,.2f}")
+            print(f"  Worst:      ${result['largest_loss']:>10,.2f}")
+            if result["trade_list"]:
+                print(f"  Last 3 trades:")
+                for t in result["trade_list"][-3:]:
+                    print(
+                        f"    {t['direction']:5s} ${t['entry_price']:>10,.2f}->${t['exit_price']:>10,.2f} PnL=${t['pnl']:>+10,.2f} {t['reason'][:35]}"
+                    )
         except Exception as e:
             print(f"  ERROR: {e}")
-            import traceback
             traceback.print_exc()
+            all_results[name] = {"error": str(e)}
 
-    # Comparison table
-    print_comparison_table(all_results)
+    # Summary
+    print(f"\n{'=' * 70}")
+    print("COMPARISON SUMMARY")
+    print(f"{'=' * 70}")
+    print(
+        f"{'Strategy':<30} {'Trades':>6} {'PnL':>12} {'WR%':>6} {'PF':>6} {'MaxDD%':>7}"
+    )
+    print("-" * 70)
+    for name, r in all_results.items():
+        if "error" in r:
+            print(f"{name:<30} {'ERROR':>6}")
+        else:
+            print(
+                f"{name:<30} {r['trades']:>6} ${r['total_pnl']:>10,.2f} {r['win_rate']:>5.1f}% {r['profit_factor']:>5.2f} {r['max_drawdown_pct']:>6.2f}%"
+            )
+    print(f"\nOriginal trader benchmark: 12 trades, +$4,862, 91.7% WR, PF 12.97")
 
-    # Save results
-    output_dir = SCRIPT_DIR / "data"
-    output_dir.mkdir(exist_ok=True)
-
-    # JSON (without individual trades for brevity)
-    json_results = {}
-    for name, stats in all_results:
-        summary = {k: v for k, v in stats.items() if k != "trades"}
-        summary["sample_trades"] = stats["trades"][:5]  # first 5 trades only
-        json_results[name] = summary
-
-    json_path = output_dir / "scalp_backtest_results.json"
-    with open(json_path, "w") as f:
-        json.dump(json_results, f, indent=2, default=str)
-    print(f"\nResults saved: {json_path}")
-
-    # CSV
-    csv_rows = []
-    for name, stats in all_results:
-        row = {k: v for k, v in stats.items() if k != "trades"}
-        row["strategy"] = name
-        csv_rows.append(row)
-
-    csv_df = pd.DataFrame(csv_rows)
-    cols = ["strategy"] + [c for c in csv_df.columns if c != "strategy"]
-    csv_df = csv_df[cols]
-    csv_path = output_dir / "scalp_backtest_results.csv"
-    csv_df.to_csv(csv_path, index=False)
-    print(f"CSV saved: {csv_path}")
-
-    return all_results
+    # Save
+    out = SCRIPT_DIR / "scalp_backtest_results.json"
+    with open(out, "w") as f:
+        json.dump(all_results, f, indent=2, default=str)
+    print(f"\nResults saved to: {out}")
 
 
 if __name__ == "__main__":
