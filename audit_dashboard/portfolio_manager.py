@@ -81,21 +81,25 @@ MEME_COINS = {
 # Tier 1: Original 5 (validated by Mercury + Grok + Codex + Gemini)
 # Tier 2: Gold Standard (50+ FWD trades, PF > 1.5, from database analysis)
 PROVEN_STRATEGIES = {
-    # Tier 1 — 4-AI Consensus + Battleground-verified (388 closed trades)
-    "crypto_rsi_whaleconfirmed_v1",  # FWD 56.0% WR, 109 trades, PF 1.63
-    "funding_momentum",  # FWD 53.8%, 329 trades, +2168.5%
-    "crypto_keltner_compression_expansion",  # FWD 72.9% WR, 48 trades, PF 3.74 (BTC)
-    "keltner_compression_expansion",  # FWD 56-67% WR: ETH 39t PF 4.02, SOL 36t PF 2.81
-    "crypto_vwap_deviation_reversion_vol",  # FWD 62.1%, 58 trades
-    "crypto_kalman_trend_residual_reversion",  # FWD 55.6%, 90 trades
-    # Tier 2 — Gold Standard (database-proven, 50+ forward trades)
-    "multi_period_rsi_confluence",  # ETH: 38t 60.5% WR PF 2.30, XRP: 25t 64% WR PF 2.50
-    "drawdown_recovery_rsi",  # BTC: 34t 55.9% WR PF 4.31, ETH: 26t 61.5% WR PF 2.53
-    "crypto_soc_orderflow_absorption",  # BTC: 58t, 60.3% WR, PF 1.82
-    # Tier 3 — Live-validated (observed winning in our own portfolios)
-    "extreme_fear",  # 4/4 TP hits in live, +6.64% avg, BTC contrarian
-    "crypto_drawdown_convexity_recovery",  # BTC: 13t, 61.5% WR, PF 1.67
-    "crypto_choppiness_regime_switch",  # 20t, 55.0% WR, PF 1.59
+    # Updated based on latest forward test analysis (2026-03-27)
+    # Only include strategies with proven positive edge in forward testing
+    "drawdown_recovery_rsi",  # 81.2% WR in latest test
+    "multi_period_rsi_confluence_xrp",  # 70.0% WR
+    "relative_strength_recovery",  # 100% WR (small sample)
+    "fear_greed_contrarian",  # 100% WR (small sample)
+    "hoffman_elite",  # 42.9% WR with +1.06% avg
+    "rsi_capitulation",  # 41.7% WR with +0.89% avg
+    "sector_rotation",  # 50.0% WR
+    "high_consensus",  # 35.3% WR with positive expectancy
+    # Tier 1 — Battleground validated
+    "crypto_rsi_whaleconfirmed_v1",
+    "funding_momentum",
+    "crypto_keltner_compression_expansion",
+    "keltner_compression_expansion",
+    "crypto_vwap_deviation_reversion_vol",
+    "crypto_kalman_trend_residual_reversion",
+    "crypto_soc_orderflow_absorption",
+    "extreme_fear",
 }
 
 # Research cohort — forward testing, NOT proven yet (added 2026-03-16)
@@ -225,7 +229,13 @@ KILL_MIN_TRADES = 10  # Need 10+ trades before killing
 # Systems with proven negative edge (PF < 1.0 with 50+ trades = guaranteed loss)
 # NOTE: System F (Claws of Doom) UNBLOCKED 2026-03-13 — stale stats were wrong.
 # Actual forward performance: 52.5% WR, +41% PnL, 10 active positions in profit.
-BLOCKED_SYSTEMS = set()
+BLOCKED_SYSTEMS = {
+    "multi_asset_diversified",  # 0% WR
+    "stocks_short_term",  # 0% WR
+    "sentiment_divergence",  # 0% WR
+    "anti_meme",  # 20% WR, negative PnL
+    "basis_carry_only",  # 16.7% WR, bad PnL
+}
 
 
 # ── Portfolio Definitions ──
