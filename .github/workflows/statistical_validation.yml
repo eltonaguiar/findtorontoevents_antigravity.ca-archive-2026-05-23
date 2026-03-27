@@ -36,23 +36,23 @@ jobs:
         python -m pip install --upgrade pip
         pip install numpy pandas scipy requests
         
-    - name: ðŸŠ Run Statistical Validation
+    - name:  Run Statistical Validation
       run: |
-        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
-        echo "â  ðŸŠ STATISTICAL RIGOR VALIDATION SYSTEM                         â"
-        echo "â âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ£"
-        echo "â  Requirements:                                                  â"
-        echo "â  â¢ Minimum 1,000 signals (not 64)                               â"
-        echo "â  â¢ P-value < 0.05 for significance                              â"
-        echo "â  â¢ Bootstrap 10,000 iterations                                  â"
-        echo "â  â¢ Monte Carlo 10,000 simulations                               â"
-        echo "â  â¢ Regime splitting analysis                                    â"
-        echo "âšâââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
+        echo ""
+        echo "   STATISTICAL RIGOR VALIDATION SYSTEM                         "
+        echo ""
+        echo "  Requirements:                                                  "
+        echo "   Minimum 1,000 signals (not 64)                               "
+        echo "   P-value < 0.05 for significance                              "
+        echo "   Bootstrap 10,000 iterations                                  "
+        echo "   Monte Carlo 10,000 simulations                               "
+        echo "   Regime splitting analysis                                    "
+        echo ""
         echo ""
         
         python statistical_validator.py
         
-    - name: ðŸ Generate Validation Report
+    - name:  Generate Validation Report
       run: |
         cat > STATISTICAL_VALIDATION_REPORT.md << 'REPORT'
         # Statistical Validation Report - $(date -u '+%Y-%m-%d %H:%M UTC')
@@ -99,24 +99,15 @@ jobs:
         
         REPORT
         
-    - name: ðŸ¾ Commit results
+    - name:  Commit results
       run: |
         git config --local user.email "validator@statistical.ai"
-        git config --local user.name "ðŸŠ Statistical Validator"
+        git config --local user.name " Statistical Validator"
         
         git add statistical_validation.log || true
         git add STATISTICAL_VALIDATION_REPORT.md || true
         
-        git commit -m "ðŸŠ Statistical validation run - $(date -u '+%Y-%m-%d %H:%M UTC')
-
-        Running thousands of signals through rigorous statistical tests:
-        - Bootstrap analysis (10,000 iterations)
-        - Monte Carlo simulation (10,000 runs)
-        - T-test for significance
-        - Regime splitting
-        - Sharpe ratio confidence intervals
-
-        Building to 1,000+ signal minimum for valid statistical inference." || echo "No changes"
+        git commit -m "Statistical validation run $(date -u '+%Y-%m-%d %H:%M UTC')" || echo "No changes"
         
         bash .github/scripts/safe_push.sh
 
