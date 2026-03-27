@@ -14,7 +14,7 @@ env:
 
 jobs:
   feedback-retrain:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -118,3 +118,4 @@ jobs:
           echo "Feedback retrain not needed."
           echo "Total closed: ${{ steps.check.outputs.total_closed }}"
           echo "New trades: ${{ steps.check.outputs.new_trades }}"
+

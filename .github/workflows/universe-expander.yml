@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   expand-universe:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -60,3 +60,4 @@ jobs:
             git commit -m "data: universe expansion scan - ${NEW_COUNT} new symbols found (${TIMESTAMP})"
             bash .github/scripts/safe_push.sh
           fi
+

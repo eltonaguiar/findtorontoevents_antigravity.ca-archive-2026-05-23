@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   crypto-smart-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:
@@ -120,3 +120,4 @@ jobs:
             git commit -m "Crypto Smart Picks: scan + portfolio update - $TIMESTAMP"
             bash .github/scripts/safe_push.sh
           fi
+

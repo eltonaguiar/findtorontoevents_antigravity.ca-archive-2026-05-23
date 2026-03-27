@@ -20,7 +20,7 @@ env:
 jobs:
   sync-databases:
     name: "Sync databases to torontoevent.net"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 45
 
     steps:
@@ -392,3 +392,4 @@ jobs:
           echo "| **Run time** | $(date -u '+%Y-%m-%d %H:%M UTC') |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Databases synced: ejaguiar1_{deals,events,favcreators,memecoin,news,sportsbet,stocks,tvmovietrailers}" >> $GITHUB_STEP_SUMMARY
+

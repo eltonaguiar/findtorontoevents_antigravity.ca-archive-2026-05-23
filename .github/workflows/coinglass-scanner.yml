@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -89,3 +89,4 @@ jobs:
           done
           echo "::warning::Failed to push after 3 attempts"
           exit 1
+
