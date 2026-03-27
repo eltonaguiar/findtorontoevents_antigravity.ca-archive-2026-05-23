@@ -12,6 +12,7 @@ Sources:
   - Baby strategy bundles
   - Audit events and filter logs
 """
+
 import glob
 import json
 import logging
@@ -34,20 +35,32 @@ from cross_aggregation.performance_alerts import check_all_alerts
 # Quality gates for high-quality picks filtering
 try:
     from audit_trail.quality_gates import (
-        passes_active_gate, 
-        passes_smart_gate, 
+        passes_active_gate,
+        passes_smart_gate,
         calculate_smart_score,
         classify_pick_quality,
-        get_pick_rationale
+        get_pick_rationale,
     )
+
     _QUALITY_GATES_AVAILABLE = True
 except ImportError:
     _QUALITY_GATES_AVAILABLE = False
-    def passes_active_gate(p): return True
-    def passes_smart_gate(p): return False
-    def calculate_smart_score(p): return 0
-    def classify_pick_quality(p): return "ACTIVE"
-    def get_pick_rationale(p): return {}
+
+    def passes_active_gate(p):
+        return True
+
+    def passes_smart_gate(p):
+        return False
+
+    def calculate_smart_score(p):
+        return 0
+
+    def classify_pick_quality(p):
+        return "ACTIVE"
+
+    def get_pick_rationale(p):
+        return {}
+
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
@@ -71,15 +84,27 @@ log = logging.getLogger("audit_dashboard")
 # ── Trust registry for conflict resolution ──
 try:
     from cross_aggregation.system_trust_registry import (
-        get_tier, get_vote_weight, resolve_conflict, normalize_system_name
+        get_tier,
+        get_vote_weight,
+        resolve_conflict,
+        normalize_system_name,
     )
+
     _TRUST_AVAILABLE = True
 except ImportError:
     _TRUST_AVAILABLE = False
-    def get_tier(s): return "WATCH"
-    def get_vote_weight(s): return 1.0
-    def resolve_conflict(l, s): return ("CONTESTED", "Trust registry unavailable", 0.0)
-    def normalize_system_name(s): return s
+
+    def get_tier(s):
+        return "WATCH"
+
+    def get_vote_weight(s):
+        return 1.0
+
+    def resolve_conflict(l, s):
+        return ("CONTESTED", "Trust registry unavailable", 0.0)
+
+    def normalize_system_name(s):
+        return s
 
 
 def _normalize_symbol(sym: str) -> str:
@@ -106,22 +131,82 @@ def _normalize_symbol(sym: str) -> str:
 
     # Known equity/index symbols — don't append crypto suffixes
     _EQUITY_SYMBOLS = {
-        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
-        "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
-        "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
-        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
-        "SLV", "USO", "TLT", "VIX", "UVXY", "SQQQ", "TQQQ",
+        "SPY",
+        "QQQ",
+        "AAPL",
+        "MSFT",
+        "GOOGL",
+        "GOOG",
+        "AMZN",
+        "TSLA",
+        "META",
+        "NVDA",
+        "AMD",
+        "NFLX",
+        "DIS",
+        "BA",
+        "JPM",
+        "GS",
+        "V",
+        "MA",
+        "PYPL",
+        "SQ",
+        "COIN",
+        "MSTR",
+        "RIOT",
+        "MARA",
+        "HUT",
+        "BITF",
+        "IWM",
+        "DIA",
+        "VTI",
+        "VOO",
+        "ARKK",
+        "XLF",
+        "XLE",
+        "XLK",
+        "GLD",
+        "SLV",
+        "USO",
+        "TLT",
+        "VIX",
+        "UVXY",
+        "SQQQ",
+        "TQQQ",
     }
     if s in _EQUITY_SYMBOLS:
         return s
 
     # Known forex pairs (6 chars, no crypto suffix) — don't append USDT
-    _FOREX_BASES = {"EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "SGD", "HKD", "NOK", "SEK", "DKK", "ZAR", "MXN", "TRY", "CNY", "CNH", "INR"}
+    _FOREX_BASES = {
+        "EUR",
+        "GBP",
+        "JPY",
+        "AUD",
+        "NZD",
+        "CAD",
+        "CHF",
+        "SGD",
+        "HKD",
+        "NOK",
+        "SEK",
+        "DKK",
+        "ZAR",
+        "MXN",
+        "TRY",
+        "CNY",
+        "CNH",
+        "INR",
+    }
     if len(s) == 6:
         base, quote = s[:3], s[3:]
         if base in _FOREX_BASES or quote in _FOREX_BASES:
             # It's a forex pair like EURUSD, GBPJPY — keep as-is
-            if base == "USD" or quote == "USD" or (base in _FOREX_BASES and quote in _FOREX_BASES):
+            if (
+                base == "USD"
+                or quote == "USD"
+                or (base in _FOREX_BASES and quote in _FOREX_BASES)
+            ):
                 return s
 
     # Crypto normalization: ensure consistent suffix
@@ -161,10 +246,23 @@ def _is_pre_score_active_candidate(pick: dict) -> bool:
 
 # External sources that bypass production_scanner (from HANDOFF_OPUS_SESSION.MD)
 _EXTERNAL_SOURCES = {
-    "contrarian_consensus", "contrarian", "tsmom", "genome", "genetic_programmer",
-    "audit_ensemble", "mape_evolver", "ensemble_evolver", "neat_neural",
-    "hyperparam_dna", "failure_evolver", "momentum_evolver", "multitf_evolver",
-    "contrarian_evolver", "macd_dna_mutations", "mutation_lab", "short_engine"
+    "contrarian_consensus",
+    "contrarian",
+    "tsmom",
+    "genome",
+    "genetic_programmer",
+    "audit_ensemble",
+    "mape_evolver",
+    "ensemble_evolver",
+    "neat_neural",
+    "hyperparam_dna",
+    "failure_evolver",
+    "momentum_evolver",
+    "multitf_evolver",
+    "contrarian_evolver",
+    "macd_dna_mutations",
+    "mutation_lab",
+    "short_engine",
 }
 
 # R:R floor — below this we tag _low_rr but don't hard-block
@@ -184,7 +282,12 @@ def _load_external_kill_set():
         return _ext_kill_set_cache
     _ext_kill_set_cache = set()
     try:
-        kl_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "core_whitelist.json"
+        kl_path = (
+            Path(__file__).resolve().parent.parent
+            / "alpha_engine"
+            / "data"
+            / "core_whitelist.json"
+        )
         if kl_path.exists():
             kl_data = json.loads(kl_path.read_text(encoding="utf-8"))
             core_strats = {s.lower() for s in kl_data.get("core_strategies", [])}
@@ -277,12 +380,16 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
     # ── k-prefix / 1000-prefix mapping ──
     # Some systems emit kPEPEUSDT (= PEPEUSDT * 1000) or 1000SHIBUSDT.
     # Binance lists 1000PEPEUSDT, 1000SHIBUSDT, 1000FLOKIUSDT natively.
-    _K_PREFIX_MAP = {}      # kPEPEUSDT -> PEPEUSDT  (multiply by 1000 later)
-    _1000_PREFIX_MAP = {}   # 1000SHIBUSDT -> SHIBUSDT (divide by 1000 later)
-    _binance_syms = set()   # what we actually request from Binance
+    _K_PREFIX_MAP = {}  # kPEPEUSDT -> PEPEUSDT  (multiply by 1000 later)
+    _1000_PREFIX_MAP = {}  # 1000SHIBUSDT -> SHIBUSDT (divide by 1000 later)
+    _binance_syms = set()  # what we actually request from Binance
 
     for sym in crypto_symbols:
-        if sym.startswith("K") and len(sym) > 5 and sym[1:].replace("USDT", "").isalpha():
+        if (
+            sym.startswith("K")
+            and len(sym) > 5
+            and sym[1:].replace("USDT", "").isalpha()
+        ):
             # kPEPEUSDT → Binance has 1000PEPEUSDT; we also try the base
             base = sym[1:]  # PEPEUSDT
             binance_1000 = "1000" + base  # 1000PEPEUSDT
@@ -292,19 +399,25 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
         elif sym.startswith("1000") and len(sym) > 8:
             base = sym[4:]  # SHIBUSDT
             _1000_PREFIX_MAP[sym] = base
-            _binance_syms.add(sym)   # Binance lists 1000SHIBUSDT natively
+            _binance_syms.add(sym)  # Binance lists 1000SHIBUSDT natively
             _binance_syms.add(base)  # also try the base
         else:
             _binance_syms.add(sym)
 
     # 1. Try Binance endpoints (primary + vision)
     _binance_all = {}  # cache ALL Binance prices for prefix lookups
-    for base_url in ("https://api.binance.com", "https://data-api.binance.vision", "https://api.binance.us"):
+    for base_url in (
+        "https://api.binance.com",
+        "https://data-api.binance.vision",
+        "https://api.binance.us",
+    ):
         if len(prices) >= len(crypto_symbols):
             break
         try:
             url = f"{base_url}/api/v3/ticker/price"
-            req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "AuditDashboard/1.0"}
+            )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read())
             for item in data:
@@ -314,8 +427,12 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
                     _binance_all[s] = p
                     if s in _binance_syms and s not in prices:
                         prices[s] = p
-            log.info("Fetched from %s: %d prices cached, %d matched so far",
-                     base_url, len(_binance_all), len(prices))
+            log.info(
+                "Fetched from %s: %d prices cached, %d matched so far",
+                base_url,
+                len(_binance_all),
+                len(prices),
+            )
             break  # one successful Binance endpoint is enough
         except Exception as e:
             log.warning("Binance %s failed: %s", base_url, e)
@@ -349,54 +466,109 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
     if missing:
         try:
             _CG_MAP = {
-                "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
-                "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
-                "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "DOTUSDT": "polkadot",
-                "LINKUSDT": "chainlink", "MATICUSDT": "matic-network", "LTCUSDT": "litecoin",
-                "NEARUSDT": "near", "ATOMUSDT": "cosmos", "APTUSDT": "aptos",
-                "ARBUSDT": "arbitrum", "OPUSDT": "optimism", "SUIUSDT": "sui",
-                "TRXUSDT": "tron", "SHIBUSDT": "shiba-inu", "PEPEUSDT": "pepe",
-                "RENDERUSDT": "render-token", "FETUSDT": "fetch-ai",
-                "INJUSDT": "injective-protocol", "FILUSDT": "filecoin",
-                "GALAUSDT": "gala", "WLDUSDT": "worldcoin-wld",
-                "HYPEUSDT": "hyperliquid", "TAOUSDT": "bittensor", "KASUSDT": "kaspa",
-                "ONDOUSDT": "ondo-finance", "ICPUSDT": "internet-computer",
-                "XLMUSDT": "stellar", "ETCUSDT": "ethereum-classic",
+                "BTCUSDT": "bitcoin",
+                "ETHUSDT": "ethereum",
+                "SOLUSDT": "solana",
+                "BNBUSDT": "binancecoin",
+                "XRPUSDT": "ripple",
+                "DOGEUSDT": "dogecoin",
+                "ADAUSDT": "cardano",
+                "AVAXUSDT": "avalanche-2",
+                "DOTUSDT": "polkadot",
+                "LINKUSDT": "chainlink",
+                "MATICUSDT": "matic-network",
+                "LTCUSDT": "litecoin",
+                "NEARUSDT": "near",
+                "ATOMUSDT": "cosmos",
+                "APTUSDT": "aptos",
+                "ARBUSDT": "arbitrum",
+                "OPUSDT": "optimism",
+                "SUIUSDT": "sui",
+                "TRXUSDT": "tron",
+                "SHIBUSDT": "shiba-inu",
+                "PEPEUSDT": "pepe",
+                "RENDERUSDT": "render-token",
+                "FETUSDT": "fetch-ai",
+                "INJUSDT": "injective-protocol",
+                "FILUSDT": "filecoin",
+                "GALAUSDT": "gala",
+                "WLDUSDT": "worldcoin-wld",
+                "HYPEUSDT": "hyperliquid",
+                "TAOUSDT": "bittensor",
+                "KASUSDT": "kaspa",
+                "ONDOUSDT": "ondo-finance",
+                "ICPUSDT": "internet-computer",
+                "XLMUSDT": "stellar",
+                "ETCUSDT": "ethereum-classic",
                 # Extended map for commonly missing symbols
-                "IPUSDT": "story-protocol", "TONUSDT": "the-open-network",
-                "RUNEUSDT": "thorchain", "PENDLEUSDT": "pendle",
-                "BERAUSDT": "berachain-bera", "MNTUSDT": "mantle",
-                "XMRUSDT": "monero", "DYDXUSDT": "dydx-chain",
-                "GMXUSDT": "gmx", "JUPUSDT": "jupiter-exchange-solana",
-                "WUSDT": "wormhole", "STXUSDT": "blockstack",
-                "TIAUSDT": "celestia", "SEIUSDT": "sei-network",
-                "MANTAUSDT": "manta-network", "ZETAUSDT": "zetachain",
-                "PYTHUSDT": "pyth-network", "JTOUSDT": "jito-governance-token",
-                "BLURUSDT": "blur", "STRKUSDT": "starknet",
-                "ZKUSDT": "zksync", "EIGENUSDT": "eigenlayer",
-                "ENAUSDT": "ethena", "AEVOUSDT": "aevo-exchange",
-                "WIFUSDT": "dogwifcoin", "BOMEUSDT": "book-of-meme",
-                "PEOPLEUSDT": "constitutiondao", "MOVRUSDT": "moonriver",
-                "MOVEUSDT": "movement", "LAYERUSDT": "solayer",
-                "ORCAUSDT": "orca", "POLUSDT": "matic-network",
-                "FLOKIUSDT": "floki", "BONKUSDT": "bonk",
-                "ORDIUSDT": "ordinals", "AKTUSDT": "akash-network",
-                "ARUSDT": "arweave", "RNDRUSDT": "render-token",
-                "AGIXUSDT": "singularitynet", "OCEANUSDT": "ocean-protocol",
-                "CFXUSDT": "conflux-token", "EGLDUSDT": "elrond-erd-2",
-                "FLOWUSDT": "flow", "SANDUSDT": "the-sandbox",
-                "MANAUSDT": "decentraland", "AXSUSDT": "axie-infinity",
-                "CRVUSDT": "curve-dao-token", "MKRUSDT": "maker",
-                "COMPUSDT": "compound-governance-token", "SNXUSDT": "havven",
-                "LDOUSDT": "lido-dao", "RPLETH": "rocket-pool",
-                "FTMUSDT": "fantom", "ALGOUSDT": "algorand",
-                "VETUSDT": "vechain", "THETAUSDT": "theta-token",
-                "QNTUSDT": "quant-network", "HBARUSDT": "hedera-hashgraph",
-                "XTZUSDT": "tezos", "EOSUSDT": "eos",
-                "IOTAUSDT": "iota", "KLAYUSDT": "klay-token",
-                "LRCUSDT": "loopring", "APEUSDT": "apecoin",
-                "CHZUSDT": "chiliz", "IMXUSDT": "immutable-x",
-                "RONINUSDT": "ronin", "SUPERUSDT": "superfarm",
+                "IPUSDT": "story-protocol",
+                "TONUSDT": "the-open-network",
+                "RUNEUSDT": "thorchain",
+                "PENDLEUSDT": "pendle",
+                "BERAUSDT": "berachain-bera",
+                "MNTUSDT": "mantle",
+                "XMRUSDT": "monero",
+                "DYDXUSDT": "dydx-chain",
+                "GMXUSDT": "gmx",
+                "JUPUSDT": "jupiter-exchange-solana",
+                "WUSDT": "wormhole",
+                "STXUSDT": "blockstack",
+                "TIAUSDT": "celestia",
+                "SEIUSDT": "sei-network",
+                "MANTAUSDT": "manta-network",
+                "ZETAUSDT": "zetachain",
+                "PYTHUSDT": "pyth-network",
+                "JTOUSDT": "jito-governance-token",
+                "BLURUSDT": "blur",
+                "STRKUSDT": "starknet",
+                "ZKUSDT": "zksync",
+                "EIGENUSDT": "eigenlayer",
+                "ENAUSDT": "ethena",
+                "AEVOUSDT": "aevo-exchange",
+                "WIFUSDT": "dogwifcoin",
+                "BOMEUSDT": "book-of-meme",
+                "PEOPLEUSDT": "constitutiondao",
+                "MOVRUSDT": "moonriver",
+                "MOVEUSDT": "movement",
+                "LAYERUSDT": "solayer",
+                "ORCAUSDT": "orca",
+                "POLUSDT": "matic-network",
+                "FLOKIUSDT": "floki",
+                "BONKUSDT": "bonk",
+                "ORDIUSDT": "ordinals",
+                "AKTUSDT": "akash-network",
+                "ARUSDT": "arweave",
+                "RNDRUSDT": "render-token",
+                "AGIXUSDT": "singularitynet",
+                "OCEANUSDT": "ocean-protocol",
+                "CFXUSDT": "conflux-token",
+                "EGLDUSDT": "elrond-erd-2",
+                "FLOWUSDT": "flow",
+                "SANDUSDT": "the-sandbox",
+                "MANAUSDT": "decentraland",
+                "AXSUSDT": "axie-infinity",
+                "CRVUSDT": "curve-dao-token",
+                "MKRUSDT": "maker",
+                "COMPUSDT": "compound-governance-token",
+                "SNXUSDT": "havven",
+                "LDOUSDT": "lido-dao",
+                "RPLETH": "rocket-pool",
+                "FTMUSDT": "fantom",
+                "ALGOUSDT": "algorand",
+                "VETUSDT": "vechain",
+                "THETAUSDT": "theta-token",
+                "QNTUSDT": "quant-network",
+                "HBARUSDT": "hedera-hashgraph",
+                "XTZUSDT": "tezos",
+                "EOSUSDT": "eos",
+                "IOTAUSDT": "iota",
+                "KLAYUSDT": "klay-token",
+                "LRCUSDT": "loopring",
+                "APEUSDT": "apecoin",
+                "CHZUSDT": "chiliz",
+                "IMXUSDT": "immutable-x",
+                "RONINUSDT": "ronin",
+                "SUPERUSDT": "superfarm",
             }
             needed_ids = []
             id_to_sym = {}
@@ -408,10 +580,12 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
             if needed_ids:
                 # CoinGecko allows ~250 IDs per request; batch in chunks of 50
                 for i in range(0, len(needed_ids), 50):
-                    chunk = needed_ids[i:i+50]
+                    chunk = needed_ids[i : i + 50]
                     ids_str = ",".join(chunk)
                     url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids_str}&vs_currencies=usd"
-                    req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+                    req = urllib.request.Request(
+                        url, headers={"User-Agent": "AuditDashboard/1.0"}
+                    )
                     with urllib.request.urlopen(req, timeout=15) as resp:
                         data = json.loads(resp.read())
                     for cg_id, price_data in data.items():
@@ -419,7 +593,10 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
                         if sym and "usd" in price_data:
                             prices[sym] = float(price_data["usd"])
                 cg_filled = len(prices) - len(prices.keys() - crypto_symbols)
-                log.info("CoinGecko filled %d additional prices for missing symbols", len(needed_ids))
+                log.info(
+                    "CoinGecko filled %d additional prices for missing symbols",
+                    len(needed_ids),
+                )
         except Exception as e:
             log.warning("CoinGecko fallback failed: %s", e)
 
@@ -428,7 +605,9 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
         try:
             # Try metals.live free API
             url = "https://api.metals.live/v1/spot"
-            req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "AuditDashboard/1.0"}
+            )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read())
             for metal in data:
@@ -436,7 +615,10 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
                     continue
                 if metal.get("silver") is not None:
                     prices["XAGUSDT"] = float(metal["silver"])
-                    log.info("Fetched silver price from metals.live: $%.2f", prices["XAGUSDT"])
+                    log.info(
+                        "Fetched silver price from metals.live: $%.2f",
+                        prices["XAGUSDT"],
+                    )
                     break
         except Exception:
             pass
@@ -444,15 +626,20 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
             try:
                 # Fallback: goldapi.io free endpoint
                 url = "https://www.goldapi.io/api/XAG/USD"
-                req = urllib.request.Request(url, headers={
-                    "User-Agent": "AuditDashboard/1.0",
-                    "x-access-token": "goldapi-demo"
-                })
+                req = urllib.request.Request(
+                    url,
+                    headers={
+                        "User-Agent": "AuditDashboard/1.0",
+                        "x-access-token": "goldapi-demo",
+                    },
+                )
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     data = json.loads(resp.read())
                 if data.get("price"):
                     prices["XAGUSDT"] = float(data["price"])
-                    log.info("Fetched silver price from goldapi: $%.2f", prices["XAGUSDT"])
+                    log.info(
+                        "Fetched silver price from goldapi: $%.2f", prices["XAGUSDT"]
+                    )
             except Exception:
                 pass
         if "XAGUSDT" not in prices:
@@ -470,8 +657,12 @@ def _fetch_prices_with_failover(crypto_symbols: set) -> dict:
 
     filled = len(set(prices.keys()) & crypto_symbols)
     still_missing = crypto_symbols - set(prices.keys())
-    log.info("Price enrichment complete: %d/%d symbols resolved, %d still missing",
-             filled, len(crypto_symbols), len(still_missing))
+    log.info(
+        "Price enrichment complete: %d/%d symbols resolved, %d still missing",
+        filled,
+        len(crypto_symbols),
+        len(still_missing),
+    )
     if still_missing:
         log.warning("Missing prices for: %s", ", ".join(sorted(still_missing)[:20]))
 
@@ -491,10 +682,15 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
     if not equity_symbols:
         return prices
 
-    invalid_symbols = {sym for sym in equity_symbols if not _looks_like_quote_symbol(sym)}
+    invalid_symbols = {
+        sym for sym in equity_symbols if not _looks_like_quote_symbol(sym)
+    }
     if invalid_symbols:
         equity_symbols = equity_symbols - invalid_symbols
-        log.info("Skipping %d non-quote symbols from equity price lookup", len(invalid_symbols))
+        log.info(
+            "Skipping %d non-quote symbols from equity price lookup",
+            len(invalid_symbols),
+        )
     if not equity_symbols:
         return prices
 
@@ -514,13 +710,23 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
                     if not line.lstrip().startswith(("<<<<<<<", "=======", ">>>>>>>"))
                 )
                 cached = json.loads(cleaned)
-                log.warning("Recovered stock_prices.json after stripping conflict markers")
+                log.warning(
+                    "Recovered stock_prices.json after stripping conflict markers"
+                )
             cached_prices = cached.get("prices", {})
             for sym in equity_symbols:
-                if sym in cached_prices and cached_prices[sym] and cached_prices[sym] > 0:
+                if (
+                    sym in cached_prices
+                    and cached_prices[sym]
+                    and cached_prices[sym] > 0
+                ):
                     prices[sym] = float(cached_prices[sym])
             if prices:
-                log.info("Loaded %d/%d equity prices from stock_prices.json cache", len(prices), len(equity_symbols))
+                log.info(
+                    "Loaded %d/%d equity prices from stock_prices.json cache",
+                    len(prices),
+                    len(equity_symbols),
+                )
     except Exception as e:
         log.warning("Failed to read stock_prices.json cache: %s", e)
 
@@ -532,6 +738,7 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
     # 1. Try yfinance batch download for remaining symbols (threads=True for parallel fetching)
     try:
         import yfinance as yf
+
         syms_list = list(remaining)
         try:
             # Batch download: one HTTP call for all symbols — much faster than per-symbol
@@ -561,12 +768,16 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
                 ticker = yf.Ticker(sym)
                 hist = ticker.history(period="1d")
                 if not hist.empty:
-                    prices[sym] = float(hist['Close'].iloc[-1])
+                    prices[sym] = float(hist["Close"].iloc[-1])
             except Exception:
                 continue
         yf_count = len(remaining & set(prices.keys()))
         if yf_count:
-            log.info("Fetched %d/%d equity prices from yfinance (batch+fallback)", yf_count, len(remaining))
+            log.info(
+                "Fetched %d/%d equity prices from yfinance (batch+fallback)",
+                yf_count,
+                len(remaining),
+            )
     except ImportError:
         log.warning("yfinance not installed — trying FMP fallback")
     except Exception as e:
@@ -578,7 +789,9 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
         for sym in missing:
             try:
                 url = f"https://financialmodelingprep.com/api/v3/quote-short/{sym}?apikey=demo"
-                req = urllib.request.Request(url, headers={"User-Agent": "AuditDashboard/1.0"})
+                req = urllib.request.Request(
+                    url, headers={"User-Agent": "AuditDashboard/1.0"}
+                )
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     data = json.loads(resp.read())
                 if data and isinstance(data, list) and data[0].get("price"):
@@ -586,7 +799,10 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
             except Exception:
                 continue
         if missing & set(prices.keys()):
-            log.info("Fetched %d equity prices from FMP fallback", len(missing & set(prices.keys())))
+            log.info(
+                "Fetched %d equity prices from FMP fallback",
+                len(missing & set(prices.keys())),
+            )
 
     return prices
 
@@ -603,11 +819,49 @@ def _enrich_live_pnl(picks: list) -> list:
     source_prices = {}
     market_asset_classes = {"EQUITY", "ETF", "FOREX", "FUTURES", "COMMODITY", "BOND"}
     _EQUITY_TICKERS = {
-        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
-        "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
-        "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
-        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
-        "SLV", "USO", "TLT", "VIX", "UVXY", "SQQQ", "TQQQ", "BAC",
+        "SPY",
+        "QQQ",
+        "AAPL",
+        "MSFT",
+        "GOOGL",
+        "GOOG",
+        "AMZN",
+        "TSLA",
+        "META",
+        "NVDA",
+        "AMD",
+        "NFLX",
+        "DIS",
+        "BA",
+        "JPM",
+        "GS",
+        "V",
+        "MA",
+        "PYPL",
+        "SQ",
+        "COIN",
+        "MSTR",
+        "RIOT",
+        "MARA",
+        "HUT",
+        "BITF",
+        "IWM",
+        "DIA",
+        "VTI",
+        "VOO",
+        "ARKK",
+        "XLF",
+        "XLE",
+        "XLK",
+        "GLD",
+        "SLV",
+        "USO",
+        "TLT",
+        "VIX",
+        "UVXY",
+        "SQQQ",
+        "TQQQ",
+        "BAC",
     }
     for p in picks:
         raw_sym = str(p.get("symbol") or "").upper().strip()
@@ -623,7 +877,9 @@ def _enrich_live_pnl(picks: list) -> list:
             continue
         if raw_sym in source_prices or sym in source_prices:
             continue
-        asset_class = str(p.get("asset_class") or p.get("category") or "").upper().strip()
+        asset_class = (
+            str(p.get("asset_class") or p.get("category") or "").upper().strip()
+        )
         # Explicit equity tickers
         if raw_sym in _EQUITY_TICKERS or sym in _EQUITY_TICKERS:
             equity_symbols.add(raw_sym)
@@ -676,7 +932,11 @@ def _enrich_live_pnl(picks: list) -> list:
             price = prices.get(raw_sym)
         if price is None and raw_sym.endswith("USD") and not raw_sym.endswith("USDT"):
             price = prices.get(raw_sym + "T")
-        if price is None and raw_symbol.endswith("USD") and not raw_symbol.endswith("USDT"):
+        if (
+            price is None
+            and raw_symbol.endswith("USD")
+            and not raw_symbol.endswith("USDT")
+        ):
             price = prices.get(raw_symbol + "T")
         if price is None and "_price_lookup_sym" in p:
             price = prices.get(p["_price_lookup_sym"])
@@ -725,8 +985,13 @@ def _enrich_live_pnl(picks: list) -> list:
             p["pnl_flagged"] = True
             p["pnl_raw"] = round(pnl, 2)
             p["current_price"] = price
-            log.warning("PnL sanity fail: %s entry=%.6f current=%.2f pnl=%.1f%% — flagged as corrupt",
-                        p.get("symbol"), entry, price, pnl)
+            log.warning(
+                "PnL sanity fail: %s entry=%.6f current=%.2f pnl=%.1f%% — flagged as corrupt",
+                p.get("symbol"),
+                entry,
+                price,
+                pnl,
+            )
             continue
 
         p["pnl_pct"] = round(pnl, 2)
@@ -743,13 +1008,16 @@ def _enrich_live_pnl(picks: list) -> list:
 
 # ── Lock file to prevent concurrent runs ──
 
+
 def _acquire_lock():
     LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
     if LOCK_FILE.exists():
         try:
             age = datetime.now().timestamp() - LOCK_FILE.stat().st_mtime
             if age < 300:  # 5 min
-                log.warning("Lock file exists and is %.0fs old — another run in progress?", age)
+                log.warning(
+                    "Lock file exists and is %.0fs old — another run in progress?", age
+                )
                 return False
             log.warning("Stale lock file (%.0fs old) — removing", age)
             LOCK_FILE.unlink()
@@ -767,6 +1035,7 @@ def _release_lock():
 
 
 # ── Safe readers ──
+
 
 def _load_json_resilient(path: Path):
     text = path.read_text(encoding="utf-8")
@@ -797,7 +1066,14 @@ def _safe_json(path: Path):
 
 def _claude_perf_sort_ts(raw: dict) -> float:
     """Best-effort timestamp sort key for Claude tracker rows."""
-    for key in ("exit_time", "resolved_at", "closed_at", "entry_time", "timestamp", "created_at"):
+    for key in (
+        "exit_time",
+        "resolved_at",
+        "closed_at",
+        "entry_time",
+        "timestamp",
+        "created_at",
+    ):
         value = raw.get(key)
         if not value:
             continue
@@ -822,7 +1098,11 @@ def _build_claude_perf_index(*datasets) -> dict[tuple[str, str], list[dict]]:
             if not isinstance(raw, dict):
                 continue
             symbol = str(raw.get("symbol", "")).upper().strip()
-            exit_reason = str(raw.get("exit_reason", raw.get("resolved_reason", ""))).upper().strip()
+            exit_reason = (
+                str(raw.get("exit_reason", raw.get("resolved_reason", "")))
+                .upper()
+                .strip()
+            )
             if not symbol or not exit_reason:
                 continue
             dedupe_key = (
@@ -842,7 +1122,9 @@ def _build_claude_perf_index(*datasets) -> dict[tuple[str, str], list[dict]]:
     return index
 
 
-def _match_claude_perf_row(summary_trade: dict, perf_index: dict[tuple[str, str], list[dict]]) -> dict | None:
+def _match_claude_perf_row(
+    summary_trade: dict, perf_index: dict[tuple[str, str], list[dict]]
+) -> dict | None:
     """Find the rich history row backing a recent_10 Claude performance summary item."""
     symbol = str(summary_trade.get("symbol", "")).upper().strip()
     exit_reason = str(summary_trade.get("exit_reason", "")).upper().strip()
@@ -871,7 +1153,9 @@ def _match_claude_perf_row(summary_trade: dict, perf_index: dict[tuple[str, str]
     return dict(best)
 
 
-def _build_claude_perf_pick(summary_trade: dict, matched_row: dict | None, fallback_timestamp: str) -> dict:
+def _build_claude_perf_pick(
+    summary_trade: dict, matched_row: dict | None, fallback_timestamp: str
+) -> dict:
     """Merge recent_10 summary fields with the richer tracker/history row when available."""
     pick = dict(matched_row or {})
     pick.setdefault("symbol", summary_trade.get("symbol", ""))
@@ -883,9 +1167,15 @@ def _build_claude_perf_pick(summary_trade: dict, matched_row: dict | None, fallb
     pick.setdefault("exit_reason", summary_trade.get("exit_reason", ""))
     if not pick.get("confidence"):
         pick["confidence"] = summary_trade.get("confidence", "")
-    if not any(pick.get(k) for k in ("entry_time", "timestamp", "created_at")) and fallback_timestamp:
+    if (
+        not any(pick.get(k) for k in ("entry_time", "timestamp", "created_at"))
+        and fallback_timestamp
+    ):
         pick["timestamp"] = fallback_timestamp
-    if not any(pick.get(k) for k in ("exit_time", "resolved_at", "closed_at")) and fallback_timestamp:
+    if (
+        not any(pick.get(k) for k in ("exit_time", "resolved_at", "closed_at"))
+        and fallback_timestamp
+    ):
         pick["resolved_at"] = fallback_timestamp
     return pick
 
@@ -910,7 +1200,9 @@ def _maybe_refresh_universal_resolved():
         if src_path.exists() and src_path.stat().st_mtime > resolved_mtime + 1:
             newer_sources.append(src_path.name)
     if newer_sources:
-        refresh_reasons.append("newer source ledgers: " + ", ".join(sorted(newer_sources)))
+        refresh_reasons.append(
+            "newer source ledgers: " + ", ".join(sorted(newer_sources))
+        )
 
     if not refresh_reasons:
         return
@@ -924,12 +1216,21 @@ def _maybe_refresh_universal_resolved():
             timeout=600,
         )
         if resolved_path.exists():
-            age_seconds = datetime.now(timezone.utc).timestamp() - resolved_path.stat().st_mtime
-            log.info("  Universal resolver refreshed successfully (age %.0fs)", age_seconds)
+            age_seconds = (
+                datetime.now(timezone.utc).timestamp() - resolved_path.stat().st_mtime
+            )
+            log.info(
+                "  Universal resolver refreshed successfully (age %.0fs)", age_seconds
+            )
     except subprocess.TimeoutExpired:
-        log.warning("  Universal resolver timed out after 600s; using existing resolved file")
+        log.warning(
+            "  Universal resolver timed out after 600s; using existing resolved file"
+        )
     except subprocess.CalledProcessError as e:
-        log.warning("  Universal resolver failed with exit code %s; using existing resolved file", e.returncode)
+        log.warning(
+            "  Universal resolver failed with exit code %s; using existing resolved file",
+            e.returncode,
+        )
     except Exception as e:
         log.warning("  Universal resolver refresh failed: %s", e)
 
@@ -971,7 +1272,9 @@ def _summarize_smart_picks_history():
         return _float(raw)
 
     for batch in resolved:
-        last_snapshot = batch.get("snapshots", [])[-1] if batch.get("snapshots") else None
+        last_snapshot = (
+            batch.get("snapshots", [])[-1] if batch.get("snapshots") else None
+        )
         batch_wins = 0
         batch_total = 0
         for idx, pick in enumerate(batch.get("picks", [])):
@@ -991,15 +1294,23 @@ def _summarize_smart_picks_history():
             elif abs(pnl) <= 1e-9:
                 flat_count += 1
 
-        recent_batches.append({
-            "batch_id": batch.get("batch_id") or batch.get("batch_number"),
-            "generated_at": batch.get("generated_at"),
-            "wins": batch_wins,
-            "total": batch_total,
-            "win_rate": round(batch_wins / batch_total * 100, 1) if batch_total else 0.0,
-        })
+        recent_batches.append(
+            {
+                "batch_id": batch.get("batch_id") or batch.get("batch_number"),
+                "generated_at": batch.get("generated_at"),
+                "wins": batch_wins,
+                "total": batch_total,
+                "win_rate": round(batch_wins / batch_total * 100, 1)
+                if batch_total
+                else 0.0,
+            }
+        )
 
-    updated_at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat() if path.exists() else None
+    updated_at = (
+        datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
+        if path.exists()
+        else None
+    )
     return {
         "metric_type": "snapshot",
         "updated_at": updated_at,
@@ -1012,7 +1323,9 @@ def _summarize_smart_picks_history():
             tier: {
                 "wins": stats["wins"],
                 "total": stats["total"],
-                "win_rate": round(stats["wins"] / stats["total"] * 100, 1) if stats["total"] else 0.0,
+                "win_rate": round(stats["wins"] / stats["total"] * 100, 1)
+                if stats["total"]
+                else 0.0,
             }
             for tier, stats in tier_stats.items()
         },
@@ -1129,10 +1442,19 @@ def _detect_conflicts(active_picks: list) -> list:
     tagged as cross-timeframe non-conflicts rather than true conflicts.
     """
     from collections import defaultdict
-    from cross_aggregation.timeframe_classifier import is_real_conflict as _is_tf_conflict
+    from cross_aggregation.timeframe_classifier import (
+        is_real_conflict as _is_tf_conflict,
+    )
 
-    by_symbol = defaultdict(lambda: {"LONG": [], "SHORT": [], "strategies": [],
-                                      "long_timeframes": [], "short_timeframes": []})
+    by_symbol = defaultdict(
+        lambda: {
+            "LONG": [],
+            "SHORT": [],
+            "strategies": [],
+            "long_timeframes": [],
+            "short_timeframes": [],
+        }
+    )
     for p in active_picks:
         sym = _normalize_symbol(p.get("symbol", ""))
         d = p.get("direction", "")
@@ -1163,42 +1485,50 @@ def _detect_conflicts(active_picks: list) -> list:
                 _is_tf_conflict(ltf, stf) for ltf in long_tfs for stf in short_tfs
             )
 
-            conflicts.append({
-                "symbol": sym,
-                "long_count": len(info["LONG"]),
-                "short_count": len(info["SHORT"]),
-                "total": len(info["LONG"]) + len(info["SHORT"]),
-                "strategies": info["strategies"][:10],
-                # Trust-enriched fields
-                "recommended_direction": direction,
-                "resolution_reason": reason,
-                "confidence_delta": round(confidence, 3),
-                "long_systems": info["LONG"][:5],
-                "short_systems": info["SHORT"][:5],
-                "long_tiers": long_tiers[:5],
-                "short_tiers": short_tiers[:5],
-                "long_weight": round(long_weight, 1),
-                "short_weight": round(short_weight, 1),
-                # Timeframe conflict classification
-                "is_real_conflict": has_real_tf_conflict,
-                "long_timeframes": sorted(long_tfs),
-                "short_timeframes": sorted(short_tfs),
-                "conflict_note": (
-                    "Same/adjacent timeframe — genuine direction conflict"
-                    if has_real_tf_conflict else
-                    f"Cross-timeframe: LONG={'/'.join(sorted(long_tfs))} vs SHORT={'/'.join(sorted(short_tfs))} — may coexist"
-                ),
-            })
+            conflicts.append(
+                {
+                    "symbol": sym,
+                    "long_count": len(info["LONG"]),
+                    "short_count": len(info["SHORT"]),
+                    "total": len(info["LONG"]) + len(info["SHORT"]),
+                    "strategies": info["strategies"][:10],
+                    # Trust-enriched fields
+                    "recommended_direction": direction,
+                    "resolution_reason": reason,
+                    "confidence_delta": round(confidence, 3),
+                    "long_systems": info["LONG"][:5],
+                    "short_systems": info["SHORT"][:5],
+                    "long_tiers": long_tiers[:5],
+                    "short_tiers": short_tiers[:5],
+                    "long_weight": round(long_weight, 1),
+                    "short_weight": round(short_weight, 1),
+                    # Timeframe conflict classification
+                    "is_real_conflict": has_real_tf_conflict,
+                    "long_timeframes": sorted(long_tfs),
+                    "short_timeframes": sorted(short_tfs),
+                    "conflict_note": (
+                        "Same/adjacent timeframe — genuine direction conflict"
+                        if has_real_tf_conflict
+                        else f"Cross-timeframe: LONG={'/'.join(sorted(long_tfs))} vs SHORT={'/'.join(sorted(short_tfs))} — may coexist"
+                    ),
+                }
+            )
     return conflicts
 
 
 # ── Confidence extraction (handles varied source formats) ──
 
 _TEXT_CONFIDENCE_MAP = {
-    "very high": 0.90, "high": 0.80, "medium-high": 0.72,
-    "medium": 0.65, "moderate": 0.60, "low-medium": 0.50,
-    "low": 0.40, "very low": 0.25,
+    "very high": 0.90,
+    "high": 0.80,
+    "medium-high": 0.72,
+    "medium": 0.65,
+    "moderate": 0.60,
+    "low-medium": 0.50,
+    "low": 0.40,
+    "very low": 0.25,
 }
+
 
 def _extract_confidence(raw: dict) -> float:
     """Extract numeric confidence from any pick source format.
@@ -1259,6 +1589,7 @@ def _extract_confidence(raw: dict) -> float:
 
 # ── ML enrichment: skyrocket, winner patterns, precursors, momentum ──
 
+
 def _load_ml_enrichment_data() -> dict:
     """Load ML scanner outputs for pick enrichment. Returns dict of loaded data; missing files are skipped."""
     ml_data = {}
@@ -1279,7 +1610,10 @@ def _load_ml_enrichment_data() -> dict:
                         "tp_pct": alert.get("tp_pct"),
                         "timestamp": alert.get("timestamp", ""),
                     }
-            log.info("ML enrichment: loaded %d skyrocket alerts (prob >= 0.65)", len(ml_data["skyrocket"]))
+            log.info(
+                "ML enrichment: loaded %d skyrocket alerts (prob >= 0.65)",
+                len(ml_data["skyrocket"]),
+            )
     except Exception as e:
         log.warning("ML enrichment: skyrocket load failed: %s", e)
 
@@ -1319,7 +1653,10 @@ def _load_ml_enrichment_data() -> dict:
                         "score": score,
                         "reason": p.get("precursor_reason", ""),
                     }
-            log.info("ML enrichment: loaded %d precursor symbols (score >= 4)", len(ml_data["precursors"]))
+            log.info(
+                "ML enrichment: loaded %d precursor symbols (score >= 4)",
+                len(ml_data["precursors"]),
+            )
     except Exception as e:
         log.warning("ML enrichment: precursor_picks load failed: %s", e)
 
@@ -1336,7 +1673,10 @@ def _load_ml_enrichment_data() -> dict:
                     sym = _normalize_symbol(p.get("symbol", ""))
                     if sym:
                         ml_data["momentum"].add(sym)
-            log.info("ML enrichment: loaded %d actively pumping momentum symbols", len(ml_data["momentum"]))
+            log.info(
+                "ML enrichment: loaded %d actively pumping momentum symbols",
+                len(ml_data["momentum"]),
+            )
     except Exception as e:
         log.warning("ML enrichment: momentum_picks load failed: %s", e)
 
@@ -1402,7 +1742,11 @@ def _enrich_picks_with_ml(picks: list, ml_data: dict) -> None:
             pick["ml_enrichment"] = ml_enrichment
             enriched_count += 1
 
-    log.info("ML enrichment: enhanced %d/%d picks with ML bonuses", enriched_count, len(picks))
+    log.info(
+        "ML enrichment: enhanced %d/%d picks with ML bonuses",
+        enriched_count,
+        len(picks),
+    )
 
 
 def _compute_data_freshness(active_picks_path: Path) -> dict:
@@ -1452,24 +1796,123 @@ def _compute_data_freshness(active_picks_path: Path) -> dict:
 
 _CRYPTO_SUFFIXES = ("USDT", "BTC", "ETH", "BUSD", "USDC", "USD")
 _FOREX_PREFIXES = ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD")
-_KNOWN_CRYPTO = {"BTC", "ETH", "SOL", "DOGE", "XRP", "ADA", "AVAX", "DOT",
-                 "LINK", "MATIC", "UNI", "AAVE", "SHIB", "PEPE", "ARB", "OP"}
+_KNOWN_CRYPTO = {
+    "BTC",
+    "ETH",
+    "SOL",
+    "DOGE",
+    "XRP",
+    "ADA",
+    "AVAX",
+    "DOT",
+    "LINK",
+    "MATIC",
+    "UNI",
+    "AAVE",
+    "SHIB",
+    "PEPE",
+    "ARB",
+    "OP",
+}
 _KNOWN_EQUITY = {
-    "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA",
-    "META", "NVDA", "AMD", "NFLX", "DIS", "BA", "JPM", "GS", "V", "MA",
-    "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
-    "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD",
-    "SLV", "USO", "TLT", "IEF", "VIX", "UVXY", "SQQQ", "TQQQ", "BAC",
-    "COST", "PFE", "JNJ",
+    "SPY",
+    "QQQ",
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "GOOG",
+    "AMZN",
+    "TSLA",
+    "META",
+    "NVDA",
+    "AMD",
+    "NFLX",
+    "DIS",
+    "BA",
+    "JPM",
+    "GS",
+    "V",
+    "MA",
+    "PYPL",
+    "SQ",
+    "COIN",
+    "MSTR",
+    "RIOT",
+    "MARA",
+    "HUT",
+    "BITF",
+    "IWM",
+    "DIA",
+    "VTI",
+    "VOO",
+    "ARKK",
+    "XLF",
+    "XLE",
+    "XLK",
+    "GLD",
+    "SLV",
+    "USO",
+    "TLT",
+    "IEF",
+    "VIX",
+    "UVXY",
+    "SQQQ",
+    "TQQQ",
+    "BAC",
+    "COST",
+    "PFE",
+    "JNJ",
 }
 _COMMODITY_ROOTS = {
-    "CL", "GC", "HG", "NG", "SI", "PL", "PA", "ZC", "ZW", "ZS", "ZM",
-    "ZL", "KE", "LE", "HE", "KC", "CC", "SB", "CT", "OJ", "RB", "HO",
-    "BZ", "CO", "LB", "BO", "OJ",
+    "CL",
+    "GC",
+    "HG",
+    "NG",
+    "SI",
+    "PL",
+    "PA",
+    "ZC",
+    "ZW",
+    "ZS",
+    "ZM",
+    "ZL",
+    "KE",
+    "LE",
+    "HE",
+    "KC",
+    "CC",
+    "SB",
+    "CT",
+    "OJ",
+    "RB",
+    "HO",
+    "BZ",
+    "CO",
+    "LB",
+    "BO",
+    "OJ",
 }
 _INDEX_FUTURES_ROOTS = {
-    "ES", "NQ", "YM", "RTY", "MES", "MNQ", "MYM", "M2K", "VX", "DX",
-    "ZN", "ZB", "ZT", "ZF", "6E", "6B", "6J", "6A", "6C", "6S",
+    "ES",
+    "NQ",
+    "YM",
+    "RTY",
+    "MES",
+    "MNQ",
+    "MYM",
+    "M2K",
+    "VX",
+    "DX",
+    "ZN",
+    "ZB",
+    "ZT",
+    "ZF",
+    "6E",
+    "6B",
+    "6J",
+    "6A",
+    "6C",
+    "6S",
 }
 _ASSET_CLASS_HINTS = {
     "crypto": "CRYPTO",
@@ -1498,7 +1941,9 @@ _ASSET_CLASS_HINTS = {
 
 
 def _compact_symbol(symbol: str) -> str:
-    return str(symbol).upper().strip().replace("-", "").replace("/", "").replace("_", "")
+    return (
+        str(symbol).upper().strip().replace("-", "").replace("/", "").replace("_", "")
+    )
 
 
 def _looks_like_quote_symbol(symbol: str) -> bool:
@@ -1527,24 +1972,35 @@ def _normalize_asset_class_hint(value) -> str | None:
     return None
 
 
-def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str = "", strategy: str = "") -> str:
+def _derive_asset_class(
+    symbol: str, raw: dict | None = None, source_system: str = "", strategy: str = ""
+) -> str:
     raw = raw if isinstance(raw, dict) else {}
     raw_symbol = str(symbol or "").strip().upper()
     compact_symbol = _compact_symbol(symbol)
     stripped_symbol = compact_symbol
-    is_explicit_futures_contract = raw_symbol.endswith("=F") or compact_symbol.endswith("=F")
+    is_explicit_futures_contract = raw_symbol.endswith("=F") or compact_symbol.endswith(
+        "=F"
+    )
 
     # Strip common venue suffixes before applying the symbol heuristics.
     for suffix in ("=X", "=F", ".TO", ".L", ".AX"):
         if stripped_symbol.endswith(suffix):
-            stripped_symbol = stripped_symbol[:-len(suffix)]
+            stripped_symbol = stripped_symbol[: -len(suffix)]
             break
 
     # 1. Explicit hints from the raw payload take precedence.
     hint_keys = (
-        "asset_class", "assetClass", "category", "asset_category",
-        "instrument_class", "asset_type", "portfolio_type", "type_label",
-        "market", "instrument_type",
+        "asset_class",
+        "assetClass",
+        "category",
+        "asset_category",
+        "instrument_class",
+        "asset_type",
+        "portfolio_type",
+        "type_label",
+        "market",
+        "instrument_type",
     )
     for key in hint_keys:
         hinted = _normalize_asset_class_hint(raw.get(key))
@@ -1558,7 +2014,8 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         return "CRYPTO"
 
     hint_blob = " ".join(
-        str(v).lower() for v in (
+        str(v).lower()
+        for v in (
             source_system,
             strategy or raw.get("strategy", ""),
             raw.get("source", ""),
@@ -1596,7 +2053,10 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
     futures_root = stripped_symbol[:2]
     if futures_root in _COMMODITY_ROOTS and (
         is_explicit_futures_contract
-        or any(token in hint_blob for token in ("futures", "future", "commodity", "commod", "cta", "cot"))
+        or any(
+            token in hint_blob
+            for token in ("futures", "future", "commodity", "commod", "cta", "cot")
+        )
     ):
         return "COMMODITY"
     if is_explicit_futures_contract or futures_root in _INDEX_FUTURES_ROOTS:
@@ -1609,9 +2069,38 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
         return "COMMODITY"
     if any(token in hint_blob for token in ("futures", "future", "cta", "cot")):
         return "FUTURES"
-    if any(token in hint_blob for token in ("crypto", "copy_trader", "copy_hl", "clone_hl", "whale", "smart_money", "coinglass", "claude_gainer", "crypto_signal", "crypto_ml", "binance", "rapid_fire", "genome")):
+    if any(
+        token in hint_blob
+        for token in (
+            "crypto",
+            "copy_trader",
+            "copy_hl",
+            "clone_hl",
+            "whale",
+            "smart_money",
+            "coinglass",
+            "claude_gainer",
+            "crypto_signal",
+            "crypto_ml",
+            "binance",
+            "rapid_fire",
+            "genome",
+        )
+    ):
         return "CRYPTO"
-    if any(token in hint_blob for token in ("equity", "stock", "stocks", "earnings", "analyst", "penny", "dividend", "sector")):
+    if any(
+        token in hint_blob
+        for token in (
+            "equity",
+            "stock",
+            "stocks",
+            "earnings",
+            "analyst",
+            "penny",
+            "dividend",
+            "sector",
+        )
+    ):
         return "EQUITY"
 
     # 4. Symbol fallbacks: FX pairs first, then equity.
@@ -1628,188 +2117,367 @@ def _derive_asset_class(symbol: str, raw: dict | None = None, source_system: str
 
 JSON_PICK_SOURCES = [
     # (system_name, active_path_relative, closed_path_relative)
-    ("alpha_engine",         "alpha_engine/data/active_picks.json",                          "alpha_engine/data/closed_picks.json"),
-    ("battleground",         "battleground/data/active_picks.json",                          "battleground/data/closed_picks.json"),
-    ("mercury2",             "mercury2/data/active_picks.json",                              "mercury2/data/closed_picks.json"),
-    ("paper_trading",        "paper_trading/data/active_picks.json",                         "paper_trading/data/closed_picks.json"),
-    ("ml_bg_system_a",       "ml_battleground/system_a_filter/data/active_picks.json",       "ml_battleground/system_a_filter/data/closed_picks.json"),
-    ("ml_bg_system_b",       "ml_battleground/system_b_regime/data/active_picks.json",       "ml_battleground/system_b_regime/data/closed_picks.json"),
-    ("ml_bg_system_c",       "ml_battleground/system_c_deeplearn/data/active_picks.json",    "ml_battleground/system_c_deeplearn/data/closed_picks.json"),
-    ("ml_bg_system_d",       "ml_battleground/system_d_carry/data/active_picks.json",        "ml_battleground/system_d_carry/data/closed_picks.json"),
-    ("ml_bg_system_e",       "ml_battleground/system_e_momentum/data/active_picks.json",     "ml_battleground/system_e_momentum/data/closed_picks.json"),
-    ("ml_bg_system_f",       "ml_battleground/system_f_clawsofdoom/data/active_picks.json",  "ml_battleground/system_f_clawsofdoom/data/closed_picks.json"),
-    ("ml_bg_ensemble",       "ml_battleground/ensemble_data/active_picks.json",              "ml_battleground/ensemble_data/closed_picks.json"),
-    ("breakout_a_sr",        "breakout_arena/approach_a_sr_breakout/data/active_picks.json",  "breakout_arena/approach_a_sr_breakout/data/closed_picks.json"),
-    ("breakout_b_ml",        "breakout_arena/approach_b_ml_breakout/data/active_picks.json",  "breakout_arena/approach_b_ml_breakout/data/closed_picks.json"),
-    ("breakout_c_spike",     "breakout_arena/approach_c_spike_reverse/data/active_picks.json","breakout_arena/approach_c_spike_reverse/data/closed_picks.json"),
-    ("crypto_signal_engine", "crypto_signal_engine/data/active_picks.json",                  "crypto_signal_engine/data/closed_picks.json"),
-    ("coinglass",            "coinglass_strategies/data/active_picks.json",                   None),
-    ("crypto_ml_edge",       "crypto_ml_edge/data/active_picks.json",                        None),
-    ("rl_agent",             "rl_agent/data/active_picks.json",                              "rl_agent/data/closed_picks.json"),
-    ("genome",               "genome/data/universal_picks.json",                               None),
+    (
+        "alpha_engine",
+        "alpha_engine/data/active_picks.json",
+        "alpha_engine/data/closed_picks.json",
+    ),
+    (
+        "battleground",
+        "battleground/data/active_picks.json",
+        "battleground/data/closed_picks.json",
+    ),
+    ("mercury2", "mercury2/data/active_picks.json", "mercury2/data/closed_picks.json"),
+    (
+        "paper_trading",
+        "paper_trading/data/active_picks.json",
+        "paper_trading/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_a",
+        "ml_battleground/system_a_filter/data/active_picks.json",
+        "ml_battleground/system_a_filter/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_b",
+        "ml_battleground/system_b_regime/data/active_picks.json",
+        "ml_battleground/system_b_regime/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_c",
+        "ml_battleground/system_c_deeplearn/data/active_picks.json",
+        "ml_battleground/system_c_deeplearn/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_d",
+        "ml_battleground/system_d_carry/data/active_picks.json",
+        "ml_battleground/system_d_carry/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_e",
+        "ml_battleground/system_e_momentum/data/active_picks.json",
+        "ml_battleground/system_e_momentum/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_system_f",
+        "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
+        "ml_battleground/system_f_clawsofdoom/data/closed_picks.json",
+    ),
+    (
+        "ml_bg_ensemble",
+        "ml_battleground/ensemble_data/active_picks.json",
+        "ml_battleground/ensemble_data/closed_picks.json",
+    ),
+    (
+        "breakout_a_sr",
+        "breakout_arena/approach_a_sr_breakout/data/active_picks.json",
+        "breakout_arena/approach_a_sr_breakout/data/closed_picks.json",
+    ),
+    (
+        "breakout_b_ml",
+        "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
+        "breakout_arena/approach_b_ml_breakout/data/closed_picks.json",
+    ),
+    (
+        "breakout_c_spike",
+        "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
+        "breakout_arena/approach_c_spike_reverse/data/closed_picks.json",
+    ),
+    (
+        "crypto_signal_engine",
+        "crypto_signal_engine/data/active_picks.json",
+        "crypto_signal_engine/data/closed_picks.json",
+    ),
+    ("coinglass", "coinglass_strategies/data/active_picks.json", None),
+    ("crypto_ml_edge", "crypto_ml_edge/data/active_picks.json", None),
+    ("rl_agent", "rl_agent/data/active_picks.json", "rl_agent/data/closed_picks.json"),
+    ("genome", "genome/data/universal_picks.json", None),
     # ── DARWIN ENGINE DNA Evolution Systems ──
-    ("genetic_programmer",   "genome/data/gp_active_picks.json",                                     None),
-    ("audit_ensemble",       "genome/data/ae_active_picks.json",                                     None),
-    ("mape_evolver",         "genome/data/mape_active_picks.json",                                   None),
-    ("ensemble_evolver",     "genome/data/ensemble_active_picks.json",                               None),
-    ("neat_neural",          "genome/data/neat_active_picks.json",                                   None),
-    ("hyperparam_dna",       "genome/data/hyperparam_active_picks.json",                             None),
-    ("failure_evolver",      "genome/data/failure_evolved_picks.json",                               None),
-    ("momentum_evolver",     "genome/data/momentum_active_picks.json",                              None),
-    ("multitf_evolver",      "genome/data/multitf_active_picks.json",                               None),
-    ("contrarian_evolver",   "genome/data/contrarian_active_picks.json",                            None),
-    ("macd_dna_mutations",   "genome/data/macd_mutation_picks.json",                                None),
-    ("mutation_lab",         "genome/data/mutation_lab_picks.json",                                 None),
-    ("pumpwatch_mutations",  "genome/data/pumpwatch_mutation_picks.json",                           None),
-    ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json",                    None),
-    ("dna_winner_picks",     "genome/data/dna_winner_picks.json",                                  None),
-    ("battleground_mutations", "genome/data/battleground_mutation_picks.json",                      None),
+    ("genetic_programmer", "genome/data/gp_active_picks.json", None),
+    ("audit_ensemble", "genome/data/ae_active_picks.json", None),
+    ("mape_evolver", "genome/data/mape_active_picks.json", None),
+    ("ensemble_evolver", "genome/data/ensemble_active_picks.json", None),
+    ("neat_neural", "genome/data/neat_active_picks.json", None),
+    ("hyperparam_dna", "genome/data/hyperparam_active_picks.json", None),
+    ("failure_evolver", "genome/data/failure_evolved_picks.json", None),
+    ("momentum_evolver", "genome/data/momentum_active_picks.json", None),
+    ("multitf_evolver", "genome/data/multitf_active_picks.json", None),
+    ("contrarian_evolver", "genome/data/contrarian_active_picks.json", None),
+    ("macd_dna_mutations", "genome/data/macd_mutation_picks.json", None),
+    ("mutation_lab", "genome/data/mutation_lab_picks.json", None),
+    ("pumpwatch_mutations", "genome/data/pumpwatch_mutation_picks.json", None),
+    ("signal_engine_mutations", "genome/data/signal_engine_mutation_picks.json", None),
+    ("dna_winner_picks", "genome/data/dna_winner_picks.json", None),
+    ("battleground_mutations", "genome/data/battleground_mutation_picks.json", None),
     # ── Revival systems (stale-system reviver generates picks for dormant systems) ──
-    ("revival_all",          "genome/data/revival_all_picks.json",                                  None),
-    ("revival_battleground", "genome/data/revival_battleground_picks.json",                         None),
-    ("revival_breakout_a",   "genome/data/revival_breakout_a_pure_sr_picks.json",                   None),
-    ("revival_breakout_b",   "genome/data/revival_breakout_b_ml_picks.json",                        None),
-    ("revival_signal_engine","genome/data/revival_crypto_signal_engine_picks.json",                  None),
-    ("revival_kimi",         "genome/data/revival_kimi_riseoftheclaw_picks.json",                    None),
-    ("revival_mercury2",     "genome/data/revival_mercury2_picks.json",                              None),
-    ("revival_paper_trading","genome/data/revival_paper_trading_picks.json",                         None),
-    ("universal_picks",      "genome/data/universal_picks.json",                                     None),
-    ("predictions",          "predictions/data/active_predictions.json",                      None),
-    ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
-    ("aggregated_picks",     None,                                                              None),  # populated from consensus_outcomes.json special handler
+    ("revival_all", "genome/data/revival_all_picks.json", None),
+    ("revival_battleground", "genome/data/revival_battleground_picks.json", None),
+    ("revival_breakout_a", "genome/data/revival_breakout_a_pure_sr_picks.json", None),
+    ("revival_breakout_b", "genome/data/revival_breakout_b_ml_picks.json", None),
+    (
+        "revival_signal_engine",
+        "genome/data/revival_crypto_signal_engine_picks.json",
+        None,
+    ),
+    ("revival_kimi", "genome/data/revival_kimi_riseoftheclaw_picks.json", None),
+    ("revival_mercury2", "genome/data/revival_mercury2_picks.json", None),
+    ("revival_paper_trading", "genome/data/revival_paper_trading_picks.json", None),
+    ("universal_picks", "genome/data/universal_picks.json", None),
+    ("predictions", "predictions/data/active_predictions.json", None),
+    ("super_signals", "cross_aggregation/data/super_signals.json", None),
+    (
+        "aggregated_picks",
+        None,
+        None,
+    ),  # populated from consensus_outcomes.json special handler
     # regime_terminal is a regime CLASSIFIER, not a pick system — no TP/SL/entry.
     # Kept for visibility but tagged as informational (no win/loss tracking).
-    ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
+    ("regime_terminal", "regime_terminal/data/active_signals.json", None),
     # kimi handled separately below (special activePicks key + kimi_riseoftheclaw system name)
     # incubator_fwd handled separately below (open_trades key)
     # claude_gainer handled separately below (needs direction=BUY default + tp1_price remap)
-    ("ml_crypto_pred",       "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json", "ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json"),
+    (
+        "ml_crypto_pred",
+        "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json",
+        "ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json",
+    ),
     # ── Additional systems wired 2026-03-06 ──
-    ("riseoftheclaw",        "riseoftheclaw/data/active_picks.json",                             None),
-    ("crypto_gainer_ml",     "crypto_gainer_ml/tracker/live_picks.json",                         None),
-    ("abc_forward_a",        "ml_battleground/abc_forward_test/data/approach_a_picks.json",      None),
-    ("abc_forward_b",        "ml_battleground/abc_forward_test/data/approach_b_picks.json",      None),
-    ("abc_forward_c",        "ml_battleground/abc_forward_test/data/approach_c_picks.json",      None),
-    ("fc_crypto_pro",        "data/fc_crypto_pro_picks.json",                                    None),
-    ("aggregated_picks",     "data/aggregated_picks.json",                                       None),
-    ("signal_aggregator",    "signal_aggregator/data/master_picks_tracker.json",                  None),
-    ("kimi_live_signals",    "KIMI_RISEOFTHECLAW/data/live_signals_now.json",                     None),
-    ("kimi_signal_tracking", "riseoftheclaw/data/signal_tracking.json",                           None),
-    ("goldmine_unified",     "data/goldmine/unified_picks.json",                                  None),
-    ("incubator_gainer",     "incubator/agents/claude_code_01/data/gainer_scores_latest.json",   None),
+    ("riseoftheclaw", "riseoftheclaw/data/active_picks.json", None),
+    ("crypto_gainer_ml", "crypto_gainer_ml/tracker/live_picks.json", None),
+    (
+        "abc_forward_a",
+        "ml_battleground/abc_forward_test/data/approach_a_picks.json",
+        None,
+    ),
+    (
+        "abc_forward_b",
+        "ml_battleground/abc_forward_test/data/approach_b_picks.json",
+        None,
+    ),
+    (
+        "abc_forward_c",
+        "ml_battleground/abc_forward_test/data/approach_c_picks.json",
+        None,
+    ),
+    ("fc_crypto_pro", "data/fc_crypto_pro_picks.json", None),
+    ("aggregated_picks", "data/aggregated_picks.json", None),
+    ("signal_aggregator", "signal_aggregator/data/master_picks_tracker.json", None),
+    ("kimi_live_signals", "KIMI_RISEOFTHECLAW/data/live_signals_now.json", None),
+    ("kimi_signal_tracking", "riseoftheclaw/data/signal_tracking.json", None),
+    ("goldmine_unified", "data/goldmine/unified_picks.json", None),
+    (
+        "incubator_gainer",
+        "incubator/agents/claude_code_01/data/gainer_scores_latest.json",
+        None,
+    ),
     # ── Stock & Multi-Asset systems ──
     # stocks_competition + fast_stocks_competition: loaded by special handlers (line ~1761, ~1770)
     # which correctly route OPEN/WON/LOST statuses. Generic loader would wrongly load all as OPEN.
     # Keep entries with None paths so they appear in "all systems" enumeration.
-    ("stocks_competition",       None,                                                               None),
-    ("fast_stocks_competition",  None,                                                               None),
-    ("stocks_crypto_comp",   "STOCKS/competition/competition-crypto.json",                        None),
-    ("stocks_forex_comp",    "STOCKS/competition/competition-forex.json",                         None),
-    ("stocks_penny_comp",    "STOCKS/competition/competition-penny_stocks.json",                  None),
-    ("stocks_meme_comp",     "STOCKS/competition/competition-meme_coins.json",                    None),
-    ("goldmine_stocks",      "data/goldmine/stock_picks.json",                                    "data/goldmine/closed_trades.json"),
-    ("goldmine_meme",        "data/goldmine/meme_winners.json",                                   None),
+    ("stocks_competition", None, None),
+    ("fast_stocks_competition", None, None),
+    ("stocks_crypto_comp", "STOCKS/competition/competition-crypto.json", None),
+    ("stocks_forex_comp", "STOCKS/competition/competition-forex.json", None),
+    ("stocks_penny_comp", "STOCKS/competition/competition-penny_stocks.json", None),
+    ("stocks_meme_comp", "STOCKS/competition/competition-meme_coins.json", None),
+    (
+        "goldmine_stocks",
+        "data/goldmine/stock_picks.json",
+        "data/goldmine/closed_trades.json",
+    ),
+    ("goldmine_meme", "data/goldmine/meme_winners.json", None),
     # ── Rapid Fire (NOW.py) — real-time 1h crypto scanner ──
-    ("rapid_fire",           "rapid_fire_data/active_picks.json",                                 "rapid_fire_data/now_picks.json"),
+    (
+        "rapid_fire",
+        "rapid_fire_data/active_picks.json",
+        "rapid_fire_data/now_picks.json",
+    ),
     # ── Claude Gainer Short-Term — 1h/4h ML predictor ──
     # NOTE: closed path now wired to short_term_closed.json — populated by resolve_pending_picks_json()
     # in short_term_scanner.py each scan cycle. short_term_picks.json stores all 500+ history picks
     # with outcome field; closed file contains only resolved (TP_HIT/SL_HIT/EXPIRED) picks.
-    ("claude_gainer_st",     "claude_gainer_ml/tracker/short_term_active.json",                   "claude_gainer_ml/tracker/short_term_closed.json"),
+    (
+        "claude_gainer_st",
+        "claude_gainer_ml/tracker/short_term_active.json",
+        "claude_gainer_ml/tracker/short_term_closed.json",
+    ),
     # ── QuanEngine — quant prop-strategy scanner ──
-    ("quan_engine",          "quan_engine/data/active_signals.json",                                 None),
+    ("quan_engine", "quan_engine/data/active_signals.json", None),
     # ── Meme Scanner & Live Spike Trader (wired 2026-03-14, JSON exports from workflows) ──
-    ("meme_scanner",         "data/meme_scanner_active.json",                                        None),
-    ("live_spike_trader",    "data/spike_trader_active.json",                                         None),
+    ("meme_scanner", "data/meme_scanner_active.json", None),
+    ("live_spike_trader", "data/spike_trader_active.json", None),
     # ── Prop Firm Strategies — specialized prop firm strategies ──
-    ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json",                                None),
+    ("prop_firm_strategies", "audit_trail/data/prop_firm_picks.json", None),
     # ── Alpha Engine FAST — tighter TP/SL, shorter holds for more frequent signals ──
-    ("alpha_engine_fast",    "alpha_engine/data/active_picks_fast.json",                              "alpha_engine/data/closed_picks_fast.json"),
+    (
+        "alpha_engine_fast",
+        "alpha_engine/data/active_picks_fast.json",
+        "alpha_engine/data/closed_picks_fast.json",
+    ),
     # ── Multi-Asset (forex + equity + crypto institutional scanner) ──
-    ("multi_asset",              "multi_asset/data/active_picks.json",                               "multi_asset/data/multi_asset_closed.json"),
-    ("multi_asset_institutional","multi_asset/data/institutional_picks.json",                         "multi_asset/data/institutional_closed.json"),
+    (
+        "multi_asset",
+        "multi_asset/data/active_picks.json",
+        "multi_asset/data/multi_asset_closed.json",
+    ),
+    (
+        "multi_asset_institutional",
+        "multi_asset/data/institutional_picks.json",
+        "multi_asset/data/institutional_closed.json",
+    ),
     # Battleground Incubator (9 strategies: tournament winners, DLinear, spike MACD, etc.)
-    ("incubator_battleground", "battleground/data/incubator_signals.json",                      None),
+    ("incubator_battleground", "battleground/data/incubator_signals.json", None),
     # Agreement Alpha (System A+C consensus filter)
-    ("agreement_alpha",        "ml_battleground/ensemble_data/agreement_alpha_picks.json",       None),
+    (
+        "agreement_alpha",
+        "ml_battleground/ensemble_data/agreement_alpha_picks.json",
+        None,
+    ),
     # Mega Mutation Tournament — walk-forward validated DNA mutations (live tracker)
     # Uses mega_mutation_picks.json (open_picks key) as primary source; active_picks.json is a flat mirror
-    ("mega_mutation",           "genome/data/mega_mutation_picks.json",                        "genome/data/closed_picks.json"),
+    (
+        "mega_mutation",
+        "genome/data/mega_mutation_picks.json",
+        "genome/data/closed_picks.json",
+    ),
     # ── Added 2026-03-13: Missing sources found in comprehensive audit ──
-    ("signal_validation",       "signals_database.json",                                       None),
-    ("ml_crypto_pred_v12",      "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json",
-                                "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/closed_picks.json"),
+    ("signal_validation", "signals_database.json", None),
+    (
+        "ml_crypto_pred_v12",
+        "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/active_picks.json",
+        "ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2/closed_picks.json",
+    ),
     # kimi_claw_research picks are frozen paper P/L from Feb 2026 research portfolio.
     # They should NOT count toward forward-tested performance metrics.
     # Marked paper_only=True — see _PAPER_ONLY_SYSTEMS below.
-    ("kimi_claw_research",      "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json",         None),
-    ("deploy_riseoftheclaw",    "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json",    None),
-    ("forward_signals",         "incubator/backtest_results/forward_signals.json",              None),
+    ("kimi_claw_research", "KIMI_CLAW_RESEARCH_FEB162026/data/active_picks.json", None),
+    (
+        "deploy_riseoftheclaw",
+        "deploy_riseoftheclaw/riseoftheclaw/data/active_picks.json",
+        None,
+    ),
+    ("forward_signals", "incubator/backtest_results/forward_signals.json", None),
     # ── LuxAlgo-Inspired Confluence Filters (RSI Prediction + Breakout + Streak + Vol + SVM) ──
-    ("luxalgo_filters",         "battleground/data/luxalgo_active_picks.json",                  "battleground/data/luxalgo_closed_picks.json"),
+    (
+        "luxalgo_filters",
+        "battleground/data/luxalgo_active_picks.json",
+        "battleground/data/luxalgo_closed_picks.json",
+    ),
     # ── ChatGPT Combined v1 (MavilimW + Range Filter + Cyberpunk Analyzer + Volume) ──
-    ("chatgpt_combined",        "battleground/data/chatgpt_combined_signals.json",               None),
+    ("chatgpt_combined", "battleground/data/chatgpt_combined_signals.json", None),
     # ── 4 AI Challenge Curators (Round-based picks merged by merge_ai_challenge_picks.py) ──
-    ("ai_challenge_claude",          "audit_dashboard/data/ai_challenge_claude_active_picks.json",          None),
-    ("ai_challenge_grok",            "audit_dashboard/data/ai_challenge_grok_active_picks.json",            None),
-    ("ai_challenge_kimi_moonshot",   "audit_dashboard/data/ai_challenge_kimi_moonshot_active_picks.json",   None),
-    ("ai_challenge_antigravity",     "audit_dashboard/data/ai_challenge_antigravity_active_picks.json",     None),
-    ("ai_challenge_mercury",         "audit_dashboard/data/ai_challenge_mercury_active_picks.json",         None),
-    ("ai_challenge_predictable",     "audit_dashboard/data/ai_challenge_predictable_active_picks.json",     None),
-    ("ai_challenge_scanner",         "audit_dashboard/data/ai_challenge_scanner_active_picks.json",         None),
+    (
+        "ai_challenge_claude",
+        "audit_dashboard/data/ai_challenge_claude_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_grok",
+        "audit_dashboard/data/ai_challenge_grok_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_kimi_moonshot",
+        "audit_dashboard/data/ai_challenge_kimi_moonshot_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_antigravity",
+        "audit_dashboard/data/ai_challenge_antigravity_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_mercury",
+        "audit_dashboard/data/ai_challenge_mercury_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_predictable",
+        "audit_dashboard/data/ai_challenge_predictable_active_picks.json",
+        None,
+    ),
+    (
+        "ai_challenge_scanner",
+        "audit_dashboard/data/ai_challenge_scanner_active_picks.json",
+        None,
+    ),
     # ── Smart Money Intelligence — Wall Street analyst ratings + insider sentiment for equities ──
-    ("smart_money",                  "smart_money/data/active_picks.json",                                    None),
+    ("smart_money", "smart_money/data/active_picks.json", None),
     # ── Orphaned systems wired 2026-03-18: 12 previously untracked sources ──
-    ("kimi_feb172026",               "KIMI_FEB172026/data/active_picks.json",                                   None),
-    ("conviction_picks",             "cross_aggregation/data/conviction_picks.json",                             None),
-    ("momentum_scalp",               "genome/data/momentum_scalp_picks.json",                                   None),
-    ("asterdex_paper",               "trading/data/dashboard_data.json",                                        None),
-    ("incubator_pipeline",           "alpha_engine/data/incubator_report.json",                                 None),
-    ("meta_strategy",                "meta_strategy/data/active_picks.json",                                    None),
-    ("overnight_mutations",          "alpha_engine/data/massive_mutation_results.json",                          None),
-    ("contested_picks",              "cross_aggregation/data/contested_picks_tracker.json",                      None),
-    ("buy_now_analysis",             "signal_aggregator/data/pick_tracking.json",                                None),
-    ("strategy_health",              "strategy_health/data/banned_strategies.json",                              None),
-    ("live_position_monitor",        "live_monitor/data/position_state.json",                                   None),
-    ("alpha_engine_daily",           "alpha_engine/output/latest_picks.json",                                   None),
+    ("kimi_feb172026", "KIMI_FEB172026/data/active_picks.json", None),
+    ("conviction_picks", "cross_aggregation/data/conviction_picks.json", None),
+    ("momentum_scalp", "genome/data/momentum_scalp_picks.json", None),
+    ("asterdex_paper", "trading/data/dashboard_data.json", None),
+    ("incubator_pipeline", "alpha_engine/data/incubator_report.json", None),
+    ("meta_strategy", "meta_strategy/data/active_picks.json", None),
+    ("overnight_mutations", "alpha_engine/data/massive_mutation_results.json", None),
+    ("contested_picks", "cross_aggregation/data/contested_picks_tracker.json", None),
+    ("buy_now_analysis", "signal_aggregator/data/pick_tracking.json", None),
+    ("strategy_health", "strategy_health/data/banned_strategies.json", None),
+    ("live_position_monitor", "live_monitor/data/position_state.json", None),
+    ("alpha_engine_daily", "alpha_engine/output/latest_picks.json", None),
     # ── Copy Trader Intelligence — Hyperliquid top trader positions (on-chain verified) ──
-    ("copy_trader_intel",            "copy_trader_intel/data/active_picks.json",                                "copy_trader_intel/data/closed_trades.json"),
+    (
+        "copy_trader_intel",
+        "copy_trader_intel/data/active_picks.json",
+        "copy_trader_intel/data/closed_trades.json",
+    ),
     # ── Copy Trader High-Score: proven edge picks from verified high-WR traders ──
-    ("copy_trader_highscore",        "copy_trader_intel/data/highscore_active_picks.json",                      "copy_trader_intel/data/highscore_closed_picks.json"),
+    (
+        "copy_trader_highscore",
+        "copy_trader_intel/data/highscore_active_picks.json",
+        "copy_trader_intel/data/highscore_closed_picks.json",
+    ),
     # ── Copy Trader Clones: our reverse-engineered versions (lower confidence until proven) ──
-    ("copy_trader_clones",           "copy_trader_intel/data/clone_active_picks.json",                          "copy_trader_intel/data/clone_closed_picks.json"),
+    (
+        "copy_trader_clones",
+        "copy_trader_intel/data/clone_active_picks.json",
+        "copy_trader_intel/data/clone_closed_picks.json",
+    ),
     # ── Copy Trader Variations: paper-trading strategy mutations (process-of-elimination tournament) ──
-    ("copy_trader_variations",       "copy_trader_intel/data/variation_active_picks.json",                       None),
+    (
+        "copy_trader_variations",
+        "copy_trader_intel/data/variation_active_picks.json",
+        None,
+    ),
     # ── Copy Trader Consensus: 2+ independent traders agree on same symbol+direction (highest conviction) ──
-    ("copy_trader_consensus",        "copy_trader_intel/data/consensus_active_picks.json",                       "copy_trader_intel/data/consensus_closed_picks.json"),
+    (
+        "copy_trader_consensus",
+        "copy_trader_intel/data/consensus_active_picks.json",
+        "copy_trader_intel/data/consensus_closed_picks.json",
+    ),
     # ── Proven Strategies (backtested, research-backed: RSI-BB, TSMOM, Forex RSI-2) ──
-    ("proven_strategies",            "proven_strategies/data/proven_strategy_picks.json",                        None),
-    ("funding_rate_arb",             "alpha_engine/data/funding_rate_picks.json",                                None),
-    ("btc_breakout",                 "alpha_engine/data/btc_breakout_picks.json",                                None),
+    ("proven_strategies", "proven_strategies/data/proven_strategy_picks.json", None),
+    ("funding_rate_arb", "alpha_engine/data/funding_rate_picks.json", None),
+    ("btc_breakout", "alpha_engine/data/btc_breakout_picks.json", None),
     # ── Orphaned sources wired 2026-03-26 (data flow audit found 242 picks not reaching dashboard) ──
-    ("rocket_scanner",               "alpha_engine/data/rocket_picks.json",                                      None),
-    ("short_engine",                 "alpha_engine/data/short_dominant_picks.json",                               None),
-    ("tsmom_strategy",               "alpha_engine/data/tsmom_picks.json",                                       None),
-    ("bbkc_squeeze",                 "alpha_engine/data/bbkc_squeeze_picks.json",                                 None),
-    ("maplestax_cbc",                "alpha_engine/data/maplestax_picks.json",                                    None),
-    ("contrarian_consensus",         "alpha_engine/data/contrarian_picks.json",                                   None),
-    ("inverse_mutations",            "alpha_engine/data/inverse_picks.json",                                      None),
-    ("top_gainer_predictor",         "alpha_engine/data/top_gainer_predictions.json",                              None),
-    ("polymarket_signals",           "copy_trader_intel/data/polymarket_picks.json",                                  None),
+    ("rocket_scanner", "alpha_engine/data/rocket_picks.json", None),
+    ("short_engine", "alpha_engine/data/short_dominant_picks.json", None),
+    ("tsmom_strategy", "alpha_engine/data/tsmom_picks.json", None),
+    ("bbkc_squeeze", "alpha_engine/data/bbkc_squeeze_picks.json", None),
+    ("maplestax_cbc", "alpha_engine/data/maplestax_picks.json", None),
+    ("contrarian_consensus", "alpha_engine/data/contrarian_picks.json", None),
+    ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
+    ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
+    ("polymarket_signals", "copy_trader_intel/data/polymarket_picks.json", None),
     # ── Prediction Market Agents — momentum, whale, Kalshi signals ──
     # consensus_signals.json is handled by a special collector below (field remapping needed).
     # Keep only the explicit PM source files here; do not double-load generic
     # aliases or cross-system consensus ledgers under a PM label.
-    ("pm_momentum_signals",          "prediction_market_agents/data/momentum_signals.json",                          None),
-    ("pm_whale_signals",             "prediction_market_agents/data/whale_signals.json",                              None),
-    ("pm_kalshi_signals",            "prediction_market_agents/data/kalshi_signals.json",                             None),
+    (
+        "pm_momentum_signals",
+        "prediction_market_agents/data/momentum_signals.json",
+        None,
+    ),
+    ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
+    ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
 ]
 
 PORTFOLIO_SOURCES = [
-    ("paper_trading",   "paper_trading/data/portfolios.json"),
+    ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
-    ("kimi_paper",      "KIMI_RISEOFTHECLAW/data/paper_portfolio.json"),
-    ("portfolio_tracker","portfolio_tracker/data/portfolio_metrics.json"),
+    ("kimi_paper", "KIMI_RISEOFTHECLAW/data/paper_portfolio.json"),
+    ("portfolio_tracker", "portfolio_tracker/data/portfolio_metrics.json"),
 ]
 
 # ── Paper-only systems ──
@@ -1827,25 +2495,44 @@ _PAPER_ONLY_SYSTEMS = {
 # NOTE: Do NOT add systems that are merely temporarily inactive (no picks right
 # now but have a running workflow).  Only add truly dead systems.
 _HIDDEN_SYSTEMS = {
-    "agreement_alpha",       # No data file, no workflow — never wired
-    "alpha_engine_daily",    # No data file, no workflow — superseded by alpha_engine
-    "kimi_feb172026",        # No data file, no workflow — frozen Feb 17 snapshot, superseded
-    "universal_picks",       # Duplicate of genome (same file: genome/data/universal_picks.json)
-    "stocks_crypto_comp",    # Competition results format, not tradeable picks
-    "stocks_forex_comp",     # Competition results format, not tradeable picks
-    "stocks_penny_comp",     # Competition results format, not tradeable picks
-    "stocks_meme_comp",      # Competition results format, not tradeable picks
+    "agreement_alpha",  # No data file, no workflow — never wired
+    "alpha_engine_daily",  # No data file, no workflow — superseded by alpha_engine
+    "kimi_feb172026",  # No data file, no workflow — frozen Feb 17 snapshot, superseded
+    "universal_picks",  # Duplicate of genome (same file: genome/data/universal_picks.json)
+    "stocks_crypto_comp",  # Competition results format, not tradeable picks
+    "stocks_forex_comp",  # Competition results format, not tradeable picks
+    "stocks_penny_comp",  # Competition results format, not tradeable picks
+    "stocks_meme_comp",  # Competition results format, not tradeable picks
 }
 
 
 # ── Pick normalization ──
 
-_CLOSED_STATUSES = {"closed", "resolved", "time_exit", "expired", "tp_hit", "sl_hit",
-                     "trail", "max_hold", "force_closed", "won", "lost"}
+_CLOSED_STATUSES = {
+    "closed",
+    "resolved",
+    "time_exit",
+    "expired",
+    "tp_hit",
+    "sl_hit",
+    "trail",
+    "max_hold",
+    "force_closed",
+    "won",
+    "lost",
+}
 
 # Exit reasons / statuses that indicate a pick auto-expired without any real outcome.
 # These should NOT count toward win rate or trade count metrics.
-_AUTO_EXPIRED_PATTERNS = {"stale", "expired", "auto", "time_exit", "max_hold", "timed_out", "timeout"}
+_AUTO_EXPIRED_PATTERNS = {
+    "stale",
+    "expired",
+    "auto",
+    "time_exit",
+    "max_hold",
+    "timed_out",
+    "timeout",
+}
 _NON_PERFORMANCE_EXIT_REASONS = {
     "FORCE_CLOSED_TOXIC",
     "STALE_DATA_NO_PRICE",
@@ -1855,6 +2542,7 @@ _NON_PERFORMANCE_EXIT_REASONS = {
 _NON_PERFORMANCE_STATUSES = {"KILLED"}
 _MIN_REALIZED_PNL_PCT = 0.01
 _MULTI_ASSET_BRIDGE_PREFIXES = ("multi_asset_", "cta_")
+
 
 def _is_auto_expired_pick(pick: dict) -> bool:
     """Check if a closed pick is an auto-expired stale pick with no real outcome.
@@ -1890,7 +2578,11 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
     """
     if not isinstance(pick, dict):
         return False
-    if pick.get("paper_trade") or pick.get("expired_no_pnl") or pick.get("_auto_expired"):
+    if (
+        pick.get("paper_trade")
+        or pick.get("expired_no_pnl")
+        or pick.get("_auto_expired")
+    ):
         return False
 
     pnl_raw = pick.get("pnl_pct")
@@ -1914,7 +2606,12 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
             or pick.get("exit_time_est")
             or pick.get("exit_date")
         )
-        if not close_markers and terminal_status not in {"WON", "LOST", "EXPIRED", "CLOSED"}:
+        if not close_markers and terminal_status not in {
+            "WON",
+            "LOST",
+            "EXPIRED",
+            "CLOSED",
+        }:
             return False
 
     return True
@@ -1925,7 +2622,9 @@ def _filter_valid_resolved_picks(picks):
     return [pick for pick in picks if _is_valid_resolved_pick(pick)]
 
 
-def _outcome_bucket_from_pnl(pnl: float, threshold: float = _MIN_REALIZED_PNL_PCT) -> str:
+def _outcome_bucket_from_pnl(
+    pnl: float, threshold: float = _MIN_REALIZED_PNL_PCT
+) -> str:
     """Classify a realized trade as win/loss/flat using a small noise threshold."""
     if pnl > threshold:
         return "win"
@@ -1940,7 +2639,9 @@ def _calculate_win_rate_pct(wins: int, losses: int, flat: int = 0) -> float:
     return round(wins / total * 100, 1) if total > 0 else 0.0
 
 
-def _calculate_expectancy_pct(total_pnl: float, wins: int, losses: int, flat: int = 0) -> float:
+def _calculate_expectancy_pct(
+    total_pnl: float, wins: int, losses: int, flat: int = 0
+) -> float:
     """Average PnL per resolved trade, including flat outcomes in the denominator."""
     total = wins + losses + flat
     return round(total_pnl / total, 2) if total > 0 else 0.0
@@ -1974,14 +2675,30 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
     if explicit_close_time:
         return True
 
-    outcome_marker = str(
-        raw.get(
-            "exit_reason",
-            raw.get("close_reason", raw.get("resolved_reason", raw.get("outcome", ""))),
+    outcome_marker = (
+        str(
+            raw.get(
+                "exit_reason",
+                raw.get(
+                    "close_reason", raw.get("resolved_reason", raw.get("outcome", ""))
+                ),
+            )
+            or ""
         )
-        or ""
-    ).upper().strip()
-    if outcome_marker and outcome_marker not in {"OPEN", "ACTIVE", "PENDING", "LIVE", "READY", "UNRESOLVED", "UNKNOWN", "NONE", "NULL"}:
+        .upper()
+        .strip()
+    )
+    if outcome_marker and outcome_marker not in {
+        "OPEN",
+        "ACTIVE",
+        "PENDING",
+        "LIVE",
+        "READY",
+        "UNRESOLVED",
+        "UNKNOWN",
+        "NONE",
+        "NULL",
+    }:
         return True
 
     exit_price = _float(
@@ -1999,7 +2716,16 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
         "pnl_pct",
         raw.get(
             "actual_pnl_pct",
-            raw.get("outcome_pnl_pct", raw.get("plPercent", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", raw.get("unrealized_pnl_pct", None))))),
+            raw.get(
+                "outcome_pnl_pct",
+                raw.get(
+                    "plPercent",
+                    raw.get(
+                        "_resolved_pnl_pct",
+                        raw.get("pnl_dollar", raw.get("unrealized_pnl_pct", None)),
+                    ),
+                ),
+            ),
         ),
     )
     try:
@@ -2007,7 +2733,18 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
             pnl_raw not in (None, "")
             and abs(float(pnl_raw)) >= _MIN_REALIZED_PNL_PCT
             and outcome_marker
-            and outcome_marker not in {"OPEN", "ACTIVE", "PENDING", "LIVE", "READY", "UNRESOLVED", "UNKNOWN", "NONE", "NULL"}
+            and outcome_marker
+            not in {
+                "OPEN",
+                "ACTIVE",
+                "PENDING",
+                "LIVE",
+                "READY",
+                "UNRESOLVED",
+                "UNKNOWN",
+                "NONE",
+                "NULL",
+            }
         ):
             return True
     except (TypeError, ValueError):
@@ -2017,7 +2754,9 @@ def _looks_resolved_source_pick(raw: dict) -> bool:
 
 def _pick_identity_key(pick: dict):
     """Stable logical identity used to match active picks to resolved outcomes."""
-    raw_id = pick.get("id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", ""))))
+    raw_id = pick.get(
+        "id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", "")))
+    )
     if raw_id not in (None, ""):
         return ("id", pick.get("source_system", ""), str(raw_id))
     ts = str(pick.get("timestamp", "") or "").strip()
@@ -2036,7 +2775,9 @@ def _pick_identity_key(pick: dict):
 
 def _closed_conflict_key(pick: dict):
     """Broader key used to drop stale shadow rows when a real resolved twin exists."""
-    raw_id = pick.get("id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", ""))))
+    raw_id = pick.get(
+        "id", pick.get("pick_id", pick.get("signal_id", pick.get("prediction_id", "")))
+    )
     if raw_id not in (None, ""):
         return ("id", pick.get("source_system", ""), str(raw_id))
     entry = _float(pick.get("entry_price", 0) or 0)
@@ -2067,11 +2808,15 @@ def _prefer_metric_safe_closed_picks(picks: list[dict]) -> tuple[list[dict], int
             kept.extend(group)
     return kept, dropped
 
+
 def _is_closed_status(raw_status: str) -> bool:
     """Check if a status string represents a closed/resolved pick."""
     return str(raw_status).lower().strip() in _CLOSED_STATUSES
 
-def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class: str) -> str:
+
+def _logical_dashboard_source_system(
+    source_system: str, raw: dict, asset_class: str
+) -> str:
     """Map bridge-managed rows back to the logical dashboard system.
 
     The multi-asset bridge mirrors non-crypto picks into both alpha-engine and the
@@ -2083,7 +2828,9 @@ def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class:
     if source_system != "alpha_engine" or not isinstance(raw, dict):
         if source_system == "multi_asset":
             raw_source = str(raw.get("source_system", "") or "").strip()
-            if asset_class.upper() != "CRYPTO" and raw_source.startswith("multi_asset_"):
+            if asset_class.upper() != "CRYPTO" and raw_source.startswith(
+                "multi_asset_"
+            ):
                 return raw_source
         return source_system
 
@@ -2100,6 +2847,7 @@ def _logical_dashboard_source_system(source_system: str, raw: dict, asset_class:
         return "multi_asset"
 
     return source_system
+
 
 def _is_prediction_market_pick(
     source_system: str,
@@ -2127,7 +2875,11 @@ def _is_prediction_market_pick(
     }:
         return True
 
-    strat = str(strategy or raw.get("strategy") or raw.get("strategy_name") or "").strip().lower()
+    strat = (
+        str(strategy or raw.get("strategy") or raw.get("strategy_name") or "")
+        .strip()
+        .lower()
+    )
     return (
         strat.startswith("copy_pm_")
         or strat.startswith("pm_whale_")
@@ -2243,7 +2995,9 @@ def _normalize_wr_pct(value) -> float | None:
     return round(wr, 2)
 
 
-def _shrink_wr_pct(wr_pct: float | None, sample_size: int | float | None) -> float | None:
+def _shrink_wr_pct(
+    wr_pct: float | None, sample_size: int | float | None
+) -> float | None:
     if wr_pct is None:
         return None
     sample = max(0, int(_float(sample_size)))
@@ -2318,7 +3072,9 @@ def _build_recent_closed_picks(
     bulk high-frequency ledgers, which made the Closed tab and CSV exports imply that
     those systems had no realized history. Reserve a modest slice for them.
     """
-    ordered = sorted(resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True)
+    ordered = sorted(
+        resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True
+    )
     if len(ordered) <= max_picks:
         return ordered
 
@@ -2348,7 +3104,11 @@ def _build_recent_closed_picks(
             break
 
     if remaining_slots <= 0:
-        return sorted(recent_closed[:max_picks], key=lambda x: x.get("timestamp", ""), reverse=True)
+        return sorted(
+            recent_closed[:max_picks],
+            key=lambda x: x.get("timestamp", ""),
+            reverse=True,
+        )
     return sorted(recent_closed, key=lambda x: x.get("timestamp", ""), reverse=True)
 
 
@@ -2396,10 +3156,16 @@ def _compute_verified_alpha_summary(
             weighted_sum += audit_meta["shrunk_wr_pct"] * weight
             weighted_weight += weight
 
-    audited_weighted = round(weighted_sum / weighted_weight, 1) if weighted_weight > 0 else None
+    audited_weighted = (
+        round(weighted_sum / weighted_weight, 1) if weighted_weight > 0 else None
+    )
     audited_avg = round(sum(raw_values) / len(raw_values), 1) if raw_values else None
     audited_median = round(_median(shrunk_values), 1) if shrunk_values else None
-    audited_sample_avg = round(sum(a["sample_size"] for a in audited_rows) / len(audited_rows), 1) if audited_rows else None
+    audited_sample_avg = (
+        round(sum(a["sample_size"] for a in audited_rows) / len(audited_rows), 1)
+        if audited_rows
+        else None
+    )
 
     note = (
         "No resolved verified-alpha trades yet; use audited source WR for upstream edge and the live verified-alpha mix for current portfolio composition."
@@ -2410,10 +3176,18 @@ def _compute_verified_alpha_summary(
     return {
         "active_count": len(active_rows),
         "smart_count": len(smart_rows),
-        "active_share_pct": round(len(active_rows) / max(len(active_picks or []), 1) * 100, 1),
-        "smart_share_pct": round(len(smart_rows) / max(len(smart_picks or []), 1) * 100, 1) if smart_picks else 0.0,
+        "active_share_pct": round(
+            len(active_rows) / max(len(active_picks or []), 1) * 100, 1
+        ),
+        "smart_share_pct": round(
+            len(smart_rows) / max(len(smart_picks or []), 1) * 100, 1
+        )
+        if smart_picks
+        else 0.0,
         "unique_sources": len(source_mix),
-        "source_mix": dict(sorted(source_mix.items(), key=lambda item: (-item[1], item[0]))),
+        "source_mix": dict(
+            sorted(source_mix.items(), key=lambda item: (-item[1], item[0]))
+        ),
         "realized": {
             "trades": realized_total,
             "wins": wins,
@@ -2471,8 +3245,7 @@ def _prepare_prediction_market_consensus_signal(raw_pick: dict) -> dict:
 
     if pick.get("high_conviction") is None:
         pick["high_conviction"] = bool(
-            consensus_data.get("high_conviction")
-            or source_count >= 3
+            consensus_data.get("high_conviction") or source_count >= 3
         )
 
     pick["source_system"] = "prediction_market_consensus"
@@ -2493,9 +3266,18 @@ def _load_prediction_market_consensus_signals() -> tuple[list[dict], str | None]
     elif isinstance(primary_raw, list):
         primary_signals = primary_raw
     if primary_signals:
-        return ([_prepare_prediction_market_consensus_signal(p) for p in primary_signals if isinstance(p, dict)], str(primary_path))
+        return (
+            [
+                _prepare_prediction_market_consensus_signal(p)
+                for p in primary_signals
+                if isinstance(p, dict)
+            ],
+            str(primary_path),
+        )
 
-    fallback_path = ROOT / "prediction_market_agents" / "data" / "consensus_signals.json"
+    fallback_path = (
+        ROOT / "prediction_market_agents" / "data" / "consensus_signals.json"
+    )
     fallback_raw = _safe_json(fallback_path)
     fallback_signals = []
     if isinstance(fallback_raw, dict):
@@ -2503,12 +3285,21 @@ def _load_prediction_market_consensus_signals() -> tuple[list[dict], str | None]
     elif isinstance(fallback_raw, list):
         fallback_signals = fallback_raw
     if fallback_signals:
-        return ([_prepare_prediction_market_consensus_signal(p) for p in fallback_signals if isinstance(p, dict)], str(fallback_path))
+        return (
+            [
+                _prepare_prediction_market_consensus_signal(p)
+                for p in fallback_signals
+                if isinstance(p, dict)
+            ],
+            str(fallback_path),
+        )
 
     return ([], None)
 
 
-def _refresh_verified_alpha_system_stats(systems: list[dict], active_picks: list[dict]) -> None:
+def _refresh_verified_alpha_system_stats(
+    systems: list[dict], active_picks: list[dict]
+) -> None:
     """Refresh audited WR fallback fields from the final enriched active feed."""
     if not systems or not active_picks:
         return
@@ -2523,12 +3314,15 @@ def _refresh_verified_alpha_system_stats(systems: list[dict], active_picks: list
         sys_name = str(pick.get("source_system") or "").strip()
         if not sys_name:
             continue
-        bucket = audit_by_system.setdefault(sys_name, {
-            "covered": 0,
-            "weighted_sum": 0.0,
-            "weighted_weight": 0.0,
-            "sample_sum": 0.0,
-        })
+        bucket = audit_by_system.setdefault(
+            sys_name,
+            {
+                "covered": 0,
+                "weighted_sum": 0.0,
+                "weighted_weight": 0.0,
+                "sample_sum": 0.0,
+            },
+        )
         sample = max(1, int(_float(audit_meta.get("sample_size"))))
         effective_wr = audit_meta.get("shrunk_wr_pct")
         if effective_wr is None:
@@ -2548,17 +3342,22 @@ def _refresh_verified_alpha_system_stats(systems: list[dict], active_picks: list
         audited_wr = round(stats["weighted_sum"] / stats["weighted_weight"], 1)
         system["audited_wr_pct"] = audited_wr
         system["audited_wr_coverage"] = int(stats["covered"])
-        system["audited_avg_sample_size"] = round(stats["sample_sum"] / stats["covered"], 1)
+        system["audited_avg_sample_size"] = round(
+            stats["sample_sum"] / stats["covered"], 1
+        )
         if int(_float(system.get("resolved_picks"))) <= 0:
             system["win_rate_basis"] = "audited"
             system["display_win_rate_pct"] = audited_wr
+
 
 def _derive_pm_trader_label(raw: dict) -> str | None:
     label = raw.get("trader_label")
     if label:
         return str(label)
 
-    whale_data = raw.get("whale_data") if isinstance(raw.get("whale_data"), dict) else {}
+    whale_data = (
+        raw.get("whale_data") if isinstance(raw.get("whale_data"), dict) else {}
+    )
     label = (
         raw.get("trader_name")
         or raw.get("username")
@@ -2575,6 +3374,7 @@ def _derive_pm_trader_label(raw: dict) -> str | None:
     if len(wallet) <= 12:
         return wallet
     return f"{wallet[:8]}...{wallet[-4:]}"
+
 
 def _derive_pm_type_label(raw: dict, dashboard_source_system: str) -> str:
     existing = raw.get("type_label")
@@ -2603,6 +3403,7 @@ def _derive_pm_type_label(raw: dict, dashboard_source_system: str) -> str:
         return "🔮 PM Whale"
     return "🔮 PM"
 
+
 def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     """Preserve original WIN/LOSS status for closed picks instead of flattening to CLOSED.
     BUG FIX: _normalize_pick was destroying original status values, causing Agreement Matrix
@@ -2610,8 +3411,28 @@ def _resolve_status(raw: dict, caller_status: str, pnl_val: float) -> str:
     if caller_status != "CLOSED":
         return caller_status
     # Check original status from source data
-    orig = str(raw.get("status", raw.get("outcome", raw.get("exit_reason", raw.get("_resolved_exit_reason", ""))))).upper().strip()
-    if orig in ("WIN", "WON", "TP_HIT", "TP_1_5_HIT", "TP_2_0_HIT", "CLOSED_TP", "TAKE_PROFIT"):
+    orig = (
+        str(
+            raw.get(
+                "status",
+                raw.get(
+                    "outcome",
+                    raw.get("exit_reason", raw.get("_resolved_exit_reason", "")),
+                ),
+            )
+        )
+        .upper()
+        .strip()
+    )
+    if orig in (
+        "WIN",
+        "WON",
+        "TP_HIT",
+        "TP_1_5_HIT",
+        "TP_2_0_HIT",
+        "CLOSED_TP",
+        "TAKE_PROFIT",
+    ):
         return "WON"
     if orig in ("LOSS", "LOST", "SL_HIT", "CLOSED_SL", "STOP_LOSS"):
         return "LOST"
@@ -2653,8 +3474,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     if not isinstance(raw, dict):
         return {"symbol": "", "direction": "", "skip": True}  # malformed entry
     symbol = raw.get("symbol", raw.get("pair", raw.get("ticker", "")))
-    direction = str(raw.get("direction", raw.get("signal_type",
-                     raw.get("signal", raw.get("action", ""))))).upper()
+    direction = str(
+        raw.get(
+            "direction",
+            raw.get("signal_type", raw.get("signal", raw.get("action", ""))),
+        )
+    ).upper()
     if "BUY" in direction or "LONG" in direction:
         direction = "LONG"
     elif "SELL" in direction or "SHORT" in direction:
@@ -2662,20 +3487,45 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     elif not direction or direction in ("", "NONE", "UNKNOWN"):
         # Infer from TP/SL vs entry: if TP > entry, it's LONG
         _e = _float(raw.get("entry_price", raw.get("entryPrice", raw.get("entry", 0))))
-        _t = _float(raw.get("take_profit", raw.get("target_price",
-                    raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0))))))
+        _t = _float(
+            raw.get(
+                "take_profit",
+                raw.get(
+                    "target_price",
+                    raw.get("targetPrice", raw.get("tp", raw.get("tp1_price", 0))),
+                ),
+            )
+        )
         if _e and _t:
             direction = "LONG" if _t > _e else "SHORT"
         else:
             direction = "LONG"  # default assumption
 
-    entry = raw.get("entry_price", raw.get("entryPrice",
-                     raw.get("entry", raw.get("price", 0))))
-    tp = raw.get("take_profit", raw.get("target_price",
-                  raw.get("targetPrice", raw.get("tp", raw.get("tp_price", raw.get("tp_price_1_5",
-                  raw.get("tp_pct", 0)))))))
-    sl = raw.get("stop_loss", raw.get("stop_price",
-                  raw.get("stopPrice", raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0))))))
+    entry = raw.get(
+        "entry_price", raw.get("entryPrice", raw.get("entry", raw.get("price", 0)))
+    )
+    tp = raw.get(
+        "take_profit",
+        raw.get(
+            "target_price",
+            raw.get(
+                "targetPrice",
+                raw.get(
+                    "tp",
+                    raw.get("tp_price", raw.get("tp_price_1_5", raw.get("tp_pct", 0))),
+                ),
+            ),
+        ),
+    )
+    sl = raw.get(
+        "stop_loss",
+        raw.get(
+            "stop_price",
+            raw.get(
+                "stopPrice", raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))
+            ),
+        ),
+    )
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
     # Consensus/aggregated picks often have strategy=null — build from available fields
@@ -2685,26 +3535,49 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         src_strategies = raw.get("source_strategies", {})
         if src_strategies and isinstance(src_strategies, dict):
             # Use the first strategy from the highest-priority system
-            for prio_sys in ["battleground", "alpha_engine", "kimi_riseoftheclaw", "kimi"]:
+            for prio_sys in [
+                "battleground",
+                "alpha_engine",
+                "kimi_riseoftheclaw",
+                "kimi",
+            ]:
                 if prio_sys in src_strategies:
                     strategy = src_strategies[prio_sys]
                     break
             if not strategy:
                 strategy = next(iter(src_strategies.values()), "")
         if not strategy and src_systems:
-            strategy = f"{consensus_tier.lower()} consensus ({', '.join(src_systems[:3])})"
+            strategy = (
+                f"{consensus_tier.lower()} consensus ({', '.join(src_systems[:3])})"
+            )
         elif not strategy and consensus_tier:
             strategy = f"{consensus_tier.lower()} consensus"
     if not strategy:
         strategy = raw.get("source") or raw.get("source_system") or source_system
-    asset_class = _derive_asset_class(symbol, raw=raw, source_system=source_system, strategy=strategy)
-    dashboard_source_system = _logical_dashboard_source_system(source_system, raw, asset_class)
-    is_pm_pick = _is_prediction_market_pick(source_system, dashboard_source_system, raw, strategy)
-    trader_label = _derive_pm_trader_label(raw) if is_pm_pick else raw.get("trader_label")
-    type_label = _derive_pm_type_label(raw, dashboard_source_system) if is_pm_pick else raw.get("type_label")
-    pm_source_systems = raw.get("pm_source_systems", []) or raw.get("source_systems", []) or []
+    asset_class = _derive_asset_class(
+        symbol, raw=raw, source_system=source_system, strategy=strategy
+    )
+    dashboard_source_system = _logical_dashboard_source_system(
+        source_system, raw, asset_class
+    )
+    is_pm_pick = _is_prediction_market_pick(
+        source_system, dashboard_source_system, raw, strategy
+    )
+    trader_label = (
+        _derive_pm_trader_label(raw) if is_pm_pick else raw.get("trader_label")
+    )
+    type_label = (
+        _derive_pm_type_label(raw, dashboard_source_system)
+        if is_pm_pick
+        else raw.get("type_label")
+    )
+    pm_source_systems = (
+        raw.get("pm_source_systems", []) or raw.get("source_systems", []) or []
+    )
     if isinstance(pm_source_systems, str):
-        pm_source_systems = [s.strip() for s in pm_source_systems.split(",") if s.strip()]
+        pm_source_systems = [
+            s.strip() for s in pm_source_systems.split(",") if s.strip()
+        ]
     source_count = raw.get("source_count")
     if source_count is None:
         consensus_data = raw.get("consensus_data", {}) or {}
@@ -2715,7 +3588,19 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         )
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
-    pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
+    pnl = raw.get(
+        "pnl_pct",
+        raw.get(
+            "actual_pnl_pct",
+            raw.get(
+                "plPercent",
+                raw.get(
+                    "unrealized_pnl_pct",
+                    raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                ),
+            ),
+        ),
+    )
     exit_reason = raw.get(
         "exit_reason",
         raw.get(
@@ -2729,7 +3614,18 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     pnl_val = _float(pnl)
     entry_val = _float(entry)
-    exit_price = _float(raw.get("exit_price", raw.get("close_price", raw.get("current_price", raw.get("currentPrice", raw.get("_resolved_price", 0))))))
+    exit_price = _float(
+        raw.get(
+            "exit_price",
+            raw.get(
+                "close_price",
+                raw.get(
+                    "current_price",
+                    raw.get("currentPrice", raw.get("_resolved_price", 0)),
+                ),
+            ),
+        )
+    )
     if entry_val > 0 and exit_price <= 0 and pnl_val != 0 and status != "OPEN":
         if direction == "SHORT":
             exit_price = round(entry_val * (1 - pnl_val / 100), 8)
@@ -2800,11 +3696,25 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     # Timestamp extraction (each system uses different field names)
     # Entry timestamp — prioritize entry-time fields; avoid using close/resolved as entry
-    _ts_keys = ("timestamp", "entry_date", "entryDate", "entry_time", "created_at",
-                "generated_at", "signal_time", "signal_time_est", "opened_at",
-                "timestamp_est", "scraped_at", "scan_time",
-                "last_checked", "last_checked_est",
-                "resolved_at", "closed_at", "exit_time")
+    _ts_keys = (
+        "timestamp",
+        "entry_date",
+        "entryDate",
+        "entry_time",
+        "created_at",
+        "generated_at",
+        "signal_time",
+        "signal_time_est",
+        "opened_at",
+        "timestamp_est",
+        "scraped_at",
+        "scan_time",
+        "last_checked",
+        "last_checked_est",
+        "resolved_at",
+        "closed_at",
+        "exit_time",
+    )
     ts = ""
     for _k in _ts_keys:
         _v = raw.get(_k)
@@ -2818,56 +3728,105 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if ts:
             # Strip timezone abbreviations that fromisoformat can't handle
             _ts_clean = ts.strip()
-            for _tz_suffix in (" EST", " EDT", " UTC", " GMT", " PST", " PDT", " CST", " CDT"):
+            for _tz_suffix in (
+                " EST",
+                " EDT",
+                " UTC",
+                " GMT",
+                " PST",
+                " PDT",
+                " CST",
+                " CDT",
+            ):
                 if _ts_clean.endswith(_tz_suffix):
                     _ts_clean = _ts_clean[: -len(_tz_suffix)]
                     # Append proper UTC offset for known abbreviations
-                    _tz_offsets = {"EST": "-05:00", "EDT": "-04:00", "UTC": "+00:00",
-                                   "GMT": "+00:00", "PST": "-08:00", "PDT": "-07:00",
-                                   "CST": "-06:00", "CDT": "-05:00"}
+                    _tz_offsets = {
+                        "EST": "-05:00",
+                        "EDT": "-04:00",
+                        "UTC": "+00:00",
+                        "GMT": "+00:00",
+                        "PST": "-08:00",
+                        "PDT": "-07:00",
+                        "CST": "-06:00",
+                        "CDT": "-05:00",
+                    }
                     _ts_clean += _tz_offsets.get(_tz_suffix.strip(), "+00:00")
                     break
             pick_dt = datetime.fromisoformat(_ts_clean.replace("Z", "+00:00"))
             if pick_dt.tzinfo is None:
                 pick_dt = pick_dt.replace(tzinfo=timezone.utc)
-            age_hours = round((datetime.now(timezone.utc) - pick_dt).total_seconds() / 3600, 1)
+            age_hours = round(
+                (datetime.now(timezone.utc) - pick_dt).total_seconds() / 3600, 1
+            )
     except Exception:
         pass
 
     # TP remaining % and SL remaining % (how far current price is from TP/SL)
     tp_remaining_pct = None
     sl_remaining_pct = None
-    current = exit_price if exit_price > 0 else entry_val  # best proxy for current price
+    current = (
+        exit_price if exit_price > 0 else entry_val
+    )  # best proxy for current price
     if entry_val > 0 and tp_val > 0 and sl_val > 0 and current > 0:
         try:
             if direction == "LONG":
                 tp_range = tp_val - entry_val
                 sl_range = entry_val - sl_val
                 if tp_range > 0:
-                    tp_remaining_pct = round(max(0, (tp_val - current) / tp_range * 100), 1)
+                    tp_remaining_pct = round(
+                        max(0, (tp_val - current) / tp_range * 100), 1
+                    )
                 if sl_range > 0:
-                    sl_remaining_pct = round(max(0, (current - sl_val) / sl_range * 100), 1)
+                    sl_remaining_pct = round(
+                        max(0, (current - sl_val) / sl_range * 100), 1
+                    )
             else:  # SHORT
                 tp_range = entry_val - tp_val
                 sl_range = sl_val - entry_val
                 if tp_range > 0:
-                    tp_remaining_pct = round(max(0, (current - tp_val) / tp_range * 100), 1)
+                    tp_remaining_pct = round(
+                        max(0, (current - tp_val) / tp_range * 100), 1
+                    )
                 if sl_range > 0:
-                    sl_remaining_pct = round(max(0, (sl_val - current) / sl_range * 100), 1)
+                    sl_remaining_pct = round(
+                        max(0, (sl_val - current) / sl_range * 100), 1
+                    )
         except Exception:
             pass
 
     resolved_status = _resolve_status(raw, status, pnl_val)
-    if not exit_reason and resolved_status in {"WON", "LOST", "FLAT", "EXPIRED", "TP_HIT", "SL_HIT", "UNRESOLVED"}:
+    if not exit_reason and resolved_status in {
+        "WON",
+        "LOST",
+        "FLAT",
+        "EXPIRED",
+        "TP_HIT",
+        "SL_HIT",
+        "UNRESOLVED",
+    }:
         exit_reason = resolved_status
 
-    pick_id = raw.get("id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))) or ""
+    pick_id = (
+        raw.get(
+            "id", raw.get("pick_id", raw.get("signal_id", raw.get("prediction_id", "")))
+        )
+        or ""
+    )
     if not pick_id:
         safe_symbol = str(symbol or "").strip().upper() or "UNKNOWN"
         safe_direction = direction or "LONG"
-        safe_strategy = str(strategy or source_system or "pick").strip().lower().replace(" ", "_")
-        safe_ts = str(ts or raw.get("generated_at") or raw.get("created_at") or "").replace(":", "").replace("-", "")
-        pick_id = f"{dashboard_source_system}_{safe_symbol}_{safe_direction}_{safe_strategy}"
+        safe_strategy = (
+            str(strategy or source_system or "pick").strip().lower().replace(" ", "_")
+        )
+        safe_ts = (
+            str(ts or raw.get("generated_at") or raw.get("created_at") or "")
+            .replace(":", "")
+            .replace("-", "")
+        )
+        pick_id = (
+            f"{dashboard_source_system}_{safe_symbol}_{safe_direction}_{safe_strategy}"
+        )
         if safe_ts:
             pick_id += f"_{safe_ts}"
 
@@ -2876,51 +3835,67 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "symbol": str(symbol),
         "direction": direction,
         "entry_price": entry_val,
-        "current_price": _float(raw.get("current_price", raw.get("currentPrice", 0))) or None,
+        "current_price": _float(raw.get("current_price", raw.get("currentPrice", 0)))
+        or None,
         "take_profit": tp_val,
         "stop_loss": sl_val,
         "confidence": conf_val,
         "strategy": str(strategy),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
-        "source_subsystem": raw.get("source_system") if dashboard_source_system != source_system else raw.get("source_subsystem"),
+        "source_subsystem": raw.get("source_system")
+        if dashboard_source_system != source_system
+        else raw.get("source_subsystem"),
         "status": resolved_status,
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
         "closed_at": raw.get("resolved_at")
-            or raw.get("_resolved_at")
-            or raw.get("resolvedAt")
-            or raw.get("resolved_at_est")
-            or raw.get("closed_at")
-            or raw.get("closedAt")
-            or raw.get("closed_at_est")
-            or raw.get("exit_time")
-            or raw.get("exitTime")
-            or raw.get("exit_time_est")
-            or raw.get("exit_timestamp")
-            or raw.get("exitDate")
-            or raw.get("exit_date")
-            or raw.get("close_time")
-            or raw.get("closeTime")
-            or raw.get("closeDate")
-            or "",
+        or raw.get("_resolved_at")
+        or raw.get("resolvedAt")
+        or raw.get("resolved_at_est")
+        or raw.get("closed_at")
+        or raw.get("closedAt")
+        or raw.get("closed_at_est")
+        or raw.get("exit_time")
+        or raw.get("exitTime")
+        or raw.get("exit_time_est")
+        or raw.get("exit_timestamp")
+        or raw.get("exitDate")
+        or raw.get("exit_date")
+        or raw.get("close_time")
+        or raw.get("closeTime")
+        or raw.get("closeDate")
+        or "",
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
         "rr_ratio": round(abs(tp_val - entry_val) / abs(entry_val - sl_val), 2)
-            if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
-            else None,
+        if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
+        else None,
         "trade_timeframe": classify_timeframe(raw, source_system),
-            "beta_score": raw.get("beta_score"),
-            "beta_breakdown": raw.get("beta_breakdown"),
-            "beta_qualified": raw.get("beta_qualified", False),
-            "research_cohort": raw.get("research_cohort"),
-            "agreeing_systems": raw.get("agreeing_systems", []),
-        "source_strategies": source_strategies if isinstance(source_strategies, dict) and source_strategies else {},
+        "beta_score": raw.get("beta_score"),
+        "beta_breakdown": raw.get("beta_breakdown"),
+        "beta_qualified": raw.get("beta_qualified", False),
+        "research_cohort": raw.get("research_cohort"),
+        "agreeing_systems": raw.get("agreeing_systems", []),
+        "source_strategies": source_strategies
+        if isinstance(source_strategies, dict) and source_strategies
+        else {},
         # Entry reason & confluence data — needed for Excel export audit trail
-        "reason": str(raw.get("reason", raw.get("signal_reason", raw.get("entry_reason",
-            raw.get("notes", (raw.get("extra") or {}).get("reason", "")))))) or "",
+        "reason": str(
+            raw.get(
+                "reason",
+                raw.get(
+                    "signal_reason",
+                    raw.get(
+                        "entry_reason",
+                        raw.get("notes", (raw.get("extra") or {}).get("reason", "")),
+                    ),
+                ),
+            )
+        )
+        or "",
         "notes": str(raw.get("notes", "")) or "",
         "confluence_strategies": raw.get("confluence_strategies", []) or [],
         "source_systems": raw.get("source_systems", []) or [],
@@ -2944,8 +3919,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "profile_crypto_wr_bayes": raw.get("profile_crypto_wr_bayes"),
         "profile_crypto_wr": raw.get("profile_crypto_wr"),
         # Forward validation data
-        "forward_wr": raw.get("forward_wr") if raw.get("forward_wr") is not None else None,
-        "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
+        "forward_wr": raw.get("forward_wr")
+        if raw.get("forward_wr") is not None
+        else None,
+        "forward_trades": raw.get("forward_trades")
+        if raw.get("forward_trades") is not None
+        else None,
         "forward_validated": raw.get("forward_validated", False),
         "forward_status": str(raw.get("forward_status", "")) or "",
         "exit_price": exit_price,
@@ -2965,13 +3944,37 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         # ── Winner-predictor columns (IC-validated): regime, RSI, volume, HTF, strong ──
         # These fields come from source scanners (alpha_engine, KIMI, etc.) and must be
         # passed through so the dashboard template can render Trust/Regime/Track/HTF/Strong/RSI/VOL columns.
-        "regime_at_entry": raw.get("regime_at_entry", raw.get("regime_trend_direction", raw.get("hmm_regime", raw.get("market_regime", "")))),
-        "rsi_at_entry": _float(raw.get("rsi_at_entry", raw.get("rsi", raw.get("rsi_14", 0)))) or None,
-        "volume_ratio": _float(raw.get("volume_ratio", raw.get("vol_ratio", raw.get("volume_acceleration", 0)))) or None,
-        "htf_bias": raw.get("htf_bias", raw.get("htf_alignment", raw.get("htf_aligned",
-            (raw.get("extra") or {}).get("htf_bias", "")))),
-        "htf_confirmation": raw.get("htf_confirmation", raw.get("htf_bias",
-            raw.get("htf_alignment", (raw.get("extra") or {}).get("htf_bias", "")))),
+        "regime_at_entry": raw.get(
+            "regime_at_entry",
+            raw.get(
+                "regime_trend_direction",
+                raw.get("hmm_regime", raw.get("market_regime", "")),
+            ),
+        ),
+        "rsi_at_entry": _float(
+            raw.get("rsi_at_entry", raw.get("rsi", raw.get("rsi_14", 0)))
+        )
+        or None,
+        "volume_ratio": _float(
+            raw.get(
+                "volume_ratio", raw.get("vol_ratio", raw.get("volume_acceleration", 0))
+            )
+        )
+        or None,
+        "htf_bias": raw.get(
+            "htf_bias",
+            raw.get(
+                "htf_alignment",
+                raw.get("htf_aligned", (raw.get("extra") or {}).get("htf_bias", "")),
+            ),
+        ),
+        "htf_confirmation": raw.get(
+            "htf_confirmation",
+            raw.get(
+                "htf_bias",
+                raw.get("htf_alignment", (raw.get("extra") or {}).get("htf_bias", "")),
+            ),
+        ),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
 
@@ -2981,11 +3984,23 @@ def _extract_picks(data):
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
-        for key in ("consensus_picks", "activePicks", "active_picks", "open_picks", "picks",
-                     "forward_picks", "open_trades", "top", "winners",
-                     "super_signals", "signals", "predictions",
-                     "forward_signals",
-                     "closedPicks", "closed_picks"):
+        for key in (
+            "consensus_picks",
+            "activePicks",
+            "active_picks",
+            "open_picks",
+            "picks",
+            "forward_picks",
+            "open_trades",
+            "top",
+            "winners",
+            "super_signals",
+            "signals",
+            "predictions",
+            "forward_signals",
+            "closedPicks",
+            "closed_picks",
+        ):
             if key in data and isinstance(data[key], list) and data[key]:
                 picks = data[key]
                 # Propagate parent-level timestamps into child picks that would
@@ -2998,7 +4013,17 @@ def _extract_picks(data):
                 )
                 if parent_ts:
                     for p in picks:
-                        if not any(p.get(_k) for _k in ("timestamp", "generated_at", "entry_date", "entryDate", "detected_at", "created_at")):
+                        if not any(
+                            p.get(_k)
+                            for _k in (
+                                "timestamp",
+                                "generated_at",
+                                "entry_date",
+                                "entryDate",
+                                "detected_at",
+                                "created_at",
+                            )
+                        ):
                             p["generated_at"] = parent_ts
                 if key == "super_signals":
                     for p in picks:
@@ -3006,12 +4031,15 @@ def _extract_picks(data):
                         if not p.get("strategy") and not p.get("algorithm"):
                             tier = p.get("signal_tier", "consensus").lower()
                             src = p.get("source_system", "")
-                            p["strategy"] = f"super signal ({tier})" + (f" via {src}" if src else "")
+                            p["strategy"] = f"super signal ({tier})" + (
+                                f" via {src}" if src else ""
+                            )
                 return picks
     return []
 
 
 # ── Data collectors ──
+
 
 def collect_all_picks():
     """Read all JSON pick sources, return (active_picks, closed_picks)."""
@@ -3029,20 +4057,31 @@ def collect_all_picks():
             if data:
                 picks = _extract_picks(data)
                 for p in picks:
-                    if sys_name == "pm_consensus_5plus" and int(p.get("agreement_level", 0)) < 5:
+                    if (
+                        sys_name == "pm_consensus_5plus"
+                        and int(p.get("agreement_level", 0)) < 5
+                    ):
                         continue
-                    bucket_status = "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
+                    bucket_status = (
+                        "CLOSED" if _looks_resolved_source_pick(p) else "OPEN"
+                    )
                     normalized = _normalize_pick(p, sys_name, bucket_status)
 
                     # Apply external source quality gate for picks bypassing production_scanner
                     if sys_name in _EXTERNAL_SOURCES and bucket_status == "OPEN":
-                        action, reason = _apply_external_source_gate(normalized, sys_name)
+                        action, reason = _apply_external_source_gate(
+                            normalized, sys_name
+                        )
                         if action == "killed":
                             _gate_killed += 1
-                            log.debug("[DASHBOARD GATE] Killed %s pick: %s", sys_name, reason)
+                            log.debug(
+                                "[DASHBOARD GATE] Killed %s pick: %s", sys_name, reason
+                            )
                             continue  # Hard-remove killed strategy picks
                         if action == "tagged":
-                            log.debug("[DASHBOARD GATE] Tagged %s pick: %s", sys_name, reason)
+                            log.debug(
+                                "[DASHBOARD GATE] Tagged %s pick: %s", sys_name, reason
+                            )
                             if normalized.get("_stale"):
                                 _gate_stale += 1
                             if normalized.get("_low_rr"):
@@ -3063,7 +4102,9 @@ def collect_all_picks():
                 picks = _extract_picks(data)
                 for p in picks:
                     # For rapid_fire now_picks.json, only count as closed if outcome is resolved (not PENDING)
-                    if sys_name == "rapid_fire" and closed_path.endswith("now_picks.json"):
+                    if sys_name == "rapid_fire" and closed_path.endswith(
+                        "now_picks.json"
+                    ):
                         outcome_1_5 = p.get("outcome_1_5", "")
                         outcome_2_0 = p.get("outcome_2_0", "")
                         # If both outcomes are PENDING, this is actually an active pick
@@ -3109,7 +4150,11 @@ def collect_all_picks():
             if isinstance(entry, (int, float)) and entry > 500000:
                 continue
             s = str(p.get("status", "")).upper()
-            status = "CLOSED" if s in ("CLOSED", "TIME_EXIT", "EXPIRED", "TP_HIT", "SL_HIT") else "OPEN"
+            status = (
+                "CLOSED"
+                if s in ("CLOSED", "TIME_EXIT", "EXPIRED", "TP_HIT", "SL_HIT")
+                else "OPEN"
+            )
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "mercury2_fast", status))
         sources_loaded += 1
@@ -3118,7 +4163,13 @@ def collect_all_picks():
     claude = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_live_picks.json")
     if claude and claude.get("picks"):
         picks_data = claude["picks"]
-        pick_list = picks_data if isinstance(picks_data, list) else list(picks_data.values()) if isinstance(picks_data, dict) else []
+        pick_list = (
+            picks_data
+            if isinstance(picks_data, list)
+            else list(picks_data.values())
+            if isinstance(picks_data, dict)
+            else []
+        )
         for p in pick_list:
             # Remap fields: no direction field (all BUY), tp is tp1_price, no strategy field
             p.setdefault("direction", "BUY")
@@ -3154,7 +4205,9 @@ def collect_all_picks():
                 if default_status == "CLOSED":
                     status = "CLOSED"
                 else:
-                    status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
+                    status = (
+                        "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
+                    )
                 target = closed if status == "CLOSED" else active
                 target.append(_normalize_pick(p, sys_name, status))
                 co_count += 1
@@ -3163,7 +4216,9 @@ def collect_all_picks():
             log.info("  Consensus outcomes: %d picks", co_count)
 
     # ML Crypto Predictor (all_picks_log)
-    mlcp = _safe_json(ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json")
+    mlcp = _safe_json(
+        ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json"
+    )
     if mlcp and isinstance(mlcp, list):
         for p in mlcp:
             status = "CLOSED" if _is_closed_status(p.get("status", "")) else "OPEN"
@@ -3182,13 +4237,17 @@ def collect_all_picks():
             strat_sharpe = _float(strat.get("sharpe", strat.get("sharpe_ratio", 0)))
             strat_conf = 0
             if strat_wr > 0:
-                strat_conf = min(0.90, strat_wr if strat_wr <= 1.0 else strat_wr / 100.0)
+                strat_conf = min(
+                    0.90, strat_wr if strat_wr <= 1.0 else strat_wr / 100.0
+                )
             elif strat_sharpe > 0:
                 strat_conf = min(0.90, 0.40 + strat_sharpe * 0.15)
             for t in ft:
                 trade_conf = t.get("confidence", 0)
                 if not trade_conf or _float(trade_conf) == 0:
-                    trade_conf = strat_conf if strat_conf > 0 else 0.55  # default moderate
+                    trade_conf = (
+                        strat_conf if strat_conf > 0 else 0.55
+                    )  # default moderate
                 pick = {
                     "symbol": t.get("symbol", strat.get("symbol", "BTCUSDT")),
                     "direction": t.get("direction", ""),
@@ -3228,16 +4287,28 @@ def collect_all_picks():
                 # Compute PnL from prices when pnlPct is empty (same fix as Pump Watch)
                 raw_pnl = t.get("pnlPct", t.get("pnl_pct", 0))
                 entry_price = _float(t.get("entryPrice", t.get("entry_price", 0)))
-                exit_price = _float(t.get("exitPrice", t.get("exit_price", t.get("currentPrice", 0))))
-                if (not raw_pnl or _float(raw_pnl) == 0) and entry_price > 0 and exit_price > 0:
+                exit_price = _float(
+                    t.get("exitPrice", t.get("exit_price", t.get("currentPrice", 0)))
+                )
+                if (
+                    (not raw_pnl or _float(raw_pnl) == 0)
+                    and entry_price > 0
+                    and exit_price > 0
+                ):
                     sig = t.get("signal", "BUY")
                     if str(sig).upper() in ("SELL", "SHORT"):
-                        raw_pnl = round((entry_price - exit_price) / entry_price * 100, 4)
+                        raw_pnl = round(
+                            (entry_price - exit_price) / entry_price * 100, 4
+                        )
                     else:
-                        raw_pnl = round((exit_price - entry_price) / entry_price * 100, 4)
+                        raw_pnl = round(
+                            (exit_price - entry_price) / entry_price * 100, 4
+                        )
                 pick = {
                     "symbol": t.get("symbol", t.get("pair", "")),
-                    "direction": "BUY" if str(t.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "direction": "BUY"
+                    if str(t.get("signal", "BUY")).upper() in ("BUY", "LONG")
+                    else "SELL",
                     "entry_price": entry_price,
                     "exit_price": exit_price,
                     "take_profit": t.get("tp", 0),
@@ -3257,7 +4328,9 @@ def collect_all_picks():
                     continue
                 pick = {
                     "symbol": p.get("symbol", p.get("pair", "")),
-                    "direction": "BUY" if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "direction": "BUY"
+                    if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG")
+                    else "SELL",
                     "entry_price": p.get("entryPrice", p.get("entry_price", 0)),
                     "take_profit": p.get("tp", 0),
                     "stop_loss": p.get("sl", 0),
@@ -3283,10 +4356,14 @@ def collect_all_picks():
         for t in inc_ledger.get("open_picks", []):
             active.append(_normalize_pick(t, "incubator_battleground", "OPEN"))
         for t in inc_ledger.get("closed_trades", []):
-            closed.append(_normalize_pick(t, "incubator_battleground", t.get("outcome", "CLOSED")))
+            closed.append(
+                _normalize_pick(t, "incubator_battleground", t.get("outcome", "CLOSED"))
+            )
 
     # Incubator Gainer (non-standard: picks in "top" array with composite scores)
-    inc_gainer = _safe_json(ROOT / "incubator/agents/claude_code_01/data/gainer_scores_latest.json")
+    inc_gainer = _safe_json(
+        ROOT / "incubator/agents/claude_code_01/data/gainer_scores_latest.json"
+    )
     if inc_gainer and inc_gainer.get("top"):
         inc_count = 0
         for p in inc_gainer["top"]:
@@ -3365,13 +4442,20 @@ def collect_all_picks():
                     continue
                 pick = {
                     "symbol": p.get("symbol", ""),
-                    "direction": "BUY" if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG") else "SELL",
+                    "direction": "BUY"
+                    if str(p.get("signal", "BUY")).upper() in ("BUY", "LONG")
+                    else "SELL",
                     "entry_price": p.get("entryPrice", p.get("price", 0)),
                     "take_profit": p.get("take_profit", p.get("targetPrice", 0)),
                     "stop_loss": p.get("stop_loss", p.get("stopPrice", 0)),
-                    "confidence": (p.get("confidence", 0) / 100.0) if p.get("confidence", 0) > 1 else p.get("confidence", 0),
+                    "confidence": (p.get("confidence", 0) / 100.0)
+                    if p.get("confidence", 0) > 1
+                    else p.get("confidence", 0),
                     "strategy": p.get("algorithm", "kimi_live"),
-                    "timestamp": p.get("entryDate", p.get("timestamp", kimi_live.get("generated_at", ""))),
+                    "timestamp": p.get(
+                        "entryDate",
+                        p.get("timestamp", kimi_live.get("generated_at", "")),
+                    ),
                 }
                 active.append(_normalize_pick(pick, "kimi_live_signals", "OPEN"))
                 kls_count += 1
@@ -3407,7 +4491,12 @@ def collect_all_picks():
                 pm_hc_count += 1
         if pm_count:
             sources_loaded += 1
-            log.info("  PM consensus signals: %d (%d high conviction) from %s", pm_count, pm_hc_count, pm_consensus_source)
+            log.info(
+                "  PM consensus signals: %d (%d high conviction) from %s",
+                pm_count,
+                pm_hc_count,
+                pm_consensus_source,
+            )
 
     # ── Crypto Winners (PHP API) ──
     # Fetches historical picks from the findtorontoevents.ca crypto_winners API
@@ -3427,14 +4516,22 @@ def collect_all_picks():
         cw_data = _safe_json(crypto_winners_cache)
 
     if cw_data:
-        cw_history = cw_data.get("history", cw_data if isinstance(cw_data, list) else [])
+        cw_history = cw_data.get(
+            "history", cw_data if isinstance(cw_data, list) else []
+        )
         cw_count = 0
         for entry in cw_history:
             if not isinstance(entry, dict):
                 continue
             # Map crypto_winners fields to standard pick format
             verdict = str(entry.get("verdict", "")).upper()
-            direction = "LONG" if verdict in ("BUY", "LEAN_BUY") else "SHORT" if verdict == "SELL" else "LONG"
+            direction = (
+                "LONG"
+                if verdict in ("BUY", "LEAN_BUY")
+                else "SHORT"
+                if verdict == "SELL"
+                else "LONG"
+            )
             outcome = str(entry.get("outcome", "")).lower()
             is_closed = outcome in ("win", "loss", "partial_win", "partial_loss")
             status = "CLOSED" if is_closed else "OPEN"
@@ -3443,13 +4540,21 @@ def collect_all_picks():
                 "direction": direction,
                 "entry_price": entry.get("price_at_signal", 0),
                 "exit_price": entry.get("price_at_resolve", 0),
-                "take_profit": _float(entry.get("price_at_signal", 0)) * (1 + _float(entry.get("target_pct", 0)) / 100)
-                    if _float(entry.get("price_at_signal", 0)) > 0 and _float(entry.get("target_pct", 0)) != 0 else 0,
-                "stop_loss": _float(entry.get("price_at_signal", 0)) * (1 - _float(entry.get("risk_pct", 0)) / 100)
-                    if _float(entry.get("price_at_signal", 0)) > 0 and _float(entry.get("risk_pct", 0)) != 0 else 0,
+                "take_profit": _float(entry.get("price_at_signal", 0))
+                * (1 + _float(entry.get("target_pct", 0)) / 100)
+                if _float(entry.get("price_at_signal", 0)) > 0
+                and _float(entry.get("target_pct", 0)) != 0
+                else 0,
+                "stop_loss": _float(entry.get("price_at_signal", 0))
+                * (1 - _float(entry.get("risk_pct", 0)) / 100)
+                if _float(entry.get("price_at_signal", 0)) > 0
+                and _float(entry.get("risk_pct", 0)) != 0
+                else 0,
                 "pnl_pct": entry.get("pnl_pct", 0),
                 "score": entry.get("score", 0),
-                "confidence": min(1.0, _float(entry.get("score", 0)) / 100) if _float(entry.get("score", 0)) > 0 else 0.5,
+                "confidence": min(1.0, _float(entry.get("score", 0)) / 100)
+                if _float(entry.get("score", 0)) > 0
+                else 0.5,
                 "strategy": "crypto_winners",
                 "timestamp": entry.get("created_at", ""),
                 "exit_reason": outcome if is_closed else "",
@@ -3469,7 +4574,9 @@ def collect_all_picks():
     if cg_perf and cg_perf.get("recent_10"):
         # Use the file's updated_at timestamp as a fallback for picks without timestamps
         fallback_timestamp = cg_perf.get("updated_at", "")
-        cg_history = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_pick_history.json")
+        cg_history = _safe_json(
+            ROOT / "claude_gainer_ml/tracker/claude_pick_history.json"
+        )
         cg_live = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_live_picks.json")
         perf_index = _build_claude_perf_index(
             cg_history if isinstance(cg_history, list) else [],
@@ -3491,35 +4598,65 @@ def collect_all_picks():
             enriched_count,
         )
 
-    log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
+    log.info(
+        "Loaded picks from %d sources: %d active, %d closed",
+        sources_loaded,
+        len(active),
+        len(closed),
+    )
 
     # ── Auto-expire stale picks (asset-class-aware cutoffs) ──
     # Crypto: 72h (fast-moving, short hold times)
     # Non-crypto: 240h / 10 days (forex/equity/futures designed to hold 10-14 days)
     from datetime import datetime, timedelta, timezone
+
     _CRYPTO_MAX_AGE = timedelta(hours=72)
     _NON_CRYPTO_MAX_AGE = timedelta(hours=240)
-    _NON_CRYPTO_CLASSES = {"equity", "equities", "forex", "futures", "commodity",
-                           "commodities", "bond", "bonds", "etf", "stock", "stocks"}
+    _NON_CRYPTO_CLASSES = {
+        "equity",
+        "equities",
+        "forex",
+        "futures",
+        "commodity",
+        "commodities",
+        "bond",
+        "bonds",
+        "etf",
+        "stock",
+        "stocks",
+    }
     now = datetime.now(timezone.utc)
-    _tz_map = {"EST": "-05:00", "EDT": "-04:00", "CST": "-06:00",
-               "CDT": "-05:00", "PST": "-08:00", "PDT": "-07:00", "UTC": "+00:00"}
+    _tz_map = {
+        "EST": "-05:00",
+        "EDT": "-04:00",
+        "CST": "-06:00",
+        "CDT": "-05:00",
+        "PST": "-08:00",
+        "PDT": "-07:00",
+        "UTC": "+00:00",
+    }
     fresh_active = []
     expired_count = 0
     for p in active:
         ts = p.get("timestamp", "")
         asset_cls = str(p.get("asset_class") or p.get("category") or "").lower().strip()
-        max_age = _NON_CRYPTO_MAX_AGE if asset_cls in _NON_CRYPTO_CLASSES else _CRYPTO_MAX_AGE
+        max_age = (
+            _NON_CRYPTO_MAX_AGE if asset_cls in _NON_CRYPTO_CLASSES else _CRYPTO_MAX_AGE
+        )
         if ts:
             try:
                 # Strip timezone abbreviations and replace with offset
                 ts_clean = ts.strip()
                 for abbr, offset in _tz_map.items():
                     if ts_clean.endswith(" " + abbr):
-                        ts_clean = ts_clean[:-len(abbr)-1].strip() + offset
+                        ts_clean = ts_clean[: -len(abbr) - 1].strip() + offset
                         break
                 ts_clean = ts_clean.replace("Z", "+00:00")
-                if "+" not in ts_clean and "-" not in ts_clean[10:] and len(ts_clean) >= 19:
+                if (
+                    "+" not in ts_clean
+                    and "-" not in ts_clean[10:]
+                    and len(ts_clean) >= 19
+                ):
                     ts_clean += "+00:00"
                 dt = datetime.fromisoformat(ts_clean)
                 if dt.tzinfo is None:
@@ -3540,7 +4677,10 @@ def collect_all_picks():
                 pass
         fresh_active.append(p)
     if expired_count:
-        log.info("  Auto-expired %d stale picks (crypto >72h, non-crypto >240h)", expired_count)
+        log.info(
+            "  Auto-expired %d stale picks (crypto >72h, non-crypto >240h)",
+            expired_count,
+        )
     active = fresh_active
 
     # ── Separate auto-expired picks from real closed picks ──
@@ -3558,7 +4698,10 @@ def collect_all_picks():
             real_closed.append(p)
 
     if auto_expired:
-        log.info("  Excluded %d auto-expired picks (0%% PnL, stale/expired) from metrics", len(auto_expired))
+        log.info(
+            "  Excluded %d auto-expired picks (0%% PnL, stale/expired) from metrics",
+            len(auto_expired),
+        )
         # Log per-system breakdown for visibility
         _exp_by_sys = {}
         for ep in auto_expired:
@@ -3576,12 +4719,27 @@ def collect_all_picks():
     # Catches BTC-scale prices leaking onto altcoins (e.g. DOGE at $50K).
     _PRICE_CEILINGS = {
         # Meme / micro-cap tokens
-        "DOGE": 10, "SHIB": 1, "PEPE": 1, "FLOKI": 1, "BONK": 1,
-        "1000SHIB": 1000, "1000PEPE": 1000, "1000FLOKI": 1000,
+        "DOGE": 10,
+        "SHIB": 1,
+        "PEPE": 1,
+        "FLOKI": 1,
+        "BONK": 1,
+        "1000SHIB": 1000,
+        "1000PEPE": 1000,
+        "1000FLOKI": 1000,
         # Mid-cap alts
-        "SOL": 5_000, "DOT": 5_000, "AVAX": 5_000, "LINK": 5_000,
-        "ADA": 5_000, "NEAR": 5_000, "UNI": 5_000, "AAVE": 5_000,
-        "XRP": 100, "MATIC": 100, "ALGO": 100, "ATOM": 5_000,
+        "SOL": 5_000,
+        "DOT": 5_000,
+        "AVAX": 5_000,
+        "LINK": 5_000,
+        "ADA": 5_000,
+        "NEAR": 5_000,
+        "UNI": 5_000,
+        "AAVE": 5_000,
+        "XRP": 100,
+        "MATIC": 100,
+        "ALGO": 100,
+        "ATOM": 5_000,
         # Majors
         "ETH": 50_000,
         "BTC": 500_000,
@@ -3590,36 +4748,45 @@ def collect_all_picks():
     def _is_valid_pick(p):
         entry = _float(p.get("entry_price", 0))
         sym = str(p.get("symbol", "")).upper()
-        
+
         # Hard ceiling: anything > $1M is always garbage
         if entry > 1_000_000:
             return False
-            
+
         # Symbol-aware ceiling: catch BTC-scale prices on altcoins
         if entry > 0:
             for token, ceiling in _PRICE_CEILINGS.items():
                 if token in sym and entry > ceiling:
                     log.warning(
                         "  Corrupt price: %s entry=$%.2f exceeds %s ceiling $%s (strategy=%s)",
-                        sym, entry, token, ceiling, p.get("strategy", "?"),
+                        sym,
+                        entry,
+                        token,
+                        ceiling,
+                        p.get("strategy", "?"),
                     )
                     return False
-                    
+
         # --- SANDBOX TEST FILTER ---
         src = str(p.get("source_system", p.get("source", ""))).lower()
         strat = str(p.get("strategy", "")).lower()
         asset = str(p.get("asset_class", "")).upper()
-        
+
         # Rule 1: EURUSDT is not a real Forex pair, it's a stablecoin crypto.
         if sym == "EURUSDT" and "rapid" in src:
             return False
-            
+
         # Rule 2: Exclude non-production test harnesses bleeding into live non-crypto stats
         _non_crypto = ["FOREX", "FX", "EQUITY", "STOCKS", "COMMODITY", "ETF", "BOND"]
         if asset in _non_crypto:
-            if src in ["signal_validation", "kimi_signal_tracking"] or "scanner-live" in strat or "momentumema" in strat or "rsi2" in strat:
+            if (
+                src in ["signal_validation", "kimi_signal_tracking"]
+                or "scanner-live" in strat
+                or "momentumema" in strat
+                or "rsi2" in strat
+            ):
                 return False
-                
+
         # entry_price=0 is allowed (for prediction markets, tests, etc)
         # if it reached here, it's not a corrupt price.
         return True
@@ -3653,7 +4820,9 @@ def collect_all_picks():
                     if not isinstance(rp, dict):
                         continue
                     # Normalize resolved pick into dashboard format
-                    norm = _normalize_pick(rp, rp.get("source_system", "universal_resolver"), "CLOSED")
+                    norm = _normalize_pick(
+                        rp, rp.get("source_system", "universal_resolver"), "CLOSED"
+                    )
                     # Transfer resolved-specific fields
                     norm["pnl_pct"] = _float(rp.get("pnl_pct", 0) or 0)
                     norm["exit_reason"] = rp.get("exit_reason", "")
@@ -3662,7 +4831,11 @@ def collect_all_picks():
                     closed.append(norm)
                     resolved_count += 1
                 if resolved_count:
-                    log.info("  Loaded %d universally resolved picks from %s", resolved_count, resolved_path.name)
+                    log.info(
+                        "  Loaded %d universally resolved picks from %s",
+                        resolved_count,
+                        resolved_path.name,
+                    )
         except Exception as e:
             log.warning("  Failed to load universal resolved picks: %s", e)
 
@@ -3671,6 +4844,7 @@ def collect_all_picks():
     # Picks without timestamps are the WORST offenders (rl_agent ETH at $1764, etc.)
     # because they can never be validated for freshness.
     from datetime import datetime, timezone
+
     stale_cutoff_hours = 72
     now_utc = datetime.now(timezone.utc)
     stale_count = 0
@@ -3705,8 +4879,12 @@ def collect_all_picks():
             continue  # unparseable timestamp = reject (was: keep)
         fresh_active.append(p)
     if stale_count or no_ts_count:
-        log.info("  Staleness filter: removed %d old (>%dh) + %d no-timestamp picks",
-                 stale_count, stale_cutoff_hours, no_ts_count)
+        log.info(
+            "  Staleness filter: removed %d old (>%dh) + %d no-timestamp picks",
+            stale_count,
+            stale_cutoff_hours,
+            no_ts_count,
+        )
     active = fresh_active
 
     # ── Deduplication: per (system, symbol, direction, strategy) keep only most recent ──
@@ -3758,15 +4936,22 @@ def collect_all_picks():
 
     closed, shadow_drops = _prefer_metric_safe_closed_picks(closed)
     if shadow_drops:
-        log.info("  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes", shadow_drops)
+        log.info(
+            "  Closed-outcome reconciliation: dropped %d stale shadow rows in favor of resolved outcomes",
+            shadow_drops,
+        )
 
     active, active_dups = _dedup_picks(active, keep_most_recent=True)
     closed, closed_dups = _dedup_picks(closed, keep_most_recent=False)
 
     total_dups = active_dups + closed_dups
     if total_dups:
-        log.info("  Deduplication: removed %d duplicates (%d active, %d closed)",
-                 total_dups, active_dups, closed_dups)
+        log.info(
+            "  Deduplication: removed %d duplicates (%d active, %d closed)",
+            total_dups,
+            active_dups,
+            closed_dups,
+        )
 
     # Cross-system duplicates are intentionally preserved. They are part of the
     # audit surface: agreement_count/source_systems are derived from distinct
@@ -3783,7 +4968,10 @@ def collect_all_picks():
             for r in rlist:
                 if isinstance(r, dict):
                     resolved_ids.add(_pick_identity_key(r))
-            log.info("  Loaded %d resolved pick IDs from universal_resolved_picks.json", len(resolved_ids))
+            log.info(
+                "  Loaded %d resolved pick IDs from universal_resolved_picks.json",
+                len(resolved_ids),
+            )
         except Exception as e:
             log.warning("  Failed to load resolved picks: %s", e)
 
@@ -3807,19 +4995,32 @@ def collect_all_picks():
                 kill_set.add(s.lower())
                 if "::" in s:
                     bare = s.split("::", 1)[1].lower()
-                    if bare not in core_strats:  # Don't kill core strategies via namespace spill
+                    if (
+                        bare not in core_strats
+                    ):  # Don't kill core strategies via namespace spill
                         kill_set.add(bare)
             pre = len(active)
-            active = [p for p in active if p.get("strategy", "").lower() not in kill_set]
+            active = [
+                p for p in active if p.get("strategy", "").lower() not in kill_set
+            ]
             killed = pre - len(active)
             if killed:
-                log.info("  Kill list gate: removed %d picks from %d killed strategies", killed, len(kill_set))
+                log.info(
+                    "  Kill list gate: removed %d picks from %d killed strategies",
+                    killed,
+                    len(kill_set),
+                )
         # SHORT penalty — don't blanket-block, but flag for reduced sizing.
         # Some ML 15m strategies have winning shorts. Blanket block removed
         # per user feedback — selective gating handled by production_scanner.
-        short_count = sum(1 for p in active if p.get("direction", "").upper() in ("SHORT", "SELL"))
+        short_count = sum(
+            1 for p in active if p.get("direction", "").upper() in ("SHORT", "SELL")
+        )
         if short_count:
-            log.info("  SHORT picks: %d (not blocked — selective gating in production_scanner)", short_count)
+            log.info(
+                "  SHORT picks: %d (not blocked — selective gating in production_scanner)",
+                short_count,
+            )
     except Exception as e:
         log.warning("  Quality gates failed (non-fatal): %s", e)
 
@@ -3832,8 +5033,12 @@ def collect_all_picks():
 
     # ── External source gate summary ──
     if _gate_killed or _gate_stale or _gate_low_rr:
-        log.info("[DASHBOARD GATE] Filtered %d killed, %d stale, %d low-R:R from external sources",
-                 _gate_killed, _gate_stale, _gate_low_rr)
+        log.info(
+            "[DASHBOARD GATE] Filtered %d killed, %d stale, %d low-R:R from external sources",
+            _gate_killed,
+            _gate_stale,
+            _gate_low_rr,
+        )
 
     return active, closed, all_closed_including_expired
 
@@ -3846,18 +5051,20 @@ def collect_portfolios():
     data = _safe_json(ROOT / "paper_trading/data/portfolios.json")
     if data and isinstance(data, list):
         for p in data:
-            portfolios.append({
-                "name": p.get("name", "Unknown"),
-                "source": "paper_trading",
-                "type": p.get("type", ""),
-                "equity": _float(p.get("equity")),
-                "cash": _float(p.get("cash")),
-                "pnl_pct": _float(p.get("pnl_pct")),
-                "win_rate": _float(p.get("win_rate")),
-                "total_trades": p.get("total_trades", 0),
-                "positions": p.get("active_positions", 0),
-                "max_drawdown": _float(p.get("max_drawdown")),
-            })
+            portfolios.append(
+                {
+                    "name": p.get("name", "Unknown"),
+                    "source": "paper_trading",
+                    "type": p.get("type", ""),
+                    "equity": _float(p.get("equity")),
+                    "cash": _float(p.get("cash")),
+                    "pnl_pct": _float(p.get("pnl_pct")),
+                    "win_rate": _float(p.get("win_rate")),
+                    "total_trades": p.get("total_trades", 0),
+                    "positions": p.get("active_positions", 0),
+                    "max_drawdown": _float(p.get("max_drawdown")),
+                }
+            )
 
     # Paper trading performance JSON
     perf = _safe_json(ROOT / "paper_trading/data/performance.json")
@@ -3866,56 +5073,66 @@ def collect_portfolios():
             # Only add if not already present by name
             names = {x["name"] for x in portfolios}
             if p.get("name") not in names:
-                portfolios.append({
-                    "name": p.get("name", ""),
-                    "source": "paper_trading_perf",
-                    "type": p.get("type", ""),
-                    "equity": _float(p.get("equity")),
-                    "cash": 0.0,
-                    "pnl_pct": _float(p.get("pnl_pct")),
-                    "win_rate": _float(p.get("win_rate")),
-                    "total_trades": p.get("total_trades", 0),
-                    "positions": 0,
-                    "max_drawdown": _float(p.get("max_drawdown")),
-                })
+                portfolios.append(
+                    {
+                        "name": p.get("name", ""),
+                        "source": "paper_trading_perf",
+                        "type": p.get("type", ""),
+                        "equity": _float(p.get("equity")),
+                        "cash": 0.0,
+                        "pnl_pct": _float(p.get("pnl_pct")),
+                        "win_rate": _float(p.get("win_rate")),
+                        "total_trades": p.get("total_trades", 0),
+                        "positions": 0,
+                        "max_drawdown": _float(p.get("max_drawdown")),
+                    }
+                )
 
     # KIMI algorithm portfolios (object with algorithm keys)
     data = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/portfolio_state.json")
     if data and data.get("algorithms"):
         for name, algo in data["algorithms"].items():
-            portfolios.append({
-                "name": name,
-                "source": "kimi_algorithms",
-                "type": "algorithm",
-                "equity": _float(algo.get("cash", algo.get("starting_value", 10000))),
-                "cash": _float(algo.get("cash", 0)),
-                "pnl_pct": 0.0,
-                "win_rate": 0.0,
-                "total_trades": len(algo.get("closed_positions", [])),
-                "positions": len(algo.get("positions", [])),
-                "max_drawdown": 0.0,
-            })
+            portfolios.append(
+                {
+                    "name": name,
+                    "source": "kimi_algorithms",
+                    "type": "algorithm",
+                    "equity": _float(
+                        algo.get("cash", algo.get("starting_value", 10000))
+                    ),
+                    "cash": _float(algo.get("cash", 0)),
+                    "pnl_pct": 0.0,
+                    "win_rate": 0.0,
+                    "total_trades": len(algo.get("closed_positions", [])),
+                    "positions": len(algo.get("positions", [])),
+                    "max_drawdown": 0.0,
+                }
+            )
 
     # KIMI paper portfolio
     data = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/paper_portfolio.json")
     if data:
-        portfolios.append({
-            "name": "KIMI Paper Portfolio",
-            "source": "kimi_paper",
-            "type": "paper",
-            "equity": _float(data.get("starting_capital", 10000)),
-            "cash": 0.0,
-            "pnl_pct": 0.0,
-            "win_rate": 0.0,
-            "total_trades": len(data.get("closed_positions", [])),
-            "positions": len(data.get("positions", [])),
-            "max_drawdown": 0.0,
-        })
+        portfolios.append(
+            {
+                "name": "KIMI Paper Portfolio",
+                "source": "kimi_paper",
+                "type": "paper",
+                "equity": _float(data.get("starting_capital", 10000)),
+                "cash": 0.0,
+                "pnl_pct": 0.0,
+                "win_rate": 0.0,
+                "total_trades": len(data.get("closed_positions", [])),
+                "positions": len(data.get("positions", [])),
+                "max_drawdown": 0.0,
+            }
+        )
 
     # Paper trading SQLite
-    rows = _safe_sqlite(ROOT / "paper_trading/data/paper.db",
+    rows = _safe_sqlite(
+        ROOT / "paper_trading/data/paper.db",
         "SELECT name, portfolio_type, equity, cash, total_trades, wins, losses, "
-        "max_drawdown_pct, starting_capital FROM portfolios")
+        "max_drawdown_pct, starting_capital FROM portfolios",
+    )
     existing_names = {p["name"] for p in portfolios}
     for r in rows:
         if r.get("name") not in existing_names:
@@ -3923,19 +5140,25 @@ def collect_portfolios():
             wr = ((r.get("wins", 0) or 0) / total_t * 100) if total_t > 0 else 0
             starting = _float(r.get("starting_capital")) or 10000
             equity = _float(r.get("equity"))
-            pnl = ((equity - starting) / starting * 100) if starting > 0 and equity > 0 else 0
-            portfolios.append({
-                "name": r.get("name", ""),
-                "source": "paper_db",
-                "type": r.get("portfolio_type", ""),
-                "equity": equity,
-                "cash": _float(r.get("cash")),
-                "pnl_pct": round(pnl, 2),
-                "win_rate": round(wr, 1),
-                "total_trades": r.get("total_trades", 0) or 0,
-                "positions": 0,
-                "max_drawdown": _float(r.get("max_drawdown_pct")),
-            })
+            pnl = (
+                ((equity - starting) / starting * 100)
+                if starting > 0 and equity > 0
+                else 0
+            )
+            portfolios.append(
+                {
+                    "name": r.get("name", ""),
+                    "source": "paper_db",
+                    "type": r.get("portfolio_type", ""),
+                    "equity": equity,
+                    "cash": _float(r.get("cash")),
+                    "pnl_pct": round(pnl, 2),
+                    "win_rate": round(wr, 1),
+                    "total_trades": r.get("total_trades", 0) or 0,
+                    "positions": 0,
+                    "max_drawdown": _float(r.get("max_drawdown_pct")),
+                }
+            )
 
     log.info("Loaded %d portfolios", len(portfolios))
     return portfolios
@@ -3950,14 +5173,28 @@ def collect_system_stats(active, closed, all_closed=None):
     def _ensure_buckets(pick):
         sys_name = pick["source_system"]
         if sys_name not in systems:
-            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
-                                  "excluded_closed": 0,
-                                  "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
-                                  "asset_classes": set(), "last_ts": "",
-                                  "pnl_series": [],
-                                  # Direction-based stats for F1 score
-                                  "long_wins": 0, "long_losses": 0, "long_flat": 0,
-                                  "short_wins": 0, "short_losses": 0, "short_flat": 0}
+            systems[sys_name] = {
+                "active": 0,
+                "closed": 0,
+                "wins": 0,
+                "losses": 0,
+                "zero_pnl": 0,
+                "excluded_closed": 0,
+                "total_pnl": 0.0,
+                "unrealized_pnl": 0.0,
+                "win_pnl": 0.0,
+                "loss_pnl": 0.0,
+                "asset_classes": set(),
+                "last_ts": "",
+                "pnl_series": [],
+                # Direction-based stats for F1 score
+                "long_wins": 0,
+                "long_losses": 0,
+                "long_flat": 0,
+                "short_wins": 0,
+                "short_losses": 0,
+                "short_flat": 0,
+            }
         s = systems[sys_name]
         if sys_name not in sys_strategies:
             sys_strategies[sys_name] = {}
@@ -3971,10 +5208,19 @@ def collect_system_stats(active, closed, all_closed=None):
         symbol = pick.get("symbol", "")
         if strat_name not in sys_strategies[sys_name]:
             sys_strategies[sys_name][strat_name] = {
-                "active": 0, "wins": 0, "losses": 0, "flat": 0, "total_pnl": 0.0,
-                "long_wins": 0, "long_losses": 0, "long_flat": 0,
-                "short_wins": 0, "short_losses": 0, "short_flat": 0,
-                "symbols": {}, "last_ts": "",
+                "active": 0,
+                "wins": 0,
+                "losses": 0,
+                "flat": 0,
+                "total_pnl": 0.0,
+                "long_wins": 0,
+                "long_losses": 0,
+                "long_flat": 0,
+                "short_wins": 0,
+                "short_losses": 0,
+                "short_flat": 0,
+                "symbols": {},
+                "last_ts": "",
             }
         strat = sys_strategies[sys_name][strat_name]
         if ts and ts > strat["last_ts"]:
@@ -3994,16 +5240,21 @@ def collect_system_stats(active, closed, all_closed=None):
         if _is_verified_alpha_pick(pick):
             audit_meta = _extract_verified_alpha_audit(pick)
             if audit_meta:
-                audit_bucket = system_audits.setdefault(pick["source_system"], {
-                    "covered": 0,
-                    "weighted_sum": 0.0,
-                    "weighted_weight": 0.0,
-                    "sample_sum": 0.0,
-                })
+                audit_bucket = system_audits.setdefault(
+                    pick["source_system"],
+                    {
+                        "covered": 0,
+                        "weighted_sum": 0.0,
+                        "weighted_weight": 0.0,
+                        "sample_sum": 0.0,
+                    },
+                )
                 audit_bucket["covered"] += 1
                 shrunk_wr = audit_meta.get("shrunk_wr_pct")
                 if shrunk_wr is not None:
-                    weight = max(1.0, min(float(audit_meta.get("sample_size") or 0), 20.0))
+                    weight = max(
+                        1.0, min(float(audit_meta.get("sample_size") or 0), 20.0)
+                    )
                     audit_bucket["weighted_sum"] += float(shrunk_wr) * weight
                     audit_bucket["weighted_weight"] += weight
                 audit_bucket["sample_sum"] += float(audit_meta.get("sample_size") or 0)
@@ -4083,13 +5334,27 @@ def collect_system_stats(active, closed, all_closed=None):
         if sys_name in _HIDDEN_SYSTEMS:
             continue
         if sys_name not in systems:
-            systems[sys_name] = {"active": 0, "closed": 0, "wins": 0, "losses": 0, "zero_pnl": 0,
-                                  "excluded_closed": 0,
-                                  "total_pnl": 0.0, "unrealized_pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0,
-                                  "asset_classes": {"CRYPTO"}, "last_ts": "",
-                                  "pnl_series": [],
-                                  "long_wins": 0, "long_losses": 0, "long_flat": 0,
-                                  "short_wins": 0, "short_losses": 0, "short_flat": 0}
+            systems[sys_name] = {
+                "active": 0,
+                "closed": 0,
+                "wins": 0,
+                "losses": 0,
+                "zero_pnl": 0,
+                "excluded_closed": 0,
+                "total_pnl": 0.0,
+                "unrealized_pnl": 0.0,
+                "win_pnl": 0.0,
+                "loss_pnl": 0.0,
+                "asset_classes": {"CRYPTO"},
+                "last_ts": "",
+                "pnl_series": [],
+                "long_wins": 0,
+                "long_losses": 0,
+                "long_flat": 0,
+                "short_wins": 0,
+                "short_losses": 0,
+                "short_flat": 0,
+            }
 
     result = []
     for name, s in sorted(systems.items()):
@@ -4101,7 +5366,9 @@ def collect_system_stats(active, closed, all_closed=None):
         avg_win = round(s["win_pnl"] / s["wins"], 2) if s["wins"] > 0 else 0
         avg_loss = round(abs(s["loss_pnl"]) / s["losses"], 2) if s["losses"] > 0 else 0
         pf = round(s["win_pnl"] / abs(s["loss_pnl"]), 2) if s["loss_pnl"] < 0 else None
-        expectancy = _calculate_expectancy_pct(s["total_pnl"], s["wins"], s["losses"], s["zero_pnl"])
+        expectancy = _calculate_expectancy_pct(
+            s["total_pnl"], s["wins"], s["losses"], s["zero_pnl"]
+        )
         # Common Sense Ratio: (WR × AvgWin) / (LR × AvgLoss) — >1 profitable, >2 strong, >3 excellent
         csr = None
         if total >= 5 and s["wins"] > 0 and s["losses"] > 0 and avg_loss > 0:
@@ -4148,76 +5415,102 @@ def collect_system_stats(active, closed, all_closed=None):
             buy_precision = lw / (lw + ll)
             buy_recall = lw / total_wins if total_wins > 0 else 0
             if buy_precision + buy_recall > 0:
-                buy_f1 = round(2 * (buy_precision * buy_recall) / (buy_precision + buy_recall), 3)
+                buy_f1 = round(
+                    2 * (buy_precision * buy_recall) / (buy_precision + buy_recall), 3
+                )
         if sw + sl > 0 and total_wins > 0:
             sell_precision = sw / (sw + sl)
             sell_recall = sw / total_wins if total_wins > 0 else 0
             if sell_precision + sell_recall > 0:
-                sell_f1 = round(2 * (sell_precision * sell_recall) / (sell_precision + sell_recall), 3)
+                sell_f1 = round(
+                    2 * (sell_precision * sell_recall) / (sell_precision + sell_recall),
+                    3,
+                )
 
-        result.append({
-            "name": name,
-            "active_picks": s["active"],
-            "closed_picks": s["closed"],
-            "resolved_picks": total,
-            "zero_pnl": s["zero_pnl"],
-            "flat_picks": s["zero_pnl"],
-            "excluded_closed": s["excluded_closed"],
-            "wins": s["wins"],
-            "losses": s["losses"],
-            "win_rate": round(wr, 1),
-            "avg_pnl_pct": round(avg_pnl, 2),
-            "total_pnl_pct": round(s["total_pnl"], 2),
-            "unrealized_pnl_pct": round(s["unrealized_pnl"], 2),
-            "avg_win": avg_win,
-            "avg_loss": avg_loss,
-            "gross_win": round(s["win_pnl"], 2),
-            "gross_loss": round(s["loss_pnl"], 2),
-            "profit_factor": pf,
-            "expectancy": expectancy,
-            "common_sense_ratio": csr,
-            "max_drawdown": round(max_dd, 2),
-            "calmar_ratio": calmar,
-            "recovery_factor": recovery_factor,
-            "buy_f1": buy_f1,
-            "sell_f1": sell_f1,
-            "asset_classes": sorted(s["asset_classes"]),
-            "last_signal_at": s["last_ts"],
-            "status": (
-                "active" if s["active"] > 0
-                else "monitoring" if total > 0  # has real resolved trades
-                else "stale" if s["closed"] > 0  # has picks but all auto-expired / zero PnL
-                else "empty"
-            ),
-            "audited_wr_pct": (
-                round(system_audits[name]["weighted_sum"] / system_audits[name]["weighted_weight"], 1)
-                if name in system_audits and system_audits[name]["weighted_weight"] > 0
-                else None
-            ),
-            "audited_wr_coverage": (
-                int(system_audits[name]["covered"])
-                if name in system_audits
-                else 0
-            ),
-            "audited_avg_sample_size": (
-                round(system_audits[name]["sample_sum"] / system_audits[name]["covered"], 1)
-                if name in system_audits and system_audits[name]["covered"] > 0
-                else None
-            ),
-            "win_rate_basis": (
-                "realized" if total > 0
-                else "audited" if name in system_audits and system_audits[name]["weighted_weight"] > 0
-                else "none"
-            ),
-            "display_win_rate_pct": (
-                round(wr, 1) if total > 0
-                else round(system_audits[name]["weighted_sum"] / system_audits[name]["weighted_weight"], 1)
-                if name in system_audits and system_audits[name]["weighted_weight"] > 0
-                else None
-            ),
-            # Per-strategy breakdown within this system
-            "strategies": _build_strategy_breakdown(sys_strategies.get(name, {})),
-        })
+        result.append(
+            {
+                "name": name,
+                "active_picks": s["active"],
+                "closed_picks": s["closed"],
+                "resolved_picks": total,
+                "zero_pnl": s["zero_pnl"],
+                "flat_picks": s["zero_pnl"],
+                "excluded_closed": s["excluded_closed"],
+                "wins": s["wins"],
+                "losses": s["losses"],
+                "win_rate": round(wr, 1),
+                "avg_pnl_pct": round(avg_pnl, 2),
+                "total_pnl_pct": round(s["total_pnl"], 2),
+                "unrealized_pnl_pct": round(s["unrealized_pnl"], 2),
+                "avg_win": avg_win,
+                "avg_loss": avg_loss,
+                "gross_win": round(s["win_pnl"], 2),
+                "gross_loss": round(s["loss_pnl"], 2),
+                "profit_factor": pf,
+                "expectancy": expectancy,
+                "common_sense_ratio": csr,
+                "max_drawdown": round(max_dd, 2),
+                "calmar_ratio": calmar,
+                "recovery_factor": recovery_factor,
+                "buy_f1": buy_f1,
+                "sell_f1": sell_f1,
+                "asset_classes": sorted(s["asset_classes"]),
+                "last_signal_at": s["last_ts"],
+                "status": (
+                    "active"
+                    if s["active"] > 0
+                    else "monitoring"
+                    if total > 0  # has real resolved trades
+                    else "stale"
+                    if s["closed"] > 0  # has picks but all auto-expired / zero PnL
+                    else "empty"
+                ),
+                "audited_wr_pct": (
+                    round(
+                        system_audits[name]["weighted_sum"]
+                        / system_audits[name]["weighted_weight"],
+                        1,
+                    )
+                    if name in system_audits
+                    and system_audits[name]["weighted_weight"] > 0
+                    else None
+                ),
+                "audited_wr_coverage": (
+                    int(system_audits[name]["covered"]) if name in system_audits else 0
+                ),
+                "audited_avg_sample_size": (
+                    round(
+                        system_audits[name]["sample_sum"]
+                        / system_audits[name]["covered"],
+                        1,
+                    )
+                    if name in system_audits and system_audits[name]["covered"] > 0
+                    else None
+                ),
+                "win_rate_basis": (
+                    "realized"
+                    if total > 0
+                    else "audited"
+                    if name in system_audits
+                    and system_audits[name]["weighted_weight"] > 0
+                    else "none"
+                ),
+                "display_win_rate_pct": (
+                    round(wr, 1)
+                    if total > 0
+                    else round(
+                        system_audits[name]["weighted_sum"]
+                        / system_audits[name]["weighted_weight"],
+                        1,
+                    )
+                    if name in system_audits
+                    and system_audits[name]["weighted_weight"] > 0
+                    else None
+                ),
+                # Per-strategy breakdown within this system
+                "strategies": _build_strategy_breakdown(sys_strategies.get(name, {})),
+            }
+        )
     return result
 
 
@@ -4232,40 +5525,54 @@ def _build_strategy_breakdown(strat_dict):
         avg_pnl = round(sd["total_pnl"] / resolved, 2) if resolved > 0 else 0
         long_total = sd["long_wins"] + sd["long_losses"] + sd["long_flat"]
         short_total = sd["short_wins"] + sd["short_losses"] + sd["short_flat"]
-        long_wr = round(sd["long_wins"] / long_total * 100, 1) if long_total > 0 else None
-        short_wr = round(sd["short_wins"] / short_total * 100, 1) if short_total > 0 else None
+        long_wr = (
+            round(sd["long_wins"] / long_total * 100, 1) if long_total > 0 else None
+        )
+        short_wr = (
+            round(sd["short_wins"] / short_total * 100, 1) if short_total > 0 else None
+        )
         # Top symbols by trade count (max 5)
-        top_symbols = sorted(sd["symbols"].items(), key=lambda x: x[1]["wins"] + x[1]["losses"] + x[1]["flat"], reverse=True)[:5]
+        top_symbols = sorted(
+            sd["symbols"].items(),
+            key=lambda x: x[1]["wins"] + x[1]["losses"] + x[1]["flat"],
+            reverse=True,
+        )[:5]
         top_syms = []
         for sym, sym_stats in top_symbols:
             sym_res = sym_stats["wins"] + sym_stats["losses"] + sym_stats["flat"]
-            top_syms.append({
-                "symbol": sym,
-                "wins": sym_stats["wins"],
-                "losses": sym_stats["losses"],
-                "flat": sym_stats["flat"],
-                "wr": round(sym_stats["wins"] / sym_res * 100, 1) if sym_res > 0 else 0,
-                "pnl": round(sym_stats["pnl"], 2),
-            })
-        result.append({
-            "name": strat_name,
-            "active": sd["active"],
-            "resolved": resolved,
-            "wins": sd["wins"],
-            "losses": sd["losses"],
-            "flat": sd["flat"],
-            "win_rate": wr,
-            "avg_pnl": avg_pnl,
-            "total_pnl": round(sd["total_pnl"], 2),
-            "long_wins": sd["long_wins"],
-            "long_losses": sd["long_losses"],
-            "long_wr": long_wr,
-            "short_wins": sd["short_wins"],
-            "short_losses": sd["short_losses"],
-            "short_wr": short_wr,
-            "last_signal_at": sd["last_ts"],
-            "top_symbols": top_syms,
-        })
+            top_syms.append(
+                {
+                    "symbol": sym,
+                    "wins": sym_stats["wins"],
+                    "losses": sym_stats["losses"],
+                    "flat": sym_stats["flat"],
+                    "wr": round(sym_stats["wins"] / sym_res * 100, 1)
+                    if sym_res > 0
+                    else 0,
+                    "pnl": round(sym_stats["pnl"], 2),
+                }
+            )
+        result.append(
+            {
+                "name": strat_name,
+                "active": sd["active"],
+                "resolved": resolved,
+                "wins": sd["wins"],
+                "losses": sd["losses"],
+                "flat": sd["flat"],
+                "win_rate": wr,
+                "avg_pnl": avg_pnl,
+                "total_pnl": round(sd["total_pnl"], 2),
+                "long_wins": sd["long_wins"],
+                "long_losses": sd["long_losses"],
+                "long_wr": long_wr,
+                "short_wins": sd["short_wins"],
+                "short_losses": sd["short_losses"],
+                "short_wr": short_wr,
+                "last_signal_at": sd["last_ts"],
+                "top_symbols": top_syms,
+            }
+        )
     result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
 
@@ -4278,7 +5585,7 @@ def collect_audit_events(limit=50):
     db_events = _safe_sqlite(
         ROOT / "data" / "audit_trail.db",
         f"SELECT event_type, pick_id, symbol, payload, origin, timestamp "
-        f"FROM audit_events ORDER BY timestamp DESC LIMIT {limit}"
+        f"FROM audit_events ORDER BY timestamp DESC LIMIT {limit}",
     )
     events.extend(db_events)
 
@@ -4286,32 +5593,43 @@ def collect_audit_events(limit=50):
     kimi_log = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/audit_log.json")
     if kimi_log and isinstance(kimi_log, list):
         for entry in kimi_log[-limit:]:
-            events.append({
-                "event_type": f"KIMI_{entry.get('tier', 'SIGNAL')}",
-                "pick_id": None,
-                "symbol": entry.get("symbol", ""),
-                "payload": json.dumps({
-                    "algorithm": entry.get("algorithm", ""),
-                    "strategy": entry.get("strategy", ""),
-                    "signal": entry.get("signal", ""),
-                    "reason": entry.get("reason", ""),
-                }),
-                "origin": "kimi_riseoftheclaw",
-                "timestamp": entry.get("timestamp", ""),
-            })
+            events.append(
+                {
+                    "event_type": f"KIMI_{entry.get('tier', 'SIGNAL')}",
+                    "pick_id": None,
+                    "symbol": entry.get("symbol", ""),
+                    "payload": json.dumps(
+                        {
+                            "algorithm": entry.get("algorithm", ""),
+                            "strategy": entry.get("strategy", ""),
+                            "signal": entry.get("signal", ""),
+                            "reason": entry.get("reason", ""),
+                        }
+                    ),
+                    "origin": "kimi_riseoftheclaw",
+                    "timestamp": entry.get("timestamp", ""),
+                }
+            )
 
     # Source 3: crypto_signal_engine audit
     cse = _safe_json(ROOT / "crypto_signal_engine/data/audit.json")
     if cse and cse.get("new_picks"):
         for pick in cse["new_picks"][-20:]:
-            events.append({
-                "event_type": "CSE_NEW_PICK",
-                "pick_id": None,
-                "symbol": pick.get("symbol", ""),
-                "payload": json.dumps({"strategy": pick.get("strategy", ""), "direction": pick.get("direction", "")}),
-                "origin": "crypto_signal_engine",
-                "timestamp": cse.get("timestamp_utc", ""),
-            })
+            events.append(
+                {
+                    "event_type": "CSE_NEW_PICK",
+                    "pick_id": None,
+                    "symbol": pick.get("symbol", ""),
+                    "payload": json.dumps(
+                        {
+                            "strategy": pick.get("strategy", ""),
+                            "direction": pick.get("direction", ""),
+                        }
+                    ),
+                    "origin": "crypto_signal_engine",
+                    "timestamp": cse.get("timestamp_utc", ""),
+                }
+            )
 
     # Sort all events by timestamp desc, return top N
     events.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
@@ -4323,7 +5641,7 @@ def collect_filter_log(limit=50):
     return _safe_sqlite(
         ROOT / "data" / "audit_trail.db",
         f"SELECT filter_reason, symbol, direction, source_system, details, timestamp "
-        f"FROM filter_log ORDER BY timestamp DESC LIMIT {limit}"
+        f"FROM filter_log ORDER BY timestamp DESC LIMIT {limit}",
     )
 
 
@@ -4363,16 +5681,22 @@ def collect_backtest_vs_forward():
 
             if bt_wr is None and fwd_wr is None:
                 continue
-            decay = round(fwd_wr - bt_wr, 1) if (fwd_wr is not None and bt_wr is not None) else None
-            results.append({
-                "strategy": name,
-                "system": "baby_strats",
-                "bt_wr": bt_wr,
-                "fwd_wr": fwd_wr,
-                "decay": decay,
-                "bt_trades": bt_trades,
-                "fwd_trades": len(ft),
-            })
+            decay = (
+                round(fwd_wr - bt_wr, 1)
+                if (fwd_wr is not None and bt_wr is not None)
+                else None
+            )
+            results.append(
+                {
+                    "strategy": name,
+                    "system": "baby_strats",
+                    "bt_wr": bt_wr,
+                    "fwd_wr": fwd_wr,
+                    "decay": decay,
+                    "bt_trades": bt_trades,
+                    "fwd_trades": len(ft),
+                }
+            )
             seen.add(name)
 
     # ── Source 2: Survivor backtest results (alpha engine) ──
@@ -4385,21 +5709,25 @@ def collect_backtest_vs_forward():
             bt_trades = r.get("total_trades", 0)
             if bt_wr is None and bt_trades == 0:
                 continue
-            results.append({
-                "strategy": name,
-                "system": "alpha_engine",
-                "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
-                "fwd_wr": None,
-                "decay": None,
-                "bt_trades": bt_trades,
-                "fwd_trades": 0,
-                "bt_sharpe": _cap_sharpe(r.get("sharpe")),
-                "bt_verdict": r.get("verdict", ""),
-            })
+            results.append(
+                {
+                    "strategy": name,
+                    "system": "alpha_engine",
+                    "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+                    "fwd_wr": None,
+                    "decay": None,
+                    "bt_trades": bt_trades,
+                    "fwd_trades": 0,
+                    "bt_sharpe": _cap_sharpe(r.get("sharpe")),
+                    "bt_verdict": r.get("verdict", ""),
+                }
+            )
             seen.add(name)
 
     # ── Source 3: Baby strat meta.json files (forward testing metrics) ──
-    for meta_path in sorted(glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True)):
+    for meta_path in sorted(
+        glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True)
+    ):
         try:
             meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
         except Exception:
@@ -4410,7 +5738,11 @@ def collect_backtest_vs_forward():
         fm = meta.get("forward_metrics", {})
         total_fwd = fm.get("total_trades") or 0
         fwd_wr_raw = fm.get("win_rate")
-        fwd_wr = round(fwd_wr_raw * 100, 1) if fwd_wr_raw is not None and total_fwd > 0 else None
+        fwd_wr = (
+            round(fwd_wr_raw * 100, 1)
+            if fwd_wr_raw is not None and total_fwd > 0
+            else None
+        )
         if fwd_wr is None and total_fwd == 0:
             continue
         # Check if survivor BT data exists for this strategy
@@ -4422,27 +5754,35 @@ def collect_backtest_vs_forward():
                 existing["decay"] = round(fwd_wr - existing["bt_wr"], 1)
             seen.add(name)
             continue
-        results.append({
-            "strategy": name,
-            "system": meta.get("agent_id", "incubator"),
-            "bt_wr": None,
-            "fwd_wr": fwd_wr,
-            "decay": None,
-            "bt_trades": 0,
-            "fwd_trades": total_fwd,
-        })
+        results.append(
+            {
+                "strategy": name,
+                "system": meta.get("agent_id", "incubator"),
+                "bt_wr": None,
+                "fwd_wr": fwd_wr,
+                "decay": None,
+                "bt_trades": 0,
+                "fwd_trades": total_fwd,
+            }
+        )
         seen.add(name)
 
     # ── Source 4: Audit DB tables (if they exist) ──
     db = ROOT / "data" / "audit_trail.db"
-    fwd = _safe_sqlite(db, """
+    fwd = _safe_sqlite(
+        db,
+        """
         SELECT strategy, source_system, total_picks, wins, losses, win_rate, avg_pnl_pct
         FROM strategy_stats WHERE total_picks >= 3
-    """)
-    bt = _safe_sqlite(db, """
+    """,
+    )
+    bt = _safe_sqlite(
+        db,
+        """
         SELECT strategy, total_trades, wins, losses, win_rate, total_return, sharpe
         FROM bt_backtest_runs WHERE total_trades >= 5
-    """)
+    """,
+    )
     fwd_map = {r["strategy"]: r for r in fwd}
     bt_map = {r["strategy"]: r for r in bt}
     for strat in sorted(set(list(fwd_map.keys()) + list(bt_map.keys()))):
@@ -4452,17 +5792,27 @@ def collect_backtest_vs_forward():
         b = bt_map.get(strat, {})
         fwd_wr = _float(f.get("win_rate")) if f else None
         bt_wr_raw = _float(b.get("win_rate")) if b else None
-        bt_wr = (bt_wr_raw * 100 if bt_wr_raw and bt_wr_raw <= 1.0 else bt_wr_raw) if bt_wr_raw else None
-        decay = round(fwd_wr - bt_wr, 1) if (fwd_wr is not None and bt_wr is not None) else None
-        results.append({
-            "strategy": strat,
-            "system": f.get("source_system", ""),
-            "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
-            "fwd_wr": round(fwd_wr, 1) if fwd_wr is not None else None,
-            "decay": decay,
-            "bt_trades": b.get("total_trades", 0) if b else 0,
-            "fwd_trades": f.get("total_picks", 0) if f else 0,
-        })
+        bt_wr = (
+            (bt_wr_raw * 100 if bt_wr_raw and bt_wr_raw <= 1.0 else bt_wr_raw)
+            if bt_wr_raw
+            else None
+        )
+        decay = (
+            round(fwd_wr - bt_wr, 1)
+            if (fwd_wr is not None and bt_wr is not None)
+            else None
+        )
+        results.append(
+            {
+                "strategy": strat,
+                "system": f.get("source_system", ""),
+                "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+                "fwd_wr": round(fwd_wr, 1) if fwd_wr is not None else None,
+                "decay": decay,
+                "bt_trades": b.get("total_trades", 0) if b else 0,
+                "fwd_trades": f.get("total_picks", 0) if f else 0,
+            }
+        )
         seen.add(strat)
 
     # ── Source 5: Coinglass signal DB ──
@@ -4470,7 +5820,9 @@ def collect_backtest_vs_forward():
     if cg_db.exists():
         try:
             # Try closed positions first (positions table has pnl_pct)
-            cg_signals = _safe_sqlite(cg_db, """
+            cg_signals = _safe_sqlite(
+                cg_db,
+                """
                 SELECT s.strategy, COUNT(p.id) as total,
                        SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
                        SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses
@@ -4478,44 +5830,52 @@ def collect_backtest_vs_forward():
                 JOIN signals s ON p.signal_id = s.signal_id
                 WHERE p.status = 'CLOSED'
                 GROUP BY s.strategy HAVING total >= 3
-            """)
+            """,
+            )
             for r in cg_signals:
                 name = r.get("strategy", "")
                 if not name or name in seen:
                     continue
                 total = r.get("wins", 0) + r.get("losses", 0)
                 fwd_wr = round(r["wins"] / total * 100, 1) if total > 0 else None
-                results.append({
-                    "strategy": name,
-                    "system": "coinglass",
-                    "bt_wr": None,
-                    "fwd_wr": fwd_wr,
-                    "decay": None,
-                    "bt_trades": 0,
-                    "fwd_trades": total,
-                })
+                results.append(
+                    {
+                        "strategy": name,
+                        "system": "coinglass",
+                        "bt_wr": None,
+                        "fwd_wr": fwd_wr,
+                        "decay": None,
+                        "bt_trades": 0,
+                        "fwd_trades": total,
+                    }
+                )
                 seen.add(name)
 
             # Fallback: show strategies with signals but no closed positions yet
-            cg_signal_counts = _safe_sqlite(cg_db, """
+            cg_signal_counts = _safe_sqlite(
+                cg_db,
+                """
                 SELECT strategy, COUNT(*) as signal_count
                 FROM signals GROUP BY strategy
-            """)
+            """,
+            )
             for r in cg_signal_counts:
                 name = r.get("strategy", "")
                 if not name or name in seen:
                     continue
-                results.append({
-                    "strategy": name,
-                    "system": "coinglass",
-                    "bt_wr": None,
-                    "fwd_wr": None,
-                    "decay": None,
-                    "bt_trades": 0,
-                    "fwd_trades": 0,
-                    "fwd_signals": r.get("signal_count", 0),
-                    "note": "No closed positions yet",
-                })
+                results.append(
+                    {
+                        "strategy": name,
+                        "system": "coinglass",
+                        "bt_wr": None,
+                        "fwd_wr": None,
+                        "decay": None,
+                        "bt_trades": 0,
+                        "fwd_trades": 0,
+                        "fwd_signals": r.get("signal_count", 0),
+                        "note": "No closed positions yet",
+                    }
+                )
                 seen.add(name)
         except Exception as e:
             log.warning("Coinglass DB query failed: %s", e)
@@ -4537,21 +5897,27 @@ def collect_backtest_vs_forward():
             ap = algo.get("activePicks", [])
             if not cp and not ap:
                 continue
-            wins = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0)
-            losses = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0)
+            wins = sum(
+                1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0
+            )
+            losses = sum(
+                1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0
+            )
             total = wins + losses
             fwd_wr = round(wins / total * 100, 1) if total > 0 else None
-            results.append({
-                "strategy": name,
-                "system": "kimi_competition",
-                "bt_wr": None,
-                "fwd_wr": fwd_wr,
-                "decay": None,
-                "bt_trades": 0,
-                "fwd_trades": total,
-                "active_picks": len(ap),
-                "drought_scans": algo.get("droughtScans", 0),
-            })
+            results.append(
+                {
+                    "strategy": name,
+                    "system": "kimi_competition",
+                    "bt_wr": None,
+                    "fwd_wr": fwd_wr,
+                    "decay": None,
+                    "bt_trades": 0,
+                    "fwd_trades": total,
+                    "active_picks": len(ap),
+                    "drought_scans": algo.get("droughtScans", 0),
+                }
+            )
             seen.add(name)
             kimi_bt_count += 1
         if kimi_bt_count:
@@ -4560,7 +5926,11 @@ def collect_backtest_vs_forward():
     # ── Source 7: Backtest rankings from backtest_engine ──
     bt_rankings = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/backtest_rankings.json")
     if bt_rankings:
-        rankings_list = bt_rankings if isinstance(bt_rankings, list) else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        rankings_list = (
+            bt_rankings
+            if isinstance(bt_rankings, list)
+            else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        )
         for r in rankings_list:
             if not isinstance(r, dict):
                 continue
@@ -4571,22 +5941,27 @@ def collect_backtest_vs_forward():
             bt_trades = r.get("total_trades", 0) or r.get("trades", 0)
             bt_sharpe = _cap_sharpe(r.get("sharpe"))
             tier = r.get("tier", r.get("status", ""))
-            results.append({
-                "strategy": name,
-                "system": "backtest_arena",
-                "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
-                "fwd_wr": None,
-                "decay": None,
-                "bt_trades": bt_trades,
-                "fwd_trades": 0,
-                "bt_sharpe": bt_sharpe,
-                "tier": tier,
-                "eliminated": str(tier).upper() == "ELIMINATED",
-            })
+            results.append(
+                {
+                    "strategy": name,
+                    "system": "backtest_arena",
+                    "bt_wr": round(bt_wr, 1) if bt_wr is not None else None,
+                    "fwd_wr": None,
+                    "decay": None,
+                    "bt_trades": bt_trades,
+                    "fwd_trades": 0,
+                    "bt_sharpe": bt_sharpe,
+                    "tier": tier,
+                    "eliminated": str(tier).upper() == "ELIMINATED",
+                }
+            )
             seen.add(name)
 
-    log.info("BT vs Forward: %d strategies from %d sources",
-             len(results), len(set(r.get("system", "") for r in results)))
+    log.info(
+        "BT vs Forward: %d strategies from %d sources",
+        len(results),
+        len(set(r.get("system", "") for r in results)),
+    )
     return results
 
 
@@ -4609,10 +5984,17 @@ def collect_strategy_leaderboard(active, closed):
                 "bt_oos_wr": r.get("oos_wr"),
                 "bt_symbols_profitable": r.get("symbols_profitable", 0),
                 "bt_symbols_tested": r.get("symbols_tested", 0),
-                "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
-                "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
-                "_win_pnl": 0.0, "_loss_pnl": 0.0, "_max_dd": 0.0,
-                "systems": set(), "portfolio_type": "",
+                "fwd_wr": None,
+                "fwd_trades": 0,
+                "fwd_wins": 0,
+                "fwd_losses": 0,
+                "fwd_avg_pnl": 0.0,
+                "fwd_total_pnl": 0.0,
+                "_win_pnl": 0.0,
+                "_loss_pnl": 0.0,
+                "_max_dd": 0.0,
+                "systems": set(),
+                "portfolio_type": "",
             }
 
     # ── Source 2: Forward-testing from all closed picks ──
@@ -4625,13 +6007,25 @@ def collect_strategy_leaderboard(active, closed):
         if name not in strats:
             strats[name] = {
                 "strategy": name,
-                "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
-                "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
-                "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
-                "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
-                "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
-                "_win_pnl": 0.0, "_loss_pnl": 0.0,
-                "systems": set(), "portfolio_type": "",
+                "bt_wr": None,
+                "bt_trades": 0,
+                "bt_sharpe": None,
+                "bt_pf": None,
+                "bt_return": None,
+                "bt_verdict": "",
+                "bt_oos_wr": None,
+                "bt_symbols_profitable": 0,
+                "bt_symbols_tested": 0,
+                "fwd_wr": None,
+                "fwd_trades": 0,
+                "fwd_wins": 0,
+                "fwd_losses": 0,
+                "fwd_avg_pnl": 0.0,
+                "fwd_total_pnl": 0.0,
+                "_win_pnl": 0.0,
+                "_loss_pnl": 0.0,
+                "systems": set(),
+                "portfolio_type": "",
             }
         s = strats[name]
         pnl = pick.get("pnl_pct", 0)
@@ -4674,6 +6068,7 @@ def collect_strategy_leaderboard(active, closed):
     # ── Source 4: Paper trading strategy metadata ──
     try:
         from paper_trading.strategies import STRATEGY_METADATA
+
         for name, meta in STRATEGY_METADATA.items():
             if name in strats:
                 strats[name]["portfolio_type"] = meta.get("portfolio_type", "")
@@ -4681,12 +6076,23 @@ def collect_strategy_leaderboard(active, closed):
             elif name not in strats:
                 strats[name] = {
                     "strategy": name,
-                    "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
-                    "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
-                    "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
-                    "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
-                    "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
-                    "systems": set(), "portfolio_type": meta.get("portfolio_type", ""),
+                    "bt_wr": None,
+                    "bt_trades": 0,
+                    "bt_sharpe": None,
+                    "bt_pf": None,
+                    "bt_return": None,
+                    "bt_verdict": "",
+                    "bt_oos_wr": None,
+                    "bt_symbols_profitable": 0,
+                    "bt_symbols_tested": 0,
+                    "fwd_wr": None,
+                    "fwd_trades": 0,
+                    "fwd_wins": 0,
+                    "fwd_losses": 0,
+                    "fwd_avg_pnl": 0.0,
+                    "fwd_total_pnl": 0.0,
+                    "systems": set(),
+                    "portfolio_type": meta.get("portfolio_type", ""),
                     "system_name": meta.get("system_name", ""),
                 }
     except ImportError:
@@ -4695,14 +6101,27 @@ def collect_strategy_leaderboard(active, closed):
     # ── Source 5: Baby strat meta.json files (forward metrics) ──
     _default_strat = lambda name: {
         "strategy": name,
-        "bt_wr": None, "bt_trades": 0, "bt_sharpe": None, "bt_pf": None,
-        "bt_return": None, "bt_verdict": "", "bt_oos_wr": None,
-        "bt_symbols_profitable": 0, "bt_symbols_tested": 0,
-        "fwd_wr": None, "fwd_trades": 0, "fwd_wins": 0, "fwd_losses": 0,
-        "fwd_avg_pnl": 0.0, "fwd_total_pnl": 0.0,
-        "systems": set(), "portfolio_type": "incubator",
+        "bt_wr": None,
+        "bt_trades": 0,
+        "bt_sharpe": None,
+        "bt_pf": None,
+        "bt_return": None,
+        "bt_verdict": "",
+        "bt_oos_wr": None,
+        "bt_symbols_profitable": 0,
+        "bt_symbols_tested": 0,
+        "fwd_wr": None,
+        "fwd_trades": 0,
+        "fwd_wins": 0,
+        "fwd_losses": 0,
+        "fwd_avg_pnl": 0.0,
+        "fwd_total_pnl": 0.0,
+        "systems": set(),
+        "portfolio_type": "incubator",
     }
-    for meta_path in glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True):
+    for meta_path in glob.glob(
+        str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True
+    ):
         try:
             meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
         except Exception:
@@ -4761,9 +6180,19 @@ def collect_strategy_leaderboard(active, closed):
                 s["bt_return"] = bt_return
             # Fill forward data from baby_strats forward_trades if richer
             if ft:
-                meta_wins = sum(1 for t in ft if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) > 0)
-                meta_losses = sum(1 for t in ft if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) < 0)
-                meta_pnl = sum(t.get("pnl_pct", 0) or 0 for t in ft if isinstance(t, dict))
+                meta_wins = sum(
+                    1
+                    for t in ft
+                    if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) > 0
+                )
+                meta_losses = sum(
+                    1
+                    for t in ft
+                    if isinstance(t, dict) and (t.get("pnl_pct", 0) or 0) < 0
+                )
+                meta_pnl = sum(
+                    t.get("pnl_pct", 0) or 0 for t in ft if isinstance(t, dict)
+                )
                 if meta_wins + meta_losses > s["fwd_wins"] + s["fwd_losses"]:
                     s["fwd_wins"] = meta_wins
                     s["fwd_losses"] = meta_losses
@@ -4784,7 +6213,9 @@ def collect_strategy_leaderboard(active, closed):
     cg_db = ROOT / "coinglass_strategies" / "data" / "coinglass.db"
     if cg_db.exists():
         try:
-            cg_signals = _safe_sqlite(cg_db, """
+            cg_signals = _safe_sqlite(
+                cg_db,
+                """
                 SELECT s.strategy, COUNT(p.id) as total,
                        SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
                        SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses,
@@ -4793,7 +6224,8 @@ def collect_strategy_leaderboard(active, closed):
                 JOIN signals s ON p.signal_id = s.signal_id
                 WHERE p.status = 'CLOSED'
                 GROUP BY s.strategy
-            """)
+            """,
+            )
             for r in cg_signals:
                 name = r.get("strategy", "")
                 if not name:
@@ -4832,8 +6264,12 @@ def collect_strategy_leaderboard(active, closed):
                 strats[name] = _default_strat(name)
             s = strats[name]
             # Merge forward data from competition (may have more data than audit picks)
-            kimi_wins = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0)
-            kimi_losses = sum(1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0)
+            kimi_wins = sum(
+                1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) > 0
+            )
+            kimi_losses = sum(
+                1 for t in cp if _float(t.get("pnlPct", t.get("pnl_pct", 0))) < 0
+            )
             kimi_pnl = sum(_float(t.get("pnlPct", t.get("pnl_pct", 0))) for t in cp)
             if kimi_wins + kimi_losses > s["fwd_wins"] + s["fwd_losses"]:
                 s["fwd_wins"] = kimi_wins
@@ -4841,11 +6277,21 @@ def collect_strategy_leaderboard(active, closed):
                 s["fwd_trades"] = max(s["fwd_trades"], len(cp))
                 s["fwd_total_pnl"] = kimi_pnl
                 s.setdefault("_win_pnl", 0.0)
-                s["_win_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) > 0)
+                s["_win_pnl"] = sum(
+                    _float(t.get("pnlPct", 0))
+                    for t in cp
+                    if _float(t.get("pnlPct", 0)) > 0
+                )
                 s.setdefault("_loss_pnl", 0.0)
-                s["_loss_pnl"] = sum(_float(t.get("pnlPct", 0)) for t in cp if _float(t.get("pnlPct", 0)) < 0)
+                s["_loss_pnl"] = sum(
+                    _float(t.get("pnlPct", 0))
+                    for t in cp
+                    if _float(t.get("pnlPct", 0)) < 0
+                )
                 # Collect individual PnL values for omega/tail ratio computation
-                _strat_picks[name] = [_float(t.get("pnlPct", t.get("pnl_pct", 0))) for t in cp]
+                _strat_picks[name] = [
+                    _float(t.get("pnlPct", t.get("pnl_pct", 0))) for t in cp
+                ]
             s["systems"].add("kimi_competition")
             s["portfolio_type"] = s.get("portfolio_type") or "kimi"
             s["drought_scans"] = algo.get("droughtScans", 0)
@@ -4857,7 +6303,11 @@ def collect_strategy_leaderboard(active, closed):
     # ── Source 9: Backtest rankings JSON (from weekly backtest engine) ──
     bt_rankings = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/backtest_rankings.json")
     if bt_rankings:
-        rankings_list = bt_rankings if isinstance(bt_rankings, list) else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        rankings_list = (
+            bt_rankings
+            if isinstance(bt_rankings, list)
+            else bt_rankings.get("rankings", bt_rankings.get("results", []))
+        )
         for r in rankings_list:
             if not isinstance(r, dict):
                 continue
@@ -4883,8 +6333,12 @@ def collect_strategy_leaderboard(active, closed):
     result = []
     for name, s in strats.items():
         total_fwd = s["fwd_wins"] + s["fwd_losses"]
-        s["fwd_wr"] = round(s["fwd_wins"] / total_fwd * 100, 1) if total_fwd > 0 else None
-        s["fwd_avg_pnl"] = round(s["fwd_total_pnl"] / s["fwd_trades"], 2) if s["fwd_trades"] > 0 else 0
+        s["fwd_wr"] = (
+            round(s["fwd_wins"] / total_fwd * 100, 1) if total_fwd > 0 else None
+        )
+        s["fwd_avg_pnl"] = (
+            round(s["fwd_total_pnl"] / s["fwd_trades"], 2) if s["fwd_trades"] > 0 else 0
+        )
         s["fwd_total_pnl"] = round(s["fwd_total_pnl"], 2)
         s["active_picks"] = active_counts.get(name, 0)
 
@@ -4892,14 +6346,27 @@ def collect_strategy_leaderboard(active, closed):
         win_pnl = s.pop("_win_pnl", 0.0)
         loss_pnl = s.pop("_loss_pnl", 0.0)
         s["fwd_avg_win"] = round(win_pnl / s["fwd_wins"], 2) if s["fwd_wins"] > 0 else 0
-        s["fwd_avg_loss"] = round(abs(loss_pnl) / s["fwd_losses"], 2) if s["fwd_losses"] > 0 else 0
+        s["fwd_avg_loss"] = (
+            round(abs(loss_pnl) / s["fwd_losses"], 2) if s["fwd_losses"] > 0 else 0
+        )
         s["fwd_pf"] = round(win_pnl / abs(loss_pnl), 2) if loss_pnl < 0 else None
         wr_frac = s["fwd_wr"] / 100 if s["fwd_wr"] is not None else 0
-        s["fwd_expectancy"] = round((wr_frac * s["fwd_avg_win"]) - ((1 - wr_frac) * s["fwd_avg_loss"]), 2) if total_fwd > 0 else None
+        s["fwd_expectancy"] = (
+            round((wr_frac * s["fwd_avg_win"]) - ((1 - wr_frac) * s["fwd_avg_loss"]), 2)
+            if total_fwd > 0
+            else None
+        )
         # Common Sense Ratio: (WR × AvgWin) / (LR × AvgLoss)
         s["fwd_csr"] = None
-        if total_fwd >= 5 and s["fwd_wins"] > 0 and s["fwd_losses"] > 0 and s["fwd_avg_loss"] > 0:
-            s["fwd_csr"] = round((wr_frac * s["fwd_avg_win"]) / ((1 - wr_frac) * s["fwd_avg_loss"]), 2)
+        if (
+            total_fwd >= 5
+            and s["fwd_wins"] > 0
+            and s["fwd_losses"] > 0
+            and s["fwd_avg_loss"] > 0
+        ):
+            s["fwd_csr"] = round(
+                (wr_frac * s["fwd_avg_win"]) / ((1 - wr_frac) * s["fwd_avg_loss"]), 2
+            )
         s["fwd_max_dd"] = s.pop("_max_dd", 0.0)
 
         # Omega Ratio and Tail Ratio (require 5+ closed trades with PnL series)
@@ -4908,7 +6375,9 @@ def collect_strategy_leaderboard(active, closed):
             # Omega Ratio: sum of gains above threshold(0) / sum of losses below threshold(0)
             gains_sum = sum(p for p in pnl_series if p > 0)
             losses_sum = sum(-p for p in pnl_series if p < 0)  # positive value
-            s["omega_ratio"] = round(gains_sum / losses_sum, 2) if losses_sum > 0 else None
+            s["omega_ratio"] = (
+                round(gains_sum / losses_sum, 2) if losses_sum > 0 else None
+            )
 
             # Tail Ratio: 95th pctile of positive returns / abs(5th pctile of negative returns)
             positive_returns = sorted([p for p in pnl_series if p > 0])
@@ -4922,6 +6391,7 @@ def collect_strategy_leaderboard(active, closed):
                     c = f + 1 if f + 1 < n else f
                     d = k - f
                     return sorted_data[f] + d * (sorted_data[c] - sorted_data[f])
+
                 p95_win = _percentile(positive_returns, 95)
                 p5_loss = abs(_percentile(negative_returns, 5))
                 s["tail_ratio"] = round(p95_win / p5_loss, 2) if p5_loss > 0 else None
@@ -4949,7 +6419,9 @@ def collect_strategy_leaderboard(active, closed):
 
         # Rolling WR (last 10 trades) and health score
         trades_list = _strat_trades.get(name, [])
-        s["fwd_last10_wr"] = round(_rolling_wr(trades_list) * 100, 1) if trades_list else None
+        s["fwd_last10_wr"] = (
+            round(_rolling_wr(trades_list) * 100, 1) if trades_list else None
+        )
         s["health"] = _health_score(s)
 
         # Convert sets to lists for JSON
@@ -4958,14 +6430,20 @@ def collect_strategy_leaderboard(active, closed):
         result.append(s)
 
     # Sort by: strategies with forward data first (by fwd_wr desc), then bt_wr desc
-    result.sort(key=lambda x: (
-        x["fwd_trades"] > 0,  # forward-tested first
-        x["fwd_wr"] or 0,
-        x["bt_wr"] or 0,
-    ), reverse=True)
+    result.sort(
+        key=lambda x: (
+            x["fwd_trades"] > 0,  # forward-tested first
+            x["fwd_wr"] or 0,
+            x["bt_wr"] or 0,
+        ),
+        reverse=True,
+    )
 
-    log.info("Strategy leaderboard: %d strategies (%d with forward data)",
-             len(result), sum(1 for r in result if r["fwd_trades"] > 0))
+    log.info(
+        "Strategy leaderboard: %d strategies (%d with forward data)",
+        len(result),
+        sum(1 for r in result if r["fwd_trades"] > 0),
+    )
     return result
 
 
@@ -4991,6 +6469,7 @@ def collect_consensus_analysis(active, closed):
     """
     # === Consensus picks (active): where multiple systems agree ===
     from collections import defaultdict
+
     symbol_dir = defaultdict(list)  # (normalized_symbol, direction) -> [pick, ...]
     for p in active:
         norm_sym = _normalize_symbol(p.get("symbol", ""))
@@ -5005,17 +6484,25 @@ def collect_consensus_analysis(active, closed):
         systems = list(set(p.get("source_system", "") for p in picks) - {""})
         if len(systems) < 2:
             continue
-        strategies = list(set(p.get("strategy", "") for p in picks if p.get("strategy")))
+        strategies = list(
+            set(p.get("strategy", "") for p in picks if p.get("strategy"))
+        )
         avg_conf = sum(_float(p.get("confidence", 0.5)) for p in picks) / len(picks)
-        consensus_picks.append({
-            "symbol": sym,
-            "direction": direction,
-            "agreement_count": len(systems),  # unique systems, not pick count
-            "systems": systems,
-            "strategies": strategies,
-            "avg_confidence": round(avg_conf, 3),
-            "certainty": "VERY HIGH" if len(systems) >= 4 else "HIGH" if len(systems) >= 3 else "MODERATE",
-        })
+        consensus_picks.append(
+            {
+                "symbol": sym,
+                "direction": direction,
+                "agreement_count": len(systems),  # unique systems, not pick count
+                "systems": systems,
+                "strategies": strategies,
+                "avg_confidence": round(avg_conf, 3),
+                "certainty": "VERY HIGH"
+                if len(systems) >= 4
+                else "HIGH"
+                if len(systems) >= 3
+                else "MODERATE",
+            }
+        )
     consensus_picks.sort(key=lambda x: x["agreement_count"], reverse=True)
 
     # === Algorithm consensus stats (from closed trades): which combos win ===
@@ -5032,7 +6519,9 @@ def collect_consensus_analysis(active, closed):
     for sym, trades in sym_closed.items():
         if len(trades) < 2:
             continue
-        strategies = sorted(set(t.get("strategy", "") for t in trades if t.get("strategy")))
+        strategies = sorted(
+            set(t.get("strategy", "") for t in trades if t.get("strategy"))
+        )
         if len(strategies) < 2:
             continue
         combo_key = " + ".join(strategies[:4])  # Cap at 4 for readability
@@ -5047,17 +6536,21 @@ def collect_consensus_analysis(active, closed):
     for combo, stats in algo_combo_wins.items():
         if stats["total"] >= 3:
             wr = round(stats["wins"] / stats["total"] * 100, 1)
-            algo_consensus_stats.append({
-                "combo": combo,
-                "trades": stats["total"],
-                "wins": stats["wins"],
-                "win_rate": wr,
-                "total_pnl": round(stats["pnl"], 2),
-            })
+            algo_consensus_stats.append(
+                {
+                    "combo": combo,
+                    "trades": stats["total"],
+                    "wins": stats["wins"],
+                    "win_rate": wr,
+                    "total_pnl": round(stats["pnl"], 2),
+                }
+            )
     algo_consensus_stats.sort(key=lambda x: x["win_rate"], reverse=True)
 
     # === Per-symbol performance ===
-    sym_perf = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0, "strategies": set()})
+    sym_perf = defaultdict(
+        lambda: {"wins": 0, "losses": 0, "pnl": 0.0, "strategies": set()}
+    )
     for p in resolved_closed:
         sym = _normalize_symbol(p.get("symbol", ""))
         if not sym:
@@ -5076,28 +6569,47 @@ def collect_consensus_analysis(active, closed):
         total = sp["wins"] + sp["losses"]
         if total < 2:
             continue
-        symbol_performance.append({
-            "symbol": sym,
-            "trades": total,
-            "wins": sp["wins"],
-            "win_rate": round(sp["wins"] / total * 100, 1),
-            "total_pnl": round(sp["pnl"], 2),
-            "strategy_count": len(sp["strategies"] - {""}),
-        })
+        symbol_performance.append(
+            {
+                "symbol": sym,
+                "trades": total,
+                "wins": sp["wins"],
+                "win_rate": round(sp["wins"] / total * 100, 1),
+                "total_pnl": round(sp["pnl"], 2),
+                "strategy_count": len(sp["strategies"] - {""}),
+            }
+        )
     symbol_performance.sort(key=lambda x: x["win_rate"], reverse=True)
 
     # === Best holding period analysis ===
     holding_stats = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl": 0.0})
     for p in resolved_closed:
         ts_str = p.get("timestamp", "")
-        exit_str = p.get("exit_timestamp", p.get("closed_at", p.get("exit_time_est", p.get("exit_date", ""))))
+        exit_str = p.get(
+            "exit_timestamp",
+            p.get("closed_at", p.get("exit_time_est", p.get("exit_date", ""))),
+        )
         if not ts_str or not exit_str:
             continue
         try:
             ts_open = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
             ts_close = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
             hours = (ts_close - ts_open).total_seconds() / 3600
-            bucket = "<1h" if hours < 1 else "1-4h" if hours < 4 else "4-12h" if hours < 12 else "12-24h" if hours < 24 else "1-3d" if hours < 72 else "3-7d" if hours < 168 else "7d+"
+            bucket = (
+                "<1h"
+                if hours < 1
+                else "1-4h"
+                if hours < 4
+                else "4-12h"
+                if hours < 12
+                else "12-24h"
+                if hours < 24
+                else "1-3d"
+                if hours < 72
+                else "3-7d"
+                if hours < 168
+                else "7d+"
+            )
             pnl = _float(float(p.get("pnl_pct", 0) or 0))
             hs = holding_stats[bucket]
             hs["pnl"] += pnl
@@ -5113,16 +6625,23 @@ def collect_consensus_analysis(active, closed):
         total = hs["wins"] + hs["losses"]
         if total < 2:
             continue
-        holding_analysis.append({
-            "period": bucket,
-            "trades": total,
-            "wins": hs["wins"],
-            "win_rate": round(hs["wins"] / total * 100, 1),
-            "avg_pnl": round(hs["pnl"] / total, 2),
-        })
+        holding_analysis.append(
+            {
+                "period": bucket,
+                "trades": total,
+                "wins": hs["wins"],
+                "win_rate": round(hs["wins"] / total * 100, 1),
+                "avg_pnl": round(hs["pnl"] / total, 2),
+            }
+        )
 
-    log.info("Consensus: %d consensus picks, %d algo combos, %d symbols, %d holding periods",
-             len(consensus_picks), len(algo_consensus_stats), len(symbol_performance), len(holding_analysis))
+    log.info(
+        "Consensus: %d consensus picks, %d algo combos, %d symbols, %d holding periods",
+        len(consensus_picks),
+        len(algo_consensus_stats),
+        len(symbol_performance),
+        len(holding_analysis),
+    )
 
     return {
         "consensus_picks": consensus_picks[:50],
@@ -5153,48 +6672,63 @@ def collect_volatility_tracking(active, closed):
         abs_move = abs(pnl_pct)
         strat = p.get("strategy", "")
         source = p.get("source_system", "")
-        is_meme = any(kw in strat.lower() for kw in ["meme", "pump", "velocity", "penny"])
-        is_meme = is_meme or any(kw in sym.upper() for kw in ["DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME"])
+        is_meme = any(
+            kw in strat.lower() for kw in ["meme", "pump", "velocity", "penny"]
+        )
+        is_meme = is_meme or any(
+            kw in sym.upper()
+            for kw in ["DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "MEME"]
+        )
 
         if abs_move > 10:
-            volatile_movers.append({
-                "symbol": sym,
-                "strategy": strat,
-                "source": source,
-                "entry_price": entry,
-                "current_price": current,
-                "pnl_pct": round(pnl_pct, 2),
-                "status": p.get("status", "OPEN"),
-                "is_meme": is_meme,
-            })
+            volatile_movers.append(
+                {
+                    "symbol": sym,
+                    "strategy": strat,
+                    "source": source,
+                    "entry_price": entry,
+                    "current_price": current,
+                    "pnl_pct": round(pnl_pct, 2),
+                    "status": p.get("status", "OPEN"),
+                    "is_meme": is_meme,
+                }
+            )
 
         # Rug pull alert: meme/penny coin dropped >20%
         if pnl_pct < -20 and is_meme:
-            alerts.append({
-                "type": "RUG_PULL",
-                "severity": "HIGH" if pnl_pct < -40 else "MEDIUM",
-                "symbol": sym,
-                "strategy": strat,
-                "pnl_pct": round(pnl_pct, 2),
-                "entry_price": entry,
-                "current_price": current,
-            })
+            alerts.append(
+                {
+                    "type": "RUG_PULL",
+                    "severity": "HIGH" if pnl_pct < -40 else "MEDIUM",
+                    "symbol": sym,
+                    "strategy": strat,
+                    "pnl_pct": round(pnl_pct, 2),
+                    "entry_price": entry,
+                    "current_price": current,
+                }
+            )
         # Extreme pump alert: >50% gain (potential manipulation)
         elif pnl_pct > 50:
-            alerts.append({
-                "type": "EXTREME_PUMP",
-                "severity": "HIGH" if pnl_pct > 100 else "MEDIUM",
-                "symbol": sym,
-                "strategy": strat,
-                "pnl_pct": round(pnl_pct, 2),
-                "entry_price": entry,
-                "current_price": current,
-            })
+            alerts.append(
+                {
+                    "type": "EXTREME_PUMP",
+                    "severity": "HIGH" if pnl_pct > 100 else "MEDIUM",
+                    "symbol": sym,
+                    "strategy": strat,
+                    "pnl_pct": round(pnl_pct, 2),
+                    "entry_price": entry,
+                    "current_price": current,
+                }
+            )
 
     volatile_movers.sort(key=lambda x: abs(x["pnl_pct"]), reverse=True)
     alerts.sort(key=lambda x: abs(x["pnl_pct"]), reverse=True)
 
-    log.info("Volatility: %d alerts, %d volatile movers (>10%% move)", len(alerts), len(volatile_movers))
+    log.info(
+        "Volatility: %d alerts, %d volatile movers (>10%% move)",
+        len(alerts),
+        len(volatile_movers),
+    )
     return {
         "alerts": alerts[:30],
         "volatile_movers": volatile_movers[:50],
@@ -5203,39 +6737,92 @@ def collect_volatility_tracking(active, closed):
 
 def collect_cross_system_permutations(active, closed):
     """Track cross-system permutation portfolios and their performance.
-    
+
     This analyzes which combinations of systems (solo, pairs, triplets, etc.)
     are performing best in forward testing.
     """
     from collections import defaultdict
-    
+
     # Define the system permutations we want to track
     PERMUTATIONS = {
         # Solo systems
-        "solo_alpha": {"name": "Solo: Alpha Engine", "systems": ["alpha_engine"], "min_agree": 1},
-        "solo_battleground": {"name": "Solo: Battleground", "systems": ["battleground"], "min_agree": 1},
-        "solo_rapid_fire": {"name": "Solo: Rapid Fire", "systems": ["rapid_fire"], "min_agree": 1},
-        "solo_kimi": {"name": "Solo: KIMI Signals", "systems": ["kimi_signal_tracking"], "min_agree": 1},
-        "solo_claude": {"name": "Solo: Claude Gainer", "systems": ["claude_gainer_ml_perf"], "min_agree": 1},
-        "solo_crypto_ml": {"name": "Solo: Crypto ML Edge", "systems": ["crypto_ml_edge"], "min_agree": 1},
-        
+        "solo_alpha": {
+            "name": "Solo: Alpha Engine",
+            "systems": ["alpha_engine"],
+            "min_agree": 1,
+        },
+        "solo_battleground": {
+            "name": "Solo: Battleground",
+            "systems": ["battleground"],
+            "min_agree": 1,
+        },
+        "solo_rapid_fire": {
+            "name": "Solo: Rapid Fire",
+            "systems": ["rapid_fire"],
+            "min_agree": 1,
+        },
+        "solo_kimi": {
+            "name": "Solo: KIMI Signals",
+            "systems": ["kimi_signal_tracking"],
+            "min_agree": 1,
+        },
+        "solo_claude": {
+            "name": "Solo: Claude Gainer",
+            "systems": ["claude_gainer_ml_perf"],
+            "min_agree": 1,
+        },
+        "solo_crypto_ml": {
+            "name": "Solo: Crypto ML Edge",
+            "systems": ["crypto_ml_edge"],
+            "min_agree": 1,
+        },
         # Pairs
-        "pair_alpha_battle": {"name": "Pair: Alpha + Battleground", "systems": ["alpha_engine", "battleground"], "min_agree": 2},
-        "pair_alpha_kimi": {"name": "Pair: Alpha + KIMI", "systems": ["alpha_engine", "kimi_signal_tracking"], "min_agree": 2},
-        "pair_battle_kimi": {"name": "Pair: Battleground + KIMI", "systems": ["battleground", "kimi_signal_tracking"], "min_agree": 2},
-        "pair_alpha_claude": {"name": "Pair: Alpha + Claude", "systems": ["alpha_engine", "claude_gainer_ml_perf"], "min_agree": 2},
-        
+        "pair_alpha_battle": {
+            "name": "Pair: Alpha + Battleground",
+            "systems": ["alpha_engine", "battleground"],
+            "min_agree": 2,
+        },
+        "pair_alpha_kimi": {
+            "name": "Pair: Alpha + KIMI",
+            "systems": ["alpha_engine", "kimi_signal_tracking"],
+            "min_agree": 2,
+        },
+        "pair_battle_kimi": {
+            "name": "Pair: Battleground + KIMI",
+            "systems": ["battleground", "kimi_signal_tracking"],
+            "min_agree": 2,
+        },
+        "pair_alpha_claude": {
+            "name": "Pair: Alpha + Claude",
+            "systems": ["alpha_engine", "claude_gainer_ml_perf"],
+            "min_agree": 2,
+        },
         # Triplets
-        "triple_alpha_battle_kimi": {"name": "Triple: Alpha + Battle + KIMI", "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"], "min_agree": 3},
-        "triple_alpha_kimi_claude": {"name": "Triple: Alpha + KIMI + Claude", "systems": ["alpha_engine", "kimi_signal_tracking", "claude_gainer_ml_perf"], "min_agree": 3},
-        
+        "triple_alpha_battle_kimi": {
+            "name": "Triple: Alpha + Battle + KIMI",
+            "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"],
+            "min_agree": 3,
+        },
+        "triple_alpha_kimi_claude": {
+            "name": "Triple: Alpha + KIMI + Claude",
+            "systems": [
+                "alpha_engine",
+                "kimi_signal_tracking",
+                "claude_gainer_ml_perf",
+            ],
+            "min_agree": 3,
+        },
         # Flexible consensus
-        "flex_2of3_alpha_battle_kimi": {"name": "Flex 2/3: Alpha/Battle/KIMI", "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"], "min_agree": 2},
+        "flex_2of3_alpha_battle_kimi": {
+            "name": "Flex 2/3: Alpha/Battle/KIMI",
+            "systems": ["alpha_engine", "battleground", "kimi_signal_tracking"],
+            "min_agree": 2,
+        },
     }
-    
+
     # Calculate performance for each permutation
     permutation_stats = {}
-    
+
     for perm_id, config in PERMUTATIONS.items():
         stats = {
             "id": perm_id,
@@ -5252,29 +6839,31 @@ def collect_cross_system_permutations(active, closed):
             "avg_pnl": 0.0,
             "profit_factor": None,
         }
-        
+
         target_systems = set(config["systems"])
         min_agree = config["min_agree"]
-        
+
         # Analyze active picks
         for pick in active:
             pick_systems = set(pick.get("source_systems", []))
             if not pick_systems:
                 pick_systems = {pick.get("source_system", "unknown")}
-            
+
             # Count how many target systems are in this pick
             agreement = len(pick_systems.intersection(target_systems))
-            
+
             if agreement >= min_agree:
-                stats["active_picks"].append({
-                    "symbol": pick.get("symbol"),
-                    "direction": pick.get("direction"),
-                    "systems": list(pick_systems),
-                    "agreement_count": agreement,
-                    "confidence": pick.get("confidence"),
-                    "pnl_pct": pick.get("pnl_pct"),
-                })
-        
+                stats["active_picks"].append(
+                    {
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "systems": list(pick_systems),
+                        "agreement_count": agreement,
+                        "confidence": pick.get("confidence"),
+                        "pnl_pct": pick.get("pnl_pct"),
+                    }
+                )
+
         # Analyze closed picks (skip auto-expired with no real PnL)
         for pick in closed:
             if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
@@ -5287,34 +6876,38 @@ def collect_cross_system_permutations(active, closed):
 
             if agreement >= min_agree:
                 pnl = pick.get("pnl_pct", 0)
-                stats["closed_picks"].append({
-                    "symbol": pick.get("symbol"),
-                    "direction": pick.get("direction"),
-                    "systems": list(pick_systems),
-                    "agreement_count": agreement,
-                    "pnl_pct": pnl,
-                    "exit_reason": pick.get("exit_reason"),
-                })
+                stats["closed_picks"].append(
+                    {
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "systems": list(pick_systems),
+                        "agreement_count": agreement,
+                        "pnl_pct": pnl,
+                        "exit_reason": pick.get("exit_reason"),
+                    }
+                )
                 stats["total_trades"] += 1
                 stats["total_pnl"] += pnl
                 if pnl > 0:
                     stats["wins"] += 1
                 else:
                     stats["losses"] += 1
-        
+
         # Calculate derived metrics
         if stats["total_trades"] > 0:
             stats["win_rate"] = round(stats["wins"] / stats["total_trades"] * 100, 1)
             stats["avg_pnl"] = round(stats["total_pnl"] / stats["total_trades"], 2)
-        
+
         # Calculate profit factor
         win_pnl = sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] > 0)
-        loss_pnl = abs(sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0))
+        loss_pnl = abs(
+            sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0)
+        )
         if loss_pnl > 0:
             stats["profit_factor"] = round(win_pnl / loss_pnl, 2)
-        
+
         permutation_stats[perm_id] = stats
-    
+
     # Calculate trust scores
     for perm_id, stats in permutation_stats.items():
         score = 0
@@ -5326,19 +6919,28 @@ def collect_cross_system_permutations(active, closed):
                 score += 10
         stats["trust_score"] = round(score, 1)
         stats["trust_tier"] = (
-            "Highly Trusted" if score >= 70 else
-            "Trusted" if score >= 50 else
-            "Promising" if score >= 30 else
-            "Unproven" if stats["total_trades"] < 10 else
-            "Untrustworthy"
+            "Highly Trusted"
+            if score >= 70
+            else "Trusted"
+            if score >= 50
+            else "Promising"
+            if score >= 30
+            else "Unproven"
+            if stats["total_trades"] < 10
+            else "Untrustworthy"
         )
-    
+
     # Sort by trust score
-    sorted_perms = sorted(permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True)
-    
-    log.info("Cross-system permutations: %d tracked, top trust score: %.1f",
-             len(sorted_perms), sorted_perms[0]["trust_score"] if sorted_perms else 0)
-    
+    sorted_perms = sorted(
+        permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True
+    )
+
+    log.info(
+        "Cross-system permutations: %d tracked, top trust score: %.1f",
+        len(sorted_perms),
+        sorted_perms[0]["trust_score"] if sorted_perms else 0,
+    )
+
     return {
         "permutations": sorted_perms,
         "summary": {
@@ -5346,13 +6948,13 @@ def collect_cross_system_permutations(active, closed):
             "highly_trusted": sum(1 for p in sorted_perms if p["trust_score"] >= 70),
             "trusted": sum(1 for p in sorted_perms if 50 <= p["trust_score"] < 70),
             "with_trades": sum(1 for p in sorted_perms if p["total_trades"] > 0),
-        }
+        },
     }
 
 
 def collect_cross_strategy_permutations(active, closed):
     """Track cross-strategy permutation portfolios and their performance.
-    
+
     This analyzes which combinations of strategies (solo, pairs, triplets, etc.)
     are performing best in forward testing.
     """
@@ -5377,38 +6979,129 @@ def collect_cross_strategy_permutations(active, closed):
 
         _walk(value)
         return names
-    
+
     # Define strategy permutations to track
     STRATEGY_PERMUTATIONS = {
         # Solo strategies - top performers
-        "solo_ema_stack": {"name": "Solo: EMA Stack", "strategies": ["ema_stack"], "min_agree": 1, "category": "trend"},
-        "solo_macd": {"name": "Solo: MACD Crossover", "strategies": ["macd_crossover"], "min_agree": 1, "category": "trend"},
-        "solo_stochrsi": {"name": "Solo: StochRSI MACD", "strategies": ["stochrsi_macd_combo"], "min_agree": 1, "category": "momentum"},
-        "solo_volume_breakout": {"name": "Solo: Volume Breakout", "strategies": ["volume_spike_breakout"], "min_agree": 1, "category": "breakout"},
-        "solo_bollinger": {"name": "Solo: Bollinger Squeeze", "strategies": ["bollinger_squeeze"], "min_agree": 1, "category": "volatility"},
-        "solo_irb": {"name": "Solo: IRB Hoffman", "strategies": ["irb_hoffman"], "min_agree": 1, "category": "prop_firm"},
-        
+        "solo_ema_stack": {
+            "name": "Solo: EMA Stack",
+            "strategies": ["ema_stack"],
+            "min_agree": 1,
+            "category": "trend",
+        },
+        "solo_macd": {
+            "name": "Solo: MACD Crossover",
+            "strategies": ["macd_crossover"],
+            "min_agree": 1,
+            "category": "trend",
+        },
+        "solo_stochrsi": {
+            "name": "Solo: StochRSI MACD",
+            "strategies": ["stochrsi_macd_combo"],
+            "min_agree": 1,
+            "category": "momentum",
+        },
+        "solo_volume_breakout": {
+            "name": "Solo: Volume Breakout",
+            "strategies": ["volume_spike_breakout"],
+            "min_agree": 1,
+            "category": "breakout",
+        },
+        "solo_bollinger": {
+            "name": "Solo: Bollinger Squeeze",
+            "strategies": ["bollinger_squeeze"],
+            "min_agree": 1,
+            "category": "volatility",
+        },
+        "solo_irb": {
+            "name": "Solo: IRB Hoffman",
+            "strategies": ["irb_hoffman"],
+            "min_agree": 1,
+            "category": "prop_firm",
+        },
         # Strategy pairs - confluence
-        "pair_trend_momentum": {"name": "Pair: Trend + Momentum", "strategies": ["ema_stack", "macd_crossover", "stochrsi_macd_combo"], "min_agree": 2, "category": "confluence"},
-        "pair_breakout_volatility": {"name": "Pair: Breakout + Volatility", "strategies": ["volume_spike_breakout", "bollinger_squeeze"], "min_agree": 2, "category": "confluence"},
-        "pair_prop_tech": {"name": "Pair: Prop + Technical", "strategies": ["irb_hoffman", "ema_stack", "macd_crossover"], "min_agree": 2, "category": "confluence"},
-        
+        "pair_trend_momentum": {
+            "name": "Pair: Trend + Momentum",
+            "strategies": ["ema_stack", "macd_crossover", "stochrsi_macd_combo"],
+            "min_agree": 2,
+            "category": "confluence",
+        },
+        "pair_breakout_volatility": {
+            "name": "Pair: Breakout + Volatility",
+            "strategies": ["volume_spike_breakout", "bollinger_squeeze"],
+            "min_agree": 2,
+            "category": "confluence",
+        },
+        "pair_prop_tech": {
+            "name": "Pair: Prop + Technical",
+            "strategies": ["irb_hoffman", "ema_stack", "macd_crossover"],
+            "min_agree": 2,
+            "category": "confluence",
+        },
         # Category combinations
-        "cat_trend_following": {"name": "Category: All Trend", "strategies": ["ema_stack", "macd_crossover", "hma_trend", "triple_confirmation"], "min_agree": 1, "category": "category"},
-        "cat_mean_reversion": {"name": "Category: All Mean Rev", "strategies": ["rsi_bounce", "stochrsi_macd_combo", "williams_r_reversion", "vwap_reversion"], "min_agree": 1, "category": "category"},
-        "cat_breakout": {"name": "Category: All Breakout", "strategies": ["volume_spike_breakout", "bollinger_squeeze", "generic_volatility_breakout"], "min_agree": 1, "category": "category"},
-        
+        "cat_trend_following": {
+            "name": "Category: All Trend",
+            "strategies": [
+                "ema_stack",
+                "macd_crossover",
+                "hma_trend",
+                "triple_confirmation",
+            ],
+            "min_agree": 1,
+            "category": "category",
+        },
+        "cat_mean_reversion": {
+            "name": "Category: All Mean Rev",
+            "strategies": [
+                "rsi_bounce",
+                "stochrsi_macd_combo",
+                "williams_r_reversion",
+                "vwap_reversion",
+            ],
+            "min_agree": 1,
+            "category": "category",
+        },
+        "cat_breakout": {
+            "name": "Category: All Breakout",
+            "strategies": [
+                "volume_spike_breakout",
+                "bollinger_squeeze",
+                "generic_volatility_breakout",
+            ],
+            "min_agree": 1,
+            "category": "category",
+        },
         # Strict confluence - must agree
-        "conf_2strat_any": {"name": "Confluence: Any 2 Strategies", "strategies": ["ema_stack", "macd_crossover", "rsi_bounce", "volume_spike_breakout", "irb_hoffman"], "min_agree": 2, "category": "strict"},
-        "conf_2strat_trend": {"name": "Confluence: 2 Trend Agree", "strategies": ["ema_stack", "macd_crossover", "hma_trend"], "min_agree": 2, "category": "strict"},
-        
+        "conf_2strat_any": {
+            "name": "Confluence: Any 2 Strategies",
+            "strategies": [
+                "ema_stack",
+                "macd_crossover",
+                "rsi_bounce",
+                "volume_spike_breakout",
+                "irb_hoffman",
+            ],
+            "min_agree": 2,
+            "category": "strict",
+        },
+        "conf_2strat_trend": {
+            "name": "Confluence: 2 Trend Agree",
+            "strategies": ["ema_stack", "macd_crossover", "hma_trend"],
+            "min_agree": 2,
+            "category": "strict",
+        },
         # ML + Technical
-        "ml_plus_tech": {"name": "ML + Technical", "strategies": ["enhanced_ml_A_xgboost", "ema_stack", "macd_crossover"], "min_agree": 2, "category": "hybrid"},
+        "ml_plus_tech": {
+            "name": "ML + Technical",
+            "strategies": ["enhanced_ml_A_xgboost", "ema_stack", "macd_crossover"],
+            "min_agree": 2,
+            "category": "hybrid",
+        },
     }
-    
+
     # Calculate performance for each permutation
     permutation_stats = {}
-    
+
     for perm_id, config in STRATEGY_PERMUTATIONS.items():
         stats = {
             "id": perm_id,
@@ -5426,42 +7119,51 @@ def collect_cross_strategy_permutations(active, closed):
             "avg_pnl": 0.0,
             "profit_factor": None,
         }
-        
+
         target_strategies = set(config["strategies"])
         min_agree = config["min_agree"]
-        
+
         # Analyze active picks
         for pick in active:
             pick_strategy_names = _flatten_strategy_names(pick.get("strategy", ""))
             pick_strategy = pick_strategy_names[0] if pick_strategy_names else ""
             # Check if this pick's strategy is in the target set
             if pick_strategy in target_strategies:
-                stats["active_picks"].append({
-                    "symbol": pick.get("symbol"),
-                    "direction": pick.get("direction"),
-                    "strategy": pick_strategy,
-                    "confidence": pick.get("confidence"),
-                    "pnl_pct": pick.get("pnl_pct"),
-                })
+                stats["active_picks"].append(
+                    {
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "strategy": pick_strategy,
+                        "confidence": pick.get("confidence"),
+                        "pnl_pct": pick.get("pnl_pct"),
+                    }
+                )
             # For confluence strategies, also check agreement count
             pick_strategies = _flatten_strategy_names(pick.get("source_strategies", []))
             if not pick_strategies:
-                pick_strategies = _flatten_strategy_names(pick.get("confluence_strategies", []))
+                pick_strategies = _flatten_strategy_names(
+                    pick.get("confluence_strategies", [])
+                )
             if not pick_strategies and pick_strategy:
                 pick_strategies = [pick_strategy]
 
             agreement = len(set(pick_strategies).intersection(target_strategies))
-            if config["category"] in ["confluence", "strict", "hybrid"] and agreement >= min_agree:
+            if (
+                config["category"] in ["confluence", "strict", "hybrid"]
+                and agreement >= min_agree
+            ):
                 if pick not in stats["active_picks"]:  # Avoid duplicates
-                    stats["active_picks"].append({
-                        "symbol": pick.get("symbol"),
-                        "direction": pick.get("direction"),
-                        "strategies": pick_strategies,
-                        "agreement_count": agreement,
-                        "confidence": pick.get("confidence"),
-                        "pnl_pct": pick.get("pnl_pct"),
-                    })
-        
+                    stats["active_picks"].append(
+                        {
+                            "symbol": pick.get("symbol"),
+                            "direction": pick.get("direction"),
+                            "strategies": pick_strategies,
+                            "agreement_count": agreement,
+                            "confidence": pick.get("confidence"),
+                            "pnl_pct": pick.get("pnl_pct"),
+                        }
+                    )
+
         # Analyze closed picks (skip auto-expired with no real PnL)
         for pick in closed:
             if pick.get("expired_no_pnl") or pick.get("_auto_expired"):
@@ -5470,19 +7172,23 @@ def collect_cross_strategy_permutations(active, closed):
             pick_strategy = pick_strategy_names[0] if pick_strategy_names else ""
             pick_strategies = _flatten_strategy_names(pick.get("source_strategies", []))
             if not pick_strategies:
-                pick_strategies = _flatten_strategy_names(pick.get("confluence_strategies", []))
+                pick_strategies = _flatten_strategy_names(
+                    pick.get("confluence_strategies", [])
+                )
             if not pick_strategies and pick_strategy:
                 pick_strategies = [pick_strategy]
 
             # For solo strategies
             if config["category"] == "trend" and pick_strategy in target_strategies:
                 pnl = pick.get("pnl_pct", 0)
-                stats["closed_picks"].append({
-                    "symbol": pick.get("symbol"),
-                    "direction": pick.get("direction"),
-                    "strategy": pick_strategy,
-                    "pnl_pct": pnl,
-                })
+                stats["closed_picks"].append(
+                    {
+                        "symbol": pick.get("symbol"),
+                        "direction": pick.get("direction"),
+                        "strategy": pick_strategy,
+                        "pnl_pct": pnl,
+                    }
+                )
                 stats["total_trades"] += 1
                 stats["total_pnl"] += pnl
                 if pnl > 0:
@@ -5494,33 +7200,37 @@ def collect_cross_strategy_permutations(active, closed):
                 agreement = len(set(pick_strategies).intersection(target_strategies))
                 if agreement >= min_agree:
                     pnl = pick.get("pnl_pct", 0)
-                    stats["closed_picks"].append({
-                        "symbol": pick.get("symbol"),
-                        "direction": pick.get("direction"),
-                        "strategies": pick_strategies,
-                        "agreement_count": agreement,
-                        "pnl_pct": pnl,
-                    })
+                    stats["closed_picks"].append(
+                        {
+                            "symbol": pick.get("symbol"),
+                            "direction": pick.get("direction"),
+                            "strategies": pick_strategies,
+                            "agreement_count": agreement,
+                            "pnl_pct": pnl,
+                        }
+                    )
                     stats["total_trades"] += 1
                     stats["total_pnl"] += pnl
                     if pnl > 0:
                         stats["wins"] += 1
                     else:
                         stats["losses"] += 1
-        
+
         # Calculate derived metrics
         if stats["total_trades"] > 0:
             stats["win_rate"] = round(stats["wins"] / stats["total_trades"] * 100, 1)
             stats["avg_pnl"] = round(stats["total_pnl"] / stats["total_trades"], 2)
-        
+
         # Calculate profit factor
         win_pnl = sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] > 0)
-        loss_pnl = abs(sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0))
+        loss_pnl = abs(
+            sum(p["pnl_pct"] for p in stats["closed_picks"] if p["pnl_pct"] < 0)
+        )
         if loss_pnl > 0:
             stats["profit_factor"] = round(win_pnl / loss_pnl, 2)
-        
+
         permutation_stats[perm_id] = stats
-    
+
     # Calculate trust scores
     for perm_id, stats in permutation_stats.items():
         score = 0
@@ -5532,24 +7242,33 @@ def collect_cross_strategy_permutations(active, closed):
                 score += 10
         stats["trust_score"] = round(score, 1)
         stats["trust_tier"] = (
-            "Highly Trusted" if score >= 70 else
-            "Trusted" if score >= 50 else
-            "Promising" if score >= 30 else
-            "Unproven" if stats["total_trades"] < 10 else
-            "Untrustworthy"
+            "Highly Trusted"
+            if score >= 70
+            else "Trusted"
+            if score >= 50
+            else "Promising"
+            if score >= 30
+            else "Unproven"
+            if stats["total_trades"] < 10
+            else "Untrustworthy"
         )
-    
+
     # Sort by trust score
-    sorted_perms = sorted(permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True)
-    
+    sorted_perms = sorted(
+        permutation_stats.values(), key=lambda x: x["trust_score"], reverse=True
+    )
+
     # Group by category
     by_category = defaultdict(list)
     for p in sorted_perms:
         by_category[p["category"]].append(p)
-    
-    log.info("Cross-strategy permutations: %d tracked, top trust score: %.1f",
-             len(sorted_perms), sorted_perms[0]["trust_score"] if sorted_perms else 0)
-    
+
+    log.info(
+        "Cross-strategy permutations: %d tracked, top trust score: %.1f",
+        len(sorted_perms),
+        sorted_perms[0]["trust_score"] if sorted_perms else 0,
+    )
+
     return {
         "permutations": sorted_perms,
         "by_category": dict(by_category),
@@ -5558,7 +7277,7 @@ def collect_cross_strategy_permutations(active, closed):
             "highly_trusted": sum(1 for p in sorted_perms if p["trust_score"] >= 70),
             "trusted": sum(1 for p in sorted_perms if 50 <= p["trust_score"] < 70),
             "with_trades": sum(1 for p in sorted_perms if p["total_trades"] > 0),
-        }
+        },
     }
 
 
@@ -5576,42 +7295,46 @@ def collect_predictions_leaderboard():
         for entry in lb.get("leaderboard", []):
             if not isinstance(entry, dict):
                 continue
-            analysts.append({
-                "predictor_id": entry.get("predictor_id", ""),
-                "platform": entry.get("platform", ""),
-                "display_name": entry.get("display_name", ""),
-                "total_predictions": entry.get("total_predictions", 0),
-                "wins": entry.get("wins", 0),
-                "losses": entry.get("losses", 0),
-                "win_rate": round(_float(entry.get("win_rate", 0)) * 100, 1)
+            analysts.append(
+                {
+                    "predictor_id": entry.get("predictor_id", ""),
+                    "platform": entry.get("platform", ""),
+                    "display_name": entry.get("display_name", ""),
+                    "total_predictions": entry.get("total_predictions", 0),
+                    "wins": entry.get("wins", 0),
+                    "losses": entry.get("losses", 0),
+                    "win_rate": round(_float(entry.get("win_rate", 0)) * 100, 1)
                     if _float(entry.get("win_rate", 0)) <= 1.0
                     else round(_float(entry.get("win_rate", 0)), 1),
-                "avg_pnl_pct": round(_float(entry.get("avg_pnl_pct", 0)), 2),
-                "sharpe": round(_cap_sharpe(entry.get("sharpe", 0)), 2),
-                "tier": entry.get("tier", ""),
-                "first_seen": entry.get("first_seen", ""),
-                "last_active": entry.get("last_active", ""),
-                "source": "predictions_engine",
-            })
+                    "avg_pnl_pct": round(_float(entry.get("avg_pnl_pct", 0)), 2),
+                    "sharpe": round(_cap_sharpe(entry.get("sharpe", 0)), 2),
+                    "tier": entry.get("tier", ""),
+                    "first_seen": entry.get("first_seen", ""),
+                    "last_active": entry.get("last_active", ""),
+                    "source": "predictions_engine",
+                }
+            )
 
     # Source 2: claude_gainer_ml/tracker/claude_performance.json
     cg_perf = _safe_json(ROOT / "claude_gainer_ml/tracker/claude_performance.json")
     if cg_perf:
-        analysts.append({
-            "predictor_id": "claude_gainer_ml",
-            "platform": "ml_model",
-            "display_name": "Claude Gainer ML",
-            "total_predictions": cg_perf.get("total_picks", 0),
-            "wins": cg_perf.get("total_wins", 0),
-            "losses": cg_perf.get("total_losses", 0),
-            "win_rate": round(_float(cg_perf.get("win_rate", 0)), 1),
-            "avg_pnl_pct": round(_float(cg_perf.get("avg_pnl_pct", 0)), 2),
-            "sharpe": round(_cap_sharpe(cg_perf.get("sharpe_ratio", 0)), 2),
-            "profit_factor": cg_perf.get("profit_factor"),
-            "max_drawdown": cg_perf.get("max_drawdown_pct"),
-            "tier": "ML_MODEL",
-            "source": "claude_gainer_ml",
-        })
+        analysts.append(
+            {
+                "predictor_id": "claude_gainer_ml",
+                "platform": "ml_model",
+                "display_name": "Claude Gainer ML",
+                "total_predictions": cg_perf.get("total_picks", 0),
+                "wins": cg_perf.get("total_wins", 0),
+                "losses": cg_perf.get("total_losses", 0),
+                "win_rate": round(_float(cg_perf.get("win_rate", 0)), 1),
+                "avg_pnl_pct": round(_float(cg_perf.get("avg_pnl_pct", 0)), 2),
+                "sharpe": round(_cap_sharpe(cg_perf.get("sharpe_ratio", 0)), 2),
+                "profit_factor": cg_perf.get("profit_factor"),
+                "max_drawdown": cg_perf.get("max_drawdown_pct"),
+                "tier": "ML_MODEL",
+                "source": "claude_gainer_ml",
+            }
+        )
 
     # Sort by win rate descending
     analysts.sort(key=lambda x: x.get("win_rate", 0), reverse=True)
@@ -5620,6 +7343,7 @@ def collect_predictions_leaderboard():
 
 
 # ── Regime Validation (Mercury's checklist) ──
+
 
 def compute_regime_validation(active: list, closed: list) -> dict:
     """
@@ -5656,10 +7380,15 @@ def compute_regime_validation(active: list, closed: list) -> dict:
         )
         if regime and regime not in CANONICAL:
             regime_map = {
-                "BULL": "TRENDING_UP", "BULLISH": "TRENDING_UP",
-                "BEAR": "TRENDING_DOWN", "BEARISH": "TRENDING_DOWN",
-                "NEUTRAL": "RANGING", "RANGE": "RANGING", "RANGE_BOUND": "RANGING",
-                "VOLATILE": "HIGH_VOLATILITY", "HIGH_VOL": "HIGH_VOLATILITY",
+                "BULL": "TRENDING_UP",
+                "BULLISH": "TRENDING_UP",
+                "BEAR": "TRENDING_DOWN",
+                "BEARISH": "TRENDING_DOWN",
+                "NEUTRAL": "RANGING",
+                "RANGE": "RANGING",
+                "RANGE_BOUND": "RANGING",
+                "VOLATILE": "HIGH_VOLATILITY",
+                "HIGH_VOL": "HIGH_VOLATILITY",
                 "CRASH": "CRASH",
             }
             regime = regime_map.get(regime, None)
@@ -5680,7 +7409,9 @@ def compute_regime_validation(active: list, closed: list) -> dict:
 
     for regime in CANONICAL:
         b = regime_wr[regime]
-        b["win_rate"] = round(b["wins"] / b["total"] * 100, 1) if b["total"] > 0 else 0.0
+        b["win_rate"] = (
+            round(b["wins"] / b["total"] * 100, 1) if b["total"] > 0 else 0.0
+        )
 
     # ── 2. Alignment uplift: aligned vs misaligned WR ──
     aligned_wins = 0
@@ -5720,20 +7451,36 @@ def compute_regime_validation(active: list, closed: list) -> dict:
     misaligned_total = misaligned_wins + misaligned_losses
     neutral_total = neutral_wins + neutral_losses
 
-    aligned_wr = round(aligned_wins / aligned_total * 100, 1) if aligned_total > 0 else 0.0
-    misaligned_wr = round(misaligned_wins / misaligned_total * 100, 1) if misaligned_total > 0 else 0.0
-    neutral_wr = round(neutral_wins / neutral_total * 100, 1) if neutral_total > 0 else 0.0
+    aligned_wr = (
+        round(aligned_wins / aligned_total * 100, 1) if aligned_total > 0 else 0.0
+    )
+    misaligned_wr = (
+        round(misaligned_wins / misaligned_total * 100, 1)
+        if misaligned_total > 0
+        else 0.0
+    )
+    neutral_wr = (
+        round(neutral_wins / neutral_total * 100, 1) if neutral_total > 0 else 0.0
+    )
 
-    alignment_uplift = round(aligned_wr - misaligned_wr, 1) if (aligned_total > 0 and misaligned_total > 0) else None
+    alignment_uplift = (
+        round(aligned_wr - misaligned_wr, 1)
+        if (aligned_total > 0 and misaligned_total > 0)
+        else None
+    )
 
     # ── 3. Signal reduction rate ──
     active_with_regime = sum(1 for p in active if p.get("regime_alignment"))
     active_aligned = sum(1 for p in active if p.get("regime_alignment") == "aligned")
-    active_misaligned = sum(1 for p in active if p.get("regime_alignment") == "misaligned")
+    active_misaligned = sum(
+        1 for p in active if p.get("regime_alignment") == "misaligned"
+    )
     active_neutral = sum(1 for p in active if p.get("regime_alignment") == "neutral")
 
     total_active = len(active)
-    signal_reduction_pct = round(active_misaligned / total_active * 100, 1) if total_active > 0 else 0.0
+    signal_reduction_pct = (
+        round(active_misaligned / total_active * 100, 1) if total_active > 0 else 0.0
+    )
 
     # ── Mercury validation checks ──
     mercury_checks = {
@@ -5745,19 +7492,22 @@ def compute_regime_validation(active: list, closed: list) -> dict:
             "misaligned_wr": misaligned_wr,
             "wr_improvement_pp": alignment_uplift,
             "target_wr_improvement_pp": 5.0,
-            "pass": (
-                alignment_uplift is not None
-                and alignment_uplift >= 5.0
-            ) if alignment_uplift is not None else None,
+            "pass": (alignment_uplift is not None and alignment_uplift >= 5.0)
+            if alignment_uplift is not None
+            else None,
         },
         "regime_specific_wr": {
             "description": "Regime-Specific WR: RANGING >55%, HIGH_VOLATILITY >50%",
             "ranging_wr": regime_wr["RANGING"]["win_rate"],
             "ranging_trades": regime_wr["RANGING"]["total"],
-            "ranging_pass": regime_wr["RANGING"]["win_rate"] > 55.0 if regime_wr["RANGING"]["total"] >= 5 else None,
+            "ranging_pass": regime_wr["RANGING"]["win_rate"] > 55.0
+            if regime_wr["RANGING"]["total"] >= 5
+            else None,
             "high_vol_wr": regime_wr["HIGH_VOLATILITY"]["win_rate"],
             "high_vol_trades": regime_wr["HIGH_VOLATILITY"]["total"],
-            "high_vol_pass": regime_wr["HIGH_VOLATILITY"]["win_rate"] > 50.0 if regime_wr["HIGH_VOLATILITY"]["total"] >= 5 else None,
+            "high_vol_pass": regime_wr["HIGH_VOLATILITY"]["win_rate"] > 50.0
+            if regime_wr["HIGH_VOLATILITY"]["total"] >= 5
+            else None,
         },
         "max_dd_reduction": {
             "description": "Max-DD rolling 30d should shrink >=15%",
@@ -5772,19 +7522,28 @@ def compute_regime_validation(active: list, closed: list) -> dict:
         "closed_without_regime": picks_without_regime,
         "closed_with_alignment": picks_with_alignment,
         "closed_total": len(closed),
-        "coverage_pct": round(picks_with_regime / len(closed) * 100, 1) if closed else 0.0,
-        "alignment_coverage_pct": round(picks_with_alignment / len(closed) * 100, 1) if closed else 0.0,
+        "coverage_pct": round(picks_with_regime / len(closed) * 100, 1)
+        if closed
+        else 0.0,
+        "alignment_coverage_pct": round(picks_with_alignment / len(closed) * 100, 1)
+        if closed
+        else 0.0,
         "enrichment_note": (
             "Picks need 'consensus_regime' and 'regime_alignment' fields at entry time. "
             "The regime_meta_router (score_picks_by_regime) adds these to active picks in the aggregator. "
             "For historical closed picks, 'regime_at_entry' from alpha_engine DB is used as fallback. "
             "Going forward, ensure all systems persist these fields when closing picks."
-        ) if picks_without_regime > picks_with_regime else None,
+        )
+        if picks_without_regime > picks_with_regime
+        else None,
     }
 
-    log.info("Regime validation: %d/%d closed picks have regime data (%.1f%% coverage)",
-             picks_with_regime, len(closed),
-             data_coverage["coverage_pct"])
+    log.info(
+        "Regime validation: %d/%d closed picks have regime data (%.1f%% coverage)",
+        picks_with_regime,
+        len(closed),
+        data_coverage["coverage_pct"],
+    )
 
     return {
         "regime_wr_breakdown": regime_wr,
@@ -5873,7 +7632,11 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     for cat in categories:
         bucket = stats[cat]
         bucket["resolved"] = bucket["wins"] + bucket["losses"] + bucket["flat"]
-        bucket["win_rate"] = round(bucket["wins"] / bucket["resolved"] * 100, 1) if bucket["resolved"] > 0 else None
+        bucket["win_rate"] = (
+            round(bucket["wins"] / bucket["resolved"] * 100, 1)
+            if bucket["resolved"] > 0
+            else None
+        )
         bucket["total_pnl_pct"] = round(bucket["total_pnl_pct"], 2)
 
     aggregate = {
@@ -5911,6 +7674,7 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
 
 # ── Main generator ──
 
+
 def generate():
     """Main entry point: collect all data, write payload JSON."""
     now = datetime.now(timezone.utc).isoformat()
@@ -5935,12 +7699,21 @@ def generate():
             drift_pct = abs(live - entry) / live * 100
             if drift_pct > 15:
                 drift_rejected += 1
-                log.warning("Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — REJECTED",
-                            p.get("symbol"), p.get("source_system"), entry, live, drift_pct)
+                log.warning(
+                    "Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — REJECTED",
+                    p.get("symbol"),
+                    p.get("source_system"),
+                    entry,
+                    live,
+                    drift_pct,
+                )
                 continue
         drift_clean.append(p)
     if drift_rejected:
-        log.info("  Entry drift guard: rejected %d picks with >15%% entry/live drift", drift_rejected)
+        log.info(
+            "  Entry drift guard: rejected %d picks with >15%% entry/live drift",
+            drift_rejected,
+        )
     active = drift_clean
 
     # ── Kill list enforcement: remove picks from killed strategies ──
@@ -5948,22 +7721,39 @@ def generate():
     # This filters picks whose strategy name matches ANY kill list entry (exact or partial).
     try:
         _kill_set = set()
-        _kl_path = Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "core_whitelist.json"
+        _kl_path = (
+            Path(__file__).resolve().parent.parent
+            / "alpha_engine"
+            / "data"
+            / "core_whitelist.json"
+        )
         if _kl_path.exists():
             with open(_kl_path, "r", encoding="utf-8") as _kf:
                 _kl_data = json.load(_kf)
-            _kill_set.update(s.lower().split("::")[-1] for s in _kl_data.get("kill_list", []))
+            _kill_set.update(
+                s.lower().split("::")[-1] for s in _kl_data.get("kill_list", [])
+            )
         try:
             from alpha_engine.auto_tuner import PERMANENTLY_KILLED as _AUTO_KILLED
+
             _kill_set.update(str(s).lower().split("::")[-1] for s in _AUTO_KILLED)
         except Exception as _auto_kill_err:
             log.warning("  Auto-tuner kill list unavailable: %s", _auto_kill_err)
         if _kill_set:
             _before = len(active)
-            active = [p for p in active if (p.get("strategy", "") or "").lower().split("::")[-1] not in _kill_set]
+            active = [
+                p
+                for p in active
+                if (p.get("strategy", "") or "").lower().split("::")[-1]
+                not in _kill_set
+            ]
             _killed_count = _before - len(active)
             if _killed_count:
-                log.info("  Kill list enforcement: removed %d picks from %d killed strategies", _killed_count, len(_kill_set))
+                log.info(
+                    "  Kill list enforcement: removed %d picks from %d killed strategies",
+                    _killed_count,
+                    len(_kill_set),
+                )
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
 
@@ -5972,7 +7762,10 @@ def generate():
     active = [p for p in active if _is_active_pick(p) and _has_tradeable_entry(p)]
     _removed_non_active = _before_active_hygiene - len(active)
     if _removed_non_active:
-        log.info("  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload", _removed_non_active)
+        log.info(
+            "  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload",
+            _removed_non_active,
+        )
 
     # Match the production scanner's baseline quality floor for anything shown
     # as an actionable active pick on /audit. Proven strategies can stay visible
@@ -5980,7 +7773,11 @@ def generate():
     # noise and were diluting the live active feed.
     try:
         _sp_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
-        _sp_data = json.loads(_sp_path.read_text(encoding="utf-8")) if _sp_path.exists() else {}
+        _sp_data = (
+            json.loads(_sp_path.read_text(encoding="utf-8"))
+            if _sp_path.exists()
+            else {}
+        )
 
         def _is_proven_active_strategy(_pick: dict) -> bool:
             _strat = str(_pick.get("strategy", "") or "")
@@ -5995,15 +7792,20 @@ def generate():
 
         _before_quality_floor = len(active)
         active = [
-            p for p in active
-            if float(p.get("confidence", 0) or 0) >= 0.55 or _is_proven_active_strategy(p)
+            p
+            for p in active
+            if float(p.get("confidence", 0) or 0) >= 0.55
+            or _is_proven_active_strategy(p)
         ]
         for p in active:
             if _is_proven_active_strategy(p):
                 p["confidence"] = max(float(p.get("confidence", 0) or 0), 0.55)
         _removed_quality_floor = _before_quality_floor - len(active)
         if _removed_quality_floor:
-            log.info("  Active quality floor: removed %d low-confidence unproven picks", _removed_quality_floor)
+            log.info(
+                "  Active quality floor: removed %d low-confidence unproven picks",
+                _removed_quality_floor,
+            )
     except Exception as e:
         log.warning("  Active quality floor failed (non-fatal): %s", e)
 
@@ -6029,8 +7831,11 @@ def generate():
     try:
         perf_alerts = check_all_alerts(active, closed, systems)
         if perf_alerts:
-            log.info("  Perf alerts:   %d (%s)", len(perf_alerts),
-                     ", ".join(a["severity"] for a in perf_alerts[:5]))
+            log.info(
+                "  Perf alerts:   %d (%s)",
+                len(perf_alerts),
+                ", ".join(a["severity"] for a in perf_alerts[:5]),
+            )
     except Exception as e:
         log.warning("Performance alerts failed: %s", e)
         perf_alerts = []
@@ -6038,12 +7843,18 @@ def generate():
     # Sync permutation data to MySQL audit database
     try:
         from audit_trail.mysql_client import mysql_sync_permutations
+
         perm_sync = mysql_sync_permutations(cross_system_perms, cross_strategy_perms)
         if perm_sync.get("success"):
-            log.info("Permutation MySQL sync: %d system + %d strategy snapshots",
-                     perm_sync["system_snapshots"], perm_sync["strategy_snapshots"])
+            log.info(
+                "Permutation MySQL sync: %d system + %d strategy snapshots",
+                perm_sync["system_snapshots"],
+                perm_sync["strategy_snapshots"],
+            )
         else:
-            log.warning("Permutation MySQL sync failed — dashboard data still generated locally")
+            log.warning(
+                "Permutation MySQL sync failed — dashboard data still generated locally"
+            )
     except Exception as e:
         log.warning("Permutation MySQL sync skipped: %s", e)
 
@@ -6054,22 +7865,73 @@ def generate():
     total_closed = len(closed)
     resolved_closed = _filter_valid_resolved_picks(closed)
     invalid_closed_count = total_closed - len(resolved_closed)
+
+    # DEDUPLICATE mirrored trades for headline metrics (critical fix for inflated WR/PnL)
+    seen = set()
+    deduped_closed = []
+    mirror_dupe_count = 0
+    for p in resolved_closed:
+        key = (
+            str(p.get("symbol", "")).upper(),
+            str(p.get("direction", "") or p.get("signal_type", "")).upper()[:1],
+            round(float(p.get("entry_price", 0) or 0), 6),
+            round(float(p.get("pnl_pct", 0) or 0), 4),
+        )
+        if key in seen:
+            mirror_dupe_count += 1
+            continue
+        seen.add(key)
+        deduped_closed.append(p)
+
+    resolved_closed = deduped_closed  # Use deduplicated list for headline stats
+
     # Minimum threshold: |pnl| < 0.01% = effectively flat (not a real win/loss)
     _SUMMARY_MIN_PNL = 0.01
-    wins = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > _SUMMARY_MIN_PNL)
-    losses = sum(1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < -_SUMMARY_MIN_PNL)
-    zero_pnl_count = sum(1 for p in resolved_closed if abs(float(p.get("pnl_pct", 0) or 0)) <= _SUMMARY_MIN_PNL)
+    wins = sum(
+        1 for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > _SUMMARY_MIN_PNL
+    )
+    losses = sum(
+        1
+        for p in resolved_closed
+        if float(p.get("pnl_pct", 0) or 0) < -_SUMMARY_MIN_PNL
+    )
+    zero_pnl_count = sum(
+        1
+        for p in resolved_closed
+        if abs(float(p.get("pnl_pct", 0) or 0)) <= _SUMMARY_MIN_PNL
+    )
     total_resolved = wins + losses + zero_pnl_count
     overall_wr = _calculate_win_rate_pct(wins, losses, zero_pnl_count)
     # Apply same MAX_PNL cap (500%) as system-level aggregation to avoid summary inflation
     _MAX_PNL_SUMMARY = 500
-    total_pnl = round(sum(max(-_MAX_PNL_SUMMARY, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed), 2)
-    total_win_pnl = sum(max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) > 0)
-    total_loss_pnl = sum(max(-_MAX_PNL_SUMMARY, min(0, float(p.get("pnl_pct", 0) or 0))) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) < 0)
-    overall_pf = round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
+    total_pnl = round(
+        sum(
+            max(
+                -_MAX_PNL_SUMMARY,
+                min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)),
+            )
+            for p in resolved_closed
+        ),
+        2,
+    )
+    total_win_pnl = sum(
+        max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
+        for p in resolved_closed
+        if float(p.get("pnl_pct", 0) or 0) > 0
+    )
+    total_loss_pnl = sum(
+        max(-_MAX_PNL_SUMMARY, min(0, float(p.get("pnl_pct", 0) or 0)))
+        for p in resolved_closed
+        if float(p.get("pnl_pct", 0) or 0) < 0
+    )
+    overall_pf = (
+        round(total_win_pnl / abs(total_loss_pnl), 2) if total_loss_pnl < 0 else None
+    )
     overall_avg_win = round(total_win_pnl / wins, 2) if wins > 0 else 0
     overall_avg_loss = round(abs(total_loss_pnl) / losses, 2) if losses > 0 else 0
-    overall_expectancy = _calculate_expectancy_pct(total_pnl, wins, losses, zero_pnl_count)
+    overall_expectancy = _calculate_expectancy_pct(
+        total_pnl, wins, losses, zero_pnl_count
+    )
 
     # ── Mercury Validation Metrics ──
     # Group closed picks by date for daily P&L computation
@@ -6092,17 +7954,23 @@ def generate():
         daily_returns = sorted(daily_pnl.items())  # sorted by date
         daily_vals = [v for _, v in daily_returns]
         mean_daily = sum(daily_vals) / len(daily_vals)
-        variance = sum((x - mean_daily) ** 2 for x in daily_vals) / (len(daily_vals) - 1)
+        variance = sum((x - mean_daily) ** 2 for x in daily_vals) / (
+            len(daily_vals) - 1
+        )
         mercury_daily_vol = round(math.sqrt(variance), 4)
 
         # Net Sharpe: (avg_return - transaction_cost) / daily_vol
         # 0.02% cost per trade; estimate trades_per_day from data
         total_days = len(daily_vals)
         trades_per_day = total_resolved / total_days if total_days > 0 else 0
-        cost_per_day = 0.0002 * trades_per_day  # 0.02% = 0.0002 as a fraction, but pnl_pct is in %, so cost = 0.02 * trades
+        cost_per_day = (
+            0.0002 * trades_per_day
+        )  # 0.02% = 0.0002 as a fraction, but pnl_pct is in %, so cost = 0.02 * trades
         cost_per_day_pct = 0.02 * trades_per_day  # in percentage terms to match pnl_pct
         if mercury_daily_vol > 0:
-            mercury_net_sharpe = round((mean_daily - cost_per_day_pct) / mercury_daily_vol, 4)
+            mercury_net_sharpe = round(
+                (mean_daily - cost_per_day_pct) / mercury_daily_vol, 4
+            )
             # Annualize: multiply by sqrt(252) for reference
             mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(252), 2)
         else:
@@ -6113,7 +7981,7 @@ def generate():
         if len(daily_vals) >= 30:
             worst_30d_dd = 0.0
             for i in range(len(daily_vals) - 29):
-                window = daily_vals[i:i + 30]
+                window = daily_vals[i : i + 30]
                 cum = 0.0
                 peak = 0.0
                 window_dd = 0.0
@@ -6135,12 +8003,18 @@ def generate():
     # Sortino = mean_return / downside_deviation
     sortino_ratio = None
     sortino_ratio_annual = None
-    trade_pnls = [float(p.get("pnl_pct", 0) or 0) for p in resolved_closed if float(p.get("pnl_pct", 0) or 0) != 0]
+    trade_pnls = [
+        float(p.get("pnl_pct", 0) or 0)
+        for p in resolved_closed
+        if float(p.get("pnl_pct", 0) or 0) != 0
+    ]
     if len(trade_pnls) >= 10:
         mean_trade = sum(trade_pnls) / len(trade_pnls)
         risk_free_per_trade = 0.0  # no risk-free per trade
         downside_sq = [min(0, r - risk_free_per_trade) ** 2 for r in trade_pnls]
-        downside_dev = math.sqrt(sum(downside_sq) / len(downside_sq)) if downside_sq else 0
+        downside_dev = (
+            math.sqrt(sum(downside_sq) / len(downside_sq)) if downside_sq else 0
+        )
         if downside_dev > 0:
             sortino_ratio = round((mean_trade - risk_free_per_trade) / downside_dev, 4)
             # Annualize: estimate trades per year from data span
@@ -6148,7 +8022,9 @@ def generate():
                 days_span = max(1, len(daily_pnl))
                 trades_per_day = len(trade_pnls) / days_span
                 trades_per_year = trades_per_day * 252
-                sortino_ratio_annual = round(sortino_ratio * math.sqrt(trades_per_year), 2)
+                sortino_ratio_annual = round(
+                    sortino_ratio * math.sqrt(trades_per_year), 2
+                )
             else:
                 sortino_ratio_annual = round(sortino_ratio * math.sqrt(252), 2)
         else:
@@ -6162,7 +8038,9 @@ def generate():
         daily_vals_c = [v for _, v in sorted(daily_pnl.items())]
         total_return_c = sum(daily_vals_c)
         trading_days_c = len(daily_vals_c)
-        annualized_return_c = total_return_c * (252 / trading_days_c) if trading_days_c > 0 else 0
+        annualized_return_c = (
+            total_return_c * (252 / trading_days_c) if trading_days_c > 0 else 0
+        )
         # Compute max drawdown from cumulative daily P&L
         cum_c = 0.0
         peak_c = 0.0
@@ -6214,16 +8092,30 @@ def generate():
     # Count all picks (active + closed including expired) as "signals seen"
     total_signals_seen = len(active) + len(all_closed_including_expired)
     trades_taken = total_resolved
-    mercury_signal_to_trade = round(trades_taken / total_signals_seen * 100, 1) if total_signals_seen > 0 else None
+    mercury_signal_to_trade = (
+        round(trades_taken / total_signals_seen * 100, 1)
+        if total_signals_seen > 0
+        else None
+    )
 
     # Regime-specific win rates: check regime_at_entry, consensus_regime, regime, market_regime
     # Maps variant labels to canonical regime names for consistent bucketing
     _REGIME_ALIASES = {
-        "BULL": "TRENDING_UP", "BULLISH": "TRENDING_UP", "TRENDING_UP": "TRENDING_UP",
-        "BEAR": "TRENDING_DOWN", "BEARISH": "TRENDING_DOWN", "TRENDING_DOWN": "TRENDING_DOWN",
-        "NEUTRAL": "RANGING", "RANGE": "RANGING", "RANGE_BOUND": "RANGING", "RANGING": "RANGING",
-        "VOLATILE": "HIGH_VOLATILITY", "HIGH_VOL": "HIGH_VOLATILITY", "HIGH_VOLATILITY": "HIGH_VOLATILITY",
-        "CRASH": "CRASH", "MOMENTUM": "TRENDING_UP",
+        "BULL": "TRENDING_UP",
+        "BULLISH": "TRENDING_UP",
+        "TRENDING_UP": "TRENDING_UP",
+        "BEAR": "TRENDING_DOWN",
+        "BEARISH": "TRENDING_DOWN",
+        "TRENDING_DOWN": "TRENDING_DOWN",
+        "NEUTRAL": "RANGING",
+        "RANGE": "RANGING",
+        "RANGE_BOUND": "RANGING",
+        "RANGING": "RANGING",
+        "VOLATILE": "HIGH_VOLATILITY",
+        "HIGH_VOL": "HIGH_VOLATILITY",
+        "HIGH_VOLATILITY": "HIGH_VOLATILITY",
+        "CRASH": "CRASH",
+        "MOMENTUM": "TRENDING_UP",
     }
     regime_wr = {}
     regime_buckets = defaultdict(lambda: {"wins": 0, "losses": 0})
@@ -6253,7 +8145,9 @@ def generate():
         global_regime = "RANGING"  # default
         try:
             btc_url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=30"
-            req = urllib.request.Request(btc_url, headers={"User-Agent": "AuditDashboard/1.0"})
+            req = urllib.request.Request(
+                btc_url, headers={"User-Agent": "AuditDashboard/1.0"}
+            )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 klines = json.loads(resp.read())
             if klines and len(klines) >= 10:
@@ -6266,8 +8160,12 @@ def generate():
                     global_regime = "TRENDING_DOWN"
                 else:
                     global_regime = "RANGING"
-                log.info("  Regime fallback: BTC price=%.0f, SMA30=%.0f -> %s",
-                         current_price, sma_30, global_regime)
+                log.info(
+                    "  Regime fallback: BTC price=%.0f, SMA30=%.0f -> %s",
+                    current_price,
+                    sma_30,
+                    global_regime,
+                )
         except Exception as e:
             log.warning("  Regime fallback BTC fetch failed: %s -- using RANGING", e)
 
@@ -6278,11 +8176,17 @@ def generate():
                 bucket["wins"] += 1
             elif pnl < 0:
                 bucket["losses"] += 1
-        log.info("  Regime WR: no per-pick regime data; used global BTC regime (%s) for %d picks",
-                 global_regime, len(resolved_closed))
+        log.info(
+            "  Regime WR: no per-pick regime data; used global BTC regime (%s) for %d picks",
+            global_regime,
+            len(resolved_closed),
+        )
     else:
-        log.info("  Regime WR: %d/%d closed picks have regime data",
-                 picks_with_regime_data, len(resolved_closed) if resolved_closed else 0)
+        log.info(
+            "  Regime WR: %d/%d closed picks have regime data",
+            picks_with_regime_data,
+            len(resolved_closed) if resolved_closed else 0,
+        )
 
     for regime_name, bucket in regime_buckets.items():
         total_r = bucket["wins"] + bucket["losses"]
@@ -6294,25 +8198,46 @@ def generate():
                 "losses": bucket["losses"],
             }
 
-    log.info("  Mercury metrics: daily_vol=%.4f%%, net_sharpe=%.2f (annual=%.2f), rolling_30d_dd=%s%%, signal_to_trade=%s%%",
-             mercury_daily_vol or 0, mercury_net_sharpe or 0, mercury_net_sharpe_annual or 0,
-             mercury_rolling_30d_dd if mercury_rolling_30d_dd is not None else "N/A",
-             mercury_signal_to_trade if mercury_signal_to_trade is not None else "N/A")
-    log.info("  Sortino=%.2f (annual=%.2f), Calmar=%.2f, BT/FWD corr=%s (n=%d)",
-             sortino_ratio or 0, sortino_ratio_annual or 0, calmar_ratio or 0,
-             bt_fwd_correlation if bt_fwd_correlation is not None else "N/A", bt_fwd_n)
+    log.info(
+        "  Mercury metrics: daily_vol=%.4f%%, net_sharpe=%.2f (annual=%.2f), rolling_30d_dd=%s%%, signal_to_trade=%s%%",
+        mercury_daily_vol or 0,
+        mercury_net_sharpe or 0,
+        mercury_net_sharpe_annual or 0,
+        mercury_rolling_30d_dd if mercury_rolling_30d_dd is not None else "N/A",
+        mercury_signal_to_trade if mercury_signal_to_trade is not None else "N/A",
+    )
+    log.info(
+        "  Sortino=%.2f (annual=%.2f), Calmar=%.2f, BT/FWD corr=%s (n=%d)",
+        sortino_ratio or 0,
+        sortino_ratio_annual or 0,
+        calmar_ratio or 0,
+        bt_fwd_correlation if bt_fwd_correlation is not None else "N/A",
+        bt_fwd_n,
+    )
 
     # ── Institutional Stats Cleaner ──
     # Capped returns, concentration risk, risk-adjusted metrics
     try:
-        from alpha_engine.stats_cleaner import compute_clean_metrics, compute_timeframe_stats, compute_system_clean_metrics
+        from alpha_engine.stats_cleaner import (
+            compute_clean_metrics,
+            compute_timeframe_stats,
+            compute_system_clean_metrics,
+        )
+
         clean_metrics = compute_clean_metrics(resolved_closed, cap_pct=10.0)
         timeframe_stats = compute_timeframe_stats(resolved_closed, cap_pct=10.0)
-        system_clean_metrics = compute_system_clean_metrics(resolved_closed, cap_pct=10.0)
-        log.info("  Stats cleaner: raw=%+.1f%% capped=%+.1f%% outliers=%d median=%+.2f%% top_sym=%s (%.1f%%)",
-                 clean_metrics.get("total_pnl_raw", 0), clean_metrics.get("total_pnl_capped", 0),
-                 clean_metrics.get("outlier_count", 0), clean_metrics.get("median_trade_pnl", 0),
-                 clean_metrics.get("top_symbol", "?"), clean_metrics.get("top_symbol_pnl_pct", 0))
+        system_clean_metrics = compute_system_clean_metrics(
+            resolved_closed, cap_pct=10.0
+        )
+        log.info(
+            "  Stats cleaner: raw=%+.1f%% capped=%+.1f%% outliers=%d median=%+.2f%% top_sym=%s (%.1f%%)",
+            clean_metrics.get("total_pnl_raw", 0),
+            clean_metrics.get("total_pnl_capped", 0),
+            clean_metrics.get("outlier_count", 0),
+            clean_metrics.get("median_trade_pnl", 0),
+            clean_metrics.get("top_symbol", "?"),
+            clean_metrics.get("top_symbol_pnl_pct", 0),
+        )
         if clean_metrics.get("concentration_warning"):
             log.warning("  %s", clean_metrics["concentration_warning"])
     except Exception as e:
@@ -6326,8 +8251,15 @@ def generate():
     for p in active + closed:
         ac = p["asset_class"]
         if ac not in ac_breakdown:
-            ac_breakdown[ac] = {"active": 0, "closed": 0, "wins": 0, "losses": 0,
-                                "pnl": 0.0, "win_pnl": 0.0, "loss_pnl": 0.0}
+            ac_breakdown[ac] = {
+                "active": 0,
+                "closed": 0,
+                "wins": 0,
+                "losses": 0,
+                "pnl": 0.0,
+                "win_pnl": 0.0,
+                "loss_pnl": 0.0,
+            }
         b = ac_breakdown[ac]
         if p["status"] == "OPEN":
             b["active"] += 1
@@ -6349,10 +8281,18 @@ def generate():
         b["win_rate"] = round(b["wins"] / total * 100, 1) if total > 0 else 0
         b["pnl"] = round(b["pnl"], 2)
         b["avg_win"] = round(b["win_pnl"] / b["wins"], 2) if b["wins"] > 0 else 0
-        b["avg_loss"] = round(abs(b["loss_pnl"]) / b["losses"], 2) if b["losses"] > 0 else 0
-        b["profit_factor"] = round(b["win_pnl"] / abs(b["loss_pnl"]), 2) if b["loss_pnl"] < 0 else None
+        b["avg_loss"] = (
+            round(abs(b["loss_pnl"]) / b["losses"], 2) if b["losses"] > 0 else 0
+        )
+        b["profit_factor"] = (
+            round(b["win_pnl"] / abs(b["loss_pnl"]), 2) if b["loss_pnl"] < 0 else None
+        )
         wr_frac = b["win_rate"] / 100
-        b["expectancy"] = round((wr_frac * b["avg_win"]) - ((1 - wr_frac) * b["avg_loss"]), 2) if total > 0 else 0
+        b["expectancy"] = (
+            round((wr_frac * b["avg_win"]) - ((1 - wr_frac) * b["avg_loss"]), 2)
+            if total > 0
+            else 0
+        )
         # Clean up internal fields
         del b["win_pnl"]
         del b["loss_pnl"]
@@ -6372,15 +8312,15 @@ def generate():
             _strat_pnl[s]["losses"] += 1
 
     _active_strats = {p.get("strategy", "unknown") for p in active}
-    
+
     _dead_strats = set()
     for s, stats in _strat_pnl.items():
         if s in _active_strats:
             continue  # Keep anything currently active
-        
+
         wr = stats["wins"] / stats["total"] if stats["total"] else 0
         avg_pnl = stats["pnl"] / stats["total"] if stats["total"] else 0
-        
+
         # Kill if: (low sample) OR (proven loser) OR (negative pnl)
         if stats["total"] < 3:
             _dead_strats.add(s)
@@ -6390,8 +8330,14 @@ def generate():
             _dead_strats.add(s)
 
     if _dead_strats:
-        log.info("Pruning %d dead/noise strategies from dashboard payload", len(_dead_strats))
-        resolved_closed = [p for p in resolved_closed if p.get("strategy", "unknown") not in _dead_strats]
+        log.info(
+            "Pruning %d dead/noise strategies from dashboard payload", len(_dead_strats)
+        )
+        resolved_closed = [
+            p
+            for p in resolved_closed
+            if p.get("strategy", "unknown") not in _dead_strats
+        ]
         # Also clean `closed` just in case some other loops use it down below
         closed = [p for p in closed if p.get("strategy", "unknown") not in _dead_strats]
 
@@ -6414,15 +8360,12 @@ def generate():
     # Add source_systems to each pick
     for pick in active + closed:
         key = (_normalize_symbol(pick.get("symbol", "")), pick.get("direction"))
-        if (
-            _is_prediction_market_pick(
-                str(pick.get("source_system", "") or ""),
-                str(pick.get("source_system", "") or ""),
-                pick,
-                str(pick.get("strategy", "") or ""),
-            )
-            and not pick.get("pm_source_systems")
-        ):
+        if _is_prediction_market_pick(
+            str(pick.get("source_system", "") or ""),
+            str(pick.get("source_system", "") or ""),
+            pick,
+            str(pick.get("strategy", "") or ""),
+        ) and not pick.get("pm_source_systems"):
             existing_pm_sources = pick.get("source_systems", []) or []
             if isinstance(existing_pm_sources, list) and existing_pm_sources:
                 pick["pm_source_systems"] = list(existing_pm_sources)
@@ -6431,9 +8374,9 @@ def generate():
 
     # ── Universal Forward Stats: compute forward_wr/forward_trades for ALL systems ──
     # Build lookup: (source_system, strategy) -> {wins, losses, total, pnl_sum}
-    _fwd_by_sys_strat = {}   # key: "sys::strategy"
-    _fwd_by_sys = {}         # key: "sys"
-    _fwd_by_strat = {}       # key: "strategy"
+    _fwd_by_sys_strat = {}  # key: "sys::strategy"
+    _fwd_by_sys = {}  # key: "sys"
+    _fwd_by_strat = {}  # key: "strategy"
     for cp in closed:
         sys_name = cp.get("source_system", "")
         strat = cp.get("strategy", "")
@@ -6442,12 +8385,16 @@ def generate():
         is_win = status in ("WON", "WIN", "TP_HIT", "CLOSED_TP")
         is_loss = status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL")
 
-        for key_name, key_val in [("sys_strat", f"{sys_name}::{strat}"),
-                                   ("sys", sys_name),
-                                   ("strat", strat)]:
-            store = {"sys_strat": _fwd_by_sys_strat,
-                     "sys": _fwd_by_sys,
-                     "strat": _fwd_by_strat}[key_name]
+        for key_name, key_val in [
+            ("sys_strat", f"{sys_name}::{strat}"),
+            ("sys", sys_name),
+            ("strat", strat),
+        ]:
+            store = {
+                "sys_strat": _fwd_by_sys_strat,
+                "sys": _fwd_by_sys,
+                "strat": _fwd_by_strat,
+            }[key_name]
             if key_val and key_val != "::":
                 if key_val not in store:
                     store[key_val] = {"wins": 0, "losses": 0, "total": 0, "pnl": 0.0}
@@ -6473,7 +8420,9 @@ def generate():
     strat_lookup = {s["strategy"]: s for s in leaderboard}
     conflict_symbols = set()
     for c in _detect_conflicts(active):
-        conflict_symbols.add(c.get("symbol", ""))  # already normalized by _detect_conflicts
+        conflict_symbols.add(
+            c.get("symbol", "")
+        )  # already normalized by _detect_conflicts
     # Build recent PnL metrics from closed picks per strategy
     _recent_strat = {}
     for pick in sorted(closed, key=lambda x: x.get("timestamp", ""), reverse=True):
@@ -6496,11 +8445,16 @@ def generate():
         _fwd_t = lb.get("fwd_trades", 0) or 0
         # Count symbol-specific trades for this strategy from closed picks
         _pick_sym = _normalize_symbol(pick.get("symbol", ""))
-        _sym_trades = sum(
-            1 for cp in closed
-            if cp.get("strategy", "") == strat_name
-            and _normalize_symbol(cp.get("symbol", "")) == _pick_sym
-        ) if strat_name and _pick_sym else 0
+        _sym_trades = (
+            sum(
+                1
+                for cp in closed
+                if cp.get("strategy", "") == strat_name
+                and _normalize_symbol(cp.get("symbol", "")) == _pick_sym
+            )
+            if strat_name and _pick_sym
+            else 0
+        )
         if _sym_trades >= 3:
             pick["track_level"] = "symbol"
         elif _fwd_t >= 5:
@@ -6534,7 +8488,9 @@ def generate():
         else:
             pick["recent_pnl"] = None
             pick["recent_max_dd"] = None
-        pick["has_conflict"] = _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
+        pick["has_conflict"] = (
+            _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
+        )
         pick["trust_tier"] = get_tier(pick.get("source_system", ""))
         # Count how many unique SYSTEMS have the same symbol+direction active
         # (not picks — if one system has 10 picks, that's still 1 system agreeing)
@@ -6545,14 +8501,19 @@ def generate():
         agreeing_details = []  # system name + strategy for tooltip
         for p in active:
             p_sys = p.get("source_system")
-            if (p_sys and p_sys != pick_sys
-                    and _normalize_symbol(p.get("symbol", "")) == pick_sym
-                    and p.get("direction") == pick_dir):
+            if (
+                p_sys
+                and p_sys != pick_sys
+                and _normalize_symbol(p.get("symbol", "")) == pick_sym
+                and p.get("direction") == pick_dir
+            ):
                 agreeing_systems.add(p_sys)
-                agreeing_details.append({
-                    "system": p_sys,
-                    "strategy": p.get("strategy", "unknown"),
-                })
+                agreeing_details.append(
+                    {
+                        "system": p_sys,
+                        "strategy": p.get("strategy", "unknown"),
+                    }
+                )
         pick["agreement_count"] = len(agreeing_systems)
         # Deduplicate by system name, keep first strategy per system
         seen_sys = set()
@@ -6582,7 +8543,9 @@ def generate():
                 pick["forward_trades"] = 0
                 pick["forward_wr"] = 0
                 pick["forward_validated"] = False
-                pick["forward_status"] = "NO_DATA: no closed picks found for this system/strategy"
+                pick["forward_status"] = (
+                    "NO_DATA: no closed picks found for this system/strategy"
+                )
                 pick["forward_pnl"] = 0
         # ── Fallback: sync strat_fwd_wr/track_level from universal forward stats ──
         # The leaderboard lookup above only covers strategies with 5+ trades.
@@ -6599,9 +8562,14 @@ def generate():
     # the CSV shows blank trust fields and misleading probation labels.
     try:
         from alpha_engine.trust_score import enrich_picks_with_trust_score
+
         enrich_picks_with_trust_score(active)
         enrich_picks_with_trust_score(recent_closed)
-        log.info("Trust scores computed for %d active picks and %d recent closed picks", len(active), len(recent_closed))
+        log.info(
+            "Trust scores computed for %d active picks and %d recent closed picks",
+            len(active),
+            len(recent_closed),
+        )
     except Exception as _ts_err:
         log.warning("Trust score computation failed (non-fatal): %s", _ts_err)
 
@@ -6610,6 +8578,7 @@ def generate():
     # Fetch from Binance for unique symbols, then apply to all picks.
     try:
         import urllib.request as _urllib_req
+
         _rsi_cache: dict = {}
         _regime_data = {}
         try:
@@ -6618,8 +8587,9 @@ def generate():
                 _regime_data = json.loads(_hmm_path.read_text(encoding="utf-8"))
         except Exception:
             pass
-        _global_regime = _regime_data.get("aggregate", {}).get("market_regime",
-                         _regime_data.get("market_regime", "CHOPPY"))
+        _global_regime = _regime_data.get("aggregate", {}).get(
+            "market_regime", _regime_data.get("market_regime", "CHOPPY")
+        )
 
         # Collect unique symbols needing RSI
         _need_rsi = set()
@@ -6636,16 +8606,21 @@ def generate():
 
         # Fetch RSI for each — try multiple Binance mirrors (GH Actions often geo-blocked)
         _BINANCE_MIRRORS = [
-            "https://api.binance.com", "https://api1.binance.com",
-            "https://api2.binance.com", "https://api3.binance.com",
-            "https://data-api.binance.vision", "https://api.binance.us",
+            "https://api.binance.com",
+            "https://api1.binance.com",
+            "https://api2.binance.com",
+            "https://api3.binance.com",
+            "https://data-api.binance.vision",
+            "https://api.binance.us",
         ]
         for _sym in sorted(_need_rsi)[:100]:
             _klines = None
             for _base in _BINANCE_MIRRORS:
                 try:
                     _url = f"{_base}/api/v3/klines?symbol={_sym}&interval=1h&limit=15"
-                    _req = _urllib_req.Request(_url, headers={"User-Agent": "AuditDashboard/1.0"})
+                    _req = _urllib_req.Request(
+                        _url, headers={"User-Agent": "AuditDashboard/1.0"}
+                    )
                     with _urllib_req.urlopen(_req, timeout=5) as _resp:
                         _klines = json.loads(_resp.read())
                     if _klines:
@@ -6667,12 +8642,16 @@ def generate():
                     _al = sum(_losses[-14:]) / 14
                     _rsi = 100 - (100 / (1 + (_ag / _al))) if _al > 0 else 100
                     _avg_vol = sum(_volumes[:-1]) / max(len(_volumes) - 1, 1)
-                    _vol_ratio = round(_volumes[-1] / _avg_vol, 2) if _avg_vol > 0 else 1.0
+                    _vol_ratio = (
+                        round(_volumes[-1] / _avg_vol, 2) if _avg_vol > 0 else 1.0
+                    )
                     _rsi_cache[_sym] = {"rsi": round(_rsi, 1), "vol": _vol_ratio}
             except Exception:
                 pass
 
-        log.info("RSI enrichment: fetched %d/%d symbols", len(_rsi_cache), len(_need_rsi))
+        log.info(
+            "RSI enrichment: fetched %d/%d symbols", len(_rsi_cache), len(_need_rsi)
+        )
 
         # Apply RSI + regime to all crypto picks
         _enriched_count = 0
@@ -6693,7 +8672,9 @@ def generate():
             _rsi_val = _p.get("rsi_at_entry") or _p.get("rsi")
             if _rsi_val and not _p.get("htf_bias"):
                 _r = float(_rsi_val)
-                _p["htf_bias"] = "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+                _p["htf_bias"] = (
+                    "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+                )
 
         log.info("RSI enrichment: applied to %d picks", _enriched_count)
     except Exception as _rsi_err:
@@ -6706,61 +8687,74 @@ def generate():
         kimi_weights_path = ROOT / "KIMI_RISEOFTHECLAW" / "data" / "ml_weights.json"
         if kimi_weights_path.exists():
             kimi_w = json.loads(kimi_weights_path.read_text(encoding="utf-8"))
-            ml_health.append({
-                "system": "KIMI ML Ranker",
-                "model_type": "RandomForest (200 trees)",
-                "mode": kimi_w.get("mode", "unknown"),
-                "cv_auc": kimi_w.get("cv_auc"),
-                "updated_at": kimi_w.get("updated_at", ""),
-                "status": "active" if kimi_w.get("mode") != "heuristic" else "heuristic_fallback",
-                "link": "https://findtorontoevents.ca/riseoftheclaw.html",
-            })
+            ml_health.append(
+                {
+                    "system": "KIMI ML Ranker",
+                    "model_type": "RandomForest (200 trees)",
+                    "mode": kimi_w.get("mode", "unknown"),
+                    "cv_auc": kimi_w.get("cv_auc"),
+                    "updated_at": kimi_w.get("updated_at", ""),
+                    "status": "active"
+                    if kimi_w.get("mode") != "heuristic"
+                    else "heuristic_fallback",
+                    "link": "https://findtorontoevents.ca/riseoftheclaw.html",
+                }
+            )
 
         # 2. Alpha Engine ML Ranker
         alpha_weights_path = ROOT / "alpha_engine" / "data" / "ml_weights.json"
         if alpha_weights_path.exists():
             alpha_w = json.loads(alpha_weights_path.read_text(encoding="utf-8"))
-            ml_health.append({
-                "system": "Alpha Engine ML Ranker",
-                "model_type": "XGBoost (300 trees)",
-                "mode": "ml" if alpha_w.get("model_trained") else "heuristic",
-                "updated_at": alpha_w.get("generated_at", ""),
-                "status": "active" if alpha_w.get("model_trained") else "heuristic_fallback",
-                "link": "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/",
-            })
+            ml_health.append(
+                {
+                    "system": "Alpha Engine ML Ranker",
+                    "model_type": "XGBoost (300 trees)",
+                    "mode": "ml" if alpha_w.get("model_trained") else "heuristic",
+                    "updated_at": alpha_w.get("generated_at", ""),
+                    "status": "active"
+                    if alpha_w.get("model_trained")
+                    else "heuristic_fallback",
+                    "link": "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/",
+                }
+            )
 
         # 3. Claude Gainer ML
         gainer_meta_path = ROOT / "claude_gainer_ml" / "models" / "training_meta.json"
         if gainer_meta_path.exists():
             gainer_m = json.loads(gainer_meta_path.read_text(encoding="utf-8"))
             gainer_auc = (gainer_m.get("metrics") or {}).get("roc_auc", 0)
-            ml_health.append({
-                "system": "Claude Gainer ML",
-                "model_type": "RF+XGBoost Ensemble",
-                "mode": "ml",
-                "cv_auc": gainer_auc,
-                "updated_at": gainer_m.get("trained_at", ""),
-                "version": gainer_m.get("model_version", "?"),
-                "status": "active" if gainer_auc > 0.50 else "anti_predictive",
-                "link": "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html",
-            })
+            ml_health.append(
+                {
+                    "system": "Claude Gainer ML",
+                    "model_type": "RF+XGBoost Ensemble",
+                    "mode": "ml",
+                    "cv_auc": gainer_auc,
+                    "updated_at": gainer_m.get("trained_at", ""),
+                    "version": gainer_m.get("model_version", "?"),
+                    "status": "active" if gainer_auc > 0.50 else "anti_predictive",
+                    "link": "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html",
+                }
+            )
 
         # 4. ML Crypto Predictor (disabled)
-        ml_health.append({
-            "system": "ML Crypto Predictor",
-            "model_type": "RF+GBT+XGB Calibrated Ensemble",
-            "mode": "disabled",
-            "updated_at": "",
-            "status": "disabled",
-            "reason": "36.8% WR, -32% PnL",
-            "link": "",
-        })
+        ml_health.append(
+            {
+                "system": "ML Crypto Predictor",
+                "model_type": "RF+GBT+XGB Calibrated Ensemble",
+                "mode": "disabled",
+                "updated_at": "",
+                "status": "disabled",
+                "reason": "36.8% WR, -32% PnL",
+                "link": "",
+            }
+        )
     except Exception as e:
         log.warning("ML health collection failed: %s", e)
 
     final_active_picks = sorted(
         [p for p in active if _is_pre_score_active_candidate(p)],
-        key=lambda x: x.get("timestamp", ""), reverse=True
+        key=lambda x: x.get("timestamp", ""),
+        reverse=True,
     )
     total_active_final = len(final_active_picks)
     verified_alpha_summary = _compute_verified_alpha_summary(
@@ -6815,10 +8809,17 @@ def generate():
                 "active_after_gates": total_active_final,
                 "smart_picks_count": sum(1 for p in active if passes_smart_gate(p)),
                 "smart_picks_percentage": round(
-                    sum(1 for p in active if passes_smart_gate(p)) / max(total_active_final, 1) * 100, 1
+                    sum(1 for p in active if passes_smart_gate(p))
+                    / max(total_active_final, 1)
+                    * 100,
+                    1,
                 ),
-            } if _QUALITY_GATES_AVAILABLE else None,
-            "non_crypto_performance": compute_non_crypto_performance(final_active_picks, resolved_closed),
+            }
+            if _QUALITY_GATES_AVAILABLE
+            else None,
+            "non_crypto_performance": compute_non_crypto_performance(
+                final_active_picks, resolved_closed
+            ),
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
@@ -6826,7 +8827,7 @@ def generate():
             # Keep all asset classes in the active feed. The frontend already has
             # dedicated panels/badges for non-crypto assets, so only malformed
             # rows without a usable strategy are filtered here.
-            # 
+            #
             # QUALITY GATES APPLIED (2026-03-26):
             # - Active Picks: tradeable (entry>0), not stale, not killed strategy
             # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
@@ -6844,8 +8845,14 @@ def generate():
         "consensus": consensus,
         "volatility": volatility,
         "predictions_leaderboard": predictions_lb,
-        "analyst_active_calls": _safe_json(ROOT / "predictions/data/analyst_active_calls.json") or {},
-        "analyst_leaderboard": _safe_json(ROOT / "predictions/data/analyst_leaderboard.json") or {},
+        "analyst_active_calls": _safe_json(
+            ROOT / "predictions/data/analyst_active_calls.json"
+        )
+        or {},
+        "analyst_leaderboard": _safe_json(
+            ROOT / "predictions/data/analyst_leaderboard.json"
+        )
+        or {},
         "cross_system_permutations": cross_system_perms,
         "cross_strategy_permutations": cross_strategy_perms,
         "audit_events": audit_events,
@@ -6853,7 +8860,9 @@ def generate():
         "regime_validation": regime_validation,
         "performance_alerts": perf_alerts,
         "ml_health": ml_health,
-        "data_freshness": _compute_data_freshness(ROOT / "alpha_engine" / "data" / "active_picks.json"),
+        "data_freshness": _compute_data_freshness(
+            ROOT / "alpha_engine" / "data" / "active_picks.json"
+        ),
         "smart_picks_feed": smart_picks_feed,
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
@@ -6871,7 +8880,10 @@ def generate():
             _ta_data = json.loads(_ta_path.read_text(encoding="utf-8"))
             _ta_by_sym = {p["sym"]: p for p in _ta_data.get("picks", []) if "sym" in p}
             _ta_enriched = 0
-            for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+            for pick_list in [
+                payload["picks"]["active"],
+                payload["picks"]["recent_closed"],
+            ]:
                 for pick in pick_list:
                     sym = (pick.get("symbol") or "").upper()
                     ta_entry = _ta_by_sym.get(sym)
@@ -6887,9 +8899,13 @@ def generate():
                         pick["technical_sell_tfs"] = ta_entry.get("sell_tfs", 0)
                         pick["technical_alignment_str"] = ta_entry.get("alignment", "?")
                         _ta_enriched += 1
-            print(f"  [DASHBOARD] Technical analysis enriched {_ta_enriched} picks ({len(_ta_by_sym)} symbols in TA data)")
+            print(
+                f"  [DASHBOARD] Technical analysis enriched {_ta_enriched} picks ({len(_ta_by_sym)} symbols in TA data)"
+            )
         else:
-            print("  [DASHBOARD] No technical_analysis.json found -- skipping TA enrichment")
+            print(
+                "  [DASHBOARD] No technical_analysis.json found -- skipping TA enrichment"
+            )
     except Exception as e:
         print(f"  [DASHBOARD] Technical analysis enrichment warning: {e}")
 
@@ -6902,6 +8918,7 @@ def generate():
             load_monte_carlo_results,
             load_strategy_performance,
         )
+
         _mc = load_monte_carlo_results()
         _sp = load_strategy_performance()
         _ct = load_copy_trader_scorebook()
@@ -6933,17 +8950,34 @@ def generate():
             if conc_warning:
                 pick["strat_concentration_warning"] = conc_warning
 
-        for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+        for pick_list in [
+            payload["picks"]["active"],
+            payload["picks"]["recent_closed"],
+        ]:
             for pick in pick_list:
                 _attach_strategy_concentration_meta(pick)
                 if not pick.get("score") and not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
                     # Use Method C (ml_composite) when available — it's 2.5x more predictive
-                    pick["score"] = result.get("ml_composite_score") or result["elite_score"]
-                    pick["elite_grade"] = result.get("ml_composite_grade") or result["elite_grade"]
+                    pick["score"] = (
+                        result.get("ml_composite_score") or result["elite_score"]
+                    )
+                    pick["elite_grade"] = (
+                        result.get("ml_composite_grade") or result["elite_grade"]
+                    )
                     # Calculate grade from score for dashboard display
                     score = pick["score"] or 0
-                    pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
+                    pick["grade"] = (
+                        "A"
+                        if score >= 80
+                        else "B"
+                        if score >= 70
+                        else "C"
+                        if score >= 55
+                        else "D"
+                        if score >= 40
+                        else "F"
+                    )
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
                     for meta_key in (
                         "strategy_top_symbol",
@@ -6974,12 +9008,26 @@ def generate():
                 pnl_bonus = min(max(pnl * 2, -20), 20)  # -20 to +20 from PnL
                 fallback = max(1, min(100, int(conf * 60 + pnl_bonus + 10)))
                 pick["score"] = fallback
-                pick["elite_grade"] = "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
-                pick["grade"] = 'A' if fallback >= 80 else 'B' if fallback >= 70 else 'C' if fallback >= 55 else 'D' if fallback >= 40 else 'F'
+                pick["elite_grade"] = (
+                    "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
+                )
+                pick["grade"] = (
+                    "A"
+                    if fallback >= 80
+                    else "B"
+                    if fallback >= 70
+                    else "C"
+                    if fallback >= 55
+                    else "D"
+                    if fallback >= 40
+                    else "F"
+                )
                 pick.setdefault("_scoreBreakdown", {})["_fallback"] = True
                 _fallback_scored += 1
     if _fallback_scored:
-        print(f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)")
+        print(
+            f"  [DASHBOARD] Fallback-scored {_fallback_scored} picks (external sources without enrichment)"
+        )
 
     # ── Ensure all picks have grade calculated from score ──
     # Force recalculate grade for all picks to ensure consistency
@@ -6987,7 +9035,17 @@ def generate():
         for pick in pick_list:
             if pick.get("score"):
                 score = pick["score"]
-                pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
+                pick["grade"] = (
+                    "A"
+                    if score >= 80
+                    else "B"
+                    if score >= 70
+                    else "C"
+                    if score >= 55
+                    else "D"
+                    if score >= 40
+                    else "F"
+                )
 
     # ── ML enrichment: skyrocket alerts, winner patterns, precursors, momentum ──
     # Applied AFTER elite scoring so ML bonuses stack on top of base scores
@@ -7021,8 +9079,7 @@ def generate():
     published_active_count = len(payload["picks"]["active"])
     if _QUALITY_GATES_AVAILABLE:
         regated_active = [
-            p for p in payload["picks"]["active"]
-            if passes_active_gate(p)
+            p for p in payload["picks"]["active"] if passes_active_gate(p)
         ]
         removed_postscore = published_active_count - len(regated_active)
         if removed_postscore:
@@ -7033,10 +9090,12 @@ def generate():
             )
             payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
             quality_stats = dict(payload["summary"].get("quality_stats") or {})
-            quality_stats.update({
-                "active_after_gates": len(payload["picks"]["active"]),
-                "postscore_removed": removed_postscore,
-            })
+            quality_stats.update(
+                {
+                    "active_after_gates": len(payload["picks"]["active"]),
+                    "postscore_removed": removed_postscore,
+                }
+            )
             payload["summary"]["quality_stats"] = quality_stats
             published_active_count = len(payload["picks"]["active"])
             log.info(
@@ -7053,21 +9112,27 @@ def generate():
             smart_picks = sorted(
                 [p for p in active_picks if passes_smart_gate(p)],
                 key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")),
-                reverse=True
+                reverse=True,
             )[:50]  # Top 50 max
     except Exception as e:
         log.warning("Smart picks calculation failed (non-fatal): %s", e)
     payload["picks"]["smart_picks"] = smart_picks
     if _QUALITY_GATES_AVAILABLE:
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
-        quality_stats.update({
-            "smart_picks_count": len(smart_picks),
-            "smart_picks_percentage": round(len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100, 1),
-        })
+        quality_stats.update(
+            {
+                "smart_picks_count": len(smart_picks),
+                "smart_picks_percentage": round(
+                    len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100, 1
+                ),
+            }
+        )
         payload["summary"]["quality_stats"] = quality_stats
-        log.info("  Smart picks: %d (%.1f%% of active)",
-                 len(smart_picks),
-                 len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100)
+        log.info(
+            "  Smart picks: %d (%.1f%% of active)",
+            len(smart_picks),
+            len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100,
+        )
 
     _refresh_verified_alpha_system_stats(
         payload.get("systems", []),
@@ -7078,22 +9143,38 @@ def generate():
         payload["picks"].get("smart_picks", []),
         payload["picks"].get("recent_closed", []),
     )
-    payload["summary"]["verified_alpha_active_picks"] = payload["verified_alpha"]["active_count"]
-    payload["summary"]["verified_alpha_smart_picks"] = payload["verified_alpha"]["smart_count"]
-    payload["summary"]["verified_alpha_audited_wr"] = payload["verified_alpha"]["audited"].get("weighted_wr_pct")
-    payload["summary"]["verified_alpha_realized_wr"] = payload["verified_alpha"]["realized"].get("win_rate")
+    payload["summary"]["verified_alpha_active_picks"] = payload["verified_alpha"][
+        "active_count"
+    ]
+    payload["summary"]["verified_alpha_smart_picks"] = payload["verified_alpha"][
+        "smart_count"
+    ]
+    payload["summary"]["verified_alpha_audited_wr"] = payload["verified_alpha"][
+        "audited"
+    ].get("weighted_wr_pct")
+    payload["summary"]["verified_alpha_realized_wr"] = payload["verified_alpha"][
+        "realized"
+    ].get("win_rate")
     payload_json = json.dumps(payload, indent=2, default=str)
     out_path.write_text(payload_json, encoding="utf-8")
 
     size_kb = len(payload_json) / 1024
 
     if size_kb > PAYLOAD_SIZE_WARN_KB:
-        log.warning("Payload size %.1f KB exceeds %d KB threshold!", size_kb, PAYLOAD_SIZE_WARN_KB)
+        log.warning(
+            "Payload size %.1f KB exceeds %d KB threshold!",
+            size_kb,
+            PAYLOAD_SIZE_WARN_KB,
+        )
 
     log.info("  Active picks:  %d", published_active_count)
     auto_expired_count = len(all_closed_including_expired) - total_closed
-    log.info("  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
-             total_closed, auto_expired_count, len(recent_closed))
+    log.info(
+        "  Closed picks:  %d real + %d auto-expired excluded (showing %d most recent)",
+        total_closed,
+        auto_expired_count,
+        len(recent_closed),
+    )
     log.info("  Systems:       %d", len(systems))
     log.info("  Portfolios:    %d", len(portfolios))
     log.info("  Leaderboard:   %d strategies", len(leaderboard))
@@ -7121,9 +9202,7 @@ def build_html(payload):
 
     # ── Write external JSON data file (always, even if template is missing) ──
     external_data_path.parent.mkdir(parents=True, exist_ok=True)
-    external_data_path.write_text(
-        json.dumps(payload, default=str), encoding="utf-8"
-    )
+    external_data_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
     ext_kb = external_data_path.stat().st_size / 1024
     log.info("  External data: %s (%.1f KB)", external_data_path, ext_kb)
 
@@ -7141,7 +9220,9 @@ def build_html(payload):
         inject = f"<script>\n{replacement}\n</script>\n</body>"
         if "</body>" in html:
             html = html.replace("</body>", inject)
-            log.warning("Placeholder not found in template, injected data before </body>")
+            log.warning(
+                "Placeholder not found in template, injected data before </body>"
+            )
         else:
             log.error("Could not inject data into HTML — no </body> tag found")
             return
