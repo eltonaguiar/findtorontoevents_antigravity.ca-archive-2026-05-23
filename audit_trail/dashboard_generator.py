@@ -9684,30 +9684,19 @@ def generate():
     # snapshot.
     published_active_count = len(payload["picks"]["active"])
     if _QUALITY_GATES_AVAILABLE:
-        regated_active = [
-            p for p in payload["picks"]["active"] if passes_active_gate(p)
-        ]
-        removed_postscore = published_active_count - len(regated_active)
-        if removed_postscore:
-            payload["picks"]["active"] = sorted(
-                regated_active,
-                key=lambda x: x.get("timestamp", ""),
-                reverse=True,
-            )
-            payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
-            quality_stats = dict(payload["summary"].get("quality_stats") or {})
-            quality_stats.update(
-                {
-                    "active_after_gates": len(payload["picks"]["active"]),
-                    "postscore_removed": removed_postscore,
-                }
-            )
-            payload["summary"]["quality_stats"] = quality_stats
-            published_active_count = len(payload["picks"]["active"])
-            log.info(
-                "  Post-score quality gate: removed %d picks that no longer passed active gates",
-                removed_postscore,
-            )
+        # Apply score penalties via passes_active_gate (no removal — gate is permissive)
+        for p in payload["picks"]["active"]:
+            passes_active_gate(p)  # side-effect: applies _apply_score_penalties
+        # Sort by score descending so best picks appear first
+        payload["picks"]["active"] = sorted(
+            payload["picks"]["active"],
+            key=lambda x: _float(x.get("score", 0)),
+            reverse=True,
+        )
+        log.info(
+            "  Post-score quality gate: applied score penalties to %d picks (all kept)",
+            published_active_count,
+        )
 
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
