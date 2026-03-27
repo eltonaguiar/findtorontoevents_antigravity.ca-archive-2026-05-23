@@ -47,7 +47,7 @@ CONSECUTIVE_LOSS_PAUSE_COUNT = 2 # Number of consecutive losses before pausing
 # Source: yingjeanne.pythonanywhere.com/results (5-year BTC backtest)
 OPTIMAL_HOLD_HOURS = 72          # 3 days — where directional edge starts (55.3%)
 MAX_HOLD_HOURS_CRYPTO = 168      # 7 days — peak directional accuracy (56.4%)
-MAX_HOLD_HOURS_FOREX = 336       # 14 days — forex trends are slower
+MAX_HOLD_HOURS_FOREX = 48        # 48h — forex moves 0.3-0.8%/day; if TP not hit by then, edge is gone
 
 # Trailing stop parameters (spot-appropriate)
 TRAILING_STOP_ACTIVATION = 0.02  # Activate at +2% spot

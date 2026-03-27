@@ -550,7 +550,7 @@ def apply_htf_filter(picks: list[dict]) -> list[dict]:
         elif not is_long and bias == "BULLISH":
             aligned = False
 
-        # Annotate
+        # Annotate (both top-level for dashboard and extra for detail)
         extra = p.setdefault("extra", {})
         extra["htf_bias"] = bias
         extra["htf_score"] = htf["htf_score"]
@@ -562,6 +562,10 @@ def apply_htf_filter(picks: list[dict]) -> list[dict]:
         extra["daily_williams_r"] = htf["daily_williams_r"]
         extra["weekly_trend"] = htf["weekly_trend"]
         extra["daily_ema_aligned"] = htf["daily_ema_aligned"]
+        # Promote to top-level so dashboard HTF/STRONG columns can read it
+        p["htf_confirmation"] = bias.lower()
+        p["htf_bias"] = bias
+        p["htf_aligned"] = aligned
 
         # Confidence adjustment
         conf = p.get("confidence", 0.5)
