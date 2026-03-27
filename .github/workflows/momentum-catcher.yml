@@ -2,8 +2,8 @@ name: MOMENTUM CATCHER - Real-time Pump Detector
 
 on:
   schedule:
-    # Every 10 minutes — catch pumps as they start
-    - cron: '*/10 * * * *'
+    # Every 30 minutes — catch pumps (was */10, reduced to ease queue pressure)
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 concurrency:

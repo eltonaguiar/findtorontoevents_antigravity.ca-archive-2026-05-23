@@ -2,7 +2,7 @@ name: VOLATILE ALT SCANNER — Hyperliquid High-Vol Alts
 
 on:
   schedule:
-    - cron: '3,18,33,48 * * * *'  # Every 15 min (offset to avoid collisions)
+    - cron: '3 * * * *'  # Every hour (was 4x/hr, reduced to ease queue pressure)
   workflow_dispatch:
 
 permissions:
