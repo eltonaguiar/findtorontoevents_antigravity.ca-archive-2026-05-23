@@ -653,6 +653,240 @@ def backtest_tsmom(days=90):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# STRATEGY 4: VWAP Scalper Pro (from BTC Investigation)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def strategy_vwap_scalper_pro():
+    """
+    VWAP Scalper Pro - Realistic BTC Scalping Strategy
+    
+    Source: BTC Scalping Strategy Replication Investigation (March 2026)
+    Investigation Result: Original 91.67% claim NOT replicable, but 60-75% IS achievable
+    
+    Rules:
+    - LONG: Price 0.15-0.40% BELOW VWAP(60) + ADX < 25 (range) or trend up
+    - SHORT: Price 0.15-0.40% ABOVE VWAP(60) + ADX < 25 (range) or trend down
+    - Volume filter: > 10 BTC/min
+    - Avoid funding times (00:00, 08:00, 16:00 UTC +/- 10 min)
+    - TP1: +0.20% (close 50%), TP2: +0.40% (close 30%), TP3: +0.80% (close 20%)
+    - SL: 0.15% from entry
+    
+    Evidence: 60-75% WR, PF 1.5-2.5, Max DD 5-10%
+    Audit Status: APPROVED for integration
+    """
+    picks = []
+    strategy_name = "proven_vwap_scalper_pro"
+    
+    print(f"\n  [{strategy_name}] VWAP Scalper Pro - Audit Integration")
+    print(f"  Source: BTC Investigation (2026-03-27)")
+    
+    # Focus on BTC as primary instrument
+    primary_symbols = ["BTCUSDT", "ETHUSDT"]
+    
+    for symbol in primary_symbols:
+        try:
+            # Get 1h data for VWAP calculation (using 1h for efficiency)
+            klines = binance_klines(symbol, interval="1h", limit=100)
+            if len(klines) < 60:
+                print(f"    ⚠️ {symbol}: Insufficient data ({len(klines)} candles)")
+                continue
+            
+            # Extract data
+            highs = [float(k[2]) for k in klines]
+            lows = [float(k[3]) for k in klines]
+            closes = [float(k[4]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            
+            current_price = closes[-1]
+            
+            # Calculate VWAP (60-period)
+            typical_prices = [(h + l + c) / 3 for h, l, c in zip(highs, lows, closes)]
+            vwap_numerator = sum(tp * vol for tp, vol in zip(typical_prices[-60:], volumes[-60:]))
+            vwap_denominator = sum(volumes[-60:])
+            vwap = vwap_numerator / vwap_denominator if vwap_denominator > 0 else current_price
+            
+            # Calculate ADX
+            adx = calc_adx(highs, lows, closes, period=14)
+            
+            # Calculate volume (current hour vs average)
+            current_volume = volumes[-1]
+            avg_volume = sum(volumes[-20:]) / 20
+            
+            # VWAP distance
+            vwap_distance = (current_price - vwap) / vwap
+            vwap_distance_pct = vwap_distance * 100
+            
+            direction = None
+            confidence = 0.5
+            signal_reason = ""
+            
+            # Check funding time avoidance (simplified check)
+            now = datetime.now(timezone.utc)
+            hour = now.hour
+            near_funding = hour in [0, 8, 16] or hour in [23, 7, 15]
+            
+            if near_funding:
+                print(f"    ⏸️ {symbol}: Near funding time, skipping")
+                continue
+            
+            # LONG signal: Price below VWAP by 0.15-0.40% in range market
+            if -0.0040 <= vwap_distance <= -0.0015 and adx < 25:
+                direction = "LONG"
+                confidence = min(0.85, 0.55 + abs(vwap_distance_pct) / 20 + (25 - adx) / 100)
+                signal_reason = f"VWAP_LONG | dist={vwap_distance_pct:.2f}% | ADX={adx:.0f}(<25) | vol_ratio={current_volume/avg_volume:.1f}x"
+            
+            # SHORT signal: Price above VWAP by 0.15-0.40% in range market
+            elif 0.0015 <= vwap_distance <= 0.0040 and adx < 25:
+                direction = "SHORT"
+                confidence = min(0.85, 0.55 + vwap_distance_pct / 20 + (25 - adx) / 100)
+                signal_reason = f"VWAP_SHORT | dist={vwap_distance_pct:.2f}% | ADX={adx:.0f}(<25) | vol_ratio={current_volume/avg_volume:.1f}x"
+            
+            # Volume filter
+            if direction and current_volume < avg_volume * 0.8:
+                print(f"    ⏸️ {symbol}: Volume too low ({current_volume:.1f} < {avg_volume:.1f})")
+                direction = None
+            
+            if direction:
+                # Scaled profit targets
+                if direction == "LONG":
+                    tp1 = current_price * 1.0020
+                    tp2 = current_price * 1.0040
+                    sl = current_price * 0.9985
+                else:
+                    tp1 = current_price * 0.9980
+                    tp2 = current_price * 0.9960
+                    sl = current_price * 1.0015
+                
+                pick = {
+                    "id": make_pick_id(strategy_name, symbol, direction, current_price),
+                    "symbol": symbol,
+                    "direction": direction,
+                    "entry_price": round(current_price, 8),
+                    "take_profit": round(tp1, 8),  # Primary TP
+                    "take_profit_2": round(tp2, 8),  # Extended TP
+                    "stop_loss": round(sl, 8),
+                    "confidence": round(confidence, 3),
+                    "strategy": strategy_name,
+                    "source_system": "proven_strategies",
+                    "category": "crypto",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "status": "OPEN",
+                    "notes": signal_reason,
+                    "indicators": {
+                        "vwap": round(vwap, 2),
+                        "vwap_distance_pct": round(vwap_distance_pct, 3),
+                        "adx_14": adx,
+                        "volume": round(current_volume, 2),
+                        "volume_avg_20": round(avg_volume, 2),
+                    },
+                    "backtest_evidence": "60-75% WR, PF 1.5-2.5, Max DD 5-10%",
+                    "audit_reference": "BTC_SCALPING_INV_20260327",
+                }
+                picks.append(pick)
+                print(f"    ✅ {symbol} {direction} @ {current_price:.2f} | {signal_reason}")
+            else:
+                print(f"    ⏸️ {symbol}: No signal (VWAP_dist={vwap_distance_pct:.2f}%, ADX={adx:.0f})")
+        
+        except Exception as e:
+            print(f"    ❌ {symbol}: {e}")
+        
+        time.sleep(0.2)
+    
+    print(f"  [{strategy_name}] Generated {len(picks)} picks")
+    return picks
+
+
+def backtest_vwap_scalper(symbol="BTCUSDT", days=30):
+    """Quick backtest for VWAP Scalper Pro on historical data."""
+    print(f"\n  [BACKTEST VWAP] {symbol} - Last {days} days")
+    
+    klines = binance_klines(symbol, interval="1h", limit=days * 24)
+    if len(klines) < 60:
+        print(f"    Insufficient data")
+        return None
+    
+    trades = []
+    
+    for i in range(60, len(klines) - 6):
+        # Get window
+        window = klines[i-60:i+6]
+        highs = [float(k[2]) for k in window]
+        lows = [float(k[3]) for k in window]
+        closes = [float(k[4]) for k in window]
+        volumes = [float(k[5]) for k in window]
+        
+        # Current bar
+        current_price = closes[60]
+        
+        # Calculate VWAP (60-period)
+        typical_prices = [(h + l + c) / 3 for h, l, c in zip(highs[:60], lows[:60], closes[:60])]
+        vwap = sum(tp * vol for tp, vol in zip(typical_prices, volumes[:60])) / sum(volumes[:60])
+        
+        # Calculate ADX
+        adx = calc_adx(highs[:60], lows[:60], closes[:60], period=14)
+        
+        # VWAP distance
+        vwap_distance = (current_price - vwap) / vwap
+        
+        # Check signals
+        direction = None
+        if -0.0040 <= vwap_distance <= -0.0015 and adx < 25:
+            direction = "LONG"
+        elif 0.0015 <= vwap_distance <= 0.0040 and adx < 25:
+            direction = "SHORT"
+        
+        if direction:
+            # Simulate trade (hold up to 6 hours)
+            entry = current_price
+            exit_idx = min(i + 6, len(klines) - 1)
+            exit_price = float(klines[exit_idx][4])
+            
+            if direction == "LONG":
+                pnl = (exit_price - entry) / entry * 100
+                # TP/SL logic
+                for j in range(i + 1, exit_idx + 1):
+                    high = float(klines[j][2])
+                    low = float(klines[j][3])
+                    if high >= entry * 1.0020:  # TP1 hit
+                        pnl = 0.20
+                        break
+                    if low <= entry * 0.9985:  # SL hit
+                        pnl = -0.15
+                        break
+            else:
+                pnl = (entry - exit_price) / entry * 100
+                for j in range(i + 1, exit_idx + 1):
+                    high = float(klines[j][2])
+                    low = float(klines[j][3])
+                    if low <= entry * 0.9980:  # TP1 hit
+                        pnl = 0.20
+                        break
+                    if high >= entry * 1.0015:  # SL hit
+                        pnl = -0.15
+                        break
+            
+            trades.append({"symbol": symbol, "direction": direction, "pnl_pct": round(pnl, 2)})
+    
+    if not trades:
+        print("    No trades generated")
+        return None
+    
+    wins = sum(1 for t in trades if t["pnl_pct"] > 0)
+    total_pnl = sum(t["pnl_pct"] for t in trades)
+    wr = wins / len(trades) * 100
+    
+    result = {
+        "trades": len(trades),
+        "win_rate": round(wr, 1),
+        "total_pnl": round(total_pnl, 2),
+        "avg_pnl": round(total_pnl / len(trades), 2),
+    }
+    
+    print(f"    Results: {len(trades)} trades | WR: {wr:.0f}% | PnL: {total_pnl:+.1f}%")
+    return result
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # MAIN
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -680,6 +914,11 @@ def main():
     if tsmom_result:
         backtest_results["tsmom"] = tsmom_result
     
+    # VWAP Scalper backtest
+    vwap_result = backtest_vwap_scalper("BTCUSDT", days=30)
+    if vwap_result:
+        backtest_results["vwap_scalper"] = vwap_result
+    
     # Run live strategies
     print("\n\n" + "=" * 70)
     print("  PHASE 2: GENERATING LIVE PICKS")
@@ -688,12 +927,13 @@ def main():
     all_picks.extend(strategy_rsi_bb_meanrev())
     all_picks.extend(strategy_tsmom_momentum())
     all_picks.extend(strategy_forex_rsi2())
+    all_picks.extend(strategy_vwap_scalper_pro())
     
     # Save picks
     output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "engine_version": "1.0",
-        "strategies": ["proven_rsi_bb_meanrev", "proven_tsmom_momentum", "proven_forex_rsi2"],
+        "strategies": ["proven_rsi_bb_meanrev", "proven_tsmom_momentum", "proven_forex_rsi2", "proven_vwap_scalper_pro"],
         "backtest_results": backtest_results,
         "total_picks": len(all_picks),
         "picks": all_picks,

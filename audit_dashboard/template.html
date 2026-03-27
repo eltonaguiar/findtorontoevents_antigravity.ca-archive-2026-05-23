@@ -658,6 +658,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn tab-btn-active-gold" data-tab="active" id="btn-jump-active" title="View Active Picks — your live positions">&#x2B50; Active Picks</button>
   <button class="tab-btn" data-tab="verifiedalpha" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(14,165,233,0.08));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">🔮 Verified Alpha</button>
   <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700">&#x1F9E0; Smart Picks</button>
+  <button class="tab-btn" data-tab="research" style="color:#c084fc;background:linear-gradient(135deg,rgba(192,132,252,0.16),rgba(96,165,250,0.08));border:1px solid rgba(192,132,252,0.3);border-radius:6px;font-weight:700">BTC Audit</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios & Funds — 30 simulated portfolios, strategy funds, forward-test tracking">📊 Portfolios</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
@@ -689,6 +690,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-overview" class="tab-content active"></div>
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-verifiedalpha" class="tab-content"></div>
+<div id="tab-research" class="tab-content"></div>
 <div id="tab-closed" class="tab-content"></div>
 <div id="tab-portfolios" class="tab-content"></div>
 <div id="tab-dashboards" class="tab-content"></div>
@@ -1300,6 +1302,11 @@ function getEmbeddedSmartSnapshotSummary() {
 
 function getVerifiedAlphaSummary() {
   return (window.DASHBOARD_DATA || {}).verified_alpha || D.verified_alpha || null;
+}
+
+function getResearchReports() {
+  const reports = (window.DASHBOARD_DATA || {}).research_reports || D.research_reports || [];
+  return Array.isArray(reports) ? reports : [];
 }
 
 function isVerifiedAlphaPick(pick) {
@@ -6175,6 +6182,7 @@ function renderOverview() {
   const drillClosedPicks = getBaseVisibleClosedPicks();
   const drillCountsByAsset = {};
   const drillCountsBySystem = {};
+  const ovEsc = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   function addDrillCount(bucket, key, field) {
     if (!key) return;
@@ -6537,7 +6545,42 @@ function renderOverview() {
     </div>`;
   }
 
-  el('tab-overview').innerHTML = breakdownHTML + activePositiveHTML + `
+  let researchOverviewHTML = '';
+  const researchReports = getResearchReports();
+  if (researchReports.length > 0) {
+    const report = researchReports[0];
+    const metrics = report.metrics || {};
+    const claim = report.claim || {};
+    const contradictionCount = metrics.contradiction_count || 0;
+    const realMatchText = metrics.matched_real_trades != null && metrics.trade_count != null
+      ? metrics.matched_real_trades + '/' + metrics.trade_count
+      : 'n/a';
+    researchOverviewHTML = `
+    <div style="margin:0 0 20px;padding:14px 16px;background:linear-gradient(135deg,rgba(88,28,135,0.14),rgba(30,41,59,0.18));border:1px solid rgba(192,132,252,0.25);border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+        <div style="min-width:260px;flex:1 1 420px;">
+          <div style="font-size:11px;color:#c4b5fd;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Latest Research Dossier</div>
+          <h3 style="margin:0 0 6px;color:#f5f3ff;font-size:18px">${ovEsc(report.title || 'Research Dossier')}</h3>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">${ovEsc((report.verdict || {}).summary || '')}</div>
+          <div style="font-size:11px;color:#94a3b8">Source folder: ${ovEsc(report.folder_name || '')}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:220px;">
+          <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);border-radius:999px;padding:6px 12px;font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.8px;font-weight:700">${esc((report.verdict || {}).label || 'Reviewed')}</div>
+          <button onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.querySelector('.tab-btn[data-tab=&quot;research&quot;]').classList.add('active');document.getElementById('tab-research').classList.add('active');" style="background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;border:none;border-radius:6px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer">Open BTC Audit</button>
+        </div>
+      </div>
+      <div class="summary-row" style="margin:14px 0 0">
+        <div class="stat-card"><div class="label">Claimed WR</div><div class="value">${claim.win_rate_pct != null ? fmt(claim.win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">${claim.trade_count || metrics.trade_count || 0} reported trades</div></div>
+        <div class="stat-card"><div class="label">Real Match</div><div class="value">${realMatchText}</div><div class="sub-detail">trades matched real BTC data</div></div>
+        <div class="stat-card"><div class="label">Best Backtest</div><div class="value">${metrics.best_backtest_win_rate_pct != null ? fmt(metrics.best_backtest_win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">strongest observed rerun</div></div>
+        <div class="stat-card"><div class="label">Practical WR</div><div class="value">${ovEsc(metrics.realistic_win_rate_range || 'n/a')}</div><div class="sub-detail">replacement strategy target</div></div>
+        <div class="stat-card"><div class="label">Automation</div><div class="value">${metrics.automation_confidence_pct != null ? fmt(metrics.automation_confidence_pct, 0) + '%' : 'n/a'}</div><div class="sub-detail">bot-trading confidence</div></div>
+        <div class="stat-card"><div class="label">Conflicts</div><div class="value">${contradictionCount}</div><div class="sub-detail">intermediate files contradict final report</div></div>
+      </div>
+    </div>`;
+  }
+
+  el('tab-overview').innerHTML = researchOverviewHTML + breakdownHTML + activePositiveHTML + `
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:8px" onclick="var t=document.getElementById('ov-ac-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">Asset Class Breakdown</h2>
@@ -7109,6 +7152,128 @@ function renderDashboards() {
 
   renderDiscordAlerts();
   document.getElementById('f-discord-channel')?.addEventListener('change', renderDiscordAlerts);
+}
+
+// ── Research dossier tab ──
+function renderResearchReports() {
+  const container = el('tab-research');
+  if (!container) return;
+  const escapeText = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const reports = getResearchReports();
+  if (!reports.length) {
+    container.innerHTML = '<div class="empty-state">No research dossiers available.</div>';
+    return;
+  }
+
+  const html = reports.map(report => {
+    const verdict = report.verdict || {};
+    const metrics = report.metrics || {};
+    const claim = report.claim || {};
+    const keyFindings = Array.isArray(report.key_findings) ? report.key_findings : [];
+    const reviewFindings = Array.isArray(report.review_findings) ? report.review_findings : [];
+    const finalArtifacts = Array.isArray(report.final_artifacts) ? report.final_artifacts : [];
+    const supersededArtifacts = Array.isArray(report.superseded_artifacts) ? report.superseded_artifacts : [];
+    const chartArtifacts = Array.isArray(report.chart_artifacts) ? report.chart_artifacts.slice(0, 6) : [];
+    const artifacts = Array.isArray(report.artifacts) ? report.artifacts : [];
+
+    const artifactRows = artifacts.map(a => `
+      <tr>
+        <td style="font-weight:600"><a href="${a.href}" target="_blank" rel="noopener noreferrer">${escapeText(a.name || '')}</a></td>
+        <td>${escapeText((a.category || 'note').replace(/_/g, ' '))}</td>
+        <td class="num">${a.size_kb != null ? fmt(a.size_kb, 1) + ' KB' : '—'}</td>
+      </tr>
+    `).join('');
+
+    const renderArtifactList = list => {
+      if (!list.length) return '<div class="empty-state" style="padding:20px 0">None</div>';
+      return list.map(a => `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)"><a href="${a.href}" target="_blank" rel="noopener noreferrer">${escapeText(a.name || '')}</a><span style="float:right;color:var(--text-dim);font-size:11px">${escapeText((a.category || '').replace(/_/g, ' '))}</span></div>`).join('');
+    };
+
+    return `
+      <div style="margin-bottom:24px">
+        <div style="padding:18px 20px;background:linear-gradient(135deg,rgba(88,28,135,0.18),rgba(15,23,42,0.18));border:1px solid rgba(192,132,252,0.28);border-radius:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <div style="min-width:280px;flex:1 1 480px">
+              <div style="font-size:11px;color:#c4b5fd;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Research Dossier</div>
+              <h2 style="margin:0 0 6px;color:#f5f3ff">${escapeText(report.title || 'Research Dossier')}</h2>
+              <div style="font-size:13px;color:#cbd5e1;margin-bottom:8px">${escapeText(report.subtitle || '')}</div>
+              <div style="font-size:12px;color:#e2e8f0;max-width:860px">${escapeText(verdict.summary || '')}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;min-width:220px">
+              <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.35);border-radius:999px;padding:6px 12px;font-size:11px;color:#fca5a5;text-transform:uppercase;letter-spacing:0.8px;font-weight:700">${escapeText(verdict.label || 'Reviewed')}</div>
+              <div style="font-size:11px;color:#94a3b8">Updated ${report.updated_at ? toEST(report.updated_at) : '—'}</div>
+            </div>
+          </div>
+          <div class="summary-row" style="margin:16px 0 0">
+            <div class="stat-card"><div class="label">Claimed WR</div><div class="value">${claim.win_rate_pct != null ? fmt(claim.win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">${claim.trade_count || metrics.trade_count || 0} reported trades</div></div>
+            <div class="stat-card"><div class="label">Real Match</div><div class="value">${metrics.matched_real_trades != null && metrics.trade_count != null ? metrics.matched_real_trades + '/' + metrics.trade_count : 'n/a'}</div><div class="sub-detail">trades matched real BTC data</div></div>
+            <div class="stat-card"><div class="label">Best Backtest</div><div class="value">${metrics.best_backtest_win_rate_pct != null ? fmt(metrics.best_backtest_win_rate_pct, 2) + '%' : 'n/a'}</div><div class="sub-detail">strongest observed rerun</div></div>
+            <div class="stat-card"><div class="label">Practical WR</div><div class="value">${escapeText(metrics.realistic_win_rate_range || 'n/a')}</div><div class="sub-detail">replacement strategy target</div></div>
+            <div class="stat-card"><div class="label">Automation</div><div class="value">${metrics.automation_confidence_pct != null ? fmt(metrics.automation_confidence_pct, 0) + '%' : 'n/a'}</div><div class="sub-detail">bot-trading confidence</div></div>
+            <div class="stat-card"><div class="label">Hidden Costs</div><div class="value">${escapeText(metrics.unreported_cost_range || 'n/a')}</div><div class="sub-detail">fees excluded from screenshot</div></div>
+          </div>
+        </div>
+
+        <div class="card-grid" style="margin-bottom:14px">
+          <div class="info-card">
+            <h3>Key Findings</h3>
+            <ul style="margin:10px 0 0 18px;color:var(--text-dim);font-size:13px;line-height:1.6">
+              ${keyFindings.map(item => `<li>${escapeText(item)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="info-card">
+            <h3>Review Notes</h3>
+            ${reviewFindings.length ? reviewFindings.map(item => `
+              <div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+                <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:4px">
+                  <strong style="color:${item.severity === 'high' ? '#fca5a5' : '#fde047'}">${escapeText(item.title || '')}</strong>
+                  <span style="font-size:10px;text-transform:uppercase;color:${item.severity === 'high' ? '#ef4444' : '#f59e0b'}">${escapeText(item.severity || '')}</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-dim);line-height:1.5">${escapeText(item.detail || '')}</div>
+                ${Array.isArray(item.files) && item.files.length ? `<div style="font-size:11px;color:#94a3b8;margin-top:6px">Files: ${item.files.map(f => escapeText(f)).join(', ')}</div>` : ''}
+              </div>
+            `).join('') : '<div class="empty-state" style="padding:20px 0">No review flags.</div>'}
+          </div>
+        </div>
+
+        <div class="card-grid" style="margin-bottom:14px">
+          <div class="info-card">
+            <h3>Source Of Truth</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${escapeText(report.recommended_next_step || '')}</div>
+            ${renderArtifactList(finalArtifacts)}
+          </div>
+          <div class="info-card">
+            <h3>Superseded Files</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">These files still carry the optimistic 91.67% thesis and should not drive decisions.</div>
+            ${renderArtifactList(supersededArtifacts)}
+          </div>
+          <div class="info-card">
+            <h3>Charts</h3>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Underlying visuals from the research folder.</div>
+            ${renderArtifactList(chartArtifacts)}
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>All Artifacts</h3>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Every file from ${escapeText(report.folder_name || 'the dossier folder')} is linked below.</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Category</th>
+                <th class="num">Size</th>
+              </tr>
+            </thead>
+            <tbody>${artifactRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = html;
 }
 
 // ── Strategy Leaderboard tab ──
@@ -11338,6 +11503,7 @@ async function init() {
 
   renderAgreementMatrix();
   renderOverview();
+  renderResearchReports();
   renderPicks();
   renderVerifiedAlpha();
   // Fetch live prices and update PnL after initial render
