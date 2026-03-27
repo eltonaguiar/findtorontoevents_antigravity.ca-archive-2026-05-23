@@ -1,4 +1,4 @@
-name: Strategy Genome Evolution
+﻿name: Strategy Genome Evolution
 
 on:
   schedule:
@@ -30,6 +30,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
@@ -76,7 +78,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add quant_lab/genome_results/ crypto_data.db
-          git diff --staged --quiet || git commit -m "Genome evolution run [$(date -u +%Y-%m-%d)] — top strategy: $(python -c "
+          git diff --staged --quiet || git commit -m "Genome evolution run [$(date -u +%Y-%m-%d)] â€” top strategy: $(python -c "
           import json, glob
           files = sorted(glob.glob('quant_lab/genome_results/genome_results_*.json'))
           if files:

@@ -1,4 +1,4 @@
-name: Refresh Top Movies Data
+﻿name: Refresh Top Movies Data
 
 on:
   schedule:
@@ -14,6 +14,8 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |

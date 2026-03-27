@@ -1,4 +1,4 @@
-name: VOLATILE ALT SCANNER — Hyperliquid High-Vol Alts
+﻿name: VOLATILE ALT SCANNER â€” Hyperliquid High-Vol Alts
 
 on:
   schedule:
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,7 +37,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
-          echo "  VOLATILE ALT SCANNER — Hyperliquid"
+          echo "  VOLATILE ALT SCANNER â€” Hyperliquid"
           echo "  High-Vol Mid-Cap Altcoins"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
