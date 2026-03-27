@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-03-27T08:20:58.002730+00:00",
+    "timestamp": "2026-03-27T17:43:49.443137+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 3,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -12,13 +12,94 @@
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "pump_fear_greed_filter_v2",
+      "symbol": "SHIBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 5.76e-06,
+      "take_profit": 5.87e-06,
+      "stop_loss": 5.68e-06,
+      "confidence": 0.85,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 extreme-fear: vol=2.1x at F&G=13 (<30), RSI=31.3 \u2014 institutional accumulation during panic",
+      "timestamp": "2026-03-27T17:43:49.440199+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "extreme_fear_contrarian",
+      "volume_ratio": 2.11,
+      "fear_greed": 13,
+      "rsi_14": 31.3,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_fear_greed_filter_v2",
+      "symbol": "WIFUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.173,
+      "take_profit": 0.17887,
+      "stop_loss": 0.168598,
+      "confidence": 0.8338,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 extreme-fear: vol=1.8x at F&G=13 (<30), RSI=21.4 \u2014 institutional accumulation during panic",
+      "timestamp": "2026-03-27T17:43:49.443116+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "extreme_fear_contrarian",
+      "volume_ratio": 1.81,
+      "fear_greed": 13,
+      "rsi_14": 21.4,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "symbol": "SHIBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 5.76e-06,
+      "take_profit": 5.87e-06,
+      "stop_loss": 5.68e-06,
+      "confidence": 0.5595,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 momentum: vol=2.1x + 3-bar momentum=0.17%, 1 green bars \u2014 continuation confirmed, not dead cat",
+      "timestamp": "2026-03-27T17:43:49.433312+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "momentum_continuation",
+      "volume_ratio": 2.11,
+      "momentum_3d": 0.0017,
+      "green_bars": 1,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "momentum_continuation",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_fear_greed_filter_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "extreme_fear_contrarian",
+      "picks": 2
+    }
+  ],
   "mutations_silent": [
     "pump_trend_confirmed_v2",
     "pump_btc_correlated_v2",
-    "pump_large_cap_only_v2",
-    "pump_momentum_continuation_v2",
-    "pump_fear_greed_filter_v2"
+    "pump_large_cap_only_v2"
   ]
 }

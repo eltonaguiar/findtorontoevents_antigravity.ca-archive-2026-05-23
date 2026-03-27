@@ -43,7 +43,7 @@ CLOSED_PICKS_FILE = DATA_DIR / "closed_picks.json"
 DB_HOST = os.environ.get("DB_HOST", "mysql.50webs.com")
 DB_PORT = int(os.environ.get("DB_PORT", "3306"))
 DB_USER = os.environ.get("DB_USER", "ejaguiar1_stocks")
-DB_PASS = os.environ.get("DB_PASS", "stocks")
+DB_PASS = os.environ.get("DB_PASS") or "stocks"
 DB_NAME = os.environ.get("DB_NAME", "ejaguiar1_stocks")
 
 # Retry settings (50webs can be unreliable)
