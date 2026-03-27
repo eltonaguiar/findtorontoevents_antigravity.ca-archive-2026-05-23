@@ -31,20 +31,22 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
         run: pip install requests numpy pandas
 
       - name: Run Winner Pattern Scanner
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           GITHUB_ACTIONS: 'true'
-        run: python winner_pattern_strategy.py
+        run: python alpha_engine/winner_pattern_strategy.py
 
       - name: Check for changes
         id: changes
-        working-directory: alpha_engine/data
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           git diff --quiet precursor_picks.json precursor_history.json active_picks.json 2>/dev/null && echo "changed=false" >> $GITHUB_OUTPUT || echo "changed=true" >> $GITHUB_OUTPUT
 

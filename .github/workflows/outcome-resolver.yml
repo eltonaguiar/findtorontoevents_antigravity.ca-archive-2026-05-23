@@ -34,6 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -43,7 +44,8 @@ jobs:
           PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Run Outcome Resolver
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  OUTCOME RESOLVER - Validate Closed Picks"

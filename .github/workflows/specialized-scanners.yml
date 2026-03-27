@@ -30,6 +30,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -37,22 +38,25 @@ jobs:
           pip install requests pandas numpy
 
       - name: Run Rocket Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Rocket Scanner ==="
-          python rocket_scanner.py || echo "⚠️ Rocket scanner failed (non-fatal)"
+          python alpha_engine/rocket_scanner.py || echo "⚠️ Rocket scanner failed (non-fatal)"
 
       - name: Run Short Dominant Engine
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Short Dominant Engine ==="
-          python short_dominant_engine.py || echo "⚠️ Short engine failed (non-fatal)"
+          python alpha_engine/short_dominant_engine.py || echo "⚠️ Short engine failed (non-fatal)"
 
       - name: Run TSMOM Strategy
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== TSMOM Strategy ==="
-          python tsmom_strategy.py || echo "⚠️ TSMOM strategy failed (non-fatal)"
+          python alpha_engine/tsmom_strategy.py || echo "⚠️ TSMOM strategy failed (non-fatal)"
 
       - name: Check outputs
         run: |

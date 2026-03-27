@@ -24,6 +24,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -31,7 +32,8 @@ jobs:
         run: pip install requests pandas numpy
 
       - name: Run Polymarket signal scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  POLYMARKET - Prediction Market Signals"
@@ -45,13 +47,15 @@ jobs:
           python copy_trader_intel/polymarket_scraper.py
 
       - name: Run Kalshi signals
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "  KALSHI - Multi-Timeframe Crypto Consensus"
           python kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
 
       - name: Run Prediction Market Consensus
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "  CONSENSUS - Cross-Market Aggregation"
           python prediction_market_consensus.py || echo "Consensus failed (non-fatal)"
