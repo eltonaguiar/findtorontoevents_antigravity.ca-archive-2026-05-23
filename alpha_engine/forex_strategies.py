@@ -795,13 +795,24 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
+def _session_guard(fn):
+    """Wrap forex strategy to only run during London/NY overlap (13-16 UTC)."""
+    def wrapper(*args, **kwargs):
+        hour = datetime.now(timezone.utc).hour
+        if not (13 <= hour < 16):
+            return []
+        return fn(*args, **kwargs)
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
 FOREX_STRATEGIES = {
-    "carry_trade_momentum": carry_trade,
-    "asian_range_breakout": asian_range_breakout,
-    "orb_breakout": orb_breakout,
-    "forex_rsi2_mean_reversion": connors_rsi2_forex,
-    "forex_tsmom_12m": cross_sectional_momentum_forex,
-    "cot_positioning": cot_positioning_forex,
-    "london_session_breakout": london_session_breakout,
-    "forex_mean_reversion_200d": mean_reversion_200d,
+    "carry_trade_momentum": _session_guard(carry_trade),
+    "asian_range_breakout": _session_guard(asian_range_breakout),
+    "orb_breakout": _session_guard(orb_breakout),
+    "forex_rsi2_mean_reversion": _session_guard(connors_rsi2_forex),
+    "forex_tsmom_12m": _session_guard(cross_sectional_momentum_forex),
+    "cot_positioning": _session_guard(cot_positioning_forex),
+    "london_session_breakout": _session_guard(london_session_breakout),
+    "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
 }
