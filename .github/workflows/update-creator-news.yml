@@ -29,17 +29,17 @@ jobs:
       - name: Check Result
         run: |
           if grep -q '"success":true' /tmp/result.json; then
-            echo "т News aggregation successful"
+            echo " News aggregation successful"
             cat /tmp/result.json | python3 -m json.tool
           elif grep -q "Database connection failed: Access denied" /tmp/result.json; then
-            echo "тая╕ News aggregation skipped: remote DB credentials missing on server"
+            echo " News aggregation skipped: remote DB credentials missing on server"
             cat /tmp/result.json | python3 -m json.tool || cat /tmp/result.json
             exit 0
           elif grep -q '"error":"curl failed' /tmp/result.json; then
-            echo "тая╕ News aggregation skipped: server unreachable"
+            echo " News aggregation skipped: server unreachable"
             exit 0
           else
-            echo "т News aggregation failed"
+            echo " News aggregation failed"
             cat /tmp/result.json
             exit 1
           fi

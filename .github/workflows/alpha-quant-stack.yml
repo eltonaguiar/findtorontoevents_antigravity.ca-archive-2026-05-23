@@ -50,7 +50,7 @@ jobs:
             echo "mode=scan" >> "$GITHUB_OUTPUT"
           fi
 
-      # тт Backtest mode тт
+      #  Backtest mode 
       - name: Run 90-day backtest
         if: steps.mode.outputs.mode == 'backtest'
         env:
@@ -62,7 +62,7 @@ jobs:
           echo "============================================"
           python alpha_engine/quant_stack_strategy.py --backtest --days 90
 
-      # тт Scan mode (default): run via production scanner тт
+      #  Scan mode (default): run via production scanner 
       - name: Run quant stack scan
         if: steps.mode.outputs.mode == 'scan'
         env:

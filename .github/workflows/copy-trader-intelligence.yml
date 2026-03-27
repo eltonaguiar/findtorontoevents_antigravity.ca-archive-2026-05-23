@@ -1,8 +1,8 @@
-name: "Copy Trader Intelligence â Scrape + Analyze + Track"
+name: "Copy Trader Intelligence  Scrape + Analyze + Track"
 
 on:
   schedule:
-    # Every 15 minutes â copy trader discovery (was 10min but runs take ~12min)
+    # Every 15 minutes  copy trader discovery (was 10min but runs take ~12min)
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ permissions:
 jobs:
   copy-trader-scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 30  # Was 14 â all 10 recent runs timed out before saving picks. NMTD (81% WR, 29 positions) never reached dashboard.
+    timeout-minutes: 30  # Was 14  all 10 recent runs timed out before saving picks. NMTD (81% WR, 29 positions) never reached dashboard.
 
     steps:
       - name: Checkout

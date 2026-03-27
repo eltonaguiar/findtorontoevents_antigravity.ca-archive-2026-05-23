@@ -1,10 +1,10 @@
-name: Claude Code √¢‚¨‚ Gainer ML Tracker
+name: Claude Code Gainer ML Tracker
 
 on:
   schedule:
     - cron: '15 */4 * * *'  # Every 4 hours at :15 (offset from Cursor's :00)
     - cron: '15 13 * * *'   # Also at 13:15 UTC (optimal breakout window)
-    - cron: '0 6 * * 0'     # Sunday 6 AM UTC √¢‚¨‚ weekly retrain
+    - cron: '0 6 * * 0'     # Sunday 6 AM UTC √¢ weekly retrain
   workflow_dispatch:
     inputs:
       mode:
@@ -63,9 +63,9 @@ jobs:
           ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
           ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
         run: |
-          echo "√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬"
+          echo "√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢"
           echo "CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT"
-          echo "√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬√¢‚¢¬"
+          echo "√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢√¢"
           cd claude_gainer_ml
           python tp_sl_tracker.py || echo "No active picks to track"
 
@@ -115,7 +115,7 @@ jobs:
           PICKS=$(python3 -c "import json; d=json.load(open('claude_gainer_ml/tracker/claude_live_picks.json')); print(len([p for p in d.get('picks',d) if isinstance(d,dict) and p.get('status')=='ACTIVE'] if isinstance(d,dict) else d))" 2>/dev/null || echo "0")
           echo '{
             "status": "idle",
-            "message": "Last scan complete √¢‚¨‚ '"$PICKS"' active picks",
+            "message": "Last scan complete √¢ '"$PICKS"' active picks",
             "eta_seconds": 0,
             "timestamp": "'$(date -u -Iseconds)'",
             "triggered_by": "${{ github.event.inputs.refresh_source || 'github_actions' }}",
@@ -168,7 +168,7 @@ jobs:
           for p in active[:5]:
               sig = ' | '.join(p.get('signals', ['ML Signal'])[:3])
               fields.append({
-                  'name': f\"{p.get('symbol','?')} √¢‚¨‚ {p.get('confidence','LOW')} ({p.get('pump_probability',0):.0%})\",
+                  'name': f\"{p.get('symbol','?')} √¢ {p.get('confidence','LOW')} ({p.get('pump_probability',0):.0%})\",
                   'value': f\"Entry: \${p.get('entry_price',0):.6f}\nTP1: \${p.get('tp1_price',0):.6f} (+5%)\nSL: \${p.get('sl_price',0):.6f} (-5%)\nSignals: {sig}\",
                   'inline': False
               })
@@ -180,11 +180,11 @@ jobs:
           payload = {
               'content': 'Captain Hook: **CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**',
               'embeds': [{
-                  'title': f'Top Gainer Predictions √¢‚¨‚ {now}',
-                  'description': f'√∞≈∏‚≈† {len(active)} active picks | Source: {source}\n\n√∞≈∏‚‚ [**View Full Dashboard**](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html)\n√∞≈∏‚¬¨ Use \`!refresh\` for on-demand scan | \`!dashboard\` for link | \`/fc-crypto\` for picks',
+                  'title': f'Top Gainer Predictions √¢ {now}',
+                  'description': f'√∞≈∏≈† {len(active)} active picks | Source: {source}\n\n√∞≈∏ [**View Full Dashboard**](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html)\n√∞≈∏¬¨ Use \`!refresh\` for on-demand scan | \`!dashboard\` for link | \`/fc-crypto\` for picks',
                   'color': 0x00ff88,
                   'fields': fields,
-                  'footer': {'text': 'CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard √¢‚†‚ | Not financial advice'},
+                  'footer': {'text': 'CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard √¢ | Not financial advice'},
               }]
           }
 
@@ -217,7 +217,7 @@ jobs:
               print('No active picks for FreshPicks')
               exit(0)
 
-          # Track previously sent √¢‚¨‚ key by symbol+entry to allow same symbol at different entries
+          # Track previously sent √¢ key by symbol+entry to allow same symbol at different entries
           sent_path = 'claude_gainer_ml/tracker/freshpicks_sent.json'
           sent_keys = set()
           if os.path.exists(sent_path):
@@ -324,7 +324,7 @@ jobs:
       - name: Retrain model (real-market augmented + resolved pick features)
         run: |
           cd claude_gainer_ml
-          python trigger_retraining.py --augment 30 --days 60 || echo "Retraining failed √¢‚¨‚ keeping current model"
+          python trigger_retraining.py --augment 30 --days 60 || echo "Retraining failed √¢ keeping current model"
 
       - name: Commit new model
         run: |

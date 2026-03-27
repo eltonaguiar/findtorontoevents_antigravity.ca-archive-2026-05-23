@@ -1,4 +1,4 @@
-name: ├░┼╕т┬┤ REAL 2-HOUR CHALLENGE - Live Market Data
+name: REAL 2-HOUR CHALLENGE - Live Market Data
 
 on:
   # Manual trigger only
@@ -29,27 +29,27 @@ jobs:
         python -m pip install --upgrade pip
         pip install pandas numpy requests
         
-    - name: ├░┼╕т┬┤ RUN REAL 2-HOUR CHALLENGE
+    - name: ├░┼╕┬┤ RUN REAL 2-HOUR CHALLENGE
       run: |
-        echo "├втвт├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втвт"
-        echo "├втвт  ├░┼╕т┬┤ REAL 2-HOUR CHALLENGE - LIVE BINANCE DATA                   ├втвт"
-        echo "├втв┬а├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬г"
-        echo "├втвт  This uses ACTUAL market data from Binance                      ├втвт"
-        echo "├втвт  No simulations - real price action, real signals               ├втвт"
-        echo "├втв┼б├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬├втв┬"
+        echo "├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в"
+        echo "├в  ├░┼╕┬┤ REAL 2-HOUR CHALLENGE - LIVE BINANCE DATA                   ├в"
+        echo "├в┬а├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в┬г"
+        echo "├в  This uses ACTUAL market data from Binance                      ├в"
+        echo "├в  No simulations - real price action, real signals               ├в"
+        echo "├в┼б├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в├в"
         echo ""
         
         python real_2hour_challenge.py
         
-    - name: ├░┼╕т┬╛ Save Results
+    - name: ├░┼╕┬╛ Save Results
       run: |
         git config --local user.email "challenge@trading.ai"
-        git config --local user.name "├░┼╕т┬┤ Real Challenge Bot"
+        git config --local user.name "├░┼╕┬┤ Real Challenge Bot"
         
         git add REAL_CHALLENGE_RESULTS.json || true
         git add REAL_CHALLENGE_FINAL.md || true
         
-        git commit -m "├░┼╕т┬┤ REAL 2-Hour Challenge Complete - $(date -u '+%Y-%m-%d %H:%M UTC')
+        git commit -m "├░┼╕┬┤ REAL 2-Hour Challenge Complete - $(date -u '+%Y-%m-%d %H:%M UTC')
 
         Live competition with REAL Binance data:
         - News_Scalping

@@ -1,4 +1,4 @@
-name: Mercury 2 т Signal Scanner
+name: Mercury 2  Signal Scanner
 
 on:
   # Re-enabled 2026-03-16: expanded symbol universe (34 coins) for broader coverage
@@ -48,7 +48,7 @@ jobs:
         run: |
           echo "=== Mercury 2 Scanner ==="
           if [ "$MERCURY2_FORCE_MODE" = "true" ]; then
-            echo "тая╕  FORCE MODE ENABLED т Picks will be generated with validation_warning flag"
+            echo "  FORCE MODE ENABLED  Picks will be generated with validation_warning flag"
           fi
           python -m mercury2
 
@@ -65,7 +65,7 @@ jobs:
           git add data/audit_trail.db 2>/dev/null || true
           git add ml_battleground/retrain_trigger.json ml_battleground/baseline_metrics.json 2>/dev/null || true
           git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "Ёо Mercury 2 scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m " Mercury 2 scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do
             bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying in ${i}0s..."
@@ -78,5 +78,5 @@ jobs:
         if: failure()
         env:
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
-        run: bash .github/notify-failure.sh "Mercury 2 т Signal Scanner" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+        run: bash .github/notify-failure.sh "Mercury 2  Signal Scanner" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
 

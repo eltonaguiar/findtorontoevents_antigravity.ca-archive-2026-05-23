@@ -1,10 +1,10 @@
-name: Daily Picks Snapshot т Crypto, Forex & Stocks
+name: Daily Picks Snapshot  Crypto, Forex & Stocks
 
 on:
   schedule:
-    # Weekdays 5 PM EST (22:00 UTC) т after market close
+    # Weekdays 5 PM EST (22:00 UTC)  after market close
     - cron: '0 22 * * 1-5'
-    # Sunday midnight EST (05:00 UTC Monday) т weekly summary
+    # Sunday midnight EST (05:00 UTC Monday)  weekly summary
     - cron: '0 5 * * 1'
   workflow_dispatch:  # Allow manual trigger
 
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 3
 
     steps:
-    # ттт Step 1: Generate daily picks snapshot ттт
+    #  Step 1: Generate daily picks snapshot 
     - name: Generate daily picks snapshot
       run: |
         echo "=== Daily Picks Snapshot ==="
@@ -33,7 +33,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Snapshot: $RESULT"
 
-    # ттт Step 2: Verify crypto picks ттт
+    #  Step 2: Verify crypto picks 
     - name: Verify crypto picks
       continue-on-error: true
       run: |
@@ -51,7 +51,7 @@ jobs:
             print(f'30d: {perf.get(\"total_trades_30d\",0)} trades, {perf.get(\"win_rate\",0)}% WR')
         " || echo "Crypto: $RESULT"
 
-    # ттт Step 3: Verify momentum picks ттт
+    #  Step 3: Verify momentum picks 
     - name: Verify momentum picks
       continue-on-error: true
       run: |
@@ -74,7 +74,7 @@ jobs:
                     print(f'  {s[\"symbol\"]} ({s[\"asset_class\"]}): {s[\"win_streak\"]} consecutive wins')
         " || echo "Momentum: $RESULT"
 
-    # ттт Step 4: Verify recent wins ттт
+    #  Step 4: Verify recent wins 
     - name: Verify recent wins
       continue-on-error: true
       run: |

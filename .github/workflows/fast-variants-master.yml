@@ -1,4 +1,4 @@
-name: Fast Trading Variants â Master Scheduler
+name: Fast Trading Variants  Master Scheduler
 
 on:
   schedule:
@@ -52,7 +52,7 @@ jobs:
         run: |
           echo "=== Fast Stocks Competition Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
-            echo "ð FORCE REFRESH ENABLED â Clearing existing picks"
+            echo " FORCE REFRESH ENABLED  Clearing existing picks"
             rm -f STOCKS/competition/fast_forward_picks.json
           fi
           cd STOCKS/competition || exit
@@ -81,13 +81,13 @@ jobs:
         run: |
           echo "=== Mercury2 Fast Crypto Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
-            echo "ð FORCE REFRESH ENABLED â Clearing existing picks"
+            echo " FORCE REFRESH ENABLED  Clearing existing picks"
             rm -f mercury2/mercury2_fast_picks.json
           fi
           cd mercury2 || exit
           python mercury2_fast.py
 
-  # REMOVED 2026-03-26: publisher unification â only audit-dashboard.yml publishes dashboard_payload.json
+  # REMOVED 2026-03-26: publisher unification  only audit-dashboard.yml publishes dashboard_payload.json
   # The regenerate-dashboard job was removed. Fast variant results are committed in their own jobs.
   commit-results:
     needs: [fast-stocks, mercury2-fast]
@@ -110,7 +110,7 @@ jobs:
             echo "Committing fast variants results..."
             git add STOCKS/competition/fast_forward_picks.json
             git add mercury2/mercury2_fast_picks.json
-            git commit -m "â¡ Fast Variants Update: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git commit -m " Fast Variants Update: $(date +'%Y-%m-%d %H:%M') [AUTO]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying..."

@@ -160,7 +160,7 @@ jobs:
               success = engine.train_model(force=True)
               
               if success:
-                  print("Ã¢Åâ¦ ML Consensus model trained successfully")
+                  print("Ã¢ ML Consensus model trained successfully")
                   print(f"Training stats: {engine.training_stats}")
                   
                   # Save training report
@@ -173,10 +173,10 @@ jobs:
                           'timestamp': engine.model_version
                       }, f, indent=2)
               else:
-                  print("Ã¢ÂÅ ML Consensus training failed")
+                  print("Ã¢ ML Consensus training failed")
                   sys.exit(1)
           except Exception as e:
-              print(f"Ã¢ÂÅ Error training consensus model: {e}")
+              print(f"Ã¢ Error training consensus model: {e}")
               import traceback
               traceback.print_exc()
               sys.exit(1)
@@ -197,7 +197,7 @@ jobs:
               success = predictor.train_models()
               
               if success:
-                  print("Ã¢Åâ¦ Signal quality models trained successfully")
+                  print("Ã¢ Signal quality models trained successfully")
                   print(f"Model stats: {predictor.model_stats}")
                   
                   # Save training report
@@ -209,9 +209,9 @@ jobs:
                           'stats': predictor.model_stats
                       }, f, indent=2)
               else:
-                  print("Ã¢Å¡Â Ã¯Â¸Â Signal quality training skipped (insufficient data)")
+                  print("Ã¢Å¡Â Ã¯Â¸ Signal quality training skipped (insufficient data)")
           except Exception as e:
-              print(f"Ã¢ÂÅ Error training quality models: {e}")
+              print(f"Ã¢ Error training quality models: {e}")
               import traceback
               traceback.print_exc()
           PYEOF

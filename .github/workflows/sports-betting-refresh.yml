@@ -1,4 +1,4 @@
-name: Sports Betting â Odds Refresh & Auto-Settle
+name: Sports Betting  Odds Refresh & Auto-Settle
 
 on:
   schedule:
@@ -67,7 +67,7 @@ jobs:
                 print(f'Value bets found: {d.get(\"value_bets_found\",0)}')
                 print(f'New bets inserted: {d.get(\"new_bets_inserted\",0)}')
                 for vb in d.get('top_bets', [])[:5]:
-                    print(f'  {vb.get(\"sport\",\"?\")} {vb.get(\"away_team\",\"?\")} @ {vb.get(\"home_team\",\"?\")} â {vb.get(\"bet_type\",\"?\")} EV={vb.get(\"ev_pct\",0)}%')
+                    print(f'  {vb.get(\"sport\",\"?\")} {vb.get(\"away_team\",\"?\")} @ {vb.get(\"home_team\",\"?\")}  {vb.get(\"bet_type\",\"?\")} EV={vb.get(\"ev_pct\",0)}%')
             else:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
@@ -105,7 +105,7 @@ jobs:
                 print(f'Bets skipped: {d.get(\"bets_skipped\",0)}')
                 print(f'Bankroll: \${d.get(\"bankroll\",1000):.2f}')
                 for det in d.get('details', []):
-                    print(f'  {det.get(\"event\",\"?\")} â {det.get(\"pick\",\"?\")} ({det.get(\"market\",\"?\")})')
+                    print(f'  {det.get(\"event\",\"?\")}  {det.get(\"pick\",\"?\")} ({det.get(\"market\",\"?\")})')
                     print(f'    Odds: {det.get(\"odds\",0)}, EV: {det.get(\"ev_pct\",0)}%, Bet: \${det.get(\"bet_amount\",0):.2f}')
             else:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
@@ -146,7 +146,7 @@ jobs:
                 print(f'Won: {d.get(\"won\",0)}, Lost: {d.get(\"lost\",0)}, Push: {d.get(\"push\",0)}')
                 print(f'Voided: {d.get(\"voided\",0)}')
                 for det in d.get('details', [])[:5]:
-                    print(f'  {det.get(\"event\",\"?\")} â {det.get(\"pick\",\"?\")} = {det.get(\"result\",\"?\")} (PnL: \${det.get(\"pnl\",0):.2f})')
+                    print(f'  {det.get(\"event\",\"?\")}  {det.get(\"pick\",\"?\")} = {det.get(\"result\",\"?\")} (PnL: \${det.get(\"pnl\",0):.2f})')
             else:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')

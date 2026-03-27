@@ -3,7 +3,7 @@ name: Weekly Exhaustive Stock Simulation
 on:
   schedule:
     # Run every Sunday at 06:00 UTC (1:00 AM EST)
-    # Full permutation simulation т tests thousands of parameter combos
+    # Full permutation simulation  tests thousands of parameter combos
     - cron: '0 6 * * 0'
   workflow_dispatch:
     inputs:
@@ -25,9 +25,9 @@ jobs:
 
     steps:
 
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     # Step 1: Reset previous simulation data
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     - name: Reset simulation grid
       run: |
         echo "=== Resetting previous simulation data ==="
@@ -35,9 +35,9 @@ jobs:
           "https://findtorontoevents.ca/findstocks/api/exhaustive_sim.php?key=stocksrefresh2026&reset=1")
         echo "$RESPONSE"
 
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     # Step 2: Run batches sequentially
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     - name: Run exhaustive simulation batches
       run: |
         MAX_BATCHES="${{ github.event.inputs.max_batches || '200' }}"
@@ -87,7 +87,7 @@ jobs:
           if [ "$COMBOS_RAN" = "0" ]; then
             CONSECUTIVE_EMPTY=$((CONSECUTIVE_EMPTY + 1))
             if [ "$CONSECUTIVE_EMPTY" -ge 3 ]; then
-              echo "3 consecutive empty batches т all combos covered"
+              echo "3 consecutive empty batches  all combos covered"
               break
             fi
           else
@@ -106,9 +106,9 @@ jobs:
         echo "Total combos tested: $TOTAL_RAN"
         echo "Final status: $STATUS"
 
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     # Step 3: Verify simulation results
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     - name: Check simulation status
       run: |
         echo "=== Checking simulation results ==="
@@ -125,9 +125,9 @@ jobs:
         print(f'Last batch:      {d.get(\"last_batch\", 0)}')
         " 2>/dev/null || echo "Response: $RESPONSE"
 
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     # Step 4: Refresh daily report to include simulation results
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     - name: Refresh daily report with simulation data
       continue-on-error: true
       run: |
@@ -148,9 +148,9 @@ jobs:
           echo "$RESPONSE"
         fi
 
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     # Step 5: Pull top results for the job summary
-    # тттттттттттттттттттттттттттттттттттттттттттттт
+    # 
     - name: Display top results
       if: always()
       run: |
