@@ -18,6 +18,7 @@ import json
 import logging
 import math
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -26,6 +27,7 @@ import urllib.request
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 # Trade timeframe classification
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -238,6 +240,65 @@ def _is_pre_score_active_candidate(pick: dict) -> bool:
     """
     strategy = str(pick.get("strategy", "") or "").strip().lower()
     return bool(strategy) and strategy not in {"", "none", "null", "unknown"}
+
+
+def _extract_normalized_source_scores(raw: dict, source_system: str) -> dict:
+    """Preserve upstream scoring metadata without mistaking probabilities for scores."""
+    source_key = str(source_system or "").lower()
+
+    def _rounded_positive(value, digits: int = 2):
+        parsed = _float(value)
+        return round(parsed, digits) if parsed > 0 else None
+
+    ml_composite_score = _rounded_positive(raw.get("ml_composite_score"), 1)
+    elite_score = _rounded_positive(raw.get("elite_score"), 1)
+    method_a_score = _rounded_positive(raw.get("method_a_score"), 1)
+
+    # Some feeds use `score` for a 0-100 display score, others use it as a 0-1
+    # probability. Only preserve obviously score-scaled values here.
+    raw_score_val = _float(raw.get("score"))
+    score = None
+    for candidate in (ml_composite_score, elite_score, method_a_score):
+        if candidate is not None:
+            score = candidate
+            break
+    if score is None and raw_score_val >= 10:
+        score = round(raw_score_val, 1)
+
+    # KIMI emits integer confluence scores (50/65/etc.), while other systems use
+    # low decimal multipliers. Only lift the KIMI-style integer scores.
+    confluence_score = _rounded_positive(raw.get("confluence_score"), 1)
+    if (
+        score is None
+        and source_key in {"kimi_riseoftheclaw", "riseoftheclaw", "kimi_live_signals"}
+        and confluence_score is not None
+        and confluence_score >= 10
+    ):
+        score = confluence_score
+
+    source_grade = (
+        raw.get("grade")
+        or raw.get("ml_composite_grade")
+        or raw.get("elite_grade")
+        or raw.get("method_a_grade")
+    )
+
+    return {
+        "score": score,
+        "elite_score": elite_score,
+        "ml_score": _rounded_positive(raw.get("ml_score"), 4),
+        "ml_composite_score": ml_composite_score,
+        "method_a_score": method_a_score,
+        "precursor_score": _rounded_positive(raw.get("precursor_score"), 1),
+        "confluence_score": confluence_score,
+        "safety_score": _rounded_positive(raw.get("safety_score"), 1),
+        "elite_grade": str(source_grade) if source_grade else None,
+        "grade": str(source_grade) if source_grade else None,
+        "trust_label": raw.get("trust_label") or raw.get("trust_level"),
+        "trust_tier": raw.get("trust_tier"),
+        "_source_score_breakdown": raw.get("ml_composite_breakdown")
+        or raw.get("elite_breakdown"),
+    }
 
 
 # ── External Source Quality Gates ──
@@ -1062,6 +1123,277 @@ def _safe_json(path: Path):
     except Exception as e:
         log.warning("Failed to load JSON %s: %s", path, e)
         return None
+
+
+def _safe_text(path: Path) -> str:
+    """Load text file safely, return empty string on error."""
+    if not path.exists():
+        return ""
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore")
+    except Exception as e:
+        log.warning("Failed to load text %s: %s", path, e)
+        return ""
+
+
+def _dashboard_href(path: Path) -> str:
+    """Build a repo-relative href that works from the audit dashboard."""
+    try:
+        rel = path.relative_to(ROOT).as_posix()
+    except ValueError:
+        rel = path.as_posix()
+    return "../" + quote(rel, safe="/")
+
+
+def _artifact_category(path: Path) -> str:
+    ext = path.suffix.lower()
+    name = path.name.lower()
+    if ext == ".png":
+        return "chart"
+    if ext == ".csv":
+        return "dataset"
+    if ext == ".py":
+        return "code"
+    if "strategy" in name:
+        return "strategy"
+    if "report" in name or "analysis" in name or "summary" in name:
+        return "report"
+    return "note"
+
+
+def _extract_match(pattern: str, text: str, flags: int = 0):
+    return re.search(pattern, text or "", flags)
+
+
+def _extract_float(pattern: str, text: str, flags: int = 0) -> float | None:
+    match = _extract_match(pattern, text, flags)
+    if not match:
+        return None
+    try:
+        return float(match.group(1))
+    except Exception:
+        return None
+
+
+def _build_btc_strategy_replication_report(folder: Path) -> dict | None:
+    """Summarize the BTC scalping replication dossier for the audit dashboard."""
+    if not folder.exists() or not folder.is_dir():
+        return None
+
+    final_report_path = folder / "FINAL_INVESTIGATION_REPORT.txt"
+    final_strategy_path = folder / "FINAL_STRATEGY.txt"
+    backtest_path = folder / "backtest_results.txt"
+    timing_path = folder / "timing_analysis_report.txt"
+    discrepancy_path = folder / "bybit_price_discrepancy_investigation_report.md"
+    deliverables_path = folder / "FINAL_DELIVERABLES.txt"
+    synthesis_path = folder / "strategy_synthesis_summary.txt"
+    microstructure_path = folder / "bybit_microstructure_scalper.py"
+    production_code_path = folder / "final_strategy.py"
+
+    final_report = _safe_text(final_report_path)
+    final_strategy = _safe_text(final_strategy_path)
+    backtest = _safe_text(backtest_path)
+    timing = _safe_text(timing_path)
+    discrepancy = _safe_text(discrepancy_path)
+    deliverables = _safe_text(deliverables_path)
+    synthesis = _safe_text(synthesis_path)
+    microstructure_code = _safe_text(microstructure_path)
+
+    if not any(
+        [
+            final_report,
+            final_strategy,
+            backtest,
+            timing,
+            discrepancy,
+            deliverables,
+            synthesis,
+        ]
+    ):
+        return None
+
+    claim_win_rate = _extract_float(r"Win Rate:\s+([0-9.]+)%", final_report)
+    best_dataset_wr = None
+    for dataset in ("DATASET 1", "DATASET 2"):
+        match = _extract_match(
+            rf"{dataset}.*?Win Rate:\s+([0-9.]+)%",
+            backtest,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if match:
+            wr = float(match.group(1))
+            best_dataset_wr = wr if best_dataset_wr is None else max(best_dataset_wr, wr)
+
+    realistic_wr_match = _extract_match(
+        r"Win Rate:\s+([0-9]+)-([0-9]+)%",
+        final_strategy,
+        flags=re.IGNORECASE,
+    )
+    realistic_wr_range = None
+    if realistic_wr_match:
+        realistic_wr_range = (
+            f"{realistic_wr_match.group(1)}-{realistic_wr_match.group(2)}%"
+        )
+
+    matched_real = None
+    matched_total = None
+    match_real = _extract_match(
+        r"Only\s+([0-9]+)\s+of\s+([0-9]+)\s+trades matched real BTC market (?:data|prices)",
+        final_report,
+        flags=re.IGNORECASE,
+    )
+    if match_real:
+        matched_real = int(match_real.group(1))
+        matched_total = int(match_real.group(2))
+
+    automation_confidence = _extract_float(
+        r"CONFIDENCE LEVEL:\s*([0-9.]+)%",
+        timing,
+        flags=re.IGNORECASE,
+    )
+    if automation_confidence is None:
+        automation_confidence = _extract_float(
+            r"CONFIDENCE LEVEL:\s*([0-9.]+)%",
+            final_report,
+            flags=re.IGNORECASE,
+        )
+
+    fee_range_match = _extract_match(
+        r"Estimated \$([0-9]+)-([0-9]+) in unreported costs",
+        final_report,
+        flags=re.IGNORECASE,
+    )
+    fee_range = (
+        f"${fee_range_match.group(1)}-${fee_range_match.group(2)}"
+        if fee_range_match
+        else None
+    )
+
+    contradiction_files = []
+    for path, text in (
+        (deliverables_path, deliverables),
+        (synthesis_path, synthesis),
+        (microstructure_path, microstructure_code),
+    ):
+        lowered = (text or "").lower()
+        if (
+            "91.67% win rate is achievable" in lowered
+            or "expected win rate:         91.67%" in lowered
+            or "target: 91.67% win rate replication" in lowered
+        ):
+            contradiction_files.append(path.name)
+
+    artifacts = []
+    for path in sorted(folder.iterdir(), key=lambda p: (p.suffix.lower(), p.name.lower())):
+        if not path.is_file():
+            continue
+        artifacts.append(
+            {
+                "name": path.name,
+                "category": _artifact_category(path),
+                "size_kb": round(path.stat().st_size / 1024, 1),
+                "href": _dashboard_href(path),
+            }
+        )
+
+    recommended_names = {
+        final_report_path.name,
+        final_strategy_path.name,
+        backtest_path.name,
+        production_code_path.name,
+        discrepancy_path.name,
+        timing_path.name,
+    }
+    superseded_names = set(contradiction_files)
+    final_artifacts = [a for a in artifacts if a["name"] in recommended_names]
+    superseded_artifacts = [a for a in artifacts if a["name"] in superseded_names]
+    chart_artifacts = [a for a in artifacts if a["category"] == "chart"]
+
+    review_findings = []
+    if contradiction_files:
+        review_findings.append(
+            {
+                "severity": "high",
+                "title": "Intermediate deliverables contradict the final verdict",
+                "detail": (
+                    "Several exploratory files still claim the 91.67% result is "
+                    "achievable, but the final investigation, backtest, and practical "
+                    "strategy all conclude the screenshot is not reproducible on real data."
+                ),
+                "files": contradiction_files,
+            }
+        )
+    if best_dataset_wr is not None and claim_win_rate is not None and best_dataset_wr < claim_win_rate:
+        review_findings.append(
+            {
+                "severity": "medium",
+                "title": "Best observed backtest still missed the headline claim",
+                "detail": (
+                    f"The strongest backtest run reached {best_dataset_wr:.2f}% win rate, "
+                    f"still below the claimed {claim_win_rate:.2f}%."
+                ),
+                "files": [backtest_path.name],
+            }
+        )
+
+    folder_ts = datetime.fromtimestamp(folder.stat().st_mtime, tz=timezone.utc)
+
+    return {
+        "id": "btc_scalping_strategy_replication",
+        "title": "BTC Scalping Strategy Replication",
+        "subtitle": "Review of the claimed 91.67% BTCUSD.V win-rate screenshot",
+        "folder_name": folder.name,
+        "folder_href": _dashboard_href(final_report_path),
+        "updated_at": folder_ts.isoformat(),
+        "verdict": {
+            "status": "not_replicable",
+            "label": "Not Replicable",
+            "summary": (
+                "The claimed 91.67% win rate does not hold up under realistic market "
+                "data, cost accounting, and repeatable backtesting."
+            ),
+        },
+        "claim": {
+            "win_rate_pct": claim_win_rate,
+            "trade_count": matched_total or 12,
+        },
+        "metrics": {
+            "matched_real_trades": matched_real,
+            "trade_count": matched_total,
+            "best_backtest_win_rate_pct": best_dataset_wr,
+            "automation_confidence_pct": automation_confidence,
+            "realistic_win_rate_range": realistic_wr_range,
+            "unreported_cost_range": fee_range,
+            "contradiction_count": len(contradiction_files),
+        },
+        "key_findings": [
+            "Only 2 of 12 trades matched real BTC market data.",
+            "The outlier 1,737-point move did not occur in real BTC price history.",
+            "Reported P/L excluded exchange costs, adding roughly $216-$324 in hidden fees.",
+            "The 4-second pyramid strongly implies automation rather than manual execution.",
+            "The practical replacement is VWAP Scalper Pro with a 60-75% target win-rate range.",
+        ],
+        "review_findings": review_findings,
+        "final_artifacts": final_artifacts,
+        "superseded_artifacts": superseded_artifacts,
+        "chart_artifacts": chart_artifacts,
+        "artifacts": artifacts,
+        "recommended_next_step": (
+            "Use FINAL_INVESTIGATION_REPORT.txt and FINAL_STRATEGY.txt as the source of truth; "
+            "treat the microstructure replication files as exploratory dead ends."
+        ),
+    }
+
+
+def collect_research_reports() -> list[dict]:
+    """Collect curated research dossiers that should surface in the audit dashboard."""
+    reports = []
+    btc_report = _build_btc_strategy_replication_report(
+        ROOT / "Kimi_Agent_BTC Scalping Strategy Replication"
+    )
+    if btc_report:
+        reports.append(btc_report)
+    return reports
 
 
 def _claude_perf_sort_ts(raw: dict) -> float:
@@ -3997,6 +4329,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if safe_ts:
             pick_id += f"_{safe_ts}"
 
+    source_score_meta = _extract_normalized_source_scores(raw, source_system)
+
     return {
         "id": pick_id,
         "symbol": str(symbol),
@@ -4007,6 +4341,16 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "take_profit": tp_val,
         "stop_loss": sl_val,
         "confidence": conf_val,
+        "score": source_score_meta["score"],
+        "elite_score": source_score_meta["elite_score"],
+        "ml_score": source_score_meta["ml_score"],
+        "ml_composite_score": source_score_meta["ml_composite_score"],
+        "method_a_score": source_score_meta["method_a_score"],
+        "precursor_score": source_score_meta["precursor_score"],
+        "confluence_score": source_score_meta["confluence_score"],
+        "safety_score": source_score_meta["safety_score"],
+        "elite_grade": source_score_meta["elite_grade"],
+        "grade": source_score_meta["grade"],
         "strategy": str(strategy),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
@@ -4099,9 +4443,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "_metaWinProb": raw.get("_metaWinProb"),
         "_metaGrade": raw.get("_metaGrade"),
         "trust_score": raw.get("trust_score"),
-        "trust_label": raw.get("trust_label"),
+        "trust_label": source_score_meta["trust_label"],
+        "trust_tier": source_score_meta["trust_tier"],
         "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
+        "_source_score_breakdown": source_score_meta["_source_score_breakdown"],
         # Leverage safety gate
         "max_safe_leverage": raw.get("max_safe_leverage", 2),
         "leverage_factors": raw.get("leverage_factors", {}),
@@ -8976,6 +9322,7 @@ def generate():
         [],
         resolved_closed,
     )
+    research_reports = collect_research_reports()
 
     payload = {
         "generated_at": now,
@@ -9036,6 +9383,7 @@ def generate():
             "non_crypto_performance": compute_non_crypto_performance(
                 final_active_picks, resolved_closed
             ),
+            "research_report_count": len(research_reports),
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},
@@ -9082,6 +9430,7 @@ def generate():
         "smart_picks_feed": smart_picks_feed,
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
+        "research_reports": research_reports,
     }
 
     # Write payload
@@ -9114,6 +9463,18 @@ def generate():
                         pick["technical_buy_tfs"] = ta_entry.get("buy_tfs", 0)
                         pick["technical_sell_tfs"] = ta_entry.get("sell_tfs", 0)
                         pick["technical_alignment_str"] = ta_entry.get("alignment", "?")
+                        
+                        # Set STRONG signal flag based on technical alignment
+                        buy_tfs = ta_entry.get("buy_tfs", 0)
+                        sell_tfs = ta_entry.get("sell_tfs", 0)
+                        v_4h = ta_entry.get("v_4h", "?")
+                        if pick.get("direction") == "LONG" and buy_tfs >= 3 and v_4h == "STRONG BUY":
+                            pick["strong"] = True
+                        elif pick.get("direction") == "SHORT" and sell_tfs >= 3 and v_4h == "STRONG SELL":
+                            pick["strong"] = True
+                        else:
+                            pick["strong"] = False
+                        
                         _ta_enriched += 1
             print(
                 f"  [DASHBOARD] Technical analysis enriched {_ta_enriched} picks ({len(_ta_by_sym)} symbols in TA data)"
