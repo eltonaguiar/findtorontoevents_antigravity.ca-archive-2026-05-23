@@ -72,5 +72,10 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add alpha_engine/data/rocket_picks.json alpha_engine/data/short_dominant_picks.json alpha_engine/data/tsmom_picks.json 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "data: specialized scanner picks update [$(date -u +%Y-%m-%d_%H:%M)]" && git push)
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "data: specialized scanner picks update [$(date -u +%Y-%m-%d_%H:%M)]"
+            bash .github/scripts/safe_push.sh
+          fi
 

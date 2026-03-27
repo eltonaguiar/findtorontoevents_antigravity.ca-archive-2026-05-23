@@ -9,6 +9,9 @@ concurrency:
   group: signal-recorder-scan
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   record-signals:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
