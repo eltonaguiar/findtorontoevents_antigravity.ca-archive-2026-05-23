@@ -204,6 +204,9 @@ MAX_POS_PER_ASSET = 1  # Codex: 1 position per symbol+direction
 MAX_GLOBAL_SYMBOL_PORTFOLIOS = 3  # max portfolios per symbol+direction
 MAX_LONG_PCT = 0.50  # Max 50% of positions can be LONG
 MAX_SHORT_PCT = 0.40  # Max 40% of positions can be SHORT
+MAX_PCT_PER_SYMBOL = (
+    0.20  # Max 20% of portfolio in any single symbol (anti-concentration)
+)
 
 # Time-based exit (Gemini: 48h, Grok: 7d loss / 14d max)
 STALE_LOSS_HOURS = 168  # 7 days: force close if losing
@@ -235,6 +238,16 @@ BLOCKED_SYSTEMS = {
     "sentiment_divergence",  # 0% WR
     "anti_meme",  # 20% WR, negative PnL
     "basis_carry_only",  # 16.7% WR, bad PnL
+}
+
+# Portfolios temporarily paused due to poor recent performance
+PAUSED_PORTFOLIOS = {
+    "multi_asset_diversified",
+    "stocks_short_term",
+    "sentiment_divergence",
+    "anti_meme",
+    "basis_carry_only",
+    "all_asset_tournament",  # Poor performance
 }
 
 
@@ -2272,19 +2285,18 @@ def portfolio_risk_budget(
             risk_used_pct,
         )
 
-    # Correlation Matrix Enforcement
-    if proposed_symbol:
-        sym_norm = normalize_symbol(proposed_symbol)
-        for pos in port.get("positions", []):
-            exist_sym = normalize_symbol(pos.get("symbol", ""))
-            if exist_sym != sym_norm:
-                corr = compute_correlation(sym_norm, exist_sym)
-                if corr > 0.75:
-                    return (
-                        False,
-                        f"Correlation too high ({corr:.2f}) with existing position {exist_sym}",
-                        risk_used_pct,
-                    )
+    # Per-symbol concentration check: prevent FETUSDT-style domination
+    symbol_exposure = sum(
+        p["size_usd"]
+        for p in port.get("positions", [])
+        if normalize_symbol(p.get("symbol", "")) == normalize_symbol(proposed_symbol)
+    )
+    if (symbol_exposure + proposed_size_usd) / equity > MAX_PCT_PER_SYMBOL:
+        return (
+            False,
+            f"Symbol concentration: {proposed_symbol} would be {(symbol_exposure + proposed_size_usd) / equity * 100:.1f}% of portfolio (max {MAX_PCT_PER_SYMBOL * 100}%)",
+            risk_used_pct,
+        )
 
     return True, "OK", risk_used_pct
 
@@ -5001,6 +5013,12 @@ def main():
     # Init/update each portfolio
     for pdef in PORTFOLIOS:
         pid = pdef["id"]
+
+        # Skip paused portfolios (poor recent performance)
+        if pid in PAUSED_PORTFOLIOS:
+            print(f"  [PAUSED] Skipping {pdef['name']} (poor recent performance)")
+            continue
+
         if pid not in state:
             state[pid] = init_portfolio(pdef)
             print(f"  Initialized: {pdef['name']}")
