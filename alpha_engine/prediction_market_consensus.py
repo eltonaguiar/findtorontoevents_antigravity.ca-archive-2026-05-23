@@ -507,8 +507,8 @@ def merge_into_active_picks(consensus_picks: list[dict[str, Any]]) -> int:
         if (
             strategy == "prediction_market_consensus"
             and (
-                source_system == "prediction_market_consensus"
-                or source == "prediction_market_consensus"
+                source_system in {"prediction_market_consensus", "prediction_market_agents"}
+                or source in {"prediction_market_consensus", "prediction_market_agents"}
             )
         ):
             removed_stale += 1

@@ -1,4 +1,4 @@
-from audit_trail.quality_gates import calculate_smart_score, passes_active_gate
+from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
 
 
 def _base_pick(**overrides):
@@ -122,3 +122,96 @@ def test_smart_score_prioritizes_pm_consensus_above_generic_same_profile() -> No
     )
 
     assert calculate_smart_score(consensus) > calculate_smart_score(generic)
+
+
+def test_smart_score_prefers_audited_pm_consensus_over_raw_kalshi_signal() -> None:
+    consensus = _base_pick(
+        source_system="prediction_market_consensus",
+        strategy="prediction_market_consensus",
+        symbol="BTCUSDT",
+        score=52,
+        confidence=0.87,
+        history_wr_bayes=0.94,
+        history_trades=45,
+        source_count=2,
+        pm_source_systems=["copy_trader_polymarket", "kalshi"],
+    )
+    kalshi = _base_pick(
+        source_system="pm_kalshi_signals",
+        strategy="kalshi_mtf_consensus",
+        symbol="BTCUSDT",
+        score=52,
+        confidence=0.87,
+    )
+
+    assert calculate_smart_score(consensus) > calculate_smart_score(kalshi)
+
+
+def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None:
+    pick = _base_pick(
+        source_system="prediction_market_consensus",
+        strategy="prediction_market_consensus",
+        symbol="BTCUSDT",
+        score=42,
+        confidence=0.87,
+        history_wr_bayes=0.94,
+        history_trades=45,
+        source_count=2,
+        pm_source_systems=["copy_trader_polymarket", "kalshi"],
+    )
+
+    assert passes_active_gate(pick) is True
+    assert passes_smart_gate(pick) is True
+
+
+def test_smart_score_penalizes_concentrated_track_records() -> None:
+    generic = _base_pick(
+        source_system="super_signals",
+        strategy="super_signal_trend",
+        symbol="FETUSDT",
+        score=62,
+        confidence=0.68,
+    )
+    concentrated = _base_pick(
+        source_system="super_signals",
+        strategy="super_signal_trend",
+        symbol="FETUSDT",
+        score=62,
+        confidence=0.68,
+        strat_concentration_penalty=12,
+        strat_top_symbol="FETUSDT",
+        strat_top_symbol_pnl_pct=189.6,
+    )
+
+    assert calculate_smart_score(concentrated) < calculate_smart_score(generic)
+
+
+def test_smart_gate_uses_concentration_adjusted_score_floor() -> None:
+    pick = _base_pick(
+        source_system="super_signals",
+        strategy="super_signal_trend",
+        symbol="FETUSDT",
+        score=58,
+        confidence=0.68,
+        strat_concentration_penalty=10,
+        strat_top_symbol="FETUSDT",
+        strat_top_symbol_pnl_pct=112.0,
+    )
+
+    assert passes_active_gate(pick) is True
+    assert passes_smart_gate(pick) is False
+
+
+def test_smart_gate_blocks_highly_concentrated_non_verified_strategy() -> None:
+    pick = _base_pick(
+        source_system="alpha_engine",
+        strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
+        symbol="FETUSDT",
+        score=82,
+        confidence=0.83,
+        strategy_top_symbol_pnl_pct=189.6,
+        strategy_concentration_risk="HIGH",
+    )
+
+    assert passes_active_gate(pick) is True
+    assert passes_smart_gate(pick) is False
