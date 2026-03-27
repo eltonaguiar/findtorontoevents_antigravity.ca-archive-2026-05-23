@@ -1,9 +1,9 @@
-name: Dynamic Universe Scanner
+﻿name: Dynamic Universe Scanner
 
 on:
   schedule:
-    # Every 30 minutes — refresh the hot symbol list
-    - cron: '*/30 * * * *'
+    # Every 2 hours â€” refresh the hot symbol list (was */30, reduced to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,18 +17,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
         run: pip install requests numpy pandas
 
       - name: Run dynamic universe scanner
-        working-directory: alpha_engine
-        run: python -m alpha_engine.dynamic_universe || python dynamic_universe.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m alpha_engine.dynamic_universe || python alpha_engine/dynamic_universe.py
 
       - name: Commit updated universe
         run: |

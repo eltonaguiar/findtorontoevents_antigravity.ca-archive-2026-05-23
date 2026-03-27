@@ -1,4 +1,4 @@
-name: 📊 Statistical Rigor Validation - Thousands of Signals
+﻿name: ðŸ“Š Statistical Rigor Validation - Thousands of Signals
 
 on:
   # Run daily to accumulate signals
@@ -22,11 +22,13 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
       with:
+          token: ${{ secrets.GH_PAT || github.token }}
         fetch-depth: 0
         
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         
     - name: Install dependencies
@@ -34,23 +36,23 @@ jobs:
         python -m pip install --upgrade pip
         pip install numpy pandas scipy requests
         
-    - name: 📊 Run Statistical Validation
+    - name: ðŸ“Š Run Statistical Validation
       run: |
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║  📊 STATISTICAL RIGOR VALIDATION SYSTEM                         ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  Requirements:                                                  ║"
-        echo "║  • Minimum 1,000 signals (not 64)                               ║"
-        echo "║  • P-value < 0.05 for significance                              ║"
-        echo "║  • Bootstrap 10,000 iterations                                  ║"
-        echo "║  • Monte Carlo 10,000 simulations                               ║"
-        echo "║  • Regime splitting analysis                                    ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo "â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—"
+        echo "â•‘  ðŸ“Š STATISTICAL RIGOR VALIDATION SYSTEM                         â•‘"
+        echo "â• â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•£"
+        echo "â•‘  Requirements:                                                  â•‘"
+        echo "â•‘  â€¢ Minimum 1,000 signals (not 64)                               â•‘"
+        echo "â•‘  â€¢ P-value < 0.05 for significance                              â•‘"
+        echo "â•‘  â€¢ Bootstrap 10,000 iterations                                  â•‘"
+        echo "â•‘  â€¢ Monte Carlo 10,000 simulations                               â•‘"
+        echo "â•‘  â€¢ Regime splitting analysis                                    â•‘"
+        echo "â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•"
         echo ""
         
         python statistical_validator.py
         
-    - name: 📈 Generate Validation Report
+    - name: ðŸ“ˆ Generate Validation Report
       run: |
         cat > STATISTICAL_VALIDATION_REPORT.md << 'REPORT'
         # Statistical Validation Report - $(date -u '+%Y-%m-%d %H:%M UTC')
@@ -97,15 +99,15 @@ jobs:
         
         REPORT
         
-    - name: 💾 Commit results
+    - name: ðŸ’¾ Commit results
       run: |
         git config --local user.email "validator@statistical.ai"
-        git config --local user.name "📊 Statistical Validator"
+        git config --local user.name "ðŸ“Š Statistical Validator"
         
         git add statistical_validation.log || true
         git add STATISTICAL_VALIDATION_REPORT.md || true
         
-        git commit -m "📊 Statistical validation run - $(date -u '+%Y-%m-%d %H:%M UTC')
+        git commit -m "ðŸ“Š Statistical validation run - $(date -u '+%Y-%m-%d %H:%M UTC')
 
         Running thousands of signals through rigorous statistical tests:
         - Bootstrap analysis (10,000 iterations)

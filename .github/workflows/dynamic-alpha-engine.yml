@@ -32,8 +32,8 @@ on:
         type: boolean
 
 concurrency:
-  group: alpha-engine-scanner
-  cancel-in-progress: false
+  group: dynamic-alpha-engine
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -134,16 +134,16 @@ jobs:
           PIP_BREAK_SYSTEM_PACKAGES: "1"
 
       - name: Run Alpha Engine
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           ALPHA_CONFLUENCE: "1"
           ALPHA_TOURNAMENT: "1"
           ALPHA_MIN_FAMILIES: "2"
         run: |
           if [ "${{ runner.os }}" = "Windows" ]; then
-            wsl python3 production_scanner.py
+            wsl bash -c "cd /mnt/e/findtorontoevents_antigravity.ca && PYTHONPATH=/mnt/e/findtorontoevents_antigravity.ca python3 alpha_engine/production_scanner.py"
           else
-            python production_scanner.py
+            python alpha_engine/production_scanner.py
           fi
 
       - name: Commit results

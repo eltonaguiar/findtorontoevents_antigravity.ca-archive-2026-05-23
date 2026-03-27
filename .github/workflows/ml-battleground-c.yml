@@ -1,4 +1,4 @@
-name: "Superpowers - System C (The Neural Net)"
+﻿name: "Superpowers - System C (The Neural Net)"
 
 on:
   # DISABLED 2026-03-12: ml_battleground has 1.9% WR across 107 trades = CATASTROPHIC. Kill per Antigravity audit.
@@ -19,9 +19,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -33,7 +36,7 @@ jobs:
         run: |
           cd ml_battleground
           python -m system_c_deeplearn.scanner
-        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Push Battleground C picks to Audit Trail
         env:
@@ -47,7 +50,7 @@ jobs:
           git add ml_battleground/system_c_deeplearn/data/ || true
           git add data/audit_trail.db 2>/dev/null || true
           git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "⚡ Superpowers C scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m "âš¡ Superpowers C scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do
             bash .github/scripts/safe_push.sh && break
             echo "Push attempt $i failed, retrying in ${i}0s..."

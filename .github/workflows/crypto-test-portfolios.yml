@@ -29,10 +29,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -40,27 +43,31 @@ jobs:
         run: pip install requests numpy
 
       - name: Run portfolio tracker
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  CRYPTO TEST PORTFOLIOS"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           if [ "${{ inputs.mode }}" = "report" ]; then
-            python crypto_test_portfolios.py --report
+            python alpha_engine/crypto_test_portfolios.py --report
           else
-            python crypto_test_portfolios.py
+            python alpha_engine/crypto_test_portfolios.py
           fi
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/crypto_portfolio_state.json alpha_engine/data/crypto_portfolio_results.json
           if git diff --staged --quiet; then
             echo "No changes to commit"
-          else
-            git commit -m "Auto-update crypto test portfolios $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-            bash .github/scripts/safe_commit_push.sh
+            exit 0
           fi
+          git commit -m "Auto-update crypto test portfolios $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          bash .github/scripts/safe_push.sh
 

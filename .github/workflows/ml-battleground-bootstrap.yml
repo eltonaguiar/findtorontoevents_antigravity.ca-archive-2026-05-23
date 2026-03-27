@@ -1,4 +1,4 @@
-name: "SUPERPOWERS - Bootstrap All 3 ML Systems"
+﻿name: "SUPERPOWERS - Bootstrap All 3 ML Systems"
 
 on:
   workflow_dispatch:
@@ -16,12 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           sparse-checkout: |
             ml_battleground
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Cache pip packages
@@ -81,6 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           ref: main
           sparse-checkout: |
             ml_battleground
@@ -88,6 +91,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -99,7 +103,7 @@ jobs:
         run: |
           cd ml_battleground || exit 1
           python -m system_a_filter.scanner
-        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -117,6 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           ref: main
           sparse-checkout: |
             ml_battleground
@@ -124,6 +129,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -135,7 +141,7 @@ jobs:
         run: |
           cd ml_battleground || exit 1
           python -m system_b_regime.scanner
-        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -153,6 +159,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           ref: main
           sparse-checkout: |
             ml_battleground
@@ -160,6 +167,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -171,7 +179,7 @@ jobs:
         run: |
           cd ml_battleground || exit 1
           python -m system_c_deeplearn.scanner
-        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |

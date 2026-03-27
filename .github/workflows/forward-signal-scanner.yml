@@ -1,8 +1,8 @@
-name: Forward Signal Scanner
+﻿name: Forward Signal Scanner
 
 on:
   schedule:
-    - cron: '*/30 * * * *'  # Every 30 minutes
+    - cron: '0 */2 * * *'  # Every 2 hours (reduced from */30 to ease queue pressure)
   workflow_dispatch:
 
 jobs:
@@ -14,10 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies

@@ -1,4 +1,4 @@
-name: Gainer Predictor Scanner
+﻿name: Gainer Predictor Scanner
 
 on:
   schedule:
@@ -18,10 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies

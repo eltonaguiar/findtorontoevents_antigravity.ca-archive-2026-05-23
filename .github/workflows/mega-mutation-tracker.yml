@@ -1,4 +1,4 @@
-name: Mega Mutation Live Tracker
+﻿name: Mega Mutation Live Tracker
 
 on:
   schedule:
@@ -31,10 +31,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -75,7 +78,7 @@ jobs:
       - name: Build summary
         run: |
           python genome/mega_mutation_live_tracker.py report || true
-          echo "## 🏆 Mega Mutation Tracker" >> $GITHUB_STEP_SUMMARY
+          echo "## ðŸ† Mega Mutation Tracker" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           python - <<'PYEOF'
@@ -105,7 +108,7 @@ jobs:
                   f.write(f"\n**Symbols tracked:** " + ", ".join(symbols) + "\n")
           PYEOF
 
-      # REMOVED 2026-03-26: publisher unification — only audit-dashboard.yml publishes dashboard_payload.json
+      # REMOVED 2026-03-26: publisher unification â€” only audit-dashboard.yml publishes dashboard_payload.json
       # - name: Rebuild audit dashboard payload
       #   continue-on-error: true
       #   run: |
@@ -117,7 +120,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # REMOVED 2026-03-26: audit_trail/data/dashboard_payload.json and audit_dashboard/index.html
-          # — only audit-dashboard.yml publishes these files
+          # â€” only audit-dashboard.yml publishes these files
           git add \
             genome/data/mega_mutation_picks.json \
             genome/data/active_picks.json \

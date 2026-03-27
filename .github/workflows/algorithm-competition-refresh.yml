@@ -1,4 +1,4 @@
-# Auto-refresh Algorithm Competition data with real Yahoo Finance market data
+﻿# Auto-refresh Algorithm Competition data with real Yahoo Finance market data
 # Runs weekly on Sundays and can be triggered manually
 name: Algorithm Competition Refresh
 
@@ -16,10 +16,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

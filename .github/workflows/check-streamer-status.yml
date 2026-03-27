@@ -2,8 +2,8 @@ name: Check Streamer Live Status
 
 on:
   schedule:
-    # Run every 30 minutes (was */5 — caused DB connection exhaustion on shared hosting)
-    - cron: '*/30 * * * *'
+    # Run every 2 hours (was */30 — reduced to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:  # Allow manual trigger
 
 jobs:
@@ -16,6 +16,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
     
     - name: Run streamer status check

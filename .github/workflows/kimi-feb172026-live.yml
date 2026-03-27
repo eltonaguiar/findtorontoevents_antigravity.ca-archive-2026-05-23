@@ -1,9 +1,9 @@
-name: KIMI_FEB172026 - Live Trading System
+﻿name: KIMI_FEB172026 - Live Trading System
 
 on:
-  # Re-enabled 2026-03-17: RF model AUC 0.72 (decent). Reduced to every 30 min from 5 min.
+  # Reduced to every 2 hours (was */30) to ease queue pressure
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '0 */2 * * *'
     - cron: '0 */4 * * *'
     - cron: '0 0 * * *'
   workflow_dispatch:
@@ -33,10 +33,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -57,7 +60,7 @@ jobs:
             echo "mode=scan" >> $GITHUB_OUTPUT
           fi
 
-      # ── SCAN: Generate new signals ──
+      # â”€â”€ SCAN: Generate new signals â”€â”€
       - name: Scan for signals
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         working-directory: KIMI_FEB172026
@@ -85,17 +88,17 @@ jobs:
           asyncio.run(scan())
           " || echo "Scan completed with warnings"
 
-      # ── UNDERDOG ALPHA: Deploy small-capacity strategies ──
+      # â”€â”€ UNDERDOG ALPHA: Deploy small-capacity strategies â”€â”€
       - name: Run Underdog Alpha Strategies
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  🐺 UNDERDOG ALPHA STRATEGIES"
+          echo "  ðŸº UNDERDOG ALPHA STRATEGIES"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  ⚠️  COMPETITION: Renaissance, Citadel, Jump"
-          echo "  💡 Our edge: Capacity they can't touch"
+          echo "  âš ï¸  COMPETITION: Renaissance, Citadel, Jump"
+          echo "  ðŸ’¡ Our edge: Capacity they can't touch"
           echo "============================================"
           python deploy_underdog_strategies.py || echo "Underdog deployment completed"
           echo ""
@@ -106,18 +109,18 @@ jobs:
           echo "  4. Robinhood Momentum Crash (Sharpe 1.1)"
           echo "  5. Options Max Pain (Sharpe 0.9)"
 
-      # ── FORWARD TEST: Real-time validation with audit trail ──
+      # â”€â”€ FORWARD TEST: Real-time validation with audit trail â”€â”€
       - name: Forward Test with Audit Trail
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
-          echo "  🔍 UNIFIED FORWARD TEST - ALL SYSTEMS"
+          echo "  ðŸ” UNIFIED FORWARD TEST - ALL SYSTEMS"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          echo "  ⚠️  NO BACKTESTS. NO CURVE-FITTING."
-          echo "  ⚠️  FORWARD-LOOKING PERFORMANCE ONLY."
-          echo "  📋 FULL AUDIT TRAIL ATTACHED."
+          echo "  âš ï¸  NO BACKTESTS. NO CURVE-FITTING."
+          echo "  âš ï¸  FORWARD-LOOKING PERFORMANCE ONLY."
+          echo "  ðŸ“‹ FULL AUDIT TRAIL ATTACHED."
           echo "============================================"
           echo ""
           echo "  Systems Monitored:"
@@ -131,14 +134,14 @@ jobs:
           python unified_forward_test.py || echo "Forward test cycle completed"
           
           echo ""
-          echo "📊 Unified Forward Test Status:"
+          echo "ðŸ“Š Unified Forward Test Status:"
           python check_unified_status.py || echo "Status check completed"
           
           echo ""
-          echo "📄 Data Files:"
+          echo "ðŸ“„ Data Files:"
           ls -la data/unified_*.json 2>/dev/null || echo "  Initializing..."
 
-      # ── FreshPicks: Send new picks to #fresh-picks Discord channel ──
+      # â”€â”€ FreshPicks: Send new picks to #fresh-picks Discord channel â”€â”€
       - name: Send FreshPicks for new KIMI picks
         if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
         env:
@@ -259,7 +262,7 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
-      # ── VALIDATE: Check outcomes ──
+      # â”€â”€ VALIDATE: Check outcomes â”€â”€
       - name: Validate signal outcomes
         if: steps.mode.outputs.mode == 'validate' || steps.mode.outputs.mode == 'full-cycle'
         working-directory: KIMI_FEB172026
@@ -283,7 +286,7 @@ jobs:
           asyncio.run(validate())
           " || echo "Validation completed"
 
-      # ── OPTIMIZE: Parameter tuning ──
+      # â”€â”€ OPTIMIZE: Parameter tuning â”€â”€
       - name: Optimize parameters
         if: steps.mode.outputs.mode == 'optimize'
         working-directory: KIMI_FEB172026
@@ -307,7 +310,7 @@ jobs:
           asyncio.run(optimize())
           " || echo "Optimization completed"
 
-      # ── DEPLOY: Push to 50webs (findtorontoevents.ca) ──
+      # â”€â”€ DEPLOY: Push to 50webs (findtorontoevents.ca) â”€â”€
       - name: Deploy to 50webs
         if: steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -330,7 +333,7 @@ jobs:
           "
           echo "50webs deployment complete"
 
-      # ── DEPLOY: Push to GoDaddy (torontoevent.net) ──
+      # â”€â”€ DEPLOY: Push to GoDaddy (torontoevent.net) â”€â”€
       - name: Deploy to GoDaddy
         if: steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         env:
@@ -353,7 +356,7 @@ jobs:
           "
           echo "GoDaddy deployment complete"
 
-      # ── Commit results to git ──
+      # â”€â”€ Commit results to git â”€â”€
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
@@ -393,7 +396,7 @@ jobs:
             done
           fi
 
-      # ── Summary ──
+      # â”€â”€ Summary â”€â”€
       - name: Print summary
         if: always()
         working-directory: KIMI_FEB172026

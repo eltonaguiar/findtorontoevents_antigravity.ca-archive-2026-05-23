@@ -1,8 +1,8 @@
-name: VOLATILE ALT SCANNER — Hyperliquid High-Vol Alts
+﻿name: VOLATILE ALT SCANNER â€” Hyperliquid High-Vol Alts
 
 on:
   schedule:
-    - cron: '3,18,33,48 * * * *'  # Every 15 min (offset to avoid collisions)
+    - cron: '3 * * * *'  # Every hour (was 4x/hr, reduced to ease queue pressure)
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -28,32 +30,34 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install requests numpy
+        run: python -m pip install requests numpy
 
       - name: Run Volatile Alt Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
-          echo "  VOLATILE ALT SCANNER — Hyperliquid"
+          echo "  VOLATILE ALT SCANNER â€” Hyperliquid"
           echo "  High-Vol Mid-Cap Altcoins"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python volatile_alt_scanner.py
+          python alpha_engine/volatile_alt_scanner.py
 
       - name: Commit scanner results
+        id: commit_results
         run: |
+          echo "created=false" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/volatile_alt_picks.json alpha_engine/data/active_picks.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "Volatile Alt scan $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+          if git diff --cached --quiet; then
+            echo "No scanner changes to commit"
+          else
+            git commit -m "Volatile Alt scan $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Push with retry
-        run: |
-          git clean -fd 2>/dev/null || true
-          git checkout -- . 2>/dev/null || true
-          for i in 1 2 3; do
-            bash .github/scripts/safe_push.sh && break
-            echo "Push attempt $i failed, retrying..."
-            sleep 5
-          done
+        if: steps.commit_results.outputs.created == 'true'
+        run: bash .github/scripts/safe_push.sh
 

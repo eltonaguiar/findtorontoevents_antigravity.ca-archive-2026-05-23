@@ -1,19 +1,74 @@
 {
   "metadata": {
-    "timestamp": "2026-03-27T08:19:36.393017+00:00",
+    "timestamp": "2026-03-27T18:55:07.634379+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 2,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "symbol": "SUIUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.8777,
+      "take_profit": 0.896475,
+      "stop_loss": 0.863619,
+      "confidence": 0.665,
+      "risk_reward": 1.33,
+      "reason": "Signal engine wide net: conf_score=0.49 (>= 0.45), RSI=22.7, vol=1.4x (>= 0.8), 15-symbol scan",
+      "timestamp": "2026-03-27T18:55:07.517812+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "moderate",
+      "conf_score": 0.49,
+      "rsi_14": 22.7,
+      "volume_ratio": 1.4,
+      "bb_position": 0.091,
+      "momentum_3d": -0.0143,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "symbol": "SEIUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.0549,
+      "take_profit": 0.056108,
+      "stop_loss": 0.053994,
+      "confidence": 0.665,
+      "risk_reward": 1.33,
+      "reason": "Signal engine wide net: conf_score=0.49 (>= 0.45), RSI=13.5, vol=1.6x (>= 0.8), 15-symbol scan",
+      "timestamp": "2026-03-27T18:55:07.532500+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "moderate",
+      "conf_score": 0.49,
+      "rsi_14": 13.5,
+      "volume_ratio": 1.6,
+      "bb_position": 0.095,
+      "momentum_3d": -0.0179,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "moderate",
+      "picks": 2
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_wide_net_mut",
     "signal_engine_no_premium_mut",
     "signal_engine_momentum_mut"
   ]

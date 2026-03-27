@@ -1,9 +1,9 @@
-name: 🔴 LIVE SPIKE TRADING - Autonomous Crypto Monitor
+﻿name: ðŸ”´ LIVE SPIKE TRADING - Autonomous Crypto Monitor
 
 on:
-  # Run every 15 minutes during market hours
+  # Run every 2 hours (reduced from hourly to ease queue pressure)
   schedule:
-    - cron: '32 * * * *'
+    - cron: '0 */2 * * *'
   
   # Allow manual trigger
   workflow_dispatch:
@@ -17,10 +17,13 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         
     - name: Install dependencies
@@ -28,25 +31,25 @@ jobs:
         python -m pip install --upgrade pip
         pip install pandas numpy aiohttp
         
-    - name: 🔴 Run Live Spike Trading
+    - name: ðŸ”´ Run Live Spike Trading
       run: |
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║  🔴 LIVE SPIKE TRADING - AUTONOMOUS CRYPTO MONITOR              ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  Predicting volatility spikes before they happen                ║"
-        echo "║  Assets: BTC, ETH, SOL, XRP, DOGE                               ║"
-        echo "║  Strategy: Multi-factor spike prediction                        ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo "â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—"
+        echo "â•‘  ðŸ”´ LIVE SPIKE TRADING - AUTONOMOUS CRYPTO MONITOR              â•‘"
+        echo "â• â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•£"
+        echo "â•‘  Predicting volatility spikes before they happen                â•‘"
+        echo "â•‘  Assets: BTC, ETH, SOL, XRP, DOGE                               â•‘"
+        echo "â•‘  Strategy: Multi-factor spike prediction                        â•‘"
+        echo "â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•"
         echo ""
         
         # Run for 14 minutes (GitHub Actions limit is ~6 hours, but we run frequently)
         timeout 840 python live_spike_trader.py || true
         
-    - name: 📊 Update Trading Results
+    - name: ðŸ“Š Update Trading Results
       run: |
         # Create results summary
         cat > LIVE_TRADING_RESULTS.md << 'RESULTS'
-        # 🔴 LIVE SPIKE TRADING RESULTS
+        # ðŸ”´ LIVE SPIKE TRADING RESULTS
         
         **Last Updated:** $(date -u '+%Y-%m-%d %H:%M UTC')
         
@@ -54,7 +57,7 @@ jobs:
         
         | Metric | Value |
         |--------|-------|
-        | Status | 🟢 ACTIVE |
+        | Status | ðŸŸ¢ ACTIVE |
         | Assets Monitored | BTC, ETH, SOL, XRP, DOGE |
         | Check Interval | 15 minutes |
         | Capital | $10,000 |

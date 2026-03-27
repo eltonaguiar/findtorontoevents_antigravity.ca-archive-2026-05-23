@@ -1,4 +1,4 @@
-name: ALPHA ENGINE - Universe Expander
+﻿name: ALPHA ENGINE - Universe Expander
 
 on:
   schedule:
@@ -30,10 +30,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run Universe Expander

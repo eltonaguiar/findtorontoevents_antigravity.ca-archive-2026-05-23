@@ -2,8 +2,8 @@ name: EMA Retracement Mean Reversion Scanner
 
 on:
   schedule:
-    # Every 30 minutes — EMA retracement signals on 4H timeframe
-    - cron: '15,45 * * * *'
+    # Every hour — EMA retracement signals on 4H timeframe (was every 30 min)
+    - cron: '15 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -38,28 +38,31 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install numpy
+        run: python -m pip install numpy
 
       - name: Determine mode
         id: mode
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "mode=${{ inputs.mode }}" >> $GITHUB_OUTPUT
+            mode="${{ inputs.mode }}"
+            echo "mode=$mode" >> "$GITHUB_OUTPUT"
           else
-            echo "mode=scan" >> $GITHUB_OUTPUT
+            echo "mode=scan" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run backtest
         if: steps.mode.outputs.mode == 'backtest'
-        working-directory: alpha_engine
-        run: python ema_retracement_strategy.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/ema_retracement_strategy.py
 
       - name: Run live scan (import check)
         if: steps.mode.outputs.mode == 'scan'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
-          from ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES
+          from alpha_engine.ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES
           print(f'EMA Retracement strategies loaded: {len(EMA_RETRACEMENT_STRATEGIES)}')
           for name in EMA_RETRACEMENT_STRATEGIES:
               print(f'  - {name}')

@@ -1,4 +1,4 @@
-name: Prediction Quality Tracker
+﻿name: Prediction Quality Tracker
 
 on:
   schedule:
@@ -20,15 +20,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Run Prediction Quality Tracker
-        working-directory: alpha_engine
-        run: python prediction_quality_tracker.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/prediction_quality_tracker.py
 
       - name: Commit results
         run: |

@@ -1,4 +1,4 @@
-# Forward Test: Generate daily picks + resolve open picks every 6 hours
+﻿# Forward Test: Generate daily picks + resolve open picks every 6 hours
 # This creates REAL forward-facing predictions tracked against live prices
 name: Forward Test Daily
 
@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
@@ -33,6 +35,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

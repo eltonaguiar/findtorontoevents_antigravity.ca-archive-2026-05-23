@@ -1,8 +1,8 @@
-name: Signal Integrator - Isolated Source Aggregator
+﻿name: Signal Integrator - Isolated Source Aggregator
 
 on:
   schedule:
-    - cron: '15,45 * * * *'  # Every 30 min (offset from alpha-engine at 0,45)
+    - cron: '15 * * * *'  # Every hour (was every 30 min, reduced to ease queue pressure)
   workflow_dispatch:
 
 concurrency:
@@ -15,14 +15,12 @@ permissions:
 jobs:
   integrate:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    defaults:
-      run:
-        working-directory: alpha_engine
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+            token: ${{ secrets.GH_PAT || github.token }}
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -31,22 +29,22 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet requests
+          python -m pip install --quiet requests
 
       - name: Run Isolated Signal Integrator
-        run: python isolated_signal_integrator.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/isolated_signal_integrator.py
 
       - name: Commit integration report
         run: |
-          cd ..
-          git config user.name "Signal Integrator Bot"
-          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A alpha_engine/data/integration_report.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
             git commit -m "auto: signal integrator report $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 

@@ -1,9 +1,9 @@
-name: CRYPTO SMART PICKS - Portfolio A/B/C/D Scanner
+﻿name: CRYPTO SMART PICKS - Portfolio A/B/C/D Scanner
 
 on:
   schedule:
-    # Every 30 minutes
-    - cron: '0,30 * * * *'
+    # Every 2 hours (reduced from 30min to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -31,10 +31,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Determine run mode

@@ -45,14 +45,17 @@ jobs:
 
           echo "=== Deploying Validation Script to Server ==="
 
+          # Guard: skip FTP if credentials are missing
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ]; then
+            echo "WARNING: FTP_SERVER or FTP_USER secret is empty — skipping FTP deploy"
+            exit 0
+          fi
+
           # Upload dashboard
 
           curl -T rapid_validation/dashboard_CLAUDECODE_Feb152026.html \
-
             "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/" \
-
             --user "$FTP_USER:$FTP_PASS" \
-
             --ftp-create-dirs --insecure || true
 
 
@@ -64,14 +67,13 @@ jobs:
             filename=$(basename "$file")
 
             curl -T "$file" "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/api/$filename" \
-
               --user "$FTP_USER:$FTP_PASS" --ftp-create-dirs --insecure || true
 
           done
 
 
 
-          echo "Ô£à Files deployed"
+          echo "Files deployed"
 
 
 

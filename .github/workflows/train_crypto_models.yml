@@ -1,4 +1,4 @@
-name: Train Crypto ML Models
+﻿name: Train Crypto ML Models
 
 on:
   schedule:
@@ -13,10 +13,13 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GH_PAT || github.token }}
 
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         cache: 'pip'
 
@@ -111,7 +114,7 @@ jobs:
     - name: Send training completion to Discord
       if: always()
       # env:
-        # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # DISABLED: noisy/underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: |
         python3 << 'PYEOF'
         import json, os, requests, glob
@@ -165,11 +168,11 @@ jobs:
                 wr = data.get('win_rate', 0)
                 pf = data.get('profit_factor', 0)
                 sh = data.get('sharpe_ratio', 0)
-                emoji = '✅' if pf > 1.0 else '⚠️'
+                emoji = 'âœ…' if pf > 1.0 else 'âš ï¸'
                 bt_lines.append(f"{emoji} {pair}: WR={wr:.0%} PF={pf:.2f} Sharpe={sh:.1f}")
 
             fields.append({
-                'name': f'📊 Walk-Forward Backtest ({pairs_profitable}/{pairs_total} profitable)',
+                'name': f'ðŸ“Š Walk-Forward Backtest ({pairs_profitable}/{pairs_total} profitable)',
                 'value': '\n'.join(bt_lines) or 'No results',
                 'inline': False
             })
@@ -184,7 +187,7 @@ jobs:
                 entry = p.get('entry_price', 0)
                 pick_lines.append(f"{conf} | {sym} @ ${entry:.4f} ({prob:.0%})")
             fields.append({
-                'name': f'📋 Live Picks ({len(picks)} generated)',
+                'name': f'ðŸ“‹ Live Picks ({len(picks)} generated)',
                 'value': '\n'.join(pick_lines),
                 'inline': False
             })
@@ -195,9 +198,9 @@ jobs:
 
         payload = {
             'embeds': [{
-                'title': f'🏋️ ML Engine v3.1 — {model_status}',
+                'title': f'ðŸ‹ï¸ ML Engine v3.1 â€” {model_status}',
                 'description': (
-                    f"Daily training complete — {now.strftime('%Y-%m-%d %H:%M UTC')}\n"
+                    f"Daily training complete â€” {now.strftime('%Y-%m-%d %H:%M UTC')}\n"
                     f"Walk-forward validated: **{pairs_profitable}/{pairs_total}** pairs profitable\n"
                     f"Live picks: **{len(picks)}** generated\n\n"
                     f"[Dashboard](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html) | "

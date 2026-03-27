@@ -1,4 +1,4 @@
-name: Alpha Engine - Weekly Validation Suite
+﻿name: Alpha Engine - Weekly Validation Suite
 
 on:
   schedule:
@@ -23,10 +23,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -34,7 +37,8 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn requests
 
       - name: Run Risk Metrics (Sortino + Realistic Sharpe + IC)
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  GAP 1 & 2: Risk Metrics + IC"
@@ -42,7 +46,8 @@ jobs:
           python risk_metrics.py
 
       - name: Run Rolling Walk-Forward Validation
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           WINDOW_DAYS="${{ github.event.inputs.window_days || '30' }}"
           echo "============================================"

@@ -1,12 +1,12 @@
-name: Meme Coin Scanner — Auto Scan & Resolve
+﻿name: Meme Coin Scanner â€” Auto Scan & Resolve
 
 concurrency:
   group: "meme-scanner-${{ github.ref }}"
   cancel-in-progress: true
 on:
   schedule:
-    # Scan every 30 minutes (reduced frequency to avoid overload)
-    - cron: '*/30 * * * *'
+    # Scan every 2 hours (reduced from */30 to ease queue pressure)
+    - cron: '0 */2 * * *'
     # Resolve past signals every 3 hours (2h window + buffer)
     - cron: '0 */3 * * *'
   workflow_dispatch:  # Manual trigger
@@ -85,6 +85,7 @@ jobs:
     # Step 5: Export active meme picks to JSON for audit dashboard integration
     - uses: actions/checkout@v4
       with:
+        token: ${{ secrets.GH_PAT || github.token }}
         ref: main
 
     - name: Export meme picks to audit-readable JSON

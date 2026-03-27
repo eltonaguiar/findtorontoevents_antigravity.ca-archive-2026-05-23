@@ -3,7 +3,7 @@ name: Run Backtests & Deploy Dashboards
 on:
   schedule:
     - cron: '0 6 * * *'           # Daily backtest at 6 AM UTC
-    - cron: '*/15 14-21 * * 1-5'  # Every 15 min during US market hours (9:30-4:30 EST = 14:30-21:30 UTC)
+    - cron: '0 14,16,18,20 * * 1-5'  # Every 2 hours during US market hours (reduced from */15 to ease queue pressure)
     - cron: '0 */4 * * 0,6'       # Every 4 hours on weekends (crypto only)
   # Run on push when strategy code changes
   push:
@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
@@ -43,6 +45,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -63,6 +66,8 @@ jobs:
           python live_scanner.py
 
       - name: Commit updated results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -72,6 +77,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
             for i in 1 2 3; do
               # Stash unstaged .db changes so git pull --rebase can proceed
               git stash --include-untracked 2>/dev/null || true
