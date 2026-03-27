@@ -1,4 +1,4 @@
-name: ML Model Auto-Training
+﻿name: ML Model Auto-Training
 
 on:
   schedule:
@@ -37,6 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+            token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 0  # Full history for stats
       
       - name: Setup Python
@@ -159,7 +160,7 @@ jobs:
               success = engine.train_model(force=True)
               
               if success:
-                  print("✅ ML Consensus model trained successfully")
+                  print("âœ… ML Consensus model trained successfully")
                   print(f"Training stats: {engine.training_stats}")
                   
                   # Save training report
@@ -172,10 +173,10 @@ jobs:
                           'timestamp': engine.model_version
                       }, f, indent=2)
               else:
-                  print("❌ ML Consensus training failed")
+                  print("âŒ ML Consensus training failed")
                   sys.exit(1)
           except Exception as e:
-              print(f"❌ Error training consensus model: {e}")
+              print(f"âŒ Error training consensus model: {e}")
               import traceback
               traceback.print_exc()
               sys.exit(1)
@@ -196,7 +197,7 @@ jobs:
               success = predictor.train_models()
               
               if success:
-                  print("✅ Signal quality models trained successfully")
+                  print("âœ… Signal quality models trained successfully")
                   print(f"Model stats: {predictor.model_stats}")
                   
                   # Save training report
@@ -208,9 +209,9 @@ jobs:
                           'stats': predictor.model_stats
                       }, f, indent=2)
               else:
-                  print("⚠️ Signal quality training skipped (insufficient data)")
+                  print("âš ï¸ Signal quality training skipped (insufficient data)")
           except Exception as e:
-              print(f"❌ Error training quality models: {e}")
+              print(f"âŒ Error training quality models: {e}")
               import traceback
               traceback.print_exc()
           PYEOF
@@ -270,7 +271,7 @@ jobs:
           TOTAL="${{ steps.check.outputs.total_resolved }}"
           NEW="${{ steps.check.outputs.new_signals }}"
           
-          git diff --cached --quiet || git commit -m "🧠 Auto-retrain ML models
+          git diff --cached --quiet || git commit -m "ðŸ§  Auto-retrain ML models
           
           - Resolved signals: $TOTAL
           - New signals (6h): $NEW
@@ -314,7 +315,7 @@ jobs:
           curl -H "Content-Type: application/json" \
                -d "{
                  \"embeds\": [{
-                   \"title\": \"🧠 ML Models Auto-Retrained\",
+                   \"title\": \"ðŸ§  ML Models Auto-Retrained\",
                    \"color\": 3447003,
                    \"fields\": [
                      {\"name\": \"Total Signals\", \"value\": \"$TOTAL\", \"inline\": true},

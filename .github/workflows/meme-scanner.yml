@@ -1,4 +1,4 @@
-name: Meme Coin Scanner — Auto Scan & Resolve
+﻿name: Meme Coin Scanner â€” Auto Scan & Resolve
 
 concurrency:
   group: "meme-scanner-${{ github.ref }}"
@@ -85,6 +85,7 @@ jobs:
     # Step 5: Export active meme picks to JSON for audit dashboard integration
     - uses: actions/checkout@v4
       with:
+        token: ${{ secrets.GH_PAT || github.token }}
         ref: main
 
     - name: Export meme picks to audit-readable JSON

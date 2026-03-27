@@ -1,8 +1,8 @@
-name: ALPHA ENGINE — Gainer Capture (15min)
+﻿name: ALPHA ENGINE â€” Gainer Capture (15min)
 
 on:
   schedule:
-    - cron: '10,40 * * * *'  # Every 30 min — speed matters for catching pumps
+    - cron: '10,40 * * * *'  # Every 30 min â€” speed matters for catching pumps
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+          with:
+            token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -37,7 +39,7 @@ jobs:
           GITHUB_ACTIONS: "true"
         run: |
           echo "============================================"
-          echo "  GAINER CAPTURE — 3 Strategies for Big Movers"
+          echo "  GAINER CAPTURE â€” 3 Strategies for Big Movers"
           echo "  Early Momentum | Breakout Continuation | Top 3 Momentum"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"

@@ -1,4 +1,4 @@
-name: QuantumFusion Crypto Engine
+﻿name: QuantumFusion Crypto Engine
 
 on:
   schedule:
@@ -19,6 +19,8 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
     - name: Set up Python
       uses: actions/setup-python@v4
@@ -42,7 +44,7 @@ jobs:
     - name: Send Discord Status Update
       run: |
         python discord_ml_status.py
-      # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
     - name: Commit and push results
       run: |
