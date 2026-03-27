@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   mirror:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 120
 
     steps:
@@ -192,3 +192,4 @@ jobs:
           echo "| **Completed** | $(date -u '+%Y-%m-%d %H:%M:%S UTC') |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> Runs every 6 hours. Excludes db_config.php, .env, .htpasswd from overwrite." >> $GITHUB_STEP_SUMMARY
+

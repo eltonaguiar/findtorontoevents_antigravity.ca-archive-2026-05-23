@@ -7,7 +7,7 @@ on:
 
 jobs:
   post-status:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -23,3 +23,4 @@ jobs:
       # env:
         # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: python ml_crypto_predictor/enhanced_models/discord_status.py
+

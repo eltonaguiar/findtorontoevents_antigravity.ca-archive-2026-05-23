@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   data-collection:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -106,7 +106,7 @@ jobs:
 
   strategy-permutation:
     needs: data-collection
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -154,7 +154,7 @@ jobs:
 
   quality-scoring:
     needs: strategy-permutation
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -241,7 +241,7 @@ jobs:
 
   deploy-to-ftp:
     needs: quality-scoring
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -265,3 +265,4 @@ jobs:
           local-dir: ./genome/
           server-dir: /findtorontoevents.ca/genome/
           protocol: ftps
+

@@ -59,7 +59,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -686,3 +686,4 @@ jobs:
           echo "- 15 TIER_1 institutional strategies (Sharpe-weighted scoring)" >> $GITHUB_STEP_SUMMARY
           echo "- 12 SCOUT experimental strategies" >> $GITHUB_STEP_SUMMARY
           echo "- League Brackets: Champions | Premier | Challenger | Qualification | Danger Zone" >> $GITHUB_STEP_SUMMARY
+

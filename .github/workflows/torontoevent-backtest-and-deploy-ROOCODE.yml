@@ -24,7 +24,7 @@ on:
 
 jobs:
   backtest-ROOCODE:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
 
@@ -286,3 +286,4 @@ jobs:
           echo "### Data (ROOCODE)" >> $GITHUB_STEP_SUMMARY
           echo "- [Dashboard JSON](https://torontoevent.net/kimi-claw-ROOCODE/data/dashboard_data.json)" >> $GITHUB_STEP_SUMMARY
           echo "- [Backtest Summary](https://torontoevent.net/kimi-claw-ROOCODE/data/tier1_summary.json)" >> $GITHUB_STEP_SUMMARY
+

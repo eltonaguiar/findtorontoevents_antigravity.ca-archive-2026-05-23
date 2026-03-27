@@ -12,7 +12,7 @@ on:
       force:
         description: 'Force snapshot even outside market hours'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 concurrency:
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   ab-test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -61,3 +61,4 @@ jobs:
             git pull --rebase origin main
             bash .github/scripts/safe_push.sh
           fi
+
