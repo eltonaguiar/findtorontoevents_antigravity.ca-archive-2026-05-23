@@ -1293,9 +1293,9 @@ function showStrategyPopup(iconElem, strategyName) {
     var _embActive = ((_embedded || {}).picks || {}).active ? ((_embedded || {}).picks || {}).active.length : 0;
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
-      console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + _ext.generated_at + ')');
+      console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + new Date(_ext.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     } else {
-      console.log('[Audit] Using embedded data (' + _embActive + ' active picks, generated ' + _embedded.generated_at + ')');
+      console.log('[Audit] Using embedded data (' + _embActive + ' active picks, generated ' + new Date(_embedded.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     }
   } else if (!_embedded) {
     window.DASHBOARD_DATA = {};
