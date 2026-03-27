@@ -6,6 +6,9 @@ on:
     - cron: '0 2,6,10,14,18,22 * * 1-5'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   forex-smart-picks:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -14,6 +17,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,8 +40,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/active_picks.json
-          git diff --cached --quiet && echo "No changes to commit" || \
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
             git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan"
-          git pull --rebase origin main
-          git push
+            bash .github/scripts/safe_push.sh
+          fi
 
