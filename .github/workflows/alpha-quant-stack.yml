@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   quant-stack:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -97,3 +97,4 @@ jobs:
             git pull --rebase origin main || true
             git push origin main || echo "Push failed (non-fatal)"
           fi
+

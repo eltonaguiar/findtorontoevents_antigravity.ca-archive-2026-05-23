@@ -7,7 +7,7 @@ on:
 
 jobs:
   send-status:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Checkout repository
@@ -29,3 +29,4 @@ jobs:
         run: |
           echo "Sending ML Crypto Predictor v4.1_CLAUDE CODE VS CODE hourly status..."
           python -m ml_crypto_predictor.enhanced_models.discord_status
+

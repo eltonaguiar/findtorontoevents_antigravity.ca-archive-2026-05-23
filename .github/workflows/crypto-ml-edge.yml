@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -135,3 +135,4 @@ jobs:
   # Dashboard deployment handled by deploy-pages.yml (triggered on push to main)
   # The scan job's git push will trigger deploy-pages.yml which copies
   # crypto_ml_edge/dashboard/ + data/ to site/edge/
+

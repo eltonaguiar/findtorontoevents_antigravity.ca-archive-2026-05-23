@@ -16,8 +16,7 @@ permissions:
 
 jobs:
   trade:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -68,3 +67,4 @@ jobs:
         git commit -m "Update trading results - $(date -u +%Y-%m-%d_%H:%M)" || true
         git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh
+

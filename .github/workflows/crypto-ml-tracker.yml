@@ -8,7 +8,7 @@ on:
 
 jobs:
   predict-and-track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
     
@@ -59,3 +59,4 @@ jobs:
           
           git diff --staged --quiet || git commit -m "ML Tracker: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP}"
           bash .github/scripts/safe_push.sh
+

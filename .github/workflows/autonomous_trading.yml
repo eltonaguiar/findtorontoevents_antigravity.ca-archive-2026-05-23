@@ -23,8 +23,7 @@ permissions:
 
 jobs:
   trade:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -143,3 +142,4 @@ jobs:
           echo "📊 Current Portfolio Status:"
           python3 -c "import json; data=json.load(open('trading_results.json')); print(f\"   Equity: \${data['portfolio']['equity']:,.2f}\"); print(f\"   Return: {data['portfolio']['return_pct']:+.2f}%\"); print(f\"   Trades: {data['stats']['total_trades']}\")"
         fi
+
