@@ -62,7 +62,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
-          from ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES
+          from alpha_engine.ema_retracement_strategy import EMA_RETRACEMENT_STRATEGIES
           print(f'EMA Retracement strategies loaded: {len(EMA_RETRACEMENT_STRATEGIES)}')
           for name in EMA_RETRACEMENT_STRATEGIES:
               print(f'  - {name}')
