@@ -14,9 +14,13 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: crypto-ml-edge-scan
+  cancel-in-progress: true
+
 jobs:
   scan:
-    runs-on: wsl
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

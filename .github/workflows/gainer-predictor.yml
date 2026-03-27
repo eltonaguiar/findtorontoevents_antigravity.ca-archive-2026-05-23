@@ -5,9 +5,13 @@ on:
     - cron: '*/30 * * * *'  # Every 30 minutes
   workflow_dispatch:
 
+concurrency:
+  group: gainer-predictor-scan
+  cancel-in-progress: true
+
 jobs:
   scan:
-    runs-on: wsl
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
 
