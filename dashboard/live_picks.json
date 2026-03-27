@@ -4,6 +4,13 @@
       "by_system_strategy": [
         {
           "system": "alpha_engine",
+          "strategy": "clone_hl_copy_PensionFund_24M",
+          "count": 1,
+          "winners": 0,
+          "total_pnl_pct": 0.0
+        },
+        {
+          "system": "alpha_engine",
           "strategy": "emergency_gainer_capture",
           "count": 8,
           "winners": 1,
@@ -362,7 +369,7 @@
         {
           "system": "alpha_engine",
           "strategy": "prediction_market_consensus",
-          "count": 1,
+          "count": 5,
           "winners": 0,
           "total_pnl_pct": 0.0
         },
@@ -374,7 +381,7 @@
           "total_pnl_pct": 14.1972
         }
       ],
-      "total_active": 230,
+      "total_active": 235,
       "total_unrealized_pnl": 14.146944000000001
     },
     "closed_today": {
@@ -382,9 +389,419 @@
       "total_closed": 0,
       "total_realized_pnl": 0
     },
-    "timestamp": "2026-03-27T09:33:45.706644"
+    "timestamp": "2026-03-27T10:20:20.889601"
   },
   "active_picks": [
+    {
+      "id": "pmconsensus_SOLUSDT_S_202603270539",
+      "symbol": "SOLUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "SHORT",
+      "entry_price": 86.03,
+      "take_profit": 80.8682,
+      "stop_loss": 88.6109,
+      "current_price": 86.03,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-27T10:20:20.797927",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_SOLUSDT_S_202603270539",
+        "strategy": "prediction_market_consensus",
+        "symbol": "SOLUSDT",
+        "category": "crypto",
+        "signal_type": "SELL",
+        "direction": "SHORT",
+        "entry_price": 86.03,
+        "entry_date": "2026-03-27",
+        "take_profit": 80.8682,
+        "stop_loss": 88.6109,
+        "confidence": 0.87,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-27T05:39:01.044958+00:00",
+        "has_conflict": true,
+        "type_label": "\ud83d\udd2e PM Consensus",
+        "trader_label": "elPolloLoco",
+        "cross_source_agreement": true,
+        "sources": [
+          "polymarket_reverse",
+          "wallet_copy"
+        ],
+        "source_count": 2,
+        "source_systems": [
+          "copy_trader_polymarket",
+          "polymarket"
+        ],
+        "strategies": [
+          "copy_pm_elpolloloco",
+          "polymarket_prediction"
+        ],
+        "consensus_count": 2,
+        "history_wr_bayes": 0.7538,
+        "history_trades": 5,
+        "forward_wr": 1.0,
+        "forward_trades": 5,
+        "agreeing_sources": null,
+        "consensus_data": {
+          "winner_score": 1.456,
+          "loser_score": 0.5227,
+          "long_score": 0.5227,
+          "short_score": 1.456,
+          "source_category_count": 2,
+          "wallet_copy_present": true,
+          "source_details": [
+            {
+              "source_category": "wallet_copy",
+              "confidence": 0.871,
+              "contributors": 1,
+              "strategy": "copy_pm_elpolloloco",
+              "reason": "Polymarket wallet elPolloLoco rank #17 is net SHORT SOLUSDT across 3 open markets; 5 closed crypto decisions, adj WR 75.4% (raw 100.0%), PnL $43,633, archetype "
+            },
+            {
+              "source_category": "polymarket_reverse",
+              "confidence": 0.9,
+              "contributors": 1,
+              "strategy": "polymarket_prediction",
+              "reason": ""
+            }
+          ]
+        },
+        "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT SOLUSDT; lead wallet source=elPolloLoco"
+      }
+    },
+    {
+      "id": "pmconsensus_BTCUSDT_L_202603270539",
+      "symbol": "BTCUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 68333.96,
+      "take_profit": 72433.9976,
+      "stop_loss": 66283.9412,
+      "current_price": 68333.96,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-27T10:20:20.796253",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_BTCUSDT_L_202603270539",
+        "strategy": "prediction_market_consensus",
+        "symbol": "BTCUSDT",
+        "category": "crypto",
+        "signal_type": "BUY",
+        "direction": "LONG",
+        "entry_price": 68333.96,
+        "entry_date": "2026-03-27",
+        "take_profit": 72433.9976,
+        "stop_loss": 66283.9412,
+        "confidence": 0.874,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-27T05:39:01.044958+00:00",
+        "has_conflict": true,
+        "type_label": "\ud83d\udd2e PM Consensus",
+        "trader_label": "0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
+        "cross_source_agreement": true,
+        "sources": [
+          "kalshi",
+          "wallet_copy"
+        ],
+        "source_count": 2,
+        "source_systems": [
+          "copy_trader_polymarket",
+          "kalshi"
+        ],
+        "strategies": [
+          "copy_pm_pm_de17f714",
+          "kalshi_mtf_consensus"
+        ],
+        "consensus_count": 3,
+        "history_wr_bayes": 0.9396,
+        "history_trades": 115,
+        "forward_wr": 1.0,
+        "forward_trades": 45,
+        "agreeing_sources": null,
+        "consensus_data": {
+          "winner_score": 1.4728,
+          "loser_score": 0.585,
+          "long_score": 1.4728,
+          "short_score": 0.585,
+          "source_category_count": 2,
+          "wallet_copy_present": true,
+          "source_details": [
+            {
+              "source_category": "wallet_copy",
+              "confidence": 0.95,
+              "contributors": 2,
+              "strategy": "copy_pm_pm_de17f714",
+              "reason": "Polymarket wallet 0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932 rank #19 is net LONG BTCUSDT across 115 open markets; 45 closed crypto decisions, adj"
+            },
+            {
+              "source_category": "kalshi",
+              "confidence": 0.615,
+              "contributors": 1,
+              "strategy": "kalshi_mtf_consensus",
+              "reason": ""
+            }
+          ]
+        },
+        "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932"
+      }
+    },
+    {
+      "id": "pmconsensus_ETHUSDT_L_202603270539",
+      "symbol": "ETHUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 2042.44,
+      "take_profit": 2164.9864,
+      "stop_loss": 1981.1668,
+      "current_price": 2042.44,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-27T10:20:20.794292",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_ETHUSDT_L_202603270539",
+        "strategy": "prediction_market_consensus",
+        "symbol": "ETHUSDT",
+        "category": "crypto",
+        "signal_type": "BUY",
+        "direction": "LONG",
+        "entry_price": 2042.44,
+        "entry_date": "2026-03-27",
+        "take_profit": 2164.9864,
+        "stop_loss": 1981.1668,
+        "confidence": 0.95,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-27T05:39:01.044958+00:00",
+        "has_conflict": false,
+        "type_label": "\ud83d\udd2e PM Consensus",
+        "trader_label": "elPolloLoco",
+        "cross_source_agreement": true,
+        "sources": [
+          "polymarket_reverse",
+          "wallet_copy"
+        ],
+        "source_count": 2,
+        "source_systems": [
+          "copy_trader_polymarket",
+          "polymarket"
+        ],
+        "strategies": [
+          "copy_pm_elpolloloco",
+          "polymarket_prediction"
+        ],
+        "consensus_count": 2,
+        "history_wr_bayes": 0.8118,
+        "history_trades": 9,
+        "forward_wr": 1.0,
+        "forward_trades": 9,
+        "agreeing_sources": null,
+        "consensus_data": {
+          "winner_score": 1.535,
+          "loser_score": 0,
+          "long_score": 1.535,
+          "short_score": 0,
+          "source_category_count": 2,
+          "wallet_copy_present": true,
+          "source_details": [
+            {
+              "source_category": "wallet_copy",
+              "confidence": 0.95,
+              "contributors": 1,
+              "strategy": "copy_pm_elpolloloco",
+              "reason": "Polymarket wallet elPolloLoco rank #17 is net LONG ETHUSDT across 1 open markets; 9 closed crypto decisions, adj WR 81.2% (raw 100.0%), PnL $108,728, archetype "
+            },
+            {
+              "source_category": "polymarket_reverse",
+              "confidence": 0.9,
+              "contributors": 1,
+              "strategy": "polymarket_prediction",
+              "reason": ""
+            }
+          ]
+        },
+        "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree LONG ETHUSDT; lead wallet source=elPolloLoco"
+      }
+    },
+    {
+      "id": "pmconsensus_BTCUSDT_L_202603270757",
+      "symbol": "BTCUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 68500.01,
+      "take_profit": 72610.0106,
+      "stop_loss": 66445.0097,
+      "current_price": 68500.01,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-27T10:20:20.679588",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_BTCUSDT_L_202603270757",
+        "strategy": "prediction_market_consensus",
+        "symbol": "BTCUSDT",
+        "category": "crypto",
+        "signal_type": "BUY",
+        "direction": "LONG",
+        "entry_price": 68500.01,
+        "entry_date": "2026-03-27",
+        "take_profit": 72610.0106,
+        "stop_loss": 66445.0097,
+        "confidence": 0.874,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-27T07:57:39.163331+00:00",
+        "has_conflict": true,
+        "type_label": "\ud83d\udd2e PM Consensus",
+        "trader_label": "0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
+        "cross_source_agreement": true,
+        "sources": [
+          "kalshi",
+          "wallet_copy"
+        ],
+        "source_count": 2,
+        "source_systems": [
+          "copy_trader_polymarket",
+          "kalshi"
+        ],
+        "strategies": [
+          "copy_pm_pm_de17f714",
+          "kalshi_mtf_consensus"
+        ],
+        "consensus_count": 3,
+        "consensus_sources": [
+          "copy_trader_bitget:BTC-Victory",
+          "copy_trader_bitget:FatraderX\u00b2",
+          "copy_trader_bitget:Satoshit2024"
+        ],
+        "cross_exchange_consensus": false,
+        "enrichment": {
+          "fetched_at": "2026-03-26T09:21:12.427607+00:00",
+          "funding": {
+            "binance": -3.049e-05,
+            "okx": 5e-05,
+            "bybit": 5e-05,
+            "avg_funding_8h": 2.3e-05,
+            "funding_annualized_pct": 2.5,
+            "funding_signal": "NEUTRAL",
+            "funding_signal_direction": "NEUTRAL"
+          },
+          "open_interest": {
+            "total_oi_usd": 2863716,
+            "change_24h_pct": -4.0,
+            "oi_signal": "STABLE",
+            "oi_direction_bias": "NEUTRAL"
+          },
+          "derivatives": {},
+          "sentiment": {
+            "fear_greed_index": 10,
+            "fear_greed_label": "Extreme Fear",
+            "fear_greed_signal": "CONTRARIAN_BULLISH"
+          },
+          "market_structure": {
+            "ls_ratio_binance": 2.24,
+            "crowd_bias": "OVERLONG"
+          },
+          "dex_flow": {},
+          "premium_index": {
+            "mark_price": 0.0731934,
+            "index_price": 0.07334941,
+            "last_funding_rate": -2.425e-05,
+            "next_funding_time": 1774526400000,
+            "interest_rate": 0.0001
+          },
+          "ticker_24h": {
+            "volume_24h_usd": 152728.63,
+            "price_change_24h_pct": -3.41,
+            "volume_24h_change_pct": null,
+            "high_24h": 0.07709,
+            "low_24h": 0.0732,
+            "current_price": 0.07336,
+            "weighted_avg_price": 0.07539835,
+            "trades_count_24h": 4076,
+            "source": "binance"
+          },
+          "rsi": {
+            "rsi_14_1h": 25.05,
+            "rsi_signal": "OVERSOLD",
+            "source": "binance"
+          },
+          "mempool": {},
+          "dex_0x": {},
+          "dex_1inch": {},
+          "on_chain": {},
+          "supplemental": {},
+          "context_summary": "CROWD_OVERLONG + EXTREME_FEAR = NEUTRAL_CONDITIONS (1/2 signals aligned with LONG)",
+          "alignment_score": 1,
+          "contrary_score": 1,
+          "context_grade": "NEUTRAL_CONDITIONS",
+          "confidence_adjustment": {
+            "original_confidence": 0.8,
+            "adjustment": 0.08,
+            "adjusted_confidence": 0.88,
+            "reasons": [
+              "RSI=25.1 oversold bounce for long, +0.05",
+              "F&G=10 extreme fear favors long, +0.03"
+            ]
+          }
+        },
+        "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
+        "risk_reward": 2.0,
+        "elite_score": 71.0,
+        "elite_breakdown": {
+          "confidence": 35,
+          "ml_score": 21,
+          "regime_match": 0,
+          "forward_wr": 10.0,
+          "_forward_wr_raw": 1.0,
+          "_forward_wr_pre_concentration": 10,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
+        },
+        "elite_grade": "B",
+        "ml_composite_score": 71.0,
+        "ml_composite_breakdown": {
+          "confidence": 35,
+          "ml_score": 21,
+          "regime_match": 0,
+          "forward_wr": 10.0,
+          "_forward_wr_raw": 1.0,
+          "_forward_wr_pre_concentration": 10,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
+        },
+        "ml_composite_grade": "B",
+        "method_a_score": 67,
+        "method_a_grade": "B",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
+      }
+    },
     {
       "id": "ATOMUSDT_2026-03-27T07:16:51.327003+00:00",
       "symbol": "ATOMUSDT",
@@ -1557,6 +1974,45 @@
         "take_profit": 649.4768,
         "stop_loss": 617.9488,
         "confidence": 0.803,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver",
+        "timeframe": "15m",
+        "timestamp": "2026-03-26T21:25:06.900021+00:00",
+        "created_at": "2026-03-26T21:25:06.900021+00:00",
+        "entry_date": "2026-03-26",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Price above EMA20 (630.56 > 628.289)",
+          "EMA20 < EMA50 (bearish trend)",
+          "RSI=65 (healthy range)",
+          "Strategy: ml_enhanced_BNBUSDT_15m_B_lightgbm (historical WR=94%)",
+          "TP=3.00% / SL=2.00% (from 18 closed trades)",
+          "Reviver standalone signal (ml_crypto_predictor bridge)"
+        ],
+        "model_variant": "BNBUSDT_15m_B_lightgbm",
+        "historical_wr": 0.944,
+        "expires_at": "2026-03-27T05:25:06.900021+00:00"
+      }
+    },
+    {
+      "id": "clone_hl_copy_PensionFund_24M::BNBUSDT::2026-03-19_1150",
+      "symbol": "BNBUSDT",
+      "strategy": "clone_hl_copy_PensionFund_24M",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 0.0,
+      "take_profit": 0.0,
+      "stop_loss": 0.0,
+      "current_price": 0.0,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-26T21:25:06.900021+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "clone_hl_copy_PensionFund_24M::BNBUSDT::2026-03-19_1150",
+        "strategy": "clone_hl_copy_PensionFund_24M",
+        "symbol": "BNBUSDT",
         "category": "crypto",
         "asset_class": "CRYPTO",
         "source_system": "ml_strategy_reviver",
@@ -2976,28 +3432,48 @@
         "volume_ratio": 0.1,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 1.25,
-        "elite_score": 56,
+        "elite_score": 58.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 30,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "elite_grade": "B",
-        "ml_composite_score": 56,
+        "ml_composite_score": 58.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 30,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 26,
-        "method_a_grade": "D"
+        "method_a_score": 24,
+        "method_a_grade": "F",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -3091,28 +3567,48 @@
         "volume_ratio": 0.0,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 2.33,
-        "elite_score": 55,
+        "elite_score": 53.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 26,
           "ml_score": 17,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "elite_grade": "B",
-        "ml_composite_score": 55,
+        "elite_grade": "C",
+        "ml_composite_score": 53.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 26,
           "ml_score": 17,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "ml_composite_grade": "B",
-        "method_a_score": 31,
-        "method_a_grade": "D"
+        "ml_composite_grade": "C",
+        "method_a_score": 27,
+        "method_a_grade": "D",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -3162,28 +3658,48 @@
         "volume_ratio": 0.0,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 2.33,
-        "elite_score": 56,
+        "elite_score": 58.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 30,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "elite_grade": "B",
-        "ml_composite_score": 56,
+        "ml_composite_score": 58.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 30,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 29,
-        "method_a_grade": "D"
+        "method_a_score": 24,
+        "method_a_grade": "F",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -3233,28 +3749,48 @@
         "volume_ratio": 0.1,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 2.5,
-        "elite_score": 56,
+        "elite_score": 54.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 26,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "elite_grade": "B",
-        "ml_composite_score": 56,
+        "elite_grade": "C",
+        "ml_composite_score": 54.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 26,
           "ml_score": 18,
-          "confidence": 13,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "ml_composite_grade": "B",
-        "method_a_score": 23,
-        "method_a_grade": "F"
+        "ml_composite_grade": "C",
+        "method_a_score": 19,
+        "method_a_grade": "F",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -4182,33 +4718,55 @@
         "volume_ratio": 8.52,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 1.5,
-        "elite_score": 44,
+        "elite_score": 47.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 10,
           "ml_score": 12,
-          "confidence": 7,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "proven_symbol_TRX": 15,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "elite_grade": "C",
-        "ml_composite_score": 44,
+        "ml_composite_score": 47.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 10,
           "ml_score": 12,
-          "confidence": 7,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "proven_symbol_TRX": 15,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 29,
+        "method_a_score": 35,
         "method_a_grade": "D",
         "htf_confirmation": "neutral",
         "current_price": 0.311,
         "last_checked": "2026-03-26T13:40:52.452326+00:00",
         "pnl_pct": -0.9081,
-        "unrealized_pnl_pct": -0.009081
+        "unrealized_pnl_pct": -0.009081,
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -4253,33 +4811,53 @@
         "volume_ratio": 0.1,
         "regime_at_entry": "CHOPPY",
         "risk_reward": 1.5,
-        "elite_score": 44,
+        "elite_score": 32.0,
         "elite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 10,
           "ml_score": 12,
-          "confidence": 7,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "elite_grade": "C",
-        "ml_composite_score": 44,
+        "elite_grade": "D",
+        "ml_composite_score": 32.0,
         "ml_composite_breakdown": {
-          "forward_wr": 20,
-          "_forward_wr_raw": 0.5,
+          "confidence": 10,
           "ml_score": 12,
-          "confidence": 7,
           "regime_match": 0,
-          "technical_alignment": 5
+          "forward_wr": 5.0,
+          "_forward_wr_raw": 0.5,
+          "_forward_wr_pre_concentration": 5,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
         },
-        "ml_composite_grade": "C",
-        "method_a_score": 11,
+        "ml_composite_grade": "D",
+        "method_a_score": 10,
         "method_a_grade": "F",
         "htf_confirmation": "neutral",
         "current_price": 0.01827,
         "last_checked": "2026-03-26T13:40:52.452326+00:00",
         "pnl_pct": -1.8797,
-        "unrealized_pnl_pct": -0.018797
+        "unrealized_pnl_pct": -0.018797,
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
       }
     },
     {
@@ -12986,5 +13564,5 @@
       }
     }
   ],
-  "generated_at": "2026-03-27T09:33:45.735137"
+  "generated_at": "2026-03-27T10:20:20.921044"
 }
