@@ -60,7 +60,7 @@ jobs:
           echo "  QUANT STACK BACKTEST - KAMA+ATR+Regime"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python quant_stack_strategy.py --backtest --days 90
+          python alpha_engine/quant_stack_strategy.py --backtest --days 90
 
       # ── Scan mode (default): run via production scanner ──
       - name: Run quant stack scan
@@ -76,7 +76,7 @@ jobs:
           python -c "
           import json, sys
           from pathlib import Path
-          from quant_stack_strategy import QUANT_STACK_STRATEGIES, run_backtest
+          from alpha_engine.quant_stack_strategy import QUANT_STACK_STRATEGIES, run_backtest
 
           # Quick connectivity check via backtest on reduced data
           print('[QUANT STACK] Running signal scan via main scanner integration...')
@@ -89,10 +89,9 @@ jobs:
 
       - name: Commit any data changes
         run: |
-          cd alpha_engine
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A data/ || true
+          git add -A alpha_engine/data/ || true
           if git diff --cached --quiet; then
             echo "No data changes to commit"
           else
