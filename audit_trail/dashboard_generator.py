@@ -1516,6 +1516,103 @@ def _detect_conflicts(active_picks: list) -> list:
     return conflicts
 
 
+def _tag_duplicate_picks(active_picks: list, smart_picks: list) -> None:
+    """Tag picks with duplicate/conflict metadata for frontend display.
+
+    Mutates picks in place, adding:
+      - _dup: bool — appears more than once in active (same symbol)
+      - _dup_icon: str — emoji icon for display
+      - _dup_tooltip: str — human-readable explanation
+      - _dup_count: int — how many picks share this symbol in active
+      - _dup_sources: list[str] — source_systems of the other picks
+      - _cross_feed_dup: bool — also appears in smart picks
+      - _direction_conflict: bool — same symbol has opposite direction picks
+    """
+    from collections import defaultdict
+
+    # Build active-by-symbol index
+    active_by_sym = defaultdict(list)
+    for p in active_picks:
+        sym = _normalize_symbol(p.get("symbol", ""))
+        if sym:
+            active_by_sym[sym].append(p)
+
+    # Build smart-symbol set for cross-feed checking
+    smart_sym_dir = set()
+    for p in smart_picks:
+        sym = _normalize_symbol(p.get("symbol", ""))
+        d = (p.get("direction") or "").upper()
+        if sym:
+            smart_sym_dir.add((sym, d))
+
+    for sym, picks in active_by_sym.items():
+        directions = set((p.get("direction") or "").upper() for p in picks)
+        has_conflict = len(directions) > 1
+        is_dup = len(picks) > 1
+
+        for pick in picks:
+            pd = (pick.get("direction") or "").upper()
+            ps = pick.get("source_system", "unknown")
+
+            # Collect other sources on same symbol
+            other_sources = [
+                p2.get("source_system", "unknown") for p2 in picks if p2 is not pick
+            ]
+            other_strategies = [
+                p2.get("strategy", "?") for p2 in picks if p2 is not pick
+            ]
+
+            # Cross-feed check
+            in_smart = (sym, pd) in smart_sym_dir
+
+            # Build tooltip parts
+            tip_parts = []
+            pick["_dup"] = is_dup
+            pick["_dup_count"] = len(picks)
+            pick["_dup_sources"] = other_sources
+            pick["_cross_feed_dup"] = in_smart
+            pick["_direction_conflict"] = has_conflict
+
+            if has_conflict:
+                pick["_dup_icon"] = "\u26a0\ufe0f"  # ⚠️ warning
+                same_dir = [
+                    p2
+                    for p2 in picks
+                    if (p2.get("direction") or "").upper() == pd and p2 is not pick
+                ]
+                opp_dir = [
+                    p2 for p2 in picks if (p2.get("direction") or "").upper() != pd
+                ]
+                if same_dir:
+                    same_strats = [p2.get("strategy", "?") for p2 in same_dir]
+                    tip_parts.append(
+                        f"{len(same_dir)} other {pd} signal(s) on {sym}: {', '.join(same_strats[:3])}"
+                    )
+                if opp_dir:
+                    opp_dirs = set((p2.get("direction") or "?") for p2 in opp_dir)
+                    opp_strats = [p2.get("strategy", "?") for p2 in opp_dir]
+                    tip_parts.append(
+                        f"DIRECTION CONFLICT: {len(opp_dir)} {('/'.join(opp_dirs))} signal(s): {', '.join(opp_strats[:3])}"
+                    )
+            elif is_dup:
+                pick["_dup_icon"] = "\U0001f501"  # 🔁 repeat
+                tip_parts.append(
+                    f"{len(picks) - 1} other {pd} signal(s) on {sym} from: {', '.join(other_sources[:3])}"
+                )
+                tip_parts.append(
+                    "Multiple systems agree on this direction (confluence)"
+                )
+            else:
+                pick["_dup_icon"] = ""
+                pick["_dup_tooltip"] = ""
+                continue
+
+            if in_smart:
+                tip_parts.append(f"Also in Smart Picks feed ({pd})")
+
+            pick["_dup_tooltip"] = " | ".join(tip_parts)
+
+
 # ── Confidence extraction (handles varied source formats) ──
 
 _TEXT_CONFIDENCE_MAP = {
@@ -2949,18 +3046,35 @@ def _snapshot_prediction_market_entry(pick: dict, current_price: float) -> bool:
     return True
 
 
+# Verified Alpha sources - prediction markets + auditable copy trading
 _VERIFIED_ALPHA_PM_SOURCES = {
     "pm_whale_signals",
     "pm_kalshi_signals",
     "prediction_market_consensus",
     "polymarket_signals",
     "pm_high_conviction",
+    "pm_momentum_signals",
+}
+_VERIFIED_ALPHA_COPY_SOURCES = {
+    "copy_trader_intel",
+    "copy_trader_highscore",
+    "copy_trader_consensus",
+    "copy_trader_clones",
+    "highscore_pick",
 }
 _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
     "forex_rsi2_mean_reversion",
     "stocks_rsi2_pullback",
     "cftc_cot_commercial_signal",
 }
+# Strategy prefixes that indicate verified copy trading with audit trail
+_VERIFIED_ALPHA_COPY_PREFIXES = (
+    "copy_pm_",
+    "clone_hl_",
+    "copy_hl_",
+    "hs_",
+    "consensus_",
+)
 _TRACK_RECORD_CLOSED_SOURCES = {
     "copy_trader_intel",
     "multi_asset_copytrader",
@@ -2972,16 +3086,45 @@ _TRACK_RECORD_CLOSED_SOURCES = {
 
 
 def _is_verified_alpha_pick(pick: dict) -> bool:
+    """Determine if a pick qualifies as 'Verified Alpha'.
+
+    Verified Alpha includes:
+    - Prediction market signals (Kalshi, Polymarket, consensus)
+    - Copy trader signals with verified track records
+    - High-score and consensus copy trader picks
+    """
     source = str((pick or {}).get("source_system", "") or "").strip().lower()
     strategy = str((pick or {}).get("strategy", "") or "").strip().lower()
-    return (
-        source in _VERIFIED_ALPHA_PM_SOURCES
-        or strategy.startswith("copy_pm_")
-        or (
-            source == "multi_asset_copytrader"
-            and strategy in _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES
-        )
-    )
+
+    # Prediction market sources
+    if source in _VERIFIED_ALPHA_PM_SOURCES:
+        return True
+
+    # Copy trader sources with audit trail
+    if source in _VERIFIED_ALPHA_COPY_SOURCES:
+        return True
+
+    # Strategy prefixes indicating verified copy trading
+    if any(strategy.startswith(prefix) for prefix in _VERIFIED_ALPHA_COPY_PREFIXES):
+        return True
+
+    # Curated multi-asset strategies
+    if (
+        source == "multi_asset_copytrader"
+        and strategy in _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES
+    ):
+        return True
+
+    # Picks with verified trader labels or strong forward track records
+    # Normalize WR: could be stored as 0.60 (60%) or 60 (60%)
+    forward_wr = _float((pick or {}).get("forward_wr"))
+    if forward_wr > 1.5:  # Stored as percentage (e.g., 60 = 60%)
+        forward_wr = forward_wr / 100.0
+    forward_trades = int(_float((pick or {}).get("forward_trades", 0)))
+    if forward_wr >= 0.55 and forward_trades >= 5:
+        return True
+
+    return False
 
 
 def _normalize_wr_pct(value) -> float | None:
@@ -3694,8 +3837,32 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             else:
                 sl_val = round(entry_val + tp_dist / 1.67, 8)
 
+    # Preserve a dedicated entry timestamp when the source exposes one.
+    # Closed picks often reuse `timestamp` for resolution/update recency, so export
+    # code should not have to guess whether it represents the original entry.
+    _entry_ts_keys = (
+        "entry_date",
+        "entryDate",
+        "entry_time",
+        "created_at",
+        "generated_at",
+        "signal_time",
+        "signal_time_est",
+        "opened_at",
+        "timestamp_est",
+        "scraped_at",
+        "scan_time",
+    )
+    entry_ts = ""
+    for _k in _entry_ts_keys:
+        _v = raw.get(_k)
+        if _v:
+            entry_ts = str(_v)
+            break
+
     # Timestamp extraction (each system uses different field names)
-    # Entry timestamp — prioritize entry-time fields; avoid using close/resolved as entry
+    # Preserve the existing generic timestamp semantics because downstream recency
+    # sorting relies on it for recently closed picks.
     _ts_keys = (
         "timestamp",
         "entry_date",
@@ -3850,6 +4017,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "pnl_pct": pnl_val,
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
+        "entry_time": entry_ts,
         "closed_at": raw.get("resolved_at")
         or raw.get("_resolved_at")
         or raw.get("resolvedAt")
@@ -3961,6 +4129,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             )
         )
         or None,
+        "volume": _float(raw.get("volume")) or None,
         "htf_bias": raw.get(
             "htf_bias",
             raw.get(
@@ -4343,6 +4512,25 @@ def collect_all_picks():
             sources_loaded += 1
             log.info("  KIMI live_competition closed trades: %d", kimi_closed_count)
 
+    # KIMI_RISEOFTHECLAW direct closed picks (contains forex + equity trades not in live_competition)
+    kimi_direct_closed = _safe_json(ROOT / "KIMI_RISEOFTHECLAW/data/closed_picks.json")
+    if kimi_direct_closed and isinstance(kimi_direct_closed, list):
+        kdc_count = 0
+        for p in kimi_direct_closed:
+            if not isinstance(p, dict):
+                continue
+            # Normalize the pick properly with asset class preservation
+            norm = _normalize_pick(p, "kimi_riseoftheclaw", "CLOSED")
+            # Ensure asset_class is preserved for non-crypto picks
+            ac = (p.get("asset_class") or p.get("category") or "").upper()
+            if ac in ("FOREX", "EQUITY", "STOCK", "ETF", "FUTURES", "COMMODITY", "BOND"):
+                norm["asset_class"] = ac
+            closed.append(norm)
+            kdc_count += 1
+        if kdc_count:
+            sources_loaded += 1
+            log.info("  KIMI_RISEOFTHECLAW direct closed picks: %d", kdc_count)
+
     # Incubator forward signals
     inc = _safe_json(ROOT / "incubator/backtest_results/forward_signals.json")
     if inc:
@@ -4416,6 +4604,22 @@ def collect_all_picks():
                 conf = min(1.0, avg_score / 100.0)
             else:
                 conf = avg_score if avg_score > 0 else 0.5
+
+            # Get technical data if available
+            rsi = p.get("rsi") or p.get("rsi_14h")
+            volume = p.get("volume")
+            volume_ratio = p.get("volume_ratio")
+            htf_trend = p.get("htf_trend", "")
+
+            # Determine regime from trend
+            regime = ""
+            if htf_trend == "bull":
+                regime = "bullish"
+            elif htf_trend == "bear":
+                regime = "bearish"
+            else:
+                regime = "neutral"
+
             pick = {
                 "symbol": p.get("ticker", ""),
                 "direction": "BUY",
@@ -4425,6 +4629,16 @@ def collect_all_picks():
                 "timestamp": gm_stocks.get("generated_at", ""),
                 "take_profit": p.get("tp_price", 0),
                 "stop_loss": p.get("sl_price", 0),
+                # Technical indicators
+                "rsi": rsi,
+                "rsi_at_entry": rsi,
+                "volume": volume,
+                "volume_ratio": volume_ratio,
+                "htf_trend": htf_trend,
+                "htf_bias": htf_trend,
+                "htf_alignment": htf_trend,
+                "regime_at_entry": regime,
+                "market_regime": regime,
             }
             active.append(_normalize_pick(pick, "goldmine_stocks", "OPEN"))
             gs_count += 1
@@ -8770,6 +8984,8 @@ def generate():
             "total_active_picks": total_active_final,
             "total_closed_picks": total_closed,
             "valid_closed_picks": len(resolved_closed),
+            "headline_closed_unique": len(resolved_closed),  # after dedupe
+            "headline_mirror_duplicates_removed": mirror_dupe_count,
             "integrity_excluded": invalid_closed_count,
             "total_resolved": total_resolved,
             "zero_pnl_count": zero_pnl_count,
@@ -8967,15 +9183,16 @@ def generate():
                     )
                     # Calculate grade from score for dashboard display
                     score = pick["score"] or 0
+                    # FIXED: Realistic grading scale based on actual score distribution
                     pick["grade"] = (
                         "A"
-                        if score >= 80
+                        if score >= 60
                         else "B"
-                        if score >= 70
+                        if score >= 45
                         else "C"
-                        if score >= 55
+                        if score >= 30
                         else "D"
-                        if score >= 40
+                        if score >= 15
                         else "F"
                     )
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
@@ -9011,15 +9228,16 @@ def generate():
                 pick["elite_grade"] = (
                     "C" if fallback >= 40 else "D" if fallback >= 20 else "F"
                 )
+                # FIXED: Realistic grading scale based on actual score distribution
                 pick["grade"] = (
                     "A"
-                    if fallback >= 80
+                    if fallback >= 60
                     else "B"
-                    if fallback >= 70
+                    if fallback >= 45
                     else "C"
-                    if fallback >= 55
+                    if fallback >= 30
                     else "D"
-                    if fallback >= 40
+                    if fallback >= 15
                     else "F"
                 )
                 pick.setdefault("_scoreBreakdown", {})["_fallback"] = True
@@ -9035,15 +9253,16 @@ def generate():
         for pick in pick_list:
             if pick.get("score"):
                 score = pick["score"]
+                # FIXED: Realistic grading scale based on actual score distribution
                 pick["grade"] = (
                     "A"
-                    if score >= 80
+                    if score >= 60
                     else "B"
-                    if score >= 70
+                    if score >= 45
                     else "C"
-                    if score >= 55
+                    if score >= 30
                     else "D"
-                    if score >= 40
+                    if score >= 15
                     else "F"
                 )
 
@@ -9155,6 +9374,24 @@ def generate():
     payload["summary"]["verified_alpha_realized_wr"] = payload["verified_alpha"][
         "realized"
     ].get("win_rate")
+
+    # ── Tag duplicate picks across active and smart feeds ──
+    # Adds _dup, _dup_icon, _dup_tooltip, _cross_feed_dup, _direction_conflict
+    try:
+        _tag_duplicate_picks(
+            payload["picks"]["active"],
+            payload.get("smart_picks_feed", {}).get("picks", []),
+        )
+        _dup_count = sum(1 for p in payload["picks"]["active"] if p.get("_dup"))
+        _conflict_count = sum(
+            1 for p in payload["picks"]["active"] if p.get("_direction_conflict")
+        )
+        print(
+            f"  [DUPLICATE TAG] {_dup_count} duplicate picks, {_conflict_count} direction conflicts tagged"
+        )
+    except Exception as e:
+        print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
+
     payload_json = json.dumps(payload, indent=2, default=str)
     out_path.write_text(payload_json, encoding="utf-8")
 
