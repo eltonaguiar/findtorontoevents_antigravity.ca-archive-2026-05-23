@@ -367,7 +367,6 @@ jobs:
         if: steps.mode.outputs.mode == 'generate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
-        env:
           CRYPTOPANIC_API_KEY: ${{ secrets.CRYPTOPANIC_API_KEY }}
         run: python alpha_engine/forward_validator.py --generate
 
