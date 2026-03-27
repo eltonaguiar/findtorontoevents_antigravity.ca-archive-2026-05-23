@@ -46,7 +46,6 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "auto: signal integrator report $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 

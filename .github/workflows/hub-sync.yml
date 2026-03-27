@@ -8,6 +8,8 @@ on:
 jobs:
   sync:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 

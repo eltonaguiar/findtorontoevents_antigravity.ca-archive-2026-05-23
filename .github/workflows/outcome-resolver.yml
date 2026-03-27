@@ -83,7 +83,6 @@ jobs:
           except: print('picks')
           ")
             git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 
