@@ -596,6 +596,14 @@ def main():
             print("  [GP-9] Generating Myfxbook-compatible OlivierDanvel picks...")
             wrapper_result = save_myfxbook_format_picks()
             print(f"  [GP-9] OlivierDanvel wrapper: {wrapper_result['count']} picks (platform: {wrapper_result['actual_platform']})")
+            # Load and append his picks explicitly as myfxbook proxy
+            wrapper_file = Path(__file__).parent / "data" / "myfxbook_olivierdanvel_picks.json"
+            if wrapper_file.exists():
+                import json
+                with open(wrapper_file, 'r', encoding='utf-8') as wf:
+                    olivier_picks = json.load(wf)
+                    all_picks.extend(olivier_picks)
+                    print(f"  [GP-9] Merged {len(olivier_picks)} OlivierDanvel picks into all_picks pool")
         except Exception as e:
             print(f"  [GP-9] Wrapper failed (non-critical): {e}")
 
@@ -906,7 +914,6 @@ def main():
     # while heavily penalizing (but not blocking) unproven traders.
     PROVEN_TRADERS = {
         "NMTD_25M": {
-        "NMTD_25M": {
             "win_rate": 0.777,
             "total_trades": 1117,
             "median_hold_hours": 8.5,
@@ -926,20 +933,6 @@ def main():
             "median_hold_hours": 24.0,
             "address": "",
             "boost": 1.4,
-        },
-    }
-            "win_rate": 0.777,
-            "total_trades": 1117,
-            "median_hold_hours": 8.5,
-            "address": "0xf517639a8872e756ac98d3c65507d2ebc25cc032",
-            "boost": 1.3,
-        },
-        "whale_1225roi": {
-            "win_rate": 0.655,
-            "total_trades": 476,
-            "median_hold_hours": 3.01,
-            "address": "0xad8be12a452b5b8f9ad9883f6e8e67536627db4b",
-            "boost": 1.3,
         },
     }
     # Build fast lookup sets (lowercase) for matching
