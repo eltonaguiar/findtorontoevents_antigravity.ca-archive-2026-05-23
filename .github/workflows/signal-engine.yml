@@ -15,7 +15,7 @@ on:
 
 concurrency:
   group: crypto-signal-engine-writer
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -23,6 +23,7 @@ permissions:
 jobs:
   signal-engine:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
