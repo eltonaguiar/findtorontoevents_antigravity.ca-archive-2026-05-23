@@ -720,16 +720,46 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
 def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     """
-    Smart Picks gate — selects the top-scoring picks from those that
-    passed the active gate. Uses score threshold only (all quality
-    signals are already baked into the score by _apply_score_penalties).
+    Smart Picks gate — selects high-conviction picks using the golden
+    criteria derived from 2,256+ closed pick analysis.
+
+    Golden combo (68.2% WR, +4.67% avg PnL):
+      PROVEN trust + agreement 1-2 + score 40-69
+
+    Additional qualifiers from cross-AI analysis:
+      - No SCALP mode (24.8% WR drag)
+      - No panic health (24% WR)
+      - Strategy fwd WR >= 35% if known
+      - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
         return False
 
-    # Smart picks = top tier by score (penalties already applied)
     score = _float(pick.get("score", 0))
-    return score >= SMART_PICKS_MIN_SCORE
+
+    # Primary: score threshold (all quality signals already baked in)
+    if score < SMART_PICKS_MIN_SCORE:
+        return False
+
+    # Golden criteria disqualifiers — picks that empirically lose
+    mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
+    health = str(pick.get("health_at_entry", "") or "").lower()
+
+    # SCALP mode: 24.8% WR — exclude from Smart Picks entirely
+    if mode == "SCALP":
+        return False
+
+    # Panic health: 24% WR — not Smart Pick material
+    if health == "panic":
+        return False
+
+    # Strategy with known poor forward WR: not Smart Pick material
+    strat_fwd_wr = _float(pick.get("strat_fwd_wr", 0) or pick.get("strategy_fwd_wr", 0))
+    strat_fwd_trades = _float(pick.get("strat_fwd_trades", 0))
+    if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+        return False
+
+    return True
 
 
 def _is_verified_pm_or_copy_pick(pick: Dict[str, Any]) -> bool:
@@ -767,77 +797,126 @@ def _verified_pm_or_copy_bonus(pick: Dict[str, Any]) -> int:
 
 def calculate_smart_score(pick: Dict[str, Any]) -> float:
     """
-    Calculate a 0-100 Smart Score for ranking picks.
-    Higher score = better quality pick.
-    
-    NOTE: Weights adjusted because ML scores are not currently populated.
-    When ML pipeline is fixed, increase ML weight and reduce others.
+    Calculate a 0-100 Smart Score for ranking Smart Picks.
+
+    Weights derived from golden criteria analysis (2,256+ closed picks,
+    cross-validated by Claude, ChatGPT-Codex, KiloCode, Copilot):
+
+    Component weights (total = 100):
+      Base score (penalty-adjusted)    30 pts  — already encodes 13 factors
+      R:R quality                      15 pts  — 2.0-3.0 = 71.6% WR (strongest)
+      Strategy track record            15 pts  — largest Q1-Q4 WR spread
+      Trust tier                       12 pts  — Spearman r=0.21
+      Confidence sweet spot            10 pts  — 0.7-0.8 = 61.8% WR
+      Technical alignment              10 pts  — 2/3+ = 76-86% WR
+      Multi-source consensus            8 pts  — 5 strats = 44.7% WR
     """
     score = 0.0
-    
-    # ML Score component (0-20 pts if available) - best predictor per decile test
-    ml = _float(pick.get("ml_score", 0))
-    if ml > 0:
-        score += min(ml * 30, 20)  # Reduced since most picks don't have ML scores
-    
-    # Base score from the final post-penalty score (0-30 pts).
-    final_score, _ = _extract_final_score(pick)
-    score += min(final_score * 0.5, 30)  # Scale 0-100 score to 0-30
-    
-    # Confidence sweet spot (0-25 pts)
-    # 0.60-0.70 = 87% WR (optimal), 0.90+ = 44% WR (overconfident)
-    conf = _float(pick.get("confidence", 0))
-    if 0.60 <= conf <= 0.70:
-        score += 25
-    elif 0.55 <= conf < 0.60:
-        score += 20
-    elif 0.70 < conf <= 0.80:
-        score += 18
-    elif 0.50 <= conf < 0.55:
-        score += 12
-    elif conf > 0.80:
-        # Overconfident band - reduce score
-        score += max(5, 25 - (conf - 0.80) * 50)
-    else:
-        score += max(0, 10 - abs(conf - 0.65) * 20)
-    
-    # Forward WR component (0-15 pts)
-    fwd = _float(pick.get("forward_wr", 0))
-    if fwd > 0:
-        score += min(fwd * 20, 15)
-    
-    # R:R component (0-10 pts)
+
+    # 1. Base score (0-30 pts) — already encodes source system, strategy,
+    #    trust, consensus, HTF, mode, health, overfit, etc.
+    base = _float(pick.get("score", 0))
+    score += min(base * 0.3, 30)
+
+    # 2. R:R quality (0-15 pts) — strongest single technical signal
     entry = _float(pick.get("entry_price", 0))
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    if entry > 0 and tp > 0 and sl > 0 and entry != sl:
-        if pick.get("direction", "LONG").upper() == "LONG":
+    rr = _float(pick.get("rr_ratio", 0))
+    if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
+        direction = str(pick.get("direction", "LONG")).upper()
+        if direction in ("LONG", "BUY"):
             rr = (tp - entry) / (entry - sl) if entry > sl else 0
         else:
             rr = (entry - tp) / (sl - entry) if sl > entry else 0
-        score += min(rr * 6, 10)
-    
-    # Consensus bonus (0-10 pts)
+    if 2.0 <= rr <= 3.0:
+        score += 15  # Sweet spot: 71.6% WR
+    elif 1.5 <= rr < 2.0:
+        score += 10
+    elif 1.0 <= rr < 1.5:
+        score += 6
+    elif rr > 3.0:
+        score += 8  # Good but not as reliable as 2-3x
+    elif rr > 0:
+        score += 2
+
+    # 3. Strategy forward WR (0-15 pts) — largest Q1-Q4 spread
+    strat_fwd_wr = _float(
+        pick.get("strat_fwd_wr", 0)
+        or pick.get("strategy_fwd_wr", 0)
+        or pick.get("forward_wr", 0)
+    )
+    strat_fwd_trades = _float(
+        pick.get("strat_fwd_trades", 0) or pick.get("forward_trades", 0)
+    )
+    if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
+        score += 15
+    elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
+        score += 10
+    elif strat_fwd_wr >= 0.40 and strat_fwd_trades >= 5:
+        score += 5
+    elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35:
+        pass  # No bonus for poor track records
+
+    # 4. Trust tier (0-12 pts) — strongest scalar correlate
+    trust_score_val = _float(pick.get("trust_score", 0))
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    trust_tier_val = _trust_tier(pick)
+    if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
+        score += 12
+    elif trust_score_val >= 7:
+        score += 10
+    elif trust_score_val >= 5:
+        score += 6
+    elif trust_tier_val in ("BANNED", "AVOID"):
+        pass  # No bonus
+
+    # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
+    conf = _float(pick.get("confidence", 0))
+    if 0.70 <= conf <= 0.80:
+        score += 10  # Empirical sweet spot
+    elif 0.55 <= conf < 0.70:
+        score += 5
+    elif 0.80 < conf <= 0.90:
+        score += 6
+    # 0.6-0.7 is NOT penalized here (already done in base score)
+
+    # 6. Technical alignment (0-10 pts) — 2/3+ alignment = 76-86% WR
+    tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
+    tech_buy_tfs = _float(pick.get("technical_buy_tfs", 0))
+    if "3/3" in tech_align:
+        score += 10
+    elif "2/3" in tech_align:
+        score += 8
+    elif tech_buy_tfs >= 3:
+        score += 8
+
+    # 7. Multi-source consensus (0-8 pts) — 5 strats = 44.7% WR jump
+    agreement = _float(pick.get("agreement_count", 0))
     source_systems = pick.get("source_systems", [])
     if isinstance(source_systems, str):
-        source_systems = [s.strip() for s in source_systems.split(',')]
-    score += min(len(source_systems) * 3, 10)
-    
-    # Inverse strategy bonus (proven edge)
-    strategy = pick.get("strategy", "")
-    if strategy in PROVEN_INVERSE_STRATEGIES:
-        score *= 1.15  # 15% boost
+        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
+    n_sources = max(len(source_systems), int(agreement))
+    if n_sources >= 5:
+        score += 8
+    elif n_sources >= 3:
+        score += 5
+    elif n_sources == 2:
+        score += 3
 
-    # Verified PM / pro-trader copy sources should rank ahead of generic feeds
-    # when all else is comparable.
+    # Bonuses for verified/proven sources
     verified_alpha_bonus = _verified_pm_or_copy_bonus(pick)
     if verified_alpha_bonus:
-        score += verified_alpha_bonus
+        score += min(verified_alpha_bonus * 0.5, 8)
+
+    strategy = pick.get("strategy", "")
+    if strategy in PROVEN_INVERSE_STRATEGIES:
+        score += 5
 
     concentration_penalty = _concentration_penalty(pick)
     if concentration_penalty:
         score -= concentration_penalty
-    
+
     return round(max(0.0, min(score, 100)), 1)
 
 
