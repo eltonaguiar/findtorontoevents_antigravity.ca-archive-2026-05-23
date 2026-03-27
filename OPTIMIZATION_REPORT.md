@@ -3,7 +3,7 @@
 **Generated:** 2026-03-27T21:13:09.838206
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 59
+- **Total Signals:** 60
 - **Accuracy:** 53.6%
 - **Target:** 65.0%
 
@@ -29,6 +29,9 @@
   - Change: enabled → disabled
 - SYMBOL_DISABLE: AVAX-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
+  - Change: enabled → disabled
+- SYMBOL_DISABLE: LINK-USD
+  - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: EUR-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
