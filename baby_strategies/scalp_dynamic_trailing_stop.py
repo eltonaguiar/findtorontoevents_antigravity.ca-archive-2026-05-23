@@ -1,9 +1,18 @@
 """
-DynamicTrailingStopQuickScalp - Aggressive Scalp Strategy
-==========================================================
+Scalp Dynamic Trailing Stop Strategy
+---------------------------------------
+Trend-following scalper that requires a STACKED EMA formation
+(EMA5 > EMA13 > EMA34) for longs, plus RSI in the 55-70 momentum
+window, volume > 1.5x, and ADX > 20 for trend strength.
 
-Fast EMA crossover entry with ATR-adaptive trailing stop that tightens as
-profit grows. Trailing distance adjusts to volatility regime.
+All 4 conditions must be true.  The "dynamic trailing stop" name
+reflects that the SL is placed at EMA13 (a tighter, adaptive level)
+rather than a fixed ATR distance -- but we still use ATR for the
+initial SL/TP computation.
+
+TP: 2.5 ATR | SL: 0.5 ATR (tight -- EMA stack means strong trend support)
+=> R:R ~5.0:1
+Confidence floor: 0.80
 """
 
 import numpy as np
@@ -24,101 +33,200 @@ class Signal:
 
 
 NAME = "scalp_dynamic_trailing_stop"
-DESCRIPTION = "Fast EMA cross entry + ATR-adaptive trailing stop that tightens as profit grows"
+DESCRIPTION = "Stacked EMA trend: EMA5>13>34 + RSI 55-70 + vol 1.5x + ADX>20 (all 4 required)"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+# ---------- tunables ----------
+EMA_FAST = 5
+EMA_MID = 13
+EMA_SLOW = 34
 
-def _ema(series: np.ndarray, period: int) -> np.ndarray:
-    k = 2 / (period + 1)
-    ema = np.full_like(series, np.nan, dtype=float)
-    ema[period - 1] = np.mean(series[:period])
-    for i in range(period, len(series)):
-        ema[i] = series[i] * k + ema[i - 1] * (1 - k)
-    return ema
+RSI_PERIOD = 14
+RSI_LONG_LOW = 55
+RSI_LONG_HIGH = 70
+RSI_SHORT_LOW = 30
+RSI_SHORT_HIGH = 45
+
+ADX_PERIOD = 14
+ADX_THRESHOLD = 20
+
+ATR_PERIOD = 14
+VOL_SPIKE_MULT = 1.5
+
+TP_ATR_MULT = 2.5
+SL_ATR_MULT = 0.5
+CONF_FLOOR = 0.80
 
 
-def _rsi(close: np.ndarray, period: int) -> np.ndarray:
-    delta = np.diff(close, prepend=close[0])
-    gain = np.where(delta > 0, delta, 0)
-    loss = np.where(delta < 0, -delta, 0)
-    avg_gain = pd.Series(gain).rolling(period).mean().values
-    avg_loss = pd.Series(loss).rolling(period).mean().values
-    rs = avg_gain / (avg_loss + 1e-10)
-    return 100 - (100 / (1 + rs))
+def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = (-delta.clip(upper=0)).rolling(period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def _adx(df: pd.DataFrame, period: int = 14) -> pd.Series:
+    high, low, close = df["high"], df["low"], df["close"]
+    plus_dm = high.diff().clip(lower=0)
+    minus_dm = (-low.diff()).clip(lower=0)
+    plus_dm[plus_dm < minus_dm] = 0
+    minus_dm[minus_dm < plus_dm] = 0
+
+    tr_h = high - low
+    tr_hc = (high - close.shift(1)).abs()
+    tr_lc = (low - close.shift(1)).abs()
+    tr = pd.concat([tr_h, tr_hc, tr_lc], axis=1).max(axis=1)
+
+    atr_s = tr.rolling(period).mean()
+    plus_di = 100 * (plus_dm.rolling(period).mean() / atr_s)
+    minus_di = 100 * (minus_dm.rolling(period).mean() / atr_s)
+    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    return dx.rolling(period).mean()
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    c = df["close"].values
-    h = df["high"].values
-    l = df["low"].values
-    v = df["volume"].values
 
-    df["ema5"] = _ema(c, 5)
-    df["ema13"] = _ema(c, 13)
-    df["ema5_prev"] = pd.Series(df["ema5"]).shift(1).values
-    df["ema13_prev"] = pd.Series(df["ema13"]).shift(1).values
-    df["ema34"] = _ema(c, 34)
-    df["rsi9"] = _rsi(c, 9)
+    # Stacked EMAs
+    df["ema_fast"] = df["close"].ewm(span=EMA_FAST, adjust=False).mean()
+    df["ema_mid"] = df["close"].ewm(span=EMA_MID, adjust=False).mean()
+    df["ema_slow"] = df["close"].ewm(span=EMA_SLOW, adjust=False).mean()
 
-    prev_c = np.roll(c, 1)
-    tr = np.maximum(h - l, np.maximum(np.abs(h - prev_c), np.abs(l - prev_c)))
-    df["atr_14"] = pd.Series(tr).rolling(14).mean().values
+    # EMA slopes (for freshness check)
+    df["ema_fast_slope"] = df["ema_fast"] - df["ema_fast"].shift(3)
+    df["ema_mid_slope"] = df["ema_mid"] - df["ema_mid"].shift(3)
 
-    atr_s = pd.Series(df["atr_14"])
-    df["atr_pct_rank"] = atr_s.rolling(50).apply(
-        lambda x: pd.Series(x).rank(pct=True).iloc[-1] * 100, raw=False).values
+    # RSI
+    df["rsi"] = _rsi(df["close"], RSI_PERIOD)
 
-    df["median_vol_15"] = pd.Series(v).rolling(15).median().values
-    df["vol_ratio"] = v / (df["median_vol_15"] + 1e-10)
-    df["roc3"] = pd.Series(c).pct_change(3).values
+    # ADX
+    df["adx"] = _adx(df, ADX_PERIOD)
+
+    # ATR
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(ATR_PERIOD).mean()
+
+    # Volume
+    df["vol_ma"] = df["volume"].rolling(20).mean()
+    df["vol_spike"] = df["volume"] / df["vol_ma"]
+
+    # Price relative to EMA_mid (for trailing stop placement)
+    df["dist_to_ema_mid"] = (df["close"] - df["ema_mid"]) / df["atr"]
+
     return df
 
 
 def generate_signals(data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
-    if len(data) < 60:
-        return []
     df = compute_indicators(data)
-    signals = []
-    i = len(df) - 1
-    row = df.iloc[i]
-    required = ["ema5", "ema13", "ema5_prev", "ema13_prev", "ema34",
-                 "rsi9", "atr_14", "atr_pct_rank", "vol_ratio", "roc3"]
-    if any(pd.isna(row[k]) for k in required):
-        return []
+    signals: List[Signal] = []
 
-    atr = row["atr_14"]
-    price = row["close"]
-    atr_pct = row["atr_pct_rank"]
-    if atr_pct < 20:
-        return []
+    if len(df) < EMA_SLOW + ADX_PERIOD + 10:
+        return signals
 
-    cross_up = row["ema5_prev"] <= row["ema13_prev"] and row["ema5"] > row["ema13"]
-    cross_down = row["ema5_prev"] >= row["ema13_prev"] and row["ema5"] < row["ema13"]
+    curr = df.iloc[-2]
+    prev = df.iloc[-3]
 
-    # Regime-adjusted trail widths
-    if atr_pct > 75:
-        p1, p2, p3 = 1.2 * atr, 1.0 * atr, 0.7 * atr
-    elif atr_pct > 40:
-        p1, p2, p3 = 1.0 * atr, 0.8 * atr, 0.5 * atr
-    else:
-        p1, p2, p3 = 0.8 * atr, 0.6 * atr, 0.4 * atr
+    if pd.isna(curr["atr"]) or curr["atr"] <= 0:
+        return signals
 
-    if (cross_up and price > row["ema34"] and row["rsi9"] > 55
-            and row["roc3"] > 0 and row["vol_ratio"] > 1.3):
-        conf = min(0.90, 0.6 + (row["rsi9"] - 55) * 0.005 + (row["vol_ratio"] - 1.3) * 0.1)
-        sl = price - p1
-        tp = price + atr * 3.0
-        signals.append(Signal(symbol=symbol, direction="BUY", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"EMA5xUp trail=[{p1:.0f}/{p2:.0f}/{p3:.0f}] RSI={row['rsi9']:.1f} vol={row['vol_ratio']:.1f}x"))
+    atr = curr["atr"]
+    price = curr["close"]
 
-    if (cross_down and price < row["ema34"] and row["rsi9"] < 45
-            and row["roc3"] < 0 and row["vol_ratio"] > 1.3):
-        conf = min(0.90, 0.6 + (45 - row["rsi9"]) * 0.005 + (row["vol_ratio"] - 1.3) * 0.1)
-        sl = price + p1
-        tp = price - atr * 3.0
-        signals.append(Signal(symbol=symbol, direction="SELL", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"EMA5xDown trail=[{p1:.0f}/{p2:.0f}/{p3:.0f}] RSI={row['rsi9']:.1f} vol={row['vol_ratio']:.1f}x"))
+    # ===================== LONG =====================
+    # C1 - Stacked EMAs: fast > mid > slow
+    ema_stacked_long = (
+        curr["ema_fast"] > curr["ema_mid"] > curr["ema_slow"]
+    )
+
+    # C2 - RSI in momentum zone (not overbought)
+    rsi_ok_long = RSI_LONG_LOW <= curr["rsi"] <= RSI_LONG_HIGH
+
+    # C3 - Volume confirmation
+    vol_ok = curr["vol_spike"] >= VOL_SPIKE_MULT
+
+    # C4 - ADX trend strength
+    adx_ok = not pd.isna(curr["adx"]) and curr["adx"] >= ADX_THRESHOLD
+
+    if all([ema_stacked_long, rsi_ok_long, vol_ok, adx_ok]):
+        # Extra quality: EMAs should be actively fanning out
+        ema_fanning = curr["ema_fast_slope"] > 0 and curr["ema_mid_slope"] > 0
+
+        conf = 0.81
+        if ema_fanning:
+            conf += 0.05
+        if curr["adx"] > 30:
+            conf += 0.04
+        if curr["vol_spike"] > 2.0:
+            conf += 0.03
+        if curr["rsi"] > 60:
+            conf += 0.02
+        conf = min(conf, 0.97)
+
+        # Use EMA_mid as dynamic SL if it's tighter than fixed ATR SL
+        ema_mid_sl = curr["ema_mid"]
+        fixed_sl = price - SL_ATR_MULT * atr
+        sl = max(ema_mid_sl, fixed_sl)  # tighter of the two
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="LONG",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price + TP_ATR_MULT * atr, 6),
+                stop_loss=round(sl, 6),
+                reason=(
+                    f"DynTrail LONG: EMA stack ({curr['ema_fast']:.1f}>"
+                    f"{curr['ema_mid']:.1f}>{curr['ema_slow']:.1f}), "
+                    f"RSI={curr['rsi']:.0f}, ADX={curr['adx']:.0f}, "
+                    f"vol={curr['vol_spike']:.1f}x, "
+                    f"{'fanning' if ema_fanning else 'flat'}"
+                ),
+            ))
+
+    # ===================== SHORT =====================
+    ema_stacked_short = (
+        curr["ema_fast"] < curr["ema_mid"] < curr["ema_slow"]
+    )
+    rsi_ok_short = RSI_SHORT_LOW <= curr["rsi"] <= RSI_SHORT_HIGH
+
+    if all([ema_stacked_short, rsi_ok_short, vol_ok, adx_ok]):
+        ema_fanning = curr["ema_fast_slope"] < 0 and curr["ema_mid_slope"] < 0
+
+        conf = 0.81
+        if ema_fanning:
+            conf += 0.05
+        if curr["adx"] > 30:
+            conf += 0.04
+        if curr["vol_spike"] > 2.0:
+            conf += 0.03
+        if curr["rsi"] < 40:
+            conf += 0.02
+        conf = min(conf, 0.97)
+
+        ema_mid_sl = curr["ema_mid"]
+        fixed_sl = price + SL_ATR_MULT * atr
+        sl = min(ema_mid_sl, fixed_sl)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="SHORT",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price - TP_ATR_MULT * atr, 6),
+                stop_loss=round(sl, 6),
+                reason=(
+                    f"DynTrail SHORT: EMA stack ({curr['ema_fast']:.1f}<"
+                    f"{curr['ema_mid']:.1f}<{curr['ema_slow']:.1f}), "
+                    f"RSI={curr['rsi']:.0f}, ADX={curr['adx']:.0f}, "
+                    f"vol={curr['vol_spike']:.1f}x, "
+                    f"{'fanning' if ema_fanning else 'flat'}"
+                ),
+            ))
+
     return signals
