@@ -10,7 +10,7 @@ on:
 
 jobs:
   collect-and-update:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
     
@@ -185,3 +185,4 @@ jobs:
             sleep 5
           done
         fi
+

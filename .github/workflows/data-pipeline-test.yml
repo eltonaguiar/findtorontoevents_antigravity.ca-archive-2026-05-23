@@ -7,8 +7,7 @@ on:
 
 jobs:
   test-data-sources:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -97,3 +96,4 @@ jobs:
             body: `Data pipeline test failed at ${new Date().toISOString()}. Check workflow logs.`,
             labels: ['data-pipeline', 'alert']
           })
+

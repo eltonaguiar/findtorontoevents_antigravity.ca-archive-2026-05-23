@@ -8,8 +8,7 @@ on:
 
 jobs:
   check-streamers:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -37,3 +36,4 @@ jobs:
           streamer_check_results.json
           streamer_check_log.txt
         retention-days: 7
+

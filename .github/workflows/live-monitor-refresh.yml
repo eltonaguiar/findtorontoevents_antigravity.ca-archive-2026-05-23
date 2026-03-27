@@ -11,7 +11,7 @@ on:
 
 jobs:
   live-refresh:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -148,7 +148,7 @@ jobs:
 
   # ─── Weekly job: Hour Learning Analysis ───
   hour-learning:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     # Only run on the weekly schedule (Sunday 2 AM UTC)
     if: github.event.schedule == '0 2 * * 0' || github.event_name == 'workflow_dispatch'
@@ -183,3 +183,4 @@ jobs:
         else:
             print(f'Apply: {d.get(\"error\",\"nothing to apply\")}')
         " || echo "Apply: $RESULT"
+
