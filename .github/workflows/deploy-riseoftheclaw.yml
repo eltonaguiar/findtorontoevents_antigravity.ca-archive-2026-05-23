@@ -501,6 +501,11 @@ jobs:
             cp audit_dashboard/antigravity_picks.html _site/audit/antigravity_picks.html 2>/dev/null || true
             cp audit_dashboard/antigravity_picks_data.json _site/audit/antigravity_picks_data.json 2>/dev/null || true
             cp audit_dashboard/kimi_top_picks.html _site/audit/kimi_top_picks.html 2>/dev/null || true
+            # Keep the runtime JSONs in sync with the embedded dashboard HTML.
+            cp audit_dashboard/data/dashboard_data.json _site/audit/data/dashboard_data.json 2>/dev/null || true
+            cp audit_trail/data/dashboard_payload.json _site/audit/data/dashboard_payload.json 2>/dev/null || true
+            cp audit_trail/data/universal_resolved_picks.json _site/audit/data/universal_resolved_picks.json 2>/dev/null || true
+            cp audit_trail/data/stock_prices.json _site/audit/data/stock_prices.json 2>/dev/null || true
             # Data files needed by dashboard tabs
             cp audit_dashboard/data/claude_top_picks.json _site/audit/data/ 2>/dev/null || true
             cp audit_dashboard/data/claude_top_picks_phase2.json _site/audit/data/ 2>/dev/null || true
