@@ -11,10 +11,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mirror-site
+  cancel-in-progress: true
+
 jobs:
   mirror:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 120
+    timeout-minutes: 90
 
     steps:
       - name: Install lftp
