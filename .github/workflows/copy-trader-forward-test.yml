@@ -10,10 +10,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: copy-trader-forward-test
+  cancel-in-progress: true
+
 jobs:
   forward-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -56,3 +60,4 @@ jobs:
           git diff --cached --quiet && echo "No changes" && exit 0
           git reset HEAD  # unstage so the script can re-add
           bash .github/scripts/safe_commit_push.sh "Auto-update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" alpha_engine/data/ copy_trader_intel/data/ battleground/data/
+

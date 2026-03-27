@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -38,3 +38,4 @@ jobs:
             "Smart picks batch $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" \
             alpha_engine/data/smart_picks.json \
             alpha_engine/data/smart_picks_history.json
+

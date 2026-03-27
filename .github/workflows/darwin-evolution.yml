@@ -16,7 +16,7 @@ on:
 
 jobs:
   evolve:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
 
     steps:
@@ -79,3 +79,4 @@ jobs:
             git pull --rebase origin main || true
             bash .github/scripts/safe_push.sh
           fi
+

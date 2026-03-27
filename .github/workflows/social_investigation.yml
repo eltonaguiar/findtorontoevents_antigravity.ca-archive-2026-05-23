@@ -12,8 +12,7 @@ permissions:
 
 jobs:
   investigate-traders:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -112,3 +111,4 @@ jobs:
         Agents actively researching..." || echo "No changes"
         
         bash .github/scripts/safe_push.sh
+

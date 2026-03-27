@@ -7,7 +7,7 @@ on:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,3 +29,4 @@ jobs:
           git add hub/data/
           git commit -m "Sync hub data $(date +%H:%M)" || echo "No changes"
           bash .github/scripts/safe_push.sh
+

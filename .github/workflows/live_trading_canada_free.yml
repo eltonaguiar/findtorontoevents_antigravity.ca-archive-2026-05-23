@@ -30,8 +30,7 @@ permissions:
 
 jobs:
   trade:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -94,7 +93,7 @@ jobs:
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
-        git add trading_results.json || true
+        git add trading_results.json trading_bot.log performance_history.json 2>/dev/null || true
         git commit -m "Update trading results - ${{ github.event.inputs.data_source || 'FREE_DATA' }} - $(date -u +%Y-%m-%d_%H:%M)" || true
-        git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh
+

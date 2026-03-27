@@ -21,8 +21,7 @@ permissions:
 
 jobs:
   market-beating:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -156,3 +155,4 @@ jobs:
         
         echo ""
         echo "⏰ Next run: $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')"
+
