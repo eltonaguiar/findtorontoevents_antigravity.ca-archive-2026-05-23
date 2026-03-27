@@ -61,6 +61,8 @@ jobs:
 
       - name: Commit resolved picks
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != 'true' }}
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -70,8 +72,9 @@ jobs:
           git add claude_gainer_ml/tracker/claude_live_picks.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
-          else
-            RESOLVED=$(python -c "
+            exit 0
+          fi
+          RESOLVED=$(python -c "
           import json
           try:
               with open('alpha_engine/data/outcome_resolver_log.json') as f:
@@ -86,7 +89,7 @@ jobs:
               print(f\"{total} picks (WR={last.get('win_rate', 0)}%)\")
           except: print('picks')
           ")
-            git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
-            bash .github/scripts/safe_push.sh
-          fi
+          git commit -m "auto: outcome resolver - resolved ${RESOLVED}"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          bash .github/scripts/safe_push.sh
 
