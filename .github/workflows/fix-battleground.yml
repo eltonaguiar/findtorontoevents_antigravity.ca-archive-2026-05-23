@@ -41,7 +41,6 @@ jobs:
           fi
           git commit -m "Update battleground from main"
           git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
-          # Force push to gh-pages (deployment branch - content should be overwritten)
-          # Use --force-with-lease for safety
-          git push origin HEAD:gh-pages --force-with-lease
+          # Force push to gh-pages (deployment branch - always overwrite with latest)
+          git push origin HEAD:gh-pages --force
 
