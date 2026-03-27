@@ -40,7 +40,7 @@ on:
 
 jobs:
   generate-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -232,3 +232,4 @@ jobs:
           "https://findtorontoevents.ca/findstocks/api/daily_refresh.php?key=stocksrefresh2026" \
           > /dev/null 2>&1 || true
         echo "PHP daily refresh triggered."
+

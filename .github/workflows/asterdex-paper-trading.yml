@@ -22,7 +22,7 @@ env:
 
 jobs:
   trade:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 4
     concurrency:
       group: asterdex-paper-trading-${{ github.event_name }}
@@ -180,7 +180,7 @@ jobs:
           fi
 
   daily-summary:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     if: github.event.schedule == '0 0 * * *' || github.event_name == 'workflow_dispatch'
     needs: trade
 
@@ -229,3 +229,4 @@ jobs:
           except Exception as e:
               print(f"Discord failed: {e}")
           PYEOF
+

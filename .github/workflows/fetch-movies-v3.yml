@@ -30,7 +30,7 @@ on:
 
 jobs:
   deploy-and-fetch:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -91,3 +91,4 @@ jobs:
           # Extract total count
           TOTAL=$(echo "$STATUS" | python3 -c "import sys,json; print(json.load(sys.stdin)['stats']['total_titles'])" 2>/dev/null || echo "unknown")
           echo "Total titles in database: $TOTAL"
+

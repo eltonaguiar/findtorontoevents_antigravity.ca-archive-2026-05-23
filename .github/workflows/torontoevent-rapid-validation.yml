@@ -9,7 +9,7 @@ on:
 
 jobs:
   rapid-validation:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -119,3 +119,4 @@ jobs:
           echo "Dashboard: https://torontoevent.net/rapid_validation/dashboard_CLAUDECODE_Feb152026.html"
           echo "API Status: https://torontoevent.net/rapid_validation/api/rapid_signal_engine.php?action=status"
           echo "Run Validation: https://torontoevent.net/rapid_validation/api/run_validation.php?key=livetrader2026"
+
