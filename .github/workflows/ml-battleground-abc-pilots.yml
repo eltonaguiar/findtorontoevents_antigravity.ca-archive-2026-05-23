@@ -1,4 +1,4 @@
-name: "Superpowers â€” ABC Forward Test + ML Pilots"
+name: "Superpowers â ABC Forward Test + ML Pilots"
 
 on:
   # DISABLED 2026-03-12: ml_battleground has 1.9% WR across 107 trades = CATASTROPHIC. Kill per Antigravity audit.
@@ -34,25 +34,25 @@ jobs:
           echo "=== ABC Forward Test Scanner ==="
           python -m abc_forward_test.scanner || echo "ABC scanner completed with warnings"
 
-      - name: Run ML Pilot 1 â€” HMM Regime Gate
+      - name: Run ML Pilot 1 â HMM Regime Gate
         working-directory: ml_battleground
         run: |
           echo "=== Pilot 1: HMM Regime Gate ==="
           python -m pilots.hmm_regime_gate || echo "Pilot 1 completed with warnings"
 
-      - name: Run ML Pilot 2 â€” Funding Rate Carry
+      - name: Run ML Pilot 2 â Funding Rate Carry
         working-directory: ml_battleground
         run: |
           echo "=== Pilot 2: Funding Rate Carry ==="
           python -m pilots.funding_rate_carry || echo "Pilot 2 completed with warnings"
 
-      - name: Run ML Pilot 3 â€” Cross-Asset Momentum
+      - name: Run ML Pilot 3 â Cross-Asset Momentum
         working-directory: ml_battleground
         run: |
           echo "=== Pilot 3: Cross-Asset Momentum ==="
           python -m pilots.cross_asset_momentum || echo "Pilot 3 completed with warnings"
 
-      - name: Run ML Pilot 4 â€” OU Pairs Trading
+      - name: Run ML Pilot 4 â OU Pairs Trading
         working-directory: ml_battleground
         run: |
           echo "=== Pilot 4: OU Pairs Trading ==="
@@ -64,7 +64,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A ml_battleground/abc_forward_test/data/ ml_battleground/pilots/data/
           git diff --staged --quiet && echo "No changes to commit" && exit 0
-          git commit -m "âš¡ ABC + Pilots scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git commit -m "â¡ ABC + Pilots scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           for i in 1 2 3; do
             git pull --rebase origin main || true
             bash .github/scripts/safe_push.sh && break

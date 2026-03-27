@@ -1,4 +1,4 @@
-name: вљ”пёЏ Real-Time Battle Test - Eliminate Losers, Optimize Winners
+name: впё Real-Time Battle Test - Eliminate Losers, Optimize Winners
 
 on:
   # Run every hour for continuous battle testing
@@ -40,27 +40,27 @@ jobs:
         python -m pip install --upgrade pip
         pip install requests pandas numpy
         
-    - name: вљ”пёЏ Run Real-Time Battle Test
+    - name: впё Run Real-Time Battle Test
       env:
         COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
-        echo "в•”в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•—"
-        echo "в•‘     вљ”пёЏ REAL-TIME BATTLE TEST SYSTEM                             в•‘"
-        echo "в• в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•Ј"
-        echo "в•‘  рџЋЇ Testing algorithms with REAL market data                    в•‘"
-        echo "в•‘  вљ”пёЏ Eliminating losing strategies                               в•‘"
-        echo "в•‘  рџ”„ Optimizing winners                                          в•‘"
-        echo "в•‘  рџ“€ Generating LIVE signals                                     в•‘"
-        echo "в•љв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ќ"
+        echo "вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввв"
+        echo "в     впё REAL-TIME BATTLE TEST SYSTEM                             в"
+        echo "в вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввЈ"
+        echo "в  рЇ Testing algorithms with REAL market data                    в"
+        echo "в  впё Eliminating losing strategies                               в"
+        echo "в  р Optimizing winners                                          в"
+        echo "в  р Generating LIVE signals                                     в"
+        echo "вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввв"
         echo ""
         python battle_test_real_time.py
         
-    - name: рџ“Љ Generate Battle Report
+    - name: р Generate Battle Report
       run: |
         if [ -f battle_test_results.json ]; then
-          echo "## вљ”пёЏ Battle Test Report" > BATTLE_REPORT.md
+          echo "## впё Battle Test Report" > BATTLE_REPORT.md
           echo "" >> BATTLE_REPORT.md
           echo "**Last Run:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> BATTLE_REPORT.md
           echo "" >> BATTLE_REPORT.md
@@ -79,7 +79,7 @@ jobs:
         print("")
         
         if data['signals']:
-            print("### рџЋЇ Live Signals")
+            print("### рЇ Live Signals")
             print("")
             print("| Symbol | Strategy | Signal | Entry | TP | SL | Confidence |")
             print("|--------|----------|--------|-------|-------|-------|------------|")
@@ -91,18 +91,18 @@ jobs:
                 print(f"| {sig.get('symbol','?')} | {sig.get('strategy','?')} | {sig.get('signal','?')} | ${ep:.4f} | ${tp:.4f} | ${sl:.4f} | {conf:.0%} |")
         
         print("")
-        print("### вњ… Survivors (Battle-Tested)")
+        print("### в Survivors (Battle-Tested)")
         for s in data['elimination']['survivors'][:5]:
             print(f"- **{s['name']}** (Grade: {s['grade']}, Score: {s['viability_score']})")
         
         print("")
-        print("### вќЊ Eliminated (Failed Testing)")
+        print("### в Eliminated (Failed Testing)")
         for e in data['elimination']['eliminated'][:5]:
             print(f"- **{e['name']}** - {e['reason']}")
         EOF
         fi
         
-    - name: рџ“Ѓ Upload battle data
+    - name: р Upload battle data
       uses: actions/upload-artifact@v4
       with:
         name: battle-test-data-${{ github.run_number }}
@@ -112,38 +112,38 @@ jobs:
           BATTLE_REPORT.md
         retention-days: 90
         
-    - name: рџ’ѕ Commit battle results
+    - name: рѕ Commit battle results
       run: |
         git config --local user.email "battle@testing.ai"
-        git config --local user.name "вљ”пёЏ Battle Test Bot"
+        git config --local user.name "впё Battle Test Bot"
         
         git add battle_test_results.json || true
         git add battle_test.log || true
         git add BATTLE_REPORT.md || true
         
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-        git commit -m "вљ”пёЏ Battle Test: Real-time algorithm validation - $TIMESTAMP
+        git commit -m "впё Battle Test: Real-time algorithm validation - $TIMESTAMP
 
-        рџЋЇ Tested with REAL market data
-        вљ”пёЏ Eliminated losing strategies
-        вњ… Confirmed battle-tested survivors
-        рџ“€ Generated live trading signals
+        рЇ Tested with REAL market data
+        впё Eliminated losing strategies
+        в Confirmed battle-tested survivors
+        р Generated live trading signals
 
         Run #${{ github.run_number }}" || echo "No changes"
         
         bash .github/scripts/safe_push.sh
         
-    - name: рџ”” Final Report
+    - name: р Final Report
       run: |
         echo ""
-        echo "в•”в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•—"
-        echo "в•‘     вљ”пёЏ BATTLE TEST COMPLETE                                     в•‘"
-        echo "в• в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•Ј"
-        echo "в•‘  вњ… Algorithms tested with REAL market data                     в•‘"
-        echo "в•‘  вњ… Losers eliminated                                           в•‘"
-        echo "в•‘  вњ… Winners optimized                                           в•‘"
-        echo "в•‘  вњ… Live signals generated                                      в•‘"
-        echo "в•љв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ќ"
+        echo "вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввв"
+        echo "в     впё BATTLE TEST COMPLETE                                     в"
+        echo "в вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввЈ"
+        echo "в  в Algorithms tested with REAL market data                     в"
+        echo "в  в Losers eliminated                                           в"
+        echo "в  в Winners optimized                                           в"
+        echo "в  в Live signals generated                                      в"
+        echo "вввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввввв"
         echo ""
         
         if [ -f battle_test_results.json ]; then
@@ -151,13 +151,13 @@ jobs:
         import json
         with open('battle_test_results.json') as f:
             data = json.load(f)
-        print(f"рџ“Љ Results: {data['prices_fetched']} prices, {data['signals_generated']} signals")
-        print(f"вљ”пёЏ Survivors: {data['elimination']['survivor_count']} | Eliminated: {data['elimination']['eliminated_count']}")
+        print(f"р Results: {data['prices_fetched']} prices, {data['signals_generated']} signals")
+        print(f"впё Survivors: {data['elimination']['survivor_count']} | Eliminated: {data['elimination']['eliminated_count']}")
         if data['signals']:
-            print(f"\nрџЋЇ Top Signal: {data['signals'][0]['symbol']} {data['signals'][0]['signal']} ({data['signals'][0]['strategy']})")
+            print(f"\nрЇ Top Signal: {data['signals'][0]['symbol']} {data['signals'][0]['signal']} ({data['signals'][0]['strategy']})")
         EOF
         fi
         
         echo ""
-        echo "вЏ° Next battle: $(date -u -d '+1 hour' '+%Y-%m-%d %H:%M UTC')"
+        echo "в° Next battle: $(date -u -d '+1 hour' '+%Y-%m-%d %H:%M UTC')"
 

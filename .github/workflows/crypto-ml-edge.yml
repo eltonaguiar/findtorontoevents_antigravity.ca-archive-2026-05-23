@@ -1,4 +1,4 @@
-name: "Crypto ML Edge â€” GSD Scanner"
+name: "Crypto ML Edge â�� GSD Scanner"
 
 on:
   schedule:
@@ -42,7 +42,7 @@ jobs:
           PYTHONPATH: .
         continue-on-error: true
         run: |
-          echo "GSD Quick Engine â€” Scanning proven strategies..."
+          echo "GSD Quick Engine â�� Scanning proven strategies..."
           python -c "
           from crypto_ml_edge.quick_scanner import quick_scan
           data = quick_scan()
@@ -56,7 +56,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          echo "GSD Edge Engine â€” Scan cycle starting..."
+          echo "GSD Edge Engine â�� Scan cycle starting..."
           python -c "
           from crypto_ml_edge.scanner import scan, track_picks
           import json
@@ -74,7 +74,7 @@ jobs:
           PYTHONPATH: .
         continue-on-error: true
         run: |
-          echo "GSD Gainer Detector â€” Scanning for breakouts..."
+          echo "GSD Gainer Detector â�� Scanning for breakouts..."
           python -c "
           from crypto_ml_edge.gainer_detector import GainerEngine
           from crypto_ml_edge.features.engine import fetch_ohlcv
@@ -100,7 +100,7 @@ jobs:
       - name: Send Discord Notification
         if: always()
         env:
-          # DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming â�� DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           PYTHONPATH: .
         continue-on-error: true
         run: |

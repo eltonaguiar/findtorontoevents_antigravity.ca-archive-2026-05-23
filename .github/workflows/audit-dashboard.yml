@@ -3,7 +3,7 @@ name: Unified Audit Dashboard
 on:
   schedule:
     - cron: '*/15 * * * *'
-  # push trigger removed ‚Äî cron every 15min is sufficient and push triggers
+  # push trigger removed ‚ cron every 15min is sufficient and push triggers
   # were causing cascading queue buildup that prevented runs from completing
   workflow_dispatch:
     inputs:
@@ -32,7 +32,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1  # Shallow clone ‚Äî saves 5GB+ on self-hosted first run. Push uses unshallow if needed.
+          fetch-depth: 1  # Shallow clone ‚ saves 5GB+ on self-hosted first run. Push uses unshallow if needed.
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
@@ -59,7 +59,7 @@ jobs:
 
       - name: Fetch stock prices (server-side)
         run: |
-          # Quick batch fetch ‚Äî dashboard_generator also fetches equity prices,
+          # Quick batch fetch ‚ dashboard_generator also fetches equity prices,
           # but this pre-populates data/stock_prices.json for other consumers.
           pip install yfinance -q
           timeout 60 python audit_trail/fetch_stock_prices.py || echo "Stock price fetch skipped (timeout/error)"
@@ -197,7 +197,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
-          # Disable submodule recursion ‚Äî orphaned .claude/skills/obsidian ref in history causes exit 128
+          # Disable submodule recursion ‚ orphaned .claude/skills/obsidian ref in history causes exit 128
           git config --global submodule.recurse false
           git config --global protocol.version 2
           # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
@@ -215,7 +215,7 @@ jobs:
             git pull --no-rebase --no-recurse-submodules -X theirs origin main 2>/dev/null || true
           }
           git stash pop || {
-            echo "‚ö†Ô∏è Stash pop conflict ‚Äî resolving by keeping generated files"
+            echo "‚†Ô∏ Stash pop conflict ‚ resolving by keeping generated files"
             # These are auto-generated, so always take ours (the stashed/generated version)
             git checkout --theirs audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html 2>/dev/null || true
             git add audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
@@ -226,7 +226,7 @@ jobs:
           }
           # Safety check: fail if any conflict markers remain
           if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
-            echo "‚ùå Conflict markers found in index.html ‚Äî regenerating"
+            echo "‚ Conflict markers found in index.html ‚ regenerating"
             python -m audit_trail.dashboard_generator
           fi
           git add audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json
@@ -263,7 +263,7 @@ jobs:
             sleep "$delay"
           done
           if [ "$push_ok" = false ]; then
-            echo "ERROR: All push attempts failed ‚Äî another workflow likely has the lock"
+            echo "ERROR: All push attempts failed ‚ another workflow likely has the lock"
             exit 1
           fi
 

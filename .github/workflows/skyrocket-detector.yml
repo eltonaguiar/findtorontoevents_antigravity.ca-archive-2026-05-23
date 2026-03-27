@@ -1,4 +1,4 @@
-name: Skyrocket Detector â€” Live Scanner
+name: Skyrocket Detector â Live Scanner
 
 on:
   schedule:
@@ -31,17 +31,17 @@ jobs:
       - name: Train model if needed (bootstrap from Binance)
         run: |
           if [ ! -f skyrocket_detector/data/skyrocket_model.joblib ]; then
-            echo "No model found â€” running initial training from Binance historical data..."
+            echo "No model found â running initial training from Binance historical data..."
             python -m skyrocket_detector.train
           else
-            echo "Model exists â€” skipping training"
+            echo "Model exists â skipping training"
           fi
         env:
           PYTHONPATH: ${{ github.workspace }}
 
       - name: Run Skyrocket Detector
         run: |
-          echo "=== Skyrocket Detector â€” Live Scan ==="
+          echo "=== Skyrocket Detector â Live Scan ==="
           python -m skyrocket_detector.detector
         env:
           PYTHONPATH: ${{ github.workspace }}

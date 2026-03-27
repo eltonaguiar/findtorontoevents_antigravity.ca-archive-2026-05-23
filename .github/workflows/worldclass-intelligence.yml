@@ -1,8 +1,8 @@
-name: World-Class Intelligence â€” Daily Pipeline
+name: World-Class Intelligence â Daily Pipeline
 
 on:
   schedule:
-    # Daily at 6:30 AM EST (11:30 UTC) â€” after market pre-open, before live-monitor signals
+    # Daily at 6:30 AM EST (11:30 UTC) â after market pre-open, before live-monitor signals
     - cron: '30 11 * * 1-5'
     # Sunday comprehensive run (includes full retrain)
     - cron: '0 14 * * 0'
@@ -19,11 +19,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    # â”€â”€â”€ Step 0: Checkout code â”€â”€â”€
+    # âââ Step 0: Checkout code âââ
     - name: Checkout
       uses: actions/checkout@v4
 
-    # â”€â”€â”€ Step 1: Setup Python â”€â”€â”€
+    # âââ Step 1: Setup Python âââ
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -32,20 +32,20 @@ jobs:
         cache: 'pip'
         cache-dependency-path: scripts/worldclass/requirements.txt
 
-    # â”€â”€â”€ Step 2: Install dependencies â”€â”€â”€
+    # âââ Step 2: Install dependencies âââ
     - name: Install dependencies
       run: |
         pip install --quiet -r scripts/worldclass/requirements.txt
         pip install --quiet scipy 2>/dev/null || true
 
-    # â”€â”€â”€ Step 3: Ensure intelligence tables exist â”€â”€â”€
+    # âââ Step 3: Ensure intelligence tables exist âââ
     - name: Initialize intelligence tables
       continue-on-error: true
       run: |
         echo "=== Initializing World-Class Intelligence tables ==="
         curl -s --max-time 15 "https://findtorontoevents.ca/live-monitor/api/world_class_intelligence.php" || true
 
-    # â”€â”€â”€ Step 4: Run HMM Regime + Hurst Exponent â”€â”€â”€
+    # âââ Step 4: Run HMM Regime + Hurst Exponent âââ
     - name: HMM Regime Detection + Hurst Exponent
       continue-on-error: true
       working-directory: scripts/worldclass
@@ -53,7 +53,7 @@ jobs:
         echo "=== HMM Regime Detection + Hurst Exponent ==="
         python3 hmm_regime.py
 
-    # â”€â”€â”€ Step 5: Run Macro Intelligence (FRED + VIX + Cross-Asset) â”€â”€â”€
+    # âââ Step 5: Run Macro Intelligence (FRED + VIX + Cross-Asset) âââ
     - name: Macro Intelligence (VIX + Cross-Asset)
       continue-on-error: true
       working-directory: scripts/worldclass
@@ -61,7 +61,7 @@ jobs:
         echo "=== Macro Intelligence: VIX Term Structure + Cross-Asset Spillover ==="
         python3 macro_intelligence.py
 
-    # â”€â”€â”€ Step 6: Run Meta-Labeling + Kelly + Alpha Decay â”€â”€â”€
+    # âââ Step 6: Run Meta-Labeling + Kelly + Alpha Decay âââ
     - name: Meta-Labeling + Kelly Fractions + Alpha Decay
       continue-on-error: true
       working-directory: scripts/worldclass
@@ -69,7 +69,7 @@ jobs:
         echo "=== Meta-Labeling + Kelly Fractions + Alpha Decay ==="
         python3 meta_labeling.py
 
-    # â”€â”€â”€ Step 7: Run WorldQuant 101 Alphas â”€â”€â”€
+    # âââ Step 7: Run WorldQuant 101 Alphas âââ
     - name: WorldQuant 101 Alphas
       continue-on-error: true
       working-directory: scripts/worldclass
@@ -77,7 +77,7 @@ jobs:
         echo "=== WorldQuant 101 Formulaic Alphas ==="
         python3 worldquant_alphas.py
 
-    # â”€â”€â”€ Step 8: Compute Kelly fractions (PHP-side, from trade history) â”€â”€â”€
+    # âââ Step 8: Compute Kelly fractions (PHP-side, from trade history) âââ
     - name: Compute Kelly fractions (server-side)
       continue-on-error: true
       run: |
@@ -96,7 +96,7 @@ jobs:
         except: print(f'Raw: {sys.stdin.read()[:200]}')
         " 2>/dev/null || echo "Kelly: $RESULT"
 
-    # â”€â”€â”€ Step 9: Compute algo health / alpha decay â”€â”€â”€
+    # âââ Step 9: Compute algo health / alpha decay âââ
     - name: Compute Alpha Decay + Online Weights
       continue-on-error: true
       run: |
@@ -116,15 +116,15 @@ jobs:
         except: print(f'Raw: {sys.stdin.read()[:200]}')
         " 2>/dev/null || echo "Health: $RESULT"
 
-    # â”€â”€â”€ Step 10: Signal Bundle Consolidation â”€â”€â”€
+    # âââ Step 10: Signal Bundle Consolidation âââ
     - name: Signal Bundle Consolidation
       continue-on-error: true
       working-directory: scripts
       run: |
-        echo "=== Signal Bundle Consolidation (23 algos â†’ 5 bundles) ==="
+        echo "=== Signal Bundle Consolidation (23 algos â 5 bundles) ==="
         python3 signal_bundles.py || echo "Signal bundles: completed with warnings"
 
-    # â”€â”€â”€ Step 10a: FinBERT Sentiment Analysis (Sprint 1.1) â”€â”€â”€
+    # âââ Step 10a: FinBERT Sentiment Analysis (Sprint 1.1) âââ
     - name: FinBERT Sentiment Analysis
       continue-on-error: true
       working-directory: scripts
@@ -135,7 +135,7 @@ jobs:
         echo "=== FinBERT Sentiment Analysis ==="
         python3 finbert_sentiment.py || echo "FinBERT: completed with warnings"
 
-    # â”€â”€â”€ Step 10b: CUSUM Change-Point Detection (Sprint 1.2) â”€â”€â”€
+    # âââ Step 10b: CUSUM Change-Point Detection (Sprint 1.2) âââ
     - name: CUSUM Change-Point Detection
       continue-on-error: true
       working-directory: scripts
@@ -146,7 +146,7 @@ jobs:
         echo "=== CUSUM Change-Point Decay Detection ==="
         python3 cusum_detector.py || echo "CUSUM: completed with warnings"
 
-    # â”€â”€â”€ Step 10c: Bayesian Hyperparameter Optimization (Sprint 1.3) â”€â”€â”€
+    # âââ Step 10c: Bayesian Hyperparameter Optimization (Sprint 1.3) âââ
     - name: Bayesian Hyperparameter Optimization
       continue-on-error: true
       if: github.event.schedule == '0 14 * * 0' || github.event_name == 'workflow_dispatch'
@@ -158,7 +158,7 @@ jobs:
         echo "=== Bayesian Hyperparameter Optimization ==="
         python3 hyperparam_optimizer.py || echo "Optimizer: completed with warnings"
 
-    # â”€â”€â”€ Step 10d: Congressional Trading Tracker (Sprint 1.5) â”€â”€â”€
+    # âââ Step 10d: Congressional Trading Tracker (Sprint 1.5) âââ
     - name: Congressional Trading Tracker
       continue-on-error: true
       working-directory: scripts
@@ -169,7 +169,7 @@ jobs:
         echo "=== Congressional Trading Tracker ==="
         python3 congress_tracker.py || echo "Congress: completed with warnings"
 
-    # â”€â”€â”€ Step 10e: Options Flow / GEX (Sprint 2.1) â”€â”€â”€
+    # âââ Step 10e: Options Flow / GEX (Sprint 2.1) âââ
     - name: Options Flow / Gamma Exposure
       continue-on-error: true
       working-directory: scripts
@@ -180,7 +180,7 @@ jobs:
         echo "=== Options Flow / Gamma Exposure (GEX) ==="
         python3 options_flow.py || echo "Options: completed with warnings"
 
-    # â”€â”€â”€ Step 10f: On-Chain Analytics (Sprint 2.2) â”€â”€â”€
+    # âââ Step 10f: On-Chain Analytics (Sprint 2.2) âââ
     - name: On-Chain Crypto Analytics
       continue-on-error: true
       working-directory: scripts
@@ -191,7 +191,7 @@ jobs:
         echo "=== On-Chain Crypto Analytics ==="
         python3 onchain_analytics.py || echo "On-chain: completed with warnings"
 
-    # â”€â”€â”€ Step 10g: Portfolio Optimizer (Sprint 2.3+2.4) â”€â”€â”€
+    # âââ Step 10g: Portfolio Optimizer (Sprint 2.3+2.4) âââ
     - name: Portfolio Optimizer (Black-Litterman + Risk Parity)
       continue-on-error: true
       working-directory: scripts
@@ -202,7 +202,7 @@ jobs:
         echo "=== Portfolio Optimizer: Black-Litterman + Risk Parity ==="
         python3 portfolio_optimizer.py || echo "Portfolio: completed with warnings"
 
-    # â”€â”€â”€ Step 10h: Transfer Entropy Analysis (Sprint 2.5) â”€â”€â”€
+    # âââ Step 10h: Transfer Entropy Analysis (Sprint 2.5) âââ
     - name: Transfer Entropy Causal Analysis
       continue-on-error: true
       working-directory: scripts
@@ -213,7 +213,7 @@ jobs:
         echo "=== Transfer Entropy: Causal Signal Detection ==="
         python3 transfer_entropy_analyzer.py || echo "Entropy: completed with warnings"
 
-    # â”€â”€â”€ Step 11: Purged Walk-Forward Validation (Sunday only) â”€â”€â”€
+    # âââ Step 11: Purged Walk-Forward Validation (Sunday only) âââ
     - name: Purged Walk-Forward Validation
       continue-on-error: true
       if: github.event.schedule == '0 14 * * 0' || github.event_name == 'workflow_dispatch'
@@ -222,7 +222,7 @@ jobs:
         echo "=== Purged Walk-Forward Validation ==="
         python3 walk_forward_validator.py || echo "Validation: completed with warnings"
 
-    # â”€â”€â”€ Step 12: Intelligence dashboard summary â”€â”€â”€
+    # âââ Step 12: Intelligence dashboard summary âââ
     - name: Intelligence Dashboard Summary
       continue-on-error: true
       run: |

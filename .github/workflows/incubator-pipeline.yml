@@ -1,4 +1,4 @@
-name: Incubator Pipeline â€” Strategy Graduation
+name: Incubator Pipeline â Strategy Graduation
 
 on:
   schedule:
@@ -35,7 +35,7 @@ jobs:
           MYSQL_DB: ejaguiar1_stocks
         run: |
           echo "======================================================"
-          echo "  Incubator Pipeline â€” Strategy Graduation Engine"
+          echo "  Incubator Pipeline â Strategy Graduation Engine"
           echo "======================================================"
           cd alpha_engine && python -m incubator.run_incubator --budget 5000 --full --report
 
@@ -47,7 +47,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Incubator pipeline run [$(date -u +%Y-%m-%d)] â€” strategy graduation results"
+            git commit -m "Incubator pipeline run [$(date -u +%Y-%m-%d)] â strategy graduation results"
             bash .github/scripts/safe_push.sh
           fi
 

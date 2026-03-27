@@ -1,4 +1,4 @@
-name: "Multi-Asset Copytrader Scanner v2 â€” Forex/Futures/Stocks/Commodities"
+name: "Multi-Asset Copytrader Scanner v2 â Forex/Futures/Stocks/Commodities"
 
 # v2 REBUILD: Old scanner disabled 2026-03-16 (25.8% WR, -36% PnL).
 # New approach: uses copy_trader_intel pattern (proven 57%+ WR on crypto)
@@ -6,7 +6,7 @@ name: "Multi-Asset Copytrader Scanner v2 â€” Forex/Futures/Stocks/Commodities"
 
 on:
   schedule:
-    # Every 30 minutes â€” covers London+NY overlap and Asian session
+    # Every 30 minutes â covers London+NY overlap and Asian session
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
@@ -49,11 +49,11 @@ jobs:
         run: python copy_trader_intel/variation_portfolio_builder.py
         continue-on-error: true
 
-      - name: "Step 4: Bridge â€” merge multi-asset + CTA picks into alpha engine active_picks"
+      - name: "Step 4: Bridge â merge multi-asset + CTA picks into alpha engine active_picks"
         run: python copy_trader_intel/multi_asset_bridge.py
         continue-on-error: true
 
-      - name: "Step 5: Quality monitor â€” validate non-crypto pick quality"
+      - name: "Step 5: Quality monitor â validate non-crypto pick quality"
         run: python copy_trader_intel/pick_quality_monitor.py
         continue-on-error: true
 

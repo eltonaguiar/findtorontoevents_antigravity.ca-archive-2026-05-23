@@ -1,9 +1,9 @@
-# Sync all databases from findtorontoevents.ca â†’ torontoevent.net
+# Sync all databases from findtorontoevents.ca â torontoevent.net
 # 1. Deploys export runner to source server, exports all 8 DBs
 # 2. Deploys import runner to target server
 # 3. POSTs each dump to the import runner on torontoevent.net
 # 4. Cleans up both temp scripts
-name: "DB Sync: findtorontoevents.ca â†’ torontoevent.net"
+name: "DB Sync: findtorontoevents.ca â torontoevent.net"
 
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: sudo apt-get install -y lftp
 
-      # â”€â”€ Deploy export runner to SOURCE (findtorontoevents.ca) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Deploy export runner to SOURCE (findtorontoevents.ca) ââââââââââââââââ
       - name: Deploy export runner to findtorontoevents.ca
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -66,7 +66,7 @@ jobs:
 
           with open('/tmp/export_runner.php', 'w') as f:
               f.write(content)
-          print("âœ… Export runner prepared (PHP 5.2 compatible) with per-DB credentials")
+          print("â Export runner prepared (PHP 5.2 compatible) with per-DB credentials")
           PYEOF
 
           cat > /tmp/lftp_src_deploy.script << LFTPEOF
@@ -78,9 +78,9 @@ jobs:
           quit
           LFTPEOF
           lftp -f /tmp/lftp_src_deploy.script
-          echo "âœ… Export runner deployed to findtorontoevents.ca"
+          echo "â Export runner deployed to findtorontoevents.ca"
 
-      # â”€â”€ Deploy import runner to TARGET (torontoevent.net) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Deploy import runner to TARGET (torontoevent.net) âââââââââââââââââââ
       - name: Deploy import runner to torontoevent.net
         env:
           DST_FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
@@ -106,7 +106,7 @@ jobs:
 
           with open('/tmp/import_runner.php', 'w') as f:
               f.write(content)
-          print("âœ… Import runner prepared")
+          print("â Import runner prepared")
           PYEOF
 
           cat > /tmp/lftp_dst_deploy.script << LFTPEOF
@@ -117,14 +117,14 @@ jobs:
           quit
           LFTPEOF
           lftp -f /tmp/lftp_dst_deploy.script
-          echo "âœ… Import runner deployed to torontoevent.net"
+          echo "â Import runner deployed to torontoevent.net"
 
-      # â”€â”€ Verify export script is accessible â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Verify export script is accessible âââââââââââââââââââââââââââââââââ
       - name: Verify export script deployed
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "ğŸ” Verifying export script is accessible..."
+          echo "ğ Verifying export script is accessible..."
           RESP_FILE=$(mktemp)
           HTTP_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
             -H "User-Agent: GitHub-Actions-DB-Sync/1.0" \
@@ -134,26 +134,26 @@ jobs:
           head -c 500 "$RESP_FILE" || true
           echo ""
           if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "403" ] || [ "$HTTP_CODE" = "500" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
-            echo "âŒ Export script failed (HTTP $HTTP_CODE). Check response above for PHP errors."
+            echo "â Export script failed (HTTP $HTTP_CODE). Check response above for PHP errors."
             rm -f "$RESP_FILE"
             exit 1
           fi
           # Verify response is valid JSON with ping=true
           if ! python3 -c "import json,sys; d=json.load(open('$RESP_FILE')); assert d.get('ping')==True" 2>/dev/null; then
-            echo "âš ï¸ Ping response is not valid JSON or missing ping flag"
+            echo "â ï¸ Ping response is not valid JSON or missing ping flag"
             rm -f "$RESP_FILE"
             exit 1
           fi
           rm -f "$RESP_FILE"
-          echo "âœ… Export script is reachable and returns valid JSON"
+          echo "â Export script is reachable and returns valid JSON"
 
-      # â”€â”€ Export databases one at a time (avoids PHP timeout) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Export databases one at a time (avoids PHP timeout) âââââââââââââââââ
       - name: Export databases from findtorontoevents.ca
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
           mkdir -p /tmp/db_sync
-          echo "ğŸ”„ Exporting databases from findtorontoevents.ca (one at a time)..."
+          echo "ğ Exporting databases from findtorontoevents.ca (one at a time)..."
 
           python3 - <<'PYEOF'
           import urllib.request, json, os, time, sys
@@ -177,7 +177,7 @@ jobs:
 
           for dbname in databases:
               url = f"{base_url}?token={token}&db={dbname}"
-              print(f"\nğŸ“¦ Exporting {dbname}...")
+              print(f"\nğ¦ Exporting {dbname}...")
 
               raw_body = None
               for attempt in range(3):
@@ -208,7 +208,7 @@ jobs:
                   continue
 
               if data.get('errors'):
-                  print(f"  âš ï¸  Export errors: {data['errors']}")
+                  print(f"  â ï¸  Export errors: {data['errors']}")
                   errors.append(f"{dbname}: {data['errors']}")
                   continue
 
@@ -218,22 +218,22 @@ jobs:
                   with open(out_path, 'w') as f:
                       f.write(dumps[dbname])
                   size_kb = len(dumps[dbname]) / 1024
-                  print(f"  âœ… {dbname}: {size_kb:.1f} KB (compressed)")
+                  print(f"  â {dbname}: {size_kb:.1f} KB (compressed)")
                   exported += 1
               else:
                   errors.append(f"{dbname}: not found in response dumps")
-                  print(f"  âŒ {dbname}: not in response")
+                  print(f"  â {dbname}: not in response")
 
           print(f"\n{'='*50}")
           print(f"Total exported: {exported}/{len(databases)}")
           if errors:
               print(f"Errors: {errors}")
           if exported == 0:
-              print("âŒ No databases exported â€” aborting")
+              print("â No databases exported â aborting")
               sys.exit(1)
           PYEOF
 
-      # â”€â”€ Upload dumps to target via FTP (avoids HTTP 413 body limit) â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Upload dumps to target via FTP (avoids HTTP 413 body limit) ââââââââ
       - name: Upload dumps to torontoevent.net via FTP
         env:
           DST_FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
@@ -241,7 +241,7 @@ jobs:
           DST_FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           DUMP_COUNT=$(ls /tmp/db_sync/*.b64gz 2>/dev/null | wc -l)
-          echo "ğŸ“¤ Uploading $DUMP_COUNT dump files to torontoevent.net via FTP..."
+          echo "ğ¤ Uploading $DUMP_COUNT dump files to torontoevent.net via FTP..."
 
           cat > /tmp/lftp_upload_dumps.script << LFTPEOF
           set ftp:ssl-force true
@@ -253,14 +253,14 @@ jobs:
           quit
           LFTPEOF
           lftp -f /tmp/lftp_upload_dumps.script
-          echo "âœ… Dump files uploaded to torontoevent.net/_sync_dumps/"
+          echo "â Dump files uploaded to torontoevent.net/_sync_dumps/"
 
-      # â”€â”€ Trigger import on target (reads from disk, no body limit) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Trigger import on target (reads from disk, no body limit) ââââââââââ
       - name: Import databases into torontoevent.net
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "ğŸ“¥ Importing databases into torontoevent.net (file mode)..."
+          echo "ğ¥ Importing databases into torontoevent.net (file mode)..."
 
           python3 - <<'PYEOF'
           import urllib.request, json, os, time
@@ -275,7 +275,7 @@ jobs:
 
           dump_files = sorted(dump_dir.glob("*.b64gz"))
           if not dump_files:
-              print("âš ï¸ No dump files found â€” nothing to import")
+              print("â ï¸ No dump files found â nothing to import")
               exit(0)
 
           # Run diagnostics first
@@ -285,7 +285,7 @@ jobs:
               req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
               with urllib.request.urlopen(req, timeout=30) as resp:
                   diag = json.loads(resp.read())
-              print(f"ğŸ”§ Target diagnostics:")
+              print(f"ğ§ Target diagnostics:")
               print(f"  PHP: {diag.get('php_version')}")
               print(f"  exec: {diag.get('exec_available')}")
               print(f"  PDO:  {diag.get('pdo_available')}")
@@ -296,12 +296,12 @@ jobs:
               if diag.get('disabled_functions'):
                   print(f"  disabled: {diag.get('disabled_functions')[:200]}")
           except Exception as e:
-              print(f"âš ï¸ Diagnostics failed: {e}")
+              print(f"â ï¸ Diagnostics failed: {e}")
 
           for dump_file in dump_files:
               dbname = dump_file.stem
               size_kb = dump_file.stat().st_size / 1024
-              print(f"\nğŸ“¦ Importing {dbname} ({size_kb:.1f} KB)...")
+              print(f"\nğ¦ Importing {dbname} ({size_kb:.1f} KB)...")
 
               url = f"{import_url}?token={token}&db={dbname}&file=1"
               result = None
@@ -327,22 +327,22 @@ jobs:
               if result:
                   if result.get('status') == 'ok':
                       success.append(dbname)
-                      print(f"  âœ… {dbname} â€” OK (method={result.get('method')}, sql={result.get('sql_bytes')} bytes)")
+                      print(f"  â {dbname} â OK (method={result.get('method')}, sql={result.get('sql_bytes')} bytes)")
                   else:
                       err = result.get('errors', result.get('error', 'unknown'))
                       failed.append(f"{dbname}: {err}")
-                      print(f"  âŒ {dbname} â€” {err}")
+                      print(f"  â {dbname} â {err}")
 
           print(f"\n{'='*50}")
-          print(f"âœ… Synced: {len(success)} databases")
+          print(f"â Synced: {len(success)} databases")
           if failed:
-              print(f"âŒ Failed ({len(failed)}):")
+              print(f"â Failed ({len(failed)}):")
               for f in failed:
                   print(f"  - {f}")
               exit(1)
           PYEOF
 
-      # â”€â”€ Clean up temp scripts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      # ââ Clean up temp scripts ââââââââââââââââââââââââââââââââââââââââââââââââ
       - name: Clean up temp scripts from both servers
         if: always()
         env:
@@ -355,7 +355,7 @@ jobs:
         run: |
           echo "<?php http_response_code(404); exit;" > /tmp/stub.php
 
-          echo "ğŸ§¹ Cleaning source server..."
+          echo "ğ§¹ Cleaning source server..."
           cat > /tmp/lftp_src_clean.script << LFTPEOF
           set ftp:ssl-force true
           set ssl:verify-certificate no
@@ -365,9 +365,9 @@ jobs:
           rm $EXPORT_SCRIPT_PATH
           quit
           LFTPEOF
-          lftp -f /tmp/lftp_src_clean.script 2>/dev/null || echo "âš ï¸ Source cleanup attempted"
+          lftp -f /tmp/lftp_src_clean.script 2>/dev/null || echo "â ï¸ Source cleanup attempted"
 
-          echo "ğŸ§¹ Cleaning mirror server (import script + dump files)..."
+          echo "ğ§¹ Cleaning mirror server (import script + dump files)..."
           cat > /tmp/lftp_dst_clean.script << LFTPEOF
           set ftp:ssl-force true
           set ssl:verify-certificate no
@@ -377,13 +377,13 @@ jobs:
           rm -rf _sync_dumps
           quit
           LFTPEOF
-          lftp -f /tmp/lftp_dst_clean.script 2>/dev/null || echo "âš ï¸ Mirror cleanup attempted"
-          echo "âœ… Cleanup complete"
+          lftp -f /tmp/lftp_dst_clean.script 2>/dev/null || echo "â ï¸ Mirror cleanup attempted"
+          echo "â Cleanup complete"
 
       - name: Summary
         if: always()
         run: |
-          echo "## ğŸ”„ Database Sync Complete" >> $GITHUB_STEP_SUMMARY
+          echo "## ğ Database Sync Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| | |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY

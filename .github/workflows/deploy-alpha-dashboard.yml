@@ -33,17 +33,17 @@ jobs:
           [ -z "$FTP_USER" ] && missing+="FTP_USER "
           [ -z "$FTP_PASS" ] && missing+="FTP_PASS "
           if [ -n "$missing" ]; then
-            echo "‚ö†Ô∏è Missing required FTP secrets: $missing"
+            echo "‚†Ô∏ Missing required FTP secrets: $missing"
             exit 1
           fi
-          echo "‚úÖ All required FTP secrets present"
+          echo "‚ All required FTP secrets present"
 
       - name: Find dashboard file (case-insensitive)
         id: findfile
         run: |
           DASH=$(find . -iname "live_dashboard.html" | head -1)
           if [ -z "$DASH" ]; then
-            echo "‚ùå live_dashboard.html not found in repo"
+            echo "‚ live_dashboard.html not found in repo"
             exit 1
           fi
           echo "Found: $DASH"
@@ -66,22 +66,22 @@ jobs:
           pwd  = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("‚ö†Ô∏è  findtorontoevents.ca FTP credentials not set, skipping")
+              print("‚†Ô∏  findtorontoevents.ca FTP credentials not set, skipping")
               sys.exit(0)
 
           src = Path("/tmp/live_dashboard.html")
           SITE_ROOT = "findtorontoevents.ca"
 
-          print(f"üîå Connecting to {host} (findtorontoevents.ca) timeout=30s...")
+          print(f" Connecting to {host} (findtorontoevents.ca) timeout=30s...")
           try:
               ftp = ftplib.FTP(host, timeout=30)
               ftp.login(user, pwd)
-              print("‚úÖ Connected")
+              print("‚ Connected")
 
               try:
                   ftp.cwd(SITE_ROOT)
               except Exception as e:
-                  print(f"‚ùå Could not cd to {SITE_ROOT}: {e}")
+                  print(f"‚ Could not cd to {SITE_ROOT}: {e}")
                   sys.exit(1)
 
               try:
@@ -93,12 +93,12 @@ jobs:
               ftp.cwd("alpha")
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
-              print(f"‚úÖ Uploaded index.html ({src.stat().st_size} bytes)")
+              print(f"‚ Uploaded index.html ({src.stat().st_size} bytes)")
 
               ftp.quit()
-              print("‚úÖ findtorontoevents.ca/alpha/ deployed")
+              print("‚ findtorontoevents.ca/alpha/ deployed")
           except Exception as e:
-              print(f"‚ùå findtorontoevents.ca FTP failed: {e}")
+              print(f"‚ findtorontoevents.ca FTP failed: {e}")
               sys.exit(1)
           PYEOF
 
@@ -118,16 +118,16 @@ jobs:
           pwd  = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("‚ö†Ô∏è  torontoevent.net FTP credentials not set, skipping")
+              print("‚†Ô∏  torontoevent.net FTP credentials not set, skipping")
               sys.exit(0)
 
           src = Path("/tmp/live_dashboard.html")
 
-          print(f"üîå Connecting to {host} (torontoevent.net) timeout=30s...")
+          print(f" Connecting to {host} (torontoevent.net) timeout=30s...")
           try:
               ftp = ftplib.FTP(host, timeout=30)
               ftp.login(user, pwd)
-              print("‚úÖ Connected")
+              print("‚ Connected")
 
               try:
                   ftp.mkd("alpha")
@@ -138,12 +138,12 @@ jobs:
               ftp.cwd("alpha")
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
-              print(f"‚úÖ Uploaded index.html ({src.stat().st_size} bytes)")
+              print(f"‚ Uploaded index.html ({src.stat().st_size} bytes)")
 
               ftp.quit()
-              print("‚úÖ torontoevent.net/alpha/ deployed")
+              print("‚ torontoevent.net/alpha/ deployed")
           except Exception as e:
-              print(f"‚ùå torontoevent.net FTP failed: {e}")
+              print(f"‚ torontoevent.net FTP failed: {e}")
               sys.exit(1)
           PYEOF
 
@@ -156,8 +156,8 @@ jobs:
           s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/alpha/")
           echo "findtorontoevents.ca/alpha/:  $s1"
           echo "torontoevent.net/alpha/:      $s2"
-          [ "$s1" = "200" ] && echo "‚úÖ findtorontoevents.ca LIVE" || echo "‚ö†Ô∏è  findtorontoevents.ca: $s1"
-          [ "$s2" = "200" ] && echo "‚úÖ torontoevent.net LIVE" || echo "‚ö†Ô∏è  torontoevent.net: $s2"
+          [ "$s1" = "200" ] && echo "‚ findtorontoevents.ca LIVE" || echo "‚†Ô∏  findtorontoevents.ca: $s1"
+          [ "$s2" = "200" ] && echo "‚ torontoevent.net LIVE" || echo "‚†Ô∏  torontoevent.net: $s2"
           # Fail only if BOTH are dead
-          [ "$s1" = "200" ] || [ "$s2" = "200" ] || { echo "‚ùå BOTH DEAD"; exit 1; }
+          [ "$s1" = "200" ] || [ "$s2" = "200" ] || { echo "‚ BOTH DEAD"; exit 1; }
 

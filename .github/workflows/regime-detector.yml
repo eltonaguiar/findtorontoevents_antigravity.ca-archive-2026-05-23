@@ -48,7 +48,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "REGIME DETECTION â€” $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "REGIME DETECTION â $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python regime_detector.py
@@ -59,7 +59,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "POSITION SIZING â€” $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "POSITION SIZING â $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python position_sizer.py
@@ -98,7 +98,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "META-LABELER TRAINING â€” $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "META-LABELER TRAINING â $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python meta_labeler.py

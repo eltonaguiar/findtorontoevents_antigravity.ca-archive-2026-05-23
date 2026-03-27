@@ -42,28 +42,28 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Rocket Scanner ==="
-          python alpha_engine/rocket_scanner.py || echo "âš ï¸ Rocket scanner failed (non-fatal)"
+          python alpha_engine/rocket_scanner.py || echo "â ï¸ Rocket scanner failed (non-fatal)"
 
       - name: Run Short Dominant Engine
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Short Dominant Engine ==="
-          python alpha_engine/short_dominant_engine.py || echo "âš ï¸ Short engine failed (non-fatal)"
+          python alpha_engine/short_dominant_engine.py || echo "â ï¸ Short engine failed (non-fatal)"
 
       - name: Run TSMOM Strategy
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== TSMOM Strategy ==="
-          python alpha_engine/tsmom_strategy.py || echo "âš ï¸ TSMOM strategy failed (non-fatal)"
+          python alpha_engine/tsmom_strategy.py || echo "â ï¸ TSMOM strategy failed (non-fatal)"
 
       - name: Check outputs
         run: |
           echo "=== Scanner Outputs ==="
-          ls -la alpha_engine/data/rocket_picks.json 2>/dev/null && echo "âœ… Rocket picks" || echo "âŒ No rocket picks"
-          ls -la alpha_engine/data/short_dominant_picks.json 2>/dev/null && echo "âœ… Short picks" || echo "âŒ No short picks"
-          ls -la alpha_engine/data/tsmom_picks.json 2>/dev/null && echo "âœ… TSMOM picks" || echo "âŒ No TSMOM picks"
+          ls -la alpha_engine/data/rocket_picks.json 2>/dev/null && echo "â Rocket picks" || echo "â No rocket picks"
+          ls -la alpha_engine/data/short_dominant_picks.json 2>/dev/null && echo "â Short picks" || echo "â No short picks"
+          ls -la alpha_engine/data/tsmom_picks.json 2>/dev/null && echo "â TSMOM picks" || echo "â No TSMOM picks"
 
       - name: Commit picks
         run: |

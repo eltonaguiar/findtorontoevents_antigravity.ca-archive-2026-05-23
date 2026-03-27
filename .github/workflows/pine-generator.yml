@@ -40,7 +40,7 @@ jobs:
 
           if ! git diff --cached --quiet; then
             VERSION=$(python -c "import json; print(json.load(open('pine_generator/output/version.json'))['version'])")
-            git commit -m "Elton's Predictions v${VERSION} â€” Pine Script auto-updated"
+            git commit -m "Elton's Predictions v${VERSION} â�� Pine Script auto-updated"
             for i in 1 2 3; do
               git pull --rebase origin main || true
               bash .github/scripts/safe_push.sh && break
@@ -48,6 +48,6 @@ jobs:
               sleep 5
             done
           else
-            echo "No changes to Pine Script output â€” skipping commit."
+            echo "No changes to Pine Script output â�� skipping commit."
           fi
 

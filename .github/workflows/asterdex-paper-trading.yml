@@ -32,7 +32,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-            token: ${{ secrets.GH_PAT || github.token }}
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - name: Setup Python
@@ -221,7 +221,7 @@ jobs:
           ]
 
           embed = {
-              "title": "AsterDEX Paper Trading â€” Daily Summary",
+              "title": "AsterDEX Paper Trading â�� Daily Summary",
               "color": 0x22c55e if d.get("total_pnl_usd", 0) >= 0 else 0xef4444,
               "fields": fields,
               "footer": {"text": f"Mode: {d.get('mode', 'PAPER')} | {d.get('generated_at', '')}"},

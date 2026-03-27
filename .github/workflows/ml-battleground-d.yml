@@ -1,4 +1,4 @@
-name: ML Battleground â€” System D (The Carry Trade)
+name: ML Battleground â�� System D (The Carry Trade)
 
 on:
   # DISABLED 2026-03-12: ml_battleground has 1.9% WR across 107 trades = CATASTROPHIC. Kill per Antigravity audit.
@@ -31,7 +31,7 @@ jobs:
           pip install -r ml_battleground/requirements.txt
 
       - name: Run System D Scanner
-        # env DISABLED: system underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming â�� DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "=== System D: The Carry Trade v1.0.0 ==="
           python -m ml_battleground.system_d_carry.scanner
@@ -59,7 +59,7 @@ jobs:
         if: failure()
         env:
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
-        run: bash .github/notify-failure.sh "ML Battleground â€” System D (The Carry Trade)" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+        run: bash .github/notify-failure.sh "ML Battleground â�� System D (The Carry Trade)" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
 
       - name: Notify ML channel on failure
         if: failure()

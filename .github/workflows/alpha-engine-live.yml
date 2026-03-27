@@ -2,7 +2,7 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Full cycle every 45 minutes â€” runs take 20-30min, */30 caused cancellations
+    # Full cycle every 45 minutes â runs take 20-30min, */30 caused cancellations
     - cron: '0,45 * * * *'
   workflow_dispatch:
     inputs:
@@ -76,21 +76,21 @@ jobs:
             echo "mode=full-cycle" >> $GITHUB_OUTPUT
           fi
 
-      # â”€â”€ Report only â”€â”€
+      # ââ Report only ââ
       - name: Performance report
         if: steps.mode.outputs.mode == 'report'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/forward_validator.py --report
 
-      # â”€â”€ ML training â”€â”€
+      # ââ ML training ââ
       - name: Train ML model
         if: steps.mode.outputs.mode == 'train-ml'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/scanner.py --train-ml || echo "ML training skipped (insufficient data)"
 
-      # â”€â”€ Full cycle: validate open picks + generate new + auto-tweak â”€â”€
+      # ââ Full cycle: validate open picks + generate new + auto-tweak ââ
       - name: Full cycle (validate + generate + tweak)
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -108,28 +108,28 @@ jobs:
           echo "============================================"
           python alpha_engine/production_scanner.py
 
-      # â”€â”€ ML Strategy Reviver â”€â”€
+      # ââ ML Strategy Reviver ââ
       - name: ML Strategy Reviver
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/ml_strategy_reviver.py || echo 'ML Reviver failed (non-fatal)'
 
-      # â”€â”€ Isolated Signal Integrator â”€â”€
+      # ââ Isolated Signal Integrator ââ
       - name: Isolated Signal Integrator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/isolated_signal_integrator.py || echo 'Isolated integrator failed (non-fatal)'
 
-      # â”€â”€ Merge ML Crypto Predictor picks into alpha_engine data â”€â”€
+      # ââ Merge ML Crypto Predictor picks into alpha_engine data ââ
       - name: Merge ML Predictor picks
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/ml_predictor_merger.py || echo "ML Predictor merger failed (non-fatal)"
 
-      # â”€â”€ Polymarket: run prediction scanner + merge signals into active picks â”€â”€
+      # ââ Polymarket: run prediction scanner + merge signals into active picks ââ
       - name: Run Polymarket signals
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
@@ -142,47 +142,47 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/polymarket_merger.py || echo "Polymarket merger failed (non-fatal)"
 
-      # â”€â”€ Kalshi: multi-timeframe crypto consensus signals â”€â”€
+      # ââ Kalshi: multi-timeframe crypto consensus signals ââ
       - name: Run Kalshi signals
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
 
-      # â”€â”€ Prediction Market Consensus: Polymarket + Kalshi cross-source agreement â”€â”€
+      # ââ Prediction Market Consensus: Polymarket + Kalshi cross-source agreement ââ
       - name: Run Prediction Market Consensus
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
 
-      # â”€â”€ Prediction Market Agents: quality-gated cross-market consensus into active picks â”€â”€
+      # ââ Prediction Market Agents: quality-gated cross-market consensus into active picks ââ
       - name: Run Prediction Market Agent Orchestrator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
 
-      # â”€â”€ Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) â”€â”€
+      # ââ Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) ââ
       - name: Universal Price Enricher
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/universal_price_enricher.py || echo "Universal price enricher failed (non-fatal)"
 
-      # â”€â”€ TP/SL Filler: add ATR-based TP/SL to picks missing them â”€â”€
+      # ââ TP/SL Filler: add ATR-based TP/SL to picks missing them ââ
       - name: Fill missing TP/SL (ATR-based)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/tp_sl_filler.py || echo "TP/SL filler failed (non-fatal)"
 
-      # â”€â”€ Check Top Picks Outcome: resolve TP/SL hits with multi-source price check â”€â”€
+      # ââ Check Top Picks Outcome: resolve TP/SL hits with multi-source price check ââ
       - name: Check top picks outcomes
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python audit_dashboard/check_top_picks_outcome.py || echo "Outcome check failed (non-fatal)"
 
-      # â”€â”€ Elite Scorer: score ALL picks (including copy trader / CTA / multi-asset) â”€â”€
+      # ââ Elite Scorer: score ALL picks (including copy trader / CTA / multi-asset) ââ
       - name: Score all picks with elite_scorer
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -206,7 +206,7 @@ jobs:
           print(f'[ELITE] {scored}/{len(picks)} picks now scored')
           " || echo "Elite scorer failed (non-fatal)"
 
-      # â”€â”€ Enrich picks with RSI, VOL, regime, trust, HTF, strong signal â”€â”€
+      # ââ Enrich picks with RSI, VOL, regime, trust, HTF, strong signal ââ
       - name: Enrich picks (RSI, regime, trust)
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -232,7 +232,7 @@ jobs:
               cat = (p.get('asset_class') or p.get('category') or 'crypto').lower()
               strat = p.get('strategy', '')
               direction = (p.get('signal_type') or p.get('direction') or '').upper()
-              # Regime â€” only inject BTC crypto regime for crypto picks
+              # Regime â only inject BTC crypto regime for crypto picks
               # Forex/commodity/equity picks should not inherit BTC bull/bear labels
               if not p.get('regime_at_entry') and cat in ('crypto', ''):
                   p['regime_at_entry'] = regime
@@ -251,7 +251,7 @@ jobs:
               else:
                   p.setdefault('trust_level', 'NEW')
                   p.setdefault('track_record', '0t')
-              # RSI from Binance (crypto only) â€” 6-mirror failover
+              # RSI from Binance (crypto only) â 6-mirror failover
               if sym.endswith('USDT') and not p.get('rsi') and sym.isascii():
                   klines = None
                   for _mirror in ['https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://api3.binance.com','https://api4.binance.com','https://data-api.binance.vision']:
@@ -318,7 +318,7 @@ jobs:
           print(f'[ENRICH] {enriched} picks got RSI/VOL, all {len(picks)} got regime/trust/HTF/strong')
           " || echo "Enrichment failed (non-fatal)"
 
-      # â”€â”€ Score Floor: penalize low elite_score picks (keep all, adjust score) â”€â”€
+      # ââ Score Floor: penalize low elite_score picks (keep all, adjust score) ââ
       # Philosophy: all picks reach dashboard, low scores sort lower
       - name: Apply elite_score penalties (no removal)
         env:
@@ -350,19 +350,19 @@ jobs:
           print(f'[SCORE FLOOR] {penalized}/{len(picks)} picks penalized (elite_score < 25), all {len(picks)} kept')
           " || echo "Score floor filter failed (non-fatal)"
 
-      # â”€â”€ Monte Carlo Quality Purge: remove picks from strategies with confirmed negative edge â”€â”€
+      # ââ Monte Carlo Quality Purge: remove picks from strategies with confirmed negative edge ââ
       - name: Monte Carlo Quality Purge
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine/mc_quality_purge.py || echo "MC quality purge failed (non-fatal)"
 
-      # â”€â”€ Validate only â”€â”€
+      # ââ Validate only ââ
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/forward_validator.py
 
-      # â”€â”€ Generate only â”€â”€
+      # ââ Generate only ââ
       - name: Generate new picks
         if: steps.mode.outputs.mode == 'generate-only'
         env:
@@ -370,14 +370,14 @@ jobs:
           CRYPTOPANIC_API_KEY: ${{ secrets.CRYPTOPANIC_API_KEY }}
         run: python alpha_engine/forward_validator.py --generate
 
-      # â”€â”€ ML Accelerator: turbo TP/SL + progress tracking â”€â”€
+      # ââ ML Accelerator: turbo TP/SL + progress tracking ââ
       - name: ML Training Accelerator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         continue-on-error: true
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
-          echo "ðŸš€ Running ML Training Accelerator..."
+          echo "ð Running ML Training Accelerator..."
           python -c "
           import sys; sys.path.insert(0, '.')
           from pick_accelerator import should_use_turbo, apply_turbo_to_active_picks, print_status, get_ml_status
@@ -400,12 +400,12 @@ jobs:
               print(f'ML Training result: {result}')
           "
 
-      # â”€â”€ Winning Trade Monitor â”€â”€
+      # ââ Winning Trade Monitor ââ
       - name: Check for winning trades
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine_winning_monitor.py
 
-      # â”€â”€ FreshPicks: Send new picks to #fresh-picks Discord channel â”€â”€
+      # ââ FreshPicks: Send new picks to #fresh-picks Discord channel ââ
       - name: Send FreshPicks for new active picks
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'generate-only'
         env:
@@ -509,58 +509,58 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
-      # â”€â”€ TL;DR Winner Report: what filter combos would've won â”€â”€
+      # ââ TL;DR Winner Report: what filter combos would've won ââ
       - name: TL;DR Winner Report
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/tldr_winner_report.py || echo "TL;DR report failed (non-fatal)"
 
-      # â”€â”€ Score Corrector: detect scoring inversions & calibrate â”€â”€
+      # ââ Score Corrector: detect scoring inversions & calibrate ââ
       - name: Score Corrector (calibrate scoring)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/score_corrector.py || echo "Score corrector failed (non-fatal)"
 
-      # â”€â”€ Portfolio Insight Monitor: cross-portfolio analysis â”€â”€
+      # ââ Portfolio Insight Monitor: cross-portfolio analysis ââ
       - name: Portfolio Insight Monitor
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/portfolio_monitor.py || echo "Portfolio monitor failed (non-fatal)"
 
-      # â”€â”€ Auto-Tuner: evaluate + disable underperformers + boost winners â”€â”€
+      # ââ Auto-Tuner: evaluate + disable underperformers + boost winners ââ
       - name: Run Auto-Tuner (enforce strategy quality)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m auto_tuner || echo "Auto-tuner run failed (non-fatal)"
 
-      # â”€â”€ Auto DNA Mutator: create inverse + amplification mutations â”€â”€
+      # ââ Auto DNA Mutator: create inverse + amplification mutations ââ
       - name: Auto DNA Mutator (mutate before kill)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         continue-on-error: true
         run: python alpha_engine/auto_dna_mutator.py || echo "Auto DNA Mutator failed (non-fatal)"
 
-      # â”€â”€ Walk-Forward Validation: detect overfitting per strategy â”€â”€
+      # ââ Walk-Forward Validation: detect overfitting per strategy ââ
       - name: Walk-Forward Validation
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m walk_forward_validator --mode strategy --save || echo "Walk-forward validation skipped (non-fatal)"
 
-      # â”€â”€ Filter Danger Analyzer: flag proven-loser filter values â”€â”€
+      # ââ Filter Danger Analyzer: flag proven-loser filter values ââ
       - name: Filter Danger Analyzer
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine/filter_danger_analyzer.py || echo "Filter danger analyzer failed (non-fatal)"
 
-      # â”€â”€ Strategy Consensus Matrix: true signal quality at strategy level â”€â”€
+      # ââ Strategy Consensus Matrix: true signal quality at strategy level ââ
       - name: Strategy Consensus Matrix
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine/strategy_consensus_matrix.py || echo "Strategy consensus matrix failed (non-fatal)"
 
-      # â”€â”€ Strong Signals: 5-filter institutional quality gate â”€â”€
+      # ââ Strong Signals: 5-filter institutional quality gate ââ
       - name: Strong Signals Filter
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -568,7 +568,7 @@ jobs:
           echo "Running Strong Signals 5-filter pipeline..."
           python -c "from strong_signals import generate_strong_picks; generate_strong_picks()" || echo "Strong signals filter failed (non-fatal)"
 
-      # â”€â”€ Smart Picks Tracker: resolve batches to WON/LOST via live prices â”€â”€
+      # ââ Smart Picks Tracker: resolve batches to WON/LOST via live prices ââ
       - name: Track Smart Picks performance
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
@@ -576,7 +576,7 @@ jobs:
         run: python alpha_engine/smart_picks_tracker.py || echo "Smart picks tracker failed (non-fatal)"
         continue-on-error: true
 
-      # â”€â”€ Institutional metrics: Sortino, drawdown, scorecard, overfit check â”€â”€
+      # ââ Institutional metrics: Sortino, drawdown, scorecard, overfit check ââ
       - name: Compute institutional cycle metrics
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: |
@@ -601,7 +601,7 @@ jobs:
           AUDIT_DB_NAME: ejaguiar1_stocks
         run: python alpha_engine/audit_push.py 2>&1 || echo "Alpha audit push failed (non-fatal)"
 
-      # â”€â”€ Full MySQL Sync: sync ALL pick sources to ejaguiar1_stocks â”€â”€
+      # ââ Full MySQL Sync: sync ALL pick sources to ejaguiar1_stocks ââ
       - name: Full MySQL sync (all sources)
         if: steps.mode.outputs.mode == 'full-cycle'
         env:
@@ -612,7 +612,7 @@ jobs:
           DB_NAME: ejaguiar1_stocks
         run: python sync_all_picks_to_mysql.py 2>&1 || echo "Full MySQL sync failed (non-fatal)"
 
-      # â”€â”€ Commit results to git â”€â”€
+      # ââ Commit results to git ââ
       - name: Commit results
         if: steps.mode.outputs.mode != 'report'
         env:
@@ -683,7 +683,7 @@ jobs:
             done
           fi
 
-      # â”€â”€ Summary â”€â”€
+      # ââ Summary ââ
       - name: Print summary
         env:
           PYTHONPATH: ${{ github.workspace }}

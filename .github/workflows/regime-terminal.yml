@@ -1,4 +1,4 @@
-name: Regime Terminal â€” HMM Live Scanner
+name: Regime Terminal â HMM Live Scanner
 
 on:
   schedule:
@@ -45,9 +45,9 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
 
-      - name: Run regime bridge (HMM â†’ KIMI + Alpha Engine)
+      - name: Run regime bridge (HMM â KIMI + Alpha Engine)
         run: |
-          echo "ðŸ”— Converting HMM regime data to KIMI + Alpha formats..."
+          echo "ð Converting HMM regime data to KIMI + Alpha formats..."
           python -m regime_terminal.regime_bridge
         env:
           PYTHONPATH: ${{ github.workspace }}

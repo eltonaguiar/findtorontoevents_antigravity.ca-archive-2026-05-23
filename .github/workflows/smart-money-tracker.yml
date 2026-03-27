@@ -2,14 +2,14 @@ name: "\U0001F9E0 Smart Money Intelligence"
 
 on:
   schedule:
-    # Weekdays 6 AM EST (11:00 UTC) â€” before market open
+    # Weekdays 6 AM EST (11:00 UTC) â before market open
     - cron: '0 11 * * 1-5'
-    # Sunday 9 AM EST (14:00 UTC) â€” weekly 13F check
+    # Sunday 9 AM EST (14:00 UTC) â weekly 13F check
     - cron: '0 14 * * 0'
   workflow_dispatch:
 
 jobs:
-  # â”€â”€ Job 1: Fetch Finnhub analyst ratings + insider sentiment (PHP-side) â”€â”€
+  # ââ Job 1: Fetch Finnhub analyst ratings + insider sentiment (PHP-side) ââ
   finnhub-data:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -73,7 +73,7 @@ jobs:
           except: print('  Verify: parse error')
           "
 
-  # â”€â”€ Job 2: SEC 13F filings (weekly, Sunday only) â”€â”€
+  # ââ Job 2: SEC 13F filings (weekly, Sunday only) ââ
   sec-13f:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -105,7 +105,7 @@ jobs:
           echo "Checking insider trading activity..."
           python insider_tracker.py || echo "Insider tracker completed with warnings"
 
-  # â”€â”€ Job 3: Social sentiment (daily, if Reddit credentials exist) â”€â”€
+  # ââ Job 3: Social sentiment (daily, if Reddit credentials exist) ââ
   social-sentiment:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -132,13 +132,13 @@ jobs:
           REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
         run: |
           if [ -n "$REDDIT_CLIENT_ID" ]; then
-            echo "Reddit credentials found â€” tracking WSB sentiment..."
+            echo "Reddit credentials found â tracking WSB sentiment..."
             python wsb_sentiment.py
           else
-            echo "Reddit credentials not set â€” skipping WSB sentiment (set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in GitHub Secrets)"
+            echo "Reddit credentials not set â skipping WSB sentiment (set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in GitHub Secrets)"
           fi
 
-  # â”€â”€ Job 4: Calculate consensus + generate challenger signals â”€â”€
+  # ââ Job 4: Calculate consensus + generate challenger signals ââ
   consensus:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5

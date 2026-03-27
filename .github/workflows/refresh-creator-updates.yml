@@ -12,21 +12,21 @@ jobs:
     steps:
       - name: Refresh All Creator Content
         run: |
-          echo "üîÑ Starting creator content refresh..."
+          echo " Starting creator content refresh..."
           curl -s "https://findtorontoevents.ca/fc/api/refresh_all_creators.php" > /tmp/refresh_result.json
           cat /tmp/refresh_result.json
           
       - name: Check Result
         run: |
           if grep -q '"ok":true' /tmp/refresh_result.json; then
-            echo "‚úÖ Creator content refresh successful"
+            echo "‚ Creator content refresh successful"
             
             # Extract and display statistics
             REFRESHED=$(cat /tmp/refresh_result.json | grep -o '"refreshed":[0-9]*' | grep -o '[0-9]*')
             ERRORS=$(cat /tmp/refresh_result.json | grep -o '"errors":[0-9]*' | grep -o '[0-9]*')
             TOTAL=$(cat /tmp/refresh_result.json | grep -o '"total_creators":[0-9]*' | grep -o '[0-9]*')
             
-            echo "üìä Statistics:"
+            echo " Statistics:"
             echo "   - Total creators: $TOTAL"
             echo "   - Successfully refreshed: $REFRESHED"
             echo "   - Errors: $ERRORS"
@@ -34,11 +34,11 @@ jobs:
             # Pretty print the full JSON response
             cat /tmp/refresh_result.json | python3 -m json.tool
           elif grep -q "Database connection failed: Access denied" /tmp/refresh_result.json; then
-            echo "‚ö†Ô∏è Creator refresh skipped: remote DB credentials missing on server"
+            echo "‚†Ô∏ Creator refresh skipped: remote DB credentials missing on server"
             cat /tmp/refresh_result.json | python3 -m json.tool || cat /tmp/refresh_result.json
             exit 0
           else
-            echo "‚ùå Creator content refresh failed"
+            echo "‚ Creator content refresh failed"
             cat /tmp/refresh_result.json
             exit 1
           fi

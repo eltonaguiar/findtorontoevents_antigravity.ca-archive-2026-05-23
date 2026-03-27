@@ -1,4 +1,4 @@
-name: Analyst Tracker â€” Top 20 Crypto Analysts
+name: Analyst Tracker â Top 20 Crypto Analysts
 
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 jobs:
-  # â”€â”€ Scrape job: runs every 4 hours or on manual 'scrape'/'both'/'seed' mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ââ Scrape job: runs every 4 hours or on manual 'scrape'/'both'/'seed' mode ââââââââââââââââââââââ
   scrape-analysts:
     if: >-
       github.event.schedule == '15 */4 * * *' ||
@@ -62,7 +62,7 @@ jobs:
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
 
-  # â”€â”€ Validate job: runs every 15 minutes or on manual 'validate'/'both' mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ââ Validate job: runs every 15 minutes or on manual 'validate'/'both' mode âââââââââââââââââ
   validate-prices:
     if: >-
       github.event.schedule == '*/15 * * * *' ||

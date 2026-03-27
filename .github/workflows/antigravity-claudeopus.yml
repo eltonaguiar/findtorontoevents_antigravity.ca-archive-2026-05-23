@@ -1,4 +1,4 @@
-name: ANTIGRAVITY-CLAUDEOPUS â€” Live Picks & Discord
+name: ANTIGRAVITY-CLAUDEOPUS â Live Picks & Discord
 
 on:
   schedule:
@@ -33,15 +33,15 @@ jobs:
       - name: Run full ANTIGRAVITY cycle (Picks + HTML + Discord)
         env:
           PYTHONPATH: .
-          # DISABLED: noisy/underperforming â€” DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: noisy/underperforming â DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "========================================"
-          echo "ANTIGRAVITY-CLAUDEOPUS â€” Hourly Cycle"
+          echo "ANTIGRAVITY-CLAUDEOPUS â Hourly Cycle"
           echo "$(date -u)"
           echo "========================================"
 
-          # Full cycle: generate predictions â†’ update active picks â†’
-          # generate HTML page â†’ build Discord embeds â†’ post to Discord
+          # Full cycle: generate predictions â update active picks â
+          # generate HTML page â build Discord embeds â post to Discord
           python -m ml_crypto_predictor.enhanced_models.discord_antigravity
 
       - name: Commit pick updates & HTML
@@ -49,7 +49,7 @@ jobs:
           git config user.name "ANTIGRAVITY-CLAUDEOPUS"
           git config user.email "bot@antigravity.ca"
           git add ml_crypto_predictor/enhanced_models/live_picks/ crypto_roocode/live-picks.html || true
-          git diff --staged --quiet || git commit -m "ANTIGRAVITY-CLAUDEOPUS: Hourly update â€” picks + HTML $(date -u +%Y-%m-%dT%H:%M)"
+          git diff --staged --quiet || git commit -m "ANTIGRAVITY-CLAUDEOPUS: Hourly update â picks + HTML $(date -u +%Y-%m-%dT%H:%M)"
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
 

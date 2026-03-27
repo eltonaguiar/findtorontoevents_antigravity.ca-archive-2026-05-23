@@ -74,7 +74,7 @@ jobs:
             files = ['alpha_engine/data/survivor_backtest_results.json']
 
         if not files:
-            print('No forward test results found â€” skipping circuit breakers')
+            print('No forward test results found â�� skipping circuit breakers')
             sys.exit(0)
 
         import os
@@ -97,7 +97,7 @@ jobs:
             print('CIRCUIT BREAKERS TRIGGERED:')
             for f in failed:
                 print(f'  - {f}')
-            # Warn but don't fail the workflow â€” circuit breakers are informational
+            # Warn but don't fail the workflow â�� circuit breakers are informational
             print('::warning::Some strategies failed circuit breaker checks')
         else:
             print('All circuit breakers passed')

@@ -154,10 +154,10 @@ jobs:
           )
           
           if not models_exist:
-              print("âš ï¸ WARNING: ML models not trained yet")
+              print("âš ï¸� WARNING: ML models not trained yet")
               print("Run 'ML Model Auto-Training' workflow to train models")
           else:
-              print("âœ… ML models available")
+              print("â�� ML models available")
           PYEOF
       
       - name: Commit updates
@@ -269,9 +269,9 @@ jobs:
               from signal_aggregator.ml_consensus import MLConsensusEngine
               engine = MLConsensusEngine()
               if engine.train_model():
-                  print("âœ… ML Consensus model trained")
+                  print("â�� ML Consensus model trained")
               else:
-                  print("âš ï¸ ML Consensus training failed or skipped")
+                  print("âš ï¸� ML Consensus training failed or skipped")
           except Exception as e:
               print(f"Error training consensus: {e}")
           
@@ -280,9 +280,9 @@ jobs:
               from forward_testing.signal_quality_ml import SignalQualityPredictor
               predictor = SignalQualityPredictor()
               if predictor.train_models():
-                  print("âœ… Signal quality models trained")
+                  print("â�� Signal quality models trained")
               else:
-                  print("âš ï¸ Quality model training failed or skipped")
+                  print("âš ï¸� Quality model training failed or skipped")
           except Exception as e:
               print(f"Error training quality: {e}")
           PYEOF

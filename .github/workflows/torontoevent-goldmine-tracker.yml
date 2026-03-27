@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Archive new picks & check outcomes
         run: |
-          echo "ðŸ“Š Triggering goldmine tracker archive + outcomes on torontoevent.net..."
+          echo "ð Triggering goldmine tracker archive + outcomes on torontoevent.net..."
 
           # Step 1: Archive new picks from all source systems
           ARCHIVE=$(curl -sf --max-time 25 \
@@ -26,7 +26,7 @@ jobs:
 
           # Step 2: Run maintenance (expire stale picks, deduplicate alerts, fix prices)
           echo ""
-          echo "ðŸ”§ Running maintenance tasks..."
+          echo "ð§ Running maintenance tasks..."
           MAINT=$(curl -sf --max-time 25 \
             "https://torontoevent.net/live-monitor/api/goldmine_maintenance.php?action=run" \
             2>&1 || echo '{"ok":false,"error":"timeout or blocked"}')
@@ -34,7 +34,7 @@ jobs:
 
           # Step 3: Check final status
           echo ""
-          echo "ðŸ“‹ Final status check..."
+          echo "ð Final status check..."
           STATUS=$(curl -sf --max-time 10 \
             "https://torontoevent.net/live-monitor/api/goldmine_maintenance.php?action=status" \
             2>&1 || echo '{"ok":false,"error":"timeout"}')
@@ -42,7 +42,7 @@ jobs:
 
           # Step 4: Show alert count
           echo ""
-          echo "ðŸš¨ Current alerts..."
+          echo "ð¨ Current alerts..."
           ALERTS=$(curl -sf --max-time 10 \
             "https://torontoevent.net/live-monitor/api/goldmine_tracker.php?action=alerts" \
             2>&1 || echo '{"ok":false}')
@@ -50,5 +50,5 @@ jobs:
           echo "Active alerts: $ALERT_COUNT"
 
           echo ""
-          echo "âœ… Goldmine tracker maintenance complete on torontoevent.net"
+          echo "â Goldmine tracker maintenance complete on torontoevent.net"
 

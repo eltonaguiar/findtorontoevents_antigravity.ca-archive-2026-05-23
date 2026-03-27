@@ -1,4 +1,4 @@
-name: ğŸ¯ Market Beating System - Crypto & Forex Priority
+name: ğ¯ Market Beating System - Crypto & Forex Priority
 
 on:
   # Run every 2 hours for continuous validation
@@ -48,34 +48,34 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         
-    - name: ğŸ¯ Run Market Beating System
+    - name: ğ¯ Run Market Beating System
       env:
         COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
-        echo "â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—"
-        echo "â•‘     ğŸ¯ MARKET BEATING TRADING SYSTEM                            â•‘"
-        echo "â• â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•£"
-        echo "â•‘  ğŸ’ Priority: Crypto (BTC, ETH, SOL, XRP, ADA...)               â•‘"
-        echo "â•‘  ğŸ’± Secondary: Forex (EUR/USD, GBP/USD, USD/JPY...)             â•‘"
-        echo "â•‘  ğŸ¯ Goal: Consistently beat buy-and-hold                         â•‘"
-        echo "â•‘  ğŸ”§ Method: Track â†’ Validate â†’ Tweak â†’ Repeat                   â•‘"
-        echo "â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•"
+        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
+        echo "â     ğ¯ MARKET BEATING TRADING SYSTEM                            â"
+        echo "â âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ£"
+        echo "â  ğ Priority: Crypto (BTC, ETH, SOL, XRP, ADA...)               â"
+        echo "â  ğ± Secondary: Forex (EUR/USD, GBP/USD, USD/JPY...)             â"
+        echo "â  ğ¯ Goal: Consistently beat buy-and-hold                         â"
+        echo "â  ğ§ Method: Track â Validate â Tweak â Repeat                   â"
+        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
         echo ""
         python market_beating_bot.py
         
-    - name: ğŸ“Š Display Market Beating Report
+    - name: ğ Display Market Beating Report
       run: |
         if [ -f MARKET_BEATING_REPORT.md ]; then
-          echo "ğŸ“ˆ MARKET BEATING REPORT:"
+          echo "ğ MARKET BEATING REPORT:"
           echo "========================"
           cat MARKET_BEATING_REPORT.md
         else
-          echo "âš ï¸ Report not generated yet"
+          echo "â ï¸ Report not generated yet"
         fi
         
-    - name: ğŸ“ Upload all data
+    - name: ğ Upload all data
       uses: actions/upload-artifact@v4
       with:
         name: market-beating-data-${{ github.run_number }}
@@ -88,10 +88,10 @@ jobs:
           market_beating_bot.log
         retention-days: 90
         
-    - name: ğŸ’¾ Commit all data
+    - name: ğ¾ Commit all data
       run: |
         git config --local user.email "bot@market-beating.ai"
-        git config --local user.name "ğŸ¯ Market Beating Bot"
+        git config --local user.name "ğ¯ Market Beating Bot"
         
         # Add all tracking files
         git add signals_database.json || true
@@ -104,30 +104,30 @@ jobs:
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
         
         # Generate commit message with stats
-        COMMIT_MSG="ğŸ¯ Auto: Market beating cycle - $TIMESTAMP
+        COMMIT_MSG="ğ¯ Auto: Market beating cycle - $TIMESTAMP
 
-        ğŸ’ Crypto + ğŸ’± Forex Analysis
-        ğŸ“Š Signals tracked and validated
-        ğŸ”§ Parameters auto-tweaked
-        ğŸ¯ Progress toward beating market
+        ğ Crypto + ğ± Forex Analysis
+        ğ Signals tracked and validated
+        ğ§ Parameters auto-tweaked
+        ğ¯ Progress toward beating market
 
         Run #${{ github.run_number }}"
         
         git commit -m "$COMMIT_MSG" || echo "No changes to commit"
         bash .github/scripts/safe_push.sh
         
-    - name: ğŸ”” Final Status
+    - name: ğ Final Status
       run: |
         echo ""
-        echo "â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—"
-        echo "â•‘     ğŸ¯ MARKET BEATING CYCLE COMPLETE                            â•‘"
-        echo "â• â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•£"
-        echo "â•‘  âœ… Signals Generated & Tracked                                  â•‘"
-        echo "â•‘  âœ… Predictions Validated Against Market                         â•‘"
-        echo "â•‘  âœ… Accuracy Calculated per Asset per Strategy                   â•‘"
-        echo "â•‘  ğŸ”§ Parameters Tweaked for Better Performance                    â•‘"
-        echo "â•‘  ğŸ“Š Progress Toward Beating Market Recorded                      â•‘"
-        echo "â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•"
+        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
+        echo "â     ğ¯ MARKET BEATING CYCLE COMPLETE                            â"
+        echo "â âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ£"
+        echo "â  â Signals Generated & Tracked                                  â"
+        echo "â  â Predictions Validated Against Market                         â"
+        echo "â  â Accuracy Calculated per Asset per Strategy                   â"
+        echo "â  ğ§ Parameters Tweaked for Better Performance                    â"
+        echo "â  ğ Progress Toward Beating Market Recorded                      â"
+        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
         echo ""
         
         # Show current stats if available
@@ -146,14 +146,14 @@ jobs:
             if validated > 0:
                 correct = sum(1 for v in validations if v.get('correct', False))
                 accuracy = (correct / validated) * 100
-                print(f"ğŸ“Š Current Stats: {total} signals, {validated} validated, {accuracy:.1f}% accuracy")
+                print(f"ğ Current Stats: {total} signals, {validated} validated, {accuracy:.1f}% accuracy")
             else:
-                print(f"ğŸ“Š Building database: {total} signals tracked")
+                print(f"ğ Building database: {total} signals tracked")
         except:
-            print("ğŸ“Š Database building...")
+            print("ğ Database building...")
         EOF
         fi
         
         echo ""
-        echo "â° Next run: $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')"
+        echo "â° Next run: $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')"
 

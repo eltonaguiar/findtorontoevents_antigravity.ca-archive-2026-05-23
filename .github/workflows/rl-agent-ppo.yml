@@ -1,4 +1,4 @@
-name: RL Agent (PPO) â€” Train & Predict
+name: RL Agent (PPO) â�� Train & Predict
 
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-            token: ${{ secrets.GH_PAT || github.token }}
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - name: Set up Python
@@ -55,7 +55,7 @@ jobs:
             if ls rl_agent/models/*.npz 1>/dev/null 2>&1; then
               MODE="predict"
             else
-              echo "No models found â€” training first"
+              echo "No models found â�� training first"
               MODE="both"
             fi
           fi

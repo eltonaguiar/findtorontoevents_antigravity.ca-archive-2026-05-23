@@ -51,7 +51,7 @@ jobs:
           out_dir = Path("genome/data/market")
           out_dir.mkdir(parents=True, exist_ok=True)
 
-          # Try multiple exchanges â€” Binance blocks US-based GitHub runners (HTTP 451)
+          # Try multiple exchanges â Binance blocks US-based GitHub runners (HTTP 451)
           exchanges = []
           try:
               exchanges.append(("bybit", ccxt.bybit({"enableRateLimit": True})))

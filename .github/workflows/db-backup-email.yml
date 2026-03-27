@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BACKUP_SCRIPT_PATH: "_db_bkp_runner_tmp.php"   # Remote path on server (avoid "backup" in URL ‚Äî triggers ModSecurity)
+  BACKUP_SCRIPT_PATH: "_db_bkp_runner_tmp.php"   # Remote path on server (avoid "backup" in URL ‚ triggers ModSecurity)
   DATABASES: "ejaguiar1_deals ejaguiar1_events ejaguiar1_favcreators ejaguiar1_memecoin ejaguiar1_news ejaguiar1_sportsbet ejaguiar1_stocks ejaguiar1_tvmoviestrailers"
 
 jobs:
@@ -38,14 +38,14 @@ jobs:
           DB_CREDENTIALS_JSON: ${{ secrets.FINDTORONTOEVENTS_DB_CREDENTIALS }}
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "üìù Injecting credentials into backup script..."
+          echo " Injecting credentials into backup script..."
           python3 - <<'PYEOF'
           import os, json
 
           db_creds_json = os.environ.get('DB_CREDENTIALS_JSON', '{}')
           token         = os.environ.get('DB_SCRIPT_TOKEN', '')
 
-          # Parse credentials JSON ‚Äî format: {"dbname": ["user", "pass"], ...}
+          # Parse credentials JSON ‚ format: {"dbname": ["user", "pass"], ...}
           try:
               creds = json.loads(db_creds_json)
           except Exception:
@@ -67,10 +67,10 @@ jobs:
 
           with open('/tmp/backup_runner_injected.php', 'w') as f:
               f.write(content)
-          print("‚úÖ Script prepared with per-DB credentials")
+          print("‚ Script prepared with per-DB credentials")
           PYEOF
 
-          echo "üì§ Uploading backup runner to findtorontoevents.ca..."
+          echo "§ Uploading backup runner to findtorontoevents.ca..."
           cat > /tmp/lftp_deploy.script << LFTPEOF
           set ftp:ssl-force true
           set ssl:verify-certificate no
@@ -81,20 +81,20 @@ jobs:
           LFTPEOF
 
           lftp -f /tmp/lftp_deploy.script
-          echo "‚úÖ Backup runner deployed"
+          echo "‚ Backup runner deployed"
 
       - name: Run export and download dumps
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "üîÑ Triggering DB export on findtorontoevents.ca..."
+          echo " Triggering DB export on findtorontoevents.ca..."
           mkdir -p /tmp/db_backups
 
           # Use curl (matches working db-sync-to-mirror pattern)
           RESP_FILE=$(mktemp)
           BASE_URL="https://findtorontoevents.ca/${BACKUP_SCRIPT_PATH}"
 
-          # Step 1: Ping check ‚Äî verify script is accessible and authorized
+          # Step 1: Ping check ‚ verify script is accessible and authorized
           echo "  Pinging export script..."
           PING_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
             -H "User-Agent: Mozilla/5.0 (compatible; FindTorontoEvents-Backup/1.0)" \
@@ -103,7 +103,7 @@ jobs:
           head -c 200 "$RESP_FILE" || true
           echo ""
           if [ "$PING_CODE" != "200" ]; then
-            echo "‚ùå Ping failed (HTTP $PING_CODE) ‚Äî script not reachable or auth failed"
+            echo "‚ Ping failed (HTTP $PING_CODE) ‚ script not reachable or auth failed"
             exit 1
           fi
 
@@ -137,7 +137,7 @@ jobs:
                   except Exception as e:
                       print(f"    Attempt {attempt+1} failed: {e}")
                       if attempt == 2:
-                          print(f"  ‚ùå Skipping {dbname} after 3 failures")
+                          print(f"  ‚ Skipping {dbname} after 3 failures")
                           data = None
                       time.sleep(5)
 
@@ -155,15 +155,15 @@ jobs:
                       with open(out_path, 'wb') as f:
                           f.write(raw_bytes)
                       size_kb = len(raw_bytes) / 1024
-                      print(f"    ‚úÖ {db}.sql.gz ({size_kb:.1f} KB)")
+                      print(f"    ‚ {db}.sql.gz ({size_kb:.1f} KB)")
                       total += 1
 
           if total == 0:
               raise RuntimeError("No databases exported successfully")
-          print(f"\nüì¶ {total} databases exported")
+          print(f"\n¶ {total} databases exported")
           PYEOF
 
-          echo "üì¶ Backup files:"
+          echo "¶ Backup files:"
           ls -lh /tmp/db_backups/
 
       - name: Create combined archive
@@ -174,7 +174,7 @@ jobs:
           echo "BACKUP_FILE=/tmp/findtorontoevents_db_backup_${DATE}.tar.gz" >> $GITHUB_ENV
           echo "BACKUP_DATE=${DATE}" >> $GITHUB_ENV
           echo "BACKUP_SIZE=$(du -sh /tmp/findtorontoevents_db_backup_${DATE}.tar.gz | cut -f1)" >> $GITHUB_ENV
-          echo "‚úÖ Combined archive: $(du -sh /tmp/findtorontoevents_db_backup_${DATE}.tar.gz)"
+          echo "‚ Combined archive: $(du -sh /tmp/findtorontoevents_db_backup_${DATE}.tar.gz)"
 
       - name: Upload as GitHub Artifact (90-day retention)
         uses: actions/upload-artifact@v4
@@ -191,11 +191,11 @@ jobs:
           secure: true
           username: support@findtorontoevents.ca
           password: ${{ secrets.EMAIL_SMTP_PASS }}
-          subject: "FINDTORONTOEVENTS.CA Database backups ‚Äî ${{ env.BACKUP_DATE }}"
+          subject: "FINDTORONTOEVENTS.CA Database backups ‚ ${{ env.BACKUP_DATE }}"
           to: "zerounderscore@gmail.com,eaguiar2015@yahoo.ca"
           from: "FindTorontoEvents Backup <support@findtorontoevents.ca>"
           html_body: |
-            <h2>FindTorontoEvents.ca ‚Äî Daily Database Backup</h2>
+            <h2>FindTorontoEvents.ca ‚ Daily Database Backup</h2>
             <p><strong>Date:</strong> ${{ env.BACKUP_DATE }}</p>
             <p><strong>Archive size:</strong> ${{ env.BACKUP_SIZE }}</p>
             <h3>Databases backed up:</h3>
@@ -212,7 +212,7 @@ jobs:
             <p>Individual .sql.gz files are also attached for direct restore.</p>
             <p>Backups are also stored as <a href="https://github.com/zerounderscore/findtorontoevents_antigravity.ca/actions">GitHub Artifacts</a> for 90 days.</p>
             <hr>
-            <small>Automated by GitHub Actions ‚Äî FINDTORONTOEVENTS.CA Database Backups workflow</small>
+            <small>Automated by GitHub Actions ‚ FINDTORONTOEVENTS.CA Database Backups workflow</small>
           attachments: /tmp/db_backups/*.sql.gz
 
       - name: Remove backup runner from server
@@ -222,7 +222,7 @@ jobs:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          echo "üßπ Removing temporary backup script from server..."
+          echo "ßπ Removing temporary backup script from server..."
           # Overwrite with a harmless stub (FTP doesn't have delete easily via lftp on some hosts)
           echo "<?php http_response_code(404); exit;" > /tmp/stub.php
           cat > /tmp/lftp_cleanup.script << LFTPEOF
@@ -234,13 +234,13 @@ jobs:
           rm $BACKUP_SCRIPT_PATH
           quit
           LFTPEOF
-          lftp -f /tmp/lftp_cleanup.script 2>/dev/null || echo "‚ö†Ô∏è Cleanup attempted"
-          echo "‚úÖ Done"
+          lftp -f /tmp/lftp_cleanup.script 2>/dev/null || echo "‚†Ô∏ Cleanup attempted"
+          echo "‚ Done"
 
       - name: Summary
         if: always()
         run: |
-          echo "## üì¶ Database Backup Complete" >> $GITHUB_STEP_SUMMARY
+          echo "## ¶ Database Backup Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| | |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY

@@ -1,11 +1,11 @@
-name: Alpha Engine вЂ” Daily Picks
+name: Alpha Engine в Daily Picks
 
 on:
   schedule:
-    # в”Ђв”Ђв”Ђ Run weekdays after US market close в”Ђв”Ђв”Ђ
-    # 22:00 UTC = 5:00 PM EST вЂ” closing prices available
+    # ввв Run weekdays after US market close ввв
+    # 22:00 UTC = 5:00 PM EST в closing prices available
     - cron: '0 22 * * 1-5'
-    # Weekend full run (Sunday midnight) вЂ” extended universe + validation
+    # Weekend full run (Sunday midnight) в extended universe + validation
     - cron: '0 5 * * 0'
   workflow_dispatch:
     inputs:
@@ -44,11 +44,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    # в”Ђв”Ђв”Ђ Step 1: Checkout в”Ђв”Ђв”Ђ
+    # ввв Step 1: Checkout ввв
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    # в”Ђв”Ђв”Ђ Step 2: Setup Python в”Ђв”Ђв”Ђ
+    # ввв Step 2: Setup Python ввв
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
@@ -57,13 +57,13 @@ jobs:
         cache: 'pip'
         cache-dependency-path: 'alpha_engine/requirements.txt'
 
-    # в”Ђв”Ђв”Ђ Step 3: Install dependencies в”Ђв”Ђв”Ђ
+    # ввв Step 3: Install dependencies ввв
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r alpha_engine/requirements.txt
 
-    # в”Ђв”Ђв”Ђ Step 4: Run Alpha Engine в”Ђв”Ђв”Ђ
+    # ввв Step 4: Run Alpha Engine ввв
     - name: Generate daily picks
       id: picks
       env:
@@ -111,7 +111,7 @@ jobs:
           echo "pick_count=0" >> $GITHUB_OUTPUT
         fi
 
-    # в”Ђв”Ђв”Ђ Step 5: Display pick summary в”Ђв”Ђв”Ђ
+    # ввв Step 5: Display pick summary ввв
     - name: Display pick summary
       if: success()
       run: |
@@ -139,7 +139,7 @@ jobs:
           echo "No picks file found."
         fi
 
-    # в”Ђв”Ђв”Ђ Step 6: Display regime info в”Ђв”Ђв”Ђ
+    # ввв Step 6: Display regime info ввв
     - name: Display regime status
       if: success()
       run: |
@@ -152,7 +152,7 @@ jobs:
           echo "No report file generated."
         fi
 
-    # в”Ђв”Ђв”Ђ Step 7: Deploy picks to live site via FTP в”Ђв”Ђв”Ђ
+    # ввв Step 7: Deploy picks to live site via FTP ввв
     - name: Deploy picks to live site
       if: success() && steps.picks.outputs.pick_count != '0'
       env:
@@ -195,7 +195,7 @@ jobs:
           echo "::warning::FTP upload failed"
         fi
 
-    # в”Ђв”Ђв”Ђ Step 8: Upload artifacts в”Ђв”Ђв”Ђ
+    # ввв Step 8: Upload artifacts ввв
     - name: Upload output artifacts
       if: always()
       uses: actions/upload-artifact@v4
@@ -206,7 +206,7 @@ jobs:
           alpha_output.log
         retention-days: 30
 
-    # в”Ђв”Ђв”Ђ Step 9: Summary в”Ђв”Ђв”Ђ
+    # ввв Step 9: Summary ввв
     - name: Summary
       if: always()
       run: |
@@ -223,7 +223,7 @@ jobs:
         echo " Artifacts: Available in Actions tab"
         echo "======================================================"
 
-    # в”Ђв”Ђв”Ђ Step 10: Trigger existing stock refresh (cascade) в”Ђв”Ђв”Ђ
+    # ввв Step 10: Trigger existing stock refresh (cascade) ввв
     - name: Trigger existing portfolio refresh
       if: success()
       run: |

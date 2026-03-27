@@ -47,7 +47,7 @@ jobs:
           w = d.get('weather', {})
           print(f'Weather: {w.get(\"weather_desc\", \"?\")} {w.get(\"current_temp\", \"?\")}C (feels {w.get(\"feels_like\", \"?\")}C)')
           print(f'Jacket: {w.get(\"jacket_message\", \"?\")}')
-          print(f'Quote: \"{d[\"quote\"][\"text\"][:80]}...\" â€” {d[\"quote\"][\"author\"]}')
+          print(f'Quote: \"{d[\"quote\"][\"text\"][:80]}...\" â {d[\"quote\"][\"author\"]}')
           fin = d.get('financial', {})
           print(f'Stocks: {fin[\"stocks\"][\"count\"]} | Crypto: {fin[\"crypto\"][\"count\"]} | Forex: {fin[\"forex\"][\"count\"]}')
           print(f'News: {d[\"news\"][\"count\"]} stories')

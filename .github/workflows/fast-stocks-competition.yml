@@ -1,4 +1,4 @@
-name: Fast Stocks Competition â€” High Frequency Scanner
+name: Fast Stocks Competition â High Frequency Scanner
 
 on:
   # DISABLED 2026-03-16: System blocked (12% WR, 50 trades, -98% PnL, PF 0.26). Proven loser.
@@ -42,16 +42,16 @@ jobs:
         run: |
           echo "=== Fast Stocks Competition Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
-            echo "ðŸ”„ FORCE REFRESH ENABLED â€” Clearing existing picks"
+            echo "ð FORCE REFRESH ENABLED â Clearing existing picks"
             rm -f STOCKS/competition/fast_forward_picks.json
           fi
           cd STOCKS/competition || exit
           python run_fast_competition.py
 
       - name: Regenerate Dashboard
-        # REMOVED 2026-03-26: publisher unification â€” only audit-dashboard.yml publishes
+        # REMOVED 2026-03-26: publisher unification â only audit-dashboard.yml publishes
         # dashboard_payload.json. This step is intentionally disabled.
-        run: echo "Dashboard regeneration skipped â€” handled by audit-dashboard.yml"
+        run: echo "Dashboard regeneration skipped â handled by audit-dashboard.yml"
 
       - name: Commit and push changes
         run: |
@@ -66,7 +66,7 @@ jobs:
             git add STOCKS/competition/fast_forward_picks.json
             # NOTE: dashboard_payload.json intentionally NOT committed here.
             # audit-dashboard.yml is the sole publisher (publisher unification 2026-03-26).
-            git commit -m "ðŸ¤– Fast Stocks Competition: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git commit -m "ð¤ Fast Stocks Competition: $(date +'%Y-%m-%d %H:%M') [AUTO]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying..."

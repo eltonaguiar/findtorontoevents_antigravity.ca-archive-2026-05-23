@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-    # â”€â”€â”€ Step 0: Ensure all algorithms are seeded (picks up new algos from code updates) â”€â”€â”€
+    # âââ Step 0: Ensure all algorithms are seeded (picks up new algos from code updates) âââ
     - name: Seed algorithms and portfolios
       continue-on-error: true
       run: |
@@ -26,7 +26,7 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Importing stock picks from JSON feeds ==="
-        # Use source=json (not source=all) â€” the v1db migration is one-time only
+        # Use source=json (not source=all) â the v1db migration is one-time only
         # and connecting to the external DB causes timeouts in CI
         # NOTE: '|| true' on curl prevents set -e from aborting the script on
         # timeout (exit code 28), allowing the for loop to actually retry.
@@ -55,7 +55,7 @@ jobs:
         RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/findstocks/portfolio2/api/fetch_prices.php?range=1y") || true
         echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Fetched: {d.get(\"fetched\",0)} tickers. Message: {d.get(\"message\",d.get(\"note\",\"\"))}')" || echo "Fetch response: $RESULT"
 
-    # â”€â”€â”€ Fetch Dividend & Earnings Data â”€â”€â”€
+    # âââ Fetch Dividend & Earnings Data âââ
     - name: Fetch dividend and earnings data
       continue-on-error: true
       run: |
@@ -168,7 +168,7 @@ jobs:
         RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/findstocks/portfolio2/api/learning.php?action=analyze_and_adjust") || true
         echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Learning update: ok={d.get(\"ok\")}, adjustments={d.get(\"adjustments_made\",0)}')" || echo "Learning response: $RESULT"
 
-    # â”€â”€â”€ Smart Learning Suite (Grok Feedback Integration) â”€â”€â”€
+    # âââ Smart Learning Suite (Grok Feedback Integration) âââ
 
     - name: Refresh rolling algorithm performance
       continue-on-error: true
@@ -226,7 +226,7 @@ jobs:
         print(f'Active Algos: {s.get(\"active_algorithms\",0)}')
         " || echo "Stats: $RESULT"
 
-    # â”€â”€â”€ Mutual Funds Refresh (DISABLED) â”€â”€â”€
+    # âââ Mutual Funds Refresh (DISABLED) âââ
     # Mutual fund data no longer produced as of 2026-03-27
     # - name: Refresh mutual funds NAV data
     #   continue-on-error: true
@@ -237,7 +237,7 @@ jobs:
     #     echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'MF NAVs fetched: {d.get(\"fetched\",0)}')" || echo "MF: $RESULT"
     #     curl -s --max-time 60 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/learning.php?action=analyze_and_adjust" > /dev/null 2>&1 || true
 
-    # â”€â”€â”€ Forex Refresh â”€â”€â”€
+    # âââ Forex Refresh âââ
     - name: Refresh forex price data
       continue-on-error: true
       run: |
@@ -247,7 +247,7 @@ jobs:
         echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'FX prices fetched: {d.get(\"fetched\",0)}')" || echo "FX: $RESULT"
         curl -s --max-time 60 "https://findtorontoevents.ca/findforex2/portfolio/api/learning.php?action=analyze_and_adjust" > /dev/null 2>&1 || true
 
-    # â”€â”€â”€ Crypto Refresh â”€â”€â”€
+    # âââ Crypto Refresh âââ
     - name: Refresh crypto price data
       continue-on-error: true
       run: |
@@ -257,7 +257,7 @@ jobs:
         echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Crypto prices fetched: {d.get(\"fetched\",0)}')" || echo "CR: $RESULT"
         curl -s --max-time 60 "https://findtorontoevents.ca/findcryptopairs/portfolio/api/learning.php?action=analyze_and_adjust" > /dev/null 2>&1 || true
 
-    # â”€â”€â”€ DayTrades Miracle Scan (v2 + v3) â”€â”€â”€
+    # âââ DayTrades Miracle Scan (v2 + v3) âââ
     - name: Run DayTrades Miracle v2 daily scan
       continue-on-error: true
       run: |
@@ -291,7 +291,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "Miracle v3: $RESULT"
 
-    # â”€â”€â”€ Crypto & Forex Signal Generation â”€â”€â”€
+    # âââ Crypto & Forex Signal Generation âââ
     - name: Generate crypto trading signals
       continue-on-error: true
       run: |
@@ -318,7 +318,7 @@ jobs:
             print(f'Forex signals: {r.get(\"buy\",0)} BUY / {r.get(\"sell\",0)} SELL / {r.get(\"hold\",0)} HOLD')
         " || echo "Forex signals: $RESULT"
 
-    # â”€â”€â”€ Regenerate Top Picks & Verify Dashboards â”€â”€â”€
+    # âââ Regenerate Top Picks & Verify Dashboards âââ
     - name: Regenerate top picks cache
       continue-on-error: true
       run: |
@@ -331,7 +331,7 @@ jobs:
         print(f'MF: {len(d.get(\"top_mutual_funds\",[]))}, FX: {len(d.get(\"top_forex\",[]))}, Crypto: {len(d.get(\"top_crypto\",[]))}')
         " || echo "Top picks: $RESULT"
 
-    # â”€â”€â”€ Consolidated Picks & DayTrader Sim â”€â”€â”€
+    # âââ Consolidated Picks & DayTrader Sim âââ
     - name: Refresh consolidated consensus picks
       continue-on-error: true
       run: |
@@ -368,7 +368,7 @@ jobs:
             print(f'Error: {d.get(\"error\",\"unknown\")}')
         " || echo "DayTrader sim: $RESULT"
 
-    # â”€â”€â”€ Consensus Performance Tracking + $200/Day Challenge â”€â”€â”€
+    # âââ Consensus Performance Tracking + $200/Day Challenge âââ
     - name: Track consensus performance and run challenge
       continue-on-error: true
       run: |

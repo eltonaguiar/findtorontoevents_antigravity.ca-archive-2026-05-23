@@ -1,4 +1,4 @@
-name: Discord Bot â€” Persistent
+name: Discord Bot â Persistent
 # Keeps the Discord bot alive so !fc-pro and other commands work on-demand.
 # GitHub Actions max is 6h per job. We run 5h 50m then dispatch a restart.
 
@@ -45,9 +45,9 @@ jobs:
         run: |
           cd claude_gainer_ml
           timeout 21000 python discord_bot.py || true
-          # 21000s = 5h 50m â€” bot exits gracefully, then we restart
+          # 21000s = 5h 50m â bot exits gracefully, then we restart
 
-      - name: Self-restart â€” dispatch new run
+      - name: Self-restart â dispatch new run
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

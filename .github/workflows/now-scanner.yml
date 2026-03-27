@@ -21,7 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # secrets.GITHUB_TOKEN is not defined â€” use github.token or PAT for push
+          # secrets.GITHUB_TOKEN is not defined â use github.token or PAT for push
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
@@ -37,7 +37,7 @@ jobs:
       - name: Track existing picks (TP/SL/time exits)
         run: |
           echo "============================================"
-          echo "  RAPID FIRE â€” Pick Tracker (TP/SL resolve)"
+          echo "  RAPID FIRE â Pick Tracker (TP/SL resolve)"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python rapid_fire_data/pick_tracker.py
@@ -50,7 +50,7 @@ jobs:
           AUDIT_DB_NAME: ejaguiar1_stocks
         run: |
           echo "============================================"
-          echo "  RAPID FIRE â€” Real-Time 1h Crypto Scanner"
+          echo "  RAPID FIRE â Real-Time 1h Crypto Scanner"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           python NOW.py

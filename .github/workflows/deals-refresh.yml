@@ -1,10 +1,10 @@
-name: Deals & Freebies â€” Verify & Refresh
+name: Deals & Freebies â Verify & Refresh
 
 on:
   schedule:
-    # Every Monday 9 AM EST (14:00 UTC) â€” weekly verification
+    # Every Monday 9 AM EST (14:00 UTC) â weekly verification
     - cron: '0 14 * * 1'
-    # 1st of each month 9 AM EST â€” monthly full check
+    # 1st of each month 9 AM EST â monthly full check
     - cron: '0 14 1 * *'
   workflow_dispatch:  # Allow manual trigger
 
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
-    # â”€â”€â”€ Step 1: Verify API health â”€â”€â”€
+    # âââ Step 1: Verify API health âââ
     - name: Verify deals API health
       run: |
         echo "=== Deals API Health Check ==="
@@ -25,7 +25,7 @@ jobs:
         d = json.load(sys.stdin)
         if d.get('ok'):
             cats = d.get('categories', [])
-            print(f'API OK â€” {len(cats)} categories available')
+            print(f'API OK â {len(cats)} categories available')
             print(f'Last updated: {d.get(\"last_updated\", \"unknown\")}')
             print(f'Data version: {d.get(\"data_version\", \"unknown\")}')
             for c in cats:
@@ -35,7 +35,7 @@ jobs:
             sys.exit(1)
         " || echo "API response: $RESULT"
 
-    # â”€â”€â”€ Step 2: Verify birthday freebies â”€â”€â”€
+    # âââ Step 2: Verify birthday freebies âââ
     - name: Verify birthday freebies
       continue-on-error: true
       run: |
@@ -58,12 +58,12 @@ jobs:
             by_val = sorted(deals, key=lambda x: -x.get('value_est', 0))[:5]
             print('Top 5 by value:')
             for d2 in by_val:
-                print(f'  \${d2[\"value_est\"]} â€” {d2[\"name\"]}: {d2.get(\"freebie\",\"\")}')
+                print(f'  \${d2[\"value_est\"]} â {d2[\"name\"]}: {d2.get(\"freebie\",\"\")}')
         else:
             print(f'Error: {d.get(\"error\", \"unknown\")}')
         " || echo "Birthday: $RESULT"
 
-    # â”€â”€â”€ Step 3: Verify free today â”€â”€â”€
+    # âââ Step 3: Verify free today âââ
     - name: Verify free today
       continue-on-error: true
       run: |
@@ -80,12 +80,12 @@ jobs:
             for item in items[:8]:
                 name = item.get('name', '?')
                 desc = item.get('description', item.get('freebie', ''))[:60]
-                print(f'  {name} â€” {desc}')
+                print(f'  {name} â {desc}')
         else:
             print(f'Error: {d.get(\"error\", \"unknown\")}')
         " || echo "Free today: $RESULT"
 
-    # â”€â”€â”€ Step 4: Verify Canadian deals â”€â”€â”€
+    # âââ Step 4: Verify Canadian deals âââ
     - name: Verify Canadian deals
       continue-on-error: true
       run: |
@@ -121,7 +121,7 @@ jobs:
             print(f'Error: {d.get(\"error\", \"unknown\")}')
         " || echo "Canadian deals: $RESULT"
 
-    # â”€â”€â”€ Step 5: Verify deals page loads â”€â”€â”€
+    # âââ Step 5: Verify deals page loads âââ
     - name: Verify deals page loads
       continue-on-error: true
       run: |
@@ -133,7 +133,7 @@ jobs:
           echo "WARNING: Deals page returned HTTP $STATUS"
         fi
 
-    # â”€â”€â”€ Step 6: Verify search functionality â”€â”€â”€
+    # âââ Step 6: Verify search functionality âââ
     - name: Verify search functionality
       continue-on-error: true
       run: |

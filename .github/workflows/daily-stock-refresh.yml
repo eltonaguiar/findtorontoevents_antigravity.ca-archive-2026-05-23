@@ -2,11 +2,11 @@ name: Daily Stock Data Refresh
 
 on:
   schedule:
-    # в”Ђв”Ђв”Ђ Two runs per weekday в”Ђв”Ђв”Ђ
-    # 1) 22:30 UTC = 5:30 PM EST вЂ” right after US market close
+    # ввв Two runs per weekday ввв
+    # 1) 22:30 UTC = 5:30 PM EST в right after US market close
     #    Imports new picks, fetches closing prices, runs full analysis
     - cron: '30 22 * * 1-5'
-    # 2) 14:00 UTC = 9:00 AM EST вЂ” morning pre-market refresh
+    # 2) 14:00 UTC = 9:00 AM EST в morning pre-market refresh
     #    Catches any picks published overnight, updates stats
     - cron: '0 14 * * 1-5'
   workflow_dispatch:
@@ -29,9 +29,9 @@ jobs:
 
     steps:
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 1: Import new stock picks
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Import new stock picks
       id: import
       run: |
@@ -55,9 +55,9 @@ jobs:
           echo "import_result=failed (HTTP $HTTP_CODE)" >> $GITHUB_OUTPUT
         fi
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 2: Fetch latest prices (multiple batches)
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Fetch latest stock prices
       id: prices
       run: |
@@ -84,7 +84,7 @@ jobs:
 
             # Stop early if nothing left
             if [ "$HAS_MORE" = "no" ]; then
-              echo "All tickers populated вЂ” stopping early"
+              echo "All tickers populated в stopping early"
               break
             fi
           else
@@ -99,9 +99,9 @@ jobs:
         echo "Total tickers fetched: $TOTAL_FETCHED"
         echo "prices_result=$TOTAL_FETCHED tickers across $BATCH batches" >> $GITHUB_OUTPUT
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 3: Run full daily refresh (backtests + analysis + cache)
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Run full analysis and cache report
       id: refresh
       continue-on-error: true
@@ -131,7 +131,7 @@ jobs:
 
           # Handle empty response (curl timeout returns nothing useful)
           if [ -z "$RESPONSE" ] || [ -z "$HTTP_CODE" ]; then
-            echo "::warning::Attempt $ATTEMPT вЂ” curl timeout or empty response"
+            echo "::warning::Attempt $ATTEMPT в curl timeout or empty response"
             if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
               echo "Waiting 15s before retry..."
               sleep 15
@@ -164,13 +164,13 @@ jobs:
         if [ "$SUCCESS" = "true" ]; then
           echo "refresh_result=success" >> $GITHUB_OUTPUT
         else
-          echo "::warning::Daily refresh did not complete вЂ” report cache may be stale"
+          echo "::warning::Daily refresh did not complete в report cache may be stale"
           echo "refresh_result=timeout" >> $GITHUB_OUTPUT
         fi
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 4: Verify report page is accessible
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Verify report page loads
       run: |
         echo "=== Verifying report page ==="
@@ -182,9 +182,9 @@ jobs:
           echo "::warning::Report page returned HTTP $HTTP_CODE"
         fi
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 5: Verify cached data is fresh
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Verify cached report data
       run: |
         echo "=== Verifying cached report data ==="
@@ -212,20 +212,20 @@ jobs:
           echo "Response: $RESPONSE"
         fi
 
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     # Step 6: Print summary
-    # в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    # вввввввввввввввввввввввввввввввввввввввввввввв
     - name: Summary
       if: always()
       run: |
-        echo "в•”в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•—"
-        echo "в•‘     Daily Stock Refresh Summary          в•‘"
-        echo "в• в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•Ј"
-        echo "в•‘ Import:   ${{ steps.import.outputs.import_result || 'skipped' }}"
-        echo "в•‘ Prices:   ${{ steps.prices.outputs.prices_result || 'skipped' }}"
-        echo "в•‘ Refresh:  ${{ steps.refresh.outputs.refresh_result || 'skipped' }}"
-        echo "в• в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•Ј"
-        echo "в•‘ Report:   https://findtorontoevents.ca/findstocks/portfolio/report.html"
-        echo "в•‘ Portfolio: https://findtorontoevents.ca/findstocks/portfolio/"
-        echo "в•љв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ќ"
+        echo "вввввввввввввввввввввввввввввввввввввввввввв"
+        echo "в     Daily Stock Refresh Summary          в"
+        echo "в вввввввввввввввввввввввввввввввввввввввввввЈ"
+        echo "в Import:   ${{ steps.import.outputs.import_result || 'skipped' }}"
+        echo "в Prices:   ${{ steps.prices.outputs.prices_result || 'skipped' }}"
+        echo "в Refresh:  ${{ steps.refresh.outputs.refresh_result || 'skipped' }}"
+        echo "в вввввввввввввввввввввввввввввввввввввввввввЈ"
+        echo "в Report:   https://findtorontoevents.ca/findstocks/portfolio/report.html"
+        echo "в Portfolio: https://findtorontoevents.ca/findstocks/portfolio/"
+        echo "вввввввввввввввввввввввввввввввввввввввввввв"
 

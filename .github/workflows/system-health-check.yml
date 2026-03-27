@@ -260,7 +260,7 @@ jobs:
             curl -H "Content-Type: application/json" \
                  -d "{
                    \"embeds\": [{
-                     \"title\": \"ğŸš¨ System Health CRITICAL\",
+                     \"title\": \"ğ¨ System Health CRITICAL\",
                      \"color\": 16711680,
                      \"description\": \"Critical issues detected in system health check\",
                      \"fields\": [
@@ -279,7 +279,7 @@ jobs:
           git config --local user.name "Health Check Bot"
           
           git add reports/health/ 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "ğŸ¥ Health check report [skip ci]"
+          git diff --cached --quiet || git commit -m "ğ¥ Health check report [skip ci]"
           bash .github/scripts/safe_push.sh
       
       - name: Upload health artifacts

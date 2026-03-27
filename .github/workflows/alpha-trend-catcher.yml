@@ -50,7 +50,7 @@ jobs:
             echo "mode=scan" >> $GITHUB_OUTPUT
           fi
 
-      # â”€â”€ Live scan â”€â”€
+      # ââ Live scan ââ
       - name: Trend Catcher Live Scan
         if: steps.mode.outputs.mode == 'scan'
         env:
@@ -63,7 +63,7 @@ jobs:
           echo "============================================"
           python trend_catcher.py
 
-      # â”€â”€ Backtest â”€â”€
+      # ââ Backtest ââ
       - name: Trend Catcher Backtest (90d)
         if: steps.mode.outputs.mode == 'backtest'
         env:
@@ -75,7 +75,7 @@ jobs:
           echo "============================================"
           python trend_catcher.py --backtest
 
-      # â”€â”€ Commit results â”€â”€
+      # ââ Commit results ââ
       - name: Commit backtest results
         if: steps.mode.outputs.mode == 'backtest'
         run: |
