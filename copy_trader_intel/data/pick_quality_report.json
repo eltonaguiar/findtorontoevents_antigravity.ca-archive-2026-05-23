@@ -1,29 +1,30 @@
 {
-  "generated_at": "2026-03-27T09:40:57.040826+00:00",
+  "generated_at": "2026-03-27T12:31:59.589893+00:00",
   "metrics": {
-    "total_non_crypto": 47,
-    "flagged_count": 9,
-    "pass_count": 38,
-    "pass_rate": 80.9,
-    "avg_confidence": 0.642,
-    "avg_risk_reward": 1.54,
+    "total_non_crypto": 50,
+    "flagged_count": 10,
+    "pass_count": 40,
+    "pass_rate": 80.0,
+    "avg_confidence": 0.646,
+    "avg_risk_reward": 1.64,
     "direction_balance": {
-      "long": 20,
-      "short": 27,
-      "ratio": "20L/27S",
-      "pct_long": 42.6
+      "long": 22,
+      "short": 28,
+      "ratio": "22L/28S",
+      "pct_long": 44.0
     },
     "freshness_hours": 0.0,
     "coverage": {
       "futures": 1,
-      "forex": 22,
-      "commodity": 19,
-      "equity": 5
+      "forex": 23,
+      "commodity": 20,
+      "equity": 6,
+      "index": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::NG=F::2026-03-27_0940",
+      "id": "cta_commodity_momentum_term::NG=F::2026-03-27_1231",
       "symbol": "NG=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
@@ -33,25 +34,14 @@
       ]
     },
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-03-27_0940",
+      "id": "cta_commodity_momentum_term::SI=F::2026-03-27_1231",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
       "direction": "LONG",
       "issues": [
-        "TP distance 16.6% exceeds commodity max 15.0%",
-        "SL distance 13.2% exceeds commodity max 10.0%"
-      ]
-    },
-    {
-      "id": "mfx_sentiment_ZARJPY_LONG::2026-03-26_1841",
-      "symbol": "ZARJPY",
-      "category": "forex",
-      "strategy": "myfxbook_fade_long_ZARJPY",
-      "direction": "LONG",
-      "issues": [
-        "TP distance 5.2% exceeds forex max 5.0%",
-        "SL distance 3.1% exceeds forex max 3.0%"
+        "TP distance 16.9% exceeds commodity max 15.0%",
+        "SL distance 13.5% exceeds commodity max 10.0%"
       ]
     },
     {
@@ -66,7 +56,29 @@
       ]
     },
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-03-27_0940",
+      "id": "mfx_sentiment_ZARJPY_LONG::2026-03-26_1841",
+      "symbol": "ZARJPY",
+      "category": "forex",
+      "strategy": "myfxbook_fade_long_ZARJPY",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 5.2% exceeds forex max 5.0%",
+        "SL distance 3.1% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_cot_positioning::CL=F::2026-03-27_1231",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "cot_positioning",
+      "direction": "SHORT",
+      "issues": [
+        "TP distance 18.0% exceeds commodity max 15.0%",
+        "SL distance 13.5% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-03-27_1231",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
@@ -77,7 +89,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_ema_stack_momentum::CL=F::2026-03-27_0940",
+      "id": "multi_asset_futures_ema_stack_momentum::CL=F::2026-03-27_1231",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "futures_ema_stack_momentum",
@@ -87,7 +99,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_ema_stack_momentum::NG=F::2026-03-27_0940",
+      "id": "multi_asset_futures_ema_stack_momentum::NG=F::2026-03-27_1231",
       "symbol": "NG=F",
       "category": "commodity",
       "strategy": "futures_ema_stack_momentum",
@@ -97,7 +109,7 @@
       ]
     },
     {
-      "id": "multi_asset_futures_ema_stack_momentum::ZW=F::2026-03-27_0940",
+      "id": "multi_asset_futures_ema_stack_momentum::ZW=F::2026-03-27_1231",
       "symbol": "ZW=F",
       "category": "commodity",
       "strategy": "futures_ema_stack_momentum",
@@ -107,13 +119,23 @@
       ]
     },
     {
-      "id": "multi_asset_futures_ema_stack_momentum::ZS=F::2026-03-27_0940",
+      "id": "multi_asset_futures_ema_stack_momentum::ZS=F::2026-03-27_1231",
       "symbol": "ZS=F",
       "category": "commodity",
       "strategy": "futures_ema_stack_momentum",
       "direction": "LONG",
       "issues": [
         "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-03-27_1219",
+      "symbol": "NQ=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.09 < 0.50 minimum"
       ]
     }
   ],
