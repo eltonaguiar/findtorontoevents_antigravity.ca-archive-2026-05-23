@@ -78,10 +78,17 @@ jobs:
         retention-days: 30
         
     - name: Commit results to repo
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
         git add trading_results.json trading_bot.log performance_history.json 2>/dev/null || true
+        if git diff --cached --quiet; then
+          echo "No changes to commit"
+          exit 0
+        fi
         git commit -m "Update trading results - ${{ github.event.inputs.exchange || 'COINBASE' }} - $(date -u +%Y-%m-%d_%H:%M)" || true
+        git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
         bash .github/scripts/safe_push.sh
 
