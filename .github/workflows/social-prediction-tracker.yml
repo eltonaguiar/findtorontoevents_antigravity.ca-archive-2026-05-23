@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   track-predictions:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -136,3 +136,4 @@ jobs:
           git clean -fd 2>/dev/null || true
           # Use safe commit+push with exponential backoff
           bash .github/scripts/safe_commit_push.sh "Prediction tracker update $(date -u '+%Y-%m-%d %H:%M UTC')" predictions/data/
+

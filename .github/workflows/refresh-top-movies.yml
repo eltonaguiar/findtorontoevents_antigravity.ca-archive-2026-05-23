@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   refresh:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -66,3 +66,4 @@ jobs:
           git config -f .gitmodules --remove-section submodule.tmp/fte_clone 2>/dev/null || true
           git config -f .gitmodules --remove-section submodule.STOCKSUNIFY 2>/dev/null || true
           git rm --cached tmp/fte_clone 2>/dev/null || true
+
