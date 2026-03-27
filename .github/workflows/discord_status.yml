@@ -1,4 +1,4 @@
-name: ANTIGRAVITY ML — Hourly Discord Status + Picks
+name: ANTIGRAVITY ML  Hourly Discord Status + Picks
 
 on:
   schedule:
@@ -14,6 +14,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.12'
 
     - name: Install dependencies
@@ -21,6 +22,6 @@ jobs:
 
     - name: Generate and post Discord status with picks
       # env:
-        # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # DISABLED: noisy/underperforming  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: python ml_crypto_predictor/enhanced_models/discord_status.py
 

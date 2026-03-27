@@ -26,10 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -37,36 +38,42 @@ jobs:
           pip install requests pandas numpy
 
       - name: Run Rocket Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Rocket Scanner ==="
-          python rocket_scanner.py || echo "⚠️ Rocket scanner failed (non-fatal)"
+          python alpha_engine/rocket_scanner.py || echo " Rocket scanner failed (non-fatal)"
 
       - name: Run Short Dominant Engine
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Short Dominant Engine ==="
-          python short_dominant_engine.py || echo "⚠️ Short engine failed (non-fatal)"
+          python alpha_engine/short_dominant_engine.py || echo " Short engine failed (non-fatal)"
 
       - name: Run TSMOM Strategy
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== TSMOM Strategy ==="
-          python tsmom_strategy.py || echo "⚠️ TSMOM strategy failed (non-fatal)"
+          python alpha_engine/tsmom_strategy.py || echo " TSMOM strategy failed (non-fatal)"
 
       - name: Check outputs
         run: |
           echo "=== Scanner Outputs ==="
-          ls -la alpha_engine/data/rocket_picks.json 2>/dev/null && echo "✅ Rocket picks" || echo "❌ No rocket picks"
-          ls -la alpha_engine/data/short_dominant_picks.json 2>/dev/null && echo "✅ Short picks" || echo "❌ No short picks"
-          ls -la alpha_engine/data/tsmom_picks.json 2>/dev/null && echo "✅ TSMOM picks" || echo "❌ No TSMOM picks"
+          ls -la alpha_engine/data/rocket_picks.json 2>/dev/null && echo " Rocket picks" || echo " No rocket picks"
+          ls -la alpha_engine/data/short_dominant_picks.json 2>/dev/null && echo " Short picks" || echo " No short picks"
+          ls -la alpha_engine/data/tsmom_picks.json 2>/dev/null && echo " TSMOM picks" || echo " No TSMOM picks"
 
       - name: Commit picks
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add alpha_engine/data/rocket_picks.json alpha_engine/data/short_dominant_picks.json alpha_engine/data/tsmom_picks.json 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "data: specialized scanner picks update [$(date -u +%Y-%m-%d_%H:%M)]" && git push)
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "data: specialized scanner picks update [$(date -u +%Y-%m-%d_%H:%M)]"
+            bash .github/scripts/safe_push.sh
+          fi
 

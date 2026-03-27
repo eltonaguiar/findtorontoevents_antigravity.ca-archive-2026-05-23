@@ -2,8 +2,8 @@ name: Cross-System Signal Aggregator
 
 on:
   schedule:
-    - cron: '8,38 * * * *'  # Every 30 min (was */10 — sources update every 15-20min)
-  workflow_dispatch:          # Manual trigger
+    - cron: '8,38 * * * *' # Every 30 min (was */10 sources update every 15-20min)
+  workflow_dispatch: # Manual trigger
 
 permissions:
   contents: write
@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
@@ -23,6 +25,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -139,7 +142,7 @@ jobs:
           stats['win_rate'] = stats['wins'] / stats['total'] * 100 if stats['total'] else 0
           stats['realized_pnl_pct'] = sum(c['pnl_pct'] * 100 for c in all_closed)
           stats['recent_closed'] = all_closed[-5:] if all_closed else []
-          stats['tracking_since'] = 'Feb 17'  # earliest forward data across systems
+          stats['tracking_since'] = 'Feb 17' # earliest forward data across systems
           # Rolling WR (last 20 closed) + max drawdown
           if len(all_closed) >= 20:
               last20 = all_closed[-20:]
@@ -194,7 +197,7 @@ jobs:
           python -m cross_aggregation.forward_test_tracker || echo "Forward test tracking failed (non-fatal)"
         continue-on-error: true
 
-      - name: DNA Master Picks — check exits
+      - name: DNA Master Picks check exits
         env:
           DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
