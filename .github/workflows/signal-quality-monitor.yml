@@ -9,6 +9,9 @@ on:
 env:
   PYTHONUNBUFFERED: 1
 
+permissions:
+  contents: write
+
 jobs:
   monitor-quality:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}

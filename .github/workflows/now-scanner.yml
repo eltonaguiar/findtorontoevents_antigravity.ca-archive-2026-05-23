@@ -108,8 +108,8 @@ jobs:
           else
             git stash
             git pull --rebase -X theirs origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null
-              git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+              git rebase --abort 2>/dev/null || true
+              git checkout --theirs -- alpha_engine/data/ 2>/dev/null || true
               git add alpha_engine/data/ 2>/dev/null
               git pull --no-rebase -X theirs origin main 2>/dev/null || true
             }
@@ -119,8 +119,8 @@ jobs:
             git commit -m "Rapid Fire scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             for i in 1 2 3 4 5; do
               git pull --rebase -X theirs origin main 2>/dev/null || {
-                git rebase --abort 2>/dev/null
-                git checkout --theirs -- alpha_engine/data/ 2>/dev/null
+                git rebase --abort 2>/dev/null || true
+                git checkout --theirs -- alpha_engine/data/ 2>/dev/null || true
                 git add alpha_engine/data/ 2>/dev/null
                 git pull --no-rebase -X theirs origin main 2>/dev/null || true
               }
