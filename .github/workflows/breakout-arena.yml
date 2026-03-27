@@ -7,7 +7,7 @@ on:
 
 jobs:
   scan-all:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       contents: write
@@ -73,3 +73,4 @@ jobs:
               sleep 5
             done
           fi
+

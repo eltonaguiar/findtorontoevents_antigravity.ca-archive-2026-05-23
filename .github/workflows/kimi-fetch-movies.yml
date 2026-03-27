@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   kimi_fetch_movies:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -76,3 +76,4 @@ jobs:
         run: |
           git checkout --detach ${{ github.sha }}
           git reset --hard ${{ github.sha }}
+

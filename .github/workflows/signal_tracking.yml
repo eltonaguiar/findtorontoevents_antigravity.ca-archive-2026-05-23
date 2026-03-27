@@ -21,8 +21,7 @@ permissions:
 
 jobs:
   track-and-validate:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -121,3 +120,4 @@ jobs:
           echo "📊 Database Status:"
           python3 -c "import json; d=json.load(open('signals_database.json')); print(f'   Total signals: {len(d)}')" 2>/dev/null || echo "   Database building..."
         fi
+

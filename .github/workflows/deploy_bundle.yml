@@ -18,7 +18,7 @@ on:
       
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     name: Validate Strategies
     
     steps:
@@ -65,7 +65,7 @@ jobs:
         
   deploy:
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     name: Deploy to ${{ github.event.inputs.mode }}
     
     steps:
@@ -89,3 +89,4 @@ jobs:
           }
       env:
         SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+

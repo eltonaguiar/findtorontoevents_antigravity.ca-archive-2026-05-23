@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   missed-opportunity-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 8
 
     steps:
@@ -41,3 +41,4 @@ jobs:
             git commit -m "Missed opportunity scan $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
             bash .github/scripts/safe_push.sh
           fi
+

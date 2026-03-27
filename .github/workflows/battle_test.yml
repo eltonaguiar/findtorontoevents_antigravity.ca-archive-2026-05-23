@@ -21,8 +21,7 @@ permissions:
 
 jobs:
   battle-test:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -160,3 +159,4 @@ jobs:
         
         echo ""
         echo "⏰ Next battle: $(date -u -d '+1 hour' '+%Y-%m-%d %H:%M UTC')"
+

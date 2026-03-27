@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -180,3 +180,4 @@ jobs:
           echo "- [Goldmine Maintenance](https://torontoevent.net/live-monitor/api/goldmine_maintenance.php?action=status)" >> $GITHUB_STEP_SUMMARY
           echo "- [Spike Scanner](https://torontoevent.net/live-monitor/api/spike_scanner.php?action=status)" >> $GITHUB_STEP_SUMMARY
           echo "- [Pair Fingerprint](https://torontoevent.net/live-monitor/api/pair_fingerprint.php?action=status)" >> $GITHUB_STEP_SUMMARY
+

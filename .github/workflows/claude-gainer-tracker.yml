@@ -24,7 +24,7 @@ env:
 
 jobs:
   predict-and-track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
 
@@ -298,7 +298,7 @@ jobs:
 
   # Weekly retrain job
   weekly-retrain:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
     if: contains(github.event.schedule || '', '0 6 * * 0')  # Only Sunday 6 AM UTC
@@ -329,3 +329,4 @@ jobs:
           git diff --staged --quiet || git commit -m "Claude Code ML: Weekly retrain via trigger_retraining.py"
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
+

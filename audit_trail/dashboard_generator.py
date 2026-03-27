@@ -242,6 +242,65 @@ def _is_pre_score_active_candidate(pick: dict) -> bool:
     return bool(strategy) and strategy not in {"", "none", "null", "unknown"}
 
 
+def _extract_normalized_source_scores(raw: dict, source_system: str) -> dict:
+    """Preserve upstream scoring metadata without mistaking probabilities for scores."""
+    source_key = str(source_system or "").lower()
+
+    def _rounded_positive(value, digits: int = 2):
+        parsed = _float(value)
+        return round(parsed, digits) if parsed > 0 else None
+
+    ml_composite_score = _rounded_positive(raw.get("ml_composite_score"), 1)
+    elite_score = _rounded_positive(raw.get("elite_score"), 1)
+    method_a_score = _rounded_positive(raw.get("method_a_score"), 1)
+
+    # Some feeds use `score` for a 0-100 display score, others use it as a 0-1
+    # probability. Only preserve obviously score-scaled values here.
+    raw_score_val = _float(raw.get("score"))
+    score = None
+    for candidate in (ml_composite_score, elite_score, method_a_score):
+        if candidate is not None:
+            score = candidate
+            break
+    if score is None and raw_score_val >= 10:
+        score = round(raw_score_val, 1)
+
+    # KIMI emits integer confluence scores (50/65/etc.), while other systems use
+    # low decimal multipliers. Only lift the KIMI-style integer scores.
+    confluence_score = _rounded_positive(raw.get("confluence_score"), 1)
+    if (
+        score is None
+        and source_key in {"kimi_riseoftheclaw", "riseoftheclaw", "kimi_live_signals"}
+        and confluence_score is not None
+        and confluence_score >= 10
+    ):
+        score = confluence_score
+
+    source_grade = (
+        raw.get("grade")
+        or raw.get("ml_composite_grade")
+        or raw.get("elite_grade")
+        or raw.get("method_a_grade")
+    )
+
+    return {
+        "score": score,
+        "elite_score": elite_score,
+        "ml_score": _rounded_positive(raw.get("ml_score"), 4),
+        "ml_composite_score": ml_composite_score,
+        "method_a_score": method_a_score,
+        "precursor_score": _rounded_positive(raw.get("precursor_score"), 1),
+        "confluence_score": confluence_score,
+        "safety_score": _rounded_positive(raw.get("safety_score"), 1),
+        "elite_grade": str(source_grade) if source_grade else None,
+        "grade": str(source_grade) if source_grade else None,
+        "trust_label": raw.get("trust_label") or raw.get("trust_level"),
+        "trust_tier": raw.get("trust_tier"),
+        "_source_score_breakdown": raw.get("ml_composite_breakdown")
+        or raw.get("elite_breakdown"),
+    }
+
+
 # ── External Source Quality Gates ──
 # These gates apply to picks from external sources (contrarian_consensus, tsmom, genome, etc.)
 # that bypass the production_scanner pipeline. They ensure basic quality standards.
@@ -4270,6 +4329,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if safe_ts:
             pick_id += f"_{safe_ts}"
 
+    source_score_meta = _extract_normalized_source_scores(raw, source_system)
+
     return {
         "id": pick_id,
         "symbol": str(symbol),
@@ -4280,6 +4341,16 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "take_profit": tp_val,
         "stop_loss": sl_val,
         "confidence": conf_val,
+        "score": source_score_meta["score"],
+        "elite_score": source_score_meta["elite_score"],
+        "ml_score": source_score_meta["ml_score"],
+        "ml_composite_score": source_score_meta["ml_composite_score"],
+        "method_a_score": source_score_meta["method_a_score"],
+        "precursor_score": source_score_meta["precursor_score"],
+        "confluence_score": source_score_meta["confluence_score"],
+        "safety_score": source_score_meta["safety_score"],
+        "elite_grade": source_score_meta["elite_grade"],
+        "grade": source_score_meta["grade"],
         "strategy": str(strategy),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
@@ -4372,9 +4443,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "_metaWinProb": raw.get("_metaWinProb"),
         "_metaGrade": raw.get("_metaGrade"),
         "trust_score": raw.get("trust_score"),
-        "trust_label": raw.get("trust_label"),
+        "trust_label": source_score_meta["trust_label"],
+        "trust_tier": source_score_meta["trust_tier"],
         "regime": raw.get("regime") or raw.get("sentinel_regime"),
         "has_conflict": raw.get("has_conflict", False),
+        "_source_score_breakdown": source_score_meta["_source_score_breakdown"],
         # Leverage safety gate
         "max_safe_leverage": raw.get("max_safe_leverage", 2),
         "leverage_factors": raw.get("leverage_factors", {}),
@@ -9390,6 +9463,18 @@ def generate():
                         pick["technical_buy_tfs"] = ta_entry.get("buy_tfs", 0)
                         pick["technical_sell_tfs"] = ta_entry.get("sell_tfs", 0)
                         pick["technical_alignment_str"] = ta_entry.get("alignment", "?")
+                        
+                        # Set STRONG signal flag based on technical alignment
+                        buy_tfs = ta_entry.get("buy_tfs", 0)
+                        sell_tfs = ta_entry.get("sell_tfs", 0)
+                        v_4h = ta_entry.get("v_4h", "?")
+                        if pick.get("direction") == "LONG" and buy_tfs >= 3 and v_4h == "STRONG BUY":
+                            pick["strong"] = True
+                        elif pick.get("direction") == "SHORT" and sell_tfs >= 3 and v_4h == "STRONG SELL":
+                            pick["strong"] = True
+                        else:
+                            pick["strong"] = False
+                        
                         _ta_enriched += 1
             print(
                 f"  [DASHBOARD] Technical analysis enriched {_ta_enriched} picks ({len(_ta_by_sym)} symbols in TA data)"

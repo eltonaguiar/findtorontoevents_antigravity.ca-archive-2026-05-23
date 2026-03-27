@@ -17,8 +17,7 @@ permissions:
 
 jobs:
   statistical-validation:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -118,3 +117,4 @@ jobs:
         Building to 1,000+ signal minimum for valid statistical inference." || echo "No changes"
         
         bash .github/scripts/safe_push.sh
+
