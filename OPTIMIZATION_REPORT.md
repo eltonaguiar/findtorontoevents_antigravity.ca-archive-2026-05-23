@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-27T06:56:14.648742
+**Generated:** 2026-03-27T09:12:58.487661
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 57
-- **Accuracy:** 57.7%
+- **Total Signals:** 58
+- **Accuracy:** 55.6%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -18,12 +18,12 @@
 
 ### Forex
 - ❌ **EUR-USD**: 50.0% (5 signals)
-- ❌ **GBP-USD**: 0.0% (2 signals)
+- ❌ **GBP-USD**: 0.0% (3 signals)
 - ✅ **USD-JPY**: 100.0% (3 signals)
 
 ## 🔧 Recent Tweaks
 
-**2026-03-27T06:56:13**
+**2026-03-27T09:12:57**
 - SYMBOL_DISABLE: AVAX-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
