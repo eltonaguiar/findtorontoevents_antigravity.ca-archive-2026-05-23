@@ -154,10 +154,10 @@ jobs:
           )
           
           if not models_exist:
-              print("âš ï¸ WARNING: ML models not trained yet")
+              print(" WARNING: ML models not trained yet")
               print("Run 'ML Model Auto-Training' workflow to train models")
           else:
-              print("â ML models available")
+              print(" ML models available")
           PYEOF
       
       - name: Commit updates
@@ -269,9 +269,9 @@ jobs:
               from signal_aggregator.ml_consensus import MLConsensusEngine
               engine = MLConsensusEngine()
               if engine.train_model():
-                  print("â ML Consensus model trained")
+                  print(" ML Consensus model trained")
               else:
-                  print("âš ï¸ ML Consensus training failed or skipped")
+                  print(" ML Consensus training failed or skipped")
           except Exception as e:
               print(f"Error training consensus: {e}")
           
@@ -280,9 +280,9 @@ jobs:
               from forward_testing.signal_quality_ml import SignalQualityPredictor
               predictor = SignalQualityPredictor()
               if predictor.train_models():
-                  print("â Signal quality models trained")
+                  print(" Signal quality models trained")
               else:
-                  print("âš ï¸ Quality model training failed or skipped")
+                  print(" Quality model training failed or skipped")
           except Exception as e:
               print(f"Error training quality: {e}")
           PYEOF
@@ -339,7 +339,7 @@ jobs:
   weekly-tasks:
     if: github.event.schedule == '0 0 * * 0' || github.event.inputs.job_type == 'weekly' || github.event.inputs.job_type == 'all'
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 360  # 6 hours max for evolution
+    timeout-minutes: 360 # 6 hours max for evolution
     steps:
       - uses: actions/checkout@v4
         with:

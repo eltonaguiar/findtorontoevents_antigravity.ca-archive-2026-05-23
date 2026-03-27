@@ -2,13 +2,13 @@ name: QuantumFusion Crypto Engine
 
 on:
   schedule:
-    - cron: '0 * * * *'  # Run hourly at minute 0
+    - cron: '0 * * * *' # Run hourly at minute 0
   push:
     branches:
       - main
     paths:
       - 'quantum_fusion_crypto_engine.py'
-  workflow_dispatch:  # Allow manual trigger
+  workflow_dispatch: # Allow manual trigger
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
     - name: Send Discord Status Update
       run: |
         python discord_ml_status.py
-      # env DISABLED: system underperforming â DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # env DISABLED: system underperforming DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
     - name: Commit and push results
       run: |

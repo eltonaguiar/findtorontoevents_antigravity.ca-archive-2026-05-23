@@ -3,7 +3,7 @@ name: MOMENTUM TRACKER - Real-Time Gainer Scanner
 on:
   schedule:
     # Every 15 minutes
-    - cron: '37 * * * *'  # Reduced from */15 â doesn't feed audit
+    - cron: '37 * * * *' # Reduced from */15 doesn't feed audit
   workflow_dispatch:
     inputs:
       dry_run:
@@ -41,8 +41,8 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
-          echo "  MOMENTUM TRACKER - Gainer Acceleration"
-          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo " MOMENTUM TRACKER - Gainer Acceleration"
+          echo " $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
 
           DRY_RUN_FLAG=""
@@ -105,7 +105,7 @@ jobs:
               closed = [p for p in picks if p.get('status','').startswith('closed')]
               print(f'Active: {len(active)} | Closed: {len(closed)}')
               for p in active:
-                  print(f'  {p[\"symbol\"]:12s} entry={p[\"entry_price\"]}  conf={p.get(\"confidence\",0):.2f}  [{p.get(\"reason\",\"\")[:60]}]')
+                  print(f' {p[\"symbol\"]:12s} entry={p[\"entry_price\"]} conf={p.get(\"confidence\",0):.2f} [{p.get(\"reason\",\"\")[:60]}]')
           except Exception as e:
               print(f'Summary unavailable: {e}')
           " 2>/dev/null || echo "Summary unavailable"

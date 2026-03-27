@@ -31,25 +31,25 @@ jobs:
         python -m pip install --upgrade pip
         pip install pandas numpy aiohttp
         
-    - name: ðŸ´ Run Live Spike Trading
+    - name: Run Live Spike Trading
       run: |
-        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
-        echo "â  ðŸ´ LIVE SPIKE TRADING - AUTONOMOUS CRYPTO MONITOR              â"
-        echo "â âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ£"
-        echo "â  Predicting volatility spikes before they happen                â"
-        echo "â  Assets: BTC, ETH, SOL, XRP, DOGE                               â"
-        echo "â  Strategy: Multi-factor spike prediction                        â"
-        echo "âšâââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
+        echo ""
+        echo " LIVE SPIKE TRADING - AUTONOMOUS CRYPTO MONITOR "
+        echo ""
+        echo " Predicting volatility spikes before they happen "
+        echo " Assets: BTC, ETH, SOL, XRP, DOGE "
+        echo " Strategy: Multi-factor spike prediction "
+        echo ""
         echo ""
         
         # Run for 14 minutes (GitHub Actions limit is ~6 hours, but we run frequently)
         timeout 840 python live_spike_trader.py || true
         
-    - name: ðŸŠ Update Trading Results
+    - name: Update Trading Results
       run: |
         # Create results summary
         cat > LIVE_TRADING_RESULTS.md << 'RESULTS'
-        # ðŸ´ LIVE SPIKE TRADING RESULTS
+        # LIVE SPIKE TRADING RESULTS
         
         **Last Updated:** $(date -u '+%Y-%m-%d %H:%M UTC')
         
@@ -57,7 +57,7 @@ jobs:
         
         | Metric | Value |
         |--------|-------|
-        | Status | ðŸŸ¢ ACTIVE |
+        | Status | ACTIVE |
         | Assets Monitored | BTC, ETH, SOL, XRP, DOGE |
         | Check Interval | 15 minutes |
         | Capital | $10,000 |
