@@ -8432,6 +8432,11 @@ function _deriveForwardWR(p) {
     const pct = v > 1 ? v : v * 100;
     return `${pct.toFixed(1)}%`;
   }
+  if (D && Array.isArray(D.systems)) {
+    const sys = D.systems.find(s => s.name === p.source_system);
+    const wr = _parseExportNumber(sys?.win_rate);
+    if (wr != null) return `${wr.toFixed(1)}%`;
+  }
   return '';
 }
 
@@ -8449,7 +8454,59 @@ function _deriveForwardTrades(p) {
     if (v == null) continue;
     return `${Math.round(v)}`;
   }
+  if (D && Array.isArray(D.systems)) {
+    const sys = D.systems.find(s => s.name === p.source_system);
+    const closed = _parseExportNumber(sys?.closed_picks);
+    if (closed != null) return `${Math.round(closed)}`;
+  }
   return '';
+}
+
+function _deriveExportScoreMeta(p) {
+  const computed = computeScore(p);
+  const payloadScore = _parseExportNumber(p.score ?? p.elite_score);
+  const score = payloadScore != null ? payloadScore : (computed.score ?? 0);
+  const grade = _normalizeExportText(p.grade) || (score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F');
+  const computedTrust = getTrustTier(p);
+  const trustTier = _normalizeExportText(p.trust_tier) || computedTrust.tier || '';
+  const trustReason = _normalizeExportText(p.trust_reason) || computedTrust.reason || '';
+  return { computed, score, grade, trustTier, trustReason };
+}
+
+function _parseExportDateMs(value) {
+  const raw = _normalizeExportText(value);
+  if (!raw) return null;
+  let normalized = raw;
+  if (!(/[zZ]$/.test(normalized) || /[+-]\d{2}:?\d{2}$/.test(normalized))) normalized += 'Z';
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function _deriveClosedEntryTime(p) {
+  const dedicated = [
+    p.entry_time,
+    p.entry_date,
+    p.entryDate,
+    p.opened_at,
+    p.created_at,
+    p.generated_at,
+    p.signal_time,
+    p.signal_time_est,
+    p.timestamp_est,
+    p.scraped_at,
+    p.scan_time
+  ];
+  for (const value of dedicated) {
+    const normalized = _normalizeExportText(value);
+    if (normalized) return normalized;
+  }
+  const ts = _normalizeExportText(p.timestamp);
+  if (!ts) return '';
+  const exitTs = _deriveClosedExitTime(p);
+  const tsMs = _parseExportDateMs(ts);
+  const exitMs = _parseExportDateMs(exitTs);
+  if (tsMs != null && exitMs != null && tsMs > exitMs) return '';
+  return ts;
 }
 
 function _deriveRawReason(p, directionReason) {
@@ -8651,10 +8708,8 @@ el('btn-export-excel').addEventListener('click', () => {
     'Status','Asset Class','Timeframe','Age (hours)','Picked At'
   ];
   const rowObjects = picks.map(p => {
-    const s = computeScore(p);
-    const score = s.score ?? 0;
-    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
-    const trust = getTrustTier(p);
+    const exportMeta = _deriveExportScoreMeta(p);
+    const s = { ...exportMeta.computed, score: exportMeta.score };
     const entry = parseFloat(p.entry_price) || 0;
     const tp = parseFloat(p.take_profit) || 0;
     const sl = parseFloat(p.stop_loss) || 0;
@@ -8681,15 +8736,15 @@ el('btn-export-excel').addEventListener('click', () => {
       'TP': p.take_profit,
       'SL': p.stop_loss,
       'R:R': rr,
-      'Score': score,
-      'Grade': grade,
+      'Score': exportMeta.score,
+      'Grade': exportMeta.grade,
       'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
       'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       'Meta Grade': p._metaGrade || '',
       'Score Breakdown (English)': scoreBreakdown,
       'Confidence': p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
-      'Trust Tier': trust ? trust.tier : '',
-      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Trust Tier': exportMeta.trustTier,
+      'Trust Reason': exportMeta.trustReason,
       'Forward WR': fwdWR,
       'Forward Trades': fwdTrades,
       'Forward Validated': p.forward_validated ? 'YES' : 'NO',
@@ -8730,10 +8785,8 @@ el('btn-export-closed').addEventListener('click', () => {
     'Asset Class','Timeframe','Entry Time','Exit Time'
   ];
   const rowObjects = picks.map(p => {
-    const s = computeScore(p);
-    const score = s.score ?? 0;
-    const grade = score >= 80 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
-    const trust = getTrustTier(p);
+    const exportMeta = _deriveExportScoreMeta(p);
+    const s = { ...exportMeta.computed, score: exportMeta.score };
     const fwdWR = _deriveForwardWR(p);
     const fwdTrades = _deriveForwardTrades(p);
     const confluenceCount = _deriveConfluenceCount(p);
@@ -8752,14 +8805,14 @@ el('btn-export-closed').addEventListener('click', () => {
       'Exit Price': _deriveClosedExitPrice(p),
       'PnL%': p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
       'Exit Reason': _deriveClosedExitReason(p),
-      'Score': score,
-      'Grade': grade,
+      'Score': exportMeta.score,
+      'Grade': exportMeta.grade,
       'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
       'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
       'Meta Grade': p._metaGrade || '',
       'Score Breakdown (English)': scoreBreakdown,
-      'Trust Tier': trust ? trust.tier : '',
-      'Trust Reason': trust ? (trust.reason || '') : '',
+      'Trust Tier': exportMeta.trustTier,
+      'Trust Reason': exportMeta.trustReason,
       'Forward WR': fwdWR,
       'Forward Trades': fwdTrades,
       'Confluence Count': confluenceCount,
@@ -8770,7 +8823,7 @@ el('btn-export-closed').addEventListener('click', () => {
       'System Description': _lookupSystemDescription(p.source_system),
       'Asset Class': p.asset_class || '',
       'Timeframe': p.trade_timeframe || p.timeframe || '',
-      'Entry Time': p.entry_time || p.timestamp || '',
+      'Entry Time': _deriveClosedEntryTime(p),
       'Exit Time': _deriveClosedExitTime(p)
     };
   });
