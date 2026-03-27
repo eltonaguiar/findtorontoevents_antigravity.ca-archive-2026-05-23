@@ -14089,28 +14089,20 @@
     ]
   },
   {
-    "timestamp": "2026-03-27T16:49:02Z",
+    "timestamp": "2026-03-27T16:37:09Z",
     "status": "COMPLETE",
-    "runtime_sec": 130.0,
+    "runtime_sec": 100.7,
     "symbols_scanned": 164,
-    "signals_found": 19,
-    "new_picks": 3,
-    "total_active_picks": 38,
+    "signals_found": 17,
+    "new_picks": 1,
+    "total_active_picks": 36,
     "signal_details": [
-      {
-        "algorithm": "forex-scanner-live",
-        "algorithmName": "Forex MA Scout",
-        "tier": "SCOUT",
-        "symbol": "EURJPY=X",
-        "reason": "[Scout] 10/50 SMA bullish crossover",
-        "new": true
-      },
       {
         "algorithm": "crypto-momentum-scout",
         "algorithmName": "Crypto RSI Scout",
         "tier": "SCOUT",
         "symbol": "ALGO-USD",
-        "reason": "[Scout] RSI oversold (29.2)",
+        "reason": "[Scout] RSI oversold (29.1)",
         "new": false
       },
       {
@@ -14118,7 +14110,7 @@
         "algorithmName": "Keltner Bounce Scout",
         "tier": "SCOUT",
         "symbol": "DOT-USD",
-        "reason": "Keltner bounce: below KC(mult=1.5), RSI 36.2\u2191",
+        "reason": "Keltner bounce: below KC(mult=1.5), RSI 36.0\u2191",
         "new": false
       },
       {
@@ -14126,7 +14118,7 @@
         "algorithmName": "Carry Trade Momentum",
         "tier": "TIER_1",
         "symbol": "GBPJPY=X",
-        "reason": "Carry momentum: above SMA50, 10d=0.46%, RSI 55",
+        "reason": "Carry momentum: above SMA50, 10d=0.72%, RSI 65",
         "new": false
       },
       {
@@ -14134,7 +14126,7 @@
         "algorithmName": "Carry Trade Momentum",
         "tier": "TIER_1",
         "symbol": "EURJPY=X",
-        "reason": "Carry momentum: above SMA50, 10d=0.82%, RSI 60",
+        "reason": "Carry momentum: above SMA50, 10d=0.73%, RSI 64",
         "new": false
       },
       {
@@ -14142,7 +14134,15 @@
         "algorithmName": "VIX Mean Reversion",
         "tier": "SCOUT",
         "symbol": "META",
-        "reason": "VIX MeanRev: VIX=29.6 (+27% vs 30d avg=23.4) \u00b7 META 5d=-10.7% \u00b7 RSI=23.2 \u00b7 dist_low=-3.2%",
+        "reason": "VIX MeanRev: VIX=29.5 (+26% vs 30d avg=23.4) \u00b7 META 5d=-11.1% \u00b7 RSI=22.9 \u00b7 dist_low=-3.6%",
+        "new": false
+      },
+      {
+        "algorithm": "vix-mean-rev-scout",
+        "algorithmName": "VIX Mean Reversion",
+        "tier": "SCOUT",
+        "symbol": "TQQQ",
+        "reason": "VIX MeanRev: VIX=29.5 (+26% vs 30d avg=23.4) \u00b7 TQQQ 5d=-8.2% \u00b7 RSI=30.9 \u00b7 dist_low=-4.1%",
         "new": false
       },
       {
@@ -14151,14 +14151,6 @@
         "tier": "SCOUT",
         "symbol": "AAPL",
         "reason": "RSI bullish divergence: price 247.99 < 250.12 (lower low), RSI 23.6 > 20.5 (higher low +3.1), RSI oversold at 23.6 \u2014 momentum reversal signal",
-        "new": false
-      },
-      {
-        "algorithm": "rsi-divergence-scout",
-        "algorithmName": "RSI Bullish Divergence Reversal",
-        "tier": "SCOUT",
-        "symbol": "SOXX",
-        "reason": "RSI bullish divergence: price 332.51 < 338.29 (lower low), RSI 49.8 > 39.8 (higher low +10.0), RSI oversold at 49.8 \u2014 momentum reversal signal",
         "new": false
       },
       {
@@ -14174,8 +14166,16 @@
         "algorithmName": "Post-Earnings Mean Reversion",
         "tier": "SCOUT",
         "symbol": "NVDA",
-        "reason": "Post-earnings mean rev: -4.2% drop 2d ago, RSI=32.7, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
+        "reason": "Post-earnings mean rev: -4.2% drop 2d ago, RSI=32.2, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
         "new": false
+      },
+      {
+        "algorithm": "post-earnings-rev-scout",
+        "algorithmName": "Post-Earnings Mean Reversion",
+        "tier": "SCOUT",
+        "symbol": "SOXX",
+        "reason": "Post-earnings mean rev: -4.8% drop 2d ago, RSI=42.6, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
+        "new": true
       },
       {
         "algorithm": "crypto-fear-reversal-scout",
@@ -14206,7 +14206,7 @@
         "algorithmName": "Extreme Fear Contrarian Buy",
         "tier": "TIER_1",
         "symbol": "XRP-USD",
-        "reason": "Extreme Fear Buy: F&G=13, RSI=43",
+        "reason": "Extreme Fear Buy: F&G=13, RSI=42",
         "new": false
       },
       {
@@ -14232,22 +14232,6 @@
         "symbol": "LINK-USD",
         "reason": "Bullish RSI Divergence: price 9.0441\u21928.6902 (lower), RSI 47.3\u219253.1 (higher), RSI now 43",
         "new": false
-      },
-      {
-        "algorithm": "forex-rsi-ema-scout",
-        "algorithmName": "Forex RSI + EMA200 Confluence",
-        "tier": "TIER_1",
-        "symbol": "NZDJPY=X",
-        "reason": "RSI-EMA Confluence: RSI 45\u219231 (oversold cross), above EMA200 (+2.30%), 5d momentum -1.11%, golden cross",
-        "new": true
-      },
-      {
-        "algorithm": "forex-rsi-ema-scout",
-        "algorithmName": "Forex RSI + EMA200 Confluence",
-        "tier": "TIER_1",
-        "symbol": "CADJPY=X",
-        "reason": "RSI-EMA Confluence: RSI 46\u219227 (oversold cross), above EMA200 (+3.74%), 5d momentum -0.40%, golden cross",
-        "new": true
       }
     ]
   }
