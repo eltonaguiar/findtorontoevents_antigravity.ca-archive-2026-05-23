@@ -17,8 +17,7 @@ permissions:
 
 jobs:
   update-dashboard:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -68,3 +67,4 @@ jobs:
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
         publish_dir: ./dashboard
+

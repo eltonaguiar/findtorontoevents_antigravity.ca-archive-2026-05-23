@@ -31,7 +31,7 @@ permissions:
 jobs:
   fast-stocks:
     if: github.event.inputs.run_stocks == true || github.event.schedule
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +59,7 @@ jobs:
 
   mercury2-fast:
     if: github.event.inputs.run_crypto == true || github.event.schedule
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
   # The regenerate-dashboard job was removed. Fast variant results are committed in their own jobs.
   commit-results:
     needs: [fast-stocks, mercury2-fast]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -115,3 +115,4 @@ jobs:
               sleep 5
             done
           fi
+

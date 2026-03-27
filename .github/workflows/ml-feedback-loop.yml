@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   feedback-check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -65,3 +65,4 @@ jobs:
             bash .github/scripts/safe_push.sh && break
             sleep $((i * 10))
           done
+

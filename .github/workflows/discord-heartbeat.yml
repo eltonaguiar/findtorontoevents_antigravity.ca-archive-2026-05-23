@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   heartbeat:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -30,3 +30,4 @@ jobs:
           DISCORD_ML_CHANNEL: ${{ secrets.DISCORD_ML_CHANNEL }}
           DISCORD_WEBHOOK_CONVICTION: ${{ secrets.DISCORD_WEBHOOK_CONVICTION }}
         run: python scripts/discord_heartbeat.py
+

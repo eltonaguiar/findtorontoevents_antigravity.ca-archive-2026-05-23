@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   penny-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 45
 
     steps:
@@ -49,7 +49,7 @@ jobs:
 
   # Track existing picks with current prices (runs after picks)
   track-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     needs: penny-picks
     timeout-minutes: 15
 
@@ -113,3 +113,4 @@ jobs:
           else:
               print('No price updates available')
           "
+

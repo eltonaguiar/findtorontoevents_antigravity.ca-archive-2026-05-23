@@ -23,7 +23,7 @@ on:
 
 jobs:
   meme-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     
     steps:
@@ -219,3 +219,4 @@ jobs:
       run: |
         echo "🔴 WORKFLOW FAILED - Scanner may be down"
         # Could add Discord webhook alert here
+

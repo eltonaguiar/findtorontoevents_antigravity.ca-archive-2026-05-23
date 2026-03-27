@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   mass-backtest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 240
 
     steps:
@@ -147,3 +147,4 @@ jobs:
                   print(f\"| {r['strategy_name']} | {r.get('sharpe', 0):.2f} | {wr} | {r.get('profit_factor', 0):.2f} | {r['total_trades']} |\")
           " >> $GITHUB_STEP_SUMMARY
           fi
+
