@@ -372,7 +372,8 @@
     "verified_alpha_active_picks": 9,
     "verified_alpha_smart_picks": 9,
     "verified_alpha_audited_wr": 84.8,
-    "verified_alpha_realized_wr": null
+    "verified_alpha_realized_wr": null,
+    "research_report_count": 1
   },
   "systems": [
     {
@@ -508653,5 +508654,297 @@
       "avg_sample_size": 38.0
     },
     "status_note": "No resolved verified-alpha trades yet; use audited source WR for upstream edge and the live verified-alpha mix for current portfolio composition."
-  }
+  },
+  "research_reports": [
+    {
+      "id": "btc_scalping_strategy_replication",
+      "title": "BTC Scalping Strategy Replication",
+      "subtitle": "Review of the claimed 91.67% BTCUSD.V win-rate screenshot",
+      "folder_name": "Kimi_Agent_BTC Scalping Strategy Replication",
+      "folder_href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_INVESTIGATION_REPORT.txt",
+      "updated_at": "2026-03-27T12:28:57.516606+00:00",
+      "verdict": {
+        "status": "not_replicable",
+        "label": "Not Replicable",
+        "summary": "The claimed 91.67% win rate does not hold up under realistic market data, cost accounting, and repeatable backtesting."
+      },
+      "claim": {
+        "win_rate_pct": 91.67,
+        "trade_count": 12
+      },
+      "metrics": {
+        "matched_real_trades": 2,
+        "trade_count": 12,
+        "best_backtest_win_rate_pct": 40.0,
+        "automation_confidence_pct": 95.0,
+        "realistic_win_rate_range": "60-75%",
+        "unreported_cost_range": "$216-$324",
+        "contradiction_count": 3
+      },
+      "key_findings": [
+        "Only 2 of 12 trades matched real BTC market data.",
+        "The outlier 1,737-point move did not occur in real BTC price history.",
+        "Reported P/L excluded exchange costs, adding roughly $216-$324 in hidden fees.",
+        "The 4-second pyramid strongly implies automation rather than manual execution.",
+        "The practical replacement is VWAP Scalper Pro with a 60-75% target win-rate range."
+      ],
+      "review_findings": [
+        {
+          "severity": "high",
+          "title": "Intermediate deliverables contradict the final verdict",
+          "detail": "Several exploratory files still claim the 91.67% result is achievable, but the final investigation, backtest, and practical strategy all conclude the screenshot is not reproducible on real data.",
+          "files": [
+            "FINAL_DELIVERABLES.txt",
+            "strategy_synthesis_summary.txt",
+            "bybit_microstructure_scalper.py"
+          ]
+        },
+        {
+          "severity": "medium",
+          "title": "Best observed backtest still missed the headline claim",
+          "detail": "The strongest backtest run reached 40.00% win rate, still below the claimed 91.67%.",
+          "files": [
+            "backtest_results.txt"
+          ]
+        }
+      ],
+      "final_artifacts": [
+        {
+          "name": "bybit_price_discrepancy_investigation_report.md",
+          "category": "report",
+          "size_kb": 6.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/bybit_price_discrepancy_investigation_report.md"
+        },
+        {
+          "name": "final_strategy.py",
+          "category": "code",
+          "size_kb": 32.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/final_strategy.py"
+        },
+        {
+          "name": "backtest_results.txt",
+          "category": "note",
+          "size_kb": 9.9,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/backtest_results.txt"
+        },
+        {
+          "name": "FINAL_INVESTIGATION_REPORT.txt",
+          "category": "report",
+          "size_kb": 21.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_INVESTIGATION_REPORT.txt"
+        },
+        {
+          "name": "FINAL_STRATEGY.txt",
+          "category": "strategy",
+          "size_kb": 18.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_STRATEGY.txt"
+        },
+        {
+          "name": "timing_analysis_report.txt",
+          "category": "report",
+          "size_kb": 4.9,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/timing_analysis_report.txt"
+        }
+      ],
+      "superseded_artifacts": [
+        {
+          "name": "bybit_microstructure_scalper.py",
+          "category": "code",
+          "size_kb": 28.7,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/bybit_microstructure_scalper.py"
+        },
+        {
+          "name": "FINAL_DELIVERABLES.txt",
+          "category": "note",
+          "size_kb": 10.1,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_DELIVERABLES.txt"
+        },
+        {
+          "name": "strategy_synthesis_summary.txt",
+          "category": "strategy",
+          "size_kb": 17.3,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/strategy_synthesis_summary.txt"
+        }
+      ],
+      "chart_artifacts": [
+        {
+          "name": "backtest_charts.png",
+          "category": "chart",
+          "size_kb": 193.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/backtest_charts.png"
+        },
+        {
+          "name": "btcusd_microstructure_analysis.png",
+          "category": "chart",
+          "size_kb": 222.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btcusd_microstructure_analysis.png"
+        },
+        {
+          "name": "final_strategy_results.png",
+          "category": "chart",
+          "size_kb": 158.4,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/final_strategy_results.png"
+        },
+        {
+          "name": "strategy_visualization.png",
+          "category": "chart",
+          "size_kb": 263.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/strategy_visualization.png"
+        },
+        {
+          "name": "timing_analysis.png",
+          "category": "chart",
+          "size_kb": 196.4,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/timing_analysis.png"
+        },
+        {
+          "name": "trade_analysis.png",
+          "category": "chart",
+          "size_kb": 207.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/trade_analysis.png"
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "btc_1m_extended.csv",
+          "category": "dataset",
+          "size_kb": 162.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btc_1m_extended.csv"
+        },
+        {
+          "name": "btc_1m_march24_26_2026.csv",
+          "category": "dataset",
+          "size_kb": 16.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btc_1m_march24_26_2026.csv"
+        },
+        {
+          "name": "btc_1m_march24_26_2026_full.csv",
+          "category": "dataset",
+          "size_kb": 163.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btc_1m_march24_26_2026_full.csv"
+        },
+        {
+          "name": "alternative_trading_strategies_analysis.md",
+          "category": "report",
+          "size_kb": 9.3,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/alternative_trading_strategies_analysis.md"
+        },
+        {
+          "name": "bybit_platform_analysis.md",
+          "category": "report",
+          "size_kb": 9.6,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/bybit_platform_analysis.md"
+        },
+        {
+          "name": "bybit_price_discrepancy_investigation_report.md",
+          "category": "report",
+          "size_kb": 6.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/bybit_price_discrepancy_investigation_report.md"
+        },
+        {
+          "name": "backtest_charts.png",
+          "category": "chart",
+          "size_kb": 193.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/backtest_charts.png"
+        },
+        {
+          "name": "btcusd_microstructure_analysis.png",
+          "category": "chart",
+          "size_kb": 222.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btcusd_microstructure_analysis.png"
+        },
+        {
+          "name": "final_strategy_results.png",
+          "category": "chart",
+          "size_kb": 158.4,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/final_strategy_results.png"
+        },
+        {
+          "name": "strategy_visualization.png",
+          "category": "chart",
+          "size_kb": 263.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/strategy_visualization.png"
+        },
+        {
+          "name": "timing_analysis.png",
+          "category": "chart",
+          "size_kb": 196.4,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/timing_analysis.png"
+        },
+        {
+          "name": "trade_analysis.png",
+          "category": "chart",
+          "size_kb": 207.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/trade_analysis.png"
+        },
+        {
+          "name": "bybit_microstructure_scalper.py",
+          "category": "code",
+          "size_kb": 28.7,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/bybit_microstructure_scalper.py"
+        },
+        {
+          "name": "final_strategy.py",
+          "category": "code",
+          "size_kb": 32.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/final_strategy.py"
+        },
+        {
+          "name": "backtest_results.txt",
+          "category": "note",
+          "size_kb": 9.9,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/backtest_results.txt"
+        },
+        {
+          "name": "btcusd_microstructure_analysis.txt",
+          "category": "report",
+          "size_kb": 9.4,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btcusd_microstructure_analysis.txt"
+        },
+        {
+          "name": "btcusd_pl_formula_analysis.txt",
+          "category": "report",
+          "size_kb": 7.0,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/btcusd_pl_formula_analysis.txt"
+        },
+        {
+          "name": "FINAL_DELIVERABLES.txt",
+          "category": "note",
+          "size_kb": 10.1,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_DELIVERABLES.txt"
+        },
+        {
+          "name": "FINAL_INVESTIGATION_REPORT.txt",
+          "category": "report",
+          "size_kb": 21.8,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_INVESTIGATION_REPORT.txt"
+        },
+        {
+          "name": "FINAL_STRATEGY.txt",
+          "category": "strategy",
+          "size_kb": 18.5,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/FINAL_STRATEGY.txt"
+        },
+        {
+          "name": "strategy_synthesis_summary.txt",
+          "category": "strategy",
+          "size_kb": 17.3,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/strategy_synthesis_summary.txt"
+        },
+        {
+          "name": "timing_analysis_report.txt",
+          "category": "report",
+          "size_kb": 4.9,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/timing_analysis_report.txt"
+        },
+        {
+          "name": "trade_pattern_analysis.txt",
+          "category": "report",
+          "size_kb": 8.2,
+          "href": "../Kimi_Agent_BTC%20Scalping%20Strategy%20Replication/trade_pattern_analysis.txt"
+        }
+      ],
+      "recommended_next_step": "Use FINAL_INVESTIGATION_REPORT.txt and FINAL_STRATEGY.txt as the source of truth; treat the microstructure replication files as exploratory dead ends."
+    }
+  ]
 }
