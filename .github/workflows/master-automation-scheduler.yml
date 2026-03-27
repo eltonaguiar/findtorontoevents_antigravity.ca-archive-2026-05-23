@@ -1,4 +1,4 @@
-name: Master Automation Scheduler
+﻿name: Master Automation Scheduler
 
 on:
   schedule:
@@ -34,6 +34,8 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -152,10 +154,10 @@ jobs:
           )
           
           if not models_exist:
-              print("⚠️ WARNING: ML models not trained yet")
+              print("âš ï¸ WARNING: ML models not trained yet")
               print("Run 'ML Model Auto-Training' workflow to train models")
           else:
-              print("✅ ML models available")
+              print("âœ… ML models available")
           PYEOF
       
       - name: Commit updates
@@ -185,6 +187,8 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -217,6 +221,8 @@ jobs:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -263,9 +269,9 @@ jobs:
               from signal_aggregator.ml_consensus import MLConsensusEngine
               engine = MLConsensusEngine()
               if engine.train_model():
-                  print("✅ ML Consensus model trained")
+                  print("âœ… ML Consensus model trained")
               else:
-                  print("⚠️ ML Consensus training failed or skipped")
+                  print("âš ï¸ ML Consensus training failed or skipped")
           except Exception as e:
               print(f"Error training consensus: {e}")
           
@@ -274,9 +280,9 @@ jobs:
               from forward_testing.signal_quality_ml import SignalQualityPredictor
               predictor = SignalQualityPredictor()
               if predictor.train_models():
-                  print("✅ Signal quality models trained")
+                  print("âœ… Signal quality models trained")
               else:
-                  print("⚠️ Quality model training failed or skipped")
+                  print("âš ï¸ Quality model training failed or skipped")
           except Exception as e:
               print(f"Error training quality: {e}")
           PYEOF
@@ -336,6 +342,8 @@ jobs:
     timeout-minutes: 360  # 6 hours max for evolution
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       
       - name: Setup Python
         uses: actions/setup-python@v5
