@@ -3,7 +3,7 @@ name: KIMI Goldmine Data Collection
 on:
   schedule:
     # Every 2 hours during market hours (reduced from */15 to ease queue pressure)
-    - cron: '0 */2 13-20 * * 1-5'
+    - cron: '0 13,15,17,19 * * 1-5'
     # Every 2 hours outside market hours (reduced from hourly)
     - cron: '0 */2 * * *'
   workflow_dispatch:  # Manual trigger
