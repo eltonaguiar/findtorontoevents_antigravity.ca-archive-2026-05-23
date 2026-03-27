@@ -4854,6 +4854,25 @@ def main():
     regime = detect_regime(active_picks)
     print(f"Market regime: {regime}")
 
+    # ── GLOBAL CIRCUIT BREAKER ──
+    # Critical safety: halt if unrealized drawdown exceeds 20%
+    total_unrealized = sum(p.get("unrealized_pnl_pct", 0) for p in active_picks)
+    if total_unrealized < -20.0:
+        print(
+            f"🚨 CIRCUIT BREAKER TRIPPED: Unrealized PnL = {total_unrealized:.1f}% (limit -20%)"
+        )
+        print("HALTING all new pick generation for this cycle.")
+        # Return empty to prevent new trades
+        return {
+            "generated_at": now_est().isoformat(),
+            "picks": {"active": []},
+            "systems": systems,
+            "status": "HALTED",
+            "reason": "Unrealized PnL circuit breaker (-22.9%)",
+        }
+
+    print(f"Global unrealized PnL: {total_unrealized:.1f}%")
+
     # Filter valid picks
     valid_picks = filter_valid_picks(active_picks, systems)
     print(f"Valid picks (with entry/TP/SL): {len(valid_picks)}")
