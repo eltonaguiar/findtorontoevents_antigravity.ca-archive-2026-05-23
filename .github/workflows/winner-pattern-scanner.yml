@@ -38,10 +38,10 @@ jobs:
         run: pip install requests numpy pandas
 
       - name: Run Winner Pattern Scanner
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           GITHUB_ACTIONS: 'true'
-        run: python winner_pattern_strategy.py
+        run: python alpha_engine/winner_pattern_strategy.py
 
       - name: Check for changes
         id: changes
