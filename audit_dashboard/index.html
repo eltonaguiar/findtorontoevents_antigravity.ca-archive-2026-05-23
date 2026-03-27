@@ -581,11 +581,16 @@ a:hover { text-decoration: underline; }
 <body>
 <div class="toast-container" id="toast-container"></div>
 
-<div class="header">
-  <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v99.0</span></h1>
-  <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance — <span id="last-updated">loading...</span></div>
-  <a href="#" id="jump-to-active" onclick="event.preventDefault(); document.querySelector('[data-tab=active]').click(); document.getElementById('tab-active').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1));border:1px solid rgba(251,191,36,0.4);border-radius:20px;color:#fbbf24;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px" onmouseover="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.35),rgba(245,158,11,0.2))';this.style.boxShadow='0 0 16px rgba(251,191,36,0.2)'" onmouseout="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1))';this.style.boxShadow='none'">&#x2728; Jump to Active Picks</a>
-</div>
+    <div class="header">
+      <h1>Unified Audit Dashboard</h1>
+      <p class="subtitle">End-to-end view of Antigravity's AI trading systems. Data updates every 15 minutes.</p>
+      
+      <!-- Concentration Risk Banner -->
+      <div id="concentration-banner" class="perf-alert sev-CRITICAL" style="display:none; margin: 12px auto; max-width: 900px; font-size: 13px;">
+        <span class="pa-sev">⚠️ HIGH CONCENTRATION RISK</span>
+        <span class="pa-msg" id="conc-msg" style="flex:1"></span>
+      </div>
+    </div>
 
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
@@ -11106,6 +11111,18 @@ async function init() {
     document.body.innerHTML = '<div class="empty-state" style="margin-top:100px"><h2>No data loaded</h2><p>Run the generator: <code>python -m audit_trail.dashboard_generator</code></p></div>';
     return;
   }
+
+  // Show concentration risk banner if critical
+  const cm = (D.summary || {}).clean_metrics || {};
+  const concWarning = cm.concentration_warning || '';
+  if (concWarning && (concWarning.includes('HIGH') || concWarning.includes('FETUSDT') || concWarning.includes('129'))) {
+    const banner = document.getElementById('concentration-banner');
+    if (banner) {
+      banner.style.display = 'flex';
+      document.getElementById('conc-msg').innerHTML = concWarning.replace('WARNING: ', '<strong>') + '</strong>';
+    }
+  }
+
   // Start from a true cleared state so the default page shows the full visible universe.
   resetPickFilters();
   renderPerfAlerts();
