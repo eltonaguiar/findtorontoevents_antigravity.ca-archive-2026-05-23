@@ -11703,7 +11703,8 @@ async function openSymModal(symbol) {
 }
 
 async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
-  const hosts = ['api.binance.com', 'api1.binance.com', 'api2.binance.com', 'api.binance.us'];
+  // data-api.binance.vision is CORS-friendly (no Access-Control-Allow-Origin issues)
+  const hosts = ['data-api.binance.vision', 'api.binance.com', 'api1.binance.com', 'api2.binance.com'];
   for (const host of hosts) {
     try {
       const resp = await fetch(`https://${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`, {signal: AbortSignal.timeout(8000)});
@@ -11712,7 +11713,7 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  throw new Error('All Binance kline hosts failed');
+  return []; // Fail silently — RSI/sparklines are optional enrichment
 }
 
 function closeSymModal() {
