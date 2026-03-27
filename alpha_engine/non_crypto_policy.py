@@ -86,8 +86,8 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
 NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     # (max_tp_pct, max_sl_pct) relative to entry price
     "crypto":    (0.150, 0.100),   # 15.0% TP, 10.0% SL — hedge fund risk cap
-    "forex":     (0.003, 0.002),   # 0.3% TP, 0.2% SL
-    "equity":    (0.050, 0.030),   # 5.0% TP, 3.0% SL
+    "forex":     (0.015, 0.010),   # 1.5% TP, 1.0% SL
+    "equity":    (0.080, 0.050),   # 8.0% TP, 5.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "commodity": (0.030, 0.020),   # 3.0% TP, 2.0% SL (commodities move 1-3%/day)
     "futures":   (0.030, 0.020),   # 3.0% TP, 2.0% SL (aligned with commodity)

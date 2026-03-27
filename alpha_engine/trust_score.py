@@ -28,7 +28,7 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     score = 0
     breakdown = {}
 
-    # --- Component 1: Freshness (0-2) ---
+    # --- Component 1: Freshness (0-1) ---
     ts = pick.get("timestamp") or pick.get("created_at") or pick.get("scan_timestamp")
     freshness = 0
     if ts:
@@ -81,7 +81,12 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
 
     # --- Component 3: Multi-Source Agreement (0-3) ---
     agreement = 0
-    agree_count = pick.get("agreement_count") or 0
+    agree_count = (
+        pick.get("source_count")
+        or pick.get("agreement_count")
+        or pick.get("cross_system_agreement_count")
+        or 0
+    )
     extra = pick.get("extra", {}) or {}
     if isinstance(extra, str):
         try:
@@ -92,12 +97,19 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     # Check for multi-source agreement.
     # Some pipelines under-populate agreement_count but do preserve merged
     # source lineage, so use the broader lineage as a fallback signal.
-    source_systems = pick.get("source_systems") or extra.get("sources") or []
+    source_systems = (
+        pick.get("pm_source_systems")
+        or pick.get("source_systems")
+        or extra.get("sources")
+        or []
+    )
     if isinstance(source_systems, str):
         source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
-    unique_source_count = len({str(s).strip() for s in source_systems if str(s).strip()})
+    unique_source_count = len(
+        {str(s).strip() for s in source_systems if str(s).strip()}
+    )
 
-    consensus = extra.get("consensus_count") or agree_count
+    consensus = extra.get("consensus_count") or pick.get("source_count") or agree_count
     if consensus >= 3 or unique_source_count >= 5:
         agreement = 3
     elif consensus >= 2 or unique_source_count >= 3:
@@ -132,13 +144,20 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     if direction in ("BUY", "LONG"):
         if any(r in pick_regime_upper for r in ("BULL", "STRONG_BULL", "MARKUP")):
             regime_pts = 2
-        elif any(r in pick_regime_upper for r in ("CHOP", "RANG", "NEUTRAL", "UNKNOWN")):
+        elif any(
+            r in pick_regime_upper for r in ("CHOP", "RANG", "NEUTRAL", "UNKNOWN")
+        ):
             regime_pts = 1
         # BEAR + LONG = 0
     elif direction in ("SELL", "SHORT"):
-        if any(r in pick_regime_upper for r in ("BEAR", "STRONG_BEAR", "MARKDOWN", "CAPITULATION")):
+        if any(
+            r in pick_regime_upper
+            for r in ("BEAR", "STRONG_BEAR", "MARKDOWN", "CAPITULATION")
+        ):
             regime_pts = 2
-        elif any(r in pick_regime_upper for r in ("CHOP", "RANG", "NEUTRAL", "UNKNOWN")):
+        elif any(
+            r in pick_regime_upper for r in ("CHOP", "RANG", "NEUTRAL", "UNKNOWN")
+        ):
             regime_pts = 1
         # BULL + SHORT = 0
 
@@ -187,12 +206,16 @@ def enrich_picks_with_trust_score(picks, strategy_perf=None, regime=None):
 
 if __name__ == "__main__":
     import sys
-    sys.stdout = open(sys.stdout.fileno(), mode="w", encoding="utf-8", closefd=False, errors="replace")
+
+    sys.stdout = open(
+        sys.stdout.fileno(), mode="w", encoding="utf-8", closefd=False, errors="replace"
+    )
 
     active = json.loads((DATA_DIR / "active_picks.json").read_text(encoding="utf-8"))
     enriched = enrich_picks_with_trust_score(active)
 
     from collections import Counter
+
     labels = Counter(p.get("trust_label", "?") for p in enriched)
     print(f"Trust Score Distribution ({len(enriched)} picks):")
     for label, count in sorted(labels.items()):
@@ -201,4 +224,6 @@ if __name__ == "__main__":
     trustworthy = [p for p in enriched if p.get("trust_score", 0) >= 7]
     print(f"\nTrustworthy (>= 7): {len(trustworthy)} picks")
     for p in sorted(trustworthy, key=lambda x: -x.get("trust_score", 0))[:10]:
-        print(f"  {p['trust_score']:2d} {p.get('symbol','?'):12s} {p.get('trust_label','')} | {p.get('trust_breakdown',{})}")
+        print(
+            f"  {p['trust_score']:2d} {p.get('symbol', '?'):12s} {p.get('trust_label', '')} | {p.get('trust_breakdown', {})}"
+        )
