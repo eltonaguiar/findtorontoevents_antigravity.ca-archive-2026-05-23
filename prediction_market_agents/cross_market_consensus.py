@@ -130,6 +130,14 @@ def _extract_signals(data: Any, source: str) -> List[Dict]:
             "strategy": item.get("strategy", source),
             "reason": item.get("reason", ""),
             "extra": item,
+            # Audit metadata for dashboard display
+            "history_wr_bayes": item.get("history_wr_bayes") or item.get("profile_crypto_wr_bayes"),
+            "history_trades": item.get("history_trades"),
+            "history_wr": item.get("history_wr"),
+            "forward_wr": item.get("forward_wr"),
+            "forward_trades": item.get("forward_trades"),
+            "trader_label": item.get("trader_label") or item.get("trader_name"),
+            "type_label": item.get("type_label"),
         })
 
     return signals
@@ -184,6 +192,13 @@ def build_consensus() -> Dict[str, Any]:
                 "confidence": sig["confidence"],
                 "strategy": sig["strategy"],
                 "reason": sig["reason"],
+                # Pass through audit metadata for aggregation
+                "history_wr_bayes": sig.get("history_wr_bayes"),
+                "history_trades": sig.get("history_trades"),
+                "forward_wr": sig.get("forward_wr"),
+                "forward_trades": sig.get("forward_trades"),
+                "trader_label": sig.get("trader_label"),
+                "type_label": sig.get("type_label"),
             })
 
     # Build consensus for each symbol
@@ -260,6 +275,47 @@ def build_consensus() -> Dict[str, Any]:
 
         is_high_conviction = consensus_score >= HIGH_CONVICTION_SCORE or num_sources >= 3
 
+        # Aggregate audit metadata from contributing signals
+        def _aggregate_audit_metadata(signals):
+            """Weighted average of win rates from contributing signals."""
+            history_sum, history_weight = 0.0, 0.0
+            forward_sum, forward_weight = 0.0, 0.0
+            history_max_trades, forward_max_trades = 0, 0
+            trader_labels, type_labels = set(), set()
+            
+            for sig in signals:
+                wr = sig.get("history_wr_bayes")
+                trades = sig.get("history_trades") or 0
+                if wr and trades > 0:
+                    weight = max(1, trades)
+                    history_sum += wr * weight
+                    history_weight += weight
+                    history_max_trades = max(history_max_trades, trades)
+                
+                fwd_wr = sig.get("forward_wr")
+                fwd_trades = sig.get("forward_trades") or 0
+                if fwd_wr and fwd_trades > 0:
+                    weight = max(1, fwd_trades)
+                    forward_sum += fwd_wr * weight
+                    forward_weight += weight
+                    forward_max_trades = max(forward_max_trades, fwd_trades)
+                
+                if sig.get("trader_label"):
+                    trader_labels.add(sig["trader_label"])
+                if sig.get("type_label"):
+                    type_labels.add(sig["type_label"])
+            
+            return {
+                "history_wr_bayes": round(history_sum / history_weight, 4) if history_weight > 0 else None,
+                "history_trades": history_max_trades if history_max_trades > 0 else None,
+                "forward_wr": round(forward_sum / forward_weight, 4) if forward_weight > 0 else None,
+                "forward_trades": forward_max_trades if forward_max_trades > 0 else None,
+                "trader_label": ", ".join(sorted(trader_labels))[:60] if trader_labels else None,
+                "type_label": "🔮 PM Consensus" if type_labels else None,
+            }
+        
+        audit_meta = _aggregate_audit_metadata(contributing)
+
         consensus[sym] = {
             "direction": direction,
             "score": round(consensus_score, 4),
@@ -297,6 +353,13 @@ def build_consensus() -> Dict[str, Any]:
             ),
             "timestamp": now.isoformat(),
             "entry_date": now.strftime("%Y-%m-%d"),
+            # Audit metadata for dashboard WR display
+            "history_wr_bayes": audit_meta.get("history_wr_bayes"),
+            "history_trades": audit_meta.get("history_trades"),
+            "forward_wr": audit_meta.get("forward_wr"),
+            "forward_trades": audit_meta.get("forward_trades"),
+            "trader_label": audit_meta.get("trader_label"),
+            "type_label": audit_meta.get("type_label"),
         }
 
         output_signals.append(signal)

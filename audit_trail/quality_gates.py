@@ -358,13 +358,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 9. Trust-quality check.
-    # The active feed can still include LOW-trust ideas, but rows explicitly
-    # tagged AVOID should not appear as actionable.
+    # The active feed excludes rows explicitly tagged AVOID or LOW.
+    # LOW-trust picks have poor historical performance and should not be actionable.
     trust_label = str(pick.get("trust_label", "") or "").upper()
     if trust_label == "AVOID":
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
+    if trust_label == "LOW":
+        logger.debug(f"Pick rejected: trust_label={trust_label}")
+        return False
 
+    # Non-crypto assets have stricter trust score requirements
     if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:
         trust_score_raw = pick.get("trust_score")
         if trust_score_raw not in (None, "") and _float(trust_score_raw) < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
@@ -373,9 +377,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 trust_score_raw,
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
-            return False
-        if trust_label in {"LOW", "AVOID"}:
-            logger.debug("Pick rejected: non-crypto trust_label=%s", trust_label)
             return False
     
     return True
@@ -492,20 +493,35 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
 
 def _is_verified_pm_or_copy_pick(pick: Dict[str, Any]) -> bool:
     """Return True for audited PM / pro-trader style sources we want to surface."""
+    return _verified_pm_or_copy_bonus(pick) > 0
+
+
+def _verified_pm_or_copy_bonus(pick: Dict[str, Any]) -> int:
+    """Ranking bonus for verified PM / auditable pro-trader sources."""
     source = str(pick.get("source_system", "") or "").lower()
     strategy = str(pick.get("strategy", "") or "").lower()
 
+    if source == "prediction_market_consensus":
+        return 16
+    if source == "pm_kalshi_signals":
+        return 12
+    if source == "pm_whale_signals" and strategy.startswith("copy_pm_"):
+        return 15
+    if source == "pm_whale_signals":
+        return 12
+    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
+        return 14
+    if source == "polymarket_signals":
+        return 10
     if strategy.startswith("copy_pm_"):
-        return True
-    if source in {"pm_whale_signals", "pm_kalshi_signals", "prediction_market_consensus", "polymarket_signals"}:
-        return True
+        return 12
     if source == "multi_asset_copytrader" and strategy in {
         "forex_rsi2_mean_reversion",
         "stocks_rsi2_pullback",
         "cftc_cot_commercial_signal",
     }:
-        return True
-    return False
+        return 10
+    return 0
 
 
 def calculate_smart_score(pick: Dict[str, Any]) -> float:
@@ -573,8 +589,9 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
 
     # Verified PM / pro-trader copy sources should rank ahead of generic feeds
     # when all else is comparable.
-    if _is_verified_pm_or_copy_pick(pick):
-        score += 8
+    verified_alpha_bonus = _verified_pm_or_copy_bonus(pick)
+    if verified_alpha_bonus:
+        score += verified_alpha_bonus
     
     return round(min(score, 100), 1)
 
