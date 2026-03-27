@@ -43,8 +43,16 @@ CLOSED_PICKS_FILE = DATA_DIR / "closed_picks.json"
 DB_HOST = os.environ.get("DB_HOST", "mysql.50webs.com")
 DB_PORT = int(os.environ.get("DB_PORT", "3306"))
 DB_USER = os.environ.get("DB_USER", "ejaguiar1_stocks")
-DB_PASS = os.environ.get("DB_PASS") or os.environ.get("AUDIT_DB_PASS") or "stocks"
 DB_NAME = os.environ.get("DB_NAME", "ejaguiar1_stocks")
+
+
+def resolve_db_password():
+    """MySQL password from env; empty workflow env must not override 50webs default."""
+    for key in ("DB_PASS", "AUDIT_DB_PASS", "MYSQL_PASSWORD"):
+        v = os.environ.get(key)
+        if v is not None and str(v).strip() != "":
+            return str(v).strip()
+    return "stocks"
 
 # Retry settings (50webs can be unreliable)
 MAX_RETRIES = 3
@@ -205,6 +213,9 @@ def load_picks(filepath):
                 "active_picks",
                 "closed_picks",
                 "signals",
+                "crypto_signals",
+                "stock_signals",
+                "forex_signals",
                 "active",
                 "closed",
                 "forward_picks",
@@ -221,6 +232,8 @@ def load_picks(filepath):
                 "top_picks",
                 "trades",
                 "closed_trades",
+                "live_signals",
+                "open_picks",
             ):
                 if key in data and isinstance(data[key], list):
                     return data[key]
@@ -252,7 +265,7 @@ def connect_with_retry():
                 host=DB_HOST,
                 port=DB_PORT,
                 user=DB_USER,
-                password=DB_PASS,
+                password=resolve_db_password(),
                 database=DB_NAME,
                 connect_timeout=15,
                 read_timeout=30,
