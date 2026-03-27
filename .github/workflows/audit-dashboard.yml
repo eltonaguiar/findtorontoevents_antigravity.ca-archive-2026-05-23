@@ -2,7 +2,7 @@ name: Unified Audit Dashboard
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/30 * * * *'  # Every 30min (job takes 20-30min, */15 caused queue overflow cancellations)
   # push trigger removed  cron every 15min is sufficient and push triggers
   # were causing cascading queue buildup that prevented runs from completing
   workflow_dispatch:
