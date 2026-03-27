@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   portfolio-tracker:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -63,3 +63,4 @@ jobs:
             git commit -m "Auto-update crypto test portfolios $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             bash .github/scripts/safe_commit_push.sh
           fi
+

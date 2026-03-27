@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   revive:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -121,3 +121,4 @@ jobs:
             echo "Push attempt $i failed, retrying..."
             sleep 3
           done
+

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
 
     steps:
@@ -76,7 +76,7 @@ jobs:
   # Run all 3 scanners in parallel after bootstrap
   scan-a:
     needs: bootstrap
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -112,7 +112,7 @@ jobs:
 
   scan-b:
     needs: bootstrap
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +148,7 @@ jobs:
 
   scan-c:
     needs: bootstrap
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -181,3 +181,4 @@ jobs:
           git diff --cached --quiet || git commit -m "scan: System C first ML scan $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
+

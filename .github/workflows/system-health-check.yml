@@ -11,7 +11,7 @@ env:
 
 jobs:
   health-check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     
     steps:
@@ -285,3 +285,4 @@ jobs:
           name: health-report-${{ github.run_number }}
           path: reports/health/
           retention-days: 14
+

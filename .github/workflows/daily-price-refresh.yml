@@ -10,7 +10,7 @@ on:
 
 jobs:
   refresh-prices:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Refresh all stock tickers via fetch_prices.php
         run: |
@@ -44,3 +44,4 @@ jobs:
           print('Price dates in DB:', sorted(dates, reverse=True)[:5])
           print('Algorithms tracked:', d.get('dataInfo', {}).get('algorithms', 0))
           " 2>/dev/null || echo "Verification check skipped"
+

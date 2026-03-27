@@ -10,7 +10,7 @@ on:
 
 jobs:
   verify-deals:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -150,3 +150,4 @@ jobs:
             else:
                 print('  WARNING: Expected at least 1 Starbucks result')
         " || echo "Search: $RESULT"
+

@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   track-signals:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -171,3 +170,4 @@ jobs:
           sleep 5
         done
         echo "::warning::Failed to push after 3 attempts"
+

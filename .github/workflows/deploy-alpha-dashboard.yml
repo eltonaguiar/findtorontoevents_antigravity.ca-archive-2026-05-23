@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -160,3 +160,4 @@ jobs:
           [ "$s2" = "200" ] && echo "✅ torontoevent.net LIVE" || echo "⚠️  torontoevent.net: $s2"
           # Fail only if BOTH are dead
           [ "$s1" = "200" ] || [ "$s2" = "200" ] || { echo "❌ BOTH DEAD"; exit 1; }
+
