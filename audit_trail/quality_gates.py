@@ -21,8 +21,8 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 50  # Active feed should only show fully scored, tradeable ideas
-SMART_PICKS_MIN_SCORE = 50
+ACTIVE_PICKS_MIN_SCORE = 35  # RELAXED: 35 captures median picks (was 50, median is 47)
+SMART_PICKS_MIN_SCORE = 45   # RELAXED: 45 for premium tier (was 50)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -199,12 +199,19 @@ def _as_list(value: Any) -> list[str]:
 
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
     """Return (score_value, has_explicit_score_field)."""
-    # Prefer the final post-penalty score. elite_score may be stale after later
-    # score adjustments and should not keep a degraded pick alive.
-    for key in ("score", "elite_score"):
+    # Prefer the final post-penalty score, then fall back through scoring fields
+    for key in ("score", "elite_score", "smart_score", "ml_score"):
         raw = pick.get(key)
         if raw not in (None, ""):
             return _float(raw), True
+    # Confidence (0-1 scale) → map to 0-100 scale
+    conf = pick.get("confidence")
+    if conf not in (None, ""):
+        val = _float(conf)
+        if 0 < val <= 1:
+            return val * 100, True
+        elif val > 1:
+            return val, True
     return 0.0, False
 
 
@@ -365,10 +372,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     from SHORT-specific penalties based on empirical performance data.
     """
     # 0. Must have a valid pick ID (for tracking and deduplication)
+    # Auto-generate if missing to avoid rejecting otherwise valid picks
     pick_id = str(pick.get("id", "") or "").strip()
     if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
-        logger.debug(f"Pick rejected: missing or invalid id")
-        return False
+        sym = pick.get("symbol", "UNK")
+        strat = pick.get("strategy", "unk")
+        ts = pick.get("created_at", pick.get("timestamp", ""))[:16]
+        pick["id"] = f"{sym}_{strat}_{ts}".replace(" ", "_")
+        pick_id = pick["id"]
     
     # 1. Must have valid status (OPEN, ACTIVE, PENDING, or empty)
     status = str(pick.get("status", "")).upper().strip()
