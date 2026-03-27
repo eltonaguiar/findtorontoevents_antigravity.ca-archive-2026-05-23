@@ -226,15 +226,16 @@ jobs:
         print(f'Active Algos: {s.get(\"active_algorithms\",0)}')
         " || echo "Stats: $RESULT"
 
-    # ─── Mutual Funds Refresh ───
-    - name: Refresh mutual funds NAV data
-      continue-on-error: true
-      run: |
-        echo "=== Refreshing Mutual Funds ==="
-        curl -s --max-time 30 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/import_picks.php?source=seed" > /dev/null 2>&1 || true
-        RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/fetch_prices.php?force=1") || true
-        echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'MF NAVs fetched: {d.get(\"fetched\",0)}')" || echo "MF: $RESULT"
-        curl -s --max-time 60 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/learning.php?action=analyze_and_adjust" > /dev/null 2>&1 || true
+    # ─── Mutual Funds Refresh (DISABLED) ───
+    # Mutual fund data no longer produced as of 2026-03-27
+    # - name: Refresh mutual funds NAV data
+    #   continue-on-error: true
+    #   run: |
+    #     echo "=== Refreshing Mutual Funds ==="
+    #     curl -s --max-time 30 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/import_picks.php?source=seed" > /dev/null 2>&1 || true
+    #     RESULT=$(curl -s --max-time 60 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/fetch_prices.php?force=1") || true
+    #     echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'MF NAVs fetched: {d.get(\"fetched\",0)}')" || echo "MF: $RESULT"
+    #     curl -s --max-time 60 "https://findtorontoevents.ca/findmutualfunds2/portfolio2/api/learning.php?action=analyze_and_adjust" > /dev/null 2>&1 || true
 
     # ─── Forex Refresh ───
     - name: Refresh forex price data
