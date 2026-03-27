@@ -11,9 +11,9 @@ on:
     inputs:
       force:
         description: 'Force snapshot even outside market hours'
+        type: boolean
         required: false
         default: false
-        type: boolean
 
 concurrency:
   group: non-crypto-ab-test
@@ -34,6 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

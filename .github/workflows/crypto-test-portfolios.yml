@@ -29,10 +29,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -40,16 +43,17 @@ jobs:
         run: pip install requests numpy
 
       - name: Run portfolio tracker
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  CRYPTO TEST PORTFOLIOS"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
           if [ "${{ inputs.mode }}" = "report" ]; then
-            python crypto_test_portfolios.py --report
+            python alpha_engine/crypto_test_portfolios.py --report
           else
-            python crypto_test_portfolios.py
+            python alpha_engine/crypto_test_portfolios.py
           fi
 
       - name: Commit results
@@ -61,6 +65,6 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Auto-update crypto test portfolios $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-            bash .github/scripts/safe_commit_push.sh
+            bash .github/scripts/safe_push.sh
           fi
 

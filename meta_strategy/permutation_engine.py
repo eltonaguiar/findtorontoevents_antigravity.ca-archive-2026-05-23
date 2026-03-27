@@ -27,6 +27,7 @@ Advanced combo types (v2.0):
   - REGIME_AWARE: Regime-gated combination — different logic per market regime
   - ADVERSARIAL: Checks if systems fail at different times (diversification bonus)
 """
+
 import json
 import math
 import sqlite3
@@ -36,36 +37,43 @@ from collections import defaultdict
 from pathlib import Path
 
 from meta_strategy.db import (
-    get_db, register_permutation, save_result,
-    eliminate_combo, resurrect_combo, get_active_permutations,
-    save_walkforward_result, save_adversarial_compat,
+    get_db,
+    register_permutation,
+    save_result,
+    eliminate_combo,
+    resurrect_combo,
+    get_active_permutations,
+    save_walkforward_result,
+    save_adversarial_compat,
 )
 
 # ── Configuration ──────────────────────────────────────────────
-MAX_COMBO_SIZE = 4          # up to 4-way combos
-MIN_TRADES = 5              # minimum trades for evaluation
-P_VALUE_THRESHOLD = 0.10    # relaxed initially (tighten to 0.05 after data grows)
-WIN_RATE_THRESHOLD = 0.52   # must beat 50% + fees
-SHARPE_THRESHOLD = 0.3      # minimum Sharpe ratio
-MAX_DD_THRESHOLD = 0.30     # max 30% drawdown
+MAX_COMBO_SIZE = 4  # up to 4-way combos
+MIN_TRADES = 5  # minimum trades for evaluation
+P_VALUE_THRESHOLD = 0.10  # relaxed initially (tighten to 0.05 after data grows)
+WIN_RATE_THRESHOLD = 0.52  # must beat 50% + fees
+SHARPE_THRESHOLD = 0.3  # minimum Sharpe ratio
+MAX_DD_THRESHOLD = 0.30  # max 30% drawdown
 PROFIT_FACTOR_THRESHOLD = 1.1  # gross wins / gross losses
 
 # Portfolio simulation
 INITIAL_CAPITAL = 1000.0
-POSITION_SIZE_PCT = 0.02    # 2% per trade ($20 on $1000)
-FEE_PCT = 0.0075            # 0.75% round-trip (taker + slippage + spread)
-TP_PCT = 0.05               # 5% take profit
-SL_PCT = 0.03               # 3% stop loss
+POSITION_SIZE_PCT = 0.02  # 2% per trade ($20 on $1000)
+FEE_PCT = 0.0075  # 0.75% round-trip (taker + slippage + spread)
+TP_PCT = 0.05  # 5% take profit
+SL_PCT = 0.03  # 3% stop loss
 
 # Elimination
 MAX_CONSECUTIVE_FAILURES = 5
-PROBATION_THRESHOLD = 3     # 3 consecutive failures → probation
+PROBATION_THRESHOLD = 3  # 3 consecutive failures → probation
 
 # Time windows for confluence
 CONFLUENCE_WINDOWS = [60, 240, 1440]  # 1h, 4h, 24h
 
 # Signal log DB
-SIGNAL_DB_PATH = Path(__file__).parent.parent / "signal_recorder" / "data" / "signal_log.db"
+SIGNAL_DB_PATH = (
+    Path(__file__).parent.parent / "signal_recorder" / "data" / "signal_log.db"
+)
 
 
 def _binomial_p_value(wins: int, total: int, null_prob: float = 0.50) -> float:
@@ -75,7 +83,7 @@ def _binomial_p_value(wins: int, total: int, null_prob: float = 0.50) -> float:
     p_value = 0.0
     for k in range(wins, total + 1):
         binom_coeff = math.comb(total, k)
-        p_value += binom_coeff * (null_prob ** k) * ((1 - null_prob) ** (total - k))
+        p_value += binom_coeff * (null_prob**k) * ((1 - null_prob) ** (total - k))
     return p_value
 
 
@@ -85,10 +93,10 @@ def _calc_sharpe(pnls: list) -> float:
         return 0.0
     mean = sum(pnls) / len(pnls)
     variance = sum((x - mean) ** 2 for x in pnls) / (len(pnls) - 1)
-    std = variance ** 0.5
+    std = variance**0.5
     if std == 0:
         return 0.0
-    return round(mean / std * (252 ** 0.5), 4)
+    return round(mean / std * (252**0.5), 4)
 
 
 def _calc_sortino(pnls: list) -> float:
@@ -100,7 +108,7 @@ def _calc_sortino(pnls: list) -> float:
     dd = (sum(downside) / len(downside)) ** 0.5
     if dd == 0:
         return 0.0
-    return round(mean / dd * (252 ** 0.5), 4)
+    return round(mean / dd * (252**0.5), 4)
 
 
 def _calc_profit_factor(pnls: list) -> float:
@@ -120,7 +128,7 @@ def _calc_max_drawdown(pnls: list) -> float:
     peak = 1.0
     max_dd = 0.0
     for pnl in pnls:
-        equity *= (1 + pnl / 100)
+        equity *= 1 + pnl / 100
         peak = max(peak, equity)
         dd = (peak - equity) / peak
         max_dd = max(max_dd, dd)
@@ -153,7 +161,9 @@ def _simulate_portfolio(pnls: list) -> dict:
 
     return {
         "portfolio_final": round(capital, 2),
-        "portfolio_return_pct": round((capital - INITIAL_CAPITAL) / INITIAL_CAPITAL * 100, 2),
+        "portfolio_return_pct": round(
+            (capital - INITIAL_CAPITAL) / INITIAL_CAPITAL * 100, 2
+        ),
         "max_drawdown_pct": round(max_dd * 100, 2),
     }
 
@@ -282,48 +292,58 @@ def generate_permutations(systems: list) -> list:
             combo_key = "+".join(sorted_combo)
 
             # Standard majority vote
-            permutations.append({
-                "combo_id": f"{combo_key}|majority",
-                "systems": sorted_combo,
-                "logic_type": "majority",
-                "min_agreement": max(2, len(combo) // 2 + 1),
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{combo_key}|majority",
+                    "systems": sorted_combo,
+                    "logic_type": "majority",
+                    "min_agreement": max(2, len(combo) // 2 + 1),
+                }
+            )
 
             # Unanimous (all agree)
             if combo_size >= 2:
-                permutations.append({
-                    "combo_id": f"{combo_key}|unanimous",
-                    "systems": sorted_combo,
-                    "logic_type": "unanimous",
-                    "min_agreement": len(combo),
-                })
+                permutations.append(
+                    {
+                        "combo_id": f"{combo_key}|unanimous",
+                        "systems": sorted_combo,
+                        "logic_type": "unanimous",
+                        "min_agreement": len(combo),
+                    }
+                )
 
             # Weighted (confidence-weighted average)
-            permutations.append({
-                "combo_id": f"{combo_key}|weighted",
-                "systems": sorted_combo,
-                "logic_type": "weighted",
-                "min_agreement": 1,
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{combo_key}|weighted",
+                    "systems": sorted_combo,
+                    "logic_type": "weighted",
+                    "min_agreement": 1,
+                }
+            )
 
     # Inverse combos: for each individual system, flip its signals
     for sys_id in systems:
-        permutations.append({
-            "combo_id": f"INV_{sys_id}|inverse",
-            "systems": [sys_id],
-            "logic_type": "inverse",
-            "min_agreement": 1,
-        })
+        permutations.append(
+            {
+                "combo_id": f"INV_{sys_id}|inverse",
+                "systems": [sys_id],
+                "logic_type": "inverse",
+                "min_agreement": 1,
+            }
+        )
 
     # Cross-type: winner + inverted loser
     if len(systems) >= 2:
         for winner, loser in combinations(systems, 2):
-            permutations.append({
-                "combo_id": f"{winner}+INV_{loser}|consensus_plus_inverse",
-                "systems": [winner, loser],
-                "logic_type": "consensus_plus_inverse",
-                "min_agreement": 2,
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{winner}+INV_{loser}|consensus_plus_inverse",
+                    "systems": [winner, loser],
+                    "logic_type": "consensus_plus_inverse",
+                    "min_agreement": 2,
+                }
+            )
 
     # ── v2.0: Advanced combination types ──────────────────────
 
@@ -332,36 +352,42 @@ def generate_permutations(systems: list) -> list:
         for combo in combinations(systems, combo_size):
             sorted_combo = sorted(combo)
             combo_key = "+".join(sorted_combo)
-            permutations.append({
-                "combo_id": f"{combo_key}|bayesian",
-                "systems": sorted_combo,
-                "logic_type": "bayesian",
-                "min_agreement": 1,
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{combo_key}|bayesian",
+                    "systems": sorted_combo,
+                    "logic_type": "bayesian",
+                    "min_agreement": 1,
+                }
+            )
 
     # Dempster-Shafer: evidence combination with conflict resolution
     for combo_size in range(2, min(len(systems) + 1, MAX_COMBO_SIZE + 1)):
         for combo in combinations(systems, combo_size):
             sorted_combo = sorted(combo)
             combo_key = "+".join(sorted_combo)
-            permutations.append({
-                "combo_id": f"{combo_key}|dempster_shafer",
-                "systems": sorted_combo,
-                "logic_type": "dempster_shafer",
-                "min_agreement": 1,
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{combo_key}|dempster_shafer",
+                    "systems": sorted_combo,
+                    "logic_type": "dempster_shafer",
+                    "min_agreement": 1,
+                }
+            )
 
     # Regime-aware: use different logic depending on market regime
     for combo_size in range(2, min(len(systems) + 1, MAX_COMBO_SIZE + 1)):
         for combo in combinations(systems, combo_size):
             sorted_combo = sorted(combo)
             combo_key = "+".join(sorted_combo)
-            permutations.append({
-                "combo_id": f"{combo_key}|regime_aware",
-                "systems": sorted_combo,
-                "logic_type": "regime_aware",
-                "min_agreement": 1,
-            })
+            permutations.append(
+                {
+                    "combo_id": f"{combo_key}|regime_aware",
+                    "systems": sorted_combo,
+                    "logic_type": "regime_aware",
+                    "min_agreement": 1,
+                }
+            )
 
     return permutations
 
@@ -390,7 +416,9 @@ def _evaluate_combo(combo: dict, buckets: dict, window_minutes: int) -> dict:
             pnls_in_bucket = []
 
             for sys_id in systems:
-                actual_sys_id = sys_id.replace("INV_", "") if "INV_" in sys_id else sys_id
+                actual_sys_id = (
+                    sys_id.replace("INV_", "") if "INV_" in sys_id else sys_id
+                )
                 sys_signals = by_system.get(actual_sys_id, [])
 
                 for sig in sys_signals:
@@ -442,14 +470,29 @@ def _evaluate_combo(combo: dict, buckets: dict, window_minutes: int) -> dict:
                     for sig in sys_signals:
                         s = sig.get("strength", 0.5)
                         if sig["signal"] == "BUY":
-                            masses.append({"buy": s, "sell": (1-s)*0.3, "uncertain": (1-s)*0.7})
+                            masses.append(
+                                {
+                                    "buy": s,
+                                    "sell": (1 - s) * 0.3,
+                                    "uncertain": (1 - s) * 0.7,
+                                }
+                            )
                         elif sig["signal"] == "SELL":
-                            masses.append({"buy": (1-s)*0.3, "sell": s, "uncertain": (1-s)*0.7})
+                            masses.append(
+                                {
+                                    "buy": (1 - s) * 0.3,
+                                    "sell": s,
+                                    "uncertain": (1 - s) * 0.7,
+                                }
+                            )
                         break
                 if masses:
                     combined = _dempster_shafer_combine(masses)
                     ds_key = "buy" if direction == "BUY" else "sell"
-                    consensus = combined[ds_key] > 0.5 and combined[ds_key] > combined["uncertain"]
+                    consensus = (
+                        combined[ds_key] > 0.5
+                        and combined[ds_key] > combined["uncertain"]
+                    )
             elif logic == "regime_aware":
                 # Detect regime from recent bucket PnLs, then apply appropriate logic
                 recent_pnls = []
@@ -505,7 +548,8 @@ def evaluate_all_permutations(data: dict, window_minutes: int = 240) -> dict:
 
         # Register in DB
         register_permutation(
-            meta_conn, combo_id=combo_id,
+            meta_conn,
+            combo_id=combo_id,
             systems=perm["systems"],
             logic_type=perm["logic_type"],
             min_agreement=perm["min_agreement"],
@@ -519,11 +563,16 @@ def evaluate_all_permutations(data: dict, window_minutes: int = 240) -> dict:
             tested += 1
 
             if len(pnls) < MIN_TRADES:
-                save_result(meta_conn, combo_id, None, {
-                    "total_trades": len(pnls),
-                    "failure_reason": f"INSUFFICIENT_TRADES ({len(pnls)}<{MIN_TRADES})",
-                    "eval_period": f"window_{window_minutes}min_{direction}",
-                })
+                save_result(
+                    meta_conn,
+                    combo_id,
+                    None,
+                    {
+                        "total_trades": len(pnls),
+                        "failure_reason": f"INSUFFICIENT_TRADES ({len(pnls)}<{MIN_TRADES})",
+                        "eval_period": f"window_{window_minutes}min_{direction}",
+                    },
+                )
                 continue
 
             # Calculate metrics
@@ -568,7 +617,7 @@ def evaluate_all_permutations(data: dict, window_minutes: int = 240) -> dict:
                 if pf <= PROFIT_FACTOR_THRESHOLD:
                     reasons.append(f"PF={pf:.2f}<={PROFIT_FACTOR_THRESHOLD}")
                 if max_dd >= MAX_DD_THRESHOLD * 100:
-                    reasons.append(f"DD={max_dd:.1f}%>={MAX_DD_THRESHOLD*100:.0f}%")
+                    reasons.append(f"DD={max_dd:.1f}%>={MAX_DD_THRESHOLD * 100:.0f}%")
                 failure_reason = "; ".join(reasons)
 
             metrics = {
@@ -629,13 +678,13 @@ def _classify_failure_signature(metrics: dict) -> dict:
       - OVERFIT: Train looks great but test degradation > 60%
       - VOLATILITY_CRUSH: Low trades + low vol → waiting for vol expansion
     """
-    wr = metrics.get("win_rate", 0)
-    sharpe = metrics.get("sharpe", 0)
-    max_dd = metrics.get("max_drawdown_pct", 0)
-    pf = metrics.get("profit_factor", 0)
-    trades = metrics.get("total_trades", 0)
-    avg_pnl = metrics.get("avg_pnl_pct", 0)
-    p_val = metrics.get("p_value", 1.0)
+    wr = metrics.get("win_rate") or 0
+    sharpe = metrics.get("sharpe") or 0
+    max_dd = metrics.get("max_drawdown_pct") or 0
+    pf = metrics.get("profit_factor") or 0
+    trades = metrics.get("total_trades") or 0
+    avg_pnl = metrics.get("avg_pnl_pct") or 0
+    p_val = metrics.get("p_value") or 1.0
 
     signatures = []
 
@@ -734,9 +783,11 @@ def compute_adversarial_compatibility(data: dict, combo: dict, buckets: dict) ->
 
     pairs = []
     for i, s1 in enumerate(systems):
-        for s2 in systems[i+1:]:
+        for s2 in systems[i + 1 :]:
             # Find overlapping buckets
-            shared_buckets = set(system_outcomes[s1].keys()) & set(system_outcomes[s2].keys())
+            shared_buckets = set(system_outcomes[s1].keys()) & set(
+                system_outcomes[s2].keys()
+            )
             if len(shared_buckets) < 3:
                 pairs.append({"a": s1, "b": s2, "overlap": 0, "div_score": 0.5})
                 continue
@@ -751,19 +802,23 @@ def compute_adversarial_compatibility(data: dict, combo: dict, buckets: dict) ->
                     both_fail += 1
 
             failure_overlap = both_fail / total if total > 0 else 0
-            pairs.append({
-                "a": s1, "b": s2,
-                "overlap": total,
-                "failure_overlap": round(failure_overlap, 4),
-                "div_score": round(1 - failure_overlap, 4),
-            })
+            pairs.append(
+                {
+                    "a": s1,
+                    "b": s2,
+                    "overlap": total,
+                    "failure_overlap": round(failure_overlap, 4),
+                    "div_score": round(1 - failure_overlap, 4),
+                }
+            )
 
     avg_div = sum(p["div_score"] for p in pairs) / len(pairs) if pairs else 0.5
     return {"adversarial_score": round(avg_div, 4), "pairs": pairs}
 
 
-def walk_forward_validate(data: dict, combo: dict, n_folds: int = 5,
-                          purge_gap: int = 24) -> dict:
+def walk_forward_validate(
+    data: dict, combo: dict, n_folds: int = 5, purge_gap: int = 24
+) -> dict:
     """Walk-forward validation with purged gap to prevent look-ahead bias.
 
     Splits signals chronologically into n_folds. For each fold:
@@ -844,36 +899,56 @@ def walk_forward_validate(data: dict, combo: dict, n_folds: int = 5,
         test_end = sorted_sigs[test_end_idx - 1]["timestamp"]
 
         save_walkforward_result(
-            conn, combo["combo_id"], i,
-            train_start, train_end, test_start, test_end,
-            train_metrics, test_metrics,
+            conn,
+            combo["combo_id"],
+            i,
+            train_start,
+            train_end,
+            test_start,
+            test_end,
+            train_metrics,
+            test_metrics,
         )
 
         oos_deg = 0.0
         if train_metrics["sharpe"] > 0:
-            oos_deg = (train_metrics["sharpe"] - test_metrics["sharpe"]) / train_metrics["sharpe"] * 100
+            oos_deg = (
+                (train_metrics["sharpe"] - test_metrics["sharpe"])
+                / train_metrics["sharpe"]
+                * 100
+            )
 
-        fold_results.append({
-            "fold": i,
-            "train_sharpe": train_metrics["sharpe"],
-            "test_sharpe": test_metrics["sharpe"],
-            "train_wr": round(train_metrics["win_rate"], 4),
-            "test_wr": round(test_metrics["win_rate"], 4),
-            "oos_degradation_pct": round(oos_deg, 2),
-            "is_robust": test_metrics["sharpe"] > 0 and oos_deg < 50,
-        })
+        fold_results.append(
+            {
+                "fold": i,
+                "train_sharpe": train_metrics["sharpe"],
+                "test_sharpe": test_metrics["sharpe"],
+                "train_wr": round(train_metrics["win_rate"], 4),
+                "test_wr": round(test_metrics["win_rate"], 4),
+                "oos_degradation_pct": round(oos_deg, 2),
+                "is_robust": test_metrics["sharpe"] > 0 and oos_deg < 50,
+            }
+        )
 
     conn.close()
 
     # Aggregate
     if not fold_results:
-        return {"robust": False, "reason": "no_valid_folds", "folds": [],
-                "robust_folds": 0, "total_folds": 0, "avg_oos_sharpe": 0.0,
-                "avg_degradation_pct": 0.0}
+        return {
+            "robust": False,
+            "reason": "no_valid_folds",
+            "folds": [],
+            "robust_folds": 0,
+            "total_folds": 0,
+            "avg_oos_sharpe": 0.0,
+            "avg_degradation_pct": 0.0,
+        }
 
     robust_folds = sum(1 for f in fold_results if f["is_robust"])
     avg_oos_sharpe = sum(f["test_sharpe"] for f in fold_results) / len(fold_results)
-    avg_degradation = sum(f["oos_degradation_pct"] for f in fold_results) / len(fold_results)
+    avg_degradation = sum(f["oos_degradation_pct"] for f in fold_results) / len(
+        fold_results
+    )
 
     is_robust = robust_folds >= len(fold_results) * 0.6  # 60% of folds must be robust
 
@@ -901,11 +976,14 @@ def run_elimination_cycle(conn=None) -> dict:
         stats["checked"] += 1
 
         # Get latest results
-        row = conn.execute("""
+        row = conn.execute(
+            """
             SELECT * FROM permutation_results
             WHERE combo_id = ? AND symbol IS NULL
             ORDER BY last_updated DESC LIMIT 1
-        """, (combo_id,)).fetchone()
+        """,
+            (combo_id,),
+        ).fetchone()
 
         if not row:
             continue
@@ -916,32 +994,47 @@ def run_elimination_cycle(conn=None) -> dict:
         # Check for failure
         if result.get("is_winner"):
             # Reset failure counter on win
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE permutations SET consecutive_failures = 0
                 WHERE combo_id = ?
-            """, (combo_id,))
+            """,
+                (combo_id,),
+            )
             conn.commit()
         else:
             failures += 1
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE permutations SET consecutive_failures = ?
                 WHERE combo_id = ?
-            """, (failures, combo_id))
+            """,
+                (failures, combo_id),
+            )
             conn.commit()
 
             if failures >= MAX_CONSECUTIVE_FAILURES:
                 # v2.0: Classify failure signature before eliminating
                 failure_sig = _classify_failure_signature(result)
-                eliminate_combo(conn, combo_id,
+                eliminate_combo(
+                    conn,
+                    combo_id,
                     f"Failed {failures} consecutive evaluations | {failure_sig['primary']}",
-                    {"win_rate": result.get("win_rate"), "sharpe": result.get("sharpe"),
-                     "failure_signature": failure_sig})
+                    {
+                        "win_rate": result.get("win_rate"),
+                        "sharpe": result.get("sharpe"),
+                        "failure_signature": failure_sig,
+                    },
+                )
                 stats["eliminated"] += 1
             elif failures >= PROBATION_THRESHOLD:
-                conn.execute("""
+                conn.execute(
+                    """
                     UPDATE permutations SET status = 'PROBATION'
                     WHERE combo_id = ?
-                """, (combo_id,))
+                """,
+                    (combo_id,),
+                )
                 conn.commit()
                 stats["probation"] += 1
 
@@ -976,33 +1069,51 @@ def run_elimination_cycle(conn=None) -> dict:
             continue
 
         # Check for new winning results in last 7 days
-        recent = conn.execute("""
+        recent = conn.execute(
+            """
             SELECT * FROM permutation_results
             WHERE combo_id = ? AND is_winner = 1
             AND last_updated > datetime('now', '-7 days')
-        """, (combo_id,)).fetchone()
+        """,
+            (combo_id,),
+        ).fetchone()
 
         if recent:
             should_revive = True
             revive_reason = f"Phoenix: New winning result Sharpe={recent['sharpe']}"
 
         # Regime-gated revival: if failure was REGIME_MISMATCH, check current regime
-        if failure_sig and failure_sig.get("primary") == "REGIME_MISMATCH" and not should_revive:
+        if (
+            failure_sig
+            and failure_sig.get("primary") == "REGIME_MISMATCH"
+            and not should_revive
+        ):
             # Check if recent signals show regime change
-            recent_signals = conn.execute("""
+            recent_signals = conn.execute(
+                """
                 SELECT pnl_pct FROM permutation_signals
                 WHERE combo_id = ? AND pnl_pct IS NOT NULL
                 ORDER BY timestamp DESC LIMIT 10
-            """, (combo_id,)).fetchall()
+            """,
+                (combo_id,),
+            ).fetchall()
             if recent_signals:
                 recent_pnls = [r["pnl_pct"] for r in recent_signals]
                 regime = _detect_regime(recent_pnls)
-                if regime != "bear":  # was likely failing in bear, revive if regime changed
+                if (
+                    regime != "bear"
+                ):  # was likely failing in bear, revive if regime changed
                     should_revive = True
-                    revive_reason = f"Phoenix: Regime changed to {regime} (was REGIME_MISMATCH)"
+                    revive_reason = (
+                        f"Phoenix: Regime changed to {regime} (was REGIME_MISMATCH)"
+                    )
 
         # Data growth revival: if NOISE_EDGE, check if trade count doubled
-        if failure_sig and failure_sig.get("primary") == "NOISE_EDGE" and not should_revive:
+        if (
+            failure_sig
+            and failure_sig.get("primary") == "NOISE_EDGE"
+            and not should_revive
+        ):
             old_metrics = None
             if perm["metrics_at_action"]:
                 try:
@@ -1011,10 +1122,13 @@ def run_elimination_cycle(conn=None) -> dict:
                     pass
             if old_metrics:
                 old_trades = old_metrics.get("total_trades", 0)
-                new_result = conn.execute("""
+                new_result = conn.execute(
+                    """
                     SELECT total_trades FROM permutation_results
                     WHERE combo_id = ? ORDER BY last_updated DESC LIMIT 1
-                """, (combo_id,)).fetchone()
+                """,
+                    (combo_id,),
+                ).fetchone()
                 if new_result and new_result["total_trades"] > old_trades * 2:
                     should_revive = True
                     revive_reason = f"Phoenix: Trade count grew {old_trades}→{new_result['total_trades']}"
@@ -1034,7 +1148,8 @@ def export_active_picks(conn=None) -> list:
     if own_conn:
         conn = get_db()
 
-    winners = conn.execute("""
+    winners = conn.execute(
+        """
         SELECT pr.combo_id, pr.win_rate, pr.sharpe, pr.total_trades,
                pr.portfolio_return_pct, p.systems, p.logic_type
         FROM permutation_results pr
@@ -1044,26 +1159,35 @@ def export_active_picks(conn=None) -> list:
           AND pr.total_trades >= ?
         ORDER BY pr.sharpe DESC
         LIMIT 10
-    """, (MIN_TRADES,)).fetchall()
+    """,
+        (MIN_TRADES,),
+    ).fetchall()
 
     picks = []
     for w in winners:
-        picks.append({
-            "combo_id": w["combo_id"],
-            "systems": json.loads(w["systems"]),
-            "logic": w["logic_type"],
-            "win_rate": w["win_rate"],
-            "sharpe": w["sharpe"],
-            "total_trades": w["total_trades"],
-            "portfolio_return_pct": w["portfolio_return_pct"],
-        })
+        picks.append(
+            {
+                "combo_id": w["combo_id"],
+                "systems": json.loads(w["systems"]),
+                "logic": w["logic_type"],
+                "win_rate": w["win_rate"],
+                "sharpe": w["sharpe"],
+                "total_trades": w["total_trades"],
+                "portfolio_return_pct": w["portfolio_return_pct"],
+            }
+        )
 
     output_path = Path(__file__).parent / "data" / "active_combos.json"
-    output_path.write_text(json.dumps({
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "winning_combos": picks,
-        "total_winners": len(picks),
-    }, indent=2))
+    output_path.write_text(
+        json.dumps(
+            {
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "winning_combos": picks,
+                "total_winners": len(picks),
+            },
+            indent=2,
+        )
+    )
 
     if own_conn:
         conn.close()
@@ -1084,7 +1208,9 @@ def main():
     print(f"Symbols: {data['symbols']}")
 
     if not data["signals"]:
-        print("\nNo signal data with outcomes. Run signal recorder + outcome tracker first.")
+        print(
+            "\nNo signal data with outcomes. Run signal recorder + outcome tracker first."
+        )
         return
 
     # Test across multiple time windows
@@ -1100,10 +1226,12 @@ def main():
         print(f"  Winners: {result['winners']}")
 
         for w in result["winner_details"][:5]:
-            print(f"    {w['combo_id']:40s} {w['direction']:4s} "
-                  f"WR={w['win_rate']:.1%} Sharpe={w['sharpe']:.2f} "
-                  f"trades={w['total_trades']} p={w['p_value']:.4f} "
-                  f"portfolio=${w['portfolio_final']:.0f}")
+            print(
+                f"    {w['combo_id']:40s} {w['direction']:4s} "
+                f"WR={w['win_rate']:.1%} Sharpe={w['sharpe']:.2f} "
+                f"trades={w['total_trades']} p={w['p_value']:.4f} "
+                f"portfolio=${w['portfolio_final']:.0f}"
+            )
             all_winners.append(w)
 
     # v2.0: Walk-forward validation on top winners
@@ -1115,15 +1243,19 @@ def main():
             combo = {
                 "combo_id": w["combo_id"],
                 "systems": w["combo_id"].split("|")[0].split("+"),
-                "logic_type": w["combo_id"].split("|")[1] if "|" in w["combo_id"] else "majority",
+                "logic_type": w["combo_id"].split("|")[1]
+                if "|" in w["combo_id"]
+                else "majority",
                 "min_agreement": 2,
             }
             wf = walk_forward_validate(data, combo)
             status = "ROBUST" if wf["robust"] else "OVERFIT"
-            print(f"  {w['combo_id']:40s} [{status}] "
-                  f"OOS Sharpe={wf['avg_oos_sharpe']:.2f} "
-                  f"Degradation={wf['avg_degradation_pct']:.0f}% "
-                  f"({wf['robust_folds']}/{wf['total_folds']} robust folds)")
+            print(
+                f"  {w['combo_id']:40s} [{status}] "
+                f"OOS Sharpe={wf['avg_oos_sharpe']:.2f} "
+                f"Degradation={wf['avg_degradation_pct']:.0f}% "
+                f"({wf['robust_folds']}/{wf['total_folds']} robust folds)"
+            )
 
     # v2.0: Adversarial compatibility for top combos
     if all_winners:
@@ -1135,21 +1267,29 @@ def main():
             combo = {
                 "combo_id": w["combo_id"],
                 "systems": w["combo_id"].split("|")[0].split("+"),
-                "logic_type": w["combo_id"].split("|")[1] if "|" in w["combo_id"] else "majority",
+                "logic_type": w["combo_id"].split("|")[1]
+                if "|" in w["combo_id"]
+                else "majority",
                 "min_agreement": 2,
             }
             if len(combo["systems"]) >= 2:
                 adv = compute_adversarial_compatibility(data, combo, buckets)
                 score = adv["adversarial_score"]
-                label = "EXCELLENT" if score > 0.7 else "GOOD" if score > 0.5 else "POOR"
+                label = (
+                    "EXCELLENT" if score > 0.7 else "GOOD" if score > 0.5 else "POOR"
+                )
                 print(f"  {w['combo_id']:40s} Diversity={score:.2f} [{label}]")
                 # Save pairs to DB
                 conn = get_db()
                 for pair in adv["pairs"]:
                     save_adversarial_compat(
-                        conn, combo["combo_id"],
-                        pair["a"], pair["b"],
-                        0.0, pair.get("failure_overlap", 0.5))
+                        conn,
+                        combo["combo_id"],
+                        pair["a"],
+                        pair["b"],
+                        0.0,
+                        pair.get("failure_overlap", 0.5),
+                    )
                 conn.close()
 
     # Run elimination cycle (v2.0: with Phoenix failure signatures)
@@ -1172,9 +1312,11 @@ def main():
     if all_winners:
         best = max(all_winners, key=lambda x: x["sharpe"])
         print(f"BEST: {best['combo_id']} ({best['direction']})")
-        print(f"  Sharpe={best['sharpe']:.2f}, WR={best['win_rate']:.1%}, "
-              f"PF={best['profit_factor']:.2f}, "
-              f"Portfolio: $1000 → ${best['portfolio_final']:.0f}")
+        print(
+            f"  Sharpe={best['sharpe']:.2f}, WR={best['win_rate']:.1%}, "
+            f"PF={best['profit_factor']:.2f}, "
+            f"Portfolio: $1000 → ${best['portfolio_final']:.0f}"
+        )
     print("=" * 60)
 
 

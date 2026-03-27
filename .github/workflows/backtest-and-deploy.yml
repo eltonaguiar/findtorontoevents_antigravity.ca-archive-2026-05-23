@@ -3,7 +3,7 @@ name: Run Backtests & Deploy Dashboards
 on:
   schedule:
     - cron: '0 6 * * *'           # Daily backtest at 6 AM UTC
-    - cron: '*/15 14-21 * * 1-5'  # Every 15 min during US market hours (9:30-4:30 EST = 14:30-21:30 UTC)
+    - cron: '0 14,16,18,20 * * 1-5'  # Every 2 hours during US market hours (reduced from */15 to ease queue pressure)
     - cron: '0 */4 * * 0,6'       # Every 4 hours on weekends (crypto only)
   # Run on push when strategy code changes
   push:
@@ -43,6 +43,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

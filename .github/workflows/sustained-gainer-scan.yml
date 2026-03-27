@@ -28,32 +28,34 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install yfinance pandas numpy scikit-learn joblib requests
+        run: python -m pip install yfinance pandas numpy scikit-learn joblib requests
 
       - name: Run Sustained Gainer Confluence Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  SUSTAINED GAINER CONFLUENCE SCANNER"
           echo "  5-condition entry + trailing stop exits"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python sustained_gainer_algorithm.py
+          python alpha_engine/sustained_gainer_algorithm.py
 
       - name: Commit state updates
+        id: commit_state
         run: |
+          echo "created=false" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add alpha_engine/data/sustained_gainer_state.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "Sustained Gainer scan: $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+          if git diff --cached --quiet; then
+            echo "No state changes to commit"
+          else
+            git commit -m "Sustained Gainer scan: $(date -u '+%Y-%m-%d %H:%M') [AUTO]"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Push with retry
-        run: |
-          git clean -fd 2>/dev/null || true
-          git checkout -- . 2>/dev/null || true
-          for i in 1 2 3; do
-            git pull --rebase origin main 2>/dev/null || true
-            git push origin main && break
-            sleep 5
-          done
+        if: steps.commit_state.outputs.created == 'true'
+        run: bash .github/scripts/safe_push.sh
 

@@ -24,6 +24,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -31,8 +32,8 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn joblib requests
 
       - name: Run Gainer Capture Strategy
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           GITHUB_ACTIONS: "true"
         run: |
           echo "============================================"
@@ -40,7 +41,7 @@ jobs:
           echo "  Early Momentum | Breakout Continuation | Top 3 Momentum"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python gainer_capture_strategy.py
+          python alpha_engine/gainer_capture_strategy.py
 
       - name: Commit gainer capture data
         run: |

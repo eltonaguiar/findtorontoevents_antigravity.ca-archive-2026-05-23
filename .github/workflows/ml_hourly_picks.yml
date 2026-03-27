@@ -2,7 +2,7 @@ name: ML Picks — Hourly Discord Alert
 
 on:
   schedule:
-    - cron: '10 * * * *'  # Every hour at :10
+    - cron: '10 */4 * * *'  # Every 4 hours (was hourly — webhook disabled, no-op most runs)
   workflow_dispatch:
 
 permissions:
@@ -17,6 +17,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
 
     - name: Install dependencies

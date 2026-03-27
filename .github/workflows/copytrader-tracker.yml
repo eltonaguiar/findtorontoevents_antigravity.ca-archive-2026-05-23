@@ -2,8 +2,8 @@ name: Copy Trader Portfolio Tracker
 
 on:
   schedule:
-    # Every 30 minutes
-    - cron: '5,35 * * * *'
+    # Every 2 hours (reduced from 30min to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

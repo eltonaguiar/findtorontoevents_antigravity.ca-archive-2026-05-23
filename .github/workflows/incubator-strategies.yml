@@ -25,14 +25,16 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Syntax check
         run: python -m py_compile alpha_engine/incubator_strategies.py
 
       - name: Run incubator strategies
-        working-directory: alpha_engine
-        run: python incubator_strategies.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/incubator_strategies.py
 
       - name: Commit results
         run: |
@@ -43,7 +45,6 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "data: incubator strategy picks $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 

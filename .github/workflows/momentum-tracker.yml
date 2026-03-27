@@ -8,9 +8,9 @@ on:
     inputs:
       dry_run:
         description: 'Dry run (no picks saved)'
+        type: boolean
         required: false
         default: false
-        type: boolean
 
 concurrency:
   group: momentum-tracker
@@ -31,10 +31,12 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run Momentum Tracker
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  MOMENTUM TRACKER - Gainer Acceleration"
@@ -46,7 +48,7 @@ jobs:
             DRY_RUN_FLAG="--dry-run"
           fi
 
-          python momentum_tracker.py $DRY_RUN_FLAG --verbose
+          python alpha_engine/momentum_tracker.py $DRY_RUN_FLAG --verbose
 
       - name: Commit results
         if: inputs.dry_run != 'true'
@@ -90,12 +92,13 @@ jobs:
 
       - name: Print summary
         if: always()
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "
           import json
           try:
-              picks = json.load(open('data/momentum_tracker_picks.json'))
+              picks = json.load(open('alpha_engine/data/momentum_tracker_picks.json'))
               active = [p for p in picks if p.get('status') == 'active']
               closed = [p for p in picks if p.get('status','').startswith('closed')]
               print(f'Active: {len(active)} | Closed: {len(closed)}')

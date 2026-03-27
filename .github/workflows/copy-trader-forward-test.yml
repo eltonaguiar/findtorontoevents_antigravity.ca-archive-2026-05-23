@@ -3,8 +3,6 @@ name: Copy Trader Forward Test
 on:
   schedule:
     - cron: '7 * * * *'
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +26,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
