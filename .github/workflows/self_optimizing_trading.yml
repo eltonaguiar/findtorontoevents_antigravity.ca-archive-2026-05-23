@@ -21,8 +21,7 @@ permissions:
 
 jobs:
   trade:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -180,5 +179,6 @@ jobs:
         echo "╚══════════════════════════════════════════════════════════════════╝"
         echo ""
         if [ -f trading_results.json ]; then
-          python3 -c "import json; d=json.load(open('trading_results.json')); s=d['stats']; print(f'💰 Equity: \${s[\"current_equity\"]:,.2f} | 📈 Return: {s[\"return_pct\"]:+.2f}% | 🎯 Win Rate: {s[\"win_rate\"]:.1f}% | 📉 Risk: {s[\"current_risk\"]:.1%}')"
+          python3 -c "import json; d=json.load(open('trading_results.json')); s=d.get('stats', {}); p=d.get('portfolio', {}); equity=p.get('equity', s.get('current_equity', 0.0)); ret=p.get('return_pct', s.get('return_pct', 0.0)); wr=s.get('win_rate', 0.0); risk=s.get('current_risk', 0.02); print(f'💰 Equity: \${equity:,.2f} | 📈 Return: {ret:+.2f}% | 🎯 Win Rate: {wr:.1f}% | 📉 Risk: {risk:.1%}')"
         fi
+

@@ -21,7 +21,7 @@ on:
 jobs:
   rl-agent:
     if: false  # DEPRECATED 2026-03-16: rl_agent is stale/abandoned, disabled to stop stale picks
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
     timeout-minutes: 30
@@ -78,3 +78,4 @@ jobs:
           git diff --staged --quiet || \
             git commit -m "RL Agent (PPO) [$MODE]: ${TIMESTAMP}"
           bash .github/scripts/safe_push.sh
+

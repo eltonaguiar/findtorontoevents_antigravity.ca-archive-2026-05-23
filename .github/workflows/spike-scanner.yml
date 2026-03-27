@@ -8,7 +8,7 @@ on:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Trigger Spike Scan
         run: |
@@ -30,3 +30,4 @@ jobs:
           echo ""
           echo "Pair Fingerprint Status:"
           curl -s "https://findtorontoevents.ca/live-monitor/api/pair_fingerprint.php?action=status" | head -c 500
+

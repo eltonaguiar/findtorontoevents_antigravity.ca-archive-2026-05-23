@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -35,3 +35,4 @@ jobs:
             "chore(low-score-tracker): hourly snapshot [skip ci]" \
             alpha_engine/data/low_score_tracking.json \
             docs/CHATWITHIT.md
+

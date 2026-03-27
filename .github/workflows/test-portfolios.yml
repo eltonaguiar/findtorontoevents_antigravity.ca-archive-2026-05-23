@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -36,3 +36,4 @@ jobs:
           bash .github/scripts/safe_commit_push.sh \
             "Portfolio tracker update $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]" \
             battleground/data/test_portfolios.json
+

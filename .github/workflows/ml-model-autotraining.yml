@@ -30,7 +30,7 @@ env:
 
 jobs:
   check-and-train:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 45
     
     steps:
@@ -331,3 +331,4 @@ jobs:
           echo "Training not needed. Skipping."
           echo "Total resolved: ${{ steps.check.outputs.total_resolved }}"
           echo "Reasons: ${{ steps.check.outputs.reasons }}"
+

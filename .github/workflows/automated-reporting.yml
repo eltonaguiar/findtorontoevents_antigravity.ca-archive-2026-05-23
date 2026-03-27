@@ -23,7 +23,7 @@ env:
 
 jobs:
   generate-report:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     
     steps:
@@ -420,3 +420,4 @@ jobs:
                  }]
                }" \
                $DISCORD_WEBHOOK || true
+
