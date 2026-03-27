@@ -455,7 +455,88 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= conc_penalty
         penalties.append(f"concentration:-{conc_penalty:.0f}")
 
-    # Bonuses
+    # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
+
+    # 1. SOURCE SYSTEM PERFORMANCE (strongest predictor: source determines WR)
+    source = str(pick.get("source_system", pick.get("source", "")) or "").lower()
+    source_bonus = _SOURCE_SYSTEM_SCORES.get(source, 0)
+    if source_bonus > 0:
+        score += source_bonus
+        penalties.append(f"proven_source({source}):+{source_bonus}")
+    elif source_bonus < 0:
+        score += source_bonus
+        penalties.append(f"weak_source({source}):{source_bonus}")
+
+    # 2. STRATEGY PERFORMANCE (second strongest predictor)
+    strategy_l = str(strategy or "").lower()
+    strat_bonus = _STRATEGY_SCORES.get(strategy_l, 0)
+    if not strat_bonus:
+        # Partial match for strategy families
+        for pattern, bonus in _STRATEGY_FAMILY_SCORES.items():
+            if pattern in strategy_l:
+                strat_bonus = bonus
+                break
+    if strat_bonus > 0:
+        score += strat_bonus
+        penalties.append(f"proven_strat:+{strat_bonus}")
+    elif strat_bonus < 0:
+        score += strat_bonus
+        penalties.append(f"weak_strat:{strat_bonus}")
+
+    # 3. TRUST SCORE (strongest single scalar correlate: Spearman r=0.21)
+    trust_score = _float(pick.get("trust_score", 0))
+    if trust_score > 0:
+        trust_bonus = min(15, int(trust_score * 1.5))
+        score += trust_bonus
+        penalties.append(f"trust_score({trust_score:.0f}):+{trust_bonus}")
+
+    # 4. MULTI-SOURCE CONSENSUS (55.6% WR vs 34.3% baseline)
+    agreement = _float(pick.get("agreement_count", 0))
+    source_systems = pick.get("source_systems", [])
+    if isinstance(source_systems, str):
+        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
+    n_sources = max(len(source_systems), int(agreement))
+    if n_sources >= 3:
+        score += 12
+        penalties.append(f"multi_consensus({n_sources}):+12")
+    elif n_sources == 2:
+        score += 6
+        penalties.append(f"dual_source({n_sources}):+6")
+
+    # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
+    direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
+    tech_verdict = str(pick.get("technical_verdict", "") or "").upper()
+    htf_bias = str(pick.get("htf_bias", "") or "").upper()
+    bias = htf_bias or tech_verdict
+    if bias and direction:
+        bullish_bias = bias in ("BULL", "BULLISH", "BUY", "STRONG BUY", "STRONG_BUY")
+        bearish_bias = bias in ("BEAR", "BEARISH", "SELL", "STRONG SELL", "STRONG_SELL")
+        if (direction in ("LONG", "BUY") and bullish_bias) or \
+           (direction in ("SHORT", "SELL") and bearish_bias):
+            score += 8
+            penalties.append("htf_aligned:+8")
+        elif (direction in ("LONG", "BUY") and bearish_bias) or \
+             (direction in ("SHORT", "SELL") and bullish_bias):
+            score -= 8
+            penalties.append("htf_misaligned:-8")
+
+    # 6. OVERFITTING PENALTY (forward_wr r=-0.49 with PnL — high backtest WR = worse live)
+    fwd_wr = _float(pick.get("forward_wr", 0) or pick.get("strat_fwd_wr", 0))
+    fwd_trades = _float(pick.get("forward_trades", 0) or pick.get("strat_fwd_trades", 0))
+    if fwd_wr > 0.75 and fwd_trades < 20:
+        score -= 10
+        penalties.append(f"overfit_risk(wr={fwd_wr:.0%},n={fwd_trades:.0f}):-10")
+    elif fwd_wr > 0 and fwd_trades >= 20 and fwd_wr >= 0.50:
+        # Genuine track record with enough trades — small bonus
+        score += 5
+        penalties.append(f"proven_track(wr={fwd_wr:.0%},n={fwd_trades:.0f}):+5")
+
+    # 7. DIRECTION BIAS (LONG +0.17% avg vs SHORT -0.43% avg)
+    if direction in ("SHORT", "SELL") and not is_profitable_short_strategy(pick):
+        score -= 5
+        penalties.append("short_penalty:-5")
+
+    # Legacy bonuses
     if _has_strong_audited_pm_history(pick):
         score += AUDITED_PM_SCORE_BONUS
         penalties.append(f"audited_pm:+{AUDITED_PM_SCORE_BONUS}")
@@ -475,6 +556,41 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Write back
     pick["score"] = round(score, 1)
     pick["_penalties"] = penalties
+
+
+# ── DATA-DRIVEN LOOKUP TABLES (from closed-pick analysis of 2,256 trades) ──
+
+# Source systems ranked by historical WR and avg PnL
+_SOURCE_SYSTEM_SCORES = {
+    # Proven winners (>50% WR, positive PnL, 10+ trades)
+    "revival_all": 20,          # 97.8% WR, +2.33% avg PnL
+    "ml_crypto_pred": 18,       # 76.2% WR, +1.87% avg PnL
+    "kimi_signal_tracking": 12, # 50.9% WR, +1.67% avg PnL
+    "signal_validation": 10,    # 56.6% WR, +0.86% avg PnL
+    "ml_crypto_pred_v12": 5,    # 43.5% WR, +0.31% avg PnL
+    # Multi-source / consensus
+    "prediction_market_consensus": 10,
+    "cross_aggregation": 8,
+    # Underperformers (penalty)
+    "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks
+    "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
+}
+
+# Individual strategies with proven track records
+_STRATEGY_SCORES = {
+    "enhanced_ml_a_xgboost": 15,    # 80.0% WR, +2.08% avg PnL
+    "copy_hl_whale_24.5m": 12,      # 68.8% WR, +1.44% avg PnL
+    "momentumema": 10,               # 63.2% WR, +1.06% avg PnL
+    "meanreversionbb": 8,            # 54.4% WR, +0.80% avg PnL
+}
+
+# Strategy family patterns (partial match)
+_STRATEGY_FAMILY_SCORES = {
+    "enhanced_ml_": 10,         # ML enhanced family generally strong
+    "copy_hl_whale": 8,         # Copy trader whale family
+    "revival_": 8,              # Revival systems strong
+    "quan_engine_scalp": -12,   # Scalp strategies underperform
+}
 
 
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
