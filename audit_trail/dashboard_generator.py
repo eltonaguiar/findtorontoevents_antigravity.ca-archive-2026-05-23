@@ -2352,6 +2352,65 @@ def _compute_verified_alpha_summary(
     }
 
 
+def _prepare_prediction_market_consensus_signal(raw_pick: dict) -> dict:
+    pick = dict(raw_pick or {})
+    consensus_data = pick.get("consensus_data", {}) or {}
+    source_count = int(
+        _float(
+            pick.get("source_count")
+            or consensus_data.get("source_category_count")
+            or consensus_data.get("num_sources")
+            or pick.get("agreement_count")
+            or 0
+        )
+    )
+    pick["agreement_count"] = source_count
+    pick["source_count"] = source_count
+
+    if not pick.get("source_systems"):
+        source_systems = (
+            pick.get("sources")
+            or consensus_data.get("sources")
+            or []
+        )
+        pick["source_systems"] = source_systems
+
+    if pick.get("high_conviction") is None:
+        pick["high_conviction"] = bool(
+            consensus_data.get("high_conviction")
+            or source_count >= 3
+        )
+
+    if not pick.get("type_label"):
+        pick["type_label"] = "🔮 PM Consensus"
+
+    return pick
+
+
+def _load_prediction_market_consensus_signals() -> tuple[list[dict], str | None]:
+    primary_path = ROOT / "alpha_engine" / "data" / "prediction_market_picks.json"
+    primary_raw = _safe_json(primary_path)
+    primary_signals = []
+    if isinstance(primary_raw, dict):
+        primary_signals = primary_raw.get("picks", []) or []
+    elif isinstance(primary_raw, list):
+        primary_signals = primary_raw
+    if primary_signals:
+        return ([_prepare_prediction_market_consensus_signal(p) for p in primary_signals if isinstance(p, dict)], str(primary_path))
+
+    fallback_path = ROOT / "prediction_market_agents" / "data" / "consensus_signals.json"
+    fallback_raw = _safe_json(fallback_path)
+    fallback_signals = []
+    if isinstance(fallback_raw, dict):
+        fallback_signals = fallback_raw.get("signals", []) or []
+    elif isinstance(fallback_raw, list):
+        fallback_signals = fallback_raw
+    if fallback_signals:
+        return ([_prepare_prediction_market_consensus_signal(p) for p in fallback_signals if isinstance(p, dict)], str(fallback_path))
+
+    return ([], None)
+
+
 def _refresh_verified_alpha_system_stats(systems: list[dict], active_picks: list[dict]) -> None:
     """Refresh audited WR fallback fields from the final enriched active feed."""
     if not systems or not active_picks:
@@ -3210,24 +3269,17 @@ def collect_all_picks():
             sources_loaded += 1
             log.info("  KIMI live signals: %d", kls_count)
 
-    # ── Prediction Market Consensus Signals (special handler: nested structure + field remapping) ──
-    # consensus_signals.json has top-level keys {consensus: {}, signals: []}.
-    # The signals array has entry_price=0 (live price fetched by JS) and
-    # consensus metadata nested under consensus_data{} rather than at top level.
-    # We remap num_sources → agreement_count and build a high_conviction virtual tier.
-    pm_consensus_raw = _safe_json(ROOT / "prediction_market_agents/data/consensus_signals.json")
-    if pm_consensus_raw and isinstance(pm_consensus_raw, dict):
-        pm_signals = pm_consensus_raw.get("signals", [])
+    # ── Prediction Market Consensus Signals ──
+    # Prefer the stricter alpha_engine consensus feed; fall back to the older
+    # cross-market file only when the curated feed is unavailable.
+    pm_signals, pm_consensus_source = _load_prediction_market_consensus_signals()
+    if pm_signals:
         pm_count = 0
         pm_hc_count = 0
         for p in pm_signals:
             if not isinstance(p, dict):
                 continue
-            # Remap consensus_data fields to top-level for _normalize_pick
-            cd = p.get("consensus_data", {}) or {}
-            p["agreement_count"] = int(cd.get("num_sources", p.get("agreement_count", 0)) or 0)
-            p["source_systems"] = cd.get("sources", p.get("source_systems", []))
-            high_conviction = bool(cd.get("high_conviction", False))
+            high_conviction = bool(p.get("high_conviction", False))
             p["high_conviction"] = high_conviction
             # Boost confidence slightly for high-conviction consensus entries
             if high_conviction and p.get("confidence", 0) < 0.9:
@@ -3245,7 +3297,7 @@ def collect_all_picks():
                 pm_hc_count += 1
         if pm_count:
             sources_loaded += 1
-            log.info("  PM consensus signals: %d (%d high conviction)", pm_count, pm_hc_count)
+            log.info("  PM consensus signals: %d (%d high conviction) from %s", pm_count, pm_hc_count, pm_consensus_source)
 
     # ── Crypto Winners (PHP API) ──
     # Fetches historical picks from the findtorontoevents.ca crypto_winners API
@@ -5648,6 +5700,105 @@ def compute_regime_validation(active: list, closed: list) -> dict:
     }
 
 
+def compute_non_crypto_performance(active: list, closed: list) -> dict:
+    """Compute non-crypto aggregate/category metrics from active + resolved closed picks."""
+
+    categories = ("FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "BOND", "ETF")
+    alias_map = {
+        "FX": "FOREX",
+        "EQUITIES": "EQUITY",
+        "STOCKS": "STOCK",
+        "COMMODITIES": "COMMODITY",
+        "FUTURE": "FUTURES",
+        "BONDS": "BOND",
+    }
+
+    def _normalize_asset(value) -> str:
+        ac = str(value or "").upper().strip()
+        return alias_map.get(ac, ac)
+
+    def _category_for_pick(pick: dict) -> str | None:
+        for field in ("asset_class", "category"):
+            normalized = _normalize_asset(pick.get(field))
+            if normalized in categories:
+                return normalized
+        return None
+
+    stats = {
+        c: {
+            "active": 0,
+            "closed": 0,
+            "wins": 0,
+            "losses": 0,
+            "flat": 0,
+            "resolved": 0,
+            "win_rate": None,
+            "total_pnl_pct": 0.0,
+        }
+        for c in categories
+    }
+
+    for pick in active:
+        cat = _category_for_pick(pick)
+        if cat:
+            stats[cat]["active"] += 1
+
+    for pick in closed:
+        cat = _category_for_pick(pick)
+        if not cat:
+            continue
+        pnl = _float(pick.get("net_pnl_pct", pick.get("pnl_pct", 0)))
+        capped = max(-500.0, min(500.0, pnl))
+        bucket = stats[cat]
+        bucket["closed"] += 1
+        bucket["total_pnl_pct"] += capped
+        outcome = _outcome_bucket_from_pnl(pnl)
+        if outcome == "win":
+            bucket["wins"] += 1
+        elif outcome == "loss":
+            bucket["losses"] += 1
+        else:
+            bucket["flat"] += 1
+
+    for cat in categories:
+        bucket = stats[cat]
+        bucket["resolved"] = bucket["wins"] + bucket["losses"] + bucket["flat"]
+        bucket["win_rate"] = round(bucket["wins"] / bucket["resolved"] * 100, 1) if bucket["resolved"] > 0 else None
+        bucket["total_pnl_pct"] = round(bucket["total_pnl_pct"], 2)
+
+    aggregate = {
+        "active": 0,
+        "closed": 0,
+        "wins": 0,
+        "losses": 0,
+        "flat": 0,
+        "resolved": 0,
+        "win_rate": None,
+        "total_pnl_pct": 0.0,
+    }
+    for cat in categories:
+        bucket = stats[cat]
+        aggregate["active"] += bucket["active"]
+        aggregate["closed"] += bucket["closed"]
+        aggregate["wins"] += bucket["wins"]
+        aggregate["losses"] += bucket["losses"]
+        aggregate["flat"] += bucket["flat"]
+        aggregate["total_pnl_pct"] += bucket["total_pnl_pct"]
+
+    aggregate["resolved"] = aggregate["wins"] + aggregate["losses"] + aggregate["flat"]
+    aggregate["win_rate"] = (
+        round(aggregate["wins"] / aggregate["resolved"] * 100, 1)
+        if aggregate["resolved"] > 0
+        else None
+    )
+    aggregate["total_pnl_pct"] = round(aggregate["total_pnl_pct"], 2)
+
+    return {
+        "categories": stats,
+        "aggregate": aggregate,
+    }
+
+
 # ── Main generator ──
 
 def generate():
@@ -6541,6 +6692,7 @@ def generate():
                     sum(1 for p in active if passes_smart_gate(p)) / max(total_active_final, 1) * 100, 1
                 ),
             } if _QUALITY_GATES_AVAILABLE else None,
+            "non_crypto_performance": compute_non_crypto_performance(final_active_picks, resolved_closed),
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},

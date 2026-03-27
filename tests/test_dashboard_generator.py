@@ -267,3 +267,27 @@ def test_refresh_verified_alpha_system_stats_uses_forward_wr_fallback() -> None:
     assert row["audited_wr_pct"] == 65.0
     assert row["audited_wr_coverage"] == 1
     assert row["display_win_rate_pct"] == 65.0
+
+
+def test_prepare_prediction_market_consensus_signal_prefers_source_count_and_label() -> None:
+    raw = {
+        "symbol": "ETHUSDT",
+        "direction": "LONG",
+        "strategy": "prediction_market_consensus",
+        "source_count": 2,
+        "sources": ["wallet_copy", "polymarket_reverse"],
+        "type_label": "🔮 PM Consensus",
+        "consensus_data": {
+            "source_category_count": 99,
+            "num_sources": 99,
+            "high_conviction": False,
+        },
+    }
+
+    prepared = dashboard_generator._prepare_prediction_market_consensus_signal(raw)
+
+    assert prepared["agreement_count"] == 2
+    assert prepared["source_count"] == 2
+    assert prepared["source_systems"] == ["wallet_copy", "polymarket_reverse"]
+    assert prepared["type_label"] == "🔮 PM Consensus"
+    assert prepared["high_conviction"] is False

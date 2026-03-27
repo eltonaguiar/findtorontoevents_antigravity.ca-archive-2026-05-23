@@ -358,13 +358,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     
     # 9. Trust-quality check.
-    # The active feed can still include LOW-trust ideas, but rows explicitly
-    # tagged AVOID should not appear as actionable.
+    # The active feed excludes rows explicitly tagged AVOID or LOW.
+    # LOW-trust picks have poor historical performance and should not be actionable.
     trust_label = str(pick.get("trust_label", "") or "").upper()
     if trust_label == "AVOID":
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
+    if trust_label == "LOW":
+        logger.debug(f"Pick rejected: trust_label={trust_label}")
+        return False
 
+    # Non-crypto assets have stricter trust score requirements
     if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:
         trust_score_raw = pick.get("trust_score")
         if trust_score_raw not in (None, "") and _float(trust_score_raw) < ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE:
@@ -373,9 +377,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 trust_score_raw,
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
-            return False
-        if trust_label in {"LOW", "AVOID"}:
-            logger.debug("Pick rejected: non-crypto trust_label=%s", trust_label)
             return False
     
     return True
