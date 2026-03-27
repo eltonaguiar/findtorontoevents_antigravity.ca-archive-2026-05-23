@@ -1,133 +1,122 @@
 {
-  "generated_at": "2026-03-27T17:46:27.988515+00:00",
+  "generated_at": "2026-03-27T18:46:03.515799+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 13,
   "portfolio": {
     "positions": [
       {
-        "symbol": "RENDERUSDT",
-        "direction": "LONG",
-        "score": 86.0,
-        "grade": "A",
-        "entry": 1.855,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 1.9965,
-        "sl": 1.75392857,
-        "rr": 1.4,
-        "size_pct": 4.6,
-        "conviction": "MEDIUM",
-        "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-        "group": "ai_infra",
-        "reason": "ML RENDERUSDT_1h_D_ensemble_stack | TF=1h | prob=0.929"
-      },
-      {
         "symbol": "RTY=F",
         "direction": "LONG",
-        "score": 66.0,
+        "score": 61.0,
         "grade": "B",
-        "entry": 2477.800049,
+        "entry": 2467.5,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 2686.492833,
-        "sl": 2373.453657,
+        "tp": 2678.571376,
+        "sl": 2361.964312,
         "rr": 2.0,
-        "size_pct": 6.0,
+        "size_pct": 20.3,
         "conviction": "MEDIUM",
         "strategy": "futures_connors_rsi2",
         "group": "other_RTY=F",
         "reason": "RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84)."
       },
       {
-        "symbol": "USDJPY=X",
-        "direction": "SHORT",
-        "score": 63.0,
+        "symbol": "INJUSDT",
+        "direction": "LONG",
+        "score": 57.0,
         "grade": "B",
-        "entry": 160.363007,
+        "entry": 3.099,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 159.080103,
-        "sl": 161.164822,
-        "rr": 1.6,
-        "size_pct": 44.7,
+        "tp": 3.85792857,
+        "sl": 2.64364286,
+        "rr": 1.67,
+        "size_pct": 5.9,
         "conviction": "MEDIUM",
-        "strategy": "forex_rsi2_mean_reversion",
-        "group": "other_USDJPY=X",
-        "reason": "RSI(2)=100.0 overbought, RSI(14)=60.0. Backtest: 57.6% WR, +32% PnL on 118 trades."
+        "strategy": "ml_enhanced_INJUSDT_1d_B_lightgbm",
+        "group": "other_INJ",
+        "reason": "ML INJUSDT_1d_B_lightgbm | TF=1d | prob=0.688"
       },
       {
-        "symbol": "AUDUSD=X",
+        "symbol": "XAUAUD",
         "direction": "LONG",
-        "score": 63.0,
-        "grade": "B",
-        "entry": 0.687337,
+        "score": 45.0,
+        "grade": "C",
+        "entry": 6405.835,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 0.692836,
-        "sl": 0.6839,
-        "rr": 1.6,
-        "size_pct": 44.7,
-        "conviction": "MEDIUM",
-        "strategy": "forex_rsi2_mean_reversion",
-        "group": "other_AUDUSD=X",
-        "reason": "RSI(2)=0.0 oversold, RSI(14)=43.6. Backtest: 57.6% WR, +32% PnL on 118 trades."
+        "tp": 6501.922525,
+        "sl": 6354.58832,
+        "rr": 1.87,
+        "size_pct": 53.8,
+        "conviction": "LOW",
+        "strategy": "myfxbook_fade_long_XAUAUD",
+        "group": "other_XAUAUD",
+        "reason": "Myfxbook community outlook: 100% retail SHORT – fade signal"
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "XAUAUD",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 55.3,
-    "short_pct": 44.7
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "FETUSDT",
-      "score": 85.0,
-      "grade": "A",
+      "symbol": "NOKJPY",
+      "score": 44.0,
+      "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
+      "conviction": "LOW",
+      "reason": "Myfxbook community outlook: 93% retail SHORT – fade signal"
     },
     {
-      "symbol": "NZDUSD=X",
-      "score": 63.0,
-      "grade": "B",
+      "symbol": "ZARJPY",
+      "score": 43.0,
+      "grade": "C",
       "direction": "LONG",
-      "rr": 1.6,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=0.0 oversold, RSI(14)=40.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
-    },
-    {
-      "symbol": "USDCAD=X",
-      "score": 63.0,
-      "grade": "B",
-      "direction": "SHORT",
-      "rr": 1.2,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=100.0 overbought, RSI(14)=82.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
-    },
-    {
-      "symbol": "USDCHF=X",
-      "score": 63.0,
-      "grade": "B",
-      "direction": "SHORT",
-      "rr": 1.6,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=100.0 overbought, RSI(14)=67.9. Backtest: 57.6% WR, +32% PnL on 118 trades."
-    },
-    {
-      "symbol": "GC=F",
-      "score": 63.0,
-      "grade": "B",
-      "direction": "SHORT",
       "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "20d momentum=-14.4%, below 50d SMA, volume 18.4x avg. Gold."
+      "conviction": "LOW",
+      "reason": "Myfxbook community outlook: 84% retail SHORT – fade signal"
+    },
+    {
+      "symbol": "GOOGL",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=262.44). Connors RSI-2 equity variant."
+    },
+    {
+      "symbol": "AMD",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=195.16). Connors RSI-2 equity variant."
+    },
+    {
+      "symbol": "IWM",
+      "score": 40.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": "Strategy Clone of PensionFund_24M | ExpWR:100% PF:100.0 | RSI:30.4 BEARISH | RSI 30.4 (oversold)"
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (13)"
+    "F&G at Extreme Fear (13)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
