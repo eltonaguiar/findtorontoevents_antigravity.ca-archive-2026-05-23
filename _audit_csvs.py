@@ -3,8 +3,8 @@
 import csv
 from collections import defaultdict
 
-CLOSED = r'C:\Users\zerou\Downloads\antigravity_closed_picks_2026-03-26.csv'
-ACTIVE = r'C:\Users\zerou\Downloads\antigravity_active_picks_2026-03-26.csv'
+CLOSED = r'C:\Users\zerou\Downloads\antigravity_closed_picks_2026-03-27 (1).csv'
+ACTIVE = r'C:\Users\zerou\Downloads\antigravity_active_picks_2026-03-27.csv'
 
 with open(CLOSED, encoding='utf-8-sig') as f:
     closed = list(csv.DictReader(f))

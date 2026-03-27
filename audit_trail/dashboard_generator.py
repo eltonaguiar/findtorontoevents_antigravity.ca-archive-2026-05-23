@@ -52,6 +52,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
+RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
 PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
 UNIVERSAL_RESOLVER_MAX_AGE_MINUTES = 30
 UNIVERSAL_RESOLVER_WATCH_FILES = (
@@ -142,6 +143,16 @@ def _is_active_pick(pick: dict) -> bool:
 def _has_tradeable_entry(pick: dict) -> bool:
     entry = _float(pick.get("entry_price", 0))
     return entry > 0
+
+
+def _is_pre_score_active_candidate(pick: dict) -> bool:
+    """Keep scorable active candidates alive until score-based gates can run.
+
+    passes_active_gate() enforces final score floors, so calling it before
+    elite scoring/score_booster collapses the active book prematurely.
+    """
+    strategy = str(pick.get("strategy", "") or "").strip().lower()
+    return bool(strategy) and strategy not in {"", "none", "null", "unknown"}
 
 
 # ── External Source Quality Gates ──
@@ -2198,6 +2209,14 @@ _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
     "stocks_rsi2_pullback",
     "cftc_cot_commercial_signal",
 }
+_TRACK_RECORD_CLOSED_SOURCES = {
+    "copy_trader_intel",
+    "multi_asset_copytrader",
+    "pm_whale_signals",
+    "pm_kalshi_signals",
+    "polymarket_signals",
+    "prediction_market_consensus",
+}
 
 
 def _is_verified_alpha_pick(pick: dict) -> bool:
@@ -2268,6 +2287,69 @@ def _median(values: list[float]) -> float | None:
     if len(ordered) % 2:
         return ordered[mid]
     return (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def _closed_pick_identity(pick: dict) -> tuple:
+    return (
+        str((pick or {}).get("source_system") or ""),
+        str((pick or {}).get("strategy") or ""),
+        str((pick or {}).get("symbol") or ""),
+        str((pick or {}).get("direction") or ""),
+        str((pick or {}).get("timestamp") or ""),
+        str((pick or {}).get("status") or ""),
+    )
+
+
+def _should_reserve_closed_pick_for_track_record(pick: dict) -> bool:
+    source = str((pick or {}).get("source_system", "") or "").strip().lower()
+    if source in _TRACK_RECORD_CLOSED_SOURCES:
+        return True
+    return _is_verified_alpha_pick(pick)
+
+
+def _build_recent_closed_picks(
+    resolved_closed: list[dict],
+    max_picks: int = MAX_CLOSED_PICKS,
+    reserved_slots: int = RESERVED_TRACK_RECORD_CLOSED_PICKS,
+) -> list[dict]:
+    """Build the published closed list while reserving room for audited track-record sources.
+
+    Pure recency truncation was hiding copy-trader / prediction-market history behind
+    bulk high-frequency ledgers, which made the Closed tab and CSV exports imply that
+    those systems had no realized history. Reserve a modest slice for them.
+    """
+    ordered = sorted(resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True)
+    if len(ordered) <= max_picks:
+        return ordered
+
+    reserved_slots = max(0, min(int(reserved_slots), int(max_picks)))
+    reserved: list[dict] = []
+    seen: set[tuple] = set()
+    for pick in ordered:
+        if not _should_reserve_closed_pick_for_track_record(pick):
+            continue
+        key = _closed_pick_identity(pick)
+        if key in seen:
+            continue
+        reserved.append(pick)
+        seen.add(key)
+        if len(reserved) >= reserved_slots:
+            break
+
+    recent_closed: list[dict] = list(reserved)
+    remaining_slots = max(0, max_picks - len(recent_closed))
+    for pick in ordered:
+        key = _closed_pick_identity(pick)
+        if key in seen:
+            continue
+        recent_closed.append(pick)
+        seen.add(key)
+        if len(recent_closed) >= max_picks:
+            break
+
+    if remaining_slots <= 0:
+        return sorted(recent_closed[:max_picks], key=lambda x: x.get("timestamp", ""), reverse=True)
+    return sorted(recent_closed, key=lambda x: x.get("timestamp", ""), reverse=True)
 
 
 def _compute_verified_alpha_summary(
@@ -2366,14 +2448,26 @@ def _prepare_prediction_market_consensus_signal(raw_pick: dict) -> dict:
     )
     pick["agreement_count"] = source_count
     pick["source_count"] = source_count
-
+    source_systems = (
+        pick.get("pm_source_systems")
+        or pick.get("source_systems")
+        or pick.get("sources")
+        or consensus_data.get("sources")
+        or []
+    )
+    if isinstance(source_systems, str):
+        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
+    deduped_sources = []
+    seen_sources = set()
+    for source_name in source_systems:
+        clean_name = str(source_name or "").strip()
+        if not clean_name or clean_name in seen_sources:
+            continue
+        seen_sources.add(clean_name)
+        deduped_sources.append(clean_name)
+    pick["pm_source_systems"] = deduped_sources
     if not pick.get("source_systems"):
-        source_systems = (
-            pick.get("sources")
-            or consensus_data.get("sources")
-            or []
-        )
-        pick["source_systems"] = source_systems
+        pick["source_systems"] = list(deduped_sources)
 
     if pick.get("high_conviction") is None:
         pick["high_conviction"] = bool(
@@ -2381,6 +2475,9 @@ def _prepare_prediction_market_consensus_signal(raw_pick: dict) -> dict:
             or source_count >= 3
         )
 
+    pick["source_system"] = "prediction_market_consensus"
+    if not pick.get("strategy"):
+        pick["strategy"] = "prediction_market_consensus"
     if not pick.get("type_label"):
         pick["type_label"] = "🔮 PM Consensus"
 
@@ -2605,6 +2702,17 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     is_pm_pick = _is_prediction_market_pick(source_system, dashboard_source_system, raw, strategy)
     trader_label = _derive_pm_trader_label(raw) if is_pm_pick else raw.get("trader_label")
     type_label = _derive_pm_type_label(raw, dashboard_source_system) if is_pm_pick else raw.get("type_label")
+    pm_source_systems = raw.get("pm_source_systems", []) or raw.get("source_systems", []) or []
+    if isinstance(pm_source_systems, str):
+        pm_source_systems = [s.strip() for s in pm_source_systems.split(",") if s.strip()]
+    source_count = raw.get("source_count")
+    if source_count is None:
+        consensus_data = raw.get("consensus_data", {}) or {}
+        source_count = (
+            consensus_data.get("source_category_count")
+            or consensus_data.get("num_sources")
+            or raw.get("consensus_count")
+        )
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
     pnl = raw.get("pnl_pct", raw.get("actual_pnl_pct", raw.get("plPercent", raw.get("unrealized_pnl_pct", raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0))))))
@@ -2816,6 +2924,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "notes": str(raw.get("notes", "")) or "",
         "confluence_strategies": raw.get("confluence_strategies", []) or [],
         "source_systems": raw.get("source_systems", []) or [],
+        "pm_source_systems": pm_source_systems,
+        "source_count": source_count,
         "agreement_count": raw.get("agreement_count", 0) or 0,
         # Copy trader metadata — preserve these so downstream scoring and UI
         # can reason about tracked history and true multi-trader agreement.
@@ -6285,9 +6395,14 @@ def generate():
         # Also clean `closed` just in case some other loops use it down below
         closed = [p for p in closed if p.get("strategy", "unknown") not in _dead_strats]
 
-    # Cap closed picks for payload size — include auto-expired picks in display
-    # (they have _auto_expired=True flag) but metrics above are computed from real_closed only
-    recent_closed = sorted(resolved_closed, key=lambda x: x.get("timestamp", ""), reverse=True)[:MAX_CLOSED_PICKS]
+    # Cap closed picks for payload size, but reserve a slice for PM / copy-trader
+    # track-record sources so the closed tab and CSV export do not erase their
+    # realized history behind bulk HFT / baby-strategy ledgers.
+    recent_closed = _build_recent_closed_picks(
+        resolved_closed,
+        max_picks=MAX_CLOSED_PICKS,
+        reserved_slots=RESERVED_TRACK_RECORD_CLOSED_PICKS,
+    )
 
     # ── Build symbol+direction to systems map for cross-system analysis ──
     symdir_systems = defaultdict(set)
@@ -6299,6 +6414,18 @@ def generate():
     # Add source_systems to each pick
     for pick in active + closed:
         key = (_normalize_symbol(pick.get("symbol", "")), pick.get("direction"))
+        if (
+            _is_prediction_market_pick(
+                str(pick.get("source_system", "") or ""),
+                str(pick.get("source_system", "") or ""),
+                pick,
+                str(pick.get("strategy", "") or ""),
+            )
+            and not pick.get("pm_source_systems")
+        ):
+            existing_pm_sources = pick.get("source_systems", []) or []
+            if isinstance(existing_pm_sources, list) and existing_pm_sources:
+                pick["pm_source_systems"] = list(existing_pm_sources)
         pick["source_systems"] = sorted(symdir_systems[key])
         pick["system_agreement_count"] = len(symdir_systems[key])
 
@@ -6358,7 +6485,7 @@ def generate():
         if len(_recent_strat[sn]) < 10:
             _recent_strat[sn].append(pick.get("pnl_pct", 0) or 0)
 
-    for pick in active:
+    for pick in active + recent_closed:
         strat_name = pick.get("strategy", "")
         lb = strat_lookup.get(strat_name, {})
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
@@ -6467,12 +6594,14 @@ def generate():
             if (pick.get("track_level") or "none") == "none":
                 pick["track_level"] = "strategy"  # system-level fallback
 
-    # ── Compute trust scores (0-10) for all active picks ──
-    # Uses freshness, agreement count, and regime data already computed above.
+    # ── Compute trust scores (0-10) for active + published closed picks ──
+    # Closed export rows need the same trust context as active picks; otherwise
+    # the CSV shows blank trust fields and misleading probation labels.
     try:
         from alpha_engine.trust_score import enrich_picks_with_trust_score
         enrich_picks_with_trust_score(active)
-        log.info("Trust scores computed for %d active picks", len(active))
+        enrich_picks_with_trust_score(recent_closed)
+        log.info("Trust scores computed for %d active picks and %d recent closed picks", len(active), len(recent_closed))
     except Exception as _ts_err:
         log.warning("Trust score computation failed (non-fatal): %s", _ts_err)
 
@@ -6630,10 +6759,7 @@ def generate():
         log.warning("ML health collection failed: %s", e)
 
     final_active_picks = sorted(
-        [p for p in active
-         if p.get("strategy")
-         and str(p.get("strategy", "")).lower() not in ("", "none", "null", "unknown")
-         and passes_active_gate(p)],
+        [p for p in active if _is_pre_score_active_candidate(p)],
         key=lambda x: x.get("timestamp", ""), reverse=True
     )
     total_active_final = len(final_active_picks)
@@ -6780,8 +6906,36 @@ def generate():
         _sp = load_strategy_performance()
         _ct = load_copy_trader_scorebook()
         _scored = 0
+
+        def _attach_strategy_concentration_meta(pick: dict) -> None:
+            strat_name = str(pick.get("strategy") or "")
+            if not strat_name:
+                return
+            strat_meta = _sp.get(strat_name)
+            if not isinstance(strat_meta, dict):
+                return
+            top_symbol = str(strat_meta.get("top_symbol") or "").strip()
+            if top_symbol:
+                pick["strat_top_symbol"] = top_symbol
+            top_symbol_pct = _float(strat_meta.get("top_symbol_pnl_pct"))
+            if top_symbol_pct > 0:
+                pick["strat_top_symbol_pnl_pct"] = round(top_symbol_pct, 1)
+            pnl_ex_top = strat_meta.get("pnl_ex_top_symbol")
+            if pnl_ex_top not in (None, ""):
+                pick["strat_pnl_ex_top_symbol"] = round(_float(pnl_ex_top), 4)
+            conc_penalty = _float(strat_meta.get("concentration_penalty"))
+            if conc_penalty > 0:
+                pick["strat_concentration_penalty"] = round(conc_penalty, 1)
+            conc_level = str(strat_meta.get("concentration_level") or "").strip()
+            if conc_level:
+                pick["strat_concentration_level"] = conc_level
+            conc_warning = str(strat_meta.get("concentration_warning") or "").strip()
+            if conc_warning:
+                pick["strat_concentration_warning"] = conc_warning
+
         for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
             for pick in pick_list:
+                _attach_strategy_concentration_meta(pick)
                 if not pick.get("score") and not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
                     # Use Method C (ml_composite) when available — it's 2.5x more predictive
@@ -6791,6 +6945,16 @@ def generate():
                     score = pick["score"] or 0
                     pick["grade"] = 'A' if score >= 80 else 'B' if score >= 70 else 'C' if score >= 55 else 'D' if score >= 40 else 'F'
                     pick["_scoreBreakdown"] = result["elite_breakdown"]
+                    for meta_key in (
+                        "strategy_top_symbol",
+                        "strategy_top_symbol_pnl_pct",
+                        "strategy_distinct_symbols",
+                        "strategy_concentration_warning",
+                        "strategy_concentration_risk",
+                        "strategy_concentration_penalty",
+                    ):
+                        if meta_key in result:
+                            pick[meta_key] = result[meta_key]
                     _scored += 1
         print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
     except Exception as e:
