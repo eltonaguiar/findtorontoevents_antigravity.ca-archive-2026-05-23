@@ -4527,7 +4527,8 @@ function picksTable(picks, cols) {
           let pmConfText = '';
           if (p.agreement_level) pmConfText += ' | Agree: ' + p.agreement_level;
           if (p.consensus_wr) pmConfText += ' | WR: ' + p.consensus_wr + '%';
-          if (p.agreement_count) pmConfText += ' | Count: ' + p.agreement_count;
+          const pmCount = p.source_count ?? p.agreement_count;
+          if (pmCount) pmConfText += ' | Count: ' + pmCount;
           pmBadge = ` <span style="font-size:9px;background:#9333ea33;color:#c084fc;border:1px solid #9333ea66;border-radius:3px;padding:0 3px;font-weight:700" title="Prediction Market Signal${pmConfText}">\ud83d\udd2e PM</span>`;
         }
         return `<td style="cursor:help">${link}${pmBadge}${tierBadge}</td>`;
