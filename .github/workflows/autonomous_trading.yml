@@ -3,7 +3,7 @@ name: Autonomous Trading Bot - Runs Automatically Every 4 Hours
 on:
   # Run automatically every 4 hours (no user action needed!)
   schedule:
-    - cron: '0 */4 * * *'  # 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC
+    - cron: '0 */4 * * *' # 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC
   
   # Also run on every push to main (when code updates)
   push:
@@ -29,10 +29,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         token: ${{ secrets.GH_PAT || github.token }}
-        # Fetch full history for proper git operations
         fetch-depth: 0
-        # Use a token that can push back to the repo
-        token: ${{ secrets.GITHUB_TOKEN }}
       
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -53,7 +50,7 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         
-    - name: ðŸ¤ Run Autonomous Trading Bot
+    - name: Run Autonomous Trading Bot
       env:
         # FREE DATA MODE - No exchange account needed!
         PRIMARY_EXCHANGE: 'FREE_DATA'
@@ -70,14 +67,14 @@ jobs:
         INITIAL_CAPITAL: '10000'
         
       run: |
-        echo "ðŸš Starting Autonomous Trading Bot..."
-        echo "ðŸŠ Data Source: CoinGecko + CryptoCompare (FREE)"
-        echo "ðŸ° Mode: Paper Trading (Simulated)"
-        echo "â° Schedule: Every 4 hours"
+        echo " Starting Autonomous Trading Bot..."
+        echo " Data Source: CoinGecko + CryptoCompare (FREE)"
+        echo " Mode: Paper Trading (Simulated)"
+        echo " Schedule: Every 4 hours"
         echo ""
         python live_trading_bot_canada.py
         
-    - name: ðŸ Upload trading results
+    - name: Upload trading results
       uses: actions/upload-artifact@v4
       with:
         name: trading-results-${{ github.run_number }}-${{ github.run_id }}
@@ -86,11 +83,11 @@ jobs:
           trading_bot.log
         retention-days: 90
         
-    - name: ðŸŠ Generate Performance Report
+    - name: Generate Performance Report
       run: |
-        echo "ðŸ Generating performance summary..."
+        echo " Generating performance summary..."
         if [ -f trading_results.json ]; then
-          echo "### ðŸŠ Latest Trading Results" > PERFORMANCE_REPORT.md
+          echo "### Latest Trading Results" > PERFORMANCE_REPORT.md
           echo "" >> PERFORMANCE_REPORT.md
           echo "**Last Updated:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> PERFORMANCE_REPORT.md
           echo "" >> PERFORMANCE_REPORT.md
@@ -103,10 +100,10 @@ jobs:
           echo "*This report is auto-generated every 4 hours by the autonomous trading bot.*" >> PERFORMANCE_REPORT.md
         fi
         
-    - name: ðŸ¾ Commit results back to repository
+    - name: Commit results back to repository
       run: |
         git config --local user.email "bot@trading-system.ai"
-        git config --local user.name "ðŸ¤ Autonomous Trading Bot"
+        git config --local user.name " Autonomous Trading Bot"
         
         # Add all result files
         git add trading_results.json || true
@@ -118,9 +115,9 @@ jobs:
         if git diff --cached --quiet; then
           echo "No changes to commit"
         else
-          git commit -m "ðŸ¤ Auto: Trading cycle complete - $TIMESTAMP
+          git commit -m " Auto: Trading cycle complete - $TIMESTAMP
 
-        ðŸŠ Results:
+         Results:
         - Data: CoinGecko + CryptoCompare (FREE)
         - Mode: Paper Trading
         - Run: #${{ github.run_number }}
@@ -130,21 +127,21 @@ jobs:
           bash .github/scripts/safe_push.sh
         fi
         
-    - name: ðŸ Summary
+    - name: Summary
       run: |
         echo ""
-        echo "ââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
-        echo "â     ðŸ¤ AUTONOMOUS TRADING BOT - CYCLE COMPLETE            â"
-        echo "â âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ£"
-        echo "â  â Data Source: CoinGecko + CryptoCompare (FREE)         â"
-        echo "â  â Mode: Paper Trading (No Real Money)                   â"
-        echo "â  â Schedule: Every 4 hours automatically                 â"
-        echo "â  â Results: Committed to repository                      â"
-        echo "â  â Next Run: $(date -u -d '+4 hours' '+%Y-%m-%d %H:%M UTC')              â"
-        echo "âšâââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ"
+        echo ""
+        echo " AUTONOMOUS TRADING BOT - CYCLE COMPLETE "
+        echo ""
+        echo " Data Source: CoinGecko + CryptoCompare (FREE) "
+        echo " Mode: Paper Trading (No Real Money) "
+        echo " Schedule: Every 4 hours automatically "
+        echo " Results: Committed to repository "
+        echo " Next Run: $(date -u -d '+4 hours' '+%Y-%m-%d %H:%M UTC') "
+        echo ""
         echo ""
         if [ -f trading_results.json ]; then
-          echo "ðŸŠ Current Portfolio Status:"
-          python3 -c "import json; data=json.load(open('trading_results.json')); print(f\"   Equity: \${data['portfolio']['equity']:,.2f}\"); print(f\"   Return: {data['portfolio']['return_pct']:+.2f}%\"); print(f\"   Trades: {data['stats']['total_trades']}\")"
+          echo " Current Portfolio Status:"
+          python3 -c "import json; data=json.load(open('trading_results.json')); print(f\" Equity: \${data['portfolio']['equity']:,.2f}\"); print(f\" Return: {data['portfolio']['return_pct']:+.2f}%\"); print(f\" Trades: {data['stats']['total_trades']}\")"
         fi
 

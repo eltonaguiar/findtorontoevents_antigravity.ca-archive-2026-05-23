@@ -4,7 +4,7 @@ name: "[torontoevent.net] Deploy Rise of the Claw"
 
 on:
   schedule:
-    - cron: '*/30 * * * *'  # Was */15  main scanner at */20 deploys, this just mirrors
+    - cron: '*/30 * * * *' # Was */15 main scanner at */20 deploys, this just mirrors
   workflow_dispatch:
   push:
     branches:
@@ -62,8 +62,8 @@ jobs:
             exit 1
           fi
 
-          echo " Pipeline complete  v11.0 · 81 algorithms (ML Signal Ranking + Pump Accel + Order Book Imbalance + Liq Cascade + BTC 4H RSI/MACD + Altseason Rotation + Fear&Greed Rev + BB Squeeze + London Breakout + DXY Reversal + Carry Trade + Forex RSI/EMA + SQLite + Auto-Elimination + CoinGecko Pro + CryptoQuant + CurrencyLayer)"
-          echo "   Sortino+Sharpe | ML Weights | Pump Detector | OrderBook Imbalance | Liq Cascade | Funding Rate Rev | BTC RSI/MACD 4H | Altseason | Fear/Greed Rev | BB Squeeze | RSI Div | BTCDom Rev | London Breakout | DXY Rev | Carry Trade | Forex RSI/EMA | VIX | VIX Term | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Intermarket | Macro | PCR | Reddit WSB | Trailing | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom"
+          echo " Pipeline complete v11.0 81 algorithms (ML Signal Ranking + Pump Accel + Order Book Imbalance + Liq Cascade + BTC 4H RSI/MACD + Altseason Rotation + Fear&Greed Rev + BB Squeeze + London Breakout + DXY Reversal + Carry Trade + Forex RSI/EMA + SQLite + Auto-Elimination + CoinGecko Pro + CryptoQuant + CurrencyLayer)"
+          echo " Sortino+Sharpe | ML Weights | Pump Detector | OrderBook Imbalance | Liq Cascade | Funding Rate Rev | BTC RSI/MACD 4H | Altseason | Fear/Greed Rev | BB Squeeze | RSI Div | BTCDom Rev | London Breakout | DXY Rev | Carry Trade | Forex RSI/EMA | VIX | VIX Term | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Intermarket | Macro | PCR | Reddit WSB | Trailing | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom"
 
       - name: Run Signal Tracker (validate TP/SL outcomes)
         run: |
@@ -129,10 +129,10 @@ jobs:
 
           host = os.environ.get("FTP_HOST", "")
           user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
+          pwd = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("  FTP credentials not set, skipping deploy")
+              print(" FTP credentials not set, skipping deploy")
               exit(0)
 
           src = Path("deploy_riseoftheclaw")
@@ -153,7 +153,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"   mkd {part}: {e}")
+                          print(f" mkd {part}: {e}")
                           return False
               return True
 
@@ -166,7 +166,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {parts[-1]}", f)
-              print(f"   {remote_path}")
+              print(f" {remote_path}")
 
           uploaded = 0
 
@@ -214,7 +214,7 @@ jobs:
           PYEOF
 
       - name: Deploy to findtorontoevents.ca (50webs) via FTP
-        continue-on-error: true   # 50webs has intermittent FTP timeouts; torontoevent.net is the primary
+        continue-on-error: true # 50webs has intermittent FTP timeouts; torontoevent.net is the primary
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
@@ -226,10 +226,10 @@ jobs:
 
           host = os.environ.get("FTP_HOST", "")
           user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
+          pwd = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("  FTP credentials not set for findtorontoevents.ca, skipping")
+              print(" FTP credentials not set for findtorontoevents.ca, skipping")
               exit(0)
 
           src = Path("deploy_riseoftheclaw")
@@ -253,7 +253,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"   mkd {part}: {e}")
+                          print(f" mkd {part}: {e}")
                           return False
               return True
 
@@ -266,7 +266,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {parts[-1]}", f)
-              print(f"   {remote_path}")
+              print(f" {remote_path}")
 
           uploaded = 0
 
@@ -339,19 +339,19 @@ jobs:
           echo " Wired dashboards (torontoevent.net):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/${page}?_=${GITHUB_RUN_NUMBER}")
-            echo "  ${page}: $pg_status"
+            echo " ${page}: $pg_status"
           done
 
           echo ""
           echo " Wired dashboards (findtorontoevents.ca):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/${page}?_=${GITHUB_RUN_NUMBER}")
-            echo "  ${page}: $pg_status"
+            echo " ${page}: $pg_status"
           done
 
       - name: Summary
         run: |
-          echo "##  Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "## Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Site | URL |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|" >> $GITHUB_STEP_SUMMARY

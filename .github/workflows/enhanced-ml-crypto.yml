@@ -1,11 +1,11 @@
 name: Enhanced ML Crypto Train & Predict
-# Multi-model A/B testing pipeline for 30 crypto pairs  5 timeframes
+# Multi-model A/B testing pipeline for 30 crypto pairs 5 timeframes
 
 on:
   # RE-ENABLED 2026-03-16: circuit breakers restored, confidence 0.75, train-first approach
   schedule:
-    - cron: '0 2 * * *'       # Daily retrain at 2 AM UTC
-    - cron: '0 */2 * * *'     # Predict every 2h (was 6h â 15m/1h strategies expire too fast at 6h)
+    - cron: '0 2 * * *' # Daily retrain at 2 AM UTC
+    - cron: '0 */2 * * *' # Predict every 2h (was 6h 15m/1h strategies expire too fast at 6h)
   workflow_dispatch:
     inputs:
       mode:
@@ -50,7 +50,7 @@ jobs:
       - name: Determine run mode (with stale-model detection)
         id: mode
         run: |
-          # ââ Step 1: resolve the requested mode âââââââââââââââââââââââââââââ
+          # Step 1: resolve the requested mode 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             REQUESTED="${{ github.event.inputs.mode }}"
           elif [ "$(date -u +%H)" = "02" ]; then
@@ -60,16 +60,16 @@ jobs:
           fi
           echo "Requested mode: $REQUESTED"
 
-          # ââ Step 2: if predict, check whether saved models match 65 features â
+          # Step 2: if predict, check whether saved models match 65 features 
           if [ "$REQUESTED" = "predict" ]; then
             python - <<'PYEOF'
           import glob, os, sys
           MODELS_DIR = "ml_crypto_predictor/enhanced_models/models"
-          EXPECTED_FEATURES = 65  # current feature_engine.py output count
+          EXPECTED_FEATURES = 65 # current feature_engine.py output count
 
           lightgbm_models = glob.glob(f"{MODELS_DIR}/*_lightgbm.joblib")
           if not lightgbm_models:
-              print("No models found â will force train-quick.")
+              print("No models found will force train-quick.")
               with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
                   fh.write("mode=train-quick\n")
               sys.exit(0)
@@ -127,7 +127,7 @@ jobs:
         run: |
           python ml_crypto_predictor/enhanced_models/export_picks.py
 
-      - name: Bridge ML picks â alpha_engine active_picks.json
+      - name: Bridge ML picks alpha_engine active_picks.json
         env:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONIOENCODING: utf-8

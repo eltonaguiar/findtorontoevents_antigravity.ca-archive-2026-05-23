@@ -20,7 +20,7 @@ on:
 
 jobs:
   rl-agent:
-    if: false  # DEPRECATED 2026-03-16: rl_agent is stale/abandoned, disabled to stop stale picks
+    if: false # DEPRECATED 2026-03-16: rl_agent is stale/abandoned, disabled to stop stale picks
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
@@ -55,7 +55,7 @@ jobs:
             if ls rl_agent/models/*.npz 1>/dev/null 2>&1; then
               MODE="predict"
             else
-              echo "No models found â training first"
+              echo "No models found training first"
               MODE="both"
             fi
           fi

@@ -83,40 +83,40 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          echo "ðŸ¦ Installing dependencies..."
+          echo " Installing dependencies..."
           pip install pandas numpy yfinance "ccxt>=4.3.80,<4.4" requests statsmodels scikit-learn joblib
 
       - name: Run Live Trading Pipeline
         run: |
-          echo "ðŸ Running live trading pipeline with validated Tier 1 strategies..."
+          echo " Running live trading pipeline with validated Tier 1 strategies..."
           python KIMI_RISEOFTHECLAW/live_scanner.py
 
           if [ $? -ne 0 ]; then
-            echo "â Pipeline failed!"
+            echo " Pipeline failed!"
             exit 1
           fi
 
-          echo "â Pipeline complete â v6.1 · 32 algorithms · Sortino+Sharpe scoring"
-          echo "   - Tier 1: Funding Rate Arb, Pairs Trading, Beta Arb, Flash Crash, QMJ, Meme BB"
-          echo "   - Tier 1: MACD, Golden Cross, Momentum, Short Squeeze, Sector Rotation"
-          echo "   - Tier 1: Carry Trade, EMA Ribbon, Bollinger Squeeze, Meme Velocity"
-          echo "   - Scout: 17 experimental strategies across stocks/crypto/forex/penny/meme"
-          echo "   - v6.1: Pre-Earnings Momentum Drift (earnings announcement premium, 32nd algo)"
-          echo "   - League Brackets: Champions â¥75 | Premier â¥55 | Challenger â¥40 | Qualification â¥25 | Danger <25"
+          echo " Pipeline complete v6.1 32 algorithms Sortino+Sharpe scoring"
+          echo " - Tier 1: Funding Rate Arb, Pairs Trading, Beta Arb, Flash Crash, QMJ, Meme BB"
+          echo " - Tier 1: MACD, Golden Cross, Momentum, Short Squeeze, Sector Rotation"
+          echo " - Tier 1: Carry Trade, EMA Ribbon, Bollinger Squeeze, Meme Velocity"
+          echo " - Scout: 17 experimental strategies across stocks/crypto/forex/penny/meme"
+          echo " - v6.1: Pre-Earnings Momentum Drift (earnings announcement premium, 32nd algo)"
+          echo " - League Brackets: Champions 75 | Premier 55 | Challenger 40 | Qualification 25 | Danger <25"
 
       - name: Run Signal Tracker (TP/SL validation)
         run: |
-          echo "ðŸŽ¯ Running signal tracker â validating TP/SL against live prices..."
-          python KIMI_RISEOFTHECLAW/signal_tracker.py || echo "âš ï¸ Signal tracker had errors (non-fatal)"
-          echo "â Signal tracker complete"
+          echo " Running signal tracker validating TP/SL against live prices..."
+          python KIMI_RISEOFTHECLAW/signal_tracker.py || echo " Signal tracker had errors (non-fatal)"
+          echo " Signal tracker complete"
 
       - name: Run Health Checks (run_check alias)
         run: |
-          echo "ðŸ Running quality analysis and heartbeat log..."
-          python audit_dashboard/analyze_quality.py || echo "âš ï¸ analyze_quality.py had errors (non-fatal)"
-          echo "ðŸ¥ Heartbeat Log:"
+          echo " Running quality analysis and heartbeat log..."
+          python audit_dashboard/analyze_quality.py || echo " analyze_quality.py had errors (non-fatal)"
+          echo " Heartbeat Log:"
           cat audit_dashboard/data/heartbeat_log.txt || true
-          echo "â Health checks complete"
+          echo " Health checks complete"
 
       - name: Send FreshPicks for KIMI RISEOFTHECLAW picks
         env:
@@ -240,7 +240,7 @@ jobs:
           cp -f KIMI_RISEOFTHECLAW/data/paper_portfolio.json riseoftheclaw/data/ 2>/dev/null || true
           cp -f KIMI_RISEOFTHECLAW/data/active_picks.json riseoftheclaw/data/ 2>/dev/null || true
 
-          # Stage JSON + model files â exclude .db files (kimi_trading.db is >100MB, exceeds GitHub limit)
+          # Stage JSON + model files exclude .db files (kimi_trading.db is >100MB, exceeds GitHub limit)
           git add KIMI_RISEOFTHECLAW/data/*.json riseoftheclaw/data/ 2>/dev/null || true
           git add KIMI_RISEOFTHECLAW/data/rf_model.pkl 2>/dev/null || true
           git add data/freshpicks_gate_state.json 2>/dev/null || true
@@ -266,7 +266,7 @@ jobs:
 
       - name: Prepare deployment directory
         run: |
-          echo "ðŸ¦ Preparing Rise of the Claw deployment for GitHub Pages..."
+          echo " Preparing Rise of the Claw deployment for GitHub Pages..."
 
           # Create deployment directory structure
           mkdir -p _site/riseoftheclaw/{css,js,data}
@@ -525,7 +525,7 @@ jobs:
           cp genome/data/kimi_top_3_live_picks.json _site/genome/data/kimi_top_3_live_picks.json 2>/dev/null || true
           mkdir -p _site/data
           cp data/grok_top_picks.json _site/data/grok_top_picks.json 2>/dev/null || true
-          # Copy Grok + KIMI data into audit/data/ â prefer audit_dashboard/data/ (curated with actual TradingView fills)
+          # Copy Grok + KIMI data into audit/data/ prefer audit_dashboard/data/ (curated with actual TradingView fills)
           cp audit_dashboard/data/grok_top_picks.json _site/audit/data/grok_top_picks.json 2>/dev/null || cp data/grok_top_picks.json _site/audit/data/grok_top_picks.json 2>/dev/null || true
           cp audit_dashboard/data/kimi_top_3_live_picks.json _site/audit/data/kimi_top_3_live_picks.json 2>/dev/null || cp genome/data/kimi_top_3_live_picks.json _site/audit/data/kimi_top_3_live_picks.json 2>/dev/null || true
           cp genome/data/kimi_best_3_current.json _site/audit/data/kimi_best_3_current.json 2>/dev/null || true
@@ -578,16 +578,16 @@ jobs:
           </html>
           EOF
 
-          echo "â Unified GitHub Pages deployment directory ready"
-          echo "ðŸ Structure:"
+          echo " Unified GitHub Pages deployment directory ready"
+          echo " Structure:"
           ls -lah _site/
           echo ""
-          echo "ðŸ Subdirectories:"
+          echo " Subdirectories:"
           ls -lah _site/riseoftheclaw/
 
       - name: Validate HTML/JS syntax before deploy
         run: |
-          echo "ðŸ Checking all HTML files for JavaScript syntax errors..."
+          echo " Checking all HTML files for JavaScript syntax errors..."
           ERRORS=0
           for htmlfile in $(find _site -name '*.html' -size +1k); do
             # Extract <script> blocks and validate with Node.js
@@ -611,17 +611,17 @@ jobs:
                 process.exit(1);
               }
             " 2>&1) || {
-              echo "â JS SYNTAX ERROR in $htmlfile: $RESULT"
+              echo " JS SYNTAX ERROR in $htmlfile: $RESULT"
               ERRORS=$((ERRORS + 1))
             }
           done
           if [ $ERRORS -gt 0 ]; then
             echo ""
-            echo "ðŸš¨ BLOCKING DEPLOY: $ERRORS file(s) have JavaScript syntax errors!"
+            echo " BLOCKING DEPLOY: $ERRORS file(s) have JavaScript syntax errors!"
             echo "Fix the errors above before deploying."
             exit 1
           fi
-          echo "â All HTML files passed JavaScript syntax validation"
+          echo " All HTML files passed JavaScript syntax validation"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -634,7 +634,7 @@ jobs:
 
       - name: Verify deployment
         run: |
-          echo "â Checking GitHub Pages deployment status..."
+          echo " Checking GitHub Pages deployment status..."
 
           # Wait a moment for CDN to propagate
           sleep 10
@@ -644,9 +644,9 @@ jobs:
           echo "Main page status: $status"
 
           if [ "$status" != "200" ]; then
-            echo "âš ï¸ Main page returned $status (may need time to propagate)"
+            echo " Main page returned $status (may need time to propagate)"
           else
-            echo "â Main page accessible!"
+            echo " Main page accessible!"
           fi
 
           # Check CSS file
@@ -654,24 +654,24 @@ jobs:
           echo "CSS file status: $css_status"
 
           if [ "$css_status" != "200" ]; then
-            echo "âš ï¸ CSS returned $css_status (may need time to propagate)"
+            echo " CSS returned $css_status (may need time to propagate)"
           else
-            echo "â CSS file accessible!"
+            echo " CSS file accessible!"
           fi
 
-          echo "â Deployment to GitHub Pages complete!"
-          echo "ðŸŽ¯ Live at: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html"
+          echo " Deployment to GitHub Pages complete!"
+          echo " Live at: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html"
 
           echo ""
-          echo "ðŸŠ Wired dashboards:"
+          echo " Wired dashboards:"
           for page in alpha/premium.html pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html asterdex/index.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/${page}?_=${GITHUB_RUN_NUMBER}")
-            echo "  ${page}: $pg_status"
+            echo " ${page}: $pg_status"
           done
 
       - name: Summary
         run: |
-          echo "## ðŸŽ Rise of the Claw Dashboard Deployed to GitHub Pages" >> $GITHUB_STEP_SUMMARY
+          echo "## Rise of the Claw Dashboard Deployed to GitHub Pages" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Live URL:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -685,7 +685,7 @@ jobs:
           echo "- JavaScript modules (charts, data-loader, dashboard)" >> $GITHUB_STEP_SUMMARY
           echo "- Data files (algorithms, picks, performance stats)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Strategies Deployed (v4 â 27 total):**" >> $GITHUB_STEP_SUMMARY
+          echo "**Strategies Deployed (v4 27 total):**" >> $GITHUB_STEP_SUMMARY
           echo "- 15 TIER_1 institutional strategies (Sharpe-weighted scoring)" >> $GITHUB_STEP_SUMMARY
           echo "- 12 SCOUT experimental strategies" >> $GITHUB_STEP_SUMMARY
           echo "- League Brackets: Champions | Premier | Challenger | Qualification | Danger Zone" >> $GITHUB_STEP_SUMMARY
