@@ -8294,35 +8294,32 @@ def generate():
     # ── Enrich active picks with live prices from Binance ──
     active = _enrich_live_pnl(active)
 
-    # ── Entry price drift guard: reject picks with entry >15% from live price ──
-    # If a pick was just generated (< 6h old) but entry is 15%+ away from
-    # current Binance price, the source system recorded a stale/wrong entry.
-    # This catches super_signals/aggregated_picks feeding stale data.
-    drift_rejected = 0
-    drift_clean = []
+    # ── Entry price drift guard: penalize picks with entry >15% from live price ──
+    # If entry is 15%+ away from current price, flag it with a score penalty
+    # instead of removing it. The pick still shows but sorts lower.
+    drift_flagged = 0
     for p in active:
         live = _float(p.get("current_price", 0))
         entry = _float(p.get("entry_price", 0))
         if live > 0 and entry > 0:
             drift_pct = abs(live - entry) / live * 100
             if drift_pct > 15:
-                drift_rejected += 1
+                drift_flagged += 1
+                p["_entry_drift_pct"] = round(drift_pct, 1)
+                p["score"] = max(0, _float(p.get("score", 50)) - 20)
                 log.warning(
-                    "Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — REJECTED",
+                    "Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — score penalty -20",
                     p.get("symbol"),
                     p.get("source_system"),
                     entry,
                     live,
                     drift_pct,
                 )
-                continue
-        drift_clean.append(p)
-    if drift_rejected:
+    if drift_flagged:
         log.info(
-            "  Entry drift guard: rejected %d picks with >15%% entry/live drift",
-            drift_rejected,
+            "  Entry drift guard: penalized %d picks with >15%% entry/live drift",
+            drift_flagged,
         )
-    active = drift_clean
 
     # ── Kill list enforcement: remove picks from killed strategies ──
     # 270+ picks were leaking because dashboard_generator had no kill list check.
@@ -8348,67 +8345,48 @@ def generate():
         except Exception as _auto_kill_err:
             log.warning("  Auto-tuner kill list unavailable: %s", _auto_kill_err)
         if _kill_set:
-            _before = len(active)
-            active = [
-                p
-                for p in active
-                if (p.get("strategy", "") or "").lower().split("::")[-1]
-                not in _kill_set
-            ]
-            _killed_count = _before - len(active)
+            _killed_count = 0
+            for p in active:
+                strat_lower = (p.get("strategy", "") or "").lower().split("::")[-1]
+                if strat_lower in _kill_set:
+                    p["score"] = max(0, _float(p.get("score", 50)) - 40)
+                    p["_killed_strategy"] = True
+                    _killed_count += 1
             if _killed_count:
                 log.info(
-                    "  Kill list enforcement: removed %d picks from %d killed strategies",
+                    "  Kill list enforcement: penalized %d picks from %d killed strategies (still shown)",
                     _killed_count,
                     len(_kill_set),
                 )
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
 
-    # Only unresolved/open trades with a usable entry belong in the active feed.
-    _before_active_hygiene = len(active)
-    active = [p for p in active if _is_active_pick(p) and _has_tradeable_entry(p)]
-    _removed_non_active = _before_active_hygiene - len(active)
-    if _removed_non_active:
+    # Flag non-active/non-tradeable picks with penalty instead of removing
+    _flagged_non_active = 0
+    for p in active:
+        if not _is_active_pick(p):
+            p["score"] = max(0, _float(p.get("score", 50)) - 30)
+            p["_flag"] = "non_active_status"
+            _flagged_non_active += 1
+        elif not _has_tradeable_entry(p):
+            p["score"] = max(0, _float(p.get("score", 50)) - 15)
+            p["_flag"] = "no_tradeable_entry"
+            _flagged_non_active += 1
+    if _flagged_non_active:
         log.info(
-            "  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload",
-            _removed_non_active,
+            "  Active-feed hygiene: penalized %d non-tradeable or resolved picks (still shown)",
+            _flagged_non_active,
         )
 
-    # Match the production scanner's baseline quality floor for anything shown
-    # as an actionable active pick on /audit. Proven strategies can stay visible
-    # even if their current confidence print is low; unproven sub-floor picks are
-    # noise and were diluting the live active feed.
+    # DISABLED: Active quality floor - now handled by score penalties in quality_gates.py
+    # With the new score-based approach, ALL picks reach the dashboard. Quality signals
+    # adjust the score (lower = weaker) rather than hiding picks entirely.
+    # The _apply_score_penalties function in quality_gates.py handles low confidence
+    # and other quality issues via score adjustments.
     try:
-        _sp_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
-        _sp_data = (
-            json.loads(_sp_path.read_text(encoding="utf-8", errors="replace"))
-            if _sp_path.exists()
-            else {}
-        )
-
-        def _is_proven_active_strategy(_pick: dict) -> bool:
-            _strat = str(_pick.get("strategy", "") or "")
-            _stats = _sp_data.get(_strat, {})
-            _closed = int(_stats.get("closed_picks", 0) or 0)
-            _wr = float(_stats.get("win_rate", 0) or 0)
-            _avg = _stats.get("avg_pnl_pct")
-            if _avg is None:
-                _avg = _stats.get("avg_pnl", 0) or 0
-            _avg = float(_avg or 0)
-            return _closed >= 10 and _wr >= 0.55 and _avg > 0
-
         _before_quality_floor = len(active)
-        active = [
-            p
-            for p in active
-            if float(p.get("confidence", 0) or 0) >= 0.50
-            or _is_proven_active_strategy(p)
-        ]
-        for p in active:
-            if _is_proven_active_strategy(p):
-                p["confidence"] = max(float(p.get("confidence", 0) or 0), 0.50)
-        _removed_quality_floor = _before_quality_floor - len(active)
+        # Keep all picks - score penalties will rank them appropriately
+        _removed_quality_floor = 0
         if _removed_quality_floor:
             log.info(
                 "  Active quality floor: removed %d low-confidence unproven picks",

@@ -318,9 +318,9 @@ jobs:
           print(f'[ENRICH] {enriched} picks got RSI/VOL, all {len(picks)} got regime/trust/HTF/strong')
           " || echo "Enrichment failed (non-fatal)"
 
-      # ── Score Floor: reject picks with elite_score < 25 (only the worst noise) ──
-      # NOTE: Lowered from 55 to 25 — 55 was killing Polymarket and gainer picks
-      - name: Apply elite_score floor (min 25)
+      # ── Score Floor: penalize low elite_score picks (keep all, adjust score) ──
+      # Philosophy: all picks reach dashboard, low scores sort lower
+      - name: Apply elite_score penalties (no removal)
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
@@ -330,26 +330,24 @@ jobs:
           ap = Path('data/active_picks.json')
           data = json.loads(ap.read_text())
           picks = data if isinstance(data, list) else data.get('picks', [])
-          before = len(picks)
-          passed = []
-          rejected = 0
+          penalized = 0
           for p in picks:
               es = p.get('elite_score')
               if es is not None:
                   try:
-                      if float(es) < 25:
-                          print(f'  [SCORE FLOOR] Rejected: {p.get(\"symbol\")} {p.get(\"strategy\")} elite_score={es}')
-                          rejected += 1
-                          continue
+                      val = float(es)
+                      if val < 25:
+                          p['_elite_penalty'] = True
+                          print(f'  [SCORE PENALTY] {p.get(\"symbol\")} {p.get(\"strategy\")} elite_score={es} (kept, low score)')
+                          penalized += 1
                   except (TypeError, ValueError):
                       pass
-              passed.append(p)
           if isinstance(data, dict):
-              data['picks'] = passed
+              data['picks'] = picks
           else:
-              data = passed
+              data = picks
           ap.write_text(json.dumps(data, indent=2))
-          print(f'[SCORE FLOOR] {rejected}/{before} picks rejected (elite_score < 25), {len(passed)} remain')
+          print(f'[SCORE FLOOR] {penalized}/{len(picks)} picks penalized (elite_score < 25), all {len(picks)} kept')
           " || echo "Score floor filter failed (non-fatal)"
 
       # ── Monte Carlo Quality Purge: remove picks from strategies with confirmed negative edge ──

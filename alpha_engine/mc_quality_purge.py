@@ -80,37 +80,44 @@ def main():
     purged = []
     boosted = 0
     
+    penalized = 0
     for pick in picks:
         killed, reason = is_killed(pick)
         if killed:
+            # Penalize score heavily instead of removing
+            old_score = pick.get("elite_score", 50)
+            pick["elite_score"] = max(0, float(old_score or 50) - 40)
+            pick["_mc_killed"] = True
+            pick["_mc_reason"] = reason
             purged.append((pick, reason))
-        else:
-            # Boost proven ML strategies
-            strat = pick.get("strategy", "")
-            if strat in PROVEN_ML_STRATEGIES:
-                old_score = pick.get("elite_score", 50)
-                pick["elite_score"] = max(old_score, 85)  # Floor at 85 for proven winners
-                pick["mc_verified"] = True
-                pick["mc_note"] = "Monte Carlo verified edge (93% profitable sims)"
-                boosted += 1
-            kept.append(pick)
-    
+            penalized += 1
+
+        # Boost proven ML strategies
+        strat = pick.get("strategy", "")
+        if strat in PROVEN_ML_STRATEGIES:
+            old_score = pick.get("elite_score", 50)
+            pick["elite_score"] = max(old_score, 85)  # Floor at 85 for proven winners
+            pick["mc_verified"] = True
+            pick["mc_note"] = "Monte Carlo verified edge (93% profitable sims)"
+            boosted += 1
+        kept.append(pick)
+
     # Report
-    print(f"\n  PURGED: {len(purged)} picks from confirmed-loser strategies")
-    print(f"  KEPT:   {len(kept)} picks")
+    print(f"\n  PENALIZED: {penalized} picks from confirmed-loser strategies (kept with low score)")
+    print(f"  TOTAL:   {len(kept)} picks (all kept)")
     print(f"  BOOSTED: {boosted} ML Enhanced picks scored to 85+")
-    
+
     if purged:
-        print(f"\n  Purged strategies:")
+        print(f"\n  Penalized strategies:")
         strat_counts = {}
         for pick, reason in purged:
             s = pick.get("strategy", "unknown")
             strat_counts[s] = strat_counts.get(s, 0) + 1
         for s, c in sorted(strat_counts.items(), key=lambda x: -x[1]):
             print(f"    {c:>3}x {s}")
-    
-    # Show what's left by strategy
-    print(f"\n  Remaining pick distribution:")
+
+    # Show distribution by strategy
+    print(f"\n  Pick distribution:")
     strat_kept = {}
     for p in kept:
         s = p.get("strategy", "unknown")
@@ -118,23 +125,11 @@ def main():
     for s, c in sorted(strat_kept.items(), key=lambda x: -x[1]):
         tag = " ★ PROVEN" if s in PROVEN_ML_STRATEGIES else ""
         print(f"    {c:>3}x {s}{tag}")
-    
-    # Move purged picks to closed with status KILLED
-    closed = load_json(CLOSED_PICKS)
-    now_str = datetime.now(timezone.utc).isoformat()
-    for pick, reason in purged:
-        pick["status"] = "KILLED"
-        pick["exit_reason"] = "mc_quality_purge"
-        pick["exit_date"] = now_str
-        pick["closed_at"] = now_str  # Required for dashboard export
-        pick["purge_reason"] = reason
-        closed.append(pick)
-    
-    # Save
+
+    # Save all picks (no removal)
     save_json(ACTIVE_PICKS, kept)
-    save_json(CLOSED_PICKS, closed)
-    
-    print(f"\n  Saved: {len(kept)} active, {len(closed)} closed")
+
+    print(f"\n  Saved: {len(kept)} active (all preserved)")
     print("=" * 70)
     
     return len(purged)
