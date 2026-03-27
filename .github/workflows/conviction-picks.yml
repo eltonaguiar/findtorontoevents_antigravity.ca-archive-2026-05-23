@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   conviction-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -38,3 +38,4 @@ jobs:
           git diff --cached --quiet || git commit -m "Conviction scan $(date -u +%Y-%m-%d\ %H:%M) UTC"
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
+

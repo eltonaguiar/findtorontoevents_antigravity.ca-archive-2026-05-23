@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   full-retrain:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -79,3 +79,4 @@ jobs:
               -H "Content-Type: application/json" \
               -d "{\"content\": \"$MSG\"}"
           fi
+

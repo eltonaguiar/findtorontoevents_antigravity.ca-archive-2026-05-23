@@ -10,7 +10,7 @@ env:
 
 jobs:
   analyze-and-track:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     
     steps:
@@ -121,3 +121,4 @@ jobs:
           except:
               pass
           PYEOF
+

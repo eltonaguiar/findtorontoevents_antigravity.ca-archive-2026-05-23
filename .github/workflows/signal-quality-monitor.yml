@@ -11,7 +11,7 @@ env:
 
 jobs:
   monitor-quality:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     
     steps:
@@ -234,3 +234,4 @@ jobs:
           name: quality-reports-${{ github.run_number }}
           path: reports/quality/
           retention-days: 7
+

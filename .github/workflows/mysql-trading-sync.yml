@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -40,3 +40,4 @@ jobs:
           DB_PASS: ${{ secrets.DB_PASS_STOCKS || '' }}
           DB_NAME: ejaguiar1_stocks
         run: python alpha_engine/mysql_trading_sync.py
+

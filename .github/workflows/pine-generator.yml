@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   generate-pine:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
@@ -47,3 +47,4 @@ jobs:
           else
             echo "No changes to Pine Script output — skipping commit."
           fi
+

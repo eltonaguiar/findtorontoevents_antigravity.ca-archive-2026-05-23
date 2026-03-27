@@ -6,7 +6,7 @@ on:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -126,3 +126,4 @@ jobs:
             git commit -m "Proven strategies scan $(date -u '+%Y-%m-%d %H:%M') UTC"
             bash .github/scripts/safe_push.sh
           fi
+

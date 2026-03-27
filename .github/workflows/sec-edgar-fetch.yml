@@ -10,7 +10,7 @@ on:
 
 jobs:
   sec-fetch:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -110,3 +110,4 @@ jobs:
             for p in picks[:5]:
                 print(f'    {p[\"ticker\"]}: {p[\"fund_count\"]} funds, sentiment={p.get(\"sentiment\",\"?\")}')
         " || echo "Conviction: $RESULT"
+

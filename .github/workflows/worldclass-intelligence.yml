@@ -15,7 +15,7 @@ on:
 
 jobs:
   worldclass-intelligence:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -239,3 +239,4 @@ jobs:
                         print(f'    {k}: {v}')
         except: print(f'Raw: {sys.stdin.read()[:200]}')
         " 2>/dev/null || echo "Dashboard: $RESULT"
+

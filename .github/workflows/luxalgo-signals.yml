@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   generate-signals:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -62,3 +62,4 @@ jobs:
             echo "Retry $i..."
             sleep $((i * 3))
           done
+

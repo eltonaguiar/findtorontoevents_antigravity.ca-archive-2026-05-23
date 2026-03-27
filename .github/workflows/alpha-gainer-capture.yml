@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   gainer-capture:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 12
 
     steps:
@@ -59,3 +59,4 @@ jobs:
             sleep 5
             git pull --rebase origin main || true
           done
+
