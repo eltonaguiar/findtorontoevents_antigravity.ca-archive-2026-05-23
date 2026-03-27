@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   kimi-trading:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:
@@ -491,3 +491,4 @@ jobs:
           print('')
           print('============================================')
           " 2>/dev/null || echo "Summary unavailable"
+

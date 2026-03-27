@@ -8,7 +8,7 @@ on:
 
 jobs:
   forex-smart-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -38,3 +38,4 @@ jobs:
             git commit -m "Forex Smart Picks: $(date -u '+%Y-%m-%d %H:%M') UTC scan"
           git pull --rebase origin main
           git push
+

@@ -11,7 +11,7 @@ env:
 
 jobs:
   send-health-score:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     
     steps:
@@ -37,3 +37,4 @@ jobs:
         if: always()
         run: |
           echo "Health score update completed at $(date -u +"%Y-%m-%d %H:%M UTC")"
+

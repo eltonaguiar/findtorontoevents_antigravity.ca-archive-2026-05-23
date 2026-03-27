@@ -8,7 +8,7 @@ on:
 
 jobs:
   miracle-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -57,3 +57,4 @@ jobs:
         if [ "$STATUS" != "200" ]; then
           echo "WARNING: miracle.html returned $STATUS"
         fi
+

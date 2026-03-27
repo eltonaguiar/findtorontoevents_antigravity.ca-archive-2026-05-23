@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   guard:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -45,3 +45,4 @@ jobs:
           name: actions-failure-guardian-${{ github.run_number }}
           path: reports/actions_failure_guardian.json
           if-no-files-found: warn
+

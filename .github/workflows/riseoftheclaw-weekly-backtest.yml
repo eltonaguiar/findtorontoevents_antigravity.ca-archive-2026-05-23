@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   backtest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -208,3 +208,4 @@ jobs:
           for r in d['rankings'][:5]:
               print(f"| #{r['rank']} | {r['name']} | {r['score']} | {r['winRate']}% | {r['trades']} | ${r['totalPnl']:+.2f} |")
           PYEOF
+

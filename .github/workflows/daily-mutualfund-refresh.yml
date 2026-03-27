@@ -15,7 +15,7 @@ on:
 
 jobs:
   refresh:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Trigger daily_refresh.php
@@ -93,3 +93,4 @@ jobs:
           print('Report updated_at:', d.get('updated_at', 'N/A'))
           print('Has analysis:', 'analysis' in d)
           " 2>/dev/null || echo "Could not parse API response"
+

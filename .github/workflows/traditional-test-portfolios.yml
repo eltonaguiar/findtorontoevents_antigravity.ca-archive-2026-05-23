@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   run-portfolios:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -62,3 +62,4 @@ jobs:
             git pull --rebase origin main
             bash .github/scripts/safe_push.sh
           fi
+
