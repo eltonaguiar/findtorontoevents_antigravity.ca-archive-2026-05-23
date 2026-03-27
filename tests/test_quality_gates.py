@@ -103,3 +103,22 @@ def test_smart_score_prefers_verified_pm_copy_sources() -> None:
     )
 
     assert calculate_smart_score(verified) > calculate_smart_score(generic)
+
+
+def test_smart_score_prioritizes_pm_consensus_above_generic_same_profile() -> None:
+    generic = _base_pick(
+        source_system="super_signals",
+        strategy="super_signal_trend",
+        symbol="BTCUSDT",
+        score=60,
+        confidence=0.72,
+    )
+    consensus = _base_pick(
+        source_system="prediction_market_consensus",
+        strategy="prediction_market_consensus",
+        symbol="BTCUSDT",
+        score=60,
+        confidence=0.72,
+    )
+
+    assert calculate_smart_score(consensus) > calculate_smart_score(generic)

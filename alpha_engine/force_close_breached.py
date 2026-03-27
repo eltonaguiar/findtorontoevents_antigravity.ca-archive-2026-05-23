@@ -75,6 +75,7 @@ CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 
 HTTP_TIMEOUT = 12
 STALE_DAYS_THRESHOLD = 7
+FOREX_MAX_HOLD_HOURS = 48  # Force-close forex picks after 48h (they move 0.3-0.8%/day; if TP not hit by then, edge is gone)
 
 # ---------------------------------------------------------------------------
 # JSON helpers
@@ -533,6 +534,7 @@ def force_close_all(dry_run: bool = False) -> dict:
     tp_closed = 0
     sl_closed = 0
     stale_closed = 0
+    forex_expired = 0
 
     for pick in active:
         sym = pick.get("symbol", "")
@@ -643,6 +645,41 @@ def force_close_all(dry_run: bool = False) -> dict:
             print(f"  [SL HIT] {sym} entry={entry} sl={sl} cur={live_price} "
                   f"PnL={sl_pnl:+.2f}% slippage={pick['_slippage_pct']:.1f}% [{pick.get('strategy', '?')}]")
         else:
+            # --- Forex time-based expiry (48h max hold) ---
+            # Forex moves 0.3-0.8%/day; if TP not hit in 48h, the edge is gone.
+            # This fixes the 0% close rate where picks sat open for weeks.
+            is_forex = (
+                (pick.get("category") or "").lower() == "forex"
+                or (pick.get("asset_class") or "").upper() == "FOREX"
+                or "=X" in sym.upper()
+            )
+            if is_forex:
+                created_str = pick.get("created_at") or pick.get("timestamp") or ""
+                created_dt = None
+                if created_str:
+                    try:
+                        if "T" in created_str:
+                            created_dt = datetime.fromisoformat(
+                                created_str.replace("Z", "+00:00"))
+                        else:
+                            created_dt = datetime.strptime(
+                                created_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                    except (ValueError, TypeError):
+                        pass
+                if created_dt and (now - created_dt).total_seconds() > FOREX_MAX_HOLD_HOURS * 3600:
+                    pick["exit_reason"] = "FOREX_TIME_EXIT"
+                    pick["exit_price"] = live_price
+                    pick["exit_date"] = now_iso
+                    pick["status"] = "CLOSED"
+                    pick["closed_at"] = now_iso
+                    pick["pnl_pct"] = round(pnl_pct, 4)
+                    hours_held = round((now - created_dt).total_seconds() / 3600, 1)
+                    newly_closed.append(pick)
+                    forex_expired += 1
+                    print(f"  [FOREX EXPIRY] {sym} held {hours_held}h > {FOREX_MAX_HOLD_HOURS}h "
+                          f"PnL={pnl_pct:+.2f}% [{pick.get('strategy', '?')}]")
+                    continue
+
             # Check stale (>7 days without meaningful price movement or update)
             _check_stale(pick, now, still_active, newly_closed)
             if pick in newly_closed:
@@ -666,6 +703,7 @@ def force_close_all(dry_run: bool = False) -> dict:
         "tp_closed": tp_closed,
         "sl_closed": sl_closed,
         "stale_closed": stale_closed,
+        "forex_expired": forex_expired,
         "total_closed": len(newly_closed),
         "still_active": len(still_active),
         "backfilled_created_at": backfilled_created,
@@ -673,8 +711,8 @@ def force_close_all(dry_run: bool = False) -> dict:
     }
 
     print(f"\n  SUMMARY: {len(newly_closed)} closed (TP={tp_closed}, SL={sl_closed}, "
-          f"stale={stale_closed}), {len(still_active)} still active, "
-          f"{dupes_removed} dupes removed")
+          f"stale={stale_closed}, forex_expiry={forex_expired}), "
+          f"{len(still_active)} still active, {dupes_removed} dupes removed")
 
     if dry_run:
         print("\n  [DRY RUN] No files written.")
