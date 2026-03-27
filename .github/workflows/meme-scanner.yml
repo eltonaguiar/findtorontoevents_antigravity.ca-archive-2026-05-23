@@ -13,7 +13,7 @@ on:
 
 jobs:
   meme-scan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -135,3 +135,4 @@ jobs:
         git diff --staged --quiet || git commit -m "Meme scanner: export active picks JSON for audit $(date -u '+%Y-%m-%d %H:%M UTC')"
         git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh
+

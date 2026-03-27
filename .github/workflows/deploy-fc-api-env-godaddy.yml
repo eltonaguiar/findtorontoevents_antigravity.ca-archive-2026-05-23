@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   deploy-env:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -80,3 +80,4 @@ jobs:
           else
             echo "OK DB connected"
           fi
+

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   train:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -216,3 +216,4 @@ jobs:
         except Exception as e:
             print(f"Discord failed: {e}")
         PYEOF
+

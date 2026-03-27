@@ -26,7 +26,7 @@ on:
 jobs:
   # ─── JOB 1: Regime Detection + Position Sizing ─────────────────────
   regime:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +61,7 @@ jobs:
 
   # ─── JOB 2: WorldQuant Alphas + Cross-Asset ────────────────────────
   alphas:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     needs: regime
     steps:
@@ -97,7 +97,7 @@ jobs:
 
   # ─── JOB 3: Signal Bundle Consolidation ────────────────────────────
   bundles:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     needs: [regime, alphas]
     steps:
@@ -124,7 +124,7 @@ jobs:
 
   # ─── JOB 3b: Sprint 1+2 Intelligence Scripts ──────────────────────
   intelligence:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
     needs: [regime, bundles]
     steps:
@@ -212,7 +212,7 @@ jobs:
 
   # ─── JOB 4: Validation + Meta-Labeler (Sunday only) ───────────────
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
     needs: bundles
     if: >
@@ -255,7 +255,7 @@ jobs:
 
   # ─── JOB 6: Summary ────────────────────────────────────────────────
   summary:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     needs: [regime, alphas, bundles, intelligence]
     if: always()
     steps:
@@ -270,3 +270,4 @@ jobs:
           echo "Intelligence (Sprint 1+2): ${{ needs.intelligence.result }}"
           echo "Date: $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "========================================"
+

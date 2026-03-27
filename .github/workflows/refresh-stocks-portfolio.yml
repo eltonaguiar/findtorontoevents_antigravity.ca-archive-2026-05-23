@@ -10,7 +10,7 @@ on:
 
 jobs:
   refresh-stocks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -436,3 +436,4 @@ jobs:
         d = json.load(sys.stdin)
         print(f'Upcoming dividends: {d.get(\"dividend_count\",0)}, Upcoming earnings: {d.get(\"earnings_count\",0)}')
         " || echo "Upcoming verify: $RESULT2"
+
