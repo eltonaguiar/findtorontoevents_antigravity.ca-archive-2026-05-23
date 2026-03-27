@@ -1,9 +1,9 @@
 name: KIMI_FEB172026 - Live Trading System
 
 on:
-  # Re-enabled 2026-03-17: RF model AUC 0.72 (decent). Reduced to every 30 min from 5 min.
+  # Reduced to every 2 hours (was */30) to ease queue pressure
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '0 */2 * * *'
     - cron: '0 */4 * * *'
     - cron: '0 0 * * *'
   workflow_dispatch:
