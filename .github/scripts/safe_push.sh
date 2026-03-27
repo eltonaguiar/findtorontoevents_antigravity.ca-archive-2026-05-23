@@ -9,8 +9,8 @@
 
 set -uo pipefail
 
-MAX_RETRIES=5
-INITIAL_BACKOFF=3  # seconds: 3, 6, 12, 24, 48
+MAX_RETRIES=7
+INITIAL_BACKOFF=2  # seconds
 
 REMOTE_URL="${1:-}"
 
@@ -38,8 +38,11 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         fi
     fi
 
-    echo "Push failed on attempt $attempt, backing off ${backoff}s..."
-    sleep $backoff
+    # Add jitter (0-3s random) to backoff to reduce thundering herd
+    jitter=$((RANDOM % 4))
+    wait_time=$((backoff + jitter))
+    echo "Push failed on attempt $attempt, backing off ${wait_time}s..."
+    sleep $wait_time
     backoff=$((backoff * 2))
 done
 

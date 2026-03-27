@@ -36,7 +36,9 @@ jobs:
           DB_HOST: mysql.50webs.com
           DB_PORT: '3306'
           DB_USER: ejaguiar1_stocks
-          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS }}
+          # Prefer MYSQL_PASSWORD (used elsewhere), then AUDIT_DB_PASS; script also defaults to stocks
+          DB_PASS: ${{ secrets.MYSQL_PASSWORD || secrets.AUDIT_DB_PASS || 'stocks' }}
+          AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD || secrets.AUDIT_DB_PASS || 'stocks' }}
           DB_NAME: ejaguiar1_stocks
         run: python alpha_engine/mysql_trading_sync.py || echo "MySQL sync failed (non-fatal)"
 

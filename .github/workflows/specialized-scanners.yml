@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
@@ -66,8 +66,6 @@ jobs:
           ls -la alpha_engine/data/tsmom_picks.json 2>/dev/null && echo "✅ TSMOM picks" || echo "❌ No TSMOM picks"
 
       - name: Commit picks
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
