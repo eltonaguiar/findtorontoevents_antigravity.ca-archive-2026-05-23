@@ -1,9 +1,9 @@
 name: 🔴 LIVE SPIKE TRADING - Autonomous Crypto Monitor
 
 on:
-  # Run every 15 minutes during market hours
+  # Run every 2 hours (reduced from hourly to ease queue pressure)
   schedule:
-    - cron: '32 * * * *'
+    - cron: '0 */2 * * *'
   
   # Allow manual trigger
   workflow_dispatch:

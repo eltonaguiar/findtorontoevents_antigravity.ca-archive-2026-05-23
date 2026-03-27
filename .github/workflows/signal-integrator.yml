@@ -2,7 +2,7 @@ name: Signal Integrator - Isolated Source Aggregator
 
 on:
   schedule:
-    - cron: '15,45 * * * *'  # Every 30 min (offset from alpha-engine at 0,45)
+    - cron: '15 * * * *'  # Every hour (was every 30 min, reduced to ease queue pressure)
   workflow_dispatch:
 
 concurrency:
