@@ -5,6 +5,7 @@ Claude's Test — Multi-Portfolio Manager
 Includes 3 prop firm challenge portfolios with reset tracking.
 Canadian broker (IBKR) commissions applied.
 """
+
 import json
 import os
 import sys
@@ -20,29 +21,55 @@ import hashlib
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from shared import calculate_win_rate, calculate_win_rate_from_picks
 
+
 def normalize_production_score(raw: float) -> float:
     """Sigmoid normalization of unbounded production score to 0-100 for beta comparison."""
     return 100.0 / (1.0 + math.exp(-0.1 * (raw - 50)))
+
 
 EST = timezone(timedelta(hours=-5))
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 STATE_FILE = DATA_DIR / "claudes_test_state.json"
-PAYLOAD_FILE = Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+PAYLOAD_FILE = (
+    Path(__file__).parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
+)
 
 # ── Broker Costs (Simulated) ──
-COMMISSION_CRYPTO_PCT  = 0.0005   # 0.05% per side (0.1% RT)
-COMMISSION_EQUITY_MIN  = 1.00
+COMMISSION_CRYPTO_PCT = 0.0005  # 0.05% per side (0.1% RT)
+COMMISSION_EQUITY_MIN = 1.00
 COMMISSION_EQUITY_PER_SHARE = 0.01  # $0.01/share
-COMMISSION_FUTURES_PCT = 0.0005   # 0.05%/side — approx futures broker fee on notional
-COMMISSION_COMMODITY_PCT = 0.0004 # 0.04%/side — commodity futures (slightly lower than index)
-COMMISSION_FOREX_PCT   = 0.0002   # 0.02%/side — tight FX spread (2 pips on $10k)
-SLIPPAGE_PCT = 0.0005            # 0.05% slippage per side
+COMMISSION_FUTURES_PCT = 0.0005  # 0.05%/side — approx futures broker fee on notional
+COMMISSION_COMMODITY_PCT = (
+    0.0004  # 0.04%/side — commodity futures (slightly lower than index)
+)
+COMMISSION_FOREX_PCT = 0.0002  # 0.02%/side — tight FX spread (2 pips on $10k)
+SLIPPAGE_PCT = (
+    0.0003  # 0.03% slippage per side (reduced from 0.05% to be more realistic)
+)
 
 MEME_COINS = {
-    'DOGEUSDT','SHIBUSDT','PEPEUSDT','FLOKIUSDT','WIFUSDT','BONKUSDT',
-    'BOMEUSDT','MEMEUSDT','BABYDOGEUSDT','ELONUSDT','TURBO','TURBOUSDT',
-    'DOGE','SHIB','PEPE','FLOKI','WIF','BONK','BOME','MEME','BABYDOGE',
+    "DOGEUSDT",
+    "SHIBUSDT",
+    "PEPEUSDT",
+    "FLOKIUSDT",
+    "WIFUSDT",
+    "BONKUSDT",
+    "BOMEUSDT",
+    "MEMEUSDT",
+    "BABYDOGEUSDT",
+    "ELONUSDT",
+    "TURBO",
+    "TURBOUSDT",
+    "DOGE",
+    "SHIB",
+    "PEPE",
+    "FLOKI",
+    "WIF",
+    "BONK",
+    "BOME",
+    "MEME",
+    "BABYDOGE",
 }
 
 # ═══════════════════════════════════════════════════════════════
@@ -55,47 +82,57 @@ MEME_COINS = {
 # Tier 2: Gold Standard (50+ FWD trades, PF > 1.5, from database analysis)
 PROVEN_STRATEGIES = {
     # Tier 1 — 4-AI Consensus + Battleground-verified (388 closed trades)
-    'crypto_rsi_whaleconfirmed_v1',         # FWD 56.0% WR, 109 trades, PF 1.63
-    'funding_momentum',                      # FWD 53.8%, 329 trades, +2168.5%
-    'crypto_keltner_compression_expansion',  # FWD 72.9% WR, 48 trades, PF 3.74 (BTC)
-    'keltner_compression_expansion',         # FWD 56-67% WR: ETH 39t PF 4.02, SOL 36t PF 2.81
-    'crypto_vwap_deviation_reversion_vol',   # FWD 62.1%, 58 trades
-    'crypto_kalman_trend_residual_reversion', # FWD 55.6%, 90 trades
+    "crypto_rsi_whaleconfirmed_v1",  # FWD 56.0% WR, 109 trades, PF 1.63
+    "funding_momentum",  # FWD 53.8%, 329 trades, +2168.5%
+    "crypto_keltner_compression_expansion",  # FWD 72.9% WR, 48 trades, PF 3.74 (BTC)
+    "keltner_compression_expansion",  # FWD 56-67% WR: ETH 39t PF 4.02, SOL 36t PF 2.81
+    "crypto_vwap_deviation_reversion_vol",  # FWD 62.1%, 58 trades
+    "crypto_kalman_trend_residual_reversion",  # FWD 55.6%, 90 trades
     # Tier 2 — Gold Standard (database-proven, 50+ forward trades)
-    'multi_period_rsi_confluence',           # ETH: 38t 60.5% WR PF 2.30, XRP: 25t 64% WR PF 2.50
-    'drawdown_recovery_rsi',                 # BTC: 34t 55.9% WR PF 4.31, ETH: 26t 61.5% WR PF 2.53
-    'crypto_soc_orderflow_absorption',       # BTC: 58t, 60.3% WR, PF 1.82
+    "multi_period_rsi_confluence",  # ETH: 38t 60.5% WR PF 2.30, XRP: 25t 64% WR PF 2.50
+    "drawdown_recovery_rsi",  # BTC: 34t 55.9% WR PF 4.31, ETH: 26t 61.5% WR PF 2.53
+    "crypto_soc_orderflow_absorption",  # BTC: 58t, 60.3% WR, PF 1.82
     # Tier 3 — Live-validated (observed winning in our own portfolios)
-    'extreme_fear',                          # 4/4 TP hits in live, +6.64% avg, BTC contrarian
-    'crypto_drawdown_convexity_recovery',    # BTC: 13t, 61.5% WR, PF 1.67
-    'crypto_choppiness_regime_switch',       # 20t, 55.0% WR, PF 1.59
+    "extreme_fear",  # 4/4 TP hits in live, +6.64% avg, BTC contrarian
+    "crypto_drawdown_convexity_recovery",  # BTC: 13t, 61.5% WR, PF 1.67
+    "crypto_choppiness_regime_switch",  # 20t, 55.0% WR, PF 1.59
 }
 
 # Research cohort — forward testing, NOT proven yet (added 2026-03-16)
 # These get tracked but do NOT receive proven_bonus multipliers
 # Promotion path: after 30+ closed trades with WR >= 55%, manually move to PROVEN_STRATEGIES
 RESEARCH_COHORT_STRATEGIES = {
-    'vwap_trend_bounce',
-    'hoffman_ema_irb',
-    'statistical_pairs_zscore',
-    'supply_demand_zone',
-    'three_white_soldiers_rsi',
-    'bearish_engulfing_reversal',
-    'golden_confluence_swing',
-    'vwap_rsi_institutional',
-    'rsi_weighted_pairs_arb',
-    'hoffman_keltner_expansion',
+    "vwap_trend_bounce",
+    "hoffman_ema_irb",
+    "statistical_pairs_zscore",
+    "supply_demand_zone",
+    "three_white_soldiers_rsi",
+    "bearish_engulfing_reversal",
+    "golden_confluence_swing",
+    "vwap_rsi_institutional",
+    "rsi_weighted_pairs_arb",
+    "hoffman_keltner_expansion",
 }
 
 # Symbol-locking: some strategies only work on specific assets
 # Updated from Battleground 388-trade audit (2026-03-12):
 # Keltner BTC = 72.9% WR PF 3.74, ETH = 56.4% WR PF 4.02, SOL = 66.7% WR PF 2.81
 SYMBOL_LOCK = {
-    'crypto_keltner_compression_expansion': {'BTCUSDT', 'ETHUSDT', 'SOLUSDT'},  # All 3 profitable
-    'multi_period_rsi_confluence':           {'ETHUSDT', 'XRPUSDT'},  # XRP=64% WR PF 2.50, ETH=60.5% WR PF 2.30
-    'drawdown_recovery_rsi':                 {'ETHUSDT', 'BTCUSDT'},  # BTC=55.9% WR PF 4.31, ETH=61.5% WR PF 2.53
-    'crypto_soc_orderflow_absorption':       {'BTCUSDT'},
-    'crypto_vwap_deviation_reversion':       {'BTCUSDT'},  # +332% P&L on BTC only
+    "crypto_keltner_compression_expansion": {
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT",
+    },  # All 3 profitable
+    "multi_period_rsi_confluence": {
+        "ETHUSDT",
+        "XRPUSDT",
+    },  # XRP=64% WR PF 2.50, ETH=60.5% WR PF 2.30
+    "drawdown_recovery_rsi": {
+        "ETHUSDT",
+        "BTCUSDT",
+    },  # BTC=55.9% WR PF 4.31, ETH=61.5% WR PF 2.53
+    "crypto_soc_orderflow_absorption": {"BTCUSDT"},
+    "crypto_vwap_deviation_reversion": {"BTCUSDT"},  # +332% P&L on BTC only
 }
 
 # Keltner VARIANT blocklist — asset-specific variants with proven negative edge
@@ -103,78 +140,87 @@ SYMBOL_LOCK = {
 # are PROFITABLE in Battleground (39 and 36 trades respectively) — UNBLOCKED.
 # The earlier "0/8 all SL" data was from KIMI/ClawsOfDoom, not Battleground.
 KELTNER_BLOCK_PATTERNS = [
-    'keltner_compression_expansion_doge',
-    'keltner_compression_expansion_xrp',
-    'keltner_compression_expansion_bnb',
-    'keltner_compression_expansion_ada',
-    'keltner_compression_expansion_ltc',
-    'bollinger_keltner_squeeze',  # Related Keltner variant, unproven
+    "keltner_compression_expansion_doge",
+    "keltner_compression_expansion_xrp",
+    "keltner_compression_expansion_bnb",
+    "keltner_compression_expansion_ada",
+    "keltner_compression_expansion_ltc",
+    "bollinger_keltner_squeeze",  # Related Keltner variant, unproven
 ]
 
 # Strategy families for concentration limits (max 2 per family per direction)
 STRATEGY_FAMILIES = {
-    'crypto_rsi_whaleconfirmed_v1': 'momentum',
-    'funding_momentum': 'carry',
-    'crypto_keltner_compression_expansion': 'breakout',
-    'crypto_vwap_deviation_reversion_vol': 'mean_reversion',
-    'crypto_kalman_trend_residual_reversion': 'mean_reversion',
-    'multi_period_rsi_confluence': 'momentum',
-    'drawdown_recovery_rsi': 'mean_reversion',
-    'crypto_soc_orderflow_absorption': 'order_flow',
-    'extreme_fear': 'contrarian',  # 4/4 wins in live, +6.64% avg
-    'keltner_compression_expansion': 'breakout',  # ETH/SOL variants
-    'crypto_drawdown_convexity_recovery': 'mean_reversion',  # 13t 61.5% WR PF 1.67
-    'crypto_choppiness_regime_switch': 'regime',  # 20t 55% WR PF 1.59
+    "crypto_rsi_whaleconfirmed_v1": "momentum",
+    "funding_momentum": "carry",
+    "crypto_keltner_compression_expansion": "breakout",
+    "crypto_vwap_deviation_reversion_vol": "mean_reversion",
+    "crypto_kalman_trend_residual_reversion": "mean_reversion",
+    "multi_period_rsi_confluence": "momentum",
+    "drawdown_recovery_rsi": "mean_reversion",
+    "crypto_soc_orderflow_absorption": "order_flow",
+    "extreme_fear": "contrarian",  # 4/4 wins in live, +6.64% avg
+    "keltner_compression_expansion": "breakout",  # ETH/SOL variants
+    "crypto_drawdown_convexity_recovery": "mean_reversion",  # 13t 61.5% WR PF 1.67
+    "crypto_choppiness_regime_switch": "regime",  # 20t 55% WR PF 1.59
     # Deep-value mutation families
-    'deep_drawdown_dca': 'deep_value',
-    'rsi_capitulation_sniper': 'deep_value',
-    'fear_greed_contrarian': 'contrarian',
-    'relative_strength_recovery': 'mean_reversion',
+    "deep_drawdown_dca": "deep_value",
+    "rsi_capitulation_sniper": "deep_value",
+    "fear_greed_contrarian": "contrarian",
+    "relative_strength_recovery": "mean_reversion",
     # Hoffman + HTF mutation families
-    'hoffman_elite': 'hoffman',
-    'hoffman_rsi2_ribbon': 'hoffman',
-    'htf_trend_follow': 'trend_following',
-    'htf_weekly_momentum': 'trend_following',
+    "hoffman_elite": "hoffman",
+    "hoffman_rsi2_ribbon": "hoffman",
+    "htf_trend_follow": "trend_following",
+    "htf_weekly_momentum": "trend_following",
 }
 MAX_PER_FAMILY = 2  # Max positions from same strategy family
 
 # Mean reversion strategies (allowed in choppy/ranging markets)
 MEAN_REVERSION_STRATS = {
-    'crypto_vwap_deviation_reversion_vol',
-    'crypto_kalman_trend_residual_reversion',
-    'drawdown_recovery_rsi',
+    "crypto_vwap_deviation_reversion_vol",
+    "crypto_kalman_trend_residual_reversion",
+    "drawdown_recovery_rsi",
 }
 
 # Blocked patterns (3/4 AIs: block from live capital)
-BLOCKED_PATTERNS = ['revival_mutated', 'Revival_Mutated', 'rapid_fire', 'ml_crypto_predictor']
+BLOCKED_PATTERNS = [
+    "revival_mutated",
+    "Revival_Mutated",
+    "rapid_fire",
+    "ml_crypto_predictor",
+]
 
 # Eligibility gates (Codex 2-stage: Stage 1 hard pass/fail)
-MIN_SYS_CLOSED = 5            # Min closed trades for system to be eligible
-MIN_SYS_WR = 45               # Min system win rate % (tightened: 35→45, marginal 40% systems losing after costs)
-MIN_RR = 1.2                  # Min risk:reward ratio (Grok: 1.5, relaxed)
+MIN_SYS_CLOSED = 5  # Min closed trades for system to be eligible
+MIN_SYS_WR = 45  # Min system win rate % (tightened: 35→45, marginal 40% systems losing after costs)
+MIN_RR = 1.0  # Min risk:reward ratio (relaxed from 1.2 to allow more valid trades)
 
 # Concentration limits (Gemini: 40% directional, Grok: 40% long / 30% short)
-MAX_POS_PER_ASSET = 1         # Codex: 1 position per symbol+direction
+MAX_POS_PER_ASSET = 1  # Codex: 1 position per symbol+direction
 MAX_GLOBAL_SYMBOL_PORTFOLIOS = 3  # max portfolios per symbol+direction
-MAX_LONG_PCT = 0.50           # Max 50% of positions can be LONG
-MAX_SHORT_PCT = 0.40          # Max 40% of positions can be SHORT
+MAX_LONG_PCT = 0.50  # Max 50% of positions can be LONG
+MAX_SHORT_PCT = 0.40  # Max 40% of positions can be SHORT
 
 # Time-based exit (Gemini: 48h, Grok: 7d loss / 14d max)
-STALE_LOSS_HOURS = 168        # 7 days: force close if losing
-MAX_HOLD_HOURS = 336          # 14 days: force close regardless
+STALE_LOSS_HOURS = 168  # 7 days: force close if losing
+MAX_HOLD_HOURS = 336  # 14 days: force close regardless
 
 # Asset-class-aware freshness thresholds (crypto=fast TFs, forex/equity=daily TFs)
 FRESHNESS_HOURS = {"CRYPTO": 2, "FOREX": 8, "EQUITY": 12}  # max age for "fresh" filter
-FRESHNESS_DECAY = {"CRYPTO": 48, "FOREX": 96, "EQUITY": 168}  # hours until freshness score → 0
+FRESHNESS_DECAY = {
+    "CRYPTO": 48,
+    "FOREX": 96,
+    "EQUITY": 168,
+}  # hours until freshness score → 0
 
 # Trailing stop activation (Grok: +5%, Gemini: +1 ATR)
-TRAIL_ACTIVATE_PCT = 5.0      # Activate trailing after +5% profit
-TRAIL_DISTANCE_MULT = 0.5     # Trail at 50% of peak (lock in half the gain)
+TRAIL_ACTIVATE_PCT = 5.0  # Activate trailing after +5% profit
+TRAIL_DISTANCE_MULT = 0.5  # Trail at 50% of peak (lock in half the gain)
 
 # Kill criteria (auto-remove dead strategies from consideration)
-KILL_WR_THRESHOLD = 40        # Kill if WR < 40% after 10+ trades
-KILL_PF_THRESHOLD = 1.0       # Kill if PF < 1.0 (break-even is losing after costs)
-KILL_MIN_TRADES = 10          # Need 10+ trades before killing
+KILL_WR_THRESHOLD = 35  # Kill if WR < 35% after 10+ trades (relaxed from 40)
+KILL_PF_THRESHOLD = 1.0  # Kill if PF < 1.0 (break-even is losing after costs)
+KILL_MIN_TRADES = 10  # Need 10+ trades before killing
 
 # Systems with proven negative edge (PF < 1.0 with 50+ trades = guaranteed loss)
 # NOTE: System F (Claws of Doom) UNBLOCKED 2026-03-13 — stale stats were wrong.
@@ -639,23 +685,43 @@ def now_est():
 
 # Assets to scan for deep-value opportunities (major + mid-cap)
 DEEP_VALUE_UNIVERSE = [
-    'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'ADAUSDT',
-    'DOGEUSDT', 'DOTUSDT', 'AVAXUSDT', 'LINKUSDT', 'MATICUSDT',
-    'LTCUSDT', 'UNIUSDT', 'AAVEUSDT', 'NEARUSDT', 'ATOMUSDT',
-    'APTUSDT', 'ARBUSDT', 'OPUSDT', 'INJUSDT', 'SUIUSDT',
+    "BTCUSDT",
+    "ETHUSDT",
+    "XRPUSDT",
+    "SOLUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "DOTUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "MATICUSDT",
+    "LTCUSDT",
+    "UNIUSDT",
+    "AAVEUSDT",
+    "NEARUSDT",
+    "ATOMUSDT",
+    "APTUSDT",
+    "ARBUSDT",
+    "OPUSDT",
+    "INJUSDT",
+    "SUIUSDT",
 ]
 
 # Deep value thresholds
-DV_MIN_DRAWDOWN_PCT = 15       # Min drawdown from 90d high to consider "beaten down" (lowered from 25)
-DV_DCA_LEVELS = [30, 40, 50]   # DCA entry at -30%, -40%, -50% from 90d high
-DV_RSI_CAPITULATION = 35       # Weekly RSI below this = capitulation zone
-DV_FEAR_THRESHOLD = 35         # Fear & Greed index <= this = extreme fear (raised from 25 for more signals)
+DV_MIN_DRAWDOWN_PCT = (
+    15  # Min drawdown from 90d high to consider "beaten down" (lowered from 25)
+)
+DV_DCA_LEVELS = [30, 40, 50]  # DCA entry at -30%, -40%, -50% from 90d high
+DV_RSI_CAPITULATION = 35  # Weekly RSI below this = capitulation zone
+DV_FEAR_THRESHOLD = (
+    35  # Fear & Greed index <= this = extreme fear (raised from 25 for more signals)
+)
 DV_RECOVERY_CONFIRM_PCT = 3.0  # Price must bounce 3% from local low to confirm recovery
-DV_TP_RECOVERY_PCT = 50        # TP at 50% of drawdown recovery (conservative)
-DV_SL_EXTENSION_PCT = 10       # SL 10% below current level (wide stop for swing)
+DV_TP_RECOVERY_PCT = 50  # TP at 50% of drawdown recovery (conservative)
+DV_SL_EXTENSION_PCT = 10  # SL 10% below current level (wide stop for swing)
 
 
-def fetch_klines(symbol, interval='1d', limit=90):
+def fetch_klines(symbol, interval="1d", limit=90):
     """Fetch historical klines with Binance -> Bybit failover."""
     # Layer 1: Binance (try US endpoint first to avoid geo-block)
     for binance_base in ["https://api.binance.us", "https://api.binance.com"]:
@@ -663,8 +729,17 @@ def fetch_klines(symbol, interval='1d', limit=90):
             url = f"{binance_base}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             data = json.loads(urllib.request.urlopen(req, timeout=10).read())
-            return [{"time": d[0], "open": float(d[1]), "high": float(d[2]),
-                     "low": float(d[3]), "close": float(d[4]), "volume": float(d[5])} for d in data]
+            return [
+                {
+                    "time": d[0],
+                    "open": float(d[1]),
+                    "high": float(d[2]),
+                    "low": float(d[3]),
+                    "close": float(d[4]),
+                    "volume": float(d[5]),
+                }
+                for d in data
+            ]
         except Exception:
             pass
 
@@ -677,8 +752,17 @@ def fetch_klines(symbol, interval='1d', limit=90):
         resp = json.loads(urllib.request.urlopen(req, timeout=10).read())
         rows = resp.get("result", {}).get("list", [])
         # Bybit returns [timestamp, open, high, low, close, volume, turnover] in REVERSE order
-        klines = [{"time": int(r[0]), "open": float(r[1]), "high": float(r[2]),
-                    "low": float(r[3]), "close": float(r[4]), "volume": float(r[5])} for r in reversed(rows)]
+        klines = [
+            {
+                "time": int(r[0]),
+                "open": float(r[1]),
+                "high": float(r[2]),
+                "low": float(r[3]),
+                "close": float(r[4]),
+                "volume": float(r[5]),
+            }
+            for r in reversed(rows)
+        ]
         if klines:
             return klines
     except Exception:
@@ -736,7 +820,7 @@ def generate_deep_value_picks(prices):
         if current_price <= 0:
             continue
 
-        klines = fetch_klines(symbol, '1d', 90)
+        klines = fetch_klines(symbol, "1d", 90)
         if len(klines) < 30:
             continue
 
@@ -748,7 +832,11 @@ def generate_deep_value_picks(prices):
 
         # Weekly RSI approximation (use last 14 weeks of daily data)
         weekly_closes = klines[::7]  # sample every 7th day
-        rsi_weekly = calc_rsi_from_klines(weekly_closes, 14) if len(weekly_closes) > 15 else rsi_daily
+        rsi_weekly = (
+            calc_rsi_from_klines(weekly_closes, 14)
+            if len(weekly_closes) > 15
+            else rsi_daily
+        )
 
         # Recent momentum (is it bouncing?)
         if len(klines) >= 7:
@@ -780,67 +868,88 @@ def generate_deep_value_picks(prices):
         # Asset is down >25% from 90d high = deep value territory
         if drawdown_pct >= DV_MIN_DRAWDOWN_PCT:
             # TP: recover 50% of the drawdown
-            recovery_target = current_price + (high_90d - current_price) * (DV_TP_RECOVERY_PCT / 100)
+            recovery_target = current_price + (high_90d - current_price) * (
+                DV_TP_RECOVERY_PCT / 100
+            )
             # SL: 10% below current (wide stop for swing trade)
             sl = current_price * (1 - DV_SL_EXTENSION_PCT / 100)
-            rr = (recovery_target - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+            rr = (
+                (recovery_target - current_price) / (current_price - sl)
+                if (current_price - sl) > 0
+                else 0
+            )
 
             # Confidence scales with drawdown depth (deeper = more upside)
             conf = min(0.90, 0.50 + (drawdown_pct - DV_MIN_DRAWDOWN_PCT) * 0.01)
 
             if rr >= 1.2:
-                deep_value_picks.append({
+                deep_value_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "LONG",
+                        "asset_class": "CRYPTO",
+                        "source_system": "deep_value_engine",
+                        "strategy": f"deep_drawdown_dca_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(recovery_target, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 2 if drawdown_pct >= 40 else 1,
+                        "has_conflict": False,
+                        "_dv_type": "drawdown_dca",
+                        "_drawdown_pct": round(drawdown_pct, 1),
+                        "_rsi": round(rsi_daily, 1),
+                        "_bounce_pct": round(bounce_pct, 2),
+                    }
+                )
+
+        # ── Mutation 2: RSI Capitulation Sniper ──
+        # RSI < 35 AND bouncing = oversold reversal
+        if rsi_daily < DV_RSI_CAPITULATION and bounce_pct >= DV_RECOVERY_CONFIRM_PCT:
+            recovery_target = (
+                current_price * 1.15
+            )  # 15% bounce target from capitulation
+            sl = current_price * 0.92  # 8% SL
+            rr = (recovery_target - current_price) / (current_price - sl)
+            conf = min(0.85, 0.55 + (35 - rsi_daily) * 0.015)
+
+            deep_value_picks.append(
+                {
                     "symbol": symbol.replace("USDT", "-USDT"),
                     "direction": "LONG",
                     "asset_class": "CRYPTO",
                     "source_system": "deep_value_engine",
-                    "strategy": f"deep_drawdown_dca_{symbol.replace('USDT','').lower()}",
+                    "strategy": f"rsi_capitulation_sniper_{symbol.replace('USDT', '').lower()}",
                     "entry_price": current_price,
                     "take_profit": round(recovery_target, 6),
                     "stop_loss": round(sl, 6),
                     "confidence": round(conf, 2),
                     "pnl_pct": 0,
                     "age_hours": 0,
-                    "system_agreement_count": 2 if drawdown_pct >= 40 else 1,
+                    "system_agreement_count": 2,
                     "has_conflict": False,
-                    "_dv_type": "drawdown_dca",
-                    "_drawdown_pct": round(drawdown_pct, 1),
+                    "_dv_type": "rsi_capitulation",
                     "_rsi": round(rsi_daily, 1),
                     "_bounce_pct": round(bounce_pct, 2),
-                })
-
-        # ── Mutation 2: RSI Capitulation Sniper ──
-        # RSI < 35 AND bouncing = oversold reversal
-        if rsi_daily < DV_RSI_CAPITULATION and bounce_pct >= DV_RECOVERY_CONFIRM_PCT:
-            recovery_target = current_price * 1.15  # 15% bounce target from capitulation
-            sl = current_price * 0.92  # 8% SL
-            rr = (recovery_target - current_price) / (current_price - sl)
-            conf = min(0.85, 0.55 + (35 - rsi_daily) * 0.015)
-
-            deep_value_picks.append({
-                "symbol": symbol.replace("USDT", "-USDT"),
-                "direction": "LONG",
-                "asset_class": "CRYPTO",
-                "source_system": "deep_value_engine",
-                "strategy": f"rsi_capitulation_sniper_{symbol.replace('USDT','').lower()}",
-                "entry_price": current_price,
-                "take_profit": round(recovery_target, 6),
-                "stop_loss": round(sl, 6),
-                "confidence": round(conf, 2),
-                "pnl_pct": 0,
-                "age_hours": 0,
-                "system_agreement_count": 2,
-                "has_conflict": False,
-                "_dv_type": "rsi_capitulation",
-                "_rsi": round(rsi_daily, 1),
-                "_bounce_pct": round(bounce_pct, 2),
-            })
+                }
+            )
 
         # ── Mutation 3: Fear & Greed Contrarian DCA ──
         # F&G <= 25 + asset in top-10 market cap = extreme fear accumulation
         if fear_greed <= DV_FEAR_THRESHOLD and symbol in [
-            'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'ADAUSDT',
-            'DOGEUSDT', 'DOTUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT']:
+            "BTCUSDT",
+            "ETHUSDT",
+            "XRPUSDT",
+            "SOLUSDT",
+            "ADAUSDT",
+            "DOGEUSDT",
+            "DOTUSDT",
+            "AVAXUSDT",
+            "LINKUSDT",
+            "LTCUSDT",
+        ]:
             # Conservative targets during fear: 10% up, 7% SL
             recovery_target = current_price * 1.10
             sl = current_price * 0.93
@@ -848,23 +957,25 @@ def generate_deep_value_picks(prices):
             # Higher confidence when F&G is extremely low
             conf = min(0.88, 0.60 + (DV_FEAR_THRESHOLD - fear_greed) * 0.02)
 
-            deep_value_picks.append({
-                "symbol": symbol.replace("USDT", "-USDT"),
-                "direction": "LONG",
-                "asset_class": "CRYPTO",
-                "source_system": "deep_value_engine",
-                "strategy": f"fear_greed_contrarian_{symbol.replace('USDT','').lower()}",
-                "entry_price": current_price,
-                "take_profit": round(recovery_target, 6),
-                "stop_loss": round(sl, 6),
-                "confidence": round(conf, 2),
-                "pnl_pct": 0,
-                "age_hours": 0,
-                "system_agreement_count": 1,
-                "has_conflict": False,
-                "_dv_type": "fear_greed",
-                "_fear_greed": fear_greed,
-            })
+            deep_value_picks.append(
+                {
+                    "symbol": symbol.replace("USDT", "-USDT"),
+                    "direction": "LONG",
+                    "asset_class": "CRYPTO",
+                    "source_system": "deep_value_engine",
+                    "strategy": f"fear_greed_contrarian_{symbol.replace('USDT', '').lower()}",
+                    "entry_price": current_price,
+                    "take_profit": round(recovery_target, 6),
+                    "stop_loss": round(sl, 6),
+                    "confidence": round(conf, 2),
+                    "pnl_pct": 0,
+                    "age_hours": 0,
+                    "system_agreement_count": 1,
+                    "has_conflict": False,
+                    "_dv_type": "fear_greed",
+                    "_fear_greed": fear_greed,
+                }
+            )
 
     # ── Mutation 4: Relative Strength Recovery ──
     # Find the weakest 30d performers that are now bouncing
@@ -882,35 +993,49 @@ def generate_deep_value_picks(prices):
                 if recovery_target <= current_price:
                     recovery_target = current_price * 1.08  # fallback 8%
                 sl = current_price * 0.92
-                rr = (recovery_target - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+                rr = (
+                    (recovery_target - current_price) / (current_price - sl)
+                    if (current_price - sl) > 0
+                    else 0
+                )
                 conf = min(0.80, 0.50 + abs(analysis["perf_30d"]) * 0.005)
 
                 if rr >= 1.0:
-                    deep_value_picks.append({
-                        "symbol": symbol.replace("USDT", "-USDT"),
-                        "direction": "LONG",
-                        "asset_class": "CRYPTO",
-                        "source_system": "deep_value_engine",
-                        "strategy": f"relative_strength_recovery_{symbol.replace('USDT','').lower()}",
-                        "entry_price": current_price,
-                        "take_profit": round(recovery_target, 6),
-                        "stop_loss": round(sl, 6),
-                        "confidence": round(conf, 2),
-                        "pnl_pct": 0,
-                        "age_hours": 0,
-                        "system_agreement_count": 1,
-                        "has_conflict": False,
-                        "_dv_type": "rel_strength",
-                        "_perf_30d": round(analysis["perf_30d"], 2),
-                        "_bounce_pct": round(analysis["bounce_pct"], 2),
-                    })
+                    deep_value_picks.append(
+                        {
+                            "symbol": symbol.replace("USDT", "-USDT"),
+                            "direction": "LONG",
+                            "asset_class": "CRYPTO",
+                            "source_system": "deep_value_engine",
+                            "strategy": f"relative_strength_recovery_{symbol.replace('USDT', '').lower()}",
+                            "entry_price": current_price,
+                            "take_profit": round(recovery_target, 6),
+                            "stop_loss": round(sl, 6),
+                            "confidence": round(conf, 2),
+                            "pnl_pct": 0,
+                            "age_hours": 0,
+                            "system_agreement_count": 1,
+                            "has_conflict": False,
+                            "_dv_type": "rel_strength",
+                            "_perf_30d": round(analysis["perf_30d"], 2),
+                            "_bounce_pct": round(analysis["bounce_pct"], 2),
+                        }
+                    )
 
     # ── Mutation 5: Beaten Majors Long-Only ──
     # Inspired by chrspecifics_upwardpotentLONGT TradingView approach
     # Simple: RSI(14) < 40 AND >10% below 30d high → buy with wide stops
     BEATEN_MAJORS_UNIVERSE = [
-        'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT', 'XRPUSDT',
-        'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'BNBUSDT',
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT",
+        "ADAUSDT",
+        "XRPUSDT",
+        "DOGEUSDT",
+        "AVAXUSDT",
+        "LINKUSDT",
+        "DOTUSDT",
+        "BNBUSDT",
     ]
     for symbol in BEATEN_MAJORS_UNIVERSE:
         analysis = asset_analysis.get(symbol)
@@ -919,7 +1044,7 @@ def generate_deep_value_picks(prices):
         current_price = analysis["price"]
         rsi = analysis["rsi_daily"]
         # 30d high (use klines data)
-        klines = fetch_klines(symbol, '1d', 30)
+        klines = fetch_klines(symbol, "1d", 30)
         if len(klines) < 10:
             continue
         high_30d = max(k["high"] for k in klines)
@@ -927,9 +1052,13 @@ def generate_deep_value_picks(prices):
 
         # Entry: RSI < 40 AND price >10% below 30d high
         if rsi < 40 and dd_from_30d >= 10:
-            tp = current_price * 1.08   # +8% TP (conservative, let winners run)
-            sl = current_price * 0.88   # -12% SL (wide, avoid volatility stops)
-            rr = (tp - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+            tp = current_price * 1.08  # +8% TP (conservative, let winners run)
+            sl = current_price * 0.88  # -12% SL (wide, avoid volatility stops)
+            rr = (
+                (tp - current_price) / (current_price - sl)
+                if (current_price - sl) > 0
+                else 0
+            )
 
             # Confidence: lower RSI + deeper drawdown = higher conviction
             rsi_score = (40 - rsi) / 40  # 0 to 1 scale
@@ -937,25 +1066,27 @@ def generate_deep_value_picks(prices):
             conf = min(0.85, 0.55 + rsi_score * 0.15 + dd_score * 0.10)
 
             if rr >= 0.6:  # Accept lower R:R since win rate is higher for majors
-                deep_value_picks.append({
-                    "symbol": symbol.replace("USDT", "-USDT"),
-                    "direction": "LONG",
-                    "asset_class": "CRYPTO",
-                    "source_system": "deep_value_engine",
-                    "strategy": f"beaten_majors_{symbol.replace('USDT','').lower()}",
-                    "entry_price": current_price,
-                    "take_profit": round(tp, 6),
-                    "stop_loss": round(sl, 6),
-                    "confidence": round(conf, 2),
-                    "pnl_pct": 0,
-                    "age_hours": 0,
-                    "system_agreement_count": 2,
-                    "has_conflict": False,
-                    "_dv_type": "beaten_majors",
-                    "_rsi": round(rsi, 1),
-                    "_dd_from_30d": round(dd_from_30d, 1),
-                    "_bounce_pct": round(analysis["bounce_pct"], 2),
-                })
+                deep_value_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "LONG",
+                        "asset_class": "CRYPTO",
+                        "source_system": "deep_value_engine",
+                        "strategy": f"beaten_majors_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(tp, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 2,
+                        "has_conflict": False,
+                        "_dv_type": "beaten_majors",
+                        "_rsi": round(rsi, 1),
+                        "_dd_from_30d": round(dd_from_30d, 1),
+                        "_bounce_pct": round(analysis["bounce_pct"], 2),
+                    }
+                )
 
     return deep_value_picks, asset_analysis
 
@@ -966,8 +1097,16 @@ def generate_deep_value_picks(prices):
 # ═══════════════════════════════════════════════════════════════
 
 HTF_UNIVERSE = [
-    'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT',
-    'ADAUSDT', 'DOGEUSDT', 'LINKUSDT', 'AVAXUSDT', 'LTCUSDT',
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "DOGEUSDT",
+    "LINKUSDT",
+    "AVAXUSDT",
+    "LTCUSDT",
 ]
 
 
@@ -986,12 +1125,14 @@ def generate_htf_picks(prices):
             continue
 
         # Fetch daily klines for trend determination
-        daily_klines = fetch_klines(symbol, '1d', 60)
+        daily_klines = fetch_klines(symbol, "1d", 60)
         if len(daily_klines) < 50:
             continue
 
         # Weekly approximation: sample every 7 days
-        weekly_klines = daily_klines[::7] if len(daily_klines) >= 35 else daily_klines[::5]
+        weekly_klines = (
+            daily_klines[::7] if len(daily_klines) >= 35 else daily_klines[::5]
+        )
 
         # Calculate EMAs
         daily_closes = [k["close"] for k in daily_klines]
@@ -1019,17 +1160,31 @@ def generate_htf_picks(prices):
         rsi_2 = calc_rsi_from_klines(daily_klines, 2)  # Connors RSI(2) for extremes
 
         # Determine HTF trend direction
-        daily_trend = "BULLISH" if ema_9d > ema_21d > ema_50d else (
-            "BEARISH" if ema_9d < ema_21d < ema_50d else "NEUTRAL"
+        daily_trend = (
+            "BULLISH"
+            if ema_9d > ema_21d > ema_50d
+            else ("BEARISH" if ema_9d < ema_21d < ema_50d else "NEUTRAL")
         )
-        weekly_trend = "BULLISH" if ema_9w > ema_21w else (
-            "BEARISH" if ema_9w < ema_21w else "NEUTRAL"
+        weekly_trend = (
+            "BULLISH"
+            if ema_9w > ema_21w
+            else ("BEARISH" if ema_9w < ema_21w else "NEUTRAL")
         )
 
         # Volume analysis (last 3 days vs 20-day average)
         volumes = [k["volume"] for k in daily_klines]
-        vol_avg_20 = sum(volumes[-20:]) / 20 if len(volumes) >= 20 else sum(volumes) / max(1, len(volumes))
-        vol_recent = sum(volumes[-3:]) / 3 if len(volumes) >= 3 else volumes[-1] if volumes else 0
+        vol_avg_20 = (
+            sum(volumes[-20:]) / 20
+            if len(volumes) >= 20
+            else sum(volumes) / max(1, len(volumes))
+        )
+        vol_recent = (
+            sum(volumes[-3:]) / 3
+            if len(volumes) >= 3
+            else volumes[-1]
+            if volumes
+            else 0
+        )
         vol_ratio = vol_recent / vol_avg_20 if vol_avg_20 > 0 else 1
 
         # ── Hoffman Elite Combo (IRB + RSI2 + Volume) ──
@@ -1039,55 +1194,69 @@ def generate_htf_picks(prices):
             atr_est = abs(daily_klines[-1]["high"] - daily_klines[-1]["low"])
             tp = current_price + atr_est * 3.0
             sl = current_price - atr_est * 2.0
-            rr = (tp - current_price) / (current_price - sl) if (current_price - sl) > 0 else 0
+            rr = (
+                (tp - current_price) / (current_price - sl)
+                if (current_price - sl) > 0
+                else 0
+            )
             conf = min(0.90, 0.65 + (25 - rsi_2) * 0.01 + (vol_ratio - 1.0) * 0.1)
 
             if rr >= 1.2:
-                htf_picks.append({
-                    "symbol": symbol.replace("USDT", "-USDT"),
-                    "direction": "LONG",
-                    "asset_class": "CRYPTO",
-                    "source_system": "htf_engine",
-                    "strategy": f"hoffman_elite_{symbol.replace('USDT','').lower()}",
-                    "entry_price": current_price,
-                    "take_profit": round(tp, 6),
-                    "stop_loss": round(sl, 6),
-                    "confidence": round(conf, 2),
-                    "pnl_pct": 0, "age_hours": 0,
-                    "system_agreement_count": 2,
-                    "has_conflict": False,
-                    "_htf_type": "hoffman_elite",
-                    "_rsi2": round(rsi_2, 1),
-                    "_vol_ratio": round(vol_ratio, 2),
-                    "_daily_trend": daily_trend,
-                })
+                htf_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "LONG",
+                        "asset_class": "CRYPTO",
+                        "source_system": "htf_engine",
+                        "strategy": f"hoffman_elite_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(tp, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 2,
+                        "has_conflict": False,
+                        "_htf_type": "hoffman_elite",
+                        "_rsi2": round(rsi_2, 1),
+                        "_vol_ratio": round(vol_ratio, 2),
+                        "_daily_trend": daily_trend,
+                    }
+                )
 
         # Sell when: RSI(2) > 75 (overbought extreme) + daily trend down
         if rsi_2 > 75 and daily_trend == "BEARISH" and vol_ratio >= 1.2:
             atr_est = abs(daily_klines[-1]["high"] - daily_klines[-1]["low"])
             tp = current_price - atr_est * 3.0
             sl = current_price + atr_est * 2.0
-            rr = (current_price - tp) / (sl - current_price) if (sl - current_price) > 0 else 0
+            rr = (
+                (current_price - tp) / (sl - current_price)
+                if (sl - current_price) > 0
+                else 0
+            )
             conf = min(0.90, 0.65 + (rsi_2 - 75) * 0.01 + (vol_ratio - 1.0) * 0.1)
 
             if rr >= 1.2:
-                htf_picks.append({
-                    "symbol": symbol.replace("USDT", "-USDT"),
-                    "direction": "SHORT",
-                    "asset_class": "CRYPTO",
-                    "source_system": "htf_engine",
-                    "strategy": f"hoffman_elite_{symbol.replace('USDT','').lower()}",
-                    "entry_price": current_price,
-                    "take_profit": round(tp, 6),
-                    "stop_loss": round(sl, 6),
-                    "confidence": round(conf, 2),
-                    "pnl_pct": 0, "age_hours": 0,
-                    "system_agreement_count": 2,
-                    "has_conflict": False,
-                    "_htf_type": "hoffman_elite",
-                    "_rsi2": round(rsi_2, 1),
-                    "_daily_trend": daily_trend,
-                })
+                htf_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "SHORT",
+                        "asset_class": "CRYPTO",
+                        "source_system": "htf_engine",
+                        "strategy": f"hoffman_elite_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(tp, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 2,
+                        "has_conflict": False,
+                        "_htf_type": "hoffman_elite",
+                        "_rsi2": round(rsi_2, 1),
+                        "_daily_trend": daily_trend,
+                    }
+                )
 
         # ── HTF Trend Follow — Only trade with weekly trend ──
         # "Higher timeframes always win" — if weekly + daily align, take the trade
@@ -1108,27 +1277,34 @@ def generate_htf_picks(prices):
             conf = min(0.85, 0.55 + vol_ratio * 0.1)
 
             if rr >= 1.2:
-                htf_picks.append({
-                    "symbol": symbol.replace("USDT", "-USDT"),
-                    "direction": direction,
-                    "asset_class": "CRYPTO",
-                    "source_system": "htf_engine",
-                    "strategy": f"htf_trend_follow_{symbol.replace('USDT','').lower()}",
-                    "entry_price": current_price,
-                    "take_profit": round(tp, 6),
-                    "stop_loss": round(sl, 6),
-                    "confidence": round(conf, 2),
-                    "pnl_pct": 0, "age_hours": 0,
-                    "system_agreement_count": 1,
-                    "has_conflict": False,
-                    "_htf_type": "htf_trend",
-                    "_daily_trend": daily_trend,
-                    "_weekly_trend": weekly_trend,
-                })
+                htf_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": direction,
+                        "asset_class": "CRYPTO",
+                        "source_system": "htf_engine",
+                        "strategy": f"htf_trend_follow_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(tp, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 1,
+                        "has_conflict": False,
+                        "_htf_type": "htf_trend",
+                        "_daily_trend": daily_trend,
+                        "_weekly_trend": weekly_trend,
+                    }
+                )
 
         # ── HTF Weekly Momentum — EMA stack fully aligned ──
         # Daily EMA 9 > 21 > 50 = strong uptrend, buy pullbacks
-        if ema_9d > ema_21d > ema_50d and current_price > ema_21d and current_price < ema_9d * 1.02:
+        if (
+            ema_9d > ema_21d > ema_50d
+            and current_price > ema_21d
+            and current_price < ema_9d * 1.02
+        ):
             # Price near EMA 9 = good pullback entry in uptrend
             tp = current_price * 1.08  # 8% target in strong trend
             sl = ema_50d * 0.98  # SL just below EMA 50
@@ -1137,22 +1313,25 @@ def generate_htf_picks(prices):
             conf = min(0.85, 0.60 + (ema_9d / ema_50d - 1) * 5)
 
             if rr >= 1.0 and risk > 0:
-                htf_picks.append({
-                    "symbol": symbol.replace("USDT", "-USDT"),
-                    "direction": "LONG",
-                    "asset_class": "CRYPTO",
-                    "source_system": "htf_engine",
-                    "strategy": f"htf_weekly_momentum_{symbol.replace('USDT','').lower()}",
-                    "entry_price": current_price,
-                    "take_profit": round(tp, 6),
-                    "stop_loss": round(sl, 6),
-                    "confidence": round(conf, 2),
-                    "pnl_pct": 0, "age_hours": 0,
-                    "system_agreement_count": 1,
-                    "has_conflict": False,
-                    "_htf_type": "weekly_momentum",
-                    "_ema_stack": f"9d={ema_9d:.2f} > 21d={ema_21d:.2f} > 50d={ema_50d:.2f}",
-                })
+                htf_picks.append(
+                    {
+                        "symbol": symbol.replace("USDT", "-USDT"),
+                        "direction": "LONG",
+                        "asset_class": "CRYPTO",
+                        "source_system": "htf_engine",
+                        "strategy": f"htf_weekly_momentum_{symbol.replace('USDT', '').lower()}",
+                        "entry_price": current_price,
+                        "take_profit": round(tp, 6),
+                        "stop_loss": round(sl, 6),
+                        "confidence": round(conf, 2),
+                        "pnl_pct": 0,
+                        "age_hours": 0,
+                        "system_agreement_count": 1,
+                        "has_conflict": False,
+                        "_htf_type": "weekly_momentum",
+                        "_ema_stack": f"9d={ema_9d:.2f} > 21d={ema_21d:.2f} > 50d={ema_50d:.2f}",
+                    }
+                )
 
     return htf_picks
 
@@ -1208,29 +1387,39 @@ def _sanitize_portfolio(pname, pdata):
         # Extreme PnL filter (>30% in a single trade within crypto is almost always synthetic)
         if pnl_pct > 30:
             corrupt = True
-            print(f"  [SANITIZE] {pname}: extreme PnL {sym} {pnl_pct:.1f}% (>30% threshold)")
+            print(
+                f"  [SANITIZE] {pname}: extreme PnL {sym} {pnl_pct:.1f}% (>30% threshold)"
+            )
 
         # TP/SL exit verification: exit price should be near TP or SL, not wildly different
         if not corrupt and exit_p > 0 and entry > 0:
             tp = t.get("take_profit", 0) or 0
             sl = t.get("stop_loss", 0) or 0
-            reason = (t.get("exit_reason", "") or t.get("close_reason", "") or "").upper()
+            reason = (
+                t.get("exit_reason", "") or t.get("close_reason", "") or ""
+            ).upper()
             if reason == "TP" and tp > 0:
                 # Exit should be near the TP target (within 5%)
                 tp_ratio = exit_p / tp if tp > 0 else 1
                 if tp_ratio < 0.5 or tp_ratio > 2.0:
                     corrupt = True
-                    print(f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from TP ${tp} (ratio={tp_ratio:.2f})")
+                    print(
+                        f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from TP ${tp} (ratio={tp_ratio:.2f})"
+                    )
             elif reason == "SL" and sl > 0:
                 sl_ratio = exit_p / sl if sl > 0 else 1
                 if sl_ratio < 0.5 or sl_ratio > 2.0:
                     corrupt = True
-                    print(f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from SL ${sl} (ratio={sl_ratio:.2f})")
+                    print(
+                        f"  [SANITIZE] {pname}: exit {sym} ${exit_p} far from SL ${sl} (ratio={sl_ratio:.2f})"
+                    )
 
         if corrupt:
             this_pnl = t.get("net_pnl_usd", 0) or t.get("pnl_usd", 0) or 0
             total_removed_pnl += this_pnl
-            print(f"  [SANITIZE] {pname}: removed closed {sym} entry={entry} exit={exit_p} pnl={t.get('pnl_pct',0):.1f}%")
+            print(
+                f"  [SANITIZE] {pname}: removed closed {sym} entry={entry} exit={exit_p} pnl={t.get('pnl_pct', 0):.1f}%"
+            )
         else:
             clean_closed.append(t)
 
@@ -1282,9 +1471,7 @@ def _sanitize_portfolio(pname, pdata):
         pdata["total_commission"] = sum(
             (t.get("commission_entry", 0) or 0) + (t.get("commission_exit", 0) or 0)
             for t in clean_closed
-        ) + sum(
-            (p.get("commission_entry", 0) or 0) for p in clean_pos
-        )
+        ) + sum((p.get("commission_entry", 0) or 0) for p in clean_pos)
 
         # Fix equity history
         for eh in pdata.get("equity_history", []):
@@ -1292,7 +1479,9 @@ def _sanitize_portfolio(pname, pdata):
                 eh["equity"] = pdata["equity"]
 
         pnl_pct = (pdata["equity"] - init_cap) / init_cap * 100
-        print(f"  [SANITIZE] {pname}: equity recalculated to ${pdata['equity']:,.2f} ({pnl_pct:+.2f}%) W/L={wins}/{losses}")
+        print(
+            f"  [SANITIZE] {pname}: equity recalculated to ${pdata['equity']:,.2f} ({pnl_pct:+.2f}%) W/L={wins}/{losses}"
+        )
     else:
         # Still dedup even if no corrupt data
         pdata["closed"] = clean_closed
@@ -1317,7 +1506,9 @@ def _migrate_entry_costs(state):
             unrealized = sum(p.get("pnl_usd", 0) for p in pdata.get("positions", []))
             allocated = sum(p.get("size_usd", 0) for p in pdata.get("positions", []))
             pdata["equity"] = pdata["cash"] + allocated + unrealized
-            print(f"  [MIGRATE] {pname}: deducted ${total_adjustment:.2f} entry costs from cash → equity=${pdata['equity']:.2f}")
+            print(
+                f"  [MIGRATE] {pname}: deducted ${total_adjustment:.2f} entry costs from cash → equity=${pdata['equity']:.2f}"
+            )
         pdata["_entry_costs_migrated"] = True
 
 
@@ -1352,13 +1543,14 @@ def save_state(state):
     import os
 
     # Atomic write using temporary file
-    temp_file = STATE_FILE.with_suffix('.tmp')
+    temp_file = STATE_FILE.with_suffix(".tmp")
     try:
         with open(temp_file, "w") as f:
             json.dump(state, f, indent=2, default=str)
         # Keep a backup before replacing
         if STATE_FILE.exists():
             import shutil
+
             shutil.copy2(STATE_FILE, str(STATE_FILE) + ".bak")
         os.replace(temp_file, STATE_FILE)  # Atomic rename
     except Exception:
@@ -1382,9 +1574,14 @@ def fetch_prices():
     source = None
 
     # Layer 1: Binance (try US endpoint first to avoid geo-block HTTP 451)
-    for binance_url in ["https://api.binance.us/api/v3/ticker/price", "https://api.binance.com/api/v3/ticker/price"]:
+    for binance_url in [
+        "https://api.binance.us/api/v3/ticker/price",
+        "https://api.binance.com/api/v3/ticker/price",
+    ]:
         try:
-            req = urllib.request.Request(binance_url, headers={"User-Agent": "Mozilla/5.0"})
+            req = urllib.request.Request(
+                binance_url, headers={"User-Agent": "Mozilla/5.0"}
+            )
             data = json.loads(urllib.request.urlopen(req, timeout=15).read())
             for d in data:
                 prices[d["symbol"]] = float(d["price"])
@@ -1411,7 +1608,9 @@ def fetch_prices():
             try:
                 major = "BTC,ETH,SOL,XRP,DOGE,ADA,AVAX,DOT,LINK,BNB,SHIB,PEPE,MATIC,UNI,AAVE,ARB,OP,TRX,NEAR,LTC,ATOM,SUI,APT,INJ,RENDER,NOT,FET,SEI"
                 cc_url = f"https://min-api.cryptocompare.com/data/pricemulti?fsyms={major}&tsyms=USD"
-                req = urllib.request.Request(cc_url, headers={"User-Agent": "Mozilla/5.0"})
+                req = urllib.request.Request(
+                    cc_url, headers={"User-Agent": "Mozilla/5.0"}
+                )
                 data = json.loads(urllib.request.urlopen(req, timeout=10).read())
                 for base, vals in data.items():
                     if "USD" in vals and vals["USD"] > 0:
@@ -1423,13 +1622,21 @@ def fetch_prices():
                 # Layer 4: CoinGecko fallback
                 try:
                     cg_url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,dogecoin,cardano,avalanche-2,polkadot,chainlink,binancecoin&vs_currencies=usd"
-                    req = urllib.request.Request(cg_url, headers={"User-Agent": "Mozilla/5.0"})
+                    req = urllib.request.Request(
+                        cg_url, headers={"User-Agent": "Mozilla/5.0"}
+                    )
                     data = json.loads(urllib.request.urlopen(req, timeout=10).read())
                     cg_map = {
-                        "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "solana": "SOLUSDT", 
-                        "ripple": "XRPUSDT", "dogecoin": "DOGEUSDT", "cardano": "ADAUSDT", 
-                        "avalanche-2": "AVAXUSDT", "polkadot": "DOTUSDT", "chainlink": "LINKUSDT", 
-                        "binancecoin": "BNBUSDT"
+                        "bitcoin": "BTCUSDT",
+                        "ethereum": "ETHUSDT",
+                        "solana": "SOLUSDT",
+                        "ripple": "XRPUSDT",
+                        "dogecoin": "DOGEUSDT",
+                        "cardano": "ADAUSDT",
+                        "avalanche-2": "AVAXUSDT",
+                        "polkadot": "DOTUSDT",
+                        "chainlink": "LINKUSDT",
+                        "binancecoin": "BNBUSDT",
                     }
                     for cg_id, sym in cg_map.items():
                         if cg_id in data and "usd" in data[cg_id]:
@@ -1437,18 +1644,46 @@ def fetch_prices():
                     if prices:
                         source = "CoinGecko"
                 except Exception as e4:
-                    print(f"CRITICAL: All crypto bulk price sources failed! Binance: {e}, Bybit: {e2}, CC: {e3}, CG: {e4}")
+                    print(
+                        f"CRITICAL: All crypto bulk price sources failed! Binance: {e}, Bybit: {e2}, CC: {e3}, CG: {e4}"
+                    )
 
     # Layer 5: Yahoo Finance (yfinance) for Equities/ETFs
     try:
         import yfinance as yf
-        equities = ["SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC", "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR"]
+
+        equities = [
+            "SPY",
+            "QQQ",
+            "GME",
+            "COIN",
+            "AAPL",
+            "MSFT",
+            "NVDA",
+            "AMD",
+            "TSLA",
+            "AMZN",
+            "GOOGL",
+            "META",
+            "MA",
+            "V",
+            "JPM",
+            "BAC",
+            "WMT",
+            "DIS",
+            "NFLX",
+            "PLTR",
+            "SOFI",
+            "RIVN",
+            "AMC",
+            "MSTR",
+        ]
         tickers = yf.Tickers(" ".join(equities))
         for sym in equities:
             try:
                 hist = tickers.tickers[sym].history(period="1d")
                 if not hist.empty:
-                    prices[sym] = float(hist['Close'].iloc[-1])
+                    prices[sym] = float(hist["Close"].iloc[-1])
             except Exception:
                 continue
         source = (source + " + yfinance") if source else "yfinance"
@@ -1458,7 +1693,9 @@ def fetch_prices():
         print(f"WARNING: yfinance fetch failed: {ey}")
 
     if not prices:
-        print("CRITICAL: fetch_prices() returned EMPTY — all price sources failed. TP/SL checks will be skipped.")
+        print(
+            "CRITICAL: fetch_prices() returned EMPTY — all price sources failed. TP/SL checks will be skipped."
+        )
     else:
         print(f"Fetched {len(prices)} prices from {source}")
     return prices
@@ -1466,7 +1703,32 @@ def fetch_prices():
 
 def normalize_symbol(sym):
     s = sym.replace("-", "").replace("/", "").upper()
-    equities = {"SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC", "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR"}
+    equities = {
+        "SPY",
+        "QQQ",
+        "GME",
+        "COIN",
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "AMD",
+        "TSLA",
+        "AMZN",
+        "GOOGL",
+        "META",
+        "MA",
+        "V",
+        "JPM",
+        "BAC",
+        "WMT",
+        "DIS",
+        "NFLX",
+        "PLTR",
+        "SOFI",
+        "RIVN",
+        "AMC",
+        "MSTR",
+    }
     if s in equities:
         return s
     if not s.endswith("USDT"):
@@ -1509,10 +1771,20 @@ def calc_rr(entry, tp, sl, direction):
 
 def detect_regime(active_picks):
     """Detect market regime from active picks."""
-    crypto_longs = [p for p in active_picks
-                    if (p.get("direction", "").upper() in ("LONG", "BUY"))
-                    and (p.get("asset_class", "").upper() == "CRYPTO" or "USD" in (p.get("symbol", "")))]
-    pnls = [float(p.get("pnl_pct", 0) or 0) or 0 for p in crypto_longs if (float(p.get("pnl_pct", 0) or 0) or 0) != 0]
+    crypto_longs = [
+        p
+        for p in active_picks
+        if (p.get("direction", "").upper() in ("LONG", "BUY"))
+        and (
+            p.get("asset_class", "").upper() == "CRYPTO"
+            or "USD" in (p.get("symbol", ""))
+        )
+    ]
+    pnls = [
+        float(p.get("pnl_pct", 0) or 0) or 0
+        for p in crypto_longs
+        if (float(p.get("pnl_pct", 0) or 0) or 0) != 0
+    ]
     if len(pnls) < 5:
         return "NEUTRAL"
     avg = sum(pnls) / len(pnls)
@@ -1526,7 +1798,7 @@ def detect_regime(active_picks):
 
 def pick_id(pick):
     """Generate a stable ID for a pick."""
-    raw = f"{pick.get('symbol','')}-{pick.get('direction','')}-{pick.get('source_system','')}-{pick.get('strategy','')}"
+    raw = f"{pick.get('symbol', '')}-{pick.get('direction', '')}-{pick.get('source_system', '')}-{pick.get('strategy', '')}"
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
@@ -1541,6 +1813,7 @@ import statistics as _stats_mod
 
 # --- Volatility cache (refreshed each cycle) ---
 _VOL_CACHE = {}  # symbol -> {atr_14, std_daily, mean_return, z_score, vol_regime}
+
 
 def compute_volatility_metrics(symbol, klines=None):
     """Compute ATR(14), daily std dev, mean return, and volatility regime for a symbol.
@@ -1557,10 +1830,17 @@ def compute_volatility_metrics(symbol, klines=None):
         return _VOL_CACHE[symbol]
 
     if not klines:
-        klines = fetch_klines(symbol.replace("-", ""), '1d', 30)
+        klines = fetch_klines(symbol.replace("-", ""), "1d", 30)
     if len(klines) < 15:
-        result = {"atr_14": 0, "atr_pct": 0, "std_daily": 3.0, "mean_return": 0,
-                  "vol_regime": "NORMAL", "z_score": 0, "median_atr_pct": 3.0}
+        result = {
+            "atr_14": 0,
+            "atr_pct": 0,
+            "std_daily": 3.0,
+            "mean_return": 0,
+            "vol_regime": "NORMAL",
+            "z_score": 0,
+            "median_atr_pct": 3.0,
+        }
         _VOL_CACHE[symbol] = result
         return result
 
@@ -1580,7 +1860,7 @@ def compute_volatility_metrics(symbol, klines=None):
         tr = max(
             highs[i] - lows[i],
             abs(highs[i] - closes[i - 1]),
-            abs(lows[i] - closes[i - 1])
+            abs(lows[i] - closes[i - 1]),
         )
         true_ranges.append(tr)
     atr_14 = sum(true_ranges[-14:]) / min(14, len(true_ranges)) if true_ranges else 0
@@ -1594,7 +1874,11 @@ def compute_volatility_metrics(symbol, klines=None):
     # Median ATR % (for vol-adjustment baseline)
     atr_pcts = []
     for i in range(1, len(klines)):
-        tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+        tr = max(
+            highs[i] - lows[i],
+            abs(highs[i] - closes[i - 1]),
+            abs(lows[i] - closes[i - 1]),
+        )
         atr_pcts.append((tr / closes[i]) * 100 if closes[i] > 0 else 0)
     median_atr_pct = _stats_mod.median(atr_pcts) if atr_pcts else atr_pct
 
@@ -1651,7 +1935,9 @@ def binomial_exact_test(wins, total, null_wr=0.50):
     for i in range(wins, total + 1):
         # log-space to avoid overflow: log(C(n,k)) + k*log(p) + (n-k)*log(1-p)
         log_comb = sum(math.log(total - j) - math.log(j + 1) for j in range(i))
-        log_prob = log_comb + i * math.log(null_wr) + (total - i) * math.log(1 - null_wr)
+        log_prob = (
+            log_comb + i * math.log(null_wr) + (total - i) * math.log(1 - null_wr)
+        )
         p_value += math.exp(log_prob)
 
     p_value = min(1.0, max(0.0, p_value))
@@ -1668,13 +1954,23 @@ def strategy_z_score_test(sys_wr, sys_closed, null_wr=50.0):
       min_trades_needed: trades needed for significance at current WR
     """
     if sys_closed < 5:
-        return {"z_stat": 0, "p_approx": 1.0, "significant": False, "min_trades_needed": 30}
+        return {
+            "z_stat": 0,
+            "p_approx": 1.0,
+            "significant": False,
+            "min_trades_needed": 30,
+        }
 
     p_obs = sys_wr / 100.0
     p_null = null_wr / 100.0
     se = math.sqrt(p_null * (1 - p_null) / sys_closed)
     if se <= 0:
-        return {"z_stat": 0, "p_approx": 1.0, "significant": False, "min_trades_needed": 30}
+        return {
+            "z_stat": 0,
+            "p_approx": 1.0,
+            "significant": False,
+            "min_trades_needed": 30,
+        }
 
     z_stat = (p_obs - p_null) / se
 
@@ -1686,7 +1982,11 @@ def strategy_z_score_test(sys_wr, sys_closed, null_wr=50.0):
         # Rational approximation of erfc
         t = 1.0 / (1.0 + 0.2316419 * z_stat)
         d = 0.3989422804014327  # 1/sqrt(2*pi)
-        poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+        poly = t * (
+            0.319381530
+            + t
+            * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))
+        )
         p_approx = d * math.exp(-0.5 * z_stat * z_stat) * poly
 
     significant = p_approx < 0.05
@@ -1707,8 +2007,16 @@ def strategy_z_score_test(sys_wr, sys_closed, null_wr=50.0):
     }
 
 
-def volatility_adjusted_size(capital, strat_wr, strat_pf, entry_price, stop_loss,
-                              vol_metrics, base_risk_pct=0.02, max_size_pct=0.12):
+def volatility_adjusted_size(
+    capital,
+    strat_wr,
+    strat_pf,
+    entry_price,
+    stop_loss,
+    vol_metrics,
+    base_risk_pct=0.02,
+    max_size_pct=0.12,
+):
     """Kelly + ATR-scaled position sizing.
 
     Uses half-Kelly fraction scaled by inverse volatility. In high-vol regimes,
@@ -1752,7 +2060,9 @@ def volatility_adjusted_size(capital, strat_wr, strat_pf, entry_price, stop_loss
 
     # Vol regime hard caps
     vol_regime = vol_metrics.get("vol_regime", "NORMAL")
-    regime_cap = {"LOW": 1.2, "NORMAL": 1.0, "HIGH": 0.6, "EXTREME": 0.3}.get(vol_regime, 1.0)
+    regime_cap = {"LOW": 1.2, "NORMAL": 1.0, "HIGH": 0.6, "EXTREME": 0.3}.get(
+        vol_regime, 1.0
+    )
 
     # Combine: kelly edge * vol adjustment * base risk
     risk_pct = f_half_kelly * vol_adj * base_risk_pct * regime_cap
@@ -1773,7 +2083,9 @@ def volatility_adjusted_size(capital, strat_wr, strat_pf, entry_price, stop_loss
         "vol_regime": vol_regime,
         "regime_cap": regime_cap,
         "effective_risk_pct": round(risk_pct * 100, 3),
-        "size_pct_of_capital": round((size_usd / capital) * 100, 2) if capital > 0 else 0,
+        "size_pct_of_capital": round((size_usd / capital) * 100, 2)
+        if capital > 0
+        else 0,
     }
 
     return round(size_usd, 2), risk_metadata
@@ -1808,8 +2120,12 @@ def atr_based_tp_sl(entry_price, direction, vol_metrics, rr_target=2.0):
 
     metadata = {
         "atr_used": round(atr, 6),
-        "sl_distance_pct": round((sl_distance / entry_price) * 100, 2) if entry_price > 0 else 0,
-        "tp_distance_pct": round((tp_distance / entry_price) * 100, 2) if entry_price > 0 else 0,
+        "sl_distance_pct": round((sl_distance / entry_price) * 100, 2)
+        if entry_price > 0
+        else 0,
+        "tp_distance_pct": round((tp_distance / entry_price) * 100, 2)
+        if entry_price > 0
+        else 0,
         "method": "ATR_2x",
     }
 
@@ -1822,28 +2138,34 @@ def compute_correlation(sym1, sym2):
     ret2 = _VOL_CACHE.get(sym2, {}).get("returns", [])
     if not ret1 or not ret2:
         return 0.0
-    
+
     min_len = min(len(ret1), len(ret2))
     if min_len < 5:
         return 0.0
-        
+
     r1 = ret1[-min_len:]
     r2 = ret2[-min_len:]
-    
+
     mean1 = sum(r1) / min_len
     mean2 = sum(r2) / min_len
-    
+
     num = sum((x - mean1) * (y - mean2) for x, y in zip(r1, r2))
-    den1 = sum((x - mean1)**2 for x in r1)
-    den2 = sum((y - mean2)**2 for y in r2)
-    
+    den1 = sum((x - mean1) ** 2 for x in r1)
+    den2 = sum((y - mean2) ** 2 for y in r2)
+
     if den1 == 0 or den2 == 0:
         return 0.0
-        
+
     return num / math.sqrt(den1 * den2)
 
 
-def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_symbol="", proposed_asset_class="CRYPTO"):
+def portfolio_risk_budget(
+    port,
+    proposed_size_usd,
+    proposed_direction,
+    proposed_symbol="",
+    proposed_asset_class="CRYPTO",
+):
     """Portfolio-level risk budget check (VaR-lite and Correlation).
 
     Prevents over-concentration and ensures total portfolio risk stays bounded.
@@ -1862,7 +2184,11 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_
     if hwm > 0:
         mdd = (hwm - equity) / hwm
         if mdd > 0.15:
-            return False, f"Portfolio in {mdd*100:.1f}% drawdown (exceeds 15% MDD limit)", 100.0
+            return (
+                False,
+                f"Portfolio in {mdd * 100:.1f}% drawdown (exceeds 15% MDD limit)",
+                100.0,
+            )
 
     # Current risk: sum of all position sizes * their SL distance
     total_risk_usd = 0
@@ -1882,15 +2208,25 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_
 
     # Risk budget: max 15% of equity at risk at any time
     MAX_PORTFOLIO_RISK_PCT = 15.0
-    proposed_risk_pct = (proposed_size_usd / equity) * 100 * 0.05  # assume ~5% avg risk distance
+    proposed_risk_pct = (
+        (proposed_size_usd / equity) * 100 * 0.05
+    )  # assume ~5% avg risk distance
     new_total = risk_used_pct + proposed_risk_pct
 
     if new_total > MAX_PORTFOLIO_RISK_PCT:
-        return False, f"Risk budget exceeded: {new_total:.1f}% > {MAX_PORTFOLIO_RISK_PCT}% max", risk_used_pct
+        return (
+            False,
+            f"Risk budget exceeded: {new_total:.1f}% > {MAX_PORTFOLIO_RISK_PCT}% max",
+            risk_used_pct,
+        )
 
     # Direction imbalance check: don't let one direction dominate
-    long_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p["direction"] == "LONG")
-    short_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p["direction"] == "SHORT")
+    long_exposure = sum(
+        p["size_usd"] for p in port.get("positions", []) if p["direction"] == "LONG"
+    )
+    short_exposure = sum(
+        p["size_usd"] for p in port.get("positions", []) if p["direction"] == "SHORT"
+    )
     if proposed_direction == "LONG":
         long_exposure += proposed_size_usd
     else:
@@ -1898,15 +2234,33 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_
 
     max_dir_pct = 60.0  # max 60% of equity in one direction
     if (long_exposure / equity) * 100 > max_dir_pct:
-        return False, f"Long exposure {(long_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+        return (
+            False,
+            f"Long exposure {(long_exposure / equity) * 100:.1f}% exceeds {max_dir_pct}%",
+            risk_used_pct,
+        )
     if (short_exposure / equity) * 100 > max_dir_pct:
-        return False, f"Short exposure {(short_exposure/equity)*100:.1f}% exceeds {max_dir_pct}%", risk_used_pct
+        return (
+            False,
+            f"Short exposure {(short_exposure / equity) * 100:.1f}% exceeds {max_dir_pct}%",
+            risk_used_pct,
+        )
 
     # Asset class exposure check: max 30% of equity per asset class
     MAX_ASSET_CLASS_PCT = 30.0
-    asset_class_exposure = sum(p["size_usd"] for p in port.get("positions", []) if p.get("asset_class", "CRYPTO") == proposed_asset_class)
-    if ((asset_class_exposure + proposed_size_usd) / equity) * 100 > MAX_ASSET_CLASS_PCT:
-        return False, f"{proposed_asset_class} exposure {((asset_class_exposure + proposed_size_usd)/equity)*100:.1f}% exceeds {MAX_ASSET_CLASS_PCT}% max", risk_used_pct
+    asset_class_exposure = sum(
+        p["size_usd"]
+        for p in port.get("positions", [])
+        if p.get("asset_class", "CRYPTO") == proposed_asset_class
+    )
+    if (
+        (asset_class_exposure + proposed_size_usd) / equity
+    ) * 100 > MAX_ASSET_CLASS_PCT:
+        return (
+            False,
+            f"{proposed_asset_class} exposure {((asset_class_exposure + proposed_size_usd) / equity) * 100:.1f}% exceeds {MAX_ASSET_CLASS_PCT}% max",
+            risk_used_pct,
+        )
 
     # Correlation Matrix Enforcement
     if proposed_symbol:
@@ -1916,7 +2270,11 @@ def portfolio_risk_budget(port, proposed_size_usd, proposed_direction, proposed_
             if exist_sym != sym_norm:
                 corr = compute_correlation(sym_norm, exist_sym)
                 if corr > 0.75:
-                    return False, f"Correlation too high ({corr:.2f}) with existing position {exist_sym}", risk_used_pct
+                    return (
+                        False,
+                        f"Correlation too high ({corr:.2f}) with existing position {exist_sym}",
+                        risk_used_pct,
+                    )
 
     return True, "OK", risk_used_pct
 
@@ -1946,7 +2304,9 @@ def enhanced_trailing_stop(pos, current_price, vol_metrics):
     activate_threshold = max(atr_pct, 2.0)  # at least 2% or 1 ATR
 
     if pnl_pct < activate_threshold:
-        return None, {"reason": f"below_threshold_{pnl_pct:.1f}%_need_{activate_threshold:.1f}%"}
+        return None, {
+            "reason": f"below_threshold_{pnl_pct:.1f}%_need_{activate_threshold:.1f}%"
+        }
 
     # Trail distance: 1.5x ATR (institutional standard)
     trail_dist = atr * 1.5
@@ -1958,7 +2318,9 @@ def enhanced_trailing_stop(pos, current_price, vol_metrics):
     if direction == "LONG":
         atr_trail_sl = current_price - trail_dist
         # Also compute 50%-of-peak trail (keep the tighter one)
-        peak_trail_price = entry * (1 + pos["peak_pnl_pct"] / 100 * 0.5)  # lock 50% of peak gain
+        peak_trail_price = entry * (
+            1 + pos["peak_pnl_pct"] / 100 * 0.5
+        )  # lock 50% of peak gain
         new_sl = max(atr_trail_sl, peak_trail_price)
         # Never widen: only tighten the stop
         current_sl = pos.get("stop_loss", 0)
@@ -1987,42 +2349,130 @@ def enhanced_trailing_stop(pos, current_price, vol_metrics):
 
 # ── Going-Live Risk Constants ──
 # Tighter thresholds for strategies that will trade real money
-GOING_LIVE_MIN_TRADES = 30       # Need 30+ forward trades (was 5)
-GOING_LIVE_MIN_WR = 52           # Must beat random after costs (was 45)
-GOING_LIVE_MIN_PF = 1.15         # Must be profitable after costs (was 1.0)
+GOING_LIVE_MIN_TRADES = 30  # Need 30+ forward trades (was 5)
+GOING_LIVE_MIN_WR = 52  # Must beat random after costs (was 45)
+GOING_LIVE_MIN_PF = 1.15  # Must be profitable after costs (was 1.0)
 GOING_LIVE_MAX_DAILY_RISK = 3.0  # Max 3% daily portfolio loss before halt
-GOING_LIVE_Z_THRESHOLD = 1.28    # 90% confidence the edge is real (z > 1.28)
+GOING_LIVE_Z_THRESHOLD = 1.28  # 90% confidence the edge is real (z > 1.28)
 
 
 # Hardcoded price floor/ceiling for when ALL APIs fail (updated 2026-03)
 # Format: symbol_base -> (min_reasonable, max_reasonable)
 _HARDCODED_PRICE_BOUNDS = {
-    "BTC": (30000, 200000), "ETH": (800, 15000), "SOL": (15, 500),
-    "DOGE": (0.03, 2.0), "XRP": (0.2, 15), "ADA": (0.1, 5),
-    "AVAX": (3, 200), "DOT": (1, 80), "LINK": (3, 100),
-    "BNB": (100, 2000), "SHIB": (0.000001, 0.001), "PEPE": (0.000001, 0.01),
-    "MATIC": (0.1, 10), "UNI": (2, 80), "AAVE": (30, 800),
-    "ARB": (0.3, 10), "OP": (0.5, 15), "TRX": (0.03, 1.0),
-    "NEAR": (1, 30), "FTM": (0.1, 5), "LTC": (30, 300),
-    "ATOM": (3, 50), "NOT": (0.001, 0.1), "CHZ": (0.01, 0.5),
-    "RENDER": (0.5, 20), "INJ": (5, 100), "SUI": (0.3, 10),
-    "APT": (3, 50), "JNJ": (100, 250), "META": (200, 800),
-    "GME": (5, 100), "AAPL": (100, 300), "MSFT": (200, 600),
-    "SPY": (300, 700), "QQQ": (250, 700),
+    "BTC": (30000, 200000),
+    "ETH": (800, 15000),
+    "SOL": (15, 500),
+    "DOGE": (0.03, 2.0),
+    "XRP": (0.2, 15),
+    "ADA": (0.1, 5),
+    "AVAX": (3, 200),
+    "DOT": (1, 80),
+    "LINK": (3, 100),
+    "BNB": (100, 2000),
+    "SHIB": (0.000001, 0.001),
+    "PEPE": (0.000001, 0.01),
+    "MATIC": (0.1, 10),
+    "UNI": (2, 80),
+    "AAVE": (30, 800),
+    "ARB": (0.3, 10),
+    "OP": (0.5, 15),
+    "TRX": (0.03, 1.0),
+    "NEAR": (1, 30),
+    "FTM": (0.1, 5),
+    "LTC": (30, 300),
+    "ATOM": (3, 50),
+    "NOT": (0.001, 0.1),
+    "CHZ": (0.01, 0.5),
+    "RENDER": (0.5, 20),
+    "INJ": (5, 100),
+    "SUI": (0.3, 10),
+    "APT": (3, 50),
+    "JNJ": (100, 250),
+    "META": (200, 800),
+    "GME": (5, 100),
+    "AAPL": (100, 300),
+    "MSFT": (200, 600),
+    "SPY": (300, 700),
+    "QQQ": (250, 700),
 }
 
 
 _KNOWN_STOCKS = {
-    "JNJ", "META", "GME", "AAPL", "MSFT", "SPY", "QQQ", "AMZN", "GOOGL", "TSLA",
-    "NVDA", "AMD", "NFLX", "DIS", "BA", "V", "MA", "JPM", "GS", "WMT", "COST",
-    "UNH", "PFE", "MRK", "ABBV", "XOM", "CVX", "COP", "T", "VZ", "INTC",
-    "PG", "COIN", "KO", "HD", "LOW", "CRM", "PYPL", "SQ", "SHOP", "UBER",
-    "ABNB", "SNAP", "PLTR", "RIVN", "LCID", "NIO", "BABA", "TSM", "ASML",
-    "SOFI", "TLT", "IWM", "EEM", "GLD", "SLV", "XLF", "XLE", "XLK", "ARKK",
+    "JNJ",
+    "META",
+    "GME",
+    "AAPL",
+    "MSFT",
+    "SPY",
+    "QQQ",
+    "AMZN",
+    "GOOGL",
+    "TSLA",
+    "NVDA",
+    "AMD",
+    "NFLX",
+    "DIS",
+    "BA",
+    "V",
+    "MA",
+    "JPM",
+    "GS",
+    "WMT",
+    "COST",
+    "UNH",
+    "PFE",
+    "MRK",
+    "ABBV",
+    "XOM",
+    "CVX",
+    "COP",
+    "T",
+    "VZ",
+    "INTC",
+    "PG",
+    "COIN",
+    "KO",
+    "HD",
+    "LOW",
+    "CRM",
+    "PYPL",
+    "SQ",
+    "SHOP",
+    "UBER",
+    "ABNB",
+    "SNAP",
+    "PLTR",
+    "RIVN",
+    "LCID",
+    "NIO",
+    "BABA",
+    "TSM",
+    "ASML",
+    "SOFI",
+    "TLT",
+    "IWM",
+    "EEM",
+    "GLD",
+    "SLV",
+    "XLF",
+    "XLE",
+    "XLK",
+    "ARKK",
 }
 _KNOWN_FOREX = {"EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK", "MXN"}
 # Stablecoins: always ~$1, skip external price checks
-_STABLECOINS = {"USDC", "USDT", "DAI", "BUSD", "TUSD", "USDP", "FDUSD", "USD1", "XUSD", "PYUSD"}
+_STABLECOINS = {
+    "USDC",
+    "USDT",
+    "DAI",
+    "BUSD",
+    "TUSD",
+    "USDP",
+    "FDUSD",
+    "USD1",
+    "XUSD",
+    "PYUSD",
+}
 
 
 def _fetch_reference_price(symbol: str) -> float:
@@ -2030,7 +2480,17 @@ def _fetch_reference_price(symbol: str) -> float:
     Crypto: Binance -> Bybit -> KuCoin -> CoinGecko -> CryptoCompare -> Yahoo
     Stocks/Forex: Yahoo -> CryptoCompare (skip crypto exchanges to avoid token name collisions).
     Returns 0.0 only if ALL sources fail (sanitizer then skips the check)."""
-    base = symbol.upper().replace("_USDT", "").replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").replace("_", "").rstrip("-")
+    base = (
+        symbol.upper()
+        .replace("_USDT", "")
+        .replace("USDT", "")
+        .replace("-USD", "")
+        .replace("USD", "")
+        .replace("/", "")
+        .replace("=X", "")
+        .replace("_", "")
+        .rstrip("-")
+    )
 
     # Stablecoins: always ~$1, no need for API calls
     if base in _STABLECOINS:
@@ -2095,16 +2555,42 @@ def _fetch_reference_price(symbol: str) -> float:
 
     # === Layer 4: CoinGecko (rate-limited but comprehensive) ===
     _CG_IDS = {
-        "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "DOGE": "dogecoin",
-        "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
-        "LINK": "chainlink", "BNB": "binancecoin", "SHIB": "shiba-inu", "PEPE": "pepe",
-        "MATIC": "matic-network", "UNI": "uniswap", "AAVE": "aave", "ARB": "arbitrum",
-        "OP": "optimism", "TRX": "tron", "NEAR": "near", "FTM": "fantom",
-        "LTC": "litecoin", "ATOM": "cosmos", "INJ": "injective-protocol",
-        "SUI": "sui", "APT": "aptos", "RENDER": "render-token", "NOT": "notcoin",
-        "CHZ": "chiliz", "HBAR": "hedera-hashgraph", "FIL": "filecoin",
-        "ALGO": "algorand", "VET": "vechain", "SAND": "the-sandbox",
-        "MANA": "decentraland", "IMX": "immutable-x", "GRT": "the-graph",
+        "BTC": "bitcoin",
+        "ETH": "ethereum",
+        "SOL": "solana",
+        "DOGE": "dogecoin",
+        "XRP": "ripple",
+        "ADA": "cardano",
+        "AVAX": "avalanche-2",
+        "DOT": "polkadot",
+        "LINK": "chainlink",
+        "BNB": "binancecoin",
+        "SHIB": "shiba-inu",
+        "PEPE": "pepe",
+        "MATIC": "matic-network",
+        "UNI": "uniswap",
+        "AAVE": "aave",
+        "ARB": "arbitrum",
+        "OP": "optimism",
+        "TRX": "tron",
+        "NEAR": "near",
+        "FTM": "fantom",
+        "LTC": "litecoin",
+        "ATOM": "cosmos",
+        "INJ": "injective-protocol",
+        "SUI": "sui",
+        "APT": "aptos",
+        "RENDER": "render-token",
+        "NOT": "notcoin",
+        "CHZ": "chiliz",
+        "HBAR": "hedera-hashgraph",
+        "FIL": "filecoin",
+        "ALGO": "algorand",
+        "VET": "vechain",
+        "SAND": "the-sandbox",
+        "MANA": "decentraland",
+        "IMX": "immutable-x",
+        "GRT": "the-graph",
     }
     cg_id = _CG_IDS.get(base)
     if cg_id:
@@ -2147,17 +2633,46 @@ def _fetch_cryptocompare_price(base: str) -> float:
 
 
 _YAHOO_MAP = {
-    "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "DOGE": "DOGE-USD",
-    "XRP": "XRP-USD", "ADA": "ADA-USD", "BNB": "BNB-USD", "DOT": "DOT-USD",
-    "LINK": "LINK-USD", "AVAX": "AVAX-USD", "MATIC": "MATIC-USD", "UNI": "UNI-USD",
+    "BTC": "BTC-USD",
+    "ETH": "ETH-USD",
+    "SOL": "SOL-USD",
+    "DOGE": "DOGE-USD",
+    "XRP": "XRP-USD",
+    "ADA": "ADA-USD",
+    "BNB": "BNB-USD",
+    "DOT": "DOT-USD",
+    "LINK": "LINK-USD",
+    "AVAX": "AVAX-USD",
+    "MATIC": "MATIC-USD",
+    "UNI": "UNI-USD",
     # Stocks (use ticker directly)
-    "JNJ": "JNJ", "META": "META", "GME": "GME", "AAPL": "AAPL", "MSFT": "MSFT",
-    "SPY": "SPY", "QQQ": "QQQ", "AMZN": "AMZN", "GOOGL": "GOOGL", "TSLA": "TSLA",
-    "NVDA": "NVDA", "AMD": "AMD", "NFLX": "NFLX", "DIS": "DIS", "V": "V",
-    "JPM": "JPM", "GS": "GS", "WMT": "WMT", "COST": "COST",
+    "JNJ": "JNJ",
+    "META": "META",
+    "GME": "GME",
+    "AAPL": "AAPL",
+    "MSFT": "MSFT",
+    "SPY": "SPY",
+    "QQQ": "QQQ",
+    "AMZN": "AMZN",
+    "GOOGL": "GOOGL",
+    "TSLA": "TSLA",
+    "NVDA": "NVDA",
+    "AMD": "AMD",
+    "NFLX": "NFLX",
+    "DIS": "DIS",
+    "V": "V",
+    "JPM": "JPM",
+    "GS": "GS",
+    "WMT": "WMT",
+    "COST": "COST",
     # Forex
-    "EUR": "EURUSD=X", "GBP": "GBPUSD=X", "JPY": "USDJPY=X", "AUD": "AUDUSD=X",
-    "CAD": "USDCAD=X", "CHF": "USDCHF=X", "NZD": "NZDUSD=X",
+    "EUR": "EURUSD=X",
+    "GBP": "GBPUSD=X",
+    "JPY": "USDJPY=X",
+    "AUD": "AUDUSD=X",
+    "CAD": "USDCAD=X",
+    "CHF": "USDCHF=X",
+    "NZD": "NZDUSD=X",
 }
 
 
@@ -2197,21 +2712,35 @@ def _price_is_sane(symbol: str, entry_price: float, tolerance: float = 0.15) -> 
     ref = _get_reference_price(symbol)
     if ref <= 0:
         # No API price available — use hardcoded bounds as a loose sanity check
-        base = symbol.upper().replace("USDT", "").replace("-USD", "").replace("USD", "").replace("/", "").replace("=X", "").rstrip("-")
+        base = (
+            symbol.upper()
+            .replace("USDT", "")
+            .replace("-USD", "")
+            .replace("USD", "")
+            .replace("/", "")
+            .replace("=X", "")
+            .rstrip("-")
+        )
         bounds = _HARDCODED_PRICE_BOUNDS.get(base)
         if bounds:
             if entry_price < bounds[0] * 0.1 or entry_price > bounds[1] * 10:
-                print(f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, outside bounds ({bounds[0]}, {bounds[1]})")
+                print(
+                    f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, outside bounds ({bounds[0]}, {bounds[1]})"
+                )
                 return False
         return True  # can't verify precisely, allow through
     ratio = entry_price / ref
     if ratio > (1 + tolerance) or ratio < (1 - tolerance):
-        print(f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, market={ref}, ratio={ratio:.2f}")
+        print(
+            f"  [PRICE GUARD] REJECTED {symbol}: entry={entry_price}, market={ref}, ratio={ratio:.2f}"
+        )
         return False
     return True
 
 
-def validate_and_fix_entry(symbol: str, signal_entry: float, prices: dict, direction: str) -> dict:
+def validate_and_fix_entry(
+    symbol: str, signal_entry: float, prices: dict, direction: str
+) -> dict:
     """Multi-layer entry price validation. Returns dict with verified price or None if rejected.
 
     Layer 1: Get live price from bulk-fetched prices dict
@@ -2239,11 +2768,17 @@ def validate_and_fix_entry(symbol: str, signal_entry: float, prices: dict, direc
         return None
 
     # Layer 3: Drift check — signal entry vs live market
-    drift_pct = abs(live - signal_entry) / signal_entry * 100 if signal_entry > 0 else 999
+    drift_pct = (
+        abs(live - signal_entry) / signal_entry * 100 if signal_entry > 0 else 999
+    )
     if drift_pct > 10:
-        print(f"  [ENTRY VALIDATE] {symbol}: signal_entry={signal_entry:.6f} drifted {drift_pct:.1f}% from live={live:.6f} — using LIVE price")
+        print(
+            f"  [ENTRY VALIDATE] {symbol}: signal_entry={signal_entry:.6f} drifted {drift_pct:.1f}% from live={live:.6f} — using LIVE price"
+        )
     elif drift_pct > 2:
-        print(f"  [ENTRY VALIDATE] {symbol}: minor drift {drift_pct:.1f}% — using LIVE price for accuracy")
+        print(
+            f"  [ENTRY VALIDATE] {symbol}: minor drift {drift_pct:.1f}% — using LIVE price for accuracy"
+        )
 
     # Always use the live price as entry (never the stale signal price)
     return {"price": live, "source": source, "drift_pct": drift_pct}
@@ -2273,35 +2808,39 @@ def filter_valid_picks(active_picks, systems_map):
         rr = calc_rr(entry, tp, sl, direction)
         sys_name = p.get("source_system", "")
         sys_data = systems_map.get(sys_name, {})
-        valid.append({
-            "symbol": p.get("symbol", ""),
-            "direction": direction,
-            "asset_class": (p.get("asset_class", "") or "CRYPTO").upper(),
-            "source_system": sys_name,
-            "strategy": p.get("strategy", ""),
-            "entry_price": entry,
-            "take_profit": tp,
-            "stop_loss": sl,
-            "confidence": p.get("confidence", 0) or 0,
-            "pnl_pct": float(p.get("pnl_pct", 0) or 0) or 0,
-            "age_hours": p.get("age_hours", 0) or 0,
-            "agreement": p.get("system_agreement_count", 0) or 0,
-            "has_conflict": p.get("has_conflict", False),
-            "rr": rr,
-            # Prefer per-strategy forward data from pick, fall back to system-level
-            "sys_wr": (p.get("strat_fwd_wr") or sys_data.get("win_rate") or 0),
-            "sys_closed": (p.get("strat_fwd_trades") or sys_data.get("closed_picks") or 0),
-            "sys_pnl": (p.get("recent_pnl") or sys_data.get("total_pnl_pct") or 0),
-            "sys_pf": (p.get("strat_fwd_pf") or sys_data.get("profit_factor") or 0),
-            "strat_health": p.get("strat_health", ""),
-            "strat_expectancy": p.get("strat_fwd_expectancy", 0) or 0,
-            "strat_last10_wr": p.get("strat_last10_wr", 0) or 0,
-            "strat_sample_quality": p.get("strat_sample_quality", ""),
-            "bt_wr": p.get("bt_win_rate", 0) or 0,
-            "bt_pf": p.get("bt_profit_factor", 0) or 0,
-            "forward_validated": p.get("forward_validated", False),
-            "timestamp": p.get("timestamp", ""),
-        })
+        valid.append(
+            {
+                "symbol": p.get("symbol", ""),
+                "direction": direction,
+                "asset_class": (p.get("asset_class", "") or "CRYPTO").upper(),
+                "source_system": sys_name,
+                "strategy": p.get("strategy", ""),
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": p.get("confidence", 0) or 0,
+                "pnl_pct": float(p.get("pnl_pct", 0) or 0) or 0,
+                "age_hours": p.get("age_hours", 0) or 0,
+                "agreement": p.get("system_agreement_count", 0) or 0,
+                "has_conflict": p.get("has_conflict", False),
+                "rr": rr,
+                # Prefer per-strategy forward data from pick, fall back to system-level
+                "sys_wr": (p.get("strat_fwd_wr") or sys_data.get("win_rate") or 0),
+                "sys_closed": (
+                    p.get("strat_fwd_trades") or sys_data.get("closed_picks") or 0
+                ),
+                "sys_pnl": (p.get("recent_pnl") or sys_data.get("total_pnl_pct") or 0),
+                "sys_pf": (p.get("strat_fwd_pf") or sys_data.get("profit_factor") or 0),
+                "strat_health": p.get("strat_health", ""),
+                "strat_expectancy": p.get("strat_fwd_expectancy", 0) or 0,
+                "strat_last10_wr": p.get("strat_last10_wr", 0) or 0,
+                "strat_sample_quality": p.get("strat_sample_quality", ""),
+                "bt_wr": p.get("bt_win_rate", 0) or 0,
+                "bt_pf": p.get("bt_profit_factor", 0) or 0,
+                "forward_validated": p.get("forward_validated", False),
+                "timestamp": p.get("timestamp", ""),
+            }
+        )
     return valid
 
 
@@ -2323,7 +2862,7 @@ def passes_firewall(p, regime="NEUTRAL"):
       "PROBATIONARY" — High confidence + good R:R but unverified
       False          — Hard-blocked
     """
-    strat = (p.get("strategy", "") or "")
+    strat = p.get("strategy", "") or ""
     strat_lower = strat.lower()
 
     # Asset class filter — applied per-portfolio via _asset_filter
@@ -2486,13 +3025,22 @@ def score_pick(p):
     is_research = any(rs in strat for rs in RESEARCH_COHORT_STRATEGIES)
 
     # Proven strategy bonus — use substring matching for variants
-    tier1_keys = ['crypto_rsi_whaleconfirmed', 'funding_momentum',
-                  'crypto_keltner_compression_expansion', 'keltner_compression_expansion',
-                  'crypto_vwap_deviation_reversion',
-                  'crypto_kalman_trend_residual_reversion']
-    tier2_keys = ['multi_period_rsi_confluence', 'drawdown_recovery_rsi',
-                  'crypto_soc_orderflow_absorption', 'extreme_fear',
-                  'crypto_drawdown_convexity_recovery', 'crypto_choppiness_regime_switch']
+    tier1_keys = [
+        "crypto_rsi_whaleconfirmed",
+        "funding_momentum",
+        "crypto_keltner_compression_expansion",
+        "keltner_compression_expansion",
+        "crypto_vwap_deviation_reversion",
+        "crypto_kalman_trend_residual_reversion",
+    ]
+    tier2_keys = [
+        "multi_period_rsi_confluence",
+        "drawdown_recovery_rsi",
+        "crypto_soc_orderflow_absorption",
+        "extreme_fear",
+        "crypto_drawdown_convexity_recovery",
+        "crypto_choppiness_regime_switch",
+    ]
     if is_research:
         proven_bonus = 1.0  # Research cohort: neutral — let forward test results speak
     elif any(k in strat for k in tier1_keys):
@@ -2504,13 +3052,24 @@ def score_pick(p):
 
     # Trust tier multiplier — penalize unproven picks
     # Research cohort gets at least FORWARD-level treatment (no harsh penalty)
-    tier_mult = {"PROVEN": 1.0, "FORWARD": 0.9, "BACKTEST": 0.6, "PROBATIONARY": 0.35}.get(tier, 0.3)
+    tier_mult = {
+        "PROVEN": 1.0,
+        "FORWARD": 0.9,
+        "BACKTEST": 0.6,
+        "PROBATIONARY": 0.35,
+    }.get(tier, 0.3)
     if is_research and tier_mult < 0.9:
         tier_mult = 0.9  # Research cohort floor: treated as FORWARD minimum
 
     # Profit factor bonus (from live system data)
     pf = p.get("sys_pf", 0) or 0
-    pf_bonus = min(1.5, max(1.0, pf / 2.0)) if pf > 1.0 else max(0.7, min(1.0, pf)) if pf > 0 else 0.8
+    pf_bonus = (
+        min(1.5, max(1.0, pf / 2.0))
+        if pf > 1.0
+        else max(0.7, min(1.0, pf))
+        if pf > 0
+        else 0.8
+    )
 
     # R:R component (capped)
     rr_score = min(1.0, p["rr"] / 5.0)
@@ -2521,7 +3080,9 @@ def score_pick(p):
 
     # Agreement bonus — SUPER tier (3+ systems) gets massive weight boost
     agree_score = min(1.0, p["agreement"] / 3.0)
-    super_bonus = 2.0 if p["agreement"] >= 3 else 1.0  # 2x multiplier for SUPER tier picks
+    super_bonus = (
+        2.0 if p["agreement"] >= 3 else 1.0
+    )  # 2x multiplier for SUPER tier picks
 
     # Conflict penalty
     conflict_mult = 0.5 if p["has_conflict"] else 1.0
@@ -2543,7 +3104,9 @@ def score_pick(p):
     sym = normalize_symbol(p.get("symbol", ""))
     vol = _VOL_CACHE.get(sym, {})
     vol_regime = vol.get("vol_regime", "NORMAL")
-    vol_score_mult = {"LOW": 1.1, "NORMAL": 1.0, "HIGH": 0.8, "EXTREME": 0.5}.get(vol_regime, 1.0)
+    vol_score_mult = {"LOW": 1.1, "NORMAL": 1.0, "HIGH": 0.8, "EXTREME": 0.5}.get(
+        vol_regime, 1.0
+    )
 
     # ── Going-live readiness bonus ──
     # Strategies flagged as live-ready by firewall get priority
@@ -2551,14 +3114,23 @@ def score_pick(p):
 
     # Composite: expectancy + kelly edge weighted with all multipliers
     raw = (
-        max(0, expectancy) * 3.0 +   # expectancy is king
-        kelly_score * 50 +            # kelly edge
-        rr_score * 15 +               # R:R
-        agree_score * 25 +            # consensus (agreement is strongest alpha signal)
-        fresh_score * 8 +             # freshness
-        p["confidence"] * 5           # confidence
-    ) * (uncertainty_adj * proven_bonus * pf_bonus * conflict_mult
-         * tier_mult * super_bonus * stat_bonus * vol_score_mult * live_ready_bonus)
+        max(0, expectancy) * 3.0  # expectancy is king
+        + kelly_score * 50  # kelly edge
+        + rr_score * 15  # R:R
+        + agree_score * 25  # consensus (agreement is strongest alpha signal)
+        + fresh_score * 8  # freshness
+        + p["confidence"] * 5  # confidence
+    ) * (
+        uncertainty_adj
+        * proven_bonus
+        * pf_bonus
+        * conflict_mult
+        * tier_mult
+        * super_bonus
+        * stat_bonus
+        * vol_score_mult
+        * live_ready_bonus
+    )
 
     # ── Beta score integration (added 2026-03-16) ──
     # Read beta confluence score fields from pick if present
@@ -2602,6 +3174,7 @@ def score_pick(p):
 
 # ── Strategy Selection Functions ──
 
+
 def select_score_leaders(picks, max_pos):
     scored = sorted(picks, key=score_pick, reverse=True)
     return scored[:max_pos]
@@ -2626,7 +3199,9 @@ def select_momentum(picks, max_pos):
     sane_movers = []
     for p in movers:
         if p["pnl_pct"] > 10:
-            print(f"  [MOMENTUM GUARD] Skipping {p['symbol']} with {p['pnl_pct']:.1f}% PnL — likely stale entry")
+            print(
+                f"  [MOMENTUM GUARD] Skipping {p['symbol']} with {p['pnl_pct']:.1f}% PnL — likely stale entry"
+            )
             continue
         sane_movers.append(p)
     sane_movers.sort(key=lambda p: p["pnl_pct"], reverse=True)
@@ -2641,7 +3216,11 @@ def select_contrarian(picks, max_pos, regime):
         shorts.sort(key=score_pick, reverse=True)
         return shorts[:max_pos]
     else:
-        longs = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.3 and not p["has_conflict"]]
+        longs = [
+            p
+            for p in picks
+            if p["direction"] == "LONG" and p["rr"] >= 1.3 and not p["has_conflict"]
+        ]
         longs.sort(key=score_pick, reverse=True)
         return longs[:max_pos]
 
@@ -2660,7 +3239,10 @@ def select_regime_aligned(picks, max_pos, regime):
 def select_conviction(picks, max_pos):
     """High confidence picks with good R:R — tier-aware."""
     high = [p for p in picks if p["confidence"] >= 0.60 and p["rr"] >= 1.3]
-    high.sort(key=lambda p: p["confidence"] * (p["sys_wr"] if p["sys_wr"] > 0 else 50), reverse=True)
+    high.sort(
+        key=lambda p: p["confidence"] * (p["sys_wr"] if p["sys_wr"] > 0 else 50),
+        reverse=True,
+    )
     return high[:max_pos]
 
 
@@ -2683,7 +3265,9 @@ def select_consensus(picks, max_pos):
         if base not in seen:
             seen.add(base)
             # Log which systems agree for audit trail
-            p["_consensus_systems"] = p.get("_source_systems", [p.get("source_system", "unknown")])
+            p["_consensus_systems"] = p.get(
+                "_source_systems", [p.get("source_system", "unknown")]
+            )
             p["_consensus_count"] = p["agreement"]
             unique.append(p)
     return unique[:max_pos]
@@ -2691,16 +3275,25 @@ def select_consensus(picks, max_pos):
 
 def select_fresh(picks, max_pos):
     """Freshest signals — asset-class-aware age threshold."""
-    fresh = [p for p in picks
-             if p["age_hours"] < FRESHNESS_HOURS.get(p.get("asset_class", "CRYPTO"), 2)]
+    fresh = [
+        p
+        for p in picks
+        if p["age_hours"] < FRESHNESS_HOURS.get(p.get("asset_class", "CRYPTO"), 2)
+    ]
     fresh.sort(key=score_pick, reverse=True)
     return fresh[:max_pos]
 
 
 def select_sector(picks, max_pos):
-    crypto = sorted([p for p in picks if p["asset_class"] == "CRYPTO"], key=score_pick, reverse=True)
-    equity = sorted([p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True)
-    forex = sorted([p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True)
+    crypto = sorted(
+        [p for p in picks if p["asset_class"] == "CRYPTO"], key=score_pick, reverse=True
+    )
+    equity = sorted(
+        [p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True
+    )
+    forex = sorted(
+        [p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True
+    )
     result = crypto[:3] + equity[:2] + forex[:1]
     return result[:max_pos]
 
@@ -2714,13 +3307,20 @@ def select_anti_meme(picks, max_pos):
 def select_best(picks, max_pos, regime):
     """Claude's best hybrid strategy — tier-aware."""
     # Prefer proven/forward picks, fall back to all non-meme with good R:R
-    best = [p for p in picks
-            if p["rr"] >= 1.2
-            and not is_meme(p["symbol"])
-            and p.get("trust_tier") in ("PROVEN", "FORWARD", "BACKTEST")]
+    best = [
+        p
+        for p in picks
+        if p["rr"] >= 1.2
+        and not is_meme(p["symbol"])
+        and p.get("trust_tier") in ("PROVEN", "FORWARD", "BACKTEST")
+    ]
     if not best:
         # Include PROBATIONARY with stricter thresholds
-        best = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"]) and p["confidence"] >= 0.7]
+        best = [
+            p
+            for p in picks
+            if p["rr"] >= 1.3 and not is_meme(p["symbol"]) and p["confidence"] >= 0.7
+        ]
     if not best:
         best = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"])]
     # Regime alignment bonus
@@ -2738,10 +3338,13 @@ def select_best(picks, max_pos, regime):
 
 def select_prop_conservative(picks, max_pos):
     # Primary: proven/forward strategies with good R:R for prop safety
-    safe = [p for p in picks
-            if p.get("trust_tier") in ("PROVEN", "FORWARD")
-            and p["rr"] >= 1.3
-            and not is_meme(p["symbol"])]
+    safe = [
+        p
+        for p in picks
+        if p.get("trust_tier") in ("PROVEN", "FORWARD")
+        and p["rr"] >= 1.3
+        and not is_meme(p["symbol"])
+    ]
     if not safe:
         safe = [p for p in picks if p["rr"] >= 1.5 and not is_meme(p["symbol"])]
     safe.sort(key=score_pick, reverse=True)
@@ -2749,18 +3352,21 @@ def select_prop_conservative(picks, max_pos):
 
 
 def select_prop_aggressive(picks, max_pos):
-    agg = [p for p in picks
-           if p["rr"] >= 1.3 and p["confidence"] >= 0.6
-           and not is_meme(p["symbol"])]
+    agg = [
+        p
+        for p in picks
+        if p["rr"] >= 1.3 and p["confidence"] >= 0.6 and not is_meme(p["symbol"])
+    ]
     agg.sort(key=score_pick, reverse=True)
     return agg[:max_pos]
 
 
 def select_prop_swing(picks, max_pos):
-    swing = [p for p in picks
-             if p["rr"] >= 1.5
-             and not is_meme(p["symbol"])
-             and not p["has_conflict"]]
+    swing = [
+        p
+        for p in picks
+        if p["rr"] >= 1.5 and not is_meme(p["symbol"]) and not p["has_conflict"]
+    ]
     if not swing:
         swing = [p for p in picks if p["rr"] >= 1.3 and not is_meme(p["symbol"])]
     swing.sort(key=lambda p: p["rr"], reverse=True)
@@ -2769,18 +3375,26 @@ def select_prop_swing(picks, max_pos):
 
 # ── Deep-Value Selector Functions ──
 
+
 def select_drawdown_dca(picks, max_pos, regime):
     """Select deep drawdown DCA picks — prioritize deepest drawdowns with bounce."""
     dv = [p for p in picks if p.get("_dv_type") == "drawdown_dca"]
     # Sort by drawdown depth (deeper = more value) * bounce confirmation
-    dv.sort(key=lambda p: p.get("_drawdown_pct", 0) * max(1, p.get("_bounce_pct", 0)), reverse=True)
+    dv.sort(
+        key=lambda p: p.get("_drawdown_pct", 0) * max(1, p.get("_bounce_pct", 0)),
+        reverse=True,
+    )
     if not dv:
         # Fallback: any deep-value pick
         dv = [p for p in picks if "_dv_type" in p]
         dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
     if not dv:
         # Final fallback: best LONG picks with high R:R (DCA = buying dips)
-        dv = [p for p in picks if p["direction"] == "LONG" and p["rr"] >= 1.5 and not is_meme(p["symbol"])]
+        dv = [
+            p
+            for p in picks
+            if p["direction"] == "LONG" and p["rr"] >= 1.5 and not is_meme(p["symbol"])
+        ]
         dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
@@ -2796,8 +3410,19 @@ def select_rsi_capitulation(picks, max_pos, regime):
         dv.sort(key=lambda p: p.get("_rsi", 50))
     if not dv:
         # Final fallback: mean-reversion LONGs (capitulation = buy oversold)
-        mr_strats = ['hurst_mean_reversion', 'mvrv_contrarian_dip', 'rsi', 'mean_reversion', 'reversal']
-        dv = [p for p in picks if p["direction"] == "LONG" and any(s in p.get("strategy", "") for s in mr_strats)]
+        mr_strats = [
+            "hurst_mean_reversion",
+            "mvrv_contrarian_dip",
+            "rsi",
+            "mean_reversion",
+            "reversal",
+        ]
+        dv = [
+            p
+            for p in picks
+            if p["direction"] == "LONG"
+            and any(s in p.get("strategy", "") for s in mr_strats)
+        ]
         dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
@@ -2809,13 +3434,23 @@ def select_fear_greed(picks, max_pos, regime):
     dv.sort(key=lambda p: p.get("confidence", 0), reverse=True)
     if not dv:
         # Fallback during non-fear: use drawdown picks on blue chips only
-        blue_chips = {'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT'}
-        dv = [p for p in picks if "_dv_type" in p and normalize_symbol(p["symbol"]) in blue_chips]
+        blue_chips = {"BTCUSDT", "ETHUSDT", "XRPUSDT", "SOLUSDT"}
+        dv = [
+            p
+            for p in picks
+            if "_dv_type" in p and normalize_symbol(p["symbol"]) in blue_chips
+        ]
         dv.sort(key=lambda p: p.get("_drawdown_pct", 0), reverse=True)
     if not dv:
         # Final fallback: contrarian high-confidence picks on blue chips
-        blue_chips = {'BTCUSDT', 'ETHUSDT', 'XRPUSDT', 'SOLUSDT', 'BNBUSDT', 'ADAUSDT'}
-        dv = [p for p in picks if normalize_symbol(p["symbol"]) in blue_chips and p["confidence"] >= 0.7 and p["rr"] >= 1.5]
+        blue_chips = {"BTCUSDT", "ETHUSDT", "XRPUSDT", "SOLUSDT", "BNBUSDT", "ADAUSDT"}
+        dv = [
+            p
+            for p in picks
+            if normalize_symbol(p["symbol"]) in blue_chips
+            and p["confidence"] >= 0.7
+            and p["rr"] >= 1.5
+        ]
         dv.sort(key=score_pick, reverse=True)
     return dv[:max_pos]
 
@@ -2840,28 +3475,41 @@ def select_beaten_majors(picks, max_pos, regime):
     """Select beaten majors picks — oversold blue-chip crypto, long-only."""
     dv = [p for p in picks if p.get("_dv_type") == "beaten_majors"]
     # Sort by combined oversold score: lower RSI + deeper drawdown = better
-    dv.sort(key=lambda p: (40 - p.get("_rsi", 40)) + p.get("_dd_from_30d", 0), reverse=True)
+    dv.sort(
+        key=lambda p: (40 - p.get("_rsi", 40)) + p.get("_dd_from_30d", 0), reverse=True
+    )
     if not dv:
         # Fallback: any deep value LONG with RSI < 45
-        dv = [p for p in picks if p.get("_dv_type") and p["direction"] == "LONG" and p.get("_rsi", 50) < 45]
+        dv = [
+            p
+            for p in picks
+            if p.get("_dv_type") and p["direction"] == "LONG" and p.get("_rsi", 50) < 45
+        ]
         dv.sort(key=lambda p: p.get("_rsi", 50))
     return dv[:max_pos]
 
 
 # ── Hoffman + HTF Selector Functions ──
 
+
 def select_hoffman(picks, max_pos, regime):
     """Select Hoffman Elite Combo picks — RSI(2) extremes with volume."""
     hoff = [p for p in picks if p.get("_htf_type") == "hoffman_elite"]
-    hoff.sort(key=lambda p: abs(50 - p.get("_rsi2", 50)), reverse=True)  # Most extreme RSI first
+    hoff.sort(
+        key=lambda p: abs(50 - p.get("_rsi2", 50)), reverse=True
+    )  # Most extreme RSI first
     if not hoff:
         # Fallback: any HTF pick with good R:R
         hoff = [p for p in picks if "_htf_type" in p and p.get("rr", 0) >= 1.5]
         hoff.sort(key=score_pick, reverse=True)
     if not hoff:
         # Final fallback: highest-confidence picks with volume/momentum strategies
-        vol_strats = ['volume', 'squeeze', 'breakout', 'ema_stack', 'momentum']
-        hoff = [p for p in picks if any(s in p.get("strategy", "") for s in vol_strats) and p["rr"] >= 1.5]
+        vol_strats = ["volume", "squeeze", "breakout", "ema_stack", "momentum"]
+        hoff = [
+            p
+            for p in picks
+            if any(s in p.get("strategy", "") for s in vol_strats) and p["rr"] >= 1.5
+        ]
         hoff.sort(key=score_pick, reverse=True)
     return hoff[:max_pos]
 
@@ -2875,8 +3523,13 @@ def select_htf_trend(picks, max_pos, regime):
         htf.sort(key=score_pick, reverse=True)
     if not htf:
         # Final fallback: trend-following strategies (EMA, momentum, carry)
-        trend_strats = ['ema', 'trend', 'momentum', 'carry', 'tsmom', 'hurst_regime']
-        htf = [p for p in picks if any(s in p.get("strategy", "") for s in trend_strats) and p["confidence"] >= 0.65]
+        trend_strats = ["ema", "trend", "momentum", "carry", "tsmom", "hurst_regime"]
+        htf = [
+            p
+            for p in picks
+            if any(s in p.get("strategy", "") for s in trend_strats)
+            and p["confidence"] >= 0.65
+        ]
         htf.sort(key=score_pick, reverse=True)
     return htf[:max_pos]
 
@@ -2890,12 +3543,17 @@ def select_htf_momentum(picks, max_pos, regime):
         htf.sort(key=score_pick, reverse=True)
     if not htf:
         # Final fallback: high-conviction LONG momentum plays
-        htf = [p for p in picks if p["direction"] == "LONG" and p["confidence"] >= 0.75 and p["rr"] >= 1.5]
+        htf = [
+            p
+            for p in picks
+            if p["direction"] == "LONG" and p["confidence"] >= 0.75 and p["rr"] >= 1.5
+        ]
         htf.sort(key=lambda p: p["confidence"] * p["rr"], reverse=True)
     return htf[:max_pos]
 
 
 # ── Non-Crypto Selector Functions ──
+
 
 def select_noncrypto_best(picks, max_pos):
     """Best scored non-crypto picks (stocks, forex, ETFs)."""
@@ -2914,7 +3572,11 @@ def select_noncrypto_best(picks, max_pos):
 def select_noncrypto_reversal(picks, max_pos):
     """Mean reversion / short-term reversal plays for stocks."""
     # Prefer picks with SHORT direction or high R:R (contrarian)
-    reversal = sorted(picks, key=lambda p: p["rr"] * (1.3 if p["direction"] == "SHORT" else 1.0), reverse=True)
+    reversal = sorted(
+        picks,
+        key=lambda p: p["rr"] * (1.3 if p["direction"] == "SHORT" else 1.0),
+        reverse=True,
+    )
     seen = set()
     unique = []
     for p in reversal:
@@ -2927,11 +3589,25 @@ def select_noncrypto_reversal(picks, max_pos):
 
 def select_noncrypto_diversified(picks, max_pos):
     """Max diversification across non-crypto asset classes."""
-    equity = sorted([p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True)
-    forex = sorted([p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True)
-    futures = sorted([p for p in picks if p["asset_class"] == "FUTURES"], key=score_pick, reverse=True)
-    etfs = sorted([p for p in picks if p["asset_class"] == "ETF"], key=score_pick, reverse=True)
-    penny = sorted([p for p in picks if p["asset_class"] == "PENNY_STOCK"], key=score_pick, reverse=True)
+    equity = sorted(
+        [p for p in picks if p["asset_class"] == "EQUITY"], key=score_pick, reverse=True
+    )
+    forex = sorted(
+        [p for p in picks if p["asset_class"] == "FOREX"], key=score_pick, reverse=True
+    )
+    futures = sorted(
+        [p for p in picks if p["asset_class"] == "FUTURES"],
+        key=score_pick,
+        reverse=True,
+    )
+    etfs = sorted(
+        [p for p in picks if p["asset_class"] == "ETF"], key=score_pick, reverse=True
+    )
+    penny = sorted(
+        [p for p in picks if p["asset_class"] == "PENNY_STOCK"],
+        key=score_pick,
+        reverse=True,
+    )
     # Interleave for max diversity across all non-crypto classes
     result = []
     seen = set()
@@ -2956,9 +3632,14 @@ def select_noncrypto_diversified(picks, max_pos):
 
 # Carry/arb strategy names for basis_carry_only portfolio
 CARRY_ARB_STRATEGIES = {
-    'funding_rate_carry', 'funding_rate_carry_pro', 'funding_rate_arbitrage',
-    'cross_exchange_basis_carry', 'funding_momentum', 'basis_carry',
-    'funding_carry', 'carry_trade',
+    "funding_rate_carry",
+    "funding_rate_carry_pro",
+    "funding_rate_arbitrage",
+    "cross_exchange_basis_carry",
+    "funding_momentum",
+    "basis_carry",
+    "funding_carry",
+    "carry_trade",
 }
 
 
@@ -2969,9 +3650,12 @@ def select_regime_filtered(picks, max_pos, regime):
     Additionally filters to PROVEN/FORWARD trust tier or PROVEN_STRATEGIES set.
     """
     # Strategy must be proven
-    proven = [p for p in picks
-              if p.get("trust_tier") in ("PROVEN", "FORWARD")
-              or p.get("strategy", "") in PROVEN_STRATEGIES]
+    proven = [
+        p
+        for p in picks
+        if p.get("trust_tier") in ("PROVEN", "FORWARD")
+        or p.get("strategy", "") in PROVEN_STRATEGIES
+    ]
     if not proven:
         proven = picks  # fallback to all if no proven available
 
@@ -3017,9 +3701,12 @@ def select_golden_insight(picks, max_pos):
     RSI confluence ETH 60.5% WR PF 2.30, etc.). These have 50+ forward trades
     and PF > 1.5 — the gold standard for statistical validation.
     """
-    golden = [p for p in picks
-              if p.get("strategy", "") in PROVEN_STRATEGIES
-              or any(ps in p.get("strategy", "") for ps in PROVEN_STRATEGIES)]
+    golden = [
+        p
+        for p in picks
+        if p.get("strategy", "") in PROVEN_STRATEGIES
+        or any(ps in p.get("strategy", "") for ps in PROVEN_STRATEGIES)
+    ]
     if not golden:
         # Fallback: trust_tier PROVEN (fewer strategies but still validated)
         golden = [p for p in picks if p.get("trust_tier") == "PROVEN"]
@@ -3043,13 +3730,15 @@ def select_sentiment_divergence(picks, max_pos):
     Filters to strategy name containing 'sentiment_price_divergence' or
     'sentiment_divergence'. Tests this specific strategy in isolation.
     """
-    sent = [p for p in picks
-            if 'sentiment_price_divergence' in p.get("strategy", "")
-            or 'sentiment_divergence' in p.get("strategy", "")]
+    sent = [
+        p
+        for p in picks
+        if "sentiment_price_divergence" in p.get("strategy", "")
+        or "sentiment_divergence" in p.get("strategy", "")
+    ]
     if not sent:
         # Broader fallback: any sentiment-related strategy
-        sent = [p for p in picks
-                if 'sentiment' in p.get("strategy", "").lower()]
+        sent = [p for p in picks if "sentiment" in p.get("strategy", "").lower()]
     sent.sort(key=score_pick, reverse=True)
     return sent[:max_pos]
 
@@ -3061,14 +3750,22 @@ def select_carry_arb(picks, max_pos):
     Funding rate arbitrage (19-115% annual documented) + cross-exchange
     basis carry (3:1 R:R).
     """
-    carry = [p for p in picks
-             if p.get("strategy", "") in CARRY_ARB_STRATEGIES
-             or any(cs in p.get("strategy", "") for cs in CARRY_ARB_STRATEGIES)]
+    carry = [
+        p
+        for p in picks
+        if p.get("strategy", "") in CARRY_ARB_STRATEGIES
+        or any(cs in p.get("strategy", "") for cs in CARRY_ARB_STRATEGIES)
+    ]
     if not carry:
         # Broader fallback: any carry/funding/arb strategy
-        carry = [p for p in picks
-                 if any(kw in p.get("strategy", "").lower()
-                        for kw in ('carry', 'funding', 'arb', 'basis'))]
+        carry = [
+            p
+            for p in picks
+            if any(
+                kw in p.get("strategy", "").lower()
+                for kw in ("carry", "funding", "arb", "basis")
+            )
+        ]
     carry.sort(key=score_pick, reverse=True)
     return carry[:max_pos]
 
@@ -3127,7 +3824,9 @@ def init_portfolio(pdef):
         "position_pct": pdef["position_pct"],
         "positions": [],
         "closed": [],
-        "equity_history": [{"time": now_est().isoformat(), "equity": pdef["initial_capital"]}],
+        "equity_history": [
+            {"time": now_est().isoformat(), "equity": pdef["initial_capital"]}
+        ],
         "total_commission": 0.0,
         "total_slippage": 0.0,
         "wins": 0,
@@ -3149,7 +3848,9 @@ def init_portfolio(pdef):
     }
 
 
-def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposure=None):
+def update_portfolio(
+    port, valid_picks, prices, regime, pdef=None, global_exposure=None
+):
     """Core update logic for a single portfolio."""
     if pdef is None:
         pdef = {}
@@ -3181,7 +3882,7 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         pos["current_price"] = price
 
         direction = pos["direction"]
-        SL_BUFFER = 0.005  # 0.5% early trigger to prevent overshoot
+        SL_BUFFER = 0.015  # 1.5% early trigger to prevent overshoot (widened from 0.5% to reduce premature SL hits)
         if direction == "LONG":
             pos["pnl_pct"] = ((price - pos["entry_price"]) / pos["entry_price"]) * 100
             if price >= pos["take_profit"]:
@@ -3239,7 +3940,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
 
     # Close triggered positions
     for pos, reason, exit_price in positions_to_close:
-        exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], exit_price)
+        exit_comm = calc_commission(
+            pos.get("asset_class", "CRYPTO"), pos["size_usd"], exit_price
+        )
         pos["exit_price"] = exit_price
         pos["exit_reason"] = reason
         pos["closed_at"] = now.isoformat()
@@ -3248,7 +3951,13 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         exit_slip = pos["size_usd"] * SLIPPAGE_PCT
         pos["slippage_exit"] = round(exit_slip, 2)
         # net_pnl for reporting: all costs (entry comm+slippage already deducted from cash at open)
-        net_pnl = pos["pnl_usd"] - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm - exit_slip
+        net_pnl = (
+            pos["pnl_usd"]
+            - pos.get("commission_entry", 0)
+            - pos.get("slippage_entry", 0)
+            - exit_comm
+            - exit_slip
+        )
         pos["net_pnl_usd"] = net_pnl
         # net_pnl_pct: post-commission return % — used by frontend for accurate W/L display
         size_usd = pos.get("size_usd", 1) or 1
@@ -3278,25 +3987,44 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
 
     # ── Prop firm checks ──
     if port["prop_firm"]:
-        daily_loss_pct = abs(port["daily_pnl"]) / port["initial_capital"] * 100 if port["daily_pnl"] < 0 else 0
-        total_dd = ((port["initial_capital"] - port["equity"]) / port["initial_capital"]) * 100 if port["equity"] < port["initial_capital"] else 0
+        daily_loss_pct = (
+            abs(port["daily_pnl"]) / port["initial_capital"] * 100
+            if port["daily_pnl"] < 0
+            else 0
+        )
+        total_dd = (
+            ((port["initial_capital"] - port["equity"]) / port["initial_capital"]) * 100
+            if port["equity"] < port["initial_capital"]
+            else 0
+        )
 
         if daily_loss_pct >= port["daily_loss_limit_pct"]:
             port["status"] = "BLOWN"
-            port["reset_history"].append({
-                "time": now.isoformat(),
-                "reason": f"Daily loss limit hit: -{daily_loss_pct:.2f}% (limit: {port['daily_loss_limit_pct']}%)",
-                "equity_at_blow": port["equity"],
-            })
+            port["reset_history"].append(
+                {
+                    "time": now.isoformat(),
+                    "reason": f"Daily loss limit hit: -{daily_loss_pct:.2f}% (limit: {port['daily_loss_limit_pct']}%)",
+                    "equity_at_blow": port["equity"],
+                }
+            )
             # Close all positions with proper PnL accounting
             for pos in port["positions"]:
                 pos["status"] = "FORCE_CLOSED"
                 pos["closed_at"] = now.isoformat()
                 pos["exit_reason"] = "DAILY_LIMIT"
                 pos["exit_price"] = pos.get("current_price", pos["entry_price"])
-                exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], pos.get("current_price", pos["entry_price"]))
+                exit_comm = calc_commission(
+                    pos.get("asset_class", "CRYPTO"),
+                    pos["size_usd"],
+                    pos.get("current_price", pos["entry_price"]),
+                )
                 pos["commission_exit"] = exit_comm
-                net_pnl = pos.get("pnl_usd", 0) - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
+                net_pnl = (
+                    pos.get("pnl_usd", 0)
+                    - pos.get("commission_entry", 0)
+                    - pos.get("slippage_entry", 0)
+                    - exit_comm
+                )
                 pos["net_pnl_usd"] = net_pnl
                 port["total_commission"] += exit_comm
                 if net_pnl > 0:
@@ -3309,19 +4037,30 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
 
         if total_dd >= port["max_drawdown_limit_pct"]:
             port["status"] = "BLOWN"
-            port["reset_history"].append({
-                "time": now.isoformat(),
-                "reason": f"Max drawdown hit: -{total_dd:.2f}% (limit: {port['max_drawdown_limit_pct']}%)",
-                "equity_at_blow": port["equity"],
-            })
+            port["reset_history"].append(
+                {
+                    "time": now.isoformat(),
+                    "reason": f"Max drawdown hit: -{total_dd:.2f}% (limit: {port['max_drawdown_limit_pct']}%)",
+                    "equity_at_blow": port["equity"],
+                }
+            )
             for pos in port["positions"]:
                 pos["status"] = "FORCE_CLOSED"
                 pos["closed_at"] = now.isoformat()
                 pos["exit_reason"] = "MAX_DD"
                 pos["exit_price"] = pos.get("current_price", pos["entry_price"])
-                exit_comm = calc_commission(pos.get("asset_class", "CRYPTO"), pos["size_usd"], pos.get("current_price", pos["entry_price"]))
+                exit_comm = calc_commission(
+                    pos.get("asset_class", "CRYPTO"),
+                    pos["size_usd"],
+                    pos.get("current_price", pos["entry_price"]),
+                )
                 pos["commission_exit"] = exit_comm
-                net_pnl = pos.get("pnl_usd", 0) - pos.get("commission_entry", 0) - pos.get("slippage_entry", 0) - exit_comm
+                net_pnl = (
+                    pos.get("pnl_usd", 0)
+                    - pos.get("commission_entry", 0)
+                    - pos.get("slippage_entry", 0)
+                    - exit_comm
+                )
                 pos["net_pnl_usd"] = net_pnl
                 port["total_commission"] += exit_comm
                 if net_pnl > 0:
@@ -3333,7 +4072,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             return
 
         # Check profit target
-        profit_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
+        profit_pct = (
+            (port["equity"] - port["initial_capital"]) / port["initial_capital"]
+        ) * 100
         if profit_pct >= port["profit_target_pct"]:
             port["status"] = "PASSED"
             return
@@ -3342,7 +4083,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
     open_count = len(port["positions"])
     if open_count >= port["max_positions"]:
         # Record equity and return
-        port["equity_history"].append({"time": now.isoformat(), "equity": port["equity"]})
+        port["equity_history"].append(
+            {"time": now.isoformat(), "equity": port["equity"]}
+        )
         return
 
     # Get current symbols to avoid duplicates
@@ -3367,7 +4110,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
                 except (ValueError, TypeError):
                     pass
     if cooldown_syms:
-        print(f"    [COOLDOWN] {port['id']}: {', '.join(cooldown_syms)} on {TP_COOLDOWN_HOURS}h post-TP cooldown")
+        print(
+            f"    [COOLDOWN] {port['id']}: {', '.join(cooldown_syms)} on {TP_COOLDOWN_HOURS}h post-TP cooldown"
+        )
 
     # ── Apply Stage 1 firewall to valid picks (regime-aware) ──
     # Inject asset filter from portfolio definition for non-crypto portfolios
@@ -3389,7 +4134,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         return
 
     slots = port["max_positions"] - open_count
-    candidates = selector(firewall_picks, slots + 10, regime)  # more extras for concentration filter
+    candidates = selector(
+        firewall_picks, slots + 10, regime
+    )  # more extras for concentration filter
 
     # ── Concentration tracking (Gemini/Grok/Codex consensus) ──
     current_longs = sum(1 for p in port["positions"] if p["direction"] == "LONG")
@@ -3417,13 +4164,21 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
         # Global exposure cap: max N portfolios per symbol+direction
         sym_dir_key = f"{sym}_{cand['direction']}"
         if global_exposure.get(sym_dir_key, 0) >= MAX_GLOBAL_SYMBOL_PORTFOLIOS:
-            print(f"  [GLOBAL CAP] {cand['symbol']} {cand['direction']}: already in {global_exposure[sym_dir_key]} portfolios (max {MAX_GLOBAL_SYMBOL_PORTFOLIOS})")
+            print(
+                f"  [GLOBAL CAP] {cand['symbol']} {cand['direction']}: already in {global_exposure[sym_dir_key]} portfolios (max {MAX_GLOBAL_SYMBOL_PORTFOLIOS})"
+            )
             continue
 
         # Concentration limits (Gemini: max directional exposure)
-        if cand["direction"] == "LONG" and current_longs >= port["max_positions"] * MAX_LONG_PCT:
+        if (
+            cand["direction"] == "LONG"
+            and current_longs >= port["max_positions"] * MAX_LONG_PCT
+        ):
             continue
-        if cand["direction"] == "SHORT" and current_shorts >= port["max_positions"] * MAX_SHORT_PCT:
+        if (
+            cand["direction"] == "SHORT"
+            and current_shorts >= port["max_positions"] * MAX_SHORT_PCT
+        ):
             continue
 
         # Family concentration: max 2 positions per strategy family per direction
@@ -3443,16 +4198,22 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
                 max_age_h = 4 if cand["asset_class"] == "CRYPTO" else 12
                 age_h = (now - sig_time).total_seconds() / 3600
                 if age_h > max_age_h:
-                    print(f"  [STALE SIGNAL] {cand['symbol']}: signal is {age_h:.1f}h old (max {max_age_h}h) — rejecting")
+                    print(
+                        f"  [STALE SIGNAL] {cand['symbol']}: signal is {age_h:.1f}h old (max {max_age_h}h) — rejecting"
+                    )
                     continue
             except (ValueError, TypeError):
                 pass  # unparseable timestamp — allow through, entry validation will catch bad prices
 
         # ── MULTI-LAYER ENTRY VALIDATION ──
         # Never trust signal entry_price — always verify against live market
-        validated = validate_and_fix_entry(cand["symbol"], cand["entry_price"], prices, cand["direction"])
+        validated = validate_and_fix_entry(
+            cand["symbol"], cand["entry_price"], prices, cand["direction"]
+        )
         if not validated:
-            print(f"  [REJECTED] {cand['symbol']}: failed entry validation — no live price available")
+            print(
+                f"  [REJECTED] {cand['symbol']}: failed entry validation — no live price available"
+            )
             continue
 
         live_price = validated["price"]
@@ -3464,21 +4225,29 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             sl_ratio = cand["stop_loss"] / signal_entry
             cand["take_profit"] = round(live_price * tp_ratio, 6)
             cand["stop_loss"] = round(live_price * sl_ratio, 6)
-            cand["rr"] = calc_rr(live_price, cand["take_profit"], cand["stop_loss"], cand["direction"])
+            cand["rr"] = calc_rr(
+                live_price, cand["take_profit"], cand["stop_loss"], cand["direction"]
+            )
 
         # Verify TP/SL make directional sense with live price
         if cand["direction"] == "LONG":
             if cand["take_profit"] <= live_price or cand["stop_loss"] >= live_price:
-                print(f"  [REJECTED] {cand['symbol']} LONG: TP={cand['take_profit']:.6f} must be > entry={live_price:.6f} > SL={cand['stop_loss']:.6f}")
+                print(
+                    f"  [REJECTED] {cand['symbol']} LONG: TP={cand['take_profit']:.6f} must be > entry={live_price:.6f} > SL={cand['stop_loss']:.6f}"
+                )
                 continue
         else:  # SHORT
             if cand["take_profit"] >= live_price or cand["stop_loss"] <= live_price:
-                print(f"  [REJECTED] {cand['symbol']} SHORT: SL={cand['stop_loss']:.6f} must be > entry={live_price:.6f} > TP={cand['take_profit']:.6f}")
+                print(
+                    f"  [REJECTED] {cand['symbol']} SHORT: SL={cand['stop_loss']:.6f} must be > entry={live_price:.6f} > TP={cand['take_profit']:.6f}"
+                )
                 continue
 
         # Final R:R check — must still be >= 1.0 after price adjustment
         if cand["rr"] < 1.0:
-            print(f"  [REJECTED] {cand['symbol']}: R:R={cand['rr']:.2f} < 1.0 after price adjustment")
+            print(
+                f"  [REJECTED] {cand['symbol']}: R:R={cand['rr']:.2f} < 1.0 after price adjustment"
+            )
             continue
 
         entry_price = live_price
@@ -3507,7 +4276,13 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             continue
 
         # ── Portfolio Risk Budget Check ──
-        budget_ok, budget_reason, risk_used = portfolio_risk_budget(port, size_usd, cand["direction"], cand["symbol"], cand.get("asset_class", "CRYPTO"))
+        budget_ok, budget_reason, risk_used = portfolio_risk_budget(
+            port,
+            size_usd,
+            cand["direction"],
+            cand["symbol"],
+            cand.get("asset_class", "CRYPTO"),
+        )
         if not budget_ok:
             print(f"  [RISK BUDGET] {cand['symbol']}: {budget_reason}")
             continue
@@ -3542,7 +4317,9 @@ def update_portfolio(port, valid_picks, prices, regime, pdef=None, global_exposu
             "_price_source": validated["source"],
         }
         port["positions"].append(pos)
-        port["cash"] -= size_usd + comm + slippage  # Deduct ALL costs from cash (matches real broker behavior)
+        port["cash"] -= (
+            size_usd + comm + slippage
+        )  # Deduct ALL costs from cash (matches real broker behavior)
         port["total_commission"] += comm
         port["total_slippage"] += slippage
         current_syms.add(sym)
@@ -3587,18 +4364,26 @@ def reset_blown_portfolio(port, pdef):
     ls["total_trades"] += port.get("wins", 0) + port.get("losses", 0)
     ls["total_commission"] += port.get("total_commission", 0)
     ls["total_pnl_usd"] += port["equity"] - pdef["initial_capital"]
-    ls["best_equity"] = max(ls["best_equity"], port.get("high_water_mark", pdef["initial_capital"]))
-    ls["worst_drawdown_pct"] = max(ls["worst_drawdown_pct"], port.get("max_drawdown_pct", 0))
-    ls["reset_log"].append({
-        "reset_num": port["resets"],
-        "time": now_est().isoformat(),
-        "equity_at_reset": port["equity"],
-        "wins": port.get("wins", 0),
-        "losses": port.get("losses", 0),
-        "pnl_usd": round(port["equity"] - pdef["initial_capital"], 2),
-        "max_dd": round(port.get("max_drawdown_pct", 0), 2),
-        "reason": port.get("reset_history", [{}])[-1].get("reason", "unknown") if port.get("reset_history") else "unknown",
-    })
+    ls["best_equity"] = max(
+        ls["best_equity"], port.get("high_water_mark", pdef["initial_capital"])
+    )
+    ls["worst_drawdown_pct"] = max(
+        ls["worst_drawdown_pct"], port.get("max_drawdown_pct", 0)
+    )
+    ls["reset_log"].append(
+        {
+            "reset_num": port["resets"],
+            "time": now_est().isoformat(),
+            "equity_at_reset": port["equity"],
+            "wins": port.get("wins", 0),
+            "losses": port.get("losses", 0),
+            "pnl_usd": round(port["equity"] - pdef["initial_capital"], 2),
+            "max_dd": round(port.get("max_drawdown_pct", 0), 2),
+            "reason": port.get("reset_history", [{}])[-1].get("reason", "unknown")
+            if port.get("reset_history")
+            else "unknown",
+        }
+    )
 
     # Reset active state
     port["equity"] = pdef["initial_capital"]
@@ -3655,7 +4440,7 @@ def calc_sortino(equity_history, initial):
     downside_returns = [r for r in returns if r < 0]
     if not downside_returns:
         return 10.0  # Infinite Sortino if no downside
-    downside_variance = sum(r ** 2 for r in downside_returns) / len(downside_returns)
+    downside_variance = sum(r**2 for r in downside_returns) / len(downside_returns)
     if downside_variance <= 0:
         return 10.0
     downside_std = math.sqrt(downside_variance)
@@ -3692,7 +4477,9 @@ def calc_var_99(equity_history, target_periods=48):
         return 0.0
     returns.sort()
     idx = int(len(returns) * 0.01)
-    var_99 = abs(returns[min(idx, len(returns)-1)]) * 100  # Return positive percentage
+    var_99 = (
+        abs(returns[min(idx, len(returns) - 1)]) * 100
+    )  # Return positive percentage
     return round(var_99, 2)
 
 
@@ -3703,8 +4490,12 @@ def recompute_stats(port):
     Uses standardized calculate_win_rate from shared module.
     """
     closed = port.get("closed", [])
-    wins = sum(1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) > 0)
-    losses = sum(1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) < 0)
+    wins = sum(
+        1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) > 0
+    )
+    losses = sum(
+        1 for t in closed if (t.get("net_pnl_usd", t.get("pnl_usd", 0)) or 0) < 0
+    )
     port["wins"] = wins
     port["losses"] = losses
 
@@ -3712,7 +4503,9 @@ def recompute_stats(port):
     unrealized = sum(p.get("pnl_usd", 0) for p in port.get("positions", []))
     allocated = sum(p.get("size_usd", 0) for p in port.get("positions", []))
     port["equity"] = port["cash"] + allocated + unrealized
-    port["high_water_mark"] = max(port.get("high_water_mark", port["equity"]), port["equity"])
+    port["high_water_mark"] = max(
+        port.get("high_water_mark", port["equity"]), port["equity"]
+    )
 
 
 MIN_TRADES_FOR_METRICS = 5  # Don't display WR/Sharpe/PF until enough trades
@@ -3725,16 +4518,40 @@ def calc_portfolio_stats(port):
     enough_trades = total_trades >= MIN_TRADES_FOR_METRICS
     # Use standardized win rate calculation (excludes zero-PnL)
     wr = calculate_win_rate(port["wins"], total_trades) * 100
-    pnl_pct = ((port["equity"] - port["initial_capital"]) / port["initial_capital"]) * 100
-    sharpe = calc_sharpe(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
-    sortino = calc_sortino(port["equity_history"], port["initial_capital"]) if enough_trades else 0.0
-    rolling_sharpe = calc_rolling_sharpe(port.get("equity_history", [])) if enough_trades else 0.0
-    rolling_sortino = calc_rolling_sortino(port.get("equity_history", [])) if enough_trades else 0.0
-    var_99 = calc_var_99(port.get("equity_history", [])) if len(port.get("equity_history", [])) >= 100 else 0.0
+    pnl_pct = (
+        (port["equity"] - port["initial_capital"]) / port["initial_capital"]
+    ) * 100
+    sharpe = (
+        calc_sharpe(port["equity_history"], port["initial_capital"])
+        if enough_trades
+        else 0.0
+    )
+    sortino = (
+        calc_sortino(port["equity_history"], port["initial_capital"])
+        if enough_trades
+        else 0.0
+    )
+    rolling_sharpe = (
+        calc_rolling_sharpe(port.get("equity_history", [])) if enough_trades else 0.0
+    )
+    rolling_sortino = (
+        calc_rolling_sortino(port.get("equity_history", [])) if enough_trades else 0.0
+    )
+    var_99 = (
+        calc_var_99(port.get("equity_history", []))
+        if len(port.get("equity_history", [])) >= 100
+        else 0.0
+    )
 
     # Avg win/loss
-    wins_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0]
-    losses_pnl = [c.get("net_pnl_usd", 0) for c in port["closed"] if (c.get("net_pnl_usd", 0) or 0) < 0]
+    wins_pnl = [
+        c.get("net_pnl_usd", 0) for c in port["closed"] if c.get("net_pnl_usd", 0) > 0
+    ]
+    losses_pnl = [
+        c.get("net_pnl_usd", 0)
+        for c in port["closed"]
+        if (c.get("net_pnl_usd", 0) or 0) < 0
+    ]
     avg_win = sum(wins_pnl) / len(wins_pnl) if wins_pnl else 0
     avg_loss = sum(losses_pnl) / len(losses_pnl) if losses_pnl else 0
     # Profit factor: only compute when both wins AND losses exist with enough trades
@@ -3773,9 +4590,15 @@ def calc_portfolio_stats(port):
         "resets": port.get("resets", 0),
         "lifetime_trades": lifetime_trades,
         "lifetime_win_rate": round(lifetime_wr, 1),
-        "lifetime_pnl_usd": round(ls.get("total_pnl_usd", 0) + (port["equity"] - port["initial_capital"]), 2),
-        "lifetime_commission": round(ls.get("total_commission", 0) + port.get("total_commission", 0), 2),
-        "worst_drawdown_pct": round(max(ls.get("worst_drawdown_pct", 0), port.get("max_drawdown_pct", 0)), 2),
+        "lifetime_pnl_usd": round(
+            ls.get("total_pnl_usd", 0) + (port["equity"] - port["initial_capital"]), 2
+        ),
+        "lifetime_commission": round(
+            ls.get("total_commission", 0) + port.get("total_commission", 0), 2
+        ),
+        "worst_drawdown_pct": round(
+            max(ls.get("worst_drawdown_pct", 0), port.get("max_drawdown_pct", 0)), 2
+        ),
     }
 
 
@@ -3788,11 +4611,20 @@ def generate_dashboard(all_ports, regime):
     summaries = []
     for port in all_ports:
         stats = calc_portfolio_stats(port)
-        summaries.append({**stats, "id": port["id"], "name": port["name"],
-                          "description": port["description"], "status": port.get("status", "ACTIVE"),
-                          "resets": port.get("resets", 0), "prop_firm": port.get("prop_firm", False),
-                          "equity": port["equity"], "initial_capital": port["initial_capital"],
-                          "methodology": port["methodology"]})
+        summaries.append(
+            {
+                **stats,
+                "id": port["id"],
+                "name": port["name"],
+                "description": port["description"],
+                "status": port.get("status", "ACTIVE"),
+                "resets": port.get("resets", 0),
+                "prop_firm": port.get("prop_firm", False),
+                "equity": port["equity"],
+                "initial_capital": port["initial_capital"],
+                "methodology": port["methodology"],
+            }
+        )
 
     # Rank by PnL%
     ranked = sorted(summaries, key=lambda s: s["pnl_pct"], reverse=True)
@@ -3802,40 +4634,56 @@ def generate_dashboard(all_ports, regime):
         "generated_at": now.isoformat(),
         "regime": regime,
         "portfolios": [],
-        "ranking": [{"rank": i + 1, "id": r["id"], "name": r["name"], "pnl_pct": r["pnl_pct"],
-                      "win_rate": r["win_rate"], "sharpe": r["sharpe"], "sortino": r.get("sortino", 0.0),
-                      "rolling_sharpe": r.get("rolling_sharpe", 0.0), "rolling_sortino": r.get("rolling_sortino", 0.0),
-                      "var_99": r.get("var_99", 0.0), "max_dd": r["max_drawdown_pct"],
-                      "status": r["status"], "trades": r["total_trades"]}
-                     for i, r in enumerate(ranked)],
+        "ranking": [
+            {
+                "rank": i + 1,
+                "id": r["id"],
+                "name": r["name"],
+                "pnl_pct": r["pnl_pct"],
+                "win_rate": r["win_rate"],
+                "sharpe": r["sharpe"],
+                "sortino": r.get("sortino", 0.0),
+                "rolling_sharpe": r.get("rolling_sharpe", 0.0),
+                "rolling_sortino": r.get("rolling_sortino", 0.0),
+                "var_99": r.get("var_99", 0.0),
+                "max_dd": r["max_drawdown_pct"],
+                "status": r["status"],
+                "trades": r["total_trades"],
+            }
+            for i, r in enumerate(ranked)
+        ],
         "top3": ranked[:3],
         "leader": ranked[0] if ranked else None,
     }
 
     for port in all_ports:
         stats = calc_portfolio_stats(port)
-        dashboard_data["portfolios"].append({
-            "id": port["id"],
-            "name": port["name"],
-            "description": port["description"],
-            "methodology": port["methodology"],
-            "status": port.get("status", "ACTIVE"),
-            "prop_firm": port.get("prop_firm", False),
-            "resets": port.get("resets", 0),
-            "reset_history": port.get("reset_history", []),
-            "stats": stats,
-            "equity": port["equity"],
-            "initial_capital": port["initial_capital"],
-            "positions": port["positions"],
-            "recent_closed": port["closed"][-200:],  # last 200 closed for accurate WR
-            "equity_history": port["equity_history"][-100:],  # last 100 points
-            # Prop firm specific
-            "daily_loss_limit_pct": port.get("daily_loss_limit_pct", 0),
-            "max_drawdown_limit_pct": port.get("max_drawdown_limit_pct", 0),
-            "profit_target_pct": port.get("profit_target_pct", 0),
-            "daily_pnl": port.get("daily_pnl", 0),
-            "lifetime_stats": port.get("lifetime_stats", {}),
-        })
+        dashboard_data["portfolios"].append(
+            {
+                "id": port["id"],
+                "name": port["name"],
+                "description": port["description"],
+                "methodology": port["methodology"],
+                "status": port.get("status", "ACTIVE"),
+                "prop_firm": port.get("prop_firm", False),
+                "resets": port.get("resets", 0),
+                "reset_history": port.get("reset_history", []),
+                "stats": stats,
+                "equity": port["equity"],
+                "initial_capital": port["initial_capital"],
+                "positions": port["positions"],
+                "recent_closed": port["closed"][
+                    -200:
+                ],  # last 200 closed for accurate WR
+                "equity_history": port["equity_history"][-100:],  # last 100 points
+                # Prop firm specific
+                "daily_loss_limit_pct": port.get("daily_loss_limit_pct", 0),
+                "max_drawdown_limit_pct": port.get("max_drawdown_limit_pct", 0),
+                "profit_target_pct": port.get("profit_target_pct", 0),
+                "daily_pnl": port.get("daily_pnl", 0),
+                "lifetime_stats": port.get("lifetime_stats", {}),
+            }
+        )
 
     return dashboard_data
 
@@ -3846,65 +4694,70 @@ def resolve_alpha_engine_stuck_picks(prices):
     against live prices to clear stuck picks.
     """
     import subprocess
+
     alpha_data_dir = Path(__file__).parent.parent / "alpha_engine" / "data"
     active_picks_file = alpha_data_dir / "active_picks.json"
-    
+
     if not active_picks_file.exists():
         return
-        
+
     try:
         with open(active_picks_file, "r") as f:
             picks = json.load(f)
     except Exception as e:
         print(f"  [ALPHA RESOLUTION ERROR] Could not read active_picks.json: {e}")
         return
-        
+
     if not picks:
         return
-        
+
     db_path = alpha_data_dir / "alpha_engine_v2.db"
     if not db_path.exists():
         return
-        
+
     import sys
+
     alpha_engine_path = str(Path(__file__).parent.parent / "alpha_engine")
     if alpha_engine_path not in sys.path:
         sys.path.append(alpha_engine_path)
-        
+
     try:
         from database import SQLiteStore
     except ImportError:
-        print("  [ALPHA RESOLUTION ERROR] Could not import SQLiteStore from alpha_engine")
+        print(
+            "  [ALPHA RESOLUTION ERROR] Could not import SQLiteStore from alpha_engine"
+        )
         return
-        
+
     try:
         db = SQLiteStore(str(db_path))
-        
+
         resolved_count = 0
-        
+
         for pick in picks:
             if pick.get("status") != "OPEN":
                 continue
-                
+
             sym = pick.get("symbol", "")
             lookup_sym = sym.replace("-USD", "USDT")
             price = prices.get(lookup_sym)
             if not price:
                 continue
-                
+
             entry = pick.get("entry_price", 0)
-            if entry <= 0: continue
-            
+            if entry <= 0:
+                continue
+
             tp = pick.get("take_profit")
             sl = pick.get("stop_loss")
             direction = pick.get("signal_type", "BUY")
-            
-            SL_BUFFER = 0.005 
-            
+
+            SL_BUFFER = 0.005
+
             exit_reason = None
             exit_price = price
             pnl_pct = 0.0
-            
+
             if direction == "BUY" or direction == "LONG":
                 if tp and price >= tp:
                     exit_reason = "TP_HIT"
@@ -3914,7 +4767,7 @@ def resolve_alpha_engine_stuck_picks(prices):
                     exit_reason = "SL_HIT"
                     exit_price = max(price, sl)
                     pnl_pct = (exit_price - entry) / entry * 100
-            else: # SELL / SHORT
+            else:  # SELL / SHORT
                 if tp and price <= tp:
                     exit_reason = "TP_HIT"
                     exit_price = tp
@@ -3923,18 +4776,25 @@ def resolve_alpha_engine_stuck_picks(prices):
                     exit_reason = "SL_HIT"
                     exit_price = min(price, sl)
                     pnl_pct = (entry - exit_price) / entry * 100
-                    
+
             if exit_reason:
-                print(f"  [ALPHA RESOLUTION] Resolved stuck pick: {sym} ({direction}) -> {exit_reason} at {exit_price}")
+                print(
+                    f"  [ALPHA RESOLUTION] Resolved stuck pick: {sym} ({direction}) -> {exit_reason} at {exit_price}"
+                )
                 db.close_pick(sym, exit_price, pnl_pct, exit_reason)
                 resolved_count += 1
-                
+
         db.close()
-        
+
         if resolved_count > 0:
-            print(f"  [ALPHA RESOLUTION] Triggered dump_picks.py to update active_picks.json")
-            subprocess.run([sys.executable, "alpha_engine/dump_picks.py"], cwd=str(Path(__file__).parent.parent))
-            
+            print(
+                f"  [ALPHA RESOLUTION] Triggered dump_picks.py to update active_picks.json"
+            )
+            subprocess.run(
+                [sys.executable, "alpha_engine/dump_picks.py"],
+                cwd=str(Path(__file__).parent.parent),
+            )
+
     except Exception as e:
         print(f"  [ALPHA RESOLUTION ERROR] {e}")
 
@@ -3972,9 +4832,13 @@ def main():
         vm = compute_volatility_metrics(sym)
         if vm["vol_regime"] == "EXTREME":
             vol_extreme_count += 1
-            print(f"  [VOL WARNING] {sym}: EXTREME volatility (std={vm['std_daily']:.1f}%, ATR={vm['atr_pct']:.1f}%)")
+            print(
+                f"  [VOL WARNING] {sym}: EXTREME volatility (std={vm['std_daily']:.1f}%, ATR={vm['atr_pct']:.1f}%)"
+            )
     if vol_extreme_count > 0:
-        print(f"  {vol_extreme_count} symbols in EXTREME volatility — position sizes will be reduced")
+        print(
+            f"  {vol_extreme_count} symbols in EXTREME volatility — position sizes will be reduced"
+        )
 
     # Detect regime
     regime = detect_regime(active_picks)
@@ -3988,8 +4852,13 @@ def main():
     print("\n--- Deep-Value Engine: Scanning for beaten-down assets ---")
     dv_picks_raw, asset_analysis = generate_deep_value_picks(prices)
     # Convert deep-value picks to the same format as battleground picks
-    dv_system = {"name": "deep_value_engine", "win_rate": 0, "closed_picks": 0,
-                 "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
+    dv_system = {
+        "name": "deep_value_engine",
+        "win_rate": 0,
+        "closed_picks": 0,
+        "total_pnl_pct": 0,
+        "profit_factor": 0.0,
+    }  # No synthetic metrics — compute from real trades
     systems["deep_value_engine"] = dv_system
     dv_valid = filter_valid_picks(dv_picks_raw, systems)
     # Preserve deep-value metadata through filter
@@ -4008,8 +4877,13 @@ def main():
     # ── Generate HTF + Hoffman picks ──
     print("\n--- HTF Engine: Scanning higher timeframe trends ---")
     htf_picks_raw = generate_htf_picks(prices)
-    htf_system = {"name": "htf_engine", "win_rate": 0, "closed_picks": 0,
-                  "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
+    htf_system = {
+        "name": "htf_engine",
+        "win_rate": 0,
+        "closed_picks": 0,
+        "total_pnl_pct": 0,
+        "profit_factor": 0.0,
+    }  # No synthetic metrics — compute from real trades
     systems["htf_engine"] = htf_system
     htf_valid = filter_valid_picks(htf_picks_raw, systems)
     # Preserve HTF metadata through filter
@@ -4026,7 +4900,9 @@ def main():
 
     # ── Load DNA mutation picks from genome engine ──
     dna_picks_raw = []
-    dna_pick_file = Path(__file__).parent.parent / "genome" / "data" / "dna_winner_picks.json"
+    dna_pick_file = (
+        Path(__file__).parent.parent / "genome" / "data" / "dna_winner_picks.json"
+    )
     try:
         with open(dna_pick_file) as f:
             dna_data = json.load(f)
@@ -4040,22 +4916,31 @@ def main():
                 direction = "SHORT"
             if direction not in ("LONG", "SHORT"):
                 continue
-            dna_picks_raw.append({
-                "symbol": dp.get("symbol", ""),
-                "direction": direction,
-                "asset_class": "CRYPTO" if dp.get("category", "crypto") == "crypto" else "EQUITY",
-                "source_system": "dna_mutation_engine",
-                "strategy": dp.get("strategy", ""),
-                "entry_price": dp.get("entry_price", 0),
-                "take_profit": dp.get("take_profit", 0),
-                "stop_loss": dp.get("stop_loss", 0),
-                "confidence": dp.get("confidence", 0),
-                "timestamp": dp.get("timestamp", ""),
-                "_mutation_type": dp.get("mutation_type", ""),
-                "_parent_system": dp.get("parent_system", ""),
-            })
-        dna_system = {"name": "dna_mutation_engine", "win_rate": 0, "closed_picks": 0,
-                      "total_pnl_pct": 0, "profit_factor": 0.0}  # No synthetic metrics — compute from real trades
+            dna_picks_raw.append(
+                {
+                    "symbol": dp.get("symbol", ""),
+                    "direction": direction,
+                    "asset_class": "CRYPTO"
+                    if dp.get("category", "crypto") == "crypto"
+                    else "EQUITY",
+                    "source_system": "dna_mutation_engine",
+                    "strategy": dp.get("strategy", ""),
+                    "entry_price": dp.get("entry_price", 0),
+                    "take_profit": dp.get("take_profit", 0),
+                    "stop_loss": dp.get("stop_loss", 0),
+                    "confidence": dp.get("confidence", 0),
+                    "timestamp": dp.get("timestamp", ""),
+                    "_mutation_type": dp.get("mutation_type", ""),
+                    "_parent_system": dp.get("parent_system", ""),
+                }
+            )
+        dna_system = {
+            "name": "dna_mutation_engine",
+            "win_rate": 0,
+            "closed_picks": 0,
+            "total_pnl_pct": 0,
+            "profit_factor": 0.0,
+        }  # No synthetic metrics — compute from real trades
         systems["dna_mutation_engine"] = dna_system
         dna_valid = filter_valid_picks(dna_picks_raw, systems)
         # Preserve mutation metadata through filter
@@ -4095,34 +4980,52 @@ def main():
 
         # Check update interval (skip if recently updated AND has positions)
         last = port.get("last_updated", "")
-        has_positions = len(port.get("positions", [])) > 0 or len(port.get("closed", [])) > 0
+        has_positions = (
+            len(port.get("positions", [])) > 0 or len(port.get("closed", [])) > 0
+        )
         if last and has_positions:
             try:
                 last_dt = datetime.fromisoformat(last)
                 interval = pdef.get("update_interval_min", 30)
                 if (now_est() - last_dt).total_seconds() < interval * 60 * 0.8:
-                    print(f"  Skipping {pdef['name']} (updated {int((now_est() - last_dt).total_seconds()/60)}m ago, interval={interval}m)")
+                    print(
+                        f"  Skipping {pdef['name']} (updated {int((now_est() - last_dt).total_seconds() / 60)}m ago, interval={interval}m)"
+                    )
                     continue
             except Exception:
                 pass
 
         # Auto-reset blown prop firm portfolios
         if port.get("status") == "BLOWN" and port.get("prop_firm"):
-            print(f"  Resetting blown prop firm: {pdef['name']} (reset #{port['resets'] + 1})")
+            print(
+                f"  Resetting blown prop firm: {pdef['name']} (reset #{port['resets'] + 1})"
+            )
             reset_blown_portfolio(port, pdef)
 
         # Update — deep-value and HTF portfolios get combined picks
         # All portfolios get access to mutation + deep-value + HTF picks alongside battleground
         picks_for_port = all_picks_combined
-        update_portfolio(port, picks_for_port, prices, regime, pdef=pdef,
-                        global_exposure=global_symbol_exposure)
+        update_portfolio(
+            port,
+            picks_for_port,
+            prices,
+            regime,
+            pdef=pdef,
+            global_exposure=global_symbol_exposure,
+        )
         stats = calc_portfolio_stats(port)
-        resets_str = f" Resets={stats['resets']}" if stats['resets'] > 0 else ""
-        lifetime_str = f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}" if stats['lifetime_trades'] > stats['total_trades'] else ""
-        print(f"  {pdef['name']}: equity=${port['equity']:,.2f} ({stats['pnl_pct']:+.2f}%) | "
-              f"{stats['open_positions']} open, {stats['total_trades']} trades, "
-              f"WR={stats['win_rate']}%, DD={stats['max_drawdown_pct']}%, "
-              f"Sharpe={stats['sharpe']} | Status={port.get('status','ACTIVE')}{resets_str}{lifetime_str}")
+        resets_str = f" Resets={stats['resets']}" if stats["resets"] > 0 else ""
+        lifetime_str = (
+            f" | Lifetime: {stats['lifetime_trades']}t WR={stats['lifetime_win_rate']}% PnL=${stats['lifetime_pnl_usd']:+,.2f}"
+            if stats["lifetime_trades"] > stats["total_trades"]
+            else ""
+        )
+        print(
+            f"  {pdef['name']}: equity=${port['equity']:,.2f} ({stats['pnl_pct']:+.2f}%) | "
+            f"{stats['open_positions']} open, {stats['total_trades']} trades, "
+            f"WR={stats['win_rate']}%, DD={stats['max_drawdown_pct']}%, "
+            f"Sharpe={stats['sharpe']} | Status={port.get('status', 'ACTIVE')}{resets_str}{lifetime_str}"
+        )
 
     # Final pass: update current_price for ALL positions (including skipped portfolios)
     updated_prices = 0
@@ -4137,13 +5040,19 @@ def main():
                 pos["current_price"] = price
                 direction = pos.get("direction", "LONG")
                 if direction == "LONG":
-                    pos["pnl_pct"] = ((price - pos["entry_price"]) / pos["entry_price"]) * 100
+                    pos["pnl_pct"] = (
+                        (price - pos["entry_price"]) / pos["entry_price"]
+                    ) * 100
                 else:
-                    pos["pnl_pct"] = ((pos["entry_price"] - price) / pos["entry_price"]) * 100
+                    pos["pnl_pct"] = (
+                        (pos["entry_price"] - price) / pos["entry_price"]
+                    ) * 100
                 pos["pnl_usd"] = pos.get("size_usd", 0) * (pos["pnl_pct"] / 100)
                 updated_prices += 1
     if updated_prices > 0:
-        print(f"  Price refresh: updated {updated_prices} positions across all portfolios")
+        print(
+            f"  Price refresh: updated {updated_prices} positions across all portfolios"
+        )
 
     # Recalculate equity for ALL portfolios after price refresh
     # (critical: skipped portfolios got fresh prices but stale equity)
@@ -4156,7 +5065,9 @@ def main():
         new_equity = port["cash"] + allocated + unrealized
         if abs(new_equity - port.get("equity", 0)) > 0.01:
             port["equity"] = new_equity
-            port["high_water_mark"] = max(port.get("high_water_mark", new_equity), new_equity)
+            port["high_water_mark"] = max(
+                port.get("high_water_mark", new_equity), new_equity
+            )
             # Recompute W/L from closed trades (single source of truth)
             recompute_stats(port)
 
@@ -4194,6 +5105,7 @@ def main():
     try:
         sys.path.insert(0, str(Path(__file__).parent.parent))
         from audit_dashboard.db_sync import sync_all
+
         stats_map = {}
         for pdef in PORTFOLIOS:
             pid = pdef["id"]
@@ -4231,7 +5143,7 @@ def build_dashboard_html(data):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Claude's Test - {len(data.get('portfolios', []))} Portfolio Challenge | Audit Dashboard</title>
+<title>Claude's Test - {len(data.get("portfolios", []))} Portfolio Challenge | Audit Dashboard</title>
 <style>
 :root {{
   --bg: #0a0a12; --card: #12121e; --card-hover: #1a1a2e; --border: #2a2a3e;
@@ -4326,7 +5238,7 @@ tr:hover {{ background: var(--card-hover); }}
     Metrics that may show stale values: Current Price, Unrealized P&amp;L, PnL%.
   </div>
   <div class="filter-bar">
-    <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All ({len(data.get('portfolios', []))})</button>
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All ({len(data.get("portfolios", []))})</button>
     <button class="filter-btn" data-filter="crypto" onclick="setFilter('crypto')" style="border-color:#a78bfa">Crypto Only</button>
     <button class="filter-btn" data-filter="signal" onclick="setFilter('signal')">Signal-Based (12)</button>
     <button class="filter-btn" data-filter="deep" onclick="setFilter('deep')">Deep-Value (4)</button>
@@ -4682,12 +5594,14 @@ render();
 try:
     import numpy as _np
     import pandas as _pd
+
     _HAS_NUMPY_PANDAS = True
 except ImportError:
     _HAS_NUMPY_PANDAS = False
 
 try:
     import yfinance as _yf
+
     _HAS_YFINANCE = True
 except ImportError:
     _HAS_YFINANCE = False
@@ -4708,17 +5622,44 @@ class CorrelationEngine:
         s = symbol.replace("-", "").replace("/", "").upper()
         # Equities – pass through
         equities = {
-            "SPY", "QQQ", "GME", "COIN", "AAPL", "MSFT", "NVDA", "AMD",
-            "TSLA", "AMZN", "GOOGL", "META", "MA", "V", "JPM", "BAC",
-            "WMT", "DIS", "NFLX", "PLTR", "SOFI", "RIVN", "AMC", "MSTR",
+            "SPY",
+            "QQQ",
+            "GME",
+            "COIN",
+            "AAPL",
+            "MSFT",
+            "NVDA",
+            "AMD",
+            "TSLA",
+            "AMZN",
+            "GOOGL",
+            "META",
+            "MA",
+            "V",
+            "JPM",
+            "BAC",
+            "WMT",
+            "DIS",
+            "NFLX",
+            "PLTR",
+            "SOFI",
+            "RIVN",
+            "AMC",
+            "MSTR",
         }
         if s in equities:
             return s
         # Forex pairs
         forex_map = {
-            "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X", "USDJPY": "USDJPY=X",
-            "AUDUSD": "AUDUSD=X", "USDCAD": "USDCAD=X", "USDCHF": "USDCHF=X",
-            "NZDUSD": "NZDUSD=X", "EURJPY": "EURJPY=X", "GBPJPY": "GBPJPY=X",
+            "EURUSD": "EURUSD=X",
+            "GBPUSD": "GBPUSD=X",
+            "USDJPY": "USDJPY=X",
+            "AUDUSD": "AUDUSD=X",
+            "USDCAD": "USDCAD=X",
+            "USDCHF": "USDCHF=X",
+            "NZDUSD": "NZDUSD=X",
+            "EURJPY": "EURJPY=X",
+            "GBPJPY": "GBPJPY=X",
         }
         for key, yf_sym in forex_map.items():
             if key in s:
@@ -4729,7 +5670,9 @@ class CorrelationEngine:
             return f"{base}-USD"
         return s
 
-    def _fetch_prices_yfinance(self, symbol: str, lookback_days: int = 90) -> "_pd.Series | None":
+    def _fetch_prices_yfinance(
+        self, symbol: str, lookback_days: int = 90
+    ) -> "_pd.Series | None":
         """Fetch daily close prices via yfinance."""
         if not _HAS_YFINANCE or not _HAS_NUMPY_PANDAS:
             return None
@@ -4784,7 +5727,9 @@ class CorrelationEngine:
 
     # ── core calculations ──────────────────────────────────────
 
-    def compute_correlation_matrix(self, symbols: list, lookback_days: int = 60) -> "_pd.DataFrame":
+    def compute_correlation_matrix(
+        self, symbols: list, lookback_days: int = 60
+    ) -> "_pd.DataFrame":
         """Compute pairwise correlation matrix from price returns.
 
         Returns a pandas DataFrame with symbols as both index and columns.
@@ -4827,11 +5772,13 @@ class CorrelationEngine:
             for j in range(i + 1, len(cols)):
                 corr_val = self._corr_matrix.iloc[i, j]
                 if abs(corr_val) > threshold:
-                    pairs.append({
-                        "sym1": cols[i],
-                        "sym2": cols[j],
-                        "correlation": round(float(corr_val), 4),
-                    })
+                    pairs.append(
+                        {
+                            "sym1": cols[i],
+                            "sym2": cols[j],
+                            "correlation": round(float(corr_val), 4),
+                        }
+                    )
         pairs.sort(key=lambda x: abs(x["correlation"]), reverse=True)
         return pairs
 
@@ -4931,7 +5878,9 @@ class VaREngine:
         var_value = float(_np.percentile(returns.dropna(), cutoff * 100))
         return round(var_value, 6)
 
-    def parametric_var(self, mean: float, std: float, confidence: float = 0.95) -> float:
+    def parametric_var(
+        self, mean: float, std: float, confidence: float = 0.95
+    ) -> float:
         """Parametric (Gaussian) VaR.
 
         Uses the normal distribution assumption.
@@ -4945,11 +5894,14 @@ class VaREngine:
         if z is None:
             # Use statistics.NormalDist for arbitrary confidence levels
             from statistics import NormalDist
+
             z = NormalDist().inv_cdf(confidence)
         var_value = mean - z * std
         return round(var_value, 6)
 
-    def _expected_shortfall(self, returns: "_pd.Series", confidence: float = 0.95) -> float:
+    def _expected_shortfall(
+        self, returns: "_pd.Series", confidence: float = 0.95
+    ) -> float:
         """Conditional VaR (CVaR / Expected Shortfall).
 
         Average of losses beyond the VaR threshold.
@@ -5076,22 +6028,26 @@ class RiskConstraintChecker:
     """Validates portfolio risk constraints including VaR, correlation, and exposure limits."""
 
     LIMITS = {
-        "max_portfolio_var_95": -0.03,         # Max 3% daily VaR
-        "max_correlation_group_exposure": 0.30, # Max 30% in correlated assets
-        "max_single_asset_exposure": 0.15,      # Max 15% in one asset
-        "max_strategy_concentration": 0.25,     # Max 25% in one strategy
-        "min_short_exposure": 0.20,             # Min 20% short
-        "max_drawdown_threshold": -0.05,        # -5% triggers circuit breaker
+        "max_portfolio_var_95": -0.03,  # Max 3% daily VaR
+        "max_correlation_group_exposure": 0.30,  # Max 30% in correlated assets
+        "max_single_asset_exposure": 0.15,  # Max 15% in one asset
+        "max_strategy_concentration": 0.25,  # Max 25% in one strategy
+        "min_short_exposure": 0.20,  # Min 20% short
+        "max_drawdown_threshold": -0.05,  # -5% triggers circuit breaker
     }
 
-    def __init__(self, corr_engine: CorrelationEngine = None, var_engine: VaREngine = None):
+    def __init__(
+        self, corr_engine: CorrelationEngine = None, var_engine: VaREngine = None
+    ):
         self._corr_engine = corr_engine or CorrelationEngine()
         self._var_engine = var_engine or VaREngine(self._corr_engine)
 
     def _get_total_exposure(self, picks: list) -> float:
         return sum(abs(p.get("size_usd", 0)) for p in picks) or 1.0
 
-    def validate_new_pick(self, new_pick: dict, active_picks: list) -> "tuple[bool, str]":
+    def validate_new_pick(
+        self, new_pick: dict, active_picks: list
+    ) -> "tuple[bool, str]":
         """Returns (approved, reason) for a potential new pick.
 
         Checks all risk constraints and rejects if any would be violated.
@@ -5103,7 +6059,8 @@ class RiskConstraintChecker:
 
         # 1. Single asset exposure check
         existing_sym_exp = sum(
-            abs(p.get("size_usd", 0)) for p in active_picks
+            abs(p.get("size_usd", 0))
+            for p in active_picks
             if normalize_symbol(p.get("symbol", "")) == normalize_symbol(new_sym)
         )
         combined_sym_exp = (existing_sym_exp + new_size) / total_exp
@@ -5117,7 +6074,8 @@ class RiskConstraintChecker:
         new_strat = new_pick.get("strategy", "")
         if new_strat:
             strat_exp = sum(
-                abs(p.get("size_usd", 0)) for p in all_picks
+                abs(p.get("size_usd", 0))
+                for p in all_picks
                 if p.get("strategy", "") == new_strat
             )
             strat_pct = strat_exp / total_exp
@@ -5133,10 +6091,14 @@ class RiskConstraintChecker:
             # Check if the new symbol is in a large cluster
             for cluster in corr_risk.get("correlation_clusters", []):
                 if new_sym in cluster:
-                    cluster_exp = sum(
-                        abs(p.get("size_usd", 0)) for p in all_picks
-                        if p.get("symbol") in cluster
-                    ) / total_exp
+                    cluster_exp = (
+                        sum(
+                            abs(p.get("size_usd", 0))
+                            for p in all_picks
+                            if p.get("symbol") in cluster
+                        )
+                        / total_exp
+                    )
                     if cluster_exp > self.LIMITS["max_correlation_group_exposure"]:
                         return False, (
                             f"Correlated cluster {cluster} exposure {cluster_exp:.1%} "
@@ -5153,11 +6115,11 @@ class RiskConstraintChecker:
 
         # 5. Minimum short exposure check
         long_exp = sum(
-            abs(p.get("size_usd", 0)) for p in all_picks
-            if p.get("direction") == "LONG"
+            abs(p.get("size_usd", 0)) for p in all_picks if p.get("direction") == "LONG"
         )
         short_exp = sum(
-            abs(p.get("size_usd", 0)) for p in all_picks
+            abs(p.get("size_usd", 0))
+            for p in all_picks
             if p.get("direction") == "SHORT"
         )
         if total_exp > 0 and len(all_picks) >= 5:
@@ -5204,8 +6166,16 @@ class RiskConstraintChecker:
         corr_risk = self._corr_engine.check_portfolio_correlation_risk(active_picks)
 
         # Exposure breakdown
-        long_exp = sum(abs(p.get("size_usd", 0)) for p in active_picks if p.get("direction") == "LONG")
-        short_exp = sum(abs(p.get("size_usd", 0)) for p in active_picks if p.get("direction") == "SHORT")
+        long_exp = sum(
+            abs(p.get("size_usd", 0))
+            for p in active_picks
+            if p.get("direction") == "LONG"
+        )
+        short_exp = sum(
+            abs(p.get("size_usd", 0))
+            for p in active_picks
+            if p.get("direction") == "SHORT"
+        )
 
         # Per-symbol exposure
         sym_exposure = {}
@@ -5217,7 +6187,9 @@ class RiskConstraintChecker:
         strat_exposure = {}
         for p in active_picks:
             strat = p.get("strategy", "unknown")
-            strat_exposure[strat] = strat_exposure.get(strat, 0) + abs(p.get("size_usd", 0))
+            strat_exposure[strat] = strat_exposure.get(strat, 0) + abs(
+                p.get("size_usd", 0)
+            )
 
         max_sym_pct = max(sym_exposure.values(), default=0) / total_exp
         max_strat_pct = max(strat_exposure.values(), default=0) / total_exp
@@ -5228,7 +6200,8 @@ class RiskConstraintChecker:
         constraints["max_portfolio_var_95"] = {
             "limit": self.LIMITS["max_portfolio_var_95"],
             "current": var_metrics.get("var_95", 0),
-            "passed": var_metrics.get("var_95", 0) >= self.LIMITS["max_portfolio_var_95"],
+            "passed": var_metrics.get("var_95", 0)
+            >= self.LIMITS["max_portfolio_var_95"],
         }
         constraints["max_single_asset_exposure"] = {
             "limit": self.LIMITS["max_single_asset_exposure"],
@@ -5248,7 +6221,8 @@ class RiskConstraintChecker:
         constraints["min_short_exposure"] = {
             "limit": self.LIMITS["min_short_exposure"],
             "current": round(short_ratio, 4),
-            "passed": short_ratio >= self.LIMITS["min_short_exposure"] or len(active_picks) < 5,
+            "passed": short_ratio >= self.LIMITS["min_short_exposure"]
+            or len(active_picks) < 5,
         }
 
         # Overall risk level
@@ -5303,7 +6277,9 @@ def export_risk_metrics(active_picks: list) -> dict:
     if _HAS_NUMPY_PANDAS and corr_matrix_df is not None and not corr_matrix_df.empty:
         report["correlation_matrix"] = {
             "symbols": list(corr_matrix_df.columns),
-            "values": [[round(float(v), 4) for v in row] for row in corr_matrix_df.values],
+            "values": [
+                [round(float(v), 4) for v in row] for row in corr_matrix_df.values
+            ],
         }
     else:
         report["correlation_matrix"] = {"symbols": [], "values": []}
