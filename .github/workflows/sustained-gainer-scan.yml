@@ -24,6 +24,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -31,7 +32,8 @@ jobs:
         run: pip install yfinance pandas numpy scikit-learn joblib requests
 
       - name: Run Sustained Gainer Confluence Scanner
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  SUSTAINED GAINER CONFLUENCE SCANNER"

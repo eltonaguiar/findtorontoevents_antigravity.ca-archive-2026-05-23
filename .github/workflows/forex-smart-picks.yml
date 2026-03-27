@@ -18,14 +18,16 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
         run: pip install yfinance pandas numpy
 
       - name: Run Forex Smart Picks Scanner
-        working-directory: alpha_engine
-        run: python forex_smart_picks.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/forex_smart_picks.py
         env:
           PYTHONUNBUFFERED: '1'
 

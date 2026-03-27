@@ -24,11 +24,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run prediction verifier
-        working-directory: alpha_engine
-        run: python verify_predictions.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/verify_predictions.py
 
       - name: Commit updated verification log
         run: |
