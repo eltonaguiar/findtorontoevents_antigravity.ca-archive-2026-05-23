@@ -21,8 +21,8 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 20  # RELAXED: Show more picks (was 50)
-SMART_PICKS_MIN_SCORE = 50   # Lowered from 65 (max observed is 58)
+ACTIVE_PICKS_MIN_SCORE = 50  # Active feed should only show fully scored, tradeable ideas
+SMART_PICKS_MIN_SCORE = 50
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -30,6 +30,14 @@ SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
+BLOCKED_ACTIVE_TRUST_LABELS = {"LOW", "AVOID"}
+BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID"}
+AUDITED_PM_MIN_HISTORY_WR = 0.65
+AUDITED_PM_MIN_HISTORY_TRADES = 20
+AUDITED_PM_MIN_SOURCE_COUNT = 2
+AUDITED_PM_SCORE_BONUS = 10
+SMART_CONCENTRATION_MODERATE_PENALTY = 8
+SMART_CONCENTRATION_HIGH_PENALTY = 15
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 168  # RELAXED: 7 days (was 72h)
@@ -167,6 +175,28 @@ def _float(value: Any) -> float:
         return 0.0
 
 
+def _ratio(value: Any) -> float:
+    """Normalize win-rate style fields to a 0-1 ratio."""
+    val = _float(value)
+    if val > 1:
+        return val / 100.0
+    return val
+
+
+def _int(value: Any) -> int:
+    """Safely convert to int."""
+    return int(round(_float(value)))
+
+
+def _as_list(value: Any) -> list[str]:
+    """Normalize CSV/list-like fields into a list of strings."""
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",") if item.strip()]
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return []
+
+
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
     """Return (score_value, has_explicit_score_field)."""
     # Prefer the final post-penalty score. elite_score may be stale after later
@@ -223,6 +253,92 @@ def _get_strategy_tier(strategy: str) -> str:
 def _is_15m_model(strategy: str) -> bool:
     """Check if strategy uses anti-predictive 15m timeframe."""
     return "_15m_" in strategy or strategy.endswith("_15m")
+
+
+def _concentration_risk(pick: Dict[str, Any]) -> str:
+    """Return the normalized concentration-risk label."""
+    return str(
+        pick.get("strategy_concentration_risk")
+        or pick.get("strat_concentration_level")
+        or pick.get("strat_concentration_risk")
+        or ""
+    ).upper()
+
+
+def _concentration_penalty(pick: Dict[str, Any]) -> float:
+    """Return an extra penalty for concentrated strategy track records."""
+    penalty = max(
+        _float(pick.get("strat_concentration_penalty")),
+        _float(pick.get("strategy_concentration_penalty")),
+    )
+    risk = _concentration_risk(pick)
+    if risk == "HIGH":
+        penalty = max(penalty, SMART_CONCENTRATION_HIGH_PENALTY)
+    elif risk == "MODERATE":
+        penalty = max(penalty, SMART_CONCENTRATION_MODERATE_PENALTY)
+
+    top_symbol_pnl = max(
+        _float(pick.get("strat_top_symbol_pnl_pct")),
+        _float(pick.get("strategy_top_symbol_pnl_pct")),
+    )
+    if top_symbol_pnl >= 150:
+        penalty = max(penalty, SMART_CONCENTRATION_HIGH_PENALTY)
+    elif top_symbol_pnl >= 100:
+        penalty = max(penalty, SMART_CONCENTRATION_MODERATE_PENALTY)
+
+    return penalty
+
+
+def _trust_tier(pick: Dict[str, Any]) -> str:
+    """Return normalized trust tier."""
+    return str(pick.get("trust_tier", "") or "").upper()
+
+
+def _has_strong_audited_pm_history(pick: Dict[str, Any]) -> bool:
+    """
+    Allow audited PM consensus rows to survive a strict score floor if the
+    attached history is both strong and multi-source.
+    """
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+    if source != "prediction_market_consensus" and strategy != "prediction_market_consensus":
+        return False
+
+    history_wr = max(
+        _ratio(pick.get("history_wr_bayes")),
+        _ratio(pick.get("profile_crypto_wr_bayes")),
+        _ratio(pick.get("history_wr")),
+        _ratio(pick.get("profile_crypto_wr")),
+    )
+    history_trades = max(
+        _int(pick.get("history_trades")),
+        _int(pick.get("profile_crypto_trades")),
+    )
+    pm_source_systems = _as_list(pick.get("pm_source_systems"))
+    source_count = max(
+        _int(pick.get("source_count")),
+        _int(pick.get("agreement_count")),
+        len(pm_source_systems),
+    )
+
+    return (
+        history_wr >= AUDITED_PM_MIN_HISTORY_WR
+        and history_trades >= AUDITED_PM_MIN_HISTORY_TRADES
+        and source_count >= AUDITED_PM_MIN_SOURCE_COUNT
+    )
+
+
+def _active_floor_score(pick: Dict[str, Any]) -> float:
+    """Return score used for the active-feed quality floor."""
+    score, _ = _extract_final_score(pick)
+    if _has_strong_audited_pm_history(pick):
+        score += AUDITED_PM_SCORE_BONUS
+    return score
+
+
+def _smart_floor_score(pick: Dict[str, Any]) -> float:
+    """Return score used for the Smart Picks quality floor."""
+    return _active_floor_score(pick) - _concentration_penalty(pick)
 
 
 def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
@@ -350,20 +466,31 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     
     # 8. Final score floor.
     score, has_explicit_score = _extract_final_score(pick)
+    if not has_explicit_score:
+        logger.debug("Pick rejected: missing final score")
+        return False
     if has_explicit_score and score <= 0:
         logger.debug("Pick rejected: explicit score=0 after scoring/penalties")
         return False
-    if score > 0 and score < ACTIVE_PICKS_MIN_SCORE:
-        logger.debug(f"Pick rejected: score={score} < {ACTIVE_PICKS_MIN_SCORE}")
+    active_floor_score = _active_floor_score(pick)
+    if active_floor_score < ACTIVE_PICKS_MIN_SCORE:
+        logger.debug(
+            "Pick rejected: active_floor_score=%.1f < %s",
+            active_floor_score,
+            ACTIVE_PICKS_MIN_SCORE,
+        )
         return False
     
-    # 9. Trust-quality check (RELAXED).
-    # Only block AVOID picks, allow LOW through for visibility
+    # 9. Trust-quality check.
     trust_label = str(pick.get("trust_label", "") or "").upper()
-    if trust_label == "AVOID":
+    if trust_label in BLOCKED_ACTIVE_TRUST_LABELS:
         logger.debug(f"Pick rejected: trust_label={trust_label}")
         return False
-    # LOW trust picks are now allowed (was blocking them)
+
+    trust_tier = _trust_tier(pick)
+    if trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
+        logger.debug("Pick rejected: trust_tier=%s", trust_tier)
+        return False
 
     # Non-crypto assets have stricter trust score requirements
     if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND", "STOCK"}:
@@ -390,12 +517,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
     
-    # 2. Elite score floor (top quartile)
-    score, _ = _extract_final_score(pick)
-    if score < SMART_PICKS_MIN_SCORE:
-        logger.debug(f"Smart pick rejected: score={score} < {SMART_PICKS_MIN_SCORE}")
+    # 2. Elite score floor (top quartile), with an audited PM exception and
+    # concentration-aware penalties so "smart" rows stay meaningfully premium.
+    smart_floor_score = _smart_floor_score(pick)
+    if smart_floor_score < SMART_PICKS_MIN_SCORE:
+        logger.debug(
+            "Smart pick rejected: smart_floor_score=%.1f < %s",
+            smart_floor_score,
+            SMART_PICKS_MIN_SCORE,
+        )
         return False
-    
+
     # 3. Confidence sweet spot check
     # Data shows: 0.60-0.70 = 87% WR, 0.90-1.0 = 44% WR (overconfident)
     conf = _float(pick.get("confidence", 0))
@@ -454,6 +586,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     if trust_label in {"LOW", "AVOID"}:
         logger.debug(f"Smart pick rejected: trust_label={trust_label}")
+        return False
+
+    concentration_risk = _concentration_risk(pick)
+    if concentration_risk == "HIGH" and not _is_verified_pm_or_copy_pick(pick):
+        logger.debug(
+            "Smart pick rejected: non-verified high concentration risk=%s",
+            concentration_risk,
+        )
         return False
     
     # 6. Strategy tier check (must be TOP_TIER or PROVEN)
@@ -589,8 +729,12 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     verified_alpha_bonus = _verified_pm_or_copy_bonus(pick)
     if verified_alpha_bonus:
         score += verified_alpha_bonus
+
+    concentration_penalty = _concentration_penalty(pick)
+    if concentration_penalty:
+        score -= concentration_penalty
     
-    return round(min(score, 100), 1)
+    return round(max(0.0, min(score, 100)), 1)
 
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
@@ -630,7 +774,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     
     # Smart gate checks (if applicable)
     if all(checks.values()):
-        score, _ = _extract_final_score(pick)
+        score = _smart_floor_score(pick)
         conf = _float(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
         
@@ -641,7 +785,8 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
             "trustworthy": (
                 pick.get("trust_score") in (None, "")
                 or _float(pick.get("trust_score")) >= SMART_PICKS_MIN_TRUST_SCORE
-            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"},
+            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"}
+            and _trust_tier(pick) not in BLOCKED_ACTIVE_TRUST_TIERS,
             "good_rr": True,  # Would need calculation
         }
         checks.update(smart_checks)
