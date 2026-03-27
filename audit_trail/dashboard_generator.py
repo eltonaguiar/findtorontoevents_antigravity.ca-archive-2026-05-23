@@ -9808,7 +9808,7 @@ def build_html(payload):
         log.warning("audit_dashboard/template.html not found, skipping HTML build")
         return
 
-    html = template_path.read_text(encoding="utf-8")
+    html = template_path.read_text(encoding="utf-8", errors="replace")
     replacement = f"window.DASHBOARD_DATA = {json.dumps(payload, default=str)};"
     marker = "// __DASHBOARD_DATA_PLACEHOLDER__"
     if marker in html:
