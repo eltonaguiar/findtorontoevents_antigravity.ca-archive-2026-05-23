@@ -1,20 +1,20 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-27T16:34:39.705971+00:00
+Generated: 2026-03-27T18:21:58.060527+00:00
 
 ## Topline
-- Open positions: 134
-- Price coverage: 65.67%
-- Open average PnL: -60.2167%
-- Directional correctness: 42.05%
+- Open positions: 147
+- Price coverage: 67.35%
+- Open average PnL: -54.0925%
+- Directional correctness: 39.39%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (1700.6m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (492.8m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (29993.7m old)
-- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 65.7%
+- [HIGH] PEER_STALE: alpha_engine data is stale (1807.9m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (600.1m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (30101.0m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 67.3%
 - [HIGH] STRATEGY_DECAY: kimi_lgbm_features is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 3, 'SHORT': 3})
 
