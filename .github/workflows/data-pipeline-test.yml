@@ -35,7 +35,7 @@ jobs:
       run: python tools/data_pipeline_healthcheck.py
 
     - name: Commit health report
-      if: success() || failure()
+      if: always() && !cancelled()
       env:
         TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
