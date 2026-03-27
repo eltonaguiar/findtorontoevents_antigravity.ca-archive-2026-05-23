@@ -14,6 +14,13 @@ INITIAL_BACKOFF=2  # seconds
 
 REMOTE_URL="${1:-}"
 
+# Auto-inject PAT into origin URL if available (fixes 403 for workflows without explicit token)
+_TOKEN="${TOKEN_FOR_PUSH:-${GH_PAT:-}}"
+if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    git remote set-url origin "https://x-access-token:${_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
+    echo "  (remote URL updated with push token)"
+fi
+
 backoff=$INITIAL_BACKOFF
 for attempt in $(seq 1 $MAX_RETRIES); do
     echo "=== Push attempt $attempt/$MAX_RETRIES ==="
