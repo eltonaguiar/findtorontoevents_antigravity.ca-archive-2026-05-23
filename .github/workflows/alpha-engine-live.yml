@@ -184,7 +184,7 @@ jobs:
       - name: Score all picks with elite_scorer
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: run: |
+        run: |
           python -c "
           from elite_scorer import enrich_picks_with_elite_score
           from pathlib import Path
@@ -208,7 +208,7 @@ jobs:
       - name: Enrich picks (RSI, regime, trust)
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: run: |
+        run: |
           python -c "
           import json, urllib.request
           from pathlib import Path
@@ -321,7 +321,7 @@ jobs:
       - name: Apply elite_score floor (min 25)
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: run: |
+        run: |
           python -c "
           from pathlib import Path
           import json
@@ -565,7 +565,7 @@ jobs:
       - name: Strong Signals Filter
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: run: |
+        run: |
           echo "Running Strong Signals 5-filter pipeline..."
           python -c "from strong_signals import generate_strong_picks; generate_strong_picks()" || echo "Strong signals filter failed (non-fatal)"
 
@@ -685,7 +685,7 @@ jobs:
       - name: Print summary
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: run: |
+        run: |
           echo ""
           echo "============================================"
           echo "  ALPHA ENGINE - Cycle Summary"
