@@ -122,6 +122,49 @@ def test_normalize_pick_synthesizes_id_for_kalshi_signal() -> None:
     assert norm["id"].startswith("pm_kalshi_signals_BTCUSDT_SHORT_kalshi_mtf_consensus")
 
 
+def test_normalize_pick_preserves_upstream_alpha_scores() -> None:
+    raw = {
+        "symbol": "FETUSDT",
+        "direction": "LONG",
+        "entry_price": 0.2271,
+        "take_profit": 0.33506429,
+        "stop_loss": 0.16232143,
+        "confidence": 0.8,
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+        "ml_score": 0.9287,
+        "elite_score": 85.0,
+        "ml_composite_score": 85.0,
+        "method_a_score": 94,
+        "elite_grade": "A",
+        "trust_level": "HIGH",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "alpha_engine", "OPEN")
+
+    assert norm["score"] == 85.0
+    assert norm["elite_score"] == 85.0
+    assert norm["ml_score"] == 0.9287
+    assert norm["elite_grade"] == "A"
+    assert norm["trust_label"] == "HIGH"
+
+
+def test_normalize_pick_does_not_treat_probability_as_final_score() -> None:
+    raw = {
+        "symbol": "BTCUSDT",
+        "direction": "LONG",
+        "entry_price": 68000.0,
+        "take_profit": 70000.0,
+        "stop_loss": 66800.0,
+        "confidence": 0.82,
+        "score": 0.82,
+        "strategy": "probability_only_signal",
+    }
+
+    norm = dashboard_generator._normalize_pick(raw, "ml_crypto_pred", "OPEN")
+
+    assert norm["score"] is None
+
+
 def test_snapshot_prediction_market_entry_backfills_trade_levels() -> None:
     pick = {
         "symbol": "BTCUSDT",
@@ -374,3 +417,86 @@ def test_build_recent_closed_picks_reserves_copy_and_pm_track_record_rows() -> N
     assert len(recent) == 4
     assert "multi_asset_copytrader" in recent_sources
     assert "prediction_market_consensus" in recent_sources
+
+
+def test_build_btc_strategy_replication_report_flags_contradictions(
+    tmp_path,
+) -> None:
+    (tmp_path / "FINAL_INVESTIGATION_REPORT.txt").write_text(
+        "\n".join(
+            [
+                "Win Rate: 91.67%",
+                "Only 2 of 12 trades matched real BTC market data.",
+                "Estimated $216-324 in unreported costs",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "FINAL_STRATEGY.txt").write_text(
+        "Win Rate: 60-75%\nThe practical replacement is VWAP Scalper Pro.",
+        encoding="utf-8",
+    )
+    (tmp_path / "backtest_results.txt").write_text(
+        "\n".join(
+            [
+                "DATASET 1",
+                "Win Rate: 40.00%",
+                "DATASET 2",
+                "Win Rate: 86.67%",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "timing_analysis_report.txt").write_text(
+        "CONFIDENCE LEVEL: 95%",
+        encoding="utf-8",
+    )
+    (tmp_path / "FINAL_DELIVERABLES.txt").write_text(
+        "EXPECTED WIN RATE:         91.67%",
+        encoding="utf-8",
+    )
+    (tmp_path / "strategy_synthesis_summary.txt").write_text(
+        "The 91.67% win rate is achievable",
+        encoding="utf-8",
+    )
+    (tmp_path / "bybit_microstructure_scalper.py").write_text(
+        "Target: 91.67% Win Rate Replication",
+        encoding="utf-8",
+    )
+    (tmp_path / "bybit_price_discrepancy_investigation_report.md").write_text(
+        "Bybit testnet likely explains the mismatch.",
+        encoding="utf-8",
+    )
+    (tmp_path / "final_strategy.py").write_text(
+        "# production-ready replacement",
+        encoding="utf-8",
+    )
+
+    report = dashboard_generator._build_btc_strategy_replication_report(tmp_path)
+
+    assert report is not None
+    assert report["verdict"]["status"] == "not_replicable"
+    assert report["metrics"]["matched_real_trades"] == 2
+    assert report["metrics"]["trade_count"] == 12
+    assert report["metrics"]["best_backtest_win_rate_pct"] == 86.67
+    assert report["metrics"]["automation_confidence_pct"] == 95.0
+    assert report["metrics"]["realistic_win_rate_range"] == "60-75%"
+    assert report["metrics"]["contradiction_count"] == 3
+    assert any(
+        finding["severity"] == "high" for finding in report["review_findings"]
+    )
+    assert {
+        artifact["name"] for artifact in report["superseded_artifacts"]
+    } == {
+        "FINAL_DELIVERABLES.txt",
+        "strategy_synthesis_summary.txt",
+        "bybit_microstructure_scalper.py",
+    }
+    assert {
+        artifact["name"] for artifact in report["final_artifacts"]
+    } >= {
+        "FINAL_INVESTIGATION_REPORT.txt",
+        "FINAL_STRATEGY.txt",
+        "backtest_results.txt",
+        "final_strategy.py",
+    }

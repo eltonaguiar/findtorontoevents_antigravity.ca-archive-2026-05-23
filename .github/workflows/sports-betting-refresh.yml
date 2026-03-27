@@ -8,7 +8,7 @@ on:
 
 jobs:
   odds-refresh:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -190,3 +190,4 @@ jobs:
                 print(f'Error: {d.get(\"error\",\"unknown\")}')
         except: print('Parse error')
         " || echo "Credits: $RESULT"
+

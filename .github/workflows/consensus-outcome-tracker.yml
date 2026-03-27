@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   track-outcomes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -40,3 +40,4 @@ jobs:
           git add cross_aggregation/data/consensus_outcomes.json
           git diff --cached --quiet || git commit -m "chore: update consensus outcomes [skip ci]"
           bash .github/scripts/safe_push.sh
+

@@ -14,7 +14,7 @@ env:
 
 jobs:
   send-master-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     
     steps:
@@ -74,3 +74,4 @@ jobs:
           fi
           git commit -m "Update master-picks tracker [skip ci]"
           bash .github/scripts/safe_push.sh
+

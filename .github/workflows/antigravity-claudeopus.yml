@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   live-picks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
       - name: Checkout repository
@@ -51,3 +51,4 @@ jobs:
           git diff --staged --quiet || git commit -m "ANTIGRAVITY-CLAUDEOPUS: Hourly update — picks + HTML $(date -u +%Y-%m-%dT%H:%M)"
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
+

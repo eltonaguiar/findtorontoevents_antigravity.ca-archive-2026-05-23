@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   correlation-monitor:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -47,3 +47,4 @@ jobs:
             git pull --rebase origin main
             bash .github/scripts/safe_push.sh
           fi
+

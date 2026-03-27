@@ -8,7 +8,7 @@ on:
 
 jobs:
   check-streams:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -20,3 +20,4 @@ jobs:
 
       - name: Run video health check
         run: python3 scripts/validate_news_videos.py
+

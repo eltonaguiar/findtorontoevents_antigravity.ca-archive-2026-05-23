@@ -565,8 +565,10 @@ def _load_ml_predictor_picks() -> list[dict]:
         probability = p.get("probability", 0.5)
         generated_at = p.get("generated_at", now.isoformat())
 
+        entry_date_str = str(generated_at)[:10]
         # Map to alpha_engine format
         alpha_pick = {
+            "id": f"{strategy_name}::{symbol}::{entry_date_str}",
             "symbol": symbol,
             "strategy": strategy_name,
             "direction": direction,
@@ -787,7 +789,9 @@ def _generate_standalone_pick(strategy_name: str, config: dict) -> Optional[dict
     reasoning.append(f"TP={tp_pct*100:.2f}% / SL={sl_pct*100:.2f}% (from {config['closed_picks']} closed trades)")
     reasoning.append(f"Reviver standalone signal (ml_crypto_predictor bridge)")
 
+    entry_date_str = now.strftime("%Y-%m-%d")
     pick = {
+        "id": f"{strategy_name}::{symbol}::{entry_date_str}",
         "symbol": symbol,
         "strategy": strategy_name,
         "direction": direction,
@@ -863,7 +867,9 @@ def _generate_inverse_pick(strategy_name: str, config: dict) -> Optional[dict]:
     reasoning.append(f"Original always lost BUY -> we SHORT instead")
     reasoning.append(f"TP={tp_pct*100:.2f}% / SL={sl_pct*100:.2f}% (inverted)")
 
+    entry_date_str = now.strftime("%Y-%m-%d")
     pick = {
+        "id": f"{strategy_name}::{symbol}::{entry_date_str}",
         "symbol": symbol,
         "strategy": strategy_name,
         "direction": "SELL",

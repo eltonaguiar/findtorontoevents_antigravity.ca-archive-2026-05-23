@@ -27,7 +27,7 @@ on:
 
 jobs:
   backtest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     permissions:
       contents: write
 
@@ -263,3 +263,4 @@ jobs:
           echo "### Data" >> $GITHUB_STEP_SUMMARY
           echo "- [Live Competition JSON](https://torontoevent.net/riseoftheclaw/data/live_competition.json)" >> $GITHUB_STEP_SUMMARY
           echo "- [Active Picks JSON](https://torontoevent.net/riseoftheclaw/data/active_picks.json)" >> $GITHUB_STEP_SUMMARY
+
