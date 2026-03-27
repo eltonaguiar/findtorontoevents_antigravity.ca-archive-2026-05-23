@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   tournament:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -103,3 +103,4 @@ jobs:
             git stash pop 2>/dev/null || true
             sleep ${i}0
           done
+

@@ -7,7 +7,7 @@ on:
 
 jobs:
   send-status:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -24,3 +24,4 @@ jobs:
         # env:
         #   DISCORD_STATUS_WEBHOOK: ${{ secrets.DISCORD_STATUS_WEBHOOK }}
         run: echo "Discord status disabled — see Hub at https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/"
+

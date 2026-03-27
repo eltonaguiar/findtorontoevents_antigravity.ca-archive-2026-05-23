@@ -8,8 +8,7 @@ on:
 
 jobs:
   refresh-updates:
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Refresh All Creator Content
         run: |
@@ -43,3 +42,4 @@ jobs:
             cat /tmp/refresh_result.json
             exit 1
           fi
+

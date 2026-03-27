@@ -1,89 +1,178 @@
-# Rapid Validation Engine - Auto-run every 15 minutes
-# CLAUDECODE_Feb152026
-name: Rapid Validation Engine
-
-on:
-  schedule:
-    # Run every 15 minutes
-    - cron: '15 */4 * * *'
-  workflow_dispatch:  # Manual trigger
-
-jobs:
-  rapid-validation:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Deploy PHP validation script to server
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
-        run: |
-          echo "=== Deploying Validation Script to Server ==="
-          # Upload dashboard
-          curl -T rapid_validation/dashboard_CLAUDECODE_Feb152026.html \
-            "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/" \
-            --user "$FTP_USER:$FTP_PASS" \
-            --ftp-create-dirs --insecure || true
-
-          # Upload all API files
-          for file in rapid_validation/api/*.php; do
-            filename=$(basename "$file")
-            curl -T "$file" "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/api/$filename" \
-              --user "$FTP_USER:$FTP_PASS" --ftp-create-dirs --insecure || true
-          done
-
-          echo "Ô£à Files deployed"
-
-      - name: Trigger validation on server
-        run: |
-          echo "=== Triggering Validation on Server ==="
-          RESP=$(curl -s -m 120 "https://findtorontoevents.ca/rapid_validation/api/run_validation.php?key=livetrader2026")
-          echo "$RESP" | python3 -c "
-          import sys, json
-          try:
-              d = json.load(sys.stdin)
-              ok = d.get('ok', False)
-              ranks = d.get('rankings', {})
-              print(f'Status: {\"SUCCESS\" if ok else \"FAILED\"}')
-              if ranks:
-                  print(f'Promoted: {ranks.get(\"promoted\", 0)}')
-                  print(f'Testing: {ranks.get(\"testing\", 0)}')
-                  print(f'Eliminated: {ranks.get(\"eliminated\", 0)}')
-              if not ok and 'error' in d:
-                  print(f'Error: {d.get(\"error\")}')
-          except:
-              print('Response:', file=sys.stderr)
-              print(sys.stdin.read(), file=sys.stderr)
-          " || echo "$RESP"
-
-      - name: Check deployed status
-        run: |
-          echo "=== Checking Deployed Status ==="
-          RESP=$(curl -s -m 30 "https://findtorontoevents.ca/rapid_validation/api/rapid_signal_engine.php?action=status")
-          echo "$RESP" | python3 -c "
-          import sys, json
-          d = json.load(sys.stdin)
-          init = d.get('initialized', False)
-          last = d.get('last_updated', 'Never')
-          ranks = d.get('rankings', {})
-          print(f'Initialized: {init}')
-          print(f'Last updated: {last}')
-          if ranks:
-              print(f'Promoted: {ranks.get(\"promoted\", 0)}')
-              print(f'Testing: {ranks.get(\"testing\", 0)}')
-              print(f'Eliminated: {ranks.get(\"eliminated\", 0)}')
-          " 2>/dev/null || echo "$RESP"
-
-      - name: Summary report
-        if: always()
-        run: |
-          echo "========================================"
-          echo "Rapid Validation Engine - Run Complete"
-          echo "========================================"
-          echo "Timestamp: $(date -u)"
-          echo "Dashboard: https://findtorontoevents.ca/rapid_validation/dashboard_CLAUDECODE_Feb152026.html"
-          echo "API Status: https://findtorontoevents.ca/rapid_validation/api/rapid_signal_engine.php?action=status"
-          echo "Run Validation: https://findtorontoevents.ca/rapid_validation/api/run_validation.php?key=livetrader2026"
+# Rapid Validation Engine - Auto-run every 15 minutes
+
+# CLAUDECODE_Feb152026
+
+name: Rapid Validation Engine
+
+
+
+on:
+
+  schedule:
+
+    # Run every 15 minutes
+
+    - cron: '15 */4 * * *'
+
+  workflow_dispatch:  # Manual trigger
+
+
+
+jobs:
+
+  rapid-validation:
+
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    steps:
+
+      - name: Checkout repository
+
+        uses: actions/checkout@v4
+
+
+
+      - name: Deploy PHP validation script to server
+
+        env:
+
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+
+          FTP_USER: ${{ secrets.FTP_USER }}
+
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+
+        run: |
+
+          echo "=== Deploying Validation Script to Server ==="
+
+          # Upload dashboard
+
+          curl -T rapid_validation/dashboard_CLAUDECODE_Feb152026.html \
+
+            "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/" \
+
+            --user "$FTP_USER:$FTP_PASS" \
+
+            --ftp-create-dirs --insecure || true
+
+
+
+          # Upload all API files
+
+          for file in rapid_validation/api/*.php; do
+
+            filename=$(basename "$file")
+
+            curl -T "$file" "ftp://$FTP_SERVER/findtorontoevents.ca/rapid_validation/api/$filename" \
+
+              --user "$FTP_USER:$FTP_PASS" --ftp-create-dirs --insecure || true
+
+          done
+
+
+
+          echo "Ô£à Files deployed"
+
+
+
+      - name: Trigger validation on server
+
+        run: |
+
+          echo "=== Triggering Validation on Server ==="
+
+          RESP=$(curl -s -m 120 "https://findtorontoevents.ca/rapid_validation/api/run_validation.php?key=livetrader2026")
+
+          echo "$RESP" | python3 -c "
+
+          import sys, json
+
+          try:
+
+              d = json.load(sys.stdin)
+
+              ok = d.get('ok', False)
+
+              ranks = d.get('rankings', {})
+
+              print(f'Status: {\"SUCCESS\" if ok else \"FAILED\"}')
+
+              if ranks:
+
+                  print(f'Promoted: {ranks.get(\"promoted\", 0)}')
+
+                  print(f'Testing: {ranks.get(\"testing\", 0)}')
+
+                  print(f'Eliminated: {ranks.get(\"eliminated\", 0)}')
+
+              if not ok and 'error' in d:
+
+                  print(f'Error: {d.get(\"error\")}')
+
+          except:
+
+              print('Response:', file=sys.stderr)
+
+              print(sys.stdin.read(), file=sys.stderr)
+
+          " || echo "$RESP"
+
+
+
+      - name: Check deployed status
+
+        run: |
+
+          echo "=== Checking Deployed Status ==="
+
+          RESP=$(curl -s -m 30 "https://findtorontoevents.ca/rapid_validation/api/rapid_signal_engine.php?action=status")
+
+          echo "$RESP" | python3 -c "
+
+          import sys, json
+
+          d = json.load(sys.stdin)
+
+          init = d.get('initialized', False)
+
+          last = d.get('last_updated', 'Never')
+
+          ranks = d.get('rankings', {})
+
+          print(f'Initialized: {init}')
+
+          print(f'Last updated: {last}')
+
+          if ranks:
+
+              print(f'Promoted: {ranks.get(\"promoted\", 0)}')
+
+              print(f'Testing: {ranks.get(\"testing\", 0)}')
+
+              print(f'Eliminated: {ranks.get(\"eliminated\", 0)}')
+
+          " 2>/dev/null || echo "$RESP"
+
+
+
+      - name: Summary report
+
+        if: always()
+
+        run: |
+
+          echo "========================================"
+
+          echo "Rapid Validation Engine - Run Complete"
+
+          echo "========================================"
+
+          echo "Timestamp: $(date -u)"
+
+          echo "Dashboard: https://findtorontoevents.ca/rapid_validation/dashboard_CLAUDECODE_Feb152026.html"
+
+          echo "API Status: https://findtorontoevents.ca/rapid_validation/api/rapid_signal_engine.php?action=status"
+
+          echo "Run Validation: https://findtorontoevents.ca/rapid_validation/api/run_validation.php?key=livetrader2026"
+
+

@@ -20,7 +20,7 @@ env:
 jobs:
   backup-source-site:
     name: "Backup findtorontoevents.ca databases"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -249,3 +249,4 @@ jobs:
           echo "| **Recipients** | zerounderscore@gmail.com, eaguiar2015@yahoo.ca |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Databases: ejaguiar1_{deals,events,favcreators,memecoin,news,sportsbet,stocks,tvmoviestrailers}" >> $GITHUB_STEP_SUMMARY
+

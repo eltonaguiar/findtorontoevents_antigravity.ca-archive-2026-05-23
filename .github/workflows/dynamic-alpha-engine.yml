@@ -1,0 +1,161 @@
+name: ALPHA ENGINE - Dynamic Runner (Cloud or Local)
+
+on:
+  schedule:
+    # Full cycle every 45 minutes
+    - cron: '0,45 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: false
+        default: 'full-cycle'
+        type: choice
+        options:
+          - full-cycle
+          - validate-only
+          - generate-only
+          - report
+          - train-ml
+      runner:
+        description: 'Runner to use'
+        required: false
+        default: 'ubuntu-latest'
+        type: choice
+        options:
+          - ubuntu-latest
+          - self-hosted
+      use_wsl_direct:
+        description: 'Bypass GitHub Actions and run directly in WSL (fastest)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: alpha-engine-scanner
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  # Job 1: Run directly in WSL (bypasses GitHub Actions queue entirely)
+  wsl-direct:
+    runs-on: windows-latest
+    if: github.event.inputs.use_wsl_direct == 'true'
+    
+    steps:
+      - name: Run Alpha Engine directly in WSL
+        shell: powershell
+        run: |
+          Write-Host "🚀 Running Alpha Engine directly in WSL (bypassing GitHub Actions)..." -ForegroundColor Cyan
+          
+          $mode = "${{ github.event.inputs.mode || 'full-cycle' }}"
+          $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm"
+          
+          # Run the full pipeline in WSL
+          wsl -d UbuntuRecovered -- bash -c "`
+            set -e
+            echo '========================================'
+            echo '  ALPHA ENGINE - Direct WSL Execution'
+            echo '  Mode: $mode'
+            echo '  Time: $timestamp'
+            echo '========================================'
+            
+            # Navigate to repo
+            cd /mnt/e/findtorontoevents_antigravity.ca || cd ~/repo
+            
+            # Pull latest
+            git pull origin main
+            
+            # Run scanner
+            cd alpha_engine
+            python3 production_scanner.py
+            
+            # Commit results
+            cd ..
+            git add alpha_engine/data/
+            git diff --cached --quiet || git commit -m 'ALPHA ENGINE [WSL Direct] - $timestamp'
+            git push origin main
+            
+            echo '========================================'
+            echo '  Complete!'
+            echo '========================================'
+          "
+          
+          Write-Host "✅ WSL Direct execution complete" -ForegroundColor Green
+
+  # Job 2: Standard GitHub Actions with dynamic runner selection
+  alpha-engine:
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    if: github.event.inputs.use_wsl_direct != 'true'
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 45
+
+    steps:
+      - name: Runner Info
+        run: |
+          echo "============================================"
+          echo "  Alpha Engine - Dynamic Runner"
+          echo "============================================"
+          echo "Runner: ${{ runner.name }}"
+          echo "OS: ${{ runner.os }}"
+          echo "Selected: ${{ inputs.runner || 'ubuntu-latest' }}"
+          echo "============================================"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python (cloud)
+        if: runner.os != 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Set up Python (self-hosted Windows with WSL)
+        if: runner.os == 'Windows'
+        run: |
+          echo "Running on Windows self-hosted runner"
+          echo "Python should be pre-installed in WSL"
+          wsl python3 --version
+
+      - name: Install dependencies
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            wsl pip3 install yfinance pandas numpy scikit-learn joblib requests pymysql
+          else
+            pip install yfinance pandas numpy scikit-learn joblib requests pymysql ccxt xgboost lightgbm pyarrow pytz
+            pip install catboost 2>/dev/null || echo "catboost optional"
+          fi
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+
+      - name: Run Alpha Engine
+        working-directory: alpha_engine
+        env:
+          ALPHA_CONFLUENCE: "1"
+          ALPHA_TOURNAMENT: "1"
+          ALPHA_MIN_FAMILIES: "2"
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            wsl python3 production_scanner.py
+          else
+            python production_scanner.py
+          fi
+
+      - name: Commit results
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/
+          git diff --cached --quiet || git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+          
+          for i in 1 2 3; do
+            git pull --rebase origin main 2>/dev/null || git pull origin main --no-rebase -X ours 2>/dev/null || true
+            git push && break
+            sleep 5
+          done

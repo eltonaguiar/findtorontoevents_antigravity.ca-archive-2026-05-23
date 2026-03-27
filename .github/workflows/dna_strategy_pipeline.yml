@@ -40,8 +40,7 @@ env:
 jobs:
   evolve-strategies:
     name: Evolve Strategy Population
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -86,8 +85,7 @@ jobs:
   generate-picks:
     name: Generate Active Picks
     needs: evolve-strategies
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     outputs:
       picks_generated: ${{ steps.gen.outputs.picks_count }}
       regime_detected: ${{ steps.gen.outputs.regime }}
@@ -189,8 +187,7 @@ jobs:
   phoenix-revival:
     name: Check Phoenix Revival Candidates
     needs: generate-picks
-    runs-on: ubuntu-latest
-    
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -233,7 +230,7 @@ jobs:
   notify:
     name: Send Notifications
     needs: [generate-picks, phoenix-revival]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     if: always()
     
     steps:
@@ -250,8 +247,7 @@ jobs:
   factory-register:
     name: Register DNA Factory Strategies
     needs: evolve-strategies
-    runs-on: ubuntu-latest
-
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -285,7 +281,7 @@ jobs:
   check-promotions:
     name: Quick Promotion Check
     needs: [generate-picks]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 5
 
     steps:
@@ -314,8 +310,7 @@ jobs:
   evaluate-promotions:
     name: Evaluate Tier Promotions
     needs: [generate-picks, factory-register]
-    runs-on: ubuntu-latest
-
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -349,3 +344,4 @@ jobs:
             git commit -m "DNA Factory promotion eval $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             bash .github/scripts/safe_push.sh
           fi
+

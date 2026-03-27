@@ -10,7 +10,7 @@ on:
 
 jobs:
   track-portfolios:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -93,3 +93,4 @@ jobs:
         if [ "$STATUS" != "200" ]; then
           echo "::warning::Quick Picks page returned HTTP $STATUS"
         fi
+

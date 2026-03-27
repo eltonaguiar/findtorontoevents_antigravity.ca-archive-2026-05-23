@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   walk-forward:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 45
 
     steps:
@@ -61,3 +61,4 @@ jobs:
           else
             echo "No results file generated"
           fi
+

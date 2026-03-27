@@ -10,7 +10,7 @@ on:
 
 jobs:
   daily-snapshot:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 3
 
     steps:
@@ -89,3 +89,4 @@ jobs:
             for w in wins[:5]:
                 print(f'  {w[\"symbol\"]:10s} {w[\"asset_class\"]:6s} +\${w[\"realized_pnl\"]:.2f} (+{w[\"realized_pct\"]:.2f}%) {w[\"algorithm\"]}')
         " || echo "Wins: $RESULT"
+

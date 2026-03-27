@@ -7,7 +7,7 @@ on:
 
 jobs:
   run-daily:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     env:
       SM_API_BASE: ${{ secrets.SM_API_BASE }}
       SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY }}
@@ -39,3 +39,4 @@ jobs:
 
       - name: Run GARCH vol forecast
         run: cd scripts && python garch_vol.py
+
