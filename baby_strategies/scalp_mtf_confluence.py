@@ -1,17 +1,14 @@
 """
-MultiTimeframeConfluenceScalper - Aggressive Scalp Strategy
-============================================================
+Scalp Multi-Timeframe Confluence Strategy
+-------------------------------------------
+Requires alignment across THREE simulated time-frames built from
+a single bar series (15-min trend, 5-min momentum, 1-min entry)
+plus RSI in the 55-70 "sweet spot" and a volume spike.
 
-Uses higher-timeframe trend bias (15-min EMA) to filter entries on the 1-min chart.
-Only takes trades that align with the dominant trend AND show momentum confirmation.
+All 5 conditions must agree before a signal fires.
 
-Logic:
-1. HTF bias: 15-min EMA21 slope (computed from resampled 1-min bars)
-2. LTF entry: 1-min EMA9 crosses EMA21 in direction of HTF bias
-3. RSI confirmation: RSI6 > 55 for longs, < 45 for shorts
-4. Volume spike: > 1.3x 15-bar SMA
-5. TP: ATR*2.0 / SL: ATR*1.2
-6. Max hold: 8 bars
+TP: 2.5 ATR | SL: 0.6 ATR  =>  R:R ~4.2:1
+Confidence floor: 0.80
 """
 
 import numpy as np
@@ -32,76 +29,172 @@ class Signal:
 
 
 NAME = "scalp_mtf_confluence"
-DESCRIPTION = "15-min trend bias + 1-min EMA cross + RSI + volume spike"
+DESCRIPTION = "Multi-TF confluence: 15m trend + 5m momentum + 1m cross + RSI sweet-spot + vol spike (5/5)"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+# ---------- tunables ----------
+# "15-min trend" simulated via longer EMA on 1-min bars
+EMA_HTF = 21 * 15        # ~315 bars on 1-min ≈ 21-bar on 15-min
+EMA_HTF_SLOPE_LB = 15    # bars to measure HTF EMA slope
 
-def _ema(series: np.ndarray, period: int) -> np.ndarray:
-    k = 2 / (period + 1)
-    ema = np.full_like(series, np.nan, dtype=float)
-    ema[period - 1] = np.mean(series[:period])
-    for i in range(period, len(series)):
-        ema[i] = series[i] * k + ema[i - 1] * (1 - k)
-    return ema
+# "5-min momentum" simulated via medium EMA
+EMA_MTF = 21 * 5         # ~105 bars on 1-min ≈ 21-bar on 5-min
+MOMENTUM_LB = 10         # bars to measure momentum direction
+
+# "1-min entry" fast cross
+EMA_ENTRY_FAST = 5
+EMA_ENTRY_SLOW = 13
+
+# RSI
+RSI_PERIOD = 14
+RSI_LONG_LOW = 55
+RSI_LONG_HIGH = 70
+RSI_SHORT_LOW = 30
+RSI_SHORT_HIGH = 45
+
+# Volume
+VOL_SPIKE_MULT = 2.0
+
+# ATR / Risk
+ATR_PERIOD = 14
+TP_ATR_MULT = 2.5
+SL_ATR_MULT = 0.6
+CONF_FLOOR = 0.80
 
 
-def _rsi(close: np.ndarray, period: int) -> np.ndarray:
-    delta = np.diff(close, prepend=close[0])
-    gain = np.where(delta > 0, delta, 0)
-    loss = np.where(delta < 0, -delta, 0)
-    avg_gain = pd.Series(gain).rolling(period).mean().values
-    avg_loss = pd.Series(loss).rolling(period).mean().values
-    rs = avg_gain / (avg_loss + 1e-10)
-    return 100 - (100 / (1 + rs))
+def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = (-delta.clip(upper=0)).rolling(period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
 
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    c = df["close"].values
-    h = df["high"].values
-    l = df["low"].values
-    v = df["volume"].values
-    df["ema9"] = _ema(c, 9)
-    df["ema21"] = _ema(c, 21)
-    df["htf_ema21"] = pd.Series(c).rolling(15).mean().values
-    df["htf_ema21_slope"] = pd.Series(df["htf_ema21"]).diff(3).values
-    df["rsi6"] = _rsi(c, 6)
-    df["vol_sma15"] = pd.Series(v).rolling(15).mean().values
-    df["vol_ratio"] = v / (df["vol_sma15"] + 1e-10)
-    prev_c = np.roll(c, 1)
-    tr = np.maximum(h - l, np.maximum(np.abs(h - prev_c), np.abs(l - prev_c)))
-    df["atr_14"] = pd.Series(tr).rolling(14).mean().values
+
+    # Higher-TF trend EMA (simulated 15-min)
+    df["ema_htf"] = df["close"].ewm(span=EMA_HTF, adjust=False).mean()
+    df["ema_htf_slope"] = df["ema_htf"] - df["ema_htf"].shift(EMA_HTF_SLOPE_LB)
+
+    # Mid-TF momentum EMA (simulated 5-min)
+    df["ema_mtf"] = df["close"].ewm(span=EMA_MTF, adjust=False).mean()
+    df["mtf_momentum"] = df["close"] - df["ema_mtf"]
+    df["mtf_mom_slope"] = df["mtf_momentum"] - df["mtf_momentum"].shift(MOMENTUM_LB)
+
+    # Entry-TF fast / slow EMAs (1-min)
+    df["ema_entry_fast"] = df["close"].ewm(span=EMA_ENTRY_FAST, adjust=False).mean()
+    df["ema_entry_slow"] = df["close"].ewm(span=EMA_ENTRY_SLOW, adjust=False).mean()
+
+    # RSI
+    df["rsi"] = _rsi(df["close"], RSI_PERIOD)
+
+    # ATR
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(ATR_PERIOD).mean()
+
+    # Volume
+    df["vol_ma"] = df["volume"].rolling(20).mean()
+    df["vol_spike"] = df["volume"] / df["vol_ma"]
+
     return df
 
 
 def generate_signals(data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
-    if len(data) < 30:
-        return []
     df = compute_indicators(data)
-    signals = []
-    i = len(df) - 1
-    row = df.iloc[i]
-    prev = df.iloc[i - 1]
-    if any(pd.isna(row[k]) for k in ["ema9", "ema21", "htf_ema21", "htf_ema21_slope", "rsi6", "vol_ratio", "atr_14"]):
-        return []
-    atr = row["atr_14"]
-    price = row["close"]
-    htf_bull = row["close"] > row["htf_ema21"] and row["htf_ema21_slope"] > 0
-    htf_bear = row["close"] < row["htf_ema21"] and row["htf_ema21_slope"] < 0
-    ema9_cross_up = prev["ema9"] <= prev["ema21"] and row["ema9"] > row["ema21"]
-    ema9_cross_down = prev["ema9"] >= prev["ema21"] and row["ema9"] < row["ema21"]
-    if htf_bull and ema9_cross_up and row["rsi6"] > 55 and row["vol_ratio"] > 1.3:
-        conf = min(0.92, 0.6 + (row["rsi6"] - 55) * 0.01 + (row["vol_ratio"] - 1.3) * 0.15)
-        tp = price + atr * 2.0
-        sl = price - atr * 1.2
-        signals.append(Signal(symbol=symbol, direction="BUY", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"HTF_bull EMA9xUp RSI6={row['rsi6']:.1f} vol={row['vol_ratio']:.1f}x"))
-    if htf_bear and ema9_cross_down and row["rsi6"] < 45 and row["vol_ratio"] > 1.3:
-        conf = min(0.92, 0.6 + (45 - row["rsi6"]) * 0.01 + (row["vol_ratio"] - 1.3) * 0.15)
-        tp = price - atr * 2.0
-        sl = price + atr * 1.2
-        signals.append(Signal(symbol=symbol, direction="SELL", confidence=round(conf, 3),
-            entry_price=round(price, 2), take_profit=round(tp, 2), stop_loss=round(sl, 2),
-            reason=f"HTF_bear EMA9xDown RSI6={row['rsi6']:.1f} vol={row['vol_ratio']:.1f}x"))
+    signals: List[Signal] = []
+
+    if len(df) < EMA_HTF + 20:
+        return signals
+
+    curr = df.iloc[-2]
+    prev = df.iloc[-3]
+
+    if pd.isna(curr["atr"]) or curr["atr"] <= 0:
+        return signals
+
+    atr = curr["atr"]
+    price = curr["close"]
+
+    # ===================== LONG =====================
+    # C1 - 15-min trend: HTF EMA slope positive
+    htf_up = curr["ema_htf_slope"] > 0
+
+    # C2 - 5-min momentum: price above MTF EMA and momentum rising
+    mtf_bull = curr["mtf_momentum"] > 0 and curr["mtf_mom_slope"] > 0
+
+    # C3 - 1-min entry: fresh fast-over-slow cross
+    entry_cross_long = (
+        curr["ema_entry_fast"] > curr["ema_entry_slow"]
+        and prev["ema_entry_fast"] <= prev["ema_entry_slow"]
+    )
+
+    # C4 - RSI in sweet spot (momentum present, not overbought)
+    rsi_ok_long = RSI_LONG_LOW <= curr["rsi"] <= RSI_LONG_HIGH
+
+    # C5 - Volume confirmation
+    vol_ok = curr["vol_spike"] >= VOL_SPIKE_MULT
+
+    if all([htf_up, mtf_bull, entry_cross_long, rsi_ok_long, vol_ok]):
+        conf = 0.82
+        if curr["vol_spike"] > 2.5:
+            conf += 0.04
+        if curr["rsi"] > 60:
+            conf += 0.03
+        if curr["mtf_mom_slope"] > 0.001 * price:
+            conf += 0.03
+        conf = min(conf, 0.97)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="LONG",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price + TP_ATR_MULT * atr, 6),
+                stop_loss=round(price - SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"MTF LONG: HTF_slope={curr['ema_htf_slope']:.2f}, "
+                    f"MTF_mom={curr['mtf_momentum']:.2f}, "
+                    f"RSI={curr['rsi']:.1f}, vol={curr['vol_spike']:.1f}x"
+                ),
+            ))
+
+    # ===================== SHORT =====================
+    htf_down = curr["ema_htf_slope"] < 0
+    mtf_bear = curr["mtf_momentum"] < 0 and curr["mtf_mom_slope"] < 0
+    entry_cross_short = (
+        curr["ema_entry_fast"] < curr["ema_entry_slow"]
+        and prev["ema_entry_fast"] >= prev["ema_entry_slow"]
+    )
+    rsi_ok_short = RSI_SHORT_LOW <= curr["rsi"] <= RSI_SHORT_HIGH
+
+    if all([htf_down, mtf_bear, entry_cross_short, rsi_ok_short, vol_ok]):
+        conf = 0.82
+        if curr["vol_spike"] > 2.5:
+            conf += 0.04
+        if curr["rsi"] < 40:
+            conf += 0.03
+        if curr["mtf_mom_slope"] < -0.001 * price:
+            conf += 0.03
+        conf = min(conf, 0.97)
+
+        if conf >= CONF_FLOOR:
+            signals.append(Signal(
+                symbol=symbol,
+                direction="SHORT",
+                confidence=round(conf, 3),
+                entry_price=round(price, 6),
+                take_profit=round(price - TP_ATR_MULT * atr, 6),
+                stop_loss=round(price + SL_ATR_MULT * atr, 6),
+                reason=(
+                    f"MTF SHORT: HTF_slope={curr['ema_htf_slope']:.2f}, "
+                    f"MTF_mom={curr['mtf_momentum']:.2f}, "
+                    f"RSI={curr['rsi']:.1f}, vol={curr['vol_spike']:.1f}x"
+                ),
+            ))
+
     return signals
