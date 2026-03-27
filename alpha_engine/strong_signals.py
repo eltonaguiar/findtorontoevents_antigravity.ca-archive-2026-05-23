@@ -49,8 +49,8 @@ _NEUTRAL_REGIMES = {"choppy", "ranging", "neutral", "consolidation"}
 # ---------------------------------------------------------------------------
 # Filter thresholds
 # ---------------------------------------------------------------------------
-RR_HARD_MIN = 1.5
-RR_SWEET_LOW = 2.0
+RR_HARD_MIN = 1.2   # Lowered from 1.5 — many good crypto/PM picks have 1.2-1.5 R:R
+RR_SWEET_LOW = 1.8
 RR_SWEET_HIGH = 2.5
 
 CONF_NOISE_FLOOR = 0.55
@@ -275,8 +275,8 @@ def _filter1_regime(pick, regime):
 
 
 def _filter2_rr(pick):
-    """Filter 2: R:R >= 1.5 (Hard Gate).
-    Block ANY pick with R:R < 1.5.
+    """Filter 2: R:R >= 1.2 (Hard Gate).
+    Block ANY pick with R:R < 1.2.
     """
     rr = _pick_rr(pick)
     if rr <= 0:
@@ -548,9 +548,9 @@ def filter_strong_signals(picks, regime, closed_picks):
             filter_counts["banned_blocked"] += 1
             continue
 
-        # Skip non-OPEN picks
+        # Skip non-active picks
         status = (pick.get("status") or "").upper()
-        if status and status != "OPEN":
+        if status and status not in ("OPEN", "ACTIVE", "PENDING", "LIVE"):
             continue
 
         filters_passed = []

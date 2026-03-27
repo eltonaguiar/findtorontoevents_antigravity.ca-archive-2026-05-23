@@ -673,6 +673,15 @@ def _enrich_live_pnl(picks: list) -> list:
             continue
         entry = _float(p.get("entry_price", 0))
         if not entry or entry == 0:
+            if _is_prediction_market_pick(
+                str(p.get("source_system", "") or ""),
+                str(p.get("source_system", "") or ""),
+                p,
+                str(p.get("strategy", "") or ""),
+            ):
+                _snapshot_prediction_market_entry(p, price)
+                entry = _float(p.get("entry_price", 0))
+        if not entry or entry == 0:
             continue
         direction = (p.get("direction") or "").upper()
         if direction == "SHORT":
@@ -2116,6 +2125,278 @@ def _is_prediction_market_pick(
         or "kalshi" in strat
     )
 
+
+def _derive_prediction_market_trade_levels(
+    entry_price: float,
+    direction: str,
+    confidence: float,
+    source_count: int = 1,
+) -> tuple[float, float]:
+    """Convert a PM signal-only row into a concrete spot trade frame."""
+    if entry_price <= 0:
+        return (0.0, 0.0)
+
+    conf = max(0.55, min(0.95, _float(confidence or 0.70)))
+    source_bonus = max(0, min(int(source_count or 1) - 1, 3))
+    tp_pct = min(0.04, max(0.015, 0.014 + (conf - 0.55) * 0.04 + source_bonus * 0.0025))
+    sl_pct = max(0.009, tp_pct / 1.67)
+
+    if str(direction).upper() == "SHORT":
+        return (
+            round(entry_price * (1 - tp_pct), 8),
+            round(entry_price * (1 + sl_pct), 8),
+        )
+    return (
+        round(entry_price * (1 + tp_pct), 8),
+        round(entry_price * (1 - sl_pct), 8),
+    )
+
+
+def _snapshot_prediction_market_entry(pick: dict, current_price: float) -> bool:
+    """Backfill entry/TP/SL for PM rows that arrive as signal-only objects."""
+    if current_price <= 0:
+        return False
+    if _float(pick.get("entry_price", 0)) > 0:
+        return False
+
+    direction = str(pick.get("direction", "LONG") or "LONG").upper()
+    if direction not in {"LONG", "SHORT"}:
+        direction = "LONG"
+
+    source_count = 1
+    consensus_data = pick.get("consensus_data")
+    if isinstance(consensus_data, dict):
+        source_count = (
+            consensus_data.get("source_category_count")
+            or consensus_data.get("num_sources")
+            or source_count
+        )
+
+    entry_price = round(float(current_price), 8)
+    pick["entry_price"] = entry_price
+    if _float(pick.get("take_profit", 0)) <= 0 or _float(pick.get("stop_loss", 0)) <= 0:
+        take_profit, stop_loss = _derive_prediction_market_trade_levels(
+            entry_price,
+            direction,
+            _float(pick.get("confidence", 0.70)),
+            int(source_count or 1),
+        )
+        pick["take_profit"] = take_profit
+        pick["stop_loss"] = stop_loss
+    return True
+
+
+_VERIFIED_ALPHA_PM_SOURCES = {
+    "pm_whale_signals",
+    "pm_kalshi_signals",
+    "prediction_market_consensus",
+    "polymarket_signals",
+    "pm_high_conviction",
+}
+_VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
+    "forex_rsi2_mean_reversion",
+    "stocks_rsi2_pullback",
+    "cftc_cot_commercial_signal",
+}
+
+
+def _is_verified_alpha_pick(pick: dict) -> bool:
+    source = str((pick or {}).get("source_system", "") or "").strip().lower()
+    strategy = str((pick or {}).get("strategy", "") or "").strip().lower()
+    return (
+        source in _VERIFIED_ALPHA_PM_SOURCES
+        or strategy.startswith("copy_pm_")
+        or (
+            source == "multi_asset_copytrader"
+            and strategy in _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES
+        )
+    )
+
+
+def _normalize_wr_pct(value) -> float | None:
+    wr = _float(value)
+    if wr <= 0:
+        return None
+    if wr <= 1.5:
+        wr *= 100.0
+    if wr > 100:
+        return None
+    return round(wr, 2)
+
+
+def _shrink_wr_pct(wr_pct: float | None, sample_size: int | float | None) -> float | None:
+    if wr_pct is None:
+        return None
+    sample = max(0, int(_float(sample_size)))
+    weight = min(sample, 20) / 20.0
+    return round(50.0 + (float(wr_pct) - 50.0) * weight, 2)
+
+
+def _extract_verified_alpha_audit(pick: dict) -> dict | None:
+    sample_candidates = [
+        int(_float((pick or {}).get("history_trades"))),
+        int(_float((pick or {}).get("forward_trades"))),
+        int(_float((pick or {}).get("consensus_count"))),
+    ]
+    sample = max(sample_candidates) if sample_candidates else 0
+
+    for field in (
+        "history_wr_bayes",
+        "profile_crypto_wr_bayes",
+        "history_wr",
+        "profile_crypto_wr",
+        "forward_wr",
+    ):
+        wr_pct = _normalize_wr_pct((pick or {}).get(field))
+        if wr_pct is None:
+            continue
+        shrunk = _shrink_wr_pct(wr_pct, sample)
+        return {
+            "wr_pct": wr_pct,
+            "shrunk_wr_pct": shrunk,
+            "sample_size": sample,
+            "field": field,
+        }
+    return None
+
+
+def _median(values: list[float]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def _compute_verified_alpha_summary(
+    active_picks: list[dict],
+    smart_picks: list[dict],
+    closed_picks: list[dict],
+) -> dict:
+    active_rows = [p for p in (active_picks or []) if _is_verified_alpha_pick(p)]
+    smart_rows = [p for p in (smart_picks or []) if _is_verified_alpha_pick(p)]
+    closed_rows = [p for p in (closed_picks or []) if _is_verified_alpha_pick(p)]
+
+    wins = losses = flat = 0
+    total_pnl = 0.0
+    for pick in closed_rows:
+        pnl = _float(pick.get("pnl_pct"))
+        total_pnl += pnl
+        if pnl > 0:
+            wins += 1
+        elif pnl < 0:
+            losses += 1
+        else:
+            flat += 1
+
+    realized_total = wins + losses + flat
+    realized_wr = round((wins / realized_total) * 100, 1) if realized_total else None
+    expectancy = round(total_pnl / realized_total, 2) if realized_total else None
+
+    source_mix = defaultdict(int)
+    audited_rows = []
+    shrunk_values = []
+    raw_values = []
+    weighted_sum = 0.0
+    weighted_weight = 0.0
+    for pick in active_rows:
+        source_mix[str(pick.get("source_system") or "unknown")] += 1
+        audit_meta = _extract_verified_alpha_audit(pick)
+        if not audit_meta:
+            continue
+        audited_rows.append(audit_meta)
+        raw_values.append(audit_meta["wr_pct"])
+        if audit_meta["shrunk_wr_pct"] is not None:
+            shrunk_values.append(audit_meta["shrunk_wr_pct"])
+            weight = max(1.0, min(float(audit_meta["sample_size"] or 0), 20.0))
+            weighted_sum += audit_meta["shrunk_wr_pct"] * weight
+            weighted_weight += weight
+
+    audited_weighted = round(weighted_sum / weighted_weight, 1) if weighted_weight > 0 else None
+    audited_avg = round(sum(raw_values) / len(raw_values), 1) if raw_values else None
+    audited_median = round(_median(shrunk_values), 1) if shrunk_values else None
+    audited_sample_avg = round(sum(a["sample_size"] for a in audited_rows) / len(audited_rows), 1) if audited_rows else None
+
+    note = (
+        "No resolved verified-alpha trades yet; use audited source WR for upstream edge and the live verified-alpha mix for current portfolio composition."
+        if realized_total == 0
+        else "Verified-alpha realized WR reflects only the PM / auditable pro-trader cohort, separate from the all-systems headline."
+    )
+
+    return {
+        "active_count": len(active_rows),
+        "smart_count": len(smart_rows),
+        "active_share_pct": round(len(active_rows) / max(len(active_picks or []), 1) * 100, 1),
+        "smart_share_pct": round(len(smart_rows) / max(len(smart_picks or []), 1) * 100, 1) if smart_picks else 0.0,
+        "unique_sources": len(source_mix),
+        "source_mix": dict(sorted(source_mix.items(), key=lambda item: (-item[1], item[0]))),
+        "realized": {
+            "trades": realized_total,
+            "wins": wins,
+            "losses": losses,
+            "flat": flat,
+            "win_rate": realized_wr,
+            "total_pnl_pct": round(total_pnl, 2),
+            "expectancy": expectancy,
+        },
+        "audited": {
+            "covered_active_picks": len(audited_rows),
+            "avg_wr_pct": audited_avg,
+            "weighted_wr_pct": audited_weighted,
+            "median_wr_pct": audited_median,
+            "avg_sample_size": audited_sample_avg,
+        },
+        "status_note": note,
+    }
+
+
+def _refresh_verified_alpha_system_stats(systems: list[dict], active_picks: list[dict]) -> None:
+    """Refresh audited WR fallback fields from the final enriched active feed."""
+    if not systems or not active_picks:
+        return
+
+    audit_by_system: dict[str, dict] = {}
+    for pick in active_picks:
+        if not _is_verified_alpha_pick(pick):
+            continue
+        audit_meta = _extract_verified_alpha_audit(pick)
+        if not audit_meta:
+            continue
+        sys_name = str(pick.get("source_system") or "").strip()
+        if not sys_name:
+            continue
+        bucket = audit_by_system.setdefault(sys_name, {
+            "covered": 0,
+            "weighted_sum": 0.0,
+            "weighted_weight": 0.0,
+            "sample_sum": 0.0,
+        })
+        sample = max(1, int(_float(audit_meta.get("sample_size"))))
+        effective_wr = audit_meta.get("shrunk_wr_pct")
+        if effective_wr is None:
+            effective_wr = audit_meta.get("wr_pct")
+        if effective_wr is None:
+            continue
+        bucket["covered"] += 1
+        bucket["weighted_sum"] += float(effective_wr) * sample
+        bucket["weighted_weight"] += sample
+        bucket["sample_sum"] += sample
+
+    for system in systems:
+        name = str((system or {}).get("name") or "").strip()
+        stats = audit_by_system.get(name)
+        if not stats or stats["weighted_weight"] <= 0:
+            continue
+        audited_wr = round(stats["weighted_sum"] / stats["weighted_weight"], 1)
+        system["audited_wr_pct"] = audited_wr
+        system["audited_wr_coverage"] = int(stats["covered"])
+        system["audited_avg_sample_size"] = round(stats["sample_sum"] / stats["covered"], 1)
+        if int(_float(system.get("resolved_picks"))) <= 0:
+            system["win_rate_basis"] = "audited"
+            system["display_win_rate_pct"] = audited_wr
+
 def _derive_pm_trader_label(raw: dict) -> str | None:
     label = raw.get("trader_label")
     if label:
@@ -2471,7 +2752,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             "agreeing_systems": raw.get("agreeing_systems", []),
         "source_strategies": source_strategies if isinstance(source_strategies, dict) and source_strategies else {},
         # Entry reason & confluence data — needed for Excel export audit trail
-        "reason": str(raw.get("reason", raw.get("signal_reason", raw.get("entry_reason", "")))) or "",
+        "reason": str(raw.get("reason", raw.get("signal_reason", raw.get("entry_reason",
+            raw.get("notes", (raw.get("extra") or {}).get("reason", "")))))) or "",
         "notes": str(raw.get("notes", "")) or "",
         "confluence_strategies": raw.get("confluence_strategies", []) or [],
         "source_systems": raw.get("source_systems", []) or [],
@@ -2485,10 +2767,13 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "agreeing_traders": raw.get("agreeing_traders", []) or [],
         "agreeing_sources": raw.get("agreeing_sources", []) or [],
         "history_trades": raw.get("history_trades"),
+        "history_wr_bayes": raw.get("history_wr_bayes"),
         "history_wr": raw.get("history_wr"),
         "history_avg_pnl": raw.get("history_avg_pnl"),
         "history_basis": raw.get("history_basis"),
         "history_bonus": raw.get("history_bonus"),
+        "profile_crypto_wr_bayes": raw.get("profile_crypto_wr_bayes"),
+        "profile_crypto_wr": raw.get("profile_crypto_wr"),
         # Forward validation data
         "forward_wr": raw.get("forward_wr") if raw.get("forward_wr") is not None else None,
         "forward_trades": raw.get("forward_trades") if raw.get("forward_trades") is not None else None,
@@ -2516,6 +2801,8 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "volume_ratio": _float(raw.get("volume_ratio", raw.get("vol_ratio", raw.get("volume_acceleration", 0)))) or None,
         "htf_bias": raw.get("htf_bias", raw.get("htf_alignment", raw.get("htf_aligned",
             (raw.get("extra") or {}).get("htf_bias", "")))),
+        "htf_confirmation": raw.get("htf_confirmation", raw.get("htf_bias",
+            raw.get("htf_alignment", (raw.get("extra") or {}).get("htf_bias", "")))),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
 
@@ -3140,21 +3427,39 @@ def collect_all_picks():
 
     def _is_valid_pick(p):
         entry = _float(p.get("entry_price", 0))
-        # entry_price=0 means no real entry
-        if entry == 0:
-            return True  # Allow picks without entry price (some systems don't set it)
+        sym = str(p.get("symbol", "")).upper()
+        
         # Hard ceiling: anything > $1M is always garbage
         if entry > 1_000_000:
             return False
+            
         # Symbol-aware ceiling: catch BTC-scale prices on altcoins
-        sym = str(p.get("symbol", "")).upper()
-        for token, ceiling in _PRICE_CEILINGS.items():
-            if token in sym and entry > ceiling:
-                log.warning(
-                    "  Corrupt price: %s entry=$%.2f exceeds %s ceiling $%s (strategy=%s)",
-                    sym, entry, token, ceiling, p.get("strategy", "?"),
-                )
+        if entry > 0:
+            for token, ceiling in _PRICE_CEILINGS.items():
+                if token in sym and entry > ceiling:
+                    log.warning(
+                        "  Corrupt price: %s entry=$%.2f exceeds %s ceiling $%s (strategy=%s)",
+                        sym, entry, token, ceiling, p.get("strategy", "?"),
+                    )
+                    return False
+                    
+        # --- SANDBOX TEST FILTER ---
+        src = str(p.get("source_system", p.get("source", ""))).lower()
+        strat = str(p.get("strategy", "")).lower()
+        asset = str(p.get("asset_class", "")).upper()
+        
+        # Rule 1: EURUSDT is not a real Forex pair, it's a stablecoin crypto.
+        if sym == "EURUSDT" and "rapid" in src:
+            return False
+            
+        # Rule 2: Exclude non-production test harnesses bleeding into live non-crypto stats
+        _non_crypto = ["FOREX", "FX", "EQUITY", "STOCKS", "COMMODITY", "ETF", "BOND"]
+        if asset in _non_crypto:
+            if src in ["signal_validation", "kimi_signal_tracking"] or "scanner-live" in strat or "momentumema" in strat or "rsi2" in strat:
                 return False
+                
+        # entry_price=0 is allowed (for prediction markets, tests, etc)
+        # if it reached here, it's not a corrupt price.
         return True
 
     garbage_count = 0
@@ -3478,6 +3783,7 @@ def collect_system_stats(active, closed, all_closed=None):
     """Compute per-system stats from active picks, resolved closed picks, and shadow closed rows."""
     systems = {}
     sys_strategies = {}
+    system_audits = {}
 
     def _ensure_buckets(pick):
         sys_name = pick["source_system"]
@@ -3523,6 +3829,22 @@ def collect_system_stats(active, closed, all_closed=None):
             if abs(unrealized) > 500:
                 unrealized = 500.0 if unrealized > 0 else -500.0
             s["unrealized_pnl"] += unrealized
+        if _is_verified_alpha_pick(pick):
+            audit_meta = _extract_verified_alpha_audit(pick)
+            if audit_meta:
+                audit_bucket = system_audits.setdefault(pick["source_system"], {
+                    "covered": 0,
+                    "weighted_sum": 0.0,
+                    "weighted_weight": 0.0,
+                    "sample_sum": 0.0,
+                })
+                audit_bucket["covered"] += 1
+                shrunk_wr = audit_meta.get("shrunk_wr_pct")
+                if shrunk_wr is not None:
+                    weight = max(1.0, min(float(audit_meta.get("sample_size") or 0), 20.0))
+                    audit_bucket["weighted_sum"] += float(shrunk_wr) * weight
+                    audit_bucket["weighted_weight"] += weight
+                audit_bucket["sample_sum"] += float(audit_meta.get("sample_size") or 0)
 
     for pick in closed:
         sys_name, s, strat = _ensure_buckets(pick)
@@ -3704,6 +4026,32 @@ def collect_system_stats(active, closed, all_closed=None):
                 else "monitoring" if total > 0  # has real resolved trades
                 else "stale" if s["closed"] > 0  # has picks but all auto-expired / zero PnL
                 else "empty"
+            ),
+            "audited_wr_pct": (
+                round(system_audits[name]["weighted_sum"] / system_audits[name]["weighted_weight"], 1)
+                if name in system_audits and system_audits[name]["weighted_weight"] > 0
+                else None
+            ),
+            "audited_wr_coverage": (
+                int(system_audits[name]["covered"])
+                if name in system_audits
+                else 0
+            ),
+            "audited_avg_sample_size": (
+                round(system_audits[name]["sample_sum"] / system_audits[name]["covered"], 1)
+                if name in system_audits and system_audits[name]["covered"] > 0
+                else None
+            ),
+            "win_rate_basis": (
+                "realized" if total > 0
+                else "audited" if name in system_audits and system_audits[name]["weighted_weight"] > 0
+                else "none"
+            ),
+            "display_win_rate_pct": (
+                round(wr, 1) if total > 0
+                else round(system_audits[name]["weighted_sum"] / system_audits[name]["weighted_weight"], 1)
+                if name in system_audits and system_audits[name]["weighted_weight"] > 0
+                else None
             ),
             # Per-strategy breakdown within this system
             "strategies": _build_strategy_breakdown(sys_strategies.get(name, {})),
@@ -6138,6 +6486,11 @@ def generate():
         key=lambda x: x.get("timestamp", ""), reverse=True
     )
     total_active_final = len(final_active_picks)
+    verified_alpha_summary = _compute_verified_alpha_summary(
+        final_active_picks,
+        [],
+        resolved_closed,
+    )
 
     payload = {
         "generated_at": now,
@@ -6225,6 +6578,7 @@ def generate():
         "data_freshness": _compute_data_freshness(ROOT / "alpha_engine" / "data" / "active_picks.json"),
         "smart_picks_feed": smart_picks_feed,
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
+        "verified_alpha": verified_alpha_summary,
     }
 
     # Write payload
@@ -6398,8 +6752,22 @@ def generate():
         log.info("  Smart picks: %d (%.1f%% of active)",
                  len(smart_picks),
                  len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100)
-        payload_json = json.dumps(payload, indent=2, default=str)
-        out_path.write_text(payload_json, encoding="utf-8")
+
+    _refresh_verified_alpha_system_stats(
+        payload.get("systems", []),
+        payload["picks"].get("active", []),
+    )
+    payload["verified_alpha"] = _compute_verified_alpha_summary(
+        payload["picks"]["active"],
+        payload["picks"].get("smart_picks", []),
+        payload["picks"].get("recent_closed", []),
+    )
+    payload["summary"]["verified_alpha_active_picks"] = payload["verified_alpha"]["active_count"]
+    payload["summary"]["verified_alpha_smart_picks"] = payload["verified_alpha"]["smart_count"]
+    payload["summary"]["verified_alpha_audited_wr"] = payload["verified_alpha"]["audited"].get("weighted_wr_pct")
+    payload["summary"]["verified_alpha_realized_wr"] = payload["verified_alpha"]["realized"].get("win_rate")
+    payload_json = json.dumps(payload, indent=2, default=str)
+    out_path.write_text(payload_json, encoding="utf-8")
 
     size_kb = len(payload_json) / 1024
 
