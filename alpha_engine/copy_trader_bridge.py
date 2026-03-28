@@ -29,7 +29,7 @@ STRATEGY_PERFORMANCE_FILE = os.path.join(_ALPHA_DATA_DIR, "strategy_performance.
 
 # Directional confidence thresholds
 LONG_MIN_CONFIDENCE = 0.70
-SHORT_MIN_CONFIDENCE = 0.90
+SHORT_MIN_CONFIDENCE = 0.75  # v100: lowered from 0.90 — was filtering ALL shorts (most have 60-70% conf)
 FINAL_SCORE_THRESHOLD = 55
 
 # Source hygiene
@@ -40,6 +40,11 @@ BLOCKED_EXCHANGE_TAGS = ("bitget",)
 PROVEN_TRADERS = {
     "copy_hl_NMTD_25M",
     "copy_hl_whale_123M_87roi",
+    # v100: Added proven traders from strategy_tiers.json analysis
+    "copy_hl_whale_24.5M",   # 68.8% WR, PF 3.30, 16 trades, $24.5M PnL
+    "hs_lb_None",            # 57.9% WR (91.7% on shorts), dominant highscore trader
+    "hs_Auros_66M",          # Auros market maker, $66M vault
+    "clone_hl_copy_lb_None", # 35.7% WR but good short-side alpha
 }
 MIN_VERIFIED_CLOSED_TRADES = 3
 MIN_VERIFIED_WIN_RATE = 0.55
@@ -58,7 +63,12 @@ def _load_json(path: str) -> Any:
 
 
 def _is_fresh_position(pick: dict) -> bool:
-    """Only copy positions opened under 2 hours ago."""
+    """Only copy positions opened under 24 hours ago.
+
+    v100: Relaxed from 2h to 24h. Whale traders hold positions for hours/days.
+    The 2h gate was killing every single legitimate position since the scraper
+    runs every 35min and whales don't close in 2h.
+    """
     opened_at = pick.get('timestamp') or pick.get('entry_date') or pick.get('open_time')
     if not opened_at:
         return False
@@ -71,7 +81,7 @@ def _is_fresh_position(pick: dict) -> bool:
         if pt.tzinfo is None:
             pt = pt.replace(tzinfo=datetime.timezone.utc)
         age_hours = (datetime.datetime.now(datetime.timezone.utc) - pt).total_seconds() / 3600
-        if age_hours > 2:
+        if age_hours > 24:
             return False
         return True
     except Exception:
