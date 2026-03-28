@@ -1,21 +1,21 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-28T06:30:35.601110+00:00
+Generated: 2026-03-28T22:12:55.565530+00:00
 
 ## Topline
-- Open positions: 51
-- Price coverage: 100.0%
-- Open average PnL: 21.8484%
-- Directional correctness: 49.02%
-- Regime: BEARISH
+- Open positions: 68
+- Price coverage: 98.53%
+- Open average PnL: 41.9558%
+- Directional correctness: 58.21%
+- Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (2536.6m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (113.7m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (30829.6m old)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on XRPUSDT ({'LONG': 2, 'SHORT': 3})
-- [MEDIUM] REGIME_SHIFT: Regime changed CHOPPY -> BEARISH
+- [HIGH] PEER_STALE: alpha_engine data is stale (3478.9m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (432.8m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (31772.0m old)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 2, 'SHORT': 3})
+- [MEDIUM] REGIME_SHIFT: Regime changed BEARISH -> CHOPPY
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
