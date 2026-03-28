@@ -49,10 +49,11 @@ _log = logging.getLogger("alpha_engine.api_failover")
 if sys.platform == "win32":
     for _stream in (sys.stdout, sys.stderr):
         if hasattr(_stream, "reconfigure"):
-            try:
-                _stream.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
+            # try:
+            #     _stream.reconfigure(encoding="utf-8", errors="replace")
+            # except Exception:
+            #     pass
+            pass
 
 # ---------------------------------------------------------------------------
 # Exchange base URLs

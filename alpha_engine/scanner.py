@@ -25,14 +25,31 @@ All signals stored in SQLite for forward-looking validation.
 
 from __future__ import annotations
 
+import sys
+_orig_print = print
+def print(*args, **kwargs):
+    """Robust print that survives closed stderr/stdout on Windows."""
+    try:
+        _orig_print(*args, **kwargs)
+    except (ValueError, OSError):
+        pass
+
+# Force UTF-8 for subprocess/Windows output stability
+if sys.platform == "win32":
+    import os
+    os.environ.setdefault("PYTHONUTF8", "1")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 import argparse
 import json
 import logging
 import math
 import os
-import sys
 import time
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
