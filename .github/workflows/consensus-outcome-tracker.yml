@@ -15,10 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -29,7 +30,7 @@ jobs:
           AUDIT_DB_HOST: mysql.50webs.com
           AUDIT_DB_PORT: '3306'
           AUDIT_DB_USER: ejaguiar1_stocks
-          AUDIT_DB_PASS: ${{ secrets.AUDIT_DB_PASS || 'stocks' }}
+          AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD }}
           AUDIT_DB_NAME: ejaguiar1_stocks
         run: python -m cross_aggregation.consensus_outcome_tracker
 

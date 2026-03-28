@@ -2,12 +2,12 @@ name: Smart Picks Tracker
 
 on:
   schedule:
-    - cron: '52 * * * *'  # Reduced from */20 — now wired into alpha-engine-live workflow
+    - cron: '52 * * * *'  # Reduced from */20  now wired into alpha-engine-live workflow
   workflow_dispatch:
 
 concurrency:
   group: smart-picks-publish
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -24,6 +24,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Run smart picks engine + tracker

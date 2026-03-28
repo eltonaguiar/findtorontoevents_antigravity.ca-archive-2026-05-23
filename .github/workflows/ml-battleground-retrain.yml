@@ -1,8 +1,8 @@
-name: "ML Battleground — Daily Retrain"
+name: "ML Battleground Daily Retrain"
 
 on:
   schedule:
-    - cron: "0 4 * * *"  # Daily at 04:00 UTC
+    - cron: "0 4 * * *" # Daily at 04:00 UTC
   workflow_dispatch:
 
 concurrency:
@@ -18,9 +18,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.10"
 
       - name: Install dependencies
@@ -55,7 +58,7 @@ jobs:
         if: failure()
         env:
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
-        run: bash .github/notify-failure.sh "ML Battleground — Daily Retrain" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+        run: bash .github/notify-failure.sh "ML Battleground Daily Retrain" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
 
       - name: Notify ML channel on failure
         if: failure()

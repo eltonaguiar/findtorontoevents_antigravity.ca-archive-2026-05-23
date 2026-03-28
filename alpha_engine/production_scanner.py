@@ -40,7 +40,7 @@ def _sanitize_for_json(obj):
         return v
     return obj
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root for shared/
 
 # Import standardized win rate calculation
 from shared import calculate_win_rate
@@ -2735,11 +2735,14 @@ def main():
             # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
             if "::" in _ks:
                 _kill_early.add(_ks.split("::", 1)[1].lower())
-        _before_kill = len(active)
-        active = [p for p in active if p.get("strategy", "").lower() not in _kill_early]
-        _killed_early = _before_kill - len(active)
+        _killed_early = 0
+        for p in active:
+            if p.get("strategy", "").lower() in _kill_early:
+                p["score"] = max(0, float(p.get("score", 50) or 50) - 40)
+                p["_kill_listed"] = True
+                _killed_early += 1
         if _killed_early:
-            print(f"  [EARLY KILL] Removed {_killed_early} picks from killed strategies (before enrichment)")
+            print(f"  [EARLY KILL] Penalized {_killed_early} picks from killed strategies (score -40, still kept)")
     except Exception as _e:
         print(f"  [EARLY KILL] Skipped (non-fatal): {_e}")
 
@@ -3136,7 +3139,11 @@ def main():
         from safety_checker import SafetyChecker
         safety = SafetyChecker(cache_dir=DATA_DIR / "cache")
         active = safety.enrich_picks(active)
-        active = [p for p in active if p.get("safety_score", 100) >= 30]
+        for p in active:
+            ss = float(p.get("safety_score", 100) or 100)
+            if ss < 30:
+                p["score"] = max(0, float(p.get("score", 50) or 50) - 25)
+                p["_low_safety"] = True
     except Exception as e:
         print(f"  [SAFETY] Skipped: {e}")
 

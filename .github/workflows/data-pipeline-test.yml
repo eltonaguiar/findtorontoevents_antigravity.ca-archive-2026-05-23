@@ -5,95 +5,69 @@ on:
     - cron: '0 */6 * * *'  # Every 6 hours
   workflow_dispatch:
 
+permissions:
+  contents: write
+  issues: write
+
 jobs:
   test-data-sources:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
-      
+      with:
+        token: ${{ secrets.GH_PAT || github.token }}
+
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
-        
+
     - name: Install dependencies
       run: |
         pip install pandas numpy requests yfinance "ccxt>=4.3.80,<4.4"
-        
+
     - name: Test data fetcher
       env:
         ALPHA_VANTAGE_KEY: ${{ secrets.ALPHA_VANTAGE_KEY }}
-      run: |
-        python -c "
-        from data_fetcher_enhanced import EnhancedDataFetcher
-        import json
-        from datetime import datetime
-        
-        fetcher = EnhancedDataFetcher(
-            alpha_vantage_key='$ALPHA_VANTAGE_KEY',
-            max_retries=5,
-            base_delay=3.0
-        )
-        
-        results = {
-            'tested_at': datetime.now().isoformat(),
-            'sources': {}
-        }
-        
-        # Test crypto
-        for symbol in ['BTC/USDT', 'ETH/USDT']:
-            try:
-                df = fetcher.fetch_crypto(symbol)
-                results['sources'][symbol] = {
-                    'success': df is not None,
-                    'rows': len(df) if df is not None else 0,
-                    'latest': str(df.index[-1]) if df is not None else None
-                }
-            except Exception as e:
-                results['sources'][symbol] = {'success': False, 'error': str(e)}
-        
-        # Test forex
-        try:
-            df = fetcher.fetch_forex('EUR/USD')
-            results['sources']['EUR/USD'] = {
-                'success': df is not None,
-                'rows': len(df) if df is not None else 0,
-                'latest': str(df.index[-1]) if df is not None else None
-            }
-        except Exception as e:
-            results['sources']['EUR/USD'] = {'success': False, 'error': str(e)}
-        
-        # Save results
-        with open('data_source_health.json', 'w') as f:
-            json.dump(results, f, indent=2)
-        
-        # Print summary
-        print('=== DATA SOURCE HEALTH ===')
-        for symbol, result in results['sources'].items():
-            status = '✓' if result['success'] else '✗'
-            print(f\"{status} {symbol}: {result.get('rows', 0)} rows\")
-        print('===========================')
-        "
-        
+        PYTHONPATH: ${{ github.workspace }}
+      run: python tools/data_pipeline_healthcheck.py
+
     - name: Commit health report
+      if: always() && !cancelled()
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "actions@github.com"
         git config --local user.name "GitHub Actions"
+        if [ ! -f data_source_health.json ]; then
+          echo "No health report file"
+          exit 0
+        fi
         git add data_source_health.json
-        git diff --quiet && git diff --staged --quiet || git commit -m "Update data source health report"
+        if git diff --cached --quiet; then
+          echo "No changes to commit"
+          exit 0
+        fi
+        git commit -m "chore: update data source health report [skip ci]"
+        git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
         bash .github/scripts/safe_push.sh
-        
+
     - name: Alert on failures
       if: failure()
+      continue-on-error: true
       uses: actions/github-script@v7
       with:
         script: |
-          github.rest.issues.create({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            title: '🚨 Data Pipeline Failure Detected',
-            body: `Data pipeline test failed at ${new Date().toISOString()}. Check workflow logs.`,
-            labels: ['data-pipeline', 'alert']
-          })
-
+          try {
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Data Pipeline Failure Detected',
+              body: `Data pipeline test failed at ${new Date().toISOString()}. [Workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`,
+              labels: ['data-pipeline', 'alert']
+            });
+          } catch (e) {
+            console.log('Could not open issue (permissions or API): ' + e.message);
+          }

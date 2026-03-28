@@ -1,4 +1,4 @@
-name: ML Strategy Reviver — Bridge & Standalone
+name: ML Strategy Reviver Bridge & Standalone
 
 # Bridges ml_crypto_predictor picks into alpha_engine + generates
 # standalone signals for proven strategies when the ML engine is stale.
@@ -25,11 +25,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -37,18 +39,19 @@ jobs:
         run: pip install requests
 
       - name: Run ML Strategy Reviver
-        working-directory: alpha_engine
         env:
+          PYTHONPATH: ${{ github.workspace }}
           PYTHONIOENCODING: utf-8
         run: |
           echo "============================================"
           echo "  ML Strategy Reviver"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python ml_strategy_reviver.py
+          python alpha_engine/ml_strategy_reviver.py
 
       - name: Merge reviver picks into active_picks.json
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 - <<'PYEOF'
           import json, os

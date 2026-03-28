@@ -9,6 +9,9 @@ on:
 env:
   PYTHONUNBUFFERED: 1
 
+permissions:
+  contents: write
+
 jobs:
   monitor-quality:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -17,10 +20,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
       
       - name: Install dependencies
@@ -185,7 +191,7 @@ jobs:
               if 'tp_hit_roc_auc' in report.get('training_stats', {}):
                   auc = report['training_stats']['tp_hit_roc_auc']
                   if auc < 0.6:
-                      print(f"⚠️ WARNING: Model AUC {auc:.3f} below threshold (0.6)")
+                      print(f" WARNING: Model AUC {auc:.3f} below threshold (0.6)")
           except Exception as e:
               print(f"Error checking quality models: {e}")
           PYEOF
@@ -207,7 +213,7 @@ jobs:
           curl -H "Content-Type: application/json" \
                -d "{
                  \"embeds\": [{
-                   \"title\": \"⚠️ Signal Quality Alert\",
+                   \"title\": \" Signal Quality Alert\",
                    \"color\": 15158332,
                    \"description\": \"$ALERT_COUNT quality issues detected\",
                    \"fields\": [
@@ -225,7 +231,7 @@ jobs:
           git config --local user.name "Quality Monitor Bot"
           
           git add reports/quality/ 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "📊 Signal quality report [skip ci]"
+          git diff --cached --quiet || git commit -m " Signal quality report [skip ci]"
           bash .github/scripts/safe_push.sh
       
       - name: Upload quality artifacts
