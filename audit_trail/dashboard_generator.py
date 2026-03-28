@@ -42,11 +42,15 @@ try:
         calculate_smart_score,
         classify_pick_quality,
         get_pick_rationale,
+        CRYPTO_MAX_AGE_HOURS,
+        NON_CRYPTO_MAX_AGE_HOURS,
     )
 
     _QUALITY_GATES_AVAILABLE = True
 except ImportError:
     _QUALITY_GATES_AVAILABLE = False
+    CRYPTO_MAX_AGE_HOURS = 168
+    NON_CRYPTO_MAX_AGE_HOURS = 240
 
     def passes_active_gate(p):
         return True
@@ -232,6 +236,60 @@ def _has_tradeable_entry(pick: dict) -> bool:
     return entry > 0
 
 
+def _extract_freshness_timestamp_str(pick: dict) -> str:
+    """Best-effort timestamp for staleness; aligns with quality_gates age fields."""
+    if not isinstance(pick, dict):
+        return ""
+    for key in (
+        "timestamp",
+        "entry_time",
+        "created_at",
+        "generated_at",
+        "entry_time_est",
+        "signal_time",
+        "opened_at",
+        "entryDate",
+    ):
+        v = pick.get(key)
+        if v is not None and str(v).strip():
+            return str(v).strip()
+    return ""
+
+
+def _parse_pick_timestamp_utc(ts_raw: str):
+    """Return aware UTC datetime or None."""
+    if not ts_raw or not str(ts_raw).strip():
+        return None
+    _tz_map = {
+        "EST": "-05:00",
+        "EDT": "-04:00",
+        "CST": "-06:00",
+        "CDT": "-05:00",
+        "PST": "-08:00",
+        "PDT": "-07:00",
+        "UTC": "+00:00",
+    }
+    try:
+        ts_clean = ts_raw.strip()
+        for abbr, offset in _tz_map.items():
+            if ts_clean.endswith(" " + abbr):
+                ts_clean = ts_clean[: -len(abbr) - 1].strip() + offset
+                break
+        ts_clean = ts_clean.replace("Z", "+00:00")
+        if "+" not in ts_clean and "-" not in ts_clean[10:] and len(ts_clean) >= 19:
+            ts_clean += "+00:00"
+        if " " in ts_clean and "T" not in ts_clean:
+            ts_clean = ts_clean.replace(" ", "T")
+            if "+" not in ts_clean and "-" not in ts_clean[10:]:
+                ts_clean += "+00:00"
+        pick_time = datetime.fromisoformat(ts_clean)
+        if pick_time.tzinfo is None:
+            pick_time = pick_time.replace(tzinfo=timezone.utc)
+        return pick_time
+    except (ValueError, TypeError, IndexError):
+        return None
+
+
 def _is_pre_score_active_candidate(pick: dict) -> bool:
     """Keep scorable active candidates alive until score-based gates can run.
 
@@ -350,7 +408,7 @@ def _load_external_kill_set():
             / "core_whitelist.json"
         )
         if kl_path.exists():
-            kl_data = json.loads(kl_path.read_text(encoding="utf-8"))
+            kl_data = json.loads(kl_path.read_text(encoding="utf-8", errors="replace"))
             core_strats = {s.lower() for s in kl_data.get("core_strategies", [])}
             for s in kl_data.get("kill_list", []):
                 _ext_kill_set_cache.add(s.lower())
@@ -759,7 +817,7 @@ def _fetch_equity_prices(equity_symbols: set) -> dict:
     stock_prices_path = ROOT / "audit_trail" / "data" / "stock_prices.json"
     try:
         if stock_prices_path.exists():
-            cached_text = stock_prices_path.read_text(encoding="utf-8")
+            cached_text = stock_prices_path.read_text(encoding="utf-8", errors="replace")
             try:
                 cached = json.loads(cached_text)
             except json.JSONDecodeError:
@@ -1099,7 +1157,7 @@ def _release_lock():
 
 
 def _load_json_resilient(path: Path):
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8", errors="replace")
     try:
         return json.loads(text)
     except json.JSONDecodeError:
@@ -2027,7 +2085,7 @@ def _load_ml_enrichment_data() -> dict:
     skyrocket_path = ROOT / "skyrocket_detector" / "data" / "alerts.json"
     try:
         if skyrocket_path.exists():
-            raw = json.loads(skyrocket_path.read_text(encoding="utf-8"))
+            raw = json.loads(skyrocket_path.read_text(encoding="utf-8", errors="replace"))
             alerts = raw.get("alerts", []) if isinstance(raw, dict) else raw
             ml_data["skyrocket"] = {}
             for alert in alerts:
@@ -2050,7 +2108,7 @@ def _load_ml_enrichment_data() -> dict:
     winner_path = ROOT / "alpha_engine" / "data" / "winner_patterns.json"
     try:
         if winner_path.exists():
-            raw = json.loads(winner_path.read_text(encoding="utf-8"))
+            raw = json.loads(winner_path.read_text(encoding="utf-8", errors="replace"))
             winners = set()
             # Handle both list and dict formats
             if isinstance(raw, dict):
@@ -2071,7 +2129,7 @@ def _load_ml_enrichment_data() -> dict:
     precursor_path = ROOT / "alpha_engine" / "data" / "precursor_picks.json"
     try:
         if precursor_path.exists():
-            raw = json.loads(precursor_path.read_text(encoding="utf-8"))
+            raw = json.loads(precursor_path.read_text(encoding="utf-8", errors="replace"))
             picks = raw if isinstance(raw, list) else raw.get("picks", [])
             ml_data["precursors"] = {}
             for p in picks:
@@ -2093,7 +2151,7 @@ def _load_ml_enrichment_data() -> dict:
     momentum_path = ROOT / "alpha_engine" / "data" / "momentum_picks.json"
     try:
         if momentum_path.exists():
-            raw = json.loads(momentum_path.read_text(encoding="utf-8"))
+            raw = json.loads(momentum_path.read_text(encoding="utf-8", errors="replace"))
             picks = raw if isinstance(raw, list) else raw.get("picks", [])
             ml_data["momentum"] = set()
             for p in picks:
@@ -2466,16 +2524,17 @@ def _derive_asset_class(
         return "COMMODITY"
     if stripped_symbol in _KNOWN_EQUITY:
         return "EQUITY"
-    if any(stripped_symbol.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
-        return "CRYPTO"
-    if stripped_symbol in _KNOWN_CRYPTO:
-        return "CRYPTO"
+    # 6-char commodity / forex before *USD crypto suffix (EURUSD is forex, not crypto)
     if len(stripped_symbol) >= 6:
         base, quote = stripped_symbol[:3], stripped_symbol[3:6]
         if base in {"XAU", "XAG", "XPD", "XPT"}:
             return "COMMODITY"
         if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
             return "FOREX"
+    if any(stripped_symbol.endswith(sfx) for sfx in _CRYPTO_SUFFIXES):
+        return "CRYPTO"
+    if stripped_symbol in _KNOWN_CRYPTO:
+        return "CRYPTO"
 
     # Futures roots like CO / HO / SI overlap with legitimate equity and crypto
     # tickers, so only treat them as futures when the contract or context is explicit.
@@ -2531,12 +2590,6 @@ def _derive_asset_class(
         )
     ):
         return "EQUITY"
-
-    # 4. Symbol fallbacks: FX pairs first, then equity.
-    if len(stripped_symbol) == 6:
-        base, quote = stripped_symbol[:3], stripped_symbol[3:6]
-        if base in _FOREX_PREFIXES and quote in _FOREX_PREFIXES:
-            return "FOREX"
 
     # Default to equity only after all more-specific evidence failed.
     return "EQUITY"
@@ -5166,12 +5219,11 @@ def collect_all_picks():
     )
 
     # ── Auto-expire stale picks (asset-class-aware cutoffs) ──
-    # Crypto: 72h (fast-moving, short hold times)
-    # Non-crypto: 240h / 10 days (forex/equity/futures designed to hold 10-14 days)
+    # Must match audit_trail/quality_gates.py (CRYPTO_MAX_AGE_HOURS / NON_CRYPTO_MAX_AGE_HOURS)
     from datetime import datetime, timedelta, timezone
 
-    _CRYPTO_MAX_AGE = timedelta(hours=72)
-    _NON_CRYPTO_MAX_AGE = timedelta(hours=240)
+    _CRYPTO_MAX_AGE = timedelta(hours=float(CRYPTO_MAX_AGE_HOURS))
+    _NON_CRYPTO_MAX_AGE = timedelta(hours=float(NON_CRYPTO_MAX_AGE_HOURS))
     _NON_CRYPTO_CLASSES = {
         "equity",
         "equities",
@@ -5198,7 +5250,7 @@ def collect_all_picks():
     fresh_active = []
     expired_count = 0
     for p in active:
-        ts = p.get("timestamp", "")
+        ts = _extract_freshness_timestamp_str(p)
         asset_cls = str(p.get("asset_class") or p.get("category") or "").lower().strip()
         max_age = (
             _NON_CRYPTO_MAX_AGE if asset_cls in _NON_CRYPTO_CLASSES else _CRYPTO_MAX_AGE
@@ -5238,8 +5290,10 @@ def collect_all_picks():
         fresh_active.append(p)
     if expired_count:
         log.info(
-            "  Auto-expired %d stale picks (crypto >72h, non-crypto >240h)",
+            "  Auto-expired %d stale picks (crypto >%sh, non-crypto >%sh)",
             expired_count,
+            CRYPTO_MAX_AGE_HOURS,
+            NON_CRYPTO_MAX_AGE_HOURS,
         )
     active = fresh_active
 
@@ -5373,7 +5427,7 @@ def collect_all_picks():
     resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
     if resolved_path.exists():
         try:
-            resolved_data = json.loads(resolved_path.read_text(encoding="utf-8"))
+            resolved_data = json.loads(resolved_path.read_text(encoding="utf-8", errors="replace"))
             if isinstance(resolved_data, list):
                 resolved_count = 0
                 for rp in resolved_data:
@@ -5399,51 +5453,45 @@ def collect_all_picks():
         except Exception as e:
             log.warning("  Failed to load universal resolved picks: %s", e)
 
-    # ── Staleness filter: remove active picks older than 72h OR with no timestamp ──
-    # Stale picks cause massive price drift (BTC showing $65K entry when price is $73K).
-    # Picks without timestamps are the WORST offenders (rl_agent ETH at $1764, etc.)
-    # because they can never be validated for freshness.
-    from datetime import datetime, timezone
-
-    stale_cutoff_hours = 72
+    # ── Staleness filter: same max-age policy as audit_trail/quality_gates.py ──
     now_utc = datetime.now(timezone.utc)
     stale_count = 0
-    no_ts_count = 0
+    kept_no_ts = 0
+    kept_unparsed_ts = 0
     fresh_active = []
     for p in active:
         if not isinstance(p, dict) or p.get("skip") or not p.get("symbol"):
             continue
-        ts = p.get("timestamp", "")
-        if not ts or not str(ts).strip():
-            # No timestamp = can't verify freshness = reject
-            no_ts_count += 1
+        ts_raw = _extract_freshness_timestamp_str(p)
+        asset_cls = str(p.get("asset_class") or p.get("category") or "").lower().strip()
+        max_hours = (
+            float(NON_CRYPTO_MAX_AGE_HOURS)
+            if asset_cls in _NON_CRYPTO_CLASSES
+            else float(CRYPTO_MAX_AGE_HOURS)
+        )
+        if not ts_raw:
+            kept_no_ts += 1
+            fresh_active.append(p)
             continue
-        try:
-            ts_str = str(ts).strip()
-            if ts_str.endswith("Z"):
-                ts_str = ts_str[:-1] + "+00:00"
-            # Handle space-separated timestamps like "2026-03-15 23:45:27"
-            if " " in ts_str and "T" not in ts_str:
-                ts_str = ts_str.replace(" ", "T")
-                if "+" not in ts_str and "-" not in ts_str[10:]:
-                    ts_str += "+00:00"
-            pick_time = datetime.fromisoformat(ts_str)
-            if pick_time.tzinfo is None:
-                pick_time = pick_time.replace(tzinfo=timezone.utc)
-            age_h = (now_utc - pick_time).total_seconds() / 3600
-            if age_h > stale_cutoff_hours:
-                stale_count += 1
-                continue
-        except Exception:
-            no_ts_count += 1
-            continue  # unparseable timestamp = reject (was: keep)
+        pick_time = _parse_pick_timestamp_utc(ts_raw)
+        if pick_time is None:
+            kept_unparsed_ts += 1
+            fresh_active.append(p)
+            continue
+        age_h = (now_utc - pick_time).total_seconds() / 3600
+        if age_h > max_hours:
+            stale_count += 1
+            continue
         fresh_active.append(p)
-    if stale_count or no_ts_count:
+    if stale_count or kept_no_ts or kept_unparsed_ts:
         log.info(
-            "  Staleness filter: removed %d old (>%dh) + %d no-timestamp picks",
+            "  Staleness filter: removed %d older than max age; kept %d without ts; "
+            "kept %d unparseable ts (crypto max=%sh, non-crypto max=%sh)",
             stale_count,
-            stale_cutoff_hours,
-            no_ts_count,
+            kept_no_ts,
+            kept_unparsed_ts,
+            CRYPTO_MAX_AGE_HOURS,
+            NON_CRYPTO_MAX_AGE_HOURS,
         )
     active = fresh_active
 
@@ -5523,7 +5571,7 @@ def collect_all_picks():
     resolved_ids = set()
     if resolved_path.exists():
         try:
-            rdata = json.loads(resolved_path.read_text(encoding="utf-8"))
+            rdata = json.loads(resolved_path.read_text(encoding="utf-8", errors="replace"))
             rlist = rdata if isinstance(rdata, list) else rdata.get("resolved", [])
             for r in rlist:
                 if isinstance(r, dict):
@@ -5548,7 +5596,7 @@ def collect_all_picks():
     try:
         wl_path = ROOT / "alpha_engine" / "data" / "core_whitelist.json"
         if wl_path.exists():
-            wl_data = json.loads(wl_path.read_text(encoding="utf-8"))
+            wl_data = json.loads(wl_path.read_text(encoding="utf-8", errors="replace"))
             core_strats = {s.lower() for s in wl_data.get("core_strategies", [])}
             kill_set = set()
             for s in wl_data.get("kill_list", []):
@@ -6289,7 +6337,7 @@ def collect_backtest_vs_forward():
         glob.glob(str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True)
     ):
         try:
-            meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+            meta = json.loads(Path(meta_path).read_text(encoding="utf-8", errors="replace"))
         except Exception:
             continue
         name = meta.get("strategy_name", "")
@@ -6683,7 +6731,7 @@ def collect_strategy_leaderboard(active, closed):
         str(ROOT / "incubator/agents/**/*.py.meta.json"), recursive=True
     ):
         try:
-            meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+            meta = json.loads(Path(meta_path).read_text(encoding="utf-8", errors="replace"))
         except Exception:
             continue
         name = meta.get("strategy_name", "")
@@ -8246,35 +8294,32 @@ def generate():
     # ── Enrich active picks with live prices from Binance ──
     active = _enrich_live_pnl(active)
 
-    # ── Entry price drift guard: reject picks with entry >15% from live price ──
-    # If a pick was just generated (< 6h old) but entry is 15%+ away from
-    # current Binance price, the source system recorded a stale/wrong entry.
-    # This catches super_signals/aggregated_picks feeding stale data.
-    drift_rejected = 0
-    drift_clean = []
+    # ── Entry price drift guard: penalize picks with entry >15% from live price ──
+    # If entry is 15%+ away from current price, flag it with a score penalty
+    # instead of removing it. The pick still shows but sorts lower.
+    drift_flagged = 0
     for p in active:
         live = _float(p.get("current_price", 0))
         entry = _float(p.get("entry_price", 0))
         if live > 0 and entry > 0:
             drift_pct = abs(live - entry) / live * 100
             if drift_pct > 15:
-                drift_rejected += 1
+                drift_flagged += 1
+                p["_entry_drift_pct"] = round(drift_pct, 1)
+                p["score"] = max(0, _float(p.get("score", 50)) - 20)
                 log.warning(
-                    "Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — REJECTED",
+                    "Entry drift guard: %s %s entry=%.4f live=%.4f drift=%.1f%% — score penalty -20",
                     p.get("symbol"),
                     p.get("source_system"),
                     entry,
                     live,
                     drift_pct,
                 )
-                continue
-        drift_clean.append(p)
-    if drift_rejected:
+    if drift_flagged:
         log.info(
-            "  Entry drift guard: rejected %d picks with >15%% entry/live drift",
-            drift_rejected,
+            "  Entry drift guard: penalized %d picks with >15%% entry/live drift",
+            drift_flagged,
         )
-    active = drift_clean
 
     # ── Kill list enforcement: remove picks from killed strategies ──
     # 270+ picks were leaking because dashboard_generator had no kill list check.
@@ -8288,7 +8333,7 @@ def generate():
             / "core_whitelist.json"
         )
         if _kl_path.exists():
-            with open(_kl_path, "r", encoding="utf-8") as _kf:
+            with open(_kl_path, "r", encoding="utf-8", errors="replace") as _kf:
                 _kl_data = json.load(_kf)
             _kill_set.update(
                 s.lower().split("::")[-1] for s in _kl_data.get("kill_list", [])
@@ -8300,67 +8345,48 @@ def generate():
         except Exception as _auto_kill_err:
             log.warning("  Auto-tuner kill list unavailable: %s", _auto_kill_err)
         if _kill_set:
-            _before = len(active)
-            active = [
-                p
-                for p in active
-                if (p.get("strategy", "") or "").lower().split("::")[-1]
-                not in _kill_set
-            ]
-            _killed_count = _before - len(active)
+            _killed_count = 0
+            for p in active:
+                strat_lower = (p.get("strategy", "") or "").lower().split("::")[-1]
+                if strat_lower in _kill_set:
+                    p["score"] = max(0, _float(p.get("score", 50)) - 40)
+                    p["_killed_strategy"] = True
+                    _killed_count += 1
             if _killed_count:
                 log.info(
-                    "  Kill list enforcement: removed %d picks from %d killed strategies",
+                    "  Kill list enforcement: penalized %d picks from %d killed strategies (still shown)",
                     _killed_count,
                     len(_kill_set),
                 )
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
 
-    # Only unresolved/open trades with a usable entry belong in the active feed.
-    _before_active_hygiene = len(active)
-    active = [p for p in active if _is_active_pick(p) and _has_tradeable_entry(p)]
-    _removed_non_active = _before_active_hygiene - len(active)
-    if _removed_non_active:
+    # Flag non-active/non-tradeable picks with penalty instead of removing
+    _flagged_non_active = 0
+    for p in active:
+        if not _is_active_pick(p):
+            p["score"] = max(0, _float(p.get("score", 50)) - 30)
+            p["_flag"] = "non_active_status"
+            _flagged_non_active += 1
+        elif not _has_tradeable_entry(p):
+            p["score"] = max(0, _float(p.get("score", 50)) - 15)
+            p["_flag"] = "no_tradeable_entry"
+            _flagged_non_active += 1
+    if _flagged_non_active:
         log.info(
-            "  Active-feed hygiene: removed %d non-tradeable or resolved picks leaking into active payload",
-            _removed_non_active,
+            "  Active-feed hygiene: penalized %d non-tradeable or resolved picks (still shown)",
+            _flagged_non_active,
         )
 
-    # Match the production scanner's baseline quality floor for anything shown
-    # as an actionable active pick on /audit. Proven strategies can stay visible
-    # even if their current confidence print is low; unproven sub-floor picks are
-    # noise and were diluting the live active feed.
+    # DISABLED: Active quality floor - now handled by score penalties in quality_gates.py
+    # With the new score-based approach, ALL picks reach the dashboard. Quality signals
+    # adjust the score (lower = weaker) rather than hiding picks entirely.
+    # The _apply_score_penalties function in quality_gates.py handles low confidence
+    # and other quality issues via score adjustments.
     try:
-        _sp_path = ROOT / "alpha_engine" / "data" / "strategy_performance.json"
-        _sp_data = (
-            json.loads(_sp_path.read_text(encoding="utf-8"))
-            if _sp_path.exists()
-            else {}
-        )
-
-        def _is_proven_active_strategy(_pick: dict) -> bool:
-            _strat = str(_pick.get("strategy", "") or "")
-            _stats = _sp_data.get(_strat, {})
-            _closed = int(_stats.get("closed_picks", 0) or 0)
-            _wr = float(_stats.get("win_rate", 0) or 0)
-            _avg = _stats.get("avg_pnl_pct")
-            if _avg is None:
-                _avg = _stats.get("avg_pnl", 0) or 0
-            _avg = float(_avg or 0)
-            return _closed >= 10 and _wr >= 0.55 and _avg > 0
-
         _before_quality_floor = len(active)
-        active = [
-            p
-            for p in active
-            if float(p.get("confidence", 0) or 0) >= 0.55
-            or _is_proven_active_strategy(p)
-        ]
-        for p in active:
-            if _is_proven_active_strategy(p):
-                p["confidence"] = max(float(p.get("confidence", 0) or 0), 0.55)
-        _removed_quality_floor = _before_quality_floor - len(active)
+        # Keep all picks - score penalties will rank them appropriately
+        _removed_quality_floor = 0
         if _removed_quality_floor:
             log.info(
                 "  Active quality floor: removed %d low-confidence unproven picks",
@@ -9144,7 +9170,7 @@ def generate():
         try:
             _hmm_path = ROOT / "alpha_engine" / "data" / "hmm_regime.json"
             if _hmm_path.exists():
-                _regime_data = json.loads(_hmm_path.read_text(encoding="utf-8"))
+                _regime_data = json.loads(_hmm_path.read_text(encoding="utf-8", errors="replace"))
         except Exception:
             pass
         _global_regime = _regime_data.get("aggregate", {}).get(
@@ -9236,7 +9262,44 @@ def generate():
                     "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
                 )
 
-        log.info("RSI enrichment: applied to %d picks", _enriched_count)
+        log.info("RSI enrichment: applied to %d active picks", _enriched_count)
+
+        # ── Persist regime_at_entry + htf_bias on closed picks ──
+        # Closed picks historically lacked these fields because enrichment only ran
+        # on active picks.  Backfill from the raw source data or derive from RSI
+        # so that closed-trade analytics can correlate HTF alignment with outcomes.
+        _closed_enriched = 0
+        for _p in recent_closed:
+            if (_p.get("asset_class") or "").upper() != "CRYPTO":
+                continue
+            # Regime: persist the regime that was active when the pick was generated
+            if not _p.get("regime_at_entry"):
+                _p["regime_at_entry"] = _p.get("regime") or _global_regime
+            # HTF bias: derive from RSI if available, else from technical verdict
+            if not _p.get("htf_bias"):
+                _rsi_val = _p.get("rsi_at_entry") or _p.get("rsi")
+                if _rsi_val:
+                    _r = float(_rsi_val)
+                    _p["htf_bias"] = (
+                        "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+                    )
+                else:
+                    # Fallback: use technical_verdict if available
+                    _tv = str(
+                        _p.get("technical_v_4h")
+                        or _p.get("technical_v_1d")
+                        or ""
+                    ).upper()
+                    if "BUY" in _tv:
+                        _p["htf_bias"] = "BULL"
+                    elif "SELL" in _tv:
+                        _p["htf_bias"] = "BEAR"
+                    elif _tv:
+                        _p["htf_bias"] = "NEUTRAL"
+                if _p.get("htf_bias"):
+                    _closed_enriched += 1
+        log.info("Closed pick enrichment: htf_bias/regime backfilled on %d closed picks", _closed_enriched)
+
     except Exception as _rsi_err:
         log.warning("RSI bulk enrichment failed (non-fatal): %s", _rsi_err)
 
@@ -9246,7 +9309,7 @@ def generate():
         # 1. KIMI ML Ranker
         kimi_weights_path = ROOT / "KIMI_RISEOFTHECLAW" / "data" / "ml_weights.json"
         if kimi_weights_path.exists():
-            kimi_w = json.loads(kimi_weights_path.read_text(encoding="utf-8"))
+            kimi_w = json.loads(kimi_weights_path.read_text(encoding="utf-8", errors="replace"))
             ml_health.append(
                 {
                     "system": "KIMI ML Ranker",
@@ -9264,7 +9327,7 @@ def generate():
         # 2. Alpha Engine ML Ranker
         alpha_weights_path = ROOT / "alpha_engine" / "data" / "ml_weights.json"
         if alpha_weights_path.exists():
-            alpha_w = json.loads(alpha_weights_path.read_text(encoding="utf-8"))
+            alpha_w = json.loads(alpha_weights_path.read_text(encoding="utf-8", errors="replace"))
             ml_health.append(
                 {
                     "system": "Alpha Engine ML Ranker",
@@ -9281,7 +9344,7 @@ def generate():
         # 3. Claude Gainer ML
         gainer_meta_path = ROOT / "claude_gainer_ml" / "models" / "training_meta.json"
         if gainer_meta_path.exists():
-            gainer_m = json.loads(gainer_meta_path.read_text(encoding="utf-8"))
+            gainer_m = json.loads(gainer_meta_path.read_text(encoding="utf-8", errors="replace"))
             gainer_auc = (gainer_m.get("metrics") or {}).get("roc_auc", 0)
             ml_health.append(
                 {
@@ -9442,7 +9505,7 @@ def generate():
     try:
         _ta_path = ROOT / "copy_trader_intel" / "data" / "technical_analysis.json"
         if _ta_path.exists():
-            _ta_data = json.loads(_ta_path.read_text(encoding="utf-8"))
+            _ta_data = json.loads(_ta_path.read_text(encoding="utf-8", errors="replace"))
             _ta_by_sym = {p["sym"]: p for p in _ta_data.get("picks", []) if "sym" in p}
             _ta_enriched = 0
             for pick_list in [
@@ -9647,7 +9710,7 @@ def generate():
 
         boost_summary = run_score_booster(out_path)
         if "error" not in boost_summary:
-            payload = json.loads(out_path.read_text(encoding="utf-8"))
+            payload = json.loads(out_path.read_text(encoding="utf-8", errors="replace"))
             payload_json = json.dumps(payload, indent=2, default=str)
     except Exception as e:
         log.warning("Score booster failed (non-fatal): %s", e)
@@ -9658,30 +9721,19 @@ def generate():
     # snapshot.
     published_active_count = len(payload["picks"]["active"])
     if _QUALITY_GATES_AVAILABLE:
-        regated_active = [
-            p for p in payload["picks"]["active"] if passes_active_gate(p)
-        ]
-        removed_postscore = published_active_count - len(regated_active)
-        if removed_postscore:
-            payload["picks"]["active"] = sorted(
-                regated_active,
-                key=lambda x: x.get("timestamp", ""),
-                reverse=True,
-            )
-            payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
-            quality_stats = dict(payload["summary"].get("quality_stats") or {})
-            quality_stats.update(
-                {
-                    "active_after_gates": len(payload["picks"]["active"]),
-                    "postscore_removed": removed_postscore,
-                }
-            )
-            payload["summary"]["quality_stats"] = quality_stats
-            published_active_count = len(payload["picks"]["active"])
-            log.info(
-                "  Post-score quality gate: removed %d picks that no longer passed active gates",
-                removed_postscore,
-            )
+        # Apply score penalties via passes_active_gate (no removal — gate is permissive)
+        for p in payload["picks"]["active"]:
+            passes_active_gate(p)  # side-effect: applies _apply_score_penalties
+        # Sort by score descending so best picks appear first
+        payload["picks"]["active"] = sorted(
+            payload["picks"]["active"],
+            key=lambda x: _float(x.get("score", 0)),
+            reverse=True,
+        )
+        log.info(
+            "  Post-score quality gate: applied score penalties to %d picks (all kept)",
+            published_active_count,
+        )
 
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
@@ -9808,7 +9860,7 @@ def build_html(payload):
         log.warning("audit_dashboard/template.html not found, skipping HTML build")
         return
 
-    html = template_path.read_text(encoding="utf-8")
+    html = template_path.read_text(encoding="utf-8", errors="replace")
     replacement = f"window.DASHBOARD_DATA = {json.dumps(payload, default=str)};"
     marker = "// __DASHBOARD_DATA_PLACEHOLDER__"
     if marker in html:

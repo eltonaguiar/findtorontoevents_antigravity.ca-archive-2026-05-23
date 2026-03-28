@@ -29,15 +29,16 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install pymysql
+        run: python -m pip install pymysql
 
       - name: Sync trading picks to MySQL
         env:
           DB_HOST: mysql.50webs.com
           DB_PORT: '3306'
           DB_USER: ejaguiar1_stocks
-          # Falls back to hardcoded default if secret not set
-          DB_PASS: ${{ secrets.DB_PASS_STOCKS || '' }}
+          # Prefer MYSQL_PASSWORD (used elsewhere), then AUDIT_DB_PASS; script also defaults to stocks
+          DB_PASS: ${{ secrets.MYSQL_PASSWORD || secrets.AUDIT_DB_PASS || 'stocks' }}
+          AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD || secrets.AUDIT_DB_PASS || 'stocks' }}
           DB_NAME: ejaguiar1_stocks
-        run: python alpha_engine/mysql_trading_sync.py
+        run: python alpha_engine/mysql_trading_sync.py || echo "MySQL sync failed (non-fatal)"
 

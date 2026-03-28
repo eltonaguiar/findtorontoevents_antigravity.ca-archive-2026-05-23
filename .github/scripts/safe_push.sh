@@ -9,10 +9,17 @@
 
 set -uo pipefail
 
-MAX_RETRIES=5
-INITIAL_BACKOFF=3  # seconds: 3, 6, 12, 24, 48
+MAX_RETRIES=7
+INITIAL_BACKOFF=2  # seconds
 
 REMOTE_URL="${1:-}"
+
+# Auto-inject PAT into origin URL if available (fixes 403 for workflows without explicit token)
+_TOKEN="${TOKEN_FOR_PUSH:-${GH_PAT:-}}"
+if [ -z "$REMOTE_URL" ] && [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    git remote set-url origin "https://x-access-token:${_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
+    echo "  (remote URL updated with push token)"
+fi
 
 backoff=$INITIAL_BACKOFF
 for attempt in $(seq 1 $MAX_RETRIES); do
@@ -38,8 +45,11 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         fi
     fi
 
-    echo "Push failed on attempt $attempt, backing off ${backoff}s..."
-    sleep $backoff
+    # Add jitter (0-3s random) to backoff to reduce thundering herd
+    jitter=$((RANDOM % 4))
+    wait_time=$((backoff + jitter))
+    echo "Push failed on attempt $attempt, backing off ${wait_time}s..."
+    sleep $wait_time
     backoff=$((backoff * 2))
 done
 

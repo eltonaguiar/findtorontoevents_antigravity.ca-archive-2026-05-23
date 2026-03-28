@@ -12,6 +12,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.12"
 
       - name: Install dependencies
@@ -19,7 +20,7 @@ jobs:
 
       - name: Send GSD Edge Engine test notification
         env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           PYTHONPATH: .
         run: |
           python -c "
