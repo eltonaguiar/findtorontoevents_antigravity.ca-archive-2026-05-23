@@ -5651,10 +5651,32 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 ? 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
+  // v100: Non-crypto quality gate — systems with zero non-crypto track record get penalized.
+  // Closed non-crypto trades from aggregated_picks (0W/8L), kimi_riseoftheclaw (3W/10L),
+  // stocks_competition (3W/6L) show these systems have no edge on equities/forex.
+  // Systems with 0 closed non-crypto trades (goldmine_stocks, contrarian_consensus) are unproven.
+  let ncQualityMult = 1.0;
+  const _pickAc = ((p.asset_class || '') + '').toUpperCase();
+  const _isNonCrypto = _pickAc === 'EQUITY' || _pickAc === 'FOREX' || _pickAc === 'COMMODITY' || _pickAc === 'FUTURES' || _pickAc === 'ETF';
+  if (_isNonCrypto && D.systems) {
+    const _ncSys = D.systems.find(s => s.name === p.source_system);
+    const _ncClosedAll = _ncSys ? (_ncSys.closed_picks || 0) : 0;
+    // Check if this system has any closed NON-CRYPTO picks with positive WR
+    // Systems that only proved themselves on crypto shouldn't auto-qualify for stocks
+    if (_ncClosedAll === 0) {
+      ncQualityMult = 0.30; // Zero track record on anything = heavy penalty
+    } else if (_ncSys && (_ncSys.win_rate || 0) < 35) {
+      ncQualityMult = 0.40; // System is losing overall = penalty on non-crypto too
+    } else {
+      ncQualityMult = 0.70; // System has some track record but not proven on non-crypto specifically
+    }
+  }
+  breakdown.ncQualityMult = Math.round(ncQualityMult * 100);
+
   // v98.1: Combined multiplier with floor to prevent extinction stacking.
   // Old: trust 0.10 - insight 0.30 - timeDecay 0.25 - dirPenalty 0.60 = 0.0045x (99.55% penalty!)
   // New: compute combined mult, floor at 0.10x so scoring components can still differentiate.
-  const combinedMult = (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (provenBoost || 1.0);
+  const combinedMult = (dirPenalty || 1.0) * (entryDrift || 1.0) * (insightMult || 1.0) * (consensusMult || 1.0) * (regimeAdj || 1.0) * (provenBoost || 1.0) * (ncQualityMult || 1.0);
   const flooredMult = Math.max(0.10, combinedMult); // Never let post-trust multipliers crush below 10%
   let adjustedTotal = Math.round(afterDecay * flooredMult);
   breakdown.timeDecay = Math.round(timeDecay * 100);
