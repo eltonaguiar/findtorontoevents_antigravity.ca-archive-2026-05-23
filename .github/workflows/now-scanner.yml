@@ -116,7 +116,13 @@ jobs:
               git add alpha_engine/data/ 2>/dev/null
               git pull --no-rebase -X theirs origin main 2>/dev/null || true
             }
-            git stash pop || true
+            git stash pop || {
+              # Resolve any stash pop conflicts by accepting our (stashed) version
+              git diff --name-only --diff-filter=U | while read -r f; do
+                git checkout --theirs -- "$f" 2>/dev/null || git checkout --ours -- "$f" 2>/dev/null || true
+                git add "$f" 2>/dev/null || true
+              done
+            }
             git add findcryptopairs/now.html rapid_fire_data/ || true
             git diff --cached --quiet && echo "No changes after pull" && exit 0
             git commit -m "Rapid Fire scan $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"

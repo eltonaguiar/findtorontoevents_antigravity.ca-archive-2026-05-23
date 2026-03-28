@@ -9262,7 +9262,44 @@ def generate():
                     "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
                 )
 
-        log.info("RSI enrichment: applied to %d picks", _enriched_count)
+        log.info("RSI enrichment: applied to %d active picks", _enriched_count)
+
+        # ── Persist regime_at_entry + htf_bias on closed picks ──
+        # Closed picks historically lacked these fields because enrichment only ran
+        # on active picks.  Backfill from the raw source data or derive from RSI
+        # so that closed-trade analytics can correlate HTF alignment with outcomes.
+        _closed_enriched = 0
+        for _p in recent_closed:
+            if (_p.get("asset_class") or "").upper() != "CRYPTO":
+                continue
+            # Regime: persist the regime that was active when the pick was generated
+            if not _p.get("regime_at_entry"):
+                _p["regime_at_entry"] = _p.get("regime") or _global_regime
+            # HTF bias: derive from RSI if available, else from technical verdict
+            if not _p.get("htf_bias"):
+                _rsi_val = _p.get("rsi_at_entry") or _p.get("rsi")
+                if _rsi_val:
+                    _r = float(_rsi_val)
+                    _p["htf_bias"] = (
+                        "BULL" if _r > 55 else ("BEAR" if _r < 45 else "NEUTRAL")
+                    )
+                else:
+                    # Fallback: use technical_verdict if available
+                    _tv = str(
+                        _p.get("technical_v_4h")
+                        or _p.get("technical_v_1d")
+                        or ""
+                    ).upper()
+                    if "BUY" in _tv:
+                        _p["htf_bias"] = "BULL"
+                    elif "SELL" in _tv:
+                        _p["htf_bias"] = "BEAR"
+                    elif _tv:
+                        _p["htf_bias"] = "NEUTRAL"
+                if _p.get("htf_bias"):
+                    _closed_enriched += 1
+        log.info("Closed pick enrichment: htf_bias/regime backfilled on %d closed picks", _closed_enriched)
+
     except Exception as _rsi_err:
         log.warning("RSI bulk enrichment failed (non-fatal): %s", _rsi_err)
 
