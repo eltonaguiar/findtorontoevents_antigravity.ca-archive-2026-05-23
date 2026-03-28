@@ -229,7 +229,7 @@
         {
           "system": "alpha_engine",
           "strategy": "ml_enhanced_LTCUSDT_4h_A_xgboost",
-          "count": 4,
+          "count": 3,
           "winners": 0,
           "total_pnl_pct": 0.0
         },
@@ -391,21 +391,191 @@
           "system": "mercury2",
           "strategy": "ensemble",
           "count": 64,
-          "winners": 24,
-          "total_pnl_pct": 0.6750999999999993
+          "winners": 25,
+          "total_pnl_pct": 1.2671999999999992
         }
       ],
-      "total_active": 311,
-      "total_unrealized_pnl": 0.5994769999999993
+      "total_active": 310,
+      "total_unrealized_pnl": 1.1915769999999992
     },
     "closed_today": {
       "by_system": [],
       "total_closed": 0,
       "total_realized_pnl": 0
     },
-    "timestamp": "2026-03-28T03:22:54.083963"
+    "timestamp": "2026-03-28T04:12:43.792391"
   },
   "active_picks": [
+    {
+      "id": "pmconsensus_BTCUSDT_L_202603270757",
+      "symbol": "BTCUSDT",
+      "strategy": "prediction_market_consensus",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 68500.01,
+      "take_profit": 72610.0106,
+      "stop_loss": 66445.0097,
+      "current_price": 68500.01,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-03-28T04:12:43.613657",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "pmconsensus_BTCUSDT_L_202603270757",
+        "strategy": "prediction_market_consensus",
+        "symbol": "BTCUSDT",
+        "category": "crypto",
+        "signal_type": "BUY",
+        "direction": "LONG",
+        "entry_price": 68500.01,
+        "entry_date": "2026-03-27",
+        "take_profit": 72610.0106,
+        "stop_loss": 66445.0097,
+        "confidence": 0.874,
+        "ml_score": null,
+        "status": "ACTIVE",
+        "source_system": "prediction_market_consensus",
+        "created_at": "2026-03-27T07:57:39.163331+00:00",
+        "has_conflict": true,
+        "type_label": "\u00f0\u0178\u201d\u00ae PM Consensus",
+        "trader_label": "0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
+        "cross_source_agreement": true,
+        "sources": [
+          "kalshi",
+          "wallet_copy"
+        ],
+        "source_count": 2,
+        "source_systems": [
+          "copy_trader_polymarket",
+          "kalshi"
+        ],
+        "strategies": [
+          "copy_pm_pm_de17f714",
+          "kalshi_mtf_consensus"
+        ],
+        "consensus_count": 3,
+        "consensus_sources": [
+          "copy_trader_bitget:BTC-Victory",
+          "copy_trader_bitget:FatraderX\u00b2",
+          "copy_trader_bitget:Satoshit2024"
+        ],
+        "cross_exchange_consensus": false,
+        "enrichment": {
+          "fetched_at": "2026-03-26T09:21:12.427607+00:00",
+          "funding": {
+            "binance": -3.049e-05,
+            "okx": 5e-05,
+            "bybit": 5e-05,
+            "avg_funding_8h": 2.3e-05,
+            "funding_annualized_pct": 2.5,
+            "funding_signal": "NEUTRAL",
+            "funding_signal_direction": "NEUTRAL"
+          },
+          "open_interest": {
+            "total_oi_usd": 2863716,
+            "change_24h_pct": -4.0,
+            "oi_signal": "STABLE",
+            "oi_direction_bias": "NEUTRAL"
+          },
+          "derivatives": {},
+          "sentiment": {
+            "fear_greed_index": 10,
+            "fear_greed_label": "Extreme Fear",
+            "fear_greed_signal": "CONTRARIAN_BULLISH"
+          },
+          "market_structure": {
+            "ls_ratio_binance": 2.24,
+            "crowd_bias": "OVERLONG"
+          },
+          "dex_flow": {},
+          "premium_index": {
+            "mark_price": 0.0731934,
+            "index_price": 0.07334941,
+            "last_funding_rate": -2.425e-05,
+            "next_funding_time": 1774526400000,
+            "interest_rate": 0.0001
+          },
+          "ticker_24h": {
+            "volume_24h_usd": 152728.63,
+            "price_change_24h_pct": -3.41,
+            "volume_24h_change_pct": null,
+            "high_24h": 0.07709,
+            "low_24h": 0.0732,
+            "current_price": 0.07336,
+            "weighted_avg_price": 0.07539835,
+            "trades_count_24h": 4076,
+            "source": "binance"
+          },
+          "rsi": {
+            "rsi_14_1h": 25.05,
+            "rsi_signal": "OVERSOLD",
+            "source": "binance"
+          },
+          "mempool": {},
+          "dex_0x": {},
+          "dex_1inch": {},
+          "on_chain": {},
+          "supplemental": {},
+          "context_summary": "CROWD_OVERLONG + EXTREME_FEAR = NEUTRAL_CONDITIONS (1/2 signals aligned with LONG)",
+          "alignment_score": 1,
+          "contrary_score": 1,
+          "context_grade": "NEUTRAL_CONDITIONS",
+          "confidence_adjustment": {
+            "original_confidence": 0.8,
+            "adjustment": 0.08,
+            "adjusted_confidence": 0.88,
+            "reasons": [
+              "RSI=25.1 oversold bounce for long, +0.05",
+              "F&G=10 extreme fear favors long, +0.03"
+            ]
+          }
+        },
+        "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
+        "risk_reward": 2.0,
+        "elite_score": 71.0,
+        "elite_breakdown": {
+          "confidence": 35,
+          "ml_score": 21,
+          "regime_match": 0,
+          "forward_wr": 10.0,
+          "_forward_wr_raw": 1.0,
+          "_forward_wr_pre_concentration": 10,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
+        },
+        "elite_grade": "B",
+        "ml_composite_score": 71.0,
+        "ml_composite_breakdown": {
+          "confidence": 35,
+          "ml_score": 21,
+          "regime_match": 0,
+          "forward_wr": 10.0,
+          "_forward_wr_raw": 1.0,
+          "_forward_wr_pre_concentration": 10,
+          "technical_alignment": 5,
+          "strategy_concentration_penalty": 0,
+          "_strategy_top_symbol": "",
+          "_strategy_top_symbol_pnl_pct": 0.0,
+          "_strategy_distinct_symbols": 0,
+          "_strategy_concentration_risk": "NONE",
+          "_strategy_concentration_multiplier": 1.0
+        },
+        "ml_composite_grade": "B",
+        "method_a_score": 67,
+        "method_a_grade": "B",
+        "strategy_top_symbol": "",
+        "strategy_top_symbol_pnl_pct": 0.0,
+        "strategy_distinct_symbols": 0,
+        "strategy_concentration_warning": "",
+        "strategy_concentration_risk": "NONE",
+        "strategy_concentration_penalty": 0
+      }
+    },
     {
       "id": "inverse_ml_enhanced_ADAUSDT_15m_D::ADAUSDT::2026-03-28",
       "symbol": "ADAUSDT",
@@ -1629,8 +1799,8 @@
       "entry_price": 0.2958,
       "take_profit": 0.31008571,
       "stop_loss": 0.28865714,
-      "current_price": 0.2958,
-      "unrealized_pnl_pct": 0,
+      "current_price": 0.296,
+      "unrealized_pnl_pct": 0.0676,
       "entry_time": "2026-03-28T02:24:10.873837+00:00",
       "bars_held": 0,
       "status": "ACTIVE",
@@ -1670,9 +1840,9 @@
         "system": "Mercury2",
         "version": "1.0.0",
         "status": "ACTIVE",
-        "unrealized_pnl_pct": 0.0,
-        "current_price": 0.2958,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
+        "unrealized_pnl_pct": 0.0676,
+        "current_price": 0.296,
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -1727,7 +1897,7 @@
         "status": "ACTIVE",
         "unrealized_pnl_pct": 0.0,
         "current_price": 0.2508,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -1739,8 +1909,8 @@
       "entry_price": 0.0548,
       "take_profit": 0.05737143,
       "stop_loss": 0.05351429,
-      "current_price": 0.0538,
-      "unrealized_pnl_pct": -1.8248,
+      "current_price": 0.054,
+      "unrealized_pnl_pct": -1.4599,
       "entry_time": "2026-03-27T20:53:41.878040+00:00",
       "bars_held": 0,
       "status": "ACTIVE",
@@ -1780,9 +1950,9 @@
         "system": "Mercury2",
         "version": "1.0.0",
         "status": "ACTIVE",
-        "unrealized_pnl_pct": -1.8248,
-        "current_price": 0.0538,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
+        "unrealized_pnl_pct": -1.4599,
+        "current_price": 0.054,
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -1794,8 +1964,8 @@
       "entry_price": 65853.3,
       "take_profit": 68090.22285714,
       "stop_loss": 64734.83857143,
-      "current_price": 66069.96,
-      "unrealized_pnl_pct": 0.329,
+      "current_price": 66175.05,
+      "unrealized_pnl_pct": 0.4886,
       "entry_time": "2026-03-27T18:56:28.679326+00:00",
       "bars_held": 0,
       "status": "ACTIVE",
@@ -1835,179 +2005,9 @@
         "system": "Mercury2",
         "version": "1.0.0",
         "status": "ACTIVE",
-        "unrealized_pnl_pct": 0.329,
-        "current_price": 66069.96,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
-      }
-    },
-    {
-      "id": "pmconsensus_BTCUSDT_L_202603270757",
-      "symbol": "BTCUSDT",
-      "strategy": "prediction_market_consensus",
-      "system": "alpha_engine",
-      "side": "LONG",
-      "entry_price": 68500.01,
-      "take_profit": 72610.0106,
-      "stop_loss": 66445.0097,
-      "current_price": 68500.01,
-      "unrealized_pnl_pct": 0,
-      "entry_time": "2026-03-27T17:42:11.548101",
-      "bars_held": 0,
-      "status": "ACTIVE",
-      "metadata": {
-        "id": "pmconsensus_BTCUSDT_L_202603270757",
-        "strategy": "prediction_market_consensus",
-        "symbol": "BTCUSDT",
-        "category": "crypto",
-        "signal_type": "BUY",
-        "direction": "LONG",
-        "entry_price": 68500.01,
-        "entry_date": "2026-03-27",
-        "take_profit": 72610.0106,
-        "stop_loss": 66445.0097,
-        "confidence": 0.874,
-        "ml_score": null,
-        "status": "ACTIVE",
-        "source_system": "prediction_market_consensus",
-        "created_at": "2026-03-27T07:57:39.163331+00:00",
-        "has_conflict": true,
-        "type_label": "\u00f0\u0178\u201d\u00ae PM Consensus",
-        "trader_label": "0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
-        "cross_source_agreement": true,
-        "sources": [
-          "kalshi",
-          "wallet_copy"
-        ],
-        "source_count": 2,
-        "source_systems": [
-          "copy_trader_polymarket",
-          "kalshi"
-        ],
-        "strategies": [
-          "copy_pm_pm_de17f714",
-          "kalshi_mtf_consensus"
-        ],
-        "consensus_count": 3,
-        "consensus_sources": [
-          "copy_trader_bitget:BTC-Victory",
-          "copy_trader_bitget:FatraderX\u00b2",
-          "copy_trader_bitget:Satoshit2024"
-        ],
-        "cross_exchange_consensus": false,
-        "enrichment": {
-          "fetched_at": "2026-03-26T09:21:12.427607+00:00",
-          "funding": {
-            "binance": -3.049e-05,
-            "okx": 5e-05,
-            "bybit": 5e-05,
-            "avg_funding_8h": 2.3e-05,
-            "funding_annualized_pct": 2.5,
-            "funding_signal": "NEUTRAL",
-            "funding_signal_direction": "NEUTRAL"
-          },
-          "open_interest": {
-            "total_oi_usd": 2863716,
-            "change_24h_pct": -4.0,
-            "oi_signal": "STABLE",
-            "oi_direction_bias": "NEUTRAL"
-          },
-          "derivatives": {},
-          "sentiment": {
-            "fear_greed_index": 10,
-            "fear_greed_label": "Extreme Fear",
-            "fear_greed_signal": "CONTRARIAN_BULLISH"
-          },
-          "market_structure": {
-            "ls_ratio_binance": 2.24,
-            "crowd_bias": "OVERLONG"
-          },
-          "dex_flow": {},
-          "premium_index": {
-            "mark_price": 0.0731934,
-            "index_price": 0.07334941,
-            "last_funding_rate": -2.425e-05,
-            "next_funding_time": 1774526400000,
-            "interest_rate": 0.0001
-          },
-          "ticker_24h": {
-            "volume_24h_usd": 152728.63,
-            "price_change_24h_pct": -3.41,
-            "volume_24h_change_pct": null,
-            "high_24h": 0.07709,
-            "low_24h": 0.0732,
-            "current_price": 0.07336,
-            "weighted_avg_price": 0.07539835,
-            "trades_count_24h": 4076,
-            "source": "binance"
-          },
-          "rsi": {
-            "rsi_14_1h": 25.05,
-            "rsi_signal": "OVERSOLD",
-            "source": "binance"
-          },
-          "mempool": {},
-          "dex_0x": {},
-          "dex_1inch": {},
-          "on_chain": {},
-          "supplemental": {},
-          "context_summary": "CROWD_OVERLONG + EXTREME_FEAR = NEUTRAL_CONDITIONS (1/2 signals aligned with LONG)",
-          "alignment_score": 1,
-          "contrary_score": 1,
-          "context_grade": "NEUTRAL_CONDITIONS",
-          "confidence_adjustment": {
-            "original_confidence": 0.8,
-            "adjustment": 0.08,
-            "adjusted_confidence": 0.88,
-            "reasons": [
-              "RSI=25.1 oversold bounce for long, +0.05",
-              "F&G=10 extreme fear favors long, +0.03"
-            ]
-          }
-        },
-        "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=0xdE17f7144fbD0eddb2679132C10ff5e74B120988-1772205225932",
-        "risk_reward": 2.0,
-        "elite_score": 71.0,
-        "elite_breakdown": {
-          "confidence": 35,
-          "ml_score": 21,
-          "regime_match": 0,
-          "forward_wr": 10.0,
-          "_forward_wr_raw": 1.0,
-          "_forward_wr_pre_concentration": 10,
-          "technical_alignment": 5,
-          "strategy_concentration_penalty": 0,
-          "_strategy_top_symbol": "",
-          "_strategy_top_symbol_pnl_pct": 0.0,
-          "_strategy_distinct_symbols": 0,
-          "_strategy_concentration_risk": "NONE",
-          "_strategy_concentration_multiplier": 1.0
-        },
-        "elite_grade": "B",
-        "ml_composite_score": 71.0,
-        "ml_composite_breakdown": {
-          "confidence": 35,
-          "ml_score": 21,
-          "regime_match": 0,
-          "forward_wr": 10.0,
-          "_forward_wr_raw": 1.0,
-          "_forward_wr_pre_concentration": 10,
-          "technical_alignment": 5,
-          "strategy_concentration_penalty": 0,
-          "_strategy_top_symbol": "",
-          "_strategy_top_symbol_pnl_pct": 0.0,
-          "_strategy_distinct_symbols": 0,
-          "_strategy_concentration_risk": "NONE",
-          "_strategy_concentration_multiplier": 1.0
-        },
-        "ml_composite_grade": "B",
-        "method_a_score": 67,
-        "method_a_grade": "B",
-        "strategy_top_symbol": "",
-        "strategy_top_symbol_pnl_pct": 0.0,
-        "strategy_distinct_symbols": 0,
-        "strategy_concentration_warning": "",
-        "strategy_concentration_risk": "NONE",
-        "strategy_concentration_penalty": 0
+        "unrealized_pnl_pct": 0.4886,
+        "current_price": 66175.05,
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -2738,7 +2738,7 @@
         "status": "ACTIVE",
         "unrealized_pnl_pct": -1.235,
         "current_price": 0.2639,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -3335,7 +3335,7 @@
         "status": "ACTIVE",
         "unrealized_pnl_pct": -8.9883,
         "current_price": 0.02015,
-        "last_checked": "2026-03-28T02:24:10.873837+00:00"
+        "last_checked": "2026-03-28T03:30:58.782262+00:00"
       }
     },
     {
@@ -6906,98 +6906,6 @@
         "strategy_concentration_warning": "",
         "strategy_concentration_risk": "NONE",
         "strategy_concentration_penalty": 0
-      }
-    },
-    {
-      "id": "ml_enhanced_LTCUSDT_4h_A_xgboost::LTCUSDT::2026-03-26",
-      "symbol": "LTCUSDT",
-      "strategy": "ml_enhanced_LTCUSDT_4h_A_xgboost",
-      "system": "alpha_engine",
-      "side": "BUY",
-      "entry_price": 55.86,
-      "take_profit": 58.831752,
-      "stop_loss": 54.586392,
-      "current_price": 55.86,
-      "unrealized_pnl_pct": 0,
-      "entry_time": "2026-03-26T05:04:24.860709+00:00",
-      "bars_held": 0,
-      "status": "ACTIVE",
-      "metadata": {
-        "symbol": "LTCUSDT",
-        "strategy": "ml_enhanced_LTCUSDT_4h_A_xgboost",
-        "direction": "BUY",
-        "signal_type": "BUY",
-        "entry_price": 55.86,
-        "take_profit": 58.831752,
-        "stop_loss": 54.586392,
-        "confidence": 0.705,
-        "category": "crypto",
-        "asset_class": "CRYPTO",
-        "source_system": "ml_strategy_reviver",
-        "timeframe": "4h",
-        "timestamp": "2026-03-26T05:04:24.860709+00:00",
-        "created_at": "2026-03-26T05:04:24.860709+00:00",
-        "entry_date": "2026-03-26",
-        "status": "ACTIVE",
-        "reasoning": [
-          "Price above EMA20 (55.86 > 55.8512)",
-          "EMA20 < EMA50 (bearish trend)",
-          "RSI=52 (healthy range)",
-          "Strategy: ml_enhanced_LTCUSDT_4h_A_xgboost (historical WR=67%)",
-          "TP=5.32% / SL=2.28% (from 3 closed trades)",
-          "Reviver standalone signal (ml_crypto_predictor bridge)"
-        ],
-        "model_variant": "LTCUSDT_4h_A_xgboost",
-        "historical_wr": 0.667,
-        "expires_at": "2026-03-28T05:04:24.860709+00:00",
-        "rsi_at_entry": 21.4,
-        "rsi": 21.4,
-        "volume_ratio": 0.0,
-        "regime_at_entry": "CHOPPY",
-        "risk_reward": 2.33,
-        "elite_score": 53.0,
-        "elite_breakdown": {
-          "confidence": 26,
-          "ml_score": 17,
-          "regime_match": 0,
-          "forward_wr": 5.0,
-          "_forward_wr_raw": 0.5,
-          "_forward_wr_pre_concentration": 5,
-          "technical_alignment": 5,
-          "strategy_concentration_penalty": 0,
-          "_strategy_top_symbol": "",
-          "_strategy_top_symbol_pnl_pct": 0.0,
-          "_strategy_distinct_symbols": 0,
-          "_strategy_concentration_risk": "NONE",
-          "_strategy_concentration_multiplier": 1.0
-        },
-        "elite_grade": "C",
-        "ml_composite_score": 53.0,
-        "ml_composite_breakdown": {
-          "confidence": 26,
-          "ml_score": 17,
-          "regime_match": 0,
-          "forward_wr": 5.0,
-          "_forward_wr_raw": 0.5,
-          "_forward_wr_pre_concentration": 5,
-          "technical_alignment": 5,
-          "strategy_concentration_penalty": 0,
-          "_strategy_top_symbol": "",
-          "_strategy_top_symbol_pnl_pct": 0.0,
-          "_strategy_distinct_symbols": 0,
-          "_strategy_concentration_risk": "NONE",
-          "_strategy_concentration_multiplier": 1.0
-        },
-        "ml_composite_grade": "C",
-        "method_a_score": 27,
-        "method_a_grade": "D",
-        "strategy_top_symbol": "",
-        "strategy_top_symbol_pnl_pct": 0.0,
-        "strategy_distinct_symbols": 0,
-        "strategy_concentration_warning": "",
-        "strategy_concentration_risk": "NONE",
-        "strategy_concentration_penalty": 0,
-        "id": "ml_enhanced_LTCUSDT_4h_A_xgboost::LTCUSDT::2026-03-26"
       }
     },
     {
@@ -17323,5 +17231,5 @@
       }
     }
   ],
-  "generated_at": "2026-03-28T03:22:54.103450"
+  "generated_at": "2026-03-28T04:12:43.813585"
 }
