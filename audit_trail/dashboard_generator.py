@@ -9747,6 +9747,61 @@ def generate():
             published_active_count,
         )
 
+    # ── v100: Non-crypto quality gate (FINAL pass, after score booster) ──
+    # Systems with zero non-crypto track record should not score 100 on
+    # equity/forex picks. Applied last so score_booster can't override it.
+    _NC_ASSET_CLASSES = {"EQUITY", "FOREX", "COMMODITY", "FUTURES", "ETF"}
+    _nc_sys_closed = {}
+    for _p in payload["picks"]["recent_closed"]:
+        _pac = (_p.get("asset_class") or "").upper()
+        if _pac in _NC_ASSET_CLASSES:
+            _psys = _p.get("source_system", "")
+            _nc_sys_closed[_psys] = _nc_sys_closed.get(_psys, 0) + 1
+
+    _nc_penalized = 0
+    for _p in payload["picks"]["active"]:
+        _pac = (_p.get("asset_class") or "").upper()
+        if _pac not in _NC_ASSET_CLASSES:
+            continue
+        _psys = _p.get("source_system", "")
+        _nc_closed_ct = _nc_sys_closed.get(_psys, 0)
+        _old_score = _p.get("score", 0) or 0
+        if _old_score < 1:
+            continue
+        if _nc_closed_ct == 0:
+            _mult = 0.35
+        elif _nc_closed_ct < 5:
+            _mult = 0.50
+        elif _nc_closed_ct < 10:
+            _mult = 0.70
+        else:
+            _mult = 1.0
+        if _mult < 1.0:
+            _new_score = max(1, int(_old_score * _mult))
+            _pnl = _p.get("pnl_pct") or 0
+            if _pnl >= 5:
+                _new_score = max(_new_score, 45)
+            elif _pnl >= 1:
+                _new_score = max(_new_score, 30)
+            _p["score"] = _new_score
+            _p["grade"] = (
+                "A" if _new_score >= 60
+                else "B" if _new_score >= 45
+                else "C" if _new_score >= 30
+                else "D" if _new_score >= 15
+                else "F"
+            )
+            _nc_penalized += 1
+    if _nc_penalized:
+        log.info("  Non-crypto quality gate: penalized %d picks from unvalidated systems", _nc_penalized)
+
+    # Re-sort after non-crypto gate
+    payload["picks"]["active"] = sorted(
+        payload["picks"]["active"],
+        key=lambda x: _float(x.get("score", 0)),
+        reverse=True,
+    )
+
     # ── SMART PICKS: Calculate after all scoring is complete ──
     # Quality gates applied to final scored picks for premium tier
     smart_picks = []

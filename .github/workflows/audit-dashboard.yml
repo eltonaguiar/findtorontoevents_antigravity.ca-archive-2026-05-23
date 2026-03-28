@@ -18,7 +18,7 @@ on:
 
 concurrency:
   group: dashboard-publish
-  cancel-in-progress: true  # OK with 45min cron gap — no overlap expected
+  cancel-in-progress: false  # queue new runs instead of cancelling — cancellation was preventing completion
 
 permissions:
   contents: write
