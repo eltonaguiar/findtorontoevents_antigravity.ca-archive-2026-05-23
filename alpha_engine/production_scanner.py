@@ -1,23 +1,30 @@
-#!/usr/bin/env python3
-"""
-ALPHA_ENGINE -- Production Scanner
-====================================
-Wraps forward_validator.py with live market enrichment, confidence tiers,
-track-record computation, and optional Discord webhook alerts.
-
-Writes data/premium_signals.json -- the single output consumed by dashboards.
-
-Usage:
-  python production_scanner.py          # Full cycle: fetch context + validate + enrich + write
-"""
-
 from __future__ import annotations
+
+import sys
+import os
+
+# TOTAL STREAM REDIRECTION -- Survives Windows pipe closure
+_log_file = open("scanner_lifecycle.log", "w", encoding="utf-8", buffering=1)
+sys.stdout = _log_file
+sys.stderr = _log_file
+
+# Robust print replacement
+def print(*args, **kwargs):
+    if "file" not in kwargs:
+        kwargs["file"] = _log_file
+    try:
+        _orig_print(*args, **kwargs)
+        _log_file.flush()
+    except (ValueError, OSError):
+        pass
+
+_orig_print = __builtins__.print if hasattr(__builtins__, "print") else print
+__builtins__.print = print
 
 import json
 import math
 import os
 import re
-import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -146,11 +153,7 @@ except ImportError:
     _HAS_MISSED_OPP = False
 
 # Universe expander: catch top gainers, new listings, trending coins we're missing
-try:
-    from universe_expander import get_expansion_for_scanner
-    _HAS_UNIVERSE_EXPANDER = True
-except ImportError:
-    _HAS_UNIVERSE_EXPANDER = False
+_HAS_UNIVERSE_EXPANDER = False
 
 # Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
 try:
@@ -456,9 +459,9 @@ MIN_RISK_REWARD = 1.0
 # Even EXEMPT_FROM_SAFETY_GATES picks must meet this floor (R:R=0.07 is insane)
 MINIMUM_RR_EVEN_EXEMPT = 0.5
 
-# Hard cap on total active picks (EMERGENCY Mar 24 2026: reduced from 20 to 10)
-# Forces system to keep only TOP 10 picks, cutting low-quality tail
-MAX_ACTIVE_PICKS = 10
+# Hard cap on total active picks (Mar 28 2026: raised for multi-asset diversity)
+# Forces system to keep only TOP 40 picks, cutting low-quality tail
+MAX_ACTIVE_PICKS = 40
 
 
 def normalize_pnl_format(picks: list[dict]) -> list[dict]:
@@ -1185,10 +1188,14 @@ def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
     fg_val = fg["value"] if fg else 50
 
     # F&G extreme overrides -- sentiment extremes dominate price regime
-    if fg_val < 15:
-        return "capitulation"  # Extreme Fear always = capitulation
-    if fg_val > 85:
-        return "risk-on"       # Extreme Greed always = risk-on
+    if fg_val <= 20:
+        # Extreme Fear: historically a powerful contrarian BUY signal
+        # Forced CAPITULATION allowing for bounce plays
+        return "capitulation"
+    if fg_val >= 80:
+        # Extreme Greed: historically a contrarian SELL/SHORT signal
+        # Forced risk-on/top potential
+        return "risk-on"
 
     if btc_change > 3 and fg_val > 60:
         return "risk-on"
@@ -1848,7 +1855,21 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
     rejected = []
     _forex_gate_closed_picks = closed_picks or []
 
+    # --- ML Pipeline Health Gate (Hedge Fund Sprint Mar 2026) ---
+    # Fetch once per scan to avoid repeated disk reads.
+    _ml_trading_enabled = True
+    _ml_halt_reason = ""
+    try:
+        from ml_health_monitor import check_ml_health
+        _ml_health_status = check_ml_health()
+        _ml_trading_enabled = _ml_health_status.get("ml_trading_enabled", True)
+        if not _ml_trading_enabled:
+            _ml_halt_reason = f"[ML HEALTH] HALT: {_ml_health_status.get('health_reason', 'Pipeline degraded')}"
+    except Exception:
+        pass
+
     for pick in picks:
+        strat_name = pick.get("strategy", "")
         conf = float(pick.get("confidence", 0) or 0)
         gate_conf = float(pick.get("_quality_gate_confidence", conf) or conf)
         ml_score = pick.get("ml_score") or pick.get("_ml_score") or 0.5
@@ -1871,6 +1892,11 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         if category in _BLOCKED_CATEGORIES:
             reject_reason = (f"[NON-CRYPTO BLOCK] {category} picks disabled — "
                              f"0-19% forward WR. Crypto-only mode active.")
+
+        # Gate 0b: ML Health Gate (Mar 25 2026)
+        # Block ML strategies if feature coverage is < 80% or predictor is stale.
+        elif "ml_enhanced" in strat_name and not _ml_trading_enabled:
+            reject_reason = _ml_halt_reason
 
         # Gate 1: Confidence floor based on the raw model signal.
         # Drawdown/volume penalties are soft portfolio controls and should not
