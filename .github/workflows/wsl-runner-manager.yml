@@ -32,7 +32,7 @@ jobs:
           # Cloud runners cannot access your local WSL instance
           
           Write-Host "Action requested: $action" -ForegroundColor Cyan
-          Write-Host "⚠️  This workflow must be run from a self-hosted runner with WSL access" -ForegroundColor Yellow
+          Write-Host "  This workflow must be run from a self-hosted runner with WSL access" -ForegroundColor Yellow
           Write-Host "   or executed locally with: gh workflow run wsl-runner-manager.yml -f action=$action" -ForegroundColor Yellow
           
           # Check WSL status
@@ -53,10 +53,10 @@ jobs:
           # Try to check if runner is running
           $process = wsl -d UbuntuRecovered -- bash -c "ps aux | grep -v grep | grep run.sh" 2>$null
           if ($process) {
-            Write-Host "✅ WSL Runner is RUNNING" -ForegroundColor Green
+            Write-Host " WSL Runner is RUNNING" -ForegroundColor Green
             Write-Host $process
           } else {
-            Write-Host "❌ WSL Runner is NOT RUNNING" -ForegroundColor Red
+            Write-Host " WSL Runner is NOT RUNNING" -ForegroundColor Red
           }
           
           # Check GitHub API for runner status

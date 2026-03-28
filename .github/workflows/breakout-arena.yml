@@ -1,4 +1,4 @@
-name: Breakout Arena — 3 Approaches
+name: Breakout Arena  3 Approaches
 
 on:
   schedule:
@@ -19,27 +19,28 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
         run: |
           pip install requests numpy pandas joblib scikit-learn lightgbm 2>/dev/null
 
-      - name: Run Approach A — S/R Breakout
+      - name: Run Approach A  S/R Breakout
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Approach A: S/R Breakout ==="
           python -m breakout_arena.approach_a_sr_breakout.scanner 2>&1 || echo "Approach A failed"
 
-      - name: Run Approach B — ML Breakout
+      - name: Run Approach B  ML Breakout
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "=== Approach B: ML Breakout ==="
           python -m breakout_arena.approach_b_ml_breakout.scanner 2>&1 || echo "Approach B failed"
 
-      - name: Run Approach C — Spike Reverse
+      - name: Run Approach C  Spike Reverse
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
@@ -66,7 +67,7 @@ jobs:
             echo "No changes to commit"
           else
             TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-            git commit -m "⚡ Breakout Arena scan ${TIMESTAMP}"
+            git commit -m " Breakout Arena scan ${TIMESTAMP}"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying in 5s..."

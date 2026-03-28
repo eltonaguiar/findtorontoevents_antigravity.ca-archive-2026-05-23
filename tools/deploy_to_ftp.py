@@ -2,6 +2,9 @@
 """
 Deploy Toronto Events + FavCreators to FTP (full set — no partial deploy).
 
+Quick audit-only upload (index + JS + template to /audit/ and /audit_dashboard/):
+  python tools/deploy_to_ftp.py --audit-only
+
 Uploads to FTP_REMOTE_PATH only (never to FTP account root). Puts index.html,
 .htaccess, events.json, last_update.json, next/_next/, stats/, fc/, api/ under
 findtorontoevents.ca/ (or findtorontoevents.ca/findevents if set). See DEPLOYMENT_NOTES.md.
@@ -346,6 +349,57 @@ def deploy_crypto(ftp: ftplib.FTP, main_remote_base: str = "") -> bool:
     return total > 0
 
 
+def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
+    """Upload audit HTML/JS to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
+    base = main_remote_base.rstrip("/")
+    local_dir = WORKSPACE / "audit_dashboard"
+    names = ("index.html", "dashboard_enhancements.js", "template.html")
+    n = 0
+    for name in names:
+        local_path = local_dir / name
+        if not local_path.is_file():
+            continue
+        for prefix in ("audit", "audit_dashboard"):
+            remote = f"{base}/{prefix}/{name}"
+            if _upload_file(ftp, local_path, remote):
+                n += 1
+    print(f"  -> {n} audit file upload(s) under {base}/audit/ and .../audit_dashboard/")
+    return n
+
+
+def deploy_audit_only() -> None:
+    """FTP upload audit dashboard only (quick fix). Same env vars as full deploy."""
+    host = _env("FTP_SERVER") or _env("FTP_HOST")
+    user = _env("FTP_USER")
+    password = _env("FTP_PASS")
+    remote_path = _env("FTP_REMOTE_PATH") or DEFAULT_REMOTE_PATH
+
+    if not host or not user or not password:
+        print("Set FTP_SERVER (or FTP_HOST), FTP_USER, FTP_PASS in environment.")
+        raise SystemExit(1)
+
+    parent_root = ""
+    if remote_path.rstrip("/").count("/") >= 1:
+        parent_root = "/".join(remote_path.rstrip("/").split("/")[:-1])
+
+    print(f"Audit-only deploy to FTP: {host}")
+    print(f"Remote: {remote_path}/audit/ (+ audit_dashboard/)")
+    if parent_root:
+        print(f"Also: {parent_root}/audit/")
+    print()
+
+    try:
+        with ftplib.FTP(host) as ftp:
+            ftp.login(user, password)
+            deploy_audit_dashboard(ftp, remote_path)
+            if parent_root:
+                deploy_audit_dashboard(ftp, parent_root)
+        print("Audit deploy complete.")
+    except Exception as e:
+        print(f"Audit deploy failed: {e}")
+        raise SystemExit(1)
+
+
 def main() -> None:
     host = _env("FTP_SERVER") or _env("FTP_HOST")
     user = _env("FTP_USER")
@@ -442,6 +496,12 @@ def main() -> None:
                 deploy_crypto(ftp, parent_root)
             print()
 
+            print("Uploading Unified Audit Dashboard to /audit/ and /audit_dashboard/ ...")
+            deploy_audit_dashboard(ftp, remote_path)
+            if parent_root:
+                deploy_audit_dashboard(ftp, parent_root)
+            print()
+
         print("Deploy complete.")
         print()
         print("Post-deploy steps for Events API:")
@@ -454,4 +514,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if "--audit-only" in sys.argv:
+        deploy_audit_only()
+    else:
+        main()

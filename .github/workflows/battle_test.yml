@@ -1,4 +1,4 @@
-name: ⚔️ Real-Time Battle Test - Eliminate Losers, Optimize Winners
+name:  Real-Time Battle Test - Eliminate Losers, Optimize Winners
 
 on:
   # Run every hour for continuous battle testing
@@ -32,6 +32,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         
     - name: Install dependencies
@@ -39,27 +40,27 @@ jobs:
         python -m pip install --upgrade pip
         pip install requests pandas numpy
         
-    - name: ⚔️ Run Real-Time Battle Test
+    - name:  Run Real-Time Battle Test
       env:
         COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║     ⚔️ REAL-TIME BATTLE TEST SYSTEM                             ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  🎯 Testing algorithms with REAL market data                    ║"
-        echo "║  ⚔️ Eliminating losing strategies                               ║"
-        echo "║  🔄 Optimizing winners                                          ║"
-        echo "║  📈 Generating LIVE signals                                     ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo ""
+        echo "      REAL-TIME BATTLE TEST SYSTEM                             "
+        echo ""
+        echo "   Testing algorithms with REAL market data                    "
+        echo "   Eliminating losing strategies                               "
+        echo "   Optimizing winners                                          "
+        echo "   Generating LIVE signals                                     "
+        echo ""
         echo ""
         python battle_test_real_time.py
         
-    - name: 📊 Generate Battle Report
+    - name:  Generate Battle Report
       run: |
         if [ -f battle_test_results.json ]; then
-          echo "## ⚔️ Battle Test Report" > BATTLE_REPORT.md
+          echo "##  Battle Test Report" > BATTLE_REPORT.md
           echo "" >> BATTLE_REPORT.md
           echo "**Last Run:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> BATTLE_REPORT.md
           echo "" >> BATTLE_REPORT.md
@@ -78,7 +79,7 @@ jobs:
         print("")
         
         if data['signals']:
-            print("### 🎯 Live Signals")
+            print("###  Live Signals")
             print("")
             print("| Symbol | Strategy | Signal | Entry | TP | SL | Confidence |")
             print("|--------|----------|--------|-------|-------|-------|------------|")
@@ -90,18 +91,18 @@ jobs:
                 print(f"| {sig.get('symbol','?')} | {sig.get('strategy','?')} | {sig.get('signal','?')} | ${ep:.4f} | ${tp:.4f} | ${sl:.4f} | {conf:.0%} |")
         
         print("")
-        print("### ✅ Survivors (Battle-Tested)")
+        print("###  Survivors (Battle-Tested)")
         for s in data['elimination']['survivors'][:5]:
             print(f"- **{s['name']}** (Grade: {s['grade']}, Score: {s['viability_score']})")
         
         print("")
-        print("### ❌ Eliminated (Failed Testing)")
+        print("###  Eliminated (Failed Testing)")
         for e in data['elimination']['eliminated'][:5]:
             print(f"- **{e['name']}** - {e['reason']}")
         EOF
         fi
         
-    - name: 📁 Upload battle data
+    - name:  Upload battle data
       uses: actions/upload-artifact@v4
       with:
         name: battle-test-data-${{ github.run_number }}
@@ -111,38 +112,38 @@ jobs:
           BATTLE_REPORT.md
         retention-days: 90
         
-    - name: 💾 Commit battle results
+    - name:  Commit battle results
       run: |
         git config --local user.email "battle@testing.ai"
-        git config --local user.name "⚔️ Battle Test Bot"
+        git config --local user.name " Battle Test Bot"
         
         git add battle_test_results.json || true
         git add battle_test.log || true
         git add BATTLE_REPORT.md || true
         
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-        git commit -m "⚔️ Battle Test: Real-time algorithm validation - $TIMESTAMP
+        git commit -m " Battle Test: Real-time algorithm validation - $TIMESTAMP
 
-        🎯 Tested with REAL market data
-        ⚔️ Eliminated losing strategies
-        ✅ Confirmed battle-tested survivors
-        📈 Generated live trading signals
+         Tested with REAL market data
+         Eliminated losing strategies
+         Confirmed battle-tested survivors
+         Generated live trading signals
 
         Run #${{ github.run_number }}" || echo "No changes"
         
         bash .github/scripts/safe_push.sh
         
-    - name: 🔔 Final Report
+    - name:  Final Report
       run: |
         echo ""
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║     ⚔️ BATTLE TEST COMPLETE                                     ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  ✅ Algorithms tested with REAL market data                     ║"
-        echo "║  ✅ Losers eliminated                                           ║"
-        echo "║  ✅ Winners optimized                                           ║"
-        echo "║  ✅ Live signals generated                                      ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo ""
+        echo "      BATTLE TEST COMPLETE                                     "
+        echo ""
+        echo "   Algorithms tested with REAL market data                     "
+        echo "   Losers eliminated                                           "
+        echo "   Winners optimized                                           "
+        echo "   Live signals generated                                      "
+        echo ""
         echo ""
         
         if [ -f battle_test_results.json ]; then
@@ -150,13 +151,13 @@ jobs:
         import json
         with open('battle_test_results.json') as f:
             data = json.load(f)
-        print(f"📊 Results: {data['prices_fetched']} prices, {data['signals_generated']} signals")
-        print(f"⚔️ Survivors: {data['elimination']['survivor_count']} | Eliminated: {data['elimination']['eliminated_count']}")
+        print(f" Results: {data['prices_fetched']} prices, {data['signals_generated']} signals")
+        print(f" Survivors: {data['elimination']['survivor_count']} | Eliminated: {data['elimination']['eliminated_count']}")
         if data['signals']:
-            print(f"\n🎯 Top Signal: {data['signals'][0]['symbol']} {data['signals'][0]['signal']} ({data['signals'][0]['strategy']})")
+            print(f"\n Top Signal: {data['signals'][0]['symbol']} {data['signals'][0]['signal']} ({data['signals'][0]['strategy']})")
         EOF
         fi
         
         echo ""
-        echo "⏰ Next battle: $(date -u -d '+1 hour' '+%Y-%m-%d %H:%M UTC')"
+        echo " Next battle: $(date -u -d '+1 hour' '+%Y-%m-%d %H:%M UTC')"
 

@@ -1,4 +1,4 @@
-name: Regime Terminal — HMM Live Scanner
+name: Regime Terminal  HMM Live Scanner
 
 on:
   schedule:
@@ -26,6 +26,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies
@@ -44,9 +45,9 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
 
-      - name: Run regime bridge (HMM → KIMI + Alpha Engine)
+      - name: Run regime bridge (HMM  KIMI + Alpha Engine)
         run: |
-          echo "🔗 Converting HMM regime data to KIMI + Alpha formats..."
+          echo " Converting HMM regime data to KIMI + Alpha formats..."
           python -m regime_terminal.regime_bridge
         env:
           PYTHONPATH: ${{ github.workspace }}
