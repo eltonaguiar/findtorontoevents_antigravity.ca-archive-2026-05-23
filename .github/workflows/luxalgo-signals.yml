@@ -20,10 +20,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -47,7 +50,12 @@ jobs:
             git add alpha_engine/data/ 2>/dev/null
             git pull --no-rebase -X theirs origin main 2>/dev/null || true
           }
-          git stash pop || true
+          git stash pop || {
+            git diff --name-only --diff-filter=U | while read -r f; do
+              git checkout --theirs -- "$f" 2>/dev/null || git checkout --ours -- "$f" 2>/dev/null || true
+              git add "$f" 2>/dev/null || true
+            done
+          }
           git add battleground/data/luxalgo_active_picks.json battleground/data/luxalgo_closed_picks.json
           git diff --cached --quiet && echo "No changes after pull" && exit 0
           git commit -m "LuxAlgo signals: $(date -u +%Y-%m-%dT%H:%M) [skip ci]"

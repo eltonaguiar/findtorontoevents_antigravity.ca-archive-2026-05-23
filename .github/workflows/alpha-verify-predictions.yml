@@ -1,4 +1,4 @@
-name: ALPHA — Verify Predictions
+name: ALPHA  Verify Predictions
 
 on:
   schedule:
@@ -20,15 +20,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run prediction verifier
-        working-directory: alpha_engine
-        run: python verify_predictions.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/verify_predictions.py
 
       - name: Commit updated verification log
         run: |
@@ -39,7 +43,6 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Auto: Prediction verification - $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git pull --rebase origin main
-            git push
+            bash .github/scripts/safe_push.sh
           fi
 

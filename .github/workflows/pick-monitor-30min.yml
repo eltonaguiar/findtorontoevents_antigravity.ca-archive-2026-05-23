@@ -2,7 +2,7 @@ name: "Pick Monitor & Price Validator (30min)"
 
 on:
   schedule:
-    - cron: '*/30 * * * *'   # Every 30 minutes
+    - cron: '0 */2 * * *'   # Every 2 hours (reduced from */30 to ease queue pressure)
   workflow_dispatch:
 
 concurrency:
@@ -29,6 +29,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies

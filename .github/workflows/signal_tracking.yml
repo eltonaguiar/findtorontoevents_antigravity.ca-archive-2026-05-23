@@ -1,4 +1,4 @@
-name: 🎯 Signal Tracking & Validation - Beat the Market
+name:  Signal Tracking & Validation - Beat the Market
 
 on:
   # Run every 2 hours (more frequent for signal tracking)
@@ -32,6 +32,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         
     - name: Cache pip packages
@@ -47,31 +48,31 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         
-    - name: 🎯 Run Signal Tracking & Validation
+    - name:  Run Signal Tracking & Validation
       env:
         PRIMARY_EXCHANGE: 'FREE_DATA'
         COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         CRYPTOCOMPARE_API_KEY: ${{ secrets.CRYPTOCOMPARE_API_KEY }}
         
       run: |
-        echo "🎯 Signal Tracking & Validation System"
+        echo " Signal Tracking & Validation System"
         echo "======================================"
-        echo "📊 Tracking: Crypto (priority) + Forex"
-        echo "✅ Validating: Every 2 hours"
-        echo "🔧 Auto-tweaking: Until beating the market"
+        echo " Tracking: Crypto (priority) + Forex"
+        echo " Validating: Every 2 hours"
+        echo " Auto-tweaking: Until beating the market"
         echo ""
         python signal_tracker.py
         
-    - name: 📊 Generate Market Beating Report
+    - name:  Generate Market Beating Report
       run: |
         if [ -f OPTIMIZATION_REPORT.md ]; then
-          echo "📈 Report generated successfully"
+          echo " Report generated successfully"
           cat OPTIMIZATION_REPORT.md
         else
-          echo "⚠️ No report generated yet (need more signals)"
+          echo " No report generated yet (need more signals)"
         fi
         
-    - name: 📁 Upload tracking data
+    - name:  Upload tracking data
       uses: actions/upload-artifact@v4
       with:
         name: signal-tracking-${{ github.run_number }}
@@ -82,10 +83,10 @@ jobs:
           OPTIMIZATION_REPORT.md
         retention-days: 90
         
-    - name: 💾 Commit tracking data
+    - name:  Commit tracking data
       run: |
         git config --local user.email "tracker@signal-validation.ai"
-        git config --local user.name "🎯 Signal Tracker"
+        git config --local user.name " Signal Tracker"
         
         git add signals_database.json || true
         git add validation_results.json || true
@@ -93,31 +94,31 @@ jobs:
         git add OPTIMIZATION_REPORT.md || true
         
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-        git commit -m "🎯 Auto: Signal tracking & validation - $TIMESTAMP
+        git commit -m " Auto: Signal tracking & validation - $TIMESTAMP
 
-        📊 Validating predictions against market outcomes
-        ✅ Tracking accuracy per strategy per asset
-        🔧 Auto-tweaking until beating the market
+         Validating predictions against market outcomes
+         Tracking accuracy per strategy per asset
+         Auto-tweaking until beating the market
 
         Run #${{ github.run_number }}" || echo "No changes"
         
         git pull --rebase origin main || true
         bash .github/scripts/safe_push.sh
         
-    - name: 🔔 Summary
+    - name:  Summary
       run: |
         echo ""
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║     🎯 SIGNAL TRACKING & VALIDATION - CYCLE COMPLETE            ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  ✅ Signals Validated                                            ║"
-        echo "║  📊 Accuracy Calculated                                          ║"
-        echo "║  🔧 Tweaks Applied                                               ║"
-        echo "║  📈 Progress Toward Beating Market                               ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo ""
+        echo "      SIGNAL TRACKING & VALIDATION - CYCLE COMPLETE            "
+        echo ""
+        echo "   Signals Validated                                            "
+        echo "   Accuracy Calculated                                          "
+        echo "   Tweaks Applied                                               "
+        echo "   Progress Toward Beating Market                               "
+        echo ""
         echo ""
         if [ -f signals_database.json ]; then
-          echo "📊 Database Status:"
+          echo " Database Status:"
           python3 -c "import json; d=json.load(open('signals_database.json')); print(f'   Total signals: {len(d)}')" 2>/dev/null || echo "   Database building..."
         fi
 

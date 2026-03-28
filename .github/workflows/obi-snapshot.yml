@@ -18,6 +18,7 @@ jobs:
           token: ${{ secrets.GH_PAT || github.token }}
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
       - run: pip install requests numpy
       - name: Fetch OBI snapshots
