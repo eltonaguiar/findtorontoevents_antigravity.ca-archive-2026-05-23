@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-28T18:12:08.592135
+**Generated:** 2026-03-28T18:18:06.122201
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 62
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-03-28T18:12:07**
+**2026-03-28T18:18:05**
 - SYMBOL_DISABLE: ETH-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
