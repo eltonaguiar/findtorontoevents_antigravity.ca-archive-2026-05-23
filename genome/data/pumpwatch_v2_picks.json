@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-03-28T10:07:07.632083+00:00",
+    "timestamp": "2026-03-28T10:47:16.944898+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -12,13 +12,71 @@
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "pump_large_cap_only_v2",
+      "symbol": "DOGEUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.09122,
+      "take_profit": 0.092495,
+      "stop_loss": 0.090264,
+      "confidence": 0.6547,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 large-cap: DOGEUSDT (top-10), vol=2.4x, RSI=58.2, price > SMA20 \u2014 high-quality universe only",
+      "timestamp": "2026-03-28T10:47:16.934182+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "large_cap_filter",
+      "volume_ratio": 2.37,
+      "rsi_14": 58.2,
+      "is_top10": true,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "symbol": "DOGEUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.09122,
+      "take_profit": 0.092495,
+      "stop_loss": 0.090264,
+      "confidence": 0.5955,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 momentum: vol=2.4x + 3-bar momentum=0.02%, 2 green bars \u2014 continuation confirmed, not dead cat",
+      "timestamp": "2026-03-28T10:47:16.938587+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "momentum_continuation",
+      "volume_ratio": 2.37,
+      "momentum_3d": 0.0002,
+      "green_bars": 2,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "pump_large_cap_only_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "large_cap_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "momentum_continuation",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "pump_trend_confirmed_v2",
     "pump_btc_correlated_v2",
-    "pump_large_cap_only_v2",
-    "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
   ]
 }
