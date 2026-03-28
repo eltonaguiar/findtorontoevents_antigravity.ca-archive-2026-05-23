@@ -1690,60 +1690,82 @@ def compute_elite_score(
         _dir_raw = pick.get("side", "") or ""
     _direction = str(_dir_raw).upper().strip()
 
-    # Direction-aware scoring (best predictor when direction matches regime)
-    if _direction in ("LONG", "BUY"):
-        if _regime in ("bull", "trending", "bullish", "uptrend"):
-            regime_bonus = 5   # LONG in bull market = strong alignment
-        elif _regime in ("ranging", "sideways", "range"):
-            regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
-        elif _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
-            regime_bonus = 0   # LONG in bear = counter-trend, no bonus
-        elif _regime in ("neutral",) and _fg > 50:
-            regime_bonus = 2   # Neutral but sentiment positive
-        elif _regime in ("choppy", "neutral"):
-            regime_bonus = 0
-        elif _regime in ("transition", "transitional"):
-            regime_bonus = 1
-        elif not _regime and _fg > 60:
-            regime_bonus = 2   # No regime data but sentiment is greedy
-        elif not _regime and _fg < 25:
-            regime_bonus = 0   # Extreme fear
-    elif _direction in ("SHORT", "SELL"):
-        if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
-            regime_bonus = 20  # SHORT in bear = strong alignment -- BOOSTED per IC=+0.19
-        elif _regime in ("ranging", "sideways", "range"):
-            regime_bonus = 20  # Ranging regime = 92.3% WR (best regime) -- BOOSTED per IC=+0.19
-        elif _regime in ("bull", "trending", "bullish", "uptrend"):
-            regime_bonus = -30  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
-        elif _regime in ("neutral",) and _fg < 50:
-            regime_bonus = 2   # Neutral but sentiment fearful = good for shorts
-        elif _regime in ("choppy", "neutral"):
-            regime_bonus = 0
-        elif _regime in ("transition", "transitional"):
-            regime_bonus = 1
-        elif not _regime and _fg < 25:
-            regime_bonus = 2   # No regime data but extreme fear = good for shorts
-    else:
-        # No direction info -- fall back to generic regime bonus
-        if _regime in ("ranging", "sideways", "range"):
-            regime_bonus = 20  # Ranging = 92.3% WR -- BOOSTED per IC=+0.19
-        elif _regime in ("trending", "bull", "bullish"):
-            regime_bonus = 3
-        elif _regime in ("neutral",) and _fg > 50:
-            regime_bonus = 2   # Neutral but sentiment positive
-        elif _regime in ("choppy", "neutral"):
-            regime_bonus = 0
-        elif _regime in ("bearish", "bear", "crash", "crisis"):
-            regime_bonus = 0   # No bonus in bearish
-        elif _regime in ("transition", "transitional"):
-            regime_bonus = 1
-        elif not _regime and _fg > 60:
-            regime_bonus = 2   # No regime data but sentiment is greedy
-        elif not _regime and _fg < 25:
-            regime_bonus = 0   # Extreme fear
+    # =========================================================================
+    # 3c-i. Asset Class Neutrality (Mar 28 2026)
+    #      Forex/Futures are macro-driven; BTC regime and FGI are often irrelevant.
+    #      Give these assets a neutral regime baseline (10 pts) to prevent
+    #      inadvertent suppression by crypto-centric filters.
+    # =========================================================================
+    _asset_class = (pick.get("asset_class") or pick.get("category") or "crypto").strip().lower()
+    is_non_crypto = any(t in _asset_class for t in ["forex", "futures", "stock", "equity", "commodity"])
 
-    breakdown["regime_bonus"] = regime_bonus
-    score += regime_bonus
+    if is_non_crypto:
+        regime_bonus = 10
+        breakdown["regime_bonus"] = regime_bonus
+        breakdown["_regime_neutral_macro"] = True
+        score += regime_bonus
+        # Skip direction-aware crypto regime scoring below
+    else:
+        # Direction-aware scoring (best predictor when direction matches regime)
+        if _direction in ("LONG", "BUY"):
+            if _regime in ("bull", "trending", "bullish", "uptrend"):
+                regime_bonus = 5   # LONG in bull market = strong alignment
+            elif _regime in ("ranging", "sideways", "range"):
+                regime_bonus = 15  # Ranging regime = 92.3% WR (best regime)
+            elif _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
+                if _fg <= 20:
+                    # CONTRARIAN BOUNCE BONUS (IC=+0.24 in extreme fear/oversold)
+                    regime_bonus = 15  # Extreme fear = capitulation = bottoming process
+                    breakdown["_contrarian_bounce_bonus"] = True
+                else:
+                    regime_bonus = 0   # LONG in bear = counter-trend, no bonus
+            elif _regime in ("neutral",) and _fg > 50:
+                regime_bonus = 2   # Neutral but sentiment positive
+            elif _regime in ("choppy", "neutral"):
+                regime_bonus = 0
+            elif _regime in ("transition", "transitional"):
+                regime_bonus = 1
+            elif not _regime and _fg > 60:
+                regime_bonus = 2   # No regime data but sentiment is greedy
+            elif not _regime and _fg < 25:
+                regime_bonus = 0   # Extreme fear
+        elif _direction in ("SHORT", "SELL"):
+            if _regime in ("bear", "bearish", "downtrend", "crash", "crisis"):
+                regime_bonus = 20  # SHORT in bear = strong alignment -- BOOSTED per IC=+0.19
+            elif _regime in ("ranging", "sideways", "range"):
+                regime_bonus = 20  # Ranging regime = 92.3% WR (best regime) -- BOOSTED per IC=+0.19
+            elif _regime in ("bull", "trending", "bullish", "uptrend"):
+                regime_bonus = -30  # SELL in non-bearish regime: penalize (30.1% WR for SELL overall)
+            elif _regime in ("neutral",) and _fg < 50:
+                regime_bonus = 2   # Neutral but sentiment fearful = good for shorts
+            elif _regime in ("choppy", "neutral"):
+                regime_bonus = 0
+            elif _regime in ("transition", "transitional"):
+                regime_bonus = 1
+            elif not _regime and _fg < 25:
+                regime_bonus = 2   # No regime data but extreme fear = good for shorts
+        else:
+            # No direction info -- fall back to generic regime bonus
+            if _regime in ("ranging", "sideways", "range"):
+                regime_bonus = 20  # Ranging = 92.3% WR -- BOOSTED per IC=+0.19
+            elif _regime in ("trending", "bull", "bullish"):
+                regime_bonus = 3
+            elif _regime in ("neutral",) and _fg > 50:
+                regime_bonus = 2   # Neutral but sentiment positive
+            elif _regime in ("choppy", "neutral"):
+                regime_bonus = 0
+            elif _regime in ("bearish", "bear", "crash", "crisis"):
+                regime_bonus = 0   # No bonus in bearish
+            elif _regime in ("transition", "transitional"):
+                regime_bonus = 1
+            elif not _regime and _fg > 60:
+                regime_bonus = 2   # No regime data but sentiment is greedy
+            elif not _regime and _fg < 25:
+                regime_bonus = 0   # Extreme fear
+    
+    if not is_non_crypto:
+        breakdown["regime_bonus"] = regime_bonus
+        score += regime_bonus
 
     # =========================================================================
     # Session bonus -- DISABLED per cross-AI consensus (Kimi audit: no edge)

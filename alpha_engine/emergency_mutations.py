@@ -68,6 +68,16 @@ STRATEGY_EDGE_TYPE = {
     "hl_funding_fade": "mean_reversion",
     "momentum_catcher": "momentum",
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": "momentum",
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": "momentum",
+    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": "momentum",
+    "kimi_signal_tracking": "momentum",
+    "macd_rsi_confluence": "momentum",
+    "st_multi_day_momentum": "momentum",
+    "lower_wick_absorption": "mean_reversion",
+    "hh-hl-scout": "momentum",
+    "macd-momentum": "momentum",
+    "intermarket-flow-scout": "momentum",
+    "binance_smart_money": "momentum",
 }
 
 # Which regimes each edge type is allowed in
@@ -231,13 +241,26 @@ def _mutate_regime_gated(pick: dict, parent_strategy: str) -> dict | None:
 # Strategy-as-callable wrappers
 # ---------------------------------------------------------------------------
 
-# The 5 target strategies for mutation
+# The target strategies for mutation
 MUTATION_TARGETS = [
     "winner_pattern_precursor",
     "volume_spike_backfill",
     "hl_funding_fade",
     "momentum_catcher",
     "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack",
+    "kimi_signal_tracking",
+    "macd_rsi_confluence",
+    "st_multi_day_momentum",
+    "lower_wick_absorption",
+    "hh-hl-scout",
+    "macd-momentum",
+    "intermarket-flow-scout",
+    "binance_smart_money",
+    "macd_crossover",
+    "volume_spike_breakout",
+    "stochrsi_macd_combo",
 ]
 
 
@@ -532,9 +555,17 @@ def _get_original_wr(parent: str) -> float:
     wr_map = {
         "winner_pattern_precursor": 0.1635,
         "volume_spike_backfill": 0.30,
-        "hl_funding_fade": 0.20,
-        "momentum_catcher": 0.15,
         "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": 0.0,
+        "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": 0.20,
+        "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": 0.0,
+        "kimi_signal_tracking": 0.13,
+        "macd_rsi_confluence": 0.12,
+        "lower_wick_absorption": 0.08,
+        "st_multi_day_momentum": 0.0,
+        "hh-hl-scout": 0.0,
+        "macd-momentum": 0.0,
+        "intermarket-flow-scout": 0.0,
+        "binance_smart_money": 0.25,
     }
     return wr_map.get(parent, 0.0)
 
@@ -544,9 +575,9 @@ def _get_original_pf(parent: str) -> float:
     pf_map = {
         "winner_pattern_precursor": 0.325,
         "volume_spike_backfill": 0.777,
-        "hl_funding_fade": 0.205,
-        "momentum_catcher": 0.014,
         "ml_enhanced_BTCUSDT_15m_D_ensemble_stack": 0.0,
+        "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": 0.25,
+        "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": 0.0,
     }
     return pf_map.get(parent, 0.0)
 

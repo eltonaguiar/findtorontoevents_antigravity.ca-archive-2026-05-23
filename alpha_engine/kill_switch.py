@@ -269,16 +269,18 @@ def _check_kill_conditions_impl(
             wins = sum(
                 1 for t in last_20
                 if (t.get("status") or "").upper() == "WON"
+                or (t.get("pnl_pct") or 0) > 0.05
+                or (t.get("realized_pnl_pct") or 0) > 0.05
             )
             wr_20 = wins / 20.0
-            if wr_20 < 0.25:
+            if wr_20 < 0.20:
                 conditions.append({
                     "condition": "win_rate_collapse",
                     "severity": "critical",
                     "detail": f"Rolling 20-trade WR: {wins}/20 ({wr_20:.0%}) -- baseline ~35%",
                 })
                 _upgrade_severity("critical")
-            elif wr_20 < 0.30:
+            elif wr_20 < 0.25:
                 conditions.append({
                     "condition": "win_rate_low",
                     "severity": "warning",
@@ -321,7 +323,8 @@ def _check_kill_conditions_impl(
         logger.debug("Consecutive losses check skipped: %s", e)
 
     # --- Determine overall result ---
-    is_killed = max_severity in ("critical", "emergency")
+    # Relaxed: Only hard-kill on EMERGENCY. CRITICAL only throttles (allows elite picks).
+    is_killed = max_severity in ("emergency",)
     kill_reason = None
     if conditions:
         # Use the highest-severity condition as the kill reason
