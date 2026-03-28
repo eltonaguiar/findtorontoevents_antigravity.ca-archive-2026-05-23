@@ -2034,7 +2034,9 @@ def _extract_confidence(raw: dict) -> float:
                     return mapped
                 # Try parsing as number
                 try:
-                    return float(val)
+                    fval = float(val)
+                    if fval > 0:
+                        return min(fval, 1.0) if fval <= 1.0 else min(fval / 100.0, 1.0)
                 except (ValueError, TypeError):
                     continue
             try:
@@ -4191,7 +4193,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     if entry_val > 0:
         atr_val = _float(raw.get("atr_at_entry", raw.get("atr", 0)))
         if not tp_val and not sl_val:
-            # No TP and no SL — use ATR if available, else 2.5% / 1.5% defaults
+            # No TP and no SL — use ATR if available, else asset-class defaults
             if atr_val > 0:
                 if direction == "LONG":
                     tp_val = round(entry_val + 2.5 * atr_val, 8)
@@ -4200,13 +4202,23 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     tp_val = round(entry_val - 2.5 * atr_val, 8)
                     sl_val = round(entry_val + 1.5 * atr_val, 8)
             else:
-                # Fallback: 2.5% TP, 1.5% SL
+                # Fallback: asset-class-appropriate TP/SL from policy caps
+                _ac_defaults = {
+                    "EQUITY": (0.08, 0.05),   # 8% TP, 5% SL
+                    "ETF":    (0.05, 0.03),   # 5% TP, 3% SL
+                    "FOREX":  (0.015, 0.01),  # 1.5% TP, 1% SL
+                    "COMMODITY": (0.03, 0.02),# 3% TP, 2% SL
+                    "FUTURES": (0.03, 0.02),  # 3% TP, 2% SL
+                }
+                _fb_tp, _fb_sl = _ac_defaults.get(
+                    str(asset_class or "").upper(), (0.025, 0.015)
+                )
                 if direction == "LONG":
-                    tp_val = round(entry_val * 1.025, 8)
-                    sl_val = round(entry_val * 0.985, 8)
+                    tp_val = round(entry_val * (1 + _fb_tp), 8)
+                    sl_val = round(entry_val * (1 - _fb_sl), 8)
                 else:
-                    tp_val = round(entry_val * 0.975, 8)
-                    sl_val = round(entry_val * 1.015, 8)
+                    tp_val = round(entry_val * (1 - _fb_tp), 8)
+                    sl_val = round(entry_val * (1 + _fb_sl), 8)
         elif not tp_val and sl_val:
             # Has SL but no TP — compute TP for 1.67:1 R:R
             sl_dist = abs(entry_val - sl_val)

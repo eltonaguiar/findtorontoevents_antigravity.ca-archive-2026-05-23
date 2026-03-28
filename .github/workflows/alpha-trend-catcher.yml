@@ -61,7 +61,7 @@ jobs:
           echo "  SuperTrend + EMA Stack + Donchian + Keltner"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python trend_catcher.py
+          python alpha_engine/trend_catcher.py
 
       #  Backtest 
       - name: Trend Catcher Backtest (90d)
@@ -73,7 +73,7 @@ jobs:
           echo "  TREND CATCHER BACKTEST - 90 days, 4H candles"
           echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
           echo "============================================"
-          python trend_catcher.py --backtest
+          python alpha_engine/trend_catcher.py --backtest
 
       #  Commit results 
       - name: Commit backtest results
