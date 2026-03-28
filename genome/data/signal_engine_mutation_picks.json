@@ -1,20 +1,52 @@
 {
   "metadata": {
-    "timestamp": "2026-03-28T16:06:16.818953+00:00",
+    "timestamp": "2026-03-28T16:47:05.340547+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "LINKUSDT",
+      "signal_type": "BUY",
+      "entry_price": 8.63,
+      "take_profit": 8.758,
+      "stop_loss": 8.5376,
+      "confidence": 0.696,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=53.0, mom3d=+0.0%, mom7d=+1.2% \u2014 pure trend follow",
+      "timestamp": "2026-03-28T16:47:05.309220+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.36,
+      "rsi_14": 53.0,
+      "macd_hist": 0.02372961,
+      "ema_cross": 1,
+      "momentum_3d": 0.0,
+      "momentum_7d": 0.0117,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
     "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
