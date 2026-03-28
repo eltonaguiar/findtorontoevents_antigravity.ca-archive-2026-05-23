@@ -6,10 +6,10 @@
 
 | Platform | Status | Agents Deployed |
 |----------|--------|-----------------|
-| Reddit | 🔄 Active | r/algotrading, r/quant, r/daytrading |
-| Discord | 🔄 Active | QuantConnect, Alpaca, TradingView |
-| Twitter/X | 🔄 Active | #algotrading, #tradingbot |
-| YouTube | 🔄 Active | Scalping strategies, live trading |
+| Reddit | Active | r/algotrading, r/quant, r/daytrading |
+| Discord | Active | QuantConnect, Alpaca, TradingView |
+| Twitter/X | Active | #algotrading, #tradingbot |
+| YouTube | Active | Scalping strategies, live trading |
 
 ### Verification Process
 
@@ -23,23 +23,23 @@
 
 ### Red Flags We Watch For
 
-- ❌ Only posting wins, never losses
-- ❌ No broker screenshots
-- ❌ Selling courses/signals
-- ❌ Unrealistic returns (>100% monthly)
-- ❌ Vague strategy descriptions
-- ❌ "DM for signals"
-- ❌ Affiliate links only
+- Only posting wins, never losses
+- No broker screenshots
+- Selling courses/signals
+- Unrealistic returns (>100% monthly)
+- Vague strategy descriptions
+- "DM for signals"
+- Affiliate links only
 
 ### Green Flags We Look For
 
-- ✅ Broker screenshots with timestamps
-- ✅ Video walkthroughs
-- ✅ Third-party verification (Kinfo, TraderSync)
-- ✅ Transparent about losses
-- ✅ Specific entry/exit rules
-- ✅ Risk management explained
-- ✅ 6+ months of history
+- Broker screenshots with timestamps
+- Video walkthroughs
+- Third-party verification (Kinfo, TraderSync)
+- Transparent about losses
+- Specific entry/exit rules
+- Risk management explained
+- 6+ months of history
 
 ### Database Status
 

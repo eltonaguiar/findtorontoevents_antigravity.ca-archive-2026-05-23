@@ -1,10 +1,10 @@
-name: ML Battleground — System F (Claws of Doom)
+name: ML Battleground System F (Claws of Doom)
 
 on:
-  # RE-ENABLED 2026-03-13: System F has 52.5% WR, +41% PnL — wrongly killed in blanket disable.
+  # RE-ENABLED 2026-03-13: System F has 52.5% WR, +41% PnL wrongly killed in blanket disable.
   # This is a SYNC job only (fetches from external CLAWSOFDOOM repo), not a scanner.
   schedule:
-    - cron: '50 * * * *'  # Every hour — our best performing system
+    - cron: '50 * * * *' # Every hour our best performing system
   workflow_dispatch:
 
 permissions:
@@ -17,11 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
 
       - name: Sync Claws of Doom data
         run: |
-          echo "=== System F: Claws of Doom — Syncing from CLAWSOFDOOM repo ==="
+          echo "=== System F: Claws of Doom Syncing from CLAWSOFDOOM repo ==="
           mkdir -p ml_battleground/system_f_clawsofdoom/data
 
           # Fetch active_picks.json
@@ -73,7 +74,7 @@ jobs:
               'dashboard': 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
           }
           json.dump(summary, open('ml_battleground/system_f_clawsofdoom/data/scan_summary.json', 'w'), indent=2)
-          print(f'  Active: {len(active)} | Closed: {total} | WR: {wr:.1f}% | PnL: {pnl:.2f}%')
+          print(f' Active: {len(active)} | Closed: {total} | WR: {wr:.1f}% | PnL: {pnl:.2f}%')
           "
 
       - name: Send Discord Notifications
@@ -89,7 +90,7 @@ jobs:
 
           webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
           if not webhook:
-              print('  No DISCORD_WEBHOOK_URL set, skipping')
+              print(' No DISCORD_WEBHOOK_URL set, skipping')
               exit(0)
 
           try:
@@ -140,20 +141,20 @@ jobs:
               fields.append({'name': 'Latest Scan Picks', 'value': '\n'.join(np_lines)})
 
           embed = {
-              'title': 'CLAWS OF DOOM v3 — System F Status',
+              'title': 'CLAWS OF DOOM v3 System F Status',
               'color': color,
               'fields': fields,
-              'footer': {'text': 'System F — Claws of Doom | https://eltonaguiar.github.io/CLAWSOFDOOM/'},
+              'footer': {'text': 'System F Claws of Doom | https://eltonaguiar.github.io/CLAWSOFDOOM/'},
               'url': 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
           }
 
           try:
               r = requests.post(webhook, json={'embeds': [embed]}, timeout=10)
-              print(f'  Discord status: sent ({r.status_code})')
+              print(f' Discord status: sent ({r.status_code})')
           except Exception as e:
-              print(f'  Discord status: failed ({e})')
+              print(f' Discord status: failed ({e})')
 
-          # FreshPicks channel — new picks only
+          # FreshPicks channel new picks only
           fp_webhook = os.environ.get('DISCORD_WEBHOOK_FRESHPICKS', '')
           if fp_webhook and new_picks:
               now_est = datetime.now(EST).strftime('%Y-%m-%d %I:%M %p EST')
@@ -208,9 +209,9 @@ jobs:
                   }
                   try:
                       r2 = requests.post(fp_webhook, json={'embeds': [fp_embed]}, timeout=10)
-                      print(f'  FreshPicks: {sym} {direction} sent ({r2.status_code})')
+                      print(f' FreshPicks: {sym} {direction} sent ({r2.status_code})')
                   except Exception as e2:
-                      print(f'  FreshPicks: {sym} failed ({e2})')
+                      print(f' FreshPicks: {sym} failed ({e2})')
           PYEOF
 
       - name: Push Battleground F picks to Audit Trail
@@ -239,14 +240,15 @@ jobs:
         if: failure()
         env:
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
-        run: bash .github/notify-failure.sh "ML Battleground — System F (Claws of Doom)" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+        run: bash .github/notify-failure.sh "ML-Battleground-System-F" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
 
       - name: Notify ML channel on failure
         if: failure()
         env:
           DISCORD_ML_CHANNEL: ${{ secrets.DISCORD_ML_CHANNEL }}
         run: |
+          WORKFLOW_NAME="ML-Battleground-System-F"
           curl -s -H "Content-Type: application/json" \
-            -d "{\"embeds\": [{\"title\": \"\\u274c ML Job FAILED: ${{ github.workflow }}\", \"description\": \"Job: ${{ github.job }}\\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\\nBranch: ${{ github.ref_name }}\", \"color\": 15158332, \"timestamp\": \"$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)\"}]}" \
+            -d "{\"embeds\": [{\"title\": \"\\u274c ML Job FAILED: $WORKFLOW_NAME\", \"description\": \"Job: ${{ github.job }}\\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\\nBranch: ${{ github.ref_name }}\", \"color\": 15158332, \"timestamp\": \"$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)\"}]}" \
             "$DISCORD_ML_CHANNEL" || true
 

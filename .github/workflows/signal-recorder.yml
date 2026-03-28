@@ -5,13 +5,23 @@ on:
     - cron: '48 * * * *'  # Every hour (offset to avoid collision)
   workflow_dispatch:
 
+concurrency:
+  group: signal-recorder-scan
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
 jobs:
   record-signals:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 

@@ -1,4 +1,4 @@
-# 🔴 LIVE SPIKE TRADING RESULTS
+# LIVE SPIKE TRADING RESULTS
 
 **Last Updated:** $(date -u '+%Y-%m-%d %H:%M UTC')
 
@@ -6,7 +6,7 @@
 
 | Metric | Value |
 |--------|-------|
-| Status | 🟢 ACTIVE |
+| Status | ACTIVE |
 | Assets Monitored | BTC, ETH, SOL, XRP, DOGE |
 | Check Interval | 15 minutes |
 | Capital | $10,000 |

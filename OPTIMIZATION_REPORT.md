@@ -1,9 +1,9 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-27T14:30:47.218592
+**Generated:** 2026-03-28T14:14:51.636739
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 59
+- **Total Signals:** 61
 - **Accuracy:** 53.6%
 - **Target:** 65.0%
 
@@ -23,12 +23,18 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-03-27T14:30:46**
+**2026-03-28T14:14:49**
 - SYMBOL_DISABLE: ETH-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
+- SYMBOL_DISABLE: DOGE-USD
+  - Reason: Accuracy 0.0% below minimum 55.0%
+  - Change: enabled → disabled
 - SYMBOL_DISABLE: AVAX-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
+  - Change: enabled → disabled
+- SYMBOL_DISABLE: LINK-USD
+  - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: EUR-USD
   - Reason: Accuracy 50.0% below minimum 55.0%

@@ -1,4 +1,4 @@
-name: 🔍 Social Media Algo Trader Investigation
+name: Social Media Algo Trader Investigation
 
 on:
   # Run daily to check for new traders
@@ -16,10 +16,13 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GH_PAT || github.token }}
       
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         
     - name: Install dependencies
@@ -27,19 +30,19 @@ jobs:
         python -m pip install --upgrade pip
         pip install requests beautifulsoup4
         
-    - name: 🔍 Run Social Media Investigation
+    - name: Run Social Media Investigation
       run: |
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║  🔍 SOCIAL MEDIA ALGO TRADER INVESTIGATION                      ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  Platforms: Reddit, Discord, Twitter/X, YouTube                 ║"
-        echo "║  Mission: Find real traders, verify proof, reverse engineer     ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo ""
+        echo " SOCIAL MEDIA ALGO TRADER INVESTIGATION "
+        echo ""
+        echo " Platforms: Reddit, Discord, Twitter/X, YouTube "
+        echo " Mission: Find real traders, verify proof, reverse engineer "
+        echo ""
         echo ""
         
         python social_trader_database.py
         
-    - name: 📊 Generate Investigation Report
+    - name: Generate Investigation Report
       run: |
         cat > SOCIAL_MEDIA_INVESTIGATION_REPORT.md << 'REPORT'
         # Social Media Algo Trader Investigation Report
@@ -50,10 +53,10 @@ jobs:
         
         | Platform | Status | Agents Deployed |
         |----------|--------|-----------------|
-        | Reddit | 🔄 Active | r/algotrading, r/quant, r/daytrading |
-        | Discord | 🔄 Active | QuantConnect, Alpaca, TradingView |
-        | Twitter/X | 🔄 Active | #algotrading, #tradingbot |
-        | YouTube | 🔄 Active | Scalping strategies, live trading |
+        | Reddit | Active | r/algotrading, r/quant, r/daytrading |
+        | Discord | Active | QuantConnect, Alpaca, TradingView |
+        | Twitter/X | Active | #algotrading, #tradingbot |
+        | YouTube | Active | Scalping strategies, live trading |
         
         ### Verification Process
         
@@ -67,23 +70,23 @@ jobs:
         
         ### Red Flags We Watch For
         
-        - ❌ Only posting wins, never losses
-        - ❌ No broker screenshots
-        - ❌ Selling courses/signals
-        - ❌ Unrealistic returns (>100% monthly)
-        - ❌ Vague strategy descriptions
-        - ❌ "DM for signals"
-        - ❌ Affiliate links only
+        - Only posting wins, never losses
+        - No broker screenshots
+        - Selling courses/signals
+        - Unrealistic returns (>100% monthly)
+        - Vague strategy descriptions
+        - "DM for signals"
+        - Affiliate links only
         
         ### Green Flags We Look For
         
-        - ✅ Broker screenshots with timestamps
-        - ✅ Video walkthroughs
-        - ✅ Third-party verification (Kinfo, TraderSync)
-        - ✅ Transparent about losses
-        - ✅ Specific entry/exit rules
-        - ✅ Risk management explained
-        - ✅ 6+ months of history
+        - Broker screenshots with timestamps
+        - Video walkthroughs
+        - Third-party verification (Kinfo, TraderSync)
+        - Transparent about losses
+        - Specific entry/exit rules
+        - Risk management explained
+        - 6+ months of history
         
         ### Database Status
         
@@ -91,16 +94,16 @@ jobs:
         
         REPORT
         
-    - name: 💾 Commit investigation results
+    - name: Commit investigation results
       run: |
         git config --local user.email "investigator@social.ai"
-        git config --local user.name "🔍 Social Media Investigator"
+        git config --local user.name " Social Media Investigator"
         
         git add social_traders.json || true
         git add SOCIAL_TRADER_REPORT.md || true
         git add SOCIAL_MEDIA_INVESTIGATION_REPORT.md || true
         
-        git commit -m "🔍 Social media trader investigation - $(date -u '+%Y-%m-%d %H:%M UTC')
+        git commit -m " Social media trader investigation - $(date -u '+%Y-%m-%d %H:%M UTC')
 
         Investigating algo traders across Reddit, Discord, Twitter, YouTube:
         - Finding traders with real proof
