@@ -677,7 +677,7 @@ a:hover { text-decoration: underline; }
 
 <div class="filter-bar" id="filter-bar">
   <label>Asset:</label>
-  <select id="f-asset"><option value="">All</option><option value="CRYPTO">Crypto</option><option value="FOREX">Forex</option><option value="EQUITY">Equity</option><option value="COMMODITY">Commodity</option><option value="FUTURES">Futures</option><option value="BOND">Bond</option><option value="ETF">ETF</option><option value="STOCK">Stock</option></select>
+  <select id="f-asset"><option value="">All</option></select>
   <label>System:</label>
   <select id="f-system"><option value="">All</option></select>
   <label>Status:</label>
@@ -715,6 +715,7 @@ a:hover { text-decoration: underline; }
 
   <button id="btn-export-excel" style="background:linear-gradient(135deg,#217346,#33a852);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:8px;" title="Export filtered active picks to CSV (opens in Excel)">Export Active (CSV)</button>
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">Export Closed (CSV)</button>
+  <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
@@ -3302,14 +3303,12 @@ function renderNonCryptoPanel() {
   activePicks = activePicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
 
-  // Define non-crypto asset categories
+  // Define non-crypto asset categories (only categories with real data)
   var categories = [
+    {key: 'EQUITY', label: 'Equities & Stocks', icon: '\u{1F4C8}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
     {key: 'FOREX', label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)', borderColor: 'rgba(96,165,250,0.3)'},
-    {key: 'EQUITY', label: 'Equities', icon: '\u{1F4C8}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
-    {key: 'STOCK', label: 'Stocks', icon: '\u{1F4C9}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
     {key: 'COMMODITY', label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)'},
     {key: 'FUTURES', label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.3)'},
-    {key: 'BOND', label: 'Bonds', icon: '\u{1F3E6}', color: '#aaa', borderColor: 'rgba(136,136,136,0.3)'},
     {key: 'ETF', label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'}
   ];
 
@@ -3319,10 +3318,8 @@ function renderNonCryptoPanel() {
     var sym = ((pick.symbol || '') + '').toUpperCase();
     if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || ac === 'STOCK' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
-    if (catKey === 'STOCK') return ac === 'STOCK' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
-    if (catKey === 'BOND') return ac === 'BOND' || cat === 'BOND' || cat === 'BONDS';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
     return false;
   }
@@ -3412,7 +3409,7 @@ function renderNonCryptoPanel() {
   container.innerHTML = '<div class="nc-panel">' +
     '<h3 style="display:flex;align-items:center;flex-wrap:wrap">' +
     '<span style="color:var(--blue)">Non-Crypto Performance</span> ' +
-    '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Forex, Equities, Stocks, Commodities, Futures, Bonds, ETFs</span>' +
+    '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:6px">Equities, Forex, Commodities, Futures, ETFs</span>' +
     headerStats +
     '</h3>' +
     '<div class="nc-grid">' + cardsHtml + '</div>' +
@@ -3435,12 +3432,10 @@ function showNcDrillDown(catKey) {
   closedPicks = closedPicks.filter(function(p) { return !isBlockedSystem(p.source_system); });
 
   var categories = {
+    EQUITY: { label: 'Equities & Stocks', icon: '\u{1F4C8}', color: 'var(--cyan)' },
     FOREX: { label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)' },
-    EQUITY: { label: 'Equities', icon: '\u{1F4C8}', color: 'var(--cyan)' },
-    STOCK: { label: 'Stocks', icon: '\u{1F4C9}', color: 'var(--cyan)' },
     COMMODITY: { label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)' },
     FUTURES: { label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)' },
-    BOND: { label: 'Bonds', icon: '\u{1F3E6}', color: '#aaa' },
     ETF: { label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)' }
   };
   var catMeta = categories[catKey] || { label: catKey, icon: '', color: 'var(--text)' };
@@ -3452,10 +3447,8 @@ function showNcDrillDown(catKey) {
     var sym = ((pick.symbol || '') + '').toUpperCase();
     if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || ac === 'STOCK' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
-    if (catKey === 'STOCK') return ac === 'STOCK' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
-    if (catKey === 'BOND') return ac === 'BOND' || cat === 'BOND' || cat === 'BONDS';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
     return false;
   }
@@ -3787,7 +3780,7 @@ function getAcMiniBadge(pick) {
   return '<span class="ac-mini" style="background:rgba(136,136,136,0.2);color:#aaa;border:1px solid rgba(136,136,136,0.4)" title="' + ac + '">' + ac.substring(0, 3) + '</span>';
 }
 
-// ?? Populate system filter ??
+// ?? Populate system + asset filters ??
 function populateFilters() {
   const sys = (D.systems || []).map(s => s.name).sort();
   const sel = el('f-system');
@@ -3795,6 +3788,33 @@ function populateFilters() {
     const o = document.createElement('option');
     o.value = s; o.textContent = s.replace(/_/g, ' ');
     sel.appendChild(o);
+  });
+
+  // Populate asset dropdown from actual data
+  var allPicks = [].concat(D.picks && D.picks.active || [], D.picks && D.picks.recent_closed || []);
+  var assetLabels = {CRYPTO:'Crypto',EQUITY:'Equity',FOREX:'Forex',COMMODITY:'Commodity',FUTURES:'Futures',ETF:'ETF',SPORTS:'Sports'};
+  var assetSet = {};
+  allPicks.forEach(function(p) {
+    var ac = (p.asset_class || '').toUpperCase();
+    if (ac && ac !== 'STOCK') assetSet[ac === 'STOCK' ? 'EQUITY' : ac] = true;
+  });
+  // Preferred order
+  var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
+  var assetSel = el('f-asset');
+  assetOrder.forEach(function(k) {
+    if (assetSet[k]) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = assetLabels[k] || k;
+      assetSel.appendChild(o);
+    }
+  });
+  // Any remaining asset classes not in the predefined order
+  Object.keys(assetSet).forEach(function(k) {
+    if (assetOrder.indexOf(k) === -1) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = k;
+      assetSel.appendChild(o);
+    }
   });
 }
 
@@ -3830,7 +3850,7 @@ function getFilters() {
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
-  if (f.asset && pick.asset_class !== f.asset) return false;
+  if (f.asset) { var _ac = pick.asset_class === 'STOCK' ? 'EQUITY' : pick.asset_class; if (_ac !== f.asset) return false; }
   if (f.system && pick.source_system !== f.system) return false;
   if (f.status && pick.status !== f.status) return false;
   if (f.dir && pick.direction !== f.dir) return false;
@@ -5019,6 +5039,8 @@ const BLOCKED_SYSTEMS = new Set([
   // 'kimi_riseoftheclaw',  // UNBLOCKED: 270 trades, valid as confirmer. WR improved with recent fixes.
   'ml_bg_system_c',         // 5 trades, 0% WR
   'ml_bg_ensemble',         // 8 trades, 0% WR, -33% PnL
+  'signal_validation',      // 10 trades, 0% WR, -18.4% PnL
+  'ml_bg_system_f',         // 7 trades, 0% WR, -37.8% PnL
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -5043,15 +5065,15 @@ const _TRUST_PROBATION = {
   'ml_bg_system_d': {w: 0.35, reason: 'KILLED Mar 12 - legacy system'},
   'ml_bg_system_e': {w: 0.35, reason: 'KILLED Mar 12 - legacy system'},
   'mercury2_fast': {w: 0.35, reason: 'BROKEN: entry prices 32x actual market - needs fix'},
-  'ml_crypto_predictor': {w: 0.50, reason: '149 closed trades 0% WR - ML model needs retraining. v99: raised for scoring viability.'},
+  'ml_crypto_predictor': {w: 0.45, reason: '175 trades, 52.6% WR but -1001% PnL (PF 0.15). Wins tiny, losses catastrophic. Needs SL enforcement.'},
   'ml_crypto_pred_v12': {w: 0.40, reason: '117 trades, 36.8% WR, PF 0.55 - underperforming'},
   'ml_filter_a': {w: 0.35, reason: '-100% PnL - underperforming'},
   'paper_trading': {w: 0.35, reason: '-99% PnL - underperforming'},
   'multi_asset_institutional': {w: 0.35, reason: '-98% PnL - underperforming'},
-  'rapid_fire': {w: 0.50, reason: 'High-frequency, no proven edge'},
+  'rapid_fire': {w: 0.40, reason: '37 trades, 40.5% WR, PF 0.73, -38.8% PnL - marginal'},
   'fast_stocks_competition': {w: 0.40, reason: '7.9% WR - underperforming'},
-  'stocks_competition': {w: 0.40, reason: '19.6% WR, -132% PnL - underperforming'},
-  'kimi_signal_tracking': {w: 0.40, reason: '18.2% WR - underperforming'},
+  'stocks_competition': {w: 0.35, reason: '9 trades, 33.3% WR, -14.1% PnL - underperforming'},
+  'kimi_signal_tracking': {w: 0.30, reason: '3 trades, 0% WR - underperforming'},
   'opposite_day': {w: 0.35, reason: '2.2% WR - underperforming'},
   'alpha_engine': {w: 0.55, reason: 'v99 ADJUSTED: 58 trades, 27.6% WR, -2.64% avg - net loser but allow scoring differentiation'},
   'alpha_engine_fast': {w: 0.50, reason: '48 trades, 18.8% WR, -2.51% avg - underperforming'},
@@ -5262,7 +5284,9 @@ function computeScore(p) {
   breakdown.strategy = Math.round(perfBase * healthMult * csrMult);
 
   // 2. Signal Quality (20%) - maps to Criteria 7 (Trade Details: entry/SL/TP provided)
-  const conf = (p.confidence ?? 0) * 100;
+  // Guard: clamp confidence to [0,1] — some sources emit 77 instead of 0.77
+  const _rawConf = p.confidence ?? 0;
+  const conf = (_rawConf > 1 ? _rawConf / 100 : _rawConf) * 100;
   const entry = parseFloat(p.entry_price) || 0;
   const tp = parseFloat(p.take_profit) || 0;
   const sl = parseFloat(p.stop_loss) || 0;
@@ -5508,10 +5532,16 @@ function computeScore(p) {
   p.trust_score = Math.min(10, Math.round((_ts_base + _ts_freshness + _ts_edge + _ts_regime) * 10) / 10);
   p.trust_breakdown = {freshness: Math.round(_ts_freshness*2), edge: Math.round(_ts_edge*2), agreement: Math.round(trust.w*3), regime: Math.round(_ts_regime*4)};
 
-  // v99: LESS PUNITIVE trust weighting - proven systems still get boost, unproven aren't crushed
-  // Old: 0.25x for SANDBOX meant even perfect raw scores maxed at 25 (F grade)
-  // New: Floor raised to 0.50x, grades now reflect actual pick quality not just system history
-  const trustWeightFloored = Math.max(0.50, trust.w);
+  // v100: Calibrated trust floor — 0.50x was too generous, letting zero-track-record
+  // systems hit score=100. Lowered to 0.35x so unproven picks cap around 60-65.
+  // Systems with proven bad WR (<30% on 10+ trades) get harder penalty.
+  let trustWeightFloored = Math.max(0.35, trust.w);
+  if (D.systems) {
+    const _tsys = D.systems.find(s => s.name === p.source_system);
+    if (_tsys && (_tsys.closed_picks || 0) >= 10 && (_tsys.win_rate || 0) < 30) {
+      trustWeightFloored = Math.min(trustWeightFloored, 0.25); // proven losers capped at 0.25x
+    }
+  }
   const afterTrust = Math.round(rawTotal * trustWeightFloored);
   breakdown.trust = Math.round(trust.w * 100);
 
@@ -5641,6 +5671,9 @@ function computeScore(p) {
   else if (pickPnl >= 3) pnlBoost = 8;        // +3% ? +8 pts
   else if (pickPnl >= 1) pnlBoost = 3;        // +1% ? +3 pts
   adjustedTotal += pnlBoost;
+
+  // v100: Untradeable pick penalty — no entry price = can't trade it
+  if (!entry) adjustedTotal = Math.round(adjustedTotal * 0.15);
 
   // HARD FLOORS: Never let a profitable pick score below passing threshold
   // Floor: +1% PnL ? min score 35, +3% ? 45, +5% ? 55, +10% ? 70, +15% ? 80
@@ -9304,6 +9337,103 @@ el('btn-export-closed').addEventListener('click', () => {
   _downloadCsvObjects(`antigravity_closed_picks_${dateStr}.csv`, headers, rowObjects);
 });
 
+el('btn-export-all').addEventListener('click', () => {
+  const f = getFilters();
+  const _now = Date.now();
+  // Active picks
+  let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  activePicks.forEach(p => {
+    if (p.timestamp) {
+      try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
+    }
+  });
+  activePicks = activePicks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
+  // Closed picks
+  let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
+  closedPicks = closedPicks.filter(p => !isBlockedSystem(p.source_system));
+  const allPicks = [...activePicks.map(p => ({...p, _pickType: 'ACTIVE'})), ...closedPicks.map(p => ({...p, _pickType: 'CLOSED'}))];
+  if (!allPicks.length) { alert('No picks match current filters.'); return; }
+  const headers = [
+    'Type','Symbol','Direction','Direction Reason','System','Strategy',
+    'Entry Price','Live Price','Exit Price','PnL%','Exit Reason',
+    'TP','SL','R:R',
+    'Score','Grade','Trust Score (0-10)','Meta Win Prob','Meta Grade','Score Breakdown (English)',
+    'Confidence','Trust Tier','Trust Reason',
+    'Forward WR','Forward Trades','Forward Validated',
+    'Confluence Count','Consensus System Reasons',
+    'Entry Reason (Raw)','Entry Reason (Full Audit)',
+    'Market Regime','Regime Sentinel','Regime Adjustment',
+    'Strategy Description','System Description',
+    'Status','Asset Class','Timeframe','Age (hours)','Picked At','Entry Time','Exit Time'
+  ];
+  const rowObjects = allPicks.map(p => {
+    const exportMeta = _deriveExportScoreMeta(p);
+    const s = { ...exportMeta.computed, score: exportMeta.score };
+    const entry = parseFloat(p.entry_price) || 0;
+    const tp = parseFloat(p.take_profit) || 0;
+    const sl = parseFloat(p.stop_loss) || 0;
+    const slDist = Math.abs(entry - sl);
+    const rr = (entry && tp && sl && slDist > 0.001) ? (Math.abs(tp - entry) / slDist).toFixed(2) : '';
+    const fwdWR = _deriveForwardWR(p);
+    const fwdTrades = _deriveForwardTrades(p);
+    const confluenceCount = _deriveConfluenceCount(p);
+    const scoreBreakdown = _buildScoreBreakdown(p, s);
+    const directionReason = _buildDirectionReason(p);
+    const consensusReasons = _buildConsensusSystemReasons(p);
+    const rawReason = _deriveRawReason(p, directionReason);
+    const fullAudit = _buildPickReason(p);
+    const isActive = p._pickType === 'ACTIVE';
+    const mktRegime = isActive ? (_normalizeExportText(typeof _marketRegime !== 'undefined' ? _marketRegime : '') || 'UNKNOWN') : '';
+    return {
+      'Type': p._pickType,
+      'Symbol': p.symbol,
+      'Direction': p.direction,
+      'Direction Reason': directionReason,
+      'System': p.source_system,
+      'Strategy': p.strategy,
+      'Entry Price': p.entry_price,
+      'Live Price': isActive ? _deriveActiveLivePrice(p) : '',
+      'Exit Price': !isActive ? _deriveClosedExitPrice(p) : '',
+      'PnL%': p.pnl_pct != null ? p.pnl_pct.toFixed(2) : '',
+      'Exit Reason': !isActive ? _deriveClosedExitReason(p) : '',
+      'TP': p.take_profit || '',
+      'SL': p.stop_loss || '',
+      'R:R': rr,
+      'Score': exportMeta.score,
+      'Grade': exportMeta.grade,
+      'Trust Score (0-10)': p.trust_score != null ? p.trust_score : '',
+      'Meta Win Prob': p._metaWinProb != null ? (p._metaWinProb * 100).toFixed(1) + '%' : '',
+      'Meta Grade': p._metaGrade || '',
+      'Score Breakdown (English)': scoreBreakdown,
+      'Confidence': p.confidence != null ? (p.confidence * 100).toFixed(0) + '%' : '',
+      'Trust Tier': exportMeta.trustTier,
+      'Trust Reason': exportMeta.trustReason,
+      'Forward WR': fwdWR,
+      'Forward Trades': fwdTrades,
+      'Forward Validated': p.forward_validated ? 'YES' : 'NO',
+      'Confluence Count': confluenceCount,
+      'Consensus System Reasons': consensusReasons,
+      'Entry Reason (Raw)': rawReason,
+      'Entry Reason (Full Audit)': fullAudit,
+      'Market Regime': mktRegime,
+      'Regime Sentinel': isActive ? _deriveRegimeSentinel(p, s) : '',
+      'Regime Adjustment': isActive ? _deriveRegimeAdjustment(s) : '',
+      'Strategy Description': _lookupStrategyDescription(p.strategy),
+      'System Description': _lookupSystemDescription(p.source_system),
+      'Status': p.status || (isActive ? 'OPEN' : 'CLOSED'),
+      'Asset Class': p.asset_class || '',
+      'Timeframe': p.trade_timeframe || p.timeframe || '',
+      'Age (hours)': isActive && p.age_hours != null ? p.age_hours.toFixed(1) : '',
+      'Picked At': p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : '',
+      'Entry Time': !isActive ? _deriveClosedEntryTime(p) : (p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''),
+      'Exit Time': !isActive ? _deriveClosedExitTime(p) : ''
+    };
+  });
+  const dateStr = new Date().toISOString().slice(0,10);
+  _downloadCsvObjects(`antigravity_all_picks_${dateStr}.csv`, headers, rowObjects);
+});
+
 // ?? Column Settings gear icon ??
 el('btn-col-settings').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -10915,7 +11045,13 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Score:</label><select id="pf-score" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="20">&gt; 20</option><option value="40">&gt; 40</option><option value="60">&gt; 60</option><option value="80">&gt; 80</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
-  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="CRYPTO">CRYPTO</option><option value="FOREX">FOREX</option><option value="EQUITY">EQUITY</option><option value="COMMODITY">COMMODITY</option><option value="FUTURES">FUTURES</option><option value="BOND">BOND</option><option value="ETF">ETF</option><option value="STOCK">STOCK</option></select>';
+    var pfAssetOpts = '<option value="">All</option>';
+  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
+  var pfAssetSeen = {};
+  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK') pfAssetSeen[ac] = true; });
+  pfAssetOrder.forEach(function(k) { if (pfAssetSeen[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">'+pfAssetOpts+'</select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
   allSystems6.forEach(s => { s6Html += `<option value="${s}">${s.replace(/_/g,' ')}</option>`; });
