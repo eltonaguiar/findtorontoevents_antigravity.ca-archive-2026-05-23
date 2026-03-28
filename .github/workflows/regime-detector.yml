@@ -29,6 +29,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -47,7 +48,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "REGIME DETECTION — $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "REGIME DETECTION  $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python regime_detector.py
@@ -58,7 +59,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "POSITION SIZING — $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "POSITION SIZING  $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python position_sizer.py
@@ -79,6 +80,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -96,7 +98,7 @@ jobs:
           SM_ADMIN_KEY: ${{ secrets.SM_ADMIN_KEY || 'livetrader2026' }}
         run: |
           echo "=========================================="
-          echo "META-LABELER TRAINING — $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "META-LABELER TRAINING  $(date -u '+%Y-%m-%d %H:%M UTC')"
           echo "=========================================="
           cd scripts
           python meta_labeler.py

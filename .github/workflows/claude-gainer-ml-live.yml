@@ -1,8 +1,8 @@
-name: Claude Gainer ML — Live Scanner
+name: Claude Gainer ML  Live Scanner
 
 on:
   schedule:
-    - cron: '15,45 * * * *'  # Every 30 min (was 4h — bottleneck for FC-PRO)
+    - cron: '15,45 * * * *'  # Every 30 min (was 4h  bottleneck for FC-PRO)
   workflow_dispatch:
     inputs:
       mode:
@@ -24,6 +24,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -111,7 +112,7 @@ jobs:
         if: failure()
         env:
           DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
-        run: bash .github/notify-failure.sh "Claude Gainer ML — Live Scanner" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+        run: bash .github/notify-failure.sh "Claude Gainer ML  Live Scanner" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
 
       - name: Notify ML channel on failure
         if: failure()

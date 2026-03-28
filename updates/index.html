@@ -118,6 +118,51 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 27, 2026 - Golden Criteria: What Makes Crypto Winners -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="crypto,scoring,golden-criteria,ml,analysis,audit" data-category="crypto" data-types="feature,milestone">
+      <div class="update-date">Mar 27, 2026 &mdash; 4:00 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Research</span>
+        Golden Criteria: What Actually Makes Crypto Winners
+      </div>
+      <div class="update-body">
+        <p>Deep analysis of <strong>2,256 closed crypto picks</strong> to find what separates winners from losers. Key findings now baked into the <a href="/audit/">Audit Dashboard</a> scoring system:</p>
+
+        <h4>The 7 Factors That Predict Winners</h4>
+        <ol>
+          <li><strong>Source System</strong> (strongest predictor) &mdash; revival_all: 97.8% WR, ml_crypto_pred: 76.2% WR. Meanwhile quan_engine_scalp (38% of all picks) drags at 24.8% WR</li>
+          <li><strong>Trust Score</strong> (Spearman r=0.21) &mdash; the single strongest scalar correlate with realized PnL. PROVEN trust tier + score 40-69 = 68.1% WR</li>
+          <li><strong>HTF/Technical Alignment</strong> &mdash; trading WITH the higher-timeframe bias: 58.8% WR. Against it: 43.1% WR</li>
+          <li><strong>Multi-Source Consensus</strong> &mdash; 3+ independent systems agreeing: 55.6% WR vs 34.3% baseline</li>
+          <li><strong>Strategy Track Record</strong> &mdash; enhanced_ml_A_xgboost: 80% WR, copy_hl_whale: 68.8% WR</li>
+          <li><strong>Overfitting Detection</strong> &mdash; high backtest WR + few trades = r=-0.49 with live PnL. Strategies that look amazing in backtests perform worst live</li>
+          <li><strong>Score Range</strong> &mdash; monotonic improvement: 0-20 (26.6% WR) through 60-80 (38.2% WR). Sweet spot: 55-69 at 58.8% WR</li>
+        </ol>
+
+        <h4>The Golden Combo</h4>
+        <p><strong>PROVEN trust tier + agreement count 1-2 + score 40-69</strong> = 68.2% WR, +4.67% avg PnL. This combination is now weighted into the dashboard scoring algorithm.</p>
+
+        <h4>What Doesn't Work</h4>
+        <ul>
+          <li><strong>Raw consensus count</strong> &mdash; 3 strategies agreeing = 14.6% WR (worst bucket!). They chase the same false signal</li>
+          <li><strong>High confidence alone</strong> &mdash; conf 0.6-0.7 = 21.5% WR (counterintuitively worse)</li>
+          <li><strong>High backtest WR</strong> &mdash; forward_wr > 75% with few trades = classic overfitting</li>
+        </ul>
+
+        <h4>Implemented Changes</h4>
+        <ul>
+          <li>Source system performance now weighted into score (+20 for proven, -15 for weak)</li>
+          <li>Trust score bonus (1.5x multiplier, strongest correlate)</li>
+          <li>HTF alignment bonus/penalty (+/-8 points)</li>
+          <li>Multi-source consensus bonus (+12 for 3+ sources)</li>
+          <li>Overfitting penalty for inflated backtest WRs</li>
+          <li>All picks now reach dashboard (score communicates quality, nothing hidden)</li>
+        </ul>
+
+        <p><em>Analysis by Claude Opus, ChatGPT-Codex (GTP5.4), and GitHub Copilot &mdash; cross-validated across 3 AI systems. Full report: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/reports/crypto_golden_criteria_report.md">crypto_golden_criteria_report.md</a></em></p>
+      </div>
+    </div>
+
     <!-- Update: March 23, 2026 - Paper Trading Results -->
     <!-- WARNING: Original "90% WR" claim was inaccurate. Balance history shows 0/13 recent closes were profitable. -->
     <!-- Replaced with honest tracked data from our system. -->

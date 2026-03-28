@@ -1,12 +1,12 @@
-name: Crypto Winner Scanner — Auto Scan
+name: Crypto Winner Scanner  Auto Scan
 
 on:
   schedule:
-    # Scan (was */15 — */6h + weekly triggers below are sufficient, saves ~2880 min/month)
+    # Scan (was */15  */6h + weekly triggers below are sufficient, saves ~2880 min/month)
     # - cron: '*/15 * * * *'
-    # Every 6 hours — resolve past signals, measure actual win rates
+    # Every 6 hours  resolve past signals, measure actual win rates
     - cron: '0 */6 * * *'
-    # Weekly — self-learning: analyze which score tiers/factors actually win
+    # Weekly  self-learning: analyze which score tiers/factors actually win
     - cron: '0 3 * * 0'
   workflow_dispatch:  # Manual trigger
 
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
-    # ─── Step 1: Scan for new winners ───
+    #  Step 1: Scan for new winners 
     - name: Scan 600+ crypto pairs
       continue-on-error: true
       run: |
@@ -41,7 +41,7 @@ jobs:
             print('Parse error')
         " || echo "Scan: $RESULT"
 
-    # ─── Step 2: Resolve past winners (check if they actually went up) ───
+    #  Step 2: Resolve past winners (check if they actually went up) 
     - name: Resolve past signals
       continue-on-error: true
       run: |
@@ -64,7 +64,7 @@ jobs:
             print('Parse error')
         " || echo "Resolve: $RESULT"
 
-    # ─── Step 3: Print leaderboard ───
+    #  Step 3: Print leaderboard 
     - name: Print leaderboard
       continue-on-error: true
       run: |
