@@ -2,9 +2,9 @@ name: "[torontoevent.net] Run Backtests & Deploy Dashboards (ROOCODE)"
 
 on:
   schedule:
-    - cron: '0 6 * * *'           # Daily backtest at 6 AM UTC
-    - cron: '*/15 14-21 * * 1-5'  # Every 15 min during US market hours
-    - cron: '0 */4 * * 0,6'       # Every 4 hours on weekends (crypto only)
+    - cron: '0 6 * * *' # Daily backtest at 6 AM UTC
+    - cron: '*/15 14-21 * * 1-5' # Every 15 min during US market hours
+    - cron: '0 */4 * * 0,6' # Every 4 hours on weekends (crypto only)
   push:
     branches: [main]
     paths:
@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Fix broken submodule entry
         run: |
@@ -40,6 +42,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -50,13 +53,13 @@ jobs:
         if: github.event.schedule == '0 6 * * *' || github.event_name != 'schedule'
         working-directory: KIMI_CLAW_RESEARCH_FEB162026
         run: |
-          echo "📊 Running Tier 1 strategy backtests..."
+          echo " Running Tier 1 strategy backtests..."
           python generate_dashboard_data.py
 
       - name: Run live market scanner
         working-directory: KIMI_RISEOFTHECLAW
         run: |
-          echo "🔍 Running live market scanner..."
+          echo " Running live market scanner..."
           python live_scanner.py
 
       - name: Commit updated results
@@ -87,19 +90,19 @@ jobs:
 
           host = os.environ.get("FTP_HOST", "")
           user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
+          pwd = os.environ.get("FTP_PASS", "")
 
           if not all([host, user, pwd]):
-              print("⚠️  FTP credentials not set, skipping deploy")
+              print(" FTP credentials not set, skipping deploy")
               exit(0)
 
           SRC = Path("KIMI_CLAW_RESEARCH_FEB162026")
-          REMOTE_BASE = ""   # torontoevent.net root is /
+          REMOTE_BASE = "" # torontoevent.net root is /
 
-          print(f"🔌 Connecting to {host}...")
+          print(f" Connecting to {host}...")
           ftp = ftplib.FTP(host)
           ftp.login(user, pwd)
-          print("✅ Connected")
+          print(" Connected")
 
           def ensure_dir(ftp, remote_dir):
               ftp.cwd("/")
@@ -113,7 +116,7 @@ jobs:
                           ftp.mkd(part)
                           ftp.cwd(part)
                       except Exception as e:
-                          print(f"  ⚠️ mkd {part}: {e}")
+                          print(f" mkd {part}: {e}")
                           return False
               return True
 
@@ -126,7 +129,7 @@ jobs:
                   ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {remote_name}", f)
-              print(f"  📤 {remote_path}")
+              print(f" {remote_path}")
 
           uploaded = 0
 
@@ -155,7 +158,7 @@ jobs:
               uploaded += 1
 
           ftp.quit()
-          print(f"\n✅ Deployed {uploaded} files to kimi-claw-ROOCODE/ on torontoevent.net")
+          print(f"\n Deployed {uploaded} files to kimi-claw-ROOCODE/ on torontoevent.net")
           PYEOF
 
       - name: Deploy Rise of the Claw to torontoevent.net via FTP (ROOCODE)
@@ -164,7 +167,7 @@ jobs:
           FTP_USER: ${{ secrets.FTPGODADDYUSER }}
           FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
-          echo "🐾 Deploying Rise of the Claw (ROOCODE) to torontoevent.net..."
+          echo " Deploying Rise of the Claw (ROOCODE) to torontoevent.net..."
 
           mkdir -p deploy_riseoftheclaw_ROOCODE/riseoftheclaw/{css,js,data}
           cp KIMI_RISEOFTHECLAW/index.html deploy_riseoftheclaw_ROOCODE/riseoftheclaw.html
@@ -180,7 +183,7 @@ jobs:
 
           host = os.environ.get("FTP_HOST", "")
           user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
+          pwd = os.environ.get("FTP_PASS", "")
           if not all([host, user, pwd]):
               exit(0)
 
@@ -204,7 +207,7 @@ jobs:
               else: ftp.cwd("/")
               with open(local_path, "rb") as f:
                   ftp.storbinary(f"STOR {parts[-1]}", f)
-              print(f"  📤 {remote_path}")
+              print(f" {remote_path}")
 
           # Upload main HTML
           upload(ftp, src / "riseoftheclaw.html", "riseoftheclaw-ROOCODE.html")
@@ -216,7 +219,7 @@ jobs:
                       upload(ftp, f, f"riseoftheclaw-ROOCODE/{subdir}/{f.name}")
 
           ftp.quit()
-          print("✅ Rise of the Claw (ROOCODE) deployed to torontoevent.net")
+          print(" Rise of the Claw (ROOCODE) deployed to torontoevent.net")
           PYEOF
 
       - name: Deploy updates page to torontoevent.net (ROOCODE)
@@ -231,7 +234,7 @@ jobs:
 
           host = os.environ.get("FTP_HOST", "")
           user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
+          pwd = os.environ.get("FTP_PASS", "")
           if not all([host, user, pwd]):
               exit(0)
 
@@ -251,13 +254,13 @@ jobs:
 
           with open(local, "rb") as f:
               ftp.storbinary("STOR index.html", f)
-          print("📤 Deployed updates/index.html to torontoevent.net (updates-ROOCODE)")
+          print(" Deployed updates/index.html to torontoevent.net (updates-ROOCODE)")
           ftp.quit()
           PYEOF
 
       - name: Verify torontoevent.net deployments (ROOCODE)
         run: |
-          echo "🔍 Verifying torontoevent.net deployments (ROOCODE)..."
+          echo " Verifying torontoevent.net deployments (ROOCODE)..."
 
           for url in \
             "https://torontoevent.net/kimi-claw-ROOCODE/" \
@@ -266,22 +269,22 @@ jobs:
             "https://torontoevent.net/kimi-claw-ROOCODE/data/dashboard_data.json"; do
             status=$(curl -o /dev/null -s -w "%{http_code}" "$url")
             if [ "$status" = "200" ]; then
-              echo "  ✅ $url ($status)"
+              echo " $url ($status)"
             else
-              echo "  ⚠️ $url ($status)"
+              echo " $url ($status)"
             fi
           done
 
       - name: Summary (ROOCODE)
         run: |
-          echo "## 📊 [torontoevent.net] Backtest & Deploy Complete (ROOCODE)" >> $GITHUB_STEP_SUMMARY
+          echo "## [torontoevent.net] Backtest & Deploy Complete (ROOCODE)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Dashboards (ROOCODE)" >> $GITHUB_STEP_SUMMARY
-          echo "- 🐾 [Rise of the Claw ROOCODE](https://torontoevent.net/riseoftheclaw-ROOCODE.html)" >> $GITHUB_STEP_SUMMARY
-          echo "- 📊 [KIMI Claw Research ROOCODE](https://torontoevent.net/kimi-claw-ROOCODE/)" >> $GITHUB_STEP_SUMMARY
-          echo "- 📝 [Updates Page ROOCODE](https://torontoevent.net/updates-ROOCODE/)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Rise of the Claw ROOCODE](https://torontoevent.net/riseoftheclaw-ROOCODE.html)" >> $GITHUB_STEP_SUMMARY
+          echo "- [KIMI Claw Research ROOCODE](https://torontoevent.net/kimi-claw-ROOCODE/)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Updates Page ROOCODE](https://torontoevent.net/updates-ROOCODE/)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Data (ROOCODE)" >> $GITHUB_STEP_SUMMARY
           echo "- [Dashboard JSON](https://torontoevent.net/kimi-claw-ROOCODE/data/dashboard_data.json)" >> $GITHUB_STEP_SUMMARY

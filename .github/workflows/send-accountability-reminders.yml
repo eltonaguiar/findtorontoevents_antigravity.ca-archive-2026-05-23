@@ -99,7 +99,7 @@ jobs:
             print(f"  Merged .env to /{path}/ ({len(ordered_lines)} lines)")
 
         ftp.quit()
-        print("Done — existing DB credentials preserved")
+        print("Done  existing DB credentials preserved")
         PYEOF
 
     - name: Send Accountability Coach Reminders
@@ -109,7 +109,7 @@ jobs:
 
         if [ "$DRY_RUN" = "true" ]; then
           URL="${URL}?dry_run=1"
-          echo "Dry run mode — no DMs will be sent"
+          echo "Dry run mode  no DMs will be sent"
         fi
 
         echo "Sending accountability reminders..."
@@ -144,7 +144,7 @@ jobs:
         echo "Response: $body"
 
         if [ "$http_code" != "200" ]; then
-          echo "::warning::Failed to send reminders (HTTP $http_code) — server may be blocking requests"
+          echo "::warning::Failed to send reminders (HTTP $http_code)  server may be blocking requests"
         fi
 
         echo "$body" | python3 -c "

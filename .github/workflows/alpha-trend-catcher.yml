@@ -34,6 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -49,10 +50,11 @@ jobs:
             echo "mode=scan" >> $GITHUB_OUTPUT
           fi
 
-      # ── Live scan ──
+      #  Live scan 
       - name: Trend Catcher Live Scan
         if: steps.mode.outputs.mode == 'scan'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  TREND CATCHER - Adaptive 4H Trend Detection"
@@ -61,10 +63,11 @@ jobs:
           echo "============================================"
           python trend_catcher.py
 
-      # ── Backtest ──
+      #  Backtest 
       - name: Trend Catcher Backtest (90d)
         if: steps.mode.outputs.mode == 'backtest'
-        working-directory: alpha_engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "============================================"
           echo "  TREND CATCHER BACKTEST - 90 days, 4H candles"
@@ -72,7 +75,7 @@ jobs:
           echo "============================================"
           python trend_catcher.py --backtest
 
-      # ── Commit results ──
+      #  Commit results 
       - name: Commit backtest results
         if: steps.mode.outputs.mode == 'backtest'
         run: |

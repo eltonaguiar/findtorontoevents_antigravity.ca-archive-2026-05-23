@@ -24,7 +24,7 @@ on:
           - 'meta'
 
 jobs:
-  # ─── JOB 1: Regime Detection + Position Sizing ─────────────────────
+  #  JOB 1: Regime Detection + Position Sizing 
   regime:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -48,7 +49,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== REGIME DETECTION — $(date -u) ==="
+          echo "=== REGIME DETECTION  $(date -u) ==="
           cd scripts && python regime_detector.py
 
       - name: Run Position Sizer
@@ -56,10 +57,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== POSITION SIZING — $(date -u) ==="
+          echo "=== POSITION SIZING  $(date -u) ==="
           cd scripts && python position_sizer.py
 
-  # ─── JOB 2: WorldQuant Alphas + Cross-Asset ────────────────────────
+  #  JOB 2: WorldQuant Alphas + Cross-Asset 
   alphas:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -68,6 +69,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install TA-Lib C library
@@ -92,10 +94,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== WORLDQUANT ALPHAS — $(date -u) ==="
+          echo "=== WORLDQUANT ALPHAS  $(date -u) ==="
           cd scripts && python worldquant_alphas.py
 
-  # ─── JOB 3: Signal Bundle Consolidation ────────────────────────────
+  #  JOB 3: Signal Bundle Consolidation 
   bundles:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -104,6 +106,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -119,10 +122,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== SIGNAL BUNDLES — $(date -u) ==="
+          echo "=== SIGNAL BUNDLES  $(date -u) ==="
           cd scripts && python signal_bundles.py
 
-  # ─── JOB 3b: Sprint 1+2 Intelligence Scripts ──────────────────────
+  #  JOB 3b: Sprint 1+2 Intelligence Scripts 
   intelligence:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -131,6 +134,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -143,7 +147,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== FINBERT SENTIMENT — $(date -u) ==="
+          echo "=== FINBERT SENTIMENT  $(date -u) ==="
           cd scripts && python finbert_sentiment.py
 
       - name: CUSUM Change-Point Detection
@@ -152,7 +156,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== CUSUM DETECTION — $(date -u) ==="
+          echo "=== CUSUM DETECTION  $(date -u) ==="
           cd scripts && python cusum_detector.py
 
       - name: Congressional Trading Tracker
@@ -161,7 +165,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== CONGRESSIONAL TRACKER — $(date -u) ==="
+          echo "=== CONGRESSIONAL TRACKER  $(date -u) ==="
           cd scripts && python congress_tracker.py
 
       - name: Options Flow / GEX
@@ -170,7 +174,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== OPTIONS FLOW / GEX — $(date -u) ==="
+          echo "=== OPTIONS FLOW / GEX  $(date -u) ==="
           cd scripts && python options_flow.py
 
       - name: On-Chain Crypto Analytics
@@ -179,7 +183,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== ON-CHAIN ANALYTICS — $(date -u) ==="
+          echo "=== ON-CHAIN ANALYTICS  $(date -u) ==="
           cd scripts && python onchain_analytics.py
 
       - name: Portfolio Optimizer
@@ -188,7 +192,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== PORTFOLIO OPTIMIZER — $(date -u) ==="
+          echo "=== PORTFOLIO OPTIMIZER  $(date -u) ==="
           cd scripts && python portfolio_optimizer.py
 
       - name: Transfer Entropy Analyzer
@@ -197,7 +201,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== TRANSFER ENTROPY — $(date -u) ==="
+          echo "=== TRANSFER ENTROPY  $(date -u) ==="
           cd scripts && python transfer_entropy_analyzer.py
 
       - name: FRED Macro Overlay
@@ -207,10 +211,10 @@ jobs:
           SM_ADMIN_KEY: livetrader2026
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
-          echo "=== FRED MACRO OVERLAY — $(date -u) ==="
+          echo "=== FRED MACRO OVERLAY  $(date -u) ==="
           cd scripts && python fred_macro.py
 
-  # ─── JOB 4: Validation + Meta-Labeler (Sunday only) ───────────────
+  #  JOB 4: Validation + Meta-Labeler (Sunday only) 
   validate:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
@@ -225,6 +229,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -242,7 +247,7 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== VALIDATION — $(date -u) ==="
+          echo "=== VALIDATION  $(date -u) ==="
           cd scripts && python walk_forward_validator.py
 
       - name: Train Meta-Labeler
@@ -250,10 +255,10 @@ jobs:
           SM_API_BASE: https://findtorontoevents.ca/live-monitor/api
           SM_ADMIN_KEY: livetrader2026
         run: |
-          echo "=== META-LABELER TRAINING — $(date -u) ==="
+          echo "=== META-LABELER TRAINING  $(date -u) ==="
           cd scripts && python meta_labeler.py
 
-  # ─── JOB 6: Summary ────────────────────────────────────────────────
+  #  JOB 6: Summary 
   summary:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     needs: [regime, alphas, bundles, intelligence]

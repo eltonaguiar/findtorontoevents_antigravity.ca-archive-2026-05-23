@@ -1,11 +1,11 @@
-name: Alpha Engine — Daily Picks
+name: Alpha Engine  Daily Picks
 
 on:
   schedule:
-    # ─── Run weekdays after US market close ───
-    # 22:00 UTC = 5:00 PM EST — closing prices available
+    #  Run weekdays after US market close 
+    # 22:00 UTC = 5:00 PM EST  closing prices available
     - cron: '0 22 * * 1-5'
-    # Weekend full run (Sunday midnight) — extended universe + validation
+    # Weekend full run (Sunday midnight)  extended universe + validation
     - cron: '0 5 * * 0'
   workflow_dispatch:
     inputs:
@@ -44,25 +44,26 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    # ─── Step 1: Checkout ───
+    #  Step 1: Checkout 
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    # ─── Step 2: Setup Python ───
+    #  Step 2: Setup Python 
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
         cache: 'pip'
         cache-dependency-path: 'alpha_engine/requirements.txt'
 
-    # ─── Step 3: Install dependencies ───
+    #  Step 3: Install dependencies 
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r alpha_engine/requirements.txt
 
-    # ─── Step 4: Run Alpha Engine ───
+    #  Step 4: Run Alpha Engine 
     - name: Generate daily picks
       id: picks
       env:
@@ -110,7 +111,7 @@ jobs:
           echo "pick_count=0" >> $GITHUB_OUTPUT
         fi
 
-    # ─── Step 5: Display pick summary ───
+    #  Step 5: Display pick summary 
     - name: Display pick summary
       if: success()
       run: |
@@ -138,7 +139,7 @@ jobs:
           echo "No picks file found."
         fi
 
-    # ─── Step 6: Display regime info ───
+    #  Step 6: Display regime info 
     - name: Display regime status
       if: success()
       run: |
@@ -151,7 +152,7 @@ jobs:
           echo "No report file generated."
         fi
 
-    # ─── Step 7: Deploy picks to live site via FTP ───
+    #  Step 7: Deploy picks to live site via FTP 
     - name: Deploy picks to live site
       if: success() && steps.picks.outputs.pick_count != '0'
       env:
@@ -194,7 +195,7 @@ jobs:
           echo "::warning::FTP upload failed"
         fi
 
-    # ─── Step 8: Upload artifacts ───
+    #  Step 8: Upload artifacts 
     - name: Upload output artifacts
       if: always()
       uses: actions/upload-artifact@v4
@@ -205,7 +206,7 @@ jobs:
           alpha_output.log
         retention-days: 30
 
-    # ─── Step 9: Summary ───
+    #  Step 9: Summary 
     - name: Summary
       if: always()
       run: |
@@ -222,7 +223,7 @@ jobs:
         echo " Artifacts: Available in Actions tab"
         echo "======================================================"
 
-    # ─── Step 10: Trigger existing stock refresh (cascade) ───
+    #  Step 10: Trigger existing stock refresh (cascade) 
     - name: Trigger existing portfolio refresh
       if: success()
       run: |

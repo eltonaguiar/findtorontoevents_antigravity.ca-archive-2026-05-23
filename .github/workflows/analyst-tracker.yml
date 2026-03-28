@@ -1,4 +1,4 @@
-name: Analyst Tracker — Top 20 Crypto Analysts
+name: Analyst Tracker  Top 20 Crypto Analysts
 
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 jobs:
-  # ── Scrape job: runs every 4 hours or on manual 'scrape'/'both'/'seed' mode ──────────────────────
+  #  Scrape job: runs every 4 hours or on manual 'scrape'/'both'/'seed' mode 
   scrape-analysts:
     if: >-
       github.event.schedule == '15 */4 * * *' ||
@@ -32,6 +32,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -61,7 +62,7 @@ jobs:
           git pull --rebase origin main || true
           bash .github/scripts/safe_push.sh
 
-  # ── Validate job: runs every 15 minutes or on manual 'validate'/'both' mode ─────────────────
+  #  Validate job: runs every 15 minutes or on manual 'validate'/'both' mode 
   validate-prices:
     if: >-
       github.event.schedule == '*/15 * * * *' ||
@@ -76,6 +77,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
