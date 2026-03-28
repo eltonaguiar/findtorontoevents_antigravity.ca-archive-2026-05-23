@@ -24,11 +24,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Run decile separation test
-        working-directory: alpha_engine
-        run: python decile_separation_test.py data/closed_picks.json
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/decile_separation_test.py data/closed_picks.json
 
       - name: Commit results
         run: |

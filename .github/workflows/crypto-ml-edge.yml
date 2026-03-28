@@ -1,9 +1,9 @@
-name: "Crypto ML Edge — GSD Scanner"
+name: "Crypto ML Edge GSD Scanner"
 
 on:
   schedule:
-    - cron: "*/30 * * * *"  # Every 30 minutes (PIPE-03)
-  workflow_dispatch:        # Manual trigger
+    - cron: "*/30 * * * *" # Every 30 minutes (PIPE-03)
+  workflow_dispatch: # Manual trigger
   push:
     paths:
       - "crypto_ml_edge/**"
@@ -14,16 +14,23 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: crypto-ml-edge-scan
+  cancel-in-progress: true
+
 jobs:
   scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.12"
 
       - name: Install dependencies
@@ -35,7 +42,7 @@ jobs:
           PYTHONPATH: .
         continue-on-error: true
         run: |
-          echo "GSD Quick Engine — Scanning proven strategies..."
+          echo "GSD Quick Engine Scanning proven strategies..."
           python -c "
           from crypto_ml_edge.quick_scanner import quick_scan
           data = quick_scan()
@@ -49,7 +56,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          echo "GSD Edge Engine — Scan cycle starting..."
+          echo "GSD Edge Engine Scan cycle starting..."
           python -c "
           from crypto_ml_edge.scanner import scan, track_picks
           import json
@@ -67,7 +74,7 @@ jobs:
           PYTHONPATH: .
         continue-on-error: true
         run: |
-          echo "GSD Gainer Detector — Scanning for breakouts..."
+          echo "GSD Gainer Detector Scanning for breakouts..."
           python -c "
           from crypto_ml_edge.gainer_detector import GainerEngine
           from crypto_ml_edge.features.engine import fetch_ohlcv
@@ -93,7 +100,7 @@ jobs:
       - name: Send Discord Notification
         if: always()
         env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           PYTHONPATH: .
         continue-on-error: true
         run: |

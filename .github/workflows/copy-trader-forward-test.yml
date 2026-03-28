@@ -3,17 +3,19 @@ name: Copy Trader Forward Test
 on:
   schedule:
     - cron: '7 * * * *'
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: copy-trader-forward-test
+  cancel-in-progress: true
+
 jobs:
   forward-test:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -24,6 +26,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.12'
 
       - name: Install dependencies

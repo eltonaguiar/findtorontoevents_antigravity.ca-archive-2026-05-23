@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # ── findtorontoevents.ca (50webs) ─────────────────────────────
+      #  findtorontoevents.ca (50webs) 
       - name: Deploy to findtorontoevents.ca (50webs FTP)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -25,7 +25,7 @@ jobs:
               print('Missing FTP credentials'); sys.exit(1)
 
           files = [
-              # MOVIESHOWS (MS1 — upgrade toast)
+              # MOVIESHOWS (MS1  upgrade toast)
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/.htaccess',              'findtorontoevents.ca/MOVIESHOWS',      '.htaccess'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/index.php',              'findtorontoevents.ca/MOVIESHOWS',      'index.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/ms1-upgrade-toast.js',   'findtorontoevents.ca/MOVIESHOWS',      'ms1-upgrade-toast.js'),
@@ -70,12 +70,12 @@ jobs:
                   except: ftp.mkd(part); ftp.cwd(part)
               with open(local, 'rb') as f:
                   ftp.storbinary('STOR ' + fname, f)
-              print(f'  ✓ {fname} → findtorontoevents.ca/{remote_dir.split(\"/\",1)[1] if \"/\" in remote_dir else remote_dir}')
+              print(f'   {fname}  findtorontoevents.ca/{remote_dir.split(\"/\",1)[1] if \"/\" in remote_dir else remote_dir}')
           ftp.quit()
-          print('✅ findtorontoevents.ca deploy complete')
+          print(' findtorontoevents.ca deploy complete')
           "
 
-      # ── tdotevent.ca (50webs — same host, /tdotevent.ca/ root) ───
+      #  tdotevent.ca (50webs  same host, /tdotevent.ca/ root) 
       - name: Deploy to tdotevent.ca (50webs FTP)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -92,7 +92,7 @@ jobs:
               print('Missing FTP credentials'); sys.exit(1)
 
           files = [
-              # MOVIESHOWS (MS1 — upgrade toast)
+              # MOVIESHOWS (MS1  upgrade toast)
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/.htaccess',              'tdotevent.ca/MOVIESHOWS',      '.htaccess'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/index.php',              'tdotevent.ca/MOVIESHOWS',      'index.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/ms1-upgrade-toast.js',   'tdotevent.ca/MOVIESHOWS',      'ms1-upgrade-toast.js'),
@@ -137,12 +137,12 @@ jobs:
                   except: ftp.mkd(part); ftp.cwd(part)
               with open(local, 'rb') as f:
                   ftp.storbinary('STOR ' + fname, f)
-              print(f'  ✓ {fname} → tdotevent.ca/{remote_dir.split(\"/\",1)[1] if \"/\" in remote_dir else remote_dir}')
+              print(f'   {fname}  tdotevent.ca/{remote_dir.split(\"/\",1)[1] if \"/\" in remote_dir else remote_dir}')
           ftp.quit()
-          print('✅ tdotevent.ca deploy complete')
+          print(' tdotevent.ca deploy complete')
           "
 
-      # ── torontoevent.net (GoDaddy FTP) ───────────────────────────
+      #  torontoevent.net (GoDaddy FTP) 
       - name: Deploy to torontoevent.net (GoDaddy FTP)
         env:
           FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
@@ -159,7 +159,7 @@ jobs:
               print('Missing GoDaddy FTP credentials'); sys.exit(1)
 
           files = [
-              # MOVIESHOWS (MS1 — upgrade toast)
+              # MOVIESHOWS (MS1  upgrade toast)
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/.htaccess',              'MOVIESHOWS',      '.htaccess'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/index.php',              'MOVIESHOWS',      'index.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/ms1-upgrade-toast.js',   'MOVIESHOWS',      'ms1-upgrade-toast.js'),
@@ -204,15 +204,15 @@ jobs:
                   except: ftp.mkd(part); ftp.cwd(part)
               with open(local, 'rb') as f:
                   ftp.storbinary('STOR ' + fname, f)
-              print(f'  ✓ {fname} → torontoevent.net/{remote_dir}')
+              print(f'   {fname}  torontoevent.net/{remote_dir}')
           ftp.quit()
-          print('✅ torontoevent.net deploy complete')
+          print(' torontoevent.net deploy complete')
           "
 
-      # ── Verify all 6 endpoints ───────────────────────────────────
+      #  Verify all 6 endpoints 
       - name: Verify all sites respond
         run: |
-          echo "🔍 Checking all endpoints..."
+          echo " Checking all endpoints..."
           FAIL=0
           for URL in \
             "https://findtorontoevents.ca/MOVIESHOWS2/" \
@@ -223,27 +223,27 @@ jobs:
             "https://torontoevent.net/MOVIESHOWS3/"; do
             STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "$URL" || echo "000")
             if [ "$STATUS" = "200" ]; then
-              echo "  ✅ $URL → HTTP $STATUS"
+              echo "   $URL  HTTP $STATUS"
             else
-              echo "  ❌ $URL → HTTP $STATUS"
+              echo "   $URL  HTTP $STATUS"
               FAIL=1
             fi
           done
 
           echo ""
-          echo "🔍 Checking API endpoints..."
+          echo " Checking API endpoints..."
           for URL in \
             "https://findtorontoevents.ca/MOVIESHOWS2/api/movies.php?action=stats" \
             "https://findtorontoevents.ca/MOVIESHOWS3/api/get-movies.php" \
             "https://findtorontoevents.ca/MOVIESHOWS3/api/test-db.php" \
             "https://torontoevent.net/MOVIESHOWS2/api/test-db.php"; do
             BODY=$(curl -s --max-time 15 "$URL" 2>/dev/null | head -c 200)
-            echo "  $URL → $BODY"
+            echo "  $URL  $BODY"
           done
 
           if [ "$FAIL" -eq 1 ]; then
-            echo "⚠️ Some endpoints returned non-200 status"
+            echo " Some endpoints returned non-200 status"
           else
-            echo "✅ All endpoints healthy"
+            echo " All endpoints healthy"
           fi
 
