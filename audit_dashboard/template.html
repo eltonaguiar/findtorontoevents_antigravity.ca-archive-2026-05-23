@@ -1312,6 +1312,14 @@ a:hover { text-decoration: underline; }
 </div>
 
 <script>
+// Polyfill: AbortSignal.timeout not supported in Samsung Internet <20
+if (!AbortSignal.timeout) {
+  AbortSignal.timeout = function(ms) {
+    var c = new AbortController();
+    setTimeout(function() { c.abort(); }, ms);
+    return c.signal;
+  };
+}
 // Function to display detailed strategy performance popup
 function showStrategyPopup(iconElem, strategyName) {
   // Find the nearest popup container
@@ -2628,7 +2636,7 @@ function showToast(msg, duration) {
   }
 })();
 
-// Auto-refresh every 2 minutes (was 30s ù 540 picks was crushing mobile)
+// Auto-refresh every 2 minutes (was 30s ÔøΩ 540 picks was crushing mobile)
 let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
@@ -11838,7 +11846,7 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  return []; // Fail silently ù RSI/sparklines are optional enrichment
+  return []; // Fail silently ÔøΩ RSI/sparklines are optional enrichment
 }
 
 function closeSymModal() {
