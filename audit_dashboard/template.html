@@ -11755,19 +11755,24 @@ function renderClaudeTopPicks() {
 
 // ?? Try to fetch freshest data from GitHub before rendering ??
 async function tryFetchFreshData() {
-  const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/dashboard_payload.json';
+  const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json';
   try {
-    const resp = await fetch(PAYLOAD_URL + '?t=' + Date.now(), {cache: 'no-store'});
+    // v100: Use dashboard_data.json (14MB) not dashboard_payload.json (20MB).
+    // Add 15s timeout — the old 20MB fetch with no timeout was hanging init(),
+    // causing the page to stay stuck on "loading..." for minutes.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const resp = await fetch(PAYLOAD_URL + '?t=' + Date.now(), {cache: 'no-store', signal: controller.signal});
+    clearTimeout(timeoutId);
     if (!resp.ok) return false;
     const fresh = await resp.json();
     if (!fresh.generated_at) return false;
     const freshTime = new Date(fresh.generated_at).getTime();
     const embeddedTime = D.generated_at ? new Date(D.generated_at).getTime() : 0;
     if (freshTime > embeddedTime) {
-      // Merge fresh data into D
       Object.assign(D, fresh);
       window.DASHBOARD_DATA = D;
-      console.log('[Audit] Loaded fresh data from GitHub (' + fresh.generated_at + ') replacing embedded (' + (D.generated_at||'none') + ')');
+      console.log('[Audit] Loaded fresh data from GitHub (' + fresh.generated_at + ')');
       return true;
     }
     return false;
