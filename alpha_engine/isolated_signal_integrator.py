@@ -47,6 +47,7 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("genome/data/contrarian_active_picks.json", "picks", "genome_contrarian"),
     ("regime_terminal/data/active_signals.json", "signals", "regime_terminal"),
     ("battleground/data/luxalgo_active_picks.json", None, "battleground_luxalgo"),
+    ("battleground/data/active_picks.json", None, "battleground"),  # v100: Keltner/ATR strategies were orphaned
     ("rapid_fire_data/active_picks.json", None, "rapid_fire"),
     ("alpha_engine/data/ml_reviver_picks.json", None, "ml_reviver"),
     # --- Genome mutation pick files (previously untracked) ---

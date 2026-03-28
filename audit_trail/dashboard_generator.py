@@ -4179,10 +4179,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if abs(pnl_val) < 0.10:
             pnl_val = round(pnl_val * 100, 4)
 
-    # Guard: cap PnL at ±500% — anything beyond indicates bad entry price data
-    # (e.g. APT entry=0.000131 instead of $9.58 = 731,198% phantom profit)
-    if abs(pnl_val) > 500:
-        pnl_val = 500.0 if pnl_val > 0 else -500.0
+    # Guard: cap PnL at ±100% — anything beyond likely indicates bad entry price data
+    # (e.g. HYPEUSDT entry=$0.05 instead of ~$30 = phantom +500% from copy_trader_intel)
+    # v100: lowered from ±500% to ±100% — even ±100% is extreme for any single trade
+    if abs(pnl_val) > 100:
+        pnl_val = 100.0 if pnl_val > 0 else -100.0
 
     tp_val = _float(tp)
     sl_val = _float(sl)

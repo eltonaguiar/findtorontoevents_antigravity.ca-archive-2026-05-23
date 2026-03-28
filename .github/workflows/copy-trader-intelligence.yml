@@ -2,8 +2,8 @@ name: "Copy Trader Intelligence  Scrape + Analyze + Track"
 
 on:
   schedule:
-    # Every 15 minutes  copy trader discovery (was 10min but runs take ~12min)
-    - cron: '*/15 * * * *'
+    # Every 45 minutes — runs take ~35min, 15min cron caused cancellation cascade
+    - cron: '7,52 * * * *'
   workflow_dispatch:
 
 concurrency:
