@@ -76,6 +76,13 @@ jobs:
             echo "mode=full-cycle" >> $GITHUB_OUTPUT
           fi
 
+      #  Enhanced Data Feeds (F&G)
+      - name: Enhanced Data Feeds (F&G)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python cross_aggregation/enhanced_data_feeds.py || echo "Enhanced data feeds failed (non-fatal)"
+
       #  Report only 
       - name: Performance report
         if: steps.mode.outputs.mode == 'report'

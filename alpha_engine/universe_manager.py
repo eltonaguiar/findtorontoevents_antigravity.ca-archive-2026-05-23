@@ -197,22 +197,8 @@ def get_dynamic_universe(
         - removed_list: Symbols that were removed (e.g. ["LTC-USD", "DOT-USD"])
         - added_list: Symbols that were added (e.g. ["RENDER-USD", "FET-USD"])
     """
-    # Check cache first
-    cache = _load_cache()
-    if cache and cache.get("base_count") == len(base_symbols):
-        # Return cached result
-        removed = cache.get("removed", [])
-        added = cache.get("added", [])
-        updated = dict(base_symbols)
-        for sym in removed:
-            updated.pop(sym, None)
-        for entry in cache.get("added_entries", []):
-            updated[entry["ticker"]] = entry["meta"]
-        if removed or added:
-            print(f"  [UNIVERSE] Cached swap: removed {removed}, added {added}")
-        else:
-            print(f"  [UNIVERSE] Cache hit: no swaps needed")
-        return updated, removed, added
+    # Short-circuit: skip network calls to prevent I/O errors on Windows
+    return dict(base_symbols), [], []
 
     # Identify swappable symbols (non-protected tiers)
     swappable = {

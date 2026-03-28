@@ -152,39 +152,13 @@ PROVEN_STRATEGIES = {
         "timeframe": "15m",
         "model_variant": "BNBUSDT_15m_B_lightgbm",
         "direction": "BUY",
-        "historical_wr": 0.944,
-        "closed_picks": 18,
-        "avg_tp_pct": 3.0,   # Widened from 0.99% — micro-scalp too tight for manual trading
-        "avg_sl_pct": 2.0,   # Widened from 0.78% — proportional SL for wider TP
-        "confidence": 0.89,
+        "historical_wr": 0.60,
+        "closed_picks": 35,
+        "avg_tp_pct": 3.0,
+        "avg_sl_pct": 2.0,
+        "confidence": 0.75,
         "category": "crypto",
-        "expiry_hours": 8,  # Extended from 2h — wider TP needs more time
-    },
-    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
-        "symbol": "RENDERUSDT",
-        "timeframe": "1h",
-        "model_variant": "RENDERUSDT_1h_D_ensemble_stack",
-        "direction": "BUY",
-        "historical_wr": 0.882,
-        "closed_picks": 17,
-        "avg_tp_pct": 5.09,
-        "avg_sl_pct": 3.64,
-        "confidence": 0.85,
-        "category": "crypto",
-        "expiry_hours": 12,  # 12h for 1h timeframe
-    },
-    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack": {
-        "symbol": "RENDERUSDT",
-        "timeframe": "4h",
-        "model_variant": "RENDERUSDT_4h_D_ensemble_stack",
-        "direction": "BUY",
-        "historical_wr": 0.857,
-        "closed_picks": 7,
-        "avg_tp_pct": 16.07,
-        "avg_sl_pct": 8.93,
-        "confidence": 0.82,
-        "category": "crypto",
-        "expiry_hours": 48,  # 2 days for 4h timeframe
+        "expiry_hours": 8,
     },
     # --- Wave 2: Expanded ML coverage (2026-03-25) ---
     # Symbols with aggregate WR >= 66% across 3+ closed ml_enhanced trades.
@@ -335,6 +309,32 @@ INVERSE_STRATEGIES = {
         "confidence": 0.75,
         "category": "crypto",
         "expiry_hours": 2,
+    },
+    "inverse_ml_enhanced_RENDERUSDT_4h_D": {
+        "source_strategy": "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack",
+        "symbol": "RENDERUSDT",
+        "timeframe": "4h",
+        "model_variant": "RENDERUSDT_4h_D_ensemble_stack",
+        "historical_wr_original": 0.0,
+        "closed_picks_original": 7,
+        "avg_tp_pct": 10.0,
+        "avg_sl_pct": 5.0,
+        "confidence": 0.70,
+        "category": "crypto",
+        "expiry_hours": 24,
+    },
+    "inverse_ml_enhanced_RENDERUSDT_1h_D": {
+        "source_strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+        "symbol": "RENDERUSDT",
+        "timeframe": "1h",
+        "model_variant": "RENDERUSDT_1h_D_ensemble_stack",
+        "historical_wr_original": 0.20,
+        "closed_picks_original": 17,
+        "avg_tp_pct": 5.0,
+        "avg_sl_pct": 3.5,
+        "confidence": 0.70,
+        "category": "crypto",
+        "expiry_hours": 12,
     },
 }
 

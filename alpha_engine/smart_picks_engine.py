@@ -92,14 +92,13 @@ BANNED_SYSTEMS = {
     "cyclic_momentum_stack",
     "autocorrelation_exploiter",
     "swing_structure",
+    "binance_smart_money",
 }
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 PROVEN_WINNERS = {
     "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
-    "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack":{"boost": 15, "wr": 93.3},
-    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 15, "wr": 93.8},
-    "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack":{"boost": 15, "wr": 85.7},
+    "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 5, "wr": 60.0},
     "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
     # binance_smart_money REMOVED Mar 25 2026: 45.8% WR, -0.21% PnL, killed at generator level
     "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
@@ -613,8 +612,22 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
+    # 8. CONFLUENCE BOOST (+5-15 pts)
+    # Give extra points if multiple indicators confirm the entry.
+    confluence_boost = 0
+    extra = pick.get("extra", {})
+    if "confluence" in strat_name or extra.get("confluence_count", 0) > 1:
+        confluence_boost = 10
+    if extra.get("indicators_aligned"):
+        aligned = extra.get("indicators_aligned", [])
+        if len(aligned) >= 3: confluence_boost = max(confluence_boost, 15)
+        elif len(aligned) >= 2: confluence_boost = max(confluence_boost, 8)
+    score = min(100, score + confluence_boost)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if confluence_boost > 0:
+        explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:

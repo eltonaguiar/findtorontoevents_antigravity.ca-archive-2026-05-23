@@ -5110,6 +5110,10 @@ const _TRUST_PROVEN_STRATEGIES = {
   'crypto_choppiness_regime_switch': {w: 0.7, reason: '20 trades, 55.0% WR, PF 1.59'},
   'fractal_sr_bounce': {w: 0.80, reason: '19 trades, 63.2% WR - consistent edge (Mar 16 v97 audit)'},
   'crypto_soc_regime_filters_a05': {w: 0.85, reason: 'BG: 66.7% WR, 12 trades, +4.6% PnL (Mar 16 v97 audit)'},
+  // v100: Non-crypto proven strategies
+  'contrarian_liquidity_grab': {w: 0.85, reason: '9/11 active picks profitable, +41.89% unrealized. SHORT equity edge in declining market.'},
+  'quality-minus-junk': {w: 0.80, reason: '75% WR on 16 NC trades, +24.23% PnL. Energy/value focused.'},
+  'rs-breakout-scout': {w: 0.75, reason: '58% WR on 12 NC trades, +18.60% PnL.'},
 };
 // v99: RAISED ALL DEMOTED WEIGHTS - 0.15-0.25 weights were mathematically crushing scores
 const _TRUST_DEMOTED = {
@@ -5123,6 +5127,16 @@ const _TRUST_DEMOTED = {
   'keltner_compression_expansion_ltc': {w: 0.45, reason: 'LTC Keltner: all SL hits - asset-specific failure'},
   'bollinger_keltner_squeeze': {w: 0.50, reason: 'Squeeze variant: no proven edge'},
   'seasonal_factor_rotation': {w: 0.40, reason: '0% WR on 11 trades - underperforming'},
+  // v100: Non-crypto losing strategies
+  'hh-hl-scout': {w: 0.30, reason: '25% WR on 8 NC trades, -24.88% PnL'},
+  'macd-hidden-div-scout': {w: 0.30, reason: '17% WR on 6 NC trades, -20.10% PnL'},
+  'call-surge-scout': {w: 0.30, reason: '25% WR on 8 NC trades, -15.19% PnL'},
+  'betting-against-beta': {w: 0.35, reason: '23% WR on 13 NC trades, -13.99% PnL'},
+  'intermarket-flow-scout': {w: 0.30, reason: '14% WR on 7 NC trades, -13.89% PnL'},
+  'vix-mean-rev-scout': {w: 0.35, reason: '0% WR on 2 NC trades, -9.62% PnL'},
+  'price-accel-scout': {w: 0.30, reason: '0% WR on 5 NC trades, -9.16% PnL'},
+  'goldmine_1x_consensus': {w: 0.30, reason: 'Worst goldmine tier: -46.92% on 17 picks, avg -2.76%'},
+  'goldmine_3x_consensus': {w: 0.40, reason: 'Weak goldmine tier: -17.33% on 8 picks, avg -2.17%'},
   'community_london_breakout_v2_forex': {w: 0.40, reason: '0% WR on 6 forex trades - underperforming'},
   'order_book_imbalance': {w: 0.45, reason: '0% WR on 4 trades - underperforming'},
   'hurst_regime_adaptive': {w: 0.50, reason: '16.7% WR on 6 trades - underperforming'},
@@ -5226,17 +5240,19 @@ function getTrustTier(p) {
       if (shrunkSysWR >= 53 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}%?${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
       if (shrunkSysWR >= 50) return {tier: 'WATCH', w: 0.75, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - edge detected`};
       if (shrunkSysWR >= 47) return {tier: 'WATCH', w: 0.60, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - marginal edge`};
-      return {tier: 'SANDBOX', w: 0.50, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - developing`};
+      if (shrunkSysWR < 40 && n >= 20) return {tier: 'SANDBOX', w: 0.30, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - proven loser`};
+      return {tier: 'SANDBOX', w: 0.45, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - developing`};
     }
-    // System exists but has <5 closed trades = NEW SYSTEM - v99: RAISED FROM 0.30
+    // System exists but has <5 closed trades = NEW SYSTEM
+    // v100: lowered from 0.60 — unproven systems should NOT score high
     if (sysData && (sysData.closed_picks || 0) < 5) {
       const ct = sysData.closed_picks || 0;
-      return {tier: 'SANDBOX', w: 0.60, reason: `New system: ${ct} closed trade${ct!==1?'s':''}. Learning in progress.`};
+      return {tier: 'SANDBOX', w: 0.45, reason: `New system: ${ct} closed trade${ct!==1?'s':''}. Learning in progress.`};
     }
   }
-  // System not even in D.systems = unknown - v99: RAISED FROM 0.25 (was mathematically impossible)
-  // New baseline: 0.60 allows meaningful scores for new strategies while still favoring proven ones
-  return {tier: 'SANDBOX', w: 0.60, reason: 'New system: establishing track record.'};
+  // System not even in D.systems = unknown
+  // v100: lowered from 0.60 — zero data should not produce high-scoring picks
+  return {tier: 'SANDBOX', w: 0.40, reason: 'New system: establishing track record.'};
 }
 
 function computeScore(p) {

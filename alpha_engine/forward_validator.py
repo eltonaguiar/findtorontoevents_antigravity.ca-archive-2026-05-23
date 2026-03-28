@@ -23,6 +23,25 @@ Usage:
 
 from __future__ import annotations
 
+import sys
+_orig_print = print
+def print(*args, **kwargs):
+    """Robust print that survives closed stderr/stdout on Windows."""
+    try:
+        _orig_print(*args, **kwargs)
+    except (ValueError, OSError):
+        pass
+
+# Force UTF-8 for subprocess/Windows output stability
+if sys.platform == "win32":
+    import os
+    os.environ.setdefault("PYTHONUTF8", "1")
+    # try:
+    #     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    #     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    # except Exception:
+    #     pass
+
 import argparse
 import json
 import logging
@@ -71,36 +90,8 @@ def _sanitize_for_json(obj):
 
 
 def _repair_standard_streams() -> list[str]:
-    """Reopen stdout/stderr if an imported module closed them."""
-    repaired: list[str] = []
-    stream_specs = (("stdout", 1, sys.__stdout__), ("stderr", 2, sys.__stderr__))
-    for attr, fd, fallback in stream_specs:
-        current = getattr(sys, attr, None)
-        try:
-            if current is not None and not getattr(current, "closed", False):
-                if hasattr(current, "reconfigure"):
-                    current.reconfigure(encoding="utf-8", errors="replace")
-                continue
-        except Exception:
-            pass
-
-        try:
-            if fallback is not None and not getattr(fallback, "closed", False):
-                if hasattr(fallback, "reconfigure"):
-                    fallback.reconfigure(encoding="utf-8", errors="replace")
-                setattr(sys, attr, fallback)
-                repaired.append(attr)
-                continue
-        except Exception:
-            pass
-
-        try:
-            reopened = os.fdopen(os.dup(fd), "w", encoding="utf-8", errors="replace", closefd=True)
-            setattr(sys, attr, reopened)
-            repaired.append(attr)
-        except Exception:
-            pass
-    return repaired
+    """Disabled: caused I/O operation on closed file errors on Windows."""
+    return []
 
 
 def _normalize_quan_strategy_name(raw_strategy, mode=None) -> str:
@@ -716,7 +707,7 @@ def save_active_picks(picks: list[dict]):
         'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack',
         'copy_hl_NMTD_25M',
     }
-    MAX_PICKS = 25  # raised from 20 to accommodate proven strategies
+    MAX_PICKS = 40  # raised from 25 to accommodate multi-asset diversity (Mar 28 2026)
     if len(picks) > MAX_PICKS:
         before = len(picks)
         proven = [p for p in picks if p.get('strategy', '') in PROVEN_STRATEGIES]
@@ -1606,28 +1597,23 @@ def run_generation():
     from database import SQLiteStore
     from config import MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY
 
-    # --- Kill Switch: check before generating any new picks ---
-    _kill_status = None
-    try:
-        from kill_switch import check_kill_conditions
-        _kill_status = check_kill_conditions()
-        _kill_severity = _kill_status.get("severity", "ok")
-        _kill_reason = _kill_status.get("kill_reason")
+    from kill_switch import check_kill_conditions
+    _kill_status = check_kill_conditions()
+    _kill_severity = _kill_status.get("severity", "ok")
+    _kill_reason = _kill_status.get("kill_reason")
 
-        if _kill_severity == "emergency":
-            print(f"  [KILL SWITCH] EMERGENCY: {_kill_reason}")
-            print(f"  [KILL SWITCH] Halting all new pick generation. Returning empty.")
-            return
-        elif _kill_severity == "critical":
-            print(f"  [KILL SWITCH] CRITICAL: {_kill_reason}")
-            print(f"  [KILL SWITCH] Only high-conviction picks (score >= 80) will pass through.")
-        elif _kill_severity == "warning":
-            print(f"  [KILL SWITCH] WARNING: {_kill_reason}")
-            print(f"  [KILL SWITCH] Subtracting 5 from all elite_scores.")
-        else:
-            print(f"  [KILL SWITCH] OK -- no anomalous conditions detected")
-    except Exception as _ks_err:
-        print(f"  [KILL SWITCH] Check failed (non-fatal, proceeding normally): {_ks_err}")
+    if _kill_severity == "emergency":
+        print(f"  [KILL SWITCH] EMERGENCY: {_kill_reason}")
+        print(f"  [KILL SWITCH] Halting all new pick generation. Returning empty.")
+        return
+    elif _kill_severity == "critical":
+        print(f"  [KILL SWITCH] CRITICAL: {_kill_reason}")
+        print(f"  [KILL SWITCH] Only high-conviction picks (score >= 80) will pass through.")
+    elif _kill_severity == "warning":
+        print(f"  [KILL SWITCH] WARNING: {_kill_reason}")
+        print(f"  [KILL SWITCH] Subtracting 5 from all elite_scores.")
+    else:
+        print(f"  [KILL SWITCH] OK -- no anomalous conditions detected")
 
     # --- Shadow Tracker: resolve old blocked signals against current prices ---
     try:
