@@ -514,7 +514,11 @@ def _normalize_genome_picks(sys_name: str, picks: List[Dict]) -> List[Dict]:
         # Ensure confidence is present and capped at 1.0
         if "confidence" not in p:
             p["confidence"] = 0.5  # neutral default
-        p["confidence"] = min(float(p["confidence"]), 1.0)
+        try:
+            p["confidence"] = min(float(p["confidence"]), 1.0)
+        except (ValueError, TypeError):
+            _cm = {"high": 0.85, "medium": 0.60, "low": 0.35, "very high": 0.95, "very low": 0.20}
+            p["confidence"] = _cm.get(str(p["confidence"]).lower().strip(), 0.50)
 
         normalized.append(p)
 
@@ -579,7 +583,12 @@ def _normalize_spike_gainer_picks(sys_name: str, picks: List[Dict]) -> List[Dict
         p["source_system"] = sys_name
 
         # Confidence normalization (0-1 range)
-        conf = float(p.get("confidence", p.get("composite", p.get("score", 50))))
+        _conf_v = p.get("confidence", p.get("composite", p.get("score", 50)))
+        try:
+            conf = float(_conf_v)
+        except (ValueError, TypeError):
+            _cm2 = {"high": 0.85, "medium": 0.60, "low": 0.35, "very high": 0.95, "very low": 0.20}
+            conf = _cm2.get(str(_conf_v).lower().strip(), 0.50)
         if conf > 1:
             conf = conf / 100.0
         p["confidence"] = min(conf, 1.0)
@@ -1412,7 +1421,12 @@ def aggregate() -> List[Dict]:
             rwr = _compute_rolling_wr(sys_name)
             system_wrs[sys_name] = round(rwr * 100, 1) if rwr is not None else None
             wr_weight = rwr if rwr is not None else 0.5  # default 50% if unknown
-            raw_conf = float(pick.get("confidence", pick.get("ml_score", 0.50)))
+            _raw_conf_val = pick.get("confidence", pick.get("ml_score", 0.50))
+            try:
+                raw_conf = float(_raw_conf_val)
+            except (ValueError, TypeError):
+                _conf_map = {"high": 0.85, "medium": 0.60, "low": 0.35, "very high": 0.95, "very low": 0.20}
+                raw_conf = _conf_map.get(str(_raw_conf_val).lower().strip(), 0.50)
 
             # Sharpe-based system weight (from portfolio_tracker)
             if _HAS_SHARPE_WEIGHTS:
@@ -1458,7 +1472,12 @@ def aggregate() -> List[Dict]:
         # ── Confidence = WR-anchored, not inflated (Fixed 2026-03-11) ──
         # Old: raw_conf + BOOST → always 99%. New: anchor to real system WR.
         # Fix 4: Normalize insane confidence values (some systems output raw scores >1)
-        _raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
+        _raw_conf_v = best.get("confidence", best.get("ml_score", 0.50))
+        try:
+            _raw_conf = float(_raw_conf_v)
+        except (ValueError, TypeError):
+            _cm3 = {"high": 0.85, "medium": 0.60, "low": 0.35, "very high": 0.95, "very low": 0.20}
+            _raw_conf = _cm3.get(str(_raw_conf_v).lower().strip(), 0.50)
         if _raw_conf > 1.0:
             if _raw_conf > 100:
                 _raw_conf = min(0.95, _raw_conf / 100.0)
