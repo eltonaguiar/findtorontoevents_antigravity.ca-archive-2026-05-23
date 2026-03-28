@@ -2,8 +2,8 @@ name: "Daily Feed Summary"
 
 on:
   schedule:
-    # Every 30 min (was */10 — feed summaries don't need 10min granularity)
-    - cron: '*/30 * * * *'
+    # Every 2 hours (reduced from */30 to ease queue pressure)
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -46,7 +47,7 @@ jobs:
           w = d.get('weather', {})
           print(f'Weather: {w.get(\"weather_desc\", \"?\")} {w.get(\"current_temp\", \"?\")}C (feels {w.get(\"feels_like\", \"?\")}C)')
           print(f'Jacket: {w.get(\"jacket_message\", \"?\")}')
-          print(f'Quote: \"{d[\"quote\"][\"text\"][:80]}...\" — {d[\"quote\"][\"author\"]}')
+          print(f'Quote: \"{d[\"quote\"][\"text\"][:80]}...\"  {d[\"quote\"][\"author\"]}')
           fin = d.get('financial', {})
           print(f'Stocks: {fin[\"stocks\"][\"count\"]} | Crypto: {fin[\"crypto\"][\"count\"]} | Forex: {fin[\"forex\"][\"count\"]}')
           print(f'News: {d[\"news\"][\"count\"]} stories')

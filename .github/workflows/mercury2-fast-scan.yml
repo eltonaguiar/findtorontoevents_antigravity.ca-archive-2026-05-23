@@ -1,4 +1,4 @@
-name: Mercury2 Fast — High Frequency Crypto Scanner
+name: Mercury2 Fast  High Frequency Crypto Scanner
 
 on:
   # DISABLED 2026-03-12: mercury2_fast is garbage data (+333% synthetic TRXUSDT, -100% losses). Purge approved.
@@ -30,6 +30,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install dependencies
@@ -42,7 +43,7 @@ jobs:
         run: |
           echo "=== Mercury2 Fast Crypto Scanner ==="
           if [ "$FORCE_REFRESH" = "true" ]; then
-            echo "🔄 FORCE REFRESH ENABLED — Clearing existing picks"
+            echo " FORCE REFRESH ENABLED  Clearing existing picks"
             rm -f mercury2/mercury2_fast_picks.json
           fi
           cd mercury2 || exit
@@ -71,7 +72,7 @@ jobs:
             # (P0 publisher unification 2026-03-26)
             # git add audit_trail/data/dashboard_payload.json
             # git add audit_dashboard/index.html
-            git commit -m "🚀 Mercury2 Fast: $(date +'%Y-%m-%d %H:%M') [AUTO]"
+            git commit -m " Mercury2 Fast: $(date +'%Y-%m-%d %H:%M') [AUTO]"
             for i in 1 2 3; do
               bash .github/scripts/safe_push.sh && break
               echo "Push attempt $i failed, retrying..."

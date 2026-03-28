@@ -17,10 +17,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
 
@@ -28,8 +31,9 @@ jobs:
         run: pip install requests
 
       - name: Run adaptive trust tuner
-        working-directory: alpha_engine
-        run: python adaptive_trust_tuner.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/adaptive_trust_tuner.py
 
       - name: Commit trust adjustments
         run: |

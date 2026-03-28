@@ -1,8 +1,8 @@
-name: Meme Coin Scanner — Fixed with Monitoring
+name: Meme Coin Scanner  Fixed with Monitoring
 # DEPRECATED: Superseded by meme-scanner-v2.yml. Schedule disabled to prevent conflicts.
 
 on:
-  # schedule disabled — use meme-scanner-v2.yml instead
+  # schedule disabled  use meme-scanner-v2.yml instead
   workflow_dispatch:  # Manual trigger only
 
 jobs:
@@ -17,6 +17,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v4
       with:
+        update-environment: false
         python-version: '3.10'
     
     # Step 1: Check data freshness FIRST (before scanning)
