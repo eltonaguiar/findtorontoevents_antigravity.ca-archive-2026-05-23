@@ -4193,8 +4193,37 @@ function isMeme(symbol) {
 
 // ?? Picks table ??
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','rsi_at_entry','volume_ratio','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','_ic_track']);
+var _picksPageSize = 100;
+var _picksFullData = null;
+var _picksFullCols = null;
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
+  _picksFullData = picks;
+  _picksFullCols = cols;
+  var displayPicks = picks.length > _picksPageSize ? picks.slice(0, _picksPageSize) : picks;
+  var loadMoreBtn = picks.length > _picksPageSize
+    ? '<div style="text-align:center;padding:12px"><button onclick="loadAllPicks()" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:10px 24px;font-weight:700;cursor:pointer;font-size:14px">Load All ' + picks.length + ' Picks (' + (picks.length - _picksPageSize) + ' more)</button></div>'
+    : '';
+  return _picksTableInner(displayPicks, cols) + loadMoreBtn;
+}
+function loadAllPicks() {
+  if (!_picksFullData || !_picksFullCols) return;
+  _picksPageSize = 99999;
+  var container = document.getElementById('tab-active');
+  if (container) {
+    var tables = container.querySelectorAll('table');
+    if (tables.length) {
+      var lastTable = tables[tables.length - 1];
+      var parent = lastTable.parentNode;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = _picksTableInner(_picksFullData, _picksFullCols);
+      parent.replaceChild(tmp.firstElementChild, lastTable);
+      var btn = parent.querySelector('button[onclick="loadAllPicks()"]');
+      if (btn) btn.parentNode.remove();
+    }
+  }
+}
+function _picksTableInner(picks, cols) {
   const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => {
     const tip = colTips[c.key];
