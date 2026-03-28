@@ -2,7 +2,7 @@ name: Unified Audit Dashboard
 
 on:
   schedule:
-    - cron: '5,50 * * * *'  # Twice per hour at :05 and :50 (job takes 25-35min, needs gap between triggers)
+    - cron: '10 * * * *'  # Once per hour at :10 (job takes 30-35min, needs full hour gap)
   # push trigger removed  cron every 15min is sufficient and push triggers
   # were causing cascading queue buildup that prevented runs from completing
   workflow_dispatch:
