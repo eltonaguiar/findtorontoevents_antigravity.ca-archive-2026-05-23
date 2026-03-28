@@ -1312,6 +1312,14 @@ a:hover { text-decoration: underline; }
 </div>
 
 <script>
+// Polyfill: AbortSignal.timeout not supported in Samsung Internet <20
+if (!AbortSignal.timeout) {
+  AbortSignal.timeout = function(ms) {
+    var c = new AbortController();
+    setTimeout(function() { c.abort(); }, ms);
+    return c.signal;
+  };
+}
 // Function to display detailed strategy performance popup
 function showStrategyPopup(iconElem, strategyName) {
   // Find the nearest popup container
@@ -1355,35 +1363,41 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
 // __DASHBOARD_DATA_PLACEHOLDER__
-// Always try to load external JSON - use whichever data is fresher
-// The embedded DASHBOARD_DATA is a fast-start fallback; external JSON is the live source.
-(function() {
-  var _embedded = window.DASHBOARD_DATA || null;
-  var _ext = null;
-  var xhr = new XMLHttpRequest();
-  xhr.open('GET', 'data/dashboard_data.json?' + Date.now(), false);
+// External data/dashboard_data.json is loaded in init() via async fetch only.
+// Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
+let D = window.DASHBOARD_DATA || {};
+
+async function loadExternalDashboardDataIfFresher() {
   try {
-    xhr.send();
-    if (xhr.status === 200) {
-      _ext = JSON.parse(xhr.responseText);
-    }
-  } catch(e) {
-    console.warn('[Audit] External data/dashboard_data.json fetch failed:', e.message);
-  }
-  if (_ext && _ext.generated_at) {
+    var r = await fetch('data/dashboard_data.json?' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    var _ext = await r.json();
+    if (!_ext || !_ext.generated_at) return;
+    var _embedded = D;
     var _extActive = ((_ext.picks || {}).active || []).length;
-    var _embActive = ((_embedded || {}).picks || {}).active ? ((_embedded || {}).picks || {}).active.length : 0;
+    var _embActive = ((_embedded.picks || {}).active || []).length;
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
+      D = _ext;
       console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + new Date(_ext.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     } else {
       console.log('[Audit] Using embedded data (' + _embActive + ' active picks, generated ' + new Date(_embedded.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     }
-  } else if (!_embedded) {
-    window.DASHBOARD_DATA = {};
+  } catch (e) {
+    console.warn('[Audit] External data/dashboard_data.json fetch failed:', e.message);
   }
-})();
-const D = window.DASHBOARD_DATA || {};
+  window.DASHBOARD_DATA = D;
+}
+
+function yieldToMain() {
+  return new Promise(function(resolve) {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function() { setTimeout(resolve, 0); });
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
 
 function getEmbeddedSmartPicksFeed() {
   var data = (window.DASHBOARD_DATA || {}).smart_picks_feed || D.smart_picks_feed || null;
@@ -11591,6 +11605,8 @@ async function tryFetchFreshData() {
 
 // ?? Initial render ??
 async function init() {
+  await loadExternalDashboardDataIfFresher();
+
   // Pre-fetch regime_flip_detector report + HMM regime + Fear & Greed data (non-blocking)
   try {
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/regime_report.json?' + Date.now())
@@ -11632,16 +11648,22 @@ async function init() {
   renderVerifiedAlpha();
   // Fetch live prices and update PnL after initial render
   fetchLivePrices();
+  await yieldToMain();
+
   renderPortfolios();
   renderClaudePortfolios();
   renderClaudeTopPicks();
   renderAIBattle();
+  await yieldToMain();
+
   renderDashboards();
   renderSystems();
   renderBtVsFwd();
   renderLeaderboard();
   renderBundles();
   renderPermutations();
+  await yieldToMain();
+
   renderPerformance();
   renderAuditLog();
   renderMLHealth();
@@ -11832,7 +11854,7 @@ function closeSymModal() {
 }
 document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSymModal(); });
 
-init();
+setTimeout(function() { init(); }, 0);
 </script>
 
 <!-- Trade Drill-Down Modal -->
@@ -12577,9 +12599,10 @@ function exportTableToExcel(tableEl, filename) {
     link.click();
 }
 
-// Add export buttons + sortable headers + column filters to all major tables
-document.addEventListener('DOMContentLoaded', function() {
+// Add export buttons + sortable headers + column filters (deferred: avoids blocking main thread with init())
+function auditEnhanceAllTables() {
     document.querySelectorAll('table').forEach((table, idx) => {
+        if (table.dataset.auditTableEnhanced === '1') return;
         if (table.querySelectorAll('tr').length < 3) return;
 
         // --- Export CSV button ---
@@ -12669,7 +12692,20 @@ document.addEventListener('DOMContentLoaded', function() {
         } else if (headers[0]?.parentElement) {
             headers[0].parentElement.parentElement.insertBefore(filterRow, headers[0].parentElement.nextSibling);
         }
+        table.dataset.auditTableEnhanced = '1';
     });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    function scheduleEnhance() {
+        if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(function() { auditEnhanceAllTables(); }, { timeout: 4000 });
+        } else {
+            setTimeout(auditEnhanceAllTables, 800);
+        }
+    }
+    scheduleEnhance();
+    setTimeout(auditEnhanceAllTables, 3500);
 });
 </script>
 <script src="dashboard_enhancements.js"></script>
