@@ -1386,7 +1386,13 @@ def aggregate() -> List[Dict]:
         for sys_name_e, pick_e in entries:
             if pick_e["direction"] != chosen_dir:
                 continue
-            conf = float(pick_e.get("confidence", pick_e.get("ml_score", 0.50)))
+            _conf_raw = pick_e.get("confidence", pick_e.get("ml_score", 0.50))
+            try:
+                conf = float(_conf_raw)
+            except (ValueError, TypeError):
+                # Handle string confidence values like "HIGH", "LOW", "MEDIUM"
+                _conf_map = {"high": 0.85, "medium": 0.60, "low": 0.35, "very high": 0.95, "very low": 0.20}
+                conf = _conf_map.get(str(_conf_raw).lower().strip(), 0.50)
             if sys_name_e not in best_per_system or conf > best_per_system[sys_name_e][0]:
                 best_per_system[sys_name_e] = (conf, pick_e)
         agreeing = [(sn, bp[1]) for sn, bp in best_per_system.items()]
