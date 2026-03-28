@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Unified Audit Dashboard - Antigravity</title>
 <meta http-equiv="refresh" content="300">
 <style>
@@ -22,12 +22,19 @@
   --orange: #fb923c;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
+html {
+  overflow-x: clip;
+  max-width: 100%;
+}
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
   padding: 16px;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  max-width: 100%;
+  box-sizing: border-box;
 }
 a { color: var(--purple); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -552,8 +559,83 @@ a:hover { text-decoration: underline; }
 /* Responsive */
 @media (max-width: 768px) {
   .summary-row { grid-template-columns: repeat(2, 1fr); }
-  .filter-bar { flex-direction: column; }
+  .filter-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .filter-bar label { margin-right: 0; }
+  .filter-bar select,
+  .filter-bar input[type="text"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #filter-bar-advanced {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px;
+  }
+  #filter-bar-advanced > label:not([style*="inline-flex"]) { display: block; margin-bottom: 2px; font-size: 11px; }
+  #filter-bar-advanced select,
+  #filter-bar-advanced button,
+  #f-score-tier {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    box-sizing: border-box;
+  }
+  #btn-refresh,
+  #btn-full-refresh,
+  #btn-refresh-picks {
+    margin-left: 0 !important;
+    width: 100%;
+    max-width: 100%;
+  }
+  #score-tier-leverage-label,
+  #data-age-indicator,
+  #active-filter-tags {
+    margin-left: 0 !important;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .header h1 { font-size: 18px; line-height: 1.25; word-break: break-word; }
+  .header .subtitle { font-size: 12px; }
   .tab-btn { padding: 8px 10px; font-size: 12px; }
+  .tab-bar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
+  .trade-modal-overlay { padding: 12px 8px; align-items: flex-start; }
+  .trade-modal { padding: 16px 14px; max-height: 90vh; }
+  .sym-modal-grid { grid-template-columns: 1fr !important; }
+  .sym-perf-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .perf-bar-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .nc-grid { grid-template-columns: 1fr; }
+  #col-settings-panel {
+    left: 8px !important;
+    right: 8px !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    align-items: stretch;
+  }
+  body {
+    padding: 12px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  }
+  .audit-footer-disclaimer {
+    font-size: 10px;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
 }
 /* IC Winner Predictor columns */
 .ic-regime-ok { color: #22c55e; font-weight: 700; }
@@ -2540,14 +2622,14 @@ function showToast(msg, duration) {
   }
 })();
 
-// Auto-refresh every 30 seconds
-let _priceRefreshCountdown = 30;
+// Auto-refresh every 2 minutes (was 30s � 540 picks was crushing mobile)
+let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
   const el = document.getElementById('price-refresh-countdown');
   if (el) el.textContent = `Next: ${Math.max(0,_priceRefreshCountdown)}s`;
   if (_priceRefreshCountdown <= 0) {
-    _priceRefreshCountdown = 30;
+    _priceRefreshCountdown = 120;
     showToast('Updating prices...', 2000);
     fetchLivePrices(true);
   }
@@ -4110,8 +4192,37 @@ function isMeme(symbol) {
 
 // ?? Picks table ??
 const numCols = new Set(['entry_price','take_profit','stop_loss','confidence','rsi_at_entry','volume_ratio','pnl_pct','tp_remaining_pct','sl_remaining_pct','age_hours','rr_ratio','max_safe_leverage','score','bt_win_rate','bt_profit_factor','recent_pnl','recent_max_dd','_livePrice','_ic_track']);
+var _picksPageSize = 100; // Render 100 rows initially, "Load More" for rest (mobile perf)
+var _picksFullData = null;
+var _picksFullCols = null;
 function picksTable(picks, cols) {
   if (!picks.length) return '<div class="empty-state">No picks match the current filters.</div>';
+  _picksFullData = picks;
+  _picksFullCols = cols;
+  var displayPicks = picks.length > _picksPageSize ? picks.slice(0, _picksPageSize) : picks;
+  var loadMoreBtn = picks.length > _picksPageSize
+    ? '<div style="text-align:center;padding:12px"><button onclick="loadAllPicks()" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:10px 24px;font-weight:700;cursor:pointer;font-size:14px">Load All ' + picks.length + ' Picks (' + (picks.length - _picksPageSize) + ' more)</button></div>'
+    : '';
+  return _picksTableInner(displayPicks, cols) + loadMoreBtn;
+  }
+function loadAllPicks() {
+  if (!_picksFullData || !_picksFullCols) return;
+  _picksPageSize = 99999;
+  var container = document.getElementById('tab-active');
+  if (container) {
+    var tables = container.querySelectorAll('table');
+    if (tables.length) {
+      var lastTable = tables[tables.length - 1];
+      var parent = lastTable.parentNode;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = _picksTableInner(_picksFullData, _picksFullCols);
+      parent.replaceChild(tmp.firstElementChild, lastTable);
+      var btn = parent.querySelector('button[onclick="loadAllPicks()"]');
+      if (btn) btn.parentNode.remove();
+    }
+  }
+}
+function _picksTableInner(picks, cols) {
   const stratLookup = buildStratLookup();
   const hdrs = cols.map(c => {
     const tip = colTips[c.key];
@@ -11713,7 +11824,7 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  return []; // Fail silently — RSI/sparklines are optional enrichment
+  return []; // Fail silently � RSI/sparklines are optional enrichment
 }
 
 function closeSymModal() {
@@ -12562,7 +12673,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script src="dashboard_enhancements.js"></script>
-<div style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:6px 16px;font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);">
+<div class="audit-footer-disclaimer" style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:8px 12px;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);line-height:1.4;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
 </div>
 </body>

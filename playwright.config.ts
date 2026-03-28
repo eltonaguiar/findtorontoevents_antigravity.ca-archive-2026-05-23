@@ -65,6 +65,7 @@ export default defineConfig({
     /(?:^|\/)tests\/unified_dashboard_verify\.spec\.ts$/,
     /(?:^|\/)tests\/ms3_browse_play\.spec\.ts$/,
     /(?:^|\/)tests\/audit_dashboard_quality\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_dashboard_mobile\.spec\.ts$/,
     /(?:^|\/)tests\/alpha_audit_validation\.spec\.ts$/,
     /(?:^|\/)tests\/test_dashboards\.spec\.ts$/,
     /(?:^|\/)tests\/test_agreement_matrix\.spec\.ts$/,

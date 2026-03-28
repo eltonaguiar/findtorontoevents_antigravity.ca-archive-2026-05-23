@@ -60,7 +60,12 @@ jobs:
               git rebase --abort 2>/dev/null || true
               git stash
               git pull origin main
-              git stash pop || true
+              git stash pop || {
+                git diff --name-only --diff-filter=U | while read -r f; do
+                  git checkout --theirs -- "$f" 2>/dev/null || git checkout --ours -- "$f" 2>/dev/null || true
+                  git add "$f" 2>/dev/null || true
+                done
+              }
               git add -f skyrocket_detector/data/ || true
               git diff --cached --quiet || git commit -m "Skyrocket Detector scan $(date -u '+%Y-%m-%d %H:%M UTC') [retry]"
             }
