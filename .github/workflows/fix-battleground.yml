@@ -20,6 +20,7 @@ jobs:
         with:
           ref: gh-pages
           fetch-depth: 0
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Copy battleground from main
         run: |
@@ -28,6 +29,8 @@ jobs:
           ls -la battleground/
 
       - name: Commit and push
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -37,22 +40,7 @@ jobs:
             exit 0
           fi
           git commit -m "Update battleground from main"
-          # Retry push with exponential backoff (gh-pages target)
-          MAX_RETRIES=5
-          backoff=3
-          for attempt in $(seq 1 $MAX_RETRIES); do
-            if git push origin HEAD:gh-pages 2>&1; then
-              echo "Push succeeded on attempt $attempt"
-              exit 0
-            fi
-            echo "Push failed (attempt $attempt), backing off ${backoff}s..."
-            git pull --rebase origin gh-pages 2>/dev/null || {
-              git rebase --abort 2>/dev/null || true
-              git pull --no-rebase origin gh-pages 2>/dev/null || true
-            }
-            sleep $backoff
-            backoff=$((backoff * 2))
-          done
-          echo "ERROR: All $MAX_RETRIES push attempts failed"
-          exit 1
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          # Force push to gh-pages (deployment branch - always overwrite with latest)
+          git push origin HEAD:gh-pages --force
 

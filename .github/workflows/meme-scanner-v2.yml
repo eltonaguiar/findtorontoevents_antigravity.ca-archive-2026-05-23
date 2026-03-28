@@ -1,8 +1,8 @@
-name: Meme Coin Scanner v2 — Fixed & Monitored
+name: Meme Coin Scanner v2  Fixed & Monitored
 
 on:
   schedule:
-    # Scan (was */10 — hourly + */3h below are sufficient, saves ~4320 min/month)
+    # Scan (was */10  hourly + */3h below are sufficient, saves ~4320 min/month)
     # - cron: '*/10 * * * *'
     # Resolve past signals every 3 hours (2h window + buffer)
     - cron: '0 */3 * * *'
@@ -33,6 +33,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
 
     # Step 0: Deploy PHP file to server (ensures server has latest version)
@@ -55,7 +56,7 @@ jobs:
         put findcryptopairs/api/meme_scanner_fixed.php
         quit
         FTPEOF
-        echo "✅ Deployed meme_scanner_fixed.php to server"
+        echo " Deployed meme_scanner_fixed.php to server"
 
     # Step 1: Health Check (runs on hourly schedule)
     - name: Health Check
@@ -92,7 +93,7 @@ jobs:
         try:
             d = json.load(sys.stdin)
             if d.get('ok'):
-                print('✅ Scan successful')
+                print(' Scan successful')
                 print(f\"Version: {d.get('version', 'unknown')}\")
                 print(f\"Tier 1 found: {d.get('tier1_found',0)}/7\")
                 print(f\"Tier 2 discovered: {d.get('tier2_found',0)}\")
@@ -103,21 +104,21 @@ jobs:
                 
                 fixes = d.get('fixes_applied', {})
                 if fixes:
-                    print('\\n🔧 Fixes Applied:')
+                    print('\\n Fixes Applied:')
                     for fix, status in fixes.items():
-                        print(f\"  {'✅' if status else '❌'} {fix}\")
+                        print(f\"  {'' if status else ''} {fix}\")
                 
-                print('\\n🏆 Top Winners:')
+                print('\\n Top Winners:')
                 for w in d.get('winners', [])[:5]:
                     pair = w.get('pair','?').replace('_USDT','/USDT')
                     old_label = w.get('old_verdict', '?')
                     new_label = w.get('verdict', '?')
                     print(f\"  {pair:12s} Score:{w.get('score',0)} {new_label} (was: {old_label})\")
             else:
-                print(f\"❌ Error: {d.get('error','unknown error')}\")
+                print(f\" Error: {d.get('error','unknown error')}\")
                 sys.exit(1)
         except Exception as e:
-            print(f\"❌ Parse error: {e}\")
+            print(f\" Parse error: {e}\")
             print(f\"Raw: {sys.stdin.read()[:200]}\")
             sys.exit(1)
         " || echo "Scan output: $RESULT"
@@ -141,24 +142,24 @@ jobs:
                 losses = d.get('losses',0)
                 win_rate = d.get('win_rate',0)
                 
-                print(f\"✅ Resolved: {resolved} signals\")
-                print(f\"📊 Wins: {wins} | Losses: {losses} | Win Rate: {win_rate}%\")
+                print(f\" Resolved: {resolved} signals\")
+                print(f\" Wins: {wins} | Losses: {losses} | Win Rate: {win_rate}%\")
                 
                 # Performance indicator
                 if win_rate >= 40:
-                    print('🎯 Win rate meets target (40%+)')
+                    print(' Win rate meets target (40%+)')
                 elif win_rate >= 20:
-                    print('⚠️  Win rate below target but improving')
+                    print('  Win rate below target but improving')
                 elif resolved > 0:
-                    print('🔴 Win rate critically low - see research report')
+                    print(' Win rate critically low - see research report')
                 
                 print('\\nRecent outcomes:')
                 for det in d.get('details', [])[:5]:
                     pnl = det.get('pnl_pct',0)
-                    icon = '🟢' if pnl > 0 else '🔴' if pnl < 0 else '⚪'
+                    icon = '' if pnl > 0 else '' if pnl < 0 else ''
                     print(f\"  {icon} {det.get('pair','?'):12s} PnL:{pnl:+.2f}% {det.get('outcome','?')}\")
             else:
-                print(f\"ℹ️  {d.get('error','no signals to resolve')}\")
+                print(f\"  {d.get('error','no signals to resolve')}\")
         except Exception as e:
             print(f\"Parse error: {e}\")
         " || echo "Resolve output: $RESULT"
@@ -188,24 +189,24 @@ jobs:
             if d.get('ok'):
                 s = d.get('stats', {})
                 
-                print(f\"📈 Total Signals: {s.get('total_signals',0)}\")
-                print(f\"🎯 Win Rate: {s.get('overall_win_rate','--')}%\")
-                print(f\"💰 Avg P&L: {s.get('avg_pnl','--')}%\")
-                print(f\"🎲 Unique Pairs: {s.get('unique_pairs',0)}\")
-                print(f\"🔍 Total Scans: {s.get('total_scans',0)}\")
-                print(f\"📦 Version: {s.get('scanner_version','unknown')}\")
+                print(f\" Total Signals: {s.get('total_signals',0)}\")
+                print(f\" Win Rate: {s.get('overall_win_rate','--')}%\")
+                print(f\" Avg P&L: {s.get('avg_pnl','--')}%\")
+                print(f\" Unique Pairs: {s.get('unique_pairs',0)}\")
+                print(f\" Total Scans: {s.get('total_scans',0)}\")
+                print(f\" Version: {s.get('scanner_version','unknown')}\")
                 
                 # Data freshness indicator
                 freshness = s.get('data_freshness','unknown')
                 if freshness == 'fresh':
-                    print('✅ Data Freshness: FRESH')
+                    print(' Data Freshness: FRESH')
                 elif freshness == 'stale':
-                    print('⚠️  Data Freshness: STALE')
+                    print('  Data Freshness: STALE')
                 else:
-                    print('🔴 Data Freshness: CRITICAL')
+                    print(' Data Freshness: CRITICAL')
                 
                 if s.get('last_scan'):
-                    print(f\"🕐 Last Scan: {s.get('last_scan')}\")
+                    print(f\" Last Scan: {s.get('last_scan')}\")
             else:
                 print(f\"Error: {d.get('error','unknown')}\")
         except Exception as e:
@@ -217,6 +218,6 @@ jobs:
       if: failure()
       continue-on-error: true
       run: |
-        echo "🔴 WORKFLOW FAILED - Scanner may be down"
+        echo " WORKFLOW FAILED - Scanner may be down"
         # Could add Discord webhook alert here
 

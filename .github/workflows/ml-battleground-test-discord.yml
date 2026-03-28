@@ -16,6 +16,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: "3.11"
 
       - name: Install minimal dependencies
@@ -26,5 +27,5 @@ jobs:
           cd ml_battleground
           python -m test_discord
         # env:
-          # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: noisy/underperforming  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 

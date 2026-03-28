@@ -2,10 +2,10 @@ name: KIMI Goldmine Data Collection
 
 on:
   schedule:
-    # Every 15 minutes during market hours (9:30 AM - 4:00 PM EST, Mon-Fri)
-    - cron: '*/15 13-20 * * 1-5'
-    # Every hour outside market hours
-    - cron: '0 * * * *'
+    # Every 2 hours during market hours (reduced from */15 to ease queue pressure)
+    - cron: '0 13,15,17,19 * * 1-5'
+    # Every 2 hours outside market hours (reduced from hourly)
+    - cron: '0 */2 * * *'
   workflow_dispatch:  # Manual trigger
 
 jobs:
@@ -19,6 +19,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         fetch-depth: 0  # Full history for pull --rebase
+        token: ${{ secrets.GH_PAT || github.token }}
       
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
@@ -162,12 +163,15 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
+        update-environment: false
         python-version: '3.11'
 
     - name: Track Closed Trades
       run: python data/goldmine/track_closed_trades.py
 
     - name: Commit and Push Changes
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -178,6 +182,7 @@ jobs:
           echo "No changes to commit"
         else
           git commit -m "Update goldmine data - $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           for i in 1 2 3; do
             git pull --rebase origin main || true
             bash .github/scripts/safe_push.sh && break

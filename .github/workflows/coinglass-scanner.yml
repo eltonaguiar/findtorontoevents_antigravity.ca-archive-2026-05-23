@@ -31,6 +31,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
 
       - name: Install dependencies
@@ -81,12 +82,6 @@ jobs:
             exit 0
           fi
           git commit -m "Coinglass scan $(date -u +'%Y-%m-%d %H:%M UTC')"
-          # Retry push with rebase to handle concurrent pushes from other workflows
-          for i in 1 2 3; do
-            bash .github/scripts/safe_push.sh
-            echo "Push attempt $i failed, retrying in 5s..."
-            sleep 5
-          done
-          echo "::warning::Failed to push after 3 attempts"
-          exit 1
+          # safe_push.sh already has 5-attempt exponential backoff retry logic
+          bash .github/scripts/safe_push.sh
 
