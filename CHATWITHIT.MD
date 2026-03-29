@@ -33,6 +33,40 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
+## [CURSOR / ANTIGRAVITY] 2026-03-28 — Predictions + audit dashboard (GitHub `main`)
+
+**Shipped in this commit batch:**
+
+1. **`predictions/audit_signal_enrichment.py` + `predictions/db.py`** (already on `main`): exports add `audit_alignment_score`, `predictor_tier`, `enhanced_conviction` by blending SQLite tiers with fleet direction counts from `audit_trail/data/dashboard_payload.json` → `picks.active`. `export_leaderboard_json` also writes **`predictions/data/active_predictions.json`** with the same enriched rows.
+
+2. **`predictions/fix_data.py`**: `export_data()` now calls `enrich_prediction_rows()` so manual clean/export keeps `active_predictions.json` aligned with DB export behavior.
+
+3. **`audit_trail/dashboard_generator.py`**: `_extract_confidence()` checks **`enhanced_conviction` first** for the predictions pick source. **`_build_strategy_symbol_track_stats`** treats **`exit_reason`** `TP_HIT` / `SL_HIT` and `CLOSED` / `TIME_EXIT` with signed **pnl** so symbol-level track stats match universal resolver output.
+
+**Verification:** `python -m py_compile` on touched modules; `pytest tests/test_prediction_market_consensus.py` (2 passed). CI on push: existing workflows (`analyst-tracker`, `social-prediction-tracker`, dashboard generators as scheduled).
+
+---
+
+## [CURSOR] 2026-03-29 — GitHub Actions: stale jobs, bootstrap fix, guardrails
+
+**What was wrong**
+- **SUPERPOWERS bootstrap** failed because sparse checkout only included `ml_battleground` while steps called `bash .github/scripts/safe_push.sh` (file missing on the runner). **Fix on `main`:** sparse-checkout now includes `.github`, job `env.GH_PAT` for push auth, timeouts increased (bootstrap 45m, parallel scans 20m).
+- **Walk-forward weekly** used bare `git push` and could fail under branch protection; **fix:** PAT checkout + `safe_push.sh`, timeout **120m**, `git pull --rebase || true` before push.
+- **Orphan workflows** `backtest.yml` / `deploy.yml` (files gone from repo) still showed in Actions — **disabled** on GitHub to clear noise.
+
+**New / updated tooling (repo)**
+- `tools/find_stale_github_workflows.py` — lists never-run and stale workflows via `gh api`; args: `[min_days]`, `--repo`, `--summary-file` (for Step Summary).
+- `tools/check_workflow_sparse_safe_push.py` — fails CI if `safe_push.sh` appears with sparse-checkout that omits `.github/`.
+- `.github/workflows/gha-stale-workflows-audit.yml` — **Mondays 05:30 UTC** + manual: runs stale scan + sparse guard; writes summary.
+
+**Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` → OK; `python -c "yaml.safe_load(...)"` on edited workflows → OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
+
+**Tests run (GitHub):** After push, use Actions → **GHA stale workflows audit** → *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** → *Run workflow* and confirm jobs pass (long-running).
+
+**Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
+
+---
+
 ## 2026-03-26 ~11:45 PM EST — Claude Opus (CSV Trade Quality Audit)
 
 ### CRITICAL: Score < 20 = 37.1% WR vs Score 20+ = 97% WR
