@@ -13,13 +13,20 @@ LOOKBACK = 365
 COMMISSION = 0.05 / 100
 POSITION_SIZE = 0.20
 
+
 def compute_indicators(df):
     c = df["Close"]
+    h = df["High"]
+    l = df["Low"]
     
     # RSI 2-period for extreme mean reversion
     df["rsi2"] = rsi(c, 2)
     # EMA 200 for trend filter
     df["ema200"] = c.ewm(span=200, adjust=False).mean()
+    
+    # ATR for trailing stop
+    tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+    df["atr"] = tr.rolling(14).mean()
 
     # Lower Highs / Higher Lows filter
     df["sig"] = 0
@@ -43,6 +50,7 @@ def backtest(df):
     equity = 10000
     pos = 0
     entry_p = 0
+    ts_p = 0
     trades = []
     equity_curve = []
 
@@ -50,24 +58,32 @@ def backtest(df):
         row = df.iloc[i]
         p = row["Close"]
         sig = row["sig"]
+        atr = row["atr"]
 
         if pos != 0:
             pnl_pct = (p / entry_p - 1) * pos * 100
-            # Exit rules: RSI reaches 70 (Long) or 30 (Short) OR 0.5% SL
-            if pos == 1 and (row["rsi2"] > 70 or pnl_pct <= -0.5):
-                pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
-                equity += pnl
-                trades.append({"pnl_pct": pnl_pct, "reason": "EXIT"})
-                pos = 0
-            elif pos == -1 and (row["rsi2"] < 30 or pnl_pct <= -0.5):
-                pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
-                equity += pnl
-                trades.append({"pnl_pct": pnl_pct, "reason": "EXIT"})
-                pos = 0
+            # Update Trailing Stop price
+            if pos == 1:
+                ts_p = max(ts_p, p)
+                stop_price = ts_p - 2.5 * atr
+                if p <= stop_price or row["rsi2"] > 70:
+                    pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
+                    equity += pnl
+                    trades.append({"pnl_pct": pnl_pct, "reason": "EXIT"})
+                    pos = 0
+            elif pos == -1:
+                ts_p = min(ts_p, p)
+                stop_price = ts_p + 2.5 * atr
+                if p >= stop_price or row["rsi2"] < 30:
+                    pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
+                    equity += pnl
+                    trades.append({"pnl_pct": pnl_pct, "reason": "EXIT"})
+                    pos = 0
 
-        if pos == 0 and sig != 0:
+        if pos == 0 and sig != 0 and not np.isnan(atr):
             pos = int(sig)
             entry_p = p
+            ts_p = p
             equity -= (equity * POSITION_SIZE * COMMISSION)
 
         equity_curve.append(equity)
