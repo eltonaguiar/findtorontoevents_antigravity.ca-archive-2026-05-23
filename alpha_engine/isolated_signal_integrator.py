@@ -64,6 +64,8 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("genome/data/momentum_scalp_picks.json", "picks", "genome_mutations"),
     # --- Predictions (social media / analyst predictions — self-tracked but isolated) ---
     ("predictions/data/active_predictions.json", None, "predictions"),
+    # --- Revival picks (DNA-relaxed variants of top-performing dormant strategies) ---
+    ("alpha_engine/data/revival_picks.json", None, "dna_revival"),
 ]
 
 
