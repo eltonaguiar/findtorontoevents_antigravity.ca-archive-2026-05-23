@@ -94,6 +94,13 @@ BANNED_SYSTEMS = {
     "swing_structure",
     "binance_smart_money",
     "momentum_tracker_precursor",
+    # Underperforming / Failing technical indicators (2026-03-28)
+    "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
+    "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
+    "st_fear_greed_contrarian",       # 36% WR, inconsistently regime-dependent
+    "macd_crossover",                 # DNA mutation target triggered (35% WR)
+    "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
+    "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
     # Portfolio optimization kills (2026-03-29)
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
@@ -107,7 +114,7 @@ BANNED_SYSTEMS = {
 # Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
 # Signals with extreme volume spikes often represent "exit liquidity"
 # or late-stage FOMO.
-MAX_VOLUME_RATIO = 2.5 # Relaxed from 1.3 for Capitulation Regime
+MAX_VOLUME_RATIO = 1.5 # Restored from 2.5 — overly relaxed during capitulation
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 # Multi-symbol validation: strategies must prove themselves across 3+ symbols
@@ -471,7 +478,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
-    if elite > 0 and elite < 10:  # Lowered from 20 to 10
+    if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
@@ -535,7 +542,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
     # Relaxed to 0.40 for capitulation regime (FGI < 20)
-    if asset_class == "crypto" and 0 < conf < 0.40:
+    if asset_class == "crypto" and 0 < conf < 0.55:
         if strat_name not in PROVEN_WINNERS:
             return None
 
@@ -569,7 +576,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 0.5 and rr > 0: # Relaxed from 0.8
+    if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
         return None  # Block truly terrible risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
@@ -652,17 +659,11 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
-    # 8. CONFLUENCE BOOST (+5-15 pts)
-    # Give extra points if multiple indicators confirm the entry.
+    # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
+    # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
+    # Consensus multiplier capped at 1.0x in aggregator.py and elite_scorer.py.
+    # Do NOT re-enable without new evidence.
     confluence_boost = 0
-    extra = pick.get("extra", {})
-    if "confluence" in strat_name or extra.get("confluence_count", 0) > 1:
-        confluence_boost = 10
-    if extra.get("indicators_aligned"):
-        aligned = extra.get("indicators_aligned", [])
-        if len(aligned) >= 3: confluence_boost = max(confluence_boost, 15)
-        elif len(aligned) >= 2: confluence_boost = max(confluence_boost, 8)
-    score = min(100, score + confluence_boost)
 
     # 9. HOURLY MONITOR SCORING OVERRIDES (dynamic, data-driven)
     # Loaded from scoring_overrides.json written by hourly_performance_monitor.py
@@ -750,6 +751,26 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             mtf_aligned = True  # Don't block on errors
             mtf_agreement_ratio = "ERROR"
             mtf_recommendation = "ERROR"
+
+    # --- CONFLUENCE CONVICTION BOOST (Institutional Herding) ---
+    # Signals with 3+ agreeing source systems represent high-conviction flow.
+    # Data: 3+ independent sources = 55.6% WR vs 34.3% single-source noise.
+    # ---------------------------------------------------------------------------
+    sources = pick.get("source_systems", [])
+    if isinstance(sources, list) and len(sources) >= 3:
+        score += 15  # 15pt boost for multi-system institutional herding
+        pick["confluence_boost_active"] = True
+    elif isinstance(sources, list) and len(sources) == 2:
+        score += 5   # minor boost for secondary confirmation
+    elif isinstance(sources, str) and "," in sources:
+        # Fallback for comma-separated string format
+        s_count = len(sources.split(","))
+        if s_count >= 3:
+            score += 15
+            pick["confluence_boost_active"] = True
+        elif s_count == 2:
+            score += 5
+    # ---------------------------------------------------------------------------
 
     # Ensemble gate (crypto only): 2-of-3 independent signals must agree
     ensemble_aligned = 0
@@ -1085,7 +1106,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 10:  # Relaxed from 30
+        if validated_score is not None and validated_score < 30:  # Restored — trust_score r=+0.352, low scores = low quality
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:

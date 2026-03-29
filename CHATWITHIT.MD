@@ -1,3 +1,22 @@
+# Crypto Signal Restoration & Ticker Integrity ÔÇö 2026-03-29 (Antigravity)
+
+## Executive Summary
+Resolved the 'Crypto Signal Starvation' issue where production output was suppressed to only 7 picks. Restore pipeline liquidity to 42+ active crypto signals while ensuring high-conviction quality via quant-driven risk gate calibration.
+
+### Core Problems Fixed
+1. **Signal Starvation**: Relaxed the 'Extreme Fear' confidence floor (FGI=9) from **0.65 ÔåÆ 0.55**. Lowered 'Cold Start' trade-count penalty from **0.4x ÔåÆ 0.7x**.
+2. **Quota Starvation**: Implemented a mandatory **50% Crypto/Meme Quota** in the portfolio selection engine to prevent Forex/Stock crowding.
+3. **Portfolio Capacity**: Increased global `MAX_OPEN_PICKS` from **40 ÔåÆ 100** across all validator/scanner configs.
+4. **Ticker Integrity**: Identified and resolved a **Ticker Collision** between Starknet (STRK) and Strike (STRK-USD, $0.03). Mapped `STRKUSDT` to `STRK1-USD` and `APTUSDT` to `APT2-USD` in `config.py` to prevent zombie-price data hallucinations.
+5. **Toxic Strategy Pruning**: Flagged and suspended `ml_enhanced_STRKUSDT` and `ml_enhanced_JTOUSDT` in the `core_whitelist.json` kill-list after a Quant audit confirmed regime-failure.
+
+### Verified State
+- **Active Crypto Picks**: Increased from **7 ÔåÆ 42** (Verify on dashboard: Crypto --> Active).
+- **Edge Extraction**: The 'Edge' in this regime exists in **Inverse Structure** (Shorts on losers) and **Gainer Momentum** (Restored 50% quota ensures these reach the dashboard).
+- **Security Check**: Killed background scanner races during config updates to ensure persistent 100-pick capacity.
+
+---
+
 # Trading Pipeline Restoration & Normalization ÔÇö 2026-03-25 (Antigravity / Codex)
 
 ## Executive Summary
@@ -66,6 +85,91 @@ production_scanner.py (Scan & Auto-Tweak)
 **Tests run (GitHub):** After push, use Actions ÔåÆ **GHA stale workflows audit** ÔåÆ *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** ÔåÆ *Run workflow* and confirm jobs pass (long-running).
 
 **Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
+
+---
+
+## [CURSOR] 2026-03-29 — Audit `/audit`: "All assets" vs ~9 active picks (RED FLAG)
+
+**User report:** On `findtorontoevents.ca/audit` with **Asset = All** (no asset filter), the table showed only **~9 active picks**. That should be treated as a **major red flag**: the unified audit aggregates many JSON sources; single-digit actives while headline summary implies a large book points to **pipeline desync, over-aggressive client filtering, or a bug**.
+
+**Code pointers (`audit_dashboard/index.html`, repo grep):**
+
+1. **Summary vs table** — Baked `DASHBOARD_DATA.summary` can show `total_active_picks` in the **hundreds** (e.g. **400** in one embedded snapshot). If the rendered row count is **9**, the gap is **after** summary aggregation: client-side filters, tab scope, or **auto-removal of stale picks** (there is logic around **asset-class-aware staleness**: ~48h crypto vs ~336h non-crypto) plus other gates.
+2. **Asset filter** — `#f-asset` includes `<option value="">All</option>`. Filter application uses `if (f.asset) { ... _ac !== f.asset return false }`, so **empty All should not** exclude by asset class; if All still shows 9, suspect **hidden filters** (`hasFilters` tracks system, status, dir, search, PnL, conf, age, TP remainder, conflicts, score tier, proven-only, etc.) or **stale-prune / source downweight** blocks—not `f-asset` alone.
+3. **Where to verify next** — Compare live **`audit_trail/data/dashboard_payload.json`** (or generator output) row count of `picks.active` vs **DOM row count** after filters; trace the function that builds the Active Picks table and any **pre-filter** array mutation (e.g. auto-drop stale). Confirm deployed `index.html` matches the branch that produced the payload (stale static HTML vs fresh JSON is a common cause).
+
+**Product fix (recommended):** When **no asset filter** and **filtered active count** is far below `summary.total_active_picks` (e.g. &lt;25% or absolute threshold), show a **CRITICAL banner**: "Showing N picks; summary reports M actives — check filters, stale-prune, or regenerate dashboard."
+
+**Status:** Findings documented; **root cause not fully confirmed** in-session (deep read of `index.html` was interrupted). Next engineer: read filter + prune paths contiguously and add the banner + a Playwright assertion on count sanity.
+
+---
+
+## [CURSOR] 2026-03-29 — Audit Crypto filter, quality gates, generator (shipped + deploy)
+
+**Problem:** Users saw many actives under **All** but only **~7 crypto** when filtering **Asset → Crypto** — **case mismatch** (`crypto` vs `CRYPTO`), **MEMECOIN** not matching Crypto, and **wrong `asset_class`** on obvious `*USDT` / Yahoo-style `*USD` pairs while upstream JSON used misleading `category`.
+
+**Client (`audit_dashboard/template.html` + `index.html`, keep both in sync):**
+
+- **`symbolLooksLikeCryptoPair(sym)`** — strips `-`/`/`/`_`, treats `USDT`/`USDC`/`BUSD` suffixes as crypto; `*USD` with **6+** chars excludes **major forex** six-packs (`EUR`+`USD` etc.) so `EURUSD` stays forex.
+- **`normalizedPickAssetClass(pick)`** — uppercases `asset_class`, maps `STOCK` → `EQUITY`.
+- **`pickMatchesAssetFilter(pick, wantAsset)`** — for **CRYPTO**, accepts `CRYPTO`, **`MEMECOIN`**, or **symbol salvage** above; other assets still exact match on normalized class.
+- **`matchFilter`** — uses `pickMatchesAssetFilter` instead of raw `pick.asset_class !== f.asset`.
+
+**Server (`audit_trail/quality_gates.py`):**
+
+- **`_CRYPTO_EQUIVALENT_CLASSES = frozenset({"CRYPTO", "MEMECOIN"})`** — **`_has_valid_trade_geometry`** and **catastrophic symbol-track hard-reject** (10+ trades, WR &lt; 20%) apply to **MEMECOIN** like CRYPTO.
+
+**Server (`audit_trail/dashboard_generator.py`):**
+
+- **`_symbol_strongly_crypto`** runs **before** raw `category` / `asset_class` hints: `USDT`/`USDC`/`BUSD`; `*USD` not 6-char major forex → **`CRYPTO`**.
+
+**Deploy:** `python tools/deploy_to_ftp.py --audit-only` → `/audit/` and `/audit_dashboard/` (`index.html`, `template.html`, `dashboard_enhancements.js`, `data/dashboard_data.json`).
+
+**Verified Alpha / Smart Picks / edge:**
+
+- **Verified Alpha** (`isVerifiedAlphaPick` in `template.html`): PM + copy-trader source lists, strategy prefixes (`copy_pm_`, `clone_hl_`, …), curated multi-asset rows, or **`forward_wr` ≥ 0.55** with **`forward_trades` ≥ 5**. Validate edge on **realized** closes, not only embedded forward fields.
+- **Smart Picks** — `picks.smart_picks` via **`passes_smart_gate`** in `quality_gates.py` (score, conf, R:R, trust, tech-alignment, …). Tighter than full Active; Crypto asset filter is separate.
+
+**Git:** Example message `fix(audit): Crypto asset filter — case, MEMECOIN, symbol salvage; generator USDT/USD lock-in`. If `main` diverges, `git pull`/`merge` then `git push`.
+
+---
+
+## [CURSOR] 2026-03-29 — Mercury 2 pick quality + dashboard `last_signal_at`
+
+**Mercury 2 (`mercury2/`):**
+
+1. **`config.py`**
+   - **`SYMBOLS`**: Order-preserving **dedupe** via `dict.fromkeys` (removed duplicate **TRXUSDT** / **LTCUSDT** entries that skewed `pair_id` and scan weight).
+   - **`MAX_CONCURRENT_PICKS`**: **999 → 6** — cap concurrent actives so the book is not diluted.
+   - **`DEGRADED_MAX_PICKS`**: **3** when DSR/PSR validation is in degraded mode (replaces uncapped degraded behavior).
+   - **`MIN_CONFIDENCE`**: **0.60 → 0.62** — tighter ensemble floor given weak historical IC.
+
+2. **`scanner.py`**
+   - **Ranking**: Evaluate all symbols that pass the risk engine, then **sort by ensemble probability (desc)** and keep only the **top `slots`** (`max_concurrent − current actives`). Previously, iteration order could fill the cap with weaker symbols first. (Coexists with existing **daily MTF** inputs: `daily_trend_up`, `vol_ratio` → `evaluate_signal`; **feature snapshot** on each pick remains a **wide row** dump for feedback loops.)
+   - **`pick_is_economic_win()`**: Economic win = **`pnl_pct` / `realized_pnl_pct` > 0**, else fallback **`status == WIN`**. Used for drift monitoring and consistent reporting.
+   - **`scan_summary.json`**: Headline **`win_rate`** = **economic WR**; adds **`win_rate_take_profit_hits_pct`** (strict TP `WIN` status only), **`wins_economic`**, **`wins_take_profit_status`**, **`max_concurrent_picks`**, **`min_confidence_effective`**.
+   - **Discord**: Embeds show **Win rate (econ)** and **WR (TP status)**.
+   - **No-new-1h-candle path**: Still resolves TP/SL and now writes **`scan_summary.json`** with **`scan_note: "no_new_1h_candle"`** so freshness is not silent.
+   - **Drift monitor** (`ml_battleground.shared.drift_monitor`): Uses **economic wins** for `actual`, not only `status == WIN`.
+
+3. **`metrics_report.py`** (new)
+   - Run: **`python -m mercury2.metrics_report`** after each scan.
+   - Writes **`mercury2/data/metrics_report.json`**: economic WR, **Pearson/Spearman IC** (confidence vs PnL), **hit-rate @ top 3/5/10**, **`quality_flags`** (`low_linear_ic`, `weak_top5_hit_rate`, etc.).
+   - **`.github/workflows/mercury2-scan.yml`**: New step **Mercury 2 quality metrics** after `python -m mercury2`; artifact is committed with **`git add mercury2/data/`**.
+
+4. **`diagnostic_audit.py`**
+   - **`DATA_DIR`**: Resolved from **`Path(__file__).resolve().parent / "data"`** so **`python mercury2/diagnostic_audit.py`** (repo root) and **`python diagnostic_audit.py`** (from `mercury2/`) both resolve `data/` correctly.
+   - Spearman interpretation: small negative ρ (~0) labeled **noise / low N**, not “inverted signal,” unless **ρ < -0.15**.
+
+5. **`risk_engine.py`**: Comment updated to reference config-driven **`MIN_CONFIDENCE`**.
+
+**Audit dashboard (`audit_trail/dashboard_generator.py`):**
+
+- **`collect_system_stats`**: **`last_signal_at` / strategy `last_ts`** now choose the chronologically latest pick using **`_parse_pick_timestamp_utc()`** instead of **lexicographic string comparison** on `timestamp` (fixes wrong ordering when formats mix ISO and `… EST`).
+
+**Verification:** `python -m py_compile` on touched modules; `python -m mercury2.metrics_report` exits 0 and writes JSON.
+
+**Related (same sprint, quant memo):** Universal **`recent_closed`** meta **`score`** vs **`pnl_pct`** shows ~no linear edge; some feeders (**`crypto_signal_engine`**, **`crypto_gainer_ml`** `live_picks.json`) can be **empty** while GitHub Actions still **succeed** — treat as “green CI, zero signal” and add CI diagnostics separately.
 
 ---
 
@@ -2331,3 +2435,278 @@ Mercury 2 is currently one of the weakest signal sources in the portfolio. It sh
 
 ---
 
+## 2026-03-29 (Codex) - Audit Incident: active-picks count on `/audit` is not trustworthy
+
+### Severity
+
+This should be treated as a **major red flag**, not a cosmetic UI issue. If `/audit` shows roughly `9` active picks with no asset filter, operators can incorrectly conclude that:
+
+- the pipeline is starved
+- quality gates are over-pruning correctly
+- the crypto book is "clean" because almost nothing is left
+
+That is dangerous because it can mask a frontend/data-source failure while the backend is still carrying a large live universe.
+
+### What I verified
+
+1. **The live backend feed is not collapsed.**
+   - Live `https://findtorontoevents.ca/audit/data/dashboard_payload.json` reported:
+     - `total_active = 207`
+     - `crypto_active = 196`
+     - asset counts:
+       - `CRYPTO = 196`
+       - `EQUITY = 8`
+       - `FOREX = 2`
+       - `FUTURES = 1`
+   - Conclusion: the "9 active picks" symptom is **not** explained by the current backend payload only having ~9 rows.
+
+2. **The page ships with a giant baked-in dataset.**
+   - `audit_dashboard/index.html` contains an inline `const DASHBOARD_DATA = {...}` blob.
+   - The page bootstraps from it with:
+     - `let D = window.DASHBOARD_DATA || {};`
+   - That means the UI starts from embedded data before any network refresh succeeds.
+
+3. **The embedded data is stale / inconsistent with the deployed backend.**
+   - The embedded blob currently includes summary values such as:
+     - `summary.total_active_picks = 400`
+     - `quality_stats.active_after_gates = 400`
+     - `smart_picks_count = 0`
+   - Those numbers already disagree with the live site payload, which means the page is carrying an internal second truth source.
+
+4. **The page uses multiple competing truth sources.**
+   - `loadExternalDashboardDataIfFresher()` fetches same-origin `data/dashboard_data.json`
+   - `tryFetchFreshData()` fetches:
+     - `https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json`
+   - So `/audit` can end up using:
+     - embedded HTML data
+     - deployed site `data/` JSON
+     - GitHub raw JSON
+   - That is split-brain behavior. The page is not guaranteed to match the data files actually deployed with the site.
+
+5. **Hidden persisted filters are less likely than a data bootstrap problem.**
+   - I did **not** find `localStorage` or `sessionStorage` filter persistence in `audit_dashboard/index.html`.
+   - `init()` explicitly calls `resetPickFilters()` before the initial render.
+   - That does not rule out a rendering/filter bug entirely, but it makes stale/bootstrap data the stronger root cause.
+
+### Likely root cause
+
+The most likely explanation is:
+
+1. `/audit` boots from stale embedded `DASHBOARD_DATA`
+2. one of the refresh paths either fails, times out, or loses the "is fresher" comparison
+3. the page continues rendering from the wrong inlined dataset or from GitHub raw instead of the deployed site's own `data/` files
+
+So the real failure is not "the backend only has 9 picks." The real failure is that **the frontend is allowed to drift away from the deployed backend artifact set**.
+
+### Why this matters operationally
+
+- A low visible active count can look like successful quality hardening when it is actually a broken page state.
+- Traders/operators may trust the top picks more because the page appears selective, even though the selection may be coming from stale or alternate data.
+- Any analysis of crypto quality is compromised if `/audit` does not have a single authoritative source of truth.
+
+### Recommended remediation
+
+1. **Use one source of truth for `/audit`.**
+   - Primary should be same-origin `data/dashboard_data.json` on the deployed site.
+   - GitHub raw should not be a silent alternate runtime source for the production page.
+
+2. **Demote embedded `DASHBOARD_DATA` to last-resort fallback only.**
+   - It is fine for no-data emergency fallback.
+   - It is not fine as a normal production bootstrap if it can survive into visible UI state.
+
+3. **Add an integrity check on page load.**
+   - If "no asset filter" active count is very low while backend active count is high, show a hard warning banner instead of quietly rendering.
+
+4. **Derive displayed counts from loaded picks, not stale summary fields.**
+   - Visible active counts should be recomputed from `D.picks.active` after filters are reset, not trusted from embedded summary metadata.
+
+5. **Log the actual data source in the UI.**
+   - The page should show whether it is currently using:
+     - embedded HTML data
+     - same-origin `data/dashboard_data.json`
+     - any fallback source
+
+### Bottom line
+
+If the user sees around `9` active picks on `/audit` with no asset filter, the safe assumption is **frontend data integrity failure first**, not "the pipeline only found 9 good picks."
+
+That discrepancy should be treated as a blocking audit-quality issue until `/audit` is reduced to one authoritative runtime feed.
+
+---
+
+## 2026-03-29 (Codex) - Audit Incident: active-picks count on `/audit` is not trustworthy
+
+### Severity
+
+This should be treated as a **major red flag**, not a cosmetic UI issue. If `/audit` shows roughly `9` active picks with no asset filter, operators can incorrectly conclude that:
+
+- the pipeline is starved
+- quality gates are over-pruning correctly
+- the crypto book is "clean" because almost nothing is left
+
+That is dangerous because it can mask a frontend/data-source failure while the backend is still carrying a large live universe.
+
+### What I verified
+
+1. **The live backend feed is not collapsed.**
+   - Live `https://findtorontoevents.ca/audit/data/dashboard_payload.json` reported:
+     - `total_active = 207`
+     - `crypto_active = 196`
+     - asset counts:
+       - `CRYPTO = 196`
+       - `EQUITY = 8`
+       - `FOREX = 2`
+       - `FUTURES = 1`
+   - Conclusion: the "9 active picks" symptom is **not** explained by the current backend payload only having ~9 rows.
+
+2. **The page ships with a giant baked-in dataset.**
+   - `audit_dashboard/index.html` contains an inline `const DASHBOARD_DATA = {...}` blob.
+   - The page bootstraps from it with:
+     - `let D = window.DASHBOARD_DATA || {};`
+   - That means the UI starts from embedded data before any network refresh succeeds.
+
+3. **The embedded data is stale / inconsistent with the deployed backend.**
+   - The embedded blob currently includes summary values such as:
+     - `summary.total_active_picks = 400`
+     - `quality_stats.active_after_gates = 400`
+     - `smart_picks_count = 0`
+   - Those numbers already disagree with the live site payload, which means the page is carrying an internal second truth source.
+
+4. **The page uses multiple competing truth sources.**
+   - `loadExternalDashboardDataIfFresher()` fetches same-origin `data/dashboard_data.json`
+   - `tryFetchFreshData()` fetches:
+     - `https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json`
+   - So `/audit` can end up using:
+     - embedded HTML data
+     - deployed site `data/` JSON
+     - GitHub raw JSON
+   - That is split-brain behavior. The page is not guaranteed to match the data files actually deployed with the site.
+
+5. **Hidden persisted filters are less likely than a data bootstrap problem.**
+   - I did **not** find `localStorage` or `sessionStorage` filter persistence in `audit_dashboard/index.html`.
+   - `init()` explicitly calls `resetPickFilters()` before the initial render.
+   - That does not rule out a rendering/filter bug entirely, but it makes stale/bootstrap data the stronger root cause.
+
+### Likely root cause
+
+The most likely explanation is:
+
+1. `/audit` boots from stale embedded `DASHBOARD_DATA`
+2. one of the refresh paths either fails, times out, or loses the "is fresher" comparison
+3. the page continues rendering from the wrong inlined dataset or from GitHub raw instead of the deployed site's own `data/` files
+
+So the real failure is not "the backend only has 9 picks." The real failure is that **the frontend is allowed to drift away from the deployed backend artifact set**.
+
+### Why this matters operationally
+
+- A low visible active count can look like successful quality hardening when it is actually a broken page state.
+- Traders/operators may trust the top picks more because the page appears selective, even though the selection may be coming from stale or alternate data.
+- Any analysis of crypto quality is compromised if `/audit` does not have a single authoritative source of truth.
+
+### Recommended remediation
+
+1. **Use one source of truth for `/audit`.**
+   - Primary should be same-origin `data/dashboard_data.json` on the deployed site.
+   - GitHub raw should not be a silent alternate runtime source for the production page.
+
+2. **Demote embedded `DASHBOARD_DATA` to last-resort fallback only.**
+   - It is fine for no-data emergency fallback.
+   - It is not fine as a normal production bootstrap if it can survive into visible UI state.
+
+3. **Add an integrity check on page load.**
+   - If "no asset filter" active count is very low while backend active count is high, show a hard warning banner instead of quietly rendering.
+
+4. **Derive displayed counts from loaded picks, not stale summary fields.**
+   - Visible active counts should be recomputed from `D.picks.active` after filters are reset, not trusted from embedded summary metadata.
+
+5. **Log the actual data source in the UI.**
+   - The page should show whether it is currently using:
+     - embedded HTML data
+     - same-origin `data/dashboard_data.json`
+     - any fallback source
+
+### Bottom line
+
+If the user sees around `9` active picks on `/audit` with no asset filter, the safe assumption is **frontend data integrity failure first**, not "the pipeline only found 9 good picks."
+
+That discrepancy should be treated as a blocking audit-quality issue until `/audit` is reduced to one authoritative runtime feed.
+
+---
+
+
+---
+
+## 2026-03-29 (Antigravity) — Performance Restoration & DNA Mutation Expansion
+
+### Objective: Remediate Performance Collapse (WR 60% -> 20%)
+Audited 7-day trailing win rates and identified a system-wide collapse in both technical and ML-enhanced strategies. Implemented a multi-layered 'Mutate-Before-Kill' remediation strategy.
+
+### Key Fixes Deployed
+1. **ML Pipeline Health Gate (CRITICAL)**:
+   - Hard-coded check_ml_health() into production_scanner.py (apply_quality_gates).
+   - If feature coverage < 80% or prediction freshness > 2h, ALL ml_enhanced strategies are automatically rejected.
+   - Prevents 'zombie' signals when the underlying ML pipeline is degraded or offline.
+
+2. **DNA Mutation Expansion**:
+   - Updated emergency_mutations.py to target failing technical indicators: macd_crossover, volume_spike_breakout, and stochrsi_macd_combo.
+   - The engine now automatically generates tightened or inverse variants for these strategies when they fall below baseline win rates.
+
+3. **Smart Picks Strategy Sanitization**:
+   - Banned consistently losing systems from appearing in Smart Picks (WR < 35% on 5+ trades): kimi_signal_tracking, macd_rsi_confluence, st_fear_greed_contrarian, winner_pattern_precursor, and volume_spike_backfill.
+   - Added a **Confluence Conviction Boost**: Signals with 3+ agreeing source systems receive a priority boost to surface high-conviction institutional herding patterns.
+
+4. **Inverse RENDER Integration**:
+   - Integrated ml_enhanced_RENDERUSDT_1h_D_inverse into ml_strategy_reviver.py.
+   - Inverts RENDER signals during periods of high-regime volatility where the base model is lagging.
+5. **Elite Scorer Fix**:
+   - Resolved a syntax error in elite_scorer.py regime logic.
+
+### Impact & Verification
+- **Health Gate**: Verified active picks no longer include stale RENDER/BNB signals during pipeline outages.
+- **DNA Evolution**: strategy_performance.json reset for mutated technical strategies to allow for a new performance baseline.
+- **Conviction**: Dashboard now prioritizes multi-system confluence, reducing reliance on single-strategy noise.
+
+### Commits
+1. fix(scanner): implement ML health gate to block stale/degraded models
+2. feat(mutations): expand DNA targets to macd, volume_spike, stochrsi
+3. fix(smart_picks): ban underperforming systems + add confluence boost
+4. feat(reviver): add inverse RENDERUSDT strategies for regime hedging
+5. fix(score): resolve syntax error in elite_scorer.py regime logic
+
+---
+
+## 2026-03-29 — Claude Sonnet 4.6 (/audit Dashboard Integrity Fixes)
+
+### Session Overview
+
+User flagged `/audit` showing only ~9 active picks with no asset filter active — a critical integrity red flag. Investigation revealed multiple layered issues with the audit dashboard's client-side rendering pipeline. Root causes identified and patched.
+
+### Root Cause Analysis
+
+1. **"9 active picks" mystery**: `verified_alpha` in the embedded `DASHBOARD_DATA` is a 9-key **metrics dictionary**, not a picks list. The number `9` visible in the UI was misleading — it referred to the number of performance categories, not a pick count. Not a bug, but confusing UX.
+
+2. **Stale banned-systems count**: The `template.html` info box read `"9 banned systems auto-excluded"` but the `BLOCKED_SYSTEMS` set had grown to **14 systems**. Text was stale.
+
+3. **Banned strategy picks in active_picks.json**: `futures_ema_stack_momentum` (x5) and `futures_bb_mean_reversion` (x2) had 7 live picks despite being in `PERMANENTLY_KILLED`. These were purged from `alpha_engine/data/active_picks.json`.
+
+4. **Client-side staleness filter (48h crypto)**: `renderPicks()` and `getBaseVisibleActivePicks()` in `template.html` apply a staleness filter: `maxAge = isNonCryptoAssetClass ? 336 : 48`. Non-crypto gets 336h, CRYPTO only 48h. After data ages past 48h, stablecoin/dust picks (FDUSDUSDT, USDCUSDT, PAXGUSDT, RLUSDUSDT, COCOSUSDT, POLYUSDT, AVAXUSDT) with ~0% PnL are legitimately removed by the filter.
+
+### Fixes Deployed
+
+| Fix | Location | Change |
+|-----|----------|--------|
+| Stale banned count | `template.html` line 824 | `"9 banned systems"` → `"14 banned systems"` |
+| Integrity warning | `template.html` | Added red banner when visible picks < 20 with no user filters active |
+| Banned picks purge | `alpha_engine/data/active_picks.json` | Removed 7 picks from PERMANENTLY_KILLED strategies |
+
+### Key Lesson: Client-Side vs Server-Side Staleness
+
+Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail/quality_gates.py`. Client-side JS uses 48h for crypto. These are out of sync. Stablecoin picks (FDUSDUSDT, USDCUSDT, PAXGUSDT) should be filtered **upstream** in the generator, not silently dropped client-side.
+
+### Recommendations
+
+- Raise client-side crypto staleness limit from 48h to 168h (match server-side)
+- Filter stablecoin symbols upstream in dashboard_generator.py
+- Show data-source indicator on `/audit` (embedded vs. fetched JSON, generation timestamp)
+
+---

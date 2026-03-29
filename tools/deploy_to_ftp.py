@@ -350,7 +350,7 @@ def deploy_crypto(ftp: ftplib.FTP, main_remote_base: str = "") -> bool:
 
 
 def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
-    """Upload audit HTML/JS to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
+    """Upload audit HTML/JS/data to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
     base = main_remote_base.rstrip("/")
     local_dir = WORKSPACE / "audit_dashboard"
     names = ("index.html", "dashboard_enhancements.js", "template.html")
@@ -363,12 +363,42 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
             remote = f"{base}/{prefix}/{name}"
             if _upload_file(ftp, local_path, remote):
                 n += 1
+    # Also upload data files (dashboard_data.json is critical — JS fetches it separately)
+    data_dir = local_dir / "data"
+    if data_dir.is_dir():
+        for data_file in ("dashboard_data.json",):
+            local_path = data_dir / data_file
+            if local_path.is_file():
+                for prefix in ("audit", "audit_dashboard"):
+                    _ensure_dir(ftp, f"{base}/{prefix}/data")
+                    remote = f"{base}/{prefix}/data/{data_file}"
+                    if _upload_file(ftp, local_path, remote):
+                        n += 1
     print(f"  -> {n} audit file upload(s) under {base}/audit/ and .../audit_dashboard/")
     return n
 
 
 def deploy_audit_only() -> None:
     """FTP upload audit dashboard only (quick fix). Same env vars as full deploy."""
+    # Pre-deploy crypto pick count validation
+    _data_path = WORKSPACE / "audit_dashboard" / "data" / "dashboard_data.json"
+    if _data_path.is_file():
+        import json as _json
+        try:
+            with open(_data_path, encoding="utf-8") as _f:
+                _payload = _json.load(_f)
+            _active = _payload.get("picks", {}).get("active", [])
+            _crypto = [p for p in _active if "USDT" in (p.get("symbol") or "")]
+            print(f"  [VALIDATION] {len(_crypto)} crypto picks in payload (minimum: 20)")
+            if len(_crypto) < 5:
+                print(f"  [CRITICAL] Only {len(_crypto)} crypto picks — refusing to deploy stale/broken data")
+                print(f"  [CRITICAL] Run dashboard generator or patch payload first")
+                raise SystemExit(1)
+            elif len(_crypto) < 20:
+                print(f"  [WARNING] Only {len(_crypto)} crypto picks — below 20 minimum target")
+        except (ValueError, KeyError) as e:
+            print(f"  [WARNING] Could not validate payload: {e}")
+
     host = _env("FTP_SERVER") or _env("FTP_HOST")
     user = _env("FTP_USER")
     password = _env("FTP_PASS")
