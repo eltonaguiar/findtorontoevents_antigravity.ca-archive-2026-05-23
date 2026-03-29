@@ -2674,3 +2674,39 @@ Audited 7-day trailing win rates and identified a system-wide collapse in both t
 5. fix(score): resolve syntax error in elite_scorer.py regime logic
 
 ---
+
+## 2026-03-29 — Claude Sonnet 4.6 (/audit Dashboard Integrity Fixes)
+
+### Session Overview
+
+User flagged `/audit` showing only ~9 active picks with no asset filter active — a critical integrity red flag. Investigation revealed multiple layered issues with the audit dashboard's client-side rendering pipeline. Root causes identified and patched.
+
+### Root Cause Analysis
+
+1. **"9 active picks" mystery**: `verified_alpha` in the embedded `DASHBOARD_DATA` is a 9-key **metrics dictionary**, not a picks list. The number `9` visible in the UI was misleading — it referred to the number of performance categories, not a pick count. Not a bug, but confusing UX.
+
+2. **Stale banned-systems count**: The `template.html` info box read `"9 banned systems auto-excluded"` but the `BLOCKED_SYSTEMS` set had grown to **14 systems**. Text was stale.
+
+3. **Banned strategy picks in active_picks.json**: `futures_ema_stack_momentum` (x5) and `futures_bb_mean_reversion` (x2) had 7 live picks despite being in `PERMANENTLY_KILLED`. These were purged from `alpha_engine/data/active_picks.json`.
+
+4. **Client-side staleness filter (48h crypto)**: `renderPicks()` and `getBaseVisibleActivePicks()` in `template.html` apply a staleness filter: `maxAge = isNonCryptoAssetClass ? 336 : 48`. Non-crypto gets 336h, CRYPTO only 48h. After data ages past 48h, stablecoin/dust picks (FDUSDUSDT, USDCUSDT, PAXGUSDT, RLUSDUSDT, COCOSUSDT, POLYUSDT, AVAXUSDT) with ~0% PnL are legitimately removed by the filter.
+
+### Fixes Deployed
+
+| Fix | Location | Change |
+|-----|----------|--------|
+| Stale banned count | `template.html` line 824 | `"9 banned systems"` → `"14 banned systems"` |
+| Integrity warning | `template.html` | Added red banner when visible picks < 20 with no user filters active |
+| Banned picks purge | `alpha_engine/data/active_picks.json` | Removed 7 picks from PERMANENTLY_KILLED strategies |
+
+### Key Lesson: Client-Side vs Server-Side Staleness
+
+Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail/quality_gates.py`. Client-side JS uses 48h for crypto. These are out of sync. Stablecoin picks (FDUSDUSDT, USDCUSDT, PAXGUSDT) should be filtered **upstream** in the generator, not silently dropped client-side.
+
+### Recommendations
+
+- Raise client-side crypto staleness limit from 48h to 168h (match server-side)
+- Filter stablecoin symbols upstream in dashboard_generator.py
+- Show data-source indicator on `/audit` (embedded vs. fetched JSON, generation timestamp)
+
+---
