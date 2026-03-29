@@ -4416,7 +4416,18 @@ function _picksTableInner(picks, cols) {
         if (p._cross_feed_dup) {
           dupIcon += ' <span title="Also appears in Smart Picks feed" style="cursor:help;font-size:10px;background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;margin-left:1px;white-space:nowrap;vertical-align:middle">SMART</span>';
         }
-        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${dupIcon}${acMini}${memeWarn}${liqWarn}</td>`;
+        // Symbol historical WR badge from correlation data
+        var symWrBadge = '';
+        if (window._symbolDirStats) {
+          const _sdKey = v.toUpperCase() + '|' + (p.direction || 'LONG').toUpperCase();
+          const _sd = window._symbolDirStats[_sdKey];
+          if (_sd && _sd.trades >= 10) {
+            const _wrColor = _sd.wr >= 60 ? '#22c55e' : _sd.wr >= 45 ? '#eab308' : '#ef4444';
+            const _wrBg = _sd.wr >= 60 ? '#22c55e18' : _sd.wr >= 45 ? '#eab30818' : '#ef444418';
+            symWrBadge = ` <span title="${v} ${(p.direction||'LONG').toUpperCase()}: ${_sd.wr}% WR on ${_sd.trades} closed trades (avg ${_sd.avg_pnl >= 0 ? '+' : ''}${_sd.avg_pnl}%)" style="cursor:help;font-size:9px;background:${_wrBg};color:${_wrColor};border:1px solid ${_wrColor}44;border-radius:3px;padding:0 3px;margin-left:2px;white-space:nowrap;font-weight:600">${_sd.wr}%</span>`;
+          }
+        }
+        return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${dupIcon}${acMini}${symWrBadge}${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
         if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
@@ -4477,14 +4488,23 @@ function _picksTableInner(picks, cols) {
           `<span style="color:${_mlColor};font-weight:600">${_mlIsDefault && p._metaWinProb == null ? '' : 'predicted WR'}</span>` +
           `${p._metaGrade ? ` <span style="color:#6b7280">(Grade ${p._metaGrade})</span>` : ''}` +
           `<br><span style="color:#6b7280">${_mlIsDefault && p._metaWinProb == null ? 'No trained model \u2014 using heuristic default 0.50' : 'Logistic regression on 1,526 closed trades (AUC 0.74). Real WR at ML>=0.8: 73%'}</span></div>`;
-        // FIX 5: Data-verified predictor ranking section
+        // FIX 5: Data-verified predictor ranking + symbol stats
+        const _symKey = (p.symbol || '').toUpperCase();
+        const _symDir = _symKey + '|' + (p.direction || 'LONG').toUpperCase();
+        const _symStats = window._symbolStats || {};
+        const _symDirStats = window._symbolDirStats || {};
+        const _thisSym = _symStats[_symKey];
+        const _thisSymDir = _symDirStats[_symDir];
+        const _symLine = _thisSym ? `<br><span style="color:#60a5fa;font-weight:600">${_symKey}:</span> <span style="color:${_thisSym.wr >= 55 ? '#22c55e' : _thisSym.wr < 40 ? '#ef4444' : '#eab308'}">${_thisSym.wr}% WR</span> on ${_thisSym.trades} trades (avg ${_thisSym.avg_pnl >= 0 ? '+' : ''}${_thisSym.avg_pnl}%)` : '';
+        const _symDirLine = _thisSymDir ? `<br><span style="color:#60a5fa">${_symKey} ${(p.direction||'LONG').toUpperCase()}:</span> <span style="color:${_thisSymDir.wr >= 55 ? '#22c55e' : _thisSymDir.wr < 40 ? '#ef4444' : '#eab308'}">${_thisSymDir.wr}% WR</span> on ${_thisSymDir.trades} trades` : '';
         const _verifiedHtml = `<div style="border-top:1px solid #22c55e44;margin-top:6px;padding-top:6px;font-size:9px;color:#94a3b8;line-height:1.5;background:#22c55e08;border-radius:4px;padding:6px 8px">` +
-          `<span style="color:#22c55e;font-weight:700">Verified by 487 trades:</span><br>` +
-          `<span style="color:#e2e8f0">#1 Strategy <span style="color:#22c55e;font-weight:600">+59.9pp</span></span> | ` +
-          `<span style="color:#e2e8f0">#2 Elite Score <span style="color:#22c55e;font-weight:600">+20.8pp</span></span> | ` +
-          `<span style="color:#e2e8f0">#3 Confidence <span style="color:#22c55e;font-weight:600">+18.3pp</span></span> | ` +
-          `<span style="color:#e2e8f0">#4 ML <span style="color:#22c55e;font-weight:600">+16.3pp</span></span><br>` +
-          `<span style="color:#fca5a5;font-weight:600">Warning:</span> <span style="color:#fca5a5">R:R and Consensus are ANTI-predictive</span></div>`;
+          `<span style="color:#22c55e;font-weight:700">Verified by 1,879 closed trades (Spearman):</span><br>` +
+          `<span style="color:#e2e8f0">#1 Trust Score <span style="color:#22c55e;font-weight:600">r=+0.352</span></span> | ` +
+          `<span style="color:#e2e8f0">#2 Score <span style="color:#22c55e;font-weight:600">r=+0.154</span></span> | ` +
+          `<span style="color:#e2e8f0">#3 Confidence <span style="color:#22c55e;font-weight:600">r=+0.143</span></span> | ` +
+          `<span style="color:#e2e8f0">#4 Fwd WR <span style="color:#22c55e;font-weight:600">r=+0.114</span></span><br>` +
+          `<span style="color:#fca5a5;font-weight:600">Warning:</span> <span style="color:#fca5a5">R:R and Consensus are ANTI-predictive</span>` +
+          _symLine + _symDirLine + `</div>`;
         const tooltip = `<div style="min-width:240px;max-width:340px">` +
           `<div style="border-bottom:1px solid #334155;margin-bottom:6px;padding-bottom:6px">` +
           `<div style="font-size:11px;font-weight:700;color:#e2e8f0;margin-bottom:3px">Dashboard Score (computed in your browser)</div>` +
@@ -11913,6 +11933,16 @@ async function init() {
       .then(r => r.json()).then(d => { window._fearGreedValue = parseInt(d?.data?.[0]?.value || 50); }).catch(() => {});
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strong_signals.json?' + Date.now())
       .then(r => r.ok ? r.json() : null).then(d => { if (d && d.picks) { window._strongSignals = {}; d.picks.forEach(p => { const key = (p.symbol||'') + '|' + (p.strategy||''); window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0}; }); } }).catch(() => {});
+    // Load symbol-level stats from correlation report
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_trail/data/correlation_report.json?' + Date.now())
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (d) {
+          window._symbolStats = d.symbol_stats || {};
+          window._symbolDirStats = d.symbol_direction_stats || {};
+          window._provenWinners = d.proven_winners || {};
+          window._provenLosers = d.proven_losers || {};
+        }
+      }).catch(() => {});
   } catch(e) {}
   // Retry same-origin site JSON if we still only have embedded data and it looks stale.
   if (!freshLoaded && D.generated_at) {
