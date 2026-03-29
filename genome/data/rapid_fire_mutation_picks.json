@@ -1,18 +1,47 @@
 {
   "metadata": {
-    "timestamp": "2026-03-29T07:21:20.897917+00:00",
+    "timestamp": "2026-03-29T07:56:53.292110+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 4,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "rapid_trend_only_mut",
+      "symbol": "TRXUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.3181,
+      "take_profit": 0.32111,
+      "stop_loss": 0.315842,
+      "confidence": 0.4685,
+      "risk_reward": 1.33,
+      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$0.3106 (2.43% distance) \u2014 no counter-trend trades",
+      "timestamp": "2026-03-29T07:56:53.270708+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "trend_filter",
+      "ema_200": 0.310566,
+      "trend_distance": 0.0243,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "rapid_trend_only_mut",
+      "parent": "rapid_fire",
+      "mutation": "trend_filter",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
-    "rapid_trend_only_mut",
     "rapid_momentum_filter_mut",
     "rapid_volume_gate_mut",
     "rapid_top10_only_mut",
