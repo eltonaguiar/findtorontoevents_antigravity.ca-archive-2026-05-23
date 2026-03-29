@@ -118,6 +118,40 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 30, 2026 - Strategy Revival: Dormant High-WR Strategies Reactivated -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="strategy,drawdown-recovery,keltner,fear-greed,atr,crypto,revival,scanner,mysql" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 30, 2026 &mdash; Strategy Engine</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Revival</span>
+        Strategy Revival: Dormant High-WR Strategies Reactivated
+      </div>
+      <div class="update-body">
+        <p>Six categories of fixes re-activated strategies that were <strong>generating zero picks</strong> despite excellent backtested metrics. The biggest win: <strong>DrawdownRecovery XRP (81.8% win rate, PF 9.79)</strong> was silently producing no signals due to a registry omission.</p>
+        <h4>DrawdownRecovery Family &mdash; Added to Live Scanner</h4>
+        <ul>
+          <li><strong>DrawdownRecovery XRP</strong> &mdash; <code>81.8% WR</code>, PF 9.79 &mdash; was missing from <code>TIER1_STRATEGIES</code>; now active on <strong>XRP</strong></li>
+          <li><strong>DrawdownRecovery SOL</strong> &mdash; <code>64.3% WR</code>, PF 7.57 &mdash; now active on <strong>SOL</strong></li>
+          <li><strong>DrawdownRecovery ETH</strong> &mdash; <code>67.2% WR</code>, PF 3.52 &mdash; now active on <strong>ETH</strong></li>
+          <li><strong>DrawdownRecovery (multi)</strong> &mdash; <code>54.1% WR</code>, PF 2.96 &mdash; active on BTC/ETH/SOL/XRP</li>
+        </ul>
+        <h4>Keltner Channel Evolved &mdash; 5 New Alt Variants</h4>
+        <ul>
+          <li>Added <code>keltner_evolved_sol/xrp/bnb/avax/link</code> &mdash; each tuned with relaxed volume gate (<code>vol_gate_high=2.5</code>, up from 1.87) for alt-coin session profiles</li>
+          <li><strong>UTC session gate restricted to BTC-only</strong> &mdash; was incorrectly blocking ETH and all alt-coins from generating signals; alts now run ungated</li>
+        </ul>
+        <h4>Threshold Loosening &mdash; More Catches, Same Edge</h4>
+        <ul>
+          <li><strong>Fear &amp; Greed contrarian</strong> &mdash; extreme-fear threshold raised <code>25 &rarr; 30</code>; captures more valid reversal entries without sacrificing edge</li>
+          <li><strong>ATR volatility breakout</strong> &mdash; ATR threshold <code>3.0% &rarr; 2.5%</code>, volume gate <code>2.0x &rarr; 1.8x</code>; fires on slightly smaller moves without signal quality loss</li>
+        </ul>
+        <h4>Data Pipeline &amp; Dashboard</h4>
+        <ul>
+          <li><strong>MySQL sync</strong> &mdash; <code>copy_trader_intel</code> and <code>smart_money</code> JSON sources now synced to the database (were previously excluded)</li>
+          <li><strong>Dashboard crash fix</strong> &mdash; <code>_build_strategy_symbol_track_stats()</code> helper implemented; tooltip generation no longer crashes on symbol-level stats</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Update: March 29, 2026 - GitHub Actions reliability & maintenance tooling -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="github,actions,ci,automation,ml,tools" data-category="tools" data-types="improvement,fix">
       <div class="update-date">Mar 29, 2026 &mdash; 9:00 PM EST</div>
