@@ -563,11 +563,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 8
             penalties.append(f"tech_weak_alignment:-8")
 
-    # Health at entry: panic = 24% WR, caution = 60% WR
+    # Health at entry: panic = 24% WR (889 trades), caution = 60% WR
+    # v101: -8 was too soft — panic picks lose 76% of the time
     health = str(pick.get("health_at_entry", "") or "").lower()
     if health == "panic":
-        score -= 8
-        penalties.append("health_panic:-8")
+        score -= 30
+        penalties.append("health_panic:-30")
     elif health == "caution":
         score += 5
         penalties.append("health_caution:+5")
@@ -692,8 +693,10 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += 5
             penalties.append(f"multi_consensus_proven({n_sources}):+5")
         else:
-            score += 2
-            penalties.append(f"multi_consensus_unproven({n_sources}):+2")
+            # v101: 2-4 strategy consensus WITHOUT proven edge is the WORST WR bucket (14.6%)
+            # Data shows U-shaped curve: 0 strats (46.2% WR) and 5+ strats (44.7%) beat 3-4 strats (14.6%)
+            score -= 5
+            penalties.append(f"consensus_dead_zone({n_sources}):-5")
     elif n_sources == 2:
         if weak_edge:
             score -= 3
@@ -740,10 +743,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 
     # 8. TRADE MODE (SWING +0.013% avg vs SCALP -0.171% avg, 24.8% WR)
     # SCALP mode produces 85% of picks but only 24.8% WR — massive drag
+    # v101: -10 was too soft — 855 scalp trades at 24.8% WR are the biggest WR drag
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     if mode == "SCALP":
-        score -= 10
-        penalties.append("scalp_mode:-10")
+        score -= 25
+        penalties.append("scalp_mode:-25")
     elif mode == "SWING":
         score += 5
         penalties.append("swing_mode:+5")

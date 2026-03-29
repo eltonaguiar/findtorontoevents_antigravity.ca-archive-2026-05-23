@@ -5731,10 +5731,99 @@ def collect_all_picks():
             closed_dups,
         )
 
-    # Cross-system duplicates are intentionally preserved. They are part of the
-    # audit surface: agreement_count/source_systems are derived from distinct
-    # systems voting on the same symbol+direction, and virtual tiers like
-    # pm_high_conviction must not be erased by a coarse symbol-level dedup.
+    # ── Second-pass dedup: collapse same-system multi-strategy duplicates ──
+    # Within the same source_system, multiple strategies can fire on the same
+    # symbol+direction at the same timestamp.  Keep only the highest-scored pick
+    # per (source_system, symbol, direction, timestamp[:16]); remove the rest.
+    def _collapse_intra_system_dupes(picks):
+        """Collapse same-system multi-strategy duplicates, keep highest score."""
+        from collections import defaultdict as _dd
+
+        buckets = _dd(list)
+        for p in picks:
+            key = (
+                p.get("source_system", ""),
+                _normalize_symbol(p.get("symbol", "")),
+                (p.get("direction") or "").upper(),
+                (p.get("timestamp") or "")[:16],
+            )
+            buckets[key].append(p)
+
+        kept = []
+        collapsed_count = 0
+        for _key, group in buckets.items():
+            if len(group) == 1:
+                kept.append(group[0])
+                continue
+            # Sort by score descending, then by strategy name for determinism
+            group.sort(
+                key=lambda p: (
+                    -(p.get("score") or p.get("elite_score") or 0),
+                    p.get("strategy") or "",
+                ),
+            )
+            winner = group[0]
+            # Record which strategies were collapsed into this pick
+            collapsed_strats = [p.get("strategy", "") for p in group[1:]]
+            winner["_collapsed_strategies"] = collapsed_strats
+            winner["_collapsed_count"] = len(collapsed_strats)
+            kept.append(winner)
+            collapsed_count += len(group) - 1
+        return kept, collapsed_count
+
+    active, intra_collapsed = _collapse_intra_system_dupes(active)
+    closed, intra_collapsed_closed = _collapse_intra_system_dupes(closed)
+    if intra_collapsed + intra_collapsed_closed:
+        log.info(
+            "  Intra-system dedup: removed %d duplicate picks (%d active, %d closed)",
+            intra_collapsed + intra_collapsed_closed,
+            intra_collapsed,
+            intra_collapsed_closed,
+        )
+
+    # ── Third-pass: tag cross-system (symbol, direction) duplicates ──
+    # Cross-system duplicates are intentionally preserved for confluence/agreement
+    # counting, but we tag all except the highest-scored per (symbol, direction)
+    # with _dup_cross=True so the CSV export can optionally exclude them.
+    # Virtual tiers like pm_high_conviction are NOT collapsed.
+    def _tag_cross_system_dupes(picks):
+        """Tag cross-system dupes: keep highest score per (symbol, direction)."""
+        from collections import defaultdict as _dd2
+
+        buckets = _dd2(list)
+        for p in picks:
+            key = (
+                _normalize_symbol(p.get("symbol", "")),
+                (p.get("direction") or "").upper(),
+            )
+            buckets[key].append(p)
+
+        cross_tagged = 0
+        for _key, group in buckets.items():
+            if len(group) <= 1:
+                for p in group:
+                    p["_dup_cross"] = False
+                continue
+            group.sort(
+                key=lambda p: (
+                    -(p.get("score") or p.get("elite_score") or 0),
+                    p.get("source_system") or "",
+                ),
+            )
+            group[0]["_dup_cross"] = False
+            for p in group[1:]:
+                p["_dup_cross"] = True
+                cross_tagged += 1
+        return cross_tagged
+
+    cross_tagged_active = _tag_cross_system_dupes(active)
+    cross_tagged_closed = _tag_cross_system_dupes(closed)
+    if cross_tagged_active + cross_tagged_closed:
+        log.info(
+            "  Cross-system dedup tags: %d active, %d closed picks marked as lower-priority cross-system duplicates",
+            cross_tagged_active,
+            cross_tagged_closed,
+        )
 
     # ── Filter out resolved picks (TP/SL already hit) ──
     resolved_path = ROOT / "audit_trail" / "data" / "universal_resolved_picks.json"
@@ -9964,18 +10053,35 @@ def generate():
     # snapshot.
     published_active_count = len(payload["picks"]["active"])
     if _QUALITY_GATES_AVAILABLE:
-        # Apply score penalties via passes_active_gate (no removal — gate is permissive)
+        filtered_active = []
+        filtered_out = 0
         for p in payload["picks"]["active"]:
-            passes_active_gate(p)  # side-effect: applies _apply_score_penalties
+            if passes_active_gate(p):
+                filtered_active.append(p)
+            else:
+                filtered_out += 1
+        payload["picks"]["active"] = filtered_active
         # Sort by score descending so best picks appear first
         payload["picks"]["active"] = sorted(
             payload["picks"]["active"],
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+        payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
+        quality_stats = dict(payload["summary"].get("quality_stats") or {})
+        quality_stats.update(
+            {
+                "total_active_before_gates": published_active_count,
+                "active_after_gates": len(payload["picks"]["active"]),
+                "active_filtered_out": filtered_out,
+            }
+        )
+        payload["summary"]["quality_stats"] = quality_stats
         log.info(
-            "  Post-score quality gate: applied score penalties to %d picks (all kept)",
+            "  Post-score quality gate: kept %d/%d active picks (%d filtered out)",
+            len(payload["picks"]["active"]),
             published_active_count,
+            filtered_out,
         )
 
     # ── v100: Non-crypto quality gate (FINAL pass, after score booster) ──
@@ -10039,9 +10145,20 @@ def generate():
     try:
         if _QUALITY_GATES_AVAILABLE:
             active_picks = payload["picks"]["active"]
+            smart_candidates = []
+            for pick in active_picks:
+                if not passes_smart_gate(pick):
+                    continue
+                pick_copy = dict(pick)
+                pick_copy["smart_score"] = calculate_smart_score(pick_copy)
+                smart_candidates.append(pick_copy)
             smart_picks = sorted(
-                [p for p in active_picks if passes_smart_gate(p)],
-                key=lambda x: (calculate_smart_score(x), x.get("timestamp", "")),
+                smart_candidates,
+                key=lambda x: (
+                    x.get("smart_score", 0),
+                    _float(x.get("score", 0)),
+                    x.get("timestamp", ""),
+                ),
                 reverse=True,
             )[:50]  # Top 50 max
     except Exception as e:
