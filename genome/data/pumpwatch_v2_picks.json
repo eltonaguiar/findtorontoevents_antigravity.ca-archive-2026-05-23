@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-03-29T19:40:35.631039+00:00",
+    "timestamp": "2026-03-29T20:09:14.137551+00:00",
     "total_mutations": 5,
-    "total_picks": 1,
-    "mutations_triggered": 1,
-    "mutations_silent": 4,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -14,41 +14,71 @@
   },
   "picks": [
     {
-      "strategy": "pump_fear_greed_filter_v2",
-      "symbol": "SEIUSDT",
+      "strategy": "pump_momentum_continuation_v2",
+      "symbol": "TRXUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 0.0525,
-      "take_profit": 0.053411,
-      "stop_loss": 0.051816,
-      "confidence": 0.85,
+      "entry_price": 0.3232,
+      "take_profit": 0.326166,
+      "stop_loss": 0.320975,
+      "confidence": 0.7334,
       "risk_reward": 1.33,
-      "reason": "PumpV2 extreme-fear: vol=2.5x at F&G=9 (<30), RSI=25.4 \u2014 institutional accumulation during panic",
-      "timestamp": "2026-03-29T19:40:35.629449+00:00",
+      "reason": "PumpV2 momentum: vol=2.5x + 3-bar momentum=1.41%, 5 green bars \u2014 continuation confirmed, not dead cat",
+      "timestamp": "2026-03-29T20:09:14.130526+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "pumpwatch_v2",
-      "mutation_type": "extreme_fear_contrarian",
-      "volume_ratio": 2.52,
-      "fear_greed": 9,
-      "rsi_14": 25.4,
+      "mutation_type": "momentum_continuation",
+      "volume_ratio": 2.53,
+      "momentum_3d": 0.0141,
+      "green_bars": 5,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_trend_confirmed_v2",
+      "symbol": "TRXUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.3232,
+      "take_profit": 0.326166,
+      "stop_loss": 0.320975,
+      "confidence": 0.6199,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 trend-confirmed: vol=2.5x, price $0.3232 > EMA50=$0.3163 > EMA20=$0.3186 (EMA stack aligned) \u2014 uptrend pump only",
+      "timestamp": "2026-03-29T20:09:14.119940+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "trend_filter",
+      "volume_ratio": 2.53,
+      "ema_50": 0.316313,
+      "ema_20": 0.318587,
+      "ema_aligned": true,
+      "trend_strength": 0.0218,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "pump_fear_greed_filter_v2",
+      "strategy": "pump_trend_confirmed_v2",
       "parent": "pumpwatch_v2",
-      "mutation": "extreme_fear_contrarian",
+      "mutation": "trend_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "momentum_continuation",
       "picks": 1
     }
   ],
   "mutations_silent": [
-    "pump_trend_confirmed_v2",
     "pump_btc_correlated_v2",
     "pump_large_cap_only_v2",
-    "pump_momentum_continuation_v2"
+    "pump_fear_greed_filter_v2"
   ]
 }
