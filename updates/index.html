@@ -118,6 +118,26 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 29, 2026 - Scoring v101 + Prediction Diagnostics + Strategy Revival -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="scoring,predictions,walkforward,diagnostics,crypto,trading" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 29, 2026 &mdash; Scoring v101 + Prediction Diagnostics</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Scoring v101</span>
+        <span class="badge badge-improvement">Walk-Forward</span>
+        <span class="badge badge-improvement">Diagnostics</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Overconfidence penalty:</strong> Signal analysis of 1,975 trades revealed confidence 0.70&ndash;0.84 has 54.4% WR but &gt;0.85 drops to 33.9%. Scoring now uses parabolic curve instead of linear &mdash; sweet spot rewarded, overconfidence penalized.</li>
+        <li><strong>Walk-forward validation engine:</strong> New <code>walkforward_validator.py</code> implements rolling-window validation with bootstrap Sharpe CI (5,000 iterations), t-test p-values, and Mercury 2 composite scoring (perf_score + proof_score). 33 strategies validated &mdash; 5 STRONG (Keltner family p&lt;0.001), 8 VIABLE, 17 FAILING.</li>
+        <li><strong>Copy trader directional filter:</strong> Data shows SHORT copy trades have 91.7% WR vs 0% for LONGs. SHORT copies now get +20% score boost, LONG copies get -40% penalty.</li>
+        <li><strong>Prediction diagnostics:</strong> New quant-level diagnostic system measures Information Coefficient (score-vs-PnL correlation), hit rate at top-N, score distribution bimodality, and orphaned system detection. Current IC = -0.05 (BROKEN) &mdash; scoring being recalibrated.</li>
+        <li><strong>Strategy revival:</strong> Fixed aggressive deduplication that silently dropped proven Keltner/drawdown picks. Protected strategies now bypass symbol-level dedup. Keltner BTC/ETH/SOL, fear_greed_contrarian, and drawdown_recovery now flowing.</li>
+        <li><strong>Contrarian equity SHORTs restored:</strong> Fixed entry price propagation bug in contrarian scanner. 5 fresh equity SHORT picks generated (GOOGL, MSFT, AAPL, NVDA, AMZN). Per-category cap prevents crypto from crowding out equity signals.</li>
+        <li><strong>MySQL database expanded:</strong> Added copy_trader_intel, copy_trader_highscore, multi_asset, goldmine to DB sync. New <code>asset_class</code> column and <code>walkforward_scores</code> table for strategy validation data.</li>
+        <li><strong>4 workflow cascades fixed:</strong> alpha-engine-fast (100% cancelled), alpha-engine-live (80%), deploy-riseoftheclaw (80%), discord-bot (100%) &mdash; all now completing runs.</li>
+      </ul>
+    </div>
+
     <!-- Update: March 29, 2026 - Dormant strategy revival wired into audit + MySQL -->
     <div class="update-entry" style="--dot-color: #14b8a6;" data-tags="dna,revival,audit,mysql,kill-list,crypto,trading,dashboard" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 29, 2026 &mdash; Audit + Genome</div>
