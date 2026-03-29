@@ -672,6 +672,7 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-container" class="perf-alerts"></div>
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
+<div id="audit-integrity-warning"></div>
 <div id="non-crypto-panel"></div>
 <div id="filter-active-indicator"></div>
 
@@ -1367,27 +1368,54 @@ function showStrategyPopup(iconElem, strategyName) {
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
+let _auditDataSource = (D && D.generated_at) ? 'embedded' : 'none';
+let _auditDataSourceNote = (D && D.generated_at) ? 'Using embedded dashboard payload from the page HTML.' : 'No dashboard payload loaded yet.';
+
+function setAuditDataSource(kind, note) {
+  _auditDataSource = kind || 'none';
+  _auditDataSourceNote = note || '';
+  window._auditDataSource = _auditDataSource;
+  window._auditDataSourceNote = _auditDataSourceNote;
+}
+
+function getAuditDataSourceMeta() {
+  if (_auditDataSource === 'site_json') return { label: 'SITE JSON', color: '#22c55e' };
+  if (_auditDataSource === 'embedded') return { label: 'EMBEDDED', color: '#f59e0b' };
+  return { label: 'UNKNOWN', color: '#94a3b8' };
+}
 
 async function loadExternalDashboardDataIfFresher() {
+  var usedSiteJson = false;
   try {
     var r = await fetch('data/dashboard_data.json?' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) {
+      setAuditDataSource(D && D.generated_at ? 'embedded' : 'none', 'Same-origin /audit/data/dashboard_data.json returned HTTP ' + r.status + '.');
+      return false;
+    }
     var _ext = await r.json();
-    if (!_ext || !_ext.generated_at) return;
+    if (!_ext || !_ext.generated_at) {
+      setAuditDataSource(D && D.generated_at ? 'embedded' : 'none', 'Same-origin /audit/data/dashboard_data.json was missing generated_at.');
+      return false;
+    }
     var _embedded = D;
     var _extActive = ((_ext.picks || {}).active || []).length;
     var _embActive = ((_embedded.picks || {}).active || []).length;
     if (!_embedded || !_embedded.generated_at || _ext.generated_at > _embedded.generated_at || _extActive > _embActive) {
       window.DASHBOARD_DATA = _ext;
       D = _ext;
+      usedSiteJson = true;
+      setAuditDataSource('site_json', 'Loaded from same-origin /audit/data/dashboard_data.json.');
       console.log('[Audit] Using external data (' + _extActive + ' active picks, generated ' + new Date(_ext.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     } else {
+      setAuditDataSource('embedded', 'Embedded HTML payload kept because it was at least as fresh as the site JSON.');
       console.log('[Audit] Using embedded data (' + _embActive + ' active picks, generated ' + new Date(_embedded.generated_at).toLocaleString('en-US', {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}) + ' EST)');
     }
   } catch (e) {
+    setAuditDataSource(D && D.generated_at ? 'embedded' : 'none', 'Same-origin /audit/data/dashboard_data.json fetch failed: ' + e.message);
     console.warn('[Audit] External data/dashboard_data.json fetch failed:', e.message);
   }
   window.DASHBOARD_DATA = D;
+  return usedSiteJson;
 }
 
 function yieldToMain() {
@@ -2768,6 +2796,33 @@ function getBaseVisibleClosedPicks() {
   return (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
 }
 
+function renderAuditIntegrityWarning(opts) {
+  const box = el('audit-integrity-warning');
+  if (!box) return;
+  if (!opts || !opts.show) {
+    box.innerHTML = '';
+    box.style.display = 'none';
+    return;
+  }
+  const severity = opts.severity === 'critical' ? 'critical' : 'warning';
+  const border = severity === 'critical' ? 'rgba(239,68,68,0.45)' : 'rgba(245,158,11,0.45)';
+  const bg = severity === 'critical' ? 'rgba(127,29,29,0.28)' : 'rgba(120,53,15,0.28)';
+  const color = severity === 'critical' ? '#fca5a5' : '#fbbf24';
+  const sourceMeta = getAuditDataSourceMeta();
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="margin:10px 0 14px;padding:12px 14px;background:${bg};border:1px solid ${border};border-radius:10px;line-height:1.45">
+      <div style="font-size:12px;font-weight:700;color:${color};margin-bottom:4px">${opts.title || 'Audit integrity warning'}</div>
+      <div style="font-size:12px;color:#e5e7eb">${opts.detail || ''}</div>
+      <div style="margin-top:6px;font-size:11px;color:#cbd5e1">
+        Runtime source:
+        <span style="color:${sourceMeta.color};font-weight:700">${sourceMeta.label}</span>
+        ${_auditDataSourceNote ? ' — ' + _auditDataSourceNote : ''}
+      </div>
+    </div>
+  `;
+}
+
 const FLAT_PNL_THRESHOLD = 0.01;
 
 function getResolvedTradePnl(pick) {
@@ -2869,8 +2924,10 @@ function renderSummary() {
   const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || window._verifiedAlphaFilter || scoreTierVal;
 
   // When filters active, recompute stats from filtered picks
-  let activePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true });
+  const baseVisibleActivePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true });
+  let activePicks = baseVisibleActivePicks.slice();
   let closedPicks = getBaseVisibleClosedPicks();
+  const loadedActiveUniverse = ((D.picks || {}).active || []).length;
 
   if (hasFilters) {
     activePicks = activePicks.filter(p => matchFilter(p, f));
@@ -3268,6 +3325,23 @@ function renderSummary() {
       ${c.tip ? '<div class="card-tip">' + c.tip + '</div>' : ''}
     </div>`
   ).join('') + mercuryHtml;
+  const summaryUniverse = Number(s.total_active_picks || 0);
+  const severeCollapse = !hasFilters && loadedActiveUniverse >= 40 && (baseVisibleActivePicks.length <= 15 || baseVisibleActivePicks.length < Math.ceil(loadedActiveUniverse * 0.25));
+  const mismatchParts = [];
+  if (loadedActiveUniverse > 0 && loadedActiveUniverse !== baseVisibleActivePicks.length) {
+    mismatchParts.push(`${loadedActiveUniverse} active picks loaded, ${baseVisibleActivePicks.length} currently visible after dashboard visibility rules.`);
+  }
+  if (summaryUniverse > 0 && Math.abs(summaryUniverse - loadedActiveUniverse) > Math.max(5, Math.round(summaryUniverse * 0.05))) {
+    mismatchParts.push(`Summary metadata says ${summaryUniverse}, but the loaded active feed has ${loadedActiveUniverse}.`);
+  }
+  renderAuditIntegrityWarning({
+    show: severeCollapse,
+    severity: baseVisibleActivePicks.length <= 10 ? 'critical' : 'warning',
+    title: 'Active-picks count red flag',
+    detail: severeCollapse
+      ? mismatchParts.join(' ') + ' All-assets should not collapse this hard without an explicit filter; treat this as an audit integrity issue until the visibility rules and runtime data source are re-checked.'
+      : ''
+  });
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
 
   // Re-append live PnL cards if live prices have been fetched
@@ -11820,38 +11894,14 @@ function renderClaudeTopPicks() {
   });
 }
 
-// ?? Try to fetch freshest data from GitHub before rendering ??
+// ?? Retry same-origin site JSON before rendering if the embedded payload is stale ??
 async function tryFetchFreshData() {
-  const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json';
-  try {
-    // v100: Use dashboard_data.json (14MB) not dashboard_payload.json (20MB).
-    // Add 15s timeout � the old 20MB fetch with no timeout was hanging init(),
-    // causing the page to stay stuck on "loading..." for minutes.
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-    const resp = await fetch(PAYLOAD_URL + '?t=' + Date.now(), {cache: 'no-store', signal: controller.signal});
-    clearTimeout(timeoutId);
-    if (!resp.ok) return false;
-    const fresh = await resp.json();
-    if (!fresh.generated_at) return false;
-    const freshTime = new Date(fresh.generated_at).getTime();
-    const embeddedTime = D.generated_at ? new Date(D.generated_at).getTime() : 0;
-    if (freshTime > embeddedTime) {
-      Object.assign(D, fresh);
-      window.DASHBOARD_DATA = D;
-      console.log('[Audit] Loaded fresh data from GitHub (' + fresh.generated_at + ')');
-      return true;
-    }
-    return false;
-  } catch(e) {
-    console.log('[Audit] Could not fetch fresh data:', e.message);
-    return false;
-  }
+  return await loadExternalDashboardDataIfFresher();
 }
 
 // ?? Initial render ??
 async function init() {
-  await loadExternalDashboardDataIfFresher();
+  let freshLoaded = await loadExternalDashboardDataIfFresher();
 
   // Pre-fetch regime_flip_detector report + HMM regime + Fear & Greed data (non-blocking)
   try {
@@ -11864,16 +11914,14 @@ async function init() {
     fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strong_signals.json?' + Date.now())
       .then(r => r.ok ? r.json() : null).then(d => { if (d && d.picks) { window._strongSignals = {}; d.picks.forEach(p => { const key = (p.symbol||'') + '|' + (p.strategy||''); window._strongSignals[key] = {score: p.strong_score || 0, rr: p.risk_reward || 0, pos_pct: p.position_size_pct || 0}; }); } }).catch(() => {});
   } catch(e) {}
-  // Try to get freshest data from GitHub (non-blocking for embedded data)
-  let freshLoaded = false;
-  if (D.generated_at) {
+  // Retry same-origin site JSON if we still only have embedded data and it looks stale.
+  if (!freshLoaded && D.generated_at) {
     const embeddedAge = (Date.now() - new Date(D.generated_at).getTime()) / 60000;
     if (embeddedAge > 5) {
-      // Embedded data is >5 min old, try to fetch fresh
       freshLoaded = await tryFetchFreshData();
     }
   } else {
-    freshLoaded = await tryFetchFreshData();
+    freshLoaded = freshLoaded || await tryFetchFreshData();
   }
 
   if (!D.generated_at) {
@@ -11921,13 +11969,15 @@ async function init() {
     const ageText = mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : Math.floor(mins/60) + 'h ' + (mins%60) + 'm ago';
     const ageColor = mins > 60 ? 'var(--red)' : mins > 15 ? 'var(--yellow)' : 'var(--green)';
     const staleWarn = mins > 60 ? ' \u2014 DATA STALE! Check workflow status.' : '';
-    const freshBadge = freshLoaded ? ' <span style="color:#22c55e;font-size:10px;" title="Fresh data fetched from GitHub on page load">\u26a1 LIVE</span>' : '';
-    el('last-updated').innerHTML = 'Data from ' + ageText + staleWarn + freshBadge + ' <span style="color:' + ageColor + '">\u25cf</span>';
+    const sourceMeta = getAuditDataSourceMeta();
+    const sourceBadge = ' <span style="color:' + sourceMeta.color + ';font-size:10px;" title="' + String(_auditDataSourceNote || '').replace(/"/g, '&quot;') + '">' + sourceMeta.label + '</span>';
+    const freshBadge = freshLoaded ? ' <span style="color:#22c55e;font-size:10px;" title="Fresh data fetched from same-origin site JSON on page load">\u26a1 LIVE</span>' : '';
+    el('last-updated').innerHTML = 'Data from ' + ageText + staleWarn + sourceBadge + freshBadge + ' <span style="color:' + ageColor + '">\u25cf</span>';
     // Also update the filter bar data age indicator
     const ageIndicator = document.getElementById('data-age-indicator');
     if (ageIndicator) {
-      ageIndicator.innerHTML = `<span style="color:${ageColor}">\u25cf</span> Data: ${ageText}`;
-      ageIndicator.title = `Data generated at ${genAt.toLocaleString('en-US', {timeZone: 'America/New_York'})} EST. Reload Page = force browser refresh. Full Refresh = trigger GitHub Actions pipeline to re-collect all data (needs ~3-5 min).`;
+      ageIndicator.innerHTML = `<span style="color:${ageColor}">\u25cf</span> Data: ${ageText} · <span style="color:${sourceMeta.color}">${sourceMeta.label}</span>`;
+      ageIndicator.title = `Data generated at ${genAt.toLocaleString('en-US', {timeZone: 'America/New_York'})} EST. Source: ${sourceMeta.label}. ${_auditDataSourceNote} Reload Page = force browser refresh. Full Refresh = trigger GitHub Actions pipeline to re-collect all data (needs ~3-5 min).`;
     }
     if (mins > 15) {
       el('last-updated').title = 'Data may be stale (>' + mins + 'm old). Auto-refreshes every 5 min via meta tag, or click Refresh button.';
