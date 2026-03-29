@@ -88,7 +88,10 @@ DSR_GATE = 0.20  # Lowered from 0.30 to allow model deployment in bearish market
 PSR_GATE = 0.20  # Will raise back to 0.30 when model passes consistently
 TARGET_SHARPE = 2.0
 
-# ── XGBoost ensemble hyperparams ──
+# ── Trend filters ──
+DAILY_MA_PERIOD = 50
+
+# ── Features ──
 ENSEMBLE_PARAMS = {
     "conservative": {"max_depth": 3, "learning_rate": 0.05, "n_estimators": 150, "reg_alpha": 1.0, "reg_lambda": 1.0},
     "aggressive":   {"max_depth": 6, "learning_rate": 0.10, "n_estimators": 250, "reg_alpha": 0.1, "reg_lambda": 0.1},

@@ -648,6 +648,22 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         elif len(aligned) >= 2: confluence_boost = max(confluence_boost, 8)
     score = min(100, score + confluence_boost)
 
+    # 9. HOURLY MONITOR SCORING OVERRIDES (dynamic, data-driven)
+    # Loaded from scoring_overrides.json written by hourly_performance_monitor.py
+    # This adjusts scores based on live strategy momentum without code changes.
+    try:
+        _override_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "scoring_overrides.json")
+        if os.path.exists(_override_path):
+            import json as _json
+            with open(_override_path, encoding="utf-8") as _of:
+                _overrides = _json.load(_of).get("adjustments", {})
+            _strat_override = _overrides.get(strat_name, {})
+            _monitor_boost = _strat_override.get("boost", 0)
+            if _monitor_boost != 0:
+                score = max(0, min(100, score + _monitor_boost))
+    except Exception:
+        pass  # Fail-open: don't break scoring if overrides file is bad
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
     if confluence_boost > 0:
