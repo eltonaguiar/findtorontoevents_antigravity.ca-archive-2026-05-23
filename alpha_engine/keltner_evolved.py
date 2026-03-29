@@ -105,12 +105,17 @@ def _keltner_compression_expansion(
     volume = data.get("volume", [])
 
     # UTC time-of-day filter: Keltner BTC has >80% WR during UTC 05:00-13:00
-    # (Gemini research + cross-validated). Skip signals outside this window for BTC/ETH.
+    # (Gemini research + cross-validated). BTC only — ETH/SOL/XRP/alts have
+    # different volatility profiles and do not benefit from the same restriction.
     from datetime import datetime, timezone
     utc_hour = datetime.now(timezone.utc).hour
-    if symbol in ("BTCUSDT", "BTC-USD", "ETHUSDT", "ETH-USD"):
+<<<<<<< Updated upstream
+    if symbol in ("BTCUSDT", "BTC-USD"):  # BTC-only: alts have different session profiles
+=======
+    if symbol in ("BTCUSDT", "BTC-USD"):
+>>>>>>> Stashed changes
         if not (5 <= utc_hour <= 13):
-            return []  # Outside optimal window
+            return []  # Outside optimal window for BTC
 
     # Need enough data for all lookbacks
     min_len = max(ema_period, atr_period, comp_window, hma_period) + 10
@@ -370,10 +375,148 @@ def keltner_evolved_moderate(data: dict, symbol: str) -> list:
 
 
 # =========================================================================
+<<<<<<< Updated upstream
+# ALT-COIN VARIANTS - relaxed vol_gate (1.8661 -> 2.5) for higher signal count
+# =========================================================================
+
+def keltner_evolved_sol(data: dict, symbol: str) -> list:
+    """Keltner evolved variant for SOL - relaxed vol gate."""
+    return _keltner_compression_expansion(
+        data, symbol, ema_period=37, atr_period=37, channel_mult=1.0,
+        comp_window=80, tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24,
+        hma_period=43, trend_strength_min=0.0013, vol_gate_high=2.5,
+        vol_gate_extreme=4.0, min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_sol", backtest_wr=92.0,
+        backtest_pf=10.0, genome_id="G51883_SOL",
+    )
+
+def keltner_evolved_xrp(data: dict, symbol: str) -> list:
+    """Keltner evolved variant for XRP - relaxed vol gate."""
+    return _keltner_compression_expansion(
+        data, symbol, ema_period=37, atr_period=37, channel_mult=1.0,
+        comp_window=80, tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24,
+        hma_period=43, trend_strength_min=0.0013, vol_gate_high=2.5,
+        vol_gate_extreme=4.0, min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_xrp", backtest_wr=92.0,
+        backtest_pf=10.0, genome_id="G51883_XRP",
+    )
+
+def keltner_evolved_bnb(data: dict, symbol: str) -> list:
+    """Keltner evolved variant for BNB - relaxed vol gate."""
+    return _keltner_compression_expansion(
+        data, symbol, ema_period=37, atr_period=37, channel_mult=1.0,
+        comp_window=80, tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24,
+        hma_period=43, trend_strength_min=0.0013, vol_gate_high=2.5,
+        vol_gate_extreme=4.0, min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_bnb", backtest_wr=92.0,
+        backtest_pf=10.0, genome_id="G51883_BNB",
+    )
+
+def keltner_evolved_avax(data: dict, symbol: str) -> list:
+    """Keltner evolved variant for AVAX - relaxed vol gate."""
+    return _keltner_compression_expansion(
+        data, symbol, ema_period=37, atr_period=37, channel_mult=1.0,
+        comp_window=80, tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24,
+        hma_period=43, trend_strength_min=0.0013, vol_gate_high=2.5,
+        vol_gate_extreme=4.0, min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_avax", backtest_wr=92.0,
+        backtest_pf=10.0, genome_id="G51883_AVAX",
+    )
+
+def keltner_evolved_link(data: dict, symbol: str) -> list:
+    """Keltner evolved variant for LINK - relaxed vol gate."""
+    return _keltner_compression_expansion(
+        data, symbol, ema_period=37, atr_period=37, channel_mult=1.0,
+        comp_window=80, tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24,
+        hma_period=43, trend_strength_min=0.0013, vol_gate_high=2.5,
+        vol_gate_extreme=4.0, min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_link", backtest_wr=92.0,
+        backtest_pf=10.0, genome_id="G51883_LINK",
+    )
+
+=======
+# DNA VARIANTS: SOL / XRP / BNB / AVAX / LINK
+# =========================================================================
+# Inherit the core G51883 genome logic; relaxed vol_gate_high=2.5 since
+# alt-coins exhibit higher baseline ATR. UTC gate NOT applied (BTC-only).
+# =========================================================================
+
+def keltner_evolved_sol(data: dict, symbol: str) -> list:
+    """Keltner Evolved — SOL variant (relaxed vol gate, no UTC restriction)."""
+    return _keltner_compression_expansion(
+        data, symbol,
+        ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
+        tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24, hma_period=43,
+        trend_strength_min=0.0013, vol_gate_high=2.5, vol_gate_extreme=3.5,
+        min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_sol", backtest_wr=92.0, backtest_pf=10.0,
+        genome_id="G51883_SOL",
+    )
+
+
+def keltner_evolved_xrp(data: dict, symbol: str) -> list:
+    """Keltner Evolved — XRP variant (relaxed vol gate, no UTC restriction)."""
+    return _keltner_compression_expansion(
+        data, symbol,
+        ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
+        tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24, hma_period=43,
+        trend_strength_min=0.0013, vol_gate_high=2.5, vol_gate_extreme=3.5,
+        min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_xrp", backtest_wr=90.0, backtest_pf=9.0,
+        genome_id="G51883_XRP",
+    )
+
+
+def keltner_evolved_bnb(data: dict, symbol: str) -> list:
+    """Keltner Evolved — BNB variant (relaxed vol gate, no UTC restriction)."""
+    return _keltner_compression_expansion(
+        data, symbol,
+        ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
+        tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24, hma_period=43,
+        trend_strength_min=0.0013, vol_gate_high=2.5, vol_gate_extreme=3.5,
+        min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_bnb", backtest_wr=90.0, backtest_pf=9.0,
+        genome_id="G51883_BNB",
+    )
+
+
+def keltner_evolved_avax(data: dict, symbol: str) -> list:
+    """Keltner Evolved — AVAX variant (relaxed vol gate, no UTC restriction)."""
+    return _keltner_compression_expansion(
+        data, symbol,
+        ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
+        tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24, hma_period=43,
+        trend_strength_min=0.0013, vol_gate_high=2.5, vol_gate_extreme=3.5,
+        min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_avax", backtest_wr=90.0, backtest_pf=9.0,
+        genome_id="G51883_AVAX",
+    )
+
+
+def keltner_evolved_link(data: dict, symbol: str) -> list:
+    """Keltner Evolved — LINK variant (relaxed vol gate, no UTC restriction)."""
+    return _keltner_compression_expansion(
+        data, symbol,
+        ema_period=37, atr_period=37, channel_mult=1.0, comp_window=80,
+        tp_atr_mult=0.5, sl_atr_mult=2.1246, max_hold=24, hma_period=43,
+        trend_strength_min=0.0013, vol_gate_high=2.5, vol_gate_extreme=3.5,
+        min_edge=0.0, volume_confirm=0.0,
+        strategy_name="keltner_evolved_link", backtest_wr=90.0, backtest_pf=9.0,
+        genome_id="G51883_LINK",
+    )
+
+
+>>>>>>> Stashed changes
+# =========================================================================
 # Registry -- importable by the scanner
 # =========================================================================
 
 KELTNER_EVOLVED_STRATEGIES = {
     "keltner_evolved_v1": keltner_evolved_v1,
     "keltner_evolved_moderate": keltner_evolved_moderate,
+    "keltner_evolved_sol": keltner_evolved_sol,
+    "keltner_evolved_xrp": keltner_evolved_xrp,
+    "keltner_evolved_bnb": keltner_evolved_bnb,
+    "keltner_evolved_avax": keltner_evolved_avax,
+    "keltner_evolved_link": keltner_evolved_link,
 }

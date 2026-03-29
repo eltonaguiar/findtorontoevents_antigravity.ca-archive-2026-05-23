@@ -261,7 +261,7 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
     picks = []
     seen_keys = set()  # (strategy, normalized_symbol) for dedup
 
-    def _add_pick(strategy, symbol, raw_symbol, direction, confidence, source, extra=None):
+    def _add_pick(strategy, symbol, raw_symbol, direction, confidence, source, extra=None, entry_price=0.0):
         key = (strategy, symbol)
         if key in seen_keys:
             return
@@ -274,6 +274,7 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
             "confidence": confidence,
             "source": source,
             "extra": extra or {},
+            "entry_price": entry_price,
         })
 
     # 1. In-memory signals from current scan cycle
@@ -284,9 +285,10 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
             norm_sym = _normalize_symbol(raw_sym)
             direction = _normalize_direction(sig)
             conf = float(sig.get("confidence", 0.5))
+            ep = float(sig.get("entry_price", 0) or 0)
             if strat and norm_sym and direction:
                 _add_pick(strat, norm_sym, raw_sym, direction, conf,
-                          "alpha_engine_live", sig.get("extra"))
+                          "alpha_engine_live", sig.get("extra"), ep)
 
     # 2. Alpha engine active picks (on-disk)
     alpha_picks = _load_json(ALPHA_PICKS_PATH)
@@ -299,9 +301,10 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
             norm_sym = _normalize_symbol(raw_sym)
             direction = _normalize_direction(p)
             conf = float(p.get("confidence", p.get("ml_score", 0.5)))
+            ep = float(p.get("entry_price", 0) or 0)
             if strat and norm_sym and direction:
                 _add_pick(strat, norm_sym, raw_sym, direction, conf,
-                          "alpha_engine_disk", p.get("extra"))
+                          "alpha_engine_disk", p.get("extra"), ep)
 
     # 3. Copy trader intel active picks
     ct_picks = _load_json(CT_PICKS_PATH)
@@ -314,9 +317,10 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
             norm_sym = _normalize_symbol(raw_sym)
             direction = _normalize_direction(p)
             conf = float(p.get("confidence", p.get("ml_score", 0.5)))
+            ep = float(p.get("entry_price", 0) or 0)
             if strat and norm_sym and direction:
                 _add_pick(strat, norm_sym, raw_sym, direction, conf,
-                          "copy_trader_intel", p.get("extra"))
+                          "copy_trader_intel", p.get("extra"), ep)
 
     # 4. Dashboard payload (fallback if no live signals)
     if not all_signals:
@@ -329,9 +333,10 @@ def _collect_all_picks(all_signals: list[dict] | None = None) -> list[dict]:
                 norm_sym = _normalize_symbol(raw_sym)
                 direction = _normalize_direction(p)
                 conf = float(p.get("confidence", p.get("ml_score", 0.5)))
+                ep = float(p.get("entry_price", 0) or 0)
                 if strat and norm_sym and direction:
                     _add_pick(strat, norm_sym, raw_sym, direction, conf,
-                              "dashboard_payload", p.get("extra"))
+                              "dashboard_payload", p.get("extra"), ep)
 
     return picks
 

@@ -2629,11 +2629,16 @@ class MLSignalRanker:
                         # Apply Isotonic Regression calibration only if it doesn't
                         # collapse probabilities (known issue with small val sets).
                         # Safety check: calibrated value must be > 0 for raw > 0.5.
-                        if self.calibrator is not None:
-                            cal_prob = float(self.calibrator.predict([win_prob])[0])
-                            if cal_prob > 0 or win_prob < 0.3:
-                                win_prob = cal_prob
-                            # else: calibrator collapsed -- use raw probability
+                        # Phase 14 Enhancement (Mar 28 2026): Capitulation Correction
+                        # In extreme fear (F&G < 20) or capitulation regimes, the ML model
+                        # (trained on broader data) is often over-skeptical of contrarian
+                        # bounce signals. Apply a 20% relative boost for these signals
+                        # to ensure they survive the meta-labeling gate.
+                        _regime = (signal.get("market_regime") or "").lower()
+                        _fgi = float(signal.get("fear_greed_at_entry") or signal.get("fgi") or 50)
+                        if (_fgi < 20 or _regime == "capitulation") and signal.get("direction") == "LONG":
+                            win_prob = min(0.95, win_prob * 1.20)
+
                     # Meta-labeling gate: suppress low-confidence signals
                     if win_prob < META_LABEL_PROBABILITY_GATE:
                         return win_prob * 0.5  # Reduce score below MIN_ML_SCORE threshold

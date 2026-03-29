@@ -632,6 +632,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 10
         penalties.append("proven_inverse:+10")
 
+    # Symbol-Aware Track Record (SAG) - MANDATORY FOR TRUST (2026-03-29 upgrade)
+    sym_track_wr = pick.get("sym_track_wr")
+    sym_track_total = _int(pick.get("sym_track_total", 0))
+    if sym_track_wr is not None and sym_track_total >= 3:
+        if sym_track_wr < 45:
+            score -= 35 # Heavy penalty for proven losers on this symbol
+            penalties.append(f"bad_sym_track({sym_track_wr}%):-35")
+        elif sym_track_wr >= 45 and sym_track_wr < 55:
+            score -= 10
+            penalties.append(f"mediocre_sym_track({sym_track_wr}%):-10")
+        elif sym_track_wr >= 65:
+            score += 15
+            penalties.append(f"proven_sym_track({sym_track_wr}%/n={sym_track_total}):+15")
+
     # Clamp to 0-100
     score = max(0.0, min(100.0, score))
 
@@ -714,6 +728,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # Apply score penalties (quality signals adjust score, not visibility)
     _apply_score_penalties(pick)
+
+    # ── Non-Crypto Mandatory Quality Gate (2026-03-29 upgrade) ──
+    # Non-crypto (Forex/Stocks) markets are highly efficient. We ONLY trust
+    # proven strategy-symbol pairs or ultra-high confluence scores.
+    asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+    if asset_class in ("FOREX", "EQUITY", "COMMODITY"):
+        score = pick.get("score", 0)
+        sym_track_wr = pick.get("sym_track_wr")
+        sym_track_total = _int(pick.get("sym_track_total", 0))
+        
+        # Hard Reject 1: Proven historical failure on this symbol
+        if sym_track_total >= 3 and (sym_track_wr or 0) < 55:
+            logger.debug(f"Non-crypto reject: bad symbol track ({sym_track_wr}%)")
+            return False
+            
+        # Hard Reject 2: Unproven source on this symbol with low confidence
+        # (Forex needs high confluence if it hasn't worked before)
+        if sym_track_total < 3 and score < 70:
+            logger.debug(f"Non-crypto reject: unproven symbol track and score={score} < 70")
+            return False
 
     return True
 

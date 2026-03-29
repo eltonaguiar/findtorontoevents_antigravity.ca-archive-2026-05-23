@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 from collections import defaultdict
@@ -157,6 +158,111 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
                 _time.sleep(2 * (_attempt + 1))
 
 
+## ---------------------------------------------------------------------------
+#  Stale Data Watchdog
+## ---------------------------------------------------------------------------
+
+STALE_THRESHOLDS: Dict[str, float] = {
+    "alpha_engine/data/active_picks.json": 3.0,
+    "alpha_engine/data/contrarian_picks.json": 8.0,
+    "claude_gainer_ml/tracker/short_term_active.json": 3.0,
+    "battleground/data/active_picks.json": 3.0,
+    "cross_aggregation/data/super_signals.json": 3.0,
+}
+
+
+def _get_last_commit_dt(repo: str, token: str, filepath: str) -> datetime | None:
+    """Return the datetime of the most recent commit that touched *filepath*."""
+    resp = gh_request(
+        "GET",
+        f"/repos/{repo}/commits",
+        token,
+        params={"path": filepath, "per_page": 1, "sha": "main"},
+    )
+    if resp.status_code != 200:
+        return None
+    commits = resp.json()
+    if not commits:
+        return None
+    date_str = (
+        commits[0]
+        .get("commit", {})
+        .get("committer", {})
+        .get("date")
+    )
+    return _iso_to_dt(date_str)
+
+
+def check_stale_data(repo: str, token: str) -> List[Dict[str, Any]]:
+    """Check critical data files for staleness and return alerts."""
+    now = datetime.now(timezone.utc)
+    stale_files: List[Dict[str, Any]] = []
+
+    for filepath, threshold_hours in STALE_THRESHOLDS.items():
+        last_modified = _get_last_commit_dt(repo, token, filepath)
+        if last_modified is None:
+            stale_files.append({
+                "file": filepath,
+                "threshold_hours": threshold_hours,
+                "age_hours": None,
+                "reason": "file not found or API error",
+            })
+            continue
+
+        age_hours = (now - last_modified).total_seconds() / 3600.0
+        if age_hours > threshold_hours:
+            stale_files.append({
+                "file": filepath,
+                "threshold_hours": threshold_hours,
+                "age_hours": round(age_hours, 2),
+                "reason": f"stale ({age_hours:.1f}h > {threshold_hours:.0f}h threshold)",
+            })
+
+    return stale_files
+
+
+def post_discord_stale_alert(webhook: str, stale_files: List[Dict[str, Any]]) -> None:
+    """Post a Discord embed listing stale data files."""
+    if not webhook or not stale_files:
+        return
+
+    lines = [f"**{len(stale_files)}** critical data file(s) are stale:\n"]
+    for entry in stale_files:
+        age = entry.get("age_hours")
+        age_str = f"{age:.1f}h" if age is not None else "unknown"
+        lines.append(
+            f"- `{entry['file']}` — age {age_str} "
+            f"(threshold {entry['threshold_hours']:.0f}h)"
+        )
+
+    payload = {
+        "embeds": [
+            {
+                "title": "Stale Data Watchdog Alert",
+                "description": "\n".join(lines),
+                "color": 15105570,  # orange
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        ]
+    }
+
+    for _attempt in range(3):
+        try:
+            r = requests.post(webhook, json=payload, timeout=10)
+            if r.status_code in (200, 204):
+                break
+            if r.status_code == 429:
+                time.sleep(r.json().get("retry_after", 3))
+                continue
+            if _attempt < 2:
+                time.sleep(2 * (_attempt + 1))
+                continue
+            break
+        except Exception:
+            if _attempt < 2:
+                time.sleep(2 * (_attempt + 1))
+
+
 def main() -> int:
     token = os.getenv("GIT_PAT_CLASSIC") or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     repo = os.getenv("GITHUB_REPOSITORY", "eltonaguiar/findtorontoevents_antigravity.ca")
@@ -209,6 +315,21 @@ def main() -> int:
     print(json.dumps(report, indent=2))
 
     post_discord_summary(os.getenv("DISCORD_WEBHOOK_URL", ""), report)
+
+    # --- Stale Data Watchdog ---
+    stale_files = check_stale_data(repo, token)
+    if stale_files:
+        print(f"\n[Stale Data Watchdog] {len(stale_files)} stale file(s) detected:")
+        for entry in stale_files:
+            print(f"  - {entry['file']}: {entry['reason']}")
+        post_discord_stale_alert(os.getenv("DISCORD_WEBHOOK_URL", ""), stale_files)
+    else:
+        print("\n[Stale Data Watchdog] All critical data files are fresh.")
+
+    report["stale_data"] = stale_files
+    # Re-write report with stale data included
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
     return 0
 
 

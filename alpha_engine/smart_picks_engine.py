@@ -461,7 +461,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
-    if elite > 0 and elite < 20:
+    if elite > 0 and elite < 10: # Lowered from 20 to 10
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
@@ -510,19 +510,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open
 
-    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
-    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
-    # Shorts are toxic — only allow from proven strategies or copy traders
+    # ── CRYPTO SHORTS GATE (Regime Aware) ────────────────────────────
+    # Shorts are historically toxic — block unless Fear/Greed is BEARISH (<35)
+    # or the strategy is proven or a known copy trader.
     if asset_class == "crypto" and direction in ("SHORT", "SELL"):
-        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
+        is_proven = strat_name in PROVEN_WINNERS or strat_name.startswith("copy_hl_")
+        is_bearish_market = fear_greed > 0 and fear_greed < 35 
+        if not is_proven and not is_bearish_market:
             return None
 
-    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
-    # Conf 0.80+ = 60.2% WR | 0.70-0.80 = 60.9% WR
-    # Conf 0.60-0.70 = 23.0% WR | <0.60 = 35.8% WR
-    # Below 0.70 is worse than random — block for unproven strategies
-    if asset_class == "crypto" and 0 < conf < 0.70:
-        if strat_name not in PROVEN_WINNERS:
+    # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
+    # Below 0.70 is risky for unproven strategies, but we relax to 0.65
+    # if the overall score is high (Elite > 50) or in high-conviction regimes.
+    if asset_class == "crypto" and 0 < conf < 0.65: # Lowered from 0.70
+        if strat_name not in PROVEN_WINNERS and elite < 50:
             return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
