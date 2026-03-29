@@ -461,13 +461,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
-<<<<<<< Updated upstream
-    if elite > 0 and elite < 10: # Lowered from 20 to 10
+    if elite > 0 and elite < 10:  # Lowered from 20 to 10
         return None
-=======
-    # if elite > 0 and elite < 20:
-    #     return None
->>>>>>> Stashed changes
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
     vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
@@ -515,35 +510,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open
 
-<<<<<<< Updated upstream
     # ── CRYPTO SHORTS GATE (Regime Aware) ────────────────────────────
-    # Shorts are historically toxic — block unless Fear/Greed is BEARISH (<35)
-    # or the strategy is proven or a known copy trader.
+    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
+    # Block unless Fear/Greed is BEARISH (<35) or strategy is proven/copy trader.
     if asset_class == "crypto" and direction in ("SHORT", "SELL"):
         is_proven = strat_name in PROVEN_WINNERS or strat_name.startswith("copy_hl_")
-        is_bearish_market = fear_greed > 0 and fear_greed < 35 
+        is_bearish_market = fear_greed > 0 and fear_greed < 35
         if not is_proven and not is_bearish_market:
             return None
 
     # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
     # Below 0.70 is risky for unproven strategies, but we relax to 0.65
     # if the overall score is high (Elite > 50) or in high-conviction regimes.
-    if asset_class == "crypto" and 0 < conf < 0.65: # Lowered from 0.70
+    if asset_class == "crypto" and 0 < conf < 0.65:
         if strat_name not in PROVEN_WINNERS and elite < 50:
-=======
-    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
-    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
-    # RELAXED for Capitulation Regime (F&G < 20)
-    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
-        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
-            # return None
-            pass # Relaxed
-
-    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
-    # RELAXED for Capitulation Regime (F&G < 20)
-    if asset_class == "crypto" and 0 < conf < 0.40: # Relaxed from 0.70
-        if strat_name not in PROVEN_WINNERS:
->>>>>>> Stashed changes
             return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
