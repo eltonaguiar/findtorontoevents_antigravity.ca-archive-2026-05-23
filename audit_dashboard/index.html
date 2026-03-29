@@ -5440,10 +5440,10 @@ function computeScore(p) {
   // Data: LONGs +10.58% avg, 81.1% WR; SHORTs -2.70%, 22.5% WR in current bullish market.
   // SHORTs had 3x higher avg score than LONGs - scoring was PROMOTING the losing direction.
   let dirPenalty = 1.0;
+  const dir = (p.direction || '').toUpperCase();
+  const isLongDir = dir === 'LONG' || dir === 'BUY';
+  const isShortDir = dir === 'SHORT' || dir === 'SELL';
   if (typeof _marketRegime !== 'undefined') {
-    const dir = (p.direction || '').toUpperCase();
-    const isLongDir = dir === 'LONG' || dir === 'BUY';
-    const isShortDir = dir === 'SHORT' || dir === 'SELL';
     if (_marketRegime === 'BULLISH' && isShortDir) {
       dirPenalty = 0.30; // 70% penalty for shorts in bullish regime (data: 20.9% WR, -0.95% avg on 397 trades)
     } else if (_marketRegime === 'BULLISH' && isLongDir) {
