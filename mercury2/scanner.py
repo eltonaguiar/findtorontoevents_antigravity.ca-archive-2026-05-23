@@ -229,6 +229,7 @@ def run_scan():
         log.info("=== Scan complete (no new candle) ===")
         return
 
+
     # ── 5. Fetch data for all symbols ──
     latest_prices = {}
     symbol_data = {}
@@ -237,6 +238,10 @@ def run_scan():
         if df.empty or len(df) < 200:
             log.warning(f"  {sym}: insufficient data ({len(df)} bars)")
             continue
+            
+        # Daily data for trend filter (MTF)
+        df_daily = fetch_ohlcv(sym, "1d", limit=100)
+        
         # Funding
         funding = fetch_funding_rate(sym, limit=100)
         if not funding.empty:
@@ -250,7 +255,7 @@ def run_scan():
         df.loc[mask, "funding_z"] = (df.loc[mask, "funding"] - roll_mean[mask]) / roll_std[mask]
         df["funding_std_30d"] = df["funding"].rolling(min(720, len(df))).std().fillna(0)
 
-        df = add_features(df, fng=fng, btc_dom=btc_dom)
+        df = add_features(df, fng=fng, btc_dom=btc_dom, daily_df=df_daily)
         df["symbol"] = sym
         df["pair_id"] = SYMBOLS.index(sym)
 
@@ -316,6 +321,7 @@ def run_scan():
         # Compute 30-bar average ATR for high-volatility guard
         atr_avg_30 = float(df["atr"].tail(30).mean()) if "atr" in df.columns and len(df) >= 30 else 0.0
 
+
         # Run through risk engine
         trade = evaluate_signal(
             symbol=sym,
@@ -329,15 +335,23 @@ def run_scan():
             funding_z=float(row.get("funding_z", 0)),
             strategy="ensemble",
             atr_avg_30=atr_avg_30,
+            vol_ratio=float(row.get("vol_ratio", 1.0)),
+            daily_trend_up=int(row.get("daily_trend_up", -1)),
         )
 
         if trade:
             # Capture feature snapshot at entry time (Design 3E)
             _feat_snapshot = {}
-            for col in FEATURE_COLS:
-                val = float(X[col].iloc[0]) if col in X.columns else 0.0
-                if math.isnan(val) or math.isinf(val):
-                    val = 0.0
+            for col in df.columns:
+                if col in ("symbol", "status", "timestamp"): continue
+                val = row[col]
+                if isinstance(val, (float, int, np.integer, np.floating)):
+                    if math.isnan(val) or math.isinf(val):
+                        val = None
+                    else:
+                        val = float(val) if isinstance(val, float) else int(val)
+                else:
+                    val = str(val)
                 _feat_snapshot[col] = val
             trade["features"] = _feat_snapshot
             trade["timestamp"] = now.isoformat()

@@ -9,9 +9,10 @@ import yfinance as yf
 # CONFIG
 PAIRS = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "LINK-USD"]
 TIMEFRAMES = ["4h", "1d"]
-LOOKBACK = 365 * 2
+LOOKBACK = 720
 COMMISSION = 0.1 / 100
 POSITION_SIZE = 0.20
+
 
 def compute_indicators(df):
     c = df["Close"]
@@ -38,13 +39,23 @@ def compute_indicators(df):
     # Direction: RSI + Momentum
     df["rsi"] = rsi(c, 14)
     df["mom"] = c.diff(10)
+    
+    # ADX (14)
+    up = h.diff()
+    down = -l.diff()
+    pos_dm = np.where((up > down) & (up > 0), up, 0)
+    neg_dm = np.where((down > up) & (down > 0), down, 0)
+    tr_ema = tr.ewm(alpha=1/14, adjust=False).mean()
+    df["plus_di"] = 100 * (pd.Series(pos_dm, index=df.index).ewm(alpha=1/14, adjust=False).mean() / tr_ema)
+    df["minus_di"] = 100 * (pd.Series(neg_dm, index=df.index).ewm(alpha=1/14, adjust=False).mean() / tr_ema)
+    dx = (abs(df["plus_di"] - df["minus_di"]) / (df["plus_di"] + df["minus_di"])) * 100
+    df["adx"] = dx.rolling(14).mean()
 
-    # Signal: Squeeze Fired + Directional Momentum
+    # Signal: Squeeze Fired + Directional Momentum + ADX > 25
     df["sig"] = 0
-    # Squeeze fired: BB was inside but now outside or width increasing
     sqz_fired = (~df["squeeze"]) & df["squeeze"].shift(1)
-    df.loc[sqz_fired & (df["mom"] > 0) & (df["rsi"] > 50), "sig"] = 1
-    df.loc[sqz_fired & (df["mom"] < 0) & (df["rsi"] < 50), "sig"] = -1
+    df.loc[sqz_fired & (df["mom"] > 0) & (df["rsi"] > 50) & (df["adx"] > 25), "sig"] = 1
+    df.loc[sqz_fired & (df["mom"] < 0) & (df["rsi"] < 50) & (df["adx"] > 25), "sig"] = -1
 
     return df
 
@@ -61,6 +72,7 @@ def backtest(df):
     equity = 10000
     pos = 0
     entry_p = 0
+    ts_p = 0
     trades = []
     equity_curve = []
 
@@ -68,24 +80,39 @@ def backtest(df):
         row = df.iloc[i]
         p = row["Close"]
         sig = row["sig"]
+        atr = row["atr"]
 
         if pos != 0:
             pnl_pct = (p / entry_p - 1) * pos * 100
-            # Exit rules: 2% SL or 4% TP
-            if pnl_pct <= -2:
-                pnl = equity * POSITION_SIZE * (-0.02) - (equity * POSITION_SIZE * COMMISSION * 2)
+            # Trailing stop
+            if pos == 1:
+                ts_p = max(ts_p, p)
+                stop_price = ts_p - 3.0 * atr
+                if p <= stop_price:
+                    pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
+                    equity += pnl
+                    trades.append({"pnl_pct": pnl_pct, "reason": "TS"})
+                    pos = 0
+            elif pos == -1:
+                ts_p = min(ts_p, p)
+                stop_price = ts_p + 3.0 * atr
+                if p >= stop_price:
+                    pnl = equity * POSITION_SIZE * (pnl_pct/100) - (equity * POSITION_SIZE * COMMISSION * 2)
+                    equity += pnl
+                    trades.append({"pnl_pct": pnl_pct, "reason": "TS"})
+                    pos = 0
+            
+            # 5% hard SL
+            if pos != 0 and pnl_pct <= -5:
+                pnl = equity * POSITION_SIZE * (-0.05) - (equity * POSITION_SIZE * COMMISSION * 2)
                 equity += pnl
-                trades.append({"pnl_pct": -2, "reason": "SL"})
-                pos = 0
-            elif pnl_pct >= 6:
-                pnl = equity * POSITION_SIZE * (0.06) - (equity * POSITION_SIZE * COMMISSION * 2)
-                equity += pnl
-                trades.append({"pnl_pct": 6, "reason": "TP"})
+                trades.append({"pnl_pct": -5, "reason": "SL"})
                 pos = 0
 
-        if pos == 0 and sig != 0:
+        if pos == 0 and sig != 0 and not np.isnan(atr):
             pos = int(sig)
             entry_p = p
+            ts_p = p
             equity -= (equity * POSITION_SIZE * COMMISSION)
 
         equity_curve.append(equity)
