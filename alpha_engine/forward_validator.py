@@ -54,6 +54,8 @@ from pathlib import Path
 import math
 import numpy as np
 
+from alpha_engine.strategy_suppression import is_row_killed, is_strategy_killed, load_kill_list
+
 
 def binomial_p_value(wins: int, total: int, null_hypothesis: float = 0.5) -> float:
     """One-sided binomial test: is win rate significantly better than chance?
@@ -284,26 +286,12 @@ def _load_core_whitelist_kill_list() -> set[str]:
     Tries alpha_engine/data/core_whitelist.json first, falls back to trading/data/.
     If neither exists, returns empty set (graceful fallback).
     """
-    for wl_path in (CORE_WHITELIST_PATH, _CORE_WHITELIST_FALLBACK):
-        try:
-            with open(wl_path, "r", encoding="utf-8") as f:
-                wl = json.load(f)
-            raw_kill = wl.get("kill_list", [])
-            # Build kill set with BOTH namespaced and simple names.
-            # Kill list has entries like "alpha_engine::binance_smart_money"
-            # but active picks only have "binance_smart_money".
-            # Include both the full entry AND the part after "::" for matching.
-            kill = set()
-            for s in raw_kill:
-                kill.add(s.lower())
-                if "::" in s:
-                    kill.add(s.split("::", 1)[1].lower())
-            if kill:
-                print(f"  [WHITELIST] Loaded {len(kill)} killed strategies from {wl_path.name}")
-            return kill
-        except Exception:
-            continue
-    return set()
+    kill = load_kill_list(str(CORE_WHITELIST_PATH))
+    if not kill:
+        kill = load_kill_list(str(_CORE_WHITELIST_FALLBACK))
+    if kill:
+        print(f"  [WHITELIST] Loaded {len(kill)} killed strategy entries")
+    return kill
 
 
 def _now_iso() -> str:
@@ -651,10 +639,7 @@ def save_active_picks(picks: list[dict]):
     kill_list = _load_core_whitelist_kill_list()
     if kill_list:
         before_count = len(picks)
-        picks = [
-            p for p in picks
-            if (p.get("strategy") or p.get("strategy_name") or "").lower() not in kill_list
-        ]
+        picks = [p for p in picks if not is_row_killed(p, kill_list)]
         killed = before_count - len(picks)
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
@@ -1836,7 +1821,12 @@ def run_generation():
             _struct_block_reason = ""
 
             # Check 1: Kill list (universal)
-            if strategy.lower() in _kill_list_cache:
+            if is_strategy_killed(
+                strategy,
+                _kill_list_cache,
+                source_system=signal.get("source_system") or signal.get("source"),
+                source_subsystem=signal.get("source_subsystem"),
+            ):
                 _struct_blocked = True
                 _struct_block_reason = "on kill list"
 

@@ -2137,9 +2137,9 @@ def compute_elite_score(
         elif consensus_count == 4:
             ct_edge_pts += 0   # Neutral -- starting to herd
         elif consensus_count == 3:
-            ct_edge_pts += 2   # Sweet spot
+            ct_edge_pts += 0   # Was +2 — capped at 0 (consensus r=-0.075 on 1,879 trades)
         elif consensus_count == 2:
-            ct_edge_pts += 1   # Mild conviction
+            ct_edge_pts += 0   # Was +1 — capped at 0 (consensus r=-0.075 on 1,879 trades)
 
         if "copy_trader_variations" in source_sys or strategy_name.lower().startswith("variation_"):
             variation_stats = copy_trader_scorebook.get("variation", {}).get(

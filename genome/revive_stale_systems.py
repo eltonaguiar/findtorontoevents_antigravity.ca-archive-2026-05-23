@@ -687,6 +687,16 @@ def main() -> int:
                         help="Only identify stale systems, don't mutate")
     parser.add_argument("--skip-gp", action="store_true",
                         help="Skip GP evolution (faster, mutation-only)")
+    parser.add_argument("--include-dormant-strategies", action="store_true",
+                        help="Also mutate strong strategies with 0 current active picks")
+    parser.add_argument("--dormant-limit", type=int, default=8,
+                        help="Max dormant strategies to revive (default: 8)")
+    parser.add_argument("--dormant-min-trades", type=int, default=5,
+                        help="Minimum forward trades for dormant candidates (default: 5)")
+    parser.add_argument("--dormant-min-wr", type=float, default=55.0,
+                        help="Minimum forward win rate for dormant candidates (default: 55)")
+    parser.add_argument("--dormant-min-pnl", type=float, default=0.0,
+                        help="Minimum forward total PnL for dormant candidates (default: 0)")
     args = parser.parse_args()
 
     print("=" * 70)
@@ -694,26 +704,47 @@ def main() -> int:
     print(f"Threshold: {args.stale_days} days | Mutations/parent: {args.mutations_per}")
     print("=" * 70)
 
-    # Step 1: Find stale systems
     stale = find_stale_systems(args.stale_days)
+    dormant_candidates = []
+    if args.include_dormant_strategies:
+        dormant_candidates = find_dormant_strategies(
+            min_trades=args.dormant_min_trades,
+            min_wr=args.dormant_min_wr,
+            min_total_pnl=args.dormant_min_pnl,
+            limit=args.dormant_limit,
+        )
 
-    if not stale:
-        print("\nAll systems are fresh! No stale systems found.")
+    if not stale and not dormant_candidates:
+        print("\nAll systems are fresh and no dormant high-track-record strategies were found.")
         return 0
 
-    print(f"\nFound {len(stale)} stale systems:")
-    for s in stale:
-        age_str = f"{s['age_days']:.1f}d" if s['age_days'] else "EMPTY"
-        print(f"  [{age_str:>7}] {s['display']} ({s['name']})")
+    if stale:
+        print(f"\nFound {len(stale)} stale systems:")
+        for s in stale:
+            age_str = f"{s['age_days']:.1f}d" if s['age_days'] else "EMPTY"
+            print(f"  [{age_str:>7}] {s['display']} ({s['name']})")
+    else:
+        print("\nNo stale systems found.")
+
+    if dormant_candidates:
+        print(f"\nFound {len(dormant_candidates)} dormant strategy candidates:")
+        for row in dormant_candidates:
+            systems = ",".join(row.get("systems", [])[:3]) or "unknown"
+            print(
+                f"  {row['strategy'][:42]:42s} | "
+                f"WR={row['fwd_wr']:.1f}% | trades={row['fwd_trades']:>3} | "
+                f"pnl={row['fwd_total_pnl']:>6.2f} | systems={systems}"
+            )
 
     if args.dry_run:
         print("\n[DRY RUN] Exiting without mutations.")
         return 0
 
-    # Step 2: For each stale system, create mutations
-    total_picks = 0
-    all_revival_picks = []
-    revival_summary = []
+    system_revival_picks: List[Dict[str, Any]] = []
+    dormant_revival_picks: List[Dict[str, Any]] = []
+    revival_summary: List[Dict[str, Any]] = []
+    all_mutations = []
+    last_onchain: Dict[str, Any] = {}
 
     for sys_info in stale:
         print(f"\n{'-' * 50}")
@@ -741,12 +772,14 @@ def main() -> int:
 
         # Create DNA mutations
         print(f"  Creating mutations...")
-        mutations, onchain, bias = create_mutations_for_system(
+        mutations, onchain, _ = create_mutations_for_system(
             sys_info, history,
             mutations_per_parent=args.mutations_per,
             mutation_rate=args.mutation_rate,
             mutation_strength=args.mutation_strength,
         )
+        all_mutations.extend(mutations)
+        last_onchain = onchain or last_onchain
         print(f"  Generated {len(mutations)} unique mutations")
 
         # Convert to picks with real prices
@@ -769,10 +802,10 @@ def main() -> int:
         if combined:
             outfile = save_revival_picks(sys_info["name"], mutation_picks, gp_picks)
             print(f"  Saved {len(combined)} picks -> {outfile}")
-            total_picks += len(combined)
-            all_revival_picks.extend(combined)
+            system_revival_picks.extend(combined)
 
             revival_summary.append({
+                "kind": "stale_system",
                 "system": sys_info["name"],
                 "display": sys_info["display"],
                 "age_days": sys_info.get("age_days"),
@@ -783,61 +816,73 @@ def main() -> int:
                 "total_picks": len(combined),
             })
 
-    # Step 3: Apply quality filters and save consolidated picks
-    pre_filter_count = len(all_revival_picks)
-    all_revival_picks = apply_quality_filters(all_revival_picks)
-    post_filter_count = len(all_revival_picks)
+    pre_filter_count = len(system_revival_picks)
+    system_revival_picks = apply_quality_filters(system_revival_picks)
+    post_filter_count = len(system_revival_picks)
     filtered_out = pre_filter_count - post_filter_count
     if filtered_out > 0:
-        print(f"\n  Quality filter: {filtered_out} picks removed "
+        print(f"\n  Quality filter: {filtered_out} system-revival picks removed "
               f"(conf<60% or P/R<0.7), {post_filter_count} kept")
 
-    total_picks = post_filter_count
+    system_output = OUTPUT_DIR / "revival_all_picks.json"
+    if system_revival_picks:
+        save_pick_file(system_output, system_revival_picks, "genome_revival")
 
-    if all_revival_picks:
-        try:
-            from alpha_engine.feed_hygiene import sanitize_active_picks
-        except ImportError:
-            sanitize_active_picks = lambda picks, label="": picks
-        all_revival_picks = sanitize_active_picks(all_revival_picks, "genome_revival")
-        consolidated = OUTPUT_DIR / "revival_all_picks.json"
-        with open(consolidated, "w", encoding="utf-8") as f:
-            json.dump(all_revival_picks, f, indent=2, default=str)
+    dormant_output = None
+    if args.include_dormant_strategies:
+        print(f"\n{'-' * 50}")
+        print("REVIVING: Dormant High-Track-Record Strategies")
+        print(f"{'-' * 50}")
+        dormant_revival_picks, dormant_summary = revive_dormant_strategies(
+            mutations_per_parent=args.mutations_per,
+            mutation_rate=args.mutation_rate,
+            mutation_strength=args.mutation_strength,
+            min_trades=args.dormant_min_trades,
+            min_wr=args.dormant_min_wr,
+            min_total_pnl=args.dormant_min_pnl,
+            limit=args.dormant_limit,
+        )
+        if dormant_revival_picks:
+            dormant_output = save_pick_file(DORMANT_OUTPUT_PATH, dormant_revival_picks, "genome_revival_dormant")
+            print(f"  Saved {len(dormant_revival_picks)} dormant-strategy picks -> {dormant_output}")
+        revival_summary.extend(dormant_summary)
 
-        # Save summary
-        # Compute quality stats
-        confs = [p["confidence"] for p in all_revival_picks]
-        ptrs = [p.get("profit_to_risk", 0) for p in all_revival_picks]
-        avg_conf = sum(confs) / len(confs) if confs else 0
-        avg_ptr = sum(ptrs) / len(ptrs) if ptrs else 0
+    total_picks = len(system_revival_picks) + len(dormant_revival_picks)
+    confs = [p["confidence"] for p in system_revival_picks]
+    ptrs = [p.get("profit_to_risk", 0) for p in system_revival_picks]
+    avg_conf = sum(confs) / len(confs) if confs else 0
+    avg_ptr = sum(ptrs) / len(ptrs) if ptrs else 0
 
+    if revival_summary or total_picks:
         summary_file = RESULTS_DIR / f"revival_summary_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json"
         with open(summary_file, "w", encoding="utf-8") as f:
             json.dump({
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "stale_threshold_days": args.stale_days,
-                "systems_revived": len(revival_summary),
+                "systems_revived": len([r for r in revival_summary if r.get("kind") == "stale_system"]),
+                "dormant_strategies_revived": len([r for r in revival_summary if r.get("kind") == "dormant_strategy"]),
                 "total_picks_generated": total_picks,
+                "system_revival_picks": len(system_revival_picks),
+                "dormant_revival_picks": len(dormant_revival_picks),
                 "quality_filters": {
                     "min_confidence": 0.60,
                     "min_profit_to_risk": 0.7,
-                    "picks_before_filter": pre_filter_count,
-                    "picks_after_filter": post_filter_count,
-                    "filtered_out": filtered_out,
+                    "system_picks_before_filter": pre_filter_count,
+                    "system_picks_after_filter": post_filter_count,
+                    "system_filtered_out": filtered_out,
                     "avg_confidence": round(avg_conf, 4),
                     "avg_profit_to_risk": round(avg_ptr, 3),
                 },
-                "onchain_context": onchain if 'onchain' in dir() else {},
-                "systems": revival_summary,
+                "onchain_context": last_onchain,
+                "items": revival_summary,
             }, f, indent=2, default=str)
 
-    # Register in strategy registry
     try:
         from genome.strategy_registry import StrategyRegistry
         registry = StrategyRegistry()
-        for m in mutations:
+        for mutation in all_mutations:
             try:
-                registry.register_strategy(m)
+                registry.register_strategy(mutation)
             except Exception:
                 pass
         print(f"\n  Registered mutations in StrategyRegistry")
@@ -845,11 +890,14 @@ def main() -> int:
         print(f"\n  [WARN] Could not register in StrategyRegistry: {e}")
 
     print(f"\n{'=' * 70}")
-    print(f"REVIVAL COMPLETE")
+    print("REVIVAL COMPLETE")
     print(f"{'=' * 70}")
-    print(f"  Systems revived:    {len(revival_summary)}")
+    print(f"  Systems revived:    {len([r for r in revival_summary if r.get('kind') == 'stale_system'])}")
+    print(f"  Dormant revived:    {len([r for r in revival_summary if r.get('kind') == 'dormant_strategy'])}")
     print(f"  Total picks:        {total_picks}")
-    print(f"  Output:             {OUTPUT_DIR / 'revival_all_picks.json'}")
+    print(f"  System output:      {system_output}")
+    if dormant_output:
+        print(f"  Dormant output:     {dormant_output}")
     print(f"{'=' * 70}")
 
     return 0

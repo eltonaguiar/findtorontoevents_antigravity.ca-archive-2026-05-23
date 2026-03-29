@@ -40,7 +40,22 @@ CLOSED_OUT = REPO_ROOT / "battleground" / "data" / "closed_picks.json"
 MIN_WIN_RATE = 55.0      # percent (dashboard stores 55.17, not 0.5517)
 MAX_WIN_RATE = 95.0      # percent — 100% WR on 16 trades is overfitting, not skill
 MIN_TRADES = 20
+MIN_TRADES_PROTECTED = 10  # Protected strategies with proven track records need fewer trades
 MAX_FAMILY_VARIANTS = 2   # max variants from the same strategy family
+
+
+def _load_protected_strategies() -> set[str]:
+    """Load protected strategies from core_whitelist.json."""
+    try:
+        wl_path = REPO_ROOT / "alpha_engine" / "data" / "core_whitelist.json"
+        with open(wl_path, encoding="utf-8") as f:
+            wl = json.load(f)
+        return {s.lower() for s in wl.get("protected_strategies", [])}
+    except Exception:
+        return set()
+
+
+_PROTECTED = _load_protected_strategies()
 
 
 def load_dashboard() -> dict:
@@ -52,8 +67,26 @@ def load_dashboard() -> dict:
         return json.load(f)
 
 
+def _load_protected_strategies() -> set[str]:
+    """Load protected strategies from core_whitelist.json."""
+    try:
+        wl_path = REPO_ROOT / "alpha_engine" / "data" / "core_whitelist.json"
+        with open(wl_path, encoding="utf-8") as f:
+            wl = json.load(f)
+        return {s.lower() for s in wl.get("protected_strategies", [])}
+    except Exception:
+        return set()
+
+
+_PROTECTED = _load_protected_strategies()
+
+
 def passes_gates(strat: dict) -> bool:
-    """Return True if strategy meets forward-test quality gates."""
+    """Return True if strategy meets forward-test quality gates.
+
+    Protected strategies (from core_whitelist.json) get a reduced MIN_TRADES
+    threshold (10 vs 20) since they have proven track records from backtesting.
+    """
     fm = strat.get("forward_metrics")
     if not fm:
         return False
@@ -64,7 +97,9 @@ def passes_gates(strat: dict) -> bool:
     # win_rate is stored as percentage (e.g. 55.17)
     # Handle both percentage (>1) and decimal (<1) formats defensively
     wr_pct = wr if wr > 1 else wr * 100
-    return MIN_WIN_RATE <= wr_pct <= MAX_WIN_RATE and trades >= MIN_TRADES
+    name = strat.get("name", "").lower()
+    min_trades = MIN_TRADES_PROTECTED if name in _PROTECTED else MIN_TRADES
+    return MIN_WIN_RATE <= wr_pct <= MAX_WIN_RATE and trades >= min_trades
 
 
 def direction_from_side(side: str) -> str:
