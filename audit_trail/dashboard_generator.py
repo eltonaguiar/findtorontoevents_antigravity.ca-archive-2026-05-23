@@ -2519,6 +2519,12 @@ def _derive_asset_class(
             return False
         if stripped in ("XAUUSD", "XAGUSD", "XPDUSD", "XPTUSD"):
             return False
+        # Forex pairs suffixed with USDT/USDC are NOT crypto (e.g. EURUSDT, GBPUSDT)
+        _fx_bases = ("EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK",
+                     "SGD", "HKD", "MXN", "ZAR", "TRY", "INR", "BRL", "KRW")
+        for _fb in _fx_bases:
+            if stripped.startswith(_fb) and any(stripped.endswith(sfx) for sfx in ("USDT", "USDC", "BUSD", "USD")):
+                return False
         if any(stripped.endswith(sfx) for sfx in ("USDT", "USDC", "BUSD")):
             return True
         if not stripped.endswith("USD") or len(stripped) < 6:
