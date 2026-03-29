@@ -117,7 +117,28 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
- 
+
+    <!-- Update: March 29, 2026 - Unified Audit track record & concentration (generator + UI) -->
+    <div class="update-entry" style="--dot-color: #6366f1;" data-tags="audit,dashboard,track-record,concentration,playwright,unified-audit" data-category="crypto" data-types="improvement,fix,ui">
+      <div class="update-date">Mar 29, 2026 &mdash; Audit Dashboard</div>
+      <div class="update-title">
+        <span class="badge badge-improvement">Improvement</span>
+        Unified Audit: Symbol Track Record, PnL Concentration &amp; Tooltips
+      </div>
+      <div class="update-body">
+        <p>The <a href="/audit/">Unified Audit Dashboard</a> pipeline now aligns closed-trade math with universal-resolver rows and surfaces <strong>how much winning PnL comes from one feed</strong>.</p>
+        <h4>What shipped</h4>
+        <ul>
+          <li><strong>Per-(strategy, symbol) stats</strong> &mdash; Closes with <code>status: CLOSED</code> use <code>exit_reason</code> (<code>TP_HIT</code> / <code>SL_HIT</code> / <code>TIME_EXIT</code>) plus PnL sign where needed, so symbol-level WR and &Sigma;PnL are real instead of blank.</li>
+          <li><strong><code>summary.closed_pnl_concentration</code></strong> &mdash; Share of capped <em>winning</em> closed PnL by <code>source_system</code> (top-1, top-3, top-5). Summary card <strong>Top-1 PnL share</strong> when no filters are active.</li>
+          <li><strong>Track column &amp; IC hover</strong> &mdash; Prefer <strong>symbol WR</strong> after 3+ closes on that pair; tooltips carry a one-line track record.</li>
+          <li><strong>Generator</strong> &mdash; Implemented <code>_compute_closed_pnl_concentration_by_source</code> (was referenced but missing &rarr; would crash full builds).</li>
+          <li><strong>Playwright</strong> &mdash; Local tests target <code>http://127.0.0.1:5173</code> (matches <code>serve_local.py</code>); ignore duplicate specs under <code>.kilo/worktrees</code>.</li>
+        </ul>
+        <p>Live: <a href="/audit/">/audit/</a> &middot; <a href="/audit_dashboard/">/audit_dashboard/</a>. Repo notes: <code>CHATWITHIT.MD</code> (2026-03-29).</p>
+      </div>
+    </div>
+
     <!-- Update: March 29, 2026 - Data-Driven Scoring Recalibration -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="scoring,trust,correlation,ml,audit,ci-cd" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 29, 2026 &mdash; 12:30 AM EST</div>
