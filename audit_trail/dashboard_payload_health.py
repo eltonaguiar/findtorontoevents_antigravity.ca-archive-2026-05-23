@@ -50,7 +50,7 @@ def check_dashboard_payload(
     if root_s not in sys.path:
         sys.path.insert(0, root_s)
 
-    from audit_trail.dashboard_generator import JSON_PICK_SOURCES, _HIDDEN_SYSTEMS
+    from audit_trail.dashboard_generator import JSON_PICK_SOURCES, _HIDDEN_SYSTEMS, _GHOST_SYSTEMS
 
     problems: list[dict[str, str]] = []
     age_seconds = -1
@@ -96,7 +96,7 @@ def check_dashboard_payload(
             registered.append(row[0])
 
     missing = sorted(
-        n for n in set(registered) if n not in names_in_payload and n not in _HIDDEN_SYSTEMS
+        n for n in set(registered) if n not in names_in_payload and n not in _HIDDEN_SYSTEMS and n not in _GHOST_SYSTEMS
     )
     for n in missing:
         problems.append({"system": n, "reason": "missing_from_payload"})
