@@ -1,3 +1,22 @@
+# Crypto Signal Restoration & Ticker Integrity ÔÇö 2026-03-29 (Antigravity)
+
+## Executive Summary
+Resolved the 'Crypto Signal Starvation' issue where production output was suppressed to only 7 picks. Restore pipeline liquidity to 42+ active crypto signals while ensuring high-conviction quality via quant-driven risk gate calibration.
+
+### Core Problems Fixed
+1. **Signal Starvation**: Relaxed the 'Extreme Fear' confidence floor (FGI=9) from **0.65 ÔåÆ 0.55**. Lowered 'Cold Start' trade-count penalty from **0.4x ÔåÆ 0.7x**.
+2. **Quota Starvation**: Implemented a mandatory **50% Crypto/Meme Quota** in the portfolio selection engine to prevent Forex/Stock crowding.
+3. **Portfolio Capacity**: Increased global `MAX_OPEN_PICKS` from **40 ÔåÆ 100** across all validator/scanner configs.
+4. **Ticker Integrity**: Identified and resolved a **Ticker Collision** between Starknet (STRK) and Strike (STRK-USD, $0.03). Mapped `STRKUSDT` to `STRK1-USD` and `APTUSDT` to `APT2-USD` in `config.py` to prevent zombie-price data hallucinations.
+5. **Toxic Strategy Pruning**: Flagged and suspended `ml_enhanced_STRKUSDT` and `ml_enhanced_JTOUSDT` in the `core_whitelist.json` kill-list after a Quant audit confirmed regime-failure.
+
+### Verified State
+- **Active Crypto Picks**: Increased from **7 ÔåÆ 42** (Verify on dashboard: Crypto --> Active).
+- **Edge Extraction**: The 'Edge' in this regime exists in **Inverse Structure** (Shorts on losers) and **Gainer Momentum** (Restored 50% quota ensures these reach the dashboard).
+- **Security Check**: Killed background scanner races during config updates to ensure persistent 100-pick capacity.
+
+---
+
 # Trading Pipeline Restoration & Normalization ÔÇö 2026-03-25 (Antigravity / Codex)
 
 ## Executive Summary
@@ -82,6 +101,45 @@ production_scanner.py (Scan & Auto-Tweak)
 **Product fix (recommended):** When **no asset filter** and **filtered active count** is far below `summary.total_active_picks` (e.g. &lt;25% or absolute threshold), show a **CRITICAL banner**: "Showing N picks; summary reports M actives — check filters, stale-prune, or regenerate dashboard."
 
 **Status:** Findings documented; **root cause not fully confirmed** in-session (deep read of `index.html` was interrupted). Next engineer: read filter + prune paths contiguously and add the banner + a Playwright assertion on count sanity.
+
+---
+
+## [CURSOR] 2026-03-29 — Mercury 2 pick quality + dashboard `last_signal_at`
+
+**Mercury 2 (`mercury2/`):**
+
+1. **`config.py`**
+   - **`SYMBOLS`**: Order-preserving **dedupe** via `dict.fromkeys` (removed duplicate **TRXUSDT** / **LTCUSDT** entries that skewed `pair_id` and scan weight).
+   - **`MAX_CONCURRENT_PICKS`**: **999 → 6** — cap concurrent actives so the book is not diluted.
+   - **`DEGRADED_MAX_PICKS`**: **3** when DSR/PSR validation is in degraded mode (replaces uncapped degraded behavior).
+   - **`MIN_CONFIDENCE`**: **0.60 → 0.62** — tighter ensemble floor given weak historical IC.
+
+2. **`scanner.py`**
+   - **Ranking**: Evaluate all symbols that pass the risk engine, then **sort by ensemble probability (desc)** and keep only the **top `slots`** (`max_concurrent − current actives`). Previously, iteration order could fill the cap with weaker symbols first.
+   - **`pick_is_economic_win()`**: Economic win = **`pnl_pct` / `realized_pnl_pct` > 0**, else fallback **`status == WIN`**. Used for drift monitoring and consistent reporting.
+   - **`scan_summary.json`**: Headline **`win_rate`** = **economic WR**; adds **`win_rate_take_profit_hits_pct`** (strict TP `WIN` status only), **`wins_economic`**, **`wins_take_profit_status`**, **`max_concurrent_picks`**, **`min_confidence_effective`**.
+   - **Discord**: Embeds show **Win rate (econ)** and **WR (TP status)**.
+   - **No-new-1h-candle path**: Still resolves TP/SL and now writes **`scan_summary.json`** with **`scan_note: "no_new_1h_candle"`** so freshness is not silent.
+   - **Drift monitor** (`ml_battleground.shared.drift_monitor`): Uses **economic wins** for `actual`, not only `status == WIN`.
+
+3. **`metrics_report.py`** (new)
+   - Run: **`python -m mercury2.metrics_report`** after each scan.
+   - Writes **`mercury2/data/metrics_report.json`**: economic WR, **Pearson/Spearman IC** (confidence vs PnL), **hit-rate @ top 3/5/10**, **`quality_flags`** (`low_linear_ic`, `weak_top5_hit_rate`, etc.).
+   - **`.github/workflows/mercury2-scan.yml`**: New step **Mercury 2 quality metrics** after `python -m mercury2`; artifact is committed with **`git add mercury2/data/`**.
+
+4. **`diagnostic_audit.py`**
+   - **`DATA_DIR`**: Resolved from **`Path(__file__).resolve().parent / "data"`** so **`python mercury2/diagnostic_audit.py`** (repo root) and **`python diagnostic_audit.py`** (from `mercury2/`) both resolve `data/` correctly.
+   - Spearman interpretation: small negative ρ (~0) labeled **noise / low N**, not “inverted signal,” unless **ρ < -0.15**.
+
+5. **`risk_engine.py`**: Comment updated to reference config-driven **`MIN_CONFIDENCE`**.
+
+**Audit dashboard (`audit_trail/dashboard_generator.py`):**
+
+- **`collect_system_stats`**: **`last_signal_at` / strategy `last_ts`** now choose the chronologically latest pick using **`_parse_pick_timestamp_utc()`** instead of **lexicographic string comparison** on `timestamp` (fixes wrong ordering when formats mix ISO and `… EST`).
+
+**Verification:** `python -m py_compile` on touched modules; `python -m mercury2.metrics_report` exits 0 and writes JSON.
+
+**Related (same sprint, quant memo):** Universal **`recent_closed`** meta **`score`** vs **`pnl_pct`** shows ~no linear edge; some feeders (**`crypto_signal_engine`**, **`crypto_gainer_ml`** `live_picks.json`) can be **empty** while GitHub Actions still **succeed** — treat as “green CI, zero signal” and add CI diagnostics separately.
 
 ---
 

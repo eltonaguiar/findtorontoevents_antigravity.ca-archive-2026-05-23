@@ -62,11 +62,11 @@ MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% -- too r
 #   production_scanner.py also enforces MAX_ACTIVE_PICKS=20 independently.
 # - Per-strategy and per-symbol caps remain to prevent domination.
 # - Directional cap remains for risk management.
-MAX_OPEN_PICKS = 20              # Hard cap to match production_scanner MAX_ACTIVE_PICKS (was 999 -- risk audit fix)
+MAX_OPEN_PICKS = 100             # Hard cap to match production_scanner MAX_CAP (v1.3 Fix)
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 -- prevent single-strategy domination
 MAX_PICKS_PER_SYMBOL = 1         # Reduced from 2 -- TRANSFORMATION BLUEPRINT Phase 1: prevent FET-style concentration (237% of PnL from 1 symbol)
 MAX_PICKS_PER_SECTOR = 3         # Sector concentration cap -- correlated same-sector picks compound losses
-MAX_SAME_DIRECTION_CRYPTO = 15   # Raised from 6 -- gainer tracker needs slots, we have 96+ crypto symbols
+MAX_SAME_DIRECTION_CRYPTO = 40   # Raised per-user request to restore signal liquidity
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
 # ---------------------------------------------------------------------------
@@ -1411,4 +1411,19 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "cta_fx_multifactor":                    "momentum",
     "cta_commodity_momentum":                "momentum",
     "cta_cross_asset_tsmom":                 "momentum",
+}
+
+# ---------------------------------------------------------------------------
+# SYMBOL MAPPINGS & BLACKLISTS (v1.3 Fix for Ticker Collision)
+# Prevents Starknet (STRK) from being confused with Strike (STRK-USD, $0.03)
+# Prevents Aptos (APT) from being confused with Apricot (APT-USD, $0.86)
+# ---------------------------------------------------------------------------
+SYMBOL_MAP_YAHOO = {
+    "STRKUSDT": "STRK1-USD",
+    "APTUSDT": "APT2-USD",
+}
+
+ZOMBIE_BLACKLIST = {
+    "STRK-USD", # Strike (zombie, $0.03)
+    "APT-USD",  # Apricot (zombie, $0.86)
 }
