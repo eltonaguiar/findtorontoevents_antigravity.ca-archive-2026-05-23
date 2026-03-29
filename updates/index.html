@@ -152,6 +152,35 @@
       </div>
     </div>
 
+    <!-- Update: March 29, 2026 - Predictions + audit cross-signal enrichment -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="predictions,social-analyst,audit,dashboard,enrichment,consensus,crypto" data-category="trading" data-types="improvement,feature">
+      <div class="update-date">Mar 29, 2026 &mdash; Cursor / Antigravity</div>
+      <div class="update-title">
+        <span class="badge badge-improvement">Improvement</span>
+        Smarter Social Predictions Wired Into the Audit Fleet
+      </div>
+      <div class="update-body">
+        <p>We tightened the loop between <strong>analyst / social predictions</strong> and the rest of the trading stack so exported picks reflect <strong>who</strong> is calling the trade and <strong>whether the fleet agrees</strong>.</p>
+
+        <h4>What changed</h4>
+        <ul>
+          <li><strong>Cross-signal enrichment</strong> (<code>predictions/audit_signal_enrichment.py</code>) &mdash; each active prediction JSON row now includes <code>predictor_tier</code> (from SQLite), <code>audit_alignment_score</code> (&minus;1&hellip;+1 vs. unified <code>dashboard_payload</code> active picks), and <code>enhanced_conviction</code> (0&hellip;1 blend used for ranking).</li>
+          <li><strong>Export parity</strong> &mdash; <code>export_leaderboard_json</code> writes enriched <code>predictions/data/active_predictions.json</code> alongside <code>leaderboard.json</code>; <code>fix_data.py</code> uses the same enrichment when you run a manual clean/export.</li>
+          <li><strong>Audit UI confidence</strong> &mdash; <code>audit_trail/dashboard_generator.py</code> reads <code>enhanced_conviction</code> first in <code>_extract_confidence()</code>, so the <a href="/audit/">Audit Dashboard</a> treats social picks like first-class signals.</li>
+          <li><strong>Symbol track stats</strong> &mdash; per-strategy symbol win/loss counts now respect universal-resolver fields (<code>exit_reason</code> TP_HIT / SL_HIT, <code>CLOSED</code> / TIME_EXIT with signed PnL) so SAG-style gates see real outcomes.</li>
+        </ul>
+
+        <h4>Where to look</h4>
+        <ul>
+          <li><a href="/audit/">Audit Dashboard</a> &mdash; predictions system picks with updated confidence ordering.</li>
+          <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" target="_blank" rel="noopener">Predictions dashboard</a> (GitHub Pages) &mdash; same JSON pipeline as production exports.</li>
+          <li>Repo handoff: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/CHATWITHIT.MD">CHATWITHIT.MD</a> (2026-03-28 Cursor section).</li>
+        </ul>
+
+        <p><em>When <code>audit_trail/data/dashboard_payload.json</code> is fresh (CI / dashboard generation), alignment scores reflect live fleet direction; if the file is absent, tier-only weighting still applies.</em></p>
+      </div>
+    </div>
+
     <!-- Update: March 29, 2026 - GitHub Actions reliability & maintenance tooling -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="github,actions,ci,automation,ml,tools" data-category="tools" data-types="improvement,fix">
       <div class="update-date">Mar 29, 2026 &mdash; 9:00 PM EST</div>
