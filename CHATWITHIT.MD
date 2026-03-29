@@ -69,6 +69,22 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
+## [CURSOR] 2026-03-29 — Audit `/audit`: "All assets" vs ~9 active picks (RED FLAG)
+
+**User report:** On `findtorontoevents.ca/audit` with **Asset = All** (no asset filter), the table showed only **~9 active picks**. That should be treated as a **major red flag**: the unified audit aggregates many JSON sources; single-digit actives while headline summary implies a large book points to **pipeline desync, over-aggressive client filtering, or a bug**.
+
+**Code pointers (`audit_dashboard/index.html`, repo grep):**
+
+1. **Summary vs table** — Baked `DASHBOARD_DATA.summary` can show `total_active_picks` in the **hundreds** (e.g. **400** in one embedded snapshot). If the rendered row count is **9**, the gap is **after** summary aggregation: client-side filters, tab scope, or **auto-removal of stale picks** (there is logic around **asset-class-aware staleness**: ~48h crypto vs ~336h non-crypto) plus other gates.
+2. **Asset filter** — `#f-asset` includes `<option value="">All</option>`. Filter application uses `if (f.asset) { ... _ac !== f.asset return false }`, so **empty All should not** exclude by asset class; if All still shows 9, suspect **hidden filters** (`hasFilters` tracks system, status, dir, search, PnL, conf, age, TP remainder, conflicts, score tier, proven-only, etc.) or **stale-prune / source downweight** blocks—not `f-asset` alone.
+3. **Where to verify next** — Compare live **`audit_trail/data/dashboard_payload.json`** (or generator output) row count of `picks.active` vs **DOM row count** after filters; trace the function that builds the Active Picks table and any **pre-filter** array mutation (e.g. auto-drop stale). Confirm deployed `index.html` matches the branch that produced the payload (stale static HTML vs fresh JSON is a common cause).
+
+**Product fix (recommended):** When **no asset filter** and **filtered active count** is far below `summary.total_active_picks` (e.g. &lt;25% or absolute threshold), show a **CRITICAL banner**: "Showing N picks; summary reports M actives — check filters, stale-prune, or regenerate dashboard."
+
+**Status:** Findings documented; **root cause not fully confirmed** in-session (deep read of `index.html` was interrupted). Next engineer: read filter + prune paths contiguously and add the banner + a Playwright assertion on count sanity.
+
+---
+
 ## 2026-03-26 ~11:45 PM EST ÔÇö Claude Opus (CSV Trade Quality Audit)
 
 ### CRITICAL: Score < 20 = 37.1% WR vs Score 20+ = 97% WR
