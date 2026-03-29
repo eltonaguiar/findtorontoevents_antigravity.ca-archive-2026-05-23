@@ -29,6 +29,7 @@ SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
+SMART_PICKS_MAX_RR = 1.75      # R:R ceiling — Filter H: Block R:R >= 2.0 improved WR 60% -> 75%
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
@@ -925,6 +926,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += 15
             penalties.append(f"proven_sym_track({sym_track_wr}%/n={sym_track_total}):+15")
 
+    # Mercury 2 quality flag penalty
+    m2_flags = pick.get("quality_flags", [])
+    if isinstance(m2_flags, list) and m2_flags:
+        flag_penalty = min(len(m2_flags) * 5, 15)  # -5 per flag, max -15
+        score -= flag_penalty
+        penalties.append(f"m2_quality_flags:-{flag_penalty}")
+
     # Clamp to 0-100
     score = max(0.0, min(100.0, score))
 
@@ -1128,6 +1136,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
 
     rr = _trade_rr(pick)
     if rr < SMART_PICKS_MIN_RR:
+        return False
+
+    # R:R ceiling — data shows R:R >= 2.0 has lower hit rate (TP too far)
+    rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
+    if rr > SMART_PICKS_MAX_RR and rr > 0:
+        logger.debug(f"Smart gate: R:R {rr} exceeds ceiling {SMART_PICKS_MAX_RR}")
         return False
 
     conf = _float(pick.get("confidence", 0))
