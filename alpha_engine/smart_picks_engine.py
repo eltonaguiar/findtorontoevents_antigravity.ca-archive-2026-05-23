@@ -569,7 +569,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 0.5 and rr > 0: # Relaxed from 0.8
+    if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
         return None  # Block truly terrible risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
@@ -652,17 +652,11 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
-    # 8. CONFLUENCE BOOST (+5-15 pts)
-    # Give extra points if multiple indicators confirm the entry.
+    # 8. CONFLUENCE BOOST — DISABLED (Spearman r=-0.075, anti-predictive)
+    # Data from 1,879 closed trades: high agreement_count = WORSE outcomes.
+    # Consensus multiplier capped at 1.0x in aggregator.py and elite_scorer.py.
+    # Do NOT re-enable without new evidence.
     confluence_boost = 0
-    extra = pick.get("extra", {})
-    if "confluence" in strat_name or extra.get("confluence_count", 0) > 1:
-        confluence_boost = 10
-    if extra.get("indicators_aligned"):
-        aligned = extra.get("indicators_aligned", [])
-        if len(aligned) >= 3: confluence_boost = max(confluence_boost, 15)
-        elif len(aligned) >= 2: confluence_boost = max(confluence_boost, 8)
-    score = min(100, score + confluence_boost)
 
     # 9. HOURLY MONITOR SCORING OVERRIDES (dynamic, data-driven)
     # Loaded from scoring_overrides.json written by hourly_performance_monitor.py
@@ -1085,7 +1079,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 10:  # Relaxed from 30
+        if validated_score is not None and validated_score < 30:  # Restored — trust_score r=+0.352, low scores = low quality
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:

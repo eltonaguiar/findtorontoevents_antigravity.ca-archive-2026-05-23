@@ -350,7 +350,7 @@ def deploy_crypto(ftp: ftplib.FTP, main_remote_base: str = "") -> bool:
 
 
 def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
-    """Upload audit HTML/JS to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
+    """Upload audit HTML/JS/data to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
     base = main_remote_base.rstrip("/")
     local_dir = WORKSPACE / "audit_dashboard"
     names = ("index.html", "dashboard_enhancements.js", "template.html")
@@ -363,6 +363,17 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
             remote = f"{base}/{prefix}/{name}"
             if _upload_file(ftp, local_path, remote):
                 n += 1
+    # Also upload data files (dashboard_data.json is critical — JS fetches it separately)
+    data_dir = local_dir / "data"
+    if data_dir.is_dir():
+        for data_file in ("dashboard_data.json",):
+            local_path = data_dir / data_file
+            if local_path.is_file():
+                for prefix in ("audit", "audit_dashboard"):
+                    _ensure_dir(ftp, f"{base}/{prefix}/data")
+                    remote = f"{base}/{prefix}/data/{data_file}"
+                    if _upload_file(ftp, local_path, remote):
+                        n += 1
     print(f"  -> {n} audit file upload(s) under {base}/audit/ and .../audit_dashboard/")
     return n
 
