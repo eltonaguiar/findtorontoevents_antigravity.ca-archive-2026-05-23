@@ -104,6 +104,36 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
+## [CURSOR] 2026-03-29 — Audit Crypto filter, quality gates, generator (shipped + deploy)
+
+**Problem:** Users saw many actives under **All** but only **~7 crypto** when filtering **Asset → Crypto** — **case mismatch** (`crypto` vs `CRYPTO`), **MEMECOIN** not matching Crypto, and **wrong `asset_class`** on obvious `*USDT` / Yahoo-style `*USD` pairs while upstream JSON used misleading `category`.
+
+**Client (`audit_dashboard/template.html` + `index.html`, keep both in sync):**
+
+- **`symbolLooksLikeCryptoPair(sym)`** — strips `-`/`/`/`_`, treats `USDT`/`USDC`/`BUSD` suffixes as crypto; `*USD` with **6+** chars excludes **major forex** six-packs (`EUR`+`USD` etc.) so `EURUSD` stays forex.
+- **`normalizedPickAssetClass(pick)`** — uppercases `asset_class`, maps `STOCK` → `EQUITY`.
+- **`pickMatchesAssetFilter(pick, wantAsset)`** — for **CRYPTO**, accepts `CRYPTO`, **`MEMECOIN`**, or **symbol salvage** above; other assets still exact match on normalized class.
+- **`matchFilter`** — uses `pickMatchesAssetFilter` instead of raw `pick.asset_class !== f.asset`.
+
+**Server (`audit_trail/quality_gates.py`):**
+
+- **`_CRYPTO_EQUIVALENT_CLASSES = frozenset({"CRYPTO", "MEMECOIN"})`** — **`_has_valid_trade_geometry`** and **catastrophic symbol-track hard-reject** (10+ trades, WR &lt; 20%) apply to **MEMECOIN** like CRYPTO.
+
+**Server (`audit_trail/dashboard_generator.py`):**
+
+- **`_symbol_strongly_crypto`** runs **before** raw `category` / `asset_class` hints: `USDT`/`USDC`/`BUSD`; `*USD` not 6-char major forex → **`CRYPTO`**.
+
+**Deploy:** `python tools/deploy_to_ftp.py --audit-only` → `/audit/` and `/audit_dashboard/` (`index.html`, `template.html`, `dashboard_enhancements.js`, `data/dashboard_data.json`).
+
+**Verified Alpha / Smart Picks / edge:**
+
+- **Verified Alpha** (`isVerifiedAlphaPick` in `template.html`): PM + copy-trader source lists, strategy prefixes (`copy_pm_`, `clone_hl_`, …), curated multi-asset rows, or **`forward_wr` ≥ 0.55** with **`forward_trades` ≥ 5**. Validate edge on **realized** closes, not only embedded forward fields.
+- **Smart Picks** — `picks.smart_picks` via **`passes_smart_gate`** in `quality_gates.py` (score, conf, R:R, trust, tech-alignment, …). Tighter than full Active; Crypto asset filter is separate.
+
+**Git:** Example message `fix(audit): Crypto asset filter — case, MEMECOIN, symbol salvage; generator USDT/USD lock-in`. If `main` diverges, `git pull`/`merge` then `git push`.
+
+---
+
 ## [CURSOR] 2026-03-29 — Mercury 2 pick quality + dashboard `last_signal_at`
 
 **Mercury 2 (`mercury2/`):**
