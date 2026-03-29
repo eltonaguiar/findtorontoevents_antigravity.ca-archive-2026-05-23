@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 50  # RAISED: score>=80 = 83% WR, <50 = 43% WR — 50 is the quality cliff
-SMART_PICKS_MIN_SCORE = 50   # RAISED: match active floor for consistency
+ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
+SMART_PICKS_MIN_SCORE = 45   # Smart picks still need minimum quality
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -357,15 +357,19 @@ def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
     entry = _float(pick.get("entry_price", 0))
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    if entry <= 0 or tp <= 0 or sl <= 0:
+    # Only reject if entry price is missing — TP/SL may not be populated yet
+    if entry <= 0:
         return False
-
-    direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
-    if direction in ("LONG", "BUY"):
-        return tp > entry > sl
-    if direction in ("SHORT", "SELL"):
-        return tp < entry < sl
-    return False
+    # If TP and SL are both present, check directional consistency
+    if tp > 0 and sl > 0:
+        direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
+        if direction in ("LONG", "BUY"):
+            return tp > entry > sl
+        if direction in ("SHORT", "SELL"):
+            return tp < entry < sl
+        return False
+    # If TP/SL missing, allow through — many valid picks lack TP/SL at emission time
+    return True
 
 
 def _trade_rr(pick: Dict[str, Any]) -> float:
@@ -1040,60 +1044,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Apply score penalties (quality signals adjust score, not visibility)
     _apply_score_penalties(pick)
 
-    # ── Non-Crypto Mandatory Quality Gate (2026-03-29 upgrade) ──
-    # Non-crypto (Forex/Stocks) markets are highly efficient. We ONLY trust
-    # proven strategy-symbol pairs or ultra-high confluence scores.
+    # ── Non-Crypto Quality Gate ──
+    # Non-crypto gets softer gates — let picks through but penalize via score.
+    # The previous hard-reject at score<70 for unproven pairs was too aggressive.
     asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
     if asset_class in ("FOREX", "EQUITY", "COMMODITY"):
-        score = pick.get("score", 0)
         sym_track_wr = pick.get("sym_track_wr")
         sym_track_total = _int(pick.get("sym_track_total", 0))
-        
-        # Hard Reject 1: Proven historical failure on this symbol
-        if sym_track_total >= 3 and (sym_track_wr or 0) < 55:
-            logger.debug(f"Non-crypto reject: bad symbol track ({sym_track_wr}%)")
-            return False
-            
-        # Hard Reject 2: Unproven source on this symbol with low confidence
-        # (Forex needs high confluence if it hasn't worked before)
-        if sym_track_total < 3 and score < 70:
-            logger.debug(f"Non-crypto reject: unproven symbol track and score={score} < 70")
+        # Only hard-reject: proven catastrophic failure (WR < 20% on 10+ trades)
+        if sym_track_total >= 10 and (sym_track_wr or 0) < 20:
+            logger.debug(f"Non-crypto reject: catastrophic symbol track ({sym_track_wr}%)")
             return False
 
-    # ── Crypto Active Display Gate (2026-03-29 quality hardening) ──
-    # Broad active books were still surfacing score-boosted rows that were
-    # technically unsupported or walk-forward failing. Keep proven
-    # contrarian setups, but reject the contradictory/no-history noise.
+    # ── Crypto Active Display Gate ──
+    # Philosophy: ALL crypto picks reach the dashboard. Quality is expressed
+    # through score (sort order), not visibility. The previous 7-filter
+    # hard-gate rejected 96% of picks (364 → 14), starving the dashboard.
+    # Only hard-reject picks with proven catastrophic symbol-level failure.
     if asset_class == "CRYPTO":
-        score = _active_floor_score(pick)
-        trust_score = _float(pick.get("trust_score", 0))
-        wf_verdict = _wf_verdict(pick)
-        tech_bucket = _technical_alignment_bucket(pick)
         sym_track_wr = _float(pick.get("sym_track_wr", 0))
         sym_track_total = _int(pick.get("sym_track_total", 0))
-        edge_wr = _effective_forward_wr_ratio(pick)
-        edge_trades = _effective_forward_trades(pick)
-        pm_exception = _has_strong_audited_pm_history(pick)
-        proven_contrarian = trust_score >= 7 and (
-            wf_verdict in {"VIABLE", "STRONG", "ELITE"}
-            or (edge_trades >= 20 and edge_wr >= 0.55)
-        )
-
-        if score < ACTIVE_PICKS_MIN_SCORE and not pm_exception:
-            return False
-        if sym_track_total >= 3 and sym_track_wr < 45:
-            return False
-        if trust_score < 4 and edge_trades < 5 and not pm_exception:
-            return False
-        if tech_bucket == "strong_opposition":
-            return False
-        if tech_bucket == "weak_opposition" and trust_score < 8:
-            return False
-        if tech_bucket == "no_support" and not proven_contrarian:
-            return False
-        if wf_verdict == "FAILING" and tech_bucket not in {"full_support", "strong_support"}:
-            return False
-        if _has_direction_conflict(pick) and tech_bucket not in {"full_support", "strong_support"}:
+        # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
+        if sym_track_total >= 10 and sym_track_wr < 20:
             return False
 
     return True
