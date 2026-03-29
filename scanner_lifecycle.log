@@ -1,0 +1,930 @@
+  [PATTERN] Loaded 33 patterns from E:\findtorontoevents_antigravity.ca\alpha_engine\data\pattern_stats.json
+  [CALIBRATION] platt on 456 picks: ECE=0.0329
+  [DRIFT] ** MODEL DRIFT DETECTED ** ECE increased 928% -- consider retraining
+
+[ANOMALY] Running prediction anomaly detector...
+  [ANOMALY] 4 CRITICAL alert(s) -- portfolio sizing reduced to 50%
+  [ANOMALY] 10 alert(s): 4 CRITICAL, 6 WARNING, 0 INFO
+  [ANOMALY] Sizing multiplier = 0.5 (CRITICAL alerts active)
+
+[UNIVERSE] Running dynamic symbol rotation...
+  Universe unchanged (all symbols have healthy volume)
+  [MISSED-OPP] Added 20 symbols from analyzer: BTRUSDT, ARIAUSDT, JCTUSDT, BRUSDT, CYSUSDT...
+[CONTEXT] Fetching market context...
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] BTCUSDT: BEAR (score=1, conf=70%) funding=NEUTRAL premium=NEUTRAL momentum=BULLISH fgi=12 [699ms]
+  BTC=$66952.0  ETH=$2024.01  F&G=12  Regime=capitulation  FastRegime=BEAR
+  Cycle: Decline  Season: NEUTRAL  DOW: NEUTRAL
+
+[CYCLE] Running forward validator full cycle...
+
+[GENERATE] Running scanner...
+  [KILL SWITCH] CRITICAL: Rolling 20-trade WR: 1/20 (5%) -- baseline ~35%
+  [KILL SWITCH] Only high-conviction picks (score >= 80) will pass through.
+    Shadow: DIRECTION_GATE saved 74/92 (save_rate=80%)
+    Shadow: RR_GATE saved 5/9 (save_rate=56%)
+    Shadow: QUALITY_GATE saved 163/196 (save_rate=83%)
+    Shadow: WINNER_FILTER saved 0/7 (save_rate=0%)
+  [SL_CAL] Calibrated 0 full + 0 fallback / 0 groups from 1410 closed picks
+  [ELITE] Computed missing risk_reward for 620 picks from TP/SL/entry
+  [ELITE] Scored 620 picks. Top: TRXUSDT (quan_engine_scalp) = 66.0/183 [B]
+  [ELITE] Distribution: 0S / 0A / 84B / 536 other
+  Fetching 177 symbols from yfinance (1y/1d)...
+$MEW-USD: possibly delisted; no price data found  (period=1y)
+$FTM-USD: possibly delisted; no price data found  (period=1y)
+$PEPE-USD: possibly delisted; no price data found  (period=1y)
+$IMX-USD: possibly delisted; no price data found  (period=1y)
+$HIFI-USD: possibly delisted; no price data found  (period=1y)
+$PIXEL-USD: possibly delisted; no price data found  (period=1y)
+$RNDR-USD: possibly delisted; no price data found  (period=1y)
+$MATIC-USD: possibly delisted; no price data found  (period=1y)
+$HYPE-USD: possibly delisted; no price data found  (period=1y)
+$ZK-USD: possibly delisted; no price data found  (period=1y)
+$TAO-USD: possibly delisted; no price data found  (period=1y)
+$POPCAT-USD: possibly delisted; no price data found  (period=1y)
+HTTP Error 404: {"quoteSummary":{"result":null,"error":{"code":"Not Found","description":"Quote not found for symbol: JTO-USD2"}}}
+$COMP-USD: possibly delisted; no price data found  (period=1y)
+$SUI-USD: possibly delisted; no price data found  (period=1y)
+$ROBO-USD: possibly delisted; no price data found  (period=1y)
+$THE-USD: possibly delisted; no price data found  (period=1y)
+$ZRO-USD: possibly delisted; no price data found  (period=1y)
+$JTO-USD2: possibly delisted; no price data found  (period=1y) (Yahoo error = "No data found, symbol may be delisted")
+
+18 Failed downloads:
+['MEW-USD', 'FTM-USD', 'PEPE-USD', 'IMX-USD', 'HIFI-USD', 'PIXEL-USD', 'RNDR-USD', 'MATIC-USD', 'HYPE-USD', 'ZK-USD', 'TAO-USD', 'POPCAT-USD', 'COMP-USD', 'SUI-USD', 'ROBO-USD', 'THE-USD', 'ZRO-USD']: possibly delisted; no price data found  (period=1y)
+['JTO-USD2']: possibly delisted; no price data found  (period=1y) (Yahoo error = "No data found, symbol may be delisted")
+  Got data for 159/177 symbols
+  Regime Sentinel: ACCUMULATION (conf=75%, risk_mult=1.3x, bias=LONG)
+  HMM regime: bear | crypto: neutral | conf: 100% | 43 symbols
+  Auto-tuner: 63 strategies disabled
+  Auto-tuner: 2 strategies direction-restricted
+  Auto-tuner: 2 strategies boosted
+  HMM overlay: 37/159 symbols enriched
+  Regime detection: {'trending': 105, 'ranging': 29, 'transitional': 23, 'unknown': 2}
+  [stochrsi_oversold_bounce] -> 1 signal(s)
+Signal throttle: hurst_mean_reversion hit 5 limit
+  [hurst_mean_reversion] -> 5 signal(s)
+  [obv_divergence_breakout] -> 2 signal(s)
+  [liquidity_sweep_reversal] -> 4 signal(s)
+  [mfi_smart_money_detection] -> 1 signal(s)
+Signal throttle: swing_failure_pattern hit 5 limit
+  [swing_failure_pattern] -> 5 signal(s)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=PEPEUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=BONKUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=FLOKIUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=SHIBUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=FTMUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=EOSUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=MKRUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=TOMOUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=BAKEUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=HIFIUSDT: Expecting value: line 1 column 1 (char 0)
+  [BYBIT FALLBACK] XDCUSDT openInterest: 76574348.00000000
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=NEXOUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=BGBUSDT: Expecting value: line 1 column 1 (char 0)
+  [BYBIT FALLBACK] HNTUSDT openInterest: 1222206.36000000
+  [BYBIT FALLBACK] PEAQUSDT openInterest: 40517435.00000000
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=SN4USDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=DAOUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=XTERUSDT: Expecting value: line 1 column 1 (char 0)
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=CHIBIUSDT: Expecting value: line 1 column 1 (char 0)
+  [BYBIT FALLBACK] RDNTUSDT openInterest: 241831733.00000000
+All Binance endpoints failed for /fapi/v1/openInterest?symbol=A2ZUSDT: Expecting value: line 1 column 1 (char 0)
+  [cumulative_rsi_signal] -> 3 signal(s)
+  [donchian_breakout_scalp] -> 1 signal(s)
+  [funding_rate_scalp] -> 2 signal(s)
+  [community_ema_9_21_rsi_crypto] -> 1 signal(s)
+  [spike_momentum_ignition] -> 1 signal(s)
+  [spike_rsi_extreme] -> 2 signal(s)
+Signal throttle: spike_macd_divergence hit 5 limit
+  [spike_macd_divergence] -> 5 signal(s)
+  [spike_zscore_extreme] -> 3 signal(s)
+Fear & Greed: current=12 (Extreme Fear), trend=flat
+  [fear_greed_extreme_dca] ERROR: The truth value of a DataFrame is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
+Signal throttle: tsmom_28d hit 5 limit
+  [tsmom_28d] -> 5 signal(s)
+  [btc_dip_recovery] -> 1 signal(s)
+  [fractal_decay] -> 1 signal(s)
+Signal throttle: swing_structure hit 5 limit
+  [swing_structure] -> 5 signal(s)
+Signal throttle: kalman_filter_trend hit 5 limit
+  [kalman_filter_trend] -> 5 signal(s)
+  [cusum_regime] -> 1 signal(s)
+  [multi_sigma_reversal] -> 1 signal(s)
+Signal throttle: ornstein_uhlenbeck_reversion hit 5 limit
+  [ornstein_uhlenbeck_reversion] -> 5 signal(s)
+Signal throttle: hurst_regime_adaptive hit 5 limit
+  [hurst_regime_adaptive] -> 5 signal(s)
+  [bollinger_keltner_squeeze_breakout] -> 3 signal(s)
+Signal throttle: autocorrelation_exploiter hit 5 limit
+  [autocorrelation_exploiter] -> 5 signal(s)
+Signal throttle: volume_profile_poc_reversion hit 5 limit
+  [volume_profile_poc_reversion] -> 5 signal(s)
+Signal throttle: mean_reversion_halflife hit 5 limit
+  [mean_reversion_halflife] -> 5 signal(s)
+  [cumulative_delta_divergence] -> 3 signal(s)
+  [multi_factor_composite] -> 1 signal(s)
+Signal throttle: fractal_sr_bounce hit 5 limit
+  [fractal_sr_bounce] -> 5 signal(s)
+  [head_shoulders_detector] -> 5 signal(s)
+  [ascending_triangle_breakout] -> 3 signal(s)
+  [sr_breakout_retest] -> 4 signal(s)
+Signal throttle: volume_profile_value_area hit 5 limit
+  [volume_profile_value_area] -> 5 signal(s)
+Signal throttle: turn_of_month_effect hit 5 limit
+  [turn_of_month_effect] -> 5 signal(s)
+Signal throttle: markov_zone_transition hit 5 limit
+  [markov_zone_transition] -> 5 signal(s)
+  [session_range_breakout] -> 1 signal(s)
+Signal throttle: lw_vwap_mean_reversion hit 5 limit
+  [lw_vwap_mean_reversion] -> 5 signal(s)
+  [spot_perp_basis_arb] -> 5 signal(s)
+  [mvrv_contrarian_dip] -> 1 signal(s)
+  [liquidity_imbalance_reversal] -> 2 signal(s)
+Signal throttle: put_call_ratio_contrarian hit 5 limit
+  [put_call_ratio_contrarian] -> 5 signal(s)
+  [turn_of_month_enhanced] ERROR: I/O operation on closed file.
+  [options_25delta_skew] -> 1 signal(s)
+  [obi_microstructure] -> 3 signal(s)
+Signal throttle: proven_triple_ema_pullback hit 5 limit
+  [proven_triple_ema_pullback] -> 5 signal(s)
+Signal throttle: proven_vwap_mean_reversion hit 5 limit
+  [proven_vwap_mean_reversion] -> 5 signal(s)
+  [hoffman_keltner_expansion] -> 2 signal(s)
+  [cross_system_regime_arbitrage] -> 1 signal(s)
+  [vwap_rsi_confluence] -> 4 signal(s)
+  [ai_ema_pullback] -> 4 signal(s)
+Signal throttle: alpha_trend hit 5 limit
+  [alpha_trend] -> 5 signal(s)
+Signal throttle: williams_vix_fix hit 5 limit
+  [williams_vix_fix] -> 5 signal(s)
+  [true_strength_index] -> 4 signal(s)
+  [qqe_mod] -> 1 signal(s)
+  [ttm_squeeze] -> 1 signal(s)
+  [stochastic_momentum_index] -> 2 signal(s)
+Signal throttle: lorentzian_classification hit 5 limit
+  [lorentzian_classification] -> 5 signal(s)
+  [nadaraya_watson_envelope] -> 1 signal(s)
+Signal throttle: ict_three_chain hit 5 limit
+  [ict_three_chain] -> 5 signal(s)
+  [hmm_regime_filter] -> 1 signal(s)
+Signal throttle: entropy_regime_breakout hit 5 limit
+  [entropy_regime_breakout] -> 5 signal(s)
+  [exchange_reserve_decline] -> 4 signal(s)
+get_chain_tvl_momentum(Tron) failed: HTTPSConnectionPool(host='api.llama.fi', port=443): Read timed out. (read timeout=10)
+  [ctrend_inverse_reversion] -> 1 signal(s)
+  [PRICE] Binance chain: 3552 symbols
+  [cyclic_momentum_stack] -> 3 signal(s)
+  [PRICE] Binance chain: 3552 symbols
+  [cyclic_momentum_adaptive] -> 3 signal(s)
+  [RIDER ML] Only 0 training samples, need 50+. Using heuristic.
+  [tvl_momentum] -> 4 signal(s)
+  [cot_positioning] -> 3 signal(s)
+  [connors_rsi2_scanner] -> 1 signal(s)
+  [fast_rsi2_relaxed] -> 1 signal(s)
+Signal throttle: fast_rsi2_aggressive hit 5 limit
+  [fast_rsi2_aggressive] -> 5 signal(s)
+  [fast_triple_confirm] -> 1 signal(s)
+  [fractal_decay_penny] -> 1 signal(s)
+  [super_channel_trend_rider] -> 5 signal(s)
+  [super_rsi_bollinger_revert] -> 2 signal(s)
+  [super_vwap_zscore_bounce] -> 3 signal(s)
+Signal throttle: super_inverse_seasonal_obi hit 5 limit
+  [super_inverse_seasonal_obi] -> 5 signal(s)
+  [super_confluence_ensemble] -> 5 signal(s)
+  [vpin_informed_flow] -> 2 signal(s)
+  [galaxy_score_momentum] -> 1 signal(s)
+Fetch failed https://cryptopanic.com/api/developer/v2/posts/?auth_token=e1d6c6de983e3201e3a949f1efbfd9d489d5236f&filter=important&kind=news: HTTP Error 429: Too Many Requests
+CryptoPanic: API returned no results
+  [regular_divergence_reversal] -> 1 signal(s)
+[PAIRS] Starting cointegration pairs pick generator...
+[PAIRS] Universe: 170 symbols
+[PAIRS] Fetching 24h volumes for liquidity ranking...
+[PAIRS] Top volume: BTCUSDT = $831,521,833
+[PAIRS] Top 20 liquid symbols: ['BTCUSDT', 'NIGHTUSDT', 'USDCUSDT', 'ETHUSDT', 'SOLUSDT']...
+[PAIRS] Fetching OHLCV data...
+[PAIRS] Got price data for 20/20 symbols
+[PAIRS] Testing 190 pair combinations...
+[PAIRS] Found 0 cointegrated pairs with extreme z-scores
+  [bearish_engulfing_bullish] -> 1 signal(s)
+Signal throttle: hoffman_ema_trend hit 5 limit
+  [hoffman_ema_trend] -> 5 signal(s)
+  [hoffman_irb_reversal] -> 4 signal(s)
+  [range_contraction_expansion] ERROR: 'str' object has no attribute 'get'
+  [cnn_lite_pattern_signal] -> 1 signal(s)
+  [stablecoin_flow_momentum] -> 3 signal(s)
+  [btc_power_law_deviation] -> 1 signal(s)
+  [cme_cot_positioning] -> 1 signal(s)
+  [weekly_oi_change_momentum] -> 3 signal(s)
+  [novel/vrp_signal] Error: The truth value of a DataFrame is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
+  [novel/stablecoin_flow] Etherscan API returned no data
+  [novel/correlation_breakout] Error: The truth value of a DataFrame is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
+  [mempool_hashrate_security] -> 1 signal(s)
+  [ethplorer_whale_accumulation] -> 1 signal(s)
+  [coinpaprika_mcap_ath_distance] -> 4 signal(s)
+  [blockchain_tx_volume_divergence] -> 1 signal(s)
+  [defi_tvl_momentum] -> 1 signal(s)
+  [cta_donchian_55] -> 2 signal(s)
+Signal throttle: cta_golden_cross hit 5 limit
+  [cta_golden_cross] -> 5 signal(s)
+Signal throttle: kama_volatility_adaptive hit 5 limit
+  [kama_volatility_adaptive] -> 5 signal(s)
+Signal throttle: beta_neutral_arbitrage hit 5 limit
+  [beta_neutral_arbitrage] -> 5 signal(s)
+Signal throttle: volatility_arbitrage hit 5 limit
+  [volatility_arbitrage] -> 5 signal(s)
+  [correlation_breakdown] -> 1 signal(s)
+Signal throttle: kernel_density_bands hit 5 limit
+  [kernel_density_bands] -> 5 signal(s)
+  [pca_factor_rotation] ERROR: 'close'
+  [gainer_early_momentum_rider] ERROR: {'name': 'Gainer: Early Momentum Rider', 'family': 'gainer_capture', 'category': 'crypto', 'signal_type': 'BUY', 'timeframe': '1h-4h', 'description': 'Coins up 3-8% with accelerating volume, RSI(4H)<65, near session high', 'expected_wr': 0.55, 'expected_rr': 1.6, 'tp_pct': 5.0, 'sl_pct': 8.0, 'regime_affinity': ['trending']} is not a callable object
+  [gainer_breakout_continuation] ERROR: {'name': 'Gainer: Breakout Continuation', 'family': 'gainer_capture', 'category': 'crypto', 'signal_type': 'BUY', 'timeframe': '1h', 'description': '7-day high breakout with 3x+ volume, pullback entry', 'expected_wr': 0.58, 'expected_rr': 3.0, 'tp_pct': 15.0, 'sl_pct': 5.0, 'regime_affinity': ['trending']} is not a callable object
+  [gainer_momentum_portfolio] ERROR: {'name': 'Gainer: Momentum Portfolio Top 3', 'family': 'gainer_capture', 'category': 'crypto', 'signal_type': 'BUY', 'timeframe': '1h', 'description': 'Top 3 coins by composite momentum score (3-15% gain, blocks >15%)', 'expected_wr': 0.52, 'expected_rr': 2.0, 'tp_pct': 12.0, 'sl_pct': 6.0, 'regime_affinity': ['trending', 'transitional']} is not a callable object
+  [wavelet_multiscale_trend] -> 1 signal(s)
+  [cycle_periodogram_timing] -> 5 signal(s)
+FGI override applied: FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] BTCUSDT: BEAR (score=1, conf=70%) funding=NEUTRAL premium=NEUTRAL momentum=BULLISH fgi=12 [628ms]
+FGI override applied: FGI override: 12 (Extreme Fear) forced RANGING->BEAR
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced RANGING->BEAR
+  [FAST REGIME] ETHUSDT: BEAR (score=0, conf=70%) funding=NEUTRAL premium=NEUTRAL momentum=NEUTRAL fgi=12 [686ms]
+FGI override applied: FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] SOLUSDT: BEAR (score=1, conf=70%) funding=BULLISH premium=NEUTRAL momentum=NEUTRAL fgi=12 [654ms]
+FGI override applied: FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced CHOPPY->BEAR
+  [FAST REGIME] BNBUSDT: BEAR (score=1, conf=70%) funding=NEUTRAL premium=NEUTRAL momentum=BULLISH fgi=12 [632ms]
+FGI override applied: FGI override: 12 (Extreme Fear) forced RANGING->BEAR
+  [FAST REGIME] FGI override: 12 (Extreme Fear) forced RANGING->BEAR
+  [FAST REGIME] XRPUSDT: BEAR (score=0, conf=70%) funding=NEUTRAL premium=NEUTRAL momentum=NEUTRAL fgi=12 [656ms]
+Signal throttle: kama_regime_adaptive hit 5 limit
+  [kama_regime_adaptive] -> 5 signal(s)
+Signal throttle: ema_stack_momentum_4h hit 5 limit
+  [ema_stack_momentum_4h] -> 5 signal(s)
+  [ema21_retracement] ERROR: '>=' not supported between instances of 'dict' and 'int'
+  [ema50_retracement] ERROR: '>=' not supported between instances of 'dict' and 'int'
+  [ema_stack_retracement] ERROR: '>=' not supported between instances of 'dict' and 'int'
+  Scan timing: 579496ms (avg=1169175ms, P99=1939887ms) | per_strategy=1665ms, per_symbol=3645ms
+  [anti_consensus_contrarian] -> 8 contrarian signal(s)
+  [dna_hurst_relaxed] -> 3 signal(s)
+  [dna_fractal_bounce_relaxed] -> 1 signal(s)
+  [incubator_strategies] -> 6 pick(s)
+  [beta_adjusted_residual_momentum] -> 6 signal(s)
+[CrossSectionalReversal] Fetching top 30 USDT pairs by volume...
+[CrossSectionalReversal] Universe: 30 pairs (min vol $5M)
+[CrossSectionalReversal] Ranked 30 coins. Median 7d return: 0.0%
+  Biggest loser: SIGNUSDT (-34.0%)
+  Biggest winner: ONTUSDT (51.8%)
+  LONG SIGNUSDT: 7d=-34.0% rank=1/30 RSI=34 conf=0.82
+  LONG KITEUSDT: 7d=-20.1% rank=2/30 RSI=30 conf=0.82
+  LONG WLDUSDT: 7d=-13.5% rank=3/30 RSI=65 conf=0.805
+  SHORT picks disabled: regime=BEAR (need bearish/ranging)
+[CrossSectionalReversal] Complete: 3 LONG + 0 SHORT = 3 picks
+  [cross_sectional_reversal] -> 3 reversal signal(s)
+  [gainer_promoter] Fetching Binance 24h tickers...
+  [gainer_promoter] Found 2 qualifying gainer(s) above 15.0%
+    PROMOTE      NOMUSDT  +42.93% 24h  $11.6M vol  entry=0.00273  TP=0.0029484  SL=0.0026208  conf=0.75
+    PROMOTE      ONTUSDT  +19.09% 24h  $11.7M vol  entry=0.06101  TP=0.0658908  SL=0.0585696  conf=0.7
+  [gainer_promoter] -> 2 auto-promoted gainer(s)
+    [binance_contrarian] 5 contrarian pick(s)
+  [binance_crowd_contrarian] -> 5 contrarian pick(s)
+  [token_unlock_pressure] -> 3 pressure short signal(s)
+  [heikin_ashi_filter] Adjusted confidence on 198/357 signals
+  [htf_confirmation] Fetched HTF for 0 symbols | penalized=0, boosted=0 out of 357 picks
+  [nc_quality_gate] blocked=15, vix_adj=0, killed=0
+  [coinmetrics] cm_atom failed (1/3): 400 Client Error: Bad Request for url: https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=atom&metrics=CapMVRVCur,NVTAdj,SplyAct1d,HashRate,FeeTotNtv,TxCnt,AdrActCnt&start_time=2026-03-21&end_time=2026-03-28&frequency=1d&page_size=7
+  [coinmetrics] cm_doge failed (2/3): 403 Client Error: Forbidden for url: https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=doge&metrics=CapMVRVCur,NVTAdj,SplyAct1d,HashRate,FeeTotNtv,TxCnt,AdrActCnt&start_time=2026-03-21&end_time=2026-03-28&frequency=1d&page_size=7
+  [coinmetrics] CIRCUIT BREAKER: disabled after 3 consecutive failures (last: 403 Client Error: Forbidden for url: https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=sol&metrics=CapMVRVCur,NVTAdj,SplyAct1d,HashRate,FeeTotNtv,TxCnt,AdrActCnt&start_time=2026-03-21&end_time=2026-03-28&frequency=1d&page_size=7)
+  [onchain+mempool] Enriched 357 signals
+  [symbol_variant:residual_momentum_midcap] -> 1 signal(s)
+  [symbol_variants] -> 1 total signal(s)
+  [contrarian_consensus_flip] skipped: I/O operation on closed file
+=== Inverse Strategies: scanning for validated mutation picks ===
+No candidate picks found (checked active_picks.json and recent closed_picks.json)
+No inverse picks generated this cycle
+  Raw signals: 358
+  [ML] Failed to load model: No module named 'catboost'
+  [ML-INIT] Imported 271 closed picks from JSON
+  [ML-INIT] Auto-training on 260 closed picks (no model on disk)...
+  [Bridge] daily_pnl files: 18714 pseudo-trades
+  [Bridge] vectorized backtest: 2178 pseudo-trades
+  [Bridge] sweep/summary files: 5988 pseudo-trades
+  [Bridge] Total unique backtest pseudo-trades: 6561
+  [Bridge] Augmentation: 1410 live + 4230 backtest (capped from 6561, ratio=3.0x)
+  [ML] Backtest bridge failed (non-fatal): I/O operation on closed file.
+Feature health report saved: score=0.19 (6/32 alive)
+  [ML] Feature health score: 18.75% (6/32 alive) [stage=alpha, min=30%, dead=26/10]
+  [ML] Data quality: 68.00% (3 issues)
+  [ML] WARN: Feature health low (18.75% < 30%) -- training anyway (alpha stage)
+Drift detection: score=0.71, drifted=5/7, recommendation=halt
+  [ML] Drift detection: score=0.71, drifted=5/7, rec=halt
+  [ML] WARNING: Feature drift detected (score=0.71) -- proceeding with training (halt downgraded to warning). Drifted: ['category_encoded', 'confidence', 'risk_reward', 'sl_distance_pct', 'tp_distance_pct']
+  [ML] Triple-barrier class distribution: +1: 140, 0: 20, -1: 100
+  [ML] Training: 260 samples, 140 wins, 120 losses (53.8% WR)
+Feature health: 14/41 alive (65% dead)
+Dead features: ['volume_ratio', 'funding_rate_raw', 'funding_z_30d', 'funding_persistence', 'orderbook_imbalance', 'vpin_toxicity', 'funding_rate_norm', 'obi_delta_5', 'obi_delta_15', 'obi_acceleration']...
+Feature health FAILED: 27/41 dead features -- skipping retrain
+  [ML] WARN: Feature health check failed -- training anyway (alpha stage, will auto-drop dead features)
+  [ML] Dropping 17 features with 80%+ zero/NaN: ['funding_rate_raw', 'funding_z_30d', 'funding_persistence', 'orderbook_imbalance', 'funding_rate_norm', 'obi_delta_5', 'obi_delta_15', 'obi_acceleration', 'cs_relative_strength', 'cs_leader_lag']...
+  [ML-INIT] Auto-train failed (non-fatal, using heuristic): list index out of range
+  [RR GATE] REJECTED ADA-USD kalman_filter_trend: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TRX-USD kalman_filter_trend: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TON11419-USD kalman_filter_trend: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ETC-USD kalman_filter_trend: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TIA-USD kalman_filter_trend: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TRX-USD ornstein_uhlenbeck_reversion: R:R=0.79 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED DEXE-USD ornstein_uhlenbeck_reversion: R:R=0.64 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED NVDA ornstein_uhlenbeck_reversion: R:R=0.95 < 1.0 (stock, risk exceeds reward)
+  [RR GATE] REJECTED CHZ-USD mean_reversion_halflife: R:R=0.86 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED KAS-USD head_shoulders_detector: R:R=0.41 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ZRX-USD head_shoulders_detector: R:R=0.66 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED MINA-USD head_shoulders_detector: R:R=0.94 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ANKR-USD head_shoulders_detector: R:R=0.13 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED QNT-USD head_shoulders_detector: R:R=0.23 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AERO-USD ascending_triangle_breakout: R:R=0.08 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED SOL-USD volume_profile_value_area: R:R=0.56 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED XRP-USD volume_profile_value_area: R:R=0.33 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ADA-USD volume_profile_value_area: R:R=0.51 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AVAX-USD volume_profile_value_area: R:R=0.76 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED NEAR-USD volume_profile_value_area: R:R=0.95 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED BTC-USD put_call_ratio_contrarian: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ETH-USD put_call_ratio_contrarian: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED SOL-USD put_call_ratio_contrarian: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED BNB-USD put_call_ratio_contrarian: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED XRP-USD put_call_ratio_contrarian: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED BTC-USD lorentzian_classification: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ETH-USD lorentzian_classification: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED BNB-USD lorentzian_classification: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AVAX-USD lorentzian_classification: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED LINK-USD lorentzian_classification: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED KITE-USD nadaraya_watson_envelope: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED HBAR-USD ict_three_chain: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED DOT-USD ict_three_chain: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED JUP-USD ict_three_chain: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED NEIRO-USD ict_three_chain: R:R=0.00 < 1.0 (meme, risk exceeds reward)
+  [RR GATE] REJECTED XMR-USD ict_three_chain: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED EURUSD cot_positioning: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED USDJPY cot_positioning: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AUDUSD cot_positioning: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AAVE-USD super_rsi_bollinger_revert: R:R=0.89 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED XTZ-USD super_rsi_bollinger_revert: R:R=0.89 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TURBO-USD kama_volatility_adaptive: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED JUP-USD kama_volatility_adaptive: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED CHZ-USD kama_volatility_adaptive: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED JTO-USD kama_volatility_adaptive: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AXS-USD kama_volatility_adaptive: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TRX-USD beta_neutral_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED WLD-USD beta_neutral_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ZEC-USD beta_neutral_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED BCH-USD beta_neutral_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED FLOW-USD beta_neutral_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED APT-USD volatility_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED TURBO-USD volatility_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED DOT-USD volatility_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED DYDX-USD volatility_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED STRK-USD volatility_arbitrage: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED USDCAD=X correlation_breakdown: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED WLD-USD kernel_density_bands: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED ENA-USD kernel_density_bands: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED CHZ-USD kernel_density_bands: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AXS-USD kernel_density_bands: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED AMZN kernel_density_bands: R:R=0.00 < 1.0 (crypto, risk exceeds reward)
+  [RR GATE] REJECTED USDCAD=X ornstein_uhlenbeck_reversion: R:R=0.57 < 0.8 (forex, risk exceeds reward)
+  [RR GATE] REJECTED USDCHF=X mean_reversion_halflife: R:R=0.67 < 0.8 (forex, risk exceeds reward)
+  [RR GATE] REJECTED GBPUSD=X ornstein_uhlenbeck_reversion: R:R=0.54 < 0.8 (forex, risk exceeds reward)
+  [RR GATE] REJECTED GBPUSD=X mean_reversion_halflife: R:R=0.56 < 0.8 (forex, risk exceeds reward)
+  [RR GATE] REJECTED NZDUSD=X mean_reversion_halflife: R:R=0.64 < 0.8 (forex, risk exceeds reward)
+  RR gate removed 67 signal(s) (category-aware thresholds)
+  RR gate boosted 107 signal(s) with R:R >= 2.0 (+10% confidence)
+All Binance endpoints failed for /api/v3/depth?symbol=AEROUSDT&limit=20: HTTP Error 400: Bad Request
+All Binance endpoints failed for /api/v3/depth?symbol=CT=F&limit=20: HTTP Error 400: Bad Request
+All Binance endpoints failed for /api/v3/depth?symbol=KASUSDT&limit=20: HTTP Error 400: Bad Request
+All Binance endpoints failed for /api/v3/depth?symbol=PEAQUSDT&limit=20: HTTP Error 400: Bad Request
+All Binance endpoints failed for /api/v3/depth?symbol=AMZN&limit=20: HTTP Error 400: Bad Request
+CIRCUIT BREAKER: /api/v3/depth failed 2 times — skipping all future calls this session
+  OBI fetched for 32/116 symbols (shadow=False)
+  OBI velocity computed for 32 symbols
+Binance API error /fapi/v1/openInterest: 400 Client Error: Bad Request for url: https://fapi.binance.com/fapi/v1/openInterest?symbol=SHIBUSDT
+  Derivatives data for 23/23 symbols
+  DefiLlama composite: -0.565 (STRONG_BEARISH)
+Finnhub API error /calendar/economic: 403 Client Error: Forbidden for url: https://finnhub.io/api/v1/calendar/economic?from=2026-03-28&to=2026-04-04&token=cvstlkhr01qhup0t0j7gcvstlkhr01qhup0t0j80
+Google Trends fetch failed: HTTP Error 429: unknown
+FRED API error for WALCL: URL can't contain control characters. '/fred/series/observations?series_id=WALCL&api_key=40c59422d93a294bd4162512e73a96d2 &file_type=json&sort_order=desc&limit=4' (found at least ' ')
+FRED API error for RRPONTSYD: URL can't contain control characters. '/fred/series/observations?series_id=RRPONTSYD&api_key=40c59422d93a294bd4162512e73a96d2 &file_type=json&sort_order=desc&limit=10' (found at least ' ')
+FRED API error for WTREGEN: URL can't contain control characters. '/fred/series/observations?series_id=WTREGEN&api_key=40c59422d93a294bd4162512e73a96d2 &file_type=json&sort_order=desc&limit=4' (found at least ' ')
+FRED API error for T10Y2Y: URL can't contain control characters. '/fred/series/observations?series_id=T10Y2Y&api_key=40c59422d93a294bd4162512e73a96d2 &file_type=json&sort_order=desc&limit=5' (found at least ' ')
+All Binance endpoints failed for /api/v3/aggTrades?symbol=AEROUSDT&limit=1000: HTTP Error 400: Bad Request
+  VPIN fetched for 9/74 symbols
+  LunarCrush: no scores returned (API may be unavailable)
+  [FILTER] Low-confidence strategy penalty: 22 signals penalized (0.4x)
+  [FILTER] Repeat-loser cooldown: 2 signals penalized (2 symbols with 2+ SL in 72h)
+  [CONF FLOOR] BLOCK CT=F liquidity_sweep_reversal: confidence=0.62 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK NOT-USD swing_failure_pattern: confidence=0.58 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK W-USD swing_failure_pattern: confidence=0.59 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK DOGE-USD cumulative_rsi_signal: confidence=0.68 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK KAS-USD cumulative_rsi_signal: confidence=0.76 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOL-USD funding_rate_scalp: confidence=0.52 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ADA-USD funding_rate_scalp: confidence=0.49 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK WLD-USD spike_rsi_extreme: confidence=0.54 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK DEXE-USD spike_rsi_extreme: confidence=0.62 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK FET-USD spike_macd_divergence: confidence=0.57 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK FLOW-USD spike_macd_divergence: confidence=0.49 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK DEGO-USD spike_macd_divergence: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK DEXE-USD spike_macd_divergence: confidence=0.57 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK TOMO-USD spike_macd_divergence: confidence=0.49 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK NEIRO-USD spike_zscore_extreme: confidence=0.52 < 0.80 (floor for meme/BUY)
+  [CONF FLOOR] BLOCK FLOW-USD fractal_decay: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK PEAQ-USD cusum_regime: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK CHZ-USD multi_sigma_reversal: confidence=0.78 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ONDO-USD hurst_regime_adaptive: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK HBAR-USD bollinger_keltner_squeeze_breakout: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK AMZN bollinger_keltner_squeeze_breakout: confidence=0.20 < 0.65 (floor for stock/SELL)
+  [CONF FLOOR] BLOCK MSTR bollinger_keltner_squeeze_breakout: confidence=0.18 < 0.65 (floor for stock/SELL)
+  [CONF FLOOR] BLOCK TRX-USD autocorrelation_exploiter: confidence=0.67 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BONK-USD cumulative_delta_divergence: confidence=0.54 < 0.80 (floor for meme/BUY)
+  [CONF FLOOR] BLOCK DYDX-USD cumulative_delta_divergence: confidence=0.57 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK KITE-USD cumulative_delta_divergence: confidence=0.56 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK EOS-USD ascending_triangle_breakout: confidence=0.71 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BLUR-USD ascending_triangle_breakout: confidence=0.65 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BNB-USD sr_breakout_retest: confidence=0.79 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD turn_of_month_effect: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ETH-USD turn_of_month_effect: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK SOL-USD turn_of_month_effect: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BNB-USD turn_of_month_effect: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK XRP-USD turn_of_month_effect: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK TURBO-USD markov_zone_transition: confidence=0.65 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK KAS-USD markov_zone_transition: confidence=0.60 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ONDO-USD markov_zone_transition: confidence=0.56 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ICP-USD markov_zone_transition: confidence=0.63 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK LDO-USD markov_zone_transition: confidence=0.61 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK AMZN session_range_breakout: confidence=0.19 < 0.65 (floor for stock/SELL)
+  [CONF FLOOR] BLOCK NOT-USD spot_perp_basis_arb: confidence=0.56 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK MAV-USD spot_perp_basis_arb: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ETH-USD mvrv_contrarian_dip: confidence=0.59 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BTC-USD options_25delta_skew: confidence=0.52 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BTC-USD order_book_imbalance: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BNB-USD order_book_imbalance: confidence=0.63 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK AXS-USD proven_triple_ema_pullback: confidence=0.61 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK TRX-USD proven_vwap_mean_reversion: confidence=0.61 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BAT-USD hoffman_keltner_expansion: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK TRX-USD cross_system_regime_arbitrage: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BNB-USD alpha_trend: confidence=0.62 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ZEC-USD alpha_trend: confidence=0.63 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ENA-USD alpha_trend: confidence=0.57 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK MAV-USD alpha_trend: confidence=0.62 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK WLD-USD williams_vix_fix: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK NOT-USD williams_vix_fix: confidence=0.52 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK JUP-USD williams_vix_fix: confidence=0.47 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK W-USD williams_vix_fix: confidence=0.52 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK XTZ-USD williams_vix_fix: confidence=0.52 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK CHZ-USD true_strength_index: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ANKR-USD true_strength_index: confidence=0.60 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DEXE-USD true_strength_index: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BONK-USD stochastic_momentum_index: confidence=0.72 < 0.80 (floor for meme/BUY)
+  [CONF FLOOR] BLOCK SHIB-USD stochastic_momentum_index: confidence=0.73 < 999.00 (floor for meme/SELL)
+  [CONF FLOOR] BLOCK PYTH-USD hmm_regime_filter: confidence=0.64 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ATOM-USD entropy_regime_breakout: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DOT-USD entropy_regime_breakout: confidence=0.69 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BONK-USD entropy_regime_breakout: confidence=0.68 < 999.00 (floor for meme/SELL)
+  [CONF FLOOR] BLOCK FLOKI-USD entropy_regime_breakout: confidence=0.71 < 999.00 (floor for meme/SELL)
+  [CONF FLOOR] BLOCK SHIB-USD entropy_regime_breakout: confidence=0.65 < 0.80 (floor for meme/BUY)
+  [CONF FLOOR] BLOCK SOL-USD exchange_reserve_decline: confidence=0.43 < 0.65 (floor for on-chain/BUY)
+  [CONF FLOOR] BLOCK BNB-USD exchange_reserve_decline: confidence=0.41 < 0.65 (floor for on-chain/BUY)
+  [CONF FLOOR] BLOCK AVAX-USD exchange_reserve_decline: confidence=0.43 < 0.65 (floor for on-chain/BUY)
+  [CONF FLOOR] BLOCK LINK-USD exchange_reserve_decline: confidence=0.40 < 0.65 (floor for on-chain/BUY)
+  [CONF FLOOR] BLOCK DOT-USD ctrend_inverse_reversion: confidence=0.51 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ETH-USD tvl_momentum: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOL-USD tvl_momentum: confidence=0.67 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK AVAX-USD tvl_momentum: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BNB-USD tvl_momentum: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK GOOGL connors_rsi2_scanner: confidence=0.24 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK GOOGL fast_rsi2_relaxed: confidence=0.19 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK SPY fast_rsi2_aggressive: confidence=0.20 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK QQQ fast_rsi2_aggressive: confidence=0.21 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK AAPL fast_rsi2_aggressive: confidence=0.19 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK MSFT fast_rsi2_aggressive: confidence=0.20 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK NVDA fast_rsi2_aggressive: confidence=0.19 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK GOOGL fast_triple_confirm: confidence=0.22 < 0.65 (floor for stock/BUY)
+  [CONF FLOOR] BLOCK AXS-USD super_channel_trend_rider: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DYDX-USD super_vwap_zscore_bounce: confidence=0.60 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK CHZ-USD super_vwap_zscore_bounce: confidence=0.76 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK CHZ-USD super_confluence_ensemble: confidence=0.75 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD vpin_informed_flow: confidence=0.72 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BNB-USD galaxy_score_momentum: confidence=0.54 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK AAVE-USD hoffman_ema_trend: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK JUP-USD cnn_lite_pattern_signal: confidence=0.57 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BTCUSDT stablecoin_flow_momentum: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ETHUSDT stablecoin_flow_momentum: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOLUSDT stablecoin_flow_momentum: confidence=0.71 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD cme_cot_positioning: confidence=0.78 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD weekly_oi_change_momentum: confidence=0.75 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOL-USD weekly_oi_change_momentum: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BNB-USD weekly_oi_change_momentum: confidence=0.75 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD mempool_hashrate_security: confidence=0.53 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK ETH-USD coinpaprika_mcap_ath_distance: confidence=0.59 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BNB-USD defi_tvl_momentum: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK SPY cta_donchian_55: confidence=0.19 < 0.50 (floor for equity/SELL)
+  [CONF FLOOR] BLOCK QQQ cta_donchian_55: confidence=0.19 < 0.50 (floor for equity/SELL)
+  [CONF FLOOR] BLOCK IWM cta_golden_cross: confidence=0.18 < 0.50 (floor for equity/BUY)
+  [CONF FLOOR] BLOCK NIGHT-USD cycle_periodogram_timing: confidence=0.58 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK TRX-USD cycle_periodogram_timing: confidence=0.58 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK WLD-USD cycle_periodogram_timing: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DYDX-USD kama_regime_adaptive: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ETH-USD ema_stack_momentum_4h: confidence=0.65 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK NEAR-USD ema_stack_momentum_4h: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK NEO-USD ema_stack_momentum_4h: confidence=0.65 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK HNT-USD ema_stack_momentum_4h: confidence=0.70 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SI=F ema_stack_momentum_4h: confidence=0.60 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOL-USD anti_consensus_contrarian: confidence=0.69 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DEXE-USD anti_consensus_contrarian: confidence=0.55 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK DOT-USD anti_consensus_contrarian: confidence=0.66 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTC-USD anti_consensus_contrarian: confidence=0.62 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK XRP-USD anti_consensus_contrarian: confidence=0.60 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOL-USD dna_hurst_relaxed: confidence=0.51 < 0.60 (floor for crypto/BUY)
+  [CONF FLOOR] BLOCK BNB-USD dna_fractal_bounce_relaxed: confidence=0.71 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTCUSDT adx_momentum: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ATOMUSDT adx_momentum: confidence=0.74 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK OPUSDT adx_momentum: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK AAVEUSDT beta_adjusted_residual_momentum: confidence=0.73 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK FILUSDT beta_adjusted_residual_momentum: confidence=0.77 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DOTUSDT beta_adjusted_residual_momentum: confidence=0.78 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK BTCUSDT binance_crowd_contrarian: confidence=0.68 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK ETHUSDT binance_crowd_contrarian: confidence=0.67 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK SOLUSDT binance_crowd_contrarian: confidence=0.68 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK DOGEUSDT binance_crowd_contrarian: confidence=0.67 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] BLOCK XRPUSDT binance_crowd_contrarian: confidence=0.67 < 0.80 (floor for crypto/SELL)
+  [CONF FLOOR] Blocked 135 signals below confidence floor
+  [FILTER] SHORT gate: blocked 22 shorts with ml_score < 0.9
+  [INFO] High-confidence signals: 20 picks with conf > 0.85 (no penalty applied)
+  [REGIME ML GATE] Passed 133, blocked 23 (thresholds: high_vol=0.2, medium=0.15, low_vol=0.1) [high_vol=34, low_vol=23, medium=71, unknown=28]
+  [FILTER] Skipped 19 signals (correlation/diversification cap)
+  [COST GATE] TRX-USD fractal_sr_bounce net_edge=506bps -- PASS
+  [COST GATE] ETH-USD kama_regime_adaptive net_edge=-845bps -- BLOCK
+  [COST GATE] BNB-USD kama_regime_adaptive net_edge=-521bps -- BLOCK
+  [COST GATE] TRX-USD hoffman_irb_reversal net_edge=661bps -- PASS
+  [COST GATE] BTC-USD liquidity_imbalance_reversal net_edge=-659bps -- BLOCK
+  [COST GATE] BNB-USD fractal_sr_bounce net_edge=353bps -- PASS
+  [COST GATE] BTC-USD super_inverse_seasonal_obi net_edge=1003bps -- PASS
+  [COST GATE] BNB-USD super_inverse_seasonal_obi net_edge=772bps -- PASS
+  [COST GATE] BTC-USD btc_power_law_deviation net_edge=964bps -- PASS
+  [COST GATE] TRX-USD hoffman_ema_trend net_edge=865bps -- PASS
+  [COST GATE] ONDO-USD hoffman_irb_reversal net_edge=1641bps -- PASS
+  [COST GATE] SEI-USD volume_profile_poc_reversion net_edge=2368bps -- PASS
+  [COST GATE] ETH-USD order_book_imbalance net_edge=164bps -- PASS
+  [COST GATE] DOT-USD proven_vwap_mean_reversion net_edge=1450bps -- PASS
+  [COST GATE] SEI-USD proven_vwap_mean_reversion net_edge=1548bps -- PASS
+  [COST GATE] DOT-USD hurst_regime_adaptive net_edge=1482bps -- PASS
+  [COST GATE] WLD-USD proven_vwap_mean_reversion net_edge=2028bps -- PASS
+  [COST GATE] SOL-USD super_inverse_seasonal_obi net_edge=1312bps -- PASS
+  [COST GATE] SEI-USD hurst_regime_adaptive net_edge=1350bps -- PASS
+  [COST GATE] KITEUSDT cross_sectional_reversal net_edge=357bps -- PASS
+  [COST GATE] JUP-USD mfi_smart_money_detection net_edge=18287bps -- PASS
+  [COST GATE] SIGNUSDT cross_sectional_reversal net_edge=760bps -- PASS
+  [COST GATE] GALA-USD proven_vwap_mean_reversion net_edge=1432bps -- PASS
+  [COST GATE] WLDUSDT cross_sectional_reversal net_edge=760bps -- PASS
+  [COST GATE] DOT-USD btc_dip_recovery net_edge=2090bps -- PASS
+  [COST GATE] TURBO-USD fractal_sr_bounce net_edge=27045bps -- PASS
+  [COST GATE] ONDO-USD hoffman_ema_trend net_edge=1247bps -- PASS
+  [COST GATE] FET-USD hoffman_irb_reversal net_edge=2928bps -- PASS
+  [COST GATE] GALA-USD hurst_regime_adaptive net_edge=1585bps -- PASS
+  [COST GATE] DYDX-USD hoffman_keltner_expansion net_edge=1965bps -- PASS
+  [COST GATE] APT-USD fractal_sr_bounce net_edge=40bps -- PASS
+  [COST GATE] NOMUSDT gainer_auto_promote net_edge=320bps -- PASS
+  [COST GATE] SOL-USD coinpaprika_mcap_ath_distance net_edge=1851bps -- PASS
+  [COST GATE] INJ-USD fractal_sr_bounce net_edge=21625bps -- PASS
+  [COST GATE] SHIB-USD super_channel_trend_rider net_edge=714bps -- PASS
+  [COST GATE] JUP-USD ai_ema_pullback net_edge=18197bps -- PASS
+  [COST GATE] CHZ-USD donchian_breakout_scalp net_edge=108bps -- PASS
+  [COST GATE] STRK-USD obv_divergence_breakout net_edge=1985bps -- PASS
+  [COST GATE] CHZUSDT cyclic_momentum_adaptive net_edge=234bps -- PASS
+  [COST GATE] ETH-USD super_inverse_seasonal_obi net_edge=1313bps -- PASS
+  [COST GATE] XLM-USD hoffman_ema_trend net_edge=703bps -- PASS
+  [COST GATE] KAS-USD proven_triple_ema_pullback net_edge=1339bps -- PASS
+  [COST GATE] FIL-USD hurst_regime_adaptive net_edge=1637bps -- PASS
+  [COST GATE] ONTUSDT gainer_auto_promote net_edge=742bps -- PASS
+  [COST GATE] BAKE-USD vwap_rsi_confluence net_edge=8042bps -- PASS
+  [COST GATE] ONDO-USD tsmom_28d net_edge=1712bps -- PASS
+  [COST GATE] GALA-USD volume_profile_poc_reversion net_edge=1714bps -- PASS
+  [COST GATE] MEME-USD swing_failure_pattern net_edge=2255bps -- PASS
+  [COST GATE] XRP-USD super_inverse_seasonal_obi net_edge=1123bps -- PASS
+  [COST GATE] TOMO-USD multi_factor_composite net_edge=183bps -- PASS
+  [COST GATE] SLV regular_divergence_reversal net_edge=961bps -- PASS
+  [COST GATE] WLD-USD volume_profile_poc_reversion net_edge=3265bps -- PASS
+  [COST GATE] ATOM-USD hurst_mean_reversion net_edge=707bps -- PASS
+  [COST GATE] FIL-USD hurst_mean_reversion net_edge=818bps -- PASS
+  [COST GATE] ENJ-USD super_channel_trend_rider net_edge=2662bps -- PASS
+  [COST GATE] ETHUSDT beta_adjusted_residual_momentum net_edge=764bps -- PASS
+  [COST GATE] AAVE-USD ethplorer_whale_accumulation net_edge=1920bps -- PASS
+  [COST GATE] QNT-USD proven_triple_ema_pullback net_edge=1083bps -- PASS
+  [COST GATE] NEARUSDT beta_adjusted_residual_momentum net_edge=758bps -- PASS
+  [COST GATE] WLDUSDT cyclic_momentum_adaptive net_edge=213bps -- PASS
+  [COST GATE] NEXO-USD proven_triple_ema_pullback net_edge=737bps -- PASS
+  [COST GATE] BGB-USD vwap_rsi_confluence net_edge=715bps -- PASS
+  [COST GATE] LINK-USD residual_momentum_midcap net_edge=964bps -- PASS
+  [COST GATE] AERO-USD stochrsi_oversold_bounce net_edge=2304bps -- PASS
+  [COST GATE] FET-USD tsmom_28d net_edge=2467bps -- PASS
+  [COST GATE] MSTR fractal_decay_penny net_edge=2631bps -- PASS
+  [COST GATE] AXS-USD true_strength_index net_edge=2085bps -- PASS
+  [COST GATE] FLOW-USD super_confluence_ensemble net_edge=4656bps -- PASS
+  [COST GATE] KITE-USD super_confluence_ensemble net_edge=4770bps -- PASS
+  [COST GATE] NEAR-USD dna_hurst_relaxed net_edge=980bps -- PASS
+  [COST GATE] ANKR-USD ai_ema_pullback net_edge=2473bps -- PASS
+  [COST GATE] PEAQ-USD super_channel_trend_rider net_edge=3191bps -- PASS
+  [COST GATE] SHIBUSDT beta_adjusted_residual_momentum net_edge=764bps -- PASS
+  [COST GATE] BCH-USD tsmom_28d net_edge=963bps -- PASS
+  [COST GATE] ETHFI-USD super_confluence_ensemble net_edge=2489bps -- PASS
+  [COST GATE] OP-USD vwap_rsi_confluence net_edge=2355bps -- PASS
+  [COST GATE] JTO-USD super_channel_trend_rider net_edge=2183bps -- PASS
+  [COST GATE] USDC-USD cycle_periodogram_timing net_edge=464bps -- PASS
+  [COST GATE] KITE-USD spot_perp_basis_arb net_edge=3168bps -- PASS
+  [COST GATE] STRK-USD ai_ema_pullback net_edge=1895bps -- PASS
+  [COST GATE] TIA-USD lw_vwap_mean_reversion net_edge=1207bps -- PASS
+  [COST GATE] ATOM-USD lw_vwap_mean_reversion net_edge=869bps -- PASS
+  [COST GATE] FIL-USD lw_vwap_mean_reversion net_edge=1303bps -- PASS
+  [COST GATE] USD1-USD cycle_periodogram_timing net_edge=464bps -- PASS
+  [COST GATE] BAKE-USD spot_perp_basis_arb net_edge=4632bps -- PASS
+  [COST GATE] AAVE-USD volume_profile_poc_reversion net_edge=1418bps -- PASS
+  [COST GATE] MEME-USD spot_perp_basis_arb net_edge=1491bps -- PASS
+  [COST GATE] TIA-USD swing_failure_pattern net_edge=1829bps -- PASS
+  [COST GATE] ZN=F bearish_engulfing_bullish net_edge=68bps -- PASS
+  [COST GATE] EURJPY=X proven_triple_ema_pullback net_edge=81bps -- PASS
+  [COST GATE] ETHFI-USD super_vwap_zscore_bounce net_edge=2068bps -- PASS
+  [COST GATE] SI=F cta_golden_cross net_edge=1582bps -- PASS
+  [COST GATE] GC=F cta_golden_cross net_edge=785bps -- PASS
+  [COST GATE] CL=F cta_golden_cross net_edge=2217bps -- PASS
+  [COST GATE] HG=F cta_golden_cross net_edge=646bps -- PASS
+  [COST GATE] KAITO-USD ttm_squeeze net_edge=1471bps -- PASS
+  [COST GATE] CHZ-USD community_ema_9_21_rsi_crypto net_edge=647bps -- PASS
+  [COST GATE] LDO-USD obv_divergence_breakout net_edge=1604bps -- PASS
+  [COST GATE] CHZ-USD spike_momentum_ignition net_edge=647bps -- PASS
+  [COST GATE] STRK-USD liquidity_sweep_reversal net_edge=1311bps -- PASS
+  [COST GATE] WLD-USD liquidity_sweep_reversal net_edge=1859bps -- PASS
+  [COST GATE] JUP-USD liquidity_sweep_reversal net_edge=12179bps -- PASS
+  [COST GATE] TIA-USD hurst_mean_reversion net_edge=1034bps -- PASS
+  [COST GATE] DYDX-USD tsmom_28d net_edge=2055bps -- PASS
+  [COST GATE] APT-USD lw_vwap_mean_reversion net_edge=56bps -- PASS
+  [COST GATE] RENDERUSDT cyclic_momentum_adaptive net_edge=311bps -- PASS
+  [COST GATE] TOMO-USD sr_breakout_retest net_edge=227bps -- PASS
+  [COST GATE] SOL-USD swing_structure net_edge=1582bps -- PASS
+  [COST GATE] DEXE-USD sr_breakout_retest net_edge=2237bps -- PASS
+  [COST GATE] XRP-USD swing_structure net_edge=1354bps -- PASS
+  [COST GATE] CHZUSDT cyclic_momentum_stack net_edge=234bps -- PASS
+  [COST GATE] AVAX-USD autocorrelation_exploiter net_edge=1244bps -- PASS
+  [COST GATE] NEAR-USD autocorrelation_exploiter net_edge=1433bps -- PASS
+  [COST GATE] WLDUSDT cyclic_momentum_stack net_edge=213bps -- PASS
+  Execution cost gate blocked 3 signal(s)
+  [REGIME GATE] hmm_regime.json loaded: aggregate={'market_regime': 'bear', 'crypto_regime': 'neutral', 'hmm_confidence': 0.9998}
+  [REGIME GATE] feargreed_cache.json loaded: F&G=12.0 (Extreme Fear)
+  [REGIME GATE] SUPPRESSED TRX-USD fractal_sr_bounce dir=BUY score=1.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TRX-USD hoffman_irb_reversal dir=LONG score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BNB-USD fractal_sr_bounce dir=BUY score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BTC-USD super_inverse_seasonal_obi dir=LONG score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BNB-USD super_inverse_seasonal_obi dir=LONG score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BTC-USD btc_power_law_deviation dir=BUY score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TRX-USD hoffman_ema_trend dir=LONG score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ONDO-USD hoffman_irb_reversal dir=LONG score=0.9 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SEI-USD volume_profile_poc_reversion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ETH-USD order_book_imbalance dir=LONG score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DOT-USD proven_vwap_mean_reversion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SEI-USD proven_vwap_mean_reversion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DOT-USD hurst_regime_adaptive dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLD-USD proven_vwap_mean_reversion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SOL-USD super_inverse_seasonal_obi dir=LONG score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SEI-USD hurst_regime_adaptive dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED KITEUSDT cross_sectional_reversal dir=LONG score=0.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED JUP-USD mfi_smart_money_detection dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SIGNUSDT cross_sectional_reversal dir=LONG score=0.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED GALA-USD proven_vwap_mean_reversion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLDUSDT cross_sectional_reversal dir=LONG score=0.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DOT-USD btc_dip_recovery dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TURBO-USD fractal_sr_bounce dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ONDO-USD hoffman_ema_trend dir=LONG score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FET-USD hoffman_irb_reversal dir=LONG score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED GALA-USD hurst_regime_adaptive dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DYDX-USD hoffman_keltner_expansion dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED APT-USD fractal_sr_bounce dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED NOMUSDT gainer_auto_promote dir=LONG score=0.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SOL-USD coinpaprika_mcap_ath_distance dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED INJ-USD fractal_sr_bounce dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SHIB-USD super_channel_trend_rider dir=LONG score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED JUP-USD ai_ema_pullback dir=BUY score=0.8 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED CHZ-USD donchian_breakout_scalp dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED STRK-USD obv_divergence_breakout dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED CHZUSDT cyclic_momentum_adaptive dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ETH-USD super_inverse_seasonal_obi dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED XLM-USD hoffman_ema_trend dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED KAS-USD proven_triple_ema_pullback dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FIL-USD hurst_regime_adaptive dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ONTUSDT gainer_auto_promote dir=LONG score=0.0 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BAKE-USD vwap_rsi_confluence dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ONDO-USD tsmom_28d dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED GALA-USD volume_profile_poc_reversion dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED MEME-USD swing_failure_pattern dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED XRP-USD super_inverse_seasonal_obi dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TOMO-USD multi_factor_composite dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SLV regular_divergence_reversal dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLD-USD volume_profile_poc_reversion dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ATOM-USD hurst_mean_reversion dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FIL-USD hurst_mean_reversion dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ENJ-USD super_channel_trend_rider dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED AAVE-USD ethplorer_whale_accumulation dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED QNT-USD proven_triple_ema_pullback dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLDUSDT cyclic_momentum_adaptive dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED NEXO-USD proven_triple_ema_pullback dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BGB-USD vwap_rsi_confluence dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED LINK-USD residual_momentum_midcap dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED AERO-USD stochrsi_oversold_bounce dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FET-USD tsmom_28d dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED MSTR fractal_decay_penny dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED AXS-USD true_strength_index dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FLOW-USD super_confluence_ensemble dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED KITE-USD super_confluence_ensemble dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED NEAR-USD dna_hurst_relaxed dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ANKR-USD ai_ema_pullback dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED PEAQ-USD super_channel_trend_rider dir=LONG score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BCH-USD tsmom_28d dir=BUY score=0.7 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ETHFI-USD super_confluence_ensemble dir=LONG score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED OP-USD vwap_rsi_confluence dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED JTO-USD super_channel_trend_rider dir=LONG score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED USDC-USD cycle_periodogram_timing dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED KITE-USD spot_perp_basis_arb dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED STRK-USD ai_ema_pullback dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TIA-USD lw_vwap_mean_reversion dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ATOM-USD lw_vwap_mean_reversion dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED FIL-USD lw_vwap_mean_reversion dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED USD1-USD cycle_periodogram_timing dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED BAKE-USD spot_perp_basis_arb dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED AAVE-USD volume_profile_poc_reversion dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED MEME-USD spot_perp_basis_arb dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TIA-USD swing_failure_pattern dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ZN=F bearish_engulfing_bullish dir=LONG score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED ETHFI-USD super_vwap_zscore_bounce dir=LONG score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED KAITO-USD ttm_squeeze dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED CHZ-USD community_ema_9_21_rsi_crypto dir=BUY score=0.6 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED LDO-USD obv_divergence_breakout dir=BUY score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED CHZ-USD spike_momentum_ignition dir=BUY score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED STRK-USD liquidity_sweep_reversal dir=LONG score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLD-USD liquidity_sweep_reversal dir=LONG score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED JUP-USD liquidity_sweep_reversal dir=LONG score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TIA-USD hurst_mean_reversion dir=BUY score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DYDX-USD tsmom_28d dir=BUY score=0.5 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED APT-USD lw_vwap_mean_reversion dir=BUY score=0.4 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED RENDERUSDT cyclic_momentum_adaptive dir=LONG score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED TOMO-USD sr_breakout_retest dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED SOL-USD swing_structure dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED DEXE-USD sr_breakout_retest dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED XRP-USD swing_structure dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED CHZUSDT cyclic_momentum_stack dir=LONG score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED AVAX-USD autocorrelation_exploiter dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED NEAR-USD autocorrelation_exploiter dir=BUY score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] SUPPRESSED WLDUSDT cyclic_momentum_stack dir=LONG score=0.3 (bearish regime, F&G=12.0, agg_regime=bear)
+  [REGIME GATE] BEARISH regime detected (regime=bear, F&G=12.0, bears=28/43): suppressed 103 low-score crypto/meme LONGs (kept score>=70 only)
+  After ML filter: 8
+  [VPIN] Computed VPIN for 90 symbols
+  [WRC] White's Reality Check: 8 strategies tested, 1 significant (p<0.05)
+  [WHITELIST] Loaded 817 killed strategies from core_whitelist.json
+  [STATS] Structural: 0 picks generated (bypassed gates), 0 blocked by cost/liquidity gate
+  [STATS] Directional: 0 picks generated, ~8 blocked by gates
+  [ELITE] Computed missing risk_reward for 68 picks from TP/SL/entry
+  [ELITE] Scored 140 picks. Top: TRXUSDT (ml_enhanced_TRXUSDT_4h_D_ensemble_stack) = 73.0/183 [B]
+  [ELITE] Distribution: 0S / 0A / 13B / 127 other
+  [ENTRY TIMING] Adjusted 19 picks by entry timing score
+  [SMART ENTRY] No entry zone adjustments this cycle
+$HYPE-USD: possibly delisted; no price data found  (period=120d)
+
+1 Failed download:
+['HYPE-USD']: possibly delisted; no price data found  (period=120d)
+  [GARCH] Adjusted 94 crypto picks by volatility regime
+  [EXEC COST] Penalized 0 picks (low edge), suppressed 58 picks (negative expectancy)
+  [PATTERN] Trained on 1410 closed picks
+  [PATTERN] 70 pattern entries across 8 levels
+  [PATTERN] Saved to E:\findtorontoevents_antigravity.ca\alpha_engine\data\pattern_stats.json
+  [PATTERN] Adjusted 11 golden (+10) and 3 danger (-15) picks
+Loaded 1410 closed picks from alpha_engine
+Loaded 313 closed picks from alpha_engine_fast
+Loaded 156 closed picks from battleground
+Loaded 0 closed picks from consensus
+Total closed picks: 1879
+Validation AUC 0.484 < 0.550 -- falling back to heuristic
+  [META-LABELER] Trained on 1879 closed picks: model=heuristic, AUC=0.4838
+  [META-LABELER] Skipped (non-fatal): float() argument must be a string or a real number, not 'NoneType'
+  [GRADE INFO] 5/82 picks below score 24 (dashboard filter will hide these)
+Feature health report saved: score=0.19 (6/32 alive)
+  [FEATURE HEALTH] Score=18.75% (6/32 alive)
+    -> CRITICAL: 'strategy_encoded' has no data -- check extraction pipeline
+    -> 'category_encoded' is 93% zero -- extraction may be broken
+    -> CRITICAL: 'rsi_at_entry' has no data -- check extraction pipeline
+
+  [WINNER FILTER SUMMARY]
+    Winner Filter: 0 passed, 0 blocked (0% pass rate)
+    Blocked by asset class:  0
+    Blocked by confidence:   0
+    Blocked by R:R ratio:    0
+    Blocked by banned system:0
+    Soft-penalized (time):   0
+    Trade-worthy picks:      0
+    Leverage-worthy picks:   0
+  [WHITELIST] Loaded 817 killed strategies from core_whitelist.json
+  [WHITELIST] Filtered 32 picks from killed strategies before save
+  [PORTFOLIO CAP] Trimmed from 50 to 40 (kept 0 proven, 40 others)
+  Opened 0 new picks. Total active: 82
+
+[VALIDATE] Loading active picks...
+  40 active picks across 37 symbols
+[VALIDATE] Fetching live prices...
+$SUI-USD: possibly delisted; no price data found  (period=5d)
+$APT-USD: possibly delisted; no price data found  (period=5d)
+$ZK-USD: possibly delisted; no price data found  (period=5d)
+
+3 Failed downloads:
+['SUI-USD', 'APT-USD', 'ZK-USD']: possibly delisted; no price data found  (period=5d)
+  Got prices for 34/37 symbols
+[VALIDATE] Checking TP/SL/trailing/expiry...
+  [ONLINE] Learner step=712 pred=0.401 actual=LOST error=0.401
+  [LOSS] NG=F             cta_cross_asset_tsmom          PnL=-3.10%  Exit: SL_HIT  Held 0.8569577016087963d  MFE=0.9%  MAE=-4.2%
+  [WHITELIST] Loaded 817 killed strategies from core_whitelist.json
+  [DEDUP] Removed 24 duplicate closed picks
+
+  Results: 39 still active, 1 closed this cycle
+  [ELITE] Concentration penalty: all 39 picks are LONG, -5 applied
+  [ELITE] Scored 39 picks. Top: RTY=F (futures_connors_rsi2) = 61.0/183 [B]
+  [ELITE] Distribution: 0S / 0A / 2B / 37 other
+  [WHITELIST] Loaded 817 killed strategies from core_whitelist.json
+  [FORWARD GATE] 0/39 active picks from validated strategies
+  [EXPECTANCY] Rolling expectancy (last 50 closed): -0.2102% per trade
+  [EXPECTANCY] WARNING: Below target 0.15% (current: -0.2102%)
+
+[TWEAK] Analyzing strategy performance for parameter adjustments...
+  ml_enhanced_BNBUSDT_15m_B_lightgbm: SL tightened 0.50 -> 0.50 (sl_rate=11%, wr=89%)
+  ml_enhanced_FETUSDT_1d_B_lightgbm: SL tightened 0.50 -> 0.50 (sl_rate=0%, wr=94%)
+  ml_enhanced_BTCUSDT_15m_D_ensemble_stack: SL widened 2.00 -> 2.00 (sl_rate=83%)
+  ml_enhanced_ADAUSDT_15m_D_ensemble_stack: SL widened 2.00 -> 2.00 (sl_rate=83%)
+  [DEDUP] Removed 3 picks (0 conflict resolutions), kept 36 unique
+[FORCE CLOSE] Loaded 39 active picks, 500 closed picks
+  [BACKFILL] Set created_at on 11 picks
+  Fetching prices for 26 crypto + 10 non-crypto symbols...
+  [Binance] Got prices for 26/26 symbols
+  [yfinance] Got 10 non-crypto prices
+  [TP HIT] CHZUSDT entry=0.03716 tp=0.0382748 cur=0.04158 PnL=+0.03% [ml_enhanced_CHZUSDT]
+  [BACKFILL] Set volume_ratio on 29 picks
+  [BACKFILL] Set htf_confirmation='neutral' on picks missing it
+
+  SUMMARY: 1 closed (TP=1, SL=0, stale=0, forex_expiry=0), 38 still active, 0 dupes removed
+  Saved 38 active picks
+  Saved 501 total closed picks (+1 new)
+
+[FORCE CLOSE] Closed 1 breached picks (TP=1, SL=0, stale=0)
+  [FOREX CT] Merged 19 forex copy trader picks into pipeline
+  [INTEGRATOR] Scanned 20 sources: 106 loaded, 17 passed, 25 filtered, 64 dupes
+    quan_engine: 63 loaded -> 7 passed (0 filtered, 56 dupes)
+    genome: 7 loaded -> 7 passed (0 filtered, 0 dupes)
+    genome_contrarian: 5 loaded -> 0 passed (5 filtered, 0 dupes)
+    regime_terminal: 3 loaded -> 3 passed (0 filtered, 0 dupes)
+    battleground_luxalgo: 16 loaded -> 0 passed (16 filtered, 0 dupes)
+    ml_reviver: 2 loaded -> 0 passed (1 filtered, 1 dupes)
+    genome_mega_mutation: 7 loaded -> 0 passed (0 filtered, 7 dupes)
+    genome_mutation_lab: 3 loaded -> 0 passed (3 filtered, 0 dupes)
+  [INTEGRATOR] Added 18 picks from isolated sources
+[TRIO_BOT] macd_volume_spike_scalper: 0 picks
+[TRIO_BOT] rsi_vwap_contrarian: 0 picks
+[TRIO_BOT] cvd_divergence: 0 picks
+[TRIO_BOT] Total: 0 picks from 3 strategies
+
+[OUTCOME RESOLVER] Resolving unresolved closed picks...
+Loaded 501 picks from closed_picks.json
+Merged 24 picks from rapid_fire closed_picks.json
+Merged 625 picks from quan_engine active_signals.json
+Found 9 unresolved picks. Starting resolution...
+Found 9 unresolved picks out of 1150 total closed.
+Fetching prices for 9 unique symbols...
+Saved 1150 picks to closed_picks.json (9 resolved)
+Checking quan_engine DB for unresolved closed signals...
+Loaded 0 unresolved closed signals from quan_engine DB
+Checking rapid_fire closed_picks.json for unresolved picks...
+Loaded 0 unresolved closed picks from rapid_fire
+Checking rapid_fire now_picks.json for pending outcomes...
+Loaded 29 pending picks from rapid_fire now_picks.json
+Updated 1 resolved outcomes in rapid_fire now_picks.json
+Resolved 1 rapid_fire now picks
+Checking claude_gainer_ml for zombie ACTIVE picks...
+Loaded 16 ACTIVE picks from claude_gainer_ml
+Saved claude_gainer_ml live picks (13 active, 212 resolved)
+Resolved 3 claude_gainer_ml ACTIVE picks
+  Resolved 9 picks (WR=0.0%, W=0/L=0/F=9)
+  [ELITE] Computed missing risk_reward for 625 picks from TP/SL/entry
+  [ELITE] Concentration penalty: all 625 picks are LONG, -5 applied
+  [ELITE] Scored 625 picks. Top: TRXUSDT (quan_engine_scalp) = 60.0/183 [B]
+  [ELITE] Distribution: 0S / 0A / 65B / 560 other
+  [EARLY KILL] Penalized 9 picks from killed strategies (score -40, still kept)
+  [CIRCUIT BREAKER] Status=EMERGENCY | DD=-14393.74% (realized_7d=-14399.11%, unrealized=5.37%)
+  [CIRCUIT BREAKER] EMERGENCY -- closing all 75 positions
+  [DAILY P/L] Realized=-1744.80%, Unrealized=0.00%, Closed today=182, Status=DAILY_CLOSE
+  [CONSEC LOSS] Strategy 'quan_engine_scalp' disabled until 2026-03-29T20:34:52.036947+00:00 (24 consecutive losses)
+  [CONSEC LOSS] Strategy 'quan_engine_position' disabled until 2026-03-29T20:34:52.036947+00:00 (13 consecutive losses)
+  [CONSEC LOSS] Disabled strategies (2): quan_engine_position, quan_engine_scalp
+  [RISK CONTROLS] Actions: circuit_breaker:EMERGENCY, daily_limit:DAILY_CLOSE, consec_loss_disable:2_strategies | Picks: 75 -> 0
+
+[RISK] EMERGENCY -- all picks closed. Writing empty premium_signals.
+[WRITE] premium_signals.json  (0 signals: 0 HIGH / 0 MED / 0 WATCH)
+
+Production scanner completed (EMERGENCY halt) in 904.0s

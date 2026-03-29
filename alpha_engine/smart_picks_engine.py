@@ -93,7 +93,14 @@ BANNED_SYSTEMS = {
     "autocorrelation_exploiter",
     "swing_structure",
     "binance_smart_money",
+    "momentum_tracker_precursor",
 }
+
+# ── High Volume FOMO Protection ─────────────────────────────────────
+# Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
+# Signals with extreme volume spikes often represent "exit liquidity"
+# or late-stage FOMO. We block entries if volume_ratio > 1.3.
+MAX_VOLUME_RATIO = 1.3
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 PROVEN_WINNERS = {
@@ -455,6 +462,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:
+        return None
+
+    # High Volume FOMO protection (Enhancement based on March 28 Analysis)
+    vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
+    if vol_ratio > MAX_VOLUME_RATIO:
+        log.info(f"Filtered {sym}: high volume FOMO (ratio {vol_ratio:.2f} > {MAX_VOLUME_RATIO})")
         return None
 
     asset_class = _normalized_asset_class(pick)
