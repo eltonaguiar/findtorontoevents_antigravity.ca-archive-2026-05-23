@@ -118,7 +118,56 @@
 
   <div class="container" id="updatesContainer">
  
-    <!-- Update: March 29, 2026 - AI-Driven Autonomy: Adaptive Dilation & Consensus Boosting -->
+    <!-- Update: March 29, 2026 - Data-Driven Scoring Recalibration -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="scoring,trust,correlation,ml,audit,ci-cd" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 29, 2026 &mdash; 12:30 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Scoring V2</span>
+        Data-Driven Scoring Recalibration &mdash; Trust Score Rebuilt from 1,879 Trades
+      </div>
+      <div class="update-body">
+        <p><strong>Correlation analysis on 1,879 closed crypto picks</strong> revealed that our scoring was partially guided by anti-predictive signals. This update fixes the foundation.</p>
+        <p><strong>Key finding:</strong> <code>trust_score</code> (Spearman r=+0.352) is <strong>2.3x more predictive</strong> than <code>score</code> (r=+0.154). Meanwhile, <code>agreement_count</code> (r=-0.075) actually predicts <em>worse</em> outcomes.</p>
+        <p><strong>Trust Score V2</strong> rebuilt with 5 data-validated components: Strategy Track Record (+3), Symbol Edge (+2), Freshness (+2), Regime Alignment (+2), R:R Quality (+1). Agreement/consensus removed (anti-predictive).</p>
+        <p><strong>Consensus multiplier capped at 1.0x</strong> across aggregator and elite scorer. Previously boosted +9% for 5+ systems agreeing &mdash; data shows this hurts outcomes.</p>
+        <p><strong>Dashboard fixes:</strong> Regime-aligned counter works in CHOPPY, strong signal fallback, CoinGecko OHLC fallback for CORS, HTF bias persisted on closed picks.</p>
+        <p><strong>CI/CD:</strong> 7 workflow failures resolved, 13 ghost systems pruned, stale data watchdog added.</p>
+        <p><strong>New tool:</strong> <code>payload_correlations.py</code> for post-build Spearman analysis.</p>
+      </div>
+    </div>
+
+    <!-- Update: March 29, 2026 - DNA 2.0: Symbol-Aware Quality & Regime-Aware Risk -->
+    <div class="update-entry" style="--dot-color: #00d4aa;" data-tags="dna,quality,sag,non-crypto,forex,stocks,regime,hmm,risk" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Mar 29, 2026 &mdash; 01:05 AM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        DNA 2.0: Symbol-Aware Quality & Regime-Aware Risk
+      </div>
+      <div class="update-body">
+        <p>Deployed a generational upgrade to the DNA Evolution system, introducing <strong>Symbol-Aware Gating (SAG)</strong> and <strong>Regime-Aware Risk Scaling</strong> to solve the signal quality issue for efficient markets (Forex/Stocks).</p>
+
+        <h4>1. Symbol-Aware Gating (SAG)</h4>
+        <p>The system now enforces mandatory performance floors at the <code>(strategy, symbol)</code> level. Signals are no longer evaluated in isolation; they must respect the historical track record on that specific asset.</p>
+        <ul>
+          <li><strong>Non-Crypto Hard Gate:</strong> Forex and Equity signals are <strong>blocked</strong> unless the (strategy, symbol) pair has a proven historical Win Rate of <strong style="color:#22c55e">≥ 55%</strong>.</li>
+          <li><strong>Proven Loser Penalization:</strong> Strategy-symbol pairs with documented sub-45% WR receive a <strong style="color:#ef4444">-35 point score penalty</strong>, effectively filtering them out of the premium feed.</li>
+          <li><strong>Elite Confluence Bonus:</strong> High-integrity pairs (n ≥ 5, WR ≥ 65%) receive a <strong>+15 score boost</strong>.</li>
+        </ul>
+
+        <h4>2. HMM Regime-Aware Risk Scaling</h4>
+        <p>The <strong>DNA Revival</strong> engine is now aware of the Hidden Markov Model (HMM) market regime and Fear & Greed sentiment:</p>
+        <ul>
+          <li><strong>Market Crash Protection:</strong> During "Crash" or "Bear" regimes, Stop Losses are automatically tightened by <strong>30%</strong>, while Take Profits are widened to capture mean-reversion volatility.</li>
+          <li><strong>Fear-Factor Boost:</strong> Confidence scores are boosted by <strong>12%</strong> during periods of "Extreme Fear" (F&G < 15), where our contrarian models have the highest historical edge.</li>
+        </ul>
+
+        <h4>3. Successful DNA Revival</h4>
+        <p>Executed a manual "heartbeat" on 4 stalled high-conviction strategies, generating <strong>22 new signals</strong> across major pairs. These signals have been unified into the production <code>dna_genome</code> feed and <code>ejaguiar1_stocks</code> database.</p>
+
+        <p><em>This upgrade directly addresses the recent "low quality" noise in non-crypto assets. View the new SAG stats and filtered signals on the <a href="/audit/">Audit Dashboard</a>. Full technical specs: <a href="/updates/2026-03-29-dna-quality-upgrade.html">DNA 2.0 Blueprint</a>.</em></p>
+      </div>
+    </div>
+
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="ai,autonomy,dilation,consensus,dna,regime,risk" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 29, 2026 &mdash; 1:00 AM EST</div>
       <div class="update-title">
