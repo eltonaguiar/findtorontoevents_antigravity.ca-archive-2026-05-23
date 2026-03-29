@@ -124,8 +124,14 @@ PROVEN_WINNERS = {
     "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
     "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 5, "wr": 60.0},
     "copy_hl_NMTD_25M":                         {"boost": 12, "wr": 81.2},
-    # binance_smart_money REMOVED Mar 25 2026: 45.8% WR, -0.21% PnL, killed at generator level
     "ema_crossover_backfill":                   {"boost": 8,  "wr": 57.9},
+    # Mutation v1 strategies (2026-03-29)
+    "st_fear_greed_contrarian_regime_filtered": {"boost": 12, "wr": 75.0},  # Base 69% + regime filter
+    "keltner_multi_pair_adaptive":             {"boost": 10, "wr": 72.0},  # Base 78% SOL, expanded
+    "bollinger_fear_hybrid":                   {"boost": 10, "wr": 70.0},  # Base 56% OOS + FGI filter
+    # Revival promotions (confirmed by Monte Carlo / Copilot)
+    "basket_corr_gate_mut":                    {"boost": 12, "wr": 92.9},
+    "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
 }
 PROVEN_PREFIXES = {
     "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
