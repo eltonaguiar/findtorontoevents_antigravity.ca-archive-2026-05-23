@@ -3860,10 +3860,39 @@ function getFilters() {
     timeframe: el('f-timeframe') ? el('f-timeframe').value : '',
   };
 }
+/** True if symbol is clearly a crypto spot/perp pair (salvage mis-tagged EQUITY rows). */
+function symbolLooksLikeCryptoPair(sym) {
+  var s = (sym || '').toUpperCase().replace(/[-\/_]/g, '');
+  if (!s) return false;
+  if (s.endsWith('USDT') || s.endsWith('USDC') || s.endsWith('BUSD')) return true;
+  if (!s.endsWith('USD') || s.length < 6) return false;
+  var FX = { EUR: 1, GBP: 1, USD: 1, JPY: 1, AUD: 1, CAD: 1, CHF: 1, NZD: 1 };
+  if (s.length === 6) {
+    var b = s.slice(0, 3), q = s.slice(3, 6);
+    if (FX[b] && FX[q]) return false;
+    return true;
+  }
+  return true;
+}
+function normalizedPickAssetClass(pick) {
+  var _ac = (pick.asset_class || '').toString().trim().toUpperCase();
+  if (_ac === 'STOCK') _ac = 'EQUITY';
+  return _ac;
+}
+function pickMatchesAssetFilter(pick, wantAsset) {
+  if (!wantAsset) return true;
+  var want = wantAsset.toString().toUpperCase();
+  var _ac = normalizedPickAssetClass(pick);
+  if (want === 'CRYPTO') {
+    if (_ac === 'CRYPTO' || _ac === 'MEMECOIN') return true;
+    return symbolLooksLikeCryptoPair(pick.symbol || '');
+  }
+  return _ac === want;
+}
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
   if (f.timeframe && (pick.trade_timeframe||'').toUpperCase() !== f.timeframe) return false;
-  if (f.asset) { var _ac = pick.asset_class === 'STOCK' ? 'EQUITY' : pick.asset_class; if (_ac !== f.asset) return false; }
+  if (f.asset && !pickMatchesAssetFilter(pick, f.asset)) return false;
   if (f.system && pick.source_system !== f.system) return false;
   if (f.status && pick.status !== f.status) return false;
   if (f.dir && pick.direction !== f.dir) return false;

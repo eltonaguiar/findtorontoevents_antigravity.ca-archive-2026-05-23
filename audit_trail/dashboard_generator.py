@@ -2513,7 +2513,27 @@ def _derive_asset_class(
             stripped_symbol = stripped_symbol[: -len(suffix)]
             break
 
-    # 1. Explicit hints from the raw payload take precedence.
+    # 1. Unambiguous crypto symbols trump wrong upstream category/asset_class (common JSON bug).
+    def _symbol_strongly_crypto(stripped: str) -> bool:
+        if not stripped:
+            return False
+        if stripped in ("XAUUSD", "XAGUSD", "XPDUSD", "XPTUSD"):
+            return False
+        if any(stripped.endswith(sfx) for sfx in ("USDT", "USDC", "BUSD")):
+            return True
+        if not stripped.endswith("USD") or len(stripped) < 6:
+            return False
+        if len(stripped) == 6:
+            b3, q3 = stripped[:3], stripped[3:6]
+            if b3 in _FOREX_PREFIXES and q3 in _FOREX_PREFIXES:
+                return False
+            return True
+        return True
+
+    if _symbol_strongly_crypto(stripped_symbol):
+        return "CRYPTO"
+
+    # 2. Explicit hints from the raw payload (after symbol-based crypto lock-in).
     hint_keys = (
         "asset_class",
         "assetClass",
@@ -2554,7 +2574,7 @@ def _derive_asset_class(
         if v
     )
 
-    # 2. Hard symbol matches.
+    # 3. Hard symbol matches.
     if stripped_symbol in ("DXY",):
         return "FUTURES"
     if stripped_symbol in ("XAUUSD", "XAGUSD"):
@@ -2587,7 +2607,7 @@ def _derive_asset_class(
     if is_explicit_futures_contract or futures_root in _INDEX_FUTURES_ROOTS:
         return "FUTURES"
 
-    # 3. Source/strategy hints disambiguate plain tickers like TAO, XMR, FET.
+    # 4. Source/strategy hints disambiguate plain tickers like TAO, XMR, FET.
     if any(token in hint_blob for token in ("forex", "fx", "oanda", "myfxbook")):
         return "FOREX"
     if any(token in hint_blob for token in ("commodity", "commod")):
