@@ -3472,6 +3472,51 @@ _TRACK_RECORD_CLOSED_SOURCES = {
 }
 
 
+def _track_stats_key(strategy: str, symbol: str) -> str:
+    """Return canonical key for per-(strategy, symbol) track stats lookup."""
+    return f"{strategy}::{symbol}"
+
+
+def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
+    """Build per-(strategy, symbol) win statistics from closed picks.
+
+    Returns a dict keyed by ``_track_stats_key(strat, sym)`` where each value
+    has keys: sym_track_total, sym_track_wins, sym_track_losses, sym_track_wr,
+    sym_track_pnl.
+    """
+    stats: dict[str, dict] = {}
+    for pick in closed_picks:
+        strat = pick.get("strategy", "")
+        sym = _normalize_symbol(pick.get("symbol", ""))
+        if not strat or not sym:
+            continue
+        key = _track_stats_key(strat, sym)
+        if key not in stats:
+            stats[key] = {
+                "sym_track_total": 0,
+                "sym_track_wins": 0,
+                "sym_track_losses": 0,
+                "sym_track_wr": None,
+                "sym_track_pnl": 0.0,
+            }
+        entry = stats[key]
+        entry["sym_track_total"] += 1
+        pnl = float(pick.get("pnl_pct", 0) or 0)
+        entry["sym_track_pnl"] = round(entry["sym_track_pnl"] + pnl, 4)
+        status = (pick.get("status") or pick.get("outcome") or "").upper()
+        if status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
+            entry["sym_track_wins"] += 1
+        elif status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL"):
+            entry["sym_track_losses"] += 1
+    # Compute WR for each entry
+    for entry in stats.values():
+        resolved = entry["sym_track_wins"] + entry["sym_track_losses"]
+        entry["sym_track_wr"] = (
+            round(entry["sym_track_wins"] / resolved * 100, 1) if resolved > 0 else None
+        )
+    return stats
+
+
 def _is_verified_alpha_pick(pick: dict) -> bool:
     """Determine if a pick qualifies as 'Verified Alpha'.
 
@@ -9021,6 +9066,18 @@ def generate():
             return _fwd_by_sys[sys_name]
         return None
 
+    # ── Load walk-forward validation results for strategy enrichment ──
+    _wf_lookup = {}
+    try:
+        _wf_path = ROOT / "alpha_engine" / "data" / "walkforward_results.json"
+        if _wf_path.exists():
+            _wf_data = json.loads(_wf_path.read_text(encoding="utf-8"))
+            for _wfs in _wf_data.get("strategies", []):
+                _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
+            log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
+    except Exception as e:
+        log.warning("  Walk-forward results failed (non-fatal): %s", e)
+
     # ── Enrich active picks with strategy leaderboard stats ──
     strat_lookup = {s["strategy"]: s for s in leaderboard}
     conflict_symbols = set()
@@ -9045,6 +9102,13 @@ def generate():
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
+        # v101: Walk-forward validation scores from walkforward_validator.py
+        wf_strat = _wf_lookup.get(strat_name.lower())
+        if wf_strat:
+            pick["wf_p_value"] = wf_strat.get("p_value")
+            pick["wf_final_score"] = wf_strat.get("final_score")
+            pick["wf_verdict"] = wf_strat.get("verdict")
+            pick["wf_oos_wr"] = wf_strat.get("wf_oos_wr")
         # track_level: 'symbol' if 3+ symbol-specific trades, 'strategy' if 5+ strategy trades, else 'none'
         # Template uses this to decide bold (symbol-specific) vs italic (strategy-wide) vs dash (no data)
         _fwd_t = lb.get("fwd_trades", 0) or 0
