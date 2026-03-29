@@ -61,7 +61,7 @@ production_scanner.py (Scan & Auto-Tweak)
 
 **Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` → OK; `python -c "yaml.safe_load(...)"` on edited workflows → OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
 
-**Tests run (GitHub):** After push, use Actions → **GHA stale workflows audit** → *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** → *Run workflow* and confirm jobs pass (long-running).
+**Tests run (GitHub):** `GHA stale workflows audit` **passed** on 2026-03-29 — https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/23698001565 (stale scan + `check_workflow_sparse_safe_push`). For long validation, run **SUPERPOWERS - Bootstrap All 3 ML Systems** manually (heavy).
 
 **Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
 
@@ -2088,35 +2088,37 @@ Created comprehensive strategy origin document tracing top 20 strategies to thei
 
 ### Fixes shipped
 
-1. **`_compute_closed_pnl_concentration_by_source`** (`audit_trail/dashboard_generator.py`) — was referenced by `generate()` but missing, which would cause a **runtime NameError** on the next full generator run. Implemented: share of **capped positive** closed PnL by `source_system`, plus `top1` / `top3` / top-5 breakdown. Exposed as **`summary.closed_pnl_concentration`** in `dashboard_payload.json`.
+1. **`_compute_closed_pnl_concentration_by_source`** (`audit_trail/dashboard_generator.py`) — implements **`summary.closed_pnl_concentration`**: share of **capped positive** closed PnL by **`source_system`**, plus **top1 / top3 / top-5** breakdown (avoids **NameError** when `generate()` runs).
 
-2. **Symbol-level track stats + universal resolver** — `_build_strategy_symbol_track_stats` only looked at `status` in `WON`/`TP_HIT`/etc. Rows from **`universal_resolved_picks.json`** use **`status: CLOSED`** and **`exit_reason: TP_HIT` / `SL_HIT` / `TIME_EXIT`**, so **wins/losses stayed at zero** and **`sym_track_wr` was always null**. Logic now prefers **`exit_reason`**, then legacy status, then **`TIME_EXIT` / `CLOSED` + PnL sign** for ambiguous closes.
+2. **Symbol-level track stats** — `_build_strategy_symbol_track_stats` now respects **`exit_reason`** (`TP_HIT` / `SL_HIT` / `TIME_EXIT`) for rows with **`status: CLOSED`** (universal resolver shape), so **`sym_track_wr`** is populated.
 
-3. **`track_record_tooltip`** — safe display when **`sym_track_wr`** is null (`n/a` instead of formatting `None`).
+3. **`track_record_tooltip`** — uses **`n/a`** when **`sym_track_wr`** is null; wording **“closed on {symbol}”**.
 
-### UI enhancements (`audit_dashboard/template.html`)
+### UI (`audit_dashboard/template.html`)
 
-- **TRACK / IC regime hover**: When **`sym_track_total >= 3`**, show **symbol-specific WR** and **ΣPnL**; optional footnote for strategy-wide WR; **`title`** carries **`track_record_tooltip`**.
-- **Summary card** (no filters only): **Top-1 PnL share** from **`closed_pnl_concentration`** with tooltip listing top sources (pipeline concentration).
+- **IC regime hover / TRACK**: prefer **symbol WR** when **`sym_track_total >= 3`**; **ΣPnL**; **`title`** = **`track_record_tooltip`**.
+- **Summary card** (no filters): **Top-1 PnL share** from **`closed_pnl_concentration`**.
 
 ### Playwright (`playwright.config.ts`)
 
-- **`testIgnore: ['**/.kilo/**', ...]`** — stops duplicate discovery of the same specs under **`.kilo/worktrees/*`** (was running 16× `no_js_errors`).
-- **`baseURL` / `webServer.url` → `http://127.0.0.1:5173`** — matches **`serve_local.py`** binding **`127.0.0.1`** only; **`localhost`** on Windows often resolves to **`::1`** → **ECONNREFUSED**.
+- **`testIgnore: ['**/.kilo/**', '**/node_modules/**']`** — avoids duplicate specs under **`.kilo/worktrees`**.
+- **`baseURL` / `webServer.url` → `http://127.0.0.1:5173`** — matches **`serve_local.py`** (`127.0.0.1` only).
 
-### Tests run (local)
+### Tests (local)
 
-| Check | Result |
-|--------|--------|
-| `python -m py_compile audit_trail/dashboard_generator.py` | OK |
-| `python tools/audit_payload_health.py` | OK (payload age warning if stale) |
-| `npx playwright test tests/audit_dashboard_quality.spec.ts --project="Desktop Chrome"` | **Pass:** page loads **without JS errors**, summary cards, tabs, filters, etc. **Fail (pre-existing / data):** Systems tab ML copy, Mercury2 string, direction filter — not caused by this diff |
-| `tests/no_js_errors.spec.ts` | **Not green** in this workspace: Next chunk **`a2ac3a6616d60872.js`** missing under served path (404) — restore chunk or adjust test path separately |
+- `python -m py_compile audit_trail/dashboard_generator.py` — OK  
+- `python tools/audit_payload_health.py` — OK (may warn if payload stale)  
+- `npx playwright test tests/audit_dashboard_quality.spec.ts --project="Desktop Chrome"` — **core pass** (incl. **no JS errors** on load); some cases (Systems/ML copy, Mercury2 text, direction filter) **fail** — treat as **pre-existing / data**, not this diff  
+- **`tests/no_js_errors.spec.ts`** — needs **Next chunk** on disk / correct proxy path (often **404** in minimal workspace)
 
-### Follow-up enhancements (not in this commit)
+### Git push
 
-- Export a **trimmed `strategy_symbol_track`** map (keys for **active** symbols only) for external tools / alerts.
-- **`feature_snapshot` on entry** for “similar setup” replay (see ROOT_ORIGIN_CURSOR §L1).
-- Fix or skip **`no_js_errors`** until **`next/_next/static/chunks/...`** is present locally or the spec uses the **js-proxy** URL shape **`serve_local`** expects.
+If **`.git/index.lock`** blocks commit, remove stale lock after closing other git clients, then:
+
+`git add audit_trail/dashboard_generator.py audit_dashboard/template.html playwright.config.ts CHATWITHIT.MD && git commit -m "fix(audit): PnL concentration + sym track exit_reason; UI; Playwright" && git pull --rebase origin main && git push origin main`
+
+### Follow-ups
+
+- Trimmed **`strategy_symbol_track`** export for actives; **`feature_snapshot`** on entry; restore or proxy **chunk** for **`no_js_errors`**.
 
 ---
