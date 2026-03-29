@@ -9277,7 +9277,7 @@ el('btn-export-excel').addEventListener('click', () => {
     'Entry Reason (Raw)','Entry Reason (Full Audit)',
     'Market Regime','Regime Sentinel','Regime Adjustment',
     'Strategy Description','System Description',
-    'Status','Asset Class','Timeframe','Age (hours)','Picked At'
+    'Status','Asset Class','Timeframe','Age (hours)','Picked At','Dup Status','Collapsed Strategies'
   ];
   const rowObjects = picks.map(p => {
     const exportMeta = _deriveExportScoreMeta(p);
@@ -9333,7 +9333,9 @@ el('btn-export-excel').addEventListener('click', () => {
       'Asset Class': p.asset_class || '',
       'Timeframe': p.trade_timeframe || p.timeframe || '',
       'Age (hours)': p.age_hours != null ? p.age_hours.toFixed(1) : '',
-      'Picked At': p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''
+      'Picked At': p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : '',
+      'Dup Status': p._dup_cross ? 'CROSS_DUP' : (p._collapsed_count > 0 ? `BEST_OF_${p._collapsed_count + 1}` : ''),
+      'Collapsed Strategies': (p._collapsed_strategies || []).join('; ')
     };
   });
   const dateStr = new Date().toISOString().slice(0,10);
@@ -9431,7 +9433,7 @@ el('btn-export-all').addEventListener('click', () => {
     'Entry Reason (Raw)','Entry Reason (Full Audit)',
     'Market Regime','Regime Sentinel','Regime Adjustment',
     'Strategy Description','System Description',
-    'Status','Asset Class','Timeframe','Age (hours)','Picked At','Entry Time','Exit Time'
+    'Status','Asset Class','Timeframe','Age (hours)','Picked At','Entry Time','Exit Time','Dup Status','Collapsed Strategies'
   ];
   const rowObjects = allPicks.map(p => {
     const exportMeta = _deriveExportScoreMeta(p);
@@ -9493,7 +9495,9 @@ el('btn-export-all').addEventListener('click', () => {
       'Age (hours)': isActive && p.age_hours != null ? p.age_hours.toFixed(1) : '',
       'Picked At': p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : '',
       'Entry Time': !isActive ? _deriveClosedEntryTime(p) : (p.timestamp ? new Date(p.timestamp).toLocaleString('en-US', {timeZone:'America/New_York'}) : ''),
-      'Exit Time': !isActive ? _deriveClosedExitTime(p) : ''
+      'Exit Time': !isActive ? _deriveClosedExitTime(p) : '',
+      'Dup Status': p._dup_cross ? 'CROSS_DUP' : (p._collapsed_count > 0 ? `BEST_OF_${p._collapsed_count + 1}` : ''),
+      'Collapsed Strategies': (p._collapsed_strategies || []).join('; ')
     };
   });
   const dateStr = new Date().toISOString().slice(0,10);
