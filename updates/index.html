@@ -118,6 +118,32 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 29, 2026 - Portfolio Optimization + Hybrid Strategies + Monte Carlo -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="portfolio,optimization,montecarlo,hybrid,scoring,risk,crypto,trading" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 29, 2026 &mdash; Portfolio Optimization Mega-Session</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Monte Carlo</span>
+        <span class="badge badge-feature">Hybrid Strategies</span>
+        <span class="badge badge-improvement">Risk Controls</span>
+        <span class="badge badge-fix">Data Quality</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Monte Carlo Strategy Validator:</strong> New anti-overfitting validation suite (10K bootstrap simulations, permutation tests, walk-forward stability, multi-symbol robustness). Verdict system: ROBUST / FRAGILE / OVERFIT. Validated 6 strategies &mdash; 3 FRAGILE (ML enhanced), 3 OVERFIT (quan_engine_scalp 26% WR).</li>
+        <li><strong>Symbol Strength Tiers:</strong> Strategies ranked by multi-pair robustness from 1,974 closed picks. ALL_SYMBOL tier: <code>st_fear_greed_contrarian</code> (69% WR, 17/19 pairs profitable). Strategies working across more symbols get automatic score boosts (+15 for ALL_SYMBOL, +12 MULTI, +5 FEW).</li>
+        <li><strong>4 Hybrid Strategies:</strong> FearGreed+Bollinger confluence (expected 75%+ WR), Copy+Momentum whale confirmation (expected 80%+), Keltner Multi-Pair expansion (10 symbols), Drawdown Recovery multi-asset (ETH to 8 pairs).</li>
+        <li><strong>Per-Symbol Circuit Breaker:</strong> Hard cap at -10% per-symbol PnL + max 3 concurrent picks per symbol. Prevents TRXUSDT-style single-asset blowups (-3,172% total loss).</li>
+        <li><strong>6 Strategies Killed:</strong> quan_engine_position (0% WR), maplestax_vwap_cbc_flip (12% WR), flash-crash-reversal (0%), goldmine_1x/2x/3x_consensus (12-29% WR). All confirmed by Monte Carlo p-value testing.</li>
+        <li><strong>Score Gate Raised 35 to 50:</strong> Data showed score&lt;50 = 43% WR vs score&ge;80 = 83% WR. The 50 threshold eliminates 68% of losing picks while preserving all high-quality signals.</li>
+        <li><strong>Crypto SL Tightened 10% to 2%:</strong> Analysis of 2,000 closed picks showed SL&lt;1% = 60% WR (+0.48% avg) while SL&gt;5% = -16.88% avg. The 2% cap is the quality cliff.</li>
+        <li><strong>R:R Ceiling 1.75 for Smart Picks:</strong> Filter H from improvement report showed blocking R:R&ge;2.0 improves WR from 60% to 75%. TP too far = higher miss rate.</li>
+        <li><strong>SHORT Boost in Extreme Fear:</strong> +15 score for SHORTs when Fear&amp;Greed&lt;20. Data: SHORTs 66% WR +0.81% vs LONGs 44% WR -2.32% in fear regime.</li>
+        <li><strong>Hourly Auto-Monitor:</strong> Two crons running &mdash; :17 past hour (performance snapshot + scoring auto-adjustments), :47 past hour (DNA mutation research + multi-symbol backtesting).</li>
+        <li><strong>Walk-Forward Backtests:</strong> 5 strategies x 10 crypto symbols (810 candles, 135 days). Bollinger bounce wins at 56.1% OOS WR. Bridges the critical gap: previously 155/156 strategies had zero backtest data.</li>
+        <li><strong>Data Quality Fixes:</strong> CVX phantom -99.22% PnL bug (actual +1.39%), KATUSDT token redenomination blocked, 37 TRXUSDT anomalous exits identified, HYPEUSDT score&gt;100 clamped, PnL sanity bounds [-50%, +200%] deployed.</li>
+        <li><strong>Mercury 2 Integration:</strong> Quality flags (low_linear_ic, weak_top5_hit_rate) now penalize picks in main scoring pipeline (-5 per flag, max -15).</li>
+      </ul>
+    </div>
+
     <!-- Update: March 29, 2026 - Scoring v101 + Prediction Diagnostics + Strategy Revival -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="scoring,predictions,walkforward,diagnostics,crypto,trading" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Mar 29, 2026 &mdash; Scoring v101 + Prediction Diagnostics</div>
