@@ -380,6 +380,25 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
 
 def deploy_audit_only() -> None:
     """FTP upload audit dashboard only (quick fix). Same env vars as full deploy."""
+    # Pre-deploy crypto pick count validation
+    _data_path = WORKSPACE / "audit_dashboard" / "data" / "dashboard_data.json"
+    if _data_path.is_file():
+        import json as _json
+        try:
+            with open(_data_path, encoding="utf-8") as _f:
+                _payload = _json.load(_f)
+            _active = _payload.get("picks", {}).get("active", [])
+            _crypto = [p for p in _active if "USDT" in (p.get("symbol") or "")]
+            print(f"  [VALIDATION] {len(_crypto)} crypto picks in payload (minimum: 20)")
+            if len(_crypto) < 5:
+                print(f"  [CRITICAL] Only {len(_crypto)} crypto picks — refusing to deploy stale/broken data")
+                print(f"  [CRITICAL] Run dashboard generator or patch payload first")
+                raise SystemExit(1)
+            elif len(_crypto) < 20:
+                print(f"  [WARNING] Only {len(_crypto)} crypto picks — below 20 minimum target")
+        except (ValueError, KeyError) as e:
+            print(f"  [WARNING] Could not validate payload: {e}")
+
     host = _env("FTP_SERVER") or _env("FTP_HOST")
     user = _env("FTP_USER")
     password = _env("FTP_PASS")
