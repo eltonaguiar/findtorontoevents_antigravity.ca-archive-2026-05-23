@@ -12,6 +12,7 @@ Usage:
 
 import json
 import os
+import re
 import sys
 import time
 import argparse
@@ -148,6 +149,35 @@ def parse_datetime(val):
     return None
 
 
+def _slug_token(value, max_len=32):
+    token = re.sub(r"[^a-z0-9]+", "_", str(value or "").strip().lower())
+    token = token.strip("_")
+    return token[:max_len]
+
+
+def synthesize_pick_id(pick):
+    existing = str(pick.get("id") or "").strip()
+    if existing:
+        return existing
+
+    raw_timestamp = (
+        pick.get("created_at")
+        or pick.get("detected_at")
+        or pick.get("generated_at")
+        or pick.get("timestamp")
+        or pick.get("entry_time")
+    )
+    parts = [
+        _slug_token(pick.get("source_system") or pick.get("source") or "pick", 24),
+        _slug_token(pick.get("symbol"), 18),
+        _slug_token(pick.get("direction") or pick.get("signal_type"), 8),
+        _slug_token(pick.get("strategy"), 28),
+        _slug_token(pick.get("dna_hash"), 12),
+        _slug_token(raw_timestamp, 24),
+    ]
+    return "_".join(part for part in parts if part)[:100]
+
+
 def pick_to_row(pick):
     """Convert a JSON pick dict to a flat dict matching the DB columns."""
     # Determine status: active picks have status ACTIVE, closed have WON/LOST/etc.
@@ -174,7 +204,7 @@ def pick_to_row(pick):
         pnl = round(pnl, 4)
 
     return {
-        "id": pick.get("id", "")[:100],
+        "id": synthesize_pick_id(pick)[:100],
         "symbol": (pick.get("symbol") or "")[:20],
         "direction": (pick.get("direction") or pick.get("signal_type") or "")[:10],
         "strategy": (pick.get("strategy") or "")[:100],
@@ -191,7 +221,9 @@ def pick_to_row(pick):
         "created_at": parse_datetime(
             pick.get("created_at")
             or pick.get("detected_at")
+            or pick.get("generated_at")
             or pick.get("timestamp")
+            or pick.get("entry_time")
         ),
         "closed_at": closed_at,
         "exit_reason": (pick.get("exit_reason") or "")[:30] or None,
@@ -343,9 +375,10 @@ def sync(dry_run=False):
     rows = []
     seen_ids = set()
     for pick in all_active + all_closed:
-        pid = pick.get("id", "")
+        pid = synthesize_pick_id(pick)
         if not pid or pid in seen_ids:
             continue
+        pick["id"] = pid
         seen_ids.add(pid)
         try:
             rows.append(pick_to_row(pick))

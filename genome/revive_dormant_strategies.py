@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -58,6 +59,29 @@ def _norm_symbol(symbol: Any) -> str:
 def _norm_direction(direction: Any) -> str:
     raw = str(direction or "").upper()
     return "SHORT" if raw in ("SHORT", "SELL") else "LONG"
+
+
+def _slug_token(value: Any, max_len: int = 32) -> str:
+    token = re.sub(r"[^a-z0-9]+", "_", str(value or "").strip().lower())
+    token = token.strip("_")
+    return token[:max_len]
+
+
+def _ensure_pick_id(pick: dict[str, Any]) -> str:
+    existing = str(pick.get("id") or "").strip()
+    if existing:
+        return existing
+
+    parts = [
+        _slug_token(pick.get("source_system"), 28),
+        _slug_token(pick.get("symbol"), 18),
+        _slug_token(pick.get("direction"), 8),
+        _slug_token(pick.get("strategy"), 28),
+        _slug_token(pick.get("dna_hash"), 12),
+    ]
+    pick_id = "_".join(part for part in parts if part)[:100]
+    pick["id"] = pick_id
+    return pick_id
 
 
 def _parse_any_timestamp(row: dict[str, Any]) -> datetime | None:
@@ -478,6 +502,7 @@ def main() -> int:
             }
             if candidate["known_variants"]:
                 pick["known_dna_variants"] = candidate["known_variants"][:5]
+            _ensure_pick_id(pick)
         candidate_picks = apply_quality_filters(candidate_picks)
         candidate_picks.sort(
             key=lambda row: (
@@ -527,6 +552,7 @@ def main() -> int:
             continue
         if per_symbol[symbol] >= 2:
             continue
+        _ensure_pick_id(pick)
         capped.append(pick)
         per_strategy[target_strategy] += 1
         per_symbol[symbol] += 1
