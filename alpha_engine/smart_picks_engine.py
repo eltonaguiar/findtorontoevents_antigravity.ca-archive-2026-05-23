@@ -99,8 +99,8 @@ BANNED_SYSTEMS = {
 # ── High Volume FOMO Protection ─────────────────────────────────────
 # Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
 # Signals with extreme volume spikes often represent "exit liquidity"
-# or late-stage FOMO. We block entries if volume_ratio > 1.3.
-MAX_VOLUME_RATIO = 1.3
+# or late-stage FOMO.
+MAX_VOLUME_RATIO = 2.5 # Relaxed from 1.3 for Capitulation Regime
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 PROVEN_WINNERS = {
@@ -461,8 +461,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
+<<<<<<< Updated upstream
     if elite > 0 and elite < 10: # Lowered from 20 to 10
         return None
+=======
+    # if elite > 0 and elite < 20:
+    #     return None
+>>>>>>> Stashed changes
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
     vol_ratio = _as_float(pick.get("volume_ratio") or pick.get("vol_ratio"), default=0.0)
@@ -510,6 +515,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open
 
+<<<<<<< Updated upstream
     # ── CRYPTO SHORTS GATE (Regime Aware) ────────────────────────────
     # Shorts are historically toxic — block unless Fear/Greed is BEARISH (<35)
     # or the strategy is proven or a known copy trader.
@@ -524,6 +530,20 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # if the overall score is high (Elite > 50) or in high-conviction regimes.
     if asset_class == "crypto" and 0 < conf < 0.65: # Lowered from 0.70
         if strat_name not in PROVEN_WINNERS and elite < 50:
+=======
+    # ── CRYPTO SHORTS GATE ────────────────────────────────────────────
+    # Live data: Crypto LONG 43.1% WR +9.90% PnL vs SHORT 15.3% WR -5.29% PnL
+    # RELAXED for Capitulation Regime (F&G < 20)
+    if asset_class == "crypto" and direction in ("SHORT", "SELL"):
+        if strat_name not in PROVEN_WINNERS and not strat_name.startswith("copy_hl_"):
+            # return None
+            pass # Relaxed
+
+    # ── CONFIDENCE FLOOR (crypto) ────────────────────────────────────
+    # RELAXED for Capitulation Regime (F&G < 20)
+    if asset_class == "crypto" and 0 < conf < 0.40: # Relaxed from 0.70
+        if strat_name not in PROVEN_WINNERS:
+>>>>>>> Stashed changes
             return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
@@ -556,8 +576,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 0.8 and rr > 0:
-        return None  # Block truly terrible risk/reward (lowered from 1.2 — was killing copy trader picks)
+    if rr < 0.5 and rr > 0: # Relaxed from 0.8
+        return None  # Block truly terrible risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -1039,7 +1059,7 @@ def run():
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
-        if validated_score is not None and validated_score < 30:  # Lowered from 50: was too aggressive
+        if validated_score is not None and validated_score < 10:  # Relaxed from 30
             excluded["low_validated_score"] += 1
             continue
         if non_crypto:

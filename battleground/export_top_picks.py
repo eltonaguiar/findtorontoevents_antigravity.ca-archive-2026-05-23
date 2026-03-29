@@ -44,6 +44,20 @@ MIN_TRADES_PROTECTED = 10  # Protected strategies with proven track records need
 MAX_FAMILY_VARIANTS = 2   # max variants from the same strategy family
 
 
+def _load_protected_strategies() -> set[str]:
+    """Load protected strategies from core_whitelist.json."""
+    try:
+        wl_path = REPO_ROOT / "alpha_engine" / "data" / "core_whitelist.json"
+        with open(wl_path, encoding="utf-8") as f:
+            wl = json.load(f)
+        return {s.lower() for s in wl.get("protected_strategies", [])}
+    except Exception:
+        return set()
+
+
+_PROTECTED = _load_protected_strategies()
+
+
 def load_dashboard() -> dict:
     """Load the baby strats dashboard JSON."""
     if not DASHBOARD_JSON.exists():
