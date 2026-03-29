@@ -855,13 +855,15 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 5
         penalties.append("short_penalty:-5")
 
-    # 8. TRADE MODE (SWING +0.013% avg vs SCALP -0.171% avg, 24.8% WR)
-    # SCALP mode produces 85% of picks but only 24.8% WR — massive drag
-    # v101: -10 was too soft — 855 scalp trades at 24.8% WR are the biggest WR drag
+    # 8. TRADE MODE — SCALP ELIMINATED (24.8% WR across 855 trades = biggest WR drag)
+    # Data: SWING +0.013% avg (only profitable mode), SCALP -0.171%, POSITION 0% WR
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     if mode == "SCALP":
-        score -= 25
-        penalties.append("scalp_mode:-25")
+        score -= 40  # Effectively kills SCALP (was -25, now -40 to guarantee bottom)
+        penalties.append("scalp_killed:-40")
+    elif mode == "POSITION":
+        score -= 30  # 0% WR on 13 trades
+        penalties.append("position_killed:-30")
     elif mode == "SWING":
         score += 5
         penalties.append("swing_mode:+5")
@@ -936,6 +938,33 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         flag_penalty = min(len(m2_flags) * 5, 15)  # -5 per flag, max -15
         score -= flag_penalty
         penalties.append(f"m2_quality_flags:-{flag_penalty}")
+
+    # Meta-labeler filter (Lopez de Prado): P(profitable) score from ML model
+    # Picks with meta_label_score < 0.60 are predicted unprofitable by the secondary model
+    meta_score = _float(pick.get("meta_label_score", 0))
+    if meta_score > 0:
+        if meta_score >= 0.75:
+            score += 10  # High confidence from meta-labeler
+            penalties.append(f"meta_label_high({meta_score:.2f}):+10")
+        elif meta_score >= 0.60:
+            score += 5
+            penalties.append(f"meta_label_ok({meta_score:.2f}):+5")
+        elif meta_score < 0.40:
+            score -= 15  # Meta-labeler says this pick is likely unprofitable
+            penalties.append(f"meta_label_reject({meta_score:.2f}):-15")
+
+    # Track record bonus (98% NULL but +97% WR spread when populated)
+    track_record = _float(pick.get("track_record", pick.get("sb_strategy_track_record", 0)))
+    if track_record > 0:
+        if track_record >= 80:
+            score += 12
+            penalties.append(f"track_record_elite({track_record:.0f}):+12")
+        elif track_record >= 60:
+            score += 8
+            penalties.append(f"track_record_good({track_record:.0f}):+8")
+        elif track_record < 30:
+            score -= 10
+            penalties.append(f"track_record_poor({track_record:.0f}):-10")
 
     # Clamp to 0-100
     score = max(0.0, min(100.0, score))
