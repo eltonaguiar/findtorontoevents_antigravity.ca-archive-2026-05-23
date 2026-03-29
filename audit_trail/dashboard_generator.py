@@ -10302,8 +10302,18 @@ def build_html(payload):
         return
 
     html = template_path.read_text(encoding="utf-8", errors="replace")
-    replacement = f"window.DASHBOARD_DATA = {json.dumps(payload, default=str)};"
+    payload_json = json.dumps(payload, default=str)
+    payload_mb = len(payload_json) / 1024 / 1024
     marker = "// __DASHBOARD_DATA_PLACEHOLDER__"
+
+    # v101: Skip embedding if payload > 8MB — mobile browsers crash on 14MB+ HTML.
+    # The external dashboard_data.json fetch (loadExternalDashboardDataIfFresher) handles loading.
+    if payload_mb > 8:
+        log.info("  Payload %.1fMB > 8MB threshold — skipping HTML embed for mobile compat", payload_mb)
+        replacement = "// Data too large to embed (%dMB). Loading from data/dashboard_data.json instead." % int(payload_mb)
+    else:
+        replacement = f"window.DASHBOARD_DATA = {payload_json};"
+
     if marker in html:
         html = html.replace(marker, replacement)
     else:
