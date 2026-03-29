@@ -118,6 +118,35 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 29, 2026 - Dormant strategy revival wired into audit + MySQL -->
+    <div class="update-entry" style="--dot-color: #14b8a6;" data-tags="dna,revival,audit,mysql,kill-list,crypto,trading,dashboard" data-category="trading" data-types="feature,improvement,fix">
+      <div class="update-date">Mar 29, 2026 &mdash; Audit + Genome</div>
+      <div class="update-title">
+        <span class="badge badge-feature">DNA Revival</span>
+        Dormant Winners Brought Back Into the Audit Dashboard and MySQL
+      </div>
+      <div class="update-body">
+        <p>We investigated <strong>high-track-record strategies that had gone silent</strong> and found three different failure modes: stale audit artifacts, namespaced kill-list suppression, and real signal drought. The fix was not just "generate more picks" &mdash; it was to repair the entire path from mutation output to dashboard to database.</p>
+
+        <h4>What changed</h4>
+        <ul>
+          <li><strong>New dormant-strategy DNA revival flow</strong> &mdash; a dedicated generator now mutates strong strategies with zero live picks and emits a published feed at <code>genome/data/revival_dormant_strategies_picks.json</code>.</li>
+          <li><strong>Suppression logic fixed</strong> &mdash; namespaced kill-list entries no longer spill over and suppress unrelated bare strategy names, which was hiding real alpha candidates like <code>copy_hl_whale_24.5M</code>.</li>
+          <li><strong>Audit dashboard wiring</strong> &mdash; the dormant revival feed is now registered in the resolver and the unified audit payload, so revived picks actually appear on <a href="/audit/">/audit/</a>.</li>
+          <li><strong>MySQL sync hardened</strong> &mdash; fallback IDs are synthesized for sparse feeds and <code>generated_at</code> is persisted as <code>created_at</code>, so revived picks no longer disappear before landing in <code>trading_picks</code>.</li>
+        </ul>
+
+        <h4>Verified outcomes</h4>
+        <ul>
+          <li><strong>29 dormant-revival rows</strong> generated with stable IDs and pushed into <code>mysql.50webs.com / ejaguiar1_stocks.trading_picks</code></li>
+          <li><strong>18 active revived picks</strong> now visible in the public audit payload after final ranking and de-duplication</li>
+          <li>Revived families now include <code>copy_hl_whale_24.5M</code>, <code>st_atr_vol_breakout</code>, <code>chatgpt_combined_v1 (strong)</code>, <code>crypto-momentum-scout</code>, <code>options_25delta_skew</code>, <code>cumulative_delta_divergence</code>, <code>hs_NMTD_25M</code>, and <code>basket_corr_gate_mut</code></li>
+        </ul>
+
+        <p><strong>Result:</strong> dormant strategies with real track record are no longer stranded off-dashboard or outside MySQL. The audit layer and the database now agree on the same revived feed.</p>
+      </div>
+    </div>
+
     <!-- Update: March 30, 2026 - Strategy Revival: Dormant High-WR Strategies Reactivated -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="strategy,drawdown-recovery,keltner,fear-greed,atr,crypto,revival,scanner,mysql" data-category="trading" data-types="feature,improvement,fix">
       <div class="update-date">Mar 30, 2026 &mdash; Strategy Engine</div>

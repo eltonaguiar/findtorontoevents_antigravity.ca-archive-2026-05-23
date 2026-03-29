@@ -2637,7 +2637,7 @@ function showToast(msg, duration) {
   }
 })();
 
-// Auto-refresh every 2 minutes (was 30s ù 540 picks was crushing mobile)
+// Auto-refresh every 2 minutes (was 30s ÔøΩ 540 picks was crushing mobile)
 let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
@@ -5264,14 +5264,14 @@ function getTrustTier(p) {
       return {tier: 'SANDBOX', w: 0.45, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - developing`};
     }
     // System exists but has <5 closed trades = NEW SYSTEM
-    // v100: lowered from 0.60 ù unproven systems should NOT score high
+    // v100: lowered from 0.60 ÔøΩ unproven systems should NOT score high
     if (sysData && (sysData.closed_picks || 0) < 5) {
       const ct = sysData.closed_picks || 0;
       return {tier: 'SANDBOX', w: 0.45, reason: `New system: ${ct} closed trade${ct!==1?'s':''}. Learning in progress.`};
     }
   }
   // System not even in D.systems = unknown
-  // v100: lowered from 0.60 ù zero data should not produce high-scoring picks
+  // v100: lowered from 0.60 ÔøΩ zero data should not produce high-scoring picks
   return {tier: 'SANDBOX', w: 0.40, reason: 'New system: establishing track record.'};
 }
 
@@ -5320,7 +5320,7 @@ function computeScore(p) {
   breakdown.strategy = Math.round(perfBase * healthMult * csrMult);
 
   // 2. Signal Quality (20%) - maps to Criteria 7 (Trade Details: entry/SL/TP provided)
-  // Guard: clamp confidence to [0,1] ù some sources emit 77 instead of 0.77
+  // Guard: clamp confidence to [0,1] ÔøΩ some sources emit 77 instead of 0.77
   const _rawConf = p.confidence ?? 0;
   const conf = (_rawConf > 1 ? _rawConf / 100 : _rawConf) * 100;
   const entry = parseFloat(p.entry_price) || 0;
@@ -5440,10 +5440,10 @@ function computeScore(p) {
   // Data: LONGs +10.58% avg, 81.1% WR; SHORTs -2.70%, 22.5% WR in current bullish market.
   // SHORTs had 3x higher avg score than LONGs - scoring was PROMOTING the losing direction.
   let dirPenalty = 1.0;
+  const dir = (p.direction || '').toUpperCase();
+  const isLongDir = dir === 'LONG' || dir === 'BUY';
+  const isShortDir = dir === 'SHORT' || dir === 'SELL';
   if (typeof _marketRegime !== 'undefined') {
-    const dir = (p.direction || '').toUpperCase();
-    const isLongDir = dir === 'LONG' || dir === 'BUY';
-    const isShortDir = dir === 'SHORT' || dir === 'SELL';
     if (_marketRegime === 'BULLISH' && isShortDir) {
       dirPenalty = 0.30; // 70% penalty for shorts in bullish regime (data: 20.9% WR, -0.95% avg on 397 trades)
     } else if (_marketRegime === 'BULLISH' && isLongDir) {
@@ -5474,7 +5474,7 @@ function computeScore(p) {
       dirPenalty = 0.85; // 15% penalty for shorts in choppy regime (shorts underperform overall)
     }
   }
-  // v101: Copy trader directional bias ù data shows SHORT copy = 91.7% WR, LONG copy = 0% WR
+  // v101: Copy trader directional bias ÔøΩ data shows SHORT copy = 91.7% WR, LONG copy = 0% WR
   const _isCopyTrader = (p.source_system || '').includes('copy_trader') || (p.strategy || '').startsWith('hs_') || (p.strategy || '').startsWith('clone_hl');
   if (_isCopyTrader) {
     if (isShortDir) dirPenalty = Math.max(dirPenalty, 1.20); // SHORT copy trades get 20% boost
@@ -5574,7 +5574,7 @@ function computeScore(p) {
   p.trust_score = Math.min(10, Math.round((_ts_base + _ts_freshness + _ts_edge + _ts_regime) * 10) / 10);
   p.trust_breakdown = {freshness: Math.round(_ts_freshness*2), edge: Math.round(_ts_edge*2), agreement: Math.round(trust.w*3), regime: Math.round(_ts_regime*4)};
 
-  // v100: Calibrated trust floor ù 0.50x was too generous, letting zero-track-record
+  // v100: Calibrated trust floor ÔøΩ 0.50x was too generous, letting zero-track-record
   // systems hit score=100. Lowered to 0.35x so unproven picks cap around 60-65.
   // Systems with proven bad WR (<30% on 10+ trades) get harder penalty.
   let trustWeightFloored = Math.max(0.35, trust.w);
@@ -5693,7 +5693,7 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 ? 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  // v100: Non-crypto quality gate ù systems with zero non-crypto track record get penalized.
+  // v100: Non-crypto quality gate ÔøΩ systems with zero non-crypto track record get penalized.
   // Closed non-crypto trades from aggregated_picks (0W/8L), kimi_riseoftheclaw (3W/10L),
   // stocks_competition (3W/6L) show these systems have no edge on equities/forex.
   // Systems with 0 closed non-crypto trades (goldmine_stocks, contrarian_consensus) are unproven.
@@ -5736,7 +5736,7 @@ function computeScore(p) {
   else if (pickPnl >= 1) pnlBoost = 3;        // +1% ? +3 pts
   adjustedTotal += pnlBoost;
 
-  // v100: Untradeable pick penalty ù no entry price = can't trade it
+  // v100: Untradeable pick penalty ÔøΩ no entry price = can't trade it
   if (!entry) adjustedTotal = Math.round(adjustedTotal * 0.15);
 
   // HARD FLOORS: Never let a profitable pick score below passing threshold
@@ -11784,7 +11784,7 @@ async function tryFetchFreshData() {
   const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json';
   try {
     // v100: Use dashboard_data.json (14MB) not dashboard_payload.json (20MB).
-    // Add 15s timeout ù the old 20MB fetch with no timeout was hanging init(),
+    // Add 15s timeout ÔøΩ the old 20MB fetch with no timeout was hanging init(),
     // causing the page to stay stuck on "loading..." for minutes.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -12051,7 +12051,7 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  return []; // Fail silently ù RSI/sparklines are optional enrichment
+  return []; // Fail silently ÔøΩ RSI/sparklines are optional enrichment
 }
 
 function closeSymModal() {
