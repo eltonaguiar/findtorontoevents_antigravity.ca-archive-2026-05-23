@@ -2446,3 +2446,102 @@ That discrepancy should be treated as a blocking audit-quality issue until `/aud
 
 ---
 
+## 2026-03-29 (Codex) - Audit Incident: active-picks count on `/audit` is not trustworthy
+
+### Severity
+
+This should be treated as a **major red flag**, not a cosmetic UI issue. If `/audit` shows roughly `9` active picks with no asset filter, operators can incorrectly conclude that:
+
+- the pipeline is starved
+- quality gates are over-pruning correctly
+- the crypto book is "clean" because almost nothing is left
+
+That is dangerous because it can mask a frontend/data-source failure while the backend is still carrying a large live universe.
+
+### What I verified
+
+1. **The live backend feed is not collapsed.**
+   - Live `https://findtorontoevents.ca/audit/data/dashboard_payload.json` reported:
+     - `total_active = 207`
+     - `crypto_active = 196`
+     - asset counts:
+       - `CRYPTO = 196`
+       - `EQUITY = 8`
+       - `FOREX = 2`
+       - `FUTURES = 1`
+   - Conclusion: the "9 active picks" symptom is **not** explained by the current backend payload only having ~9 rows.
+
+2. **The page ships with a giant baked-in dataset.**
+   - `audit_dashboard/index.html` contains an inline `const DASHBOARD_DATA = {...}` blob.
+   - The page bootstraps from it with:
+     - `let D = window.DASHBOARD_DATA || {};`
+   - That means the UI starts from embedded data before any network refresh succeeds.
+
+3. **The embedded data is stale / inconsistent with the deployed backend.**
+   - The embedded blob currently includes summary values such as:
+     - `summary.total_active_picks = 400`
+     - `quality_stats.active_after_gates = 400`
+     - `smart_picks_count = 0`
+   - Those numbers already disagree with the live site payload, which means the page is carrying an internal second truth source.
+
+4. **The page uses multiple competing truth sources.**
+   - `loadExternalDashboardDataIfFresher()` fetches same-origin `data/dashboard_data.json`
+   - `tryFetchFreshData()` fetches:
+     - `https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json`
+   - So `/audit` can end up using:
+     - embedded HTML data
+     - deployed site `data/` JSON
+     - GitHub raw JSON
+   - That is split-brain behavior. The page is not guaranteed to match the data files actually deployed with the site.
+
+5. **Hidden persisted filters are less likely than a data bootstrap problem.**
+   - I did **not** find `localStorage` or `sessionStorage` filter persistence in `audit_dashboard/index.html`.
+   - `init()` explicitly calls `resetPickFilters()` before the initial render.
+   - That does not rule out a rendering/filter bug entirely, but it makes stale/bootstrap data the stronger root cause.
+
+### Likely root cause
+
+The most likely explanation is:
+
+1. `/audit` boots from stale embedded `DASHBOARD_DATA`
+2. one of the refresh paths either fails, times out, or loses the "is fresher" comparison
+3. the page continues rendering from the wrong inlined dataset or from GitHub raw instead of the deployed site's own `data/` files
+
+So the real failure is not "the backend only has 9 picks." The real failure is that **the frontend is allowed to drift away from the deployed backend artifact set**.
+
+### Why this matters operationally
+
+- A low visible active count can look like successful quality hardening when it is actually a broken page state.
+- Traders/operators may trust the top picks more because the page appears selective, even though the selection may be coming from stale or alternate data.
+- Any analysis of crypto quality is compromised if `/audit` does not have a single authoritative source of truth.
+
+### Recommended remediation
+
+1. **Use one source of truth for `/audit`.**
+   - Primary should be same-origin `data/dashboard_data.json` on the deployed site.
+   - GitHub raw should not be a silent alternate runtime source for the production page.
+
+2. **Demote embedded `DASHBOARD_DATA` to last-resort fallback only.**
+   - It is fine for no-data emergency fallback.
+   - It is not fine as a normal production bootstrap if it can survive into visible UI state.
+
+3. **Add an integrity check on page load.**
+   - If "no asset filter" active count is very low while backend active count is high, show a hard warning banner instead of quietly rendering.
+
+4. **Derive displayed counts from loaded picks, not stale summary fields.**
+   - Visible active counts should be recomputed from `D.picks.active` after filters are reset, not trusted from embedded summary metadata.
+
+5. **Log the actual data source in the UI.**
+   - The page should show whether it is currently using:
+     - embedded HTML data
+     - same-origin `data/dashboard_data.json`
+     - any fallback source
+
+### Bottom line
+
+If the user sees around `9` active picks on `/audit` with no asset filter, the safe assumption is **frontend data integrity failure first**, not "the pipeline only found 9 good picks."
+
+That discrepancy should be treated as a blocking audit-quality issue until `/audit` is reduced to one authoritative runtime feed.
+
+---
+
