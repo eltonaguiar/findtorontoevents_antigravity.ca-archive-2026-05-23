@@ -2,8 +2,8 @@ name: ALPHA ENGINE - Live Autonomous Scanner
 
 on:
   schedule:
-    # Full cycle every 45 minutes  runs take 20-30min, */30 caused cancellations
-    - cron: '0,45 * * * *'
+    # Hourly — runs take 45-60min. Was at 0,45 (every 45min) causing overlap cancellations
+    - cron: '3 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -39,7 +39,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 45
+    timeout-minutes: 55  # was 45 — runs consistently take 45-60min
 
     steps:
       - name: Checkout repository

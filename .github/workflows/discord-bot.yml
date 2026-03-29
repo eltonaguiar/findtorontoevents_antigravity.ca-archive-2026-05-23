@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: discord-bot
-  cancel-in-progress: true  # Only one bot instance at a time
+  cancel-in-progress: false  # was true — bot runs 6h but kept getting killed by the next cron trigger
 
 jobs:
   run-bot:
