@@ -8483,6 +8483,9 @@ def generate():
         deduped_closed.append(p)
 
     resolved_closed = deduped_closed  # Use deduplicated list for headline stats
+    closed_pnl_concentration = _compute_closed_pnl_concentration_by_source(
+        resolved_closed
+    )
 
     # Minimum threshold: |pnl| < 0.01% = effectively flat (not a real win/loss)
     _SUMMARY_MIN_PNL = 0.01
@@ -8971,6 +8974,9 @@ def generate():
         pick["source_systems"] = sorted(symdir_systems[key])
         pick["system_agreement_count"] = len(symdir_systems[key])
 
+    # ── Per (strategy, symbol) closed stats for TRACK column + tooltips ──
+    _strategy_symbol_track_map = _build_strategy_symbol_track_stats(closed)
+
     # ── Universal Forward Stats: compute forward_wr/forward_trades for ALL systems ──
     # Build lookup: (source_system, strategy) -> {wins, losses, total, pnl_sum}
     _fwd_by_sys_strat = {}  # key: "sys::strategy"
@@ -9060,6 +9066,31 @@ def generate():
             pick["track_level"] = "strategy"
         else:
             pick["track_level"] = "none"
+        # Symbol-specific forward stats (same closed ledger as _sym_trades)
+        _tkey = _track_stats_key(strat_name, _pick_sym)
+        _sym_st = _strategy_symbol_track_map.get(_tkey)
+        if _sym_st:
+            pick["sym_track_total"] = _sym_st["sym_track_total"]
+            pick["sym_track_wins"] = _sym_st["sym_track_wins"]
+            pick["sym_track_losses"] = _sym_st["sym_track_losses"]
+            pick["sym_track_wr"] = _sym_st["sym_track_wr"]
+            pick["sym_track_pnl"] = _sym_st["sym_track_pnl"]
+            if _sym_st["sym_track_total"] >= 1:
+                pick["track_record_tooltip"] = (
+                    "%s closed %s · WR %s%% · ΣPnL %s%%"
+                    % (
+                        _sym_st["sym_track_total"],
+                        _pick_sym or "?",
+                        _sym_st["sym_track_wr"],
+                        "%+.1f" % _sym_st["sym_track_pnl"],
+                    )
+                )
+        else:
+            pick["sym_track_total"] = 0
+            pick["sym_track_wins"] = 0
+            pick["sym_track_losses"] = 0
+            pick["sym_track_wr"] = None
+            pick["sym_track_pnl"] = 0.0
         pick["strat_health"] = lb.get("health")
         pick["strat_fwd_expectancy"] = lb.get("fwd_expectancy")
         pick["strat_csr"] = lb.get("fwd_csr")
@@ -9460,6 +9491,7 @@ def generate():
                 final_active_picks, resolved_closed
             ),
             "research_report_count": len(research_reports),
+            "closed_pnl_concentration": closed_pnl_concentration,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},

@@ -1977,3 +1977,75 @@ Ran Monte Carlo validation on 129 crypto strategies. Generated comprehensive sig
 - `reports/crypto_signal_analysis_report.md` — full report
 
 ---
+
+## 2026-03-29 — Claude Opus 4.6 (Walk-Forward Validation, Workflow Fixes, DB Audit, Strategy Revival)
+
+### Walk-Forward Validation Engine + Mercury 2 Scoring
+
+Built `alpha_engine/walkforward_validator.py` — a complete validation pipeline combining:
+- Rolling-window walk-forward validation on trade sequences
+- Bootstrap Sharpe CI (5,000 iterations)
+- t-test p-values for strategy significance
+- Mercury 2 composite scoring: `final_score = 0.65 * perf_score + 0.35 * proof_score`
+
+**Results (33 strategies validated):**
+
+| Verdict | Count | Top Strategy |
+|---|---|---|
+| STRONG | 5 | crypto_keltner_compression_v1 (77.8% WR, p=0.0007) |
+| VIABLE | 8 | st_fear_greed_contrarian (70.2% WR, 262 trades) |
+| MARGINAL | 3 | |
+| FAILING | 17 | No statistical edge |
+
+### Workflow Cancellation Cascade Fix
+
+Found 4 workflows with 80-100% cancellation rates. All fixed:
+
+| Workflow | Problem | Fix |
+|---|---|---|
+| alpha-engine-fast | 100% cancelled (25min runs on 30min cron) | cancel=false |
+| alpha-engine-live | 80% cancelled (45min timeout, runs take 60min) | Hourly cron, timeout 55min |
+| deploy-riseoftheclaw | 80% cancelled (push trigger on every CI commit) | Removed push trigger |
+| discord-bot | 100% cancelled (6h bot killed by cron) | cancel=false |
+
+**Impact:** alpha-engine-live was the contrarian_consensus scanner — fixing it should restart the stale contrarian picks (122h old, +33% unrealized gains).
+
+### MySQL Database Audit — Critical Blind Spots
+
+The audit dashboard is fully wired (all systems feed in). But `audit_sync.py` only syncs 8 original portfolio systems to MySQL. Everything else is missing:
+
+| Component | Dashboard | MySQL |
+|---|---|---|
+| copy_trader_intel/highscore | WIRED | **NOT WIRED** |
+| pm_kalshi/whale signals | WIRED | **NOT WIRED** |
+| goldmine_stocks | WIRED | **NOT WIRED** |
+| multi_asset (forex/commodity) | WIRED | **NOT WIRED** |
+| contrarian_consensus | WIRED | **NOT WIRED** |
+| walkforward final_score | N/A | **NOT WIRED** |
+| asset_class column | N/A | **MISSING from DB schema** |
+
+### ROOT_ORIGIN_CLAUDE.MD
+
+Created comprehensive strategy origin document tracing top 20 strategies to their root implementations, scanners, and workflows. Cross-referenced with Cursor analysis and Mercury 2 recommendations. Includes:
+- Strategy origin breakdown (3 dominant codebases: web_ai, keltner_evolved, claude_gainer_ml)
+- Dashboard feed audit (21 healthy, 7 stale, 31 ghost systems)
+- Critical risks (single-model dominance, concentrated exposure, ML drift)
+- 30-day prioritized roadmap
+
+### Enhancements Needed (from subagent analysis)
+
+1. **Extend audit_sync.py** to sync copy trader, prediction market, goldmine, multi_asset, and contrarian picks to MySQL. Add `asset_class` column to the trade_log table.
+2. **Sync walkforward validation scores** to MySQL so external dashboards can consume strategy ratings.
+3. **Refresh highscore_active_picks.json** — 22 picks all 9 days stale. The copy trader dashboard generator needs to refresh these on each scan.
+4. **Wire contrarian_consensus into alpha-engine-live** — the scanner workflow fix should restart pick generation, but may need explicit contrarian scanner step.
+5. **Add DNA mutation variants** for top strategies — genome engine should create variants of proven Keltner/drawdown strategies to increase signal coverage.
+
+### Commits
+
+1. `feat(validation): walk-forward validator + Mercury 2 scoring framework`
+2. `fix(workflows): resolve cancel-in-progress cascade for 4 workflows`
+3. `docs: ROOT_ORIGIN_CLAUDE.MD — strategy origins, feed audit, 30-day roadmap`
+4. `feat(analysis): crypto signal analysis report + Monte Carlo`
+5. `fix(dashboard): add 15s timeout to fresh data fetch`
+
+---
