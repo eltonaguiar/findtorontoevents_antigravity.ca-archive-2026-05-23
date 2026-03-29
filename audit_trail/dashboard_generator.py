@@ -1121,7 +1121,23 @@ def _enrich_live_pnl(picks: list) -> list:
     for p in picks:
         p.pop("_price_lookup_sym", None)
 
-    log.info("Updated PnL for %d active picks with live prices", updated)
+    # Inject Symbol-Aware Track Stats using the user's new tool
+    track_stats = _build_strategy_symbol_track_stats(
+        [p for p in picks if str(p.get("status")).upper() in ("CLOSED", "RESOLVED", "WON", "LOST", "SL_HIT", "TP_HIT")]
+    )
+    for p in picks:
+        if str(p.get("status")).upper() in ("OPEN", "ACTIVE", "LIVE", "PENDING"):
+            key = _track_stats_key(str(p.get("strategy", "")), _normalize_symbol(str(p.get("symbol", ""))))
+            stats = track_stats.get(key)
+            if stats:
+                p.update(stats)
+                # Calculate a symbol-specific track score boost
+                wr = stats.get("sym_track_wr")
+                total = stats.get("sym_track_total", 0)
+                if wr is not None and total >= 5:
+                    p["sym_track_score"] = round((wr - 50) * min(total/10, 2.0), 2)
+
+    log.info("Updated PnL and Track Stats for %d active picks with live prices", updated)
     return picks
 
 
