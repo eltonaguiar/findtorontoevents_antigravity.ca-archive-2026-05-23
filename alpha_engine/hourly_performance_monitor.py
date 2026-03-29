@@ -238,7 +238,22 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
     existing = _load_json(SCORING_OVERRIDES) or {}
     existing_adj = existing.get("adjustments", {})
 
+    # Strategies confirmed OVERFIT by Monte Carlo — never boost, always 0
+    MC_CONFIRMED_OVERFIT = {"quan_engine_scalp", "quan_engine_position", "macd_crossover"}
+
     for strat, data in snapshot.get("strategies", {}).items():
+        # Skip confirmed OVERFIT strategies — they must not get positive boosts
+        if strat in MC_CONFIRMED_OVERFIT:
+            if existing_adj.get(strat, {}).get("boost", 0) != 0:
+                adjustments[strat] = {
+                    "boost": 0, "previous": existing_adj.get(strat, {}).get("boost", 0),
+                    "delta": -existing_adj.get(strat, {}).get("boost", 0),
+                    "reasons": ["mc_confirmed_overfit: permanent reset to 0"],
+                    "closed_wr": data.get("closed_wr"), "momentum": data.get("momentum"),
+                    "recent_wr": data.get("recent_wr"),
+                }
+            continue
+
         current_adj = existing_adj.get(strat, {}).get("boost", 0)
         new_adj = current_adj
         reasons = []
