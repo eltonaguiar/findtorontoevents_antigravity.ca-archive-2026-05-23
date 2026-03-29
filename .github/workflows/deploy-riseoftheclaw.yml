@@ -6,45 +6,9 @@ on:
     - cron: '*/20 * * * *'
   # Allow manual trigger
   workflow_dispatch:
-  # Run on push to main when source files change
-  push:
-    branches:
-      - main
-    paths:
-      - 'KIMI_RISEOFTHECLAW/**'
-      - 'tools/**'
-      - 'alpha_engine/live_dashboard.html'
-      - 'alpha_engine/premium_dashboard.html'
-      - 'alpha_engine/data/premium_signals.json'
-      - 'pair-fingerprints.html'
-      - 'updates/unified-dashboard.html'
-      - 'updates/index.html'
-      - 'live-monitor/goldmine-alerts.html'
-      - 'findforex2/portfolio/index.html'
-      - 'regime_terminal/index.html'
-      - 'regime_terminal/data/**'
-      - 'oauth_return.html'
-      - 'asterdex_paper/**'
-      - 'trading/dashboard.html'
-      - 'trading/data/dashboard_data.json'
-      - 'multi_asset/dashboard.html'
-      - 'multi_asset/data/**'
-      - 'ml_battleground/**'
-      - 'battleground/**'
-      - 'next/**'
-      - 'data/**'
-      - 'events.json'
-      - 'STOCKS/**'
-      - 'predictions/**'
-      - 'favcreators/**'
-      - 'index.html'
-      - 'index4.html'
-      - 'crypto_ml_edge/**'
-      - 'breakout_arena/**'
-      - 'cross_aggregation/**'
-      - 'quan_engine/dashboard/**'
-      - 'quan_engine/data/**'
-      - '.github/workflows/deploy-riseoftheclaw.yml'
+  # Push trigger REMOVED — was triggering on nearly every CI commit (80% cancellation rate).
+  # The 20-min cron is sufficient. Re-enable with tight paths if needed:
+  #   push: {branches: [main], paths: ['KIMI_RISEOFTHECLAW/data/**', 'tools/deploy_to_ftp.py']}
 
 # Required permissions for GitHub Pages deployment + committing scanner data
 permissions:
