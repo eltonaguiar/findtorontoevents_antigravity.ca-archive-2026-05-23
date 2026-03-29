@@ -1,0 +1,120 @@
+{
+  "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+  "verdict": "FRAGILE",
+  "checks": {
+    "bootstrap_wr_ci": true,
+    "permutation_significant": true,
+    "walk_forward_stable": true,
+    "multi_symbol_robust": true,
+    "single_symbol_cap": true
+  },
+  "passed": 4,
+  "total_checks": 5,
+  "n_trades": 17,
+  "bootstrap": {
+    "n_simulations": 3000,
+    "n_trades": 17,
+    "win_rate": {
+      "mean": 0.941392156862745,
+      "ci_lower": 0.8235294117647058,
+      "ci_upper": 1.0,
+      "median": 0.9411764705882353
+    },
+    "avg_pnl": {
+      "mean": 0.4810273141960784,
+      "ci_lower": 0.4193634117647059,
+      "ci_upper": 0.51169,
+      "median": 0.4809144705882352
+    },
+    "profit_factor": {
+      "mean": 99.0,
+      "ci_lower": 99.0,
+      "ci_upper": 99.0,
+      "median": 99.0
+    },
+    "sharpe": {
+      "mean": 2.1058145543465714,
+      "ci_lower": 0,
+      "ci_upper": 3.7899881478089767,
+      "median": 2.590693024534915
+    },
+    "max_drawdown": {
+      "mean": 0.00808794466666663,
+      "ci_lower": 0,
+      "ci_upper": 0.022987999999999786,
+      "median": 0.011493999999999893
+    }
+  },
+  "permutation": {
+    "actual_wr": 94.12,
+    "actual_avg_pnl": 0.4809,
+    "p_value_wr": 0.0,
+    "p_value_pnl": 0.0,
+    "is_significant": true,
+    "n_permutations": 1500
+  },
+  "walk_forward": {
+    "n_folds": 5,
+    "folds": [
+      {
+        "fold": 1,
+        "n": 3,
+        "win_rate": 100.0,
+        "avg_pnl": 0.5117,
+        "total_pnl": 1.5351,
+        "profitable": true
+      },
+      {
+        "fold": 2,
+        "n": 3,
+        "win_rate": 100.0,
+        "avg_pnl": 0.5117,
+        "total_pnl": 1.5351,
+        "profitable": true
+      },
+      {
+        "fold": 3,
+        "n": 3,
+        "win_rate": 100.0,
+        "avg_pnl": 0.5117,
+        "total_pnl": 1.5351,
+        "profitable": true
+      },
+      {
+        "fold": 4,
+        "n": 3,
+        "win_rate": 66.7,
+        "avg_pnl": 0.3373,
+        "total_pnl": 1.0119,
+        "profitable": true
+      },
+      {
+        "fold": 5,
+        "n": 5,
+        "win_rate": 100.0,
+        "avg_pnl": 0.5117,
+        "total_pnl": 2.5584,
+        "profitable": true
+      }
+    ],
+    "profitable_folds": 5,
+    "consistency": 1.0,
+    "trend": "DEGRADING",
+    "is_stable": true
+  },
+  "multi_symbol": {
+    "total_symbols": 1,
+    "profitable_symbols": 1,
+    "robustness_ratio": 1.0,
+    "tier": "SINGLE_SYMBOL",
+    "by_symbol": {
+      "FETUSDT": {
+        "n": 17,
+        "win_rate": 94.1,
+        "avg_pnl": 0.4809,
+        "profitable": true
+      }
+    }
+  },
+  "timestamp": "2026-03-29T08:48:48.126777+00:00"
+}
