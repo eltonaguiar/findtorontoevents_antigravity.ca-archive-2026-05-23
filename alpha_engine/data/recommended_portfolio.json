@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-29T21:44:05.921809+00:00",
+  "generated_at": "2026-03-29T22:44:06.208852+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 9,
@@ -8,115 +8,126 @@
       {
         "symbol": "RTY=F",
         "direction": "LONG",
-        "score": 54.0,
+        "score": 59.0,
         "grade": "B",
         "entry": 2464.0,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 2677.149937,
-        "sl": 2357.425031,
+        "tp": 2666.885672,
+        "sl": 2362.557164,
         "rr": 2.0,
-        "size_pct": 20.6,
+        "size_pct": 3.9,
         "conviction": "MEDIUM",
         "strategy": "futures_connors_rsi2",
         "group": "other_RTY=F",
         "reason": "RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84)."
       },
       {
-        "symbol": "GOOGL",
-        "direction": "LONG",
-        "score": 44.0,
+        "symbol": "USDCAD=X",
+        "direction": "SHORT",
+        "score": 53.0,
         "grade": "C",
-        "entry": 274.339996,
+        "entry": 1.38997,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 288.056996,
-        "sl": 266.109796,
-        "rr": 1.67,
-        "size_pct": 29.7,
-        "conviction": "LOW",
-        "strategy": "stocks_rsi2_pullback",
-        "group": "other_GOOGL",
-        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=262.43). Connors RSI-2 equity variant."
+        "tp": 1.381815,
+        "sl": 1.396766,
+        "rr": 1.2,
+        "size_pct": 32.5,
+        "conviction": "MEDIUM",
+        "strategy": "myfxbook_retail_contrarian",
+        "group": "other_USDCAD=X",
+        "reason": "Myfxbook contrarian (proxy): RSI(14)=86>65 + price above 50 SMA; Retail likely LONG => contrarian SHORT (proxy). USD/CAD"
       },
       {
-        "symbol": "AMD",
-        "direction": "LONG",
-        "score": 44.0,
+        "symbol": "USDCHF=X",
+        "direction": "SHORT",
+        "score": 52.0,
         "grade": "C",
-        "entry": 201.990005,
+        "entry": 0.7993,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 212.089506,
-        "sl": 195.930305,
-        "rr": 1.67,
-        "size_pct": 29.7,
-        "conviction": "LOW",
-        "strategy": "stocks_rsi2_pullback",
-        "group": "other_AMD",
-        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=195.16). Connors RSI-2 equity variant."
+        "tp": 0.794733,
+        "sl": 0.803297,
+        "rr": 1.14,
+        "size_pct": 31.8,
+        "conviction": "MEDIUM",
+        "strategy": "forex_zscore_200d_fade",
+        "group": "other_USDCHF=X",
+        "reason": "Z-score=2.10 above 200d SMA (0.79473), RSI=74. Backtest: 68.3% WR on 167 trades (p<0.001)."
+      },
+      {
+        "symbol": "USDJPY=X",
+        "direction": "LONG",
+        "score": 52.0,
+        "grade": "C",
+        "entry": 160.352997,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 161.635821,
+        "sl": 159.551232,
+        "rr": 1.6,
+        "size_pct": 31.8,
+        "conviction": "MEDIUM",
+        "strategy": "forex_carry_momentum",
+        "group": "other_USDJPY=X",
+        "reason": "Carry yield diff=4.5%, 20d momentum=1.97%, vol_ratio=0.82. Burnside et al. (2011): Sharpe 0.9-1.2."
       }
     ],
-    "hedge": {
-      "symbol": "GOOGL",
-      "direction": "SHORT",
-      "size_pct": 20.0,
-      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
-    },
-    "diversification": "B",
+    "hedge": null,
+    "diversification": "A",
     "correlation": 0.0,
-    "long_pct": 80.0,
-    "short_pct": 20.0
+    "long_pct": 35.7,
+    "short_pct": 64.3
   },
   "watchlist": [
     {
-      "symbol": "EURUSD=X",
-      "score": 43.0,
+      "symbol": "GBPJPY=X",
+      "score": 52.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 2.84,
-      "conviction": "LOW",
-      "reason": "Z-score=-1.55 below 200d SMA (1.16775), RSI=42. Backtest: 68.3% WR on 167 trades (p<0.001)."
+      "rr": 1.2,
+      "conviction": "MEDIUM",
+      "reason": "Carry yield diff=4.8%, 20d momentum=0.69%, vol_ratio=0.59. Burnside et al. (2011): Sharpe 0.9-1.2."
     },
     {
-      "symbol": "GBPUSD=X",
-      "score": 43.0,
+      "symbol": "NG=F",
+      "score": 52.0,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.25,
+      "conviction": "MEDIUM",
+      "reason": "Commodity Mom+Term: 12m return=-25.6% (rank 8/8), term structure=-25.6% (rank 8/8). Combined rank 15"
+    },
+    {
+      "symbol": "SI=F",
+      "score": 52.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 2.5,
-      "conviction": "LOW",
-      "reason": "Z-score=-1.59 below 200d SMA (1.34313), RSI=41. Backtest: 68.3% WR on 167 trades (p<0.001)."
+      "rr": 1.25,
+      "conviction": "MEDIUM",
+      "reason": "Commodity Mom+Term: 12m return=+101.5% (rank 1/8), term structure=+101.5% (rank 1/8). Combined rank "
     },
     {
-      "symbol": "IWM",
-      "score": 42.0,
+      "symbol": "GOOGL",
+      "score": 49.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "Golden Cross: SMA50=258.22 > SMA200=240.99. ADX=55.2 (trending). Price=243.1000. Established trend. "
+      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=262.43). Connors RSI-2 equity variant."
     },
     {
-      "symbol": "EFA",
-      "score": 42.0,
+      "symbol": "AMD",
+      "score": 49.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "Golden Cross: SMA50=100.53 > SMA200=93.65. ADX=56.0 (trending). Price=93.8000. Established trend. Du"
-    },
-    {
-      "symbol": "HG=F",
-      "score": 42.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "Golden Cross: SMA50=5.79 > SMA200=5.23. ADX=56.0 (trending). Price=5.4945. Established trend. Duke s"
+      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=195.16). Connors RSI-2 equity variant."
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (9)",
-    "All-LONG portfolio -- no hedges"
+    "F&G at Extreme Fear (9)"
   ]
 }
