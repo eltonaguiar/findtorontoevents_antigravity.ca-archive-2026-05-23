@@ -647,10 +647,57 @@ def _was_recently_closed(strategy: str, symbol: str, hours: int = 4) -> bool:
     return False
 
 
-def _basic_entry_check(symbol: str, timeframe: str, direction: str = "BUY") -> dict:
+# ---------------------------------------------------------------------------
+# Adaptive Dilation: Automatically relax filters for dormant winners
+# ---------------------------------------------------------------------------
+
+def _get_strategy_dilation(strategy_name: str) -> float:
+    """
+    Compute a dilation factor (1.0 - 2.0) based on strategy dormancy.
+    If a high-WR strategy hasn't traded for >24h, we expand its RSI/EMA gates.
+    """
+    if not _STRATEGY_PERF_PATH.exists():
+        return 1.0
+    
+    try:
+        with open(_STRATEGY_PERF_PATH, "r", encoding="utf-8") as f:
+            perf = json.load(f)
+        
+        data = perf.get(strategy_name, {})
+        if not data:
+            return 1.0
+        
+        wr = float(data.get("win_rate") or 0)
+        last_up_str = data.get("last_updated")
+        if not last_up_str or wr < 0.70: # Only dilate for proven winners
+            return 1.0
+            
+        try:
+            last_up = datetime.fromisoformat(last_up_str.replace("Z", "+00:00"))
+            if last_up.tzinfo is None:
+                last_up = last_up.replace(tzinfo=timezone.utc)
+            
+            now = datetime.now(timezone.utc)
+            dormancy_hours = (now - last_up).total_seconds() / 3600
+            
+            if dormancy_hours <= 24:
+                return 1.0
+            
+            # Linearly dilate from 24h to 72h, capping at 2.0x
+            dilation = 1.0 + (min(48.0, dormancy_hours - 24) / 48.0)
+            return round(dilation, 3)
+        except (ValueError, TypeError):
+            return 1.0
+    except Exception:
+        return 1.0
+
+
+def _basic_entry_check(symbol: str, timeframe: str, direction: str = "BUY", dilation: float = 1.0) -> dict:
     """
     Run basic technical entry conditions for a symbol.
     Uses RSI + EMA trend + volume to generate a simplified entry signal.
+    
+    Supports 'dilation': expands the RSI and Price/EMA acceptance zones for dormant strats.
 
     Returns dict with 'pass': bool, 'reasoning': list[str], 'probability': float
     """
@@ -671,28 +718,35 @@ def _basic_entry_check(symbol: str, timeframe: str, direction: str = "BUY") -> d
 
     reasoning = []
     score = 0.5  # Neutral starting point
+    
+    # Apply dilation to thresholds (e.g. dilation=1.5 means RSI range expands from [30,65] to [20,85])
+    rsi_low = max(10, 30 / dilation)
+    rsi_high = min(90, 65 * dilation)
+    
+    if dilation > 1.0:
+        reasoning.append(f"Applying {dilation}x Adaptive Dilation (Dormancy Recovery)")
 
     if direction == "BUY":
         # Trend alignment: price above EMA20 and EMA20 > EMA50
-        if current_price > ema_20:
+        if current_price > (ema_20 / dilation): # Relaxed price check
             score += 0.10
-            reasoning.append(f"Price above EMA20 ({current_price:.6g} > {ema_20:.6g})")
+            reasoning.append(f"Price above dilated EMA20 floor ({current_price:.6g} > {ema_20/dilation:.6g})")
         else:
             score -= 0.05
-            reasoning.append(f"Price below EMA20")
+            reasoning.append(f"Price below dilated EMA20")
 
-        if ema_20 > ema_50:
+        if ema_20 > (ema_50 / dilation):
             score += 0.10
-            reasoning.append("EMA20 > EMA50 (bullish trend)")
+            reasoning.append("Dilated trend alignment (bullish-bias)")
         else:
             score -= 0.05
-            reasoning.append("EMA20 < EMA50 (bearish trend)")
+            reasoning.append("Bearish trend")
 
         # RSI conditions
-        if 30 <= rsi <= 65:
+        if rsi_low <= rsi <= rsi_high:
             score += 0.05
-            reasoning.append(f"RSI={rsi:.0f} (healthy range)")
-        elif rsi < 30:
+            reasoning.append(f"RSI={rsi:.0f} (within dilated {rsi_low:.0f}-{rsi_high:.0f} range)")
+        elif rsi < rsi_low:
             score += 0.15  # Oversold = good entry
             reasoning.append(f"RSI={rsi:.0f} (oversold, bounce potential)")
         else:
@@ -700,21 +754,21 @@ def _basic_entry_check(symbol: str, timeframe: str, direction: str = "BUY") -> d
             reasoning.append(f"RSI={rsi:.0f} (overbought risk)")
 
         # Volume confirmation
-        if vol_ratio > 1.2:
+        if vol_ratio > 1.1:
             score += 0.05
-            reasoning.append(f"Volume {vol_ratio:.1f}x avg (strong)")
+            reasoning.append(f"Volume {vol_ratio:.1f}x avg (confirmed)")
     else:
         # SELL/SHORT direction (for inverse strategies)
-        if current_price < ema_20:
+        if current_price < (ema_20 * dilation):
             score += 0.10
-            reasoning.append(f"Price below EMA20 (bearish)")
-        if ema_20 < ema_50:
+            reasoning.append(f"Price below dilated EMA20 ceiling (bearish)")
+        if ema_20 < (ema_50 * dilation):
             score += 0.10
-            reasoning.append("EMA20 < EMA50 (bearish trend)")
-        if rsi > 70:
+            reasoning.append("Dilated trend alignment (bearish-bias)")
+        if rsi > rsi_high:
             score += 0.15
             reasoning.append(f"RSI={rsi:.0f} (overbought, reversal potential)")
-        elif 40 <= rsi <= 75:
+        elif rsi_low <= rsi <= rsi_high:
             score += 0.05
             reasoning.append(f"RSI={rsi:.0f} (neutral)")
         else:
@@ -730,6 +784,7 @@ def _basic_entry_check(symbol: str, timeframe: str, direction: str = "BUY") -> d
         "current_price": current_price,
         "rsi": rsi,
         "vol_ratio": vol_ratio,
+        "dilation": dilation,
     }
 
 
@@ -749,13 +804,16 @@ def _generate_standalone_pick(strategy_name: str, config: dict) -> Optional[dict
     if _was_recently_closed(strategy_name, symbol, hours=cooldown):
         return None
 
+    # Calculate dilation factor based on dormancy
+    dilation = _get_strategy_dilation(strategy_name)
+
     # Fetch current price
     price = fetch_price(symbol)
     if not price or price <= 0:
         return None
 
-    # Run basic technical entry check
-    entry_check = _basic_entry_check(symbol, timeframe, direction)
+    # Run basic technical entry check with dilation
+    entry_check = _basic_entry_check(symbol, timeframe, direction, dilation=dilation)
     if not entry_check["pass"]:
         print(f"  [ML REVIVER] {strategy_name}: Entry check failed "
               f"(prob={entry_check['probability']:.2f})")

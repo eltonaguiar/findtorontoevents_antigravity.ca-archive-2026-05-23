@@ -65,7 +65,9 @@ SOURCES: list[tuple[str, str | None, str]] = [
     # --- Predictions (social media / analyst predictions — self-tracked but isolated) ---
     ("predictions/data/active_predictions.json", None, "predictions"),
     # --- Revival picks (DNA-relaxed variants of top-performing dormant strategies) ---
-    ("alpha_engine/data/revival_picks.json", None, "dna_revival"),
+    ("alpha_engine/data/revival_picks.json", "picks", "dna_revival"),
+    # --- Claude Gainer ST (short-term prop strategies: fear_greed, atr_vol, etc.) ---
+    ("claude_gainer_ml/tracker/short_term_active.json", None, "claude_gainer_st"),
 ]
 
 
@@ -309,6 +311,24 @@ def _normalize_battleground(pick: dict) -> dict | None:
     }
 
 
+
+def _normalize_claude_gainer_st(pick: dict) -> dict | None:
+    """Normalize a claude_gainer_st pick (short-term prop strategies)."""
+    return {
+        "symbol": _normalize_symbol(pick.get("symbol", "")),
+        "direction": _normalize_direction(pick.get("direction")),
+        "signal_type": _normalize_direction(pick.get("direction")),
+        "entry_price": _safe_float(pick.get("entry_price")),
+        "take_profit": _safe_float(pick.get("tp_price_1_5", pick.get("tp_price_2_0"))),
+        "stop_loss": _safe_float(pick.get("sl_price")),
+        "confidence": _normalize_confidence(pick.get("confidence")),
+        "strategy": pick.get("strategy", "claude_gainer_st"),
+        "source_system": "claude_gainer_st",
+        "category": "crypto",
+        "created_at": pick.get("scan_time", ""),
+    }
+
+
 def _normalize_rapid_fire(pick: dict) -> dict | None:
     """Normalize a rapid_fire pick."""
     return {
@@ -437,6 +457,9 @@ _NORMALIZERS: dict[str, Any] = {
     "genome_mega_mutation": _normalize_genome_mega_mutation,
     "genome_mutation_lab": _normalize_genome_mutation_lab,
     "predictions": _normalize_predictions,
+    "battleground": _normalize_battleground,
+    "dna_revival": _normalize_genome,
+    "claude_gainer_st": _normalize_claude_gainer_st,
 }
 
 

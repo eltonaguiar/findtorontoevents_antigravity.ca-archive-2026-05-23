@@ -5454,6 +5454,12 @@ function computeScore(p) {
       dirPenalty = 0.85; // 15% penalty for shorts in choppy regime (shorts underperform overall)
     }
   }
+  // v101: Copy trader directional bias — data shows SHORT copy = 91.7% WR, LONG copy = 0% WR
+  const _isCopyTrader = (p.source_system || '').includes('copy_trader') || (p.strategy || '').startsWith('hs_') || (p.strategy || '').startsWith('clone_hl');
+  if (_isCopyTrader) {
+    if (isShortDir) dirPenalty = Math.max(dirPenalty, 1.20); // SHORT copy trades get 20% boost
+    else if (isLongDir) dirPenalty = Math.min(dirPenalty, 0.60); // LONG copy trades get 40% penalty
+  }
   breakdown.dirPenalty = Math.round(dirPenalty * 100);
   const recentPnl = p.recent_pnl ?? 0;
   const recentDd = p.recent_max_dd ?? 0;

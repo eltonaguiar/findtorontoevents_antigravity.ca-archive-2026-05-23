@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone
 
+from audit_signal_enrichment import enrich_prediction_rows
+
 DB_PATH = Path(__file__).parent / "data" / "predictions.db"
 
 
@@ -279,6 +281,7 @@ def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active
         p for p in get_analyst_active_predictions(conn)
         if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
     ]
+    active = enrich_prediction_rows(active, conn)
     lb_data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
@@ -307,6 +310,7 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
         p for p in get_active_predictions(conn)
         if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
     ]
+    active = enrich_prediction_rows(active, conn)
     # Count ALL predictions in DB (not just leaderboard sum) for accurate total
     all_pred_count = conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
     data = {
@@ -315,6 +319,12 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
         "active_predictions": active,  # No limit - show all
         "total_predictions": all_pred_count,
         "total_predictors": len(leaders),
+        "prediction_enrichment": {
+            "source": "audit_signal_enrichment",
+            "note": "enhanced_conviction blends predictor tier with fleet alignment from dashboard_payload picks.active",
+        },
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, default=str))
+    active_standalone = path.parent / "active_predictions.json"
+    active_standalone.write_text(json.dumps(active, indent=2, default=str))

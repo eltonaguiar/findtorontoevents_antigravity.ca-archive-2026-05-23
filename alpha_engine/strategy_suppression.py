@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+
+_DATA_DIR = Path(__file__).resolve().parent / "data"
+_PRIMARY_WHITELIST = _DATA_DIR / "core_whitelist.json"
+_FALLBACK_WHITELIST = Path(__file__).resolve().parent.parent / "trading" / "data" / "core_whitelist.json"
+_WHITELIST_GROUPS = ("protected_strategies", "core_strategies", "incubator_strategies")
+
+
+def bare_strategy_name(name: str | None) -> str:
+    if not isinstance(name, str):
+        return ""
+    lowered = name.strip().lower()
+    if "::" in lowered:
+        return lowered.split("::", 1)[1]
+    return lowered
+
+
+@lru_cache(maxsize=4)
+def load_kill_list(path_hint: str | None = None) -> set[str]:
+    """Load raw strategy kill entries, preserving namespaces.
+
+    Namespaced entries like ``alpha_engine::foo`` should only suppress that
+    strategy inside the matching source system. Bare names remain global kills.
+    Protected/core/incubator strategies override contradictory kill entries.
+    """
+    candidate_paths: list[Path] = []
+    if path_hint:
+        candidate_paths.append(Path(path_hint))
+    candidate_paths.extend([_PRIMARY_WHITELIST, _FALLBACK_WHITELIST])
+
+    seen: set[Path] = set()
+    for wl_path in candidate_paths:
+        if wl_path in seen:
+            continue
+        seen.add(wl_path)
+        try:
+            with open(wl_path, "r", encoding="utf-8") as f:
+                whitelist = json.load(f)
+        except Exception:
+            continue
+
+        protected: set[str] = set()
+        for group in _WHITELIST_GROUPS:
+            protected.update(
+                bare_strategy_name(item)
+                for item in whitelist.get(group, [])
+                if isinstance(item, str) and item.strip()
+            )
+
+        kill_entries: set[str] = set()
+        for raw in whitelist.get("kill_list", []):
+            if not isinstance(raw, str):
+                continue
+            full = raw.strip().lower()
+            if not full:
+                continue
+            if bare_strategy_name(full) in protected:
+                continue
+            kill_entries.add(full)
+
+        return kill_entries
+
+    return set()
+
+
+def suppression_keys_from_row(row: dict[str, Any] | None) -> set[str]:
+    if not isinstance(row, dict):
+        return set()
+
+    strategy = (
+        row.get("strategy")
+        or row.get("strategy_name")
+        or row.get("algorithm")
+        or ""
+    )
+    bare = bare_strategy_name(strategy)
+    if not bare:
+        return set()
+
+    keys = {bare}
+    for key in ("source_system", "source", "system", "source_subsystem"):
+        raw_source = row.get(key)
+        if isinstance(raw_source, str) and raw_source.strip():
+            keys.add(f"{raw_source.strip().lower()}::{bare}")
+    return keys
+
+
+def is_strategy_killed(
+    strategy: str | None,
+    kill_list: set[str],
+    *,
+    source_system: str | None = None,
+    source_subsystem: str | None = None,
+) -> bool:
+    bare = bare_strategy_name(strategy)
+    if not bare or not kill_list:
+        return False
+
+    keys = {bare}
+    for raw_source in (source_system, source_subsystem):
+        if isinstance(raw_source, str) and raw_source.strip():
+            keys.add(f"{raw_source.strip().lower()}::{bare}")
+    return any(key in kill_list for key in keys)
+
+
+def is_row_killed(row: dict[str, Any] | None, kill_list: set[str]) -> bool:
+    if not kill_list:
+        return False
+    return any(key in kill_list for key in suppression_keys_from_row(row))
