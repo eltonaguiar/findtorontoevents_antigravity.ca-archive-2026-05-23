@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from .config import (
     SYMBOLS, TIMEFRAME, SCAN_BARS, FEATURE_COLS,
-    MAX_CONCURRENT_PICKS, MIN_CONFIDENCE, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
+    MAX_CONCURRENT_PICKS, DEGRADED_MAX_PICKS, MIN_CONFIDENCE, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
     DISCORD_WEBHOOK, round_trip_cost,
 )
 from .data_fetcher import (
@@ -28,6 +28,19 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger("mercury2.scanner")
 
 SCAN_STATE_PATH = DATA_DIR / "last_scan_state.json"
+
+
+def pick_is_economic_win(p: dict) -> bool:
+    """True if realized PnL is positive; else strict TP WIN status."""
+    for key in ("pnl_pct", "realized_pnl_pct"):
+        v = p.get(key)
+        if v is None:
+            continue
+        try:
+            return float(v) > 0.0
+        except (TypeError, ValueError):
+            continue
+    return str(p.get("status", "")).upper() == "WIN"
 
 
 def _check_candle_gate(reference_df) -> bool:
@@ -172,9 +185,8 @@ def run_scan():
     validation_passed = val_status["passed"]
     degraded_mode = False
 
-    # Degraded mode parameters (tighter than normal when validation fails)
-    degraded_max_picks = 999      # TESTING SPRINT: was 3, uncapped
-    degraded_min_conf = 0.55      # lowered from 0.65 — was blocking ALL picks in degraded mode
+    degraded_max_picks = DEGRADED_MAX_PICKS
+    degraded_min_conf = 0.58      # slightly below live MIN_CONFIDENCE so degraded mode can still emit
 
     if not validation_passed:
         log.warning(f"  VALIDATION GATE FAILED: {val_status['reason']}")
@@ -218,6 +230,49 @@ def run_scan():
         closed.extend(newly_closed)
         save_json(still_active, "active_picks.json")
         save_json(closed, "closed_picks.json")
+        _eff_max = degraded_max_picks if degraded_mode else MAX_CONCURRENT_PICKS
+        _eff_min = degraded_min_conf if degraded_mode else MIN_CONFIDENCE
+        _wtp = sum(1 for p in closed if str(p.get("status", "")).upper() == "WIN")
+        _wec = sum(1 for p in closed if pick_is_economic_win(p))
+        _tc = len(closed)
+        _wr_tp = _wtp / _tc * 100 if _tc else 0.0
+        _wr_ec = _wec / _tc * 100 if _tc else 0.0
+        _pnl = 0.0
+        for p in closed:
+            v = p.get("realized_pnl_pct")
+            if v is None:
+                v = p.get("pnl_pct")
+            try:
+                _pnl += float(v)
+            except (TypeError, ValueError):
+                pass
+        save_json(
+            {
+                "timestamp": now.isoformat(),
+                "version": VERSION,
+                "system": SYSTEM_NAME,
+                "fear_greed": fng,
+                "btc_dominance": round(btc_dom, 2),
+                "active_picks": len(still_active),
+                "closed_picks": _tc,
+                "new_picks": 0,
+                "resolved_this_scan": len(newly_closed),
+                "top_gainers": 0,
+                "win_rate": round(_wr_ec, 1),
+                "win_rate_take_profit_hits_pct": round(_wr_tp, 1),
+                "wins_economic": _wec,
+                "wins_take_profit_status": _wtp,
+                "total_pnl_pct": round(_pnl, 2),
+                "symbols_scanned": 0,
+                "validation_passed": validation_passed,
+                "degraded_mode": degraded_mode,
+                "validation_reason": val_status.get("reason", ""),
+                "scan_note": "no_new_1h_candle",
+                "max_concurrent_picks": _eff_max,
+                "min_confidence_effective": _eff_min,
+            },
+            "scan_summary.json",
+        )
         # Feedback loop — check even when no new candle (picks may have resolved)
         if newly_closed:
             try:
@@ -277,7 +332,7 @@ def run_scan():
         _drift = DriftMonitor("mercury2", window_size=50)
         for cp in newly_closed:
             pred_prob = cp.get("confidence", 0.5)
-            actual = 1.0 if cp.get("status") == "WIN" else 0.0
+            actual = 1.0 if pick_is_economic_win(cp) else 0.0
             if _drift.update(pred_prob, actual):
                 log.warning("DRIFT DETECTED: Mercury2 model may be degrading — consider retrain")
         drift_status = _drift.get_status()
@@ -286,43 +341,33 @@ def run_scan():
     except Exception as e:
         log.debug(f"  Drift monitor skipped: {e}")
 
-    # ── 6. Generate new signals (degraded mode if validation failed) ──
-    new_picks = []
+    # ── 6. Generate new signals: score universe, rank by prob, take top slots ──
     effective_max_picks = degraded_max_picks if degraded_mode else MAX_CONCURRENT_PICKS
     effective_min_conf = degraded_min_conf if degraded_mode else MIN_CONFIDENCE
+    slots = max(0, effective_max_picks - len(still_active))
+    pick_candidates: list[tuple[float, str, dict, pd.Series, pd.DataFrame]] = []
 
     for sym, df in symbol_data.items():
         if sym in active_symbols:
-            continue  # Already have an active pick
-        if len(still_active) + len(new_picks) >= effective_max_picks:
-            log.info(f"  Max concurrent picks ({effective_max_picks}) reached" +
-                     (" [degraded mode]" if degraded_mode else ""))
-            break
+            continue
 
         row = df.iloc[-1]
-        # Prepare features for ensemble
         X = row[FEATURE_COLS].to_frame().T
-        # row comes from a mixed-type Series, so coerce feature frame to numeric.
         X = X.apply(pd.to_numeric, errors="coerce").fillna(0.0)
 
         prob = float(ensemble_predict(models, X)[0])
 
-        # Log the probability for visibility
         log.info(
             f"  [{sym}] prob={prob:.4f} rsi={row.get('rsi_14', 0):.1f} "
             f"above_200={row.get('above_200', 0)} funding_z={row.get('funding_z', 0):.2f}"
         )
 
-        # In degraded mode, enforce higher confidence floor
         if degraded_mode and prob < effective_min_conf:
             log.info(f"  [{sym}] SKIPPED — prob {prob:.4f} < degraded min_conf {effective_min_conf}")
             continue
 
-        # Compute 30-bar average ATR for high-volatility guard
         atr_avg_30 = float(df["atr"].tail(30).mean()) if "atr" in df.columns and len(df) >= 30 else 0.0
 
-
-        # Run through risk engine
         trade = evaluate_signal(
             symbol=sym,
             price=float(row["close"]),
@@ -340,38 +385,55 @@ def run_scan():
         )
 
         if trade:
-            # Capture feature snapshot at entry time (Design 3E)
-            _feat_snapshot = {}
-            for col in df.columns:
-                if col in ("symbol", "status", "timestamp"): continue
-                val = row[col]
-                if isinstance(val, (float, int, np.integer, np.floating)):
-                    if math.isnan(val) or math.isinf(val):
-                        val = None
-                    else:
-                        val = float(val) if isinstance(val, float) else int(val)
+            pick_candidates.append((prob, sym, trade, row, df))
+
+    pick_candidates.sort(key=lambda t: t[0], reverse=True)
+    new_picks = []
+    for prob, sym, trade, row, df in pick_candidates[:slots]:
+        _feat_snapshot = {}
+        for col in df.columns:
+            if col in ("symbol", "status", "timestamp"):
+                continue
+            val = row[col]
+            if isinstance(val, (float, int, np.integer, np.floating)):
+                if math.isnan(val) or math.isinf(val):
+                    val = None
                 else:
-                    val = str(val)
-                _feat_snapshot[col] = val
-            trade["features"] = _feat_snapshot
-            trade["timestamp"] = now.isoformat()
-            trade["timestamp_est"] = now.strftime("%Y-%m-%d %I:%M %p UTC")
-            trade["system"] = SYSTEM_NAME
-            trade["version"] = VERSION
-            trade["status"] = "ACTIVE"
-            # Add validation warning if in degraded mode
-            if degraded_mode:
-                trade["validation_warning"] = True
-                trade["validation_reason"] = val_status.get('reason', 'DSR/PSR validation failed')
-                trade["dsr"] = val_status.get('dsr', 0)
-                trade["psr"] = val_status.get('psr', 0)
-            new_picks.append(trade)
-            log.info(
-                f"  NEW: {sym} {trade['direction']} | "
-                f"conf={trade['confidence']:.3f} | "
-                f"R:R={trade['risk_reward']} | "
-                f"TP={trade['take_profit']:.4f} SL={trade['stop_loss']:.4f}"
-            )
+                    val = float(val) if isinstance(val, float) else int(val)
+            else:
+                val = str(val)
+            _feat_snapshot[col] = val
+        trade["features"] = _feat_snapshot
+        trade["timestamp"] = now.isoformat()
+        trade["timestamp_est"] = now.strftime("%Y-%m-%d %I:%M %p UTC")
+        trade["system"] = SYSTEM_NAME
+        trade["version"] = VERSION
+        trade["status"] = "ACTIVE"
+        if degraded_mode:
+            trade["validation_warning"] = True
+            trade["validation_reason"] = val_status.get("reason", "DSR/PSR validation failed")
+            trade["dsr"] = val_status.get("dsr", 0)
+            trade["psr"] = val_status.get("psr", 0)
+        new_picks.append(trade)
+        log.info(
+            f"  NEW (ranked): {sym} {trade['direction']} | "
+            f"conf={trade['confidence']:.3f} prob={prob:.4f} | "
+            f"R:R={trade['risk_reward']} | TP={trade['take_profit']:.4f} SL={trade['stop_loss']:.4f}"
+        )
+
+    if slots == 0 and pick_candidates:
+        log.info(
+            "  Max concurrent picks (%d) already held; skipped %d lower-ranked candidates",
+            effective_max_picks,
+            len(pick_candidates),
+        )
+    elif len(pick_candidates) > slots:
+        log.info(
+            "  Ranked %d candidates by prob — kept top %d (slots=%d)",
+            len(pick_candidates),
+            len(new_picks),
+            slots,
+        )
 
     # ── 7. Top-gainer predictions ──
     top_gainers = []
@@ -427,10 +489,20 @@ def run_scan():
     save_json(top_gainers, "top_gainers.json")
 
     # ── 9. Scan summary ──
-    wins = sum(1 for p in closed if p.get("status") == "WIN")
+    wins_tp = sum(1 for p in closed if str(p.get("status", "")).upper() == "WIN")
+    wins_ec = sum(1 for p in closed if pick_is_economic_win(p))
     total_closed = len(closed)
-    wr = wins / total_closed * 100 if total_closed > 0 else 0
-    total_pnl = sum(p.get("realized_pnl_pct", 0) for p in closed)
+    wr_tp = wins_tp / total_closed * 100 if total_closed > 0 else 0
+    wr_ec = wins_ec / total_closed * 100 if total_closed > 0 else 0
+    total_pnl = 0.0
+    for p in closed:
+        v = p.get("realized_pnl_pct")
+        if v is None:
+            v = p.get("pnl_pct")
+        try:
+            total_pnl += float(v)
+        except (TypeError, ValueError):
+            pass
 
     summary = {
         "timestamp": now.isoformat(),
@@ -443,17 +515,22 @@ def run_scan():
         "new_picks": len(new_picks),
         "resolved_this_scan": len(newly_closed),
         "top_gainers": len(top_gainers),
-        "win_rate": round(wr, 1),
+        "win_rate": round(wr_ec, 1),
+        "win_rate_take_profit_hits_pct": round(wr_tp, 1),
+        "wins_economic": wins_ec,
+        "wins_take_profit_status": wins_tp,
         "total_pnl_pct": round(total_pnl, 2),
         "symbols_scanned": len(symbol_data),
         "validation_passed": validation_passed,
         "degraded_mode": degraded_mode,
         "validation_reason": val_status.get("reason", ""),
+        "max_concurrent_picks": effective_max_picks,
+        "min_confidence_effective": effective_min_conf,
     }
     save_json(summary, "scan_summary.json")
 
     log.info(f"  Active: {len(all_active)} | Closed: {total_closed} | New: {len(new_picks)}")
-    log.info(f"  Stats: WR={wr:.1f}% P&L={total_pnl:.2f}%")
+    log.info(f"  Stats: WR_econ={wr_ec:.1f}% WR_tp_hit={wr_tp:.1f}% P&L={total_pnl:.2f}%")
 
     # ── 10. Discord notification ──
     if DISCORD_WEBHOOK and (new_picks or newly_closed):
@@ -464,7 +541,8 @@ def run_scan():
                 "color": 0x00ff88 if new_picks else 0xff4444,
                 "fields": [
                     {"name": "Active", "value": str(len(all_active)), "inline": True},
-                    {"name": "Win Rate", "value": f"{wr:.1f}%", "inline": True},
+                    {"name": "Win rate (econ)", "value": f"{wr_ec:.1f}%", "inline": True},
+                    {"name": "WR (TP status)", "value": f"{wr_tp:.1f}%", "inline": True},
                     {"name": "F&G", "value": str(fng), "inline": True},
                 ],
             }

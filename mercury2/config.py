@@ -10,23 +10,21 @@ MODEL_DIR = BASE_DIR / "models"
 DATA_DIR.mkdir(exist_ok=True)
 MODEL_DIR.mkdir(exist_ok=True)
 
-# ── Symbol universe (35 Binance majors + mid-caps) ──
-SYMBOLS = [
+# ── Symbol universe (order preserved; duplicates removed) ──
+_RAW_SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "TRXUSDT", "DOTUSDT",
     "LINKUSDT", "LTCUSDT", "BCHUSDT", "SHIBUSDT", "INJUSDT",
     "SUIUSDT", "ARBUSDT", "OPUSDT", "AAVEUSDT", "FETUSDT",
-    # Added Mar 2026
     "POLUSDT", "TONUSDT", "SEIUSDT", "DYDXUSDT", "APEUSDT",
     "ALGOUSDT", "HBARUSDT", "WLDUSDT", "STRKUSDT", "CHZUSDT",
     "ETCUSDT", "TIAUSDT", "JTOUSDT", "WUSDT",
-    # Added 2026-03-18: top-100 coins expansion
-    "HYPEUSDT", "TRXUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
-    "RENDERUSDT", "ONDOUSDT", "ICPUSDT", "LTCUSDT",
-    # Added 2026-03-19: 9 new mid-cap / trending coins
+    "HYPEUSDT", "XLMUSDT", "TAOUSDT", "KASUSDT",
+    "RENDERUSDT", "ONDOUSDT", "ICPUSDT",
     "ETHFIUSDT", "QNTUSDT", "DEXEUSDT", "ENJUSDT", "THEUSDT",
     "PIXELUSDT", "ANKRUSDT", "HOTUSDT", "SAHARAUSDT",
 ]
+SYMBOLS = list(dict.fromkeys(_RAW_SYMBOLS))
 
 # ── Timeframe & history ──
 TIMEFRAME = "1h"
@@ -39,9 +37,10 @@ SL_ATR_MULT = 1.5            # ATR-based SL multiplier for training labels
 # ── Risk parameters ──
 CAPITAL = 10_000
 RISK_PER_TRADE = 0.01        # 1% per trade
-MIN_CONFIDENCE = 0.60        # ensemble prob floor (raised from 0.55 — 31% WR at 0.55 was worse than random)
+MIN_CONFIDENCE = 0.62        # ensemble prob floor (tightened — weak IC on historical closes)
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
-MAX_CONCURRENT_PICKS = 999   # TESTING SPRINT: was 5, uncapped to evaluate pick quality
+MAX_CONCURRENT_PICKS = 6     # cap actives; scanner ranks by prob and takes top N only
+DEGRADED_MAX_PICKS = 3       # stricter cap when DSR/PSR validation is degraded
 TOP_K = 3                    # top-gainer bucket size (reduced from 5 — less dilution)
 MIN_RR = 2.0                 # minimum risk:reward ratio (raised from 1.5 — need better R:R to survive 31% WR)
 
