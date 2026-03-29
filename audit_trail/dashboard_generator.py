@@ -1119,6 +1119,19 @@ def _enrich_live_pnl(picks: list) -> list:
             )
             continue
 
+        # Entry price validation gate: flag picks with |PnL| > 200% as suspicious
+        # These are not corrupt (that's the >500% check above) but warrant verification.
+        if abs(pnl) > 200:
+            p["_suspicious_entry"] = True
+            p["_entry_validation"] = f"unrealized PnL {pnl:.1f}% exceeds 200% — verify entry price"
+            log.warning(
+                "Suspicious entry: %s entry=%.6f current=%.2f pnl=%.1f%% — flagged for review",
+                p.get("symbol"),
+                entry,
+                price,
+                pnl,
+            )
+
         p["pnl_pct"] = round(pnl, 2)
         p["current_price"] = price
         updated += 1
@@ -3012,6 +3025,23 @@ _HIDDEN_SYSTEMS = {
     "stocks_meme_comp",  # Competition results format, not tradeable picks
 }
 
+# Systems that have NEVER produced data files — skip to avoid noise in logs/stats
+_GHOST_SYSTEMS = {
+    "meta_strategy",      # FILE MISSING
+    "abc_forward_a",
+    "abc_forward_b",
+    "abc_forward_c",
+    "funding_rate_arb",
+    "momentum_scalp",
+    "pm_momentum_signals",
+    "pumpwatch_mutations",
+    "strategy_health",
+    "live_spike_trader",
+    "buy_now_analysis",
+    "btc_breakout",
+    "bbkc_squeeze",
+}
+
 
 # ── Pick normalization ──
 
@@ -3549,6 +3579,41 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
             round(entry["sym_track_wins"] / resolved * 100, 1) if resolved > 0 else None
         )
     return stats
+
+
+def _compute_closed_pnl_concentration_by_source(
+    resolved_closed: list, max_pnl_cap: float = 500.0
+):
+    """Share of capped *winning* PnL by source_system (pipeline concentration)."""
+    by_sys: dict[str, float] = {}
+    for p in resolved_closed:
+        sys = (p.get("source_system") or "unknown").strip() or "unknown"
+        raw = float(p.get("pnl_pct", 0) or 0)
+        pnl = max(-max_pnl_cap, min(max_pnl_cap, raw))
+        if pnl > 0:
+            by_sys[sys] = by_sys.get(sys, 0.0) + pnl
+    pos_total = sum(by_sys.values())
+    if pos_total <= 0:
+        return None
+    ranked = sorted(by_sys.items(), key=lambda x: x[1], reverse=True)
+    top1_sys, top1_pnl = ranked[0]
+    top3_pnl = sum(v for _, v in ranked[:3])
+    top_sources = []
+    for s, v in ranked[:5]:
+        top_sources.append(
+            {
+                "source_system": s,
+                "share_pct": round(100.0 * v / pos_total, 1),
+                "pnl_capped_sum": round(v, 2),
+            }
+        )
+    return {
+        "positive_pnl_sum_capped": round(pos_total, 2),
+        "top1_source_system": top1_sys,
+        "top1_share_pct": round(100.0 * top1_pnl / pos_total, 1),
+        "top3_share_pct": round(100.0 * top3_pnl / pos_total, 1),
+        "top_sources": top_sources,
+    }
 
 
 def _is_verified_alpha_pick(pick: dict) -> bool:
@@ -4708,9 +4773,14 @@ def collect_all_picks():
 
     # Counters for external source gate summary
     _gate_killed, _gate_stale, _gate_low_rr = 0, 0, 0
+    _ghost_skipped = 0
 
     for sys_name, active_path, closed_path in JSON_PICK_SOURCES:
         if sys_name in _HIDDEN_SYSTEMS:
+            continue
+        if sys_name in _GHOST_SYSTEMS:
+            log.debug("Skipping ghost system: %s", sys_name)
+            _ghost_skipped += 1
             continue
         if active_path:
             data = _safe_json(ROOT / active_path)
@@ -5936,10 +6006,12 @@ def collect_system_stats(active, closed, all_closed=None):
             s["active"] += 1
             strat["active"] += 1
             # Add unrealized PNL for active picks (cap outliers from bad entry prices)
-            unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
-            if abs(unrealized) > 500:
-                unrealized = 500.0 if unrealized > 0 else -500.0
-            s["unrealized_pnl"] += unrealized
+            # Exclude suspicious-entry picks from portfolio PnL aggregation
+            if not pick.get("_suspicious_entry"):
+                unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
+                if abs(unrealized) > 500:
+                    unrealized = 500.0 if unrealized > 0 else -500.0
+                s["unrealized_pnl"] += unrealized
         if _is_verified_alpha_pick(pick):
             audit_meta = _extract_verified_alpha_audit(pick)
             if audit_meta:
@@ -9181,13 +9253,18 @@ def generate():
             pick["sym_track_wr"] = _sym_st["sym_track_wr"]
             pick["sym_track_pnl"] = _sym_st["sym_track_pnl"]
             if _sym_st["sym_track_total"] >= 1:
+                _wr_disp = (
+                    ("%s" % _sym_st["sym_track_wr"])
+                    if _sym_st["sym_track_wr"] is not None
+                    else "n/a"
+                )
                 pick["track_record_tooltip"] = (
-                    "%s closed %s · WR %s%% · ΣPnL %s%%"
+                    "%s closed on %s · WR %s%% · ΣPnL %+.1f%%"
                     % (
                         _sym_st["sym_track_total"],
                         _pick_sym or "?",
-                        _sym_st["sym_track_wr"],
-                        "%+.1f" % _sym_st["sym_track_pnl"],
+                        _wr_disp,
+                        _sym_st["sym_track_pnl"],
                     )
                 )
         else:

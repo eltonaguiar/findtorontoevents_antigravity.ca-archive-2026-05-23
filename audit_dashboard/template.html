@@ -2637,7 +2637,7 @@ function showToast(msg, duration) {
   }
 })();
 
-// Auto-refresh every 2 minutes (was 30s ÔøΩ 540 picks was crushing mobile)
+// Auto-refresh every 2 minutes (was 30s ù 540 picks was crushing mobile)
 let _priceRefreshCountdown = 120;
 setInterval(() => {
   _priceRefreshCountdown--;
@@ -3101,6 +3101,19 @@ function renderSummary() {
     },
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
       sub: cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '' },
+    ...((!hasFilters && s.closed_pnl_concentration) ? (function() {
+      const conc = s.closed_pnl_concentration;
+      const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
+      const topList = (conc.top_sources || []).map(function(r) { return (r.source_system || '?') + ': ' + fmt(r.share_pct) + '%'; }).join('\n');
+      const tipConc = 'Share of capped winning closed PnL by source_system (pipeline concentration). High top-1 = single-feed risk.\n\ntop-3: ' + (conc.top3_share_pct != null ? fmt(conc.top3_share_pct) + '%' : 'N/A') + '\n\n' + topList;
+      return [{
+        label: 'Top-1 PnL share',
+        value: t1,
+        cls: (conc.top1_share_pct || 0) > 40 ? 'negative' : (conc.top1_share_pct || 0) > 28 ? '' : 'positive',
+        tip: tipConc,
+        sub: '<span style="font-size:9px;color:var(--text-dim)">' + String(conc.top1_source_system || '').replace(/</g, '') + '</span>'
+      }];
+    })() : []),
     { label: 'Median Trade', value: medianPnl != null ? fmtPct(medianPnl) : '\u2014', cls: medianPnl != null ? (medianPnl >= 0 ? 'positive' : 'negative') : '', tip: 'Median PnL per trade. Unlike average, the median is NOT affected by outliers. If median is negative but total PnL is positive, a few big winners are masking many small losses. This is the most honest single metric.' },
     { label: 'Profit Factor', value: displayPF === Infinity ? '\u221e' : displayPF != null ? fmt(displayPF, 2) : '\u2014', cls: displayPF >= 1.0 ? 'positive' : 'negative', tip: cardTips.profitFactor },
     { label: 'Expectancy', value: displayExpectancy != null ? (displayExpectancy >= 0 ? '+' : '') + fmt(displayExpectancy, 2) + '%' : '\u2014', cls: displayExpectancy >= 0 ? 'positive' : 'negative', tip: cardTips.expectancy },
@@ -4449,11 +4462,13 @@ function _picksTableInner(picks, cols) {
         const aligned = (isLong && isBull) || (isShort && isBear);
         const misaligned = (isLong && isBear) || (isShort && isBull);
         const regimeLabel = aligned ? 'aligned' : misaligned ? 'misaligned' : 'neutral';
-        // Build winner predictor tooltip
-        const _fwr = p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a';
-        const _fwt = p.strat_fwd_trades || 0;
+        // Build winner predictor tooltip (prefer symbol WR when 3+ closes on this strat+symbol)
+        const _symN = (p.sym_track_total || 0) >= 3 && p.sym_track_wr != null;
+        const _fwr = _symN ? (p.sym_track_wr.toFixed(1) + '%') : (p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1) + '%' : 'n/a');
+        const _fwt = _symN ? (p.sym_track_total || 0) : (p.strat_fwd_trades || 0);
         const _trkLvl = p.track_level || 'none';
-        const _trkTag = _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
+        const _trkTag = _symN ? (' on ' + (p.symbol||'?') + ' (sym WR)') : _trkLvl === 'symbol' ? (' on ' + (p.symbol||'?')) : _trkLvl === 'strategy' ? ' (strategy-wide)' : '';
+        const _trkFoot = (!_symN && _trkLvl === 'strategy' && (p.strat_fwd_trades||0) > 0) ? (' \u00b7 strat ' + (p.strat_fwd_wr != null ? p.strat_fwd_wr.toFixed(1)+'%' : 'n/a') + ' (' + (p.strat_fwd_trades||0) + ' tr)') : '';
         const _htfB = String(p.htf_bias || p.htf_alignment || p.regime_at_entry || 'unknown').toLowerCase();
         const _htfLabel = _htfB.includes('bull') ? 'bullish' : _htfB.includes('bear') ? 'bearish' : 'neutral';
         const _ssK = (p.symbol||'') + '|' + (p.strategy||'');
@@ -4465,7 +4480,9 @@ function _picksTableInner(picks, cols) {
         const _volR = p.volume_ratio || p.vol_ratio || null;
         const _volLabel = _volR != null ? parseFloat(_volR).toFixed(1) + 'x' : 'n/a';
         const _confSrc = ((p.strategy||'').toLowerCase().includes('copy_') || (p.strategy||'').toLowerCase().includes('clone_') || (p.strategy||'').toLowerCase().includes('hl_') || (p.source_system||'').toLowerCase().includes('copy')) ? 'copy_trader' : 'strategy';
-        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600">${_fwr}${_trkTag} (${_fwt} trades)</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
+        const _symPnl = (p.sym_track_pnl != null && (p.sym_track_total||0) >= 1) ? (' \u00b7 \u03a3PnL ' + (p.sym_track_pnl >= 0 ? '+' : '') + p.sym_track_pnl.toFixed(1) + '%') : '';
+        const _trkHint = String(p.track_record_tooltip || '').replace(/"/g, '&quot;');
+        const _tipHtml = `<div class="winner-tip"><div style="font-weight:700;color:#a78bfa;margin-bottom:4px;font-size:12px">Winner Predictors (IC Analysis)</div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">regime_match:</span><span style="color:${aligned?'#22c55e':misaligned?'#ef4444':'#eab308'};font-weight:600">${regimeLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">track_wr:</span><span style="font-weight:600" title="${_trkHint}">${_fwr}${_trkTag} (${_fwt} tr)${_trkFoot}${_symPnl}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">htf_bias:</span><span style="font-weight:600">${_htfLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">strong_signal:</span><span style="font-weight:600">${_ssLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">R:R actual:</span><span style="font-weight:600;color:${_rrA!=null&&_rrA>=1.5?'#22c55e':_rrA!=null&&_rrA>=1?'#eab308':'#ef4444'}">${_rrLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">volume_ratio:</span><span style="font-weight:600">${_volLabel}</span></div><div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:#9ca3af">conf_source:</span><span style="font-weight:600;color:${_confSrc==='copy_trader'?'#a78bfa':'#9ca3af'}">${_confSrc}</span></div><div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#6b7280">PREDICTIVE: regime (0.190), track_record (0.173), forward_wr (0.165), htf (0.160)<br>ANTI-PREDICTIVE: ml_score (-0.194), source (-0.181), confidence (-0.140), R:R (-0.127)</div></div>`;
         // Show actual regime label + alignment icon (not just ?/?/-)
         const _pickRegime = (p.regime_at_entry || p.market_regime || regime || 'CHOP').toUpperCase();
         const _regimeShort = _pickRegime.includes('BULL') ? 'BULL' : _pickRegime.includes('BEAR') ? 'BEAR' : _pickRegime.includes('CAPITAL') ? 'PANIC' : 'CHOP';
@@ -4474,17 +4491,20 @@ function _picksTableInner(picks, cols) {
         return `<td style="text-align:center"><span class="winner-tip-wrap"><span style="color:${_regimeColor};font-weight:600;font-size:10px">${_regimeShort}</span>${_alignIcon}${_tipHtml}</span></td>`;
       }
       if (c.key === '_ic_track') {
-        const fwdWr = p.strat_fwd_wr;
-        const fwdTrades = p.strat_fwd_trades || 0;
+        const symTot = p.sym_track_total || 0;
+        const useSym = (p.track_level || 'none') === 'symbol' && symTot >= 3 && p.sym_track_wr != null;
+        const dispWr = useSym ? p.sym_track_wr : p.strat_fwd_wr;
+        const dispN = useSym ? symTot : (p.strat_fwd_trades || 0);
         const trackLevel = p.track_level || 'none';
-        if (fwdWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${fwdTrades} trades)">\u2014</td>`;
-        const wrColor = fwdWr >= 55 ? 'var(--green)' : fwdWr >= 45 ? 'var(--yellow)' : 'var(--red)';
+        if (dispWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${dispN} trades)">\u2014</td>`;
+        const wrColor = dispWr >= 55 ? 'var(--green)' : dispWr >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symName = p.symbol || '?';
-        if (trackLevel === 'symbol') {
-          return `<td class="num" style="color:${wrColor};font-weight:600" title="${fwdWr.toFixed(1)}% WR on ${symName} (${fwdTrades} trades)">${fwdWr.toFixed(0)}%</td>`;
+        const tipExtra = String(p.track_record_tooltip || '').replace(/"/g, '&quot;');
+        const tipSuffix = tipExtra ? (' \u2014 ' + tipExtra) : '';
+        if (useSym) {
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${dispWr.toFixed(1)}% WR on ${symName} (${dispN} closed)${tipSuffix}">${dispWr.toFixed(0)}%</td>`;
         }
-        // strategy-level fallback
-        return `<td class="num" style="color:${wrColor}" title="${fwdWr.toFixed(1)}% WR strategy-wide (${fwdTrades} trades, no ${symName} data)"><i>${fwdWr.toFixed(0)}%</i></td>`;
+        return `<td class="num" style="color:${wrColor}" title="${dispWr.toFixed(1)}% WR strategy-wide (${dispN} trades, no ${symName}-specific WR)${tipSuffix}"><i>${dispWr.toFixed(0)}%</i></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
@@ -5244,14 +5264,14 @@ function getTrustTier(p) {
       return {tier: 'SANDBOX', w: 0.45, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - developing`};
     }
     // System exists but has <5 closed trades = NEW SYSTEM
-    // v100: lowered from 0.60 ‚Äî unproven systems should NOT score high
+    // v100: lowered from 0.60 ù unproven systems should NOT score high
     if (sysData && (sysData.closed_picks || 0) < 5) {
       const ct = sysData.closed_picks || 0;
       return {tier: 'SANDBOX', w: 0.45, reason: `New system: ${ct} closed trade${ct!==1?'s':''}. Learning in progress.`};
     }
   }
   // System not even in D.systems = unknown
-  // v100: lowered from 0.60 ‚Äî zero data should not produce high-scoring picks
+  // v100: lowered from 0.60 ù zero data should not produce high-scoring picks
   return {tier: 'SANDBOX', w: 0.40, reason: 'New system: establishing track record.'};
 }
 
@@ -5300,7 +5320,7 @@ function computeScore(p) {
   breakdown.strategy = Math.round(perfBase * healthMult * csrMult);
 
   // 2. Signal Quality (20%) - maps to Criteria 7 (Trade Details: entry/SL/TP provided)
-  // Guard: clamp confidence to [0,1] ‚Äî some sources emit 77 instead of 0.77
+  // Guard: clamp confidence to [0,1] ù some sources emit 77 instead of 0.77
   const _rawConf = p.confidence ?? 0;
   const conf = (_rawConf > 1 ? _rawConf / 100 : _rawConf) * 100;
   const entry = parseFloat(p.entry_price) || 0;
@@ -5454,7 +5474,7 @@ function computeScore(p) {
       dirPenalty = 0.85; // 15% penalty for shorts in choppy regime (shorts underperform overall)
     }
   }
-  // v101: Copy trader directional bias ‚Äî data shows SHORT copy = 91.7% WR, LONG copy = 0% WR
+  // v101: Copy trader directional bias ù data shows SHORT copy = 91.7% WR, LONG copy = 0% WR
   const _isCopyTrader = (p.source_system || '').includes('copy_trader') || (p.strategy || '').startsWith('hs_') || (p.strategy || '').startsWith('clone_hl');
   if (_isCopyTrader) {
     if (isShortDir) dirPenalty = Math.max(dirPenalty, 1.20); // SHORT copy trades get 20% boost
@@ -5554,7 +5574,7 @@ function computeScore(p) {
   p.trust_score = Math.min(10, Math.round((_ts_base + _ts_freshness + _ts_edge + _ts_regime) * 10) / 10);
   p.trust_breakdown = {freshness: Math.round(_ts_freshness*2), edge: Math.round(_ts_edge*2), agreement: Math.round(trust.w*3), regime: Math.round(_ts_regime*4)};
 
-  // v100: Calibrated trust floor ‚Äî 0.50x was too generous, letting zero-track-record
+  // v100: Calibrated trust floor ù 0.50x was too generous, letting zero-track-record
   // systems hit score=100. Lowered to 0.35x so unproven picks cap around 60-65.
   // Systems with proven bad WR (<30% on 10+ trades) get harder penalty.
   let trustWeightFloored = Math.max(0.35, trust.w);
@@ -5673,7 +5693,7 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 ? 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  // v100: Non-crypto quality gate ‚Äî systems with zero non-crypto track record get penalized.
+  // v100: Non-crypto quality gate ù systems with zero non-crypto track record get penalized.
   // Closed non-crypto trades from aggregated_picks (0W/8L), kimi_riseoftheclaw (3W/10L),
   // stocks_competition (3W/6L) show these systems have no edge on equities/forex.
   // Systems with 0 closed non-crypto trades (goldmine_stocks, contrarian_consensus) are unproven.
@@ -5716,7 +5736,7 @@ function computeScore(p) {
   else if (pickPnl >= 1) pnlBoost = 3;        // +1% ? +3 pts
   adjustedTotal += pnlBoost;
 
-  // v100: Untradeable pick penalty ‚Äî no entry price = can't trade it
+  // v100: Untradeable pick penalty ù no entry price = can't trade it
   if (!entry) adjustedTotal = Math.round(adjustedTotal * 0.15);
 
   // HARD FLOORS: Never let a profitable pick score below passing threshold
@@ -11764,7 +11784,7 @@ async function tryFetchFreshData() {
   const PAYLOAD_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/audit_dashboard/data/dashboard_data.json';
   try {
     // v100: Use dashboard_data.json (14MB) not dashboard_payload.json (20MB).
-    // Add 15s timeout ‚Äî the old 20MB fetch with no timeout was hanging init(),
+    // Add 15s timeout ù the old 20MB fetch with no timeout was hanging init(),
     // causing the page to stay stuck on "loading..." for minutes.
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -12031,7 +12051,7 @@ async function fetchBinanceKlinesWithFailover(symbol, interval, limit) {
       if (Array.isArray(data) && data.length) return data;
     } catch (e) {}
   }
-  return []; // Fail silently ÔøΩ RSI/sparklines are optional enrichment
+  return []; // Fail silently ù RSI/sparklines are optional enrichment
 }
 
 function closeSymModal() {
