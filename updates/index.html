@@ -118,6 +118,31 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: March 29, 2026 - GitHub Actions reliability & maintenance tooling -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="github,actions,ci,automation,ml,tools" data-category="tools" data-types="improvement,fix">
+      <div class="update-date">Mar 29, 2026 &mdash; 9:00 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Infrastructure</span>
+        GitHub Actions: Bootstrap Fix, Safer Pushes &amp; Stale-Job Audits
+      </div>
+      <div class="update-body">
+        <p>CI/CD hardening for the Antigravity trading repo so scheduled and manual workflows stop failing for avoidable reasons.</p>
+        <h4>What we fixed</h4>
+        <ul>
+          <li><strong>SUPERPOWERS ML bootstrap</strong> &mdash; Sparse checkout only pulled <code>ml_battleground</code>, but every job ran <code>safe_push.sh</code> under <code>.github/scripts/</code> (file missing on the runner). Checkout now includes <code>.github</code>, jobs export <code>GH_PAT</code> for authenticated push, and timeouts were increased (bootstrap 45m, follow-on scans 20m).</li>
+          <li><strong>Weekly walk-forward backtest</strong> &mdash; Replaced bare <code>git push</code> with PAT checkout + <code>safe_push.sh</code> (same backoff/token pattern as other data commits); job timeout raised to <strong>120 minutes</strong>.</li>
+          <li><strong>Orphan workflows</strong> &mdash; <code>backtest.yml</code> and <code>deploy.yml</code> were removed from the tree but still existed on GitHub; they were <strong>disabled</strong> to clear stale red runs.</li>
+        </ul>
+        <h4>New tooling</h4>
+        <ul>
+          <li><code>tools/find_stale_github_workflows.py</code> &mdash; Lists workflows that never ran or whose last run is older than N days (<code>gh api</code>; optional <code>--summary-file</code> for CI).</li>
+          <li><code>tools/check_workflow_sparse_safe_push.py</code> &mdash; Fails if <code>safe_push.sh</code> is used while sparse-checkout omits <code>.github/</code>.</li>
+          <li><strong><code>gha-stale-workflows-audit.yml</code></strong> &mdash; Weekly (Mondays 05:30 UTC) + manual: stale scan + sparse guard; summary in Actions.</li>
+        </ul>
+        <p><strong>Verified:</strong> <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/23698001565" target="_blank" rel="noopener">GHA stale workflows audit</a> (Mar 29, 2026). Details: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/CHATWITHIT.MD" target="_blank" rel="noopener">CHATWITHIT.MD</a>.</p>
+      </div>
+    </div>
+
     <!-- Update: March 29, 2026 - Unified Audit track record & concentration (generator + UI) -->
     <div class="update-entry" style="--dot-color: #6366f1;" data-tags="audit,dashboard,track-record,concentration,playwright,unified-audit" data-category="crypto" data-types="improvement,fix,ui">
       <div class="update-date">Mar 29, 2026 &mdash; Audit Dashboard</div>
