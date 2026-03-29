@@ -1,7 +1,7 @@
 {
   "created_at": "2026-03-21T08:48:06.066016+00:00",
   "starting_balance": 10000,
-  "current_balance": 9981.470938783248,
+  "current_balance": 9982.172870733357,
   "leverage": 1,
   "tracker_type": "copytrader_raw_ungated",
   "description": "UNGATED copy trader forward-test. Accepts ALL picks with NO safety gates (no min score, no blacklist, no correlation limits, no LONG-only, no cooldowns). Purpose: compare pure signals vs gated version to see if gates add value.",
@@ -195,23 +195,23 @@
       "consensus_count": 1,
       "ungated": true
     },
-    "BTCUSDT_inverse_ml_enhanced_BTCUSDT_15m_D": {
-      "symbol": "BTCUSDT",
-      "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
-      "direction": "SELL",
-      "entry_price": 67186.0,
-      "take_profit": 65785.53058,
-      "stop_loss": 67857.86,
-      "score": 58.0,
-      "position_size": 72.0,
+    "FETUSDT_ml_enhanced_FETUSDT_1d_B_lightgbm": {
+      "symbol": "FETUSDT",
+      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+      "direction": "BUY",
+      "entry_price": 0.232422,
+      "take_profit": 0.26488,
+      "stop_loss": 0.22544933999999997,
+      "score": 54.0,
+      "position_size": 86.5,
       "leverage": 1,
-      "opened_at": "2026-03-28T15:25:09.203898+00:00",
+      "opened_at": "2026-03-29T21:24:58.919790+00:00",
       "current_pnl_pct": 0,
       "current_pnl_usdt": 0,
-      "hwm_price": 67186.0,
+      "hwm_price": 0.232422,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0,
-      "ml_score_at_entry": 0.58,
+      "ml_score_at_entry": 0.54,
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
       "ungated": true
@@ -576,6 +576,33 @@
       "pnl_pct": 1.0554219484266323,
       "pnl_usdt": 0.5277109742133161,
       "hours_held": 9.1
+    },
+    {
+      "symbol": "BTCUSDT",
+      "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
+      "direction": "SELL",
+      "entry_price": 67186.0,
+      "take_profit": 65785.53058,
+      "stop_loss": 67857.86,
+      "score": 58.0,
+      "position_size": 72.0,
+      "leverage": 1,
+      "opened_at": "2026-03-28T15:25:09.203898+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 66531.0,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 0.58,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true,
+      "close_reason": "TIME_EXIT_PROFIT",
+      "close_price": 66531.0,
+      "close_time": "2026-03-29T21:24:58.919790+00:00",
+      "pnl_pct": 0.9749054862620189,
+      "pnl_usdt": 0.7019319501086536,
+      "hours_held": 30.0
     }
   ],
   "snapshots": [
@@ -4128,22 +4155,32 @@
       "total_trades": 23,
       "wins": 3,
       "losses": 10
+    },
+    {
+      "time": "2026-03-29T21:24:58.919790+00:00",
+      "balance": 9982.172870733357,
+      "unrealized_pnl": 0,
+      "equity": 9982.172870733357,
+      "open_positions": 10,
+      "total_trades": 24,
+      "wins": 4,
+      "losses": 10
     }
   ],
   "stats": {
-    "total_trades": 23,
-    "wins": 3,
+    "total_trades": 24,
+    "wins": 4,
     "losses": 10,
     "tp_hits": 1,
     "sl_hits": 7,
     "trailing_stops": 0,
-    "time_exits": 5,
-    "total_pnl_usdt": -18.529061216753316,
+    "time_exits": 6,
+    "total_pnl_usdt": -17.82712926664466,
     "best_trade_pnl": 3.0877573131094316,
     "worst_trade_pnl": -10.60606060606061,
     "copytrader_metrics": {
-      "avg_hold_hours": 64.41,
-      "total_hold_hours": 837.3000000000001,
+      "avg_hold_hours": 61.95,
+      "total_hold_hours": 867.3000000000001,
       "hold_duration_buckets": {
         "0-4h": {
           "trades": 0,
@@ -4161,9 +4198,9 @@
           "pnl": -1.2
         },
         "24h+": {
-          "trades": 9,
-          "wins": 1,
-          "pnl": -18.3
+          "trades": 10,
+          "wins": 2,
+          "pnl": -17.6
         }
       },
       "entry_hour_performance": {
@@ -4181,6 +4218,11 @@
           "trades": 2,
           "wins": 2,
           "pnl": 2.63
+        },
+        "15": {
+          "trades": 1,
+          "wins": 1,
+          "pnl": 0.7
         }
       }
     }
