@@ -138,6 +138,14 @@ jobs:
         run: python -m copy_trader_intel.non_crypto_consensus || echo "Non-crypto consensus warning (non-fatal)"
         continue-on-error: true
 
+      - name: Run contrarian consensus scanner
+        run: python alpha_engine/contrarian_consensus.py || echo "Contrarian consensus warning (non-fatal)"
+        continue-on-error: true
+
+      - name: Run walk-forward validation
+        run: python -m alpha_engine.walkforward_validator || echo "Walk-forward validation warning (non-fatal)"
+        continue-on-error: true
+
       - name: Generate dashboard payload and build HTML
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"

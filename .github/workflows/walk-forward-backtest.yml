@@ -17,6 +17,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GH_PAT: ${{ secrets.GH_PAT }}
+
 jobs:
   walk-forward:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -25,6 +28,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -57,8 +62,8 @@ jobs:
           if [ -f alpha_engine/data/walk_forward_results.json ]; then
             git add alpha_engine/data/walk_forward_results.json
             git diff --cached --quiet || git commit -m "data: weekly walk-forward backtest results $(date -u +%Y-%m-%d)"
-            git pull --rebase origin main
-            git push
+            git pull --rebase origin main || true
+            bash .github/scripts/safe_push.sh
           else
             echo "No results file generated"
           fi

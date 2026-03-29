@@ -33,6 +33,40 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
+## [CURSOR / ANTIGRAVITY] 2026-03-28 — Predictions + audit dashboard (GitHub `main`)
+
+**Shipped in this commit batch:**
+
+1. **`predictions/audit_signal_enrichment.py` + `predictions/db.py`** (already on `main`): exports add `audit_alignment_score`, `predictor_tier`, `enhanced_conviction` by blending SQLite tiers with fleet direction counts from `audit_trail/data/dashboard_payload.json` → `picks.active`. `export_leaderboard_json` also writes **`predictions/data/active_predictions.json`** with the same enriched rows.
+
+2. **`predictions/fix_data.py`**: `export_data()` now calls `enrich_prediction_rows()` so manual clean/export keeps `active_predictions.json` aligned with DB export behavior.
+
+3. **`audit_trail/dashboard_generator.py`**: `_extract_confidence()` checks **`enhanced_conviction` first** for the predictions pick source. **`_build_strategy_symbol_track_stats`** treats **`exit_reason`** `TP_HIT` / `SL_HIT` and `CLOSED` / `TIME_EXIT` with signed **pnl** so symbol-level track stats match universal resolver output.
+
+**Verification:** `python -m py_compile` on touched modules; `pytest tests/test_prediction_market_consensus.py` (2 passed). CI on push: existing workflows (`analyst-tracker`, `social-prediction-tracker`, dashboard generators as scheduled).
+
+---
+
+## [CURSOR] 2026-03-29 — GitHub Actions: stale jobs, bootstrap fix, guardrails
+
+**What was wrong**
+- **SUPERPOWERS bootstrap** failed because sparse checkout only included `ml_battleground` while steps called `bash .github/scripts/safe_push.sh` (file missing on the runner). **Fix on `main`:** sparse-checkout now includes `.github`, job `env.GH_PAT` for push auth, timeouts increased (bootstrap 45m, parallel scans 20m).
+- **Walk-forward weekly** used bare `git push` and could fail under branch protection; **fix:** PAT checkout + `safe_push.sh`, timeout **120m**, `git pull --rebase || true` before push.
+- **Orphan workflows** `backtest.yml` / `deploy.yml` (files gone from repo) still showed in Actions — **disabled** on GitHub to clear noise.
+
+**New / updated tooling (repo)**
+- `tools/find_stale_github_workflows.py` — lists never-run and stale workflows via `gh api`; args: `[min_days]`, `--repo`, `--summary-file` (for Step Summary).
+- `tools/check_workflow_sparse_safe_push.py` — fails CI if `safe_push.sh` appears with sparse-checkout that omits `.github/`.
+- `.github/workflows/gha-stale-workflows-audit.yml` — **Mondays 05:30 UTC** + manual: runs stale scan + sparse guard; writes summary.
+
+**Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` → OK; `python -c "yaml.safe_load(...)"` on edited workflows → OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
+
+**Tests run (GitHub):** After push, use Actions → **GHA stale workflows audit** → *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** → *Run workflow* and confirm jobs pass (long-running).
+
+**Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
+
+---
+
 ## 2026-03-26 ~11:45 PM EST — Claude Opus (CSV Trade Quality Audit)
 
 ### CRITICAL: Score < 20 = 37.1% WR vs Score 20+ = 97% WR
@@ -2047,5 +2081,42 @@ Created comprehensive strategy origin document tracing top 20 strategies to thei
 3. `docs: ROOT_ORIGIN_CLAUDE.MD — strategy origins, feed audit, 30-day roadmap`
 4. `feat(analysis): crypto signal analysis report + Monte Carlo`
 5. `fix(dashboard): add 15s timeout to fresh data fetch`
+
+---
+
+## 2026-03-29 — Cursor (audit track record, concentration, Playwright local fixes)
+
+### Fixes shipped
+
+1. **`_compute_closed_pnl_concentration_by_source`** (`audit_trail/dashboard_generator.py`) — was referenced by `generate()` but missing, which would cause a **runtime NameError** on the next full generator run. Implemented: share of **capped positive** closed PnL by `source_system`, plus `top1` / `top3` / top-5 breakdown. Exposed as **`summary.closed_pnl_concentration`** in `dashboard_payload.json`.
+
+2. **Symbol-level track stats + universal resolver** — `_build_strategy_symbol_track_stats` only looked at `status` in `WON`/`TP_HIT`/etc. Rows from **`universal_resolved_picks.json`** use **`status: CLOSED`** and **`exit_reason: TP_HIT` / `SL_HIT` / `TIME_EXIT`**, so **wins/losses stayed at zero** and **`sym_track_wr` was always null**. Logic now prefers **`exit_reason`**, then legacy status, then **`TIME_EXIT` / `CLOSED` + PnL sign** for ambiguous closes.
+
+3. **`track_record_tooltip`** — safe display when **`sym_track_wr`** is null (`n/a` instead of formatting `None`).
+
+### UI enhancements (`audit_dashboard/template.html`)
+
+- **TRACK / IC regime hover**: When **`sym_track_total >= 3`**, show **symbol-specific WR** and **ΣPnL**; optional footnote for strategy-wide WR; **`title`** carries **`track_record_tooltip`**.
+- **Summary card** (no filters only): **Top-1 PnL share** from **`closed_pnl_concentration`** with tooltip listing top sources (pipeline concentration).
+
+### Playwright (`playwright.config.ts`)
+
+- **`testIgnore: ['**/.kilo/**', ...]`** — stops duplicate discovery of the same specs under **`.kilo/worktrees/*`** (was running 16× `no_js_errors`).
+- **`baseURL` / `webServer.url` → `http://127.0.0.1:5173`** — matches **`serve_local.py`** binding **`127.0.0.1`** only; **`localhost`** on Windows often resolves to **`::1`** → **ECONNREFUSED**.
+
+### Tests run (local)
+
+| Check | Result |
+|--------|--------|
+| `python -m py_compile audit_trail/dashboard_generator.py` | OK |
+| `python tools/audit_payload_health.py` | OK (payload age warning if stale) |
+| `npx playwright test tests/audit_dashboard_quality.spec.ts --project="Desktop Chrome"` | **Pass:** page loads **without JS errors**, summary cards, tabs, filters, etc. **Fail (pre-existing / data):** Systems tab ML copy, Mercury2 string, direction filter — not caused by this diff |
+| `tests/no_js_errors.spec.ts` | **Not green** in this workspace: Next chunk **`a2ac3a6616d60872.js`** missing under served path (404) — restore chunk or adjust test path separately |
+
+### Follow-up enhancements (not in this commit)
+
+- Export a **trimmed `strategy_symbol_track`** map (keys for **active** symbols only) for external tools / alerts.
+- **`feature_snapshot` on entry** for “similar setup” replay (see ROOT_ORIGIN_CURSOR §L1).
+- Fix or skip **`no_js_errors`** until **`next/_next/static/chunks/...`** is present locally or the spec uses the **js-proxy** URL shape **`serve_local`** expects.
 
 ---
