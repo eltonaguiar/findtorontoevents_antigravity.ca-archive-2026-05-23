@@ -1,35 +1,78 @@
 {
   "metadata": {
-    "timestamp": "2026-03-29T07:56:53.292110+00:00",
+    "timestamp": "2026-03-29T08:34:36.572854+00:00",
     "total_mutations": 5,
-    "total_picks": 1,
-    "mutations_triggered": 1,
-    "mutations_silent": 4,
+    "total_picks": 3,
+    "mutations_triggered": 3,
+    "mutations_silent": 2,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
   "picks": [
     {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "TRXUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 0.3181,
-      "take_profit": 0.32111,
-      "stop_loss": 0.315842,
-      "confidence": 0.4685,
+      "strategy": "rapid_momentum_filter_mut",
+      "symbol": "LTCUSDT",
+      "signal_type": "SELL",
+      "direction": "SELL",
+      "entry_price": 53.97,
+      "take_profit": 53.4155,
+      "stop_loss": 54.3859,
+      "confidence": 0.5744,
       "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$0.3106 (2.43% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-03-29T07:56:53.270708+00:00",
+      "reason": "RapidFire MACD-confirmed: SELL, histogram=-0.009112 (accelerating) \u2014 momentum confirmed",
+      "timestamp": "2026-03-29T08:34:36.554230+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "momentum_filter",
+      "macd_histogram": -0.00911217,
+      "histogram_accelerating": true,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "symbol": "LTCUSDT",
+      "signal_type": "SELL",
+      "direction": "SELL",
+      "entry_price": 53.97,
+      "take_profit": 53.4155,
+      "stop_loss": 54.3859,
+      "confidence": 0.4766,
+      "risk_reward": 1.33,
+      "reason": "RapidFire RSI-filtered: SELL, RSI=45.5 (>40 room to fall) \u2014 not chasing extremes",
+      "timestamp": "2026-03-29T08:34:36.569906+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "rsi_filter",
+      "rsi_14": 45.5,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "rapid_trend_only_mut",
+      "symbol": "LTCUSDT",
+      "signal_type": "SELL",
+      "direction": "SELL",
+      "entry_price": 53.97,
+      "take_profit": 53.4155,
+      "stop_loss": 54.3859,
+      "confidence": 0.4604,
+      "risk_reward": 1.33,
+      "reason": "RapidFire trend-only: SELL with 200-EMA trend, price below EMA200=$55.0833 (2.02% distance) \u2014 no counter-trend trades",
+      "timestamp": "2026-03-29T08:34:36.546986+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "trend_filter",
-      "ema_200": 0.310566,
-      "trend_distance": 0.0243,
+      "ema_200": 55.0833,
+      "trend_distance": 0.0202,
       "timeframe": "1h"
     }
   ],
@@ -39,12 +82,22 @@
       "parent": "rapid_fire",
       "mutation": "trend_filter",
       "picks": 1
+    },
+    {
+      "strategy": "rapid_momentum_filter_mut",
+      "parent": "rapid_fire",
+      "mutation": "momentum_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "parent": "rapid_fire",
+      "mutation": "rsi_filter",
+      "picks": 1
     }
   ],
   "mutations_silent": [
-    "rapid_momentum_filter_mut",
     "rapid_volume_gate_mut",
-    "rapid_top10_only_mut",
-    "rapid_rsi_filter_mut"
+    "rapid_top10_only_mut"
   ]
 }

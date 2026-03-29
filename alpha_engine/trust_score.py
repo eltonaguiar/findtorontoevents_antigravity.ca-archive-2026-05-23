@@ -27,10 +27,29 @@ from pathlib import Path
 DATA_DIR = Path(__file__).parent / "data"
 
 
+def _as_wr_pct(value):
+    """Normalize win-rate values to 0-100 percentage scale."""
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if 0 < val <= 1.0:
+        return val * 100.0
+    return val
+
+
 def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None):
     """Compute trust score 0-10 for a single pick."""
     score = 0
     breakdown = {}
+    extra = pick.get("extra") or {}
+    if isinstance(extra, str):
+        try:
+            extra = json.loads(extra)
+        except Exception:
+            extra = {}
+    elif not isinstance(extra, dict):
+        extra = {}
 
     # --- Component 1: Freshness (0-1) ---
     ts = pick.get("timestamp") or pick.get("created_at") or pick.get("scan_timestamp")
@@ -60,7 +79,7 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     symbol = pick.get("symbol", "")
 
     # Use forward WR from pick data (computed by dashboard_generator)
-    fwd_wr = pick.get("strat_fwd_wr") or pick.get("forward_wr")
+    fwd_wr = _as_wr_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
     fwd_trades = pick.get("strat_fwd_trades") or pick.get("forward_trades") or 0
 
     if fwd_wr is not None and fwd_trades >= 10:
@@ -72,13 +91,13 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
             track_record = 1
     elif strategy_perf and strategy in strategy_perf:
         sp = strategy_perf[strategy]
-        wr = sp.get("win_rate", 0)
+        wr = _as_wr_pct(sp.get("win_rate", 0))
         trades = sp.get("closed_picks", sp.get("total_trades", 0))
-        if trades >= 10 and wr >= 0.60:
+        if trades >= 10 and wr >= 60:
             track_record = 3
-        elif trades >= 5 and wr >= 0.50:
+        elif trades >= 5 and wr >= 50:
             track_record = 2
-        elif trades >= 5 and wr >= 0.40:
+        elif trades >= 5 and wr >= 40:
             track_record = 1
 
     score += track_record

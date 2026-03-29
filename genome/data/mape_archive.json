@@ -86,6 +86,370 @@
           ]
         },
         "sell_tree": {
+          "type": "unary",
+          "value": "tanh",
+          "children": [
+            {
+              "type": "binary",
+              "value": "gt",
+              "children": [
+                {
+                  "type": "binary",
+                  "value": "lt",
+                  "children": [
+                    {
+                      "type": "input",
+                      "value": "bb_lower",
+                      "children": []
+                    },
+                    {
+                      "type": "binary",
+                      "value": "gt",
+                      "children": [
+                        {
+                          "type": "unary",
+                          "value": "neg",
+                          "children": [
+                            {
+                              "type": "input",
+                              "value": "close",
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "binary",
+                          "value": "min",
+                          "children": [
+                            {
+                              "type": "input",
+                              "value": "ema_9",
+                              "children": []
+                            },
+                            {
+                              "type": "input",
+                              "value": "rsi_2",
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "input",
+                  "value": "high",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        "buy_formula": "gt(min(sin(max(0.600, pct_7)), div(div(volume, 0.217), max(vol_ratio, 0.501))), div(sub(volume, 0.146), add(0.762, clip(gt(0.997, obv)))))",
+        "sell_formula": "tanh(gt(lt(bb_lower, gt(neg(close), min(ema_9, rsi_2))), high))",
+        "tp_pct": 0.0814,
+        "sl_pct": 0.03,
+        "buy_threshold": -0.041,
+        "sell_threshold": 0.037,
+        "max_hold_bars": 48,
+        "parents": [
+          "gp_2db05a0b88a5"
+        ],
+        "mutation_log": [
+          "crossover(GPX_Gen210_c44640, GPX_Gen299_21ef0a)",
+          "mutation(rate=0.20)"
+        ],
+        "created_at": "2026-03-29T08:14:44.453435+00:00",
+        "fitness": {
+          "overall_fitness": 0.3577333333333333,
+          "per_symbol": {
+            "BTCUSDT": {
+              "win_rate": 0.3256,
+              "avg_win_pct": 6.9493,
+              "avg_loss_pct": 3.6056,
+              "profit_factor": 0.9304,
+              "sharpe_ratio": -2.5578,
+              "max_drawdown_pct": 23.0263,
+              "total_return_pct": -12.048,
+              "total_trades": 43,
+              "wins": 14,
+              "losses": 29,
+              "overall_fitness": -0.0349,
+              "final_capital": 8795.2,
+              "trades": [
+                {
+                  "entry_idx": 733,
+                  "exit_idx": 775,
+                  "direction": "SHORT",
+                  "pnl_pct": 8.0695,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 775,
+                  "exit_idx": 798,
+                  "direction": "SHORT",
+                  "pnl_pct": 7.9608,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 798,
+                  "exit_idx": 821,
+                  "direction": "SHORT",
+                  "pnl_pct": -4.4479,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 821,
+                  "exit_idx": 837,
+                  "direction": "SHORT",
+                  "pnl_pct": 8.3793,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 837,
+                  "exit_idx": 841,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.8943,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 841,
+                  "exit_idx": 862,
+                  "direction": "SHORT",
+                  "pnl_pct": -4.4226,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 862,
+                  "exit_idx": 910,
+                  "direction": "SHORT",
+                  "pnl_pct": 3.9405,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 910,
+                  "exit_idx": 935,
+                  "direction": "SHORT",
+                  "pnl_pct": -4.1731,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 935,
+                  "exit_idx": 948,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.4837,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 948,
+                  "exit_idx": 994,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.5179,
+                  "exit_reason": "SL"
+                }
+              ]
+            },
+            "ETHUSDT": {
+              "win_rate": 0.4359,
+              "avg_win_pct": 6.6047,
+              "avg_loss_pct": 3.7948,
+              "profit_factor": 1.3449,
+              "sharpe_ratio": 10.4081,
+              "max_drawdown_pct": 24.3151,
+              "total_return_pct": 25.7912,
+              "total_trades": 39,
+              "wins": 17,
+              "losses": 22,
+              "overall_fitness": 0.5544,
+              "final_capital": 12579.12,
+              "trades": [
+                {
+                  "entry_idx": 682,
+                  "exit_idx": 690,
+                  "direction": "LONG",
+                  "pnl_pct": 8.2462,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 690,
+                  "exit_idx": 738,
+                  "direction": "LONG",
+                  "pnl_pct": -5.3003,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 738,
+                  "exit_idx": 786,
+                  "direction": "LONG",
+                  "pnl_pct": 4.3832,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 786,
+                  "exit_idx": 790,
+                  "direction": "LONG",
+                  "pnl_pct": -4.0281,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 790,
+                  "exit_idx": 838,
+                  "direction": "LONG",
+                  "pnl_pct": 1.6159,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 838,
+                  "exit_idx": 844,
+                  "direction": "LONG",
+                  "pnl_pct": -4.3183,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 844,
+                  "exit_idx": 892,
+                  "direction": "LONG",
+                  "pnl_pct": 2.2183,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 892,
+                  "exit_idx": 901,
+                  "direction": "LONG",
+                  "pnl_pct": -4.0903,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 901,
+                  "exit_idx": 949,
+                  "direction": "LONG",
+                  "pnl_pct": 5.7327,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 949,
+                  "exit_idx": 963,
+                  "direction": "LONG",
+                  "pnl_pct": -3.3388,
+                  "exit_reason": "SL"
+                }
+              ]
+            },
+            "SOLUSDT": {
+              "win_rate": 0.4,
+              "avg_win_pct": 7.7938,
+              "avg_loss_pct": 3.8441,
+              "profit_factor": 1.3516,
+              "sharpe_ratio": 10.7841,
+              "max_drawdown_pct": 37.734,
+              "total_return_pct": 37.8783,
+              "total_trades": 50,
+              "wins": 20,
+              "losses": 30,
+              "overall_fitness": 0.5537,
+              "final_capital": 13787.83,
+              "trades": [
+                {
+                  "entry_idx": 731,
+                  "exit_idx": 750,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.349,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 750,
+                  "exit_idx": 769,
+                  "direction": "SHORT",
+                  "pnl_pct": 9.3898,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 769,
+                  "exit_idx": 812,
+                  "direction": "SHORT",
+                  "pnl_pct": 9.4833,
+                  "exit_reason": "TP"
+                },
+                {
+                  "entry_idx": 812,
+                  "exit_idx": 825,
+                  "direction": "SHORT",
+                  "pnl_pct": -4.2828,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 825,
+                  "exit_idx": 828,
+                  "direction": "SHORT",
+                  "pnl_pct": -4.9711,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 828,
+                  "exit_idx": 830,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.9179,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 830,
+                  "exit_idx": 878,
+                  "direction": "SHORT",
+                  "pnl_pct": 4.8674,
+                  "exit_reason": "TIME"
+                },
+                {
+                  "entry_idx": 878,
+                  "exit_idx": 916,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.2147,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 916,
+                  "exit_idx": 935,
+                  "direction": "SHORT",
+                  "pnl_pct": -3.9737,
+                  "exit_reason": "SL"
+                },
+                {
+                  "entry_idx": 935,
+                  "exit_idx": 979,
+                  "direction": "SHORT",
+                  "pnl_pct": 8.5081,
+                  "exit_reason": "TP"
+                }
+              ]
+            }
+          }
+        },
+        "dna_hash": "17d713bc7473b04f"
+      },
+      "behavior": {
+        "trades_per_day": 0.32,
+        "avg_hold_time_bars": 28.1,
+        "max_position_exposure": 0.1114,
+        "long_short_ratio": 1.0,
+        "regime_preference": 0.5,
+        "tree_complexity": 17.0
+      }
+    },
+    "(0, 3, 2, 0, 0)": {
+      "coords": [
+        0,
+        3,
+        2,
+        0,
+        0
+      ],
+      "fitness": 0.30596666666666666,
+      "occupancy_count": 34,
+      "strategy": {
+        "strategy_id": "gp_9be77b0c943a",
+        "name": "GPX_Gen102_0c943a",
+        "generation": 102,
+        "buy_tree": {
           "type": "binary",
           "value": "add",
           "children": [
@@ -497,9 +861,14 @@
           "value": "lt",
           "children": [
             {
-              "type": "unary",
-              "value": "sin",
+              "type": "binary",
+              "value": "div",
               "children": [
+                {
+                  "type": "constant",
+                  "value": 0.4033,
+                  "children": []
+                },
                 {
                   "type": "binary",
                   "value": "sub",
@@ -1552,7 +1921,7 @@
           "children": [
             {
               "type": "binary",
-              "value": "sub",
+              "value": "div",
               "children": [
                 {
                   "type": "input",
@@ -1573,16 +1942,16 @@
           "value": "lt",
           "children": [
             {
-              "type": "binary",
-              "value": "sub",
+              "type": "unary",
+              "value": "log",
               "children": [
                 {
                   "type": "binary",
                   "value": "mul",
                   "children": [
                     {
-                      "type": "input",
-                      "value": "vwap",
+                      "type": "constant",
+                      "value": 0.5357,
                       "children": []
                     },
                     {
@@ -3080,7 +3449,7 @@
                     },
                     {
                       "type": "binary",
-                      "value": "lt",
+                      "value": "div",
                       "children": [
                         {
                           "type": "binary",
@@ -4868,11 +5237,11 @@
           "children": [
             {
               "type": "binary",
-              "value": "mul",
+              "value": "gt",
               "children": [
                 {
                   "type": "binary",
-                  "value": "max",
+                  "value": "lt",
                   "children": [
                     {
                       "type": "unary",
@@ -4908,8 +5277,8 @@
                       ]
                     },
                     {
-                      "type": "binary",
-                      "value": "lt",
+                      "type": "unary",
+                      "value": "log",
                       "children": [
                         {
                           "type": "binary",
@@ -6443,7 +6812,7 @@
           "children": [
             {
               "type": "binary",
-              "value": "sub",
+              "value": "min",
               "children": [
                 {
                   "type": "input",
@@ -6475,7 +6844,7 @@
               "children": [
                 {
                   "type": "binary",
-                  "value": "div",
+                  "value": "lt",
                   "children": [
                     {
                       "type": "unary",
