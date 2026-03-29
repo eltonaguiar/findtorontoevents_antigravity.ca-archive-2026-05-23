@@ -107,7 +107,7 @@ BANNED_SYSTEMS = {
 # Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
 # Signals with extreme volume spikes often represent "exit liquidity"
 # or late-stage FOMO.
-MAX_VOLUME_RATIO = 2.5 # Relaxed from 1.3 for Capitulation Regime
+MAX_VOLUME_RATIO = 1.5 # Restored from 2.5 — overly relaxed during capitulation
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
 # Multi-symbol validation: strategies must prove themselves across 3+ symbols
