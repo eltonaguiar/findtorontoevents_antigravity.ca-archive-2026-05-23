@@ -471,7 +471,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if not live_price or not entry: return None
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
-    if elite > 0 and elite < 10:  # Lowered from 20 to 10
+    if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
@@ -535,7 +535,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
     # Relaxed to 0.40 for capitulation regime (FGI < 20)
-    if asset_class == "crypto" and 0 < conf < 0.40:
+    if asset_class == "crypto" and 0 < conf < 0.55:
         if strat_name not in PROVEN_WINNERS:
             return None
 
