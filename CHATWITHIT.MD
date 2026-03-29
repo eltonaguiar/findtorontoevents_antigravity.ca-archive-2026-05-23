@@ -61,7 +61,7 @@ production_scanner.py (Scan & Auto-Tweak)
 
 **Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` → OK; `python -c "yaml.safe_load(...)"` on edited workflows → OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
 
-**Tests run (GitHub):** `GHA stale workflows audit` **passed** on 2026-03-29 — https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/23698001565 (stale scan + `check_workflow_sparse_safe_push`). For long validation, run **SUPERPOWERS - Bootstrap All 3 ML Systems** manually (heavy).
+**Tests run (GitHub):** After push, use Actions → **GHA stale workflows audit** → *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** → *Run workflow* and confirm jobs pass (long-running).
 
 **Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
 
@@ -2081,44 +2081,5 @@ Created comprehensive strategy origin document tracing top 20 strategies to thei
 3. `docs: ROOT_ORIGIN_CLAUDE.MD — strategy origins, feed audit, 30-day roadmap`
 4. `feat(analysis): crypto signal analysis report + Monte Carlo`
 5. `fix(dashboard): add 15s timeout to fresh data fetch`
-
----
-
-## 2026-03-29 — Cursor (audit track record, concentration, Playwright local fixes)
-
-### Fixes shipped
-
-1. **`_compute_closed_pnl_concentration_by_source`** (`audit_trail/dashboard_generator.py`) — implements **`summary.closed_pnl_concentration`**: share of **capped positive** closed PnL by **`source_system`**, plus **top1 / top3 / top-5** breakdown (avoids **NameError** when `generate()` runs).
-
-2. **Symbol-level track stats** — `_build_strategy_symbol_track_stats` now respects **`exit_reason`** (`TP_HIT` / `SL_HIT` / `TIME_EXIT`) for rows with **`status: CLOSED`** (universal resolver shape), so **`sym_track_wr`** is populated.
-
-3. **`track_record_tooltip`** — uses **`n/a`** when **`sym_track_wr`** is null; wording **“closed on {symbol}”**.
-
-### UI (`audit_dashboard/template.html`)
-
-- **IC regime hover / TRACK**: prefer **symbol WR** when **`sym_track_total >= 3`**; **ΣPnL**; **`title`** = **`track_record_tooltip`**.
-- **Summary card** (no filters): **Top-1 PnL share** from **`closed_pnl_concentration`**.
-
-### Playwright (`playwright.config.ts`)
-
-- **`testIgnore: ['**/.kilo/**', '**/node_modules/**']`** — avoids duplicate specs under **`.kilo/worktrees`**.
-- **`baseURL` / `webServer.url` → `http://127.0.0.1:5173`** — matches **`serve_local.py`** (`127.0.0.1` only).
-
-### Tests (local)
-
-- `python -m py_compile audit_trail/dashboard_generator.py` — OK  
-- `python tools/audit_payload_health.py` — OK (may warn if payload stale)  
-- `npx playwright test tests/audit_dashboard_quality.spec.ts --project="Desktop Chrome"` — **core pass** (incl. **no JS errors** on load); some cases (Systems/ML copy, Mercury2 text, direction filter) **fail** — treat as **pre-existing / data**, not this diff  
-- **`tests/no_js_errors.spec.ts`** — needs **Next chunk** on disk / correct proxy path (often **404** in minimal workspace)
-
-### Git push
-
-If **`.git/index.lock`** blocks commit, remove stale lock after closing other git clients, then:
-
-`git add audit_trail/dashboard_generator.py audit_dashboard/template.html playwright.config.ts CHATWITHIT.MD && git commit -m "fix(audit): PnL concentration + sym track exit_reason; UI; Playwright" && git pull --rebase origin main && git push origin main`
-
-### Follow-ups
-
-- Trimmed **`strategy_symbol_track`** export for actives; **`feature_snapshot`** on entry; restore or proxy **chunk** for **`no_js_errors`**.
 
 ---

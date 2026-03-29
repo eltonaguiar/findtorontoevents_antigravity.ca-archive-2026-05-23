@@ -2039,8 +2039,8 @@ def _extract_confidence(raw: dict) -> float:
     Handles: numeric confidence, text confidence (HIGH/MEDIUM/LOW),
     sentiment_score, probability, ml_score, score, win_rate, sharpe-derived.
     """
-    # Try numeric confidence fields first
-    for key in ("confidence", "ml_score", "score", "probability"):
+    # Try numeric confidence fields first (enhanced_conviction: predictions + audit cross-signal)
+    for key in ("enhanced_conviction", "confidence", "ml_score", "score", "probability"):
         val = raw.get(key)
         if val is not None:
             # Handle text values like "HIGH", "MEDIUM", "LOW"
@@ -2711,6 +2711,7 @@ JSON_PICK_SOURCES = [
     ("battleground_mutations", "genome/data/battleground_mutation_picks.json", None),
     # ── Revival systems (stale-system reviver generates picks for dormant systems) ──
     ("revival_all", "genome/data/revival_all_picks.json", None),
+    ("revival_dormant_strategies", "genome/data/revival_dormant_strategies_picks.json", None),
     ("revival_battleground", "genome/data/revival_battleground_picks.json", None),
     ("revival_breakout_a", "genome/data/revival_breakout_a_pure_sr_picks.json", None),
     ("revival_breakout_b", "genome/data/revival_breakout_b_ml_picks.json", None),
@@ -3520,10 +3521,21 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
         pnl = float(pick.get("pnl_pct", 0) or 0)
         entry["sym_track_pnl"] = round(entry["sym_track_pnl"] + pnl, 4)
         status = (pick.get("status") or pick.get("outcome") or "").upper()
-        if status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
+        exit_reason = (pick.get("exit_reason") or "").upper()
+        # Universal resolver rows often use status=CLOSED + exit_reason=TP_HIT/SL_HIT/TIME_EXIT
+        if exit_reason == "TP_HIT":
+            entry["sym_track_wins"] += 1
+        elif exit_reason == "SL_HIT":
+            entry["sym_track_losses"] += 1
+        elif status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
             entry["sym_track_wins"] += 1
         elif status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL"):
             entry["sym_track_losses"] += 1
+        elif exit_reason == "TIME_EXIT" or status == "CLOSED":
+            if pnl > 0.01:
+                entry["sym_track_wins"] += 1
+            elif pnl < -0.01:
+                entry["sym_track_losses"] += 1
     # Compute WR for each entry
     for entry in stats.values():
         resolved = entry["sym_track_wins"] + entry["sym_track_losses"]
@@ -5722,6 +5734,9 @@ def collect_all_picks():
             _gate_low_rr,
         )
 
+    if _ghost_skipped:
+        log.info("Skipped %d ghost systems", _ghost_skipped)
+
     return active, closed, all_closed_including_expired
 
 
@@ -6011,9 +6026,11 @@ def collect_system_stats(active, closed, all_closed=None):
             s["excluded_closed"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
-    # (skip hidden/inactive systems)
+    # (skip hidden/inactive/ghost systems)
     for sys_name, _, _ in JSON_PICK_SOURCES:
         if sys_name in _HIDDEN_SYSTEMS:
+            continue
+        if sys_name in _GHOST_SYSTEMS:
             continue
         if sys_name not in systems:
             systems[sys_name] = {
@@ -6041,6 +6058,8 @@ def collect_system_stats(active, closed, all_closed=None):
     result = []
     for name, s in sorted(systems.items()):
         if name in _HIDDEN_SYSTEMS:
+            continue
+        if name in _GHOST_SYSTEMS:
             continue
         total = s["wins"] + s["losses"] + s["zero_pnl"]
         wr = _calculate_win_rate_pct(s["wins"], s["losses"], s["zero_pnl"])
