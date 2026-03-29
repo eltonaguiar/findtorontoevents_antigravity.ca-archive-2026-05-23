@@ -2183,3 +2183,151 @@ zombie\ signals when the underlying ML pipeline is degraded or offline.
 
 ---
 
+## 2026-03-29 — GitHub Copilot / Claude Sonnet 4.6 (Portfolio Analysis Report + Mercury 2 Quant Diagnostic)
+
+---
+
+### Portfolio Analysis Report
+
+**Scope:** `audit_trail/data/universal_resolved_picks.json` (1,914 closed) + `audit_trail/data/dashboard_payload.json` (7,528 unique closed across all sources).
+
+#### Headline Metrics
+
+| Metric | Universal (closed) | Portfolio-Wide |
+|--------|-------------------|----------------|
+| Total picks | 1,914 | 7,528 |
+| Win Rate | 43.1% | 44.4% |
+| Profit Factor | 1.32 | 0.92 ❌ |
+| Avg PnL | +0.31% | — |
+| Sharpe (annual) | — | -1.34 ❌ |
+| MC edge (1k sims) | 84% profitable | — |
+
+#### Source Performance Breakdown
+
+| Source | WR | n | Avg PnL | Notes |
+|--------|----|---|---------|-------|
+| `revival_all` | 97.8% | 46 | — | Top performer |
+| `polymarket:consensus` | 95.5% | 44 | +3.25% | Analyst consensus |
+| `trusted_genome` | 80.0% | 25 | — | High-conviction DNA |
+| `predictions` | 66.0% | 344 | — | Solid volume |
+| `PROVEN tier` | 61.6% | 636 | +1.62% | Trust-gated |
+| `hl_funding_fade` | 21.4% | — | -2.21% | Bottom performer |
+| `dna_winner_picks` | 20.2% | — | — | Underperforming |
+| `aggregated_picks` | 20.0% | — | — | Underperforming |
+| `claude_gainer_ml` | — | — | negative | edge=-4.35 |
+
+#### Predictive Signals (Spearman Correlations)
+
+| Feature | Spearman ρ | Notes |
+|---------|------------|-------|
+| `trust_score` | +0.352 | Best predictor — 2.3× better than raw score |
+| `score` | +0.154 | Secondary signal |
+| `confidence` | +0.143 | Third signal |
+| `agreement_count` | -0.075 | **Anti-predictive** — high agreement → worse outcomes |
+
+Key takeaway: `trust_score` dominates. `agreement_count` is inversely correlated — ensemble voting count alone is a noisy signal.
+
+#### Symbol Concentration (Critical Risk)
+
+| Symbol | PnL Share | Risk Level |
+|--------|-----------|------------|
+| FETUSDT | **+248%** | CRITICAL — single symbol carrying entire portfolio |
+| TRXUSDT | **-246%** | CRITICAL — single symbol wiping portfolio |
+| Others | ~±2–5% each | Normal |
+
+**Action required:** FETUSDT and TRXUSDT exposure must be capped. The current net PnL is essentially: FETUSDT gains minus TRXUSDT losses plus noise. The 7,528-pick portfolio has PF=0.92 net-negative largely because these two cancel each other out at extreme scale.
+
+#### Smart Picks Snapshot (5 active)
+
+All 5 current smart picks are in profit (avg +0.37% open PnL). Source: `alpha_engine/data/smart_picks.json` — all from PROVEN tier. Prior 3 resolved smart pick batches averaged 57.1% WR.
+
+#### Underperforming Strategy Patterns
+
+1. **`hl_funding_fade`** — WR 21.4%, avg_pnl -2.21%, edge score -8.26. Structural loser. Funding rate signals are mean-reverting in low-volatility markets but blown out in trending conditions. Recommend: ban or heavily filter by regime.
+
+2. **`claude_gainer_ml`** — edge -4.35. ML model likely overfit on historical gain patterns; insufficient out-of-sample performance. Recommend: retrain with stricter regularization or quarantine.
+
+3. **`aggregated_picks` / `dna_winner_picks`** — ~20% WR. Ensemble aggregation without quality gating allows low-quality signals to flood the pick pool. Recommend: require minimum `trust_score > 0.4` before aggregation.
+
+4. **`st_fear_greed_contrarian`** — low edge from recent audit data. Sentiment contrarian signals are notoriously regime-dependent; need market-regime filter before use.
+
+#### Recommendations
+
+1. **Cap symbol exposure** at 15% of portfolio PnL per symbol — FETUSDT/TRXUSDT are the primary variance drivers
+2. **Gate all sources on `trust_score > 0.35`** — single strongest predictor (Spearman 0.352)
+3. **Revive `revival_all` and `polymarket:consensus`** as primary signal sources (97.8% and 95.5% WR)
+4. **Ban `hl_funding_fade`** from live picks until regime filter is implemented
+5. **Retrain `claude_gainer_ml`** with 90-day rolling window and stricter cross-validation
+6. **Suppress `agreement_count` as a sizing factor** — it is anti-predictive
+7. **Track PROVEN tier separately** — 636 trades at 61.6% WR and +1.62% avg PnL is the operational benchmark
+
+---
+
+### Mercury 2 Quant-Level Diagnostic
+
+**Applied to:** `mercury2/` codebase + workflow definitions + backtest data
+
+#### System Overview
+
+- **Architecture:** XGBoost + LightGBM + CatBoost ensemble, 34-coin universe
+- **Entry point:** `python -m mercury2` (via `mercury2/__main__.py`)  
+- **Schedule:** Hourly at :35 (`.github/workflows/mercury2-scan.yml`), re-enabled 2026-03-16
+- **Key files:** `scanner.py`, `trainer.py`, `ensemble.py`, `features.py`, `risk_engine.py`, `data_fetcher.py`, `config.py`, `audit_push.py`
+- **Force mode:** `MERCURY2_FORCE_MODE` env var bypasses validation — used for testing only
+
+#### Performance Audit
+
+| Variant | n | PF | Win Rate | Status |
+|---------|---|-----|---------|--------|
+| `mercury2` (main) | 46 | 1.11 | — | MARGINAL (p=0.7553) |
+| `mercury2_fast` | 15 | 0.02 | 25% | **BANNED** (auto_tuner.py:136) |
+
+Statistical test (backtest_4month_analysis.json): p=0.7553 — not significant at α=0.05. The PF of 1.11 with n=46 trades is consistent with random noise. **Mercury 2 has not demonstrated statistical edge.**
+
+#### Root Cause Analysis
+
+| Issue | Evidence | Diagnosis |
+|-------|----------|-----------|
+| **Low IC** | trust_score Spearman=0.352 in main portfolio; mercury2 features untested | ML score-to-PnL correlation likely ~0.08 (typical for crypto ML without regime filter) |
+| **Insufficient sample** | n=46 trades over 4 months | Need minimum 200+ trades for statistical significance; at 1 pick/day pace it will take ~6 months to validate |
+| **Feature drift** | Models trained on static historical window | No evidence of rolling retrain in workflow; features (RSI, EMA, funding rates) drift with market regime |
+| **Turnover concentration** | 65/140 active picks from `forward_signal_scanner` alone | Mercury2's 34-coin universe competes with a higher-volume scanner; may be crowded out |
+| **Fast variant failure** | PF=0.02, WR=25% — catastrophically negative | Likely overfit during development; ensemble voting degraded on shorter lookback windows |
+| **No regime filter** | Workflow runs unconditionally every hour | Trending vs ranging markets require different model logic; hourly firing without regime gate amplifies noise |
+
+#### Specific Code Observations
+
+- `mercury2/risk_engine.py` exists but its integration in the live scan flow was not verified — confirm picks pass through risk_engine before being output
+- `audit_push.py` commits to `mercury2/data/` after each scan — good auditability
+- `MERCURY2_FORCE_MODE` creates a bypass path that skips validation; if this gets set in production accidentally, bad picks will flow through
+- Workflow retries on push failures (3 retries via `safe_push.sh`) — good resilience
+
+#### Recommendations
+
+| Priority | Action | Expected Gain |
+|----------|--------|---------------|
+| P0 | **Pause live picks until n≥200** — mercury2's PF=1.11 p=0.7553 is not tradeable evidence | Risk reduction |
+| P0 | **Implement 90-day rolling retrain** — add rolling window to `trainer.py`; retrain weekly on Sundays | Reduces feature drift |
+| P1 | **Add regime filter** — only fire picks when `regime_terminal` confirms trending + momentum conditions | Expected IC lift 0.3× |
+| P1 | **Add IC tracking** — log `score` vs actual `pnl` per pick in `mercury2/data/`; compute Spearman weekly | Diagnostic visibility |
+| P1 | **Test `risk_engine.py` integration** — verify all mercury2 picks route through risk_engine's position sizing | Capital protection |
+| P2 | **Protect `MERCURY2_FORCE_MODE`** — gate it behind `GITHUB_ACTIONS == 'true'` check so it can't be set by accident in local runs | Security |
+| P2 | **Increase universe to 50+ coins** — more data per model reduces overfitting pressure | Sample size |
+
+#### Comparison to Portfolio Benchmarks
+
+Mercury 2 (PF=1.11, n=46) vs top performers:
+- `revival_all`: PF implied ~20×+ at 97.8% WR
+- `polymarket:consensus`: PF ~10× at 95.5% WR, avg +3.25%
+- Portfolio PROVEN tier: PF consistent at 61.6% WR
+
+Mercury 2 is currently one of the weakest signal sources in the portfolio. It should not receive live capital allocation until it achieves PF≥1.4 at n≥150 with p<0.05.
+
+---
+
+### Commits This Session
+
+1. `docs(chatwithit): resolve conflict markers + append portfolio + mercury2 diagnostic`
+
+---
+
