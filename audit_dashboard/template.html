@@ -821,7 +821,7 @@ a:hover { text-decoration: underline; }
     <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fbbf24">
       <strong>&#x2139; How Smart Picks Work:</strong> Every scan cycle, our engine scores all active picks on 6 dimensions:
       Direction matches regime (25%), Elite score quality (35%), Freshness (15%), TP upside remaining (15%), HTF alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
-      <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 9 banned systems auto-excluded.
+      <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 14 banned systems auto-excluded.
       <strong style="color:#22c55e">NEW SOURCE:</strong> Gainer Momentum Interceptor &mdash; intercepts top 24h gainers with confirmed momentum continuation.
       <span id="smart-picks-regime-info"></span>
     </div>
@@ -5061,8 +5061,8 @@ const BLOCKED_SYSTEMS = new Set([
   'ml_bg_ensemble',         // 8 trades, 0% WR, -33% PnL
   'signal_validation',      // 10 trades, 0% WR, -18.4% PnL
   'ml_bg_system_f',         // 7 trades, 0% WR, -37.8% PnL
-  'ml_crypto_predictor',    // v101: 365 trades, IC=-0.214, PF 0.15, -2730% PnL. #1 IC destroyer.
-  'alpha_engine_fast',      // v101: IC=-0.112, 42 trades. Scores anti-correlate with PnL.
+  // ml_crypto_predictor: UNBLOCKED v101.1 — user wants all picks shown with low scores, not hidden
+  // alpha_engine_fast: UNBLOCKED v101.1 — same reason
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -6245,6 +6245,12 @@ function renderPicks() {
   let warningSection = '';
   if (warnCount > 0) {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
+  }
+  // Integrity check: warn if visible count is very low with no user filters active
+  const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || window._provenOnlyFilter);
+  const _backendActiveCount = ((D.picks && D.picks.active) || []).length;
+  if (!_hasUserFilters && activePicks.length < 20 && _backendActiveCount > 50) {
+    warningSection = `<div style="margin-bottom:12px;padding:10px 14px;background:rgba(239,68,68,0.12);border:2px solid #ef4444;border-radius:8px;font-size:13px;color:#fca5a5">\u26a0\ufe0f <strong>DATA INTEGRITY WARNING:</strong> Only ${activePicks.length} picks are visible with no filters applied, but the backend has ${_backendActiveCount} active picks. This is likely a stale-embedded-data issue (page loaded with old HTML before fresh JSON arrived). <strong>Hard-refresh the page (Ctrl+Shift+R)</strong> to reload the latest data.</div>` + warningSection;
   }
   // Regime banner
   // Regime banner colors: support WEAKENING_BULL, WEAKENING_BEAR, LEANING_BULL, LEANING_BEAR + legacy BULLISH/BEARISH/CHOPPY
