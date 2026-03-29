@@ -42,6 +42,13 @@ PORTFOLIO_FILES = {
     "genome": BASE_DIR / "genome" / "data" / "darwin_portfolios.json",
     "paper_trading": BASE_DIR / "paper_trading" / "data" / "portfolios.json",
     "quick_guess": BASE_DIR / "parallel_agent" / "data" / "guess_stats.json",
+    # --- Copy Trader Intel systems ---
+    "copy_trader_intel": BASE_DIR / "copy_trader_intel" / "data" / "tradeable_portfolio.json",
+    "copy_trader_highscore": BASE_DIR / "copy_trader_intel" / "data" / "scored_picks.json",
+    # --- Multi-Asset systems ---
+    "multi_asset": BASE_DIR / "multi_asset" / "data" / "multi_asset_picks.json",
+    # --- Goldmine (stocks/meme/sports) ---
+    "goldmine": BASE_DIR / "data" / "goldmine" / "unified_picks.json",
 }
 
 ML_FILES = {
@@ -52,6 +59,14 @@ ML_FILES = {
 }
 
 CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
+
+# Closed trades for additional systems
+COPY_TRADER_CLOSED_PATH = BASE_DIR / "copy_trader_intel" / "data" / "closed_trades.json"
+COPY_TRADER_CLONE_CLOSED_PATH = BASE_DIR / "copy_trader_intel" / "data" / "clone_closed_picks.json"
+COPY_TRADER_HIGHSCORE_CLOSED_PATH = BASE_DIR / "copy_trader_intel" / "data" / "highscore_closed_picks.json"
+MULTI_ASSET_CLOSED_PATH = BASE_DIR / "multi_asset" / "data" / "multi_asset_closed.json"
+GOLDMINE_CLOSED_PATH = BASE_DIR / "data" / "goldmine" / "closed_trades.json"
+WALKFORWARD_RESULTS_PATH = DATA_DIR / "walkforward_results.json"
 
 # Portfolio descriptions -- what each portfolio does, its purpose, entry criteria
 PORTFOLIO_DESCRIPTIONS = {
@@ -117,6 +132,34 @@ PORTFOLIO_DESCRIPTIONS = {
         "entry_criteria": "Net edge > 5 bps after costs, minimum liquidity, not on kill list. NO ml_score required.",
         "leverage": "Varies by strategy",
         "started": "2026-03-18",
+    },
+    "copy_trader_intel": {
+        "name": "Copy Trader Intel",
+        "description": "Reverse-engineered trader strategy clones from Hyperliquid, Binance, OKX, Bybit, Bitget, DEX whales.",
+        "entry_criteria": "Proven trader clone with forward validation, elite score gating, multi-exchange consensus.",
+        "leverage": "Varies (1x-50x depending on trader clone)",
+        "started": "2026-03-19",
+    },
+    "copy_trader_highscore": {
+        "name": "Copy Trader Highscore",
+        "description": "Highest-scored copy trader picks across all exchanges. Trader win-rate and PF weighted scoring.",
+        "entry_criteria": "Highscore ranking of trader picks, consensus count, forward validation.",
+        "leverage": "Varies",
+        "started": "2026-03-19",
+    },
+    "multi_asset": {
+        "name": "Multi-Asset Scanner",
+        "description": "Cross-asset scanner: stocks, ETFs, futures, forex, commodities, crypto. EMA/VIX/momentum strategies.",
+        "entry_criteria": "Strategy-specific signals with institutional-grade risk/reward filtering.",
+        "leverage": "1x",
+        "started": "2026-03-11",
+    },
+    "goldmine": {
+        "name": "Goldmine Stock Picks",
+        "description": "Stock/meme/sports picks from multi-algorithm consensus. Traditional equities focus.",
+        "entry_criteria": "Multi-algorithm consensus, removed when consensus drops.",
+        "leverage": "1x",
+        "started": "2026-03-15",
     },
 }
 
@@ -383,6 +426,62 @@ def _extract_quick_guess(data: dict) -> dict:
     }
 
 
+def _extract_copy_trader_intel(data: dict) -> dict:
+    """Extract from copy_trader_intel tradeable_portfolio.json."""
+    if not data:
+        return {}
+    portfolio = data.get("portfolio", [])
+    total_positions = data.get("total_positions", len(portfolio))
+    return {
+        "equity": 0.0,  # forward-test only, no real equity
+        "positions": total_positions,
+        "realized_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+    }
+
+
+def _extract_copy_trader_highscore(data: dict) -> dict:
+    """Extract from copy_trader_intel scored_picks.json."""
+    if not data:
+        return {}
+    tradeable = int(_safe_float(data.get("tradeable_count", 0)))
+    total = int(_safe_float(data.get("total_scored", 0)))
+    return {
+        "equity": 0.0,
+        "positions": tradeable,
+        "realized_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+    }
+
+
+def _extract_multi_asset(data) -> dict:
+    """Extract from multi_asset multi_asset_picks.json (list of open picks)."""
+    if not data:
+        return {}
+    picks = data if isinstance(data, list) else data.get("picks", [])
+    open_picks = [p for p in picks if p.get("status", "").upper() in ("OPEN", "ACTIVE", "")]
+    return {
+        "equity": 0.0,
+        "positions": len(open_picks),
+        "realized_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+    }
+
+
+def _extract_goldmine(data: dict) -> dict:
+    """Extract from goldmine unified_picks.json."""
+    if not data:
+        return {}
+    picks = data if isinstance(data, list) else data.get("picks", [])
+    open_picks = [p for p in picks if p.get("status", "").upper() in ("OPEN", "ACTIVE", "")]
+    return {
+        "equity": 0.0,
+        "positions": len(open_picks),
+        "realized_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+    }
+
+
 def sync_all_portfolios(conn: Optional[sqlite3.Connection] = None):
     """Read all portfolio JSON files, extract equity/positions/PnL,
     write snapshots to consolidated SQLite database."""
@@ -429,6 +528,26 @@ def sync_all_portfolios(conn: Optional[sqlite3.Connection] = None):
             info = _extract_quick_guess(data)
             if info:
                 snapshots.append({"system": "quick_guess", **info})
+
+        elif system_key == "copy_trader_intel":
+            info = _extract_copy_trader_intel(data)
+            if info:
+                snapshots.append({"system": "copy_trader_intel", **info})
+
+        elif system_key == "copy_trader_highscore":
+            info = _extract_copy_trader_highscore(data)
+            if info:
+                snapshots.append({"system": "copy_trader_highscore", **info})
+
+        elif system_key == "multi_asset":
+            info = _extract_multi_asset(data)
+            if info:
+                snapshots.append({"system": "multi_asset", **info})
+
+        elif system_key == "goldmine":
+            info = _extract_goldmine(data)
+            if info:
+                snapshots.append({"system": "goldmine", **info})
 
         for snap in snapshots:
             try:

@@ -108,6 +108,13 @@ SYSTEM_SOURCES = [
     ("revival_kimi",             "genome/data/revival_kimi_riseoftheclaw_picks.json"),
     ("revival_mercury2",         "genome/data/revival_mercury2_picks.json"),
     ("revival_paper_trading",    "genome/data/revival_paper_trading_picks.json"),
+    ("revival_breakout_spike",   "genome/data/revival_breakout_spike_picks.json"),
+    ("revival_crypto_gainer_ml", "genome/data/revival_crypto_gainer_ml_picks.json"),
+    ("revival_ml_system_b_regime", "genome/data/revival_ml_system_b_regime_picks.json"),
+    ("revival_ml_system_c_deeplearn", "genome/data/revival_ml_system_c_deeplearn_picks.json"),
+    ("trusted_genome",           "genome/data/trusted_genome_picks_live.json"),
+    ("dna_rapid_fire_mutations", "genome/data/rapid_fire_mutation_picks.json"),
+    ("dna_confluence_mutations", "genome/data/confluence_mutation_picks.json"),
     # ── KIMI / Rise of the Claw ──
     ("kimi_live_signals",        "KIMI_RISEOFTHECLAW/data/live_signals_now.json"),
     ("riseoftheclaw",            "riseoftheclaw/data/active_picks.json"),

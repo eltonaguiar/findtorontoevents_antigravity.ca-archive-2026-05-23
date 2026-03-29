@@ -967,11 +967,12 @@ def _apply_meta_labels(picks: List[Dict]) -> List[Dict]:
 
         # ── BOOST rules (only if not blocked) ──
         if label == "APPROVED":
-            # Boost 1: Proven system + strong agreement
+            # Boost 1: Proven system + strong agreement — CAPPED (consensus r=-0.075 on 1,879 trades)
             if has_proven and agreement >= 3:
-                pick["confidence"] = min(confidence * 1.05, 0.98)
-                reasons.append(f"proven-system boost +5% (conf {confidence:.3f} -> {pick['confidence']:.3f})")
-                boosted_count += 1
+                # Was: confidence * 1.05 — consensus bonus removed, high agreement = worse PnL
+                pick["confidence"] = min(confidence * 1.0, 0.98)
+                reasons.append(f"proven-system (no consensus boost, conf stays {confidence:.3f})")
+                # boosted_count intentionally not incremented — no actual boost applied
 
             # Boost 2: Major symbol with good average WR
             if symbol_is_major and avg_sys_wr > 0.55:
@@ -1502,9 +1503,9 @@ def aggregate() -> List[Dict]:
             # Unknown WR → penalize with uncertainty discount
             blended_conf = raw_conf * 0.7  # 30% discount for unproven system
 
-        # Consensus boost: small, scaled by agreement count
+        # Consensus boost: CAPPED AT 0 (Spearman r=-0.075 on 1,879 trades: high consensus = worse PnL)
         agree_count = long_cnt if chosen_dir == "LONG" else short_cnt
-        consensus_boost = CONFIDENCE_BOOST * min(agree_count - 1, 3)  # +3% per extra system, max +9%
+        consensus_boost = 0.0  # Was: CONFIDENCE_BOOST * min(agree_count - 1, 3) — removed, consensus anti-predictive
         boosted_conf = min(blended_conf + consensus_boost, 0.95)  # Hard cap at 95%, never 99%
 
         # Finalize confidence breakdown for the winning system
