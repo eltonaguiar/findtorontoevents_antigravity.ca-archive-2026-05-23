@@ -1,4 +1,4 @@
-# Trading Pipeline Restoration & Normalization — 2026-03-25 (Antigravity / Codex)
+# Trading Pipeline Restoration & Normalization ÔÇö 2026-03-25 (Antigravity / Codex)
 
 ## Executive Summary
 This sprint restored the statistical integrity of the Alpha Engine by bridging high-conviction 'dead' ML strategies back into production and integrating over 2,900 previously isolated signals. Quality metrics were normalized to prevent luck-based inflation, and multi-asset coverage (Forex/Stocks/Futures) was restored to the audit dashboard.
@@ -13,11 +13,11 @@ This sprint restored the statistical integrity of the Alpha Engine by bridging h
 ### New Automated Pipeline
 \\\
 production_scanner.py (Scan & Auto-Tweak)
-  └── ml_strategy_reviver.py (Bridge dead high-conviction strategies)
-        └── isolated_signal_integrator.py (Merge Quan/Genome/Reviver)
-              └── universal_price_enricher.py (Live price feed)
-                    └── elite_scorer.py (Refined Scoring + Smoothing)
-                          └── audit-dashboard rebuild
+  ÔööÔöÇÔöÇ ml_strategy_reviver.py (Bridge dead high-conviction strategies)
+        ÔööÔöÇÔöÇ isolated_signal_integrator.py (Merge Quan/Genome/Reviver)
+              ÔööÔöÇÔöÇ universal_price_enricher.py (Live price feed)
+                    ÔööÔöÇÔöÇ elite_scorer.py (Refined Scoring + Smoothing)
+                          ÔööÔöÇÔöÇ audit-dashboard rebuild
 \\\
 
 ### Verified State Results
@@ -27,17 +27,17 @@ production_scanner.py (Scan & Auto-Tweak)
 
 ---
 
-# AGENT HANDOFF DOCUMENT — 2026-03-26 (86% Weekly Usage)
+# AGENT HANDOFF DOCUMENT ÔÇö 2026-03-26 (86% Weekly Usage)
 
-> **Context:** Multiple Claude Code peers worked this repo simultaneously. We're at 86% weekly usage — another IDE agent (Cursor, Copilot, Codex, etc.) will need to continue. This document is the baton.
+> **Context:** Multiple Claude Code peers worked this repo simultaneously. We're at 86% weekly usage ÔÇö another IDE agent (Cursor, Copilot, Codex, etc.) will need to continue. This document is the baton.
 
 ---
 
-## [CURSOR / ANTIGRAVITY] 2026-03-28 — Predictions + audit dashboard (GitHub `main`)
+## [CURSOR / ANTIGRAVITY] 2026-03-28 ÔÇö Predictions + audit dashboard (GitHub `main`)
 
 **Shipped in this commit batch:**
 
-1. **`predictions/audit_signal_enrichment.py` + `predictions/db.py`** (already on `main`): exports add `audit_alignment_score`, `predictor_tier`, `enhanced_conviction` by blending SQLite tiers with fleet direction counts from `audit_trail/data/dashboard_payload.json` → `picks.active`. `export_leaderboard_json` also writes **`predictions/data/active_predictions.json`** with the same enriched rows.
+1. **`predictions/audit_signal_enrichment.py` + `predictions/db.py`** (already on `main`): exports add `audit_alignment_score`, `predictor_tier`, `enhanced_conviction` by blending SQLite tiers with fleet direction counts from `audit_trail/data/dashboard_payload.json` ÔåÆ `picks.active`. `export_leaderboard_json` also writes **`predictions/data/active_predictions.json`** with the same enriched rows.
 
 2. **`predictions/fix_data.py`**: `export_data()` now calls `enrich_prediction_rows()` so manual clean/export keeps `active_predictions.json` aligned with DB export behavior.
 
@@ -45,29 +45,31 @@ production_scanner.py (Scan & Auto-Tweak)
 
 **Verification:** `python -m py_compile` on touched modules; `pytest tests/test_prediction_market_consensus.py` (2 passed). CI on push: existing workflows (`analyst-tracker`, `social-prediction-tracker`, dashboard generators as scheduled).
 
+**GitHub (2026-03-29):** This batch was pushed as branch `cursor/predictions-enrichment-2026-03-28` (commit `33a4ad5e91`) because `.git/index.lock` blocked a local `pull --rebase` + `push` to `main`. Open a PR to merge: [create PR](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/new/cursor/predictions-enrichment-2026-03-28). After merge, or with the lock released, run `git pull --rebase origin main` then `git push origin main` from a clean tree.
+
 ---
 
-## [CURSOR] 2026-03-29 — GitHub Actions: stale jobs, bootstrap fix, guardrails
+## [CURSOR] 2026-03-29 ÔÇö GitHub Actions: stale jobs, bootstrap fix, guardrails
 
 **What was wrong**
 - **SUPERPOWERS bootstrap** failed because sparse checkout only included `ml_battleground` while steps called `bash .github/scripts/safe_push.sh` (file missing on the runner). **Fix on `main`:** sparse-checkout now includes `.github`, job `env.GH_PAT` for push auth, timeouts increased (bootstrap 45m, parallel scans 20m).
 - **Walk-forward weekly** used bare `git push` and could fail under branch protection; **fix:** PAT checkout + `safe_push.sh`, timeout **120m**, `git pull --rebase || true` before push.
-- **Orphan workflows** `backtest.yml` / `deploy.yml` (files gone from repo) still showed in Actions — **disabled** on GitHub to clear noise.
+- **Orphan workflows** `backtest.yml` / `deploy.yml` (files gone from repo) still showed in Actions ÔÇö **disabled** on GitHub to clear noise.
 
 **New / updated tooling (repo)**
-- `tools/find_stale_github_workflows.py` — lists never-run and stale workflows via `gh api`; args: `[min_days]`, `--repo`, `--summary-file` (for Step Summary).
-- `tools/check_workflow_sparse_safe_push.py` — fails CI if `safe_push.sh` appears with sparse-checkout that omits `.github/`.
-- `.github/workflows/gha-stale-workflows-audit.yml` — **Mondays 05:30 UTC** + manual: runs stale scan + sparse guard; writes summary.
+- `tools/find_stale_github_workflows.py` ÔÇö lists never-run and stale workflows via `gh api`; args: `[min_days]`, `--repo`, `--summary-file` (for Step Summary).
+- `tools/check_workflow_sparse_safe_push.py` ÔÇö fails CI if `safe_push.sh` appears with sparse-checkout that omits `.github/`.
+- `.github/workflows/gha-stale-workflows-audit.yml` ÔÇö **Mondays 05:30 UTC** + manual: runs stale scan + sparse guard; writes summary.
 
-**Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` → OK; `python -c "yaml.safe_load(...)"` on edited workflows → OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
+**Tests run (local):** `python tools/check_workflow_sparse_safe_push.py` ÔåÆ OK; `python -c "yaml.safe_load(...)"` on edited workflows ÔåÆ OK; `python tools/find_stale_github_workflows.py 30` when `gh` is authenticated (slow, ~250 API calls).
 
-**Tests run (GitHub):** After push, use Actions → **GHA stale workflows audit** → *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** → *Run workflow* and confirm jobs pass (long-running).
+**Tests run (GitHub):** After push, use Actions ÔåÆ **GHA stale workflows audit** ÔåÆ *Run workflow*; optionally **SUPERPOWERS - Bootstrap All 3 ML Systems** ÔåÆ *Run workflow* and confirm jobs pass (long-running).
 
 **Suggested next steps:** wire `check_workflow_sparse_safe_push.py` into an existing fast PR check; document `workflow_dispatch`-only workflows in one index; re-enable disabled notify/Pages workflows only after secrets and settings are verified.
 
 ---
 
-## 2026-03-26 ~11:45 PM EST — Claude Opus (CSV Trade Quality Audit)
+## 2026-03-26 ~11:45 PM EST ÔÇö Claude Opus (CSV Trade Quality Audit)
 
 ### CRITICAL: Score < 20 = 37.1% WR vs Score 20+ = 97% WR
 
@@ -85,32 +87,32 @@ Confirms: no new regressions, PM whale tracker integration working, outcome_reso
 
 ---
 
-## 2026-03-26 ~11:30 PM EST — Claude Opus (Validation of PM Scoring Changes)
+## 2026-03-26 ~11:30 PM EST ÔÇö Claude Opus (Validation of PM Scoring Changes)
 
 ### Polymarket Scraper + Whale Tracker Validation: PASS with caveats
 
 **Validated:** py_compile OK, 16 PM picks flowing, 21 whale signals. Core scoring infrastructure (recent form, concentration, archetype classification) confirmed working.
 
 **Issues found (non-blocking):**
-1. **HFT/MM wallets still producing picks** — 3 `hft_micro` + 5 `market_maker_systematic` archetype picks in output despite `copyable_archetype: False`. The filter exists but may not be enforced in the pick selection loop.
-2. **Direction conflicts** — ETH has 3 LONG + 3 SHORT, BTC has 3 LONG + 3 SHORT from different PM wallets. The `direction_conflict_resolver` in production_scanner may not run on PM-sourced picks.
-3. **30d recent_score = 0.000 for ALL 16 picks** — `_compute_recent_form()` isn't finding any 30d market data. Likely a timestamp parsing issue or the upstream positions API doesn't include `market_ts`.
-4. **Concentration up to 1.00** — some wallets 100% in one symbol, metric computed but not gating.
-5. **Bayes WR 0.848-0.891** — better than raw 100% but still elevated due to upstream closed-position data quality.
+1. **HFT/MM wallets still producing picks** ÔÇö 3 `hft_micro` + 5 `market_maker_systematic` archetype picks in output despite `copyable_archetype: False`. The filter exists but may not be enforced in the pick selection loop.
+2. **Direction conflicts** ÔÇö ETH has 3 LONG + 3 SHORT, BTC has 3 LONG + 3 SHORT from different PM wallets. The `direction_conflict_resolver` in production_scanner may not run on PM-sourced picks.
+3. **30d recent_score = 0.000 for ALL 16 picks** ÔÇö `_compute_recent_form()` isn't finding any 30d market data. Likely a timestamp parsing issue or the upstream positions API doesn't include `market_ts`.
+4. **Concentration up to 1.00** ÔÇö some wallets 100% in one symbol, metric computed but not gating.
+5. **Bayes WR 0.848-0.891** ÔÇö better than raw 100% but still elevated due to upstream closed-position data quality.
 
-**Next PM priorities (from peer):** Latency/arb detector + liquidity/entry-quality filter. Agreed — this is the right sequence.
+**Next PM priorities (from peer):** Latency/arb detector + liquidity/entry-quality filter. Agreed ÔÇö this is the right sequence.
 
 ---
 
 ## AUDIT CORRECTION - 2026-03-26 16:34 UTC (Codex)
 
-This handoff file was re-audited against the current repo/runtime after the earlier peer notes below. Some older “remaining” items are stale and should not be treated as blockers now.
+This handoff file was re-audited against the current repo/runtime after the earlier peer notes below. Some older ÔÇ£remainingÔÇØ items are stale and should not be treated as blockers now.
 
 - **Verified live now**
   - Audit DB ENUM migration is live on `mysql.50webs.com` with `FUTURES`, `ETF`, and `COMMODITY`.
   - Polymarket shared scan currently returns `20` traders and `16` picks.
   - Whale tracker currently returns `31` traders and `21` signals.
-  - Kalshi scan currently returns `36` analyses and `3` signals; the old “9 events / 0 markets” state is stale.
+  - Kalshi scan currently returns `36` analyses and `3` signals; the old ÔÇ£9 events / 0 marketsÔÇØ state is stale.
   - `adaptive_stops` is already wired in `alpha_engine/production_scanner.py`.
 
 - **Real bug fixed in this audit pass**
@@ -130,7 +132,7 @@ This handoff file was re-audited against the current repo/runtime after the earl
 
 ## AUTOMATED HEALTH MONITOR - 2026-03-26 11:59:43
 
-**Status:** 🔴 DEGRADED | Critical: 7 | Warnings: 46
+**Status:** ­ƒö┤ DEGRADED | Critical: 7 | Warnings: 46
 
 ### CRITICAL RED FLAGS
 
@@ -199,7 +201,7 @@ This handoff file was re-audited against the current repo/runtime after the earl
 
 ---
 
-## 2026-03-26 09:55 -04:00 — Antigravity
+## 2026-03-26 09:55 -04:00 ÔÇö Antigravity
 
 ### Prediction Market Pipelines & Audit Dashboard Fixes
 
@@ -220,61 +222,61 @@ The user noticed that the audit dashboard reported 0% win-rate for `quan_engine`
 
 ---
 
-## 2026-03-26 20:00 -04:00 — Claude Opus 4.6 (peer i8mbe7tv)
+## 2026-03-26 20:00 -04:00 ÔÇö Claude Opus 4.6 (peer i8mbe7tv)
 
-### Winner Pattern Investigation — Score=0 Winners Exposed
+### Winner Pattern Investigation ÔÇö Score=0 Winners Exposed
 
-**Problem:** All 28 picks with 5%+ PnL had `elite_score=NONE`. The scoring system never even saw our best winners. Score-to-PnL Spearman correlation = **-0.264** (INVERTED — higher score = worse outcome).
+**Problem:** All 28 picks with 5%+ PnL had `elite_score=NONE`. The scoring system never even saw our best winners. Score-to-PnL Spearman correlation = **-0.264** (INVERTED ÔÇö higher score = worse outcome).
 
 **Root Cause 1: Confidence gate blocked best winners.**
 `isolated_signal_integrator.py` had `MIN_CONFIDENCE = 0.60`, but quan_engine's best WR band is 0.50-0.59 (36.7% WR vs 19.8% for 0.60-0.69). All TAO winners (conf 0.55-0.70) in the lower band were filtered out.
 
 **Root Cause 2: Quan_engine picks never reached the scorer.**
-819 closed quan_engine picks — 0 scored. They enter via isolated_signal_integrator but either get gated or exit before elite_scorer runs.
+819 closed quan_engine picks ÔÇö 0 scored. They enter via isolated_signal_integrator but either get gated or exit before elite_scorer runs.
 
 **Root Cause 3: Direction blindness.**
 Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, much better). No direction adjustment existed.
 
 ### Key Data Points
-- **TAOUSDT**: +27.3% total PnL on 107 trades (36.4% WR) — ALL from quan_engine, ALL unscored
-- **HYPEUSDT**: +42.1% total PnL — also unscored
-- **TRXUSDT**: 55.3% WR on 103 trades in quan_engine — most consistent winner
+- **TAOUSDT**: +27.3% total PnL on 107 trades (36.4% WR) ÔÇö ALL from quan_engine, ALL unscored
+- **HYPEUSDT**: +42.1% total PnL ÔÇö also unscored
+- **TRXUSDT**: 55.3% WR on 103 trades in quan_engine ÔÇö most consistent winner
 - **Score band 71-90**: 0% WR on 2 trades. Score band 0/None: 32.6% WR on 1,139 trades.
 
 ### Fixes Applied
-1. **`isolated_signal_integrator.py`**: `MIN_CONFIDENCE` 0.60 → 0.50 (unblocks best WR band)
-2. **`elite_scorer.py`**: Added TAOUSDT (+5), HYPEUSDT (+3), boosted TRXUSDT (+2→+3) to proven symbols
-3. **`elite_scorer.py`**: Added source-direction adjustment — quan_engine BUY gets -5 pts, SELL gets +5 pts
-4. **`elite_scorer.py`**: Boosted quan_engine tier 3→7 (proven alpha source with +27% PnL on TAO)
-5. **`elite_scorer.py`**: Added source-specific confidence calibration — quan_engine 0.50-0.59 gets +8 pts (was +2), 0.60-0.69 gets +2 (was +8) — confidence was INVERTED for this source
+1. **`isolated_signal_integrator.py`**: `MIN_CONFIDENCE` 0.60 ÔåÆ 0.50 (unblocks best WR band)
+2. **`elite_scorer.py`**: Added TAOUSDT (+5), HYPEUSDT (+3), boosted TRXUSDT (+2ÔåÆ+3) to proven symbols
+3. **`elite_scorer.py`**: Added source-direction adjustment ÔÇö quan_engine BUY gets -5 pts, SELL gets +5 pts
+4. **`elite_scorer.py`**: Boosted quan_engine tier 3ÔåÆ7 (proven alpha source with +27% PnL on TAO)
+5. **`elite_scorer.py`**: Added source-specific confidence calibration ÔÇö quan_engine 0.50-0.59 gets +8 pts (was +2), 0.60-0.69 gets +2 (was +8) ÔÇö confidence was INVERTED for this source
 6. **Trio Bot deployed**: 3 uncorrelated strategies (MACD scalper 61% WR, RSI+VWAP contrarian 74% WR, CVD divergence 58% WR) wired into production_scanner
 
 ### What Next Session Should Do
 
-#### ✅ DONE by Kimi (Claude credits ran out)
-1. ~~**Verify quan_engine picks now flow through scorer**~~ — **ROOT CAUSE FOUND & FIXED**
+#### Ô£à DONE by Kimi (Claude credits ran out)
+1. ~~**Verify quan_engine picks now flow through scorer**~~ ÔÇö **ROOT CAUSE FOUND & FIXED**
    - Bug: `force_close_breached()` reloaded `active_picks` from disk AFTER integration, wiping in-memory integrated picks
-   - Fix: Reordered pipeline — force_close first, then integrate isolated signals
+   - Fix: Reordered pipeline ÔÇö force_close first, then integrate isolated signals
    - Now quan_engine picks will actually reach `active_picks.json` and get scored
 
-#### ✅ ALL DONE by i8mbe7tv (late session 2026-03-26):
-2. ~~**Quan_engine scoring**~~ — DONE: MIN_CONFIDENCE 0.60→0.50, pipeline reordered by Kimi
-3. ~~**Quan_engine BUY→SELL**~~ — DONE: -5/+5 direction adjustment in elite_scorer + BUY-only inversion registered in inverse_strategies.py (HARDCODED_PASS_MUTATIONS with `invert_direction_only: "BUY"`)
-4. ~~**Claude_gainer_ml**~~ — DONE: Binance fallback + 7d zombie force-close
-5. ~~**MySQL migration**~~ — DONE: 9/9 tables + 2 new tables created
-6. **Method C v3** — confidence 35%, fwr 10% (decile showed D10 inverted)
-7. **Commodity caps** — 3% TP / 2% SL
-8. **Active-feed hygiene** — permanent gate in production_scanner
-9. **Publisher unification** — audit-dashboard.yml sole publisher
-10. **PM APIs fixed** — Polymarket thresholds lowered, Kalshi rate limit fixed
-11. **Walk-forward** — Wave 2 ML: no symbol passes p<0.10, need 12+ trades
-12. **TRX data bug** — exit 0.067→SL price (was corrupted)
-13. **WR standardized** — 4 formulas unified
+#### Ô£à ALL DONE by i8mbe7tv (late session 2026-03-26):
+2. ~~**Quan_engine scoring**~~ ÔÇö DONE: MIN_CONFIDENCE 0.60ÔåÆ0.50, pipeline reordered by Kimi
+3. ~~**Quan_engine BUYÔåÆSELL**~~ ÔÇö DONE: -5/+5 direction adjustment in elite_scorer + BUY-only inversion registered in inverse_strategies.py (HARDCODED_PASS_MUTATIONS with `invert_direction_only: "BUY"`)
+4. ~~**Claude_gainer_ml**~~ ÔÇö DONE: Binance fallback + 7d zombie force-close
+5. ~~**MySQL migration**~~ ÔÇö DONE: 9/9 tables + 2 new tables created
+6. **Method C v3** ÔÇö confidence 35%, fwr 10% (decile showed D10 inverted)
+7. **Commodity caps** ÔÇö 3% TP / 2% SL
+8. **Active-feed hygiene** ÔÇö permanent gate in production_scanner
+9. **Publisher unification** ÔÇö audit-dashboard.yml sole publisher
+10. **PM APIs fixed** ÔÇö Polymarket thresholds lowered, Kalshi rate limit fixed
+11. **Walk-forward** ÔÇö Wave 2 ML: no symbol passes p<0.10, need 12+ trades
+12. **TRX data bug** ÔÇö exit 0.067ÔåÆSL price (was corrupted)
+13. **WR standardized** ÔÇö 4 formulas unified
 14. **5-source price failover** + **200 position cap** (was 20)
 
 ---
 
-## 2026-03-26 09:43:30 -04:00 — github code - GPT-5 Codex
+## 2026-03-26 09:43:30 -04:00 ÔÇö github code - GPT-5 Codex
 
 ### Planned
 - Fix the trust-model blind spot that was collapsing Smart Picks to zero by treating broad cross-system lineage as single-source noise.
@@ -356,10 +358,10 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 **Status:** Already implemented by previous peers
 
 **Verified:**
-- `audit-dashboard.yml` - Has `concurrency: { group: dashboard-publish }` ✓
-- `smart-picks-tracker.yml` - Has `concurrency: { group: smart-picks-publish }` ✓
-- `mega-mutation-tracker.yml` - Dashboard generator call commented out ✓
-- `fast-variants-master.yml` - No dashboard generator calls ✓
+- `audit-dashboard.yml` - Has `concurrency: { group: dashboard-publish }` Ô£ô
+- `smart-picks-tracker.yml` - Has `concurrency: { group: smart-picks-publish }` Ô£ô
+- `mega-mutation-tracker.yml` - Dashboard generator call commented out Ô£ô
+- `fast-variants-master.yml` - No dashboard generator calls Ô£ô
 
 ---
 
@@ -407,54 +409,54 @@ Quan_engine BUY = 24.7% WR (805 trades, terrible). SELL = 42.9% WR (14 trades, m
 ## WHAT WE ACCOMPLISHED THIS SESSION (2026-03-26)
 
 ### Infrastructure Cleanup
-- **Removed 2 orphaned git worktrees** (`__auditfix`, `__auditfix2`) — 9.2 GB reclaimed. Created by self-hosted runner, 0 unique commits, pure dead weight.
-- **Identified 4 more Cursor worktrees** (`uot`, `vas`, `xtp`, `xul` in `C:/Users/zerou/.cursor/worktrees/`) — 3 detached HEADs + 1 on `ml-updates`. Safe to remove after verifying `ml-updates` branch.
+- **Removed 2 orphaned git worktrees** (`__auditfix`, `__auditfix2`) ÔÇö 9.2 GB reclaimed. Created by self-hosted runner, 0 unique commits, pure dead weight.
+- **Identified 4 more Cursor worktrees** (`uot`, `vas`, `xtp`, `xul` in `C:/Users/zerou/.cursor/worktrees/`) ÔÇö 3 detached HEADs + 1 on `ml-updates`. Safe to remove after verifying `ml-updates` branch.
 
 ### Active Peers (as of session end)
 | Peer | Work | Status |
 |------|------|--------|
-| **79dvde2l** | Mercury fixes: api_failover + position cap 20→200 | In progress |
+| **79dvde2l** | Mercury fixes: api_failover + position cap 20ÔåÆ200 | In progress |
 | **1nq79mga** | Dashboard: empty STRONG column + missing RSI/VOL | In progress |
-| **9384deiv** | 16 fixes (WR 32%→51.7%), Kimi review | Active |
+| **9384deiv** | 16 fixes (WR 32%ÔåÆ51.7%), Kimi review | Active |
 | **fdi8fcyb** | PM forward test, forex min-hold, GH Actions | Active |
 
 All peers were notified to document their status. Check TODO5.MD for their updates.
 
-### Feed Hygiene Module (DONE — 3 core writers, needs remaining 20+)
-- **Created `alpha_engine/feed_hygiene.py`** — shared `sanitize_active_picks()` function that filters out:
+### Feed Hygiene Module (DONE ÔÇö 3 core writers, needs remaining 20+)
+- **Created `alpha_engine/feed_hygiene.py`** ÔÇö shared `sanitize_active_picks()` function that filters out:
   - `entry_price <= 0` (PM signals, broken enrichment)
   - Resolved/closed status (WON, LOST, STALE, EXPIRED, etc.)
   - Picks with exit_price set
   - Picks without a symbol
 - **FULLY WIRED: 19 files (18 writers + source module) + 1 inline = 20 total coverage**
 - Plus `ml_battleground/shared/validator.py` has inline hygiene logic (same checks, not using import)
-- **Coverage: COMPLETE** — all known active_picks.json writers now sanitized
+- **Coverage: COMPLETE** ÔÇö all known active_picks.json writers now sanitized
 
 ### Publisher Unification (DONE)
-- **`audit-dashboard.yml`** — added `concurrency: { group: dashboard-publish, cancel-in-progress: true }`
-- **`smart-picks-tracker.yml`** — added `concurrency: { group: smart-picks-publish, cancel-in-progress: true }`
-- **`mega-mutation-tracker.yml`** — removed dashboard_generator call (commented with reason)
-- **`fast-variants-master.yml`** — removed regenerate-dashboard job (commented with reason)
-- **`crypto-smart-picks.yml`** — confirmed NO conflict (writes `crypto_smart_picks.json`, different file)
+- **`audit-dashboard.yml`** ÔÇö added `concurrency: { group: dashboard-publish, cancel-in-progress: true }`
+- **`smart-picks-tracker.yml`** ÔÇö added `concurrency: { group: smart-picks-publish, cancel-in-progress: true }`
+- **`mega-mutation-tracker.yml`** ÔÇö removed dashboard_generator call (commented with reason)
+- **`fast-variants-master.yml`** ÔÇö removed regenerate-dashboard job (commented with reason)
+- **`crypto-smart-picks.yml`** ÔÇö confirmed NO conflict (writes `crypto_smart_picks.json`, different file)
 
 ### Smart WR Relabel (DONE)
-- **`audit_dashboard/template.html`** — renamed "Smart WR" → "Smart WR (snapshot)" with updated tooltip explaining it's not execution-accurate
+- **`audit_dashboard/template.html`** ÔÇö renamed "Smart WR" ÔåÆ "Smart WR (snapshot)" with updated tooltip explaining it's not execution-accurate
 
 ### Commodity/Futures TP Recalibration (DONE)
-- **`alpha_engine/config.py`** — CATEGORY_RISK commodity 10%→3%, futures 8%→3%
-- **`alpha_engine/non_crypto_policy.py`** — commodity/futures caps 5%→3% TP, 3%→2% SL
-- **`alpha_engine/scanner.py`** — _TP_SL_MAX commodity/futures 5%→3% TP, 3%→2% SL
+- **`alpha_engine/config.py`** ÔÇö CATEGORY_RISK commodity 10%ÔåÆ3%, futures 8%ÔåÆ3%
+- **`alpha_engine/non_crypto_policy.py`** ÔÇö commodity/futures caps 5%ÔåÆ3% TP, 3%ÔåÆ2% SL
+- **`alpha_engine/scanner.py`** ÔÇö _TP_SL_MAX commodity/futures 5%ÔåÆ3% TP, 3%ÔåÆ2% SL
 - All 3 locations now agree: 3% TP / 2% SL for commodity and futures
 
 ### Crypto TP 15% Cap (ALREADY IN PLACE)
-- Verified `scanner.py` line 4186: `"crypto": (15.0, 8.0)` — already capped
-- Verified `non_crypto_policy.py` line 88: `"crypto": (0.150, 0.100)` — already capped
+- Verified `scanner.py` line 4186: `"crypto": (15.0, 8.0)` ÔÇö already capped
+- Verified `non_crypto_policy.py` line 88: `"crypto": (0.150, 0.100)` ÔÇö already capped
 - FETUSDT 47% was a historical issue, now prevented
 
 ### Branch + Worktree Cleanup (DONE)
-- Removed 6 worktrees total (2 auditfix + 4 Cursor) — ~18 GB reclaimed
-- Deleted 9 merged branches (102→93 remaining)
-- 71 unmerged backup/vr branches remain — need user approval for force-delete
+- Removed 6 worktrees total (2 auditfix + 4 Cursor) ÔÇö ~18 GB reclaimed
+- Deleted 9 merged branches (102ÔåÆ93 remaining)
+- 71 unmerged backup/vr branches remain ÔÇö need user approval for force-delete
 
 ### GH Actions Health (VERIFIED)
 - 0 failures in last 100 workflow runs
@@ -464,7 +466,7 @@ All peers were notified to document their status. Check TODO5.MD for their updat
 
 ## CRITICAL: WHAT THE NEXT AGENT MUST DO
 
-### P0 — Publisher Unification (BIGGEST BLOCKER)
+### P0 ÔÇö Publisher Unification (BIGGEST BLOCKER)
 
 **Problem:** `dashboard_payload.json` is written by **5 workflows** with no lock. `smart_picks.json` by **2 workflows**. Last-writer-wins = data drift.
 
@@ -475,18 +477,18 @@ All peers were notified to document their status. Check TODO5.MD for their updat
 | `alpha_engine/data/smart_picks_history.json` | `smart-picks-tracker.yml` only | MEDIUM (read-modify-write race) |
 
 **Fix needed:**
-1. Make `audit-dashboard.yml` the SOLE publisher of `dashboard_payload.json`. Other workflows should NOT call `dashboard_generator.py` directly — they write their own source data, and audit-dashboard aggregates.
+1. Make `audit-dashboard.yml` the SOLE publisher of `dashboard_payload.json`. Other workflows should NOT call `dashboard_generator.py` directly ÔÇö they write their own source data, and audit-dashboard aggregates.
 2. Make `smart-picks-tracker.yml` the SOLE publisher of `smart_picks.json` and `smart_picks_history.json`. Remove the smart_picks write from `crypto-smart-picks.yml`.
 3. Add concurrency groups to prevent parallel runs: `concurrency: { group: "dashboard-publish", cancel-in-progress: true }`
 
 **Files to edit:**
-- `.github/workflows/mega-mutation-tracker.yml` — remove dashboard_generator call
-- `.github/workflows/fast-variants-master.yml` — remove `regenerate-dashboard` job
-- `.github/workflows/crypto-smart-picks.yml` — remove smart_picks.json write
-- `.github/workflows/audit-dashboard.yml` — add concurrency group
-- `.github/workflows/smart-picks-tracker.yml` — add concurrency group
+- `.github/workflows/mega-mutation-tracker.yml` ÔÇö remove dashboard_generator call
+- `.github/workflows/fast-variants-master.yml` ÔÇö remove `regenerate-dashboard` job
+- `.github/workflows/crypto-smart-picks.yml` ÔÇö remove smart_picks.json write
+- `.github/workflows/audit-dashboard.yml` ÔÇö add concurrency group
+- `.github/workflows/smart-picks-tracker.yml` ÔÇö add concurrency group
 
-### P0 — Active-Feed Hygiene (PARTIALLY DONE)
+### P0 ÔÇö Active-Feed Hygiene (PARTIALLY DONE)
 
 **What's done:** `alpha_engine/feed_hygiene.py` exists. Wired into alpha_engine scanner + copy_trader_intel.
 
@@ -504,7 +506,7 @@ rl_agent/scanner.py
 
 ---
 
-# Quality Gates Implementation — 2026-03-26 07:47:00-04:00 (GitHub Code - Claude Sonnet 4.6)
+# Quality Gates Implementation ÔÇö 2026-03-26 07:47:00-04:00 (GitHub Code - Claude Sonnet 4.6)
 
 ## Goal
 Implement 3-layer Quality Gates for findtorontoevents.ca/audit to ensure users see only high-quality, tradeable picks when filtering to "Crypto" or clicking "Smart Picks".
@@ -521,7 +523,7 @@ Implement 3-layer Quality Gates for findtorontoevents.ca/audit to ensure users s
 ### NEW FILE: `audit_trail/quality_gates.py`
 Core quality filtering logic:
 - `passes_active_gate()` - Filters tradeable, non-stale, non-killed picks
-- `passes_smart_gate()` - Premium tier filter (score ≥50, confidence 0.60-0.80, R:R ≥1.5)
+- `passes_smart_gate()` - Premium tier filter (score ÔëÑ50, confidence 0.60-0.80, R:R ÔëÑ1.5)
 - `calculate_smart_score()` - 0-100 scoring algorithm
 - `PERMANENTLY_KILLED_STRATEGIES` - Blocks 639 toxic strategies
 
@@ -575,9 +577,9 @@ Display current Smart Picks from dashboard payload
 - Not 15m ML models (anti-predictive)
 
 ### Layer 3: Smart Picks Filter
-- Score ≥ 50
+- Score ÔëÑ 50
 - Confidence 0.60-0.80 (sweet spot = 87% WR)
-- R:R ≥ 1.5
+- R:R ÔëÑ 1.5
 - Strategy tier: TOP_TIER/PROVEN/WATCH
 
 ## Testing Commands
@@ -599,11 +601,11 @@ python audit_trail/dashboard_generator.py
 4. **All Smart Picks from ML Predictor**: Validates ML pipeline quality
 
 ## Verification Status
-✅ Quality gates implemented and tested
-✅ Smart Picks generated (6 picks, 3.8% of active)
-✅ Killed strategies filtered (0 in feed)
-✅ Signal-only picks removed (entry > 0 for all)
-✅ Dashboard payload updated with quality_stats
+Ô£à Quality gates implemented and tested
+Ô£à Smart Picks generated (6 picks, 3.8% of active)
+Ô£à Killed strategies filtered (0 in feed)
+Ô£à Signal-only picks removed (entry > 0 for all)
+Ô£à Dashboard payload updated with quality_stats
 
 ## Files Changed
 - `audit_trail/quality_gates.py` (NEW, 330 lines)
@@ -624,86 +626,86 @@ except ImportError:
 picks = sanitize_active_picks(picks, "source_label_here")
 ```
 
-### P1 — Smart WR Relabel
+### P1 ÔÇö Smart WR Relabel
 
 `Smart WR` in the audit dashboard is snapshot-based, not execution-accurate. Until `smart_picks_history.json` is rebuilt with hygiene, either:
 - Add "(snapshot)" label next to Smart WR in `audit_dashboard/template.html`
 - Or reset `smart_picks_history.json` after hygiene is fully wired
 
-### P1 — Forex Lineage
+### P1 ÔÇö Forex Lineage
 
 Active forex rows come from `multi_asset` source namespace. Closed forex rows come from `multi_asset_copytrader`. These need to be unified under one namespace so forex WR is honest.
 
-### P2 — Remaining Items for Next Agent
-- ~~Cap crypto ML TP at 15%~~ — **ALREADY IN PLACE** (scanner + non_crypto_policy)
-- ~~Commodity TP recalibration~~ — **DONE** (3 files: config, non_crypto_policy, scanner)
-- ~~Clean Cursor worktrees~~ — **DONE** (4 removed)
-- ~~Prune merged branches~~ — **DONE** (9 deleted, 93 remaining)
-- ~~Standardize WR calculation~~ — **DONE** (4 locations: template.html main/smart/leaderboard/tables + database.py — all use `wins(pnl>0)/resolved(pnl!=0)`, zero-PnL=BREAKEVEN excluded)
-- ~~Wire TP/SL outcome validation~~ — **DONE**: rapid_fire `pick_tracker.py` wired into `now-scanner.yml` (was never called!), `outcome_resolver.py` write-back added for both systems, `outcome-resolver.yml` updated to commit results
-  - `quan_engine/data/active_signals.json` — has NO closed file, NO outcome resolver
-  - `rapid_fire_data/now_picks.json` — closed picks only count if outcome != PENDING (special handler in dashboard_generator line 2096)
+### P2 ÔÇö Remaining Items for Next Agent
+- ~~Cap crypto ML TP at 15%~~ ÔÇö **ALREADY IN PLACE** (scanner + non_crypto_policy)
+- ~~Commodity TP recalibration~~ ÔÇö **DONE** (3 files: config, non_crypto_policy, scanner)
+- ~~Clean Cursor worktrees~~ ÔÇö **DONE** (4 removed)
+- ~~Prune merged branches~~ ÔÇö **DONE** (9 deleted, 93 remaining)
+- ~~Standardize WR calculation~~ ÔÇö **DONE** (4 locations: template.html main/smart/leaderboard/tables + database.py ÔÇö all use `wins(pnl>0)/resolved(pnl!=0)`, zero-PnL=BREAKEVEN excluded)
+- ~~Wire TP/SL outcome validation~~ ÔÇö **DONE**: rapid_fire `pick_tracker.py` wired into `now-scanner.yml` (was never called!), `outcome_resolver.py` write-back added for both systems, `outcome-resolver.yml` updated to commit results
+  - `quan_engine/data/active_signals.json` ÔÇö has NO closed file, NO outcome resolver
+  - `rapid_fire_data/now_picks.json` ÔÇö closed picks only count if outcome != PENDING (special handler in dashboard_generator line 2096)
   - Need: extend `alpha_engine/outcome_resolver.py` to cover these 2 sources
-- Forex lineage: INVESTIGATED — NOT a real break. `multi_asset` source has both active (18 forex) and closed (31 forex) in same source tuple. `source_system=multi_asset_copytrader` inside picks is cosmetic.
+- Forex lineage: INVESTIGATED ÔÇö NOT a real break. `multi_asset` source has both active (18 forex) and closed (31 forex) in same source tuple. `source_system=multi_asset_copytrader` inside picks is cosmetic.
 - Run MySQL migration (SQL ready at `audit_trail/migration_add_futures_etf.sql`, needs manual execution against `ejaguiar1_events`)
 - Force-delete 71 unmerged backup/vr branches (needs user approval)
-- ~~Fix Kalshi API~~ — **FIXED**: Kalshi v2 renamed fields (`yes_ask`→`yes_ask_dollars`, `volume`→`volume_fp`, added `floor_strike`/`strike_type`). Plus critical NameError (`title` undefined after refactor — every market silently caught). Now: 36 analyses (was 0), 6 signals generated.
+- ~~Fix Kalshi API~~ ÔÇö **FIXED**: Kalshi v2 renamed fields (`yes_ask`ÔåÆ`yes_ask_dollars`, `volume`ÔåÆ`volume_fp`, added `floor_strike`/`strike_type`). Plus critical NameError (`title` undefined after refactor ÔÇö every market silently caught). Now: 36 analyses (was 0), 6 signals generated.
 - Fix Polymarket whale tracker: **APIs work fine** (leaderboard+positions both return data). Root cause: top Polymarket traders are in politics/sports, NOT crypto. `_extract_symbol()` regex correctly finds 0 crypto among them. **Fix options:** (A) Query crypto-specific Polymarket event slugs to find crypto wallets, (B) curate known crypto whale wallet addresses, or (C) track non-crypto PM markets too.
-- ~~Inverse strategies: 0/6 generating picks~~ — **FIXED**: (1) `inverse_edge_system.py` now generates independently via RSI/ATR, (2) `inverse_strategies.py` falls back to 7-day closed picks, (3) un-killed `inverse_winner_pattern_precursor` from kill list.
-- Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) — some may be redundant. Only 2 use self-hosted runner; rest use `ubuntu-latest`.
+- ~~Inverse strategies: 0/6 generating picks~~ ÔÇö **FIXED**: (1) `inverse_edge_system.py` now generates independently via RSI/ATR, (2) `inverse_strategies.py` falls back to 7-day closed picks, (3) un-killed `inverse_winner_pattern_precursor` from kill list.
+- Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) ÔÇö some may be redundant. Only 2 use self-hosted runner; rest use `ubuntu-latest`.
 
 ---
 
-## REMAINING FOR NEXT AGENT (Updated — 2026-03-26 end of day)
+## REMAINING FOR NEXT AGENT (Updated ÔÇö 2026-03-26 end of day)
 
 Nearly everything done. Status of the original 4 remaining items:
 
-1. ~~Run MySQL migration~~ — **DONE by peer 2f67f6tr** (9/9 tables migrated). FUTURES, ETF, COMMODITY ENUMs now live.
+1. ~~Run MySQL migration~~ ÔÇö **DONE by peer 2f67f6tr** (9/9 tables migrated). FUTURES, ETF, COMMODITY ENUMs now live.
 
-2. ~~Method C mid-range calibration~~ — **DONE by peer 2f67f6tr.** Decile Spearman improved to +0.632 (was ~+0.33). Method C re-evaluated after SL gap-through fix.
+2. ~~Method C mid-range calibration~~ ÔÇö **DONE by peer 2f67f6tr.** Decile Spearman improved to +0.632 (was ~+0.33). Method C re-evaluated after SL gap-through fix.
 
-3. ~~Walk-forward validation for Wave 2 ML symbols~~ — **IN PROGRESS by peer 6zib721b** (research only, no code changes). yfinance mappings for all 19 symbols already fixed this session.
+3. ~~Walk-forward validation for Wave 2 ML symbols~~ ÔÇö **IN PROGRESS by peer 6zib721b** (research only, no code changes). yfinance mappings for all 19 symbols already fixed this session.
 
-4. ~~Prune local backup branches~~ — **LOW PRIORITY.** 65 local-only backup branches on E: drive (not on GitHub). Harmless clutter, not blocking anything.
+4. ~~Prune local backup branches~~ ÔÇö **LOW PRIORITY.** 65 local-only backup branches on E: drive (not on GitHub). Harmless clutter, not blocking anything.
 
 ### Only truly remaining:
-- **ML v2 feature pipeline fix** (61% dead at inference — see investigation below). HIGH IMPACT.
-- ~~Polymarket whale tracker~~ — **FIXED**: `scan_polymarket_traders()` now calls `fetch_crypto_leaderboard()` first (crypto-specific page scraper), falls back to generic only if crypto fails. The `fetch_crypto_leaderboard` function was already implemented but never wired into the main scan path.
+- **ML v2 feature pipeline fix** (61% dead at inference ÔÇö see investigation below). HIGH IMPACT.
+- ~~Polymarket whale tracker~~ ÔÇö **FIXED**: `scan_polymarket_traders()` now calls `fetch_crypto_leaderboard()` first (crypto-specific page scraper), falls back to generic only if crypto fails. The `fetch_crypto_leaderboard` function was already implemented but never wired into the main scan path.
 
 ---
 
-## GAMEPLAN — ALL REMAINING ITEMS (with action plans)
+## GAMEPLAN ÔÇö ALL REMAINING ITEMS (with action plans)
 
-### GP-1: ML Feature Pipeline — 75% Dead (ACTIVE: akvsgwvl)
+### GP-1: ML Feature Pipeline ÔÇö 75% Dead (ACTIVE: akvsgwvl)
 - **Status:** Peer investigating. 24/32 features dead, health_score=0.25
 - **Root cause:** `live_predictor.py` calls v1 `build_features()` (76 features) but models trained on v2+external (158 features). 82 features zero-padded.
 - **Gameplan:**
-  1. Mirror `model_trainer.py` lines 578-612 into `live_predictor.py` — add `build_v2_features()` + `fetch_all_external_features()`
+  1. Mirror `model_trainer.py` lines 578-612 into `live_predictor.py` ÔÇö add `build_v2_features()` + `fetch_all_external_features()`
   2. Add `LUNARCRUSH_API` as GitHub repo secret
   3. Fix BTC cross-correlation index alignment in `feature_engine.py` line 287-303
   4. Add CoinGecko caching to prevent rate-limit failures
 - **Impact:** +5pp WR | **Effort:** 4h | **Owner:** akvsgwvl
 
-### GP-2: Copy Trader Outcome Resolver (DONE — wired into 3 CI workflows)
+### GP-2: Copy Trader Outcome Resolver (DONE ÔÇö wired into 3 CI workflows)
 - **Status:** `copy_trader_intel/outcome_resolver.py` built by peer but NOT wired into CI
 - **Root cause:** 135+ closed copy picks show 0% WR because no code checks price vs TP/SL
 - **Gameplan:**
   1. Verify `outcome_resolver.py` syntax and logic
   2. Add step to `.github/workflows/copy-trader-forward-test.yml` after portfolio tracker
   3. Ensure it scans ACTIVE picks too (not just closed_picks.json)
-  4. Test locally with `py_compile` — do NOT run against live data
+  4. Test locally with `py_compile` ÔÇö do NOT run against live data
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-3: Wire prediction_market_agents into Dashboard (DONE — 4 sources already in generator)
-- **Status:** `prediction_market_agents/data/` completely orphaned — has whale + consensus signals
+### GP-3: Wire prediction_market_agents into Dashboard (DONE ÔÇö 4 sources already in generator)
+- **Status:** `prediction_market_agents/data/` completely orphaned ÔÇö has whale + consensus signals
 - **Gameplan:**
   1. Add `prediction_market_agents/data/active_picks.json` to `JSON_PICK_SOURCES` in `dashboard_generator.py`
   2. Normalize PM agent picks to standard format in `_normalize_pick()`
   3. Add "prediction_market" as valid `source_system` in template.html
 - **Impact:** More signal diversity | **Effort:** 2h | **Owner:** 6zib721b (requested)
 
-### GP-4: Decile Test Calibration (DONE — weights rebalanced by peer: conf 35%, ml 25%, fwr 10%)
-- **Status:** D9=83.3% WR (best) but D10=29.7% (worst!) — top decile is INVERTED
+### GP-4: Decile Test Calibration (DONE ÔÇö weights rebalanced by peer: conf 35%, ml 25%, fwr 10%)
+- **Status:** D9=83.3% WR (best) but D10=29.7% (worst!) ÔÇö top decile is INVERTED
 - **Root cause:** forward_wr gets 40% weight but is 0.0 for 88% of picks. When non-zero = anti-predictive (rho=-0.17). Confidence is the best predictor (rho=+0.28) but only 15% weight.
 - **Gameplan:**
   1. Rebalance weights: confidence 35%, ml_score 25%, forward_wr 20%, regime 10%, tech 10%
@@ -712,7 +714,7 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Target: monotonically increasing WR from D1 to D10
 - **Impact:** +3-5pp WR | **Effort:** 2h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-5: R:R >= 1.2 Hard Gate (DONE — Claude Opus, commit 24eb5a6085)
+### GP-5: R:R >= 1.2 Hard Gate (DONE ÔÇö Claude Opus, commit 24eb5a6085)
 - **Status:** Smart Picks Blueprint says R:R 2.0-2.5 = 73.7% WR vs 39% for R:R < 1.5
 - **Gameplan:**
   1. Add Gate in `production_scanner.py` `apply_quality_gates()`: reject picks with R:R < 1.5
@@ -720,7 +722,7 @@ Nearly everything done. Status of the original 4 remaining items:
   3. Skip gate for picks missing TP/SL (let them through to tp_sl_filler)
 - **Impact:** +5pp WR | **Effort:** 1h | **Owner:** 2f67f6tr (unclaimed)
 
-### GP-6: Symbol Concentration Cap — Max 3 Picks/Symbol (DONE — Claude Opus, commit 24eb5a6085)
+### GP-6: Symbol Concentration Cap ÔÇö Max 3 Picks/Symbol (DONE ÔÇö Claude Opus, commit 24eb5a6085)
 - **Status:** Single symbol = 52% of all profits. Regime change = portfolio blowup.
 - **Gameplan:**
   1. In `production_scanner.py`, after pick generation, count active picks per symbol
@@ -738,48 +740,48 @@ Nearly everything done. Status of the original 4 remaining items:
 - **Impact:** Faster scans + 10+ strategies unblinded | **Effort:** 2h | **Owner:** Unclaimed
 
 ### GP-8: yfinance Symbol Mapping Fix (UNCLAIMED)
-- **Status:** 19 crypto symbols fail (HYPE→HYPE-USD doesn't exist on Yahoo)
+- **Status:** 19 crypto symbols fail (HYPEÔåÆHYPE-USD doesn't exist on Yahoo)
 - **Gameplan:**
   1. Create mapping dict in `config.py`: `YAHOO_SYMBOL_MAP = {"HYPEUSDT": "HYPE1-USD", "SUIUSDT": "SUI20947-USD", ...}`
   2. In `universal_price_enricher.py`, apply mapping before yfinance calls
   3. Test each symbol manually: `yf.Ticker("SUI20947-USD").history(period="1d")`
 - **Impact:** Macro data for 19 symbols | **Effort:** 1h | **Owner:** Unclaimed
 
-### GP-9: eToro OlivierDanvel Integration ✅ DONE (Platform Correction)
-- **Status:** CORRECTED — OlivierDanvel is an **eToro** Elite Popular Investor, not Myfxbook
+### GP-9: eToro OlivierDanvel Integration Ô£à DONE (Platform Correction)
+- **Status:** CORRECTED ÔÇö OlivierDanvel is an **eToro** Elite Popular Investor, not Myfxbook
 - **Profile:** 84% forex allocation, 65% WR, 33 consecutive profitable months, 9,807 copiers, $5M AUM
 - **Implementation:** 
-  1. ✅ Fixed username in `etoro_scraper.py` SEED_TRADERS: `Olivier-Danvel` → `OlivierDanvel`
-  2. ✅ Enhanced description with Elite PI stats for better visibility
-  3. ✅ Picks generated via eToro scraper with `source_system: "copy_trader_etoro"`
-  4. ✅ Strategy name: `etoro_copy_OlivierDanvel`
+  1. Ô£à Fixed username in `etoro_scraper.py` SEED_TRADERS: `Olivier-Danvel` ÔåÆ `OlivierDanvel`
+  2. Ô£à Enhanced description with Elite PI stats for better visibility
+  3. Ô£à Picks generated via eToro scraper with `source_system: "copy_trader_etoro"`
+  4. Ô£à Strategy name: `etoro_copy_OlivierDanvel`
 - **Note:** Original GP-9 incorrectly specified Myfxbook. eToro integration already functional via `copy_trader_intel/main.py`.
 - **Impact:** Forex WR improvement | **Effort:** 30 min (correction) | **Owner:** Completed
 
-### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE — Claude Opus, commit a46dcaec11)
-- **Status:** COMPLETED — slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver
+### GP-10: Track "Their Pick" vs "Our Clone" WR (DONE ÔÇö Claude Opus, commit a46dcaec11)
+- **Status:** COMPLETED ÔÇö slippage_pct, trader_pnl_pct, pnl_gap_pct added to outcome resolver
 - **Gameplan:**
   1. Store `original_trader_entry` (already in HL picks) alongside our `entry_price`
   2. When resolving outcomes, compute both: their_pnl = (exit - their_entry), our_pnl = (exit - our_entry)
   3. Add `slippage_pct = abs(their_entry - our_entry) / their_entry` to pick data
   4. Log to `copy_trader_intel/data/slippage_analysis.json`
-- **Impact:** Diagnostic — understand latency cost | **Effort:** 3h | **Owner:** Unclaimed
+- **Impact:** Diagnostic ÔÇö understand latency cost | **Effort:** 3h | **Owner:** Unclaimed
 
 ### Also noted but lower priority:
 - Fix Polymarket whale tracker strategy (API works, need crypto-specific wallet discovery)
 - Audit 250 active workflows (221 scheduled, 37 run every 15-30 min) for redundancy
-- Quan_engine dedup issue (RENDERUSDT blocked by existing ML pick — verify after next regen)
+- Quan_engine dedup issue (RENDERUSDT blocked by existing ML pick ÔÇö verify after next regen)
 - Add EURGBP to FOREX_SYMBOLS (already appears in closed trades)
 - MySQL migration for FUTURES/ETF/COMMODITY ENUMs (SQL ready, needs DB credentials)
 - Prune 71 unmerged backup/vr branches (needs user approval)
 
-### HIGH IMPACT: ML Feature Pipeline — 61% Dead at Inference
+### HIGH IMPACT: ML Feature Pipeline ÔÇö 61% Dead at Inference
 
 **Partially fixed:** Wired `crypto_feature_pipeline` into scanner.py (10 features unblocked).
 
 **Still needs Fix 1 (biggest impact):** In `ml_crypto_predictor/enhanced_models/live_predictor.py`, `run_live_scan()` only calls v1 `build_features()` (~76 features). Models were trained with v2+external (~158 features). The missing ~82 features get zero-padded at inference, meaning models predict on 54% zeros.
 
-**To fix:** Mirror `model_trainer.py` lines 578-612 into `live_predictor.py` — add `build_v2_features()` and `fetch_all_external_features()` calls after v1 features. The code already exists, just needs to be called at inference time.
+**To fix:** Mirror `model_trainer.py` lines 578-612 into `live_predictor.py` ÔÇö add `build_v2_features()` and `fetch_all_external_features()` calls after v1 features. The code already exists, just needs to be called at inference time.
 
 **Other quick fixes:**
 - Add `LUNARCRUSH_API` as GitHub repo secret (unblocks `social_volume_zscore`)
@@ -790,7 +792,7 @@ Nearly everything done. Status of the original 4 remaining items:
 
 ## INFRASTRUCTURE NOTE: 250 Active Workflows
 
-All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron). Only 2 use self-hosted runner (`alpha-engine-live.yml`, `audit-dashboard.yml`); rest use `ubuntu-latest`. Consider auditing which are actually needed — some may be redundant after publisher unification or dead features.
+All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron). Only 2 use self-hosted runner (`alpha-engine-live.yml`, `audit-dashboard.yml`); rest use `ubuntu-latest`. Consider auditing which are actually needed ÔÇö some may be redundant after publisher unification or dead features.
 
 ---
 
@@ -811,12 +813,12 @@ All 250 `.github/workflows/*.yml` are active on GitHub. 221 are scheduled (cron)
 
 ## RULES THE NEXT AGENT MUST FOLLOW
 
-1. **Edit `audit_dashboard/template.html`**, NOT `index.html` — index.html is auto-generated
-2. **Never push without pulling first** — `git stash && git pull --rebase origin main && git stash pop`
-3. **Never run dashboard generators locally** — they overwrite live HTML. Use `py_compile` only.
-4. **API failover ALWAYS** — never single Binance endpoint. Use 3+ fallback chain.
-5. **Never overwrite `updates/index.html`** — read full file before edits. It has months of work.
-6. **Verify URLs before claiming live** — `curl -s -o /dev/null -w "%{http_code}"` first.
+1. **Edit `audit_dashboard/template.html`**, NOT `index.html` ÔÇö index.html is auto-generated
+2. **Never push without pulling first** ÔÇö `git stash && git pull --rebase origin main && git stash pop`
+3. **Never run dashboard generators locally** ÔÇö they overwrite live HTML. Use `py_compile` only.
+4. **API failover ALWAYS** ÔÇö never single Binance endpoint. Use 3+ fallback chain.
+5. **Never overwrite `updates/index.html`** ÔÇö read full file before edits. It has months of work.
+6. **Verify URLs before claiming live** ÔÇö `curl -s -o /dev/null -w "%{http_code}"` first.
 
 ---
 
@@ -828,8 +830,8 @@ To claim "hedge-fund-grade":
 3. Max drawdown < 15% (portfolio level)
 4. No single trade > 5% of PnL
 5. Walk-forward validated (at least 3 strategies pass OOS)
-6. Auditable exits — every close has TP_HIT/SL_HIT/TIME_EXPIRY with exact price
-7. Real-time enrichment — RSI, volume, regime populated on 90%+ of picks
+6. Auditable exits ÔÇö every close has TP_HIT/SL_HIT/TIME_EXPIRY with exact price
+7. Real-time enrichment ÔÇö RSI, volume, regime populated on 90%+ of picks
 
 ---
 
@@ -860,7 +862,7 @@ To claim "hedge-fund-grade":
    - Integrated as a mandatory (but currently non-fatal) CI/CD step right before the DB Push in `alpha-engine-live.yml`.
 
 ---
-# Multi-AI Coordination Log — 2026-03-25
+# Multi-AI Coordination Log ÔÇö 2026-03-25
 
 ## 5 AI Systems Working Simultaneously
 
@@ -869,17 +871,17 @@ To claim "hedge-fund-grade":
 | **Claude Opus (Orchestrator)** | Infrastructure, prediction markets, crash fixes | 4 alpha-engine crashes fixed, prediction_market_whales.py (1,545 lines), PM forward test, kill switch fix, regime-FGI alignment, copy trader boost, 5 incubator strategies, walk-forward backtester, DNA mutation engine, universe expander, benchmark comparison |
 | **GitHub Copilot (Claude Sonnet 4.6)** | Forex quality, prediction market consensus | 11 forex issues found+fixed (elite_scorer market_cap_tier, BTC regime for forex, negative-Sharpe strategies), kalshi_signals.py, prediction_market_consensus.py, CLOB momentum |
 | **ChatGPT Codex** | ML pipeline revival, MySQL sync | ML Strategy Reviver, Isolated Signal Integrator (2,900 picks), Laplace Smoothing, elite tier gates, multi-asset visibility |
-| **Google Antigravity** | ML engine unblocking, DB integration | Fixed 0-picks deadlock (MIN_DIRECTIONAL_CONFIDENCE 0.75→0.55, BTC bearish filter), expanded MySQL sync (110+ JSON sources), audit_verify.py staleness checker |
+| **Google Antigravity** | ML engine unblocking, DB integration | Fixed 0-picks deadlock (MIN_DIRECTIONAL_CONFIDENCE 0.75ÔåÆ0.55, BTC bearish filter), expanded MySQL sync (110+ JSON sources), audit_verify.py staleness checker |
 | **Claude Peers (4 instances)** | Scoring, quality gates, data fixes | IC-weighted scoring, kill_list prefix fix, yahoo zombie loop, lb_None bug, quality gate overhaul, strategy tiers |
 
 ## Isolated Signal Discovery (Google Antigravity)
 **2,900 isolated picks/signals found NOT feeding into the dashboard:**
-- Stocks Competition: 717 forward picks (Equity) — ISOLATED
-- Claude Gainer ML: 500 short-term + 196 live (Crypto) — ISOLATED
-- Quan Engine: 107 active signals (Crypto) — ISOLATED
-- ML Crypto Predictor: 1,017 picks log (Crypto) — ISOLATED
-- Copy Trader Intel: 39+40+17 (Crypto) — PARTIALLY integrated
-- Genome/Mercury2/Battleground/Regime Terminal: ~100 picks — ISOLATED
+- Stocks Competition: 717 forward picks (Equity) ÔÇö ISOLATED
+- Claude Gainer ML: 500 short-term + 196 live (Crypto) ÔÇö ISOLATED
+- Quan Engine: 107 active signals (Crypto) ÔÇö ISOLATED
+- ML Crypto Predictor: 1,017 picks log (Crypto) ÔÇö ISOLATED
+- Copy Trader Intel: 39+40+17 (Crypto) ÔÇö PARTIALLY integrated
+- Genome/Mercury2/Battleground/Regime Terminal: ~100 picks ÔÇö ISOLATED
 
 **Fix deployed:** `isolated_signal_integrator.py` + `mysql_trading_sync.py` now pull from 110+ JSON sources dynamically.
 
@@ -892,13 +894,13 @@ To claim "hedge-fund-grade":
 
 ## Critical Bugs Fixed This Session
 1. alpha-engine-live cancelled 20+ times (concurrency group collision)
-2. Kill switch poisoned by force-closed toxic picks (0/20 WR → blocked all picks)
+2. Kill switch poisoned by force-closed toxic picks (0/20 WR ÔåÆ blocked all picks)
 3. `_fwls_blend` NameError crash
 4. `equity_macro_gate()` wrong arg count crash
 5. `fast_regime_str` NameError crash
 6. FGI=11 showing NEUTRAL instead of BEAR
 7. 75% of picks unscored (elite_scorer not in workflow)
-8. Non-ASCII symbols (币安人生USDT) crashing gainer capture
+8. Non-ASCII symbols (Õ©üÕ«ëõ║║þöƒUSDT) crashing gainer capture
 9. Forex penalized as micro-cap (-5 pts) in elite_scorer
 10. BTC regime applied to forex picks incorrectly
 
@@ -924,29 +926,29 @@ Non-crypto (Forex, Equity, Commodities/Futures) underperforms severely:
 
 ## 0b. No-Kill Policy Implementation (2026-03-24)
 
-**Policy declared:** "do NOT kill any systems/strategy — always try an inverse or mutation first."
+**Policy declared:** "do NOT kill any systems/strategy ÔÇö always try an inverse or mutation first."
 
 **Changes made to enforce this:**
 
 ### `alpha_engine/non_crypto_quality_gate.py`
-- Renamed `KILLED_STRATEGIES` → `INVERSE_PENDING_STRATEGIES`
-- Old docstring: "Hard block for provably negative-edge strategies" → replaced
+- Renamed `KILLED_STRATEGIES` ÔåÆ `INVERSE_PENDING_STRATEGIES`
+- Old docstring: "Hard block for provably negative-edge strategies" ÔåÆ replaced
 - `claude_gainer_ml` and `claude_gainer_ml_perf` are no longer hard-blocked; they now receive 0.5x confidence until an inverse variant is validated
 - `KILLED_STRATEGIES` kept as a backward-compat alias pointing to `INVERSE_PENDING_STRATEGIES`
 
 ### `alpha_engine/auto_tuner.py`
-- Renamed `HARD_DISABLED_STRATEGIES` → `LOW_CONFIDENCE_STRATEGIES` (~50 strategies)
+- Renamed `HARD_DISABLED_STRATEGIES` ÔåÆ `LOW_CONFIDENCE_STRATEGIES` (~50 strategies)
 - `HARD_DISABLED_STRATEGIES` kept as alias for backward compat
 - `is_strategy_disabled()` updated: **no longer returns True for the low-confidence set**
-  - Only hard-blocks `_15m_D_ensemble_stack` pattern (frozen ml_score bug — untradeable, not just poor)
+  - Only hard-blocks `_15m_D_ensemble_stack` pattern (frozen ml_score bug ÔÇö untradeable, not just poor)
   - Category and dynamic auto-kill still apply
-- Added `get_strategy_confidence_multiplier()` — returns 0.4x for low-confidence strategies, 1.0x for everything else
-- Removed the `# TODO: Mutate Before Kill` comment — policy is now structural, not advisory
+- Added `get_strategy_confidence_multiplier()` ÔÇö returns 0.4x for low-confidence strategies, 1.0x for everything else
+- Removed the `# TODO: Mutate Before Kill` comment ÔÇö policy is now structural, not advisory
 
 ### `alpha_engine/data/core_whitelist.json`
-- Restored `claude_gainer_ml_perf::claude_gainer_ml` (was removed in commit `ac996a0985` — violates no-kill policy)
+- Restored `claude_gainer_ml_perf::claude_gainer_ml` (was removed in commit `ac996a0985` ÔÇö violates no-kill policy)
 
-**Commit:** policy: no-kill — LOW_CONFIDENCE replaces HARD_DISABLED; restore claude_gainer_ml
+**Commit:** policy: no-kill ÔÇö LOW_CONFIDENCE replaces HARD_DISABLED; restore claude_gainer_ml
 
 ---
 
@@ -1002,7 +1004,7 @@ Non-crypto (Forex, Equity, Commodities/Futures) underperforms severely:
 - Add: Volatility regime filter (ADX>20 trending only).
 
 **Global Enhancements** (all strats):
-- TP = entry ± 3*ATR(14), SL = ±1.5*ATR → min RR 1.5
+- TP = entry ┬▒ 3*ATR(14), SL = ┬▒1.5*ATR ÔåÆ min RR 1.5
 - Non-crypto confidence CAP 0.72
 - Proven academic bonus in elite_scorer.py
 
@@ -1022,7 +1024,7 @@ Separate `forex_agent/`, `equity_agent/` if needed.
 - Live: Paper trade 30 days
 
 ## 6. Expected Outcomes
-- Forex/Equity WR → 50-60%
+- Forex/Equity WR ÔåÆ 50-60%
 - PF >1.0
 - Positive expectancy
 - Non-crypto contributes positively or neutral.
@@ -1031,50 +1033,50 @@ Separate `forex_agent/`, `equity_agent/` if needed.
 
 ---
 
-## Session Update — 2026-03-24 (GitHub Copilot / Claude Sonnet 4.6)
+## Session Update ÔÇö 2026-03-24 (GitHub Copilot / Claude Sonnet 4.6)
 
 ### Problem Reported
-Non-crypto categories showing **0% WR** and heavy negative PnL on https://findtorontoevents.ca/audit/. Switching Asset filter to ALL still showed only crypto picks — zero Equities, Commodities, Futures, Forex traffic on the dashboard.
+Non-crypto categories showing **0% WR** and heavy negative PnL on https://findtorontoevents.ca/audit/. Switching Asset filter to ALL still showed only crypto picks ÔÇö zero Equities, Commodities, Futures, Forex traffic on the dashboard.
 
 ### Root Causes Diagnosed
 
-**Root Cause A — Three zero-WR strategies still actively firing:**
-- `yahoo_analyst_consensus` — 0W / 5L
-- `community_london_breakout_v2_forex` — 0W / 6L
-- `forex_logistic_direction` — 0W / 100% stop-loss rate
+**Root Cause A ÔÇö Three zero-WR strategies still actively firing:**
+- `yahoo_analyst_consensus` ÔÇö 0W / 5L
+- `community_london_breakout_v2_forex` ÔÇö 0W / 6L
+- `forex_logistic_direction` ÔÇö 0W / 100% stop-loss rate
 - **Fix:** Added to `INVERSE_PENDING_STRATEGIES` in `alpha_engine/non_crypto_quality_gate.py`
 
-**Root Cause B — VIX > 30 was a hard kill on all equity longs:**
-- Returned `0.0x` confidence multiplier — blocked every equity entry during any volatility spike
+**Root Cause B ÔÇö VIX > 30 was a hard kill on all equity longs:**
+- Returned `0.0x` confidence multiplier ÔÇö blocked every equity entry during any volatility spike
 - **Fix:** Relaxed to `0.30x` (still cautious, no longer a total block)
 
-**Root Cause C — Macro gates existed but were never called:**
+**Root Cause C ÔÇö Macro gates existed but were never called:**
 - `equity_macro_gate()` and `forex_macro_gate()` were in `non_crypto_quality_gate.py` but never imported or used in `multi_asset/scanner.py`
 - All non-crypto picks fired completely unfiltered against regime conditions
 - **Fix:** Wired both gates + `vix_confidence_adj()` + `_INVERSE_PENDING` skip into `scan()` in `multi_asset/scanner.py`
 
-**Root Cause D — Wrong commission tiers:**
+**Root Cause D ÔÇö Wrong commission tiers:**
 - FUTURES/COMMODITY/FOREX all used the crypto commission rate (0.05%)
-- **Fix:** Added proper tiers in `audit_dashboard/portfolio_manager.py` — COMMODITY 0.04%, FOREX 0.02%
+- **Fix:** Added proper tiers in `audit_dashboard/portfolio_manager.py` ÔÇö COMMODITY 0.04%, FOREX 0.02%
 
-**Root Cause E — `net_pnl_pct` never stored on closed positions:**
+**Root Cause E ÔÇö `net_pnl_pct` never stored on closed positions:**
 - Template W/L calculation for the non-crypto panel had nothing real to read
 - **Fix:** Added `net_pnl_pct` field to `portfolio_manager.py` closed position output; updated `template.html` to use it
 
-**Root Cause F — v1 scanner disabled but left 9-day-old stale data:**
+**Root Cause F ÔÇö v1 scanner disabled but left 9-day-old stale data:**
 - `multi_asset/scanner.py` (v1) was disabled 2026-03-16 but `multi_asset/data/active_picks.json` still held 26 picks from March 15
-- Dashboard generator's 72h staleness filter expired them every rebuild → tagged STALE → excluded from all metrics
+- Dashboard generator's 72h staleness filter expired them every rebuild ÔåÆ tagged STALE ÔåÆ excluded from all metrics
 - Net effect: zero non-crypto picks from that source, 0% WR noise in every dashboard build
 
-**Root Cause G — Staleness cutoff was asset-class-blind (BIGGEST bug):**
+**Root Cause G ÔÇö Staleness cutoff was asset-class-blind (BIGGEST bug):**
 - Hard-coded 72h cutoff in `dashboard_generator.py` expired ALL non-crypto positions
-- Forex/equity/futures are **designed to hold 10-14 days** — 72h guaranteed to expire every pick before it resolved
+- Forex/equity/futures are **designed to hold 10-14 days** ÔÇö 72h guaranteed to expire every pick before it resolved
 - Even the fresh picks from the v2 bridge (136 non-crypto picks, updated 3:20 PM March 24) were being killed before counting
 - **Fix:** Made staleness asset-class-aware:
   - Crypto: 72h (unchanged)
   - Non-crypto (EQUITY, FOREX, FUTURES, COMMODITY, ETF, BOND): **240h / 10 days**
 
-**Root Cause H — v2 bridge not mirroring picks to `multi_asset/data/`:**
+**Root Cause H ÔÇö v2 bridge not mirroring picks to `multi_asset/data/`:**
 - `copy_trader_intel/multi_asset_bridge.py` writes 136 fresh non-crypto picks to `alpha_engine/data/active_picks.json` every 30 min
 - But `dashboard_generator.py`'s `multi_asset` source still read the old stale `multi_asset/data/active_picks.json`
 - **Fix:** Bridge now mirrors non-crypto subset to `multi_asset/data/active_picks.json` and `multi_asset/data/multi_asset_picks.json` after every run
@@ -1086,7 +1088,7 @@ Non-crypto categories showing **0% WR** and heavy negative PnL on https://findto
 | `9e5c5ff` | fix: feed non-crypto picks into dashboard properly (240h non-crypto staleness, bridge mirror, clear stale v1 data) |
 
 ### Fresh Data Available (March 24, 3:20 PM)
-`alpha_engine/data/active_picks.json` — **136 non-crypto active picks**:
+`alpha_engine/data/active_picks.json` ÔÇö **136 non-crypto active picks**:
 - `cta_replicator`: 58 picks
 - `multi_asset_copytrader`: 48 picks
 - `multi_asset_yahoo_analysts`: 24 picks
@@ -1094,29 +1096,29 @@ Non-crypto categories showing **0% WR** and heavy negative PnL on https://findto
 - Asset classes: EQUITY (39), FOREX (36), COMMODITY (34), FUTURES (25), BOND (2)
 
 ### GH Actions Triggered (March 24, ~7:30 PM UTC)
-- `multi-asset-scanner.yml` — manually dispatched (generates fresh picks via v2 bridge)
-- `audit-dashboard.yml` — manually dispatched (rebuilds `dashboard_payload.json`)
+- `multi-asset-scanner.yml` ÔÇö manually dispatched (generates fresh picks via v2 bridge)
+- `audit-dashboard.yml` ÔÇö manually dispatched (rebuilds `dashboard_payload.json`)
 - Both running in parallel; dashboard at https://findtorontoevents.ca/audit/ will update within ~15 min
 
 ### Pipeline Architecture (v2)
 ```
 copy_trader_intel/multi_asset_bridge.py  (every 30 min)
-  └── writes: alpha_engine/data/active_picks.json
-  └── mirrors: multi_asset/data/active_picks.json  ← NEW
+  ÔööÔöÇÔöÇ writes: alpha_engine/data/active_picks.json
+  ÔööÔöÇÔöÇ mirrors: multi_asset/data/active_picks.json  ÔåÉ NEW
 
 audit_trail/dashboard_generator.py  (via audit-dashboard.yml)
-  ├── reads alpha_engine → 136+ non-crypto picks
-  ├── reads multi_asset  → same non-crypto (mirrored) ← NOW FRESH
-  ├── staleness: crypto 72h, non-crypto 240h ← FIXED
-  └── writes: audit_trail/data/dashboard_payload.json
+  Ôö£ÔöÇÔöÇ reads alpha_engine ÔåÆ 136+ non-crypto picks
+  Ôö£ÔöÇÔöÇ reads multi_asset  ÔåÆ same non-crypto (mirrored) ÔåÉ NOW FRESH
+  Ôö£ÔöÇÔöÇ staleness: crypto 72h, non-crypto 240h ÔåÉ FIXED
+  ÔööÔöÇÔöÇ writes: audit_trail/data/dashboard_payload.json
 
 findtorontoevents.ca/audit/ (template.html)
 ```
 
 ### What to Verify After Dashboard Rebuilds
-- `picks.active` non-crypto count should jump from 95 → 200+
+- `picks.active` non-crypto count should jump from 95 ÔåÆ 200+
 - Forex / Equities / Commodities / Futures tabs should show real open positions with entry prices
-- FUTURES should go from 0 active → 25 active
+- FUTURES should go from 0 active ÔåÆ 25 active
 - WR will remain low until positions close (all were freshly entered today)
 
 ---
@@ -1130,7 +1132,7 @@ Multiple workflow systems generate picks/signals that are NEVER integrated into 
 
 | Source | Directory | Picks | Asset | Feeds Dashboard? |
 |--------|-----------|-------|-------|-----------------|
-| **ML Crypto Predictor** | `ml_crypto_predictor/enhanced_models/live_picks/` | 1,017 | Crypto | NO — merger runs but was broken (stale timestamps FIXED) |
+| **ML Crypto Predictor** | `ml_crypto_predictor/enhanced_models/live_picks/` | 1,017 | Crypto | NO ÔÇö merger runs but was broken (stale timestamps FIXED) |
 | **Stocks Competition** | `STOCKS/competition/` | 717 forward | Equity | NO |
 | **Claude Gainer ML** | `claude_gainer_ml/tracker/` | 500+196 | Crypto | PARTIALLY (via dashboard_generator special handler) |
 | **Quan Engine** | `quan_engine/data/` | 107 active | Crypto | NO |
@@ -1144,24 +1146,24 @@ Multiple workflow systems generate picks/signals that are NEVER integrated into 
 
 **Total: ~2,900 isolated picks/signals**
 
-### MySQL Database (mysql.50webs.com → ejaguiar1_stocks)
+### MySQL Database (mysql.50webs.com ÔåÆ ejaguiar1_stocks)
 - 137 files reference the MySQL database
 - `audit_trail/db.py` has MySQL connection code
 - Tables: events_log, event_pulls, stats_summary (events, NOT trading)
-- **NO trading data tables exist in MySQL** — all trading data is JSON-only
+- **NO trading data tables exist in MySQL** ÔÇö all trading data is JSON-only
 - Trading data SHOULD be pushed to MySQL for persistence and cross-system querying
 
 ### Integration Priority
 
-1. **P0: Quan Engine (107 signals)** — active crypto signals sitting unused
-2. **P0: Crypto ML Edge (15 picks)** — ML-generated picks isolated
-3. **P1: Genome (7+5 picks)** — includes contrarian signals (our inverse edge concept)
-4. **P1: Regime Terminal (4 signals)** — regime-aligned signals
-5. **P2: Stocks Competition (717 picks)** — equity data for non-crypto analysis
-6. **P2: Mercury2 (71 closed)** — historical performance data
+1. **P0: Quan Engine (107 signals)** ÔÇö active crypto signals sitting unused
+2. **P0: Crypto ML Edge (15 picks)** ÔÇö ML-generated picks isolated
+3. **P1: Genome (7+5 picks)** ÔÇö includes contrarian signals (our inverse edge concept)
+4. **P1: Regime Terminal (4 signals)** ÔÇö regime-aligned signals
+5. **P2: Stocks Competition (717 picks)** ÔÇö equity data for non-crypto analysis
+6. **P2: Mercury2 (71 closed)** ÔÇö historical performance data
 
 ### Fix Plan
-1. Create `alpha_engine/isolated_signal_integrator.py` — reads from all isolated sources
+1. Create `alpha_engine/isolated_signal_integrator.py` ÔÇö reads from all isolated sources
 2. Apply quality gates (confidence >= 0.70, score >= 55, ATR% filter)
 3. Merge surviving picks into `alpha_engine/data/active_picks.json`
 4. Run every 30 min as part of production scanner cycle
@@ -1192,9 +1194,9 @@ CREATE TABLE IF NOT EXISTS trading_picks (
 
 ---
 
-## Session Update — 2026-03-25 (GitHub Copilot / Claude Sonnet 4.6)
+## Session Update ÔÇö 2026-03-25 (GitHub Copilot / Claude Sonnet 4.6)
 
-### Focus: Prediction Market Signals — Complete Rebuild
+### Focus: Prediction Market Signals ÔÇö Complete Rebuild
 
 **Goal:** Get high-conviction crypto signals from Polymarket + Kalshi prediction markets feeding into the audit dashboard. Smart money copy-trading via prediction market consensus.
 
@@ -1202,46 +1204,46 @@ CREATE TABLE IF NOT EXISTS trading_picks (
 
 ### Root Causes Fixed
 
-**Bug 1 — CRITICAL: NBA/FIFA sports markets feeding as BTCUSDT SELL signals**
+**Bug 1 ÔÇö CRITICAL: NBA/FIFA sports markets feeding as BTCUSDT SELL signals**
 - File: `alpha_engine/polymarket_signals.py`
-- Root cause A: `CRYPTO_KEYWORDS` contained `"coin"`, `"price"`, `"token"`, `"sec"` — matched NBA team descriptions
+- Root cause A: `CRYPTO_KEYWORDS` contained `"coin"`, `"price"`, `"token"`, `"sec"` ÔÇö matched NBA team descriptions
 - Root cause B: Tag filter (`tag=crypto`) on Gamma API returned top-volume markets ignoring the tag
-- Root cause C: `_detect_symbol()` defaulted ALL unmatched markets to `"BTCUSDT"` — so Memphis Grizzlies → BTCUSDT SELL
+- Root cause C: `_detect_symbol()` defaulted ALL unmatched markets to `"BTCUSDT"` ÔÇö so Memphis Grizzlies ÔåÆ BTCUSDT SELL
 - **Fix:** 
-  - Replaced `CRYPTO_KEYWORDS` with strict list (Bitcoin, ETH, SOL, XRP, BNB, AVAX, etc. — no generic terms)
+  - Replaced `CRYPTO_KEYWORDS` with strict list (Bitcoin, ETH, SOL, XRP, BNB, AVAX, etc. ÔÇö no generic terms)
   - `_detect_symbol()` now returns `None` for non-crypto markets (no fallback to BTCUSDT)
   - Added `CRYPTO_EVENT_SLUGS` list of known high-quality BTC/ETH/SOL price ladder events
   - Strategy 1 now fetches directly from named event slugs (guaranteed crypto, high volume)
 
-**Bug 2 — CRITICAL: Polymarket merger commented out in workflow**
+**Bug 2 ÔÇö CRITICAL: Polymarket merger commented out in workflow**
 - File: `.github/workflows/alpha-engine-live.yml` (line 118)
-- Comment said: "signals are NBA/FIFA sports betting" — correct diagnosis, wrong fix (should fix the signals, not disable)
+- Comment said: "signals are NBA/FIFA sports betting" ÔÇö correct diagnosis, wrong fix (should fix the signals, not disable)
 - **Fix:** Uncommented + re-enabled after fixing the underlying filter bug
 
-**Bug 3 — MISSING: No CLOB momentum detection**
+**Bug 3 ÔÇö MISSING: No CLOB momentum detection**
 - The unique edge (tracking rapid probability shifts = smart money moving) was documented but never built
 - **Fix:** Added full CLOB momentum engine to `polymarket_signals.py`:
-  - `fetch_clob_price_history(token_id)` — fetches hourly price history from CLOB API
-  - `calculate_clob_momentum(history)` — computes 4h and 24h momentum
-  - `get_clob_momentum_signals(markets)` — generates MOMENTUM signals when >5% 4h shift
+  - `fetch_clob_price_history(token_id)` ÔÇö fetches hourly price history from CLOB API
+  - `calculate_clob_momentum(history)` ÔÇö computes 4h and 24h momentum
+  - `get_clob_momentum_signals(markets)` ÔÇö generates MOMENTUM signals when >5% 4h shift
   - `generate_polymarket_picks()` now combines probability + momentum signals, deduplicates by symbol+direction
 
-**Bug 4 — MISSING: Kalshi integration (200+ crypto series undocumented)**
+**Bug 4 ÔÇö MISSING: Kalshi integration (200+ crypto series undocumented)**
 - Kalshi has KXBTC15M, KXETH15M, KXSOL15M, daily, weekly, monthly for 15+ crypto assets
 - Completely unimplemented despite being documented in PREDICTION_MARKET_RESEARCH.md
 - **Fix:** Created `alpha_engine/kalshi_signals.py` (new file):
   - 35 Kalshi crypto series mapped (BTC, ETH, SOL, DOGE, XRP, AVAX, LINK, DOT, LTC, BNB, ADA, HYPE, SHIB)
-  - `analyze_kalshi_series(series_ticker, symbol, timeframe)` — volume-weighted directional analysis
-  - `build_mtf_consensus(symbol, series_results)` — multi-timeframe consensus (15m+1h+1d+1w)
-  - All-timeframe agreement → 10% confidence bonus
+  - `analyze_kalshi_series(series_ticker, symbol, timeframe)` ÔÇö volume-weighted directional analysis
+  - `build_mtf_consensus(symbol, series_results)` ÔÇö multi-timeframe consensus (15m+1h+1d+1w)
+  - All-timeframe agreement ÔåÆ 10% confidence bonus
   - No API key required (Kalshi public read endpoints)
 
-**Bug 5 — MISSING: Cross-market consensus aggregator**
+**Bug 5 ÔÇö MISSING: Cross-market consensus aggregator**
 - Polymarket and Kalshi operate independently with no coordination
 - **Fix:** Created `alpha_engine/prediction_market_consensus.py` (new file):
   - Aggregates Polymarket (prob signals + CLOB momentum) + Kalshi (MTF consensus)
-  - Cross-source agreement (both Polymarket AND Kalshi agree) → `+0.08` confidence bonus
-  - Conflict detection: if sources disagree with <10% gap → skip symbol
+  - Cross-source agreement (both Polymarket AND Kalshi agree) ÔåÆ `+0.08` confidence bonus
+  - Conflict detection: if sources disagree with <10% gap ÔåÆ skip symbol
   - Auto-merges consensus picks directly into `active_picks.json`
   - Strategy label: `prediction_market_consensus` for cross-source, `kalshi_mtf_consensus` for single-source
 
@@ -1251,35 +1253,35 @@ CREATE TABLE IF NOT EXISTS trading_picks (
 
 ```
 Polymarket GAMMA API (crypto event slugs)
-  └── polymarket_signals.py
-        ├── Probability signals (70%+ / 30%- threshold)
-        └── CLOB momentum signals (>5% 4h shift = smart money)
-              ↓
+  ÔööÔöÇÔöÇ polymarket_signals.py
+        Ôö£ÔöÇÔöÇ Probability signals (70%+ / 30%- threshold)
+        ÔööÔöÇÔöÇ CLOB momentum signals (>5% 4h shift = smart money)
+              Ôåô
 Kalshi API (KXBTC15M, KXBTC, KXBTCD, KXBTCMAXW...)
-  └── kalshi_signals.py
-        └── MTF consensus (15m + 1h + 1d + 1w weighted vote)
-              ↓
+  ÔööÔöÇÔöÇ kalshi_signals.py
+        ÔööÔöÇÔöÇ MTF consensus (15m + 1h + 1d + 1w weighted vote)
+              Ôåô
 prediction_market_consensus.py
-  ├── Cross-source agreement detection (+0.08 confidence boost)
-  ├── Conflict suppression
-  ├── alpha_engine/data/prediction_market_picks.json
-  └── Auto-merge → alpha_engine/data/active_picks.json
-              ↓
-active_picks.json → audit dashboard (crypto panel)
-              ↓
+  Ôö£ÔöÇÔöÇ Cross-source agreement detection (+0.08 confidence boost)
+  Ôö£ÔöÇÔöÇ Conflict suppression
+  Ôö£ÔöÇÔöÇ alpha_engine/data/prediction_market_picks.json
+  ÔööÔöÇÔöÇ Auto-merge ÔåÆ alpha_engine/data/active_picks.json
+              Ôåô
+active_picks.json ÔåÆ audit dashboard (crypto panel)
+              Ôåô
 https://findtorontoevents.ca/audit/
 ```
 
 ### Workflow Changes
 
 **`polymarket-signals.yml`** (every 30 min):
-- Now runs: `polymarket_signals.py` → `kalshi_signals.py` → `prediction_market_consensus.py`
+- Now runs: `polymarket_signals.py` ÔåÆ `kalshi_signals.py` ÔåÆ `prediction_market_consensus.py`
 - Commits: `polymarket_signals.json` + `kalshi_signals.json` + `prediction_market_picks.json`
 
 **`alpha-engine-live.yml`**:
 - Re-enabled: `polymarket_signals.py` + `polymarket_merger.py`
 - Added: `kalshi_signals.py` + `prediction_market_consensus.py`
-- Order: Polymarket → Kalshi → Consensus → Universal Price Enricher → TP/SL Filler
+- Order: Polymarket ÔåÆ Kalshi ÔåÆ Consensus ÔåÆ Universal Price Enricher ÔåÆ TP/SL Filler
 
 ---
 
@@ -1288,8 +1290,8 @@ https://findtorontoevents.ca/audit/
 | File | Change |
 |------|--------|
 | `alpha_engine/polymarket_signals.py` | Fixed crypto filter, added event slug fetching, CLOB momentum, improved dedup |
-| `alpha_engine/kalshi_signals.py` | **NEW** — full Kalshi MTF consensus for 35 crypto series |
-| `alpha_engine/prediction_market_consensus.py` | **NEW** — cross-market aggregation, conflict resolution, auto-merge |
+| `alpha_engine/kalshi_signals.py` | **NEW** ÔÇö full Kalshi MTF consensus for 35 crypto series |
+| `alpha_engine/prediction_market_consensus.py` | **NEW** ÔÇö cross-market aggregation, conflict resolution, auto-merge |
 | `.github/workflows/alpha-engine-live.yml` | Re-enabled merger, added Kalshi + consensus steps |
 | `.github/workflows/polymarket-signals.yml` | Added Kalshi + consensus runs, commits all 3 data files |
 
@@ -1297,22 +1299,22 @@ https://findtorontoevents.ca/audit/
 
 ### Signal Quality Logic
 
-**Priority tiers (highest → lowest confidence):**
-1. **Cross-source consensus** (Polymarket + Kalshi agree) — conf `0.68–0.90`
-2. **Kalshi MTF all-agree** (15m + 1h + 1d all point same way) — conf `0.62–0.88`
-3. **CLOB Momentum** (sharp 4h probability shift in high-volume BTC/ETH/SOL market) — conf `0.55–0.82`
-4. **Polymarket probability only** (>70% / <30% threshold) — conf `0.30–0.85`
+**Priority tiers (highest ÔåÆ lowest confidence):**
+1. **Cross-source consensus** (Polymarket + Kalshi agree) ÔÇö conf `0.68ÔÇô0.90`
+2. **Kalshi MTF all-agree** (15m + 1h + 1d all point same way) ÔÇö conf `0.62ÔÇô0.88`
+3. **CLOB Momentum** (sharp 4h probability shift in high-volume BTC/ETH/SOL market) ÔÇö conf `0.55ÔÇô0.82`
+4. **Polymarket probability only** (>70% / <30% threshold) ÔÇö conf `0.30ÔÇô0.85`
 
 **Why this works (the theory):**
 - Polymarket positions are backed by real money on Polygon blockchain
 - Traders with proven track records create "smart money" flows in CLOB order books
-- When YES probability shifts >5% in 4 hours, that's money moving — leading indicator
-- Kalshi = CFTC-regulated, institutional participation → different trader base
-- When BOTH markets agree, that's two independent crowd-intelligence systems converging → high-conviction signal
+- When YES probability shifts >5% in 4 hours, that's money moving ÔÇö leading indicator
+- Kalshi = CFTC-regulated, institutional participation ÔåÆ different trader base
+- When BOTH markets agree, that's two independent crowd-intelligence systems converging ÔåÆ high-conviction signal
 
 ---
 
-## Prediction Market Agent Team — 2026-03-25 (Agent Deployment)
+## Prediction Market Agent Team ÔÇö 2026-03-25 (Agent Deployment)
 
 ### What Was Built
 
@@ -1321,47 +1323,47 @@ A coordinated team of 5 specialized agents that discover, track, and copy-trade 
 ### Architecture
 
 ```
-┌────────────────────────────────────────────────────────────────────┐
-│                    PREDICTION MARKET AGENTS                        │
-│                    prediction_market_agents/                       │
-│                                                                    │
-│  Agent 1: WHALE TRACKER (polymarket_whale_tracker.py)             │
-│    └── Polymarket Data API leaderboard (CRYPTO category)          │
-│    └── Fetches top 15 traders by PNL ($954K - $2.38M P&L)        │
-│    └── Gets their active positions via /positions?user={wallet}   │
-│    └── Converts to copy-trading signals                           │
-│                                                                    │
-│  Agent 2: MOMENTUM DETECTOR (polymarket_momentum_agent.py)        │
-│    └── CLOB API price-history for 195+ crypto markets             │
-│    └── Tracks 1h/4h/24h probability rate-of-change               │
-│    └── Generates signals on >5% 4h shift (leading indicator)      │
-│                                                                    │
-│  Agent 3: KALSHI MTF (kalshi_signal_agent.py)                     │
-│    └── Kalshi regulated US market — 35 crypto series              │
-│    └── 15min through annual timeframes                            │
-│    └── Weighted timeframe consensus per symbol                    │
-│                                                                    │
-│  Agent 4: CONSENSUS (cross_market_consensus.py)                   │
-│    └── Aggregates all agent signals + existing Polymarket picks   │
-│    └── Weighted scoring: whales 30%, momentum 20%, Kalshi 20%     │
-│    └── Requires 2+ independent sources to agree                   │
-│    └── HIGH CONVICTION when 3+ sources or score > 0.40            │
-│                                                                    │
-│  Agent 5: ORCHESTRATOR (orchestrator.py)                          │
-│    └── Runs agents 1-4 in sequence (~33s total)                   │
-│    └── Merges only quality-gated consensus signals into pipeline  │
-│    └── Outputs to alpha_engine/data/active_picks.json             │
-└─────────────────────────────────────┬──────────────────────────────┘
-                                      │
-                                      ▼
+ÔöîÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÉ
+Ôöé                    PREDICTION MARKET AGENTS                        Ôöé
+Ôöé                    prediction_market_agents/                       Ôöé
+Ôöé                                                                    Ôöé
+Ôöé  Agent 1: WHALE TRACKER (polymarket_whale_tracker.py)             Ôöé
+Ôöé    ÔööÔöÇÔöÇ Polymarket Data API leaderboard (CRYPTO category)          Ôöé
+Ôöé    ÔööÔöÇÔöÇ Fetches top 15 traders by PNL ($954K - $2.38M P&L)        Ôöé
+Ôöé    ÔööÔöÇÔöÇ Gets their active positions via /positions?user={wallet}   Ôöé
+Ôöé    ÔööÔöÇÔöÇ Converts to copy-trading signals                           Ôöé
+Ôöé                                                                    Ôöé
+Ôöé  Agent 2: MOMENTUM DETECTOR (polymarket_momentum_agent.py)        Ôöé
+Ôöé    ÔööÔöÇÔöÇ CLOB API price-history for 195+ crypto markets             Ôöé
+Ôöé    ÔööÔöÇÔöÇ Tracks 1h/4h/24h probability rate-of-change               Ôöé
+Ôöé    ÔööÔöÇÔöÇ Generates signals on >5% 4h shift (leading indicator)      Ôöé
+Ôöé                                                                    Ôöé
+Ôöé  Agent 3: KALSHI MTF (kalshi_signal_agent.py)                     Ôöé
+Ôöé    ÔööÔöÇÔöÇ Kalshi regulated US market ÔÇö 35 crypto series              Ôöé
+Ôöé    ÔööÔöÇÔöÇ 15min through annual timeframes                            Ôöé
+Ôöé    ÔööÔöÇÔöÇ Weighted timeframe consensus per symbol                    Ôöé
+Ôöé                                                                    Ôöé
+Ôöé  Agent 4: CONSENSUS (cross_market_consensus.py)                   Ôöé
+Ôöé    ÔööÔöÇÔöÇ Aggregates all agent signals + existing Polymarket picks   Ôöé
+Ôöé    ÔööÔöÇÔöÇ Weighted scoring: whales 30%, momentum 20%, Kalshi 20%     Ôöé
+Ôöé    ÔööÔöÇÔöÇ Requires 2+ independent sources to agree                   Ôöé
+Ôöé    ÔööÔöÇÔöÇ HIGH CONVICTION when 3+ sources or score > 0.40            Ôöé
+Ôöé                                                                    Ôöé
+Ôöé  Agent 5: ORCHESTRATOR (orchestrator.py)                          Ôöé
+Ôöé    ÔööÔöÇÔöÇ Runs agents 1-4 in sequence (~33s total)                   Ôöé
+Ôöé    ÔööÔöÇÔöÇ Merges only quality-gated consensus signals into pipeline  Ôöé
+Ôöé    ÔööÔöÇÔöÇ Outputs to alpha_engine/data/active_picks.json             Ôöé
+ÔööÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö¼ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÿ
+                                      Ôöé
+                                      Ôû╝
                       alpha_engine/data/active_picks.json
-                                      │
-                      ┌───────────────┼───────────────┐
-                      ▼               ▼               ▼
+                                      Ôöé
+                      ÔöîÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÉ
+                      Ôû╝               Ôû╝               Ôû╝
               price_enricher    tp_sl_filler    smart_picks_engine
-                      │               │               │
-                      └───────────────┼───────────────┘
-                                      ▼
+                      Ôöé               Ôöé               Ôöé
+                      ÔööÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÿ
+                                      Ôû╝
                       findtorontoevents.ca/audit dashboard
 ```
 
@@ -1384,7 +1386,7 @@ A coordinated team of 5 specialized agents that discover, track, and copy-trade 
 | ETHUSDT | SHORT | 2 (predictions + whales) | 0.95 | Whales + existing Polymarket consensus bearish |
 | SOLUSDT | LONG | 2 (momentum + whales) | 0.886 | Momentum accelerating up + whale positions bullish |
 
-**6 total picks merged into `active_picks.json` pipeline → flows to audit dashboard.**
+**6 total picks merged into `active_picks.json` pipeline ÔåÆ flows to audit dashboard.**
 
 ### Polymarket Leaderboard Discovery
 
@@ -1394,7 +1396,7 @@ The whale tracker now uses the **official Polymarket Data API**:
 - No API key required
 
 Top traders tracked (March 25):
-1. **0x8dxd** — $2,382,769 P&L, $199M volume
+1. **0x8dxd** ÔÇö $2,382,769 P&L, $199M volume
 
 ---
 
@@ -1413,24 +1415,24 @@ A 6-pronged Kimi Agent swarm reviewed the full signal pipeline. Reports saved in
 | `binance_smart_money` in `HARD_KILL_STRATEGIES` | `alpha_engine/crypto_risk_gates.py` | Was aggregate sentiment, NOT copy trading |
 | Whale pipeline TP 8% / SL 4% | `alpha_engine/dual_execution_engine.py` | Old 2-3% triggered on noise |
 | ML pipeline isolated (BNBUSDT/FETUSDT/RENDERUSDT) | `alpha_engine/dual_execution_engine.py` | 85-94% WR sequestered |
-| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | 🔮 High Conviction tier added |
+| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | ­ƒö« High Conviction tier added |
 
 ---
 
 ## Fixes Applied This Session
 
-### FIX 1 — Copy Trader Workflow Timeout: 10 → 30 min
+### FIX 1 ÔÇö Copy Trader Workflow Timeout: 10 ÔåÆ 30 min
 **File:** `.github/workflows/copy-trader-forward-test.yml`  
 **Why:** Kimi confirmed the 10-min limit caused NMTD_25M & whale_123M runs to never finish. `forward_validated` stayed permanently `false`.
 
-### FIX 2 — Block Bitget Gamed-Stats Traders
-**File:** `alpha_engine/bitget_scraper.py` → `filter_traders()`  
+### FIX 2 ÔÇö Block Bitget Gamed-Stats Traders
+**File:** `alpha_engine/bitget_scraper.py` ÔåÆ `filter_traders()`  
 **Added blocks:**
-- `profit_factor > 10` → blocked (grid-trading scam: only closes winners, leaves losers open)
-- `closed_trades < 10` → blocked (insufficient sample)  
+- `profit_factor > 10` ÔåÆ blocked (grid-trading scam: only closes winners, leaves losers open)
+- `closed_trades < 10` ÔåÆ blocked (insufficient sample)  
 **Why:** Kimi found ALL Bitget picks LOST (0% WR). Traders claim 91%+ WR by gaming stats.
 
-### FIX 3 — Copy Trader Outcome Resolver (NEW FILE)
+### FIX 3 ÔÇö Copy Trader Outcome Resolver (NEW FILE)
 **File:** `copy_trader_intel/outcome_resolver.py`  
 **Wired into:** `.github/workflows/copy-trader-forward-test.yml` (new step)  
 **What it does:** Fetches live Binance price (4-mirror failover) for each OPEN pick and checks TP/SL hit. Force-expires picks >72h old.  
@@ -1442,15 +1444,15 @@ A 6-pronged Kimi Agent swarm reviewed the full signal pipeline. Reports saved in
 
 | Strategy | Asset | WR | Sample | Status |
 |----------|-------|----|--------|--------|
-| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | ✅ Isolated ML pipeline |
-| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | ✅ Isolated ML pipeline |
-| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | ✅ Isolated ML pipeline |
-| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | ✅ Outcome resolver now running |
-| whale_123M_87roi | CRYPTO | 100% | 4 | ✅ Outcome resolver now running |
-| 5+ source consensus | CRYPTO | 82-100% | 25 | ✅ High conviction |
-| ml_crypto_predictor | CRYPTO | 57.4% | 985 | ✅ Best volume tracker |
-| Bitget traders | ANY | 0% | 5 | ❌ BLOCKED permanently |
-| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ❌ No edge confirmed |
+| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | Ô£à Isolated ML pipeline |
+| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | Ô£à Isolated ML pipeline |
+| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | Ô£à Isolated ML pipeline |
+| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | Ô£à Outcome resolver now running |
+| whale_123M_87roi | CRYPTO | 100% | 4 | Ô£à Outcome resolver now running |
+| 5+ source consensus | CRYPTO | 82-100% | 25 | Ô£à High conviction |
+| ml_crypto_predictor | CRYPTO | 57.4% | 985 | Ô£à Best volume tracker |
+| Bitget traders | ANY | 0% | 5 | ÔØî BLOCKED permanently |
+| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ÔØî No edge confirmed |
 
 ---
 
@@ -1458,24 +1460,24 @@ A 6-pronged Kimi Agent swarm reviewed the full signal pipeline. Reports saved in
 
 | Issue | Impact | Priority |
 |-------|--------|----------|
-| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) — no outcome resolver | All show 0% WR | P0 |
+| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) ÔÇö no outcome resolver | All show 0% WR | P0 |
 | ML features 62% dead since March 8 | Best strategies running blind | P0 |
 | MySQL ENUM missing FUTURES/ETF | Silent data loss on all futures/ETF picks | P0 |
 | Scoring system anti-predictive (highest score = worst PnL) | Wrong picks promoted | P0 |
 | Polymarket whale tracker returns 0 wallets | 0 whale signals | P1 |
 | Kalshi API silent fail (9 events, 0 signals) | Missing PM source | P1 |
 | status='CLOSED' excluded from WR queries | Deflates WR denominator 5-15pp | P1 |
-2. **0xf705fa...** — $1,814,000 P&L, $60M volume
-3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
-4. **justdance** — $1,444,937 P&L, $92M volume
-5. **BoneReader** — $954,106 P&L, $162M volume
+2. **0xf705fa...** ÔÇö $1,814,000 P&L, $60M volume
+3. **k9Q2mX4L8A7ZP3R** ÔÇö $1,720,274 P&L, $209M volume
+4. **justdance** ÔÇö $1,444,937 P&L, $92M volume
+5. **BoneReader** ÔÇö $954,106 P&L, $162M volume
 
 ### Files Created
 
 | File | Purpose |
 |------|---------|
 | `prediction_market_agents/__init__.py` | Package init |
-| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard → positions → copy signals |
+| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard ÔåÆ positions ÔåÆ copy signals |
 | `prediction_market_agents/polymarket_momentum_agent.py` | CLOB probability momentum detection |
 | `prediction_market_agents/kalshi_signal_agent.py` | Multi-timeframe Kalshi consensus |
 | `prediction_market_agents/cross_market_consensus.py` | Weighted cross-platform aggregation |
@@ -1484,19 +1486,19 @@ A 6-pronged Kimi Agent swarm reviewed the full signal pipeline. Reports saved in
 
 ### GitHub Actions Schedule
 
-- **Every 2 hours** at :15 — `prediction-market-agents.yml`
+- **Every 2 hours** at :15 ÔÇö `prediction-market-agents.yml`
 - Commits: `prediction_market_agents/data/*.json` + `alpha_engine/data/active_picks.json`
 - Runs after the existing `polymarket-signals.yml` (every 30 min) so there's fresh data to aggregate
 
 ### Why This Is Cutting Edge
 
 1. **Skin-in-the-game signals**: All Polymarket positions are backed by real USDC on Polygon. These traders have $1M+ of their own money riding on these predictions.
-2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
+2. **Copy the best**: We don't guess ÔÇö we copy the top 15 most profitable crypto traders on the world's largest prediction market.
 3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
-4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
+4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction ÔÇö that's 3 independent crowd-intelligence systems converging.
 5. **Quality gates**: Only `prediction_market_consensus` signals with 2+ agreeing sources and dashboard confidence >=0.80 make it to the live dashboard feed.
 
-### Enhancement Pass — Audit Feed Hardening (2026-03-25, Antigravity / Codex)
+### Enhancement Pass ÔÇö Audit Feed Hardening (2026-03-25, Antigravity / Codex)
 
 The first deployment proved the data path, but it still allowed too much raw prediction-market noise into `active_picks.json`. This pass hardened the live audit feed so `/audit` gets cleaner crypto picks while preserving the research outputs.
 
@@ -1533,7 +1535,7 @@ The first deployment proved the data path, but it still allowed too much raw pre
 
 ---
 
-## Monte Carlo Audit & Quality Purge — 2026-03-25 (Antigravity)
+## Monte Carlo Audit & Quality Purge ÔÇö 2026-03-25 (Antigravity)
 
 ### The Devastating Truth (Before Fix)
 
@@ -1543,7 +1545,7 @@ The first deployment proved the data path, but it still allowed too much raw pre
 | Picks from LOSING strategies | 31 (cta_tsmom 19, yahoo_analyst 12) | 35% of portfolio actively destroying value |
 | Best strategies (BNB 94.4%, FET 94.1%, RENDER 88.2% WR) | **0 active picks** | ML predictor engine not generating |
 
-### Monte Carlo Results (Crypto Only — 275 Trades)
+### Monte Carlo Results (Crypto Only ÔÇö 275 Trades)
 
 | Strategy Type | Trades | WR | Sharpe | MC Profitable | Verdict |
 |---------------|--------|-----|--------|---------------|---------|
@@ -1558,15 +1560,15 @@ The first deployment proved the data path, but it still allowed too much raw pre
 **1. PERMANENTLY_KILLED List Updated** (`alpha_engine/auto_tuner.py`)
 
 Added to PERMANENTLY_KILLED (hard-blocked at scanner level, never generate again):
-- `yahoo_analyst_consensus` — 0/29=0% WR (was 12 active picks wasting capital)
-- `cta_tsmom_blend` — 6/27=22.2% WR (was 19 active picks destroying portfolio)
-- `winner_pattern_precursor` — 2/39=5.1% WR (Monte Carlo: 1% profitable)
-- `inverse_winner_pattern_precursor` — inverse of broken pattern
-- `hl_funding_fade` — 0/11=0% WR (funding rate thesis fundamentally wrong)
+- `yahoo_analyst_consensus` ÔÇö 0/29=0% WR (was 12 active picks wasting capital)
+- `cta_tsmom_blend` ÔÇö 6/27=22.2% WR (was 19 active picks destroying portfolio)
+- `winner_pattern_precursor` ÔÇö 2/39=5.1% WR (Monte Carlo: 1% profitable)
+- `inverse_winner_pattern_precursor` ÔÇö inverse of broken pattern
+- `hl_funding_fade` ÔÇö 0/11=0% WR (funding rate thesis fundamentally wrong)
 
 Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
-- `futures_bb_mean_reversion` — 1/5=20% WR
-- `futures_ema_stack_momentum` — 0/4=0% WR
+- `futures_bb_mean_reversion` ÔÇö 1/5=20% WR
+- `futures_ema_stack_momentum` ÔÇö 0/4=0% WR
 
 **2. MC Quality Purge Script Created** (`alpha_engine/mc_quality_purge.py`)
 
@@ -1574,13 +1576,13 @@ Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
 - Removes any active picks from PERMANENTLY_KILLED strategies
 - Moves them to closed_picks.json with status=KILLED for audit trail
 - First run result: **31 garbage picks purged** (19 cta_tsmom + 12 yahoo_analyst)
-- Portfolio reduced from 88 → 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
+- Portfolio reduced from 88 ÔåÆ 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
 
 **3. Workflow Updated** (`.github/workflows/alpha-engine-live.yml`)
 
-Added `Monte Carlo Quality Purge` step after score floor filter — ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
+Added `Monte Carlo Quality Purge` step after score floor filter ÔÇö ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
 
-### Proven Winners — TRAPPED (ML Predictor Engine Dead)
+### Proven Winners ÔÇö TRAPPED (ML Predictor Engine Dead)
 
 | Strategy | WR | Trades | PnL% | Status |
 |----------|----|--------|------|--------|
@@ -1593,14 +1595,14 @@ Added `Monte Carlo Quality Purge` step after score floor filter — ensures no P
 
 **Next steps:** The ML Enhanced models are the ONLY statistically verified edge. Everything else is either:
 - Too few trades to judge (copy trader 5 trades, forex 9 trades)
-- Actively losing money (cta, yahoo_analyst — now killed)
+- Actively losing money (cta, yahoo_analyst ÔÇö now killed)
 - At best break-even (momentum, gainer)
 
 The priority is ensuring ML Enhanced picks dominate the portfolio composition on findtorontoevents.ca/audit.
 
 ---
 
-# Heartbeat Status & DNA Mutations — 2026-03-26 07:39:43-04:00 (Google Antigravity)
+# Heartbeat Status & DNA Mutations ÔÇö 2026-03-26 07:39:43-04:00 (Google Antigravity)
 
 ## Implemented Changes
 - **Heartbeat Execution**: Ran `portfolio_manager.py` to evaluate forward-testing performance across automated portfolios. Detected negative average PnL (e.g., Score Leaders at -1.5%).
@@ -1608,24 +1610,24 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 - **Telemetry and Memory Logging**: 
 | Whale pipeline TP 8% / SL 4% | `alpha_engine/dual_execution_engine.py` | Old 2-3% triggered on noise |
 | ML pipeline isolated (BNBUSDT/FETUSDT/RENDERUSDT) | `alpha_engine/dual_execution_engine.py` | 85-94% WR sequestered |
-| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | 🔮 High Conviction tier added |
+| PM sources wired (momentum/whale/kalshi + consensus handler) | `audit_trail/dashboard_generator.py` | ­ƒö« High Conviction tier added |
 
 ---
 
 ## Fixes Applied This Session
 
-### FIX 1 — Copy Trader Workflow Timeout: 10 → 30 min
+### FIX 1 ÔÇö Copy Trader Workflow Timeout: 10 ÔåÆ 30 min
 **File:** `.github/workflows/copy-trader-forward-test.yml`  
 **Why:** Kimi confirmed the 10-min limit caused NMTD_25M & whale_123M runs to never finish. `forward_validated` stayed permanently `false`.
 
-### FIX 2 — Block Bitget Gamed-Stats Traders
-**File:** `alpha_engine/bitget_scraper.py` → `filter_traders()`  
+### FIX 2 ÔÇö Block Bitget Gamed-Stats Traders
+**File:** `alpha_engine/bitget_scraper.py` ÔåÆ `filter_traders()`  
 **Added blocks:**
-- `profit_factor > 10` → blocked (grid-trading scam: only closes winners, leaves losers open)
-- `closed_trades < 10` → blocked (insufficient sample)  
+- `profit_factor > 10` ÔåÆ blocked (grid-trading scam: only closes winners, leaves losers open)
+- `closed_trades < 10` ÔåÆ blocked (insufficient sample)  
 **Why:** Kimi found ALL Bitget picks LOST (0% WR). Traders claim 91%+ WR by gaming stats.
 
-### FIX 3 — Copy Trader Outcome Resolver (NEW FILE)
+### FIX 3 ÔÇö Copy Trader Outcome Resolver (NEW FILE)
 **File:** `copy_trader_intel/outcome_resolver.py`  
 **Wired into:** `.github/workflows/copy-trader-forward-test.yml` (new step)  
 **What it does:** Fetches live Binance price (4-mirror failover) for each OPEN pick and checks TP/SL hit. Force-expires picks >72h old.  
@@ -1637,15 +1639,15 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 
 | Strategy | Asset | WR | Sample | Status |
 |----------|-------|----|--------|--------|
-| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | ✅ Isolated ML pipeline |
-| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | ✅ Isolated ML pipeline |
-| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | ✅ Isolated ML pipeline |
-| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | ✅ Outcome resolver now running |
-| whale_123M_87roi | CRYPTO | 100% | 4 | ✅ Outcome resolver now running |
-| 5+ source consensus | CRYPTO | 82-100% | 25 | ✅ High conviction |
-| ml_crypto_predictor | CRYPTO | 57.4% | 985 | ✅ Best volume tracker |
-| Bitget traders | ANY | 0% | 5 | ❌ BLOCKED permanently |
-| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ❌ No edge confirmed |
+| ml_enhanced_BNBUSDT | CRYPTO | 94.1% | 17 | Ô£à Isolated ML pipeline |
+| ml_enhanced_FETUSDT | CRYPTO | 93.8% | 16 | Ô£à Isolated ML pipeline |
+| ml_enhanced_RENDERUSDT | CRYPTO | 87.5% | 16 | Ô£à Isolated ML pipeline |
+| copy_hl_NMTD_25M | CRYPTO | 81.2% | 16 | Ô£à Outcome resolver now running |
+| whale_123M_87roi | CRYPTO | 100% | 4 | Ô£à Outcome resolver now running |
+| 5+ source consensus | CRYPTO | 82-100% | 25 | Ô£à High conviction |
+| ml_crypto_predictor | CRYPTO | 57.4% | 985 | Ô£à Best volume tracker |
+| Bitget traders | ANY | 0% | 5 | ÔØî BLOCKED permanently |
+| equity/commodity/forex | NON-CRYPTO | 4-33% | various | ÔØî No edge confirmed |
 
 ---
 
@@ -1653,24 +1655,24 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 
 | Issue | Impact | Priority |
 |-------|--------|----------|
-| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) — no outcome resolver | All show 0% WR | P0 |
+| 1,400+ picks (rapid_fire, predictions, revival_*, quan_engine) ÔÇö no outcome resolver | All show 0% WR | P0 |
 | ML features 62% dead since March 8 | Best strategies running blind | P0 |
 | MySQL ENUM missing FUTURES/ETF | Silent data loss on all futures/ETF picks | P0 |
 | Scoring system anti-predictive (highest score = worst PnL) | Wrong picks promoted | P0 |
 | Polymarket whale tracker returns 0 wallets | 0 whale signals | P1 |
 | Kalshi API silent fail (9 events, 0 signals) | Missing PM source | P1 |
 | status='CLOSED' excluded from WR queries | Deflates WR denominator 5-15pp | P1 |
-2. **0xf705fa...** — $1,814,000 P&L, $60M volume
-3. **k9Q2mX4L8A7ZP3R** — $1,720,274 P&L, $209M volume
-4. **justdance** — $1,444,937 P&L, $92M volume
-5. **BoneReader** — $954,106 P&L, $162M volume
+2. **0xf705fa...** ÔÇö $1,814,000 P&L, $60M volume
+3. **k9Q2mX4L8A7ZP3R** ÔÇö $1,720,274 P&L, $209M volume
+4. **justdance** ÔÇö $1,444,937 P&L, $92M volume
+5. **BoneReader** ÔÇö $954,106 P&L, $162M volume
 
 ### Files Created
 
 | File | Purpose |
 |------|---------|
 | `prediction_market_agents/__init__.py` | Package init |
-| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard → positions → copy signals |
+| `prediction_market_agents/polymarket_whale_tracker.py` | Leaderboard ÔåÆ positions ÔåÆ copy signals |
 | `prediction_market_agents/polymarket_momentum_agent.py` | CLOB probability momentum detection |
 | `prediction_market_agents/kalshi_signal_agent.py` | Multi-timeframe Kalshi consensus |
 | `prediction_market_agents/cross_market_consensus.py` | Weighted cross-platform aggregation |
@@ -1679,19 +1681,19 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 
 ### GitHub Actions Schedule
 
-- **Every 2 hours** at :15 — `prediction-market-agents.yml`
+- **Every 2 hours** at :15 ÔÇö `prediction-market-agents.yml`
 - Commits: `prediction_market_agents/data/*.json` + `alpha_engine/data/active_picks.json`
 - Runs after the existing `polymarket-signals.yml` (every 30 min) so there's fresh data to aggregate
 
 ### Why This Is Cutting Edge
 
 1. **Skin-in-the-game signals**: All Polymarket positions are backed by real USDC on Polygon. These traders have $1M+ of their own money riding on these predictions.
-2. **Copy the best**: We don't guess — we copy the top 15 most profitable crypto traders on the world's largest prediction market.
+2. **Copy the best**: We don't guess ÔÇö we copy the top 15 most profitable crypto traders on the world's largest prediction market.
 3. **Momentum is a leading indicator**: When probability shifts >5% in 4 hours, that's smart money moving BEFORE the spot price catches up.
-4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction — that's 3 independent crowd-intelligence systems converging.
+4. **Cross-market consensus**: When Polymarket whales, CLOB momentum, AND Kalshi all agree on direction ÔÇö that's 3 independent crowd-intelligence systems converging.
 5. **Quality gates**: Only `prediction_market_consensus` signals with 2+ agreeing sources and dashboard confidence >=0.80 make it to the live dashboard feed.
 
-### Enhancement Pass — Audit Feed Hardening (2026-03-25, Antigravity / Codex)
+### Enhancement Pass ÔÇö Audit Feed Hardening (2026-03-25, Antigravity / Codex)
 
 The first deployment proved the data path, but it still allowed too much raw prediction-market noise into `active_picks.json`. This pass hardened the live audit feed so `/audit` gets cleaner crypto picks while preserving the research outputs.
 
@@ -1728,7 +1730,7 @@ The first deployment proved the data path, but it still allowed too much raw pre
 
 ---
 
-## Monte Carlo Audit & Quality Purge — 2026-03-25 (Antigravity)
+## Monte Carlo Audit & Quality Purge ÔÇö 2026-03-25 (Antigravity)
 
 ### The Devastating Truth (Before Fix)
 
@@ -1738,7 +1740,7 @@ The first deployment proved the data path, but it still allowed too much raw pre
 | Picks from LOSING strategies | 31 (cta_tsmom 19, yahoo_analyst 12) | 35% of portfolio actively destroying value |
 | Best strategies (BNB 94.4%, FET 94.1%, RENDER 88.2% WR) | **0 active picks** | ML predictor engine not generating |
 
-### Monte Carlo Results (Crypto Only — 275 Trades)
+### Monte Carlo Results (Crypto Only ÔÇö 275 Trades)
 
 | Strategy Type | Trades | WR | Sharpe | MC Profitable | Verdict |
 |---------------|--------|-----|--------|---------------|---------|
@@ -1753,15 +1755,15 @@ The first deployment proved the data path, but it still allowed too much raw pre
 **1. PERMANENTLY_KILLED List Updated** (`alpha_engine/auto_tuner.py`)
 
 Added to PERMANENTLY_KILLED (hard-blocked at scanner level, never generate again):
-- `yahoo_analyst_consensus` — 0/29=0% WR (was 12 active picks wasting capital)
-- `cta_tsmom_blend` — 6/27=22.2% WR (was 19 active picks destroying portfolio)
-- `winner_pattern_precursor` — 2/39=5.1% WR (Monte Carlo: 1% profitable)
-- `inverse_winner_pattern_precursor` — inverse of broken pattern
-- `hl_funding_fade` — 0/11=0% WR (funding rate thesis fundamentally wrong)
+- `yahoo_analyst_consensus` ÔÇö 0/29=0% WR (was 12 active picks wasting capital)
+- `cta_tsmom_blend` ÔÇö 6/27=22.2% WR (was 19 active picks destroying portfolio)
+- `winner_pattern_precursor` ÔÇö 2/39=5.1% WR (Monte Carlo: 1% profitable)
+- `inverse_winner_pattern_precursor` ÔÇö inverse of broken pattern
+- `hl_funding_fade` ÔÇö 0/11=0% WR (funding rate thesis fundamentally wrong)
 
 Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
-- `futures_bb_mean_reversion` — 1/5=20% WR
-- `futures_ema_stack_momentum` — 0/4=0% WR
+- `futures_bb_mean_reversion` ÔÇö 1/5=20% WR
+- `futures_ema_stack_momentum` ÔÇö 0/4=0% WR
 
 **2. MC Quality Purge Script Created** (`alpha_engine/mc_quality_purge.py`)
 
@@ -1769,13 +1771,13 @@ Added to LOW_CONFIDENCE_STRATEGIES (0.4x confidence multiplier):
 - Removes any active picks from PERMANENTLY_KILLED strategies
 - Moves them to closed_picks.json with status=KILLED for audit trail
 - First run result: **31 garbage picks purged** (19 cta_tsmom + 12 yahoo_analyst)
-- Portfolio reduced from 88 → 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
+- Portfolio reduced from 88 ÔåÆ 57 active picks (all remaining picks are from strategies that haven't been disproven yet)
 
 **3. Workflow Updated** (`.github/workflows/alpha-engine-live.yml`)
 
-Added `Monte Carlo Quality Purge` step after score floor filter — ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
+Added `Monte Carlo Quality Purge` step after score floor filter ÔÇö ensures no PERMANENTLY_KILLED strategy picks survive into the live portfolio.
 
-### Proven Winners — TRAPPED (ML Predictor Engine Dead)
+### Proven Winners ÔÇö TRAPPED (ML Predictor Engine Dead)
 
 | Strategy | WR | Trades | PnL% | Status |
 |----------|----|--------|------|--------|
@@ -1788,14 +1790,14 @@ Added `Monte Carlo Quality Purge` step after score floor filter — ensures no P
 
 **Next steps:** The ML Enhanced models are the ONLY statistically verified edge. Everything else is either:
 - Too few trades to judge (copy trader 5 trades, forex 9 trades)
-- Actively losing money (cta, yahoo_analyst — now killed)
+- Actively losing money (cta, yahoo_analyst ÔÇö now killed)
 - At best break-even (momentum, gainer)
 
 The priority is ensuring ML Enhanced picks dominate the portfolio composition on findtorontoevents.ca/audit.
 
 ---
 
-# Heartbeat Status & DNA Mutations — 2026-03-26 07:39:43-04:00 (Google Antigravity)
+# Heartbeat Status & DNA Mutations ÔÇö 2026-03-26 07:39:43-04:00 (Google Antigravity)
 
 ## Implemented Changes
 - **Heartbeat Execution**: Ran `portfolio_manager.py` to evaluate forward-testing performance across automated portfolios. Detected negative average PnL (e.g., Score Leaders at -1.5%).
@@ -1811,7 +1813,7 @@ The priority is ensuring ML Enhanced picks dominate the portfolio composition on
 
 ---
 
-## Session Update — 2026-03-26 07:40:00-04:00 (Google Antigravity)
+## Session Update ÔÇö 2026-03-26 07:40:00-04:00 (Google Antigravity)
 
 ### Problem Reported
 External strategies like `tsmom_volscaled` and `contrarian_consensus` were receiving a `score` of 0 on the dashboard despite having strong PnL. The `compute_elite_score` function was failing to price their score because it relies on `strategy_performance.json`, which only aggregated closed picks natively from `alpha_engine` via `closed_picks.json`.
@@ -1829,10 +1831,10 @@ External strategies like `tsmom_volscaled` and `contrarian_consensus` were recei
 
 ---
 
-# RSI/VOL/TRACK/STRONG Empty Fields Fix — 2026-03-26 07:45:00-04:00 (GitHub Code - Claude Sonnet 4.6)
+# RSI/VOL/TRACK/STRONG Empty Fields Fix ÔÇö 2026-03-26 07:45:00-04:00 (GitHub Code - Claude Sonnet 4.6)
 
 ## Problem Reported
-Dashboard showing empty "..." and "—" values in RSI, VOL, TRACK, and STRONG columns. User requested investigation.
+Dashboard showing empty "..." and "ÔÇö" values in RSI, VOL, TRACK, and STRONG columns. User requested investigation.
 
 ## Root Cause Analysis
 
@@ -1840,12 +1842,12 @@ Dashboard showing empty "..." and "—" values in RSI, VOL, TRACK, and STRONG co
 |--------|-------------|------------|
 | **RSI** | "..." | Pick sources (copy_trader_intel, PM signals, consensus) don't compute RSI - only ML systems do |
 | **VOL** | "..." | Pick sources don't provide volume ratios |
-| **TRACK** | "—" | No forward test data available for most systems (only battleground, ml_crypto_predictor have it) |
-| **STRONG** | "—" | Pick doesn't meet strict 5-filter gate (confidence≥75%, HTF aligned, Trust≥MEDIUM, forward WR≥50%, R:R≥1.5) |
+| **TRACK** | "ÔÇö" | No forward test data available for most systems (only battleground, ml_crypto_predictor have it) |
+| **STRONG** | "ÔÇö" | Pick doesn't meet strict 5-filter gate (confidenceÔëÑ75%, HTF aligned, TrustÔëÑMEDIUM, forward WRÔëÑ50%, R:RÔëÑ1.5) |
 
 ## Implemented Fixes
 
-### FIX 1 — Feature Enricher Module (NEW)
+### FIX 1 ÔÇö Feature Enricher Module (NEW)
 **File:** `audit_trail/feature_enricher.py` (180 lines, NEW)
 
 **What it does:**
@@ -1862,7 +1864,7 @@ _compute_volume_ratio(volumes)      # Volume ratio calculation
 _fetch_klines(symbol, interval)     # Binance API with failover
 ```
 
-### FIX 2 — Universal Resolver Integration
+### FIX 2 ÔÇö Universal Resolver Integration
 **File:** `audit_trail/universal_pick_resolver.py`
 
 **Change:** Every pick is now enriched before resolution
@@ -1871,12 +1873,12 @@ from audit_trail.feature_enricher import enrich_pick_with_features
 pick = enrich_pick_with_features(pick)  # NEW LINE
 ```
 
-### FIX 3 — Dashboard Template Fix
+### FIX 3 ÔÇö Dashboard Template Fix
 **File:** `audit_dashboard/template.html`
 
 **Changes:**
-- Added retry counter for RSI lazy-fetch (max 2 attempts, then show "—")
-- Added retry counter for volume lazy-fetch (max 2 attempts, then show "—")
+- Added retry counter for RSI lazy-fetch (max 2 attempts, then show "ÔÇö")
+- Added retry counter for volume lazy-fetch (max 2 attempts, then show "ÔÇö")
 - Prevents infinite "..." loading state when Binance API fails
 
 ## Expected Impact
@@ -1885,9 +1887,9 @@ pick = enrich_pick_with_features(pick)  # NEW LINE
 |--------|--------|-------|
 | Picks with RSI | ~40% | ~60% |
 | Picks with VOL | ~40% | ~60% |
-| "..." stuck states | Common | Fixed (shows "—" after 2 retries) |
+| "..." stuck states | Common | Fixed (shows "ÔÇö" after 2 retries) |
 
-## Why TRACK/STRONG Still Show "—"
+## Why TRACK/STRONG Still Show "ÔÇö"
 
 **TRACK:** Requires forward test history (5+ trades) - would need backfill from closed picks (separate effort)
 
@@ -1915,7 +1917,7 @@ python -c "import audit_trail.universal_pick_resolver; print('Feature enricher i
 
 ---
 
-## 2026-03-28 — Claude Opus 4.6 (Scoring Overhaul, Non-Crypto Audit, Pipeline Unblock)
+## 2026-03-28 ÔÇö Claude Opus 4.6 (Scoring Overhaul, Non-Crypto Audit, Pipeline Unblock)
 
 ### Session Overview
 
@@ -1936,7 +1938,7 @@ Unproven systems were scoring 100. Root causes: trust floor too generous (0.50x)
 | New system (<5 trades) | 0.60x | 0.45x |
 | Unknown system | 0.60x | 0.40x |
 
-super_signals (31.5% WR on 130 trades) was scoring 100 — now properly penalized.
+super_signals (31.5% WR on 130 trades) was scoring 100 ÔÇö now properly penalized.
 
 ### Problem 3: Non-Crypto WR = 25%
 
@@ -1952,7 +1954,7 @@ HYPEUSDT entry=$0.05 (should be ~$30), RENDERUSDT entry=$0.09 (should be ~$6), A
 
 copy_trader_intel headline "53% WR, +2005% PnL" was actually 35.6% WR, +16% PnL clean.
 
-### Problem 5: Copy Trader Pipeline — 0 Active Picks
+### Problem 5: Copy Trader Pipeline ÔÇö 0 Active Picks
 
 Three compounding filters killed every position:
 
@@ -1965,7 +1967,7 @@ Three compounding filters killed every position:
 
 Key finding: `hs_lb_None` shorts have 91.7% WR (11W/1L).
 
-### Problem 6: Dormant Top Strategies — 0 Active Picks
+### Problem 6: Dormant Top Strategies ÔÇö 0 Active Picks
 
 Best strategies (Keltner 84.6% WR, ATR breakout 92.3%) had zero active picks.
 
@@ -1982,10 +1984,10 @@ Ran Monte Carlo validation on 129 crypto strategies. Generated comprehensive sig
 ### Signal Analysis Key Findings
 
 - 1,975 crypto trades: 49.1% overall WR
-- Confidence sweet spot: 0.70-0.84 (54.4% WR) — above 0.85 drops to 33.9%
+- Confidence sweet spot: 0.70-0.84 (54.4% WR) ÔÇö above 0.85 drops to 33.9%
 - Top symbols: FETUSDT (93% WR), AVAXUSDT (78.9%), XRPUSDT (71.1%)
 - Top strategies: st_fear_greed_contrarian (70.2% WR, PF 1.82), Keltner family (72-78% WR, PF 4-8)
-- Score 80+ WR degraded to 40% — top scores need recalibration
+- Score 80+ WR degraded to 40% ÔÇö top scores need recalibration
 
 ### Commits
 
@@ -2000,23 +2002,23 @@ Ran Monte Carlo validation on 129 crypto strategies. Generated comprehensive sig
 
 ### Files Changed
 
-- `audit_dashboard/template.html` — scoring v100, dynamic dropdowns, non-crypto panel
-- `audit_trail/dashboard_generator.py` — PnL cap, TP/SL defaults, non-crypto quality gate, confidence normalization
-- `alpha_engine/copy_trader_bridge.py` — freshness, whitelist, SHORT confidence
-- `alpha_engine/isolated_signal_integrator.py` — battleground SOURCES
-- `alpha_engine/data/core_whitelist.json` — protected_strategies, kill list cleanup
-- `.github/workflows/audit-dashboard.yml` — cancel-in-progress false
-- `.github/workflows/copy-trader-intelligence.yml` — 45min schedule
-- `reports/crypto_signal_analysis.py` — analysis script
-- `reports/crypto_signal_analysis_report.md` — full report
+- `audit_dashboard/template.html` ÔÇö scoring v100, dynamic dropdowns, non-crypto panel
+- `audit_trail/dashboard_generator.py` ÔÇö PnL cap, TP/SL defaults, non-crypto quality gate, confidence normalization
+- `alpha_engine/copy_trader_bridge.py` ÔÇö freshness, whitelist, SHORT confidence
+- `alpha_engine/isolated_signal_integrator.py` ÔÇö battleground SOURCES
+- `alpha_engine/data/core_whitelist.json` ÔÇö protected_strategies, kill list cleanup
+- `.github/workflows/audit-dashboard.yml` ÔÇö cancel-in-progress false
+- `.github/workflows/copy-trader-intelligence.yml` ÔÇö 45min schedule
+- `reports/crypto_signal_analysis.py` ÔÇö analysis script
+- `reports/crypto_signal_analysis_report.md` ÔÇö full report
 
 ---
 
-## 2026-03-29 — Claude Opus 4.6 (Walk-Forward Validation, Workflow Fixes, DB Audit, Strategy Revival)
+## 2026-03-29 ÔÇö Claude Opus 4.6 (Walk-Forward Validation, Workflow Fixes, DB Audit, Strategy Revival)
 
 ### Walk-Forward Validation Engine + Mercury 2 Scoring
 
-Built `alpha_engine/walkforward_validator.py` — a complete validation pipeline combining:
+Built `alpha_engine/walkforward_validator.py` ÔÇö a complete validation pipeline combining:
 - Rolling-window walk-forward validation on trade sequences
 - Bootstrap Sharpe CI (5,000 iterations)
 - t-test p-values for strategy significance
@@ -2042,9 +2044,9 @@ Found 4 workflows with 80-100% cancellation rates. All fixed:
 | deploy-riseoftheclaw | 80% cancelled (push trigger on every CI commit) | Removed push trigger |
 | discord-bot | 100% cancelled (6h bot killed by cron) | cancel=false |
 
-**Impact:** alpha-engine-live was the contrarian_consensus scanner — fixing it should restart the stale contrarian picks (122h old, +33% unrealized gains).
+**Impact:** alpha-engine-live was the contrarian_consensus scanner ÔÇö fixing it should restart the stale contrarian picks (122h old, +33% unrealized gains).
 
-### MySQL Database Audit — Critical Blind Spots
+### MySQL Database Audit ÔÇö Critical Blind Spots
 
 The audit dashboard is fully wired (all systems feed in). But `audit_sync.py` only syncs 8 original portfolio systems to MySQL. Everything else is missing:
 
@@ -2070,16 +2072,61 @@ Created comprehensive strategy origin document tracing top 20 strategies to thei
 
 1. **Extend audit_sync.py** to sync copy trader, prediction market, goldmine, multi_asset, and contrarian picks to MySQL. Add `asset_class` column to the trade_log table.
 2. **Sync walkforward validation scores** to MySQL so external dashboards can consume strategy ratings.
-3. **Refresh highscore_active_picks.json** — 22 picks all 9 days stale. The copy trader dashboard generator needs to refresh these on each scan.
-4. **Wire contrarian_consensus into alpha-engine-live** — the scanner workflow fix should restart pick generation, but may need explicit contrarian scanner step.
-5. **Add DNA mutation variants** for top strategies — genome engine should create variants of proven Keltner/drawdown strategies to increase signal coverage.
+3. **Refresh highscore_active_picks.json** ÔÇö 22 picks all 9 days stale. The copy trader dashboard generator needs to refresh these on each scan.
+4. **Wire contrarian_consensus into alpha-engine-live** ÔÇö the scanner workflow fix should restart pick generation, but may need explicit contrarian scanner step.
+5. **Add DNA mutation variants** for top strategies ÔÇö genome engine should create variants of proven Keltner/drawdown strategies to increase signal coverage.
 
 ### Commits
 
 1. `feat(validation): walk-forward validator + Mercury 2 scoring framework`
 2. `fix(workflows): resolve cancel-in-progress cascade for 4 workflows`
-3. `docs: ROOT_ORIGIN_CLAUDE.MD — strategy origins, feed audit, 30-day roadmap`
+3. `docs: ROOT_ORIGIN_CLAUDE.MD ÔÇö strategy origins, feed audit, 30-day roadmap`
 4. `feat(analysis): crypto signal analysis report + Monte Carlo`
 5. `fix(dashboard): add 15s timeout to fresh data fetch`
+
+---
+---
+
+## 2026-03-28 (Antigravity) — Performance Restoration & DNA Mutation Expansion
+
+### Objective: Remediate Performance Collapse (WR 60% -> 20%)
+Audited 7-day trailing win rates and identified a system-wide collapse in both technical and ML-enhanced strategies. Implemented a multi-layered \
+Mutate-Before-Kill\ remediation strategy.
+
+### Key Fixes Deployed
+1. **ML Pipeline Health Gate (CRITICAL)**:
+   - Hard-coded check_ml_health() into production_scanner.py (apply_quality_gates).
+   - If feature coverage < 80% or prediction freshness > 2h, ALL ml_enhanced strategies are automatically rejected.
+   - Prevents \
+zombie\ signals when the underlying ML pipeline is degraded or offline.
+
+2. **DNA Mutation Expansion**:
+   - Updated emergency_mutations.py to target failing technical indicators: macd_crossover, volume_spike_breakout, and stochrsi_macd_combo.
+   - The engine now automatically generates tightened or inverse variants for these strategies when they fall below baseline win rates.
+
+3. **Smart Picks Strategy Sanitization**:
+   - Banned consistently losing systems from appearing in Smart Picks (WR < 35% on 5+ trades): kimi_signal_tracking, macd_rsi_confluence, st_fear_greed_contrarian, winner_pattern_precursor, and volume_spike_backfill.
+   - Added a **Confluence Conviction Boost**: Signals with 3+ agreeing source systems receive a priority boost to surface high-conviction institutional herding patterns.
+
+4. **Inverse RENDER Integration**:
+   - Integrated ml_enhanced_RENDERUSDT_1h_D_inverse into ml_strategy_reviver.py.
+   - Inverts RENDER signals during periods of high-regime volatility where the base model is lagging.
+
+### Impact & Verification
+- **Health Gate**: Verified active picks no longer include stale RENDER/BNB signals during pipeline outages.
+- **DNA Evolution**: strategy_performance.json reset for mutated technical strategies to allow for a new performance baseline.
+- **Conviction**: Dashboard now prioritizes multi-system confluence, reducing reliance on single-strategy noise.
+
+### Next Session Priorities
+- Monitor ml_reviver_picks.json for inverse RENDER performance.
+- Verify that technical indicator mutations successfully tightened stop-losses.
+- Finalize the LUNARCRUSH_API secret integration to unblock social volume features.
+
+### Commits
+1. fix(scanner): implement ML health gate to block stale/degraded models
+2. feat(mutations): expand DNA targets to macd, volume_spike, stochrsi
+3. fix(smart_picks): ban underperforming systems + add confluence boost
+4. feat(reviver): add inverse RENDERUSDT strategies for regime hedging
+5. fix(score): resolve syntax error in elite_scorer.py regime logic
 
 ---
