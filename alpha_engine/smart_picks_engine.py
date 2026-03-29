@@ -94,6 +94,13 @@ BANNED_SYSTEMS = {
     "swing_structure",
     "binance_smart_money",
     "momentum_tracker_precursor",
+    # Portfolio optimization kills (2026-03-29)
+    "quan_engine_position",           # 0% WR, 100% SL exits
+    "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
+    "flash-crash-reversal",           # 0% WR active, -3.65% avg PnL
+    "goldmine_1x_consensus",          # 24% WR, -2.73% avg PnL
+    "goldmine_2x_consensus",          # 29% WR, -1.04% avg PnL
+    "goldmine_3x_consensus",          # 12% WR, -2.11% avg PnL
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────

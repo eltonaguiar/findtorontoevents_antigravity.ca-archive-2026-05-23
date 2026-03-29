@@ -21,8 +21,8 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 35  # RELAXED: 35 captures median picks (was 50, median is 47)
-SMART_PICKS_MIN_SCORE = 45   # RELAXED: 45 for premium tier (was 50)
+ACTIVE_PICKS_MIN_SCORE = 50  # RAISED: score>=80 = 83% WR, <50 = 43% WR — 50 is the quality cliff
+SMART_PICKS_MIN_SCORE = 50   # RAISED: match active floor for consistency
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -108,9 +108,21 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "multi_timeframe_ema_stack",                  # 0% WR, -$29,040
     "GPX_Gen10_2a4b0b",                           # 0% WR, -$24,000
     "lower_wick_absorption",                      # 13% WR, -$24,000
-    
+
     # Anti-predictive ML timeframes
     # (block all 15m models, keep 1h/4h/1d)
+
+    # Portfolio optimization kills (2026-03-29 analysis)
+    # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
+    "quan_engine_position",                       # 0% WR, -$995, 100% SL exits
+    # Data: maplestax 12% WR, -4.98% avg PnL, score=1
+    "maplestax_vwap_cbc_flip",                    # 12% WR, avg score=1, -4.98% avg PnL
+    # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
+    "flash-crash-reversal",                       # 0% WR active, -3.65% avg PnL
+    # Data: goldmine_1x 24% WR, goldmine_3x 12% WR — consensus inversely correlated
+    "goldmine_1x_consensus",                      # 24% WR, -2.73% avg PnL
+    "goldmine_2x_consensus",                      # 29% WR, -1.04% avg PnL
+    "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
 }
 
 # Low confidence strategies (0.4x multiplier)
@@ -148,6 +160,15 @@ PROFITABLE_SHORT_STRATEGIES = {
     "crypto_soc_orderflow_absorption_a10_v1",  # 57.1% WR, +0.21% avg PnL, 7 trades
     "crypto_soc_delta_divergence_a10_v1",  # 60% WR, +0.26% avg PnL, 5 trades
     "crypto_soc_orderflow_absorption_a05_v1",  # 60% WR, +0.05% avg PnL, 5 trades
+}
+
+# Per-symbol strategy blocks: specific (strategy, symbol) pairs with proven 0% WR
+# Data: quan_engine_scalp on MATICUSDT = 0 wins / 239 losses = -35.85% PnL
+BLOCKED_STRATEGY_SYMBOL_PAIRS = {
+    ("quan_engine_scalp", "MATICUSDT"),   # 0/239 WR, -35.85% PnL
+    ("quan_engine_scalp", "ADAUSDT"),     # 0/7 WR, -4.19% PnL
+    ("quan_engine_scalp", "ICPUSDT"),     # 4/37 WR (10.8%), -16.40% PnL
+    ("quan_engine_scalp", "SOLUSDT"),     # 3/20 WR (15%), -8.02% PnL
 }
 
 # Asset-aware blocks for systems/strategies that are dragging down low-WR
@@ -724,6 +745,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
         logger.debug(f"Pick rejected: closed status={status}")
+        return False
+
+    # Block specific strategy+symbol pairs with proven 0% WR
+    strategy = str(pick.get("strategy", "") or "")
+    if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
+        logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
         return False
 
     # Apply score penalties (quality signals adjust score, not visibility)
