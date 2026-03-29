@@ -1880,3 +1880,100 @@ python -c "import audit_trail.universal_pick_resolver; print('Feature enricher i
 ```
 
 ---
+
+## 2026-03-28 — Claude Opus 4.6 (Scoring Overhaul, Non-Crypto Audit, Pipeline Unblock)
+
+### Session Overview
+
+Deep audit of all picks across every asset class. Deployed 6 parallel research subagents analyzing 1,975 closed trades across 130 systems. Found and fixed critical scoring inflation, copy trader pipeline blockage, dormant top strategies, phantom PnL data errors, and dashboard loading failure.
+
+### Problem 1: Dashboard Stuck on "loading..."
+
+`tryFetchFreshData()` downloaded 20MB payload from GitHub raw with no timeout. Added 15s `AbortController` timeout and switched to 14MB `dashboard_data.json`. Verified by 265 Playwright tests.
+
+### Problem 2: Score Inflation (v100 Trust Calibration)
+
+Unproven systems were scoring 100. Root causes: trust floor too generous (0.50x), new systems defaulted to 0.60x.
+
+| Change | Before | After |
+|---|---|---|
+| Trust floor | 0.50x | 0.35x |
+| Proven-loser tier (Bayesian WR<40%, 20+ trades) | N/A | w=0.30 |
+| New system (<5 trades) | 0.60x | 0.45x |
+| Unknown system | 0.60x | 0.40x |
+
+super_signals (31.5% WR on 130 trades) was scoring 100 — now properly penalized.
+
+### Problem 3: Non-Crypto WR = 25%
+
+All 40 closed non-crypto trades were LONG-only in a declining market. 105 goldmine_stocks picks had zero track record.
+
+**Fixes:** Non-crypto quality gate (0.35x for 0 closed trades), asset-class TP/SL defaults (equity 8%/5% instead of crypto 2.5%/1.5%), dynamic dropdown, merged STOCK/EQUITY categories, proven/demoted strategy lists.
+
+**Finding:** `contrarian_liquidity_grab` (SHORT equities) was the only winner: 9/11 profitable, +41.89% unrealized. Added to proven strategies (w=0.85).
+
+### Problem 4: Phantom PnL (+500% from Bad Entry Prices)
+
+HYPEUSDT entry=$0.05 (should be ~$30), RENDERUSDT entry=$0.09 (should be ~$6), AAVEUSDT entry=$0.09 (should be ~$100). Lowered PnL cap from 500% to 100%.
+
+copy_trader_intel headline "53% WR, +2005% PnL" was actually 35.6% WR, +16% PnL clean.
+
+### Problem 5: Copy Trader Pipeline — 0 Active Picks
+
+Three compounding filters killed every position:
+
+| Filter | Before | After |
+|---|---|---|
+| Freshness gate | 2 hours | 24 hours |
+| PROVEN_TRADERS whitelist | 2 entries | 6 entries |
+| SHORT confidence | 90% min | 75% min |
+| Workflow schedule | */15 (35min runs) | 7,52 (45min gap) |
+
+Key finding: `hs_lb_None` shorts have 91.7% WR (11W/1L).
+
+### Problem 6: Dormant Top Strategies — 0 Active Picks
+
+Best strategies (Keltner 84.6% WR, ATR breakout 92.3%) had zero active picks.
+
+**Root causes:** `battleground/data/active_picks.json` not in SOURCES list + 14 erroneous kill list entries (PF=0 bug on namespaced strategies).
+
+**Fixes:** Added battleground to SOURCES, created `protected_strategies` list (10 strategies), removed 14 kill entries.
+
+### Problem 7: Strategy=0 on 94% of Active Picks
+
+94% of picks show Strategy=0 in scoring because their strategies have no backtest/forward data in the leaderboard. The infrastructure exists (backtest engine, Monte Carlo, walk-forward) but isn't being run for new strategies.
+
+Ran Monte Carlo validation on 129 crypto strategies. Generated comprehensive signal analysis report.
+
+### Signal Analysis Key Findings
+
+- 1,975 crypto trades: 49.1% overall WR
+- Confidence sweet spot: 0.70-0.84 (54.4% WR) — above 0.85 drops to 33.9%
+- Top symbols: FETUSDT (93% WR), AVAXUSDT (78.9%), XRPUSDT (71.1%)
+- Top strategies: st_fear_greed_contrarian (70.2% WR, PF 1.82), Keltner family (72-78% WR, PF 4-8)
+- Score 80+ WR degraded to 40% — top scores need recalibration
+
+### Commits
+
+1. `fix(scoring): non-crypto quality gate + score inflation fixes`
+2. `chore(audit-dashboard): refresh payload with v100 scoring`
+3. `fix(scoring): v100 trust calibration + non-crypto strategy ratings`
+4. `fix(scoring): cap PnL at 100% to eliminate phantom gains`
+5. `fix(copy-trader): unblock copy trader picks pipeline`
+6. `fix(strategies): unblock dormant top strategies from kill list`
+7. `fix(dashboard): add 15s timeout to fresh data fetch`
+8. `feat(analysis): crypto signal analysis report + Monte Carlo`
+
+### Files Changed
+
+- `audit_dashboard/template.html` — scoring v100, dynamic dropdowns, non-crypto panel
+- `audit_trail/dashboard_generator.py` — PnL cap, TP/SL defaults, non-crypto quality gate, confidence normalization
+- `alpha_engine/copy_trader_bridge.py` — freshness, whitelist, SHORT confidence
+- `alpha_engine/isolated_signal_integrator.py` — battleground SOURCES
+- `alpha_engine/data/core_whitelist.json` — protected_strategies, kill list cleanup
+- `.github/workflows/audit-dashboard.yml` — cancel-in-progress false
+- `.github/workflows/copy-trader-intelligence.yml` — 45min schedule
+- `reports/crypto_signal_analysis.py` — analysis script
+- `reports/crypto_signal_analysis_report.md` — full report
+
+---
