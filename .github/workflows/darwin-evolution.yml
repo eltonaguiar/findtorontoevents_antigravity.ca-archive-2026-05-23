@@ -66,7 +66,7 @@ jobs:
       - name: Revive Stale Systems
         run: |
           echo "=== REVIVAL ENGINE: Mutating stale system strategies ==="
-          python genome/revive_stale_systems.py --skip-gp --stale-days 2 --mutations-per 10 || echo "Stale revival failed (non-fatal)"
+          python genome/revive_stale_systems.py --skip-gp --stale-days 1 --mutations-per 15 || echo "Stale revival failed (non-fatal)"
 
       - name: Update Paper Trading Portfolios
         run: |

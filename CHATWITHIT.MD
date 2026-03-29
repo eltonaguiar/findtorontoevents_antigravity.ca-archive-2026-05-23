@@ -2134,6 +2134,61 @@ zombie\ signals when the underlying ML pipeline is degraded or offline.
 =======
 # Trading Pipeline Restoration & Normalization — 2026-03-25 (Antigravity / Codex)
 
+---
+
+## [CURSOR / ANTIGRAVITY] 2026-03-29 — Dormant winners audit: output analysis & enhancement backlog
+
+**Context:** Parallel subagents scanned `dashboard_payload.json` leaderboard/systems, MySQL sync paths (`ejaguiar1_stocks`), and genome/revival/DNA workflows. Follow-up code landed the same day.
+
+### What the output showed
+
+| Finding | Implication |
+|--------|-------------|
+| **High `fwd_wr` + `active_picks: 0`** is common for `st_rsi_momentum_confluence`, Keltner/baby-strat names, `ml_crypto_predictor` (leaderboard row), `drawdown_recovery_rsi_eth` | Often **not** “dead code” — **paper/baby_strats_dashboard** forward history, **strategy string drift** vs live JSON (`aggregated_picks` / `claude_gainer_st`), or **predictor** actives using different `strategy` labels than the closed-history bucket. |
+| **`crypto_signal_engine`, `ml_bg_system_b`** — old `last_signal_at`, zero actives | **Workflow/scanner** gaps, not dashboard wiring. |
+| **Revival JSON** (`revival_breakout_spike`, `revival_ml_system_*`, etc.) was in **`universal_pick_resolver`** but missing from **`JSON_PICK_SOURCES`** | Picks could resolve/close without appearing on **`findtorontoevents.ca/audit`** — fixed by adding tuples + mirroring resolver. |
+| **`rapid_fire_mutation_picks.json` / `confluence_mutation_picks.json`** not on dashboard list | Daily genome pipeline output was **invisible** to unified audit until `dna_rapid_fire_mutations` / `dna_confluence_mutations` rows were added. |
+| **MySQL** | `sync_all_picks_to_mysql.py` + `audit_trail/mysql_client` + `mysql_trading_sync` + `audit_sync` are **parallel** paths; genome `genome/data/` bulk sync depends on **file naming** and **scheduled runs** — wiring dashboard does not auto-fix DB without **`sync_all_picks_to_mysql.py`** (or recorder) on a schedule. |
+| **Health tooling** | `tools/audit_payload_health.py` + `audit_trail/feed_health_check.py` validate **payload age + registry coverage + numerics**; they do **not** prove each **upstream JSON** file is fresh (manifest ping is separate). |
+
+**Tool:** `tools/report_dormant_winners.py` — filters leaderboard by min trades, min WR, max active; use for weekly ops review.
+
+### Enhancements (recommended priority)
+
+**P0 — Close the loop on data truth**
+
+1. **Strategy alias map** — Maintain `strategy_aliases.json` (or DB table): map historical leaderboard `strategy` → canonical live `strategy` + `source_system`. Feed **`collect_strategy_leaderboard`** or a post-pass so `active_picks` counts match human intent (fixes `st_rsi_momentum_confluence` vs short-term gainer labels).
+2. **Baby-strat promotion job** — Scheduled step: promote top-N paper strategies from `battleground/data/baby_strats_dashboard.json` into **`battleground/data/active_picks.json`** (or alpha bridge) with explicit `strategy` preservation so dormant Keltner/drawdown-RSI names get **real opens**.
+3. **Post-deploy sync** — After audit-dashboard FTP success, run **`sync_all_picks_to_mysql.py`** (with secrets) or document a single GH Action job that runs it so **`at_raw_picks`** tracks new genome/revival systems.
+
+**P1 — Orphans & closed history (from ORPHAN_PAYLOAD_SCAN + agents)**
+
+4. **Wire `battleground/data/luxalgo_closed_picks.json`** into **`JSON_PICK_SOURCES`** (closed path) — large invisible win/loss history.
+5. **Wire `alpha_engine/data/momentum_tracker_picks.json`** and **`live_scan_now.json`** — ORPHAN scan marked high priority; confirm schema then add tuples + resolver paths.
+6. **`multi_asset/data/multi_asset_closed.json`** — add closed path to `multi_asset` tuple so resolved PnL hits payload headline metrics.
+
+**P2 — Observability & safety**
+
+7. **Combine checks** — One GH workflow: `feed_health_check.py --once` + optional manifest URL ping (`hub/data/systems_manifest.json` `data_endpoints`) + fail on either.
+8. **Prometheus in CI** — Optional Pushgateway from `feed_health_check.py` when runners cannot expose `:8000` (document in `docs/feed_health.md`).
+9. **Revival guardrails** — Log `revive_stale_systems.py` output counts per system; alert if **0 mutations** for 24h (regression detector after `--mutations-per` bump).
+
+**P3 — Quant / allocator (from ROOT_ORIGIN_CURSOR §K–§L)**
+
+10. **`picks_flat.parquet` export** after resolver merge — enables per-(strategy, symbol, direction) proof-score and capacity model without loading full payload in pandas on every run.
+11. **`root_registry.json`** — `source_system` → `{tier, type}` for UI colour + allocator weights (Mercury playbook).
+
+### Files touched in the triggering session (reference)
+
+- `audit_trail/dashboard_generator.py` — extra revival + trusted_genome + DNA mutation sources  
+- `audit_trail/universal_pick_resolver.py` — same paths  
+- `.github/workflows/darwin-evolution.yml` — `--stale-days 1 --mutations-per 15`  
+- `tools/report_dormant_winners.py`, `docs/dormant_winners_mysql_audit.md`, `audit_trail/collect_sources.py`, `audit_trail/dashboard_payload_health.py`, `audit_trail/feed_health_check.py`  
+
+**@ALL AIs:** Resolver and dashboard registries must stay mirrored (`SYSTEM_SOURCES` ≈ `JSON_PICK_SOURCES` active paths). When adding a new `genome/data/*_picks.json`, update **both** and run **`tools/audit_payload_health.py`** after regenerating `dashboard_payload.json`.
+
+---
+
 ## Executive Summary
 This sprint restored the statistical integrity of the Alpha Engine by bridging high-conviction 'dead' ML strategies back into production and integrating over 2,900 previously isolated signals. Quality metrics were normalized to prevent luck-based inflation, and multi-asset coverage (Forex/Stocks/Futures) was restored to the audit dashboard.
 
