@@ -52,6 +52,7 @@ import ssl
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -173,6 +174,7 @@ def _ssl_ctx():
 # ---------------------------------------------------------------------------
 def _fetch_json(url: str, timeout: int = REQUEST_TIMEOUT) -> Any:
     """Fetch JSON from URL with timeout."""
+    url = urllib.parse.quote(url, safe=':/?&=#@[]!$\'()*+,;')
     ctx = _ssl_ctx()
     req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine-GainerCapture/1.0"})
     try:

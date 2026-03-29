@@ -75,10 +75,11 @@ def engineer_features(signals_df):
         df['is_friday'] = 0
 
     # Signal features
-    df['strength'] = pd.to_numeric(df.get('signal_strength', 50), errors='coerce').fillna(50)
-    df['tp_sl_ratio'] = pd.to_numeric(df.get('target_tp_pct', 5), errors='coerce') / \
-                        pd.to_numeric(df.get('target_sl_pct', 3), errors='coerce').clip(lower=0.1)
-    df['hold_hours'] = pd.to_numeric(df.get('max_hold_hours', 24), errors='coerce').fillna(24)
+    df['strength'] = pd.to_numeric(df['signal_strength'], errors='coerce').fillna(50) if 'signal_strength' in df.columns else 50
+    _tp = pd.to_numeric(df['target_tp_pct'], errors='coerce').fillna(5) if 'target_tp_pct' in df.columns else 5
+    _sl = pd.to_numeric(df['target_sl_pct'], errors='coerce').fillna(3).clip(lower=0.1) if 'target_sl_pct' in df.columns else 3
+    df['tp_sl_ratio'] = _tp / _sl
+    df['hold_hours'] = pd.to_numeric(df['max_hold_hours'], errors='coerce').fillna(24) if 'max_hold_hours' in df.columns else 24
 
     # Regime features
     df['composite_score'] = pd.to_numeric(df.get('composite_score', 50), errors='coerce').fillna(50)
