@@ -15,10 +15,12 @@ Usage:
 """
 
 import logging
+import re
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
+_TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 50  # RAISED: score>=80 = 83% WR, <50 = 43% WR — 50 is the quality cliff
@@ -258,6 +260,81 @@ def _is_consensus_pick(pick: Dict[str, Any]) -> bool:
         or strategy.startswith("super signal")
         or source == "super_signals"
     )
+
+
+def _trade_bias(pick: Dict[str, Any]) -> str:
+    """Return BUY/SELL based on the pick direction."""
+    direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
+    if direction in ("LONG", "BUY"):
+        return "BUY"
+    if direction in ("SHORT", "SELL"):
+        return "SELL"
+    return ""
+
+
+def _technical_alignment_bucket(pick: Dict[str, Any]) -> str:
+    """
+    Return a direction-aware technical-alignment bucket.
+
+    Values:
+      full_support, strong_support, weak_support, no_support,
+      strong_opposition, weak_opposition, unknown
+    """
+    expected_bias = _trade_bias(pick)
+    if not expected_bias:
+        return "unknown"
+
+    tech_align = str(pick.get("technical_alignment_str", "") or "").upper().strip()
+    match = _TECH_ALIGN_RE.search(tech_align)
+    if match:
+        aligned = _int(match.group("aligned"))
+        reported_total = max(_int(match.group("total")), aligned)
+        reported_bias = match.group("bias").upper()
+        if reported_bias != expected_bias:
+            if aligned >= 2:
+                return "strong_opposition"
+            if aligned == 1:
+                return "weak_opposition"
+            return "unknown"
+        if aligned >= 3:
+            return "full_support"
+        if aligned >= 2:
+            return "strong_support"
+        if aligned == 1:
+            return "weak_support"
+        if reported_total > 0:
+            return "no_support"
+        return "unknown"
+
+    buy_tfs = _int(pick.get("technical_buy_tfs", 0))
+    sell_tfs = _int(pick.get("technical_sell_tfs", 0))
+    supporting = buy_tfs if expected_bias == "BUY" else sell_tfs
+    opposing = sell_tfs if expected_bias == "BUY" else buy_tfs
+    total = max(supporting + opposing, supporting, opposing)
+
+    if opposing >= 2:
+        return "strong_opposition"
+    if opposing == 1 and total >= 2 and supporting == 0:
+        return "weak_opposition"
+    if supporting >= 3:
+        return "full_support"
+    if supporting >= 2:
+        return "strong_support"
+    if supporting == 1:
+        return "weak_support"
+    if total > 0:
+        return "no_support"
+    return "unknown"
+
+
+def _wf_verdict(pick: Dict[str, Any]) -> str:
+    """Return normalized walk-forward verdict."""
+    return str(pick.get("wf_verdict", "") or "").upper().strip()
+
+
+def _has_direction_conflict(pick: Dict[str, Any]) -> bool:
+    """Return True when the symbol has live opposite-direction picks."""
+    return bool(pick.get("_direction_conflict") or pick.get("has_conflict"))
 
 
 def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
@@ -549,19 +626,51 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 12
             penalties.append(f"overconfident_unproven({conf:.2f}):-12")
 
-    # Technical alignment: 2/3 SELL = 76.2% WR; 1/3 mixed = catastrophic
-    tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
-    if tech_align:
-        if "2/3 SELL" in tech_align or "3/3 SELL" in tech_align:
-            score += 8
-            penalties.append(f"tech_strong_sell:+8")
-        elif "3/3 BUY" in tech_align or "2/3 BUY" in tech_align:
-            score += 5
-            penalties.append(f"tech_strong_buy:+5")
-        elif "1/3" in tech_align:
-            # 1/3 alignment is catastrophic: -15 to -29 avg PnL
-            score -= 8
-            penalties.append(f"tech_weak_alignment:-8")
+    # Technical alignment must be evaluated against trade direction.
+    # The previous implementation rewarded raw SELL/BUY strings even when they
+    # opposed the trade, which let technically-bearish LONGs rank at the top.
+    tech_bucket = _technical_alignment_bucket(pick)
+    if tech_bucket == "full_support":
+        score += 10
+        penalties.append("tech_full_support:+10")
+    elif tech_bucket == "strong_support":
+        score += 6
+        penalties.append("tech_strong_support:+6")
+    elif tech_bucket == "weak_support":
+        score -= 6
+        penalties.append("tech_weak_support:-6")
+    elif tech_bucket == "no_support":
+        score -= 15
+        penalties.append("tech_no_support:-15")
+    elif tech_bucket == "weak_opposition":
+        score -= 12
+        penalties.append("tech_weak_opposition:-12")
+    elif tech_bucket == "strong_opposition":
+        score -= 20
+        penalties.append("tech_strong_opposition:-20")
+
+    wf_verdict = _wf_verdict(pick)
+    if wf_verdict in {"ELITE", "STRONG"}:
+        score += 8
+        penalties.append(f"wf_{wf_verdict.lower()}:+8")
+    elif wf_verdict == "VIABLE":
+        score += 4
+        penalties.append("wf_viable:+4")
+    elif wf_verdict in {"DECAYING", "WEAK", "WARNING"}:
+        score -= 10
+        penalties.append(f"wf_{wf_verdict.lower()}:-10")
+    elif wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        score -= 20
+        penalties.append(f"wf_{wf_verdict.lower()}:-20")
+
+    if _has_direction_conflict(pick):
+        score -= 12
+        penalties.append("direction_conflict:-12")
+
+    # Only trust the kill flag when other live evidence also looks bad.
+    if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        score -= 10
+        penalties.append("corroborated_killed_strategy:-10")
 
     # Health at entry: panic = 24% WR (889 trades), caution = 60% WR
     # v101: -8 was too soft — panic picks lose 76% of the time
@@ -774,14 +883,19 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 10
         penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10")
 
-    # 10. MULTI-TF BUY ALIGNMENT (2nd strongest predictor: 12.7% -> 86.1% WR spread)
-    tech_buy_tfs = _float(pick.get("technical_buy_tfs", 0))
-    if tech_buy_tfs >= 3 and direction in ("LONG", "BUY"):
-        score += 10
-        penalties.append(f"multi_tf_buy({tech_buy_tfs:.0f}tf):+10")
-    elif tech_buy_tfs == 0 and direction in ("LONG", "BUY"):
-        score -= 5
-        penalties.append("no_tf_support:-5")
+    # 10. Multi-timeframe support breadth, made direction-aware.
+    tech_buy_tfs = _int(pick.get("technical_buy_tfs", 0))
+    tech_sell_tfs = _int(pick.get("technical_sell_tfs", 0))
+    supporting_tfs = tech_buy_tfs if direction in ("LONG", "BUY") else tech_sell_tfs
+    if supporting_tfs >= 3:
+        score += 8
+        penalties.append(f"multi_tf_support({supporting_tfs}tf):+8")
+    elif supporting_tfs == 2:
+        score += 4
+        penalties.append("multi_tf_support(2tf):+4")
+    elif supporting_tfs == 0 and tech_bucket in {"no_support", "strong_opposition"}:
+        score -= 6
+        penalties.append("multi_tf_support_missing:-6")
 
     # Legacy bonuses
     if _has_strong_audited_pm_history(pick):
@@ -938,6 +1052,42 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(f"Non-crypto reject: unproven symbol track and score={score} < 70")
             return False
 
+    # ── Crypto Active Display Gate (2026-03-29 quality hardening) ──
+    # Broad active books were still surfacing score-boosted rows that were
+    # technically unsupported or walk-forward failing. Keep proven
+    # contrarian setups, but reject the contradictory/no-history noise.
+    if asset_class == "CRYPTO":
+        score = _active_floor_score(pick)
+        trust_score = _float(pick.get("trust_score", 0))
+        wf_verdict = _wf_verdict(pick)
+        tech_bucket = _technical_alignment_bucket(pick)
+        sym_track_wr = _float(pick.get("sym_track_wr", 0))
+        sym_track_total = _int(pick.get("sym_track_total", 0))
+        edge_wr = _effective_forward_wr_ratio(pick)
+        edge_trades = _effective_forward_trades(pick)
+        pm_exception = _has_strong_audited_pm_history(pick)
+        proven_contrarian = trust_score >= 7 and (
+            wf_verdict in {"VIABLE", "STRONG", "ELITE"}
+            or (edge_trades >= 20 and edge_wr >= 0.55)
+        )
+
+        if score < ACTIVE_PICKS_MIN_SCORE and not pm_exception:
+            return False
+        if sym_track_total >= 3 and sym_track_wr < 45:
+            return False
+        if trust_score < 4 and edge_trades < 5 and not pm_exception:
+            return False
+        if tech_bucket == "strong_opposition":
+            return False
+        if tech_bucket == "weak_opposition" and trust_score < 8:
+            return False
+        if tech_bucket == "no_support" and not proven_contrarian:
+            return False
+        if wf_verdict == "FAILING" and tech_bucket not in {"full_support", "strong_support"}:
+            return False
+        if _has_direction_conflict(pick) and tech_bucket not in {"full_support", "strong_support"}:
+            return False
+
     return True
 
 
@@ -983,10 +1133,40 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     conf = _float(pick.get("confidence", 0))
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
+    trust_score = _float(pick.get("trust_score", 0))
+    trust_label = str(pick.get("trust_label", "") or "").upper()
+    trust_tier = _trust_tier(pick)
+    wf_verdict = _wf_verdict(pick)
+    tech_bucket = _technical_alignment_bucket(pick)
+    sym_track_wr = _float(pick.get("sym_track_wr", 0))
+    sym_track_total = _int(pick.get("sym_track_total", 0))
+
     if conf < SMART_PICKS_MIN_CONFIDENCE:
         return False
     if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
         return False
+    if trust_score < SMART_PICKS_MIN_TRUST_SCORE:
+        return False
+    if trust_label in BLOCKED_ACTIVE_TRUST_LABELS or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
+        return False
+    if _has_direction_conflict(pick):
+        return False
+    if sym_track_total >= 3 and sym_track_wr < 45:
+        return False
+    if wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        return False
+    if tech_bucket in {"strong_opposition", "weak_opposition"}:
+        return False
+    if tech_bucket in {"no_support", "weak_support"}:
+        proven_contrarian = (
+            trust_score >= 7
+            and (
+                wf_verdict in {"VIABLE", "STRONG", "ELITE"}
+                or (edge_trades >= 20 and edge_wr >= 0.55)
+            )
+        )
+        if not proven_contrarian:
+            return False
 
     # Strategy with known poor forward WR: not Smart Pick material
     strat_fwd_wr = max(
@@ -1127,14 +1307,19 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     # 0.6-0.7 is NOT penalized here (already done in base score)
 
     # 6. Technical alignment (0-10 pts) — 2/3+ alignment = 76-86% WR
-    tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
-    tech_buy_tfs = _float(pick.get("technical_buy_tfs", 0))
-    if "3/3" in tech_align:
+    tech_bucket = _technical_alignment_bucket(pick)
+    if tech_bucket == "full_support":
         score += 10
-    elif "2/3" in tech_align:
+    elif tech_bucket == "strong_support":
         score += 8
-    elif tech_buy_tfs >= 3:
-        score += 8
+    elif tech_bucket == "weak_support":
+        score += 2
+    elif tech_bucket == "no_support":
+        score -= 6
+    elif tech_bucket == "weak_opposition":
+        score -= 8
+    elif tech_bucket == "strong_opposition":
+        score -= 12
 
     # 7. Multi-source consensus (0-8 pts)
     # Consensus only deserves a meaningful bonus when the track record supports it.
@@ -1179,6 +1364,19 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     concentration_penalty = _concentration_penalty(pick)
     if concentration_penalty:
         score -= concentration_penalty
+
+    wf_verdict = _wf_verdict(pick)
+    if wf_verdict in {"ELITE", "STRONG"}:
+        score += 6
+    elif wf_verdict == "VIABLE":
+        score += 3
+    elif wf_verdict in {"DECAYING", "WEAK", "WARNING"}:
+        score -= 5
+    elif wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        score -= 12
+
+    if _has_direction_conflict(pick):
+        score -= 10
 
     return round(max(0.0, min(score, 100)), 1)
 
