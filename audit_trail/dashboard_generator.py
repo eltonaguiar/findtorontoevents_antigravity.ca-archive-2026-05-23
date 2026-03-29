@@ -69,6 +69,7 @@ except ImportError:
 
 
 ROOT = Path(__file__).resolve().parent.parent
+_GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
 RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
@@ -79,6 +80,11 @@ UNIVERSAL_RESOLVER_WATCH_FILES = (
     "rapid_fire_data/active_picks.json",
     "quan_engine/data/active_signals.json",
 )
+
+
+def _write_text_file(path: Path, text: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -1113,6 +1119,19 @@ def _enrich_live_pnl(picks: list) -> list:
             )
             continue
 
+        # Entry price validation gate: flag picks with |PnL| > 200% as suspicious
+        # These are not corrupt (that's the >500% check above) but warrant verification.
+        if abs(pnl) > 200:
+            p["_suspicious_entry"] = True
+            p["_entry_validation"] = f"unrealized PnL {pnl:.1f}% exceeds 200% — verify entry price"
+            log.warning(
+                "Suspicious entry: %s entry=%.6f current=%.2f pnl=%.1f%% — flagged for review",
+                p.get("symbol"),
+                entry,
+                price,
+                pnl,
+            )
+
         p["pnl_pct"] = round(pnl, 2)
         p["current_price"] = price
         updated += 1
@@ -2039,8 +2058,8 @@ def _extract_confidence(raw: dict) -> float:
     Handles: numeric confidence, text confidence (HIGH/MEDIUM/LOW),
     sentiment_score, probability, ml_score, score, win_rate, sharpe-derived.
     """
-    # Try numeric confidence fields first
-    for key in ("confidence", "ml_score", "score", "probability"):
+    # Try numeric confidence fields first (enhanced_conviction: predictions + audit cross-signal)
+    for key in ("enhanced_conviction", "confidence", "ml_score", "score", "probability"):
         val = raw.get(key)
         if val is not None:
             # Handle text values like "HIGH", "MEDIUM", "LOW"
@@ -2711,6 +2730,7 @@ JSON_PICK_SOURCES = [
     ("battleground_mutations", "genome/data/battleground_mutation_picks.json", None),
     # ── Revival systems (stale-system reviver generates picks for dormant systems) ──
     ("revival_all", "genome/data/revival_all_picks.json", None),
+    ("revival_dormant_strategies", "genome/data/revival_dormant_strategies_picks.json", None),
     ("revival_battleground", "genome/data/revival_battleground_picks.json", None),
     ("revival_breakout_a", "genome/data/revival_breakout_a_pure_sr_picks.json", None),
     ("revival_breakout_b", "genome/data/revival_breakout_b_ml_picks.json", None),
@@ -3003,6 +3023,23 @@ _HIDDEN_SYSTEMS = {
     "stocks_forex_comp",  # Competition results format, not tradeable picks
     "stocks_penny_comp",  # Competition results format, not tradeable picks
     "stocks_meme_comp",  # Competition results format, not tradeable picks
+}
+
+# Systems that have NEVER produced data files — skip to avoid noise in logs/stats
+_GHOST_SYSTEMS = {
+    "meta_strategy",      # FILE MISSING
+    "abc_forward_a",
+    "abc_forward_b",
+    "abc_forward_c",
+    "funding_rate_arb",
+    "momentum_scalp",
+    "pm_momentum_signals",
+    "pumpwatch_mutations",
+    "strategy_health",
+    "live_spike_trader",
+    "buy_now_analysis",
+    "btc_breakout",
+    "bbkc_squeeze",
 }
 
 
@@ -3520,10 +3557,21 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
         pnl = float(pick.get("pnl_pct", 0) or 0)
         entry["sym_track_pnl"] = round(entry["sym_track_pnl"] + pnl, 4)
         status = (pick.get("status") or pick.get("outcome") or "").upper()
-        if status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
+        exit_reason = (pick.get("exit_reason") or "").upper()
+        # Universal resolver rows often use status=CLOSED + exit_reason=TP_HIT/SL_HIT/TIME_EXIT
+        if exit_reason == "TP_HIT":
+            entry["sym_track_wins"] += 1
+        elif exit_reason == "SL_HIT":
+            entry["sym_track_losses"] += 1
+        elif status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
             entry["sym_track_wins"] += 1
         elif status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL"):
             entry["sym_track_losses"] += 1
+        elif exit_reason == "TIME_EXIT" or status == "CLOSED":
+            if pnl > 0.01:
+                entry["sym_track_wins"] += 1
+            elif pnl < -0.01:
+                entry["sym_track_losses"] += 1
     # Compute WR for each entry
     for entry in stats.values():
         resolved = entry["sym_track_wins"] + entry["sym_track_losses"]
@@ -3531,6 +3579,41 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
             round(entry["sym_track_wins"] / resolved * 100, 1) if resolved > 0 else None
         )
     return stats
+
+
+def _compute_closed_pnl_concentration_by_source(
+    resolved_closed: list, max_pnl_cap: float = 500.0
+):
+    """Share of capped *winning* PnL by source_system (pipeline concentration)."""
+    by_sys: dict[str, float] = {}
+    for p in resolved_closed:
+        sys = (p.get("source_system") or "unknown").strip() or "unknown"
+        raw = float(p.get("pnl_pct", 0) or 0)
+        pnl = max(-max_pnl_cap, min(max_pnl_cap, raw))
+        if pnl > 0:
+            by_sys[sys] = by_sys.get(sys, 0.0) + pnl
+    pos_total = sum(by_sys.values())
+    if pos_total <= 0:
+        return None
+    ranked = sorted(by_sys.items(), key=lambda x: x[1], reverse=True)
+    top1_sys, top1_pnl = ranked[0]
+    top3_pnl = sum(v for _, v in ranked[:3])
+    top_sources = []
+    for s, v in ranked[:5]:
+        top_sources.append(
+            {
+                "source_system": s,
+                "share_pct": round(100.0 * v / pos_total, 1),
+                "pnl_capped_sum": round(v, 2),
+            }
+        )
+    return {
+        "positive_pnl_sum_capped": round(pos_total, 2),
+        "top1_source_system": top1_sys,
+        "top1_share_pct": round(100.0 * top1_pnl / pos_total, 1),
+        "top3_share_pct": round(100.0 * top3_pnl / pos_total, 1),
+        "top_sources": top_sources,
+    }
 
 
 def _is_verified_alpha_pick(pick: dict) -> bool:
@@ -4690,9 +4773,14 @@ def collect_all_picks():
 
     # Counters for external source gate summary
     _gate_killed, _gate_stale, _gate_low_rr = 0, 0, 0
+    _ghost_skipped = 0
 
     for sys_name, active_path, closed_path in JSON_PICK_SOURCES:
         if sys_name in _HIDDEN_SYSTEMS:
+            continue
+        if sys_name in _GHOST_SYSTEMS:
+            log.debug("Skipping ghost system: %s", sys_name)
+            _ghost_skipped += 1
             continue
         if active_path:
             data = _safe_json(ROOT / active_path)
@@ -5722,6 +5810,9 @@ def collect_all_picks():
             _gate_low_rr,
         )
 
+    if _ghost_skipped:
+        log.info("Skipped %d ghost systems", _ghost_skipped)
+
     return active, closed, all_closed_including_expired
 
 
@@ -5915,10 +6006,12 @@ def collect_system_stats(active, closed, all_closed=None):
             s["active"] += 1
             strat["active"] += 1
             # Add unrealized PNL for active picks (cap outliers from bad entry prices)
-            unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
-            if abs(unrealized) > 500:
-                unrealized = 500.0 if unrealized > 0 else -500.0
-            s["unrealized_pnl"] += unrealized
+            # Exclude suspicious-entry picks from portfolio PnL aggregation
+            if not pick.get("_suspicious_entry"):
+                unrealized = pick.get("unrealized_pnl_pct", pick.get("pnl_pct", 0))
+                if abs(unrealized) > 500:
+                    unrealized = 500.0 if unrealized > 0 else -500.0
+                s["unrealized_pnl"] += unrealized
         if _is_verified_alpha_pick(pick):
             audit_meta = _extract_verified_alpha_audit(pick)
             if audit_meta:
@@ -6011,9 +6104,11 @@ def collect_system_stats(active, closed, all_closed=None):
             s["excluded_closed"] += 1
 
     # Ensure all registered JSON_PICK_SOURCES appear even with 0 picks
-    # (skip hidden/inactive systems)
+    # (skip hidden/inactive/ghost systems)
     for sys_name, _, _ in JSON_PICK_SOURCES:
         if sys_name in _HIDDEN_SYSTEMS:
+            continue
+        if sys_name in _GHOST_SYSTEMS:
             continue
         if sys_name not in systems:
             systems[sys_name] = {
@@ -6041,6 +6136,8 @@ def collect_system_stats(active, closed, all_closed=None):
     result = []
     for name, s in sorted(systems.items()):
         if name in _HIDDEN_SYSTEMS:
+            continue
+        if name in _GHOST_SYSTEMS:
             continue
         total = s["wins"] + s["losses"] + s["zero_pnl"]
         wr = _calculate_win_rate_pct(s["wins"], s["losses"], s["zero_pnl"])
@@ -9156,13 +9253,18 @@ def generate():
             pick["sym_track_wr"] = _sym_st["sym_track_wr"]
             pick["sym_track_pnl"] = _sym_st["sym_track_pnl"]
             if _sym_st["sym_track_total"] >= 1:
+                _wr_disp = (
+                    ("%s" % _sym_st["sym_track_wr"])
+                    if _sym_st["sym_track_wr"] is not None
+                    else "n/a"
+                )
                 pick["track_record_tooltip"] = (
-                    "%s closed %s · WR %s%% · ΣPnL %s%%"
+                    "%s closed on %s · WR %s%% · ΣPnL %+.1f%%"
                     % (
                         _sym_st["sym_track_total"],
                         _pick_sym or "?",
-                        _sym_st["sym_track_wr"],
-                        "%+.1f" % _sym_st["sym_track_pnl"],
+                        _wr_disp,
+                        _sym_st["sym_track_pnl"],
                     )
                 )
         else:
@@ -9826,7 +9928,7 @@ def generate():
         log.warning("ML enrichment failed (non-fatal): %s", e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
-    out_path.write_text(payload_json, encoding="utf-8")
+    _write_text_file(out_path, payload_json)
 
     # Reapply family/lesson-based score boosts to the freshly written payload.
     # The HTML build must use the boosted copy so the browser matches the JSON.
@@ -9986,7 +10088,7 @@ def generate():
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
     payload_json = json.dumps(payload, indent=2, default=str)
-    out_path.write_text(payload_json, encoding="utf-8")
+    _write_text_file(out_path, payload_json)
 
     size_kb = len(payload_json) / 1024
 

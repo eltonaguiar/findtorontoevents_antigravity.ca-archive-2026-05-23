@@ -3,16 +3,20 @@ TRUST SCORE (0-10) — Simple, transparent quality rating.
 
 Unlike elite_score (complex, 15+ components, anti-predictive mid-range),
 trust_score is designed to be:
-- Simple: 4 components, each 0-3 points
+- Simple: 5 components, each contributing 0-2 points
 - Transparent: user can see exactly why a pick scored high/low
-- Verified: each component is backed by our closed picks data
+- Verified: each component is backed by Spearman correlation on 1,879 closed picks
 - Actionable: TRUST >= 7 = trade, < 7 = skip
 
-Components (based on verified predictive power from 500+ closed picks):
-1. Freshness (+2 max): fresh signals are more valuable than stale ones
-2. Symbol Historical Edge (+3 max): some symbols consistently win
-3. Multi-Source Agreement (+3 max): independent methodologies agreeing
-4. Regime Alignment (+2 max): pick direction matches market regime
+Components (calibrated 2026-03-29 from correlation analysis):
+1. Freshness (+2 max): fresh signals win more (age < 1h = 2, < 4h = 1)
+2. Strategy Track Record (+3 max): forward WR with sufficient trades (r=+0.114)
+3. Symbol Historical Edge (+2 max): proven winning symbols/strategies
+4. Regime Alignment (+2 max): direction matches market regime (IC=0.190)
+5. Risk/Reward Quality (+1 max): R:R >= 1.5 (r=+0.099)
+
+NOTE: Agreement/consensus was REMOVED — Spearman r=-0.075 (anti-predictive).
+High consensus = worse outcomes on 1,879 closed trades.
 """
 
 import json
@@ -49,84 +53,66 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     score += freshness
     breakdown["freshness"] = freshness
 
-    # --- Component 2: Symbol Historical Edge (0-3) ---
-    symbol_edge = 0
+    # --- Component 2: Strategy Track Record (0-3) ---
+    # Forward WR is the #4 Spearman predictor (r=+0.114)
+    track_record = 0
     strategy = pick.get("strategy", "")
     symbol = pick.get("symbol", "")
 
-    if strategy_perf and strategy in strategy_perf:
+    # Use forward WR from pick data (computed by dashboard_generator)
+    fwd_wr = pick.get("strat_fwd_wr") or pick.get("forward_wr")
+    fwd_trades = pick.get("strat_fwd_trades") or pick.get("forward_trades") or 0
+
+    if fwd_wr is not None and fwd_trades >= 10:
+        if fwd_wr >= 60:
+            track_record = 3
+        elif fwd_wr >= 50:
+            track_record = 2
+        elif fwd_wr >= 40:
+            track_record = 1
+    elif strategy_perf and strategy in strategy_perf:
         sp = strategy_perf[strategy]
         wr = sp.get("win_rate", 0)
         trades = sp.get("closed_picks", sp.get("total_trades", 0))
         if trades >= 10 and wr >= 0.60:
-            symbol_edge = 3
+            track_record = 3
         elif trades >= 5 and wr >= 0.50:
-            symbol_edge = 2
+            track_record = 2
         elif trades >= 5 and wr >= 0.40:
-            symbol_edge = 1
+            track_record = 1
 
-    # Proven ML strategies always get max symbol edge
+    score += track_record
+    breakdown["track_record"] = track_record
+
+    # --- Component 3: Symbol Historical Edge (0-2) ---
+    symbol_edge = 0
+
+    # Proven ML strategies get max edge
     PROVEN = {
         "ml_enhanced_BNBUSDT_15m_B_lightgbm",
         "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
         "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack",
         "copy_hl_NMTD_25M",
+        "st_atr_vol_breakout",
+        "drawdown_recovery_rsi_xrp",
+        "drawdown_recovery_rsi_sol",
+        "drawdown_recovery_rsi_eth",
+        "keltner_compression_expansion_eth_v1",
+        "crypto_keltner_compression_expansion_v1",
+        "st_fear_greed_contrarian",
     }
     if strategy in PROVEN:
-        symbol_edge = 3
+        symbol_edge = 2
+    elif track_record >= 2:
+        symbol_edge = 1  # Strategy already has good WR — modest edge
 
     score += symbol_edge
-    breakdown["symbol_edge"] = symbol_edge
+    breakdown["edge"] = symbol_edge
 
-    # --- Component 3: Multi-Source Agreement (0-3) ---
-    agreement = 0
-    agree_count = (
-        pick.get("source_count")
-        or pick.get("agreement_count")
-        or pick.get("cross_system_agreement_count")
-        or 0
-    )
-    extra = pick.get("extra", {}) or {}
-    if isinstance(extra, str):
-        try:
-            extra = json.loads(extra)
-        except (json.JSONDecodeError, TypeError):
-            extra = {}
-
-    # Check for multi-source agreement.
-    # Some pipelines under-populate agreement_count but do preserve merged
-    # source lineage, so use the broader lineage as a fallback signal.
-    source_systems = (
-        pick.get("pm_source_systems")
-        or pick.get("source_systems")
-        or extra.get("sources")
-        or []
-    )
-    if isinstance(source_systems, str):
-        source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
-    unique_source_count = len(
-        {str(s).strip() for s in source_systems if str(s).strip()}
-    )
-
-    consensus = extra.get("consensus_count") or pick.get("source_count") or agree_count
-    if consensus >= 3 or unique_source_count >= 5:
-        agreement = 3
-    elif consensus >= 2 or unique_source_count >= 3:
-        agreement = 2
-    elif consensus >= 1 or unique_source_count >= 2:
-        agreement = 1
-
-    # Boost if multiple independent methodologies agree
-    has_ml = pick.get("ml_score") is not None and pick.get("ml_score", 0) > 0.5
-    has_copy = "copy" in strategy.lower() or "clone" in strategy.lower()
-    has_technical = bool(extra.get("htf_bias") and extra.get("htf_bias") != "neutral")
-    independent_sources = sum([bool(has_ml), bool(has_copy), bool(has_technical)])
-    if independent_sources >= 2:
-        agreement = max(agreement, 2)
-
-    score += agreement
-    breakdown["agreement"] = agreement
+    # --- NOTE: Agreement/Consensus REMOVED (Spearman r=-0.075, anti-predictive) ---
+    # High consensus (5+ systems agree) actually predicts WORSE outcomes.
+    # Verified on 1,879 closed crypto picks. Do not add back.
 
     # --- Component 4: Regime Alignment (0-2) ---
     regime_pts = 0
@@ -163,6 +149,22 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
 
     score += regime_pts
     breakdown["regime_alignment"] = regime_pts
+
+    # --- Component 5: Risk/Reward Quality (0-1) ---
+    # R:R ratio is a modest but real predictor (Spearman r=+0.099)
+    rr_pts = 0
+    rr = pick.get("rr_ratio") or pick.get("risk_reward") or 0
+    if not rr:
+        # Compute from TP/SL/entry if available
+        entry = float(pick.get("entry_price") or pick.get("entry") or 0)
+        tp = float(pick.get("take_profit") or pick.get("tp") or 0)
+        sl = float(pick.get("stop_loss") or pick.get("sl") or 0)
+        if entry > 0 and tp > 0 and sl > 0 and abs(entry - sl) > 0:
+            rr = abs(tp - entry) / abs(entry - sl)
+    if rr >= 1.5:
+        rr_pts = 1
+    score += rr_pts
+    breakdown["rr_quality"] = rr_pts
 
     # --- Labels ---
     if score >= 8:

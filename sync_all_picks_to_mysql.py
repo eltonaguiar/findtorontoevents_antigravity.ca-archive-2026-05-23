@@ -290,7 +290,42 @@ JSON_SOURCES = [
     ("ml_crypto_predictor/enhanced_models/live_picks/archive_v1.2", "ml_crypto_pred_v1.2"),
     ("cross_aggregation/data", "cross_aggregation"),
     ("regime_terminal/data", "regime_terminal"),
+    # ── Added: copy_trader_intel + smart_money were missing from MySQL sync ──
+    ("copy_trader_intel/data", "copy_trader_intel"),
+    ("smart_money/data", "smart_money"),
 ]
+
+
+def _load_dashboard_json_file_sources():
+    """Import explicit dashboard pick files that directory scanning misses."""
+    try:
+        sys.path.insert(0, str(REPO_ROOT))
+        from audit_trail.dashboard_generator import JSON_PICK_SOURCES as dashboard_sources
+    except Exception as exc:
+        print(f"[WARN] Could not import dashboard JSON_PICK_SOURCES: {exc}")
+        return []
+
+    covered_paths = set()
+    for directory, _source in JSON_SOURCES:
+        base = REPO_ROOT / directory
+        covered_paths.add(str((base / "active_picks.json").resolve()))
+        covered_paths.add(str((base / "closed_picks.json").resolve()))
+
+    file_sources = []
+    seen_paths = set()
+    for source_system, active_rel, closed_rel in dashboard_sources:
+        for rel_path, is_closed in ((active_rel, False), (closed_rel, True)):
+            if not rel_path:
+                continue
+            abs_path = str((REPO_ROOT / rel_path).resolve())
+            if abs_path in covered_paths or abs_path in seen_paths:
+                continue
+            seen_paths.add(abs_path)
+            file_sources.append((rel_path, source_system, is_closed))
+    return file_sources
+
+
+DASHBOARD_JSON_FILE_SOURCES = _load_dashboard_json_file_sources()
 
 # SQLite databases to sync
 SQLITE_SOURCES = [
@@ -533,54 +568,135 @@ class PickSyncer:
         }
 
     def _load_json(self, path):
-        """Load JSON picks (supports list or dict with picks key)."""
+        """Load raw JSON payload from disk."""
         try:
-            raw = json.load(open(path))
+            return json.load(open(path))
         except Exception:
-            return []
-        if isinstance(raw, dict):
-            picks = raw.get("picks", raw.get("closed_picks", raw.get("active_picks", [])))
-            if not isinstance(picks, list):
-                return []
-            return picks
-        if isinstance(raw, list):
-            return raw
-        return []
+            return None
 
-    def process_json_source(self, directory, source_system):
+    def _extract_pick_lists(self, raw):
+        """Extract active and closed pick lists from mixed JSON payloads."""
+        if isinstance(raw, list):
+            return raw, []
+        if not isinstance(raw, dict):
+            return [], []
+
+        active = []
+        for active_key in (
+            "picks",
+            "active_picks",
+            "activePicks",
+            "signals",
+            "active_signals",
+            "crypto_signals",
+            "stock_signals",
+            "forex_signals",
+            "active",
+            "open_picks",
+            "open_trades",
+            "forward_signals",
+            "predictions",
+        ):
+            items = raw.get(active_key)
+            if isinstance(items, list):
+                active = items
+                break
+
+        closed = []
+        for closed_key in (
+            "closed_picks",
+            "closedPicks",
+            "closed",
+            "closed_trades",
+            "resolved_picks",
+        ):
+            items = raw.get(closed_key)
+            if isinstance(items, list):
+                closed = items
+                break
+
+        return active, closed
+
+    def _process_pick_file(self, path, source_system, is_closed, processed_paths=None):
+        """Process one explicit JSON pick file."""
+        path = pathlib.Path(path)
+        if not path.exists():
+            return 0
+        resolved = str(path.resolve())
+        if processed_paths is not None and resolved in processed_paths:
+            return 0
+        if processed_paths is not None:
+            processed_paths.add(resolved)
+
+        raw = self._load_json(str(path))
+        if raw is None:
+            return 0
+        active_picks, closed_picks = self._extract_pick_lists(raw)
+        picks = closed_picks if is_closed else active_picks
+        if not picks:
+            return 0
+
+        inserted = 0
+        for p in picks:
+            f = self._parse_pick_fields(p)
+            if not f["symbol"] or not f["entry"] or f["entry"] <= 0:
+                continue
+            cat_hint = p.get("category", p.get("asset_class", ""))
+            ac = derive_asset_class(f["symbol"], source_system, f["entry"], cat_hint)
+            status = f["status"] if is_closed else "OPEN"
+            if is_closed and status == "OPEN":
+                status = "CLOSED"
+            if self._insert_raw_pick(
+                source_system,
+                f["symbol"],
+                ac,
+                f["direction"] or "LONG",
+                f["entry"],
+                f["tp"],
+                f["sl"],
+                f["confidence"],
+                f["strategy"],
+                f["timestamp"],
+                status,
+                f["exit_price"] if is_closed else None,
+                f["pnl"] if is_closed else None,
+                f["exit_reason"] if is_closed else None,
+                p,
+            ):
+                inserted += 1
+
+        if inserted:
+            self.stats["sources_processed"] += 1
+            try:
+                display_path = path.relative_to(REPO_ROOT)
+            except ValueError:
+                display_path = path
+            print(f"  {display_path}: {inserted} picks synced")
+        return inserted
+
+    def process_json_source(self, directory, source_system, processed_paths=None):
         """Process active_picks.json and closed_picks.json from a directory."""
         base = REPO_ROOT / directory
         inserted = 0
 
         for filename in ("active_picks.json", "closed_picks.json"):
-            path = base / filename
-            if not path.exists():
-                continue
-            picks = self._load_json(str(path))
-            if not picks:
-                continue
+            inserted += self._process_pick_file(
+                base / filename,
+                source_system,
+                is_closed=("closed" in filename),
+                processed_paths=processed_paths,
+            )
 
-            is_closed = "closed" in filename
-            for p in picks:
-                f = self._parse_pick_fields(p)
-                if not f["symbol"] or not f["entry"] or f["entry"] <= 0:
-                    continue
-                cat_hint = p.get("category", p.get("asset_class", ""))
-                ac = derive_asset_class(f["symbol"], source_system, f["entry"], cat_hint)
-                status = f["status"] if is_closed else "OPEN"
-                if self._insert_raw_pick(
-                    source_system, f["symbol"], ac, f["direction"] or "LONG",
-                    f["entry"], f["tp"], f["sl"], f["confidence"], f["strategy"],
-                    f["timestamp"], status, f["exit_price"] if is_closed else None,
-                    f["pnl"] if is_closed else None,
-                    f["exit_reason"] if is_closed else None, p
-                ):
-                    inserted += 1
-
-        if inserted:
-            self.stats["sources_processed"] += 1
-            print(f"  {directory}: {inserted} picks synced")
         return inserted
+
+    def process_dashboard_json_file(self, rel_path, source_system, is_closed, processed_paths=None):
+        """Process a dashboard-registered pick file with a non-standard filename."""
+        return self._process_pick_file(
+            REPO_ROOT / rel_path,
+            source_system,
+            is_closed=is_closed,
+            processed_paths=processed_paths,
+        )
 
     def process_sqlite_source(self, db_path_rel, source_name):
         """Process a SQLite database — sync tables with symbol data to MySQL."""
@@ -809,8 +925,19 @@ class PickSyncer:
 
         # 1. JSON sources
         print("\n--- JSON Pick Sources ---")
+        processed_json_paths = set()
         for directory, source in JSON_SOURCES:
-            self.process_json_source(directory, source)
+            self.process_json_source(directory, source, processed_json_paths)
+
+        if DASHBOARD_JSON_FILE_SOURCES:
+            print("\n--- Dashboard-Registered JSON Pick Files ---")
+            for rel_path, source_system, is_closed in DASHBOARD_JSON_FILE_SOURCES:
+                self.process_dashboard_json_file(
+                    rel_path,
+                    source_system,
+                    is_closed,
+                    processed_json_paths,
+                )
 
         # 2. SQLite databases
         print("\n--- SQLite Databases ---")

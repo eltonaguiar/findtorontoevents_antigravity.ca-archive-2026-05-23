@@ -605,8 +605,14 @@ def generate_signals_rule_based(features, symbol, timeframe):
         })
 
     # Strategy 4: Fear & Greed Extreme + RSI Bounce
-    if f["fear_greed_current"] < 25 and f["rsi_14"] < 40 and f["price_momentum_1d"] < -2:
+<<<<<<< Updated upstream
+    if f["fear_greed_current"] < 30 and f["rsi_14"] < 40 and f["price_momentum_1d"] < -2:  # loosened 25->30
+        conf = 67 + min((30 - f["fear_greed_current"]) * 0.5, 10)
+=======
+    # 2026 audit: F&G < 25 fires <5% of the time; relax to < 30 for more coverage
+    if f["fear_greed_current"] < 30 and f["rsi_14"] < 40 and f["price_momentum_1d"] < -2:
         conf = 67 + min((25 - f["fear_greed_current"]) * 0.5, 10)
+>>>>>>> Stashed changes
         tp = c + atr * cfg["tp_atr_mult"] * 1.2  # Wider TP for contrarian
         sl = c - atr * cfg["sl_atr_mult"]
         signals.append({
@@ -653,7 +659,12 @@ def generate_signals_rule_based(features, symbol, timeframe):
         })
 
     # Strategy 8: ATR Breakout (high volatility expansion)
-    if f["atr_pct"] > 3.0 and f["price_momentum_1d"] > 1.0 and f["vol_change_24h"] > 2.0:
+<<<<<<< Updated upstream
+    if f["atr_pct"] > 2.5 and f["price_momentum_1d"] > 1.0 and f["vol_change_24h"] > 1.8:  # loosened thresholds
+=======
+    # 2026 audit: triple-AND too restrictive → relax ATR 3.0→2.5, volume 2.0→1.8
+    if f["atr_pct"] > 2.5 and f["price_momentum_1d"] > 1.0 and f["vol_change_24h"] > 1.8:
+>>>>>>> Stashed changes
         conf = 60 + min(f["atr_pct"] * 2, 15)
         tp = c + atr * cfg["tp_atr_mult"] * 1.3
         sl = c - atr * cfg["sl_atr_mult"]

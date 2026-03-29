@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone
 
+from audit_signal_enrichment import enrich_prediction_rows
+
 DB_PATH = Path(__file__).parent / "data" / "predictions.db"
 
 def clean_garbage_data():
@@ -172,6 +174,7 @@ def export_data():
     """).fetchall()
     
     active_data = [dict(r) for r in active]
+    active_data = enrich_prediction_rows(active_data, conn)
     active_path = Path(__file__).parent / "data" / "active_predictions.json"
     with open(active_path, 'w') as f:
         json.dump(active_data, f, indent=2, default=str)
