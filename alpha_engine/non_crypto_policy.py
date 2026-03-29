@@ -85,7 +85,10 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
 # non-crypto picks in realistic swing-trade territory.
 NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     # (max_tp_pct, max_sl_pct) relative to entry price
-    "crypto":    (0.150, 0.100),   # 15.0% TP, 10.0% SL — hedge fund risk cap
+    # 2026-03-29: Tightened crypto caps based on SL distance analysis:
+    #   SL < 1% = 60% WR, +0.48% avg | SL 2-3% = 37% WR, -5.05% avg
+    #   SL > 5% = 45% WR, -16.88% avg — catastrophic tail losses
+    "crypto":    (0.050, 0.020),   # 5.0% TP, 2.0% SL — data shows 2% is the quality cliff
     "forex":     (0.015, 0.010),   # 1.5% TP, 1.0% SL
     "equity":    (0.080, 0.050),   # 8.0% TP, 5.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
