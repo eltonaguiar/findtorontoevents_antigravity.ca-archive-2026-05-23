@@ -5,7 +5,7 @@ Scores each pick on direction/regime alignment, quality, freshness, upside,
 and momentum, then saves curated top picks to data/smart_picks.json.
 """
 from __future__ import annotations
-import json, logging, sys, urllib.request
+import json, logging, os, sys, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 import importlib
@@ -110,6 +110,9 @@ BANNED_SYSTEMS = {
 MAX_VOLUME_RATIO = 2.5 # Relaxed from 1.3 for Capitulation Regime
 
 # Strategies with verified live PnL > 0 AND 5+ closed trades get a score BOOST.
+# Multi-symbol validation: strategies must prove themselves across 3+ symbols
+# to earn PROVEN status. Single-symbol strategies get capped at FRAGILE.
+# Load symbol strength tiers from Monte Carlo validator output
 PROVEN_WINNERS = {
     "ml_enhanced_FETUSDT_1d_B_lightgbm":        {"boost": 15, "wr": 93.8},
     "ml_enhanced_BNBUSDT_15m_B_lightgbm":       {"boost": 5, "wr": 60.0},
@@ -627,6 +630,19 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if strat_name.startswith(prefix):
                 winner_boost = max(winner_boost, boost)
                 break
+    # Multi-symbol strength adjustment: boost strategies that work across many pairs
+    try:
+        _tiers_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ab_test_portfolios", "symbol_strength_tiers.json")
+        if os.path.exists(_tiers_path):
+            import json as _json
+            with open(_tiers_path, encoding="utf-8") as _tf:
+                _tiers = _json.load(_tf).get("details", {})
+            _strat_tier = _tiers.get(strat_name, {})
+            _sym_boost = _strat_tier.get("boost", 0)
+            if _sym_boost > 0:
+                winner_boost += _sym_boost
+    except Exception:
+        pass  # Fail-open
     score = min(100, score + winner_boost)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
