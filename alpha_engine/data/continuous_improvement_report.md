@@ -1,23 +1,27 @@
 # Continuous Improvement Report
 
-Generated: 2026-03-28T22:12:55.565530+00:00
+Generated: 2026-03-29T05:00:54.893977+00:00
 
 ## Topline
-- Open positions: 68
-- Price coverage: 98.53%
-- Open average PnL: 41.9558%
-- Directional correctness: 58.21%
+- Open positions: 204
+- Price coverage: 70.1%
+- Open average PnL: -20.8533%
+- Directional correctness: 47.55%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (3478.9m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (432.8m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (31772.0m old)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 2, 'SHORT': 3})
-- [MEDIUM] REGIME_SHIFT: Regime changed BEARISH -> CHOPPY
+- [HIGH] PEER_STALE: alpha_engine data is stale (3886.9m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (56.5m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (32180.0m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 70.1%
+- [HIGH] STRATEGY_DECAY: forex_rsi2_mean_reversion is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe -11.112)
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 5, 'LONG': 9})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
+- route_forex_rsi2_mean_reversion_to_mutation_or_inverse: forex_rsi2_mean_reversion is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
+- prefer_validated_leaders_for_next_cycle: Current leaders are ml_enhanced_FETUSDT_1d_B_lightgbm. Bias new risk toward proven survivors.
