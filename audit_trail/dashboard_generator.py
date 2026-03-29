@@ -69,6 +69,7 @@ except ImportError:
 
 
 ROOT = Path(__file__).resolve().parent.parent
+_GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
 MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
 RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
@@ -79,6 +80,11 @@ UNIVERSAL_RESOLVER_WATCH_FILES = (
     "rapid_fire_data/active_picks.json",
     "quan_engine/data/active_signals.json",
 )
+
+
+def _write_text_file(path: Path, text: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -9845,7 +9851,7 @@ def generate():
         log.warning("ML enrichment failed (non-fatal): %s", e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
-    out_path.write_text(payload_json, encoding="utf-8")
+    _write_text_file(out_path, payload_json)
 
     # Reapply family/lesson-based score boosts to the freshly written payload.
     # The HTML build must use the boosted copy so the browser matches the JSON.
@@ -10005,7 +10011,7 @@ def generate():
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
 
     payload_json = json.dumps(payload, indent=2, default=str)
-    out_path.write_text(payload_json, encoding="utf-8")
+    _write_text_file(out_path, payload_json)
 
     size_kb = len(payload_json) / 1024
 
