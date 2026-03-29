@@ -3938,14 +3938,22 @@ function getFilters() {
 function symbolLooksLikeCryptoPair(sym) {
   var s = (sym || '').toUpperCase().replace(/[-\/_]/g, '');
   if (!s) return false;
-  if (s.endsWith('USDT') || s.endsWith('USDC') || s.endsWith('BUSD')) return true;
-  if (!s.endsWith('USD') || s.length < 6) return false;
-  var FX = { EUR: 1, GBP: 1, USD: 1, JPY: 1, AUD: 1, CAD: 1, CHF: 1, NZD: 1 };
+  // Forex pairs that end in USDT/USDC (e.g. EURUSDT) are NOT crypto
+  var FX_BASES = ['EUR','GBP','JPY','AUD','CAD','CHF','NZD','SEK','NOK','SGD','HKD','MXN','ZAR','TRY','INR','BRL','KRW','TWD','PLN','CZK','HUF','THB','PHP','IDR','MYR','RUB','ILS','CLP','COP','ARS','PEN'];
+  for (var i = 0; i < FX_BASES.length; i++) {
+    if (s.startsWith(FX_BASES[i]) && (s.endsWith('USDT') || s.endsWith('USDC') || s.endsWith('USD') || s.endsWith('BUSD'))) return false;
+    if (s.endsWith(FX_BASES[i]) || s.endsWith(FX_BASES[i] + 'T')) return false;
+  }
+  // Also check common forex patterns: 6-char with both sides being fiat
+  var FX3 = { EUR: 1, GBP: 1, USD: 1, JPY: 1, AUD: 1, CAD: 1, CHF: 1, NZD: 1 };
+  var stripped = s.replace(/USDT$|USDC$|BUSD$|USD$/, '');
+  if (stripped.length === 3 && FX3[stripped]) return false; // e.g. EURUSDT -> EUR -> forex
   if (s.length === 6) {
     var b = s.slice(0, 3), q = s.slice(3, 6);
-    if (FX[b] && FX[q]) return false;
-    return true;
+    if (FX3[b] && FX3[q]) return false;
   }
+  if (s.endsWith('USDT') || s.endsWith('USDC') || s.endsWith('BUSD')) return true;
+  if (!s.endsWith('USD') || s.length < 6) return false;
   return true;
 }
 function normalizedPickAssetClass(pick) {
@@ -3957,11 +3965,14 @@ function pickMatchesAssetFilter(pick, wantAsset) {
   if (!wantAsset) return true;
   var want = wantAsset.toString().toUpperCase();
   var _ac = normalizedPickAssetClass(pick);
-  if (want === 'CRYPTO') {
-    if (_ac === 'CRYPTO' || _ac === 'MEMECOIN') return true;
-    return symbolLooksLikeCryptoPair(pick.symbol || '');
+  // If asset_class is explicitly set and not empty, trust it over symbol heuristic
+  if (_ac && _ac !== 'UNKNOWN' && _ac !== '') {
+    if (want === 'CRYPTO') return _ac === 'CRYPTO' || _ac === 'MEMECOIN';
+    return _ac === want;
   }
-  return _ac === want;
+  // Fallback: no asset_class set, use symbol heuristic
+  if (want === 'CRYPTO') return symbolLooksLikeCryptoPair(pick.symbol || '');
+  return false;
 }
 function matchFilter(pick, f) {
   if (_smartPickState.active && _smartPickState.keySet && !_smartPickState.keySet.has(smartPickKey(pick)) && !_smartPickState.keySet.has(smartPickLooseKey(pick))) return false;
