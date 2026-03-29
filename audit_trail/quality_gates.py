@@ -171,6 +171,17 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     ("quan_engine_scalp", "SOLUSDT"),     # 3/20 WR (15%), -8.02% PnL
 }
 
+# Symbols with known data quality issues (token redenomination, bad price feeds)
+# These should be excluded from ALL strategies until price feed is verified.
+BLOCKED_SYMBOLS = {
+    "KATUSDT",   # Token redenomination: entry 0.0108 → live 0.1408 (13x jump)
+}
+
+# PnL sanity bounds — if computed PnL is outside these bounds and entry/live math
+# disagrees, the pick has a data quality issue and should be flagged.
+PNL_SANITY_MAX = 200.0   # No single pick should show >200% PnL
+PNL_SANITY_MIN = -50.0   # No active pick should be beyond -50% without SL firing
+
 # Asset-aware blocks for systems/strategies that are dragging down low-WR
 # non-crypto books. Keep this narrow so verified PM/pro-trader sources still flow.
 BLOCKED_ASSET_SOURCE_PAIRS = {
@@ -216,6 +227,87 @@ def _as_list(value: Any) -> list[str]:
     if isinstance(value, (list, tuple, set)):
         return [str(item).strip() for item in value if str(item).strip()]
     return []
+
+
+def _effective_forward_wr_ratio(pick: Dict[str, Any]) -> float:
+    """Return the strongest available forward win rate as a 0-1 ratio."""
+    return max(
+        _ratio(pick.get("strat_fwd_wr")),
+        _ratio(pick.get("strategy_fwd_wr")),
+        _ratio(pick.get("forward_wr")),
+        _ratio(pick.get("history_wr")),
+    )
+
+
+def _effective_forward_trades(pick: Dict[str, Any]) -> int:
+    """Return the strongest available forward trade sample size."""
+    return max(
+        _int(pick.get("strat_fwd_trades")),
+        _int(pick.get("strategy_fwd_trades")),
+        _int(pick.get("forward_trades")),
+        _int(pick.get("history_trades")),
+    )
+
+
+def _is_consensus_pick(pick: Dict[str, Any]) -> bool:
+    """Return True for consensus/super-signal style picks."""
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+    return (
+        "consensus" in strategy
+        or strategy.startswith("super signal")
+        or source == "super_signals"
+    )
+
+
+def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
+    """Return True when entry/TP/SL form a valid directional trade."""
+    asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+    if asset_class != "CRYPTO":
+        return True
+
+    source = str(pick.get("source_system", "") or "").lower()
+    strategy = str(pick.get("strategy", "") or "").lower()
+    if source in {
+        "prediction_market_consensus",
+        "pm_kalshi_signals",
+        "pm_whale_signals",
+        "polymarket_signals",
+    } or strategy.startswith("copy_pm_"):
+        return True
+
+    entry = _float(pick.get("entry_price", 0))
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if entry <= 0 or tp <= 0 or sl <= 0:
+        return False
+
+    direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
+    if direction in ("LONG", "BUY"):
+        return tp > entry > sl
+    if direction in ("SHORT", "SELL"):
+        return tp < entry < sl
+    return False
+
+
+def _trade_rr(pick: Dict[str, Any]) -> float:
+    """Return normalized risk/reward for the pick."""
+    rr = _float(pick.get("rr_ratio", 0))
+    if rr > 0:
+        return rr
+
+    entry = _float(pick.get("entry_price", 0))
+    tp = _float(pick.get("take_profit", 0))
+    sl = _float(pick.get("stop_loss", 0))
+    if entry <= 0 or tp <= 0 or sl <= 0 or entry == sl:
+        return 0.0
+
+    direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
+    if direction in ("LONG", "BUY"):
+        return (tp - entry) / (entry - sl) if tp > entry > sl else 0.0
+    if direction in ("SHORT", "SELL"):
+        return (entry - tp) / (sl - entry) if tp < entry < sl else 0.0
+    return 0.0
 
 
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
@@ -417,14 +509,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if tp <= 0 or sl <= 0:
         score -= 10
         penalties.append("no_tp_sl:-10")
+    if not _has_valid_trade_geometry(pick):
+        score -= 35
+        penalties.append("invalid_trade_geometry:-35")
 
     # R:R penalty for poor risk/reward
-    rr = _float(pick.get("rr_ratio", 0))
-    if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
-        if pick.get("direction", "LONG").upper() == "LONG":
-            rr = (tp - entry) / (entry - sl) if entry > sl else 0
-        else:
-            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+    rr = _trade_rr(pick)
     if 0 < rr < 1.0:
         penalty = int((1.0 - rr) * 15)
         score -= penalty
@@ -446,6 +536,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif 0.6 <= conf < 0.7:
         score -= 5
         penalties.append(f"conf_deadzone({conf:.2f}):-5")
+
+    edge_wr = _effective_forward_wr_ratio(pick)
+    edge_trades = _effective_forward_trades(pick)
+    if conf > SMART_PICKS_MAX_CONFIDENCE:
+        if edge_trades == 0 and not _is_verified_pm_or_copy_pick(pick):
+            score -= 30
+            penalties.append(f"overconfident_no_history({conf:.2f}):-30")
+        elif edge_trades >= 10 and edge_wr >= 0.60:
+            penalties.append(f"overconfident_but_proven({conf:.2f}):+0")
+        else:
+            score -= 12
+            penalties.append(f"overconfident_unproven({conf:.2f}):-12")
 
     # Technical alignment: 2/3 SELL = 76.2% WR; 1/3 mixed = catastrophic
     tech_align = str(pick.get("technical_alignment_str", "") or "").strip()
@@ -560,18 +662,48 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += trust_bonus
         penalties.append(f"trust_score({trust_score:.0f}):+{trust_bonus}")
 
-    # 4. MULTI-SOURCE CONSENSUS (55.6% WR vs 34.3% baseline)
+    # 4. MULTI-SOURCE CONSENSUS
+    # Cross-run analysis shows raw agreement count is noisy by itself. Consensus
+    # only deserves meaningful credit when the underlying strategy actually has
+    # decent forward edge.
     agreement = _float(pick.get("agreement_count", 0))
     source_systems = pick.get("source_systems", [])
     if isinstance(source_systems, str):
         source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
     n_sources = max(len(source_systems), int(agreement))
-    if n_sources >= 3:
-        score += 12
-        penalties.append(f"multi_consensus({n_sources}):+12")
+    proven_edge = edge_trades >= 10 and edge_wr >= 0.55
+    decent_edge = edge_trades >= 5 and edge_wr >= 0.50
+    weak_edge = edge_trades >= 10 and 0 < edge_wr < 0.35
+    if n_sources >= 5:
+        if weak_edge:
+            score -= 10
+            penalties.append(f"crowded_consensus_weak_edge({n_sources}|{edge_wr:.0%}):-10")
+        elif proven_edge:
+            score += 6
+            penalties.append(f"crowded_consensus_proven({n_sources}):+6")
+        else:
+            score += 2
+            penalties.append(f"crowded_consensus_unproven({n_sources}):+2")
+    elif n_sources >= 3:
+        if weak_edge:
+            score -= 6
+            penalties.append(f"multi_consensus_weak_edge({n_sources}|{edge_wr:.0%}):-6")
+        elif decent_edge:
+            score += 5
+            penalties.append(f"multi_consensus_proven({n_sources}):+5")
+        else:
+            score += 2
+            penalties.append(f"multi_consensus_unproven({n_sources}):+2")
     elif n_sources == 2:
-        score += 6
-        penalties.append(f"dual_source({n_sources}):+6")
+        if weak_edge:
+            score -= 3
+            penalties.append(f"dual_source_weak_edge({edge_wr:.0%}):-3")
+        elif decent_edge:
+            score += 3
+            penalties.append("dual_source_proven:+3")
+        else:
+            score += 1
+            penalties.append("dual_source_unproven:+1")
 
     # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
     direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
@@ -591,8 +723,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append("htf_misaligned:-8")
 
     # 6. OVERFITTING PENALTY (forward_wr r=-0.49 with PnL — high backtest WR = worse live)
-    fwd_wr = _float(pick.get("forward_wr", 0) or pick.get("strat_fwd_wr", 0))
-    fwd_trades = _float(pick.get("forward_trades", 0) or pick.get("strat_fwd_trades", 0))
+    fwd_wr = edge_wr
+    fwd_trades = edge_trades
     if fwd_wr > 0.75 and fwd_trades < 20:
         score -= 10
         penalties.append(f"overfit_risk(wr={fwd_wr:.0%},n={fwd_trades:.0f}):-10")
@@ -618,8 +750,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 
     # 9. STRATEGY FORWARD WR (strongest Q1->Q4 spread: 19.1% -> 56.2%)
     # KiloCode analysis: strategy_fwd_wr has the largest WR spread of any metric
-    strat_fwd_wr = _float(pick.get("strat_fwd_wr", 0) or pick.get("strategy_fwd_wr", 0))
-    strat_fwd_trades = _float(pick.get("strat_fwd_trades", 0))
+    strat_fwd_wr = max(
+        _ratio(pick.get("strat_fwd_wr")),
+        _ratio(pick.get("strategy_fwd_wr")),
+        _ratio(pick.get("forward_wr")),
+    )
+    strat_fwd_trades = max(
+        _float(pick.get("strat_fwd_trades", 0)),
+        _float(pick.get("strategy_fwd_trades", 0)),
+        _float(pick.get("forward_trades", 0)),
+    )
     if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
         score += 12
         penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
@@ -747,10 +887,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # Block symbols with known data quality issues (redenomination, bad feeds)
+    if symbol.upper() in BLOCKED_SYMBOLS:
+        logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+        return False
+
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
     if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
         logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
+        return False
+
+    # PnL sanity check — flag picks with impossible PnL values
+    _pnl = _float(pick.get("pnl_pct", 0))
+    if _pnl < PNL_SANITY_MIN or _pnl > PNL_SANITY_MAX:
+        logger.warning(f"Pick {symbol} has insane PnL={_pnl}% — likely data quality issue")
+        # Don't hard-reject but flag and penalize heavily
+        pick["_pnl_anomaly"] = True
+        current_score = _float(pick.get("score", 50))
+        pick["score"] = max(0, current_score - 50)
+
+    if not _has_valid_trade_geometry(pick):
+        logger.debug("Pick rejected: invalid crypto trade geometry")
         return False
 
     # Apply score penalties (quality signals adjust score, not visibility)
@@ -814,10 +972,34 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if health == "panic":
         return False
 
+    rr = _trade_rr(pick)
+    if rr < SMART_PICKS_MIN_RR:
+        return False
+
+    conf = _float(pick.get("confidence", 0))
+    edge_wr = _effective_forward_wr_ratio(pick)
+    edge_trades = _effective_forward_trades(pick)
+    if conf < SMART_PICKS_MIN_CONFIDENCE:
+        return False
+    if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
+        return False
+
     # Strategy with known poor forward WR: not Smart Pick material
-    strat_fwd_wr = _float(pick.get("strat_fwd_wr", 0) or pick.get("strategy_fwd_wr", 0))
-    strat_fwd_trades = _float(pick.get("strat_fwd_trades", 0))
+    strat_fwd_wr = max(
+        _ratio(pick.get("strat_fwd_wr")),
+        _ratio(pick.get("strategy_fwd_wr")),
+        _ratio(pick.get("forward_wr")),
+    )
+    strat_fwd_trades = max(
+        _float(pick.get("strat_fwd_trades", 0)),
+        _float(pick.get("strategy_fwd_trades", 0)),
+        _float(pick.get("forward_trades", 0)),
+    )
     if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+        return False
+
+    # Consensus rows need real edge, not just many agreeing sources.
+    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
         return False
 
     return True
@@ -872,7 +1054,15 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
       Technical alignment              10 pts  — 2/3+ = 76-86% WR
       Multi-source consensus            8 pts  — 5 strats = 44.7% WR
     """
+    if not _has_valid_trade_geometry(pick):
+        return 0.0
+
     score = 0.0
+    edge_wr = _effective_forward_wr_ratio(pick)
+    edge_trades = _effective_forward_trades(pick)
+    proven_edge = edge_trades >= 10 and edge_wr >= 0.60
+    decent_edge = edge_trades >= 5 and edge_wr >= 0.50
+    weak_edge = edge_trades >= 10 and 0 < edge_wr < 0.35
 
     # 1. Base score (0-30 pts) — already encodes source system, strategy,
     #    trust, consensus, HTF, mode, health, overfit, etc.
@@ -883,13 +1073,7 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     entry = _float(pick.get("entry_price", 0))
     tp = _float(pick.get("take_profit", 0))
     sl = _float(pick.get("stop_loss", 0))
-    rr = _float(pick.get("rr_ratio", 0))
-    if rr <= 0 and entry > 0 and tp > 0 and sl > 0 and entry != sl:
-        direction = str(pick.get("direction", "LONG")).upper()
-        if direction in ("LONG", "BUY"):
-            rr = (tp - entry) / (entry - sl) if entry > sl else 0
-        else:
-            rr = (entry - tp) / (sl - entry) if sl > entry else 0
+    rr = _trade_rr(pick)
     if 2.0 <= rr <= 3.0:
         score += 15  # Sweet spot: 71.6% WR
     elif 1.5 <= rr < 2.0:
@@ -902,14 +1086,8 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score += 2
 
     # 3. Strategy forward WR (0-15 pts) — largest Q1-Q4 spread
-    strat_fwd_wr = _float(
-        pick.get("strat_fwd_wr", 0)
-        or pick.get("strategy_fwd_wr", 0)
-        or pick.get("forward_wr", 0)
-    )
-    strat_fwd_trades = _float(
-        pick.get("strat_fwd_trades", 0) or pick.get("forward_trades", 0)
-    )
+    strat_fwd_wr = edge_wr
+    strat_fwd_trades = edge_trades
     if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
         score += 15
     elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
@@ -924,7 +1102,7 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier_val = _trust_tier(pick)
     if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
-        score += 12
+        score += 4 if weak_edge else 12
     elif trust_score_val >= 7:
         score += 10
     elif trust_score_val >= 5:
@@ -940,6 +1118,8 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score += 5
     elif 0.80 < conf <= 0.90:
         score += 6
+    elif conf > SMART_PICKS_MAX_CONFIDENCE and not proven_edge:
+        score -= 6
     # 0.6-0.7 is NOT penalized here (already done in base score)
 
     # 6. Technical alignment (0-10 pts) — 2/3+ alignment = 76-86% WR
@@ -952,18 +1132,36 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     elif tech_buy_tfs >= 3:
         score += 8
 
-    # 7. Multi-source consensus (0-8 pts) — 5 strats = 44.7% WR jump
+    # 7. Multi-source consensus (0-8 pts)
+    # Consensus only deserves a meaningful bonus when the track record supports it.
     agreement = _float(pick.get("agreement_count", 0))
     source_systems = pick.get("source_systems", [])
     if isinstance(source_systems, str):
         source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
     n_sources = max(len(source_systems), int(agreement))
     if n_sources >= 5:
-        score += 8
+        if proven_edge:
+            score += 4
+        elif decent_edge:
+            score += 2
+        elif weak_edge:
+            score -= 4
+        else:
+            score += 1
     elif n_sources >= 3:
-        score += 5
+        if proven_edge or decent_edge:
+            score += 4
+        elif weak_edge:
+            score -= 3
+        else:
+            score += 2
     elif n_sources == 2:
-        score += 3
+        if proven_edge or decent_edge:
+            score += 3
+        elif weak_edge:
+            score -= 1
+        else:
+            score += 1
 
     # Bonuses for verified/proven sources
     verified_alpha_bonus = _verified_pm_or_copy_bonus(pick)
@@ -1013,6 +1211,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
         "has_valid_status": str(pick.get("status", "")).upper() in {"", "OPEN", "ACTIVE", "PENDING", "LIVE"},
         "has_entry_price": _float(pick.get("entry_price", 0)) > 0,
         "has_tp_sl": _float(pick.get("take_profit", 0)) > 0 and _float(pick.get("stop_loss", 0)) > 0,
+        "valid_trade_geometry": _has_valid_trade_geometry(pick),
         "not_killed": pick.get("strategy", "") not in PERMANENTLY_KILLED_STRATEGIES,
         "not_15m": not _is_15m_model(pick.get("strategy", "")),
         "fresh_enough": True,  # Would need timestamp check
