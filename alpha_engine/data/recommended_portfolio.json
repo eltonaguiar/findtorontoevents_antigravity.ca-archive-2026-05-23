@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-03-29T19:43:30.119066+00:00",
+  "generated_at": "2026-03-29T20:44:46.542095+00:00",
   "market_regime": "BEAR",
   "btc_price": 0.0,
   "fear_greed": 9,
@@ -8,7 +8,7 @@
       {
         "symbol": "RTY=F",
         "direction": "LONG",
-        "score": 59.0,
+        "score": 54.0,
         "grade": "B",
         "entry": 2464.0,
         "live": 0,
@@ -16,118 +16,107 @@
         "tp": 2677.149937,
         "sl": 2357.425031,
         "rr": 2.0,
-        "size_pct": 3.7,
+        "size_pct": 20.6,
         "conviction": "MEDIUM",
         "strategy": "futures_connors_rsi2",
         "group": "other_RTY=F",
         "reason": "RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84)."
       },
       {
-        "symbol": "USDCAD=X",
-        "direction": "SHORT",
-        "score": 53.0,
+        "symbol": "GOOGL",
+        "direction": "LONG",
+        "score": 44.0,
         "grade": "C",
-        "entry": 1.3868,
+        "entry": 274.339996,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 1.378738,
-        "sl": 1.393519,
-        "rr": 1.2,
-        "size_pct": 32.8,
-        "conviction": "MEDIUM",
-        "strategy": "myfxbook_retail_contrarian",
-        "group": "other_USDCAD=X",
-        "reason": "Myfxbook contrarian (proxy): RSI(14)=85>65 + price above 50 SMA; Retail likely LONG => contrarian SHORT (proxy). USD/CAD"
+        "tp": 288.056996,
+        "sl": 266.109796,
+        "rr": 1.67,
+        "size_pct": 29.7,
+        "conviction": "LOW",
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_GOOGL",
+        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=262.43). Connors RSI-2 equity variant."
       },
       {
-        "symbol": "USDJPY=X",
+        "symbol": "AMD",
         "direction": "LONG",
-        "score": 52.0,
+        "score": 44.0,
         "grade": "C",
-        "entry": 160.151001,
+        "entry": 201.990005,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 161.423169,
-        "sl": 159.350246,
-        "rr": 1.59,
-        "size_pct": 31.8,
-        "conviction": "MEDIUM",
-        "strategy": "forex_carry_momentum",
-        "group": "other_USDJPY=X",
-        "reason": "Carry yield diff=4.5%, 20d momentum=1.84%, vol_ratio=0.81. Burnside et al. (2011): Sharpe 0.9-1.2."
-      },
-      {
-        "symbol": "GBPJPY=X",
-        "direction": "LONG",
-        "score": 52.0,
-        "grade": "C",
-        "entry": 212.466003,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 213.738691,
-        "sl": 211.40543,
-        "rr": 1.2,
-        "size_pct": 31.8,
-        "conviction": "MEDIUM",
-        "strategy": "forex_carry_momentum",
-        "group": "other_GBPJPY=X",
-        "reason": "Carry yield diff=4.8%, 20d momentum=0.76%, vol_ratio=0.58. Burnside et al. (2011): Sharpe 0.9-1.2."
+        "tp": 212.089506,
+        "sl": 195.930305,
+        "rr": 1.67,
+        "size_pct": 29.7,
+        "conviction": "LOW",
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_AMD",
+        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=195.16). Connors RSI-2 equity variant."
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "GOOGL",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 67.3,
-    "short_pct": 32.8
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "NG=F",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "SHORT",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=-23.4% (rank 8/8), term structure=-23.4% (rank 8/8). Combined rank 15"
-    },
-    {
-      "symbol": "SI=F",
-      "score": 52.0,
+      "symbol": "EURUSD=X",
+      "score": 43.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+100.0% (rank 1/8), term structure=+100.0% (rank 1/8). Combined rank "
+      "rr": 2.84,
+      "conviction": "LOW",
+      "reason": "Z-score=-1.55 below 200d SMA (1.16775), RSI=42. Backtest: 68.3% WR on 167 trades (p<0.001)."
     },
     {
-      "symbol": "GOOGL",
-      "score": 49.0,
+      "symbol": "GBPUSD=X",
+      "score": 43.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 2.5,
+      "conviction": "LOW",
+      "reason": "Z-score=-1.59 below 200d SMA (1.34313), RSI=41. Backtest: 68.3% WR on 167 trades (p<0.001)."
+    },
+    {
+      "symbol": "IWM",
+      "score": 42.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=262.43). Connors RSI-2 equity variant."
+      "reason": "Golden Cross: SMA50=258.22 > SMA200=240.99. ADX=55.2 (trending). Price=243.1000. Established trend. "
     },
     {
-      "symbol": "AMD",
-      "score": 49.0,
+      "symbol": "EFA",
+      "score": 42.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
       "conviction": "LOW",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=195.16). Connors RSI-2 equity variant."
+      "reason": "Golden Cross: SMA50=100.53 > SMA200=93.65. ADX=56.0 (trending). Price=93.8000. Established trend. Du"
     },
     {
-      "symbol": "GC=F",
-      "score": 49.0,
+      "symbol": "HG=F",
+      "score": 42.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 1.25,
+      "rr": 1.67,
       "conviction": "LOW",
-      "reason": "Commodity Mom+Term: 12m return=+47.8% (rank 2/8), term structure=+47.8% (rank 2/8). Combined rank 3/"
+      "reason": "Golden Cross: SMA50=5.79 > SMA200=5.23. ADX=56.0 (trending). Price=5.4945. Established trend. Duke s"
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (9)"
+    "F&G at Extreme Fear (9)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
