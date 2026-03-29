@@ -16,6 +16,9 @@ Ported strategies (vectorized):
   - sig_rsi_whale_confluence_v  : 67.9% WR RSI + whale volume spike
   - sig_ema_stack_v             : 65-72% WR EMA 9/21/50 aligned stack
   - sig_funding_sentiment_v     : Binance funding rate contrarian
+  - sig_donchian_breakout_v     : 20-bar Donchian high breakout (multi-asset)
+  - sig_adx_rsi2_pullback_fx_v  : ADX trend + RSI-2 pullback (forex tilt)
+  - sig_rsi50_sma20_equity_v    : RSI(14) cross 50 with SMA(20) filter (equities)
 
 New vectorized indicators:
   - hma_v, keltner_channels_v, compression_detect_v, adx_v, volume_ratio_v
@@ -490,6 +493,77 @@ def sig_funding_sentiment_v(df: pd.DataFrame, params: Optional[dict] = None) -> 
     return np.where(np.isnan(z), False, z < p["z_thresh"])
 
 
+def sig_donchian_breakout_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
+    """
+    N-day Donchian breakout (long only): close breaks prior N-bar high.
+    Works on any yfinance OHLCV (crypto BTC-USD, etc.).
+    """
+    p = {"lookback": 20}
+    if params:
+        p.update(params)
+
+    h = df["High"].values.astype(float)
+    c = df["Close"].values.astype(float)
+    n = len(c)
+    if n < p["lookback"] + 2:
+        return np.zeros(n, bool)
+
+    roll_max = pd.Series(h).rolling(p["lookback"], min_periods=p["lookback"]).max().shift(1).values
+    ok = ~np.isnan(roll_max)
+    return ok & (c > roll_max)
+
+
+def sig_adx_rsi2_pullback_fx_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
+    """
+    Trend + short-term pullback: ADX shows trend strength, RSI(2) oversold, price above SMA.
+    Tuned for daily forex (=X) and similar mean-reversion-in-trend behavior.
+    """
+    p = {
+        "adx_period": 14,
+        "adx_min": 20.0,
+        "rsi_period": 2,
+        "rsi_entry": 12.0,
+        "sma_filter": 50,
+    }
+    if params:
+        p.update(params)
+
+    c = df["Close"].values.astype(float)
+    h = df["High"].values.astype(float)
+    l = df["Low"].values.astype(float)
+    n = len(c)
+    need = max(p["adx_period"] * 2, p["sma_filter"] + 5, 30)
+    if n < need:
+        return np.zeros(n, bool)
+
+    adx = adx_v(h, l, c, p["adx_period"])
+    rsi_s = _rsi_v(c, p["rsi_period"])
+    sma = _sma_v(c, p["sma_filter"])
+
+    return (adx >= p["adx_min"]) & (rsi_s < p["rsi_entry"]) & (c > sma)
+
+
+def sig_rsi50_sma20_equity_v(df: pd.DataFrame, params: Optional[dict] = None) -> np.ndarray:
+    """
+    Equity-style momentum: RSI(14) crosses up through 50 while price > SMA(20).
+    """
+    p = {"rsi_period": 14, "sma_period": 20}
+    if params:
+        p.update(params)
+
+    c = df["Close"].values.astype(float)
+    n = len(c)
+    if n < max(p["rsi_period"], p["sma_period"]) + 5:
+        return np.zeros(n, bool)
+
+    rsi = _rsi_v(c, p["rsi_period"])
+    sma = _sma_v(c, p["sma_period"])
+    prev = np.roll(rsi, 1)
+    prev[0] = rsi[0]
+    cross = (prev < 50.0) & (rsi >= 50.0)
+    return cross & (c > sma)
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # SECTION 3: Strategy Registry
 # ═══════════════════════════════════════════════════════════════════════════
@@ -531,6 +605,24 @@ STRATEGY_REGISTRY: dict[str, dict] = {
         "fn": sig_funding_sentiment_v,
         "wr_ref": 60.0, "source": "alpha_engine",
         "cat": "crypto",
+    },
+    "donchian_breakout_20": {
+        "name": "Donchian 20d High Breakout (long)",
+        "fn": sig_donchian_breakout_v,
+        "wr_ref": 0.0, "source": "alpha_engine",
+        "cat": "crypto",
+    },
+    "adx_rsi2_pullback_fx": {
+        "name": "ADX Trend + RSI-2 Pullback (FX tilt)",
+        "fn": sig_adx_rsi2_pullback_fx_v,
+        "wr_ref": 0.0, "source": "alpha_engine",
+        "cat": "forex",
+    },
+    "rsi50_sma20_equity": {
+        "name": "RSI14 Cross 50 + SMA20 Filter",
+        "fn": sig_rsi50_sma20_equity_v,
+        "wr_ref": 0.0, "source": "alpha_engine",
+        "cat": "equity",
     },
 }
 

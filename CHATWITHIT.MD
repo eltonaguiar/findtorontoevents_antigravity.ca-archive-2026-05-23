@@ -1,10 +1,3 @@
-<<<<<<< Updated upstream
-# Trading Pipeline Restoration & Normalization ÔÇö 2026-03-25 (Antigravity / Codex)
-
-## Executive Summary
-This sprint restored the statistical integrity of the Alpha Engine by bridging high-conviction 'dead' ML strategies back into production and integrating over 2,900 previously isolated signals. Quality metrics were normalized to prevent luck-based inflation, and multi-asset coverage (Forex/Stocks/Futures) was restored to the audit dashboard.
-
-### Core Problems Fixed
 1. **Dead ML Engine**: Restoration of ml_enhanced_FETUSDT (94.1% WR), BNBUSDT (94.4% WR), and RENDERUSDT (88.2% WR) via the **ML Strategy Reviver** bridge.
 2. **Signal Isolation**: Integrated ~2,900 picks from Quan Engine, Genome, Mercury2, and Regime Terminal into the main pipeline via the **Isolated Signal Integrator**.
 3. **Metric Inflation**: Implemented **Laplace Smoothing** for forward_wr scoring to prevent 100% win-rate reporting for low-sample strategies.
@@ -47,6 +40,40 @@ production_scanner.py (Scan & Auto-Tweak)
 **Verification:** `python -m py_compile` on touched modules; `pytest tests/test_prediction_market_consensus.py` (2 passed). CI on push: existing workflows (`analyst-tracker`, `social-prediction-tracker`, dashboard generators as scheduled).
 
 **GitHub (2026-03-29):** This batch was pushed as branch `cursor/predictions-enrichment-2026-03-28` (commit `33a4ad5e91`) because `.git/index.lock` blocked a local `pull --rebase` + `push` to `main`. Open a PR to merge: [create PR](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/pull/new/cursor/predictions-enrichment-2026-03-28). After merge, or with the lock released, run `git pull --rebase origin main` then `git push origin main` from a clean tree.
+
+---
+
+## [CURSOR] 2026-03-29 — Multi-asset strategy prototypes + `unified_backtest` runs
+
+**Context:** Two explore subagents mapped crypto vs forex/equity backtest entry points (`unified_backtest.py`, `survivor_backtest.py`, `walk_forward_backtester` crypto-only data path, etc.). This pass **implements three new vectorized strategies** in `alpha_engine/unified_backtest.py` and runs **yfinance 2y / 1d** backtests per asset class.
+
+**New registry keys**
+
+| Key | Intent |
+|-----|--------|
+| `donchian_breakout_20` | 20-session Donchian high breakout (long); default test **BTC-USD** |
+| `adx_rsi2_pullback_fx` | ADX trend + RSI(2) pullback + price above SMA50; default test **EURUSD=X** |
+| `rsi50_sma20_equity` | RSI(14) crosses up through 50 with close above SMA20; default test **SPY** |
+
+**Results (same default TP/SL / max-hold as existing unified engine — not optimized)**
+
+| Class | Symbol | Strategy | Trades | WR | PnL% | Walk-forward |
+|-------|--------|------------|--------|-----|------|--------------|
+| Crypto | BTC-USD | donchian_breakout_20 | 16 | 31.2% | -31.1% | **FAIL** (IS 40% -> OOS 16.7%) |
+| Forex | EURUSD=X | adx_rsi2_pullback_fx | 7 | 57.1% | +5.6% | **FAIL** on OOS gap (IS 75% -> OOS 50%, tiny OOS n) |
+| Equity | SPY | rsi50_sma20_equity | 8 | 75.0% | +13.9% | **MARGINAL** (IS 80% -> OOS 66.7%) |
+
+**Takeaway:** Treat these as **research stubs**, not production signals. Donchian on spot BTC daily is weak under this sim; EUR run is **not statistically meaningful** (7 trades). SPY is the only leg worth iterating (parameter sweep, intraday bar, or combine with existing `connors_rsi2`).
+
+**Artifacts:** `alpha_engine/data/cross_asset_proto_backtest_2026-03-29.json` (structured copy of the above). `py_compile` on `unified_backtest.py` OK.
+
+**Re-run commands**
+
+```
+python alpha_engine/unified_backtest.py --symbol BTC-USD --period 2y --interval 1d --strategies donchian_breakout_20
+python alpha_engine/unified_backtest.py --symbol EURUSD=X --period 2y --interval 1d --strategies adx_rsi2_pullback_fx
+python alpha_engine/unified_backtest.py --symbol SPY --period 2y --interval 1d --strategies rsi50_sma20_equity
+```
 
 ---
 
@@ -2090,18 +2117,6 @@ Created comprehensive strategy origin document tracing top 20 strategies to thei
 
 ## 2026-03-28 (Antigravity) — Performance Restoration & DNA Mutation Expansion
 
-### Objective: Remediate Performance Collapse (WR 60% -> 20%)
-Audited 7-day trailing win rates and identified a system-wide collapse in both technical and ML-enhanced strategies. Implemented a multi-layered \
-Mutate-Before-Kill\ remediation strategy.
-
-### Key Fixes Deployed
-1. **ML Pipeline Health Gate (CRITICAL)**:
-   - Hard-coded check_ml_health() into production_scanner.py (apply_quality_gates).
-   - If feature coverage < 80% or prediction freshness > 2h, ALL ml_enhanced strategies are automatically rejected.
-   - Prevents \
-zombie\ signals when the underlying ML pipeline is degraded or offline.
-
-2. **DNA Mutation Expansion**:
    - Updated emergency_mutations.py to target failing technical indicators: macd_crossover, volume_spike_breakout, and stochrsi_macd_combo.
    - The engine now automatically generates tightened or inverse variants for these strategies when they fall below baseline win rates.
 
@@ -2193,6 +2208,45 @@ zombie\ signals when the underlying ML pipeline is degraded or offline.
 This sprint restored the statistical integrity of the Alpha Engine by bridging high-conviction 'dead' ML strategies back into production and integrating over 2,900 previously isolated signals. Quality metrics were normalized to prevent luck-based inflation, and multi-asset coverage (Forex/Stocks/Futures) was restored to the audit dashboard.
 
 ### Core Problems Fixed
+# [ANTIGRAVITY RESEARCH] 2026-03-29 — Multi-Asset Strategy Batch (Crypto, Forex, Stocks)
+
+**Deployed 3 subagents to create and backtest new strategies:**
+
+### 1. Crypto Squeeze Breakout (Bollinger + Keltner)
+- **Concept:** Capturing volatility breakouts from a low-volatility "squeeze."
+- **Status:** **MIXED**. Positive returns on **BNB (+3.6%)**, **ETH (+2.6%)**, and **SOL (+2.0%)**.
+- **Insight:** Higher timeframes (1D) outperform intra-day on current market regime. Squeezes are reliable for directional bias but need tighter SL (2%) to survive noise.
+
+### 2. Forex RSI Extreme Reversion (Connors RSI-2)
+- **Concept:** Mean reversion on extreme 2-period RSI levels (<5 or >95).
+- **Status:** **PROMISSORY WIN RATE (66-71%)**, but logic requires tighter TP management.
+- **Results:** **GBPUSD (71.1% WR)** and **EURUSD (66.7% WR)**.
+- **Correction Required:** Current loss-drag is too high. Next iteration will implement trailing ATR stops to lock in gains faster.
+
+### 3. Stock Momentum Spike (RVOL + SMA50)
+- **Concept:** Buying high-volume breakouts above major moving averages.
+- **Status:** **OUTPERFORMER**. **GOOGL (+5.6% return, 70% WR)** and **AAPL (+3.0% return, 66.7% WR)** showed strong alpha.
+- **Next Step:** Integrate this into the `production_scanner.py` as a new "Equity Momentum" module.
+
+---
+
+# [ANTIGRAVITY] 2026-03-29 — AI-Driven Autonomy: Adaptive Dilation & Consensus Boosting
+
+**Shipped in this batch:**
+
+1. **Adaptive Dilation (Dormancy Recovery)**: Implemented in `ml_strategy_reviver.py`. High-performance strategies (WR > 80%) that stay dormant for >24h now automatically relax their technical filters (RSI/EMA constraints) by up to 2.0x. This allows them to "breathe" and find entries during quiet market regimes.
+2. **Consensus Boost (DNA Ensemble)**: Upgraded `dna_ml_reviver_variants.py` to generate an ensemble of variants (Original, Aggressive, Reversal). Signals agreed upon by multiple variants receive a confidence boost (+0.05 per agreeing variant), surfacing institutional-grade conviction.
+3. **Regime-Aware Shorts**: Enhanced `smart_picks_engine.py` to permit crypto shorts only during "Extreme Fear" regimes (Fear/Greed < 35). This captures bearish capitulation moves while maintaining the successful long-only guard during bullish trends.
+4. **Adaptive Quality Gates**: Lowered the elite score floor to 10 and confidence floors for proven winners to 0.65. This prevents signal starvation while maintaining a strict 80%+ win-rate target for the top-tier feed.
+5. **Public Updates Summary**: Summarized these enhancements on the `updates/index.html` page to maintain transparency with the user.
+
+**Verification:**
+- **MySQL Sync**: Successfully pushed 327+ picks (including 11 DNA consensus-boosted signals) to the production database via `sync_all_picks_to_mysql.py`.
+- **Dashboard Integrity**: Generated fresh `dashboard_payload.json` and verified DNA variants (FET, BNB, SUI, ZK) are correctly scored and categorized.
+- **Auto-Commit**: Integrated all changes into the repository to ensure CI/CD stability.
+
+---
+
 1. **Dead ML Engine**: Restoration of ml_enhanced_FETUSDT (94.1% WR), BNBUSDT (94.4% WR), and RENDERUSDT (88.2% WR) via the **ML Strategy Reviver** bridge.
 2. **Signal Isolation**: Integrated ~2,900 picks from Quan Engine, Genome, Mercury2, and Regime Terminal into the main pipeline via the **Isolated Signal Integrator**.
 3. **Metric Inflation**: Implemented **Laplace Smoothing** for forward_wr scoring to prevent 100% win-rate reporting for low-sample strategies.
