@@ -8,10 +8,14 @@ on:
 permissions:
   contents: write
 
+env:
+  # safe_push.sh reads GH_PAT / TOKEN_FOR_PUSH to authenticate git push
+  GH_PAT: ${{ secrets.GH_PAT }}
+
 jobs:
   bootstrap:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +23,7 @@ jobs:
           token: ${{ secrets.GH_PAT || github.token }}
           sparse-checkout: |
             ml_battleground
+            .github
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v5
@@ -79,7 +84,7 @@ jobs:
   scan-a:
     needs: bootstrap
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,6 +92,7 @@ jobs:
           ref: main
           sparse-checkout: |
             ml_battleground
+            .github
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v5
@@ -117,7 +123,7 @@ jobs:
   scan-b:
     needs: bootstrap
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,6 +131,7 @@ jobs:
           ref: main
           sparse-checkout: |
             ml_battleground
+            .github
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v5
@@ -155,7 +162,7 @@ jobs:
   scan-c:
     needs: bootstrap
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,6 +170,7 @@ jobs:
           ref: main
           sparse-checkout: |
             ml_battleground
+            .github
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v5
