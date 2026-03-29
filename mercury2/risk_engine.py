@@ -31,7 +31,7 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     total_cost = round_trip_cost(symbol)
     reasons_passed = []
 
-    # ── Guard 1: Confidence ──
+    # ── Guard 1: Confidence (floor from config, e.g. 0.62) ──
     if prob < MIN_CONFIDENCE:
         return None
     reasons_passed.append(f"conf={prob:.3f}≥{MIN_CONFIDENCE}")

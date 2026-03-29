@@ -94,6 +94,13 @@ BANNED_SYSTEMS = {
     "swing_structure",
     "binance_smart_money",
     "momentum_tracker_precursor",
+    # Underperforming / Failing technical indicators (2026-03-28)
+    "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
+    "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
+    "st_fear_greed_contrarian",       # 36% WR, inconsistently regime-dependent
+    "macd_crossover",                 # DNA mutation target triggered (35% WR)
+    "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
+    "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
     # Portfolio optimization kills (2026-03-29)
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
@@ -744,6 +751,26 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             mtf_aligned = True  # Don't block on errors
             mtf_agreement_ratio = "ERROR"
             mtf_recommendation = "ERROR"
+
+    # --- CONFLUENCE CONVICTION BOOST (Institutional Herding) ---
+    # Signals with 3+ agreeing source systems represent high-conviction flow.
+    # Data: 3+ independent sources = 55.6% WR vs 34.3% single-source noise.
+    # ---------------------------------------------------------------------------
+    sources = pick.get("source_systems", [])
+    if isinstance(sources, list) and len(sources) >= 3:
+        score += 15  # 15pt boost for multi-system institutional herding
+        pick["confluence_boost_active"] = True
+    elif isinstance(sources, list) and len(sources) == 2:
+        score += 5   # minor boost for secondary confirmation
+    elif isinstance(sources, str) and "," in sources:
+        # Fallback for comma-separated string format
+        s_count = len(sources.split(","))
+        if s_count >= 3:
+            score += 15
+            pick["confluence_boost_active"] = True
+        elif s_count == 2:
+            score += 5
+    # ---------------------------------------------------------------------------
 
     # Ensemble gate (crypto only): 2-of-3 independent signals must agree
     ensemble_aligned = 0

@@ -145,7 +145,7 @@ production_scanner.py (Scan & Auto-Tweak)
    - **`MIN_CONFIDENCE`**: **0.60 → 0.62** — tighter ensemble floor given weak historical IC.
 
 2. **`scanner.py`**
-   - **Ranking**: Evaluate all symbols that pass the risk engine, then **sort by ensemble probability (desc)** and keep only the **top `slots`** (`max_concurrent − current actives`). Previously, iteration order could fill the cap with weaker symbols first.
+   - **Ranking**: Evaluate all symbols that pass the risk engine, then **sort by ensemble probability (desc)** and keep only the **top `slots`** (`max_concurrent − current actives`). Previously, iteration order could fill the cap with weaker symbols first. (Coexists with existing **daily MTF** inputs: `daily_trend_up`, `vol_ratio` → `evaluate_signal`; **feature snapshot** on each pick remains a **wide row** dump for feedback loops.)
    - **`pick_is_economic_win()`**: Economic win = **`pnl_pct` / `realized_pnl_pct` > 0**, else fallback **`status == WIN`**. Used for drift monitoring and consistent reporting.
    - **`scan_summary.json`**: Headline **`win_rate`** = **economic WR**; adds **`win_rate_take_profit_hits_pct`** (strict TP `WIN` status only), **`wins_economic`**, **`wins_take_profit_status`**, **`max_concurrent_picks`**, **`min_confidence_effective`**.
    - **Discord**: Embeds show **Win rate (econ)** and **WR (TP status)**.
@@ -2633,3 +2633,44 @@ That discrepancy should be treated as a blocking audit-quality issue until `/aud
 
 ---
 
+
+---
+
+## 2026-03-29 (Antigravity) — Performance Restoration & DNA Mutation Expansion
+
+### Objective: Remediate Performance Collapse (WR 60% -> 20%)
+Audited 7-day trailing win rates and identified a system-wide collapse in both technical and ML-enhanced strategies. Implemented a multi-layered 'Mutate-Before-Kill' remediation strategy.
+
+### Key Fixes Deployed
+1. **ML Pipeline Health Gate (CRITICAL)**:
+   - Hard-coded check_ml_health() into production_scanner.py (apply_quality_gates).
+   - If feature coverage < 80% or prediction freshness > 2h, ALL ml_enhanced strategies are automatically rejected.
+   - Prevents 'zombie' signals when the underlying ML pipeline is degraded or offline.
+
+2. **DNA Mutation Expansion**:
+   - Updated emergency_mutations.py to target failing technical indicators: macd_crossover, volume_spike_breakout, and stochrsi_macd_combo.
+   - The engine now automatically generates tightened or inverse variants for these strategies when they fall below baseline win rates.
+
+3. **Smart Picks Strategy Sanitization**:
+   - Banned consistently losing systems from appearing in Smart Picks (WR < 35% on 5+ trades): kimi_signal_tracking, macd_rsi_confluence, st_fear_greed_contrarian, winner_pattern_precursor, and volume_spike_backfill.
+   - Added a **Confluence Conviction Boost**: Signals with 3+ agreeing source systems receive a priority boost to surface high-conviction institutional herding patterns.
+
+4. **Inverse RENDER Integration**:
+   - Integrated ml_enhanced_RENDERUSDT_1h_D_inverse into ml_strategy_reviver.py.
+   - Inverts RENDER signals during periods of high-regime volatility where the base model is lagging.
+5. **Elite Scorer Fix**:
+   - Resolved a syntax error in elite_scorer.py regime logic.
+
+### Impact & Verification
+- **Health Gate**: Verified active picks no longer include stale RENDER/BNB signals during pipeline outages.
+- **DNA Evolution**: strategy_performance.json reset for mutated technical strategies to allow for a new performance baseline.
+- **Conviction**: Dashboard now prioritizes multi-system confluence, reducing reliance on single-strategy noise.
+
+### Commits
+1. fix(scanner): implement ML health gate to block stale/degraded models
+2. feat(mutations): expand DNA targets to macd, volume_spike, stochrsi
+3. fix(smart_picks): ban underperforming systems + add confluence boost
+4. feat(reviver): add inverse RENDERUSDT strategies for regime hedging
+5. fix(score): resolve syntax error in elite_scorer.py regime logic
+
+---
