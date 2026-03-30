@@ -8084,7 +8084,7 @@ function renderVerifiedAlpha() {
   html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">';
   html += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
   html += '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;color:var(--text-dim)">';
-  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th><th style="padding:8px 10px">Score</th><th style="padding:8px 10px">Trust</th><th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th><th style="padding:8px 10px">Audited WR</th><th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th></tr></thead><tbody>';
+  html += '<th style="padding:8px 10px">Symbol</th><th style="padding:8px 10px">Dir</th><th style="padding:8px 10px">Score</th><th style="padding:8px 10px">Trust</th><th style="padding:8px 10px">Source</th><th style="padding:8px 10px">Strategy</th><th style="padding:8px 10px">Audited WR</th><th style="padding:8px 10px">Live PnL</th><th style="padding:8px 10px">Entry</th><th style="padding:8px 10px">TP</th><th style="padding:8px 10px">SL</th><th style="padding:8px 10px">Picked (EST)</th></tr></thead><tbody>';
 
   rows.forEach(function(p, idx) {
     var trust = getTrustTier(p);
@@ -8105,6 +8105,17 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px">' + fmtPrice(p.entry_price) + '</td>';
     html += '<td style="padding:8px 10px;color:#22c55e">' + fmtPrice(p.take_profit) + '</td>';
     html += '<td style="padding:8px 10px;color:#ef4444">' + fmtPrice(p.stop_loss) + '</td>';
+    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_date || '';
+    var _pickedEst = '-';
+    if (_pickedRaw) {
+      try {
+        var _dt = new Date(String(_pickedRaw).replace(' ', 'T').replace(/([^Z+-])$/, '$1Z'));
+        if (!isNaN(_dt.getTime())) {
+          _pickedEst = _dt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+        }
+      } catch(e) {}
+    }
+    html += '<td style="padding:8px 10px;color:var(--text-dim);font-size:11px;white-space:nowrap">' + esc(_pickedEst) + '</td>';
     html += '</tr>';
   });
 
