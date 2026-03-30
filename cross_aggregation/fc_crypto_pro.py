@@ -816,7 +816,16 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
 
             # ── Core whitelist check: suppress killed strategies, penalize non-core ──
             whitelist = _load_core_whitelist()
-            wl_kill = {s.lower() for s in whitelist.get("kill_list", [])}
+            wl_safe = set()
+            for _sg in ("protected_strategies", "core_strategies", "incubator_strategies"):
+                wl_safe.update(s.lower() for s in whitelist.get(_sg, []) if isinstance(s, str))
+            wl_kill = set()
+            for _ks in whitelist.get("kill_list", []):
+                _kb = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                if _kb not in wl_safe:
+                    wl_kill.add(_ks.lower())
+                    if "::" in _ks:
+                        wl_kill.add(_kb)
             wl_core = {s.lower() for s in whitelist.get("core_strategies", [])}
             strat_lower = strategy.lower()
             if strat_lower in wl_kill:

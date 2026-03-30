@@ -250,11 +250,16 @@ class PicksRouter:
 
         core = {s.lower() for s in self._core_whitelist.get("core_strategies", [])}
         incubator = {s.lower() for s in self._core_whitelist.get("incubator_strategies", [])}
+        protected = {s.lower() for s in self._core_whitelist.get("protected_strategies", [])}
+        safe = core | incubator | protected
         kill = set()
         for _ks in self._core_whitelist.get("kill_list", []):
+            _bare = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+            if _bare in safe:
+                continue  # never kill protected/core/incubator strategies
             kill.add(_ks.lower())
             if "::" in _ks:
-                kill.add(_ks.split("::", 1)[1].lower())
+                kill.add(_bare)
 
         if candidates & kill:
             return "kill"
