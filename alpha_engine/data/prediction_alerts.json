@@ -1,26 +1,16 @@
 {
   "alerts": [
     {
+      "type": "PREDICTION_DRIFT",
+      "severity": "WARNING",
+      "message": "Mean ml_score shifted by 0.110 (baseline=0.628, current=0.518)",
+      "timestamp": "2026-03-30T00:11:38.858906+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 2.322 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-29T22:58:23.608553+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "RTY=F (futures_connors_rsi2) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "RTY=F",
-      "strategy": "futures_connors_rsi2",
-      "timestamp": "2026-03-29T22:58:23.662157+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "EURJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "EURJPY=X",
-      "strategy": "ig_contrarian_sentiment",
-      "timestamp": "2026-03-29T22:58:23.720921+00:00"
+      "message": "PSI = 5.015 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-30T00:11:38.858906+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -28,7 +18,7 @@
       "message": "CL=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "CL=F",
       "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-29T22:58:23.739811+00:00"
+      "timestamp": "2026-03-30T00:11:38.955125+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -36,7 +26,7 @@
       "message": "NG=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "NG=F",
       "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-29T22:58:23.741941+00:00"
+      "timestamp": "2026-03-30T00:11:38.957205+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -44,7 +34,7 @@
       "message": "ZW=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "ZW=F",
       "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-29T22:58:23.744061+00:00"
+      "timestamp": "2026-03-30T00:11:38.959274+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -52,7 +42,7 @@
       "message": "ZS=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "ZS=F",
       "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-29T22:58:23.746695+00:00"
+      "timestamp": "2026-03-30T00:11:38.961345+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -60,23 +50,23 @@
       "message": "KC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "KC=F",
       "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-29T22:58:23.750031+00:00"
+      "timestamp": "2026-03-30T00:11:38.963409+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "ES=F (futures_bb_mean_reversion) is OOD -- 3 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "message": "ES=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "ES=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-03-29T22:58:23.753171+00:00"
+      "timestamp": "2026-03-30T00:11:38.965494+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 3 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "NQ=F",
       "strategy": "futures_bb_mean_reversion",
-      "timestamp": "2026-03-29T22:58:23.756279+00:00"
+      "timestamp": "2026-03-30T00:11:38.967557+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -84,7 +74,7 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-03-29T22:58:23.756725+00:00"
+      "timestamp": "2026-03-30T00:11:38.968060+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -92,33 +82,41 @@
       "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
       "streak": 13,
-      "timestamp": "2026-03-29T22:58:23.756738+00:00"
+      "timestamp": "2026-03-30T00:11:38.968072+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "WARNING",
-      "message": "Strategy 'volume_spike_breakout' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'macd_crossover' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "macd_crossover",
+      "streak": 6,
+      "timestamp": "2026-03-30T00:11:38.968109+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'volume_spike_breakout' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "volume_spike_breakout",
-      "streak": 5,
-      "timestamp": "2026-03-29T22:58:23.756763+00:00"
+      "streak": 10,
+      "timestamp": "2026-03-30T00:11:38.968117+00:00"
     }
   ],
   "summary": {
     "total_alerts": 13,
-    "critical": 3,
-    "warning": 10,
+    "critical": 4,
+    "warning": 9,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.25,
-    "center_line": 0.2505
+    "rolling_wr": 0.1,
+    "center_line": 0.251
   },
   "prediction_dist": {
-    "psi": 2.3217,
-    "mean_shift": 0.0525,
-    "current_var": 0.0364
+    "psi": 5.0154,
+    "mean_shift": 0.1101,
+    "current_var": 0.0701
   },
-  "updated_at": "2026-03-29T22:58:23.608553+00:00"
+  "updated_at": "2026-03-30T00:11:38.858906+00:00"
 }
