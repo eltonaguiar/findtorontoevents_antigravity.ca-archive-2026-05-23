@@ -8148,6 +8148,22 @@ function renderSmartPicksTable(picks, staleRows, data) {
   _spStaleCache = staleRows || [];
   _spDataCache = data || {};
 
+  // Filter out picks with breached SL (price past stop-loss = should be closed)
+  picks = picks.filter(function(p) {
+    var entry = Number(p.entry) || Number(p.entry_price) || 0;
+    var sl = Number(p.sl) || Number(p.stop_loss) || 0;
+    var live = Number(p.live) || Number(p.current_price) || Number(p.last_price) || 0;
+    var dir = String(p.direction || '').toUpperCase();
+    if (entry <= 0 || sl <= 0 || live <= 0) return true; // keep if no data
+    // Detect inverted SL (SL above entry for SHORT, below entry for LONG)
+    if (dir === 'SHORT' && sl > entry) { p._sl_inverted = true; }
+    if (dir === 'LONG' && sl < entry * 0.5) { p._sl_inverted = true; } // extremely wide
+    // Check if SL breached
+    if (dir === 'LONG' && live <= sl) return false;
+    if (dir === 'SHORT' && live >= sl && sl > entry) return false; // inverted SL breached
+    return true;
+  });
+
   // Sort the picks
   var sorted = picks.slice();
   var sk = _spSort.key;
