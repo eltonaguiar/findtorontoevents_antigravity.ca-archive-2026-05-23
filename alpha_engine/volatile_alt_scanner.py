@@ -453,7 +453,15 @@ def _inline_quality_gate(picks: List[dict], existing: List[dict]) -> List[dict]:
         if kl_path.exists():
             import json as _j
             wl = _j.loads(kl_path.read_text(encoding="utf-8"))
-            kill_list = {s.lower() for s in wl.get("kill_list", [])}
+            _safe = set()
+            for _sg in ("protected_strategies", "core_strategies", "incubator_strategies"):
+                _safe.update(s.lower() for s in wl.get(_sg, []) if isinstance(s, str))
+            for _ks in wl.get("kill_list", []):
+                _kb = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                if _kb not in _safe:
+                    kill_list.add(_ks.lower())
+                    if "::" in _ks:
+                        kill_list.add(_kb)
     except Exception:
         pass
     existing_ids = {p.get("id", "") for p in existing}

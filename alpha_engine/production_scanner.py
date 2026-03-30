@@ -2755,12 +2755,21 @@ def main():
         _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
         with open(_wl_path) as _wf:
             _wl_early = json.load(_wf)
+        # Build protected set to exempt from kill list
+        _protected_early = set()
+        for _pgroup in ("protected_strategies", "core_strategies", "incubator_strategies"):
+            for _ps in _wl_early.get(_pgroup, []):
+                if isinstance(_ps, str) and _ps.strip():
+                    _protected_early.add(_ps.strip().lower())
         _kill_early = set()
         for _ks in _wl_early.get("kill_list", []):
+            _ks_bare = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+            if _ks_bare in _protected_early:
+                continue
             _kill_early.add(_ks.lower())
             # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
             if "::" in _ks:
-                _kill_early.add(_ks.split("::", 1)[1].lower())
+                _kill_early.add(_ks_bare)
         _killed_early = 0
         for p in active:
             if p.get("strategy", "").lower() in _kill_early:
@@ -3722,12 +3731,24 @@ def main():
         if _wl_path.exists():
             with open(_wl_path) as _wl_f:
                 _wl_data = json.load(_wl_f)
+            # Build protected set from protected_strategies + core_strategies + incubator_strategies
+            _protected_set = set()
+            for _pgroup in ("protected_strategies", "core_strategies", "incubator_strategies"):
+                for _ps in _wl_data.get(_pgroup, []):
+                    if isinstance(_ps, str) and _ps.strip():
+                        _protected_set.add(_ps.strip().lower())
+
             _kill_set = set()
             for _ks in _wl_data.get("kill_list", []):
-                _kill_set.add(_ks.lower())
+                _ks_lower = _ks.lower()
+                _ks_bare = _ks_lower.split("::", 1)[1] if "::" in _ks_lower else _ks_lower
+                # Skip kill entries whose bare name is protected
+                if _ks_bare in _protected_set:
+                    continue
+                _kill_set.add(_ks_lower)
                 # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
-                if "::" in _ks:
-                    _kill_set.add(_ks.split("::", 1)[1].lower())
+                if "::" in _ks_lower:
+                    _kill_set.add(_ks_bare)
             _kill_patterns = [p.lower() for p in _wl_data.get("kill_patterns", [])]
 
             _pre_kill = len(active)

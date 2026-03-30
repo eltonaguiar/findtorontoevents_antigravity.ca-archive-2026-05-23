@@ -404,7 +404,10 @@ def build_tiers(closed_picks: list[dict] | None = None) -> dict:
         _wl_sp_path = Path(__file__).parent / "data" / "core_whitelist.json"
         if _wl_sp_path.exists():
             _wl_sp = _json_sp.loads(_wl_sp_path.read_text(encoding="utf-8"))
-            _protected_strats = {s.lower() for s in _wl_sp.get("protected_strategies", [])}
+            for _grp in ("protected_strategies", "core_strategies", "incubator_strategies"):
+                _protected_strats.update(
+                    s.lower() for s in _wl_sp.get(_grp, []) if isinstance(s, str)
+                )
     except Exception:
         pass
 
