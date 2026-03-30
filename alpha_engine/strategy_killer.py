@@ -614,9 +614,11 @@ def run():
 
     existing_kills = set(whitelist.get("kill_list", []))
 
-    # PROTECTED STRATEGIES: never allow these to be killed (proven 85%+ WR)
+    # PROTECTED STRATEGIES: never allow protected/core/incubator to be killed
     protected = set(whitelist.get("protected_strategies", []))
-    protected_lower = {p.lower() for p in protected}
+    protected.update(whitelist.get("core_strategies", []))
+    protected.update(whitelist.get("incubator_strategies", []))
+    protected_lower = {p.lower() for p in protected if isinstance(p, str)}
     safe_kill_names = []
     for kn in kill_names:
         kn_base = kn.split("::", 1)[1] if "::" in kn else kn
