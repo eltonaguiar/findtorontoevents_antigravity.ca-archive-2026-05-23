@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-03-30T05:45:23.999676+00:00",
+    "timestamp": "2026-03-30T06:21:43.610844+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 3,
+    "mutations_triggered": 3,
+    "mutations_silent": 2,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -12,12 +12,100 @@
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "pump_trend_confirmed_v2",
+      "symbol": "SHIBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 6.01e-06,
+      "take_profit": 6.13e-06,
+      "stop_loss": 5.92e-06,
+      "confidence": 0.6146,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 trend-confirmed: vol=2.2x, price $0.0000 > EMA50=$0.0000 > EMA20=$0.0000 (EMA stack aligned) \u2014 uptrend pump only",
+      "timestamp": "2026-03-30T06:21:43.590616+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "trend_filter",
+      "volume_ratio": 2.22,
+      "ema_50": 5.85e-06,
+      "ema_20": 5.88e-06,
+      "ema_aligned": true,
+      "trend_strength": 0.0268,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "symbol": "SHIBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 6.01e-06,
+      "take_profit": 6.13e-06,
+      "stop_loss": 5.92e-06,
+      "confidence": 0.6131,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 BTC-correlated: vol=2.2x, BTC bullish (>$66825 EMA20), price > SMA10 \u2014 alt pump with BTC tailwind",
+      "timestamp": "2026-03-30T06:21:43.595950+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "btc_correlation",
+      "volume_ratio": 2.22,
+      "btc_bullish": true,
+      "btc_ema20": 66825.41,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_large_cap_only_v2",
+      "symbol": "DOGEUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.0929,
+      "take_profit": 0.094605,
+      "stop_loss": 0.091621,
+      "confidence": 0.5812,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 large-cap: DOGEUSDT (top-10), vol=1.9x, RSI=65.3, price > SMA20 \u2014 high-quality universe only",
+      "timestamp": "2026-03-30T06:21:43.600545+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "large_cap_filter",
+      "volume_ratio": 1.9,
+      "rsi_14": 65.3,
+      "is_top10": true,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "pump_trend_confirmed_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "trend_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "btc_correlation",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_large_cap_only_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "large_cap_filter",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
-    "pump_trend_confirmed_v2",
-    "pump_btc_correlated_v2",
-    "pump_large_cap_only_v2",
     "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
   ]
