@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-03-30T00:48:41.832115+00:00",
+    "timestamp": "2026-03-30T01:28:59.643310+00:00",
     "total_mutations": 4,
     "total_picks": 1,
     "mutations_triggered": 1,
@@ -11,41 +11,42 @@
   },
   "picks": [
     {
-      "strategy": "signal_engine_wide_net_mut",
-      "symbol": "SEIUSDT",
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "NEARUSDT",
       "signal_type": "BUY",
-      "entry_price": 0.0519,
-      "take_profit": 0.053019,
-      "stop_loss": 0.051061,
-      "confidence": 0.69,
-      "risk_reward": 1.33,
-      "reason": "Signal engine wide net: conf_score=0.54 (>= 0.45), RSI=21.8, vol=2.2x (>= 0.8), 15-symbol scan",
-      "timestamp": "2026-03-30T00:48:41.730937+00:00",
+      "entry_price": 1.175,
+      "take_profit": 1.1969,
+      "stop_loss": 1.1591,
+      "confidence": 0.7554,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=56.9, mom3d=+1.5%, mom7d=+1.6% \u2014 pure trend follow",
+      "timestamp": "2026-03-30T01:28:59.616484+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "crypto_signal_engine",
-      "mutation_type": "moderate",
-      "conf_score": 0.54,
-      "rsi_14": 21.8,
-      "volume_ratio": 2.16,
-      "bb_position": 0.082,
-      "momentum_3d": -0.0114,
+      "mutation_type": "aggressive",
+      "momentum_score": 0.41,
+      "rsi_14": 56.9,
+      "macd_hist": 0.00221553,
+      "ema_cross": 1,
+      "momentum_3d": 0.0147,
+      "momentum_7d": 0.0156,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "signal_engine_wide_net_mut",
+      "strategy": "signal_engine_momentum_mut",
       "parent": "crypto_signal_engine",
-      "mutation": "moderate",
+      "mutation": "aggressive",
       "picks": 1
     }
   ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_wide_net_mut",
+    "signal_engine_no_premium_mut"
   ]
 }
