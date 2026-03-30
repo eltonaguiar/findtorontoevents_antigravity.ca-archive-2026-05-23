@@ -559,7 +559,15 @@ def merge_into_active_picks(inverse_picks):
         if os.path.exists(kl_path):
             with open(kl_path, encoding="utf-8") as kf:
                 wl = json.load(kf)
-            kill_list = {s.lower() for s in wl.get("kill_list", [])}
+            _safe = set()
+            for _sg in ("protected_strategies", "core_strategies", "incubator_strategies"):
+                _safe.update(s.lower() for s in wl.get(_sg, []) if isinstance(s, str))
+            for _ks in wl.get("kill_list", []):
+                _kb = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                if _kb not in _safe:
+                    kill_list.add(_ks.lower())
+                    if "::" in _ks:
+                        kill_list.add(_kb)
     except Exception:
         pass
     existing_syms_dirs = {f"{p.get('symbol','')}_{p.get('direction', p.get('signal',''))}" for p in existing}

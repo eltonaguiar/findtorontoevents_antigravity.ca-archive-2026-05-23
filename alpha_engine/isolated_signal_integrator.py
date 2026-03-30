@@ -76,16 +76,29 @@ SOURCES: list[tuple[str, str | None, str]] = [
 # ---------------------------------------------------------------------------
 
 def _load_kill_list() -> set[str]:
-    """Load killed strategy names from core_whitelist.json."""
+    """Load killed strategy names from core_whitelist.json.
+
+    Respects protected_strategies / core_strategies / incubator_strategies:
+    any strategy whose bare name appears in those groups is exempt from kill.
+    """
     try:
         wl_path = Path(__file__).resolve().parent / "data" / "core_whitelist.json"
         with open(wl_path, encoding="utf-8") as f:
             wl = json.load(f)
+        # Build protected set
+        protected: set[str] = set()
+        for grp in ("protected_strategies", "core_strategies", "incubator_strategies"):
+            for s in wl.get(grp, []):
+                if isinstance(s, str) and s.strip():
+                    protected.add(s.strip().lower())
         killed = set()
         for s in wl.get("kill_list", []):
+            bare = s.split("::", 1)[1].lower() if "::" in s else s.lower()
+            if bare in protected:
+                continue  # never kill protected strategies
             killed.add(s.lower())
             if "::" in s:
-                killed.add(s.split("::", 1)[1].lower())
+                killed.add(bare)
         return killed
     except Exception:
         return set()
