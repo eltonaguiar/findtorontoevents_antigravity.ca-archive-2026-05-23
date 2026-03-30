@@ -1,7 +1,39 @@
 {
-  "generated_at": "2026-03-29T05:40:14.585859+00:00",
-  "candidates": [],
-  "donors": [],
+  "generated_at": "2026-03-30T05:49:39.390734+00:00",
+  "candidates": [
+    {
+      "strategy": "unknown",
+      "total_trades": 886,
+      "win_rate": 0.2325,
+      "avg_pnl_pct": -0.2658,
+      "total_pnl_pct": -235.5289
+    },
+    {
+      "strategy": "quan_engine_scalp",
+      "total_trades": 436,
+      "win_rate": 0.2592,
+      "avg_pnl_pct": -0.1439,
+      "total_pnl_pct": -62.7405
+    }
+  ],
+  "donors": [
+    {
+      "strategy": "macd_crossover",
+      "total_trades": 15,
+      "win_rate": 0.6667,
+      "avg_pnl_pct": -0.3154,
+      "avg_tp_dist": 0.03,
+      "avg_sl_dist": 0.059769
+    },
+    {
+      "strategy": "forex_rsi2_mean_reversion",
+      "total_trades": 10,
+      "win_rate": 0.6,
+      "avg_pnl_pct": 0.0003,
+      "avg_tp_dist": 0.007436,
+      "avg_sl_dist": 0.004863
+    }
+  ],
   "mutations": [
     {
       "parent": "quan_engine_position",
@@ -90,16 +122,139 @@
         "required_regime": "unknown",
         "best_regime_wr": 0.2426
       }
+    },
+    {
+      "parent": "unknown",
+      "type": "inverse",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_inverse_g1",
+      "created_at": "2026-03-30T05:49:39.390368+00:00",
+      "parent_wr": 0.2325,
+      "parent_trades": 886,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "tighter_stops",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_tight_g1",
+      "created_at": "2026-03-30T05:49:39.390383+00:00",
+      "parent_wr": 0.2325,
+      "parent_trades": 886,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "regime_gate",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_regime_g1",
+      "created_at": "2026-03-30T05:49:39.390584+00:00",
+      "parent_wr": 0.2325,
+      "parent_trades": 886,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2325
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "crossover",
+      "generation": 1,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_cross_g1",
+      "created_at": "2026-03-30T05:49:39.390590+00:00",
+      "parent_wr": 0.2325,
+      "parent_trades": 886,
+      "params": {
+        "flip": true,
+        "donor": "macd_crossover",
+        "donor_wr": 0.6667,
+        "donor_tp_dist": 0.03,
+        "donor_sl_dist": 0.059769
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "inverse",
+      "generation": 2,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_inverse_g2",
+      "created_at": "2026-03-30T05:49:39.390598+00:00",
+      "parent_wr": 0.2592,
+      "parent_trades": 436,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "tighter_stops",
+      "generation": 2,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_tight_g2",
+      "created_at": "2026-03-30T05:49:39.390602+00:00",
+      "parent_wr": 0.2592,
+      "parent_trades": 436,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "regime_gate",
+      "generation": 2,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_regime_g2",
+      "created_at": "2026-03-30T05:49:39.390726+00:00",
+      "parent_wr": 0.2592,
+      "parent_trades": 436,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2592
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "crossover",
+      "generation": 2,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_cross_g2",
+      "created_at": "2026-03-30T05:49:39.390731+00:00",
+      "parent_wr": 0.2592,
+      "parent_trades": 436,
+      "params": {
+        "flip": true,
+        "donor": "macd_crossover",
+        "donor_wr": 0.6667,
+        "donor_tp_dist": 0.03,
+        "donor_sl_dist": 0.059769
+      }
     }
   ],
   "promoted": [],
   "killed": [],
   "summary": {
-    "total_candidates": 0,
-    "total_donors": 0,
-    "new_mutations_created": 0,
-    "total_active_mutations": 6,
+    "total_candidates": 2,
+    "total_donors": 2,
+    "new_mutations_created": 8,
+    "total_active_mutations": 14,
     "total_promoted": 0,
     "total_killed": 0
-  }
+  },
+  "evaluated_at": "2026-03-30T05:49:39.479958+00:00"
 }
