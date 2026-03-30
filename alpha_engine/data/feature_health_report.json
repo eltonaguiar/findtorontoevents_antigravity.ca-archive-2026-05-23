@@ -1,9 +1,9 @@
 {
   "generated_at": "2026-03-30T00:32:23.290245+00:00",
   "total_features": 32,
-  "alive_features": 10,
-  "dead_features": 22,
-  "health_score": 0.3125,
+  "alive_features": 9,
+  "dead_features": 23,
+  "health_score": 0.2812,
   "health_stage": "alpha",
   "health_thresholds": {
     "max_dead_features": 10,
@@ -114,7 +114,7 @@
       "variance": 0.20750292,
       "pct_zero": 0.0,
       "pct_constant": 0.0,
-      "is_stale": false,
+      "is_stale": true,
       "critical": true,
       "activation_rate": 0.9987,
       "activation_class": "alive"
@@ -260,8 +260,8 @@
       "mean": 0.953,
       "variance": 8.526e-05,
       "pct_zero": 0.0,
-      "pct_constant": 0.0,
-      "is_stale": false,
+      "pct_constant": 1.0,
+      "is_stale": true,
       "critical": false,
       "activation_rate": 0.0134,
       "activation_class": "dead"
@@ -465,6 +465,7 @@
     "CRITICAL: 'rsi_at_entry' has no data -- check extraction pipeline",
     "'atr_at_entry' has no data -- may need extraction or removal",
     "CRITICAL: 'regime_encoded' is constant (var=0.00e+00) -- check data source 'regime_map'",
+    "'direction_encoded' appears stale (last 20 values identical)",
     "CRITICAL: 'strategy_win_rate' has no data -- check extraction pipeline",
     "CRITICAL: 'strategy_sharpe' has no data -- check extraction pipeline",
     "'strategy_closed_picks' has no data -- may need extraction or removal",
@@ -476,6 +477,7 @@
     "'hour_x_vol' has no data -- may need extraction or removal",
     "'rr_asymmetry' has no data -- may need extraction or removal",
     "'entry_vs_optimal' has no data -- may need extraction or removal",
+    "'hold_duration_hours' is constant -- consider removing or fixing data source",
     "'rsi_x_regime' has no data -- may need extraction or removal",
     "'vol_ratio_x_regime' has no data -- may need extraction or removal",
     "'momentum_x_regime' has no data -- may need extraction or removal",
