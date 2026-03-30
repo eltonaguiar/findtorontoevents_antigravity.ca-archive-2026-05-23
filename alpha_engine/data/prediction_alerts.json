@@ -1,66 +1,92 @@
 {
   "alerts": [
     {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0066 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-03-30T08:15:22.701011+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
       "severity": "CRITICAL",
-      "message": "PSI = 0.807 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-30T08:15:22.701011+00:00"
+      "message": "PSI = 0.972 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-30T09:10:53.902296+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
+      "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "Strategy 'quan_engine_scalp' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 5,
-      "timestamp": "2026-03-30T08:15:22.773499+00:00"
+      "message": "CL=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "CL=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-30T09:10:53.952901+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NG=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NG=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-30T09:10:53.953741+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZW=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZW=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-30T09:10:53.954559+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "ZS=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "ZS=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-30T09:10:53.955357+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "KC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "KC=F",
+      "strategy": "futures_ema_stack_momentum",
+      "timestamp": "2026-03-30T09:10:53.956170+00:00"
+    },
+    {
+      "type": "OUT_OF_DISTRIBUTION",
+      "severity": "WARNING",
+      "message": "NQ=F (futures_bb_mean_reversion) is OOD -- 3 features beyond 3.0 sigma, confidence reduced by 0.05",
+      "symbol": "NQ=F",
+      "strategy": "futures_bb_mean_reversion",
+      "timestamp": "2026-03-30T09:10:53.956985+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_swing' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 16 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
-      "streak": 12,
-      "timestamp": "2026-03-30T08:15:22.773525+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "WARNING",
-      "message": "Strategy 'volume_spike_breakout' has 6 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "volume_spike_breakout",
-      "streak": 6,
-      "timestamp": "2026-03-30T08:15:22.773548+00:00"
+      "streak": 16,
+      "timestamp": "2026-03-30T09:10:53.957133+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'unknown' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "unknown",
+      "message": "Strategy 'quan_engine_position' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_position",
       "streak": 10,
-      "timestamp": "2026-03-30T08:15:22.773668+00:00"
+      "timestamp": "2026-03-30T09:10:53.957141+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 6,
+    "total_alerts": 9,
     "critical": 3,
-    "warning": 3,
+    "warning": 6,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.35,
-    "center_line": 0.2504
+    "rolling_wr": 0.2,
+    "center_line": 0.2233
   },
   "prediction_dist": {
-    "psi": 0.8069,
-    "mean_shift": 0.0365,
-    "current_var": 0.0066
+    "psi": 0.972,
+    "mean_shift": 0.0475,
+    "current_var": 0.0208
   },
-  "updated_at": "2026-03-30T08:15:22.701011+00:00"
+  "updated_at": "2026-03-30T09:10:53.902296+00:00"
 }
