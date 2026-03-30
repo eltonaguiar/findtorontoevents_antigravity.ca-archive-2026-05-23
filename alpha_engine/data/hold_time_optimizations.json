@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-03-30T22:09:28.524909+00:00",
+  "source": "Hold time analysis on 1,983 closed crypto picks",
+  "overall_insight": {
+    "7-14d": {
+      "wr": 60.9,
+      "trades": 110,
+      "avg_pnl": 0.51,
+      "note": "Best overall hold window"
+    },
+    "2-4d": {
+      "wr": 52.3,
+      "trades": 830,
+      "avg_pnl": -1.97,
+      "note": "Highest volume, marginal edge"
+    },
+    "4-12h": {
+      "wr": 27.3,
+      "trades": 44,
+      "avg_pnl": -0.55,
+      "note": "Worst window - too early to capture move"
+    },
+    "12-24h": {
+      "wr": 34.7,
+      "trades": 150,
+      "avg_pnl": -0.33,
+      "note": "Still too early for most strategies"
+    }
+  },
+  "strategy_hold_overrides": {
+    "st_bb_squeeze_expansion": {
+      "max_hold_hours": 36,
+      "reason": "80% WR under 48h (15 trades), 15% WR over 48h (20 trades). 65pp degradation.",
+      "optimal_window": "12-36h",
+      "wr_improvement": 37.1
+    },
+    "st_fear_greed_contrarian": {
+      "min_hold_hours": 48,
+      "reason": "16.8% WR under 48h (155 trades), 61.6% WR over 48h (292 trades). Contrarian needs time.",
+      "optimal_window": "48-72h",
+      "wr_improvement": 15.6,
+      "detail": "12-18h window is 100% WR (20 trades) but 18-48h is 3% WR (135 trades). The early winners are outliers."
+    },
+    "crypto_mtf_ema_slope_alignment_v1": {
+      "max_hold_hours": 48,
+      "reason": "67% WR under 48h (9 trades), 31% WR over 48h (16 trades). 35pp degradation.",
+      "optimal_window": "12-48h",
+      "wr_improvement": 22.7
+    },
+    "ensemble": {
+      "min_hold_hours": 72,
+      "reason": "21% WR under 48h (33 trades), 38.5% WR over 48h (13 trades). Mercury2 ensemble needs patience.",
+      "optimal_window": "72h+",
+      "wr_improvement": 12.4
+    },
+    "luxalgo_confluence": {
+      "max_hold_hours": 48,
+      "reason": "42% WR 12-48h (38 trades) vs 32% WR 48h+ (85 trades). Cut losers early.",
+      "optimal_window": "12-48h",
+      "wr_improvement": 8.0
+    }
+  }
+}
