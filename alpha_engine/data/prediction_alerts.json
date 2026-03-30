@@ -1,10 +1,10 @@
 {
   "alerts": [
     {
-      "type": "PSI_SHIFT",
-      "severity": "CRITICAL",
-      "message": "PSI = 2.332 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-30T15:09:33.844049+00:00"
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0034 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-03-30T16:10:11.452060+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -12,7 +12,7 @@
       "message": "Strategy 'quan_engine_swing' has 12 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 12,
-      "timestamp": "2026-03-30T15:09:33.866655+00:00"
+      "timestamp": "2026-03-30T16:10:11.474348+00:00"
     },
     {
       "type": "HERDING_BEHAVIOR",
@@ -20,25 +20,25 @@
       "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
       "direction": "LONG",
       "streak": 15,
-      "timestamp": "2026-03-30T15:09:33.866723+00:00"
+      "timestamp": "2026-03-30T16:10:11.474445+00:00"
     }
   ],
   "summary": {
     "total_alerts": 3,
-    "critical": 2,
-    "warning": 1,
+    "critical": 1,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
     "rolling_wr": 0.45,
-    "center_line": 0.282
+    "center_line": 0.2814
   },
   "prediction_dist": {
-    "psi": 2.3322,
-    "mean_shift": 0.0583,
-    "current_var": 0.0217
+    "psi": 0.0185,
+    "mean_shift": 0.0123,
+    "current_var": 0.0034
   },
-  "updated_at": "2026-03-30T15:09:33.844049+00:00"
+  "updated_at": "2026-03-30T16:10:11.452060+00:00"
 }
