@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-03-30T03:15:00.979465+00:00",
+    "timestamp": "2026-03-30T03:54:58.363525+00:00",
     "total_mutations": 5,
     "total_picks": 2,
     "mutations_triggered": 2,
@@ -15,42 +15,42 @@
       "symbol": "SEIUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 0.0534,
-      "take_profit": 0.054638,
-      "stop_loss": 0.052471,
+      "entry_price": 0.054,
+      "take_profit": 0.055281,
+      "stop_loss": 0.053039,
       "confidence": 0.8,
       "risk_reward": 1.33,
-      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.000104 (accelerating) \u2014 momentum confirmed",
-      "timestamp": "2026-03-30T03:15:00.961566+00:00",
+      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.000142 (accelerating) \u2014 momentum confirmed",
+      "timestamp": "2026-03-30T03:54:58.345387+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
       "mutation_type": "momentum_filter",
-      "macd_histogram": 0.00010366,
+      "macd_histogram": 0.00014195,
       "histogram_accelerating": true,
       "timeframe": "1h"
     },
     {
-      "strategy": "rapid_rsi_filter_mut",
+      "strategy": "rapid_volume_gate_mut",
       "symbol": "SEIUSDT",
       "signal_type": "BUY",
       "direction": "BUY",
-      "entry_price": 0.0534,
-      "take_profit": 0.054638,
-      "stop_loss": 0.052471,
-      "confidence": 0.4849,
+      "entry_price": 0.054,
+      "take_profit": 0.055281,
+      "stop_loss": 0.053039,
+      "confidence": 0.4606,
       "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=53.3 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-03-30T03:15:00.977277+00:00",
+      "reason": "RapidFire volume-confirmed: BUY, vol=1.5x avg (>1.3x threshold) \u2014 move has real participation",
+      "timestamp": "2026-03-30T03:54:58.352174+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "rapid_fire",
-      "mutation_type": "rsi_filter",
-      "rsi_14": 53.3,
+      "mutation_type": "volume_gate",
+      "volume_ratio": 1.51,
       "timeframe": "1h"
     }
   ],
@@ -62,15 +62,15 @@
       "picks": 1
     },
     {
-      "strategy": "rapid_rsi_filter_mut",
+      "strategy": "rapid_volume_gate_mut",
       "parent": "rapid_fire",
-      "mutation": "rsi_filter",
+      "mutation": "volume_gate",
       "picks": 1
     }
   ],
   "mutations_silent": [
     "rapid_trend_only_mut",
-    "rapid_volume_gate_mut",
-    "rapid_top10_only_mut"
+    "rapid_top10_only_mut",
+    "rapid_rsi_filter_mut"
   ]
 }
