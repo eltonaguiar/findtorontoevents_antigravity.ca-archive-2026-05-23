@@ -1364,7 +1364,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (13MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (12MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -2937,11 +2937,11 @@ function renderSummary() {
   if (window._provenOnlyFilter) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
-      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+      return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
     });
     closedPicks = closedPicks.filter(p => {
       const t = getTrustTier(p);
-      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+      return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
     });
   }
   // Apply score gate filter to summary stats (same as renderPicks)
@@ -2965,7 +2965,7 @@ function renderSummary() {
   if (window._provenOnlyFilter) {
     smartRows = smartRows.filter(p => {
       const t = getTrustTier(p);
-      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+      return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
     });
   }
   if (window._scoreGateFilter) smartRows = smartRows.filter(p => (p.score || 0) >= 24);
@@ -3643,10 +3643,10 @@ function showNcDrillDown(catKey) {
     }
     return tier || null;
   }
-  var _trustTierOrder = { 'PROVEN': 5, 'RELIABLE': 4, 'WATCH': 3, 'SANDBOX': 2, 'UNPROVEN': 1, 'PROBATION': 0, 'DEMOTED': 0 };
+  var _trustTierOrder = { 'PROVEN': 5, 'DEVELOPING': 4, 'WATCH': 3, 'SANDBOX': 2, 'UNPROVEN': 1, 'PROBATION': 0, 'DEMOTED': 0 };
   function ncTrustColor(tier) {
     if (tier === 'PROVEN') return '#22c55e';
-    if (tier === 'RELIABLE') return '#3b82f6';
+    if (tier === 'DEVELOPING') return '#60a5fa';
     if (tier === 'WATCH') return '#f59e0b';
     if (tier === 'SANDBOX' || tier === 'UNPROVEN') return '#eab308';
     if (tier === 'PROBATION' || tier === 'DEMOTED') return '#ef4444';
@@ -4466,7 +4466,7 @@ function _picksTableInner(picks, cols) {
             ci.opposingSystems.map(os => `<br>&nbsp;&nbsp;- ${os.system.replace(/_/g,' ')} (${os.trades} trades, ${os.wr.toFixed(0)}% WR) ? ${ci.oppDir}`).join('') +
             `</div>`;
         }
-        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'RELIABLE' ? '#3b82f6' : p.trust_tier === 'WATCH' ? '#f59e0b' : p.trust_tier === 'UNPROVEN' ? '#ef4444' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
+        const trustColor = p.trust_tier === 'PROVEN' ? '#22c55e' : p.trust_tier === 'DEVELOPING' ? '#3b82f6' : p.trust_tier === 'WATCH' ? '#f59e0b' : p.trust_tier === 'UNPROVEN' ? '#ef4444' : p.trust_tier === 'SANDBOX' ? '#eab308' : '#ef4444';
         const trustHtml = `<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px"><span style="color:${trustColor};font-weight:600">${p.trust_tier || 'SANDBOX'}</span> <span style="color:#9ca3af">(${Math.round((p.trust_weight||0.25)*100)}% weight)</span><br><span style="color:#6b7280">${p.trust_reason || ''}</span></div>`;
         const memeHtml = isMeme(p.symbol) ? '<div style="border-top:1px solid #334155;margin-top:4px;padding-top:4px;font-size:10px;color:#f59e0b"><b>MEME COIN</b> - High volatility asset. Wider price swings, thinner liquidity, vulnerable to social media sentiment. Consider: smaller position size, wider stops, faster take-profits.</div>' : '';
         const csrVal = b.csr != null ? b.csr.toFixed(2) : 'n/a';
@@ -4969,16 +4969,30 @@ function _picksTableInner(picks, cols) {
         const tierInfo = getTrustTier(p);
         const tierLabel = tierInfo.tier;
         const tierReason = tierInfo.reason || '';
+        // Build rich tier tooltip with historical stats
+        const _ts = window._tierStats || {};
+        const _tsd = _ts[tierLabel] || {};
         let sysTip = tierLabel + ' tier';
-        if (sysWr) sysTip += ' | ' + sysWr + ' (' + sysClosed + ') | ' + sysPnl + ' | ' + sysPf;
+        if (_tsd.trades) {
+          sysTip += ` | ${_tsd.wr}% WR (${_tsd.wins}W/${_tsd.losses}L from ${_tsd.trades} trades)`;
+          sysTip += ` | Avg: ${_tsd.avg_pnl >= 0 ? '+' : ''}${_tsd.avg_pnl}%`;
+          sysTip += ` | Best: +${_tsd.max_pnl}% | Worst: ${_tsd.min_pnl}%`;
+          sysTip += ` | Total PnL: ${_tsd.total_pnl >= 0 ? '+' : ''}${_tsd.total_pnl}%`;
+          sysTip += ` | ${_tsd.strat_count} strategies`;
+          sysTip += ` | Updated: ${_tsd.updated || 'N/A'}`;
+        }
+        if (sysWr) sysTip += ' | System: ' + sysWr + ' (' + sysClosed + ') | ' + sysPnl + ' | ' + sysPf;
         if (tierReason) sysTip += ' | ' + tierReason;
         // Detect killed/dead systems from probation reason
         const isKilled = tierReason.includes('KILLED') || tierReason.includes('BROKEN');
-        const tierBadge = tierLabel === 'PROVEN' ? '<span style="color:#22c55e;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2605</span>'
-          : tierLabel === 'PROBATION' && isKilled ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">DEAD</span>'
-          : tierLabel === 'PROBATION' ? '<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="'+tierReason+'">\u26a0</span>'
-          : tierLabel === 'DEMOTED' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px" title="'+tierReason+'">\u2716</span>'
-          : tierLabel === 'UNPROVEN' ? '<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="'+tierReason+'">0 TRADES</span>'
+        const _tierColors = {PROVEN:'#22c55e', DEVELOPING:'#60a5fa', WATCH:'#f59e0b', SANDBOX:'#eab308', PROBATION:'#f59e0b', DEMOTED:'#ef4444', UNPROVEN:'#ef4444'};
+        const _tierColor = _tierColors[tierLabel] || '#6b7280';
+        const tierBadge = tierLabel === 'PROVEN' ? `<span style="color:#22c55e;font-size:9px;margin-left:3px" title="${sysTip}">\u2605</span>`
+          : tierLabel === 'DEVELOPING' ? `<span style="color:#60a5fa;font-size:9px;margin-left:3px;background:#60a5fa18;padding:0 3px;border-radius:2px" title="${sysTip}">DEV</span>`
+          : tierLabel === 'PROBATION' && isKilled ? `<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="${sysTip}">DEAD</span>`
+          : tierLabel === 'PROBATION' ? `<span style="color:#f59e0b;font-size:9px;margin-left:3px" title="${sysTip}">\u26a0</span>`
+          : tierLabel === 'DEMOTED' ? `<span style="color:#ef4444;font-size:9px;margin-left:3px" title="${sysTip}">\u2716</span>`
+          : tierLabel === 'UNPROVEN' ? `<span style="color:#ef4444;font-size:9px;margin-left:3px;background:rgba(239,68,54,0.15);padding:0 4px;border-radius:2px" title="${sysTip}">0 TRADES</span>`
           : '';
         // Style killed systems with dimmed/strikethrough text
         const nameStyle = isKilled ? 'opacity:0.5;text-decoration:line-through' : '';
@@ -5367,8 +5381,8 @@ function getTrustTier(p) {
     if (stratTrades >= 5) {
       // v99: RAISED WEIGHTS - 0.25 weights were crushing scores to F grades
       if (shrunkWR >= 58 && stratPF >= 2.0) return {tier: 'PROVEN', w: 0.95, reason: `Strategy: ${rawWR.toFixed(0)}% WR?${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) - elite edge`};
-      if (shrunkWR >= 53 && stratPF >= 1.5) return {tier: 'RELIABLE', w: 0.85, reason: `Strategy: ${rawWR.toFixed(0)}% WR?${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) - strong edge`};
-      if (shrunkWR >= 50 && stratPF >= 1.0) return {tier: 'RELIABLE', w: 0.75, reason: `Strategy: ${rawWR.toFixed(0)}% WR?${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) - positive edge`};
+      if (shrunkWR >= 53 && stratPF >= 1.5) return {tier: 'DEVELOPING', w: 0.85, reason: `Strategy: ${rawWR.toFixed(0)}% WR?${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) - strong edge`};
+      if (shrunkWR >= 50 && stratPF >= 1.0) return {tier: 'DEVELOPING', w: 0.75, reason: `Strategy: ${rawWR.toFixed(0)}% WR?${shrunkWR.toFixed(0)}% Bayesian, PF ${stratPF.toFixed(1)} (${stratTrades} trades) - positive edge`};
       if (shrunkWR >= 48) return {tier: 'WATCH', w: 0.70, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) - marginal edge`};
       if (shrunkWR >= 42) return {tier: 'WATCH', w: 0.60, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) - weak edge`};
       return {tier: 'SANDBOX', w: 0.50, reason: `Strategy: ${shrunkWR.toFixed(0)}% Bayesian WR (${stratTrades} trades) - needs improvement`};
@@ -5392,8 +5406,8 @@ function getTrustTier(p) {
       if (n >= 20 && pf < 1.1) return {tier: 'WATCH', w: 0.55, reason: `System: PF ${pf.toFixed(2)} < 1.1 on ${n} trades - underperforming`};
       // Bayesian shrink for system-level WR too - v99: RAISED FLOOR
       const shrunkSysWR = (wr * n + 50 * 20) / (n + 20);
-      if (shrunkSysWR >= 57 && pf >= 2.0) return {tier: 'RELIABLE', w: 0.90, reason: `System: ${wr.toFixed(0)}%?${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
-      if (shrunkSysWR >= 53 && pf >= 1.5) return {tier: 'RELIABLE', w: 0.80, reason: `System: ${wr.toFixed(0)}%?${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
+      if (shrunkSysWR >= 57 && pf >= 2.0) return {tier: 'DEVELOPING', w: 0.90, reason: `System: ${wr.toFixed(0)}%?${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
+      if (shrunkSysWR >= 53 && pf >= 1.5) return {tier: 'DEVELOPING', w: 0.80, reason: `System: ${wr.toFixed(0)}%?${shrunkSysWR.toFixed(0)}% Bayesian WR, PF ${pf.toFixed(1)} (${n} trades)`};
       if (shrunkSysWR >= 50) return {tier: 'WATCH', w: 0.75, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - edge detected`};
       if (shrunkSysWR >= 47) return {tier: 'WATCH', w: 0.60, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - marginal edge`};
       if (shrunkSysWR < 40 && n >= 20) return {tier: 'SANDBOX', w: 0.30, reason: `System: ${shrunkSysWR.toFixed(0)}% Bayesian WR (${n} trades) - proven loser`};
@@ -5889,6 +5903,37 @@ function computeScore(p) {
 }
 
 function renderPicks() {
+  // Compute tier stats from closed picks for tooltips
+  if (!window._tierStats) {
+    window._tierStats = {};
+    const _closed = (D.picks?.recent_closed || []).filter(p => (p.asset_class||'').toUpperCase() === 'CRYPTO' && p.pnl_pct != null);
+    const _byTier = {};
+    _closed.forEach(p => {
+      const tier = p.trust_tier || 'UNKNOWN';
+      if (!_byTier[tier]) _byTier[tier] = {wins: 0, losses: 0, pnls: [], strats: new Set()};
+      const pnl = parseFloat(p.pnl_pct) || 0;
+      _byTier[tier].pnls.push(pnl);
+      _byTier[tier].strats.add(p.strategy || '?');
+      if (pnl > 0) _byTier[tier].wins++; else _byTier[tier].losses++;
+    });
+    for (const [tier, v] of Object.entries(_byTier)) {
+      const n = v.pnls.length;
+      window._tierStats[tier] = {
+        trades: n, wins: v.wins, losses: v.losses,
+        wr: n > 0 ? Math.round(v.wins / n * 1000) / 10 : 0,
+        avg_pnl: n > 0 ? Math.round(v.pnls.reduce((a,b)=>a+b,0) / n * 100) / 100 : 0,
+        max_pnl: n > 0 ? Math.round(Math.max(...v.pnls) * 100) / 100 : 0,
+        min_pnl: n > 0 ? Math.round(Math.min(...v.pnls) * 100) / 100 : 0,
+        total_pnl: Math.round(v.pnls.reduce((a,b)=>a+b,0) * 10) / 10,
+        strat_count: v.strats.size,
+        updated: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+      };
+    }
+    // Map old RELIABLE name to DEVELOPING for any legacy data
+    if (window._tierStats['RELIABLE'] && !window._tierStats['DEVELOPING']) {
+      window._tierStats['DEVELOPING'] = window._tierStats['RELIABLE'];
+    }
+  }
   const f = getFilters();
   let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
   // Compute live age_hours from timestamp (server-side age_hours goes stale between regenerations)
@@ -5971,7 +6016,7 @@ function renderPicks() {
   if (window._provenOnlyFilter) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
-      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+      return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
     });
   }
   // Score Tier dropdown filter (v99.1): data-backed categories from 2,529 closed trades audit
@@ -6114,7 +6159,7 @@ function renderPicks() {
     // Uses only ex-ante features: grade, confluence, trust, direction, timeframe
     // Per 5-AI consensus: these are the only features that matter
     {
-      const trustMap = {'DEMOTED':-2,'SANDBOX':-1,'PROBATION':0,'WATCH':1,'RELIABLE':2,'PROVEN':3};
+      const trustMap = {'DEMOTED':-2,'SANDBOX':-1,'PROBATION':0,'WATCH':1,'DEVELOPING':2,'PROVEN':3};
       const gradeMap = {'F':0,'D':1,'C':2,'B':3,'A':4};
       // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
       const grade = p.score >= 70 ? 'A' : p.score >= 55 ? 'B' : p.score >= 40 ? 'C' : p.score >= 25 ? 'D' : 'F';
@@ -8002,7 +8047,7 @@ function renderVerifiedAlpha() {
   if (window._provenOnlyFilter) {
     var provenOnly = function(p) {
       var t = getTrustTier(p);
-      return t.tier === 'PROVEN' || t.tier === 'RELIABLE';
+      return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
     };
     activeRows = activeRows.filter(provenOnly);
     closedRows = closedRows.filter(provenOnly);
@@ -8097,7 +8142,7 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px;font-weight:700">' + esc(p.symbol || '?') + (smartRows.some(function(sp) { return (sp.id || '') === (p.id || ''); }) ? ' <span style="color:#f59e0b;font-size:10px">SMART</span>' : '') + '</td>';
     html += '<td style="padding:8px 10px;color:' + (dir === 'SHORT' ? '#ef4444' : '#22c55e') + ';font-weight:700">' + esc(dir || '?') + '</td>';
     html += '<td style="padding:8px 10px"><span style="background:rgba(34,211,238,0.12);color:#67e8f9;padding:2px 8px;border-radius:999px;font-weight:700">' + (p.score || 0) + '</span></td>';
-    html += '<td style="padding:8px 10px;color:' + (trust.tier === 'PROVEN' ? '#22c55e' : trust.tier === 'RELIABLE' ? '#60a5fa' : '#f59e0b') + '">' + esc(trust.tier || 'UNKNOWN') + '</td>';
+    html += '<td style="padding:8px 10px;color:' + (trust.tier === 'PROVEN' ? '#22c55e' : trust.tier === 'DEVELOPING' ? '#60a5fa' : '#f59e0b') + '">' + esc(trust.tier || 'UNKNOWN') + '</td>';
     html += '<td style="padding:8px 10px;color:var(--text-bright)">' + esc(String(p.source_system || '').replace(/_/g, ' ')) + '</td>';
     html += '<td style="padding:8px 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(p.strategy || '') + '">' + esc(p.strategy || '?') + '</td>';
     html += '<td style="padding:8px 10px;color:' + (audit && (audit.shrunk_wr_pct || audit.wr_pct) >= 55 ? '#22c55e' : '#f59e0b') + ';font-weight:600">' + auditedLabel + '</td>';
