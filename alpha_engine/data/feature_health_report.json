@@ -32,7 +32,7 @@
       "variance": 0.23423423,
       "pct_zero": 0.6486,
       "pct_constant": 0.0,
-      "is_stale": false,
+      "is_stale": true,
       "critical": true,
       "activation_rate": 0.0093,
       "activation_class": "dead"
@@ -417,7 +417,7 @@
       },
       "stale_data": {
         "alerts": [
-          "MATICUSDT: 284 consecutive identical entry prices"
+          "MATICUSDT: 287 consecutive identical entry prices"
         ],
         "threshold": "10 consecutive identical values"
       },
@@ -462,6 +462,7 @@
   },
   "recommendations": [
     "CRITICAL: 'strategy_encoded' has no data -- check extraction pipeline",
+    "'category_encoded' appears stale (last 20 values identical)",
     "CRITICAL: 'rsi_at_entry' has no data -- check extraction pipeline",
     "'atr_at_entry' has no data -- may need extraction or removal",
     "CRITICAL: 'regime_encoded' is constant (var=0.00e+00) -- check data source 'regime_map'",
