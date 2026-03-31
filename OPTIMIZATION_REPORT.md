@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-03-31T16:33:03.689995
+**Generated:** 2026-03-31T16:27:29.634097
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 69
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-03-31T16:33:02**
+**2026-03-31T16:27:28**
 - TIMEFRAME_OPTIMIZATION: ETH-USD
   - Reason: Accuracy 60.0% below target, best at 8h
   - Change: default → 8h
