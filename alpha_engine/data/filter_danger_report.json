@@ -1,125 +1,183 @@
 {
-  "generated_at": "2026-03-28T05:47:15Z",
+  "generated_at": "2026-03-31T09:07:15Z",
   "total_analyzed": 2000,
   "dangers": {
-    "asset_class": {
-      "EQUITY": {
-        "trades": 26,
-        "wr": 15.4,
-        "avg_pnl": -2.38,
-        "total_pnl": -61.95,
+    "confidence": {
+      "0.75-0.85": {
+        "trades": 211,
+        "wr": 26.1,
+        "avg_pnl": -1.32,
+        "total_pnl": -277.52,
         "level": "DANGER",
-        "reason": "Stock picks have 15.4% WR and -2.38% avg PnL. Our system works much better on crypto."
+        "reason": "The sweet spot — best risk-adjusted returns historically."
+      },
+      ">=0.85": {
+        "trades": 92,
+        "wr": 31.5,
+        "avg_pnl": -2.55,
+        "total_pnl": -234.82,
+        "level": "DANGER",
+        "reason": "Overconfident picks lose 68.0% of the time. The 0.75-0.85 range is the only profitable confidence tier."
+      }
+    },
+    "asset_class": {
+      "CRYPTO": {
+        "trades": 1977,
+        "wr": 43.5,
+        "avg_pnl": -1.01,
+        "total_pnl": -2001.3,
+        "level": "CAUTION",
+        "reason": "Crypto picks showing 43.5% WR and -1.01% avg PnL."
       }
     },
     "timeframe": {
-      "SCALP": {
-        "trades": 58,
-        "wr": 41.4,
-        "avg_pnl": -0.67,
-        "total_pnl": -38.91,
-        "level": "CAUTION",
-        "reason": "Scalp trades have 41.4% WR and -0.67% avg PnL."
-      },
       "SWING": {
-        "trades": 1091,
-        "wr": 42.7,
-        "avg_pnl": -0.52,
-        "total_pnl": -571.48,
+        "trades": 1125,
+        "wr": 40.6,
+        "avg_pnl": -1.75,
+        "total_pnl": -1973.33,
         "level": "CAUTION",
-        "reason": "Swing trades showing 42.7% WR and -0.52% avg PnL."
+        "reason": "Swing trades showing 40.6% WR and -1.75% avg PnL."
+      },
+      "SCALP": {
+        "trades": 69,
+        "wr": 44.9,
+        "avg_pnl": -0.32,
+        "total_pnl": -22.22,
+        "level": "CAUTION",
+        "reason": "Scalp trades have 44.9% WR and -0.32% avg PnL."
+      },
+      "POSITION": {
+        "trades": 33,
+        "wr": 30.3,
+        "avg_pnl": -0.67,
+        "total_pnl": -22.2,
+        "level": "DANGER",
+        "reason": "Position trades have 30.3% WR and -0.67% avg PnL."
       }
     },
     "direction": {
       "LONG": {
-        "trades": 1498,
-        "wr": 44.8,
-        "avg_pnl": -0.09,
-        "total_pnl": -128.98,
+        "trades": 1490,
+        "wr": 35.9,
+        "avg_pnl": -1.64,
+        "total_pnl": -2441.85,
         "level": "CAUTION",
-        "reason": "Long picks showing 44.8% WR and -0.09% avg PnL."
+        "reason": "Long picks showing 35.9% WR and -1.64% avg PnL."
       }
     },
     "score_tier": {
       "<30": {
-        "trades": 436,
-        "wr": 36.0,
-        "avg_pnl": -0.23,
-        "total_pnl": -99.0,
+        "trades": 90,
+        "wr": 15.7,
+        "avg_pnl": -0.62,
+        "total_pnl": -56.13,
+        "level": "DANGER",
+        "reason": "Ultra-low score picks win only 15.7% of the time. Score >= 50 is the minimum for any edge."
+      },
+      "30-49": {
+        "trades": 1180,
+        "wr": 41.9,
+        "avg_pnl": -0.18,
+        "total_pnl": -211.91,
         "level": "CAUTION",
-        "reason": "Ultra-low score picks win only 36.0% of the time. Score >= 50 is the minimum for any edge."
+        "reason": "Below-threshold picks at 41.9% WR and -0.18% avg. Paper trade zone only."
       }
     },
     "source_system": {
       "aggregated_picks": {
-        "trades": 34,
-        "wr": 23.5,
-        "avg_pnl": -1.14,
-        "total_pnl": -38.59,
+        "trades": 15,
+        "wr": 26.7,
+        "avg_pnl": -0.38,
+        "total_pnl": -5.64,
+        "level": "CAUTION",
+        "reason": "aggregated_picks system has 26.7% WR and -0.38% avg PnL across 15 trades."
+      },
+      "super_signals": {
+        "trades": 37,
+        "wr": 13.5,
+        "avg_pnl": -0.93,
+        "total_pnl": -34.37,
         "level": "DANGER",
-        "reason": "aggregated_picks system has 23.5% WR and -1.14% avg PnL across 34 trades."
+        "reason": "super_signals system has 13.5% WR and -0.93% avg PnL across 37 trades."
       },
       "quan_engine": {
-        "trades": 49,
-        "wr": 24.5,
-        "avg_pnl": -0.22,
-        "total_pnl": -10.98,
-        "level": "CAUTION",
-        "reason": "quan_engine system has 24.5% WR and -0.22% avg PnL across 49 trades."
+        "trades": 42,
+        "wr": 4.8,
+        "avg_pnl": -0.83,
+        "total_pnl": -34.9,
+        "level": "DANGER",
+        "reason": "quan_engine system has 4.8% WR and -0.83% avg PnL across 42 trades."
       },
       "signal_validation": {
         "trades": 10,
-        "wr": 0.0,
-        "avg_pnl": -1.84,
-        "total_pnl": -18.41,
-        "level": "DANGER",
-        "reason": "signal_validation system has 0.0% WR and -1.84% avg PnL across 10 trades."
-      },
-      "kimi_riseoftheclaw": {
-        "trades": 25,
-        "wr": 24.0,
-        "avg_pnl": -1.78,
-        "total_pnl": -44.46,
-        "level": "DANGER",
-        "reason": "kimi_riseoftheclaw system has 24.0% WR and -1.78% avg PnL across 25 trades."
-      },
-      "rapid_fire": {
-        "trades": 37,
-        "wr": 40.5,
-        "avg_pnl": -1.05,
-        "total_pnl": -38.77,
-        "level": "CAUTION",
-        "reason": "rapid_fire system has 40.5% WR and -1.05% avg PnL across 37 trades."
-      },
-      "ml_bg_system_f": {
-        "trades": 10,
         "wr": 30.0,
-        "avg_pnl": -1.84,
-        "total_pnl": -18.44,
+        "avg_pnl": -0.78,
+        "total_pnl": -7.75,
         "level": "DANGER",
-        "reason": "ml_bg_system_f system has 30.0% WR and -1.84% avg PnL across 10 trades."
+        "reason": "signal_validation system has 30.0% WR and -0.78% avg PnL across 10 trades."
       },
       "alpha_engine_fast": {
-        "trades": 42,
-        "wr": 35.7,
-        "avg_pnl": -0.7,
-        "total_pnl": -29.6,
+        "trades": 38,
+        "wr": 39.5,
+        "avg_pnl": -0.53,
+        "total_pnl": -20.12,
         "level": "CAUTION",
-        "reason": "alpha_engine_fast system has 35.7% WR and -0.7% avg PnL across 42 trades."
+        "reason": "alpha_engine_fast system has 39.5% WR and -0.53% avg PnL across 38 trades."
+      },
+      "ml_crypto_pred": {
+        "trades": 27,
+        "wr": 25.9,
+        "avg_pnl": -0.7,
+        "total_pnl": -19.0,
+        "level": "DANGER",
+        "reason": "ml_crypto_pred system has 25.9% WR and -0.7% avg PnL across 27 trades."
+      },
+      "luxalgo_filters": {
+        "trades": 108,
+        "wr": 37.0,
+        "avg_pnl": -0.17,
+        "total_pnl": -18.17,
+        "level": "CAUTION",
+        "reason": "luxalgo_filters system has 37.0% WR and -0.17% avg PnL across 108 trades."
       },
       "copy_trader_clones": {
-        "trades": 14,
-        "wr": 21.4,
-        "avg_pnl": -0.73,
-        "total_pnl": -10.23,
+        "trades": 11,
+        "wr": 18.2,
+        "avg_pnl": -0.79,
+        "total_pnl": -8.72,
         "level": "DANGER",
-        "reason": "copy_trader_clones system has 21.4% WR and -0.73% avg PnL across 14 trades."
+        "reason": "copy_trader_clones system has 18.2% WR and -0.79% avg PnL across 11 trades."
+      },
+      "claude_gainer": {
+        "trades": 50,
+        "wr": 38.0,
+        "avg_pnl": -3.87,
+        "total_pnl": -193.66,
+        "level": "CAUTION",
+        "reason": "claude_gainer system has 38.0% WR and -3.87% avg PnL across 50 trades."
+      },
+      "alpha_engine": {
+        "trades": 492,
+        "wr": 31.9,
+        "avg_pnl": -0.06,
+        "total_pnl": -31.34,
+        "level": "CAUTION",
+        "reason": "alpha_engine system has 31.9% WR and -0.06% avg PnL across 492 trades."
+      },
+      "kimi_riseoftheclaw": {
+        "trades": 17,
+        "wr": 17.6,
+        "avg_pnl": -0.48,
+        "total_pnl": -8.1,
+        "level": "CAUTION",
+        "reason": "kimi_riseoftheclaw system has 17.6% WR and -0.48% avg PnL across 17 trades."
       }
     }
   },
   "summary": {
-    "danger_count": 6,
-    "caution_count": 7,
-    "total_flags": 13
+    "danger_count": 9,
+    "caution_count": 11,
+    "total_flags": 20
   }
 }
