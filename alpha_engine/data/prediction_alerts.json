@@ -3,46 +3,8 @@
     {
       "type": "MODEL_FLAT",
       "severity": "WARNING",
-      "message": "Prediction variance 0.0075 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-03-31T14:18:06.421900+00:00"
-    },
-    {
-      "type": "PSI_SHIFT",
-      "severity": "WARNING",
-      "message": "PSI = 0.267 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-31T14:18:06.421900+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "NZDUSD=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "NZDUSD=X",
-      "strategy": "myfxbook_retail_contrarian",
-      "timestamp": "2026-03-31T14:18:06.460688+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "CADJPY=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "CADJPY=X",
-      "strategy": "myfxbook_retail_contrarian",
-      "timestamp": "2026-03-31T14:18:06.463078+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "RENDERUSDT (ml_enhanced_RENDERUSDT_1h_D_ensemble_stack) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "RENDERUSDT",
-      "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-      "timestamp": "2026-03-31T14:18:06.517480+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_scalp' has 16 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_scalp",
-      "streak": 16,
-      "timestamp": "2026-03-31T14:18:06.517982+00:00"
+      "message": "Prediction variance 0.0053 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-03-31T15:09:22.298955+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -50,41 +12,33 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-03-31T14:18:06.518011+00:00"
+      "timestamp": "2026-03-31T15:09:22.327730+00:00"
     },
     {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "quan_engine_position",
-      "streak": 13,
-      "timestamp": "2026-03-31T14:18:06.518021+00:00"
-    },
-    {
-      "type": "CONSECUTIVE_LOSSES",
-      "severity": "CRITICAL",
-      "message": "Strategy 'volume_spike_breakout' has 11 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
-      "strategy": "volume_spike_breakout",
-      "streak": 11,
-      "timestamp": "2026-03-31T14:18:06.518055+00:00"
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "15 consecutive LONG trades system-wide -- possible herding / directional bias",
+      "direction": "LONG",
+      "streak": 15,
+      "timestamp": "2026-03-31T15:09:22.327806+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 9,
-    "critical": 4,
-    "warning": 5,
+    "total_alerts": 3,
+    "critical": 1,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.4,
-    "center_line": 0.2441
+    "rolling_wr": 0.5,
+    "center_line": 0.234
   },
   "prediction_dist": {
-    "psi": 0.267,
-    "mean_shift": 0.0195,
-    "current_var": 0.0075
+    "psi": 0.1232,
+    "mean_shift": 0.0234,
+    "current_var": 0.0053
   },
-  "updated_at": "2026-03-31T14:18:06.421900+00:00"
+  "updated_at": "2026-03-31T15:09:22.298955+00:00"
 }
