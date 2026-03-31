@@ -241,7 +241,7 @@ def _determine_verdict(metrics):
 # Public API
 # ---------------------------------------------------------------------------
 
-def run_decile_test(closed_picks_path="data/closed_picks.json"):
+def run_decile_test(closed_picks_path="alpha_engine/data/closed_picks.json"):
     """
     Split scored picks into 10 deciles and compute stats per decile.
     Returns (decile_results, separation_metrics).
@@ -267,7 +267,7 @@ def run_decile_test(closed_picks_path="data/closed_picks.json"):
     return results, metrics
 
 
-def run_quintile_test(closed_picks_path="data/closed_picks.json"):
+def run_quintile_test(closed_picks_path="alpha_engine/data/closed_picks.json"):
     """
     Same as decile test but with 5 buckets (Q1-Q5).
     Better for smaller samples (<100 picks per decile).
@@ -293,7 +293,7 @@ def run_quintile_test(closed_picks_path="data/closed_picks.json"):
     return results, metrics
 
 
-def test_by_regime(closed_picks_path="data/closed_picks.json"):
+def test_by_regime(closed_picks_path="alpha_engine/data/closed_picks.json"):
     """Run decile test separately for BULL, BEAR, NEUTRAL regime picks."""
     picks = _load_scored_picks(closed_picks_path)
     regime_groups = {}
@@ -333,7 +333,7 @@ def test_by_regime(closed_picks_path="data/closed_picks.json"):
     return results
 
 
-def test_by_asset_class(closed_picks_path="data/closed_picks.json"):
+def test_by_asset_class(closed_picks_path="alpha_engine/data/closed_picks.json"):
     """Run decile test separately for crypto, forex, equity."""
     picks = _load_scored_picks(closed_picks_path)
     class_groups = {}
@@ -373,7 +373,7 @@ def test_by_asset_class(closed_picks_path="data/closed_picks.json"):
     return results
 
 
-def generate_report(closed_picks_path="data/closed_picks.json"):
+def generate_report(closed_picks_path="alpha_engine/data/closed_picks.json"):
     """
     Main entry point: runs all tests, outputs a structured JSON report.
     Saves to data/decile_test.json.
@@ -428,5 +428,5 @@ def generate_report(closed_picks_path="data/closed_picks.json"):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "data/closed_picks.json"
+    path = sys.argv[1] if len(sys.argv) > 1 else "alpha_engine/data/closed_picks.json"
     generate_report(path)
