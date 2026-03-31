@@ -109,7 +109,7 @@ def _entry_timestamp_ms(pick: dict) -> int | None:
       1. Timestamp embedded in the pick ID (last :: segment)
       2. entry_date string parsed as date -> midnight UTC
     """
-    pick_id = pick.get("id", "")
+    pick_id = str(pick.get("id", ""))
     parts = pick_id.split("::")
     if len(parts) >= 4:
         try:
