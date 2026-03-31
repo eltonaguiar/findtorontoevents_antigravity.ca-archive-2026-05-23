@@ -966,6 +966,99 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 10
             penalties.append(f"track_record_poor({track_record:.0f}):-10")
 
+    # ── QUANT PLAN SCORING ENHANCEMENTS (Mar 31, 2026) ──
+    # Based on 1886 closed pick DNA, inverse analysis, and statistical validation.
+    # All picks stay visible — better picks get higher scores.
+
+    # Q1. INVERSE STRATEGY DETECTION: strategies with <30% WR on LONGs
+    # Data: quan_engine LONG 29% WR (387 trades), ml_crypto_predictor LONG 0% WR (41)
+    # If a strategy is a known bad LONG predictor, heavily penalize LONG picks from it
+    _INVERSE_LONG_PENALTIES = {
+        "ml_crypto_predictor": -20,   # 0% WR on LONGs (41 trades)
+        "quan_engine": -15,           # 29% WR on LONGs (387 trades)
+        "atr_regime_rsi": -12,        # 23% WR on LONGs (26 trades)
+        "ensemble": -10,              # 24% WR on LONGs (45 trades)
+        "enhanced_ml_a_xgboost": -10, # 29% WR on LONGs (24 trades)
+        "macd_crossover": -10,        # 25% WR on LONGs (8 trades)
+    }
+    if direction in ("LONG", "BUY"):
+        for inv_strat, inv_penalty in _INVERSE_LONG_PENALTIES.items():
+            if inv_strat in strategy_l:
+                score += inv_penalty
+                penalties.append(f"inverse_long_trap({inv_strat}):{inv_penalty}")
+                break
+
+    # Q2. KELLY-INSPIRED CONFIDENCE BONUS: picks with optimal params get boosted
+    # Data: confidence 70-80% = 64% WR (only profitable band)
+    # Data: R:R 1.2-1.5 = 67% WR (best bracket)
+    # Combined: if both in optimal range, big boost
+    _conf = _float(pick.get("confidence", 0))
+    if _conf > 1: _conf = _conf / 100  # normalize
+    _rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
+    if 0.70 <= _conf <= 0.80 and 1.2 <= _rr <= 1.5:
+        score += 15  # Golden combo: optimal confidence + optimal R:R
+        penalties.append("kelly_golden_combo:+15")
+    elif 0.70 <= _conf <= 0.80:
+        score += 8  # Confidence in sweet spot
+        penalties.append("conf_sweet_spot:+8")
+    elif 1.2 <= _rr <= 1.5:
+        score += 5  # R:R in sweet spot
+        penalties.append("rr_sweet_spot:+5")
+
+    # Q3. TRADE COUNT RELIABILITY BONUS (more data = more trustworthy)
+    # Kelly fraction scales with trade count — reflect this in score
+    _fwd_trades = max(
+        _float(pick.get("strat_fwd_trades", 0)),
+        _float(pick.get("strategy_fwd_trades", 0)),
+        _float(pick.get("forward_trades", 0)),
+    )
+    if _fwd_trades >= 200:
+        score += 10  # Half-Kelly territory — high trust
+        penalties.append(f"trade_count_elite({_fwd_trades:.0f}):+10")
+    elif _fwd_trades >= 100:
+        score += 7
+        penalties.append(f"trade_count_strong({_fwd_trades:.0f}):+7")
+    elif _fwd_trades >= 50:
+        score += 4
+        penalties.append(f"trade_count_decent({_fwd_trades:.0f}):+4")
+    elif _fwd_trades < 10 and _fwd_trades > 0:
+        score -= 5  # Too few trades to trust
+        penalties.append(f"trade_count_thin({_fwd_trades:.0f}):-5")
+
+    # Q4. 100% WR PROVEN COMBO SUPER-BOOST
+    # 15 combos with 100% WR across 141 picks — give massive boost when matched
+    _100WR_COMBOS = {
+        ("ml_crypto_predictor", "FETUSDT", "SHORT"): 25,
+        ("st_rsi_momentum_confluence", "ARBUSDT", "LONG"): 20,
+        ("st_rsi_momentum_confluence", "AVAXUSDT", "LONG"): 15,
+        ("st_fear_greed_contrarian", "XRPUSDT", "LONG"): 15,
+        ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
+        ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
+        ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
+        ("st_rsi_momentum_confluence", "ETHUSDT", "LONG"): 12,
+    }
+    _sym = str(pick.get("symbol", "") or "").upper()
+    for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
+        if combo_strat in strategy_l and combo_sym == _sym and combo_dir == direction:
+            score += combo_boost
+            penalties.append(f"100pct_wr_combo({combo_strat[:20]}+{combo_sym}+{combo_dir}):+{combo_boost}")
+            break
+
+    # Q5. REGIME-AWARE DIRECTION PREMIUM (from 1886 pick analysis)
+    # SHORT = 68% WR overall, LONG = 36% in extreme fear
+    # Scale the premium by how extreme the fear is (use FGI if available)
+    _fgi = _float(pick.get("fear_greed", pick.get("fgi", 0)))
+    if _fgi > 0 and _fgi < 25:
+        _fear_intensity = (25 - _fgi) / 25  # 1.0 at FGI=0, 0.0 at FGI=25
+        if direction in ("SHORT", "SELL"):
+            _regime_boost = int(12 * _fear_intensity)
+            score += _regime_boost
+            penalties.append(f"fear_short_premium(fgi={_fgi:.0f}):+{_regime_boost}")
+        elif direction in ("LONG", "BUY"):
+            _regime_penalty = int(-8 * _fear_intensity)
+            score += _regime_penalty
+            penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
+
     # Clamp to 0-100
     score = max(0.0, min(100.0, score))
 
