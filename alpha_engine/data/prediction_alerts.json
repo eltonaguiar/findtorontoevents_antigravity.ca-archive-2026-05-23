@@ -1,66 +1,16 @@
 {
   "alerts": [
     {
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0074 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-03-31T17:08:53.720278+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
-      "severity": "CRITICAL",
-      "message": "PSI = 1.086 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-03-31T16:09:55.200719+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
       "severity": "WARNING",
-      "message": "EURGBP=X (myfxbook_retail_contrarian) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "EURGBP=X",
-      "strategy": "myfxbook_retail_contrarian",
-      "timestamp": "2026-03-31T16:09:55.259244+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "CL=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "CL=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.262862+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZN=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZN=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.263771+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "NG=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "NG=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.264676+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZW=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZW=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.265586+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZC=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.266508+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZS=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZS=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-03-31T16:09:55.267424+00:00"
+      "message": "PSI = 0.236 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-03-31T17:08:53.720278+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -68,25 +18,25 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-03-31T16:09:55.267600+00:00"
+      "timestamp": "2026-03-31T17:08:53.752078+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 9,
-    "critical": 2,
-    "warning": 7,
+    "total_alerts": 3,
+    "critical": 1,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.25,
-    "center_line": 0.2296
+    "rolling_wr": 0.15,
+    "center_line": 0.2216
   },
   "prediction_dist": {
-    "psi": 1.086,
-    "mean_shift": 0.0367,
-    "current_var": 0.0227
+    "psi": 0.2356,
+    "mean_shift": 0.0061,
+    "current_var": 0.0074
   },
-  "updated_at": "2026-03-31T16:09:55.200719+00:00"
+  "updated_at": "2026-03-31T17:08:53.720278+00:00"
 }
