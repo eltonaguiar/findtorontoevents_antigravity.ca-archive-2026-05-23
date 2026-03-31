@@ -1,7 +1,7 @@
 {
   "created_at": "2026-03-21T08:48:06.066016+00:00",
   "starting_balance": 10000,
-  "current_balance": 9981.688911038187,
+  "current_balance": 9981.846775027629,
   "leverage": 1,
   "tracker_type": "copytrader_raw_ungated",
   "description": "UNGATED copy trader forward-test. Accepts ALL picks with NO safety gates (no min score, no blacklist, no correlation limits, no LONG-only, no cooldowns). Purpose: compare pure signals vs gated version to see if gates add value.",
@@ -195,28 +195,26 @@
       "consensus_count": 1,
       "ungated": true
     },
-    "FETUSDT_ml_enhanced_FETUSDT_1d_B_lightgbm": {
-      "symbol": "FETUSDT",
-      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+    "ZKUSDT_ml_enhanced_ZKUSDT_4h_D_ensemble_stack": {
+      "symbol": "ZKUSDT",
+      "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
       "direction": "BUY",
-      "entry_price": 0.231085,
-      "take_profit": 0.26488,
-      "stop_loss": 0.22415245,
-      "score": 54.0,
-      "position_size": 40.0,
+      "entry_price": 0.01747,
+      "take_profit": 0.01860555,
+      "stop_loss": 0.01698259,
+      "score": 47.0,
+      "position_size": 60.0,
       "leverage": 1,
-      "opened_at": "2026-03-30T21:32:15.591763+00:00",
-      "current_pnl_pct": -1.392993919986152,
-      "current_pnl_usdt": -0.5571975679944609,
-      "hwm_price": 0.231085,
+      "opened_at": "2026-03-31T23:24:18.347862+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 0.01747,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0,
-      "ml_score_at_entry": 0.54,
+      "ml_score_at_entry": 0.47,
       "conformal_multiplier": 0.5,
       "consensus_count": 1,
-      "ungated": true,
-      "current_price": 0.227866,
-      "last_checked": "2026-03-31T07:45:49.092035+00:00"
+      "ungated": true
     }
   },
   "closed_positions": [
@@ -659,6 +657,35 @@
       "pnl_pct": -4.745711011632411,
       "pnl_usdt": -4.271139910469169,
       "hours_held": 15.5
+    },
+    {
+      "symbol": "FETUSDT",
+      "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+      "direction": "BUY",
+      "entry_price": 0.231085,
+      "take_profit": 0.26488,
+      "stop_loss": 0.22415245,
+      "score": 54.0,
+      "position_size": 40.0,
+      "leverage": 1,
+      "opened_at": "2026-03-30T21:32:15.591763+00:00",
+      "current_pnl_pct": -1.392993919986152,
+      "current_pnl_usdt": -0.5571975679944609,
+      "hwm_price": 0.231997,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 0.54,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "ungated": true,
+      "current_price": 0.227866,
+      "last_checked": "2026-03-31T07:45:49.092035+00:00",
+      "close_reason": "TIME_EXIT_PROFIT",
+      "close_price": 0.231997,
+      "close_time": "2026-03-31T23:24:18.347862+00:00",
+      "pnl_pct": 0.39465997360278515,
+      "pnl_usdt": 0.15786398944111407,
+      "hours_held": 25.9
     }
   ],
   "snapshots": [
@@ -4261,22 +4288,32 @@
       "total_trades": 26,
       "wins": 5,
       "losses": 11
+    },
+    {
+      "time": "2026-03-31T23:24:18.347862+00:00",
+      "balance": 9981.846775027629,
+      "unrealized_pnl": 0,
+      "equity": 9981.846775027629,
+      "open_positions": 10,
+      "total_trades": 27,
+      "wins": 6,
+      "losses": 11
     }
   ],
   "stats": {
-    "total_trades": 26,
-    "wins": 5,
+    "total_trades": 27,
+    "wins": 6,
     "losses": 11,
     "tp_hits": 1,
     "sl_hits": 8,
     "trailing_stops": 0,
-    "time_exits": 7,
-    "total_pnl_usdt": -18.311088961815788,
+    "time_exits": 8,
+    "total_pnl_usdt": -18.153224972374673,
     "best_trade_pnl": 3.7871802152980423,
     "worst_trade_pnl": -10.60606060606061,
     "copytrader_metrics": {
-      "avg_hold_hours": 55.71,
-      "total_hold_hours": 891.4000000000001,
+      "avg_hold_hours": 53.96,
+      "total_hold_hours": 917.3000000000001,
       "hold_duration_buckets": {
         "0-4h": {
           "trades": 0,
@@ -4294,9 +4331,9 @@
           "pnl": -5.47
         },
         "24h+": {
-          "trades": 10,
-          "wins": 2,
-          "pnl": -17.6
+          "trades": 11,
+          "wins": 3,
+          "pnl": -17.44
         }
       },
       "entry_hour_performance": {
@@ -4321,9 +4358,9 @@
           "pnl": 0.7
         },
         "21": {
-          "trades": 1,
-          "wins": 1,
-          "pnl": 3.79
+          "trades": 2,
+          "wins": 2,
+          "pnl": 3.95
         },
         "5": {
           "trades": 1,
