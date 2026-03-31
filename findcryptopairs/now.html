@@ -55,11 +55,11 @@
 
     <div class="stats-bar">
         <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
-        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">32101</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">32104</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.5%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1027</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2040</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">12</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">3</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 30, 2026 10:25 PM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: Mar 30, 2026 11:42 PM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -182,7 +182,7 @@
             <td class="pnl-neg">-3.29%</td>
         </tr><tr>
             <td>st_obv_support_divergence</td>
-            <td>1451</td>
+            <td>1452</td>
             <td>11</td>
             <td>47</td>
             <td class="pnl-neg">19.0%</td>
@@ -192,7 +192,7 @@
             <td class="pnl-neg">-3.40%</td>
         </tr><tr>
             <td>st_fear_greed_contrarian</td>
-            <td>4879</td>
+            <td>4881</td>
             <td>14</td>
             <td>78</td>
             <td class="pnl-neg">15.2%</td>
@@ -270,30 +270,30 @@
             <thead><tr>
                 <th>Time</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>PnL</th><th>1.5:1</th><th>2:1</th>
             </tr></thead>
-            <tbody><tr style="">
+            <tbody><tr style="opacity:0.6">
             <td>Mar 30 10:06 PM EST</td>
             <td class="symbol">TRXUSDT</td>
             <td>st_obv_support_divergence</td>
             <td>$0.3189</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-pos">+0.00%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Mar 30 10:06 PM EST</td>
             <td class="symbol">APTUSDT</td>
             <td>st_fear_greed_contrarian</td>
             <td>$0.9000</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-        </tr><tr style="">
+            <td><span class="pnl-pos">+0.22%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+        </tr><tr style="opacity:0.6">
             <td>Mar 30 10:06 PM EST</td>
             <td class="symbol">APTUSDT</td>
             <td>st_fear_greed_contrarian</td>
             <td>$0.9000</td>
-            <td><span style="color:#888">pending</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
-            <td><span class="badge badge-medium">PENDING</span></td>
+            <td><span class="pnl-pos">+0.22%</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
+            <td><span class="badge badge-low">EXPIRED</span></td>
         </tr><tr style="opacity:0.6">
             <td>Mar 30 08:58 PM EST</td>
             <td class="symbol">EURUSDT</td>
@@ -675,8 +675,8 @@
     </div>
 
     <div class="last-updated">
-        Scan: Mar 30, 2026 10:25 PM EST | Run ID: 76ae4901 | Resolved: 12 picks |
-        TP hit: 2 (1.5:1) / 2 (2:1)
+        Scan: Mar 30, 2026 11:42 PM EST | Run ID: c3d2dd8e | Resolved: 3 picks |
+        TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
 <script>
@@ -690,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-03-31T03:25:41Z');
+    var scanUTC = new Date('2026-03-31T04:42:02Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
