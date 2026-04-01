@@ -241,6 +241,17 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
     # Strategies confirmed OVERFIT by Monte Carlo — never boost, always 0
     MC_CONFIRMED_OVERFIT = {"quan_engine_scalp", "quan_engine_position", "macd_crossover"}
 
+    # Walk-forward FAILING strategies — cap maximum boost (monitor can't exceed these)
+    WF_FAILING_CAPS = {
+        "clone_hl_copy_Auros_66M": 10,       # WF FAILING 61.5% WR
+        "funding_momentum": 0,                # WF FAILING 35.6% WR
+        "st_fear_greed_contrarian": 15,       # WF FAILING but +82% total PnL
+        "fractal_sr_bounce": 5,               # WF FAILING 40% WR
+        "ensemble": -5,                       # WF FAILING 29.6% WR
+        "st_rsi_momentum_confluence": 0,      # WF FAILING 33.3% WR
+        "enhanced_ml_A_xgboost": -10,         # WF FAILING 29.6% WR
+    }
+
     for strat, data in snapshot.get("strategies", {}).items():
         # Skip confirmed OVERFIT strategies — they must not get positive boosts
         if strat in MC_CONFIRMED_OVERFIT:
@@ -302,6 +313,13 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
                 reasons.append("greed_short_penalty:-10")
 
         final_adj = max(min(new_adj + regime_adj, MAX_BOOST), MAX_PENALTY)
+
+        # Enforce WF-FAILING caps — these strategies must not exceed their ceiling
+        if strat in WF_FAILING_CAPS:
+            cap = WF_FAILING_CAPS[strat]
+            if final_adj > cap:
+                final_adj = cap
+                reasons.append(f"wf_failing_cap:{cap}")
 
         if final_adj != current_adj or reasons:
             adjustments[strat] = {
