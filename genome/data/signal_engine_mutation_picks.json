@@ -1,20 +1,52 @@
 {
   "metadata": {
-    "timestamp": "2026-04-01T20:55:22.436979+00:00",
+    "timestamp": "2026-04-01T21:28:46.961558+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "ADAUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.2503,
+      "take_profit": 0.255284,
+      "stop_loss": 0.246701,
+      "confidence": 0.6909,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=58.8, mom3d=+0.6%, mom7d=+0.6% \u2014 pure trend follow",
+      "timestamp": "2026-04-01T21:28:46.930521+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.33,
+      "rsi_14": 58.8,
+      "macd_hist": 4.34e-06,
+      "ema_cross": 1,
+      "momentum_3d": 0.0064,
+      "momentum_7d": 0.0064,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
     "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
