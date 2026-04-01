@@ -1,25 +1,106 @@
 {
   "metadata": {
-    "timestamp": "2026-04-01T02:14:33.240801+00:00",
+    "timestamp": "2026-04-01T02:50:45.766288+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 3,
+    "mutations_triggered": 3,
+    "mutations_silent": 15,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "symbol": "BTCUSDT",
+      "signal_type": "SELL",
+      "entry_price": 67639.33,
+      "take_profit": 66511.49,
+      "stop_loss": 68316.03,
+      "confidence": 0.6947,
+      "risk_reward": 1.67,
+      "reason": "Gainer compression: BB width=0.011 (<3%), RSI=51.3, vol=1.0x, 10-bar mom=-0.04%",
+      "timestamp": "2026-04-01T02:50:45.639628+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer",
+      "mutation_type": "conservative",
+      "bb_width": 0.0106,
+      "rsi_14": 51.3,
+      "volume_ratio": 1.03,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "claude_ml_moderate_mut",
+      "symbol": "WUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.0142,
+      "take_profit": 0.014601,
+      "stop_loss": 0.0139,
+      "confidence": 0.615,
+      "risk_reward": 1.33,
+      "reason": "Claude ML moderate: pump_score=0.45 (threshold>=0.45), RSI=39.4, vol=0.2x, mom7d=-2.07%",
+      "timestamp": "2026-04-01T02:50:45.591013+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "claude_gainer_ml_perf",
+      "mutation_type": "moderate",
+      "rsi_14": 39.4,
+      "volume_ratio": 0.21,
+      "pump_score": 0.45,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "justin_scalper_mut",
+      "symbol": "BTCUSDT",
+      "signal_type": "SELL",
+      "entry_price": 67639.33,
+      "take_profit": 66962.63,
+      "stop_loss": 68752.35,
+      "confidence": 0.5749,
+      "risk_reward": 0.61,
+      "reason": "Justin scalper: 8-bar breakout, vol=1.45x, RSI=51.3, range=1.31%, ATR_mult=1.2",
+      "timestamp": "2026-04-01T02:50:45.764022+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "justin_breakout_volume_v2",
+      "mutation_type": "scalper",
+      "volume_ratio": 1.45,
+      "rsi_14": 51.3,
+      "range_pct": 0.0131,
+      "timeframe": "4h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "claude_ml_moderate_mut",
+      "parent": "claude_gainer_ml_perf",
+      "mutation": "moderate",
+      "picks": 1
+    },
+    {
+      "strategy": "gainer_compression_relaxed_mut",
+      "parent": "claude_gainer",
+      "mutation": "conservative",
+      "picks": 1
+    },
+    {
+      "strategy": "justin_scalper_mut",
+      "parent": "justin_breakout_volume_v2",
+      "mutation": "scalper",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
-    "claude_ml_moderate_mut",
     "claude_ml_aggressive_mut",
     "kimi_funding_arb_relaxed_mut",
     "kimi_flash_crash_relaxed_mut",
     "kimi_bollinger_aggressive_mut",
     "kimi_drought_adaptive_mut",
-    "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
     "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",
@@ -28,7 +109,6 @@
     "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
     "justin_moderate_mut",
-    "justin_aggressive_mut",
-    "justin_scalper_mut"
+    "justin_aggressive_mut"
   ]
 }
