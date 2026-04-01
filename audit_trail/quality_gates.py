@@ -24,12 +24,12 @@ _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>B
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 45   # Smart picks still need minimum quality
+SMART_PICKS_MIN_SCORE = 35   # Lowered: golden combo starts at 40, give buffer for scoring variance
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
-SMART_PICKS_MAX_RR = 1.75      # R:R ceiling — Filter H: Block R:R >= 2.0 improved WR 60% -> 75%
+SMART_PICKS_MAX_RR = 3.5       # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
 SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
@@ -1261,7 +1261,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     if sym_track_total >= 3 and sym_track_wr < 45:
         return False
-    if wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+    # Hard-block only REJECTED/BROKEN; FAILING is a soft penalty (score already penalizes it)
+    if wf_verdict in {"REJECTED", "BROKEN"}:
         return False
     if tech_bucket in {"strong_opposition", "weak_opposition"}:
         return False
