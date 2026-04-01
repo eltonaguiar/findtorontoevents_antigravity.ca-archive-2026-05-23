@@ -1,11 +1,11 @@
 [
   {
-    "timestamp": "2026-04-01T03:16:17.013337",
+    "timestamp": "2026-04-01T05:01:52.838653",
     "tweaks": [
       {
         "target": "BTC-USD",
         "type": "SYMBOL_DISABLE",
-        "reason": "Accuracy 40.0% below minimum 55.0%",
+        "reason": "Accuracy 50.0% below minimum 55.0%",
         "old_value": "enabled",
         "new_value": "disabled",
         "expected_improvement": "Remove underperforming asset"
@@ -20,6 +20,14 @@
       },
       {
         "target": "SOL-USD",
+        "type": "SYMBOL_DISABLE",
+        "reason": "Accuracy 50.0% below minimum 55.0%",
+        "old_value": "enabled",
+        "new_value": "disabled",
+        "expected_improvement": "Remove underperforming asset"
+      },
+      {
+        "target": "XRP-USD",
         "type": "SYMBOL_DISABLE",
         "reason": "Accuracy 50.0% below minimum 55.0%",
         "old_value": "enabled",
@@ -52,11 +60,19 @@
       },
       {
         "target": "EUR-USD",
-        "type": "SYMBOL_DISABLE",
-        "reason": "Accuracy 50.0% below minimum 55.0%",
-        "old_value": "enabled",
-        "new_value": "disabled",
-        "expected_improvement": "Remove underperforming asset"
+        "type": "TIMEFRAME_OPTIMIZATION",
+        "reason": "Accuracy 60.0% below target, best at 4h",
+        "old_value": "default",
+        "new_value": "4h",
+        "expected_improvement": "Focus on 4h timeframe"
+      },
+      {
+        "target": "USD-JPY",
+        "type": "TIMEFRAME_OPTIMIZATION",
+        "reason": "Accuracy 60.0% below target, best at 4h",
+        "old_value": "default",
+        "new_value": "4h",
+        "expected_improvement": "Focus on 4h timeframe"
       }
     ]
   }
