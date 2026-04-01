@@ -3459,10 +3459,22 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active Picks</span><span class="nc-val">' + catActive.length + '</span></div>';
       cardsHtml += '<div class="nc-nodata">No closed picks yet</div>';
     } else if (resolved > 0) {
+      // Compute unrealized PnL from active positions
+      var unrealizedPnl = 0;
+      catActive.forEach(function(p) {
+        var upnl = p.unrealized_pnl_pct || p._livePnl || 0;
+        unrealizedPnl += Math.max(-500, Math.min(500, upnl));
+      });
+      var overallPnl = totalPnl + unrealizedPnl;
+      var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
+      var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + catClosed.length + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Total PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
     } else {
       cardsHtml += '<div class="nc-nodata">No data</div>';
     }
@@ -3879,14 +3891,14 @@ function populateFilters() {
 
   // Populate asset dropdown from actual data
   var allPicks = [].concat(D.picks && D.picks.active || [], D.picks && D.picks.recent_closed || []);
-  var assetLabels = {CRYPTO:'Crypto',EQUITY:'Equity',FOREX:'Forex',COMMODITY:'Commodity',FUTURES:'Futures',ETF:'ETF',SPORTS:'Sports'};
+  var assetLabels = {CRYPTO:'Crypto',EQUITY:'Equity',FOREX:'Forex',COMMODITY:'Commodity',FUTURES:'Futures',ETF:'ETF'};
   var assetSet = {};
   allPicks.forEach(function(p) {
     var ac = (p.asset_class || '').toUpperCase();
     if (ac && ac !== 'STOCK') assetSet[ac === 'STOCK' ? 'EQUITY' : ac] = true;
   });
   // Preferred order
-  var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
+  var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var assetSel = el('f-asset');
   assetOrder.forEach(function(k) {
     if (assetSet[k]) {
