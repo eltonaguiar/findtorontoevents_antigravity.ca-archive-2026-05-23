@@ -131,6 +131,18 @@ def _qualifies(pick: dict) -> bool:
     if entry <= 0 or tp <= 0 or sl <= 0:
         return False
 
+    # LESSON 1: Stale picks lose. Max 6h age for real money.
+    ts = pick.get("timestamp", pick.get("created_at", pick.get("generated_at", "")))
+    if ts:
+        try:
+            from datetime import datetime, timezone
+            pdt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            age_h = (datetime.now(timezone.utc) - pdt).total_seconds() / 3600
+            if age_h > 6:
+                return False  # Too stale for real money
+        except Exception:
+            pass
+
     # R:R must be reasonable
     if rr > MAX_RR and rr > 0:
         return False
