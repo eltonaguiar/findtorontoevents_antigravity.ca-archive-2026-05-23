@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "timestamp": "2026-04-01T10:38:44.695749+00:00",
+    "timestamp": "2026-04-01T11:15:31.077468+00:00",
     "total_mutations": 4,
-    "total_picks": 1,
+    "total_picks": 2,
     "mutations_triggered": 1,
     "mutations_silent": 3,
     "symbols_scanned": 15,
@@ -11,41 +11,67 @@
   },
   "picks": [
     {
-      "strategy": "signal_engine_wide_net_mut",
+      "strategy": "signal_engine_momentum_mut",
       "symbol": "SEIUSDT",
       "signal_type": "BUY",
       "entry_price": 0.0553,
-      "take_profit": 0.057724,
-      "stop_loss": 0.053482,
-      "confidence": 0.665,
-      "risk_reward": 1.33,
-      "reason": "Signal engine wide net: conf_score=0.49 (>= 0.45), RSI=66.7, vol=1.3x (>= 0.8), 15-symbol scan",
-      "timestamp": "2026-04-01T10:38:44.595539+00:00",
+      "take_profit": 0.057425,
+      "stop_loss": 0.053765,
+      "confidence": 0.7406,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=66.4, mom3d=+0.7%, mom7d=+6.1% \u2014 pure trend follow",
+      "timestamp": "2026-04-01T11:15:31.073082+00:00",
       "category": "crypto",
       "source_system": "genome",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
       "parent_system": "crypto_signal_engine",
-      "mutation_type": "moderate",
-      "conf_score": 0.49,
-      "rsi_14": 66.7,
-      "volume_ratio": 1.25,
-      "bb_position": 0.873,
-      "momentum_3d": -0.0107,
+      "mutation_type": "aggressive",
+      "momentum_score": 0.41,
+      "rsi_14": 66.4,
+      "macd_hist": 0.00051401,
+      "ema_cross": 1,
+      "momentum_3d": 0.0073,
+      "momentum_7d": 0.0614,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "ADAUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.2483,
+      "take_profit": 0.253654,
+      "stop_loss": 0.244433,
+      "confidence": 0.6902,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=56.7, mom3d=+0.6%, mom7d=+1.5% \u2014 pure trend follow",
+      "timestamp": "2026-04-01T11:15:31.037289+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.33,
+      "rsi_14": 56.7,
+      "macd_hist": 0.00059293,
+      "ema_cross": 1,
+      "momentum_3d": 0.0061,
+      "momentum_7d": 0.0147,
       "timeframe": "1h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "signal_engine_wide_net_mut",
+      "strategy": "signal_engine_momentum_mut",
       "parent": "crypto_signal_engine",
-      "mutation": "moderate",
-      "picks": 1
+      "mutation": "aggressive",
+      "picks": 2
     }
   ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_wide_net_mut",
+    "signal_engine_no_premium_mut"
   ]
 }
