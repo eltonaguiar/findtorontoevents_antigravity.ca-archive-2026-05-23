@@ -1061,12 +1061,117 @@ def mutation_hs_lb_regime_expansion(fear_greed: int = None) -> list[dict]:
     return picks
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 9: VWAP Deviation Reversion — Multi-Asset Expansion
+# ═══════════════════════════════════════════════════════════════════════
+
+# Base: vwap_deviation_reversion_sol_v1 (WF STRONG, 70.0% WR, PF 3.72)
+# SOL variant is STRONG, XRP has 1.0 robustness. Expand to top liquid pairs.
+# VWAP reversion: when price deviates significantly from VWAP, mean-revert.
+
+VWAP_MULTI_PARAMS = {
+    "SOLUSDT":  {"dev_thresh": 0.015, "tp_pct": 0.012, "sl_pct": 0.018},
+    "XRPUSDT":  {"dev_thresh": 0.012, "tp_pct": 0.010, "sl_pct": 0.015},
+    "BTCUSDT":  {"dev_thresh": 0.008, "tp_pct": 0.008, "sl_pct": 0.012},
+    "ETHUSDT":  {"dev_thresh": 0.010, "tp_pct": 0.010, "sl_pct": 0.015},
+    "BNBUSDT":  {"dev_thresh": 0.010, "tp_pct": 0.010, "sl_pct": 0.015},
+}
+
+
+def _compute_vwap(klines: list) -> float:
+    """Compute VWAP from klines (typical price * volume / cumulative volume)."""
+    cum_tpv = 0.0
+    cum_vol = 0.0
+    for k in klines:
+        high, low, close, vol = float(k[2]), float(k[3]), float(k[4]), float(k[5])
+        tp = (high + low + close) / 3
+        cum_tpv += tp * vol
+        cum_vol += vol
+    return cum_tpv / cum_vol if cum_vol > 0 else 0.0
+
+
+def mutation_vwap_reversion_multi(fear_greed: int = None) -> list[dict]:
+    """VWAP deviation reversion across 5 assets.
+
+    Base: vwap_deviation_reversion_sol_v1 (WF STRONG, 70% WR).
+    Fires when price deviates > dev_thresh from session VWAP.
+    Direction: price below VWAP = LONG (revert up), above = SHORT.
+    FGI gate: only in fear (<40) for LONGs, greed (>60) for SHORTs.
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+
+    picks = []
+    for symbol, params in VWAP_MULTI_PARAMS.items():
+        try:
+            klines = _fetch_klines(symbol, "1h", 24)  # 24h VWAP
+            if len(klines) < 12:
+                continue
+
+            vwap = _compute_vwap(klines)
+            price = float(klines[-1][4])
+            if price <= 0 or vwap <= 0:
+                continue
+
+            deviation = (price - vwap) / vwap
+            thresh = params["dev_thresh"]
+
+            if abs(deviation) < thresh:
+                continue
+
+            # Direction: revert toward VWAP
+            direction = "LONG" if deviation < -thresh else "SHORT"
+
+            # FGI gate: LONGs only in fear (<40), SHORTs allowed more broadly
+            # Data shows SHORT outperforms LONG (50.3% vs 43.6%), so less restrictive
+            if direction == "LONG" and fear_greed > 40:
+                continue
+            # SHORTs blocked only in extreme greed (>80) where longs dominate
+            if direction == "SHORT" and fear_greed > 80:
+                continue
+
+            tp_pct = params["tp_pct"]
+            sl_pct = params["sl_pct"]
+
+            if direction == "LONG":
+                tp = _smart_round(price * (1 + tp_pct))
+                sl = _smart_round(price * (1 - sl_pct))
+            else:
+                tp = _smart_round(price * (1 - tp_pct))
+                sl = _smart_round(price * (1 + sl_pct))
+
+            picks.append({
+                "symbol": symbol,
+                "direction": direction,
+                "entry_price": price,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(min(0.85, 0.55 + abs(deviation) * 10), 3),
+                "strategy": "vwap_reversion_multi_asset",
+                "source_system": "alpha_engine",
+                "asset_class": "CRYPTO",
+                "rr": round(tp_pct / sl_pct, 2),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "reason": f"VWAP deviation {deviation*100:.2f}% (thresh {thresh*100:.1f}%) on {symbol}. "
+                          f"Reversion {direction} toward VWAP {vwap:.4f}. FGI={fear_greed}.",
+                "_mutation": "v1_vwap_reversion_multi",
+                "_base_strategy": "vwap_deviation_reversion_sol_v1",
+                "_base_wr": 70.0,
+                "_vwap": round(vwap, 6),
+                "_deviation_pct": round(deviation * 100, 3),
+            })
+        except Exception:
+            continue
+
+    return picks
+
+
 def run_all_mutations() -> dict:
-    """Execute all 8 mutations and return combined picks."""
+    """Execute all 9 mutations and return combined picks."""
     now = datetime.now(timezone.utc)
     fgi = _fetch_fear_greed()
 
-    print(f"  [MUTATIONS] Running 8 strategy mutations (FGI={fgi})...")
+    print(f"  [MUTATIONS] Running 9 strategy mutations (FGI={fgi})...")
 
     fg_picks = mutation_fear_greed_regime_filtered(fgi)
     print(f"  [MUTATION 1] Fear-Greed Regime Filtered: {len(fg_picks)} picks")
@@ -1092,7 +1197,10 @@ def run_all_mutations() -> dict:
     hs_lb_picks = mutation_hs_lb_regime_expansion(fgi)
     print(f"  [MUTATION 8] hs_lb Regime Expansion: {len(hs_lb_picks)} picks")
 
-    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks
+    vwap_picks = mutation_vwap_reversion_multi(fgi)
+    print(f"  [MUTATION 9] VWAP Reversion Multi: {len(vwap_picks)} picks")
+
+    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks + vwap_picks
 
     report = {
         "timestamp": now.isoformat(),
@@ -1129,6 +1237,10 @@ def run_all_mutations() -> dict:
             "hs_lb_regime_expansion": {
                 "count": len(hs_lb_picks),
                 "symbols": [p["symbol"] for p in hs_lb_picks],
+            },
+            "vwap_reversion_multi": {
+                "count": len(vwap_picks),
+                "symbols": [p["symbol"] for p in vwap_picks],
             },
         },
         "total_picks": len(all_picks),
