@@ -49,6 +49,27 @@ gh run rerun --failed <run_id>
 
 Report success/failure for each rerun attempt.
 
+### Chronically Cancelled Workflows
+
+Also check for workflows whose latest run is `cancelled` with 0 recent successes — these are being killed by concurrency and never completing:
+
+```bash
+gh run list --branch main --limit 200 --json workflowName,status,conclusion,createdAt \
+  --jq '
+    [group_by(.workflowName)[] |
+     {name: .[0].workflowName,
+      latest: (sort_by(.createdAt) | last | .conclusion),
+      success: [.[] | select(.conclusion == "success")] | length,
+      cancelled: [.[] | select(.conclusion == "cancelled")] | length,
+      total: length} |
+     select(.latest == "cancelled" and .success == 0)] |
+    sort_by(.cancelled) | reverse |
+    .[] | "\(.name)\tcancelled=\(.cancelled)/\(.total)\tsuccess=\(.success)"
+  '
+```
+
+If found, retrigger them with `gh workflow run "<name>" --ref main`.
+
 ### Notes
 
 - The existing `actions-failure-guardian.yml` workflow does this automatically every hour via the GitHub API and posts to Discord. This command is for **manual double-checks** from the CLI.
