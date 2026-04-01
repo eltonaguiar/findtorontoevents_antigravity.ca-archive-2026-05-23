@@ -1,6 +1,6 @@
 {
   "report_type": "walk_forward_backtest",
-  "generated_at": "2026-04-01T05:09:38.289735+00:00",
+  "generated_at": "2026-04-01T05:52:46.255730+00:00",
   "parameters": {
     "train_days": 60,
     "test_days": 30,
@@ -120,23 +120,23 @@
               },
               "out_of_sample": {
                 "total_trades": 3,
-                "win_rate": 33.33,
-                "profit_factor": 1.097,
-                "avg_pnl_pct": 0.07,
-                "max_drawdown_pct": 2.1557,
-                "sharpe": 0.5,
-                "total_pnl_pct": 0.2101
+                "win_rate": 66.67,
+                "profit_factor": 1.32,
+                "avg_pnl_pct": 0.2209,
+                "max_drawdown_pct": 2.07,
+                "sharpe": 1.578,
+                "total_pnl_pct": 0.6627
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 17,
-            "win_rate": 23.53,
-            "profit_factor": 0.009,
-            "avg_pnl_pct": -1.3509,
+            "win_rate": 29.41,
+            "profit_factor": 0.029,
+            "avg_pnl_pct": -1.3243,
             "max_drawdown_pct": 14.6609,
-            "sharpe": -9.163,
-            "total_pnl_pct": -22.9654,
+            "sharpe": -8.894,
+            "total_pnl_pct": -22.5128,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -248,22 +248,22 @@
               "out_of_sample": {
                 "total_trades": 4,
                 "win_rate": 50.0,
-                "profit_factor": 1.264,
-                "avg_pnl_pct": 0.4494,
+                "profit_factor": 1.385,
+                "avg_pnl_pct": 0.6555,
                 "max_drawdown_pct": 6.8031,
-                "sharpe": 1.46,
-                "total_pnl_pct": 1.7975
+                "sharpe": 2.084,
+                "total_pnl_pct": 2.622
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 19,
             "win_rate": 21.05,
-            "profit_factor": 0.101,
-            "avg_pnl_pct": -1.6175,
+            "profit_factor": 0.126,
+            "avg_pnl_pct": -1.5741,
             "max_drawdown_pct": 19.487,
-            "sharpe": -15.814,
-            "total_pnl_pct": -30.7331,
+            "sharpe": -15.658,
+            "total_pnl_pct": -29.9086,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -882,23 +882,23 @@
               },
               "out_of_sample": {
                 "total_trades": 4,
-                "win_rate": 25.0,
-                "profit_factor": 0.334,
-                "avg_pnl_pct": -1.0854,
-                "max_drawdown_pct": 6.5181,
-                "sharpe": -6.393,
-                "total_pnl_pct": -4.3416
+                "win_rate": 50.0,
+                "profit_factor": 0.466,
+                "avg_pnl_pct": -0.842,
+                "max_drawdown_pct": 6.3126,
+                "sharpe": -4.705,
+                "total_pnl_pct": -3.3682
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 12,
-            "win_rate": 33.33,
-            "profit_factor": 0.858,
-            "avg_pnl_pct": -0.2438,
+            "win_rate": 41.66,
+            "profit_factor": 0.901,
+            "avg_pnl_pct": -0.1627,
             "max_drawdown_pct": 11.2771,
-            "sharpe": -2.117,
-            "total_pnl_pct": -2.9262,
+            "sharpe": -1.695,
+            "total_pnl_pct": -1.9528,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1174,12 +1174,12 @@
       },
       "aggregate_oos": {
         "total_trades": 126,
-        "win_rate": 26.98,
-        "profit_factor": 0.067,
-        "avg_pnl_pct": -1.0594,
+        "win_rate": 28.57,
+        "profit_factor": 0.068,
+        "avg_pnl_pct": -1.0415,
         "max_drawdown_pct": 19.487,
-        "sharpe": -7.599,
-        "total_pnl_pct": -133.4822,
+        "sharpe": -7.505,
+        "total_pnl_pct": -131.2317,
         "num_windows_with_trades": 9
       },
       "aggregate_is": {
@@ -1195,13 +1195,13 @@
       "anti_overfit": {
         "checks": {
           "oos_is_wr_ratio": {
-            "value": 0.997,
+            "value": 1.0558,
             "threshold": 0.85,
             "pass": true,
             "description": "OOS/IS win rate ratio should be >= 0.85"
           },
           "oos_is_pf_ratio": {
-            "value": 2.5769,
+            "value": 2.6154,
             "threshold": 0.7,
             "pass": true,
             "description": "OOS/IS profit factor ratio should be >= 0.70"
@@ -1237,7 +1237,7 @@
             "description": "No single test window should account for >50% of total profit"
           },
           "oos_wr_absolute_min": {
-            "value": 26.98,
+            "value": 28.57,
             "threshold": 40.0,
             "pass": false,
             "description": "OOS win rate must be >= 40% absolute minimum"
@@ -1247,7 +1247,7 @@
         "checks_passed": 6,
         "checks_total": 8
       },
-      "timestamp": "2026-04-01T05:09:50.189867+00:00"
+      "timestamp": "2026-04-01T05:52:58.910840+00:00"
     },
     "rsi_reversal": {
       "strategy": "rsi_reversal",
@@ -1363,21 +1363,21 @@
                 "total_trades": 1,
                 "win_rate": 100.0,
                 "profit_factor": 999.0,
-                "avg_pnl_pct": 2.7387,
+                "avg_pnl_pct": 3.2041,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": 2.7387
+                "total_pnl_pct": 3.2041
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 4,
             "win_rate": 50.0,
-            "profit_factor": 0.34,
-            "avg_pnl_pct": -6.2569,
+            "profit_factor": 0.353,
+            "avg_pnl_pct": -6.1405,
             "max_drawdown_pct": 0.0,
             "sharpe": 0.0,
-            "total_pnl_pct": -25.0275,
+            "total_pnl_pct": -24.5621,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1490,21 +1490,21 @@
                 "total_trades": 1,
                 "win_rate": 100.0,
                 "profit_factor": 999.0,
-                "avg_pnl_pct": 5.1114,
+                "avg_pnl_pct": 5.9649,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": 5.1114
+                "total_pnl_pct": 5.9649
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 4,
             "win_rate": 50.0,
-            "profit_factor": 0.333,
-            "avg_pnl_pct": -7.1132,
+            "profit_factor": 0.353,
+            "avg_pnl_pct": -6.8998,
             "max_drawdown_pct": 0.0,
             "sharpe": 0.0,
-            "total_pnl_pct": -28.4527,
+            "total_pnl_pct": -27.5992,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1617,21 +1617,21 @@
                 "total_trades": 1,
                 "win_rate": 0.0,
                 "profit_factor": 0.0,
-                "avg_pnl_pct": -3.1063,
+                "avg_pnl_pct": -2.6589,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": -3.1063
+                "total_pnl_pct": -2.6589
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 4,
             "win_rate": 25.0,
-            "profit_factor": 0.251,
-            "avg_pnl_pct": -9.6876,
+            "profit_factor": 0.253,
+            "avg_pnl_pct": -9.5757,
             "max_drawdown_pct": 0.0,
             "sharpe": 0.0,
-            "total_pnl_pct": -38.7503,
+            "total_pnl_pct": -38.3029,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1744,21 +1744,21 @@
                 "total_trades": 1,
                 "win_rate": 100.0,
                 "profit_factor": 999.0,
-                "avg_pnl_pct": 0.385,
+                "avg_pnl_pct": 1.2393,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": 0.385
+                "total_pnl_pct": 1.2393
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 5,
             "win_rate": 60.0,
-            "profit_factor": 0.228,
-            "avg_pnl_pct": -5.6051,
+            "profit_factor": 0.252,
+            "avg_pnl_pct": -5.4343,
             "max_drawdown_pct": 0.0,
             "sharpe": -1.667,
-            "total_pnl_pct": -28.0257,
+            "total_pnl_pct": -27.1714,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1871,21 +1871,21 @@
                 "total_trades": 1,
                 "win_rate": 0.0,
                 "profit_factor": 0.0,
-                "avg_pnl_pct": -5.0018,
+                "avg_pnl_pct": -4.5058,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": -5.0018
+                "total_pnl_pct": -4.5058
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 5,
             "win_rate": 40.0,
-            "profit_factor": 0.714,
-            "avg_pnl_pct": -1.2218,
+            "profit_factor": 0.731,
+            "avg_pnl_pct": -1.1226,
             "max_drawdown_pct": 1.7719,
             "sharpe": 8.731,
-            "total_pnl_pct": -6.1091,
+            "total_pnl_pct": -5.6131,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -1998,21 +1998,21 @@
                 "total_trades": 1,
                 "win_rate": 0.0,
                 "profit_factor": 0.0,
-                "avg_pnl_pct": -5.1878,
+                "avg_pnl_pct": -3.4456,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": -5.1878
+                "total_pnl_pct": -3.4456
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 4,
             "win_rate": 50.0,
-            "profit_factor": 0.946,
-            "avg_pnl_pct": -0.3226,
+            "profit_factor": 1.021,
+            "avg_pnl_pct": 0.1129,
             "max_drawdown_pct": 0.0,
             "sharpe": 0.0,
-            "total_pnl_pct": -1.2904,
+            "total_pnl_pct": 0.4518,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -2252,21 +2252,21 @@
                 "total_trades": 1,
                 "win_rate": 0.0,
                 "profit_factor": 0.0,
-                "avg_pnl_pct": -1.5385,
+                "avg_pnl_pct": 0.0,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": -1.5385
+                "total_pnl_pct": 0.0
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 5,
             "win_rate": 60.0,
-            "profit_factor": 1.046,
-            "avg_pnl_pct": 0.2372,
+            "profit_factor": 1.112,
+            "avg_pnl_pct": 0.5449,
             "max_drawdown_pct": 0.0,
             "sharpe": 136.328,
-            "total_pnl_pct": 1.1858,
+            "total_pnl_pct": 2.7243,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -2379,21 +2379,21 @@
                 "total_trades": 1,
                 "win_rate": 0.0,
                 "profit_factor": 0.0,
-                "avg_pnl_pct": -11.8017,
+                "avg_pnl_pct": -10.4749,
                 "max_drawdown_pct": 0.0,
                 "sharpe": 0.0,
-                "total_pnl_pct": -11.8017
+                "total_pnl_pct": -10.4749
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 4,
             "win_rate": 50.0,
-            "profit_factor": 0.737,
-            "avg_pnl_pct": -2.5045,
+            "profit_factor": 0.763,
+            "avg_pnl_pct": -2.1728,
             "max_drawdown_pct": 0.0,
             "sharpe": 0.0,
-            "total_pnl_pct": -10.0181,
+            "total_pnl_pct": -8.6913,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -2416,11 +2416,11 @@
       "aggregate_oos": {
         "total_trades": 39,
         "win_rate": 51.28,
-        "profit_factor": 0.098,
-        "avg_pnl_pct": -3.1859,
+        "profit_factor": 0.117,
+        "avg_pnl_pct": -2.9878,
         "max_drawdown_pct": 1.7719,
         "sharpe": 42.014,
-        "total_pnl_pct": -124.2502,
+        "total_pnl_pct": -116.5261,
         "num_windows_with_trades": 9
       },
       "aggregate_is": {
@@ -2442,7 +2442,7 @@
             "description": "OOS/IS win rate ratio should be >= 0.85"
           },
           "oos_is_pf_ratio": {
-            "value": 4.9,
+            "value": 5.85,
             "threshold": 0.7,
             "pass": true,
             "description": "OOS/IS profit factor ratio should be >= 0.70"
@@ -2488,7 +2488,7 @@
         "checks_passed": 7,
         "checks_total": 8
       },
-      "timestamp": "2026-04-01T05:10:01.110985+00:00"
+      "timestamp": "2026-04-01T05:53:09.599162+00:00"
     },
     "bollinger_bounce": {
       "strategy": "bollinger_bounce",
@@ -2857,22 +2857,22 @@
               "out_of_sample": {
                 "total_trades": 3,
                 "win_rate": 33.33,
-                "profit_factor": 0.454,
-                "avg_pnl_pct": -0.6609,
+                "profit_factor": 0.582,
+                "avg_pnl_pct": -0.5061,
                 "max_drawdown_pct": 1.3305,
-                "sharpe": -5.093,
-                "total_pnl_pct": -1.9826
+                "sharpe": -3.461,
+                "total_pnl_pct": -1.5183
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 12,
             "win_rate": 58.33,
-            "profit_factor": 0.397,
-            "avg_pnl_pct": -1.9056,
+            "profit_factor": 0.402,
+            "avg_pnl_pct": -1.8669,
             "max_drawdown_pct": 25.955,
-            "sharpe": 8.486,
-            "total_pnl_pct": -22.867,
+            "sharpe": 8.895,
+            "total_pnl_pct": -22.4027,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -2984,22 +2984,22 @@
               "out_of_sample": {
                 "total_trades": 3,
                 "win_rate": 66.67,
-                "profit_factor": 1.093,
-                "avg_pnl_pct": 0.1074,
+                "profit_factor": 1.354,
+                "avg_pnl_pct": 0.4083,
                 "max_drawdown_pct": 3.4613,
-                "sharpe": 0.508,
-                "total_pnl_pct": 0.3221
+                "sharpe": 1.714,
+                "total_pnl_pct": 1.2249
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 9,
             "win_rate": 66.67,
-            "profit_factor": 0.384,
-            "avg_pnl_pct": -2.6977,
+            "profit_factor": 0.407,
+            "avg_pnl_pct": -2.5974,
             "max_drawdown_pct": 3.4613,
-            "sharpe": 6.491,
-            "total_pnl_pct": -24.2795,
+            "sharpe": 6.893,
+            "total_pnl_pct": -23.3767,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3111,22 +3111,22 @@
               "out_of_sample": {
                 "total_trades": 3,
                 "win_rate": 66.67,
-                "profit_factor": 0.931,
-                "avg_pnl_pct": -0.1083,
+                "profit_factor": 1.049,
+                "avg_pnl_pct": 0.0768,
                 "max_drawdown_pct": 4.7421,
-                "sharpe": -0.428,
-                "total_pnl_pct": -0.3249
+                "sharpe": 0.292,
+                "total_pnl_pct": 0.2303
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 10,
             "win_rate": 70.0,
-            "profit_factor": 0.242,
-            "avg_pnl_pct": -2.6593,
+            "profit_factor": 0.251,
+            "avg_pnl_pct": -2.6038,
             "max_drawdown_pct": 4.7421,
-            "sharpe": 3.193,
-            "total_pnl_pct": -26.5932,
+            "sharpe": 3.433,
+            "total_pnl_pct": -26.038,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3238,22 +3238,22 @@
               "out_of_sample": {
                 "total_trades": 3,
                 "win_rate": 66.67,
-                "profit_factor": 0.317,
-                "avg_pnl_pct": -0.9961,
-                "max_drawdown_pct": 4.375,
-                "sharpe": -5.364,
-                "total_pnl_pct": -2.9884
+                "profit_factor": 0.546,
+                "avg_pnl_pct": -0.3842,
+                "max_drawdown_pct": 2.5391,
+                "sharpe": -3.209,
+                "total_pnl_pct": -1.1525
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 12,
             "win_rate": 75.0,
-            "profit_factor": 0.982,
-            "avg_pnl_pct": -0.0419,
-            "max_drawdown_pct": 4.375,
-            "sharpe": 5.75,
-            "total_pnl_pct": -0.5028,
+            "profit_factor": 1.051,
+            "avg_pnl_pct": 0.1111,
+            "max_drawdown_pct": 2.5391,
+            "sharpe": 6.469,
+            "total_pnl_pct": 1.3331,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3366,21 +3366,21 @@
                 "total_trades": 4,
                 "win_rate": 100.0,
                 "profit_factor": 999.0,
-                "avg_pnl_pct": 2.3476,
+                "avg_pnl_pct": 2.6049,
                 "max_drawdown_pct": 0.0,
-                "sharpe": 177.027,
-                "total_pnl_pct": 9.3903
+                "sharpe": 102.143,
+                "total_pnl_pct": 10.4196
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 17,
             "win_rate": 82.35,
-            "profit_factor": 1.651,
-            "avg_pnl_pct": 0.7789,
+            "profit_factor": 1.702,
+            "avg_pnl_pct": 0.8395,
             "max_drawdown_pct": 19.0836,
-            "sharpe": 46.33,
-            "total_pnl_pct": 13.241,
+            "sharpe": 27.609,
+            "total_pnl_pct": 14.2703,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3619,22 +3619,22 @@
               "out_of_sample": {
                 "total_trades": 3,
                 "win_rate": 33.33,
-                "profit_factor": 0.518,
-                "avg_pnl_pct": -2.9029,
-                "max_drawdown_pct": 17.987,
-                "sharpe": -3.319,
-                "total_pnl_pct": -8.7088
+                "profit_factor": 0.556,
+                "avg_pnl_pct": -2.4917,
+                "max_drawdown_pct": 16.7532,
+                "sharpe": -2.993,
+                "total_pnl_pct": -7.4751
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 11,
             "win_rate": 54.55,
-            "profit_factor": 1.464,
-            "avg_pnl_pct": 1.7498,
-            "max_drawdown_pct": 17.987,
-            "sharpe": 4.968,
-            "total_pnl_pct": 19.2474,
+            "profit_factor": 1.509,
+            "avg_pnl_pct": 1.8619,
+            "max_drawdown_pct": 16.7532,
+            "sharpe": 5.077,
+            "total_pnl_pct": 20.4811,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3657,11 +3657,11 @@
       "aggregate_oos": {
         "total_trades": 107,
         "win_rate": 63.55,
-        "profit_factor": 0.402,
-        "avg_pnl_pct": -0.5452,
+        "profit_factor": 0.45,
+        "avg_pnl_pct": -0.4889,
         "max_drawdown_pct": 25.955,
-        "sharpe": 3.962,
-        "total_pnl_pct": -58.3375,
+        "sharpe": 2.091,
+        "total_pnl_pct": -52.3163,
         "num_windows_with_trades": 9
       },
       "aggregate_is": {
@@ -3683,7 +3683,7 @@
             "description": "OOS/IS win rate ratio should be >= 0.85"
           },
           "oos_is_pf_ratio": {
-            "value": 10.05,
+            "value": 11.25,
             "threshold": 0.7,
             "pass": true,
             "description": "OOS/IS profit factor ratio should be >= 0.70"
@@ -3729,7 +3729,7 @@
         "checks_passed": 7,
         "checks_total": 8
       },
-      "timestamp": "2026-04-01T05:10:27.550756+00:00"
+      "timestamp": "2026-04-01T05:53:20.356950+00:00"
     },
     "macd_divergence": {
       "strategy": "macd_divergence",
@@ -3844,22 +3844,22 @@
               "out_of_sample": {
                 "total_trades": 5,
                 "win_rate": 60.0,
-                "profit_factor": 1.882,
-                "avg_pnl_pct": 0.6644,
+                "profit_factor": 2.016,
+                "avg_pnl_pct": 0.7647,
                 "max_drawdown_pct": 3.7647,
-                "sharpe": 4.44,
-                "total_pnl_pct": 3.3218
+                "sharpe": 4.911,
+                "total_pnl_pct": 3.8234
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 20,
             "win_rate": 55.0,
-            "profit_factor": 1.234,
-            "avg_pnl_pct": 0.1374,
+            "profit_factor": 1.277,
+            "avg_pnl_pct": 0.1625,
             "max_drawdown_pct": 12.9344,
-            "sharpe": 5.846,
-            "total_pnl_pct": 2.7484,
+            "sharpe": 5.964,
+            "total_pnl_pct": 3.25,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -3971,22 +3971,22 @@
               "out_of_sample": {
                 "total_trades": 4,
                 "win_rate": 75.0,
-                "profit_factor": 4.895,
-                "avg_pnl_pct": 2.7457,
+                "profit_factor": 5.208,
+                "avg_pnl_pct": 2.9663,
                 "max_drawdown_pct": 2.8194,
-                "sharpe": 11.708,
-                "total_pnl_pct": 10.9827
+                "sharpe": 12.028,
+                "total_pnl_pct": 11.8653
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 21,
             "win_rate": 47.62,
-            "profit_factor": 1.038,
-            "avg_pnl_pct": 0.0309,
+            "profit_factor": 1.089,
+            "avg_pnl_pct": 0.0729,
             "max_drawdown_pct": 16.518,
-            "sharpe": 0.263,
-            "total_pnl_pct": 0.6482,
+            "sharpe": 0.343,
+            "total_pnl_pct": 1.5308,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4097,23 +4097,23 @@
               },
               "out_of_sample": {
                 "total_trades": 6,
-                "win_rate": 16.67,
-                "profit_factor": 0.687,
-                "avg_pnl_pct": -0.2978,
-                "max_drawdown_pct": 5.7167,
-                "sharpe": -2.181,
-                "total_pnl_pct": -1.787
+                "win_rate": 33.33,
+                "profit_factor": 0.766,
+                "avg_pnl_pct": -0.2193,
+                "max_drawdown_pct": 5.6258,
+                "sharpe": -1.593,
+                "total_pnl_pct": -1.316
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 24,
-            "win_rate": 41.67,
-            "profit_factor": 0.239,
-            "avg_pnl_pct": -0.9169,
+            "win_rate": 45.83,
+            "profit_factor": 0.243,
+            "avg_pnl_pct": -0.8973,
             "max_drawdown_pct": 17.462,
-            "sharpe": -1.667,
-            "total_pnl_pct": -22.0069,
+            "sharpe": -1.52,
+            "total_pnl_pct": -21.5359,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4225,22 +4225,22 @@
               "out_of_sample": {
                 "total_trades": 5,
                 "win_rate": 60.0,
-                "profit_factor": 1.591,
-                "avg_pnl_pct": 0.4476,
+                "profit_factor": 1.829,
+                "avg_pnl_pct": 0.6277,
                 "max_drawdown_pct": 3.7856,
-                "sharpe": 2.712,
-                "total_pnl_pct": 2.2378
+                "sharpe": 3.789,
+                "total_pnl_pct": 3.1384
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 23,
             "win_rate": 43.48,
-            "profit_factor": 0.133,
-            "avg_pnl_pct": -0.6326,
+            "profit_factor": 0.187,
+            "avg_pnl_pct": -0.5935,
             "max_drawdown_pct": 18.1033,
-            "sharpe": -1.44,
-            "total_pnl_pct": -14.5505,
+            "sharpe": -1.171,
+            "total_pnl_pct": -13.6499,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4351,23 +4351,23 @@
               },
               "out_of_sample": {
                 "total_trades": 7,
-                "win_rate": 28.57,
-                "profit_factor": 0.85,
-                "avg_pnl_pct": -0.1772,
-                "max_drawdown_pct": 6.3272,
-                "sharpe": -0.925,
-                "total_pnl_pct": -1.2401
+                "win_rate": 42.86,
+                "profit_factor": 0.914,
+                "avg_pnl_pct": -0.0975,
+                "max_drawdown_pct": 6.0224,
+                "sharpe": -0.509,
+                "total_pnl_pct": -0.6825
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 27,
-            "win_rate": 33.33,
-            "profit_factor": 0.412,
-            "avg_pnl_pct": -0.1643,
+            "win_rate": 37.04,
+            "profit_factor": 0.445,
+            "avg_pnl_pct": -0.1437,
             "max_drawdown_pct": 18.9818,
-            "sharpe": -0.882,
-            "total_pnl_pct": -4.4364,
+            "sharpe": -0.778,
+            "total_pnl_pct": -3.8788,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4479,11 +4479,11 @@
               "out_of_sample": {
                 "total_trades": 5,
                 "win_rate": 60.0,
-                "profit_factor": 1.283,
-                "avg_pnl_pct": 0.3261,
+                "profit_factor": 1.614,
+                "avg_pnl_pct": 0.7066,
                 "max_drawdown_pct": 5.7578,
-                "sharpe": 1.622,
-                "total_pnl_pct": 1.6307
+                "sharpe": 3.263,
+                "total_pnl_pct": 3.5331
               }
             }
           ],
@@ -4491,10 +4491,10 @@
             "total_trades": 20,
             "win_rate": 45.0,
             "profit_factor": 999.0,
-            "avg_pnl_pct": 0.3681,
+            "avg_pnl_pct": 0.4632,
             "max_drawdown_pct": 12.1829,
-            "sharpe": 1.091,
-            "total_pnl_pct": 7.3612,
+            "sharpe": 1.501,
+            "total_pnl_pct": 9.2636,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4606,22 +4606,22 @@
               "out_of_sample": {
                 "total_trades": 8,
                 "win_rate": 50.0,
-                "profit_factor": 0.326,
-                "avg_pnl_pct": -0.7878,
+                "profit_factor": 0.433,
+                "avg_pnl_pct": -0.663,
                 "max_drawdown_pct": 9.0617,
-                "sharpe": -5.943,
-                "total_pnl_pct": -6.3025
+                "sharpe": -4.795,
+                "total_pnl_pct": -5.304
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 26,
             "win_rate": 38.46,
-            "profit_factor": 0.96,
-            "avg_pnl_pct": -0.0266,
+            "profit_factor": 1.019,
+            "avg_pnl_pct": 0.0118,
             "max_drawdown_pct": 15.7934,
-            "sharpe": -2.006,
-            "total_pnl_pct": -0.6919,
+            "sharpe": -1.718,
+            "total_pnl_pct": 0.3066,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4733,11 +4733,11 @@
               "out_of_sample": {
                 "total_trades": 6,
                 "win_rate": 50.0,
-                "profit_factor": 1.221,
-                "avg_pnl_pct": 0.2897,
+                "profit_factor": 1.437,
+                "avg_pnl_pct": 0.5735,
                 "max_drawdown_pct": 5.5616,
-                "sharpe": 1.312,
-                "total_pnl_pct": 1.7385
+                "sharpe": 2.457,
+                "total_pnl_pct": 3.4411
               }
             }
           ],
@@ -4745,10 +4745,10 @@
             "total_trades": 22,
             "win_rate": 45.45,
             "profit_factor": 999.0,
-            "avg_pnl_pct": 0.5191,
+            "avg_pnl_pct": 0.5965,
             "max_drawdown_pct": 9.8833,
-            "sharpe": 1.751,
-            "total_pnl_pct": 11.4216,
+            "sharpe": 2.037,
+            "total_pnl_pct": 13.1242,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4860,22 +4860,22 @@
               "out_of_sample": {
                 "total_trades": 6,
                 "win_rate": 33.33,
-                "profit_factor": 1.12,
-                "avg_pnl_pct": 0.1465,
-                "max_drawdown_pct": 6.5991,
-                "sharpe": 0.706,
-                "total_pnl_pct": 0.8788
+                "profit_factor": 1.381,
+                "avg_pnl_pct": 0.3771,
+                "max_drawdown_pct": 5.2156,
+                "sharpe": 1.94,
+                "total_pnl_pct": 2.2623
               }
             }
           ],
           "aggregate_oos": {
             "total_trades": 20,
             "win_rate": 40.0,
-            "profit_factor": 18.146,
-            "avg_pnl_pct": 2.7261,
+            "profit_factor": 18.581,
+            "avg_pnl_pct": 2.7953,
             "max_drawdown_pct": 11.8786,
-            "sharpe": 3.38,
-            "total_pnl_pct": 54.5216,
+            "sharpe": 3.688,
+            "total_pnl_pct": 55.9051,
             "num_windows_with_trades": 4
           },
           "aggregate_is": {
@@ -4897,12 +4897,12 @@
       },
       "aggregate_oos": {
         "total_trades": 203,
-        "win_rate": 42.86,
-        "profit_factor": 1.84,
-        "avg_pnl_pct": 0.1725,
+        "win_rate": 43.84,
+        "profit_factor": 2.134,
+        "avg_pnl_pct": 0.2183,
         "max_drawdown_pct": 18.9818,
-        "sharpe": 0.704,
-        "total_pnl_pct": 35.0153,
+        "sharpe": 0.927,
+        "total_pnl_pct": 44.3157,
         "num_windows_with_trades": 9
       },
       "aggregate_is": {
@@ -4918,13 +4918,13 @@
       "anti_overfit": {
         "checks": {
           "oos_is_wr_ratio": {
-            "value": 1.4986,
+            "value": 1.5329,
             "threshold": 0.85,
             "pass": true,
             "description": "OOS/IS win rate ratio should be >= 0.85"
           },
           "oos_is_pf_ratio": {
-            "value": 36.8,
+            "value": 42.68,
             "threshold": 0.7,
             "pass": true,
             "description": "OOS/IS profit factor ratio should be >= 0.70"
@@ -4960,7 +4960,7 @@
             "description": "No single test window should account for >50% of total profit"
           },
           "oos_wr_absolute_min": {
-            "value": 42.86,
+            "value": 43.84,
             "threshold": 40.0,
             "pass": true,
             "description": "OOS win rate must be >= 40% absolute minimum"
@@ -4970,7 +4970,7 @@
         "checks_passed": 7,
         "checks_total": 8
       },
-      "timestamp": "2026-04-01T05:10:37.672319+00:00"
+      "timestamp": "2026-04-01T05:53:31.449031+00:00"
     },
     "funding_rate_contrarian": {
       "strategy": "funding_rate_contrarian",
@@ -6211,7 +6211,7 @@
         "checks_passed": 6,
         "checks_total": 8
       },
-      "timestamp": "2026-04-01T05:10:47.732378+00:00"
+      "timestamp": "2026-04-01T05:53:41.581544+00:00"
     }
   },
   "summary": {

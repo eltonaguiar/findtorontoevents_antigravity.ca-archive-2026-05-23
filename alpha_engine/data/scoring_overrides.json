@@ -3,10 +3,10 @@
   "adjustments": {
     "st_fear_greed_contrarian": {
       "boost": 15,
-      "updated_at": "2026-04-01T04:39:33.797626+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "improving:+16%WR",
-        "wf_failing_hardcap:15"
+        "wf_failing_cap:15"
       ]
     },
     "st_obv_support_divergence": {
@@ -19,10 +19,10 @@
     },
     "fractal_sr_bounce": {
       "boost": 5,
-      "updated_at": "2026-04-01T04:39:33.797626+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "improving:+45%WR",
-        "wf_failing_hardcap:5"
+        "wf_failing_cap:5"
       ]
     },
     "crypto_keltner_compression_expansion_v1": {
@@ -41,7 +41,7 @@
     },
     "hs_lb_None": {
       "boost": 20,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "multi_sym_bonus:+15"
       ]
@@ -56,10 +56,10 @@
     },
     "funding_momentum": {
       "boost": 0,
-      "updated_at": "2026-04-01T04:39:33.797626+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "fear_short_boost:+10",
-        "wf_failing_hardcap:0"
+        "wf_failing_cap:0"
       ]
     },
     "drawdown_recovery_rsi_eth": {
@@ -72,15 +72,15 @@
     },
     "clone_hl_copy_Auros_66M": {
       "boost": 10,
-      "updated_at": "2026-04-01T04:39:33.797626+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "multi_sym_bonus:+12",
-        "wf_failing_hardcap:10"
+        "wf_failing_cap:10"
       ]
     },
     "clone_hl_copy_lb_None": {
       "boost": 20,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "multi_sym_bonus:+15"
       ]
@@ -94,7 +94,7 @@
     },
     "copy_hl_whale_24.5M": {
       "boost": 20,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "multi_sym_bonus:+15"
       ]
@@ -107,10 +107,11 @@
       ]
     },
     "st_rsi_momentum_confluence": {
-      "boost": -5,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "boost": 0,
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
-        "improving:+18%WR"
+        "improving:+18%WR",
+        "wf_failing_cap:0"
       ]
     },
     "quan_engine_scalp": {
@@ -129,7 +130,7 @@
     },
     "crypto_bayesian_regime_transition_momentum_v1": {
       "boost": -30,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "degrading:-19%WR"
       ]
@@ -143,7 +144,7 @@
     },
     "rsi_overbought": {
       "boost": 20,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "degrading:-25%WR",
         "multi_sym_bonus:+15"
@@ -158,7 +159,7 @@
     },
     "st_bb_squeeze_expansion": {
       "boost": -30,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "degrading:-83%WR"
       ]
@@ -171,11 +172,12 @@
       ]
     },
     "ensemble": {
-      "boost": -10,
-      "updated_at": "2026-04-01T04:26:04.736844+00:00",
+      "boost": -15,
+      "updated_at": "2026-04-01T05:14:08.478185+00:00",
       "reasons": [
         "improving:+16%WR",
-        "manual_fix:29pct_wr_unjustified_boost"
+        "manual_fix:29pct_wr_unjustified_boost",
+        "inverse_candidate:29pct_wr_55_trades"
       ]
     },
     "keltner_compression_expansion_sol_v1": {
@@ -193,8 +195,8 @@
       ]
     },
     "enhanced_ml_A_xgboost": {
-      "boost": -25,
-      "updated_at": "2026-04-01T04:38:15.579428+00:00",
+      "boost": -30,
+      "updated_at": "2026-04-01T05:37:13.604541+00:00",
       "reasons": [
         "degrading:-25%WR"
       ]
@@ -1305,9 +1307,37 @@
         "fractal_sr_bounce: +10 -> +5 (WF FAILING cap)"
       ],
       "trigger": "post_monitor_wf_cap"
+    },
+    {
+      "timestamp": "2026-04-01T05:12:50.786594+00:00",
+      "changes": {
+        "enhanced_ml_A_xgboost": {
+          "boost": -30,
+          "delta": -5
+        },
+        "st_rsi_momentum_confluence": {
+          "boost": 0,
+          "delta": 5
+        }
+      }
+    },
+    {
+      "timestamp": "2026-04-01T05:14:08.478185+00:00",
+      "adjustments": [
+        "ensemble: -10 -> -15 (inverse candidate)"
+      ],
+      "trigger": "extended_hourly_inverse_review"
+    },
+    {
+      "timestamp": "2026-04-01T05:22:11.932028+00:00",
+      "changes": {}
+    },
+    {
+      "timestamp": "2026-04-01T05:37:13.604541+00:00",
+      "changes": {}
     }
   ],
-  "updated_at": "2026-04-01T04:38:15.579428+00:00",
+  "updated_at": "2026-04-01T05:37:13.604541+00:00",
   "strategy_adjustments": {
     "vwap_deviation_reversion_eth_v1": {
       "score_adj": -40,
@@ -1364,5 +1394,5 @@
   },
   "source": "paper_trade_monitor + settled_trade_analysis",
   "note": "Data-driven from latest 200 settled crypto picks. Reviewed 2026-03-28. Manual review: fixed contradictory boosts (funding_momentum +20->-20, luxalgo_confluence +20->-25), rewarded recovering strategies (st_fear_greed_contrarian -30->+15, st_bb_squeeze_expansion -30->+10), added penalties for 5 loss-streak strategies, boosted claude_gainer_1h.",
-  "last_updated": "2026-04-01T04:39:33.797626+00:00"
+  "last_updated": "2026-04-01T05:14:08.478185+00:00"
 }
