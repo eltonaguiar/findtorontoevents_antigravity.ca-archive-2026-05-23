@@ -1,7 +1,7 @@
 {
   "created_at": "2026-03-21T06:54:22.305469+00:00",
   "starting_balance": 10000,
-  "current_balance": 9871.59681859201,
+  "current_balance": 9870.778672762648,
   "leverage": 5,
   "tracker_type": "copytrader_forward_test_v2",
   "description": "Forward test v2: 5x leverage, $500-1000 positions, data-driven filters (score>=80, block bad hours, RSI gate, pump guard). ML-powered TP/SL and position sizing.",
@@ -66,26 +66,6 @@
       "conformal_multiplier": 1.0,
       "consensus_count": 1
     },
-    "BTCUSDT_clone_hl_copy_PensionFund_24M": {
-      "symbol": "BTCUSDT",
-      "strategy": "clone_hl_copy_PensionFund_24M",
-      "direction": "LONG",
-      "entry_price": 68203.0,
-      "take_profit": 72450.01035,
-      "stop_loss": 69300.0099,
-      "score": 100.0,
-      "position_size": 600.0,
-      "leverage": 5,
-      "opened_at": "2026-04-01T22:24:50.871998+00:00",
-      "current_pnl_pct": 0,
-      "current_pnl_usdt": 0,
-      "hwm_price": 68203.0,
-      "trailing_stop": 0,
-      "high_water_mark_pnl": 0,
-      "ml_score_at_entry": 1.0,
-      "conformal_multiplier": 1.0,
-      "consensus_count": 1
-    },
     "AVAXUSDT_clone_hl_copy_PensionFund_24M": {
       "symbol": "AVAXUSDT",
       "strategy": "clone_hl_copy_PensionFund_24M",
@@ -97,14 +77,16 @@
       "position_size": 600.0,
       "leverage": 5,
       "opened_at": "2026-04-01T22:24:50.871998+00:00",
-      "current_pnl_pct": 0,
-      "current_pnl_usdt": 0,
+      "current_pnl_pct": -0.1094091903719889,
+      "current_pnl_usdt": -0.6564551422319334,
       "hwm_price": 9.14,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0,
       "ml_score_at_entry": 1.0,
       "conformal_multiplier": 1.0,
-      "consensus_count": 1
+      "consensus_count": 1,
+      "current_price": 9.13,
+      "last_checked": "2026-04-01T23:28:53.259155+00:00"
     },
     "LINKUSDT_clone_hl_copy_PensionFund_24M": {
       "symbol": "LINKUSDT",
@@ -117,14 +99,16 @@
       "position_size": 600.0,
       "leverage": 5,
       "opened_at": "2026-04-01T22:24:50.871998+00:00",
-      "current_pnl_pct": 0,
-      "current_pnl_usdt": 0,
+      "current_pnl_pct": -0.11160714285716028,
+      "current_pnl_usdt": -0.6696428571429617,
       "hwm_price": 8.96,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0,
       "ml_score_at_entry": 1.0,
       "conformal_multiplier": 1.0,
-      "consensus_count": 1
+      "consensus_count": 1,
+      "current_price": 8.95,
+      "last_checked": "2026-04-01T23:28:53.259155+00:00"
     }
   },
   "closed_positions": [
@@ -2476,19 +2460,35 @@
       "pnl_pct": 1.3250554587818424,
       "pnl_usdt": 7.950332752691054,
       "hours_held": 23.1
+    },
+    {
+      "symbol": "BTCUSDT",
+      "strategy": "clone_hl_copy_PensionFund_24M",
+      "direction": "LONG",
+      "entry_price": 68203.0,
+      "take_profit": 72450.01035,
+      "stop_loss": 69300.0099,
+      "score": 100.0,
+      "position_size": 600.0,
+      "leverage": 5,
+      "opened_at": "2026-04-01T22:24:50.871998+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 68203.0,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
+      "ml_score_at_entry": 1.0,
+      "conformal_multiplier": 1.0,
+      "consensus_count": 1,
+      "close_reason": "SL_HIT",
+      "close_price": 68110.0,
+      "close_time": "2026-04-01T23:28:53.259155+00:00",
+      "pnl_pct": -0.13635763822705746,
+      "pnl_usdt": -0.8181458293623447,
+      "hours_held": 1.1
     }
   ],
   "snapshots": [
-    {
-      "time": "2026-03-22T04:48:27.516151+00:00",
-      "balance": 10062.348430060207,
-      "unrealized_pnl": -6.385810187841039,
-      "equity": 10055.962619872365,
-      "open_positions": 10,
-      "total_trades": 24,
-      "wins": 6,
-      "losses": 8
-    },
     {
       "time": "2026-03-22T04:56:06.703592+00:00",
       "balance": 10062.133376296766,
@@ -7478,27 +7478,37 @@
       "total_trades": 88,
       "wins": 25,
       "losses": 60
+    },
+    {
+      "time": "2026-04-01T23:28:53.259155+00:00",
+      "balance": 9870.778672762648,
+      "unrealized_pnl": -1.3260979993748951,
+      "equity": 9869.452574763272,
+      "open_positions": 5,
+      "total_trades": 88,
+      "wins": 25,
+      "losses": 61
     }
   ],
   "stats": {
     "total_trades": 88,
     "wins": 25,
-    "losses": 60,
+    "losses": 61,
     "tp_hits": 6,
-    "sl_hits": 58,
+    "sl_hits": 59,
     "trailing_stops": 6,
     "time_exits": 15,
-    "total_pnl_usdt": 330.0269713541343,
+    "total_pnl_usdt": 329.20882552477195,
     "best_trade_pnl": 499.893644379133,
     "worst_trade_pnl": -89.99999999999997,
     "copytrader_metrics": {
-      "avg_hold_hours": 19.65,
-      "total_hold_hours": 1670.0,
+      "avg_hold_hours": 19.43,
+      "total_hold_hours": 1671.1,
       "hold_duration_buckets": {
         "0-4h": {
-          "trades": 22,
+          "trades": 23,
           "wins": 13,
-          "pnl": -4.97
+          "pnl": -5.79
         },
         "4-12h": {
           "trades": 10,
@@ -7533,9 +7543,9 @@
           "pnl": 1.02
         },
         "22": {
-          "trades": 1,
+          "trades": 2,
           "wins": 1,
-          "pnl": 9.49
+          "pnl": 8.67
         },
         "2": {
           "trades": 5,
