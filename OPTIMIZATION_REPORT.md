@@ -3,8 +3,8 @@
 **Generated:** 2026-04-01T14:36:51.286586
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 81
-- **Accuracy:** 53.3%
+- **Total Signals:** 82
+- **Accuracy:** 54.3%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -18,7 +18,7 @@
 
 ### Forex
 - ⚠️ **EUR-USD**: 60.0% (6 signals)
-- ❌ **GBP-USD**: 0.0% (3 signals)
+- ❌ **GBP-USD**: 25.0% (4 signals)
 - ⚠️ **USD-JPY**: 60.0% (5 signals)
 
 ## 🔧 Recent Tweaks
