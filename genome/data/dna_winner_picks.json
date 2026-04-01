@@ -1,69 +1,41 @@
 {
   "metadata": {
-    "timestamp": "2026-04-01T01:00:44.374789+00:00",
+    "timestamp": "2026-04-01T01:37:41.648166+00:00",
     "total_mutations": 18,
-    "total_picks": 2,
-    "mutations_triggered": 2,
-    "mutations_silent": 16,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
   "picks": [
     {
-      "strategy": "gainer_compression_relaxed_mut",
-      "symbol": "ADAUSDT",
+      "strategy": "battleground_vwap_1h_mut",
+      "symbol": "APTUSDT",
       "signal_type": "BUY",
-      "entry_price": 0.2445,
-      "take_profit": 0.250263,
-      "stop_loss": 0.241042,
-      "confidence": 0.72,
-      "risk_reward": 1.67,
-      "reason": "Gainer compression: BB width=0.008 (<3%), RSI=55.4, vol=1.1x, 10-bar mom=1.92%",
-      "timestamp": "2026-04-01T01:00:44.251572+00:00",
+      "entry_price": 0.888,
+      "take_profit": 0.903218,
+      "stop_loss": 0.872782,
+      "confidence": 0.5692,
+      "risk_reward": 1.0,
+      "reason": "Battleground VWAP 1h: -0.92% below VWAP, 1.2-sigma band breach \u2014 institutional magnet effect",
+      "timestamp": "2026-04-01T01:37:41.621627+00:00",
       "category": "crypto",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
-      "parent_system": "claude_gainer",
-      "mutation_type": "conservative",
-      "bb_width": 0.008,
-      "rsi_14": 55.4,
-      "volume_ratio": 1.14,
+      "parent_system": "battleground",
+      "mutation_type": "aggressive",
+      "vwap_deviation": -0.0092,
+      "vwap_price": 0.8963,
       "timeframe": "1h"
-    },
-    {
-      "strategy": "justin_scalper_mut",
-      "symbol": "ADAUSDT",
-      "signal_type": "BUY",
-      "entry_price": 0.2445,
-      "take_profit": 0.247958,
-      "stop_loss": 0.233029,
-      "confidence": 0.5559,
-      "risk_reward": 0.3,
-      "reason": "Justin scalper: 8-bar breakout, vol=1.26x, RSI=55.4, range=3.63%, ATR_mult=1.2",
-      "timestamp": "2026-04-01T01:00:44.373773+00:00",
-      "category": "crypto",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "justin_breakout_volume_v2",
-      "mutation_type": "scalper",
-      "volume_ratio": 1.26,
-      "rsi_14": 55.4,
-      "range_pct": 0.0363,
-      "timeframe": "4h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "gainer_compression_relaxed_mut",
-      "parent": "claude_gainer",
-      "mutation": "conservative",
-      "picks": 1
-    },
-    {
-      "strategy": "justin_scalper_mut",
-      "parent": "justin_breakout_volume_v2",
-      "mutation": "scalper",
+      "strategy": "battleground_vwap_1h_mut",
+      "parent": "battleground",
+      "mutation": "aggressive",
       "picks": 1
     }
   ],
@@ -75,14 +47,15 @@
     "kimi_flash_crash_relaxed_mut",
     "kimi_bollinger_aggressive_mut",
     "kimi_drought_adaptive_mut",
+    "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
     "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",
     "battleground_rsi_no_regime_mut",
-    "battleground_vwap_1h_mut",
     "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
     "justin_moderate_mut",
-    "justin_aggressive_mut"
+    "justin_aggressive_mut",
+    "justin_scalper_mut"
   ]
 }
