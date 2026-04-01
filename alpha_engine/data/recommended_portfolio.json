@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-01T06:07:36.671533+00:00",
+  "generated_at": "2026-04-01T07:01:27.636602+00:00",
   "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 8,
@@ -8,7 +8,7 @@
       {
         "symbol": "FETUSDT",
         "direction": "LONG",
-        "score": 59.0,
+        "score": 54.0,
         "grade": "B",
         "entry": 0.2315,
         "live": 0,
@@ -16,118 +16,107 @@
         "tp": 0.36414286,
         "sl": 0.15191429,
         "rr": 1.67,
-        "size_pct": 2.8,
+        "size_pct": 2.0,
         "conviction": "MEDIUM",
         "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "group": "ai_infra",
         "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
       },
       {
-        "symbol": "ES=F",
-        "direction": "SHORT",
-        "score": 59.0,
-        "grade": "B",
-        "entry": 6591.0,
+        "symbol": "CVX",
+        "direction": "LONG",
+        "score": 44.0,
+        "grade": "C",
+        "entry": 206.899994,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 6205.446429,
-        "sl": 6783.776786,
-        "rr": 2.0,
-        "size_pct": 33.5,
-        "conviction": "MEDIUM",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_ES=F",
-        "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
+        "tp": 216.631426,
+        "sl": 200.692994,
+        "rr": 1.57,
+        "size_pct": 22.7,
+        "conviction": "LOW",
+        "strategy": "stocks_rsi2_pullback",
+        "group": "other_CVX",
+        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=159.37). Connors RSI-2 equity variant."
       },
       {
-        "symbol": "NQ=F",
-        "direction": "SHORT",
-        "score": 59.0,
-        "grade": "B",
-        "entry": 24036.0,
+        "symbol": "AUDJPY=X",
+        "direction": "LONG",
+        "score": 44.0,
+        "grade": "C",
+        "entry": 109.668999,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 22397.946429,
-        "sl": 24855.026786,
-        "rr": 2.0,
-        "size_pct": 28.7,
-        "conviction": "MEDIUM",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_NQ=F",
-        "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
-      },
-      {
-        "symbol": "YM=F",
-        "direction": "SHORT",
-        "score": 59.0,
-        "grade": "B",
-        "entry": 46674.0,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 44062.714286,
-        "sl": 47979.642857,
-        "rr": 2.0,
-        "size_pct": 35.0,
-        "conviction": "MEDIUM",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_YM=F",
-        "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
+        "tp": 110.546351,
+        "sl": 109.010985,
+        "rr": 1.33,
+        "size_pct": 55.3,
+        "conviction": "LOW",
+        "strategy": "myfxbook_retail_contrarian",
+        "group": "other_AUDJPY=X",
+        "reason": "Myfxbook contrarian (proxy): RSI(14)=22<35 + price below 50 SMA; Retail likely SHORT => contrarian LONG (proxy). AUD/JPY"
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "CVX",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 2.8,
-    "short_pct": 97.2
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "USDCAD=X",
-      "score": 53.0,
-      "grade": "C",
-      "direction": "SHORT",
-      "rr": 1.2,
-      "conviction": "MEDIUM",
-      "reason": "Myfxbook contrarian (proxy): RSI(14)=82>65 + price above 50 SMA; Retail likely LONG => contrarian SH"
-    },
-    {
-      "symbol": "USDJPY=X",
-      "score": 52.0,
+      "symbol": "COST",
+      "score": 43.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 1.6,
-      "conviction": "MEDIUM",
-      "reason": "Carry yield diff=4.5%, 20d momentum=1.09%, vol_ratio=0.83. Burnside et al. (2011): Sharpe 0.9-1.2."
-    },
-    {
-      "symbol": "SI=F",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+118.8% (rank 1/8), term structure=+118.8% (rank 1/8). Combined rank "
-    },
-    {
-      "symbol": "CVX",
-      "score": 49.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.57,
+      "rr": 2.0,
       "conviction": "LOW",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=159.37). Connors RSI-2 equity variant."
+      "reason": "Smart money accumulation: Price $996.43 above 200d SMA $946.33 (+5.3%); RSI(14)=52 (healthy consolid"
     },
     {
-      "symbol": "AUDJPY=X",
-      "score": 49.0,
+      "symbol": "JNJ",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 2.0,
+      "conviction": "LOW",
+      "reason": "EMA 9/21 golden cross, above EMA50, RSI=53."
+    },
+    {
+      "symbol": "GBPJPY=X",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.22,
+      "conviction": "LOW",
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=30<35 + price below 50 SMA; Retail likely SHORT => contrarian L"
+    },
+    {
+      "symbol": "CADJPY=X",
+      "score": 42.0,
       "grade": "C",
       "direction": "LONG",
       "rr": 1.33,
       "conviction": "LOW",
-      "reason": "Myfxbook contrarian (proxy): RSI(14)=22<35 + price below 50 SMA; Retail likely SHORT => contrarian L"
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=26<35 + price below 50 SMA; Retail likely SHORT => contrarian L"
+    },
+    {
+      "symbol": "IWM",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.67,
+      "conviction": "LOW",
+      "reason": "Golden Cross: SMA50=257.36 > SMA200=241.32. ADX=54.6 (trending). Price=248.0000. Established trend. "
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (8)"
+    "F&G at Extreme Fear (8)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
