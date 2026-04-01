@@ -1,4 +1,117 @@
-# Crypto Signal Restoration & Ticker Integrity ÔÇö 2026-03-29 (Antigravity)
+# Scoring Overhaul, Multi-Portfolio Theory Testing & Dashboard UX -- 2026-04-01 (Claude Opus)
+
+## Executive Summary
+Major data-driven scoring corrections, 5 virtual portfolios for theory testing, 9 strategy mutations, comprehensive dashboard UX improvements for all asset classes, and identification of critical non-crypto data pipeline gaps.
+
+### Scoring Corrections (from 1,868 closed crypto pick analysis)
+
+**3 inverted scoring signals fixed in `audit_trail/quality_gates.py`:**
+
+| Signal | Old Logic (WRONG) | New Logic (DATA-BACKED) | Evidence |
+|---|---|---|---|
+| R:R | Penalized <1.0, rewarded 2.0-3.0 | **Rewards <=1.5 (+10), penalizes >2.0 (-5)** | R:R 1.0-1.5 = **70.8% WR** vs 2.0-3.0 = 42.4% |
+| Confidence | 0.60-0.69 neutral | **0.60-0.69 = -8 (dead zone), 0.80+ = +12** | 0.60-0.69 = **35.6% WR** (worst bucket), 0.80+ = 63.6% |
+| SHORT direction | -5 penalty always | **+3 bonus, golden combo +8** | SHORT 50.3% WR vs LONG 43.6% |
+
+**Golden combo discovered:** SHORT + confidence >= 0.70 + R:R <= 1.5 = **80.0% WR** on 20 picks.
+
+**New features:**
+- **SUPER_PICK**: Score cap raised 100 -> 120. Gold glow + "SUPER" badge. Grade "S+".
+- **Safety tag**: SAFE/LIKELY/RISKY based on strategy+symbol+direction historical WR.
+- **Aggressive crypto age penalty**: <2h = +5, 6-12h = -8, 12-24h = -15, 24-48h = -25, 48h+ = -35.
+
+### 5 Virtual Portfolios (Theory Testing)
+
+Each starts with $10K virtual capital, 5% per trade, tracked hourly:
+
+| Portfolio | Data Source | Strategy | Initial Picks |
+|---|---|---|---|
+| **A: Proven Only** | WF STRONG strategies | Only 77.6% WR proven strategies | 7 SHORTs (rsi_overbought) |
+| **B: News Sentiment** | NewsAPI 30 headlines/cycle | Contrarian: negative news = LONG | BTC LONG, ETH SHORT |
+| **C: Technical Confluence** | RSI + EMA + Volume + VWAP | Requires 3/4 signals agreeing | AVAX LONG, LINK LONG |
+| **D: Funding Contrarian** | Binance funding rates | Fade overleveraged positions | ADA SHORT, DOGE SHORT |
+| **E: Multi-Asset Proven** | Keltner + VWAP reversion | Top validated strategies | SOL LONG (VWAP) |
+
+**Trackers:** `alpha_engine/real_money_tracker.py` (Portfolio A), `alpha_engine/portfolio_theories.py` (B-E).
+
+### 9 Strategy Mutations (strategy_mutations_v1.py)
+
+| # | Mutation | Base Strategy | Base WR | Status |
+|---|---|---|---|---|
+| 1 | Fear-Greed Regime Filtered | st_fear_greed_contrarian | 69.4% | Active (17 picks/cycle) |
+| 2 | Keltner Multi-Pair Adaptive | keltner family | 76.5% | Active (0-2 picks) |
+| 3 | Bollinger-Fear Hybrid | bollinger_bounce | 56.1% | Dormant |
+| 4 | Drawdown Recovery Multi-Asset | drawdown_recovery_rsi_eth | 78.9% | Dormant (no drawdown) |
+| 5 | Kalman Fear Expansion | crypto_kalman_v1 | 83.3% | Dormant (z-scores low) |
+| 6 | Volume Spike Breakout Inverse | volume_spike_breakout | 12.5% inv->87.5% | Dormant |
+| 7 | ATR-Whale Confluence | atr_vol + copy_whale | 88.9%+68.8% | Dormant |
+| 8 | hs_lb Regime Expansion | hs_lb_None (#1 WF) | 91.7% | Active (6-7 picks) |
+| 9 | VWAP Reversion Multi-Asset | vwap_sol_v1 | 70.0% | Active (0-1 picks) |
+
+### Monitor Guardrails (hourly_performance_monitor.py)
+
+- **WF_FAILING_CAPS**: 7 strategies capped (can't be boosted above ceiling)
+- **WF_STRONG_FLOORS**: 4 strategies floored (can't be penalized below minimum)
+- **MC_CONFIRMED_OVERFIT**: 3 strategies locked at 0 (permanent)
+- **Recovery example**: crypto_mtf_ema_slope went -30 -> +20 over 11 consecutive improvement cycles
+
+### Dashboard UX Improvements (audit_dashboard/template.html)
+
+**Non-Crypto Performance Cards:**
+- W/L/F tooltip: "Wins / Losses / Flat (breakeven) trades"
+- Profit Factor row with explanation (>1.5 = strong, >2.0 = excellent)
+- Realized PnL + Unrealized PnL + Overall PnL breakdown
+- Top Strategy per asset class
+- Sports removed from asset filter
+
+**Active Picks Drill-Down (all asset classes):**
+- TP (green) and SL (red) columns showing exit conditions
+- Strategy hover tooltip: overall WR, direction WR, symbol+direction WR [KEY]
+- Confidence tooltip explaining 0-1 scale + dead zone warning
+- Trust tooltip explaining each tier (PROVEN/WATCH/PROBATION/BANNED)
+
+**Closed Trades Drill-Down:**
+- TP/SL columns for exit conditions
+- Score column with breakdown tooltip (hover for components)
+- Strategy + Trust tooltips
+
+### Non-Crypto Data Pipeline Gaps (CRITICAL)
+
+| Asset Class | Issue | Impact |
+|---|---|---|
+| **Futures** | No TP/SL checking pipeline | 0 closures despite 3 active picks |
+| **Commodity** | Same as Futures | 0 closures despite 4 active picks |
+| **Forex** | Auto-expiry too aggressive | Only 7 of 160 picks properly closed |
+| **Equity** | Dashboard excludes 13 of 28 closed | 73% shown vs 67.9% actual WR |
+
+**Root cause**: No unified multi-asset closing engine. Only crypto has real-time TP/SL monitoring via Binance feeds. Non-crypto picks generate but never close organically.
+
+### Honest Performance Assessment
+
+**Score effectiveness (closed crypto):**
+- Score 70+: **62.7% WR** -- profitable, safe to trade
+- Score 50-69: 50.5% WR -- breakeven
+- Score <50: 36.4% WR -- **losing money**
+
+**Proven strategies (77.6% WR on 85 trades) vs rest (43.2% WR on 1,783 trades).**
+
+**5 portfolios tracked for real-time A/B testing of different approaches. Early leader: Portfolio B (News Sentiment) and D (Funding Contrarian).**
+
+### Key Files Modified
+- `audit_trail/quality_gates.py` -- scoring corrections, SUPER_PICK, safety tags, age penalty
+- `alpha_engine/hourly_performance_monitor.py` -- WF_FAILING_CAPS, WF_STRONG_FLOORS
+- `alpha_engine/strategy_mutations_v1.py` -- 9 mutations (was 3)
+- `alpha_engine/real_money_tracker.py` -- Portfolio A virtual tracker (NEW)
+- `alpha_engine/portfolio_theories.py` -- Portfolios B/C/D/E (NEW)
+- `audit_dashboard/template.html` -- all UX improvements
+- `.github/workflows/audit-dashboard.yml` -- timeout 30min -> 45min
+
+### CI Fix
+Dashboard workflow was timing out at 30min causing 9+ hour stale data. Increased to 45min.
+
+---
+
+# Crypto Signal Restoration & Ticker Integrity -- 2026-03-29 (Antigravity)
 
 ## Executive Summary
 Resolved the 'Crypto Signal Starvation' issue where production output was suppressed to only 7 picks. Restore pipeline liquidity to 42+ active crypto signals while ensuring high-conviction quality via quant-driven risk gate calibration.

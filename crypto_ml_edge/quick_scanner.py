@@ -234,6 +234,7 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
 
     return {
         "id": _make_pick_id("connors_rsi2", symbol),
+        "symbol": symbol,
         "pair": binance_pair or symbol,
         "symbol_display": symbol,
         "asset_class": asset_cls,
@@ -301,6 +302,7 @@ def normalize_funding_signal(sig: dict) -> Optional[dict]:
 
     return {
         "id": _make_pick_id("funding_rate", symbol),
+        "symbol": symbol,
         "pair": symbol,
         "symbol_display": symbol,
         "asset_class": ASSET_CLASS.get(symbol, "Crypto"),
@@ -389,6 +391,7 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
 
     return {
         "id": _make_pick_id(f"vix_{subtype}", symbol),
+        "symbol": symbol,
         "pair": binance_pair or symbol,
         "symbol_display": symbol,
         "asset_class": asset_cls,
