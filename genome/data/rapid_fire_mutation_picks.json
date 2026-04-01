@@ -1,21 +1,76 @@
 {
   "metadata": {
-    "timestamp": "2026-04-01T16:27:18.347898+00:00",
+    "timestamp": "2026-04-01T17:08:04.674689+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "rapid_top10_only_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 618.0,
+      "take_profit": 625.7836,
+      "stop_loss": 612.1623,
+      "confidence": 0.4936,
+      "risk_reward": 1.33,
+      "reason": "RapidFire top-10: BUY on BNBUSDT (top-10 mktcap), RSI=56.7 \u2014 liquid large-cap only",
+      "timestamp": "2026-04-01T17:08:04.665692+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "top10_filter",
+      "rsi_14": 56.7,
+      "is_top10": true,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 618.0,
+      "take_profit": 625.7836,
+      "stop_loss": 612.1623,
+      "confidence": 0.4619,
+      "risk_reward": 1.33,
+      "reason": "RapidFire RSI-filtered: BUY, RSI=56.7 (<60 room to run) \u2014 not chasing extremes",
+      "timestamp": "2026-04-01T17:08:04.670489+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "rapid_fire",
+      "mutation_type": "rsi_filter",
+      "rsi_14": 56.7,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "rapid_top10_only_mut",
+      "parent": "rapid_fire",
+      "mutation": "top10_filter",
+      "picks": 1
+    },
+    {
+      "strategy": "rapid_rsi_filter_mut",
+      "parent": "rapid_fire",
+      "mutation": "rsi_filter",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "rapid_trend_only_mut",
     "rapid_momentum_filter_mut",
-    "rapid_volume_gate_mut",
-    "rapid_top10_only_mut",
-    "rapid_rsi_filter_mut"
+    "rapid_volume_gate_mut"
   ]
 }
