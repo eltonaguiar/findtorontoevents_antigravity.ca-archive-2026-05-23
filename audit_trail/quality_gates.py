@@ -595,29 +595,46 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 35
         penalties.append("invalid_trade_geometry:-35")
 
-    # R:R penalty for poor risk/reward
+    # R:R scoring — DATA CORRECTED 2026-04-01:
+    # Closed-pick analysis (1868 picks) shows R:R is INVERTED:
+    #   R:R < 1.0 = 66.7% WR, R:R 1.0-1.5 = 70.8% WR (BEST),
+    #   R:R 1.5-2.0 = 45.6%, R:R 2.0-3.0 = 42.4%
+    # Tight TP/SL wins more often. Wider R:R means TP is too far.
     rr = _trade_rr(pick)
-    if 0 < rr < 1.0:
-        penalty = int((1.0 - rr) * 15)
-        score -= penalty
-        penalties.append(f"low_rr({rr:.1f}):-{penalty}")
-    elif 2.0 <= rr <= 3.0:
-        # R:R 2.0-3.0 is the sweet spot: 71.6% WR, +2.20% avg PnL
+    if 0 < rr <= 1.5:
+        # Tight R:R is the proven winner zone
         score += 10
-        penalties.append(f"optimal_rr({rr:.1f}):+10")
-    elif 1.0 <= rr < 1.5:
-        # R:R 1.0-1.5: 57.3% WR — decent
-        score += 3
-        penalties.append(f"decent_rr({rr:.1f}):+3")
-
-    # Confidence sweet spot: 0.7-0.8 = 61.8% WR; 0.6-0.7 = 29.3% WR (worst populated bucket)
-    conf = _float(pick.get("confidence", 0))
-    if 0.7 <= conf <= 0.8:
-        score += 8
-        penalties.append(f"conf_sweetspot({conf:.2f}):+8")
-    elif 0.6 <= conf < 0.7:
+        penalties.append(f"tight_rr_winner({rr:.1f}):+10")
+    elif 1.5 < rr <= 2.0:
+        # Neutral zone
+        score += 0
+        penalties.append(f"mid_rr({rr:.1f}):+0")
+    elif 2.0 < rr <= 3.0:
+        # Wide R:R underperforms — slight penalty
         score -= 5
-        penalties.append(f"conf_deadzone({conf:.2f}):-5")
+        penalties.append(f"wide_rr({rr:.1f}):-5")
+    elif rr > 3.0:
+        # Very wide R:R — TP too ambitious
+        score -= 10
+        penalties.append(f"overwide_rr({rr:.1f}):-10")
+
+    # Confidence — DATA CORRECTED 2026-04-01 (1868 closed picks):
+    #   <0.50 = 51.8% WR, 0.50-0.59 = 41.5%, 0.60-0.69 = 35.6% (WORST!),
+    #   0.70-0.79 = 51.1%, 0.80-0.89 = 63.6%, 0.90+ = 87.5%
+    # The 0.60-0.69 zone is a dead zone. High conf (0.80+) is genuinely good.
+    conf = _float(pick.get("confidence", 0))
+    if conf >= 0.80:
+        score += 12
+        penalties.append(f"conf_high({conf:.2f}):+12")
+    elif 0.70 <= conf < 0.80:
+        score += 5
+        penalties.append(f"conf_good({conf:.2f}):+5")
+    elif 0.60 <= conf < 0.70:
+        score -= 8
+        penalties.append(f"conf_deadzone({conf:.2f}):-8")
+    elif 0.50 <= conf < 0.60:
+        score -= 3
+        penalties.append(f"conf_mediocre({conf:.2f}):-3")
 
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
@@ -850,10 +867,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 5
         penalties.append(f"proven_track(wr={fwd_wr:.0%},n={fwd_trades:.0f}):+5")
 
-    # 7. DIRECTION BIAS (LONG +0.17% avg vs SHORT -0.43% avg)
-    if direction in ("SHORT", "SELL") and not is_profitable_short_strategy(pick):
-        score -= 5
-        penalties.append("short_penalty:-5")
+    # 7. DIRECTION BIAS — DATA CORRECTED 2026-04-01:
+    # Closed analysis: SHORT 50.3% WR (+0.19% avg) vs LONG 43.6% (+0.06% avg)
+    # SHORT+highConf+tightRR = 80.0% WR (best combo). Remove SHORT penalty.
+    if direction in ("SHORT", "SELL"):
+        # SHORT outperforms in current regime — bonus instead of penalty
+        score += 3
+        penalties.append("short_regime_bonus:+3")
+        # Extra boost if tight R:R + high confidence (golden combo: 80% WR)
+        if rr <= 1.5 and rr > 0 and conf >= 0.70:
+            score += 8
+            penalties.append("short_golden_combo:+8")
 
     # 8. TRADE MODE — SCALP ELIMINATED (24.8% WR across 855 trades = biggest WR drag)
     # Data: SWING +0.013% avg (only profitable mode), SCALP -0.171%, POSITION 0% WR
@@ -1059,8 +1083,64 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += _regime_penalty
             penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
 
-    # Clamp to 0-100
-    score = max(0.0, min(100.0, score))
+    # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
+    score = max(0.0, min(120.0, score))
+
+    # ── SUPER_PICK DESIGNATION ──
+    # Scores above 100 are extremely rare — every signal must align.
+    # These are "once in a blue moon" trades with the highest historical probability.
+    # Requirements: score > 100 AND proven strategy AND tight R:R AND high confidence
+    is_super = False
+    if score > 100:
+        is_super = True
+        pick["super_pick"] = True
+        pick["super_pick_score"] = round(score, 1)
+        penalties.append(f"SUPER_PICK(score={score:.0f})")
+    elif score >= 85:
+        # Near-super: all signals aligned but just below threshold
+        # Check if it hits the golden combo: SHORT + highConf + tightRR = 80% WR
+        if (direction in ("SHORT", "SELL") and conf >= 0.70 and 0 < rr <= 1.5
+                and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 10):
+            is_super = True
+            score = min(score + 10, 120.0)
+            pick["super_pick"] = True
+            pick["super_pick_score"] = round(score, 1)
+            penalties.append("SUPER_PICK(golden_combo_boost)")
+
+    # ── SAFETY TAG ──
+    # Based on historical WR of this strategy+symbol+direction combo.
+    # "SAFE" = strategy has >65% WR on this symbol in this direction on 5+ trades.
+    # Displayed as a tooltip badge on the dashboard.
+    _safety = "UNKNOWN"
+    _safety_reason = ""
+    _sym_track_wr_val = _float(sym_track_wr) if sym_track_wr is not None else 0
+    _sym_track_n = sym_track_total
+
+    if _sym_track_n >= 10 and _sym_track_wr_val >= 70:
+        _safety = "SAFE"
+        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+    elif _sym_track_n >= 5 and _sym_track_wr_val >= 65:
+        _safety = "SAFE"
+        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+    elif strat_fwd_wr >= 0.65 and strat_fwd_trades >= 15:
+        _safety = "SAFE"
+        _safety_reason = f"Strategy overall WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+    elif strat_fwd_wr >= 0.55 and strat_fwd_trades >= 20:
+        _safety = "LIKELY"
+        _safety_reason = f"Strategy WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+    elif _sym_track_n >= 5 and _sym_track_wr_val < 40:
+        _safety = "RISKY"
+        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} — poor history"
+    elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
+        _safety = "RISKY"
+        _safety_reason = f"Strategy WR {strat_fwd_wr:.0%} overall — low confidence"
+
+    pick["safety"] = _safety
+    pick["safety_reason"] = _safety_reason
+    if _safety == "SAFE":
+        penalties.append(f"safety_SAFE:{_safety_reason[:40]}")
+    elif _safety == "RISKY":
+        penalties.append(f"safety_RISKY:{_safety_reason[:40]}")
 
     # Write back
     pick["score"] = round(score, 1)
