@@ -3469,12 +3469,32 @@ function renderNonCryptoPanel() {
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
+      // Compute profit factor
+      var grossWins = catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl > 0 ? s + pnl : s; }, 0);
+      var grossLosses = Math.abs(catClosed.reduce(function(s,p){ var pnl = getResolvedTradePnl(p); return pnl < 0 ? s + pnl : s; }, 0));
+      var profitFactor = grossLosses > 0 ? (grossWins / grossLosses) : (grossWins > 0 ? 999 : 0);
+      var pfColor = profitFactor >= 1.5 ? 'var(--green)' : profitFactor >= 1.0 ? 'var(--yellow)' : 'var(--red)';
+
+      // Find top strategy
+      var stratMap = {};
+      catClosed.forEach(function(p) {
+        var s = p.source || p.strategy || p.source_system || '?';
+        if (!stratMap[s]) stratMap[s] = {w:0,l:0,pnl:0};
+        var pnl = getResolvedTradePnl(p);
+        stratMap[s].pnl += pnl;
+        if (pnl > 0) stratMap[s].w++; else stratMap[s].l++;
+      });
+      var topStrat = Object.entries(stratMap).sort(function(a,b){ return (b[1].w/(b[1].w+b[1].l)) - (a[1].w/(a[1].w+a[1].l)); })[0];
+      var topStratHtml = topStrat ? '<div class="nc-row" style="font-size:10px;color:var(--text-dim);margin-top:2px"><span class="nc-lbl">Top Strategy</span><span class="nc-val" style="color:var(--cyan)" title="' + topStrat[0] + ': ' + topStrat[1].w + 'W/' + topStrat[1].l + 'L, PnL ' + fmt(topStrat[1].pnl,2) + '%">' + topStrat[0].substring(0,22) + (topStrat[0].length>22?'...':'') + '</span></div>' : '';
+
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Active</span><span class="nc-val">' + catActive.length + '</span></div>';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl">Closed</span><span class="nc-val">' + catClosed.length + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Total PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
-      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. Above 1.0 = net profitable. Above 1.5 = strong edge. Above 2.0 = excellent." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + fmt(profitFactor, 2) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Realized PnL from closed trades (TP/SL hits)">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Realized + Unrealized PnL combined">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+      cardsHtml += topStratHtml;
     } else {
       cardsHtml += '<div class="nc-nodata">No data</div>';
     }
@@ -3688,8 +3708,11 @@ function showNcDrillDown(catKey) {
       { key: 'dir', label: 'Dir', type: 'str' },
       { key: 'strategy', label: 'Strategy', type: 'str' },
       { key: 'entry', label: 'Entry', type: 'num', cls: 'r' },
+      { key: 'tp', label: 'TP', type: 'num', cls: 'r' },
+      { key: 'sl', label: 'SL', type: 'num', cls: 'r' },
       { key: 'exit', label: 'Exit', type: 'num', cls: 'r' },
       { key: 'pnl', label: 'PnL%', type: 'num', cls: 'r' },
+      { key: 'score', label: 'Score', type: 'num', cls: 'r' },
       { key: 'opened', label: 'Opened (EST)', type: 'str' },
       { key: 'closed', label: 'Closed (EST)', type: 'str' },
       { key: 'exit_reason', label: 'Exit Reason', type: 'str' },
@@ -3719,6 +3742,8 @@ function showNcDrillDown(catKey) {
       { key: 'dir', label: 'Dir', type: 'str' },
       { key: 'strategy', label: 'Strategy', type: 'str' },
       { key: 'entry', label: 'Entry', type: 'num', cls: 'r' },
+      { key: 'tp', label: 'TP', type: 'num', cls: 'r' },
+      { key: 'sl', label: 'SL', type: 'num', cls: 'r' },
       { key: 'current', label: 'Current', type: 'num', cls: 'r' },
       { key: 'pnl', label: 'Unreal. PnL%', type: 'num', cls: 'r' },
       { key: 'opened', label: 'Opened (EST)', type: 'str' },
@@ -3751,20 +3776,77 @@ function showNcDrillDown(catKey) {
     var openTs = p.timestamp || '';
     var closeTs = p.closed_at || p.resolved_at || '';
     var tier = ncGetTrust(p);
+    var strat = p.strategy || p.signal_type || '\u2014';
+    var stratTip = ncStratTooltip(strat, p.direction || '?', p.symbol || '?');
+    var trustTip = tier ? ('Trust: ' + tier + '. PROVEN = validated. WATCH = monitoring. PROBATION = recent losses. BANNED = historically toxic strategy.') : '';
+
+    // Score with breakdown tooltip
+    var scoreVal = p.score || 0;
+    var penalties = p._penalties || [];
+    var scoreTip = 'Score: ' + scoreVal;
+    if (penalties.length > 0) {
+      scoreTip += '\\nBreakdown:\\n' + penalties.slice(0, 8).join('\\n');
+      if (penalties.length > 8) scoreTip += '\\n...+' + (penalties.length - 8) + ' more';
+    }
+
     var r = '<tr>';
     r += '<td style="font-weight:600">' + (p.symbol || '?') + '</td>';
     r += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
-    r += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+    r += '<td style="color:var(--cyan);max-width:150px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + stratTip.replace(/"/g, '&quot;') + '">' + strat + '</td>';
     r += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="color:#22c55e">' + (p.take_profit ? parseFloat(p.take_profit).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="color:#ef4444">' + (p.stop_loss ? parseFloat(p.stop_loss).toPrecision(6) : '\u2014') + '</td>';
     r += '<td class="r">' + (p.exit_price ? parseFloat(p.exit_price).toPrecision(6) : '\u2014') + '</td>';
     r += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
+    r += '<td class="r" style="cursor:help;color:' + (scoreVal >= 50 ? '#22c55e' : scoreVal >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '" title="' + scoreTip.replace(/"/g, '&quot;') + '">' + (scoreVal || '\u2014') + '</td>';
     r += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
     r += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
     r += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
-    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + '">' + (tier || '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + ';cursor:help" title="' + trustTip.replace(/"/g, '&quot;') + '">' + (tier || '\u2014') + '</td>';
     r += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
     r += '</tr>';
     return r;
+  }
+
+  // Build strategy historical performance lookup from closed picks
+  var _ncStratPerf = {};
+  closedPicks.forEach(function(p) {
+    var s = p.strategy || p.signal_type || '?';
+    var dir = p.direction || '?';
+    var sym = p.symbol || '?';
+    var pnl = getPnl(p);
+    // Overall
+    if (!_ncStratPerf[s]) _ncStratPerf[s] = {w:0,l:0,pnl:0,byDir:{},bySym:{}};
+    _ncStratPerf[s].pnl += pnl;
+    if (pnl > 0) _ncStratPerf[s].w++; else _ncStratPerf[s].l++;
+    // By direction
+    if (!_ncStratPerf[s].byDir[dir]) _ncStratPerf[s].byDir[dir] = {w:0,l:0,pnl:0};
+    _ncStratPerf[s].byDir[dir].pnl += pnl;
+    if (pnl > 0) _ncStratPerf[s].byDir[dir].w++; else _ncStratPerf[s].byDir[dir].l++;
+    // By symbol+direction (key indicator)
+    var sdKey = sym + '_' + dir;
+    if (!_ncStratPerf[s].bySym[sdKey]) _ncStratPerf[s].bySym[sdKey] = {w:0,l:0,pnl:0};
+    _ncStratPerf[s].bySym[sdKey].pnl += pnl;
+    if (pnl > 0) _ncStratPerf[s].bySym[sdKey].w++; else _ncStratPerf[s].bySym[sdKey].l++;
+  });
+
+  function ncStratTooltip(strat, dir, sym) {
+    var sp = _ncStratPerf[strat];
+    if (!sp) return strat + ': No historical data';
+    var total = sp.w + sp.l;
+    var wr = total > 0 ? (sp.w / total * 100).toFixed(1) : '?';
+    var tip = strat + '\\nOverall: ' + sp.w + 'W/' + sp.l + 'L (' + wr + '% WR), PnL ' + sp.pnl.toFixed(2) + '%';
+    var dd = sp.byDir[dir];
+    if (dd) {
+      var dTotal = dd.w + dd.l;
+      tip += '\\n' + dir + ' only: ' + dd.w + 'W/' + dd.l + 'L (' + (dTotal > 0 ? (dd.w/dTotal*100).toFixed(1) : '?') + '% WR)';
+    }
+    var sd = sp.bySym[sym + '_' + dir];
+    if (sd) {
+      var sdTotal = sd.w + sd.l;
+      tip += '\\n' + sym + ' ' + dir + ': ' + sd.w + 'W/' + sd.l + 'L (' + (sdTotal > 0 ? (sd.w/sdTotal*100).toFixed(1) : '?') + '% WR) [KEY]';
+    }
+    return tip;
   }
 
   function renderActiveRow(p) {
@@ -3779,18 +3861,40 @@ function showNcDrillDown(catKey) {
     if (p._cross_feed_dup) {
       dupBadge += ' <span title="Also in Smart Picks" style="cursor:help;font-size:10px;background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;margin-left:1px">SP</span>';
     }
+    var strat = p.strategy || p.signal_type || '\u2014';
+    var stratTip = ncStratTooltip(strat, p.direction || '?', p.symbol || '?');
+
+    // Confidence tooltip: explain what the number means
+    var confVal = p.confidence;
+    var confDisplay = '\u2014';
+    var confTip = '';
+    if (confVal != null) {
+      if (confVal > 1) {
+        confDisplay = confVal.toFixed(2) + '%';
+        confTip = 'Confidence: ' + confVal.toFixed(2) + '% (scale 0-100). This is the strategy model\\'s estimated probability that the trade will be profitable. Above 70% = high conviction. 50-70% = moderate. Below 50% = low conviction.';
+      } else {
+        confDisplay = (confVal * 100).toFixed(1) + '%';
+        confTip = 'Confidence: ' + (confVal * 100).toFixed(1) + '% (raw 0-1 scale, shown as %). This is the strategy model\\'s estimated win probability. Above 70% = high conviction. WARNING: Our data shows confidence 60-69% is actually the WORST bracket (35.6% WR).';
+      }
+    }
+
+    // Trust tooltip
+    var trustTip = tier ? ('Trust tier: ' + tier + '. PROVEN = validated track record (3+ wins). WATCH = some data, monitoring. PROBATION = recent losses. SANDBOX = new/unproven. BANNED = historically toxic.') : '';
+
     var r = '<tr>';
     r += '<td style="font-weight:600">' + (p.symbol || '?') + dupBadge + '</td>';
     r += '<td style="color:' + (p.direction === 'LONG' ? '#22c55e' : p.direction === 'SHORT' ? '#ef4444' : 'var(--text-dim)') + '">' + (p.direction || '\u2014') + '</td>';
-    r += '<td style="color:var(--text-dim);max-width:130px;overflow:hidden;text-overflow:ellipsis" title="' + (p.strategy || p.signal_type || '') + '">' + (p.strategy || p.signal_type || '\u2014') + '</td>';
+    r += '<td style="color:var(--cyan);max-width:150px;overflow:hidden;text-overflow:ellipsis;cursor:help" title="' + stratTip.replace(/"/g, '&quot;') + '">' + strat + '</td>';
     r += '<td class="r">' + (p.entry_price ? parseFloat(p.entry_price).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="color:#22c55e">' + (p.take_profit ? parseFloat(p.take_profit).toPrecision(6) : '\u2014') + '</td>';
+    r += '<td class="r" style="color:#ef4444">' + (p.stop_loss ? parseFloat(p.stop_loss).toPrecision(6) : '\u2014') + '</td>';
     r += '<td class="r">' + (p.current_price ? parseFloat(p.current_price).toPrecision(6) : '\u2014') + '</td>';
     r += '<td class="r" style="font-weight:700;color:' + pnlClr(pnl) + '">' + fmtP(pnl) + '</td>';
     r += '<td style="font-size:10px">' + toEST(p.timestamp) + '</td>';
     r += '<td>' + ageStr + '</td>';
-    r += '<td class="r">' + (p.confidence != null ? p.confidence + '%' : '\u2014') + '</td>';
+    r += '<td class="r" style="cursor:help" title="' + confTip.replace(/"/g, '&quot;') + '">' + confDisplay + '</td>';
     r += '<td class="r" style="font-weight:600;color:' + ((p.score || 0) >= 50 ? '#22c55e' : (p.score || 0) >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '">' + (p.score || '\u2014') + '</td>';
-    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + '">' + (tier || '\u2014') + '</td>';
+    r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + ';cursor:help" title="' + trustTip.replace(/"/g, '&quot;') + '">' + (tier || '\u2014') + '</td>';
     r += '</tr>';
     return r;
   }
@@ -3801,6 +3905,8 @@ function showNcDrillDown(catKey) {
     if (col === 'dir') return (p.direction || '');
     if (col === 'strategy') return (p.strategy || p.signal_type || '').toUpperCase();
     if (col === 'entry') return parseFloat(p.entry_price || 0);
+    if (col === 'tp') return parseFloat(p.take_profit || 0);
+    if (col === 'sl') return parseFloat(p.stop_loss || 0);
     if (col === 'exit') return parseFloat(p.exit_price || 0);
     if (col === 'current') return parseFloat(p.current_price || 0);
     if (col === 'pnl') return tableType === 'closed' ? getPnl(p) : parseFloat(p.pnl_pct || 0);
