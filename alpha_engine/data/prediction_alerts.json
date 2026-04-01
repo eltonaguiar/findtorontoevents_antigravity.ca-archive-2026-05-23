@@ -1,16 +1,22 @@
 {
   "alerts": [
     {
+      "type": "SPC_INVESTIGATE",
+      "severity": "WARNING",
+      "message": "Rolling WR 0.550 above UCL 0.531 -- possible data leakage or survivorship bias",
+      "timestamp": "2026-04-01T16:10:42.325790+00:00"
+    },
+    {
       "type": "MODEL_FLAT",
       "severity": "WARNING",
-      "message": "Prediction variance 0.0060 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-01T15:09:52.048935+00:00"
+      "message": "Prediction variance 0.0066 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-01T16:10:42.325790+00:00"
     },
     {
       "type": "PSI_SHIFT",
       "severity": "WARNING",
       "message": "PSI = 0.239 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-01T15:09:52.048935+00:00"
+      "timestamp": "2026-04-01T16:10:42.325790+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -18,7 +24,7 @@
       "message": "FETUSDT (ml_enhanced_FETUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "FETUSDT",
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-01T15:09:52.050871+00:00"
+      "timestamp": "2026-04-01T16:10:42.327782+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -26,7 +32,7 @@
       "message": "JTOUSDT (ml_enhanced_JTOUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "JTOUSDT",
       "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-01T15:09:52.062367+00:00"
+      "timestamp": "2026-04-01T16:10:42.339730+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -34,25 +40,25 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-04-01T15:09:52.076440+00:00"
+      "timestamp": "2026-04-01T16:10:42.357154+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 5,
+    "total_alerts": 6,
     "critical": 1,
-    "warning": 4,
+    "warning": 5,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "NORMAL",
-    "rolling_wr": 0.45,
-    "center_line": 0.238
+    "status": "INVESTIGATE",
+    "rolling_wr": 0.55,
+    "center_line": 0.2435
   },
   "prediction_dist": {
     "psi": 0.239,
-    "mean_shift": 0.0054,
-    "current_var": 0.006
+    "mean_shift": 0.01,
+    "current_var": 0.0066
   },
-  "updated_at": "2026-04-01T15:09:52.048935+00:00"
+  "updated_at": "2026-04-01T16:10:42.325790+00:00"
 }
