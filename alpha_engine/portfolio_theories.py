@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""
+Multi-Portfolio Theory Tester
+==============================
+4 independent virtual portfolios, each using different data sources
+and making FRESH picks (not stealing from existing strategies).
+
+Portfolio A: "Proven Only" — picks from WF STRONG strategies (existing tracker)
+Portfolio B: "News Sentiment" — NewsAPI headlines drive contrarian crypto picks
+Portfolio C: "Technical Confluence" — RSI + EMA + Volume must ALL agree
+Portfolio D: "Funding Contrarian" — fade extreme funding rates + open interest
+
+Each portfolio: $10K virtual capital, 5% per trade, hourly check.
+Stdlib only. Windows UTF-8 safe.
+"""
+
+import json
+import math
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Any
+
+if sys.platform == "win32":
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+BASE = Path(__file__).resolve().parent
+DATA = BASE / "data"
+PORTFOLIOS_FILE = DATA / "theory_portfolios.json"
+PORTFOLIOS_HISTORY = DATA / "theory_portfolios_history.json"
+
+VIRTUAL_CAPITAL = 10000.0
+POSITION_SIZE_PCT = 0.05
+MAX_POSITIONS = 5
+
+BINANCE_MIRRORS = [
+    "https://api.binance.com", "https://api1.binance.com",
+    "https://api2.binance.com", "https://api3.binance.com",
+]
+
+NEWSAPI_KEY = "57674b4c23eb4ecb93044c57c9106bea"
+
+# Symbols we trade
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+           "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT"]
+
+SYMBOL_NAMES = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+    "BNBUSDT": "bnb", "XRPUSDT": "xrp", "ADAUSDT": "cardano",
+    "DOGEUSDT": "dogecoin", "AVAXUSDT": "avalanche", "LINKUSDT": "chainlink",
+    "NEARUSDT": "near protocol",
+}
+
+
+# ─── Shared Helpers ───────────────────────────────────────────────────
+
+def _fetch_json(url: str, timeout: int = 10) -> Any:
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    return json.loads(urllib.request.urlopen(req, timeout=timeout, context=ctx).read())
+
+
+def _fetch_price(symbol: str) -> float:
+    for mirror in BINANCE_MIRRORS:
+        try:
+            data = _fetch_json(f"{mirror}/api/v3/ticker/price?symbol={symbol}")
+            return float(data["price"])
+        except Exception:
+            continue
+    return 0.0
+
+
+def _fetch_klines(symbol: str, interval: str = "1h", limit: int = 50) -> list:
+    for mirror in BINANCE_MIRRORS:
+        try:
+            return _fetch_json(f"{mirror}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}")
+        except Exception:
+            continue
+    return []
+
+
+def _smart_round(value: float) -> float:
+    if value == 0: return 0.0
+    av = abs(value)
+    if av >= 100: return round(value, 2)
+    elif av >= 1: return round(value, 4)
+    elif av >= 0.01: return round(value, 6)
+    else: return round(value, 10)
+
+
+def _compute_rsi(closes: list, period: int = 14) -> float:
+    if len(closes) < period + 1:
+        return 50.0
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        gains.append(max(d, 0))
+        losses.append(max(-d, 0))
+    ag = sum(gains[-period:]) / period
+    al = sum(losses[-period:]) / period
+    if al == 0: return 100.0
+    return 100 - (100 / (1 + ag / al))
+
+
+def _compute_ema(closes: list, period: int) -> float:
+    if len(closes) < period:
+        return sum(closes) / len(closes) if closes else 0
+    alpha = 2.0 / (period + 1)
+    ema = closes[0]
+    for c in closes[1:]:
+        ema = alpha * c + (1 - alpha) * ema
+    return ema
+
+
+def _compute_vwap(klines: list) -> float:
+    cum_tpv, cum_vol = 0.0, 0.0
+    for k in klines:
+        h, l, c, v = float(k[2]), float(k[3]), float(k[4]), float(k[5])
+        cum_tpv += ((h + l + c) / 3) * v
+        cum_vol += v
+    return cum_tpv / cum_vol if cum_vol > 0 else 0.0
+
+
+def _make_pick(symbol: str, direction: str, price: float, tp_pct: float,
+               sl_pct: float, confidence: float, strategy: str, reason: str) -> dict:
+    if direction == "LONG":
+        tp = _smart_round(price * (1 + tp_pct))
+        sl = _smart_round(price * (1 - sl_pct))
+    else:
+        tp = _smart_round(price * (1 - tp_pct))
+        sl = _smart_round(price * (1 + sl_pct))
+
+    return {
+        "symbol": symbol,
+        "direction": direction,
+        "entry_price": price,
+        "take_profit": tp,
+        "stop_loss": sl,
+        "confidence": round(confidence, 3),
+        "strategy": strategy,
+        "rr": round(tp_pct / sl_pct, 2) if sl_pct > 0 else 0,
+        "position_value": round(VIRTUAL_CAPITAL * POSITION_SIZE_PCT, 2),
+        "entered_at": datetime.now(timezone.utc).isoformat(),
+        "reason": reason,
+        "status": "OPEN",
+    }
+
+
+# ─── Portfolio B: News Sentiment ──────────────────────────────────────
+
+def _fetch_crypto_news() -> list:
+    """Fetch crypto news from NewsAPI and score sentiment."""
+    try:
+        url = (f"https://newsapi.org/v2/everything?"
+               f"q=cryptocurrency+OR+bitcoin+OR+ethereum&"
+               f"language=en&sortBy=publishedAt&pageSize=30&"
+               f"apiKey={NEWSAPI_KEY}")
+        data = _fetch_json(url, timeout=15)
+        return data.get("articles", [])
+    except Exception:
+        return []
+
+
+def _score_sentiment(articles: list) -> dict:
+    """Simple keyword sentiment scoring per symbol."""
+    BULLISH = {"surge", "rally", "soar", "bull", "breakout", "record", "high",
+               "adoption", "etf approved", "institutional", "accumulate", "upgrade"}
+    BEARISH = {"crash", "plunge", "dump", "bear", "selloff", "hack", "ban",
+               "regulation", "sec", "fraud", "collapse", "liquidation", "fear"}
+
+    scores = {}
+    for sym, name in SYMBOL_NAMES.items():
+        bull, bear, mentions = 0, 0, 0
+        for art in articles:
+            text = (art.get("title", "") + " " + (art.get("description", "") or "")).lower()
+            if name in text or sym.replace("USDT", "").lower() in text:
+                mentions += 1
+                for w in BULLISH:
+                    if w in text: bull += 1
+                for w in BEARISH:
+                    if w in text: bear += 1
+
+        if mentions > 0:
+            net = bull - bear
+            scores[sym] = {"bull": bull, "bear": bear, "net": net, "mentions": mentions}
+
+    return scores
+
+
+def generate_news_picks() -> list:
+    """Portfolio B: Contrarian news sentiment picks."""
+    articles = _fetch_crypto_news()
+    if not articles:
+        return []
+
+    sentiment = _score_sentiment(articles)
+    picks = []
+
+    for sym, s in sentiment.items():
+        if s["mentions"] < 2:
+            continue
+
+        price = _fetch_price(sym)
+        if price <= 0:
+            continue
+
+        net = s["net"]
+        # Contrarian: negative news = LONG (fear = opportunity)
+        # Positive news = SHORT (euphoria = danger)
+        # Lowered thresholds — crypto news is sparse, net=-1 with 10 mentions is signal
+        if net < 0 and s["mentions"] >= 3:
+            direction = "LONG"
+            confidence = min(0.85, 0.55 + abs(net) * 0.05 + s["mentions"] * 0.01)
+            reason = f"News contrarian: {s['bear']} bearish vs {s['bull']} bullish headlines ({s['mentions']} mentions). Fading fear."
+        elif net > 0 and s["mentions"] >= 3:
+            direction = "SHORT"
+            confidence = min(0.85, 0.55 + abs(net) * 0.05 + s["mentions"] * 0.01)
+            reason = f"News contrarian: {s['bull']} bullish vs {s['bear']} bearish headlines ({s['mentions']} mentions). Fading euphoria."
+        elif s["mentions"] >= 5 and net == 0:
+            # High mentions but neutral sentiment — volatility play, go with trend
+            direction = "LONG"  # Default to LONG in high-attention neutral
+            confidence = 0.55
+            reason = f"News momentum: {s['mentions']} mentions, neutral sentiment. High attention = volatility."
+        else:
+            continue
+
+        picks.append(_make_pick(sym, direction, price, 0.015, 0.012, confidence,
+                                "news_sentiment_contrarian", reason))
+
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio C: Technical Confluence ────────────────────────────────
+
+def generate_confluence_picks() -> list:
+    """Portfolio C: Only trade when RSI + EMA + Volume ALL agree."""
+    picks = []
+
+    for sym in SYMBOLS:
+        try:
+            klines = _fetch_klines(sym, "1h", 50)
+            if len(klines) < 30:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            # Signal 1: RSI (relaxed from 35/65 to 40/60 — crypto ranges are tighter)
+            rsi = _compute_rsi(closes, 14)
+            rsi_long = rsi < 42
+            rsi_short = rsi > 58
+
+            # Signal 2: EMA crossover (9 vs 21)
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            ema_long = ema9 > ema21
+            ema_short = ema9 < ema21
+
+            # Signal 3: Volume above average (confirmation)
+            avg_vol = sum(volumes[-20:]) / 20 if len(volumes) >= 20 else sum(volumes) / len(volumes)
+            vol_confirm = volumes[-1] > avg_vol * 1.2
+
+            # Signal 4: VWAP position
+            vwap = _compute_vwap(klines[-24:])
+            vwap_long = price < vwap * 0.995  # Below VWAP
+            vwap_short = price > vwap * 1.005  # Above VWAP
+
+            # Count agreement
+            long_signals = sum([rsi_long, ema_long, vol_confirm, vwap_long])
+            short_signals = sum([rsi_short, ema_short, vol_confirm, vwap_short])
+
+            # Need 3+ signals agreeing
+            if long_signals >= 3:
+                conf = min(0.88, 0.55 + long_signals * 0.08)
+                reason = (f"Confluence LONG: RSI={rsi:.0f}{'<35' if rsi_long else ''} "
+                          f"EMA9{'>' if ema_long else '<'}EMA21 "
+                          f"Vol={'above' if vol_confirm else 'below'}avg "
+                          f"VWAP={'below' if vwap_long else 'above'} ({long_signals}/4 signals)")
+                picks.append(_make_pick(sym, "LONG", price, 0.012, 0.010, conf,
+                                        "technical_confluence_3plus", reason))
+            elif short_signals >= 3:
+                conf = min(0.88, 0.55 + short_signals * 0.08)
+                reason = (f"Confluence SHORT: RSI={rsi:.0f}{'> 65' if rsi_short else ''} "
+                          f"EMA9{'<' if ema_short else '>'}EMA21 "
+                          f"Vol={'above' if vol_confirm else 'below'}avg "
+                          f"VWAP={'above' if vwap_short else 'below'} ({short_signals}/4 signals)")
+                picks.append(_make_pick(sym, "SHORT", price, 0.012, 0.010, conf,
+                                        "technical_confluence_3plus", reason))
+        except Exception:
+            continue
+
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio D: Funding Rate Contrarian ─────────────────────────────
+
+def _fetch_funding_rate(symbol: str) -> float:
+    """Fetch current funding rate from Binance Futures."""
+    # Futures API uses fapi subdomain, not the spot API mirrors
+    futures_urls = [
+        "https://fapi.binance.com",
+        "https://fapi.binance.com",
+    ]
+    for base in futures_urls + BINANCE_MIRRORS:
+        try:
+            url = f"{base}/fapi/v1/fundingRate?symbol={symbol}&limit=1"
+            data = _fetch_json(url, timeout=8)
+            if data:
+                return float(data[-1].get("fundingRate", 0))
+        except Exception:
+            continue
+    # Fallback: try premium index for mark price funding
+    for base in futures_urls:
+        try:
+            url = f"{base}/fapi/v1/premiumIndex?symbol={symbol}"
+            data = _fetch_json(url, timeout=8)
+            if data:
+                return float(data.get("lastFundingRate", 0))
+        except Exception:
+            continue
+    return 0.0
+
+
+def _fetch_open_interest(symbol: str) -> float:
+    """Fetch open interest from Binance Futures."""
+    for mirror in BINANCE_MIRRORS:
+        try:
+            url = f"{mirror}/fapi/v1/openInterest?symbol={symbol}"
+            data = _fetch_json(url, timeout=8)
+            return float(data.get("openInterest", 0))
+        except Exception:
+            continue
+    return 0.0
+
+
+def generate_funding_picks() -> list:
+    """Portfolio D: Fade extreme funding rates.
+
+    When funding is very positive (longs paying shorts), the market is
+    overleveraged long — fade it (SHORT).
+    When funding is very negative (shorts paying longs), the market is
+    overleveraged short — fade it (LONG).
+    """
+    picks = []
+
+    for sym in SYMBOLS[:7]:  # Top 7 by liquidity
+        try:
+            fr = _fetch_funding_rate(sym)
+            price = _fetch_price(sym)
+            if price <= 0:
+                continue
+
+            # Funding thresholds — even small deviations from 0.01% baseline matter
+            # Baseline: 0.01% (0.0001). Anything above 0.015% or below 0.005% is a signal.
+            if abs(fr) < 0.0001:  # Below 0.01% — truly neutral, skip
+                continue
+
+            if fr > 0.00005:
+                # Positive funding = longs overleveraged = SHORT
+                direction = "SHORT"
+                confidence = min(0.85, 0.55 + abs(fr) * 500)
+                reason = f"Funding contrarian: rate={fr*100:.4f}% (longs paying). Fading overleveraged longs."
+            elif fr < -0.00005:
+                # Negative funding = shorts overleveraged = LONG
+                direction = "LONG"
+                confidence = min(0.85, 0.55 + abs(fr) * 500)
+            else:
+                continue
+                reason = f"Funding contrarian: rate={fr*100:.4f}% (shorts paying). Fading overleveraged shorts."
+
+            # Tighter TP/SL for funding trades (mean-reversion)
+            picks.append(_make_pick(sym, direction, price, 0.010, 0.008, confidence,
+                                    "funding_rate_contrarian", reason))
+        except Exception:
+            continue
+
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio Manager ────────────────────────────────────────────────
+
+def _load_portfolios() -> dict:
+    if PORTFOLIOS_FILE.exists():
+        return json.loads(PORTFOLIOS_FILE.read_text(encoding="utf-8"))
+
+    template = {
+        "virtual_capital": VIRTUAL_CAPITAL,
+        "cash": VIRTUAL_CAPITAL,
+        "active_positions": [],
+        "closed_positions": [],
+        "stats": {
+            "total_trades": 0, "wins": 0, "losses": 0,
+            "total_pnl_pct": 0.0, "win_rate": 0.0,
+            "peak_equity": VIRTUAL_CAPITAL, "max_drawdown_pct": 0.0,
+            "current_equity": VIRTUAL_CAPITAL, "total_profit": 0.0,
+        },
+    }
+    return {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "portfolios": {
+            "B_news_sentiment": json.loads(json.dumps(template)),
+            "C_technical_confluence": json.loads(json.dumps(template)),
+            "D_funding_contrarian": json.loads(json.dumps(template)),
+        },
+    }
+
+
+def _check_positions(portfolio: dict) -> tuple:
+    """Check TP/SL hits for a portfolio's active positions."""
+    still_open, closed = [], []
+
+    for pos in portfolio.get("active_positions", []):
+        symbol = pos.get("symbol", "")
+        live = _fetch_price(symbol)
+        if live <= 0:
+            still_open.append(pos)
+            continue
+
+        entry = pos.get("entry_price", 0)
+        tp = pos.get("take_profit", 0)
+        sl = pos.get("stop_loss", 0)
+        direction = pos.get("direction", "LONG").upper()
+
+        hit_tp = hit_sl = False
+        if direction == "LONG":
+            if tp > 0 and live >= tp: hit_tp = True
+            if sl > 0 and live <= sl: hit_sl = True
+            pnl = (live - entry) / entry * 100 if entry > 0 else 0
+        else:
+            if tp > 0 and live <= tp: hit_tp = True
+            if sl > 0 and live >= sl: hit_sl = True
+            pnl = (entry - live) / entry * 100 if entry > 0 else 0
+
+        pos["live_price"] = live
+        pos["unrealized_pnl_pct"] = round(pnl, 3)
+
+        if hit_tp or hit_sl:
+            pos["status"] = "TP_HIT" if hit_tp else "SL_HIT"
+            pos["exit_price"] = live
+            pos["realized_pnl_pct"] = round(pnl, 3)
+            pos["closed_at"] = datetime.now(timezone.utc).isoformat()
+            pos["profit"] = round(pos.get("position_value", 500) * pnl / 100, 2)
+            closed.append(pos)
+        else:
+            still_open.append(pos)
+
+    return still_open, closed
+
+
+def _update_stats(portfolio: dict) -> None:
+    closed = portfolio.get("closed_positions", [])
+    s = portfolio["stats"]
+    s["total_trades"] = len(closed)
+    s["wins"] = sum(1 for p in closed if (p.get("realized_pnl_pct", 0) or 0) > 0)
+    s["losses"] = len(closed) - s["wins"]
+    s["win_rate"] = round(s["wins"] / max(len(closed), 1) * 100, 1)
+    s["total_pnl_pct"] = round(sum(p.get("realized_pnl_pct", 0) for p in closed), 2)
+    profit = sum(p.get("profit", 0) for p in closed)
+    unrealized = sum(pos.get("position_value", 500) * (pos.get("unrealized_pnl_pct", 0) / 100)
+                     for pos in portfolio.get("active_positions", []))
+    eq = VIRTUAL_CAPITAL + profit + unrealized
+    s["current_equity"] = round(eq, 2)
+    s["total_profit"] = round(profit, 2)
+    if eq > s.get("peak_equity", VIRTUAL_CAPITAL):
+        s["peak_equity"] = round(eq, 2)
+    peak = s.get("peak_equity", VIRTUAL_CAPITAL)
+    dd = (peak - eq) / peak * 100 if peak > 0 else 0
+    if dd > s.get("max_drawdown_pct", 0):
+        s["max_drawdown_pct"] = round(dd, 2)
+
+
+def run_all_portfolios() -> dict:
+    """Main entry — run hourly for all 3 theory portfolios."""
+    now = datetime.now(timezone.utc)
+    data = _load_portfolios()
+
+    generators = {
+        "B_news_sentiment": generate_news_picks,
+        "C_technical_confluence": generate_confluence_picks,
+        "D_funding_contrarian": generate_funding_picks,
+    }
+
+    for name, gen_fn in generators.items():
+        port = data["portfolios"][name]
+
+        # 1. Check existing positions
+        still_open, newly_closed = _check_positions(port)
+        port["active_positions"] = still_open
+        port["closed_positions"].extend(newly_closed)
+
+        for c in newly_closed:
+            print(f"    [{name}] CLOSED: {c['symbol']} {c['direction']} {c['status']} PnL={c.get('realized_pnl_pct',0):+.2f}%")
+
+        # 2. Generate fresh picks if room
+        if len(port["active_positions"]) < MAX_POSITIONS:
+            try:
+                new_picks = gen_fn()
+                # Don't duplicate existing symbols
+                existing_syms = {p["symbol"] for p in port["active_positions"]}
+                new_picks = [p for p in new_picks if p["symbol"] not in existing_syms]
+                room = MAX_POSITIONS - len(port["active_positions"])
+                added = new_picks[:room]
+                port["active_positions"].extend(added)
+                for p in added:
+                    print(f"    [{name}] NEW: {p['symbol']} {p['direction']} conf={p['confidence']} — {p['reason'][:60]}")
+            except Exception as e:
+                print(f"    [{name}] ERROR generating picks: {e}")
+
+        # 3. Update stats
+        _update_stats(port)
+
+        s = port["stats"]
+        print(f"  [{name}] Active:{len(port['active_positions'])} Closed:{s['total_trades']} "
+              f"WR:{s['win_rate']}% PnL:{s['total_pnl_pct']:+.2f}% Eq:${s['current_equity']:,.2f}")
+
+    data["last_updated"] = now.isoformat()
+    DATA.mkdir(parents=True, exist_ok=True)
+    PORTFOLIOS_FILE.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+
+    # Append history
+    history = []
+    if PORTFOLIOS_HISTORY.exists():
+        try:
+            history = json.loads(PORTFOLIOS_HISTORY.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    snap = {"timestamp": now.isoformat()}
+    for name, port in data["portfolios"].items():
+        snap[name] = {
+            "equity": port["stats"]["current_equity"],
+            "win_rate": port["stats"]["win_rate"],
+            "active": len(port["active_positions"]),
+            "closed": port["stats"]["total_trades"],
+        }
+    history.append(snap)
+    if len(history) > 500:
+        history = history[-500:]
+    PORTFOLIOS_HISTORY.write_text(json.dumps(history, indent=2, default=str), encoding="utf-8")
+
+    return data
+
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("THEORY PORTFOLIOS — Hourly Update")
+    print("=" * 60)
+    data = run_all_portfolios()
+    print("\n=== SUMMARY ===")
+    for name, port in data["portfolios"].items():
+        s = port["stats"]
+        print(f"  {name:30s} Eq=${s['current_equity']:>10,.2f} WR={s['win_rate']:>5.1f}% "
+              f"Trades={s['total_trades']:>3d} DD={s['max_drawdown_pct']:.1f}%")
