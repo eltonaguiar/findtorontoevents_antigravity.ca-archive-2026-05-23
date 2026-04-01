@@ -364,17 +364,17 @@ def generate_funding_picks() -> list:
             if price <= 0:
                 continue
 
-            # Funding thresholds — even small deviations from 0.01% baseline matter
-            # Baseline: 0.01% (0.0001). Anything above 0.015% or below 0.005% is a signal.
-            if abs(fr) < 0.0001:  # Below 0.01% — truly neutral, skip
+            # LESSON 5: Weak signals produce weak results. Need genuinely extreme funding.
+            # Baseline: 0.01% (0.0001). Only trade when funding is 2x+ baseline.
+            if abs(fr) < 0.0002:  # Below 0.02% — not extreme enough
                 continue
 
-            if fr > 0.00005:
+            if fr > 0.0002:
                 # Positive funding = longs overleveraged = SHORT
                 direction = "SHORT"
                 confidence = min(0.85, 0.55 + abs(fr) * 500)
                 reason = f"Funding contrarian: rate={fr*100:.4f}% (longs paying). Fading overleveraged longs."
-            elif fr < -0.00005:
+            elif fr < -0.0002:
                 # Negative funding = shorts overleveraged = LONG
                 direction = "LONG"
                 confidence = min(0.85, 0.55 + abs(fr) * 500)

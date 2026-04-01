@@ -10158,6 +10158,20 @@ def generate():
     if _nc_penalized:
         log.info("  Non-crypto quality gate: penalized %d picks from unvalidated systems", _nc_penalized)
 
+    # ── v101: Clamp ALL scores to [0, 100] — score_booster can push above 100 ──
+    _clamped = 0
+    for _pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
+        for _p in _pick_list:
+            _sc = _p.get("score", 0) or 0
+            if _sc > 100:
+                _p["score"] = 100
+                _clamped += 1
+            elif _sc < 0:
+                _p["score"] = 0
+                _clamped += 1
+    if _clamped:
+        log.info("  Score clamped: %d picks forced to [0, 100]", _clamped)
+
     # Re-sort after non-crypto gate
     payload["picks"]["active"] = sorted(
         payload["picks"]["active"],
