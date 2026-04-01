@@ -1,39 +1,22 @@
 {
-  "generated_at": "2026-04-01T19:50:13.297245+00:00",
+  "generated_at": "2026-04-01T20:46:37.312451+00:00",
   "market_regime": "BULL",
   "btc_price": 0.0,
   "fear_greed": 8,
   "portfolio": {
     "positions": [
       {
-        "symbol": "XOM",
-        "direction": "LONG",
-        "score": 69.0,
-        "grade": "B",
-        "entry": 161.809998,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 169.900497,
-        "sl": 156.955698,
-        "rr": 1.67,
-        "size_pct": 25.0,
-        "conviction": "MEDIUM",
-        "strategy": "stocks_rsi2_pullback",
-        "group": "other_XOM",
-        "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=122.19). Connors RSI-2 equity variant."
-      },
-      {
         "symbol": "CVX",
         "direction": "LONG",
-        "score": 69.0,
+        "score": 64.0,
         "grade": "B",
-        "entry": 198.024994,
+        "entry": 197.669998,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 207.926244,
-        "sl": 192.084244,
+        "tp": 207.553498,
+        "sl": 191.739898,
         "rr": 1.67,
-        "size_pct": 25.0,
+        "size_pct": 38.0,
         "conviction": "MEDIUM",
         "strategy": "stocks_rsi2_pullback",
         "group": "other_CVX",
@@ -42,92 +25,98 @@
       {
         "symbol": "PEP",
         "direction": "LONG",
-        "score": 69.0,
+        "score": 64.0,
         "grade": "B",
-        "entry": 154.949997,
+        "entry": 154.740005,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 161.205712,
-        "sl": 150.301497,
+        "tp": 160.995721,
+        "sl": 150.097805,
         "rr": 1.35,
-        "size_pct": 25.0,
+        "size_pct": 38.0,
         "conviction": "MEDIUM",
         "strategy": "stocks_rsi2_pullback",
         "group": "other_PEP",
         "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=145.13). Connors RSI-2 equity variant."
       },
       {
-        "symbol": "ES=F",
-        "direction": "SHORT",
-        "score": 59.0,
+        "symbol": "FETUSDT",
+        "direction": "LONG",
+        "score": 54.0,
         "grade": "B",
-        "entry": 6623.25,
+        "entry": 0.2315,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 6226.125,
-        "sl": 6821.8125,
-        "rr": 2.0,
-        "size_pct": 25.0,
+        "tp": 0.36414286,
+        "sl": 0.15191429,
+        "rr": 1.67,
+        "size_pct": 4.0,
         "conviction": "MEDIUM",
-        "strategy": "futures_connors_rsi2",
-        "group": "other_ES=F",
-        "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
+        "group": "ai_infra",
+        "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
       }
     ],
-    "hedge": null,
-    "diversification": "A",
+    "hedge": {
+      "symbol": "FETUSDT",
+      "direction": "SHORT",
+      "size_pct": 20.0,
+      "reason": "Correlation hedge (synthetic — weakest scorer inverted)"
+    },
+    "diversification": "B",
     "correlation": 0.0,
-    "long_pct": 75.0,
-    "short_pct": 25.0
+    "long_pct": 80.0,
+    "short_pct": 20.0
   },
   "watchlist": [
     {
-      "symbol": "FETUSDT",
-      "score": 59.0,
-      "grade": "B",
+      "symbol": "LLY",
+      "score": 44.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 2.0,
+      "conviction": "LOW",
+      "reason": "Smart money accumulation: Price $957.43 above 200d SMA $895.11 (+7.0%); RSI(14)=46 (healthy consolid"
+    },
+    {
+      "symbol": "COST",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 2.0,
+      "conviction": "LOW",
+      "reason": "EMA 9/21 golden cross, above EMA50, RSI=46."
+    },
+    {
+      "symbol": "AMD",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 2.0,
+      "conviction": "LOW",
+      "reason": "EMA 9/21 golden cross, above EMA50, RSI=58."
+    },
+    {
+      "symbol": "CADJPY=X",
+      "score": 42.0,
+      "grade": "C",
+      "direction": "LONG",
+      "rr": 1.33,
+      "conviction": "LOW",
+      "reason": "Myfxbook contrarian (proxy): RSI(14)=27<35 + price below 50 SMA; Retail likely SHORT => contrarian L"
+    },
+    {
+      "symbol": "HG=F",
+      "score": 42.0,
+      "grade": "C",
       "direction": "LONG",
       "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
-    },
-    {
-      "symbol": "NQ=F",
-      "score": 59.0,
-      "grade": "B",
-      "direction": "SHORT",
-      "rr": 2.0,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
-    },
-    {
-      "symbol": "YM=F",
-      "score": 59.0,
-      "grade": "B",
-      "direction": "SHORT",
-      "rr": 2.0,
-      "conviction": "MEDIUM",
-      "reason": "RSI(2)=100.0 extreme overbought, below 200d SMA. Connors RSI-2 SHORT variant."
-    },
-    {
-      "symbol": "USDJPY=X",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.6,
-      "conviction": "MEDIUM",
-      "reason": "Carry yield diff=4.5%, 20d momentum=1.24%, vol_ratio=0.82. Burnside et al. (2011): Sharpe 0.9-1.2."
-    },
-    {
-      "symbol": "SI=F",
-      "score": 52.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.25,
-      "conviction": "MEDIUM",
-      "reason": "Commodity Mom+Term: 12m return=+120.8% (rank 1/8), term structure=+120.8% (rank 1/8). Combined rank "
+      "conviction": "LOW",
+      "reason": "Golden Cross: SMA50=5.77 > SMA200=5.24. ADX=66.7 (trending). Price=5.6250. Established trend. Duke s"
     }
   ],
   "warnings": [
-    "F&G at Extreme Fear (8)"
+    "F&G at Extreme Fear (8)",
+    "All-LONG portfolio -- no hedges"
   ]
 }
