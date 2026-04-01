@@ -3,7 +3,7 @@
 **Generated:** 2026-04-01T22:17:03.491992
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 82
+- **Total Signals:** 83
 - **Accuracy:** 54.3%
 - **Target:** 65.0%
 
@@ -14,7 +14,7 @@
 - ❌ **ETH-USD**: 50.0% (9 signals)
 - ✅ **SOL-USD**: 66.7% (6 signals)
 - ✅ **ADA-USD**: 75.0% (6 signals)
-- ❌ **DOT-USD**: 50.0% (8 signals)
+- ❌ **DOT-USD**: 50.0% (9 signals)
 
 ### Forex
 - ⚠️ **EUR-USD**: 60.0% (6 signals)
