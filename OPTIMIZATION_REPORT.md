@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-01T05:08:17.828752
+**Generated:** 2026-04-01T06:38:18.977144
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 78
-- **Accuracy:** 50.0%
+- **Total Signals:** 80
+- **Accuracy:** 52.3%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-04-01T05:08:16**
+**2026-04-01T06:38:18**
 - SYMBOL_DISABLE: BTC-USD
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
@@ -40,12 +40,6 @@
   - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
 - SYMBOL_DISABLE: DOGE-USD
-  - Reason: Accuracy 0.0% below minimum 55.0%
-  - Change: enabled → disabled
-- SYMBOL_DISABLE: AVAX-USD
-  - Reason: Accuracy 50.0% below minimum 55.0%
-  - Change: enabled → disabled
-- SYMBOL_DISABLE: LINK-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
 - TIMEFRAME_OPTIMIZATION: EUR-USD
