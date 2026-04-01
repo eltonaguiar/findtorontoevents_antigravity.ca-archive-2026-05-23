@@ -1,43 +1,53 @@
 {
-  "generated_at": "2026-03-30T18:39:25.992142+00:00",
+  "generated_at": "2026-04-01T13:54:27.023525+00:00",
   "rolling_window_days": 30,
   "correlation_matrix": {
     "BTCUSDT": {
       "BTCUSDT": 1.0,
-      "ETHUSDT": 0.9442
+      "ETHUSDT": 0.941,
+      "FETUSDT": 0.6811,
+      "JTOUSDT": 0.6146
     },
     "ETHUSDT": {
-      "BTCUSDT": 0.9442,
-      "ETHUSDT": 1.0
+      "BTCUSDT": 0.941,
+      "ETHUSDT": 1.0,
+      "FETUSDT": 0.7827,
+      "JTOUSDT": 0.5585
+    },
+    "FETUSDT": {
+      "BTCUSDT": 0.6811,
+      "ETHUSDT": 0.7827,
+      "FETUSDT": 1.0,
+      "JTOUSDT": 0.6301
+    },
+    "JTOUSDT": {
+      "BTCUSDT": 0.6146,
+      "ETHUSDT": 0.5585,
+      "FETUSDT": 0.6301,
+      "JTOUSDT": 1.0
     }
   },
   "symbols": [
     "BTCUSDT",
-    "ETHUSDT"
+    "ETHUSDT",
+    "FETUSDT",
+    "JTOUSDT"
   ],
   "diversification": {
-    "avg_pairwise_correlation": 0.9442,
+    "avg_pairwise_correlation": 0.7013,
     "diversification_score": 0.0,
     "risk_level": "HIGH_RISK",
-    "crypto_symbol_count": 2,
-    "pair_count": 1
+    "crypto_symbol_count": 4,
+    "pair_count": 6
   },
   "cross_asset_correlations": {
     "btc_vs_spy": null,
     "btc_vs_dxy": null,
-    "btc_vs_eth": 0.9442
+    "btc_vs_eth": 0.941
   },
-  "alerts": [
-    {
-      "type": "BTC_PORTFOLIO_CORRELATION",
-      "severity": "HIGH",
-      "avg_btc_correlation": 0.9442,
-      "threshold": 0.85,
-      "message": "Portfolio avg BTC correlation 0.94 > 0.85 \u2014 effectively a BTC bet"
-    }
-  ],
-  "alert_count": 1,
-  "high_severity_alerts": 1,
+  "alerts": [],
+  "alert_count": 0,
+  "high_severity_alerts": 0,
   "diversification_history": [
     {
       "timestamp": "2026-03-24T07:02:06.934321+00:00",
@@ -145,6 +155,12 @@
       "timestamp": "2026-03-30T18:39:25.992142+00:00",
       "score": 0.0,
       "avg_corr": 0.9442,
+      "risk_level": "HIGH_RISK"
+    },
+    {
+      "timestamp": "2026-04-01T13:54:27.023525+00:00",
+      "score": 0.0,
+      "avg_corr": 0.7013,
       "risk_level": "HIGH_RISK"
     }
   ]
