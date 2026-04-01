@@ -713,18 +713,39 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 5
         penalties.append(f"vol_spike({vol_ratio:.1f}):-5")
 
-    # Age penalty (stale picks score lower)
+    # Age penalty — DATA CORRECTED 2026-04-01:
+    # Portfolio A lesson: stale picks LOSE. ADAUSDT SHORT from 12h+ old data hit SL.
+    # Fresh picks (<6h) are dramatically better than stale ones.
+    # Aggressive age penalty for crypto — prices move fast.
     created = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
     if created:
         age_hours = _calculate_age_hours(created)
         asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
-        max_age = NON_CRYPTO_MAX_AGE_HOURS if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES"} else CRYPTO_MAX_AGE_HOURS
-        if age_hours > max_age:
-            score -= 25
-            penalties.append(f"stale({age_hours:.0f}h):-25")
-        elif age_hours > max_age * 0.75:
-            score -= 10
-            penalties.append(f"aging({age_hours:.0f}h):-10")
+        if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES"}:
+            max_age = NON_CRYPTO_MAX_AGE_HOURS
+            if age_hours > max_age:
+                score -= 25
+                penalties.append(f"stale({age_hours:.0f}h):-25")
+            elif age_hours > max_age * 0.75:
+                score -= 10
+                penalties.append(f"aging({age_hours:.0f}h):-10")
+        else:
+            # Crypto: much more aggressive age penalty
+            if age_hours > 48:
+                score -= 35
+                penalties.append(f"crypto_very_stale({age_hours:.0f}h):-35")
+            elif age_hours > 24:
+                score -= 25
+                penalties.append(f"crypto_stale({age_hours:.0f}h):-25")
+            elif age_hours > 12:
+                score -= 15
+                penalties.append(f"crypto_aging({age_hours:.0f}h):-15")
+            elif age_hours > 6:
+                score -= 8
+                penalties.append(f"crypto_warming({age_hours:.0f}h):-8")
+            elif age_hours < 2:
+                score += 5
+                penalties.append(f"crypto_fresh({age_hours:.0f}h):+5")
 
     # Trust penalties
     trust_label = str(pick.get("trust_label", "") or "").upper()
