@@ -1,24 +1,82 @@
 {
   "metadata": {
-    "timestamp": "2026-03-31T23:45:25.891873+00:00",
+    "timestamp": "2026-04-01T00:22:36.692708+00:00",
     "total_mutations": 5,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 5,
+    "total_picks": 2,
+    "mutations_triggered": 2,
+    "mutations_silent": 3,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
-    "fear_greed": 11,
+    "fear_greed": 8,
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "symbol": "SEIUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.0504,
+      "take_profit": 0.051982,
+      "stop_loss": 0.049214,
+      "confidence": 0.7137,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 BTC-correlated: vol=3.9x, BTC bullish (>$67616 EMA20), price > SMA10 \u2014 alt pump with BTC tailwind",
+      "timestamp": "2026-04-01T00:22:36.680073+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "btc_correlation",
+      "volume_ratio": 3.89,
+      "btc_bullish": true,
+      "btc_ema20": 67615.73,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "symbol": "SEIUSDT",
+      "signal_type": "BUY",
+      "direction": "BUY",
+      "entry_price": 0.0504,
+      "take_profit": 0.051982,
+      "stop_loss": 0.049214,
+      "confidence": 0.6618,
+      "risk_reward": 1.33,
+      "reason": "PumpV2 momentum: vol=3.9x + 3-bar momentum=0.20%, 2 green bars \u2014 continuation confirmed, not dead cat",
+      "timestamp": "2026-04-01T00:22:36.686211+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "pumpwatch_v2",
+      "mutation_type": "momentum_continuation",
+      "volume_ratio": 3.89,
+      "momentum_3d": 0.002,
+      "green_bars": 2,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "pump_btc_correlated_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "btc_correlation",
+      "picks": 1
+    },
+    {
+      "strategy": "pump_momentum_continuation_v2",
+      "parent": "pumpwatch_v2",
+      "mutation": "momentum_continuation",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "pump_trend_confirmed_v2",
-    "pump_btc_correlated_v2",
     "pump_large_cap_only_v2",
-    "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
   ]
 }
