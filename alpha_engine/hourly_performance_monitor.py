@@ -252,6 +252,14 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
         "enhanced_ml_A_xgboost": -10,         # WF FAILING 29.6% WR
     }
 
+    # Walk-forward STRONG strategies — minimum boost floor (don't over-penalize proven winners)
+    WF_STRONG_FLOORS = {
+        "drawdown_recovery_rsi_eth": -5,      # WF STRONG 78.9% WR
+        "hs_lb_None": 10,                     # WF STRONG 91.7% WR
+        "crypto_kalman_trend_residual_reversion_v1": 5,  # WF STRONG 83.3% WR
+        "rsi_overbought": 10,                 # WF STRONG 75.0% WR
+    }
+
     for strat, data in snapshot.get("strategies", {}).items():
         # Skip confirmed OVERFIT strategies — they must not get positive boosts
         if strat in MC_CONFIRMED_OVERFIT:
@@ -320,6 +328,13 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
             if final_adj > cap:
                 final_adj = cap
                 reasons.append(f"wf_failing_cap:{cap}")
+
+        # Enforce WF-STRONG floors — don't over-penalize proven winners
+        if strat in WF_STRONG_FLOORS:
+            floor = WF_STRONG_FLOORS[strat]
+            if final_adj < floor:
+                final_adj = floor
+                reasons.append(f"wf_strong_floor:{floor}")
 
         if final_adj != current_adj or reasons:
             adjustments[strat] = {
