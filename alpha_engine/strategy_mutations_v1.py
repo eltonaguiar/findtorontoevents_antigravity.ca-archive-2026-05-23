@@ -446,12 +446,352 @@ def mutation_bollinger_fear_hybrid(fear_greed: int = None) -> list[dict]:
 # MASTER: Run all mutations
 # ═══════════════════════════════════════════════════════════════════════
 
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 4: Drawdown Recovery RSI — Multi-Asset Expansion
+# ═══════════════════════════════════════════════════════════════════════
+
+# Base: drawdown_recovery_rsi_eth (STRONG, 78.9% WR, 19 trades, Sharpe 13.85)
+# Dormant revival validates: XRP variant 81.8% WR (11 trades)
+# Expand to BTC + LINK with per-asset tuning
+
+DRAWDOWN_RECOVERY_PARAMS = {
+    "BTCUSDT":  {"drawdown_thresh": -0.025, "rsi_thresh": 38, "tp_pct": 0.015, "sl_pct": 0.012, "max_hold_h": 24},
+    "LINKUSDT": {"drawdown_thresh": -0.040, "rsi_thresh": 32, "tp_pct": 0.025, "sl_pct": 0.020, "max_hold_h": 24},
+    "SOLUSDT":  {"drawdown_thresh": -0.035, "rsi_thresh": 34, "tp_pct": 0.020, "sl_pct": 0.018, "max_hold_h": 24},
+}
+
+
+def _compute_rsi(closes: list[float], period: int = 14) -> float:
+    """Compute RSI from closing prices."""
+    if len(closes) < period + 1:
+        return 50.0
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        delta = closes[i] - closes[i - 1]
+        gains.append(max(delta, 0))
+        losses.append(max(-delta, 0))
+    avg_gain = sum(gains[-period:]) / period
+    avg_loss = sum(losses[-period:]) / period
+    if avg_loss == 0:
+        return 100.0
+    rs = avg_gain / avg_loss
+    return 100 - (100 / (1 + rs))
+
+
+def _drawdown_from_recent_high(klines: list, lookback: int = 48) -> float:
+    """Compute drawdown from the highest close in last `lookback` candles."""
+    if len(klines) < 2:
+        return 0.0
+    closes = [float(k[4]) for k in klines[-lookback:]]
+    peak = max(closes[:-1]) if len(closes) > 1 else closes[0]
+    current = closes[-1]
+    if peak == 0:
+        return 0.0
+    return (current - peak) / peak
+
+
+def mutation_drawdown_recovery_multi_asset(fear_greed: int = None) -> list[dict]:
+    """Drawdown Recovery RSI across BTC, LINK, SOL.
+
+    Base: drawdown_recovery_rsi_eth (78.9% WR). Only fires when:
+      - Price is in drawdown from recent high (asset-specific threshold)
+      - RSI is oversold (asset-specific threshold)
+      - FGI < 40 (fear regime makes recovery more reliable)
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+
+    # Only activate in fear regimes
+    if fear_greed > 40:
+        return []
+
+    picks = []
+    for symbol, params in DRAWDOWN_RECOVERY_PARAMS.items():
+        try:
+            klines = _fetch_klines(symbol, "1h", 100)
+            if len(klines) < 20:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            drawdown = _drawdown_from_recent_high(klines, 48)
+            rsi = _compute_rsi(closes, 14)
+
+            # Must be in drawdown AND RSI oversold
+            if drawdown > params["drawdown_thresh"] or rsi > params["rsi_thresh"]:
+                continue
+
+            tp_pct = params["tp_pct"]
+            sl_pct = params["sl_pct"]
+            tp = _smart_round(price * (1 + tp_pct))
+            sl = _smart_round(price * (1 - sl_pct))
+
+            picks.append({
+                "symbol": symbol,
+                "direction": "LONG",
+                "entry_price": price,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(min(0.85, 0.60 + abs(drawdown) * 5), 3),
+                "strategy": "drawdown_recovery_rsi_multi_asset",
+                "source_system": "alpha_engine",
+                "asset_class": "CRYPTO",
+                "rr": round(tp_pct / sl_pct, 2),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "reason": f"Drawdown {drawdown*100:.1f}% + RSI {rsi:.0f} oversold + FGI={fear_greed} fear. "
+                          f"Recovery LONG targeting {tp_pct*100:.1f}% TP.",
+                "_mutation": "v1_drawdown_recovery_multi",
+                "_base_strategy": "drawdown_recovery_rsi_eth",
+                "_base_wr": 78.9,
+                "_drawdown": round(drawdown, 4),
+                "_rsi": round(rsi, 1),
+            })
+        except Exception:
+            continue
+
+    return picks
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 5: Kalman Trend Reversion — Fear Expansion
+# ═══════════════════════════════════════════════════════════════════════
+
+# Base: crypto_kalman_trend_residual_reversion_v1 (STRONG, 83.3% WR, 12 trades)
+# Expand to 4 high-liquidity assets with per-symbol noise scaling
+
+KALMAN_PARAMS = {
+    "BTCUSDT":  {"q_scale": 0.8, "r_scale": 1.0, "sigma_entry": 1.8, "tp_atr": 0.7, "sl_atr": 2.0},
+    "ETHUSDT":  {"q_scale": 1.0, "r_scale": 1.0, "sigma_entry": 1.8, "tp_atr": 0.7, "sl_atr": 2.0},
+    "SOLUSDT":  {"q_scale": 1.3, "r_scale": 1.0, "sigma_entry": 2.0, "tp_atr": 0.8, "sl_atr": 2.2},
+    "BNBUSDT":  {"q_scale": 0.9, "r_scale": 1.0, "sigma_entry": 1.8, "tp_atr": 0.7, "sl_atr": 2.0},
+}
+
+
+def _simple_kalman(closes: list[float], q_scale: float = 1.0, r_scale: float = 1.0):
+    """Simple 1D Kalman filter on price. Returns (estimate, residual, std_dev)."""
+    if len(closes) < 10:
+        return closes[-1], 0.0, 1.0
+
+    # Estimate process noise from price volatility
+    returns = [closes[i] / closes[i - 1] - 1 for i in range(1, len(closes))]
+    vol = (sum(r ** 2 for r in returns) / len(returns)) ** 0.5
+    Q = (vol * closes[-1] * q_scale) ** 2  # process noise
+    R = (vol * closes[-1] * r_scale * 2) ** 2  # measurement noise
+
+    # Init
+    x_est = closes[0]
+    P = R
+
+    residuals = []
+    for z in closes[1:]:
+        # Predict
+        x_pred = x_est
+        P_pred = P + Q
+        # Update
+        K = P_pred / (P_pred + R)
+        x_est = x_pred + K * (z - x_pred)
+        P = (1 - K) * P_pred
+        residuals.append(z - x_est)
+
+    std_dev = (sum(r ** 2 for r in residuals) / len(residuals)) ** 0.5 if residuals else 1.0
+    return x_est, residuals[-1] if residuals else 0.0, std_dev
+
+
+def mutation_kalman_fear_expansion(fear_greed: int = None) -> list[dict]:
+    """Kalman trend residual reversion across 4 assets, fear-gated.
+
+    Base: crypto_kalman_trend_residual_reversion_v1 (83.3% WR).
+    Fires when price deviates > sigma_entry standard deviations from
+    Kalman estimate AND FGI < 35 (fear amplifies residuals).
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+
+    if fear_greed > 35:
+        return []
+
+    picks = []
+    for symbol, params in KALMAN_PARAMS.items():
+        try:
+            klines = _fetch_klines(symbol, "4h", 100)
+            if len(klines) < 30:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            x_est, residual, std_dev = _simple_kalman(closes, params["q_scale"], params["r_scale"])
+
+            if std_dev == 0:
+                continue
+
+            z_score = residual / std_dev
+            sigma_thresh = params["sigma_entry"]
+
+            # Entry: price deviated significantly from Kalman estimate
+            if abs(z_score) < sigma_thresh:
+                continue
+
+            # Direction: price below estimate → LONG (revert up), above → SHORT
+            direction = "LONG" if z_score < -sigma_thresh else "SHORT"
+
+            atr = _compute_atr(klines, 37)
+            if atr <= 0:
+                continue
+
+            tp_dist = atr * params["tp_atr"]
+            sl_dist = atr * params["sl_atr"]
+
+            if direction == "LONG":
+                tp = _smart_round(price + tp_dist)
+                sl = _smart_round(price - sl_dist)
+            else:
+                tp = _smart_round(price - tp_dist)
+                sl = _smart_round(price + sl_dist)
+
+            rr = tp_dist / sl_dist if sl_dist > 0 else 0
+
+            picks.append({
+                "symbol": symbol,
+                "direction": direction,
+                "entry_price": price,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(min(0.88, 0.55 + abs(z_score) * 0.10), 3),
+                "strategy": "kalman_trend_reversion_fear_expansion",
+                "source_system": "alpha_engine",
+                "asset_class": "CRYPTO",
+                "rr": round(rr, 2),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "reason": f"Kalman residual z={z_score:.2f} ({sigma_thresh}+ sigma) + FGI={fear_greed}. "
+                          f"Mean-reversion {direction} to Kalman est {x_est:.2f}.",
+                "_mutation": "v1_kalman_fear_expansion",
+                "_base_strategy": "crypto_kalman_trend_residual_reversion_v1",
+                "_base_wr": 83.3,
+                "_z_score": round(z_score, 3),
+                "_kalman_est": round(x_est, 4),
+            })
+        except Exception:
+            continue
+
+    return picks
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 6: Volume Spike Breakout Inverse — Tuned
+# ═══════════════════════════════════════════════════════════════════════
+
+# Base: volume_spike_breakout (12.5% WR → invert for ~87.5%)
+# The original signals breakout LONG on volume spikes but loses 87.5% of the time.
+# Flipping direction + tuning TP/SL captures the "false breakout fade" edge.
+
+VSB_INVERSE_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "LINKUSDT", "NEARUSDT",
+]
+# Exclude thin-liquidity symbols where original actually worked
+VSB_EXCLUDE = {"GUSDT", "RLUSDUSDT", "UUSDT", "CUSDT"}
+
+
+def mutation_volume_spike_inverse(fear_greed: int = None) -> list[dict]:
+    """Inverse volume spike breakout — fade false breakouts.
+
+    Base: volume_spike_breakout (12.5% WR, 16 trades). Inverted:
+    when a volume spike signals a breakout, FADE it (opposite direction).
+    Tuned TP/SL: 2% TP, 3% SL (wider SL since initial spike goes against us).
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+
+    picks = []
+    for symbol in VSB_INVERSE_SYMBOLS:
+        if symbol in VSB_EXCLUDE:
+            continue
+
+        try:
+            klines = _fetch_klines(symbol, "1h", 50)
+            if len(klines) < 25:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            price = closes[-1]
+
+            if price <= 0 or len(volumes) < 21:
+                continue
+
+            # Detect volume spike: current vol > 3x average of last 20
+            avg_vol = sum(volumes[-21:-1]) / 20
+            if avg_vol == 0:
+                continue
+            vol_ratio = volumes[-1] / avg_vol
+
+            if vol_ratio < 3.0:
+                continue
+
+            # Detect breakout direction from price action
+            prev_high = max(float(k[2]) for k in klines[-6:-1])
+            prev_low = min(float(k[3]) for k in klines[-6:-1])
+            current_close = closes[-1]
+
+            # Original breakout direction
+            if current_close > prev_high:
+                original_dir = "LONG"
+            elif current_close < prev_low:
+                original_dir = "SHORT"
+            else:
+                continue  # No clear breakout
+
+            # INVERT the direction
+            direction = "SHORT" if original_dir == "LONG" else "LONG"
+
+            tp_pct = 0.020  # 2% TP
+            sl_pct = 0.030  # 3% SL (wider to survive initial spike)
+
+            if direction == "LONG":
+                tp = _smart_round(price * (1 + tp_pct))
+                sl = _smart_round(price * (1 - sl_pct))
+            else:
+                tp = _smart_round(price * (1 - tp_pct))
+                sl = _smart_round(price * (1 + sl_pct))
+
+            picks.append({
+                "symbol": symbol,
+                "direction": direction,
+                "entry_price": price,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(min(0.85, 0.60 + (vol_ratio - 3) * 0.05), 3),
+                "strategy": "volume_spike_breakout_inverse_tuned",
+                "source_system": "alpha_engine",
+                "asset_class": "CRYPTO",
+                "rr": round(tp_pct / sl_pct, 2),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "reason": f"Vol spike {vol_ratio:.1f}x avg + breakout {original_dir} detected → "
+                          f"INVERSE {direction} (fade false breakout). FGI={fear_greed}.",
+                "_mutation": "v1_vsb_inverse_tuned",
+                "_base_strategy": "volume_spike_breakout",
+                "_base_wr": 12.5,
+                "_inverted_expected_wr": 87.5,
+                "_vol_ratio": round(vol_ratio, 2),
+            })
+        except Exception:
+            continue
+
+    return picks
+
+
 def run_all_mutations() -> dict:
-    """Execute all 3 mutations and return combined picks."""
+    """Execute all 6 mutations and return combined picks."""
     now = datetime.now(timezone.utc)
     fgi = _fetch_fear_greed()
 
-    print(f"  [MUTATIONS] Running 3 strategy mutations (FGI={fgi})...")
+    print(f"  [MUTATIONS] Running 6 strategy mutations (FGI={fgi})...")
 
     fg_picks = mutation_fear_greed_regime_filtered(fgi)
     print(f"  [MUTATION 1] Fear-Greed Regime Filtered: {len(fg_picks)} picks")
@@ -462,7 +802,16 @@ def run_all_mutations() -> dict:
     bb_picks = mutation_bollinger_fear_hybrid(fgi)
     print(f"  [MUTATION 3] Bollinger-Fear Hybrid: {len(bb_picks)} picks")
 
-    all_picks = fg_picks + keltner_picks + bb_picks
+    dd_picks = mutation_drawdown_recovery_multi_asset(fgi)
+    print(f"  [MUTATION 4] Drawdown Recovery Multi-Asset: {len(dd_picks)} picks")
+
+    kalman_picks = mutation_kalman_fear_expansion(fgi)
+    print(f"  [MUTATION 5] Kalman Fear Expansion: {len(kalman_picks)} picks")
+
+    vsb_picks = mutation_volume_spike_inverse(fgi)
+    print(f"  [MUTATION 6] Volume Spike Inverse: {len(vsb_picks)} picks")
+
+    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks
 
     report = {
         "timestamp": now.isoformat(),
@@ -479,6 +828,18 @@ def run_all_mutations() -> dict:
             "bollinger_fear_hybrid": {
                 "count": len(bb_picks),
                 "symbols": [p["symbol"] for p in bb_picks],
+            },
+            "drawdown_recovery_multi_asset": {
+                "count": len(dd_picks),
+                "symbols": [p["symbol"] for p in dd_picks],
+            },
+            "kalman_fear_expansion": {
+                "count": len(kalman_picks),
+                "symbols": [p["symbol"] for p in kalman_picks],
+            },
+            "volume_spike_inverse": {
+                "count": len(vsb_picks),
+                "symbols": [p["symbol"] for p in vsb_picks],
             },
         },
         "total_picks": len(all_picks),
