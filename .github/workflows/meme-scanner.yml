@@ -2,7 +2,7 @@ name: Meme Coin Scanner Auto Scan & Resolve
 
 concurrency:
   group: "meme-scanner-${{ github.ref }}"
-  cancel-in-progress: true
+  cancel-in-progress: false
 on:
   schedule:
     # Scan every 2 hours (reduced from */30 to ease queue pressure)

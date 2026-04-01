@@ -253,11 +253,12 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
     }
 
     # Walk-forward STRONG strategies — minimum boost floor (don't over-penalize proven winners)
+    # Updated 2026-04-01 09:54 WF refresh: rsi_overbought demoted to MARGINAL, vwap_sol promoted
     WF_STRONG_FLOORS = {
-        "drawdown_recovery_rsi_eth": -5,      # WF STRONG 78.9% WR
+        "drawdown_recovery_rsi_eth": -5,      # WF STRONG 76.2% WR
         "hs_lb_None": 10,                     # WF STRONG 91.7% WR
         "crypto_kalman_trend_residual_reversion_v1": 5,  # WF STRONG 83.3% WR
-        "rsi_overbought": 10,                 # WF STRONG 75.0% WR
+        "vwap_deviation_reversion_sol_v1": 0,  # WF STRONG 70.0% WR (newly promoted)
     }
 
     for strat, data in snapshot.get("strategies", {}).items():
