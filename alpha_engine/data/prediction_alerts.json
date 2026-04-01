@@ -1,10 +1,16 @@
 {
   "alerts": [
     {
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0060 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-01T15:09:52.048935+00:00"
+    },
+    {
       "type": "PSI_SHIFT",
-      "severity": "CRITICAL",
-      "message": "PSI = 1.443 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-01T14:19:18.078598+00:00"
+      "severity": "WARNING",
+      "message": "PSI = 0.239 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-01T15:09:52.048935+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -12,7 +18,7 @@
       "message": "FETUSDT (ml_enhanced_FETUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "FETUSDT",
       "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-01T14:19:18.080652+00:00"
+      "timestamp": "2026-04-01T15:09:52.050871+00:00"
     },
     {
       "type": "OUT_OF_DISTRIBUTION",
@@ -20,95 +26,7 @@
       "message": "JTOUSDT (ml_enhanced_JTOUSDT_1d_B_lightgbm) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
       "symbol": "JTOUSDT",
       "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
-      "timestamp": "2026-04-01T14:19:18.084631+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ES=F (futures_connors_rsi2) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ES=F",
-      "strategy": "futures_connors_rsi2",
-      "timestamp": "2026-04-01T14:19:18.099407+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "NQ=F (futures_connors_rsi2) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "NQ=F",
-      "strategy": "futures_connors_rsi2",
-      "timestamp": "2026-04-01T14:19:18.100208+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "GBPJPY=X (ig_contrarian_sentiment) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "GBPJPY=X",
-      "strategy": "ig_contrarian_sentiment",
-      "timestamp": "2026-04-01T14:19:18.121878+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "CL=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "CL=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.126511+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZN=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZN=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.127302+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "NG=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "NG=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.128087+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZW=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZW=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.128874+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZC=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.129646+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "ZS=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "ZS=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.130434+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "KC=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "KC=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.131223+00:00"
-    },
-    {
-      "type": "OUT_OF_DISTRIBUTION",
-      "severity": "WARNING",
-      "message": "CT=F (futures_ema_stack_momentum) is OOD -- 2 features beyond 3.0 sigma, confidence reduced by 0.05",
-      "symbol": "CT=F",
-      "strategy": "futures_ema_stack_momentum",
-      "timestamp": "2026-04-01T14:19:18.132011+00:00"
+      "timestamp": "2026-04-01T15:09:52.062367+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -116,25 +34,25 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-04-01T14:19:18.132902+00:00"
+      "timestamp": "2026-04-01T15:09:52.076440+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 15,
-    "critical": 2,
-    "warning": 13,
+    "total_alerts": 5,
+    "critical": 1,
+    "warning": 4,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.5,
-    "center_line": 0.2431
+    "rolling_wr": 0.45,
+    "center_line": 0.238
   },
   "prediction_dist": {
-    "psi": 1.4426,
-    "mean_shift": 0.0381,
-    "current_var": 0.0269
+    "psi": 0.239,
+    "mean_shift": 0.0054,
+    "current_var": 0.006
   },
-  "updated_at": "2026-04-01T14:19:18.078598+00:00"
+  "updated_at": "2026-04-01T15:09:52.048935+00:00"
 }
