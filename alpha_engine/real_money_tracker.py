@@ -69,7 +69,7 @@ PROVEN_STRATEGIES = {
     # REMOVED: keltner_eth/sol — lower WR, keep the base keltner
 }
 
-MIN_SCORE = 10  # Temporarily low — CI hasn't regenerated scores with our fixes yet
+MIN_SCORE = 50  # Raised from 10: score<50 picks have 38% WR vs 60% for score>=50 (66% of closed losers were <50)
 MAX_RR = 3.5    # Matches updated SMART_PICKS_MAX_RR
 CONF_DEAD_ZONE = (0.60, 0.69)  # 35.6% WR — avoid
 MAX_PER_SYMBOL = 2
