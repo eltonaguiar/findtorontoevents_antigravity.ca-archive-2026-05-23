@@ -41,6 +41,7 @@ class EvidenceStrategy:
     timeframes: List[str] = field(default_factory=list)
     risk_per_trade: float = 0.01
     requires_data: List[str] = field(default_factory=list)  # data feeds needed
+    is_estimated: bool = True  # TODO: replace with actual backtest results; documented_win_rate is from papers, not live-verified
 
     def to_dict(self):
         return asdict(self)
