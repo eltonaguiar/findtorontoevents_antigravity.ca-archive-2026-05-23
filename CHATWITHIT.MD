@@ -1,3 +1,65 @@
+# Mercury AI / Inception Labs — Upgrade Feedback -- 2026-04-02 02:30 UTC
+
+## 18 Enhancement Items (4 Pillars)
+
+### Pillar 1: Data & Feature Enrichment
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 1 | Regime-aware feature set (add regime label as categorical feature) | TODO | Reduces cross-regime leakage in Bayesian model |
+| 2 | Liquidity-adjusted volume filter (store adv_30d, compute vol_pct) | TODO | Enforces 1% ADV at feature level |
+| 3 | Alternative data streams (FRED macro, Glassnode on-chain) | TODO | Extra explanatory power for noise-dominated assets |
+| 4 | Dynamic-window feature scaling (rolling 90d mu/sigma per class) | TODO | Prevents one-size-fits-all bias in Bayesian shrinkage |
+
+### Pillar 2: Model & Validation
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 5 | Regime-stratified CV (3-fold, respects regime label) | TODO | Prevents over-fitting single regime |
+| 6 | Romano-Wolf step-down correction (replaces Bonferroni) | TODO | Less conservative, controls FWER with correlated strategies |
+| 7 | Posterior-variance-scaled promotion threshold | TODO | prob > 0.9 + 0.05*sigma_post (rewards tight posteriors) |
+| 8 | Temporal decay on correlation weight (exponential lambda=0.2) | TODO | Captures correlation drift over time |
+| 9 | Gini-adjusted risk budget (shrink size by 1-(Gini-0.4)) | TODO | Auto-sizes down concentrated strategies |
+
+### Pillar 3: Execution & Risk Management
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 10 | VWAP-slippage model (calibrated a*size+b per class) | TODO | Realistic cost estimate |
+| 11 | Dynamic TP/SL (ATR * regime multiplier: bull=1.2, bear=0.8) | PARTIAL (Q5 regime scoring exists) | Aligns exits with volatility |
+| 12 | Loss-recovery cooldown (48h + require prob > 0.98) | PARTIAL (3-loss 2h cooldown exists) | Hardens existing cooldown |
+| 13 | Partial-fill simulation (>0.5% ADV = split over 2 bars) | TODO | Prevents unrealistic backtest fills |
+
+### Pillar 4: Observability & Governance
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 14 | Grafana panels with threshold lines (corr=0.75, gini=0.40) | TODO | One-glance gate health |
+| 15 | Gini drift alert (fire when 7d delta > 0.05) | TODO | Early warning before hard gate |
+| 16 | Promotion-gate audit log (JSON snapshot per status transition) | TODO | Full traceability |
+| 17 | Portfolio leaderboard auto-refresh (hourly CI push) | PARTIAL (manual hourly) | Make truly live |
+| 18 | Feature-importance heatmap (abs(w_c) per class after Bayes) | TODO | Shows which features drive edge |
+
+### 2-Week Sprint Plan
+| Day | Action |
+|-----|--------|
+| 1-2 | Add regime column to feature store, backfill historic labels |
+| 3-4 | Regime-stratified CV in walk-forward driver, test on Equity Bollinger MR |
+| 5-6 | Extend monitor_gates.py: 7-day Gini delta alert |
+| 7-8 | VWAP-slippage model for equities (fit a,b on 6 months) |
+| 9-10 | Dynamic TP/SL (ATR * regime multiplier) in real_money_tracker |
+| 11-12 | Grafana dashboard panels with thresholds + PASS/FAIL stat |
+| 13-14 | Full end-to-end backtest on all portfolios, verify new gates |
+
+### What We Already Have vs What's New
+| Already Implemented | New from Mercury AI |
+|---|---|
+| Q5 regime scoring bonus | Regime as categorical MODEL feature |
+| Q9 super strategy robustness | Gini-adjusted position SIZING |
+| 3-loss 2h cooldown | 48h cooldown + posterior prob > 0.98 |
+| WF_FAILING_CAPS/STRONG_FLOORS | Posterior-variance-scaled thresholds |
+| Symbol strength tiers | Temporal decay on correlation weight |
+| Non-crypto TP/SL resolver | VWAP-slippage model per class |
+| Scoring overrides monitor | Promotion-gate full audit log |
+
+---
+
 # Mercury 2 Quant Framework Integration -- 2026-04-02 02:00 UTC (Claude Opus + Inception Labs)
 
 ## Mercury 2 Scoring Pipeline (from Inception Labs / Mercury AI)
