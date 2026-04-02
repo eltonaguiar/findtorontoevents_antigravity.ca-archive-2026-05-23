@@ -1,9 +1,7 @@
 """
-Live HTTP smoke for findtorontoevents.ca/audit — run manually:
+Live HTTP smoke for findtorontoevents.ca/audit — run manually, not during pytest collection.
 
   python tests/audit_dashboard_test.py
-
-Do not execute on pytest import (would break collection with sys.exit).
 """
 
 import sys
@@ -35,6 +33,7 @@ def main() -> int:
             print(f"FAIL {name}: {e}")
             errors.append(f"{name}: {e}")
 
+    # Check payload data quality
     try:
         r = requests.get(f"{BASE}/data/dashboard_payload.json", timeout=30)
         if r.status_code == 200:
@@ -46,6 +45,7 @@ def main() -> int:
                 f"\nPayload: {len(systems)} systems, {len(active)} active, {len(closed)} closed"
             )
 
+            # Check for Trade Entry / Leverage Entry filter presence
             main_resp = requests.get(f"{BASE}/", timeout=30)
             html = main_resp.text
             has_trade_entry = (
@@ -63,6 +63,7 @@ def main() -> int:
                 f"Leverage Entry filter: {'FOUND' if has_leverage_entry else 'MISSING'}"
             )
 
+            # Check score distribution
             scores = [
                 p.get("score", p.get("elite_score", 0)) or 0 for p in active
             ]
@@ -75,6 +76,7 @@ def main() -> int:
                 print(f"Trade Worthy (45+): {trade_worthy}/{len(scores)}")
                 print(f"Leverage Worthy (60+): {leverage_worthy}/{len(scores)}")
 
+            # Check if new proven strategy picks appear
             strategies = set(p.get("strategy", "") for p in active)
             proven = [
                 "rsi_capitulation",
