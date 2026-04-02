@@ -246,7 +246,7 @@ def merge_into_active_picks(signals: List[Dict]) -> int:
                     spec = importlib.util.spec_from_file_location("api_failover", api_failover_path)
                     mod = importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(mod)
-                    entry_price = mod.get_price(sym) or 0
+                    entry_price = mod.fetch_price(sym) or 0
             except Exception as e:
                 logger.warning("[MERGE] Could not fetch price for %s: %s", sym, e)
 
