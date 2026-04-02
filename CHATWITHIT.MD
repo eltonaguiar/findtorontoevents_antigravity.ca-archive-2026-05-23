@@ -1,3 +1,23 @@
+# Full Data Quality Audit: Active + Closed Picks -- 2026-04-02 15:45 UTC (Claude Opus)
+
+## Active Picks (148) — Mostly Clean
+- 0 blank entries, 0 missing TP/SL, 0 banned strategies (bans working!)
+- **50 stale picks** (>7 days, mostly copy_trader_intel 14d) — expiring
+- **24 duplicate picks** (same sym+dir+strat) — deduplicating
+- **28 bad R:R** (<0.5, copy trader clones with R:R 0.07) — flagging
+
+## Closed Picks (2,035 across 20 files) — Major Data Gaps
+- **97.9% missing entry_date** (1,992/2,035) — systemic field not populated
+- **47.6% missing strategy** (969/2,035) — almost all KIMI trades
+- 13.5% missing TP/SL, 9.7% missing pnl_pct
+
+## Workflow Status: ZERO failures
+- Fixed scanner.py KeyError crash (ALPHA ENGINE FAST)
+- Fixed feed health (5 pilot systems added to ghost list)
+- All workflows green
+
+---
+
 # MySQL Infrastructure + Strategy Bans Deployed -- 2026-04-02 15:15 UTC (Claude Opus)
 
 ## MySQL Protocol Tables Created
