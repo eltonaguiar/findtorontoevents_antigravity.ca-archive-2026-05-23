@@ -123,6 +123,98 @@ def _compute_ema(closes: list, period: int) -> float:
     return ema
 
 
+def _fetch_atr(symbol: str, period: int = 14) -> float:
+    """Compute ATR from hourly klines. Stdlib only."""
+    klines = _fetch_klines(symbol, interval="1h", limit=period + 1)
+    if len(klines) < 2:
+        return 0.0
+    trs = []
+    for i in range(1, len(klines)):
+        high = float(klines[i][2])
+        low = float(klines[i][3])
+        prev_close = float(klines[i - 1][4])
+        tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
+        trs.append(tr)
+    return sum(trs[-period:]) / min(len(trs), period) if trs else 0.0
+
+
+def _vol_scaled_size(symbol: str, entry_price: float, equity: float) -> float:
+    """Volatility-scaled position sizing (Protocol v4.0). Floor 2%, ceiling 8%."""
+    atr = _fetch_atr(symbol)
+    if atr > 0 and entry_price > 0:
+        risk_amount = equity * 0.01
+        position_value = risk_amount / (atr / entry_price)
+    else:
+        position_value = equity * POSITION_SIZE_PCT
+    position_value = max(position_value, equity * 0.02)
+    position_value = min(position_value, equity * 0.08)
+    return round(position_value, 2)
+
+
+def _strategy_passes_gate(strategy_name: str) -> bool:
+    """Check if strategy passes DSR gate from promotion_gate_report."""
+    gate_file = DATA / "promotion_gate_report.json"
+    if not gate_file.exists():
+        return True
+    try:
+        report = json.loads(gate_file.read_text(encoding="utf-8"))
+        strategies = report.get("strategies", {})
+        for sid, info in strategies.items():
+            if strategy_name in sid or sid in strategy_name:
+                dsr = info.get("deflated_sharpe", 0) or 0
+                if dsr < 1.64:
+                    return False
+        return True
+    except Exception:
+        return True
+
+
+def _fetch_recent_returns(symbol: str, limit: int = 24) -> list:
+    """Fetch recent hourly returns for correlation check."""
+    klines = _fetch_klines(symbol, interval="1h", limit=limit)
+    closes = [float(k[4]) for k in klines]
+    if len(closes) < 2:
+        return []
+    return [(closes[i] - closes[i-1]) / closes[i-1] for i in range(1, len(closes))]
+
+
+def _pearson_r(x: list, y: list) -> float:
+    """Pearson correlation coefficient. Stdlib only."""
+    n = min(len(x), len(y))
+    if n < 5:
+        return 0.0
+    x, y = x[:n], y[:n]
+    mx = sum(x) / n
+    my = sum(y) / n
+    num = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y))
+    dx = sum((xi - mx) ** 2 for xi in x) ** 0.5
+    dy = sum((yi - my) ** 2 for yi in y) ** 0.5
+    if dx == 0 or dy == 0:
+        return 0.0
+    return num / (dx * dy)
+
+
+def _passes_correlation_gate(symbol: str, portfolio: dict, threshold: float = 0.75) -> bool:
+    """Reject if Pearson r > threshold with any existing position."""
+    active = portfolio.get("active_positions", [])
+    if not active:
+        return True
+    new_returns = _fetch_recent_returns(symbol)
+    if not new_returns:
+        return True
+    for pos in active:
+        existing_sym = pos.get("symbol", "")
+        if existing_sym == symbol:
+            continue
+        existing_returns = _fetch_recent_returns(existing_sym)
+        if not existing_returns:
+            continue
+        r = _pearson_r(new_returns, existing_returns)
+        if abs(r) > threshold:
+            return False
+    return True
+
+
 def _compute_vwap(klines: list) -> float:
     cum_tpv, cum_vol = 0.0, 0.0
     for k in klines:
@@ -150,7 +242,7 @@ def _make_pick(symbol: str, direction: str, price: float, tp_pct: float,
         "confidence": round(confidence, 3),
         "strategy": strategy,
         "rr": round(tp_pct / sl_pct, 2) if sl_pct > 0 else 0,
-        "position_value": round(VIRTUAL_CAPITAL * POSITION_SIZE_PCT, 2),
+        "position_value": _vol_scaled_size(symbol, price, VIRTUAL_CAPITAL),
         "entered_at": datetime.now(timezone.utc).isoformat(),
         "reason": reason,
         "status": "OPEN",
@@ -833,6 +925,10 @@ def run_all_portfolios() -> dict:
                 # Don't duplicate existing symbols
                 existing_syms = {p["symbol"] for p in port["active_positions"]}
                 new_picks = [p for p in new_picks if p["symbol"] not in existing_syms]
+                # DSR promotion gate check
+                new_picks = [p for p in new_picks if _strategy_passes_gate(p.get("strategy", ""))]
+                # Correlation gate
+                new_picks = [p for p in new_picks if _passes_correlation_gate(p["symbol"], port)]
                 room = MAX_POSITIONS - len(port["active_positions"])
                 added = new_picks[:room]
                 port["active_positions"].extend(added)

@@ -442,6 +442,7 @@ def inverse_strategy(genome: Genome) -> Dict:
 # ═════════════════════════════════════════════════════════════════════════
 # 8. FITNESS HELPERS
 # ═════════════════════════════════════════════════════════════════════════
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def calc_sharpe(pnl_list: list) -> float:
     """Sharpe ratio from per-trade P&L list."""
     if len(pnl_list) < 2:
@@ -504,6 +505,7 @@ def inject_noise(candles: list, noise_pct: float, seed: int) -> list:
     return noisy
 
 
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def deflated_sharpe_ratio(observed_sharpe: float, num_trials: int,
                            avg_sharpe: float, std_sharpe: float,
                            num_trades: int) -> float:
