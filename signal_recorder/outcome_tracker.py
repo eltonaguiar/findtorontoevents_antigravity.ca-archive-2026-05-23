@@ -1,17 +1,33 @@
 """Track price outcomes for signals at multiple time horizons."""
+import sys
 import requests
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from signal_recorder.db import get_db, record_outcome
+
+# API failover: never rely on a single Binance endpoint
+try:
+    from alpha_engine import api_failover
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from alpha_engine import api_failover
 
 CHECK_HORIZONS = [15, 60, 240, 1440, 10080]  # minutes: 15m, 1h, 4h, 24h, 7d
 
 
 def fetch_binance_prices():
-    try:
-        resp = requests.get("https://api.binance.com/api/v3/ticker/price", timeout=10)
-        return {t["symbol"]: float(t["price"]) for t in resp.json()}
-    except Exception:
-        return {}
+    """Fetch all ticker prices with Binance mirror rotation + fallback."""
+    for base in api_failover.BINANCE_SPOT_BASES:
+        try:
+            resp = requests.get(f"{base}/api/v3/ticker/price", timeout=10)
+            if resp.status_code == 451:
+                continue  # geo-blocked, try next mirror
+            resp.raise_for_status()
+            return {t["symbol"]: float(t["price"]) for t in resp.json()}
+        except Exception:
+            continue
+    print("  WARNING: All Binance mirrors failed for bulk price fetch")
+    return {}
 
 
 def track_outcomes():

@@ -504,22 +504,28 @@ def sentiment_score():
             if _attempt < 2:
                 _time.sleep(2 * (_attempt + 1))
     
-    # Binance funding rates
-    try:
-        symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "XRPUSDT", 
-                    "BNBUSDT", "AVAXUSDT", "LTCUSDT", "ADAUSDT", "DOTUSDT"]
-        resp = requests.get("https://fapi.binance.com/fapi/v1/premiumIndex", timeout=10)
-        data = resp.json()
-        for item in data:
-            if item["symbol"] in symbols:
-                rate = float(item.get("lastFundingRate", 0))
-                result["funding_signals"].append({
-                    "symbol": item["symbol"],
-                    "rate": round(rate * 100, 4),
-                    "bullish": rate < -0.01,  # Negative funding = longs get paid
-                })
-    except:
-        pass
+    # Binance funding rates (with fapi mirror failover)
+    _fapi_mirrors = [
+        "https://fapi.binance.com", "https://fapi1.binance.com",
+        "https://fapi2.binance.com", "https://fapi3.binance.com",
+    ]
+    symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "XRPUSDT",
+                "BNBUSDT", "AVAXUSDT", "LTCUSDT", "ADAUSDT", "DOTUSDT"]
+    for _fbase in _fapi_mirrors:
+        try:
+            resp = requests.get(f"{_fbase}/fapi/v1/premiumIndex", timeout=10)
+            data = resp.json()
+            for item in data:
+                if item["symbol"] in symbols:
+                    rate = float(item.get("lastFundingRate", 0))
+                    result["funding_signals"].append({
+                        "symbol": item["symbol"],
+                        "rate": round(rate * 100, 4),
+                        "bullish": rate < -0.01,  # Negative funding = longs get paid
+                    })
+            break
+        except Exception:
+            continue
     
     return result
 

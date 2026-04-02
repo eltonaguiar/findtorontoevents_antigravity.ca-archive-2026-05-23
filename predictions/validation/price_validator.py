@@ -7,7 +7,14 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from db import get_db, get_active_predictions, resolve_prediction, export_analyst_json, export_leaderboard_json
+
+# API failover: never rely on a single Binance endpoint
+try:
+    from alpha_engine import api_failover
+except ImportError:
+    pass  # sys.path already set above
 
 MAX_HOLD_HOURS = 48  # 2 days — social media predictions are short-lived
 LEADERBOARD_JSON = Path(__file__).parent.parent / "data" / "leaderboard.json"
@@ -17,15 +24,26 @@ ANALYST_ACTIVE_JSON = Path(__file__).parent.parent / "data" / "analyst_active_ca
 
 
 def fetch_binance_prices(symbols: list[str]) -> dict[str, float]:
-    try:
-        # Binance API requires compact JSON (no spaces) for the symbols parameter
-        resp = requests.get("https://api.binance.com/api/v3/ticker/price",
-                           params={"symbols": json.dumps(symbols, separators=(',', ':'))},
-                           timeout=10)
-        resp.raise_for_status()
-        return {t["symbol"]: float(t["price"]) for t in resp.json()}
-    except Exception:
-        return {}
+    """Fetch prices for specific symbols with Binance mirror rotation + fallback."""
+    params_str = json.dumps(symbols, separators=(',', ':'))
+    for base in api_failover.BINANCE_SPOT_BASES:
+        try:
+            resp = requests.get(f"{base}/api/v3/ticker/price",
+                               params={"symbols": params_str},
+                               timeout=10)
+            if resp.status_code == 451:
+                continue  # geo-blocked, try next mirror
+            resp.raise_for_status()
+            return {t["symbol"]: float(t["price"]) for t in resp.json()}
+        except Exception:
+            continue
+    # All Binance mirrors failed - fall back to individual api_failover.fetch_price()
+    prices = {}
+    for sym in symbols:
+        p = api_failover.fetch_price(sym)
+        if p is not None:
+            prices[sym] = p
+    return prices
 
 
 def _export_prediction_jsons(conn, active_predictions: list[dict]) -> None:

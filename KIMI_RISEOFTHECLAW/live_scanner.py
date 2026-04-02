@@ -8408,8 +8408,14 @@ def run_scanner() -> int:
         print("Fetching CoinGecko trending...")
         try:
             data["__cg_trending__"] = fetch_coingecko_trending()
-            trending_coins = data["__cg_trending__"].get("coins", [])
-            print(f"  Trending coins: {', '.join(c.get('id','?') for c in trending_coins[:5])}")
+            trending_coins = data["__cg_trending__"]
+            if isinstance(trending_coins, list):
+                print(f"  Trending coins: {', '.join(str(c) for c in trending_coins[:5])}")
+            elif isinstance(trending_coins, dict):
+                coins_list = trending_coins.get("coins", [])
+                print(f"  Trending coins: {', '.join(c.get('id','?') for c in coins_list[:5])}")
+            else:
+                print(f"  Trending coins: {trending_coins}")
         except Exception as _e:
             data["__cg_trending__"] = {}
             print(f"  CoinGecko trending fetch failed: {_e}")
