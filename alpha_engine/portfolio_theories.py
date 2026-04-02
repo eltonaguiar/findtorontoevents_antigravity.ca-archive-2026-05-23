@@ -158,10 +158,11 @@ def _strategy_passes_gate(strategy_name: str) -> bool:
         return True
     try:
         report = json.loads(gate_file.read_text(encoding="utf-8"))
-        strategies = report.get("strategies", {})
-        for sid, info in strategies.items():
+        decisions = report.get("decisions", [])
+        for entry in decisions:
+            sid = entry.get("strategy", "")
             if strategy_name in sid or sid in strategy_name:
-                dsr = info.get("deflated_sharpe", 0) or 0
+                dsr = entry.get("deflated_sharpe", 0) or 0
                 if dsr < 1.64:
                     return False
         return True
