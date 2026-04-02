@@ -1118,7 +1118,7 @@ def scan_symbol(symbol, timeframe, fg_current, fg_7d, ml_model=None, ml_scaler=N
     for sig in signals:
         # Apply self-learning weight
         weight = _strategy_weights.get(sig["strategy"], 1.0)
-        adjusted_conf = min(95, max(30, sig["confidence"] * weight))
+        adjusted_conf = round(min(95, max(30, sig["confidence"] * weight)), 4)
 
         picks.append({
             "symbol": symbol,

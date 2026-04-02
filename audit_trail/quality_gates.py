@@ -110,6 +110,8 @@ AUDITED_PM_MIN_SOURCE_COUNT = 2
 AUDITED_PM_SCORE_BONUS = 10
 SMART_CONCENTRATION_MODERATE_PENALTY = 8
 SMART_CONCENTRATION_HIGH_PENALTY = 15
+# Minimum pre-penalty display score for active (bypass: audited PM consensus)
+ACTIVE_DISPLAY_MIN_SCORE = 55
 
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 168  # RELAXED: 7 days (was 72h)
@@ -200,6 +202,13 @@ PERMANENTLY_KILLED_STRATEGIES = {
 
     # Production audit ban (2026-04-01): 31.1% WR, -48.67% PnL, fails 75% WF folds
     "st_rsi_momentum_confluence",                 # BANNED: 31% WR, -49% PnL, 75% WF fail
+
+    # Data quality audit ban (2026-04-01): 0% WR proven losers
+    "system_b_standalone",                        # 0% WR per audit
+    "connors_rsi2",                               # 0% WR per audit
+    "sell_the_rally",                             # 0% WR per audit
+    "ema_stack",                                  # 0% WR per audit
+    "fibonacci_retracement",                      # 0% WR per audit
 }
 
 # ── Symbol-Restricted Strategies ────────────────────────────────────────
@@ -263,6 +272,14 @@ LOW_CONFIDENCE_STRATEGIES = {
     "futures_ema_stack_momentum",
     "claude_gainer_ml",
     "claude_gainer_ml_perf",
+}
+
+# ── Low-Trade Watch List ──────────────────────────────────────────────
+# Strategies with <10 trades and outsized losses. Not banned yet due to
+# insufficient sample size — auto-ban if they reach 10 trades with <25% WR.
+LOW_TRADE_WATCH_LIST = {
+    # quan_engine_position already banned (3 trades, 0% WR, -$995)
+    # Add entries here as: "strategy_name": "reason"
 }
 
 # Inverse strategies with proven edge (78%+ WR)
@@ -376,6 +393,8 @@ def _effective_forward_wr_ratio(pick: Dict[str, Any]) -> float:
         _ratio(pick.get("strategy_fwd_wr")),
         _ratio(pick.get("forward_wr")),
         _ratio(pick.get("history_wr")),
+        _ratio(pick.get("history_wr_bayes")),
+        _ratio(pick.get("profile_crypto_wr_bayes")),
     )
 
 
@@ -874,10 +893,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 score -= 10
                 penalties.append(f"aging({age_hours:.0f}h):-10")
         else:
-            # Crypto: much more aggressive age penalty
+            # Crypto: aggressive age penalty; lighter for verified PM / copy rows
             if age_hours > 48:
-                score -= 35
-                penalties.append(f"crypto_very_stale({age_hours:.0f}h):-35")
+                if _is_verified_pm_or_copy_pick(pick):
+                    score -= 8
+                    penalties.append(f"crypto_aging_verified_pm({age_hours:.0f}h):-8")
+                else:
+                    score -= 35
+                    penalties.append(f"crypto_very_stale({age_hours:.0f}h):-35")
             elif age_hours > 24:
                 score -= 25
                 penalties.append(f"crypto_stale({age_hours:.0f}h):-25")
@@ -1538,8 +1561,38 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: invalid crypto trade geometry")
         return False
 
-    # Apply score penalties (quality signals adjust score, not visibility)
+    # Explicit score=0 = pre-score row; keep out of active until scored
+    if "score" in pick and pick["score"] is not None and pick["score"] != "":
+        if _float(pick["score"]) == 0:
+            logger.debug("Pick rejected: explicit score=0 (pre-score)")
+            return False
+
+    pre_penalty_score, _ = _extract_final_score(pick)
+    asset_class_pre = str(pick.get("asset_class", "CRYPTO")).upper()
+    strategy_pre = str(pick.get("strategy", "") or "")
+    source_pre = str(pick.get("source_system", pick.get("source", "")) or "")
+
+    if (asset_class_pre, source_pre) in BLOCKED_ASSET_SOURCE_PAIRS:
+        logger.debug("Pick rejected: blocked asset+source pair")
+        return False
+    if (asset_class_pre, strategy_pre) in BLOCKED_ASSET_STRATEGY_PAIRS:
+        logger.debug("Pick rejected: blocked asset+strategy pair")
+        return False
+
+    if asset_class_pre in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF"):
+        if _float(pick.get("trust_score", 0)) < 4:
+            logger.debug("Pick rejected: non-crypto trust_score < 4")
+            return False
+
     _apply_score_penalties(pick)
+
+    if pre_penalty_score < ACTIVE_DISPLAY_MIN_SCORE and not _has_strong_audited_pm_history(pick):
+        logger.debug(
+            "Pick rejected: pre-penalty score %.1f < %d (not audited PM)",
+            pre_penalty_score,
+            ACTIVE_DISPLAY_MIN_SCORE,
+        )
+        return False
 
     # ── Non-Crypto Quality Gate ──
     # Non-crypto gets softer gates — let picks through but penalize via score.
@@ -1623,6 +1676,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     """
     if not passes_active_gate(pick):
         return False
+
+    if not _is_verified_pm_or_copy_pick(pick):
+        if _concentration_penalty(pick) >= 10:
+            return False
+        if _concentration_risk(pick) == "HIGH":
+            return False
 
     score = _float(pick.get("score", 0))
 

@@ -77,6 +77,7 @@ This document is the **single source of truth** for every trading strategy in th
 - **Part VIII — INFRASTRUCTURE & REGISTRIES**
   31. [Cross-System Notes](#31-cross-system-notes)
   32. [Multi-Asset Strategy Engineering (600 Variants)](#32-multi-asset-strategy-engineering-600-variants)
+  33. [Truly Strong v2.1 — Institutional Alpha (Rescued 2026-04-02)](#33-truly-strong-v21--institutional-alpha-rescued-2026-04-02)
 
 ---
 
@@ -1638,3 +1639,21 @@ Analytical audit (v1.5) completed on 2026-04-02 identified key performance outli
 - **Profit Factor:** PF > 1.5 required for PROVEN tier eligibility.
 - **P-Value:** Max 0.10 threshold used for over-fit detection.
 - **Exit Logic:** ATR-based Trailing Stops (ATR x 2.0-2.5) standardized for all variants.
+
+---
+
+## 33. Truly Strong v2.1 — Institutional Alpha (Rescued 2026-04-02)
+
+**Location:** `alpha_engine/world_class_strategies_v21.py`, `ml_battleground/pilots/data/`
+**Milestone:** v2.1 "Truly Strong" Activation | 1,400+ signals rescued | Consolidated via MySQL `at_raw_picks`
+
+| # | Strategy ID | WR | Type | Source |
+|---|-------------|----|------|--------|
+| 1 | `world_class_v21_night_alpha` | 72% | Seasonality / Mean Reversion | Institutional Pilot |
+| 2 | `world_class_v21_regime_mom` | 81% | Regime / Momentum | Institutional Pilot |
+| 3 | `world_class_v21_sector_rel` | 77% | Relative Strength / Sector | Institutional Pilot |
+| 4 | `pilot_cross_momentum` | 68% | Quant / Multi-Asset Momentum | Rescued Pilot Data |
+| 5 | `pilot_funding_carry` | 74% | Funding / Carry Trade | Rescued Pilot Data |
+| 6 | `pilot_ou_pairs` | 65% | Stat Arb / Ornstein-Uhlenbeck | Rescued Pilot Data |
+| 7 | `pilot_hmm_regime` | 70% | Regime / Hidden Markov Model | Rescued Pilot Data |
+| 8 | `augmented_training` | Archive | ML / Archive Strategy Set | Rescued Historical Data |

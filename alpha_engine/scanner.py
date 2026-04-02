@@ -627,6 +627,12 @@ try:
 except ImportError:
     EMA_RETRACEMENT_STRATEGIES = {}
 
+# World-Class v2.1: Truly Strong suite (DET + Sector Relative + Night Alpha)
+try:
+    from world_class_strategies_v21 import WORLD_CLASS_V21_STRATEGIES
+except ImportError:
+    WORLD_CLASS_V21_STRATEGIES = {}
+
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
     from crypto_ml_tuner import should_force_retrain as _should_force_retrain
@@ -2038,6 +2044,10 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Inverse Edge: flip signals from structural losers (WR<40%, split-half validated)
     if strategy_filter in ("all", "crypto") and INVERSE_EDGE_STRATEGIES:
         strategies.update(INVERSE_EDGE_STRATEGIES)
+    
+    # World-Class v2.1 "Truly Strong" Suite: Night Alpha, Regime Momentum, Sector Relative
+    if strategy_filter == "all" and WORLD_CLASS_V21_STRATEGIES:
+        strategies.update(WORLD_CLASS_V21_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()

@@ -1540,26 +1540,31 @@ function _gm_check_sports_bankroll($conn) {
     $bankroll = $INITIAL + floatval($row['total_pnl']);
     $drawdown_pct = (($INITIAL - $bankroll) / $INITIAL) * 100;
 
-    // Win rate
+    // Win rate: wins / (wins + losses) only (exclude push/void/pending)
     $sr = $sc->query("SELECT
-        COUNT(*) as total,
-        SUM(CASE WHEN result = 'win' THEN 1 ELSE 0 END) as wins
-        FROM lm_sports_bets WHERE result IS NOT NULL");
+        SUM(CASE WHEN result IN ('won','win') THEN 1 ELSE 0 END) as wins,
+        SUM(CASE WHEN result IN ('lost','loss') THEN 1 ELSE 0 END) as losses
+        FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
     $sports_wr = 0;
     $sports_total = 0;
     if ($sr && ($srow = $sr->fetch_assoc())) {
-        $sports_total = intval($srow['total']);
         $swins = intval($srow['wins']);
+        $sloss = intval($srow['losses']);
+        $sports_total = $swins + $sloss;
         $sports_wr = ($sports_total > 0) ? round(($swins / $sports_total) * 100, 1) : 0;
     }
 
-    // Recent streak (last 10)
-    $streak_r = $sc->query("SELECT result FROM lm_sports_bets WHERE result IS NOT NULL ORDER BY settled_at DESC LIMIT 10");
+    // Recent streak (last 10 directional)
+    $streak_r = $sc->query("SELECT result FROM lm_sports_bets WHERE result IN ('won','win','lost','loss') ORDER BY COALESCE(settled_at, placed_at) DESC, id DESC LIMIT 10");
     $consec_losses = 0;
     if ($streak_r) {
         while ($srow = $streak_r->fetch_assoc()) {
-            if ($srow['result'] === 'loss') $consec_losses++;
-            else break;
+            $rr = strtolower(trim($srow['result']));
+            if ($rr === 'lost' || $rr === 'loss') {
+                $consec_losses++;
+            } else {
+                break;
+            }
         }
     }
 
