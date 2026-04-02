@@ -1615,21 +1615,24 @@ Signal Sources ──→  ├─ Crypto ML Edge ──────────�
 
 ---
 
+
+---
+
 ## 32. Multi-Asset Strategy Engineering (600 Variants)
 
-**Location:** \lpha_engine/generated_v2_bundle.py\`r
+**Location:** `alpha_engine/generated_v2_bundle.py`
 **Pipeline:** Automated 600-variant generation + ATR-based dynamic exits + p-value gating
 
-Analytical audit (v1.5) completed on 2026-04-02 identified key performance outliers in Crypto AI coins (+) and a critical need for Forex remediation. 100 parameterized strategy variants were generated for each major asset class.
+Analytical audit (v1.5) completed on 2026-04-02 identified key performance outliers in Crypto AI coins (+$21k) and a critical need for Forex remediation. 100 parameterized strategy variants were generated for each major asset class.
 
 | # | Strategy Family | Asset Class | Base Logic | Target WR |
 |---|-----------------|-------------|------------|-----------|
-| 1-100 | \orex_rsi_rev_v1-v100\ | FOREX | RSI(2) < 5 Mean Reversion + SMA(200) Regime | 60%+ |
-| 101-200 | \stocks_mom_breakout_v1-v100\ | EQUITY | High-Volume Trend Breakouts (RVOL > 1.5) | 65% |
-| 201-300 | \crypto_mom_trend_v1-v100\ | CRYPTO | Volatility-Driven Trend Continuation (ATR 3.0) | 55% |
-| 301-400 | \commodities_vol_squeeze_v1-v100\ | COMMODITY | Bollinger Band Squeeze + Volume Spike | 58% |
-| 401-500 | \utures_gap_continuation_v1-v100\ | FUTURES | Overnight Gap Filling + Momentum | 62% |
-| 501-600 | \tf_mean_rev_v1-v100\ | ETF | Mean Reversion on Tight Volatility Bands | 70% |
+| 1-100 | `forex_rsi_rev_v1-v100` | FOREX | RSI(2) < 5 Mean Reversion + SMA(200) Regime | 60%+ |
+| 101-200 | `stocks_mom_breakout_v1-v100` | EQUITY | High-Volume Trend Breakouts (RVOL > 1.5) | 65% |
+| 201-300 | `crypto_mom_trend_v1-v100` | CRYPTO | Volatility-Driven Trend Continuation (ATR 3.0) | 55% |
+| 301-400 | `commodities_vol_squeeze_v1-v100` | COMMODITY | Bollinger Band Squeeze + Volume Spike | 58% |
+| 401-500 | `futures_gap_continuation_v1-v100` | FUTURES | Overnight Gap Filling + Momentum | 62% |
+| 501-600 | `etf_mean_rev_v1-v100` | ETF | Mean Reversion on Tight Volatility Bands | 70% |
 
 **Stats Gating:**
 - **Profit Factor:** PF > 1.5 required for PROVEN tier eligibility.
