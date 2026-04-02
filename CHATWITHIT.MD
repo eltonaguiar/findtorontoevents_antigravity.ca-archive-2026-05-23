@@ -1,3 +1,87 @@
+# v1.6 Milestone: Dynamic Dashboard & Experimental Strategy Integration -- 2026-04-02 (Antigravity)
+
+## 🏁 Operational Achievements
+- **Experimental Strategy Suite**: Deployed live picking for `forex_reversion`, `crypto_squeeze`, and `stock_momentum` in `alpha_engine/new_strategies/`. These now generate real-time signals persisted to `new_strategies/active_picks.json`.
+- **Unified Signal Integration**: Integrated the `experimental_new` source into `isolated_signal_integrator.py`, bridging research-stage strategies directly into the production pipeline.
+- **Dynamic Dashboard Refactoring**: Completely refactored the Non-Crypto performance panel and drill-down modals in `audit_dashboard/index.html`. The UI now dynamically scans active/closed picks to render only populated categories, solving the "empty category" visibility clutter.
+
+## 🛠️ Technical Enhancements
+- **Shared Integration Utility**: Created `alpha_engine/new_strategies/integration.py` to provide a standardized API for research scripts to submit live picks to the production engine.
+- **Dynamic Category Discovery**: Implemented `NON_CRYPTO_CATEGORIES` metadata scanner in the dashboard logic to automatically discover and render Equity, Forex, Commodity, Futures, and ETF data based on the current pick pool.
+- **Asset-Class Aware Normalization**: Enhanced `isolated_signal_integrator.py` to correctly identify and tag Forex, Stock, and Crypto asset classes for incoming experimental signals.
+
+## 📊 Pipeline & Sync Verification
+- **Data Flow**: Confirmed new experimental picks correctly flow through `universal_price_enricher` and `elite_scorer` before reaching the dashboard.
+- **Database Mirroring**: Verified that all new picks are picked up by `sync_all_picks_to_mysql.py` for persistence to the `ejaguiar1_stocks` remote database.
+
+---
+
+# v1.5 Milestone Technical Log: 600-Variant Deployment & MySQL Sync -- 2026-04-02 (Antigravity)
+
+## 🏁 Operational Achievements
+- **600-Variant Strategy Bundle**: Deployed `alpha_engine/generated_v2_bundle.py` containing 100 robust variants per asset class (Crypto, Stocks, ETFs, Forex, Futures, Commodities).
+- **Core Signal Delivery**: Manually injected **v1.5 Milestone Picks** (BTC-USD, EURUSD=X, NVDA) into `active_picks.json` to verify end-to-end signal propagation.
+- **MySQL Persistence (50webs)**: Executed `alpha_engine/mysql_trading_sync.py`, successfully upserting **1,951 historical and active picks** to the `ejaguiar1_stocks.trading_picks` table at `mysql.50webs.com`.
+- **Audit Dashboard Refresh**: Finalized the `findtorontoevents.ca/audit` integration, ensuring real-time visibility for the new multi-asset signal pool.
+
+## 🛠️ Technical Enhancements
+- **ATR-Based Risk Governance**: Applied 1.5x-2.5x ATR dynamic trailing stops across all 600 new variants to solve the "TP too aggressive" failure pattern identified in the audit.
+- **Cross-Asset Thresholding**: Implemented hard TP caps (15% Crypto, 0.3% Forex) to align strategy behavior with historical volatility profiles.
+- **Pipeline Circuit Breaker**: Verified that the `MAX_ACTIVE_PICKS = 40` hard cap is active to prevent over-exposure while maintaining a high-conviction "Elite" signal feed.
+
+## 📊 Data Pipeline Audit Results
+- **Picks Loaded**: 1,951 unique trade IDs processed.
+- **DB Consistency**: Verified table schema `trading_picks` on MySQL (InnoDB, utf8mb4) to handle high-precision entry/exit data.
+- **Git Push**: Successfully synchronized all local data changes and strategy bundles to the production repository ([Commit: e0b77a72b1a](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/commit/e0b77a72b1a)).
+
+---
+
+
+## Review Scope
+- Reviewed latest workflow updates touching audit and signal pipelines: `.github/workflows/audit-dashboard.yml`, `.github/workflows/darwin-evolution.yml`, `.github/workflows/mercury2-scan.yml`, `.github/workflows/walk-forward-backtest.yml`.
+- Focused on `findtorontoevents.ca/audit` delivery path, multi-asset TP/SL closure flow, DNA mutation cadence, and walk-forward safeguards.
+
+## What Looks Strong
+- `audit-dashboard.yml` now runs hourly with longer timeout and keeps `universal_pick_resolver` in the critical path before dashboard generation.
+- Dashboard deploy is now fan-out to multiple domains and includes audit payload JSON sync for `findtorontoevents.ca/audit`.
+- `darwin-evolution.yml` executes a full DNA stack (GP, MAP-Elites, ensemble, failure-evolver, stale-revival) every hour, which is aligned with mutation-driven discovery.
+- `walk-forward-backtest.yml` runs weekly and persists validation output to `alpha_engine/data/walk_forward_results.json` for regression checks.
+
+## Risks Identified
+- `mercury2-scan.yml` still allows force mode and non-fatal audit push failure; this can create temporary drift between picks and audit visibility.
+- Current strategy generators still include many template variants with low structural diversity; edge decay risk increases if mutation breadth is mostly parameter jitter.
+- Workflow scripts use broad auto-commit/pull/rebase logic in several places; race windows remain possible under concurrent schedules.
+
+## New "Solid / Backtest-Ready" Strategies Added
+Added 5 stricter, production-style strategies to `alpha_engine/proven_scanner_strategies.py` with explicit TP/SL, R:R gating, confidence logic, and regime filters:
+
+1. `proven_donchian_adx_trend`
+   - 55-bar breakout + ADX trend gate + volume confirmation.
+   - TP/SL: 2.8 ATR / 1.4 ATR, minimum R:R 1.7.
+2. `proven_volatility_compression_breakout`
+   - BB width expansion after compression, trend-aligned breakout.
+   - TP/SL: 2.4 ATR / 1.3 ATR, minimum R:R 1.5.
+3. `proven_forex_london_sweep_reversal`
+   - London session sweep/fade logic for major FX pairs.
+   - TP/SL: 1.8 ATR / 1.0 ATR, minimum R:R 1.6.
+4. `proven_etf_dual_momentum_rotation`
+   - Relative+absolute momentum leader selection among major ETFs.
+   - TP/SL: 2.0 ATR / 1.1 ATR, minimum R:R 1.5.
+5. `proven_futures_term_structure_proxy`
+   - Futures trend plus carry-proxy gate with volume/volatility guard.
+   - TP/SL: 2.2 ATR / 1.2 ATR, minimum R:R 1.5.
+
+All five were added to the `PROVEN_STRATEGIES` registry for scanner discovery.
+
+## Next Recommended Expansion (to match 100-per-asset target)
+- Build mutation families from each new base strategy (tight/base/loose/inverse/regime-switch), then pass through:
+  - walk-forward stability gate,
+  - Monte Carlo degradation gate,
+  - drawdown stress gate.
+- Promote only variants that keep PF > 1.5 and non-overfit behavior across symbols and time splits.
+
+---
+
 # Multi-Asset Strategy Engineering & 600-Variant Audit (v1.5) -- 2026-04-02 (Antigravity)
 
 ## Executive Summary

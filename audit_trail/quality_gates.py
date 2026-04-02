@@ -128,6 +128,38 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
 }
 
+# ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
+
+# BLOCKED_SOURCE_SYSTEMS: Statistically proven losers (10+ trades, negative PnL, PF < 1.0)
+# These systems are HARD-BLOCKED - their picks are completely hidden from all views.
+# Sync with template.html's BLOCKED_SYSTEMS.
+BLOCKED_SOURCE_SYSTEMS = {
+    "mercury2_fast",          # 14 trades, 25% WR, -639% PnL, PF 0.02
+    "stocks_competition",     # 58 trades, 19.6% WR, -132% PnL, PF 0.31
+    "fast_stocks_competition",# 38 trades, 7.9% WR, -91% PnL, PF 0.17
+    "kimi_signal_tracking",   # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    "ml_bg_system_a",         # 19 trades, 10.5% WR, -50% PnL, PF 0.14
+    "ml_bg_system_b",         # 19 trades, 5.6% WR, -55% PnL, PF 0.02
+    "ml_crypto_pred_v12",     # 117 trades, 36.8% WR, -32% PnL, PF 0.55
+    "crypto_winners",         # 48 trades, 39.6% WR, PF 0.30
+    "ml_bg_system_c",         # 5 trades, 0% WR
+    "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
+    "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
+    "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
+}
+
+# Rapid_fire score floor (score < 10 = pure noise)
+RAPID_FIRE_MIN_SCORE = 10
+
+# Entry price bounds (prevent broken entry-price outliers)
+MAX_ENTRY_PRICE = 1_000_000.0
+
+# Age-based staleness bounds: only reject if PnL is also low (winners can run)
+# Sync with template.html's renderPicks filtering
+CRYPTO_HARD_MAX_AGE_HOURS = 48
+NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE = 336  # 14 days
+STALENESS_PNL_LIMIT = 1.0
+
 # Low confidence strategies (0.4x multiplier)
 LOW_CONFIDENCE_STRATEGIES = {
     "futures_bb_mean_reversion",
@@ -1312,6 +1344,45 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
         if sym_track_total >= 10 and sym_track_wr < 20:
+            return False
+
+    # ── v101.1 Dashboard Visibility Sync: Hard-rejects from template.html ──
+
+    # 1. Blocked source systems (proven losers)
+    source_lower = str(pick.get("source_system", "") or "").lower().strip()
+    if source_lower in BLOCKED_SOURCE_SYSTEMS:
+        logger.debug(f"Pick rejected: blocked source system {source_lower}")
+        return False
+
+    # 2. Rapid_fire noise filter (score < 10)
+    if source_lower == "rapid_fire":
+        # Check initial score BEFORE penalties (it will get capped later)
+        score_val, _ = _extract_final_score(pick)
+        if score_val < RAPID_FIRE_MIN_SCORE:
+            logger.debug("Pick rejected: rapid_fire noise (score < 10)")
+            return False
+
+    # 3. Entry price range (broken entries)
+    entry_price = _float(pick.get("entry_price", 0))
+    if entry_price <= 0:
+        logger.debug("Pick rejected: missing entry price")
+        return False
+    if entry_price > MAX_ENTRY_PRICE:
+        logger.debug(f"Pick rejected: insane entry price={entry_price}")
+        return False
+
+    # 4. Age-based staleness (if not winning)
+    # Picks > 48h (crypto) or > 336h (non-crypto) with |PnL| < 1% are hidden
+    created_ts = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    if created_ts:
+        age_hours = _calculate_age_hours(created_ts)
+        pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct", 0))
+        
+        is_nc = (asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF"})
+        max_age_h = NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE if is_nc else CRYPTO_HARD_MAX_AGE_HOURS
+        
+        if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
+            logger.debug(f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)")
             return False
 
     return True

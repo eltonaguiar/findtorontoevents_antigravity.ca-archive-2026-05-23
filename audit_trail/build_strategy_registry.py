@@ -91,6 +91,7 @@ SECTION_MAP = {
     "28. FreshPicks DNA": ("freshpicks_dna", "CRYPTO", None),
     "29. ML Techniques": ("ml_infrastructure", "MULTI", None),
     "30. Pine Scripts": ("pine_scripts", "MULTI", None),
+    "32. Multi-Asset Strategy Engineering (600 Variants)": ("alpha_engine", "MULTI", "alpha_engine/generated_v2_bundle.py"),
 }
 
 
@@ -187,23 +188,36 @@ def parse_strategies(md_text):
         if strategy_id in ("Backtest utility",):
             continue
 
-        # Clean up
-        if not strategy_name:
-            strategy_name = strategy_id.replace("_", " ").title()
+        # Range expansion: e.g. "forex_rsi_rev_v1-v100" -> 100 entries
+        range_match = re.search(r"(.+)_v(\d+)-v(\d+)", strategy_id)
+        ids_to_add = [strategy_id]
+        if range_match:
+            base_prefix = range_match.group(1)
+            start_num = int(range_match.group(2))
+            end_num = int(range_match.group(3))
+            ids_to_add = [f"{base_prefix}_v{i}" for i in range(start_num, end_num + 1)]
 
-        strategies.append({
-            "strategy_id": strategy_id,
-            "strategy_name": strategy_name,
-            "system_name": current_system or "unknown",
-            "section_name": current_section,
-            "module_file": module_file,
-            "asset_class": current_asset,
-            "strategy_type": strategy_type,
-            "win_rate": win_rate,
-            "sharpe": sharpe,
-            "source_ref": source_ref,
-            "is_banned": 1 if strategy_id in BANNED else 0,
-        })
+        for sid in ids_to_add:
+            # Clean up
+            final_name = strategy_name
+            if len(ids_to_add) > 1:
+                final_name = f"{strategy_name} Variant {sid.split('_v')[-1]}"
+            elif not final_name:
+                final_name = sid.replace("_", " ").title()
+
+            strategies.append({
+                "strategy_id": sid,
+                "strategy_name": final_name,
+                "system_name": current_system or "unknown",
+                "section_name": current_section,
+                "module_file": module_file,
+                "asset_class": current_asset,
+                "strategy_type": strategy_type,
+                "win_rate": win_rate,
+                "sharpe": sharpe,
+                "source_ref": source_ref,
+                "is_banned": 1 if sid in BANNED else 0,
+            })
 
     return strategies
 
