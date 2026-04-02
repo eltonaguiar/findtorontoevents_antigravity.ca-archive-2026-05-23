@@ -195,7 +195,26 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "goldmine_1x_consensus",                      # 24% WR, -2.73% avg PnL
     "goldmine_2x_consensus",                      # 29% WR, -1.04% avg PnL
     "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
+
+    # 2026-04-02: Closed pick analysis — worst strategy+direction combos
+    "st_rsi_momentum_confluence",                  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
+    "crypto_roc_acceleration_trend_v1",            # 20% WR LONG (1W/4L)
+    "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
 }
+
+# Direction-specific penalties: strategies that lose in one direction but win in another
+# Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
+# The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
+DIRECTION_SPECIFIC_LOSERS = {
+    ("rsi_overbought", "SHORT"): -15,           # 29% WR, -17.1% PnL on SHORTs
+    ("macd_crossover", "LONG"): -15,            # 31% WR on LONGs
+    ("macd_crossover", "SHORT"): -10,           # 25% WR on SHORTs
+    ("luxalgo_confluence", "LONG"): -10,        # 35% WR on LONGs
+    ("crypto_mtf_ema_slope_alignment_v1", "SHORT"): -12,  # 12% WR on SHORTs
+}
+
+# Energy stocks consistently lose — block from equity portfolios
+EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
 
@@ -1354,6 +1373,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _streak <= -3:
         score -= 8
         penalties.append("cold_streak:3+_consec_losses:-8")
+
+    # Q14. DIRECTION-SPECIFIC LOSER PENALTY
+    # Some strategies win in one direction but lose in the other.
+    # Data: rsi_overbought is 76% WR overall but only 29% on SHORTs.
+    _strat_l = str(pick.get("strategy", pick.get("source", "")) or "").lower()
+    _dir_up = str(pick.get("direction", "") or "").upper()
+    for (ds_strat, ds_dir), ds_penalty in DIRECTION_SPECIFIC_LOSERS.items():
+        if ds_strat.lower() in _strat_l and ds_dir == _dir_up:
+            score += ds_penalty
+            penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
+            break
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))

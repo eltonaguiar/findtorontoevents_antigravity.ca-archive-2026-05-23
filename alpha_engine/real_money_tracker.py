@@ -51,15 +51,22 @@ CONSEC_LOSS_COOLDOWN_HOURS = 48  # Mercury #12: 2h->48h. Future: require posteri
 # Symbols that consistently lose in our portfolios — blacklisted from new entries
 PORTFOLIO_BLOCKED_SYMBOLS = {"ADAUSDT"}  # 0W/2L (-5.26%) in Portfolio A
 
-# Selection criteria (data-backed thresholds)
+# Selection criteria (data-backed from closed pick analysis 2026-04-02)
+# Ranked by strategy+direction WR from 970 closed crypto trades:
 PROVEN_STRATEGIES = {
-    "hs_lb_None", "drawdown_recovery_rsi_eth", "crypto_keltner_compression_expansion_v1",
-    "crypto_kalman_trend_residual_reversion_v1", "copy_hl_whale_24.5M",
-    "vwap_deviation_reversion_sol_v1", "rsi_overbought",
-    "keltner_compression_expansion_sol_v1", "keltner_compression_expansion_eth_v1",
-    "clone_hl_copy_lb_None", "crypto_soc_orderflow_absorption_a10_v1",
-    "clone_hl_copy_Auros_66M", "vwap_deviation_reversion_eth_v1",
-    "st_fear_greed_contrarian",  # 54.9% WR but +97.4% total PnL, high volume
+    "hs_lb_None",                                # 92% WR SHORT (12W/1L, +13.8%) — #1 BEST
+    "copy_hl_whale_24.5M",                       # 77% WR SHORT (10W/3L, +24.0%) — #2 by PnL
+    "st_fear_greed_contrarian",                  # 75% WR LONG (100W/34L, +136.1%) — highest volume
+    "gainer_compression_relaxed_mut",            # 82% WR SHORT (9W/2L, +18.3%)
+    "atr_regime_rsi",                            # 87% WR LONG (13W/2L, +7.6%)
+    "crypto_keltner_compression_expansion_v1",   # 67% WR SHORT (14W/7L, +8.0%)
+    "crypto_kalman_trend_residual_reversion_v1", # 67% WR SHORT
+    "drawdown_recovery_rsi_eth",                 # 78.9% WR STRONG
+    "vwap_deviation_reversion_sol_v1",           # 67% WR both directions
+    "clone_hl_copy_lb_None",                     # 61.5% WR
+    "claude_ml_moderate_mut",                    # 67% WR LONG (8W/4L)
+    # REMOVED: rsi_overbought — 29% WR on SHORTs (4W/10L, -17.1%)
+    # REMOVED: keltner_eth/sol — lower WR, keep the base keltner
 }
 
 MIN_SCORE = 10  # Temporarily low — CI hasn't regenerated scores with our fixes yet

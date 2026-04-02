@@ -704,7 +704,11 @@ def generate_multi_asset_picks() -> list:
 
 # ─── Portfolio G: Equity Mean Reversion (Bollinger + RSI) ────────────
 
-EQUITY_SYMBOLS = ["AAPL", "MSFT", "GOOGL", "META", "NVDA"]
+# Equity symbols — based on closed pick analysis (81% WR, +80.4% PnL)
+# Winners: META (3W/0L +16.9%), GOOGL, TSLA, AAPL, NFLX — tech/growth
+# Losers: XLE (0W/2L), CVX (0W/1L), XOM (0W/1L) — energy BLOCKED
+EQUITY_SYMBOLS = ["AAPL", "MSFT", "GOOGL", "META", "NVDA", "TSLA", "NFLX", "IONQ"]
+EQUITY_BLOCKED = {"XLE", "CVX", "XOM"}  # Energy stocks: 0W/4L, -18.8% combined
 EQUITY_TP_PCT = 0.03   # +3% take profit
 EQUITY_SL_PCT = 0.02   # -2% stop loss  (R:R = 1.5, proven sweet spot)
 
@@ -764,6 +768,8 @@ def generate_equity_mean_reversion_picks() -> list:
     picks = []
 
     for sym in EQUITY_SYMBOLS:
+        if sym in EQUITY_BLOCKED:
+            continue  # Energy stocks: 0W/4L, -18.8% — blocked
         closes = _fetch_equity_data(sym)
         if len(closes) < 30:
             continue
