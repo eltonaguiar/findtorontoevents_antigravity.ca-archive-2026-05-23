@@ -16,7 +16,7 @@ permissions:
 jobs:
   copy-trader-scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 30  # Was 14  all 10 recent runs timed out before saving picks. NMTD (81% WR, 29 positions) never reached dashboard.
+    timeout-minutes: 50  # Was 30→runs take 28-43min; 30min killed 60% at commit step
 
     steps:
       - name: Checkout

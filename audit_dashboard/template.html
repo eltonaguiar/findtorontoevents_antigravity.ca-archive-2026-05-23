@@ -7604,6 +7604,27 @@ function renderSystems() {
     const pfColor = (s.profit_factor||0) >= 1 ? 'var(--green)' : 'var(--red)';
     const expColor = (s.expectancy||0) >= 0 ? 'var(--green)' : 'var(--red)';
     const wrDisplay = getSystemWinRateDisplay(s);
+    // Edge WR cross-reference from Investment Hub edge_finder
+    let edgeWrHtml = '';
+    const _es = window._edgeStats;
+    if (_es) {
+      const edgeAlgos = _es.algorithms || _es.stats || [];
+      if (Array.isArray(edgeAlgos)) {
+        const sysNmLower = (s.name || '').toLowerCase().replace(/_/g, ' ');
+        const matched = edgeAlgos.find(a => {
+          const aName = ((a.name || a.algorithm || a.strategy || '')).toLowerCase().replace(/_/g, ' ');
+          return aName && (sysNmLower.includes(aName) || aName.includes(sysNmLower));
+        });
+        if (matched) {
+          const ewr = matched.win_rate != null ? matched.win_rate : matched.wr != null ? matched.wr : null;
+          if (ewr != null) {
+            const ewrPct = ewr <= 1 ? (ewr * 100).toFixed(1) : ewr.toFixed(1);
+            const ewrColor = ewr >= (ewr <= 1 ? 0.55 : 55) ? '#22c55e' : ewr >= (ewr <= 1 ? 0.40 : 40) ? '#f59e0b' : '#ef4444';
+            edgeWrHtml = `<div class="row"><span class="lbl">Edge WR</span><span class="val" style="color:${ewrColor};font-size:11px" title="Win rate from Investment Hub Edge Finder for matched algorithm">${ewrPct}% <span style="font-size:9px;color:var(--text-dim)">\u26a1edge</span></span></div>`;
+          }
+        }
+      }
+    }
     const wrBasis = String(s.win_rate_basis || '').toLowerCase();
     const wrBasisLabel = wrBasis === 'audited' ? 'Audited upstream'
       : wrBasis === 'realized' ? 'Realized forward'
@@ -7619,6 +7640,7 @@ function renderSystems() {
       <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
       <div class="row"><span class="lbl">Win Rate</span><span class="val" style="color:${wrDisplay.color}" title="${wrDisplay.title}">${wrDisplay.text}</span></div>
       ${auditedBasisRow}
+      ${edgeWrHtml}
       <div class="row"><span class="lbl">Profit Factor</span><span class="val" style="color:${pfColor}">${s.profit_factor!=null ? fmt(s.profit_factor,2) : '\u2014'}</span></div>
       <div class="row"><span class="lbl">Avg Win</span><span class="val pnl-pos">+${fmt(s.avg_win,2)}%</span></div>
       <div class="row"><span class="lbl">Avg Loss</span><span class="val pnl-neg">-${fmt(s.avg_loss,2)}%</span></div>
@@ -12105,6 +12127,145 @@ function renderMarketIntelCard() {
   container.innerHTML = html;
 }
 
+// ?? KIMI Comparison Card ??
+function renderKimiComparison() {
+  const kimi = window._kimiPicks;
+  // Find or create the kimi container, placed after the market intel card in overview tab
+  let container = document.getElementById('kimi-comparison-card');
+  if (!container) {
+    const overviewTab = document.getElementById('tab-overview');
+    if (!overviewTab) return;
+    container = document.createElement('div');
+    container.id = 'kimi-comparison-card';
+    container.style.cssText = 'margin:12px 0;padding:16px;border-radius:12px;background:rgba(40,20,60,0.8);border:1px solid rgba(167,139,250,0.3);';
+    // Insert after market-intel-card if it exists, else prepend
+    const mktCard = document.getElementById('market-intel-card');
+    if (mktCard && mktCard.nextSibling) {
+      overviewTab.insertBefore(container, mktCard.nextSibling);
+    } else if (mktCard) {
+      overviewTab.appendChild(container);
+    } else {
+      overviewTab.insertBefore(container, overviewTab.firstChild);
+    }
+  }
+
+  if (!kimi) {
+    container.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:15px;font-weight:700;color:var(--purple)">KIMI Rise of the Claw</span><span style="font-size:10px;color:var(--text-dim);margin-left:auto">Loading\u2026</span></div>';
+    return;
+  }
+
+  // Normalize data — unified_picks.json may have picks[] or active_picks[]+closed_picks[]
+  const activePicks = kimi.active_picks || kimi.activePicks || (Array.isArray(kimi.picks) ? kimi.picks.filter(p => p.status === 'active' || !p.status) : []);
+  const closedPicks = kimi.closed_picks || kimi.closedPicks || (Array.isArray(kimi.picks) ? kimi.picks.filter(p => p.status && p.status !== 'active') : []);
+  const summary = kimi.summary || {};
+
+  const activeCount = activePicks.length;
+  const closedCount = closedPicks.length;
+
+  // Win rate from closed picks
+  let wr = summary.win_rate != null ? summary.win_rate : null;
+  if (wr == null && closedCount > 0) {
+    const wins = closedPicks.filter(p => (p.status || '').toUpperCase() === 'WON' || (p.realized_pnl_pct || p.pnl_pct || 0) > 0).length;
+    wr = Math.round((wins / closedCount) * 100);
+  }
+  const wrText = wr != null ? wr + '%' : '\u2014';
+  const wrColor = wr == null ? 'var(--text-dim)' : wr >= 55 ? '#22c55e' : wr >= 40 ? '#f59e0b' : '#ef4444';
+
+  // Total PnL from closed picks
+  let totalPnl = summary.total_pnl != null ? summary.total_pnl : null;
+  if (totalPnl == null && closedCount > 0) {
+    totalPnl = closedPicks.reduce((acc, p) => acc + (p.realized_pnl_pct || p.pnl_pct || 0), 0);
+    totalPnl = Math.round(totalPnl * 100) / 100;
+  }
+  const pnlText = totalPnl != null ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '\u2014';
+  const pnlColor = totalPnl == null ? 'var(--text-dim)' : totalPnl >= 0 ? '#22c55e' : '#ef4444';
+
+  // Overlap with audit active picks
+  const auditActive = (D.picks || []).filter(p => (p.status || '').toLowerCase() === 'active');
+  const auditSymbols = new Set(auditActive.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, '')));
+  const kimiSymbols = activePicks.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, ''));
+  const overlapSymbols = kimiSymbols.filter(s => auditSymbols.has(s));
+  const overlapCount = overlapSymbols.length;
+
+  let html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">';
+  html += '<span style="font-size:15px;font-weight:700;color:var(--purple)">KIMI Rise of the Claw</span>';
+  html += '<span style="font-size:10px;color:var(--text-dim);margin-left:auto">vs Audit Active Picks</span>';
+  html += '</div>';
+
+  // Stats row
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-bottom:12px">';
+  // Active count
+  html += '<div style="text-align:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:10px;color:var(--text-dim)">Active</div>';
+  html += '<div style="font-size:22px;font-weight:700;color:var(--purple)">' + activeCount + '</div>';
+  html += '</div>';
+  // Closed count
+  html += '<div style="text-align:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:10px;color:var(--text-dim)">Closed</div>';
+  html += '<div style="font-size:22px;font-weight:700;color:var(--text)">' + closedCount + '</div>';
+  html += '</div>';
+  // Win rate
+  html += '<div style="text-align:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:10px;color:var(--text-dim)">Win Rate</div>';
+  html += '<div style="font-size:22px;font-weight:700;color:' + wrColor + '">' + wrText + '</div>';
+  html += '</div>';
+  // PnL
+  html += '<div style="text-align:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:10px;color:var(--text-dim)">Total PnL</div>';
+  html += '<div style="font-size:18px;font-weight:700;color:' + pnlColor + '">' + pnlText + '</div>';
+  html += '</div>';
+  // Overlap
+  html += '<div style="text-align:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:10px;color:var(--text-dim)">Overlap</div>';
+  html += '<div style="font-size:22px;font-weight:700;color:' + (overlapCount > 0 ? '#f59e0b' : 'var(--text-dim)') + '">' + overlapCount + '</div>';
+  html += '<div style="font-size:9px;color:var(--text-dim)">shared picks</div>';
+  html += '</div>';
+  html += '</div>';
+
+  // Overlap callout
+  if (overlapCount > 0) {
+    html += '<div style="margin-bottom:10px;padding:6px 10px;border-radius:6px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);font-size:11px;color:#f59e0b">';
+    html += '\u26a1 ' + overlapCount + ' shared with audit: ' + overlapSymbols.slice(0, 8).join(', ');
+    html += '</div>';
+  }
+
+  // Top 5 active KIMI picks mini table
+  if (activePicks.length > 0) {
+    html += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px">Top 5 Active KIMI Picks</div>';
+    html += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
+    html += '<thead><tr style="color:var(--text-dim);font-size:10px;text-transform:uppercase">';
+    html += '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,0.1)">Symbol</th>';
+    html += '<th style="text-align:right;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,0.1)">Entry</th>';
+    html += '<th style="text-align:right;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,0.1)">Current</th>';
+    html += '<th style="text-align:right;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,0.1)">P&amp;L</th>';
+    html += '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,0.1)">Signal</th>';
+    html += '</tr></thead><tbody>';
+    activePicks.slice(0, 5).forEach(p => {
+      const sym = p.symbol || p.ticker || '?';
+      const entry = p.entryPrice || p.entry_price || 0;
+      const current = p.currentPrice || p.current_price || 0;
+      const pnlPct = entry > 0 && current > 0 ? ((current - entry) / entry * 100) : (p.pnl_pct || p.realized_pnl_pct || null);
+      const pnlStr = pnlPct != null ? (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%' : '\u2014';
+      const pnlC = pnlPct == null ? 'var(--text-dim)' : pnlPct >= 0 ? '#22c55e' : '#ef4444';
+      const isOverlap = auditSymbols.has(sym.toUpperCase().replace(/-USD$/, ''));
+      const rowBg = isOverlap ? 'background:rgba(245,158,11,0.07)' : '';
+      const signal = p.signal || p.direction || p.reason || '';
+      html += '<tr style="' + rowBg + '">';
+      html += '<td style="padding:4px 6px;color:' + (isOverlap ? '#f59e0b' : 'var(--cyan)') + ';font-weight:600">' + sym + (isOverlap ? ' \u2605' : '') + '</td>';
+      html += '<td style="text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums">' + (entry > 0 ? '$' + entry.toFixed(4) : '\u2014') + '</td>';
+      html += '<td style="text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums">' + (current > 0 ? '$' + current.toFixed(4) : '\u2014') + '</td>';
+      html += '<td style="text-align:right;padding:4px 6px;color:' + pnlC + ';font-weight:600">' + pnlStr + '</td>';
+      html += '<td style="padding:4px 6px;color:var(--text-dim);font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + signal.replace(/"/g, '&quot;') + '">' + signal.slice(0, 40) + (signal.length > 40 ? '\u2026' : '') + '</td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+  } else {
+    html += '<div style="color:var(--text-dim);font-size:12px;font-style:italic;text-align:center;padding:8px">No active KIMI picks</div>';
+  }
+
+  container.innerHTML = html;
+}
+
 // ?? ML Health Tab ??
 function renderMLHealth() {
   const container = el('tab-mlhealth');
@@ -12488,6 +12649,7 @@ async function init() {
   renderAgreementMatrix();
   renderOverview();
   renderMarketIntelCard();
+  renderKimiComparison();
   renderResearchReports();
   renderPicks();
   renderVerifiedAlpha();
