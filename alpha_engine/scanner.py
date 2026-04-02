@@ -2939,7 +2939,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
 
     # Score each signal
     for signal in signals:
-        strategy_stats = db.compute_strategy_stats(signal["strategy"])
+        strategy_stats = db.compute_strategy_stats(signal.get("strategy", "unknown"))
         convergence = symbol_counts.get(signal["symbol"], 1) - 1
         ml_score = ranker.score_signal(signal, strategy_stats, convergence)
         signal["ml_score"] = round(ml_score, 3)

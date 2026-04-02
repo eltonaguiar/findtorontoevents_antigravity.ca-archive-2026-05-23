@@ -3124,6 +3124,11 @@ _GHOST_SYSTEMS = {
     "buy_now_analysis",
     "btc_breakout",
     "bbkc_squeeze",
+    "augmented_training",        # Pilot — no picks yet
+    "pilot_cross_momentum",      # Pilot — no picks yet
+    "pilot_funding_carry",       # Pilot — no picks yet
+    "pilot_hmm_regime",          # Pilot — no picks yet
+    "pilot_ou_pairs",            # Pilot — no picks yet
 }
 
 
