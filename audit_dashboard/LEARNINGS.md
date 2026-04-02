@@ -137,3 +137,74 @@ STALE_LOSS = 7 days       # Close if still losing after 7d
 6. Deep-value portfolios need WEEKLY evaluation, not hourly
 7. Prop firm portfolios WILL reset — that's expected. Track lifetime stats across resets.
 8. When in doubt, check the BLUEPRINT.md for architecture details
+
+---
+
+## Session Learnings — 2026-03-28 to 2026-04-01 (Claude Opus 4.6)
+
+### 11. Score Inflation from Toxic Systems (CRITICAL)
+- **What happened:** `ml_crypto_predictor` had 365 closed picks at score=60 with -8% to -10% PnL each. This single system made the Information Coefficient NEGATIVE (-0.052) — meaning higher scores predicted WORSE outcomes.
+- **Fix:** Blocked from scoring calculations. IC immediately flipped to +0.18, Score 80+ WR went from 40% to 85%.
+- **Lesson: One toxic system can flip the entire scoring system anti-predictive. Monitor IC continuously. A single system with high WR but catastrophic PF (0.15) is more dangerous than one with low WR.**
+
+### 12. Overconfidence Penalty (IMPORTANT)
+- **What happened:** Confidence 0.85+ had 33.9% WR while 0.70-0.84 had 54.4% WR. Linear confidence scoring rewarded overconfident signals.
+- **Fix:** Parabolic confidence curve. Sweet spot 0.70-0.84 scores highest. Above 0.85 decays.
+- **Lesson: High confidence ≠ high quality. Sources that report >90% confidence are often the least reliable. The "humble" range (70-84%) wins most.**
+
+### 13. Keltner is BTC-Only (PROVEN)
+- **What happened:** Keltner compression/expansion was expanded to DOGE, XRP, BNB, ADA. ALL failed catastrophically (0-2% WR, all SL hits).
+- **Root cause:** BTC's deep liquidity and institutional flow creates clean Keltner signals. Altcoins have too much noise.
+- **Lesson: Never assume a strategy that works on BTC will work on altcoins. Test on each asset independently. BTC has fundamentally different market microstructure.**
+
+### 14. Copy Trader Shorts > Longs (ACTIONABLE)
+- **What happened:** `hs_lb_None` SHORT trades had 91.7% WR (11W/1L). LONG trades had 0% WR (0W/7L).
+- **Fix:** Added directional filter: SHORT copy trades +20% score boost, LONG copy trades -40% penalty.
+- **Lesson: Copy traders may have directional bias. Always analyze LONG vs SHORT performance separately before trusting aggregate WR.**
+
+### 15. Phantom PnL from Bad Entry Prices (DATA INTEGRITY)
+- **What happened:** HYPEUSDT entry was $0.05 instead of ~$30, creating +79,094% phantom gain (capped at +500%, then +100%).
+- **Fix:** PnL cap lowered from 500% to 100%. Entry price sanity checks added.
+- **Lesson: Always verify entry prices are within 50% of current market price. A single bad entry can make a losing system appear profitable.**
+
+### 16. 14MB HTML Crashes Mobile (PERFORMANCE)
+- **What happened:** Embedding 13MB JSON payload in HTML caused Samsung Galaxy blank page.
+- **Fix:** Skip embedding when payload > 8MB. Use async external JSON fetch instead. HTML dropped from 14MB to 850KB.
+- **Lesson: Mobile browsers have ~16MB JS heap limit. Never embed more than 5MB of data in HTML. Use external data loading with timeout.**
+
+### 17. Consensus Dead Zone: 3-4 Strategy Agreement is WORST (COUNTERINTUITIVE)
+- **What happened:** U-shaped WR curve: 0 strategies agreeing = 46.2% WR, 5+ = 44.7% WR, but 3-4 strategies = 14.6% WR.
+- **Fix:** Penalty for 3-4 strategy agreement without proven edge.
+- **Lesson: Medium consensus is worse than solo signals or strong consensus. The "dead zone" of 2-4 agreements represents noise herding, not true confluence.**
+
+### 18. SCALP Mode is a Capital Destroyer
+- **What happened:** 855 SCALP trades at 24.8% WR, -0.171% avg PnL. SWING mode: 44.9% WR, +0.013% avg.
+- **Fix:** Heavy penalty (-25 score) for SCALP mode picks.
+- **Lesson: High-frequency scalping strategies consistently underperform swing strategies in our system. The transaction cost + slippage eats the tiny edge.**
+
+### 19. Strategy Track Record is #1 Predictor but 94% Missing
+- **What happened:** `sb_strategy_track_record` had +97pp WR spread (1.8% to 98.8% Q1→Q4) but 98% of picks had it empty.
+- **Fix:** Added track_record field computation (PROVEN/VALIDATED/EARLY/NEW/UNPROVEN). Method C scoring restored forward_wr to 40% weight.
+- **Lesson: The most predictive feature is often the most sparsely populated. Invest in filling data gaps before building complex models.**
+
+### 20. ETF Picks Were Generated But Never Reached Dashboard
+- **What happened:** `quick_scanner.py` used `pair` field instead of `symbol`. Dashboard generator looks for `symbol`.
+- **Fix:** Added `symbol` field to all 3 normalizers (connors_rsi2, funding_rate, vix).
+- **Lesson: Field name mismatches between producers and consumers are silent killers. Schema validation at system boundaries prevents this.**
+
+---
+
+## What Actually Works (Fact-Checked 2026-04-01)
+
+| Strategy | WR | PF | Trades | Asset | Status |
+|---|---|---|---|---|---|
+| st_atr_vol_breakout | 93% | 12.92 | 18 | CRYPTO | Signal conditions very rare |
+| hs_lb_None (shorts only) | 92% | 8.58 | 12 | CRYPTO | Copy trader, whale dependent |
+| crypto_keltner_v1 (BTC) | 78% | 8.42 | 18 | CRYPTO | BTC-only, proven p=0.0007 |
+| quality-minus-junk | 75% | 3.39 | 16 | EQUITY | Energy/value focus, degrading |
+| keltner_sol_v1 | 72% | 4.69 | 25 | CRYPTO | Decaying to 47% OOS |
+| drawdown_recovery_rsi_eth | 70% | 2.30 | 20 | CRYPTO | ETH-specific, OOS validated |
+| st_fear_greed_contrarian | 70% | 1.82 | 262 | CRYPTO | Highest volume, F&G<=20 tightened |
+| copy_hl_whale_24.5M | 69% | 3.30 | 16 | CRYPTO | Whale wallet tracker |
+| ETFs (SPY, QQQ, TLT) | 67% | N/A | 3 | ETF | Connors RSI-2, tiny sample |
+| funding_momentum | 59% | 2.12 | 92 | CRYPTO | BTC-only, now bidirectional |
