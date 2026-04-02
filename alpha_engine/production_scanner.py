@@ -2759,37 +2759,38 @@ def main():
     except Exception as _or_err:
         print(f"  [OUTCOME RESOLVER] Failed (non-fatal): {_or_err}")
 
-    # S1 FIX: Early kill list filter — remove killed strategies BEFORE enrichment
-    # to avoid wasting API calls on picks that will be filtered at the end anyway.
+    # S1 FIX: Institutional Kill List loader
     try:
+        _kill_list_path = os.path.join(os.path.dirname(__file__), "strategy_kill_list.json")
+        _institutional_kills = set()
+        if os.path.exists(_kill_list_path):
+            with open(_kill_list_path) as _kf:
+                _kdata = json.load(_kf)
+                for _ks in _kdata.get("institutional_kill_list", []):
+                    _institutional_kills.add(_ks.lower())
+        
         _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
-        with open(_wl_path) as _wf:
-            _wl_early = json.load(_wf)
-        # Build protected set to exempt from kill list
-        _protected_early = set()
-        for _pgroup in ("protected_strategies", "core_strategies", "incubator_strategies"):
-            for _ps in _wl_early.get(_pgroup, []):
-                if isinstance(_ps, str) and _ps.strip():
-                    _protected_early.add(_ps.strip().lower())
-        _kill_early = set()
-        for _ks in _wl_early.get("kill_list", []):
-            _ks_bare = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
-            if _ks_bare in _protected_early:
-                continue
-            _kill_early.add(_ks.lower())
-            # Also add without prefix (e.g., "alpha_engine::foo" -> also match "foo")
-            if "::" in _ks:
-                _kill_early.add(_ks_bare)
-        _killed_early = 0
-        for p in active:
-            if p.get("strategy", "").lower() in _kill_early:
-                p["score"] = max(0, float(p.get("score", 50) or 50) - 40)
-                p["_kill_listed"] = True
-                _killed_early += 1
-        if _killed_early:
-            print(f"  [EARLY KILL] Penalized {_killed_early} picks from killed strategies (score -40, still kept)")
+        _core_kills = set()
+        if os.path.exists(_wl_path):
+            with open(_wl_path) as _wf:
+                _wl_early = json.load(_wf)
+                for _ks in _wl_early.get("kill_list", []):
+                    _ks_bare = _ks.split("::", 1)[1].lower() if "::" in _ks else _ks.lower()
+                    _core_kills.add(_ks.lower())
+                    _core_kills.add(_ks_bare)
+        
+        # Combined hard-kill set
+        _hard_kills = _institutional_kills.union(_core_kills)
+        
+        active_before = len(active)
+        active = [p for p in active if p.get("strategy", "").lower() not in _hard_kills]
+        _n_killed = active_before - len(active)
+        
+        if _n_killed:
+            print(f"  [HARD KILL] Removed {_n_killed} picks from institutional/core kill list (strategies: {', '.join(list(_hard_kills)[:5])}...)")
+
     except Exception as _e:
-        print(f"  [EARLY KILL] Skipped (non-fatal): {_e}")
+        print(f"  [HARD KILL] Failed (non-fatal): {_e}")
 
     # 3b-RISK. RISK CONTROLS: Circuit breaker + daily loss limit + consecutive loss filter
     #   Runs BEFORE enrichment to avoid wasting API calls on picks that will be blocked.

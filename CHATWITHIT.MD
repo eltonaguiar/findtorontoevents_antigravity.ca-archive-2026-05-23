@@ -1,3 +1,31 @@
+# MySQL Infrastructure + Strategy Bans Deployed -- 2026-04-02 15:15 UTC (Claude Opus)
+
+## MySQL Protocol Tables Created
+- `scripts/deploy_testing_protocol_tables.py`: Creates 6 missing tables per TESTING_PROTOCOL Section 9
+- `scripts/sync_backtests_to_mysql.py`: Syncs walk-forward results + symbol coverage to MySQL
+- Run: `python scripts/deploy_testing_protocol_tables.py` then `python scripts/sync_backtests_to_mysql.py`
+
+## 13 Strategies Now BANNED (cumulative)
+| Strategy | WR | PnL | Reason |
+|----------|-----|------|--------|
+| st_rsi_momentum_confluence | 31% | -284% | Fails 75% WF folds |
+| st_multi_day_momentum | 5.6% | -296% | 4 wins / 67 losses |
+| quan_engine_scalp | 23% | -85% | High volume loser |
+| quan_engine_swing/position | 0% | — | Zero wins |
+| system_b_standalone | 0% | — | Zero wins |
+| connors_rsi2 | 0% | — | Zero wins |
+| sell_the_rally | 0% | — | Zero wins + feature leakage |
+| ema_stack | 0% | — | Zero wins |
+| fibonacci_retracement | 0% | — | Zero wins |
+
+## Data Cleanup Applied
+- KIMI: 895 → 168 unique trades (727 duplicates removed)
+- system_f: 118 hollow records marked UNRESOLVED
+- breakout_arena: BUY/SELL strategy fields fixed
+- ROBOUSDT -99.26%: flagged as delisted outlier
+
+---
+
 # Data Quality + MySQL Audit: 4,084 Trades Analyzed -- 2026-04-02 14:45 UTC (Claude Opus)
 
 ## Closed Picks: 7 Critical Issues (4,084 trades across 21 files)
