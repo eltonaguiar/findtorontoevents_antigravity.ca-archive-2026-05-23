@@ -698,6 +698,7 @@ def _norm_ppf(p):
                 ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1.0)
 
 
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def deflated_sharpe_ratio(sharpe, n_trades, n_trials,
                           avg_sharpe=0.0, std_sharpe=1.0,
                           skewness=0.0, kurtosis=3.0):

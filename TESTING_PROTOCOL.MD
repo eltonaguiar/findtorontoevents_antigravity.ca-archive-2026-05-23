@@ -107,6 +107,12 @@ Observed highlights:
 - Portfolio risk remains elevated for several pairs (example: high SL-hit frequencies on `SOL/USDT`, `DOGE/USDT`, `ARB/USDT`)
 - Test portfolios are active and producing fresh tracked positions.
 
+### Further QA (local, 2026-04-02)
+
+- Regenerated `institutional_backtest_report_round2.json` with `--bootstrap-sims 10000`; refreshed `promotion_gate_report.json` from that file (`production_candidates: 0`).
+- `tools/validate_production_pnl.py` — re-scan production JSON for zero / extreme PnL anomalies (see `alpha_engine/data/pnl_validation_report.json`).
+- `pytest tests/test_validation_gate.py tests/test_quality_gates.py` — **15 passed** after aligning `passes_active_gate` / `passes_smart_gate` with tests: non-crypto raw score floor + blocked asset×strategy pairs, `history_wr_bayes` in edge ratio for consensus picks, concentration exclusion for Smart Picks on non-verified rows; test fixtures use **fresh UTC timestamps** so staleness rules stay stable.
+
 ---
 
 ## 6) Scarcity Analysis (Top Strategies With Too Few Picks)
