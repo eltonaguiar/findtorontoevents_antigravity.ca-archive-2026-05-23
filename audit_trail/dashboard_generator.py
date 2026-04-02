@@ -3049,6 +3049,32 @@ JSON_PICK_SOURCES = [
     ),
     ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
     ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
+    # ── Institutional Orphan Rescue (discovered 2026-04-02) ──
+    (
+        "augmented_training",
+        None,
+        "alpha_engine/data/augmented_training.json",
+    ),
+    (
+        "pilot_cross_momentum",
+        "ml_battleground/pilots/data/cross_asset_momentum.json",
+        None,
+    ),
+    (
+        "pilot_funding_carry",
+        "ml_battleground/pilots/data/funding_carry.json",
+        None,
+    ),
+    (
+        "pilot_ou_pairs",
+        "ml_battleground/pilots/data/ou_pairs.json",
+        None,
+    ),
+    (
+        "pilot_hmm_regime",
+        "ml_battleground/pilots/data/hmm_regime_gate.json",
+        None,
+    ),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -9411,8 +9437,15 @@ def generate():
         if _wf_path.exists():
             _wf_data = json.loads(_wf_path.read_text(encoding="utf-8"))
             for _wfs in _wf_data.get("strategies", []):
-                _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
-            log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
+                sk = (_wfs.get("strategy") or "").strip()
+                if not sk:
+                    continue
+                _wf_lookup[sk.lower()] = _wfs
+                # Normalized key (collapse _ - space) for id-prefix / alias alignment with leaderboard
+                _nk = re.sub(r"[_\-\s]+", "", sk.lower())
+                if _nk and _nk not in _wf_lookup:
+                    _wf_lookup[_nk] = _wfs
+            log.info("  Walk-forward results loaded: %d lookup keys", len(_wf_lookup))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
@@ -9441,7 +9474,9 @@ def generate():
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
         # v101: Walk-forward validation scores from walkforward_validator.py
-        wf_strat = _wf_lookup.get(strat_name.lower())
+        wf_strat = _wf_lookup.get((strat_name or "").lower())
+        if not wf_strat and strat_name:
+            wf_strat = _wf_lookup.get(re.sub(r"[_\-\s]+", "", strat_name.lower()))
         if wf_strat:
             pick["wf_p_value"] = wf_strat.get("p_value")
             pick["wf_final_score"] = wf_strat.get("final_score")

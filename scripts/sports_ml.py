@@ -1,4 +1,6 @@
-# sports_ml.py - ML models for sports betting
+# sports_ml.py - ML models for sports betting (OFFLINE / EXPERIMENTAL ONLY).
+# Production EV, auto-place, and dashboard metrics come from PHP (sports_bets.php, sports_picks.php).
+# Do not wire this script into GitHub Actions or paper placement until features match DB columns and walk-forward validation exists.
 # Requirements: pip install scikit-learn pandas numpy mysql-connector-python requests
 
 import os
@@ -25,7 +27,7 @@ def fetch_historical_bets():
     conn = connect_db()
     query = """
     SELECT * FROM lm_sports_bets 
-    WHERE result IN ('win', 'loss')
+    WHERE result IN ('won', 'lost', 'win', 'loss')
     """
     df = pd.read_sql(query, conn)
     conn.close()

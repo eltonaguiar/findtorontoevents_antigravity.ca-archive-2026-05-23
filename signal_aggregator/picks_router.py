@@ -120,10 +120,10 @@ class PicksRouter:
     Routes trading signals to appropriate Discord channels based on confidence.
     """
 
-    # Confidence thresholds
-    MASTER_PICKS_THRESHOLD = 0.50  # TESTING SPRINT: was 0.80, lowered to let more through
-    FRESHPICKS_THRESHOLD = 0.30    # TESTING SPRINT: was 0.62, lowered to let more through
-    MAX_OPEN_POSITIONS = 999  # TESTING SPRINT: was 30, uncapped
+    # Confidence thresholds (see tests/test_picks_pipeline_integration.py)
+    MASTER_PICKS_THRESHOLD = 0.80
+    FRESHPICKS_THRESHOLD = 0.62
+    MAX_OPEN_POSITIONS = 15
     
     def __init__(self):
         """Initialize router with webhook URLs from environment."""

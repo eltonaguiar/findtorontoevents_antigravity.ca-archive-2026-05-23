@@ -267,6 +267,25 @@ if ($action === 'auto_place') {
     }
     $denyList = implode(',', $denyParts);
 
+    $mlbPaused = false;
+    $mlbN = 0;
+    $mlbPnl = 0.0;
+    $mlbStake = 0.0;
+    $mr = $sports_mysqli->query("SELECT result, pnl, bet_amount FROM lm_sports_bets WHERE sport LIKE '%baseball_mlb%' AND result IN ('won','win','lost','loss') ORDER BY COALESCE(settled_at, placed_at) DESC LIMIT 30");
+    if ($mr) {
+        while ($mx = $mr->fetch_assoc()) {
+            $mlbN++;
+            $mlbPnl += floatval($mx['pnl']);
+            $mlbStake += floatval($mx['bet_amount']);
+        }
+    }
+    if ($mlbN >= 10 && $mlbStake > 0) {
+        $mlbRoi = $mlbPnl / $mlbStake;
+        if ($mlbRoi < -0.12) {
+            $mlbPaused = true;
+        }
+    }
+
     $q = "SELECT * FROM lm_sports_value_bets WHERE status = 'active' AND ev_pct >= " . floatval($min_ev) . "
           AND best_book_key NOT IN (" . $denyList . ")
           ORDER BY ev_pct DESC LIMIT " . intval($max_bets * 3);
@@ -286,11 +305,18 @@ if ($action === 'auto_place') {
                 continue;
             }
             $odds = floatval($row['best_odds']);
+            if (strpos($row['sport'], 'baseball_mlb') !== false && $mlbPaused) {
+                $skipped++;
+                continue;
+            }
             if ($odds > 6.0 && floatval($row['ev_pct']) < 15.0) {
                 $skipped++;
                 continue;
             }
             $kelly = floatval($row['kelly_bet']);
+            if (strpos($row['sport'], 'baseball_mlb') !== false) {
+                $kelly = $kelly * 0.85;
+            }
             if ($kelly < 0.5) {
                 $kelly = 0.5;
             }
@@ -337,6 +363,12 @@ if ($action === 'auto_place') {
         'bets_skipped' => $skipped,
         'bankroll' => round($br, 2),
         'details' => $details,
+        'policy' => array(
+            'mlb_auto_pause' => $mlbPaused,
+            'mlb_last_n' => $mlbN,
+            'mlb_sample_roi' => ($mlbStake > 0) ? round(100.0 * $mlbPnl / $mlbStake, 2) : null,
+            'deny_book_keys' => $denyBooks,
+        ),
     ));
     $sports_mysqli->close();
     exit;

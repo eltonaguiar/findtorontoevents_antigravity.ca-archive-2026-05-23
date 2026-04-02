@@ -536,7 +536,7 @@ class PickSyncer:
 
     def _parse_pick_fields(self, p):
         """Extract common fields from a pick dict."""
-        sym = _norm_symbol(p.get("symbol", p.get("pair", "")))
+        sym = _norm_symbol(p.get("symbol", p.get("pair", p.get("asset", ""))))
         direction = _norm_direction(
             p.get("direction", p.get("signal_type", p.get("signal", "LONG")))
         )
