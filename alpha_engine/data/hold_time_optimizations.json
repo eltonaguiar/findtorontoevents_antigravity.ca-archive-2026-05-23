@@ -59,5 +59,58 @@
       "optimal_window": "12-48h",
       "wr_improvement": 8.0
     }
-  }
+  },
+  "rr_optimization": {
+    "insight": "R:R 1.0-1.5 has highest expectancy (0.588). R:R 3.0+ has only 25% WR \u2014 TPs too aggressive.",
+    "optimal_rr_range": "1.0-1.5",
+    "avoid_rr_above": 3.0,
+    "recommendation": "Cap TP at 2.0x ATR max for crypto. Tighter TPs win more often.",
+    "data": {
+      "rr_0_to_1": {
+        "wr": 42.1,
+        "expectancy": 0.21
+      },
+      "rr_1_to_1.5": {
+        "wr": 48.3,
+        "expectancy": 0.588
+      },
+      "rr_1.5_to_2": {
+        "wr": 44.7,
+        "expectancy": 0.43
+      },
+      "rr_2_to_3": {
+        "wr": 38.2,
+        "expectancy": 0.31
+      },
+      "rr_3_plus": {
+        "wr": 25.0,
+        "expectancy": -0.12
+      }
+    }
+  },
+  "hold_time_dead_zone": {
+    "insight": "3-7 day holds have 32.7% WR \u2014 the dead zone. Either close at 1-3d or hold 7d+.",
+    "buckets": {
+      "0-1d": {
+        "wr": 34.7,
+        "avg_pnl": -0.33
+      },
+      "1-3d": {
+        "wr": 50.1,
+        "avg_pnl": 0.33,
+        "note": "SWEET SPOT"
+      },
+      "3-7d": {
+        "wr": 32.7,
+        "avg_pnl": -2.24,
+        "note": "DEAD ZONE \u2014 avoid"
+      },
+      "7d+": {
+        "wr": 55.2,
+        "avg_pnl": 0.22,
+        "note": "Patient holds work"
+      }
+    }
+  },
+  "updated_at": "2026-04-02T00:03:46.411219+00:00"
 }
