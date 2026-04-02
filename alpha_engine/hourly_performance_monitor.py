@@ -351,6 +351,51 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
     return adjustments
 
 
+# ── Mercury #15: Gini Drift Alert ─────────────────────────────────────
+GINI_DRIFT_THRESHOLD = 0.05
+GINI_HISTORY_FILE = DATA / "gini_drift_history.json"
+SYMBOL_TIERS_PATH = BASE / "data" / "ab_test_portfolios" / "symbol_strength_tiers.json"
+
+
+def check_gini_drift_alerts() -> list:
+    """Fire alert when a strategy's Gini rises >0.05 in 7 days."""
+    alerts = []
+    try:
+        if not SYMBOL_TIERS_PATH.exists():
+            return alerts
+        tiers = json.loads(SYMBOL_TIERS_PATH.read_text(encoding="utf-8"))
+        details = tiers.get("details", {})
+        now = datetime.now(timezone.utc)
+
+        history = {}
+        if GINI_HISTORY_FILE.exists():
+            history = json.loads(GINI_HISTORY_FILE.read_text(encoding="utf-8"))
+
+        for strat, info in details.items():
+            robustness = info.get("robustness")
+            if robustness is None:
+                continue
+            gini = round(1.0 - float(robustness), 4)
+            prev = history.get(strat)
+            if prev:
+                try:
+                    prev_ts = datetime.fromisoformat(prev["ts"])
+                    if (now - prev_ts) <= timedelta(days=7):
+                        drift = gini - prev["gini"]
+                        if drift > GINI_DRIFT_THRESHOLD:
+                            msg = f"GINI DRIFT: {strat} {prev['gini']:.3f}->{gini:.3f} (+{drift:.3f})"
+                            print(f"  [MONITOR] WARNING {msg}")
+                            alerts.append({"strategy": strat, "drift": round(drift, 4)})
+                except Exception:
+                    pass
+            history[strat] = {"gini": gini, "ts": now.isoformat()}
+
+        GINI_HISTORY_FILE.write_text(json.dumps(history, indent=2, default=str), encoding="utf-8")
+    except Exception:
+        pass
+    return alerts
+
+
 def apply_scoring_overrides(adjustments: dict) -> dict:
     """Persist scoring overrides to JSON for smart_picks_engine to consume."""
     now = datetime.now(timezone.utc)
@@ -472,12 +517,18 @@ def run_hourly_monitor() -> dict:
     # Save full snapshot
     _save_json(MONITOR_STATE, snapshot)
 
+    # Mercury #15: Check Gini drift alerts
+    gini_alerts = check_gini_drift_alerts()
+    if gini_alerts:
+        print(f"  [MONITOR] {len(gini_alerts)} Gini drift alert(s)")
+
     changed = sum(1 for a in adjustments.values() if a.get("delta", 0) != 0)
     print(f"  [MONITOR] Done. {changed} scoring adjustments applied.")
 
     return {
         "snapshot": snapshot,
         "adjustments": adjustments,
+        "gini_alerts": gini_alerts,
         "report": report,
     }
 

@@ -52,6 +52,45 @@ def _load_symbol_strength_tiers() -> Dict[str, Any]:
     return _SYMBOL_STRENGTH_TIERS
 
 
+# ── Q12 STREAK MOMENTUM: module-level cache of per-strategy win/loss streaks ──
+_STREAK_CACHE: Dict[str, int] = {}  # strategy -> signed streak (+N wins, -N losses)
+
+def _load_streak_cache() -> Dict[str, int]:
+    """Load closed_picks.json, compute trailing win/loss streak per strategy."""
+    cache: Dict[str, int] = {}
+    _path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "..", "alpha_engine", "data", "closed_picks.json")
+    try:
+        with open(_path, "r", encoding="utf-8") as f:
+            picks = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return cache
+    from collections import defaultdict
+    grouped: Dict[str, list] = defaultdict(list)
+    for p in picks:
+        strat = p.get("strategy") or ""
+        ts = p.get("closed_at") or p.get("exit_time") or p.get("entry_time") or ""
+        if strat and ts:
+            grouped[strat].append((ts, p.get("pnl_pct", 0)))
+    for strat, entries in grouped.items():
+        entries.sort(key=lambda x: x[0], reverse=True)  # newest first
+        streak = 0
+        for _, pnl in entries:
+            won = (pnl or 0) > 0
+            if streak == 0:
+                streak = 1 if won else -1
+            elif won and streak > 0:
+                streak += 1
+            elif not won and streak < 0:
+                streak -= 1
+            else:
+                break
+        cache[strat] = streak
+    return cache
+
+_STREAK_CACHE = _load_streak_cache()
+
+
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
 SMART_PICKS_MIN_SCORE = 35   # Lowered: golden combo starts at 40, give buffer for scoring variance
@@ -1278,6 +1317,50 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(
                 f"volatility_spike(20d={_vol_20d:.4f}>2x60d={_vol_60d:.4f}):-8"
             )
+
+    # Q12. MERCURY 2 UNIFIED SCORE — live regime awareness from mercury2_scorer
+    # Rationale: Mercury 2 fetches live klines, detects regime (bull/bear/high_vol),
+    # and returns a probability score. This injects real-time market state into the
+    # otherwise static scoring pipeline. Cache per symbol+direction to avoid repeated
+    # API calls within a single scoring batch.
+    try:
+        from alpha_engine.mercury2_scorer import score_trade as _m2_score_trade
+        _m2_cache_key = f"{_sym}|{direction}"
+        if not hasattr(_apply_score_penalties, "_m2_cache"):
+            _apply_score_penalties._m2_cache = {}
+        if _sym and direction and _sym not in ("", "UNKNOWN"):
+            if _m2_cache_key not in _apply_score_penalties._m2_cache:
+                _apply_score_penalties._m2_cache[_m2_cache_key] = _m2_score_trade(
+                    _sym, direction, "CRYPTO"
+                )
+            _m2 = _apply_score_penalties._m2_cache[_m2_cache_key]
+            _m2_s = _m2.get("score", 0)
+            _m2_r = _m2.get("regime", "")
+            if _m2_s > 0.70:
+                score += 6
+                penalties.append(f"mercury2_high({_m2_s:.2f}|{_m2_r}):+6")
+            elif _m2_s < 0.40:
+                score -= 6
+                penalties.append(f"mercury2_low({_m2_s:.2f}|{_m2_r}):-6")
+            if _m2_r == "bear" and direction in ("LONG", "BUY"):
+                score -= 4
+                penalties.append(f"mercury2_regime_mismatch(bear+{direction}):-4")
+    except Exception:
+        pass  # Mercury 2 unavailable — degrade gracefully
+
+    # Q13. STREAK MOMENTUM FILTER — autocorrelation lag-1 = +0.273
+    # Rationale: Wins cluster (2,000-pick analysis). After 2 consecutive wins
+    # for a strategy, next-pick WR rises ~10pp. Reward hot streaks, penalise cold.
+    _streak = _STREAK_CACHE.get(strategy, 0)
+    if _streak >= 3:
+        score += 12
+        penalties.append("streak_momentum:3+_consec_wins:+12")
+    elif _streak >= 2:
+        score += 8
+        penalties.append("streak_momentum:2_consec_wins:+8")
+    elif _streak <= -3:
+        score -= 8
+        penalties.append("cold_streak:3+_consec_losses:-8")
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))

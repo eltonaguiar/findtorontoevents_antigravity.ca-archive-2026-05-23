@@ -15,7 +15,7 @@ concurrency:
 jobs:
   alpha-fast:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 40  # was 25, kept timing out (runs take 25min on 30min cron)
 
     steps:
       - name: Checkout repository

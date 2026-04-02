@@ -112,8 +112,28 @@ def _save_portfolio(portfolio: dict) -> None:
     PORTFOLIO_FILE.write_text(json.dumps(portfolio, indent=2, default=str), encoding="utf-8")
 
 
+def _in_cooldown(portfolio: dict) -> bool:
+    """Mercury #12: 3+ consecutive losses -> 48h pause."""
+    closed = portfolio.get("closed_positions", [])
+    if len(closed) < CONSEC_LOSS_COOLDOWN_THRESHOLD:
+        return False
+    recent = closed[-CONSEC_LOSS_COOLDOWN_THRESHOLD:]
+    if not all((p.get("realized_pnl_pct", 0) or 0) <= 0 for p in recent):
+        return False
+    last_at = recent[-1].get("closed_at", "")
+    if not last_at:
+        return False
+    try:
+        last_dt = datetime.fromisoformat(last_at.replace("Z", "+00:00"))
+        return (datetime.now(timezone.utc) - last_dt).total_seconds() / 3600 < CONSEC_LOSS_COOLDOWN_HOURS
+    except Exception:
+        return False
+
+
 def _qualifies(pick: dict) -> bool:
     """Does this pick meet Real Money criteria?"""
+    if datetime.now(timezone.utc).weekday() in BLOCKED_WEEKDAYS:
+        return False
     strategy = pick.get("strategy", pick.get("source", pick.get("source_system", "")))
     score = pick.get("score", 0) or 0
     conf = pick.get("confidence", 0) or 0
@@ -169,6 +189,18 @@ def _qualifies(pick: dict) -> bool:
 
 def select_new_positions(portfolio: dict) -> list[dict]:
     """Select new qualifying picks not already in portfolio."""
+    if _in_cooldown(portfolio):
+        return []
+
+    # Drawdown circuit breaker: skip new entries if breaker is active
+    try:
+        from alpha_engine.drawdown_circuit_breaker import is_drawdown_breaker_active
+        if is_drawdown_breaker_active():
+            print("  [REAL MONEY] Drawdown circuit breaker ACTIVE -- skipping new entries")
+            return []
+    except ImportError:
+        pass
+
     # Load dashboard data
     dashboard_path = BASE.parent / "audit_dashboard" / "data" / "dashboard_data.json"
     if not dashboard_path.exists():
@@ -358,6 +390,15 @@ def run_tracker() -> dict:
 
     # 5. Append to history
     _append_history(portfolio, now)
+
+    # 6. Run drawdown circuit breaker check (after stats + history updated)
+    try:
+        from alpha_engine.drawdown_circuit_breaker import check_drawdown_breaker
+        check_drawdown_breaker(portfolio)
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  [REAL MONEY] Drawdown breaker check failed (non-fatal): {e}")
 
     return portfolio
 

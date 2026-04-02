@@ -198,35 +198,42 @@ jobs:
       - name: Run DNA Winner Mutations
         run: |
           pip install yfinance 2>/dev/null || true
-          python genome/dna_winner_mutations.py --interval 1h --output genome/data/dna_winner_picks.json || echo "DNA mutations completed with warnings"
+          python genome/dna_winner_mutations.py --interval 1h --output genome/data/dna_winner_picks.json || echo "::warning::DNA winner mutations failed"
 
       - name: Run MACD DNA Mutations
         run: |
-          python genome/dna_macd_mutations.py --interval 1h --output genome/data/macd_mutation_picks.json || echo "MACD mutations completed with warnings"
+          python genome/dna_macd_mutations.py --interval 1h --output genome/data/macd_mutation_picks.json || echo "::warning::MACD mutations failed"
 
       - name: Run DNA Pumpwatch Mutations
         run: |
-          python genome/dna_pumpwatch_mutations.py --interval 1h --output genome/data/pumpwatch_mutation_picks.json || echo "Pumpwatch mutations completed with warnings"
+          python genome/dna_pumpwatch_mutations.py --interval 1h --output genome/data/pumpwatch_mutation_picks.json || echo "::warning::Pumpwatch mutations failed"
 
       - name: Run DNA Signal Engine Mutations
         run: |
-          python genome/dna_signal_engine_mutations.py --interval 1h --output genome/data/signal_engine_mutation_picks.json || echo "Signal engine mutations completed with warnings"
+          python genome/dna_signal_engine_mutations.py --interval 1h --output genome/data/signal_engine_mutation_picks.json || echo "::warning::Signal engine mutations failed"
 
       - name: Run DNA Pumpwatch V2 Mutations
         run: |
-          python genome/dna_pumpwatch_v2_mutations.py --interval 1h --output genome/data/pumpwatch_v2_picks.json || echo "Pumpwatch V2 mutations completed with warnings"
+          python genome/dna_pumpwatch_v2_mutations.py --interval 1h --output genome/data/pumpwatch_v2_picks.json || echo "::warning::Pumpwatch V2 mutations failed"
 
       - name: Run DNA Rapid Fire Mutations
         run: |
-          python genome/dna_rapid_fire_mutations.py --interval 1h --output genome/data/rapid_fire_mutation_picks.json || echo "Rapid Fire mutations completed with warnings"
+          python genome/dna_rapid_fire_mutations.py --interval 1h --output genome/data/rapid_fire_mutation_picks.json || echo "::warning::Rapid Fire mutations failed"
 
       - name: Run DNA Confluence Mutations
         run: |
-          python genome/dna_confluence_mutations.py --interval 1h --output genome/data/confluence_mutation_picks.json || echo "Confluence mutations completed with warnings"
+          python genome/dna_confluence_mutations.py --interval 1h --output genome/data/confluence_mutation_picks.json || echo "::warning::Confluence mutations failed"
 
       - name: Run Battleground Strategy Mutations
         run: |
-          python ml_battleground/battleground_mutations.py || echo "Battleground mutations completed with warnings"
+          python ml_battleground/battleground_mutations.py || echo "::warning::Battleground mutations failed"
+
+      - name: Run promotion gate check
+        if: success()
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -m alpha_engine.validation.promotion_gate 2>&1 || echo "::warning::Promotion gate check encountered issues"
 
       - name: Commit picks
         run: |
