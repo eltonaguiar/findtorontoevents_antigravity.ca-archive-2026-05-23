@@ -348,7 +348,7 @@ def generate_confluence_picks() -> list:
         regime_info = score_trade("BTCUSDT", "LONG", "CRYPTO")
         market_regime = regime_info.get("regime", "unknown")
     except Exception:
-        market_regime = "unknown"
+        market_regime = "bear"  # Default bear = safer (blocks LONGs when detection fails)
 
     picks = []
 
