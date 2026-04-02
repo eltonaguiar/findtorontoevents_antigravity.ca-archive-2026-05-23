@@ -151,5 +151,50 @@ def score_trade(symbol: str, direction: str = "LONG",
         "regime_multiplier": regime_mult, "risk_factor": round(risk_factor, 4),
     }
 
+# ── Mercury #11: Dynamic TP/SL with regime-adjusted ATR ──────────────
+TP_SL_REGIME_MULT = {"bull": 1.2, "bear": 0.8, "high_vol": 0.6}
+TP_SL_K = {
+    "CRYPTO": {"k_tp": 2.0, "k_sl": 1.2},   # wider TP, tighter SL (tight R:R wins more)
+    "EQUITY": {"k_tp": 1.5, "k_sl": 1.0},
+    "FOREX":  {"k_tp": 1.3, "k_sl": 0.8},
+}
+
+
+def compute_dynamic_tp_sl(symbol: str, entry_price: float, direction: str,
+                          asset_class: str = "CRYPTO") -> dict:
+    """Compute regime-adjusted TP/SL using ATR. Mercury AI item #11."""
+    klines = _fetch_klines(symbol, "4h", 50)
+    if len(klines) < 20:
+        return {"error": "insufficient data", "tp": 0, "sl": 0}
+
+    closes = [float(k[4]) for k in klines]
+    regime = _detect_regime(closes)
+
+    # ATR(14)
+    trs = []
+    for i in range(1, len(klines)):
+        h, l, c_prev = float(klines[i][2]), float(klines[i][3]), float(klines[i - 1][4])
+        trs.append(max(h - l, abs(h - c_prev), abs(l - c_prev)))
+    atr = sum(trs[-14:]) / 14 if len(trs) >= 14 else sum(trs) / max(len(trs), 1)
+
+    k = TP_SL_K.get(asset_class.upper(), TP_SL_K["CRYPTO"])
+    r_mult = TP_SL_REGIME_MULT.get(regime, 1.0)
+
+    tp_dist = k["k_tp"] * atr * r_mult
+    sl_dist = k["k_sl"] * atr * r_mult
+
+    if direction.upper() in ("LONG", "BUY"):
+        tp = round(entry_price + tp_dist, 8)
+        sl = round(entry_price - sl_dist, 8)
+    else:
+        tp = round(entry_price - tp_dist, 8)
+        sl = round(entry_price + sl_dist, 8)
+
+    return {"tp": tp, "sl": sl, "atr": round(atr, 4), "regime": regime,
+            "regime_multiplier": r_mult, "direction": direction.upper()}
+
+
 if __name__ == "__main__":
     print(json.dumps(score_trade("BTCUSDT", "LONG", "CRYPTO"), indent=2))
+    result = compute_dynamic_tp_sl("BTCUSDT", 68500, "SHORT", "CRYPTO")
+    print(f"\nDynamic TP/SL: {json.dumps(result, indent=2)}")
