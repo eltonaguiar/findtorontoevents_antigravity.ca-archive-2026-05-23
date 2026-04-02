@@ -76,6 +76,7 @@ This document is the **single source of truth** for every trading strategy in th
   30. [Pine Scripts (29)](#30-pine-scripts-29)
 - **Part VIII — INFRASTRUCTURE & REGISTRIES**
   31. [Cross-System Notes](#31-cross-system-notes)
+  32. [Multi-Asset Strategy Engineering (600 Variants)](#32-multi-asset-strategy-engineering-600-variants)
 
 ---
 
