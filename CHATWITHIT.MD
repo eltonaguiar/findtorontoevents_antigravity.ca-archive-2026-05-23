@@ -1,3 +1,48 @@
+# 5-Agent Audit & Non-Crypto Pipeline Fix -- 2026-04-02 01:00 UTC (Claude Opus)
+
+## 5-Agent Parallel Audit Results
+
+Deployed 5 subagents simultaneously for comprehensive quality review:
+
+### Agent 1: Git Quality Audit (20 commits)
+- **CRITICAL**: Plaintext MySQL credentials in `TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/test-credentials.php`
+- WARN: 810KB generated bundle (`alpha_engine/generated_v2_bundle.py`) — added to .gitignore
+- WARN: 30+ bare `print()` statements in production code (should use `logging`)
+- CLEAN: All Python files pass syntax check, no merge conflicts, no API keys in code
+
+### Agent 2: Peer Strategy Code Review
+- **600-variant bundle is FAKE**: `mass_generator.py` generates synthetic PF/p-values by formula, not backtests
+- 6 real strategy files exist (329-393 lines each) with genuine trading logic
+- **ALL have look-ahead bias bug** in backtester (`entry_idx` searches entire DataFrame)
+- `funding_spike_short` is the best designed; `stock_sector_rotation` could fill equity gap
+- None are production-ready (no position sizing, slippage, commission modeling)
+
+### Agent 3: CHATWITHIT Enhancement Scanner
+Top findings:
+- **C1 (CRITICAL)**: Non-crypto TP/SL closing pipeline doesn't exist -> **FIXED** (see below)
+- **C2**: 600-variant bundle not in CI (dead code)
+- **C3**: `strategy_runner.py` never committed
+- **H2**: Binance Futures API 429 errors blinding 10+ strategies
+- **H4**: 37+ stale signal systems (>72h, some >600h)
+
+### Agent 4: Updates Page + Picks Inspector (results pending integration)
+### Agent 5: Fact-Check + Backtest Agent (results pending integration)
+
+## Critical Fix Shipped: Non-Crypto TP/SL Resolver
+
+**File**: `alpha_engine/outcome_resolver.py` — added `resolve_active_non_crypto()`
+
+**Problem**: Futures/Commodity had 0 closures, Forex only 7/160. No pipeline checked active non-crypto picks against live prices for TP/SL exits.
+
+**Fix**: New function loads active picks from 3 sources, fetches yfinance prices, checks TP/SL. Runs automatically as part of the standard resolver cycle.
+
+**First run results**:
+- Checked 47 active non-crypto picks across 5 asset classes
+- Resolved 2 picks (1 forex TP hit, 1 stock TP hit) — first ever non-crypto closures from TP/SL
+- FUTURES: 10 checked, COMMODITY: 12 checked (TP/SL not hit yet but now being monitored)
+
+---
+
 # v1.6 Milestone: Dynamic Dashboard & Experimental Strategy Integration -- 2026-04-02 (Antigravity)
 
 ## 🏁 Operational Achievements
