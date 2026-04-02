@@ -1767,7 +1767,7 @@ def run_generation():
         if len(_tradeable_active) + len(new_picks) >= MAX_OPEN_PICKS:
             break
 
-        strategy = signal["strategy"]
+        strategy = signal.get("strategy", "")
         existing = active_symbols_by_strategy.get(strategy, set())
         if len(existing) >= MAX_PICKS_PER_STRATEGY:
             continue
