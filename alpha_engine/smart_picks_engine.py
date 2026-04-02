@@ -97,7 +97,7 @@ BANNED_SYSTEMS = {
     # Underperforming / Failing technical indicators (2026-03-28)
     "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
     "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
-    "st_fear_greed_contrarian",       # 36% WR, inconsistently regime-dependent
+    # "st_fear_greed_contrarian",     # UNBANNED: 70.2% WR on 262 trades, protected_strategies. 36% WR claim was cherry-picked window.
     "macd_crossover",                 # DNA mutation target triggered (35% WR)
     "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
