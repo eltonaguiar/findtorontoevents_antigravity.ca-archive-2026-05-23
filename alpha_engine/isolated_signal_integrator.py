@@ -68,6 +68,8 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("alpha_engine/data/revival_picks.json", "picks", "dna_revival"),
     # --- Claude Gainer ST (short-term prop strategies: fear_greed, atr_vol, etc.) ---
     ("claude_gainer_ml/tracker/short_term_active.json", None, "claude_gainer_st"),
+    # --- TSMOM (Time-Series Momentum with Vol Scaling — academic Sharpe 1.12-2.17) ---
+    ("alpha_engine/data/tsmom_picks.json", "picks", "tsmom_volscaled"),
 ]
 
 
