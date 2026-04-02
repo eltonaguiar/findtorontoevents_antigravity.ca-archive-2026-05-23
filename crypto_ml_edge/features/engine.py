@@ -38,6 +38,7 @@ import pandas as pd
 from typing import Optional
 
 from crypto_ml_edge.features.fracdiff import frac_diff_ffd
+from crypto_ml_edge.data_fetcher import fetch_klines
 
 # ---------------------------------------------------------------------------
 # Public constants
@@ -228,6 +229,35 @@ def _merge_funding(ohlcv_idx: pd.DatetimeIndex,
     # known funding rate.  No lookahead: we never backfill.
     aligned = fr.reindex(ohlcv_idx.union(fr.index)).sort_index().ffill()
     return aligned.reindex(ohlcv_idx)
+
+
+# ---------------------------------------------------------------------------
+# OHLCV convenience wrapper (used by GSD Scanner workflow)
+# ---------------------------------------------------------------------------
+
+def fetch_ohlcv(symbol: str, interval: str = "1h",
+                limit: int = 200) -> Optional[pd.DataFrame]:
+    """
+    Fetch OHLCV data for a symbol via the shared data_fetcher.
+
+    Thin wrapper around ``data_fetcher.fetch_klines`` so that workflow
+    scripts can do ``from crypto_ml_edge.features.engine import fetch_ohlcv``
+    and get a ready-to-use DataFrame with columns
+    ``[open, high, low, close, volume]``.
+
+    Returns ``None`` if no data is available.
+    """
+    try:
+        df = fetch_klines(symbol, interval, limit=limit, cache=True)
+        if df is None or df.empty:
+            return None
+        # Ensure only the standard OHLCV columns are returned
+        ohlcv_cols = [c for c in ["open", "high", "low", "close", "volume"]
+                      if c in df.columns]
+        return df[ohlcv_cols]
+    except Exception as exc:
+        print(f"[WARN] fetch_ohlcv({symbol}, {interval}): {exc}")
+        return None
 
 
 # ---------------------------------------------------------------------------

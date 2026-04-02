@@ -4,11 +4,19 @@ Checks TP/SL hit, time expiry, and records outcomes.
 Also generates NEW signals from winning combos based on current system picks.
 """
 import json
+import sys
 import requests
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from meta_strategy.db import get_db, log_signal, resolve_signal
+
+# API failover: never rely on a single Binance endpoint
+try:
+    from alpha_engine import api_failover
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from alpha_engine import api_failover
 
 MAX_HOLD_HOURS = 168  # 7 days
 TP_PCT = 0.05         # 5% take profit
@@ -59,12 +67,18 @@ def normalize_direction(d: str) -> str:
 
 
 def fetch_binance_prices() -> dict:
-    try:
-        resp = requests.get("https://api.binance.com/api/v3/ticker/price", timeout=10)
-        resp.raise_for_status()
-        return {t["symbol"]: float(t["price"]) for t in resp.json()}
-    except Exception:
-        return {}
+    """Fetch all ticker prices with Binance mirror rotation + fallback."""
+    for base in api_failover.BINANCE_SPOT_BASES:
+        try:
+            resp = requests.get(f"{base}/api/v3/ticker/price", timeout=10)
+            if resp.status_code == 451:
+                continue  # geo-blocked, try next mirror
+            resp.raise_for_status()
+            return {t["symbol"]: float(t["price"]) for t in resp.json()}
+        except Exception:
+            continue
+    print("  WARNING: All Binance mirrors failed for bulk price fetch")
+    return {}
 
 
 def load_current_system_signals() -> dict:

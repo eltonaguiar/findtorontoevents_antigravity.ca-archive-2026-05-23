@@ -72,16 +72,24 @@ def _make_genes(func) -> MutationGenes:
 
 def _fetch_all_usdt_symbols() -> list[str]:
     """Return a list of all Binance spot symbols that end with 'USDT'."""
-    try:
-        resp = requests.get("https://api.binance.com/api/v3/exchangeInfo", timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-        symbols = [s["symbol"] for s in data["symbols"] if s["quoteAsset"] == "USDT" and s["status"] == "TRADING"]
-        logger.info(f"Fetched {len(symbols)} USDT symbols from Binance")
-        return symbols
-    except Exception as e:
-        logger.error(f"Failed to fetch symbol list: {e}")
-        return []
+    _mirrors = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://api2.binance.com", "https://api3.binance.com",
+        "https://data-api.binance.vision",
+    ]
+    for _base in _mirrors:
+        try:
+            resp = requests.get(f"{_base}/api/v3/exchangeInfo", timeout=10)
+            resp.raise_for_status()
+            data = resp.json()
+            symbols = [s["symbol"] for s in data["symbols"] if s["quoteAsset"] == "USDT" and s["status"] == "TRADING"]
+            logger.info(f"Fetched {len(symbols)} USDT symbols from Binance ({_base})")
+            return symbols
+        except Exception as e:
+            logger.warning(f"Mirror {_base} failed: {e}")
+            continue
+    logger.error("All Binance mirrors failed for exchangeInfo")
+    return []
 
 
 def run_extensive_test(output_path: str = "super_mutation_results_all.json") -> list[dict]:

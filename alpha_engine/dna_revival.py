@@ -1,11 +1,19 @@
 import os
 import json
+import sys
 import time
 import requests
 import pandas as pd
 import numpy as np
 from datetime import datetime, timezone
 from pathlib import Path
+
+# API failover: never rely on a single Binance endpoint
+try:
+    from alpha_engine import api_failover
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from alpha_engine import api_failover
 
 # --- Configuration ---
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,25 +56,40 @@ def fetch_fg_index():
         return 50
 
 def fetch_binance_data(symbol):
+    """Fetch klines with api_failover (Binance mirrors + Bybit/KuCoin/CryptoCompare)."""
     try:
-        url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval=1d&limit=100"
-        resp = requests.get(url, timeout=10)
-        data = resp.json()
-        df = pd.DataFrame(data, columns=['ts', 'open', 'high', 'low', 'close', 'vol', 'close_ts', 'qvol', 'trades', 'tbbv', 'tbqv', 'ignore'])
+        data = api_failover.fetch_klines(symbol, interval="1d", limit=100)
+        if not data:
+            return None
+        # Normalize: klines may have 6+ columns depending on source
+        rows = [row[:6] for row in data]  # [ts, open, high, low, close, vol]
+        df = pd.DataFrame(rows, columns=['ts', 'open', 'high', 'low', 'close', 'vol'])
         df['close'] = df['close'].astype(float)
         df['high'] = df['high'].astype(float)
         df['low'] = df['low'].astype(float)
         df['vol'] = df['vol'].astype(float)
         return df
-    except:
+    except Exception:
         return None
 
 def fetch_funding_rates():
-    try:
-        resp = requests.get("https://fapi.binance.com/fapi/v1/premiumIndex", timeout=10)
-        return {item['symbol']: float(item['lastFundingRate']) for item in resp.json() if 'USDT' in item['symbol']}
-    except:
-        return {}
+    """Fetch funding rates with Binance fapi mirror rotation + Bybit fallback."""
+    for base in api_failover.BINANCE_FAPI_BASES:
+        try:
+            resp = requests.get(f"{base}/fapi/v1/premiumIndex", timeout=10)
+            if resp.status_code == 451:
+                continue  # geo-blocked, try next mirror
+            resp.raise_for_status()
+            return {item['symbol']: float(item['lastFundingRate']) for item in resp.json() if 'USDT' in item['symbol']}
+        except Exception:
+            continue
+    # All fapi mirrors failed - fall back to individual api_failover.fetch_funding_rate()
+    rates = {}
+    for sym in SYMBOLS:
+        fr = api_failover.fetch_funding_rate(sym)
+        if fr:
+            rates[sym] = fr["rate"]
+    return rates
 
 def generate_picks():
     print(f"Starting Elite Strategy Revival at {_now_iso()}")

@@ -23,8 +23,23 @@ MACRO_TICKERS = {
 # Backtest start date for data loading (YYYY-MM-DD)
 BACKTEST_START = "2020-01-01"
 
-# Default universe identifier used by UniverseManager
-DEFAULT_UNIVERSE = "default"
+# Default universe for UniverseManager (must be a list of tickers, NOT a string)
+DEFAULT_UNIVERSE = [
+    # Mega-cap tech
+    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA",
+    # Financials
+    "JPM", "GS", "WFC", "BAC", "V", "MA",
+    # Healthcare
+    "UNH", "JNJ", "PFE", "ABBV", "LLY",
+    # Consumer
+    "WMT", "HD", "MCD", "KO", "PEP", "PG", "COST",
+    # Industrials / Energy
+    "BA", "CAT", "CVX", "XOM",
+    # Telecom / Media
+    "DIS", "VZ", "T", "NFLX", "CRM",
+    # Broad ETFs (benchmark)
+    "SPY", "QQQ", "IWM",
+]
 
 # Sector ETFs for sector analysis (used by UniverseManager)
 SECTOR_ETFS = ["XLK", "XLV", "XLF", "XLY", "XLP", "XLI", "XLE", "XLB", "XLU", "XLRE", "XLC"]

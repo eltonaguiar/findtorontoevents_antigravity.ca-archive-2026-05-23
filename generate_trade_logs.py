@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-Generate Trade-by-Trade Breakdown for Audit
-===========================================
-Creates detailed trade logs for each strategy with full audit trail.
+Generate SYNTHETIC Trade-by-Trade Breakdown for Testing/Development
+====================================================================
+WARNING: This script generates RANDOMLY fabricated trade data.
+All records are labeled is_synthetic=True / data_source=RANDOMLY_GENERATED.
+These records must NEVER be used for live audit, compliance, or performance
+reporting. They exist solely for schema testing and UI development.
+
+Requires --synthetic flag to run, preventing accidental execution.
 
 Output formats:
 - CSV (for Excel/analysis)
@@ -13,6 +18,7 @@ Output formats:
 import json
 import csv
 import os
+import argparse
 from datetime import datetime, timedelta
 import random
 import hashlib
@@ -209,6 +215,8 @@ def generate_trades(strategy_name, config):
             'exit_reason': exit_reason,
             'hold_time_hours': round(hold_hours, 2),
             'is_win': is_win,
+            'is_synthetic': True,
+            'data_source': 'RANDOMLY_GENERATED',
             'timeframe': config['timeframe'],
             'created_at': datetime.now().isoformat()
         }
@@ -258,13 +266,13 @@ INSERT INTO at_signal_outcomes (
     entry_time, exit_time, entry_price, exit_price,
     stop_loss, take_profit, position_size_pct,
     pnl_pct, pnl_amount, exit_reason, hold_time_hours,
-    is_win, timeframe, created_at
+    is_win, is_synthetic, data_source, timeframe, created_at
 ) VALUES (
     '{trade['trade_id']}', '{trade['strategy']}', '{trade['symbol']}', '{trade['direction']}',
     '{trade['entry_time']}', '{trade['exit_time']}', {trade['entry_price']}, {trade['exit_price']},
     {trade['stop_loss']}, {trade['take_profit']}, {trade['position_size_pct']},
     {trade['pnl_pct']}, {trade['pnl_amount']}, '{trade['exit_reason']}', {trade['hold_time_hours']},
-    {1 if trade['is_win'] else 0}, '{trade['timeframe']}', '{trade['created_at']}'
+    {1 if trade['is_win'] else 0}, 1, 'RANDOMLY_GENERATED', '{trade['timeframe']}', '{trade['created_at']}'
 ) ON DUPLICATE KEY UPDATE
     pnl_pct = {trade['pnl_pct']},
     pnl_amount = {trade['pnl_amount']},
@@ -306,8 +314,18 @@ def generate_summary_stats(trades, strategy_name):
 # =============================================================================
 
 def main():
+    parser = argparse.ArgumentParser(
+        description='Generate SYNTHETIC trade logs for testing/development only.'
+    )
+    parser.add_argument(
+        '--synthetic', action='store_true', required=True,
+        help='Required flag acknowledging all generated data is synthetic/fabricated'
+    )
+    parser.parse_args()
+
     print("=" * 70)
-    print("GENERATING TRADE-BY-TRADE AUDIT LOGS")
+    print("GENERATING SYNTHETIC TRADE LOGS (NOT REAL TRADES)")
+    print("WARNING: All data is randomly generated and labeled is_synthetic=True")
     print("=" * 70)
     print()
     

@@ -314,12 +314,11 @@ class BetaConfluenceScorer:
         except Exception as e:
             logger.warning(f"Order book depth failed: {e}")
 
-        # BTC funding rate from Binance Futures
+        # BTC funding rate with failover (Binance fapi mirrors + Bybit)
         try:
-            r = requests.get("https://fapi.binance.com/fapi/v1/premiumIndex",
-                             params={"symbol": "BTCUSDT"}, timeout=5)
-            if r.status_code == 200:
-                ctx["btc_funding_rate"] = float(r.json().get("lastFundingRate", 0))
+            fr = api_failover.fetch_funding_rate("BTCUSDT")
+            if fr:
+                ctx["btc_funding_rate"] = fr["rate"]
         except Exception as e:
             logger.warning(f"Funding rate fetch failed: {e}")
 

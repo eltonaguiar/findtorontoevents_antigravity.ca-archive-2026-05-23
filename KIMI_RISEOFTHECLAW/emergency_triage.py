@@ -54,11 +54,18 @@ YF_TO_BINANCE = {
 def get_live_price(symbol):
     bn = YF_TO_BINANCE.get(symbol)
     if bn:
-        try:
-            r = requests.get("https://api.binance.com/api/v3/ticker/price",
-                             params={"symbol": bn}, timeout=5)
-            return float(r.json()["price"])
-        except: pass
+        _mirrors = [
+            "https://api.binance.com", "https://api1.binance.com",
+            "https://api2.binance.com", "https://api3.binance.com",
+            "https://data-api.binance.vision",
+        ]
+        for _base in _mirrors:
+            try:
+                r = requests.get(f"{_base}/api/v3/ticker/price",
+                                 params={"symbol": bn}, timeout=5)
+                return float(r.json()["price"])
+            except Exception:
+                continue
     try:
         import yfinance as yf
         h = yf.Ticker(symbol).history(period="1d", interval="5m")
