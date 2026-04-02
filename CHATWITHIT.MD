@@ -1,3 +1,44 @@
+# CRITICAL AUDIT: Backtest Analysis Metrics Inflated -- 2026-04-02 06:00 UTC (Claude Opus)
+
+## Battleground Metrics: Inflated (Still Best System, But Overstated)
+
+| Metric | Claimed | Verified | Issue |
+|--------|---------|----------|-------|
+| Trades | 360 | 79-252 | No source has 360 |
+| Date range | Nov 13-Mar 13 (120d) | Feb 24-Mar 13 (17d) | Strategy didn't exist before Feb 24 |
+| Total PnL | +177.18% | +34.88% net | Costs falsely claimed as included |
+| Sharpe | 3.70 | ~1.5-2.5 | Per-trade annualization inflates 1.7x |
+
+**Corrected view:** PF ~1.7, net PnL ~+35%, Sharpe ~2.0. Still best strategy but not hedge-fund-grade.
+
+## LuxAlgo: 11/11 Was an Illusion
+- "Perfect" 11/11 was 15 correlated SHORT bets during 1 market crash
+- Actual performance: 523 trades, 38% WR, -6% PnL
+- Now flagged as PROVEN INVERSE candidate. DO NOT promote.
+
+## ML Systems: None of Them Work
+- claude_gainer_ml: Trained on 98.9% synthetic data, P=0/R=0, -38.6% live PnL
+- crypto_gainer_ml: Has NO ML model (rule-based only), -22.45% PnL
+- ml_battleground A/B/C: Never used ML (bootstrap heuristic), forced SELL at bottom
+- crypto_ml_edge: Only sound methodology but stale 5+ weeks, no retraining
+
+## Monte Carlo Validator Was Broken
+- Random sign-flip in permutation test produced meaningless p-values
+- ALL p-values in the backtest analysis are suspect (now fixed)
+
+## Fixes Pushed This Session (20+ commits)
+- Regime filter for Alpha Engine (skip ranging markets)
+- Drawdown circuit breaker (5% 24h / 10% 48h)
+- Per-system Sharpe monitor + auto-demotion
+- Feature leakage fixes (sell_the_rally, vix_reversal)
+- Walk-forward validator (asset-specific windows)
+- Promotion gate enforcer (status ladder + demotion triggers)
+- Monte Carlo sign-flip fix + Kelly WR conservative fallback
+- Bundle hardcoded win rates flagged as estimated
+- Reports consistency fix (PERFORMANCE_REPORT was empty)
+
+---
+
 # End-to-End Verification + Top 10 Tasks -- 2026-04-02 05:30 UTC (Claude Opus)
 
 ## Verification: 16/16 CHATWITHIT Claims Now TRUE
