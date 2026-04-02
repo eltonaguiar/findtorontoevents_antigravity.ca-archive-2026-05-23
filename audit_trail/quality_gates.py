@@ -138,7 +138,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "MeanReversionBB",                            # 0% rolling WR (killed by 5-loss rule)
     "battleground_vwap_1h_mut",                   # 0% WR, -$24,000
     "vwap_deviation_reversion_doge",              # 0% WR
-    "st_multi_day_momentum",                      # 0% rolling WR
+    "st_multi_day_momentum",                      # 5.6% WR on 71 trades, -296.42% PnL
     "hh-hl-scout",                                # 0% rolling WR
     "claude_ml_moderate_mut",                     # 8% WR, -$24,000
     
