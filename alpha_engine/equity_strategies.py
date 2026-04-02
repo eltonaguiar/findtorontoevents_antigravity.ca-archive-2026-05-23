@@ -25,6 +25,33 @@ from indicators import (
 )
 from non_crypto_quality_gate import equity_macro_gate, vix_confidence_adj
 
+# Multi-factor scoring + PEAD earnings momentum (April 2026)
+try:
+    from equity_factor_model import enhance_equity_confidence as _enhance_equity_conf
+    _HAS_FACTOR_MODEL = True
+except ImportError:
+    _HAS_FACTOR_MODEL = False
+    def _enhance_equity_conf(symbol, conf):
+        return (conf, "factor model not available")
+
+
+def _apply_factor_model(signal: dict) -> dict:
+    """Apply factor model + earnings PEAD to an equity signal's confidence.
+    Modifies signal in-place and returns it."""
+    if not _HAS_FACTOR_MODEL:
+        return signal
+    symbol = signal.get("symbol", "")
+    base_conf = signal.get("confidence", 0.60)
+    new_conf, explanation = _enhance_equity_conf(symbol, base_conf)
+    if new_conf != base_conf:
+        signal["confidence"] = new_conf
+        extra = signal.get("extra", {})
+        if not isinstance(extra, dict):
+            extra = {}
+        extra["factor_model"] = explanation
+        signal["extra"] = extra
+    return signal
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -1092,7 +1119,20 @@ def optimized_stock_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     return signals
 
 
-EQUITY_STRATEGIES = {
+def _wrap_with_factor_model(fn):
+    """Wrap an equity strategy function to apply factor model to all signals."""
+    def wrapper(data):
+        signals = fn(data)
+        if _HAS_FACTOR_MODEL:
+            for sig in signals:
+                _apply_factor_model(sig)
+        return signals
+    wrapper.__name__ = getattr(fn, '__name__', 'unknown')
+    wrapper.__doc__ = getattr(fn, '__doc__', '')
+    return wrapper
+
+
+_RAW_EQUITY_STRATEGIES = {
     "momentum_factor_12m":            momentum_factor_12m,
     "penny_volume_breakout":          penny_volume_breakout,
     "meme_social_velocity":           meme_social_velocity,
@@ -1107,5 +1147,10 @@ EQUITY_STRATEGIES = {
     "earnings_gap_reversal_scanner":  earnings_gap_reversal_scanner,
     "gap_reversal_tech_stocks":       gap_reversal_tech_stocks,
     **COMMUNITY_EQUITY_STRATEGIES,
+}
+
+# Apply factor model + PEAD earnings momentum to ALL equity strategies
+EQUITY_STRATEGIES = {
+    name: _wrap_with_factor_model(fn) for name, fn in _RAW_EQUITY_STRATEGIES.items()
 }
 
