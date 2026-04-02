@@ -18,6 +18,7 @@ Priority: files with daily_pnl trade-level data > summary-level files.
 """
 
 import json
+import logging
 import os
 import random
 import re
@@ -25,6 +26,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 # Resolve paths relative to this file
 _THIS_DIR = Path(__file__).resolve().parent
@@ -201,6 +204,21 @@ def _parse_daily_pnl_files(backtest_dir: Path) -> list[dict]:
             strat_dd = _safe_float(overall.get("max_drawdown"), 0.0)
             strat_trades = int(_safe_float(overall.get("trades"), 0))
 
+            # Derive direction from long/short trade breakdown in the profile.
+            long_stats = profile.get("long", {})
+            short_stats = profile.get("short", {})
+            long_trades = int(_safe_float(long_stats.get("trades"), 0))
+            short_trades = int(_safe_float(short_stats.get("trades"), 0))
+
+            if long_trades + short_trades > 0:
+                long_ratio = long_trades / (long_trades + short_trades)
+            else:
+                long_ratio = 1.0
+                logger.debug(
+                    "No long/short breakdown for %s in %s; defaulting to BUY",
+                    strategy, fpath.name,
+                )
+
             daily_pnl = profile.get("daily_pnl", [])
             if not daily_pnl:
                 continue
@@ -233,8 +251,9 @@ def _parse_daily_pnl_files(backtest_dir: Path) -> list[dict]:
                     else:
                         loss_pnl = 0
 
-                    for _ in range(wins):
-                        direction = "BUY" if random.random() > 0.3 else "SELL"
+                    n_long_wins = round(wins * long_ratio)
+                    for i in range(wins):
+                        direction = "BUY" if i < n_long_wins else "SELL"
                         picks.append(_make_closed_pick(
                             strategy=strategy, symbol=symbol,
                             pnl_pct=win_pnl, win_rate=strat_wr,
@@ -244,8 +263,9 @@ def _parse_daily_pnl_files(backtest_dir: Path) -> list[dict]:
                             source_file=fname,
                         ))
 
-                    for _ in range(losses):
-                        direction = "BUY" if random.random() > 0.3 else "SELL"
+                    n_long_losses = round(losses * long_ratio)
+                    for i in range(losses):
+                        direction = "BUY" if i < n_long_losses else "SELL"
                         picks.append(_make_closed_pick(
                             strategy=strategy, symbol=symbol,
                             pnl_pct=loss_pnl, win_rate=strat_wr,
