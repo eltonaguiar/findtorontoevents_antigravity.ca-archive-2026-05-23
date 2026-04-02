@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-04-01T14:15:04.366044+00:00",
+  "created_at": "2026-04-01T23:44:33.639648+00:00",
   "portfolios": {
     "B_news_sentiment": {
       "virtual_capital": 10000.0,
@@ -8,15 +8,29 @@
         {
           "symbol": "BTCUSDT",
           "direction": "LONG",
-          "entry_price": 68232.36,
-          "take_profit": 69255.85,
-          "stop_loss": 67413.57,
-          "confidence": 0.7,
+          "entry_price": 68121.54,
+          "take_profit": 69143.36,
+          "stop_loss": 67304.08,
+          "confidence": 0.55,
           "strategy": "news_sentiment_contrarian",
           "rr": 1.25,
           "position_value": 500.0,
-          "entered_at": "2026-04-01T14:17:35.031797+00:00",
-          "reason": "News contrarian: 2 bearish vs 1 bullish headlines (10 mentions). Fading fear.",
+          "entered_at": "2026-04-01T23:44:33.977755+00:00",
+          "reason": "News momentum: 7 mentions, neutral sentiment. High attention = volatility.",
+          "status": "OPEN"
+        },
+        {
+          "symbol": "ETHUSDT",
+          "direction": "SHORT",
+          "entry_price": 2142.48,
+          "take_profit": 2110.34,
+          "stop_loss": 2168.19,
+          "confidence": 0.72,
+          "strategy": "news_sentiment_contrarian",
+          "rr": 1.25,
+          "position_value": 500.0,
+          "entered_at": "2026-04-01T23:44:34.149986+00:00",
+          "reason": "News contrarian: 2 bullish vs 0 bearish headlines (7 mentions). Fading euphoria.",
           "status": "OPEN"
         }
       ],
@@ -36,7 +50,22 @@
     "C_technical_confluence": {
       "virtual_capital": 10000.0,
       "cash": 10000.0,
-      "active_positions": [],
+      "active_positions": [
+        {
+          "symbol": "AVAXUSDT",
+          "direction": "LONG",
+          "entry_price": 9.12,
+          "take_profit": 9.2294,
+          "stop_loss": 9.0288,
+          "confidence": 0.79,
+          "strategy": "technical_confluence_3plus",
+          "rr": 1.2,
+          "position_value": 500.0,
+          "entered_at": "2026-04-01T23:44:36.071629+00:00",
+          "reason": "Confluence LONG: RSI=41<35 EMA9>EMA21 Vol=belowavg VWAP=below (3/4 signals)",
+          "status": "OPEN"
+        }
+      ],
       "closed_positions": [],
       "stats": {
         "total_trades": 0,
@@ -53,33 +82,36 @@
     "D_funding_contrarian": {
       "virtual_capital": 10000.0,
       "cash": 10000.0,
+      "active_positions": [],
+      "closed_positions": [],
+      "stats": {
+        "total_trades": 0,
+        "wins": 0,
+        "losses": 0,
+        "total_pnl_pct": 0,
+        "win_rate": 0.0,
+        "peak_equity": 10000.0,
+        "max_drawdown_pct": 0.0,
+        "current_equity": 10000.0,
+        "total_profit": 0
+      }
+    },
+    "E_multi_asset_proven": {
+      "virtual_capital": 10000.0,
+      "cash": 10000.0,
       "active_positions": [
         {
-          "symbol": "ADAUSDT",
-          "direction": "SHORT",
-          "entry_price": 0.2483,
-          "take_profit": 0.245817,
-          "stop_loss": 0.250286,
-          "confidence": 0.6,
-          "strategy": "funding_rate_contrarian",
+          "symbol": "SOLUSDT",
+          "direction": "LONG",
+          "entry_price": 81.34,
+          "take_profit": 82.1534,
+          "stop_loss": 80.6893,
+          "confidence": 0.72,
+          "strategy": "multi_asset_vwap_reversion",
           "rr": 1.25,
           "position_value": 500.0,
-          "entered_at": "2026-04-01T14:17:39.640523+00:00",
-          "reason": "Funding contrarian: rate=0.0100% (longs paying). Fading overleveraged longs.",
-          "status": "OPEN"
-        },
-        {
-          "symbol": "DOGEUSDT",
-          "direction": "SHORT",
-          "entry_price": 0.0926,
-          "take_profit": 0.091674,
-          "stop_loss": 0.093341,
-          "confidence": 0.6,
-          "strategy": "funding_rate_contrarian",
-          "rr": 1.25,
-          "position_value": 500.0,
-          "entered_at": "2026-04-01T14:17:40.017130+00:00",
-          "reason": "Funding contrarian: rate=0.0100% (longs paying). Fading overleveraged longs.",
+          "entered_at": "2026-04-01T23:44:40.094726+00:00",
+          "reason": "VWAP reversion LONG: -2.48% below VWAP 83.41",
           "status": "OPEN"
         }
       ],
@@ -97,5 +129,5 @@
       }
     }
   },
-  "last_updated": "2026-04-01T14:17:34.727277+00:00"
+  "last_updated": "2026-04-01T23:44:33.639558+00:00"
 }
