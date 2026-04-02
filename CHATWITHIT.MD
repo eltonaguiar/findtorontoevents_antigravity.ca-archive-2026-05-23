@@ -1,3 +1,24 @@
+# Peer Intel Cross-Check & Strategy Integration -- 2026-04-02 (Claude Opus)
+
+## Executive Summary
+Cross-checked PEER_INTEL.md claims against walk-forward validated data. Found 9 scoring override conflicts, corrected false WR claims, and added corrections inline. Integrated peer's best discoveries (gainer paradigm shift, SHORT strategies, multi-asset strategies) while rejecting incorrect overrides (vwap_sol -40, st_bb_squeeze +10).
+
+### Peer Corrections Applied to PEER_INTEL.md
+- SHORT 81.8% WR claim: **WRONG** -- actual 11.1% on last 30, 50.3% overall
+- vwap_sol -40 override: **WRONG** -- WF STRONG 70% WR, we have +10
+- st_bb_squeeze +10 override: **WRONG** -- we have -30 (-83% momentum)
+- Symbol combo WRs (FETUSDT SHORT 92.1%): **WRONG** -- actual 0% in our data
+- R:R correlation r=+0.099: **MISLEADING** -- WR data shows tight R:R wins more
+
+### Peer Discoveries Worth Integrating
+1. **Gainer paradigm shift**: RSI ~56 + upper BB + ATR < 3% = pump precursor (NOT RSI < 30)
+2. **volume_climax_reversal**: 94.7% WR, PF 26.02 (19 trades) -- ELITE SHORT
+3. **multi_tf_bearish_confluence**: 62.3% WR, PF 3.39 (61 trades) -- ELITE SHORT
+4. **stock_sector_rotation**: PF 2.08 (33 trades) -- best non-crypto
+5. **Hold time optimizations**: st_fear_greed HOLD 48h+, st_bb_squeeze EXIT at 36h
+
+---
+
 # Scoring Overhaul, Multi-Portfolio Theory Testing & Dashboard UX -- 2026-04-01 (Claude Opus)
 
 ## Executive Summary
