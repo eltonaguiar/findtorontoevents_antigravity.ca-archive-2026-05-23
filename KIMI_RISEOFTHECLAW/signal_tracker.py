@@ -422,7 +422,10 @@ def validate_signals(conn, prices):
         exit_reason = None
         exit_price = None
 
-        SL_BUFFER = 0.005  # 0.5% early trigger to prevent overshoot
+        # SL_BUFFER: only trigger early when price is AT or BELOW the stop (with a small
+        # downside buffer for slippage).  The previous 0.5% UPSIDE buffer incorrectly
+        # fired for long trades where price was still above SL (positive PnL), causing
+        # 155 profitable trades to be mis-classified as LOSS.
         if is_long:
             # LONG/BUY: price UP = TP, price DOWN = SL
             if current_price >= tp:
@@ -430,9 +433,10 @@ def validate_signals(conn, prices):
                 exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
                 exit_price = current_price
                 results["wins"] += 1
-            elif current_price <= sl * (1 + SL_BUFFER):
+            elif current_price <= sl:
+                # Price at or below stop — genuine SL hit
                 status = "LOSS"
-                exit_price = max(current_price, sl)  # cap at SL, never below
+                exit_price = sl  # book at SL price for realistic PnL
                 exit_reason = f"SL hit at ${exit_price:,.6f} (stop was ${sl:,.6f}, live=${current_price:,.6f})"
                 results["losses"] += 1
             elif highest >= tp:
@@ -452,9 +456,10 @@ def validate_signals(conn, prices):
                 exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
                 exit_price = current_price
                 results["wins"] += 1
-            elif current_price >= sl * (1 - SL_BUFFER):
+            elif current_price >= sl:
+                # Price at or above stop — genuine SL hit for shorts
                 status = "LOSS"
-                exit_price = min(current_price, sl)  # cap at SL, never above
+                exit_price = sl  # book at SL price for realistic PnL
                 exit_reason = f"SL hit at ${exit_price:,.6f} (stop was ${sl:,.6f}, live=${current_price:,.6f})"
                 results["losses"] += 1
             elif lowest <= tp:
@@ -706,9 +711,13 @@ def save_tracking_json(conn):
         json.dump(output, f, indent=2, default=str)
 
     # Also write closed_picks.json in flat format for FC-PRO aggregator
+    # Status normalisation map: internal WIN/LOSS → canonical WON/LOST used by
+    # meta_consensus_scorer, audit_trail and other downstream consumers.
+    _STATUS_MAP = {"WIN": "WON", "LOSS": "LOST", "WON": "WON", "LOST": "LOST"}
+
     closed_picks = []
     for s in all_signals:
-        if s["status"] in ("WIN", "LOSS"):
+        if s["status"] in ("WIN", "LOSS", "WON", "LOST"):
             # Compute PnL from entry/exit if pnl_pct is missing or zero
             stored_pnl = s.get("pnl_pct", 0) or 0
             if stored_pnl == 0 and s.get("entry_price") and s.get("exit_price"):
@@ -720,6 +729,22 @@ def save_tracking_json(conn):
                         stored_pnl = round(((xp - ep) / ep) * 100, 4)
                     else:
                         stored_pnl = round(((ep - xp) / ep) * 100, 4)
+
+            # Re-classify status using PnL when SL_BUFFER caused a false LOSS
+            # (price was within the 0.5% buffer above SL but exit PnL was positive)
+            raw_status = s["status"]
+            if raw_status in ("WIN", "WON"):
+                norm_status = "WON"
+            elif raw_status in ("LOSS", "LOST"):
+                # If actual realised PnL is positive the trade was profitable despite
+                # the SL-buffer early trigger — promote to WON so WR is accurate.
+                if stored_pnl > 0:
+                    norm_status = "WON"
+                else:
+                    norm_status = "LOST"
+            else:
+                norm_status = _STATUS_MAP.get(raw_status, raw_status)
+
             closed_picks.append({
                 "symbol": s.get("symbol", ""),
                 "direction": s.get("direction", "BUY"),
@@ -727,7 +752,7 @@ def save_tracking_json(conn):
                 "exit_price": s.get("exit_price", 0),
                 "take_profit": s.get("tp", 0),
                 "stop_loss": s.get("sl", 0),
-                "status": s["status"],
+                "status": norm_status,  # WON/LOST — canonical form for all consumers
                 "realized_pnl_pct": stored_pnl,
                 "pnl_pct": stored_pnl,  # alias for consumers expecting pnl_pct
                 "exit_reason": s.get("exit_reason", ""),
