@@ -9,7 +9,7 @@
 - **Total Signals Tracked:** 97
 - **Signals Validated:** 87
 - **Overall Accuracy:** 56.2%
-- **Target Accuracy:** 60%
+- **Target Accuracy:** 65%
 - **Status:** ⏳ BELOW TARGET
 
 ## 💎 Crypto Performance (Priority)
