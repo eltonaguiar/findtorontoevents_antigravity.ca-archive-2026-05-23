@@ -117,6 +117,30 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 2, 2026 - 7 Portfolio Theory Testing + 13-Rule Scoring Engine -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="portfolio,scoring,mercury,quant,multi-asset,crypto,equity,regime,backtesting" data-category="trading" data-types="feature,milestone,improvement">
+      <div class="update-date">Apr 2, 2026 &mdash; 7 Virtual Portfolios + Mercury 2 Scoring Engine (Q1-Q13)</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">7 Portfolios</span>
+        <span class="badge badge-feature">Mercury 2 Scorer</span>
+        <span class="badge badge-improvement">13 Scoring Rules</span>
+        <span class="badge badge-fix">Mobile Fix</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>7 Virtual Portfolios ($10K each):</strong> A/B testing different data sources &mdash; Proven Strategies (A: $10,034 +0.34%), News Sentiment (B: $10,007 +0.07%), Technical Confluence (C), Funding Contrarian (D), Multi-Asset Keltner+VWAP (E: $10,007 +0.07%), Night Streak Shorts (F), Equity Bollinger MR (G). Portfolio A achieved <strong>50% WR (3W/3L)</strong> with +$34 profit.</li>
+        <li><strong>Mercury 2 Regime Scorer:</strong> Unified trade-scoring engine from Inception Labs/Mercury AI. Feature vector &rarr; class weights &rarr; logistic transform &rarr; risk budget &rarr; regime multiplier (bull 1.1x, bear 0.9x, high-vol 0.8x). Now live in Q12 scoring rule.</li>
+        <li><strong>13-Rule Scoring Pipeline (Q1-Q13):</strong> Data-backed from 2,000+ closed picks. Key corrections: R:R inverted (tight R:R wins more), confidence 0.60-0.69 is dead zone (35.6% WR), SHORT outperforms LONG (50.3% vs 43.6%). New rules: time-of-day (+6 night session), day-of-week (+4 Thursday), streak momentum (+12 after 3 wins), move exhaustion, vol spike, super strategy robustness.</li>
+        <li><strong>TRXUSDT Blacklisted:</strong> Single symbol responsible for -10,064% PnL (103% of ALL negative crypto losses). Without it, crypto flips from -7,279% to <strong>+295%</strong>.</li>
+        <li><strong>Non-Crypto TP/SL Resolver:</strong> First-ever forex/equity/commodity pick closure pipeline. Checks 48 active non-crypto picks against live yfinance prices. 6 picks resolved (5 TP hits, 1 SL).</li>
+        <li><strong>Stale System Audit:</strong> 72% of 126 signal systems were stale or broken. 56 recommended for decommission, 35 for investigation. Fresh systems generate 61.5% of all picks.</li>
+        <li><strong>10 Strategy Mutations:</strong> Fear-greed regime, Keltner multi-pair, Bollinger-fear hybrid, drawdown recovery, Kalman expansion, volume spike inverse, ATR-whale confluence, hs_lb regime expansion, VWAP multi-asset, momentum gainer interceptor.</li>
+        <li><strong>Mobile Responsive Fix:</strong> Samsung Galaxy S21 (360px) tested with Playwright. Tables horizontally scrollable, buttons full-width, compact scoring badges, 400px breakpoint for extra-small devices.</li>
+        <li><strong>Dynamic TP/SL:</strong> Regime-adjusted ATR-based exits. TP = k_tp &times; ATR &times; regime_mult, SL = k_sl &times; ATR &times; regime_mult. Crypto: k_tp=2.0, k_sl=1.2 (matches data showing tight R:R wins more).</li>
+        <li><strong>Winner Model + SL Calibrator:</strong> 5-feature empirical winner predictor trained on closed picks. Dynamic SL calibration with macro gates (equity SMA-200, forex ADX).</li>
+      </ul>
+    </div>
+
+
     <!-- Update: April 2, 2026 - Multi-Asset Strategy Engineering v1.5 & 600-Variant Audit -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,multi-asset,forex,stocks,variants,dna,simulation,robustness,atr,ai-coins" data-category="trading" data-types="feature,milestone">
       <div class="update-date">Apr 2, 2026 &mdash; Multi-Asset Strategy Engineering v1.5 & 600-Variant Audit</div>
