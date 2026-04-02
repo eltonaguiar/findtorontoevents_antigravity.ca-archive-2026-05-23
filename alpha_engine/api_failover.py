@@ -286,11 +286,13 @@ def fetch_price(symbol: str) -> Optional[float]:
             f"{KUCOIN_BASE}/api/v1/market/orderbook/level1?symbol={kc_sym}"
         )
         if data and data.get("code") == "200000":
-            try:
-                price = float(data.get("data", {}).get("price", 0))
-                source = "kucoin"
-            except (ValueError, TypeError):
-                pass
+            kc_data = data.get("data")
+            if isinstance(kc_data, dict):
+                try:
+                    price = float(kc_data.get("price", 0) or 0)
+                    source = "kucoin"
+                except (ValueError, TypeError):
+                    pass
 
     if price and price > 0:
         _log.debug("fetch_price(%s) = %.8f [%s]", sym, price, source)

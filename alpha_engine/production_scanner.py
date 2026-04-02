@@ -3,23 +3,29 @@ from __future__ import annotations
 import sys
 import os
 
-# TOTAL STREAM REDIRECTION -- Survives Windows pipe closure
-_log_file = open("scanner_lifecycle.log", "w", encoding="utf-8", buffering=1)
-sys.stdout = _log_file
-sys.stderr = _log_file
+# In GitHub Actions, keep real stdout/stderr so failures show in the job log.
+# Locally / Windows, file logging survives pipe closure.
+_log_file = None
+if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+    _log_file = None
+else:
+    _log_file = open("scanner_lifecycle.log", "w", encoding="utf-8", buffering=1)
+    sys.stdout = _log_file
+    sys.stderr = _log_file
 
-# Robust print replacement
-def print(*args, **kwargs):
-    if "file" not in kwargs:
-        kwargs["file"] = _log_file
-    try:
-        _orig_print(*args, **kwargs)
-        _log_file.flush()
-    except (ValueError, OSError):
-        pass
+# Robust print replacement (only when redirected)
+if _log_file is not None:
+    def print(*args, **kwargs):
+        if "file" not in kwargs:
+            kwargs["file"] = _log_file
+        try:
+            _orig_print(*args, **kwargs)
+            _log_file.flush()
+        except (ValueError, OSError):
+            pass
 
-_orig_print = __builtins__.print if hasattr(__builtins__, "print") else print
-__builtins__.print = print
+    _orig_print = __builtins__.print if hasattr(__builtins__, "print") else print
+    __builtins__.print = print
 
 import json
 import math
