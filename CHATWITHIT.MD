@@ -1,3 +1,26 @@
+# CRITICAL: Production Audit Dashboard Picks Analysis -- 2026-04-02 12:45 UTC (Claude Opus)
+
+## Closed Picks: 9% Win Rate, -328% PnL (last 100)
+- 86/100 closed picks from `claude gainer st` — **3% WR, -325.92% PnL**
+- Top losing strategies: `st rsi momentum confluence` (12.2% WR, -293% PnL), `st obv support divergence`
+- 59 SL hits, 32 expired, only 7 TP hits
+- LONG trades: 97/100, 6% WR, -335% PnL
+- SHORT trades: 3/100, 100% WR, +7% PnL
+
+## Active Picks: 84% LONG Bias
+- 100 active picks: 84 LONG, 14 SHORT, 2 OVER
+- Many from DEV/untrusted systems (ml_crypto_pred, claude_gainer_st)
+
+## ACTION REQUIRED
+1. `claude gainer st` must be BANNED — 3% WR on 86 trades is statistically proven loser
+2. `st rsi momentum confluence` sub-strategy: -293% PnL on 115 trades — disable immediately
+3. Active LONG bias needs regime gate enforcement across all systems
+
+## What Works (small sample)
+- luxalgo SHORT trades, dna winner picks, fear_greed_contrarian (79.8% historical WR)
+
+---
+
 # Playwright Test Suite: 15 PASS / 4 FAIL -- 2026-04-02 12:15 UTC (Claude Opus)
 
 ## 4 Test Suites (Chromium headless)
