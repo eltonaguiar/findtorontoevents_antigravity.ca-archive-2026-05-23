@@ -791,7 +791,7 @@ def vix_reversal(df: pd.DataFrame, symbol: str, info: dict, vix_data: pd.DataFra
     cat = info.get("cat", "stock")
     if cat not in ("stock", "etf", "futures"):
         return signals
-    if vix_data is None or len(vix_data) < 5:
+    if vix_data is None or len(vix_data) < 7:  # need 7 rows: 6 for lagged window + 1
         return signals
     if len(df) < 20:
         return signals
