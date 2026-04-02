@@ -93,19 +93,19 @@ def fetch_order_books():
     print("\n📊 Fetching Binance order books...")
     results = {}
     for yf_sym, bn_sym in YF_TO_BINANCE.items():
-        # Binance with fallback URLs for order book depth
-        for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
-            try:
-                resp = requests.get(f"{base}/api/v3/depth",
-                                    params={"symbol": bn_sym, "limit": 20}, timeout=5)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    break
-            except Exception:
+        try:
+            data = None
+            for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+                try:
+                    resp = requests.get(f"{base}/api/v3/depth",
+                                        params={"symbol": bn_sym, "limit": 20}, timeout=5)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        break
+                except Exception:
+                    continue
+            if data is None:
                 continue
-        else:
-            continue
-            data = resp.json()
             bid_vol = sum(float(b[1]) * float(b[0]) for b in data.get("bids", []))
             ask_vol = sum(float(a[1]) * float(a[0]) for a in data.get("asks", []))
             ratio = bid_vol / ask_vol if ask_vol > 0 else 1.0

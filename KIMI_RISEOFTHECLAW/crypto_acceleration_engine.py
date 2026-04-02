@@ -273,7 +273,13 @@ def fetch_coingecko_trending() -> list:
                     continue
                 return []
             data = resp.json()
-            coins = data.get("coins", [])
+            # Handle both dict {"coins": [...]} and unexpected list format
+            if isinstance(data, dict):
+                coins = data.get("coins", [])
+            elif isinstance(data, list):
+                coins = data
+            else:
+                coins = []
             symbols = []
             for c in coins:
                 sym = c.get("item", {}).get("symbol", "").upper()
