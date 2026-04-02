@@ -1111,6 +1111,22 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += _regime_penalty
             penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
 
+    # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
+    # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
+    #   RSI ~56 (neutral, NOT oversold), price near upper BB (67%), ATR < 3% (61%),
+    #   ADX > 20 (89%), gradual volume increase (not spike).
+    # This is the OPPOSITE of mean-reversion signals. Reward momentum/breakout
+    # strategies that catch neutral-RSI setups with decent confidence.
+    _MOMENTUM_KEYWORDS = ("momentum", "gainer", "breakout", "trend")
+    _rsi = _float(pick.get("rsi", pick.get("rsi_14", 0)))
+    _strat_lower = strategy.lower()
+    if (40 <= _rsi <= 60
+            and conf >= 0.60
+            and direction in ("LONG", "BUY")
+            and any(kw in _strat_lower for kw in _MOMENTUM_KEYWORDS)):
+        score += 8
+        penalties.append(f"gainer_paradigm_bonus(rsi={_rsi:.1f}):+8")
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 

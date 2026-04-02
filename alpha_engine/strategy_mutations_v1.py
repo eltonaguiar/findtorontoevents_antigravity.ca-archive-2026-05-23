@@ -2,8 +2,9 @@
 """
 Strategy Mutations v1 — Data-Driven Improvements to Top Strategies
 ===================================================================
-Three mutations derived from Monte Carlo validation, walk-forward
-backtesting, and multi-symbol robustness analysis (2026-03-29).
+Ten mutations derived from Monte Carlo validation, walk-forward
+backtesting, multi-symbol robustness analysis, and gainer paradigm
+shift research (2026-03-29 to 2026-04-01).
 
 Mutation 1: st_fear_greed_contrarian_regime_filtered
   Base: st_fear_greed_contrarian (69% WR, 17/19 symbols profitable)
@@ -1166,12 +1167,141 @@ def mutation_vwap_reversion_multi(fear_greed: int = None) -> list[dict]:
     return picks
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 10: Momentum Gainer Interceptor — Paradigm Shift Pattern
+# ═══════════════════════════════════════════════════════════════════════
+
+# Insight from peer session gainer analysis:
+#   Pre-pump pattern is the OPPOSITE of mean-reversion (RSI < 30 dip buying).
+#   Actual gainer precursors: RSI ~56 (neutral), near upper BB, ATR < 3%
+#   (compressed volatility), volume gradually increasing, EMA9 > EMA21.
+#
+# Elite SHORT strategies discovered (for reference / future integration):
+#   volume_climax_reversal: 94.7% WR, PF 26.02, 19 trades
+#   multi_tf_bearish_confluence: 62.3% WR, PF 3.39, 61 trades
+#   funding_spike_short: 44.3% WR, PF 1.57, 115 trades
+#
+# This mutation catches the LONG side — pump precursor detection.
+
+GAINER_INTERCEPTOR_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "SUIUSDT", "NEARUSDT", "AVAXUSDT", "LINKUSDT", "DOGEUSDT",
+    "ADAUSDT", "HYPEUSDT", "ARBUSDT", "OPUSDT",
+]
+
+
+def mutation_momentum_gainer_interceptor() -> list[dict]:
+    """Momentum Gainer Interceptor — catches pump precursors.
+
+    Paradigm shift insight: gainers do NOT start from oversold dips.
+    Pre-pump pattern (from backtested gainer analysis):
+      1. RSI 40-60 (neutral, NOT oversold)
+      2. ATR < 3% of price (compressed volatility — coiling before breakout)
+      3. EMA9 > EMA21 (short-term trend already up)
+      4. Volume increasing (last 5 candles avg > prior 10 candles avg)
+
+    All 4 conditions must align → LONG with wider TP (2.5%) for momentum.
+    SL 1.5% to keep R:R ~1.67:1.
+    """
+    picks = []
+    now = datetime.now(timezone.utc)
+
+    for symbol in GAINER_INTERCEPTOR_SYMBOLS:
+        try:
+            klines = _fetch_klines(symbol, "4h", 60)
+            if len(klines) < 30:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            # Condition 1: RSI 40-60 (neutral zone — NOT oversold, NOT overbought)
+            rsi = _compute_rsi(closes, 14)
+            if rsi < 40 or rsi > 60:
+                continue
+
+            # Condition 2: ATR < 3% of price (compressed volatility)
+            atr = _compute_atr(klines, 14)
+            if atr <= 0:
+                continue
+            atr_pct = atr / price
+            if atr_pct >= 0.03:
+                continue
+
+            # Condition 3: EMA9 > EMA21 (short-term uptrend established)
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            if ema9 <= ema21:
+                continue
+
+            # Condition 4: Volume increasing (last 5 candles avg > prior 10 candles avg)
+            if len(volumes) < 16:
+                continue
+            vol_recent = sum(volumes[-5:]) / 5
+            vol_prior = sum(volumes[-15:-5]) / 10
+            if vol_prior == 0 or vol_recent <= vol_prior:
+                continue
+
+            vol_ratio = vol_recent / vol_prior
+
+            # All 4 paradigm shift conditions met — LONG entry
+            tp_pct = 0.025   # 2.5% TP (momentum plays need wider TP)
+            sl_pct = 0.015   # 1.5% SL
+
+            tp = _smart_round(price * (1 + tp_pct))
+            sl = _smart_round(price * (1 - sl_pct))
+
+            # Confidence scales with how well conditions align
+            # Stronger EMA spread + higher vol ratio = more confidence
+            ema_spread = (ema9 - ema21) / ema21 if ema21 > 0 else 0
+            conf = min(0.85, 0.55 + ema_spread * 10 + (vol_ratio - 1) * 0.10)
+            conf = max(0.55, conf)
+
+            picks.append({
+                "symbol": symbol,
+                "direction": "LONG",
+                "entry_price": price,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(conf, 3),
+                "strategy": "momentum_gainer_interceptor",
+                "source_system": "alpha_engine",
+                "asset_class": "CRYPTO",
+                "rr": round(tp_pct / sl_pct, 2),
+                "timestamp": now.isoformat(),
+                "reason": f"Paradigm shift pattern: RSI={rsi:.0f} (neutral) + "
+                          f"ATR={atr_pct*100:.1f}% (compressed) + EMA9>EMA21 + "
+                          f"vol rising {vol_ratio:.1f}x. Pre-pump LONG.",
+                "_mutation": "v1_momentum_gainer_interceptor",
+                "_base_insight": "gainer_paradigm_shift_analysis",
+                "_conditions": {
+                    "rsi": round(rsi, 1),
+                    "atr_pct": round(atr_pct * 100, 2),
+                    "ema9": round(ema9, 6),
+                    "ema21": round(ema21, 6),
+                    "vol_ratio": round(vol_ratio, 2),
+                },
+                "_related_short_strategies": [
+                    "volume_climax_reversal (94.7% WR)",
+                    "multi_tf_bearish_confluence (62.3% WR)",
+                    "funding_spike_short (44.3% WR)",
+                ],
+            })
+        except Exception:
+            continue
+
+    return picks
+
+
 def run_all_mutations() -> dict:
-    """Execute all 9 mutations and return combined picks."""
+    """Execute all 10 mutations and return combined picks."""
     now = datetime.now(timezone.utc)
     fgi = _fetch_fear_greed()
 
-    print(f"  [MUTATIONS] Running 9 strategy mutations (FGI={fgi})...")
+    print(f"  [MUTATIONS] Running 10 strategy mutations (FGI={fgi})...")
 
     fg_picks = mutation_fear_greed_regime_filtered(fgi)
     print(f"  [MUTATION 1] Fear-Greed Regime Filtered: {len(fg_picks)} picks")
@@ -1200,7 +1330,10 @@ def run_all_mutations() -> dict:
     vwap_picks = mutation_vwap_reversion_multi(fgi)
     print(f"  [MUTATION 9] VWAP Reversion Multi: {len(vwap_picks)} picks")
 
-    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks + vwap_picks
+    gainer_picks = mutation_momentum_gainer_interceptor()
+    print(f"  [MUTATION 10] Momentum Gainer Interceptor: {len(gainer_picks)} picks")
+
+    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks + vwap_picks + gainer_picks
 
     report = {
         "timestamp": now.isoformat(),
@@ -1241,6 +1374,10 @@ def run_all_mutations() -> dict:
             "vwap_reversion_multi": {
                 "count": len(vwap_picks),
                 "symbols": [p["symbol"] for p in vwap_picks],
+            },
+            "momentum_gainer_interceptor": {
+                "count": len(gainer_picks),
+                "symbols": [p["symbol"] for p in gainer_picks],
             },
         },
         "total_picks": len(all_picks),

@@ -307,6 +307,83 @@ def _fetch_prices_failover():
     return prices
 
 
+# Non-crypto symbols that need yfinance for price resolution
+# (futures =F, forex =X, equities, ETFs)
+_YFINANCE_SUFFIXES = {"=F", "=X"}
+_EQUITY_ETF_TICKERS = {
+    "SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META",
+    "TSLA", "JPM", "V", "JNJ", "WMT", "PG", "XOM", "UNH", "HD", "KO", "PEP",
+    "CVX", "MRK", "ABBV", "SOFI", "NIO", "PLTR", "MARA", "RIOT", "IONQ",
+    "LCID", "RIVN", "HOOD", "OPEN", "CLOV", "BB", "NOK", "SNDL", "AMC",
+    "XLK", "XLF", "XLE", "XLV", "XLP", "XLY", "XLI", "XLB", "XLC", "XLRE",
+    "XLU", "GLD", "SLV", "TLT", "HYG", "DBC", "SOXX", "ARKK",
+    "COIN", "MSTR", "BA", "GS", "MA", "AMD", "NFLX", "DIS",
+}
+
+
+def _is_non_crypto_symbol(sym: str) -> bool:
+    """Check if a symbol needs yfinance (not available on Binance/Bybit)."""
+    if not sym:
+        return False
+    if any(sym.endswith(s) for s in _YFINANCE_SUFFIXES):
+        return True
+    base = sym.replace("=F", "").replace("=X", "")
+    return base in _EQUITY_ETF_TICKERS
+
+
+def _fetch_yfinance_prices(symbols: list[str]) -> dict[str, float]:
+    """Fetch prices for non-crypto symbols via yfinance (batch).
+
+    Returns {symbol: price} dict for successfully fetched symbols.
+    """
+    if not symbols:
+        return {}
+    try:
+        import yfinance as yf
+    except ImportError:
+        log.debug("yfinance not available for non-crypto price resolution")
+        return {}
+
+    prices = {}
+    try:
+        # Batch download for efficiency
+        data = yf.download(symbols, period="1d", interval="1d",
+                           progress=False, threads=True)
+        if data is not None and not data.empty:
+            if len(symbols) == 1:
+                # Single symbol: data is flat
+                if "Close" in data.columns and len(data) > 0:
+                    prices[symbols[0]] = float(data["Close"].iloc[-1])
+            else:
+                # Multi symbol: data is multi-indexed
+                for sym in symbols:
+                    try:
+                        close = data[sym]["Close"] if sym in data.columns.get_level_values(0) else None
+                        if close is not None and len(close.dropna()) > 0:
+                            prices[sym] = float(close.dropna().iloc[-1])
+                    except Exception:
+                        pass
+        if prices:
+            log.info("yfinance fetched %d non-crypto prices (%s...)",
+                     len(prices), list(prices.keys())[:3])
+    except Exception as e:
+        log.warning("yfinance batch fetch failed: %s", e)
+
+    # Fallback: individual fetches for missing symbols
+    missing = [s for s in symbols if s not in prices]
+    for sym in missing[:10]:  # Cap at 10 individual fetches
+        try:
+            import yfinance as yf
+            ticker = yf.Ticker(sym)
+            hist = ticker.history(period="1d")
+            if hist is not None and not hist.empty:
+                prices[sym] = float(hist["Close"].iloc[-1])
+        except Exception:
+            pass
+
+    return prices
+
+
 def _normalize_symbol(sym):
     """Normalize symbol for price lookup (BTC-USD -> BTCUSDT)."""
     if not sym:
@@ -489,6 +566,40 @@ def main():
 
     # Load live prices (multi-API failover)
     prices = _fetch_prices_failover()
+
+    # Scan all pick sources for non-crypto symbols (=F, =X, equities)
+    # and fetch their prices via yfinance
+    non_crypto_syms = set()
+    for _, rel_path in SYSTEM_SOURCES:
+        fpath = ROOT / rel_path
+        if not fpath.exists():
+            continue
+        try:
+            raw_data = json.loads(fpath.read_text(encoding="utf-8"))
+            if isinstance(raw_data, list):
+                pl = raw_data
+            elif isinstance(raw_data, dict):
+                pl = (raw_data.get("active_picks") or raw_data.get("picks") or
+                      raw_data.get("signals") or raw_data.get("open_picks") or
+                      raw_data.get("activePicks") or [])
+                if not isinstance(pl, list):
+                    pl = []
+            else:
+                continue
+            for rp in pl:
+                if isinstance(rp, dict):
+                    sym = rp.get("symbol", rp.get("pair", rp.get("ticker", "")))
+                    if sym and _is_non_crypto_symbol(sym) and sym not in prices:
+                        non_crypto_syms.add(sym)
+        except Exception:
+            pass
+
+    if non_crypto_syms:
+        log.info("Found %d non-crypto symbols needing yfinance: %s",
+                 len(non_crypto_syms), list(non_crypto_syms)[:10])
+        yf_prices = _fetch_yfinance_prices(list(non_crypto_syms))
+        prices.update(yf_prices)
+
     if not prices:
         log.error("No prices available from any API — aborting")
         return
@@ -550,8 +661,9 @@ def main():
             stats[system_name]["checked"] += 1
 
             # Normalize symbol for price lookup
-            norm_sym = _normalize_symbol(pick["symbol"])
-            current_price = prices.get(norm_sym)
+            orig_sym = pick["symbol"]
+            norm_sym = _normalize_symbol(orig_sym)
+            current_price = prices.get(norm_sym) or prices.get(orig_sym)
 
             if current_price is None:
                 stats[system_name]["no_price"] += 1
