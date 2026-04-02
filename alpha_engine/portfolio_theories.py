@@ -346,9 +346,9 @@ def generate_confluence_picks() -> list:
     try:
         from alpha_engine.mercury2_scorer import score_trade
         regime_info = score_trade("BTCUSDT", "LONG", "CRYPTO")
-        market_regime = regime_info.get("regime", "unknown")
+        market_regime = regime_info.get("regime", "bear")
     except Exception:
-        market_regime = "unknown"
+        market_regime = "bear"  # Default bear = safer (blocks LONGs when detection fails)
 
     picks = []
 
@@ -1080,12 +1080,17 @@ def run_all_portfolios() -> dict:
 
         s = port["stats"]
         unrealized = s.get("current_equity", VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL - s.get("total_profit", 0)
+        unrealized_pct = unrealized / VIRTUAL_CAPITAL * 100 if VIRTUAL_CAPITAL else 0
         tickers = ", ".join(f"{p['symbol']} {p['direction'][0]}" for p in port["active_positions"][:5])
         if len(port["active_positions"]) > 5:
             tickers += f" +{len(port['active_positions'])-5}"
+        # Open Record: winning/losing active picks
+        ow = sum(1 for p in port["active_positions"] if (p.get("unrealized_pnl_pct", 0) or 0) > 0.05)
+        ol = sum(1 for p in port["active_positions"] if (p.get("unrealized_pnl_pct", 0) or 0) < -0.05)
+        of = len(port["active_positions"]) - ow - ol
         print(f"  [{name}] Eq:${s['current_equity']:,.2f} ({s['current_equity']-VIRTUAL_CAPITAL:+.2f}) "
-              f"Real:{s['total_pnl_pct']:+.2f}% Unreal:{unrealized:+.1f} "
-              f"WR:{s['win_rate']}% ({s.get('wins',0)}W/{s.get('losses',0)}L) "
+              f"Real:{s['total_pnl_pct']:+.2f}% Unreal:{unrealized_pct:+.2f}% "
+              f"Open:{ow}W/{ol}L/{of}F Closed:{s.get('wins',0)}W/{s.get('losses',0)}L "
               f"| {tickers or 'no positions'}")
 
     data["last_updated"] = now.isoformat()

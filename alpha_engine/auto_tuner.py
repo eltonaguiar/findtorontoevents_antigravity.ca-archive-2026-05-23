@@ -179,6 +179,8 @@ PERMANENTLY_KILLED: set = {
     "hl_funding_fade",                  # 0/11=0% WR — consistently wrong on funding rate reversals
     # --- Added 2026-04-01: Portfolio optimization kills confirmed by closed-trade audit ---
     "quan_engine_position",             # 0/13=0% WR, 100% SL exits, -$995, TAOUSDT only (MC confirmed overfit)
+    "quan_engine_scalp",                # 0% WR zombie — killed 2026-04-02
+    "quan_engine_swing",                # 0% WR zombie — killed 2026-04-02
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
