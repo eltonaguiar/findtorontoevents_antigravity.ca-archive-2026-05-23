@@ -340,9 +340,17 @@ def run_tracker() -> dict:
 
     stats = portfolio["stats"]
     active_count = len(portfolio["active_positions"])
-    print(f"  [REAL MONEY] Active: {active_count} | Closed: {stats['total_trades']} | "
-          f"WR: {stats['win_rate']}% | PnL: {stats['total_pnl_pct']:+.2f}% | "
-          f"Equity: ${stats.get('current_equity', VIRTUAL_CAPITAL):,.2f}")
+    unrealized = stats.get("current_equity", VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL - stats.get("total_profit", 0)
+    active_tickers = ", ".join(
+        f"{p['symbol']} {p['direction'][0]}" for p in portfolio["active_positions"][:8]
+    )
+    if active_count > 8:
+        active_tickers += f" +{active_count - 8} more"
+    print(f"  [REAL MONEY] Equity: ${stats.get('current_equity', VIRTUAL_CAPITAL):,.2f} "
+          f"({stats.get('current_equity', VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL:+.2f}) | "
+          f"Realized: {stats['total_pnl_pct']:+.2f}% | Unrealized: {unrealized:+.2f} | "
+          f"WR: {stats['win_rate']}% ({stats.get('wins',0)}W/{stats.get('losses',0)}L) | "
+          f"Active: {active_tickers or 'none'}")
 
     # 5. Append to history
     _append_history(portfolio, now)
