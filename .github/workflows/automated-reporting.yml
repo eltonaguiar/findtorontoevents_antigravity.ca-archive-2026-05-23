@@ -380,6 +380,9 @@ jobs:
           REPORT_TYPE: ${{ steps.report-type.outputs.type }}
       
       - name: Commit reports
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT }}
         run: |
           git config --local user.email "reports@github.com"
           git config --local user.name "Reporting Bot"
