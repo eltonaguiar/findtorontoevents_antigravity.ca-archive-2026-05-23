@@ -10399,6 +10399,25 @@ def build_html(payload):
     output_path = ROOT / "audit_dashboard" / "index.html"
     external_data_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
 
+    # ── DEFINITIVE score clamp [0,100] — re-read payload from disk after booster ──
+    # The score_booster writes to disk, then we re-read. But the re-read payload
+    # might still have scores >100 from the booster's own additions.
+    # Force-clamp the DISK version that will be served to users.
+    _payload_path = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
+    if _payload_path.exists():
+        _disk_payload = json.loads(_payload_path.read_text(encoding="utf-8", errors="replace"))
+        _clamped_n = 0
+        for _pl_key in ("active", "recent_closed"):
+            for _p in _disk_payload.get("picks", {}).get(_pl_key, []):
+                _s = _p.get("score")
+                if _s is not None and (float(_s) > 100 or float(_s) < 0):
+                    _p["score"] = int(min(100, max(0, float(_s))))
+                    _clamped_n += 1
+        if _clamped_n:
+            _payload_path.write_text(json.dumps(_disk_payload, indent=2, default=str), encoding="utf-8")
+            payload = _disk_payload  # use clamped version for HTML embed
+            log.info("  Final score clamp: %d picks forced to [0,100]", _clamped_n)
+
     # ── Write external JSON data file (always, even if template is missing) ──
     external_data_path.parent.mkdir(parents=True, exist_ok=True)
     external_data_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
