@@ -377,6 +377,13 @@ def compute_trader_stats(active_picks: list, closed_trades: list) -> dict:
 
     Returns dict keyed by trader_name with stats.
     """
+    if not active_picks and not closed_trades:
+        return {}
+
+    # Guard against None/non-dict items in lists
+    active_picks = [p for p in (active_picks or []) if isinstance(p, dict)]
+    closed_trades = [t for t in (closed_trades or []) if isinstance(t, dict)]
+
     # Group all picks by trader
     trader_picks = {}
 
@@ -653,7 +660,7 @@ def main():
 
     # 5. Compute trader stats
     print(f"\n[5/6] Computing trader stats...")
-    trader_stats = compute_trader_stats(still_open, closed_trades)
+    trader_stats = compute_trader_stats(still_open or [], closed_trades or [])
     save_json(TRADER_PERFORMANCE_FILE, trader_stats)
     print(f"  {len(trader_stats)} traders tracked")
 

@@ -1,3 +1,17 @@
+# Stale Data Root Causes Fixed -- 2026-04-02 16:30 UTC (Claude Opus)
+
+## 5 Root Causes Found & Fixed
+
+| Issue | Root Cause | Fix |
+|-------|-----------|-----|
+| Copy trader 13d stale | `timeout-minutes: 30` too short (60% cancelled) | → 50min |
+| 97.9% missing entry_date | quan_engine uses `created_at` not `entry_date` | Backfill in resolver + set at creation |
+| performance_tracker crash | TypeError on empty trader stats (masked) | Guard for empty data |
+| Dashboard payload stale | _ts_sort_key TypeError on string timestamps | Already fixed, verified |
+| Active picks cleanup | 50 stale, 2 dupes, 24 bad R:R | Expired/removed/flagged |
+
+---
+
 # Full Data Quality Audit: Active + Closed Picks -- 2026-04-02 15:45 UTC (Claude Opus)
 
 ## Active Picks (148) — Mostly Clean
