@@ -1,3 +1,40 @@
+# Stale System Audit + Mercury Enhancement Sprint -- 2026-04-02 03:00 UTC (Claude Opus)
+
+## Stale System Audit Results (126 systems analyzed)
+
+| Category | Systems | % | Picks | % of 13,157 |
+|---|---|---|---|---|
+| **Fresh (<=72h)** | 35 | 28% | 8,092 | 61.5% |
+| **Stale (>72h)** | 55 | 44% | 1,606 | 12.2% |
+| **Broken timestamp** | 17 | 13% | 3,459 | 26.3% |
+| **Never signaled** | 19 | 15% | 0 | 0.0% |
+
+**72% of systems are stale or broken.** Fresh systems still generate 61.5% of picks.
+
+### Immediate Actions
+1. **Purge 19 empty shells** + 13 ancient 0% WR systems (56 total DECOMMISSION)
+2. **Fix broken timestamps** on claude_gainer_st (1,727 picks!), quan_engine, signal_validation
+3. **Revive copy_trader cluster** (went stale 85h ago, 53.6% WR)
+4. **Archive 6 ai_challenge systems** (competition over)
+
+### Worth Reviving (profitable but dormant)
+revival_kimi (100% WR), revival_mercury2 (100%), revival_signal_engine (100%), chatgpt_combined (83.3%), trusted_genome (83.3%), mega_mutation (71.4%)
+
+## Mercury Enhancement Sprint (8 agents deployed)
+
+| # | Mercury Item | Agent | Status |
+|---|---|---|---|
+| 2-3 | SL calibrator + macro gates | Building sl_calibrator.py | Working |
+| 5-6 | Winner model + trader quality | Building simple_winner_model.py | Working |
+| 7 | Move exhaustion + vol spike penalties | Adding Q10-Q11 to quality_gates.py | Working |
+| 11 | Dynamic TP/SL with regime ATR | Adding to mercury2_scorer.py | Working |
+| 12 | Loss cooldown 48h upgrade | Updating real_money_tracker.py | Working |
+| 15 | Gini drift alert | **DONE** — added to monitor.py | Complete |
+| — | Mercury 2 unified scorer | Building mercury2_scorer.py | Working |
+| — | Stale system audit | **DONE** — 56 DECOMMISSION, 35 INVESTIGATE | Complete |
+
+---
+
 # Mercury AI / Inception Labs — Upgrade Feedback -- 2026-04-02 02:30 UTC
 
 ## 18 Enhancement Items (4 Pillars)
