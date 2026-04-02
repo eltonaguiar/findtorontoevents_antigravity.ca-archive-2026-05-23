@@ -93,7 +93,7 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 35   # Lowered: golden combo starts at 40, give buffer for scoring variance
+SMART_PICKS_MIN_SCORE = 50   # Raised from 35: score<50 picks have 38% WR vs 60% for score>=50
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -200,6 +200,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "st_rsi_momentum_confluence",                  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
     "crypto_roc_acceleration_trend_v1",            # 20% WR LONG (1W/4L)
     "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
+    "futures_ema_stack_momentum",                  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -236,8 +237,8 @@ BLOCKED_SOURCE_SYSTEMS = {
     "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
 }
 
-# Rapid_fire score floor (score < 10 = pure noise)
-RAPID_FIRE_MIN_SCORE = 10
+# Rapid_fire score floor (raised from 10 to match quality floor)
+RAPID_FIRE_MIN_SCORE = 50
 
 # Entry price bounds (prevent broken entry-price outliers)
 MAX_ENTRY_PRICE = 1_000_000.0
