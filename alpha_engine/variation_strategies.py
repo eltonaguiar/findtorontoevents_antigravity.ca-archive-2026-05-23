@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-\"\"\" 
+""" 
 ALPHA_ENGINE -- Enhanced Variation Strategies with Validation & Dynamic Thresholds
 ===========================================================================
 Enhanced with:
@@ -13,7 +13,7 @@ Strategies:
 1. keltner_hma_filter: Keltner squeeze + dynamic HMA slope
 2. multi_sigma_volume: Dynamic sigma reversion + volume confirm
 3. hurst_rsi_extreme: Hurst regime + dynamic RSI extremes
-\"\"\"
+"""
 
 from typing import Optional, Dict, Any
 import pandas as pd
@@ -35,7 +35,7 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 def _get_category(symbol: str) -> str:
-    return ALL_SYMBOLS.get(symbol, {}).get(\"cat\", \"crypto\")
+    return ALL_SYMBOLS.get(symbol, {}).get("cat", "crypto")
 
 def _smart_round(value: float) -> float:
     if value == 0:
@@ -60,7 +60,7 @@ def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series, tp_mult: float
     return _smart_round(price), _smart_round(tp_long), _smart_round(sl_long)
 
 def keltner_hma_filter(data: Dict[str, pd.DataFrame], context: Optional[Dict] = None) -> list[dict]:
-    \"\"\"Enhanced Keltner squeeze breakout with dynamic HMA slope threshold.\"\"\"
+    """Enhanced Keltner squeeze breakout with dynamic HMA slope threshold."""
     thresholds = load_thresholds()
     signals = []
     for symbol in data:
@@ -88,47 +88,47 @@ def keltner_hma_filter(data: Dict[str, pd.DataFrame], context: Optional[Dict] = 
                 if price > kc['upper'].iloc[-1] and hs.iloc[-1] > slope_threshold:
                     entry, tp, sl = _atr_tp_sl(df['Close'], df['High'], df['Low'], tp_mult, sl_mult, atr_period)
                     signals.append({
-                        \"strategy\": \"keltner_hma_filter_enhanced\",
-                        \"symbol\": symbol,
-                        \"category\": _get_category(symbol),
-                        \"signal_type\": \"BUY\",
-                        \"entry_price\": entry,
-                        \"take_profit\": tp,
-                        \"stop_loss\": sl,
-                        \"confidence\": 0.80,
-                        \"risk_reward\": tp_mult / sl_mult,
-                        \"reason\": f\"Keltner squeeze breakout + HMA slope>{slope_threshold:.3f} (vol={volatility:.2f}) on {symbol}\",
-                        \"timestamp\": _now_iso()
+                        "strategy": "keltner_hma_filter_enhanced",
+                        "symbol": symbol,
+                        "category": _get_category(symbol),
+                        "signal_type": "BUY",
+                        "entry_price": entry,
+                        "take_profit": tp,
+                        "stop_loss": sl,
+                        "confidence": 0.80,
+                        "risk_reward": tp_mult / sl_mult,
+                        "reason": f"Keltner squeeze breakout + HMA slope>{slope_threshold:.3f} (vol={volatility:.2f}) on {symbol}",
+                        "timestamp": _now_iso()
                     })
-                    logger.info(f\"BUY signal generated for {symbol}\")
+                    logger.info(f"BUY signal generated for {symbol}")
                 elif price < kc['lower'].iloc[-1] and hs.iloc[-1] < -slope_threshold:
                     entry, _, _ = _atr_tp_sl(df['Close'], df['High'], df['Low'], tp_mult, sl_mult, atr_period)
                     atr_val = atr(df['High'].iloc[:-1], df['Low'].iloc[:-1], df['Close'].iloc[:-1], atr_period).iloc[-1]
                     tp = _smart_round(entry - tp_mult * atr_val)
                     sl = _smart_round(entry + sl_mult * atr_val)
                     signals.append({
-                        \"strategy\": \"keltner_hma_filter_enhanced\",
-                        \"symbol\": symbol,
-                        \"category\": _get_category(symbol),
-                        \"signal_type\": \"SELL\",
-                        \"entry_price\": entry,
-                        \"take_profit\": tp,
-                        \"stop_loss\": sl,
-                        \"confidence\": 0.80,
-                        \"risk_reward\": tp_mult / sl_mult,
-                        \"reason\": f\"Keltner squeeze breakdown + HMA slope<{-slope_threshold:.3f} (vol={volatility:.2f}) on {symbol}\",
-                        \"timestamp\": _now_iso()
+                        "strategy": "keltner_hma_filter_enhanced",
+                        "symbol": symbol,
+                        "category": _get_category(symbol),
+                        "signal_type": "SELL",
+                        "entry_price": entry,
+                        "take_profit": tp,
+                        "stop_loss": sl,
+                        "confidence": 0.80,
+                        "risk_reward": tp_mult / sl_mult,
+                        "reason": f"Keltner squeeze breakdown + HMA slope<{-slope_threshold:.3f} (vol={volatility:.2f}) on {symbol}",
+                        "timestamp": _now_iso()
                     })
-                    logger.info(f\"SELL signal generated for {symbol}\")
+                    logger.info(f"SELL signal generated for {symbol}")
         except AlgorithmInputError as e:
-            logger.warning(f\"Invalid data for {symbol}: {e}\")
+            logger.warning(f"Invalid data for {symbol}: {e}")
         except Exception as e:
-            logger.error(f\"Error processing {symbol} in keltner_hma_filter: {e}\")
-    logger.info(f\"Generated {len(signals)} signals from keltner_hma_filter\")
+            logger.error(f"Error processing {symbol} in keltner_hma_filter: {e}")
+    logger.info(f"Generated {len(signals)} signals from keltner_hma_filter")
     return signals
 
 def multi_sigma_volume(data: Dict[str, pd.DataFrame], context: Optional[Dict] = None) -> list[dict]:
-    \"\"\"Enhanced multi-sigma reversion with dynamic threshold and volume confirm.\"\"\"
+    """Enhanced multi-sigma reversion with dynamic threshold and volume confirm."""
     thresholds = load_thresholds()
     signals = []
     for symbol in data:
@@ -157,35 +157,35 @@ def multi_sigma_volume(data: Dict[str, pd.DataFrame], context: Optional[Dict] = 
                     atr_val = atr(df['High'].iloc[:-1], df['Low'].iloc[:-1], df['Close'].iloc[:-1]).iloc[-1]
                     tp = _smart_round(entry - tp_mult * atr_val)
                     sl = sl_long
-                    sig_type = \"SELL\"
+                    sig_type = "SELL"
                 else:
                     atr_val = atr(df['High'].iloc[:-1], df['Low'].iloc[:-1], df['Close'].iloc[:-1]).iloc[-1]
                     tp = tp_long
                     sl = _smart_round(entry - sl_mult * atr_val)
-                    sig_type = \"BUY\"
+                    sig_type = "BUY"
                 signals.append({
-                    \"strategy\": \"multi_sigma_volume_enhanced\",
-                    \"symbol\": symbol,
-                    \"category\": _get_category(symbol),
-                    \"signal_type\": sig_type,
-                    \"entry_price\": entry,
-                    \"take_profit\": tp,
-                    \"stop_loss\": sl,
-                    \"confidence\": 0.85,
-                    \"risk_reward\": tp_mult / sl_mult,
-                    \"reason\": f\"{z.iloc[-1]:.1f}sigma (thresh={sigma_threshold:.1f}) + vol exp (vol={volatility:.2f}) on {symbol}\",
-                    \"timestamp\": _now_iso()
+                    "strategy": "multi_sigma_volume_enhanced",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": sig_type,
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": 0.85,
+                    "risk_reward": tp_mult / sl_mult,
+                    "reason": f"{z.iloc[-1]:.1f}sigma (thresh={sigma_threshold:.1f}) + vol exp (vol={volatility:.2f}) on {symbol}",
+                    "timestamp": _now_iso()
                 })
-                logger.info(f\"{sig_type} signal generated for {symbol}\")
+                logger.info(f"{sig_type} signal generated for {symbol}")
         except AlgorithmInputError as e:
-            logger.warning(f\"Invalid data for {symbol}: {e}\")
+            logger.warning(f"Invalid data for {symbol}: {e}")
         except Exception as e:
-            logger.error(f\"Error processing {symbol} in multi_sigma_volume: {e}\")
-    logger.info(f\"Generated {len(signals)} signals from multi_sigma_volume\")
+            logger.error(f"Error processing {symbol} in multi_sigma_volume: {e}")
+    logger.info(f"Generated {len(signals)} signals from multi_sigma_volume")
     return signals
 
 def hurst_rsi_extreme(data: Dict[str, pd.DataFrame], context: Optional[Dict] = None) -> list[dict]:
-    \"\"\"Enhanced Hurst regime + dynamic RSI extremes.\"\"\"
+    """Enhanced Hurst regime + dynamic RSI extremes."""
     thresholds = load_thresholds()
     signals = []
     for symbol in data:
@@ -212,32 +212,32 @@ def hurst_rsi_extreme(data: Dict[str, pd.DataFrame], context: Optional[Dict] = N
                 if rsi2 < rsi_low:
                     tp = tp_long
                     sl = sl_long
-                    sig_type = \"BUY\"
+                    sig_type = "BUY"
                 elif rsi2 > rsi_high:
                     atr_val = atr(df['High'].iloc[:-1], df['Low'].iloc[:-1], df['Close'].iloc[:-1]).iloc[-1]
                     tp = _smart_round(entry - tp_mult * atr_val)
                     sl = _smart_round(entry + sl_mult * atr_val)
-                    sig_type = \"SELL\"
+                    sig_type = "SELL"
                 else:
                     continue
                 
                 signals.append({
-                    \"strategy\": \"hurst_rsi_extreme_enhanced\",
-                    \"symbol\": symbol,
-                    \"category\": _get_category(symbol),
-                    \"signal_type\": sig_type,
-                    \"entry_price\": entry,
-                    \"take_profit\": tp,
-                    \"stop_loss\": sl,
-                    \"confidence\": 0.82,
-                    \"risk_reward\": tp_mult / sl_mult,
-                    \"reason\": f\"Hurst H={h:.2f}<{hurst_threshold:.2f} + RSI{rsi_period}={rsi2:.0f} extreme (vol={volatility:.2f}) on {symbol}\",
-                    \"timestamp\": _now_iso()
+                    "strategy": "hurst_rsi_extreme_enhanced",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": sig_type,
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": 0.82,
+                    "risk_reward": tp_mult / sl_mult,
+                    "reason": f"Hurst H={h:.2f}<{hurst_threshold:.2f} + RSI{rsi_period}={rsi2:.0f} extreme (vol={volatility:.2f}) on {symbol}",
+                    "timestamp": _now_iso()
                 })
-                logger.info(f\"{sig_type} signal generated for {symbol}\")
+                logger.info(f"{sig_type} signal generated for {symbol}")
         except AlgorithmInputError as e:
-            logger.warning(f\"Invalid data for {symbol}: {e}\")
+            logger.warning(f"Invalid data for {symbol}: {e}")
         except Exception as e:
-            logger.error(f\"Error processing {symbol} in hurst_rsi_extreme: {e}\")
-    logger.info(f\"Generated {len(signals)} signals from hurst_rsi_extreme\")
+            logger.error(f"Error processing {symbol} in hurst_rsi_extreme: {e}")
+    logger.info(f"Generated {len(signals)} signals from hurst_rsi_extreme")
     return signals

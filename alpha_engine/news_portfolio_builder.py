@@ -2,7 +2,7 @@ import json, urllib.request, urllib.parse, ssl, os
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 
-API_KEY = '57674b4c23eb4ecb93044c57c9106bea'
+API_KEY = os.getenv("NEWSAPI_KEY", "")
 BASE = 'https://newsapi.org/v2'
 
 def fetch_news(query, page_size=20):

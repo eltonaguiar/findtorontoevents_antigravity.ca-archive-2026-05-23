@@ -27,10 +27,10 @@ DATA_DIR = ENGINE_DIR / "data"
 LOCAL_DB = DATA_DIR / "incubator.db"
 
 # MySQL config — same pattern as audit_trail/mysql_client.py
-MYSQL_HOST = os.environ.get("AUDIT_DB_HOST", os.environ.get("MYSQL_HOST", "mysql.50webs.com"))
-MYSQL_USER = os.environ.get("AUDIT_DB_USER", os.environ.get("MYSQL_USER", "ejaguiar1_stocks"))
-MYSQL_PASS = os.environ.get("AUDIT_DB_PASS", os.environ.get("MYSQL_PASSWORD", "stocks"))
-MYSQL_DB = os.environ.get("AUDIT_DB_NAME", os.environ.get("MYSQL_DB", "ejaguiar1_stocks"))
+MYSQL_HOST = os.environ.get("AUDIT_DB_HOST") or os.environ.get("MYSQL_HOST") or "mysql.50webs.com"
+MYSQL_USER = os.environ.get("AUDIT_DB_USER") or os.environ.get("MYSQL_USER") or "ejaguiar1_stocks"
+MYSQL_PASS = os.environ.get("AUDIT_DB_PASS") or os.environ.get("MYSQL_PASSWORD") or "stocks"
+MYSQL_DB = os.environ.get("AUDIT_DB_NAME") or os.environ.get("MYSQL_DB") or "ejaguiar1_stocks"
 
 
 class IncubatorDB:

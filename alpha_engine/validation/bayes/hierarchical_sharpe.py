@@ -25,10 +25,10 @@ def _norm_cdf(z: float) -> float:
 
 def _db():
     return mysql.connector.connect(
-        host=os.environ["MYSQL_HOST"],
-        user=os.environ["MYSQL_USER"],
-        password=os.environ["MYSQL_PASSWORD"],
-        database=os.environ.get("MYSQL_DB", "ejaguiar1_stocks"),
+        host=os.environ.get("MYSQL_HOST") or "mysql.50webs.com",
+        user=os.environ.get("MYSQL_USER") or "ejaguiar1_stocks",
+        password=os.environ.get("MYSQL_PASSWORD") or "",
+        database=os.environ.get("MYSQL_DB") or "ejaguiar1_stocks",
     )
 
 

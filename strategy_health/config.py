@@ -4,10 +4,10 @@ All values loadable from environment variables with sensible defaults."""
 import os
 
 # --- Database ---
-MYSQL_HOST = os.environ.get("MYSQL_HOST", "mysql.50webs.com")
-MYSQL_USER = os.environ.get("MYSQL_USER", "ejaguiar1_stocks")
-MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "stocks")
-MYSQL_DB = os.environ.get("MYSQL_DB", "ejaguiar1_stocks")
+MYSQL_HOST = os.environ.get("MYSQL_HOST") or "mysql.50webs.com"
+MYSQL_USER = os.environ.get("MYSQL_USER") or "ejaguiar1_stocks"
+MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD") or "stocks"
+MYSQL_DB = os.environ.get("MYSQL_DB") or "ejaguiar1_stocks"
 
 # --- Fee adjustment ---
 FEE_RATE = float(os.environ.get("STRATEGY_FEE_RATE", "0.0015"))  # 0.15% per trade
