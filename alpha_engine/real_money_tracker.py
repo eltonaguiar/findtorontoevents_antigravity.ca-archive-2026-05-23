@@ -276,7 +276,6 @@ def _qualifies(pick: dict) -> bool:
     ts = pick.get("timestamp", pick.get("created_at", pick.get("generated_at", "")))
     if ts:
         try:
-            from datetime import datetime, timezone
             pdt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
             age_h = (datetime.now(timezone.utc) - pdt).total_seconds() / 3600
             if age_h > 6:
