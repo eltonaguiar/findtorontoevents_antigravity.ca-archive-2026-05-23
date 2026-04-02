@@ -6,6 +6,7 @@ import numpy as np
 from datetime import datetime, timedelta
 import yfinance as yf
 
+from integration import save_live_pick
 # CONFIG
 PAIRS = ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "LINK-USD"]
 TIMEFRAMES = ["4h", "1d"]
@@ -134,6 +135,33 @@ def run():
             ret = (curve[-1] / 10000 - 1) * 100 if curve else 0
             print(f"{pair} {tf}: WR={wr:.1f}%, Return={ret:.1f}%, Trades={len(trades)}")
             all_res.append({"pair": pair, "tf": tf, "wr": wr, "ret": ret, "trades": len(trades)})
+
+            # Check for live signal (last row)
+            last_row = df.iloc[-1]
+            if last_row["sig"] != 0:
+                print(f"  [SIGNAL] LIVE {pair} {tf}: {last_row['sig']}")
+                # Confidence: simple WR proxy or static 0.75
+                conf = 0.75 + (wr/1000)
+                # Simple TP/SL
+                atr = last_row["atr"]
+                p = last_row["Close"]
+                if last_row["sig"] == 1:
+                    tp = p + 3.0 * atr
+                    sl = p - 2.0 * atr
+                else:
+                    tp = p - 3.0 * atr
+                    sl = p + 2.0 * atr
+                    
+                save_live_pick(
+                    strategy_name=f"crypto_squeeze_{tf}",
+                    symbol=pair,
+                    signal=last_row["sig"],
+                    entry_price=p,
+                    tp=tp,
+                    sl=sl,
+                    confidence=conf,
+                    category="crypto"
+                )
     return all_res
 
 if __name__ == "__main__":

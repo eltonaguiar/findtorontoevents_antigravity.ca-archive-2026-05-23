@@ -76,6 +76,7 @@ This document is the **single source of truth** for every trading strategy in th
   30. [Pine Scripts (29)](#30-pine-scripts-29)
 - **Part VIII — INFRASTRUCTURE & REGISTRIES**
   31. [Cross-System Notes](#31-cross-system-notes)
+  32. [Multi-Asset Strategy Engineering (600 Variants)](#32-multi-asset-strategy-engineering-600-variants)
 
 ---
 
@@ -1611,3 +1612,26 @@ Signal Sources ──→  ├─ Crypto ML Edge ──────────�
 > - [Coinglass DNA Bundle Design](plans/2026-03-03-coinglass-dna-bundle-design.md)
 > - [Baby Strat #2: BTC-SPX Correlation](plans/2026-02-26-baby-strat-2-btcspx-correlation-design.md)
 > - [4-Month Backtest Analysis](BACKTEST_4MONTH_ANALYSIS.md)
+
+---
+
+## 32. Multi-Asset Strategy Engineering (600 Variants)
+
+**Location:** \lpha_engine/generated_v2_bundle.py\`r
+**Pipeline:** Automated 600-variant generation + ATR-based dynamic exits + p-value gating
+
+Analytical audit (v1.5) completed on 2026-04-02 identified key performance outliers in Crypto AI coins (+) and a critical need for Forex remediation. 100 parameterized strategy variants were generated for each major asset class.
+
+| # | Strategy Family | Asset Class | Base Logic | Target WR |
+|---|-----------------|-------------|------------|-----------|
+| 1-100 | \orex_rsi_rev_v1-v100\ | FOREX | RSI(2) < 5 Mean Reversion + SMA(200) Regime | 60%+ |
+| 101-200 | \stocks_mom_breakout_v1-v100\ | EQUITY | High-Volume Trend Breakouts (RVOL > 1.5) | 65% |
+| 201-300 | \crypto_mom_trend_v1-v100\ | CRYPTO | Volatility-Driven Trend Continuation (ATR 3.0) | 55% |
+| 301-400 | \commodities_vol_squeeze_v1-v100\ | COMMODITY | Bollinger Band Squeeze + Volume Spike | 58% |
+| 401-500 | \utures_gap_continuation_v1-v100\ | FUTURES | Overnight Gap Filling + Momentum | 62% |
+| 501-600 | \tf_mean_rev_v1-v100\ | ETF | Mean Reversion on Tight Volatility Bands | 70% |
+
+**Stats Gating:**
+- **Profit Factor:** PF > 1.5 required for PROVEN tier eligibility.
+- **P-Value:** Max 0.10 threshold used for over-fit detection.
+- **Exit Logic:** ATR-based Trailing Stops (ATR x 2.0-2.5) standardized for all variants.
