@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-04-02 12:32:00 UTC
+**Last Updated:** 2026-04-02 16:31:16 UTC
 
 ## Portfolio Summary
 
@@ -21,7 +21,7 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| ETH-USD | SHORT | $2,029.90 | $2,070.50 | $1,908.11 | MomentumStrategy |
+| ETH-USD | SHORT | $2,057.47 | $2,098.62 | $1,934.02 | MomentumStrategy |
 
 ---
 
