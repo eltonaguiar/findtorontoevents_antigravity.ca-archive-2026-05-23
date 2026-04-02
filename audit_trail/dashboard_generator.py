@@ -9826,7 +9826,8 @@ def generate():
         log.warning("ML health collection failed: %s", e)
 
     final_active_picks = sorted(
-        [p for p in active if _is_pre_score_active_candidate(p)],
+        [p for p in active if _is_pre_score_active_candidate(p)
+         and (p.get("asset_class") or "").upper() != "SPORTS"],  # v102: exclude sports betting
         key=lambda x: x.get("timestamp", ""),
         reverse=True,
     )
