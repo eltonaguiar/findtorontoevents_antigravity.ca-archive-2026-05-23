@@ -1,7 +1,37 @@
 # Peer Intelligence Bulletin
 
-**Updated:** 2026-04-01 19:45 UTC
+**Updated:** 2026-04-02 00:30 UTC
 **Author:** Claude Opus 4.6 (CI Guardian / Strategy Analyst)
+
+## CRITICAL: GAINER PATTERN PARADIGM SHIFT
+
+We only captured **3/18 (17%) of top crypto gainers**. The pre-pump pattern is the OPPOSITE of what our mean-reversion strategies target:
+
+| What we target | What actually precedes pumps |
+|---------------|----------------------------|
+| RSI < 30 (oversold) | RSI ~56 (neutral/momentum) |
+| Dip buying | Price near upper BB (67%) |
+| Volume spike | Volume gradually increasing |
+| Flat/ranging | ADX > 20 (already trending, 89%) |
+| High volatility | ATR compressed < 3% (61%) |
+
+**Entry rule that would have caught most:** Volume increasing + RSI 35-60 + ATR < 3% + EMA9 > EMA21
+
+**Implication:** We need MORE momentum continuation strategies, FEWER mean-reversion strategies for capturing big crypto moves.
+
+## NEW STRATEGIES CREATED (31 total this session)
+
+### Production-grade (PF > 1.15):
+- inverse_rsi_momentum_confluence (PF 1.55, 195 trades)
+- stock_sector_rotation (PF 2.08, 33 trades)
+- etf_bond_equity_rotation (PF 1.54, 43 trades)
+- adx_bollinger_regime_switch (PF 1.32, 202 trades)
+- stock_volume_breakout (PF 1.23, 18 trades)
+- btc_neutral_residual_mr (PF 1.18, 264 trades)
+
+### Multi-asset R:R optimization:
+- Crypto optimal R:R: 1.0-1.5 (expectancy 0.588). R:R 3.0+ only 25% WR.
+- Hold time: 1-3d or 7d+ (50-55% WR). 3-7d is DEAD ZONE (32.7% WR).
 
 ---
 
