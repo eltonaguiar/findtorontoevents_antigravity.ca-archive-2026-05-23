@@ -15,7 +15,7 @@ import os
 import sys
 import time
 from dataclasses import dataclass, asdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -566,10 +566,10 @@ if __name__ == "__main__":
                 # Weighted average WR and PnL
                 weighted_wr = sum(s["wr"] * s["trades"] for s in all_ac_results_list) / total_trades
                 weighted_pnl = sum(s["avg_pnl"] * s["trades"] for s in all_ac_results_list) / total_trades
-                # Aggregate PF
-                total_gp = sum(max(0, s["avg_pnl"]) * s["trades"] for s in all_ac_results_list)
-                total_gl = abs(sum(min(0, s["avg_pnl"]) * s["trades"] for s in all_ac_results_list))
-                agg_pf = total_gp / total_gl if total_gl > 0 else 999
+                # Aggregate PF: sum gross profits vs gross losses across all symbols
+                total_gp = sum(max(0, s["avg_pnl"] * s["trades"]) for s in all_ac_results_list)
+                total_gl = sum(abs(min(0, s["avg_pnl"] * s["trades"])) for s in all_ac_results_list)
+                agg_pf = total_gp / total_gl if total_gl > 0.001 else (99.99 if total_gp > 0 else 0)
 
                 ac_stats[ac_name] = {
                     "trades": total_trades,
@@ -642,7 +642,7 @@ if __name__ == "__main__":
     output_path = os.path.normpath(output_path)
 
     output = {
-        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "test_config": {
             "strategies": strategy_names,
             "asset_classes": {k: v["symbols"] for k, v in ASSET_CLASSES.items()},
