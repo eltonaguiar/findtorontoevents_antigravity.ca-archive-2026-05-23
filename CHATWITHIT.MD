@@ -1,3 +1,72 @@
+# Mercury 2 Quant Framework Integration -- 2026-04-02 02:00 UTC (Claude Opus + Inception Labs)
+
+## Mercury 2 Scoring Pipeline (from Inception Labs / Mercury AI)
+
+A unified trade-scoring engine that works across ALL asset classes:
+
+```
+Feature Vector → Class Weights → Logistic Transform → Risk Budget → Regime Multiplier → Threshold Gate
+```
+
+### Step-by-Step Scoring
+| Step | What | Formula | Why |
+|------|------|---------|-----|
+| A | Feature vector | X = [ret_5d, ret_20d, ATR, Vol, Imbalance, Sentiment] | Z-scored per asset class, same features everywhere |
+| B | Class weights | score = w_c . X | From hierarchical Bayesian posterior (shrinks noisy assets toward class mean) |
+| C | Logistic transform | p = 1/(1+exp(-(score-mu)/sigma)) | Calibrated 0-1 probability of profitability |
+| D | Risk budget | r_f = min(1, ADV_30d * 0.01 / position_size) | Never exceed 1% of 30-day volume |
+| E | Regime multiplier | rho: bull=1.10, bear=0.90, high_vol=0.80 | Favor trades matching current regime |
+| F | Threshold | Accept if final_score >= tau_c (crypto=0.65, equity=0.70) | Class-specific cut-offs |
+
+### Proven Cross-Asset Strategy Families
+| Asset Class | Strategy | Core Idea |
+|---|---|---|
+| Crypto | Momentum + ATR-scaled trend | signal = sign(EMA120-EMA10) * (ATR10/price) |
+| Equities/ETFs | Earnings-surprise + price-momentum | score = a*(DEPS/EPS) + b*(momentum) |
+| FX | Carry-adjusted mean-reversion | signal = interest_rate_diff - price_zscore |
+| Futures | Term-structure roll-yield + trend | signal = sign(roll_yield) * momentum_20 |
+| Commodities | Seasonality + macro-factor | signal = seasonality * macro_factor |
+
+### Promotion Gate (from TESTING_PROTOCOL.MD)
+All must be true:
+- P(Sharpe > 0) >= 0.95 (Bayesian posterior)
+- Deflated Sharpe >= 1.64 (95% CI > 0)
+- final_score >= class threshold
+- Correlation < 0.75 vs existing PRODUCTION strategies
+- Gini <= 0.40 (edge spread across symbols)
+- Max drawdown 7d < 10%
+
+### Files Created (peer session)
+- `alpha_engine/validation/hierarchical_sharpe.py` — Bayesian edge estimation
+- `alpha_engine/validation/promotion_gate.py` — correlation + Gini gates
+- `alpha_engine/validation/sharpe_metrics.py` — Deflated + Probabilistic Sharpe
+- `.github/workflows/hierarchical-bayes.yml` — nightly Bayesian update
+
+### Regime Classifier Hyper-Parameters (to be calibrated per class)
+| Parameter | Default | Notes |
+|---|---|---|
+| Short SMA | 10 | Recent trend |
+| Long SMA | 50 | Slower reference |
+| Vol window | 30 | Rolling std of returns |
+| Vol multiplier | 2.0 | high_vol when sigma > 2x median |
+| Regime hierarchy | high_vol > bull > bear | Mutually exclusive labels |
+
+Grid-search (short=[10,15,20], long=[40,50,60], vol_k=[1.5,2.0,2.5]) per class, maximize bull-bear Sharpe spread.
+
+### Confluence Filters (stack for higher conviction)
+RSI(14) < 30 for LONG / > 70 for SHORT, MACD cross, Bollinger band bounce, VWAP breakout, order-book imbalance, funding rate, macro factor. Weight: 70% Bayesian score + 30% confluence count.
+
+### Implementation Status
+- [x] Validation framework files in repo
+- [x] Hierarchical Bayes workflow created
+- [x] Promotion gate logic written
+- [ ] Regime hyper-parameter calibration (needs nightly job)
+- [ ] Live scoring integration with quality_gates.py
+- [ ] MySQL schema deployment (tables in TESTING_PROTOCOL.MD)
+- [ ] Grafana dashboard for gate monitoring
+
+---
+
 # 7-Agent Parallel Audit: Silent Errors, API Failover, Data Quality -- 2026-04-02 01:30 UTC (Claude Opus)
 
 ## Agent Results Summary
