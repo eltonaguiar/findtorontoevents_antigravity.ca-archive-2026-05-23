@@ -5196,9 +5196,9 @@ def collect_all_picks():
             # rather than consensus_score (sum across algos, can be 500+)
             avg_score = p.get("avg_score", 0)
             if avg_score > 1:
-                conf = min(1.0, avg_score / 100.0)
+                conf = round(min(1.0, avg_score / 100.0), 3)  # round to avoid 0.7490000000001
             else:
-                conf = avg_score if avg_score > 0 else 0.5
+                conf = round(avg_score, 3) if avg_score > 0 else 0.5
 
             # Get technical data if available
             rsi = p.get("rsi") or p.get("rsi_14h")
