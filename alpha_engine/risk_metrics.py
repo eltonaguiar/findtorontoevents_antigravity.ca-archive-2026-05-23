@@ -248,6 +248,7 @@ def compute_calmar(pnl: list[float], trading_days: int = 365) -> float:
 
 # ── Gap 1: Realistic Sharpe (with fees) ──────────────────────────────────────
 
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def compute_sharpe(pnl: list[float], risk_free_per_trade: float = 0.0) -> float:
     """Standard Sharpe ratio: (mean_return - risk_free) / std_dev.
 

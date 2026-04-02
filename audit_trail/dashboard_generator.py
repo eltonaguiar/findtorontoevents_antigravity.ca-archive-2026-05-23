@@ -5851,6 +5851,56 @@ def collect_all_picks():
             intra_collapsed_closed,
         )
 
+    # ── Pass 2b: collapse active picks sharing (source_system, symbol, direction) ──
+    # The previous pass only collapses when timestamps match within 1 minute.
+    # But the same system can emit picks for the same symbol+direction via
+    # different strategies at different times (e.g. super_signals fires
+    # SHIBUSDT LONG from both "super_signal_(strong)_via_kimi" and
+    # "super_consensus_(alpha_engine,_kimi,_ml_crypto_pred)" hours apart).
+    # For active picks, keep only the highest-scored pick per system+symbol+direction.
+    def _collapse_active_same_system_symbol(picks):
+        """Remove same-system same-symbol-direction dupes regardless of strategy/timestamp."""
+        from collections import defaultdict as _dd_b
+
+        buckets = _dd_b(list)
+        for p in picks:
+            key = (
+                p.get("source_system", ""),
+                _normalize_symbol(p.get("symbol", "")),
+                (p.get("direction") or "").upper(),
+            )
+            buckets[key].append(p)
+
+        kept = []
+        collapsed_count = 0
+        for _key, group in buckets.items():
+            if len(group) == 1:
+                kept.append(group[0])
+                continue
+            # Pick best: highest score, then most recent timestamp
+            winner = max(
+                group,
+                key=lambda p: (
+                    p.get("score") or p.get("elite_score") or 0,
+                    p.get("timestamp") or "",
+                ),
+            )
+            prev_collapsed = winner.get("_collapsed_strategies", [])
+            new_collapsed = [p.get("strategy", "") for p in group[1:]]
+            winner["_collapsed_strategies"] = prev_collapsed + new_collapsed
+            winner["_collapsed_count"] = len(winner["_collapsed_strategies"])
+            kept.append(winner)
+            collapsed_count += len(group) - 1
+        return kept, collapsed_count
+
+    active, same_sys_collapsed = _collapse_active_same_system_symbol(active)
+    if same_sys_collapsed:
+        log.info(
+            "  Same-system symbol dedup: removed %d active picks"
+            " (same source_system + symbol + direction, different strategy/timestamp)",
+            same_sys_collapsed,
+        )
+
     # ── Third-pass: tag cross-system (symbol, direction) duplicates ──
     # Cross-system duplicates are intentionally preserved for confluence/agreement
     # counting, but we tag all except the highest-scored per (symbol, direction)

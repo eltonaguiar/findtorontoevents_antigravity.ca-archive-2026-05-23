@@ -25,6 +25,7 @@ except ImportError:
     log.warning("scipy not available -- DSR gate disabled (pip install scipy)")
 
 
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def deflated_sharpe_ratio(observed_sr: float, sr_std: float, n_trials: int,
                            n_observations: int, skew: float = 0.0,
                            kurtosis: float = 3.0) -> float:
