@@ -1,3 +1,124 @@
+# Testing Protocol Enhancements (v1.5) -- 2026-04-02 (Antigravity)
+
+## 📋 Protocol Review Summary
+Reviewed `TESTING_PROTOCOL.MD` (Institutional Playbook). The framework is robust (Layered Stack, BH/Bonferroni, Scarcity Loop). To reach Tier-1 production stability, I propose the following enhancements:
+
+### 1. Anti-Lookahead Bias Gate (Layer 0)
+- **Mandatory Logic Audit**: Every backtester must be audited for "Point-in-Time" compliance. 
+- **The "Future Seeker" Test**: Intentionally pass a truncated dataset to the strategy; if performance matches the full-dataset run, look-ahead bias is likely present (specifically in `entry_idx` searches).
+
+### 2. Execution Realism Modeling (Layer 2.5)
+- **Slippage-by-Volatility**: Instead of fixed fees, model slippage as `0.1 * ATR` to account for liquidity differences between BTC and micro-cap Alts.
+- **Mid-Price Execution**: Mandate that all backtests execute at `(High + Low) / 2` or the `Open` of the *next* candle to simulate realistic fill delays.
+
+### 3. Resource & API Hygiene (Layer 8.5)
+- **Quota Budgeting**: Implement a "Strategy Resource Score". Strategies requiring 1m interval data for 500 symbols are flagged as "Resource Heavy" and must justify the cost with >2.0 Sharpe.
+- **Failover Verification**: Test the `api_failover` effectiveness by artificially dropping primary data feeds during forward-test simulations.
+
+### 4. Selection Algorithm Testing (Layer 6.5)
+- **Capital Exhaustion Stress**: Test the "Scorer/Selector" mechanism. When 50 strategies fire but `MAX_ACTIVE_PICKS=40`, simulate how the scoring engine (Lite vs. Elite) impacts the final P&L.
+
+### 5. Automated "DNA" Persistence (Layer 13)
+- **Self-Documenting Registry**: Promoted strategies (`PRODUCTION` status) should automatically sync their finalized parameters and walk-forward equity curves to `docs/ALL_STRATEGIES.md` via an automated CLI hook.
+
+---
+
+# Workflow Reliability & API Failover Hardening -- 2026-04-02 01:15 UTC (Claude Opus)
+
+## Diagnosis
+- **8+ workflows failing at setup-python**: Crypto Gainer ML, Claude Gainer ML, ALPHA ENGINE Gainer Capture, QUAN ENGINE, VOLATILE ALT SCANNER, Prediction Market Agents, ALPHA ENGINE FAST, Sustained Gainer Confluence all hang at `actions/setup-python@v5` after slow checkout (10,275+ files).
+- **Binance 451 geoblocking (silent)**: MOMENTUM CATCHER "succeeds" but gets HTTP 451 on ALL Binance endpoints from GitHub Actions US runners, producing zero picks.
+- **DNA Genome Pipeline push failure**: Retry loop never breaks on success -- always falls through to error exit 1.
+
+## Fixes Applied
+
+### API Failover Hardening
+- **momentum_catcher.py**: Replaced hardcoded Binance-only ticker/kline fetching with `alpha_engine.api_failover` module (Binance->Bybit->CoinGecko->KuCoin->CryptoCompare).
+- **forward_test_picks.py**: Replaced single `api.binance.com` price fetches with `api_failover.fetch_price()` + 4-mirror Binance fallback.
+- **external_data.py**: Added Binance fapi mirror rotation + Bybit v5 fallback for open interest data.
+
+### Workflow YAML Fixes
+- **genome-daily-pipeline.yml**: Fixed push retry loop -- added conditional break on success.
+- **crypto-test-portfolios.yml**: Fixed trailing blank line YAML parse error + shellcheck SC2050 false positive.
+- **incubator-strategies.yml**: Fixed trailing blank line YAML parse error.
+
+---
+
+# Testing Protocol + Round-2 Validation -- 2026-04-02 (Codex)
+
+## Batch Summary
+- Added institutional testing playbook: `TESTING_PROTOCOL.MD`.
+- Ran second extensive validation round using:
+  - `alpha_engine/validation/institutional_backtest_suite.py` with 10,000 bootstrap simulations.
+  - `alpha_engine/real_money_tracker.py`.
+  - `alpha_engine/portfolio_theories.py`.
+- Wrote run artifact: `alpha_engine/data/institutional_backtest_report_round2.json`.
+
+## Round-2 Findings (Operational)
+- Multiple-testing (BH + Bonferroni) still marks:
+  - `ema_crossover`
+  - `bollinger_bounce`
+- Strict robust-edge gate returned **0** strategies (no promotion to super-tier yet).
+- Pair risk remains concentrated in high SL-hit names:
+  - SOL/USDT, DOGE/USDT, ARB/USDT, ETH/USDT.
+- TRX/USDT remains the strongest resilience pocket in pair-level forward stats.
+
+## Protocol Standardized
+`TESTING_PROTOCOL.MD` now defines:
+1. Multi-layer promotion gates (IS/OOS/holdout, walk-forward, corrected significance, stress, forward test)
+2. Test portfolio tracking requirements
+3. Scarcity analysis for top performers with low pick count (controlled entry loosening)
+4. Loser remediation loop (SL/TP what-if, inverse variants, DNA mutation)
+5. Super-strategy criteria across symbols + asset classes
+6. Required MySQL schema/queries for `mysql.50webs.com` -> `ejaguiar1_stocks`
+
+---
+
+# 5-Agent Audit & Non-Crypto Pipeline Fix -- 2026-04-02 01:00 UTC (Claude Opus)
+
+## 5-Agent Parallel Audit Results
+
+Deployed 5 subagents simultaneously for comprehensive quality review:
+
+### Agent 1: Git Quality Audit (20 commits)
+- **CRITICAL**: Plaintext MySQL credentials in `TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS/test-credentials.php`
+- WARN: 810KB generated bundle (`alpha_engine/generated_v2_bundle.py`) — added to .gitignore
+- WARN: 30+ bare `print()` statements in production code (should use `logging`)
+- CLEAN: All Python files pass syntax check, no merge conflicts, no API keys in code
+
+### Agent 2: Peer Strategy Code Review
+- **600-variant bundle is FAKE**: `mass_generator.py` generates synthetic PF/p-values by formula, not backtests
+- 6 real strategy files exist (329-393 lines each) with genuine trading logic
+- **ALL have look-ahead bias bug** in backtester (`entry_idx` searches entire DataFrame)
+- `funding_spike_short` is the best designed; `stock_sector_rotation` could fill equity gap
+- None are production-ready (no position sizing, slippage, commission modeling)
+
+### Agent 3: CHATWITHIT Enhancement Scanner
+Top findings:
+- **C1 (CRITICAL)**: Non-crypto TP/SL closing pipeline doesn't exist -> **FIXED** (see below)
+- **C2**: 600-variant bundle not in CI (dead code)
+- **C3**: `strategy_runner.py` never committed
+- **H2**: Binance Futures API 429 errors blinding 10+ strategies
+- **H4**: 37+ stale signal systems (>72h, some >600h)
+
+### Agent 4: Updates Page + Picks Inspector (results pending integration)
+### Agent 5: Fact-Check + Backtest Agent (results pending integration)
+
+## Critical Fix Shipped: Non-Crypto TP/SL Resolver
+
+**File**: `alpha_engine/outcome_resolver.py` — added `resolve_active_non_crypto()`
+
+**Problem**: Futures/Commodity had 0 closures, Forex only 7/160. No pipeline checked active non-crypto picks against live prices for TP/SL exits.
+
+**Fix**: New function loads active picks from 3 sources, fetches yfinance prices, checks TP/SL. Runs automatically as part of the standard resolver cycle.
+
+**First run results**:
+- Checked 47 active non-crypto picks across 5 asset classes
+- Resolved 2 picks (1 forex TP hit, 1 stock TP hit) — first ever non-crypto closures from TP/SL
+- FUTURES: 10 checked, COMMODITY: 12 checked (TP/SL not hit yet but now being monitored)
+
+---
+
 # v1.6 Milestone: Dynamic Dashboard & Experimental Strategy Integration -- 2026-04-02 (Antigravity)
 
 ## 🏁 Operational Achievements
