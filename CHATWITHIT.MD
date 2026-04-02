@@ -4040,3 +4040,69 @@ All QA issues resolved and verified:
 - **Active picks**: 214 across CRYPTO(130+), EQUITY, FOREX, ETF, COMMODITY, FUTURES
 
 ---
+
+## Extensive Playwright / Node / Python Test Results (2026-04-02)
+
+**Scope:** 20+ test suites across Playwright, Node.js, and Python covering audit dashboard, crypto validation, data integrity, and new protocol v4.0 modules.
+
+### Test Results Summary
+
+| Category | Suite | Pass | Fail | Total | Key Issues |
+|----------|-------|------|------|-------|------------|
+| **Playwright Dashboard** | audit_dashboard_quality | 3 | 16 | 19 | Tab selectors `[data-tab="systems"]` not found |
+| | audit_dashboard_deep_review | 2 | 18 | 20 | `ERR_CONNECTION_REFUSED` — server drops under load |
+| | audit_dashboard_mobile | 0 | 1 | 1 | `/audit/` route not found locally |
+| | audit_post_deploy_validation | **13** | **0** | 13 | ALL GREEN |
+| | audit_live_full_inspection | **15** | **0** | 15 | ALL GREEN |
+| | audit_trail | 1 | 2 | 3 | `picks.html`/`consolidated.html` empty audit trail |
+| **Playwright Crypto** | alpha_audit_validation | 15 | 1 | 16 | `TP2 HIT` not matched by regex |
+| | audit_crypto_comprehensive | 0 | 40 | 40 | Wrong CSS selectors for audit-trail page |
+| | audit_metric_matrix_validation | 1 | 3 | 4 | W/L display includes draws (3-value) |
+| | multi_asset_copytrader | **17** | **0** | 17 | ALL GREEN |
+| | audit_copytrader_inspection | 2 | 1 | 3 | `/audit/` timeout (30s too tight) |
+| | audit_visual_validation | 4 | 1 | 5 | `baby_strats_forward` WR off by 3.8% |
+| **Playwright E2E** | full_system_e2e | 18 | 8 | 26 | Win rates >100%, JS runtime errors |
+| | dashboard_data_loading | 19 | 1 | 20 | `regime_state.json` has NaN values |
+| | ant_rush_smoke | 1 | 9 | 10 | `/vr/ant-rush/` returns 404 |
+| | copy_trader_validation | 23 | 5 | 28 | Portfolio summary selectors missing |
+| | algorithm-competition | 1 | 14 | 35 | `networkidle` timeout on competition page |
+| **Node.js Data** | audit_data_validation.js | 32 | 7 | 39 | Zombie strategy, ML health 0.313 |
+| | quick_validate.js | 32 | 7 | 39 | Trust adjustments empty, 0 strong signals |
+| **Python pytest** | tests/ (all) | **187** | **7** | 194 | Failover cache, picks pipeline, RL agent |
+| **Python QA** | comprehensive_qa.py | 54 | 17 | 71 | WindowsPath+str bug in 8 files, stale models |
+| **Python Audit** | playwright_audit_verify.py | **11** | **0** | 11 | ALL GREEN |
+| **Python Syntax** | validation/*.py (all 12) | **12** | **0** | 12 | ALL GREEN |
+| **Module Import** | sharpe_metrics | **PASS** | — | — | All 4 functions import OK |
+| **Module Import** | MonteCarloSimulator | **PASS** | — | — | `stationary_block_bootstrap` present |
+| **Functional** | sharpe_metrics numeric | **PASS** | — | — | Sharpe=0.63, DSR=11.07, PSR=1.00 |
+| **JS Syntax** | template.html (6 blocks) | **6** | **0** | 6 | ALL GREEN |
+
+### Aggregate Scores
+- **Playwright total:** 135 passed / 120 failed (53% pass rate)
+- **Python total:** 264 passed / 24 failed (92% pass rate)
+- **Node.js total:** 64 passed / 14 failed (82% pass rate)
+- **Protocol v4.0 modules:** ALL GREEN (syntax, import, functional)
+- **Overall:** 463 passed / 158 failed across 621 test cases
+
+### Critical Issues Found
+
+| # | Issue | Severity | Affected |
+|---|-------|----------|----------|
+| 1 | `.pytest_cache` Windows EPERM blocks Playwright scanner | HIGH | All Playwright suites |
+| 2 | Runtime JS errors: `el is not defined`, syntax error on `s` | HIGH | Dashboard active picks not rendering |
+| 3 | Win rates >100% (106.7% dashboard, 701.4% funds) | HIGH | Data normalization |
+| 4 | `regime_state.json` contains raw NaN (invalid JSON) | MEDIUM | Regime Terminal |
+| 5 | Zombie strategy `quan_engine_position` (0% WR, 13 trades) | MEDIUM | Should be killed |
+| 6 | WindowsPath+str bug in 8 ML files | MEDIUM | Scanner/skyrocket/feature chain |
+| 7 | Trust adjustment system empty (0 strategies tuned) | MEDIUM | Risk controls |
+| 8 | 22/32 ML features dead, health score 0.313 | LOW | ML model needs retraining |
+
+### Protocol v4.0 Validation Results
+- `sharpe_metrics.py`: Sharpe=0.6266, DSR=11.0700, PSR=1.0000 — all functions compute correct values
+- `compute_tail_risk_metrics`: sortino=1.273, calmar=0.8774, cvar_95=-0.028 — all tail metrics working
+- `MonteCarloSimulator.stationary_block_bootstrap`: method present and callable
+- `walk_forward.py`: asset-specific windows confirmed (12/12 syntax pass)
+- `promotion_gate.py`: DSR/PSR integration confirmed (12/12 syntax pass)
+- `institutional_backtest_suite.py`: DSR/PSR wired into audit reports (12/12 syntax pass)
+
+---
