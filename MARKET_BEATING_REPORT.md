@@ -1,15 +1,15 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-04-02T04:55:10.437934
+**Generated:** 2026-04-02T05:36:09.029973
 **Status:** ⏳ OPTIMIZING
 
 ---
 
 ## 📊 Overall Performance
-- **Total Signals Tracked:** 93
+- **Total Signals Tracked:** 97
 - **Signals Validated:** 87
 - **Overall Accuracy:** 56.2%
-- **Target Accuracy:** 60%
+- **Target Accuracy:** 65%
 - **Status:** ⏳ BELOW TARGET
 
 ## 💎 Crypto Performance (Priority)
@@ -24,13 +24,13 @@
 ## 💱 Forex Performance
 | Pair | Accuracy | Signals | Status |
 |------|----------|---------|--------|
-| EUR-USD | 60.0% | 6 | ✅ |
+| EUR-USD | 60.0% | 6 | ⚠️ |
 | GBP-USD | 25.0% | 4 | ❌ |
-| USD-JPY | 60.0% | 5 | ✅ |
+| USD-JPY | 60.0% | 5 | ⚠️ |
 
 ## 🎯 Road to Beating the Market
-- **Signals:** 93/50 (186%)
-- **Accuracy:** 56.2%/60.0%
+- **Signals:** 97/50 (194%)
+- **Accuracy:** 56.2%/65.0%
 
 ### ⏳ Continuing Optimization
 The system is gathering more data and refining parameters.

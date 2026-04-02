@@ -56,12 +56,12 @@ MAX_SL_PCT = 0.10             # 10% cap
 
 # Default TP/SL by asset class (fractions)
 DEFAULTS = {
-    "crypto":    {"tp_pct": 0.04,  "sl_pct": 0.025},  # 4% TP, 2.5% SL
+    "crypto":    {"tp_pct": 0.03,  "sl_pct": 0.02},   # 3% TP, 2% SL — R:R 1.5 sweet spot (52.5% WR vs 28.4% at R:R 2.0+)
     "forex":     {"tp_pct": 0.003, "sl_pct": 0.002},   # 0.3% TP, 0.2% SL
     "equity":    {"tp_pct": 0.03,  "sl_pct": 0.02},    # 3% TP, 2% SL
     "stock":     {"tp_pct": 0.03,  "sl_pct": 0.02},
     "commodity": {"tp_pct": 0.03,  "sl_pct": 0.02},
-    "on-chain":  {"tp_pct": 0.04,  "sl_pct": 0.025},
+    "on-chain":  {"tp_pct": 0.03,  "sl_pct": 0.02},   # Tightened to R:R 1.5 sweet spot
 }
 
 # Default ATR % by category (for normalization fallback)

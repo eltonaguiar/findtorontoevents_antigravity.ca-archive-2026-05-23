@@ -16,7 +16,7 @@ MACRO_TICKERS = {
     "TNX": "^TNX",
     "DXY": "DX-Y.N",
     "GOLD": "GC=F",
-    "OIL": "CL=F",
+    # "OIL": "CL=F",  # REMOVED: 26 futures trades, 3.8% WR, -29.82% PnL — worse than random
     "SPY": "SPY",
 }
 
@@ -503,7 +503,7 @@ EQUITY_SYMBOLS: dict[str, dict] = {
 COMMODITY_SYMBOLS: dict[str, dict] = {
     "GC=F":  {"name": "Gold",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 8, 9]},
     "SI=F":  {"name": "Silver",      "cat": "commodity", "atr_mult_tp": 2.5, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 7, 8]},
-    "CL=F":  {"name": "Crude Oil",   "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 3]},
+    # "CL=F" REMOVED: 26 futures trades, 3.8% WR, -29.82% PnL — worse than random
     "NG=F":  {"name": "Natural Gas", "cat": "commodity", "atr_mult_tp": 3.0, "atr_mult_sl": 2.0, "seasonal_bullish": [10, 11, 12]},
     "HG=F":  {"name": "Copper",      "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 3]},
     "ZC=F":  {"name": "Corn",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [5, 6, 7]},
@@ -520,7 +520,7 @@ FUTURES_SYMBOLS: dict[str, dict] = {
     "ES=F":  {"name": "S&P 500 E-mini",   "cat": "futures", "exchange": "CME"},
     "NQ=F":  {"name": "Nasdaq 100 E-mini", "cat": "futures", "exchange": "CME"},
     "YM=F":  {"name": "Dow E-mini",        "cat": "futures", "exchange": "CBOT"},
-    "CL=F":  {"name": "Crude Oil WTI",     "cat": "futures", "exchange": "NYMEX"},
+    # "CL=F" REMOVED: 26 futures trades, 3.8% WR, -29.82% PnL — worse than random
     "GC=F":  {"name": "Gold",              "cat": "futures", "exchange": "COMEX"},
     "SI=F":  {"name": "Silver",            "cat": "futures", "exchange": "COMEX"},
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures", "exchange": "CBOT"},
