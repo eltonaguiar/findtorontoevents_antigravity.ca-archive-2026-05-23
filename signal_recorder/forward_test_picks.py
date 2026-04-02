@@ -25,6 +25,14 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import requests
+import sys
+
+# Use shared api_failover for resilient multi-exchange price fetching
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+try:
+    from alpha_engine import api_failover as _failover
+except ImportError:
+    _failover = None
 
 DB_PATH = Path(__file__).parent / "data" / "signal_log.db"
 OUTPUT_PATH = Path(__file__).parent / "data" / "forward_test_results.json"
@@ -79,23 +87,43 @@ def _get_db():
 
 
 def _fetch_price(symbol: str) -> float:
-    """Fetch current Binance price."""
-    try:
-        r = requests.get(f"https://api.binance.com/api/v3/ticker/price",
-                         params={"symbol": symbol}, timeout=10)
-        return float(r.json()["price"])
-    except Exception:
-        return 0.0
+    """Fetch current price via api_failover (Binance->Bybit->CoinGecko->KuCoin)."""
+    if _failover:
+        price = _failover.fetch_price(symbol)
+        if price is not None:
+            return price
+    # Direct Binance fallback if api_failover unavailable
+    for base in ["https://api.binance.com", "https://api1.binance.com",
+                 "https://api2.binance.com", "https://api3.binance.com"]:
+        try:
+            r = requests.get(f"{base}/api/v3/ticker/price",
+                             params={"symbol": symbol}, timeout=10)
+            return float(r.json()["price"])
+        except Exception:
+            continue
+    return 0.0
 
 
 def _fetch_prices(symbols: list) -> dict:
-    """Fetch multiple Binance prices."""
-    try:
-        r = requests.get("https://api.binance.com/api/v3/ticker/price",
-                         params={"symbols": json.dumps(symbols)}, timeout=10)
-        return {t["symbol"]: float(t["price"]) for t in r.json()}
-    except Exception:
-        return {}
+    """Fetch multiple prices via api_failover with Binance fallback."""
+    prices = {}
+    if _failover:
+        for sym in symbols:
+            p = _failover.fetch_price(sym)
+            if p is not None:
+                prices[sym] = p
+        if prices:
+            return prices
+    # Direct Binance fallback
+    for base in ["https://api.binance.com", "https://api1.binance.com",
+                 "https://api2.binance.com", "https://api3.binance.com"]:
+        try:
+            r = requests.get(f"{base}/api/v3/ticker/price",
+                             params={"symbols": json.dumps(symbols)}, timeout=10)
+            return {t["symbol"]: float(t["price"]) for t in r.json()}
+        except Exception:
+            continue
+    return {}
 
 
 def check_new_signals(conn):
