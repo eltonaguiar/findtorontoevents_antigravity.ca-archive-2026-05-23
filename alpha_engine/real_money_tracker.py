@@ -502,11 +502,17 @@ def run_tracker() -> dict:
     )
     if active_count > 8:
         active_tickers += f" +{active_count - 8} more"
+    # Open Record: how many active picks are currently winning vs losing
+    open_winning = sum(1 for p in portfolio["active_positions"] if (p.get("unrealized_pnl_pct", 0) or 0) > 0.05)
+    open_losing = sum(1 for p in portfolio["active_positions"] if (p.get("unrealized_pnl_pct", 0) or 0) < -0.05)
+    open_flat = active_count - open_winning - open_losing
+    unrealized_pct = unrealized / VIRTUAL_CAPITAL * 100 if VIRTUAL_CAPITAL else 0
     print(f"  [REAL MONEY] Equity: ${stats.get('current_equity', VIRTUAL_CAPITAL):,.2f} "
           f"({stats.get('current_equity', VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL:+.2f}) | "
-          f"Realized: {stats['total_pnl_pct']:+.2f}% | Unrealized: {unrealized:+.2f} | "
-          f"WR: {stats['win_rate']}% ({stats.get('wins',0)}W/{stats.get('losses',0)}L) | "
-          f"Active: {active_tickers or 'none'}")
+          f"Realized: {stats['total_pnl_pct']:+.2f}% | Unrealized: {unrealized_pct:+.2f}% | "
+          f"Open: {open_winning}W/{open_losing}L/{open_flat}F | "
+          f"Closed: {stats.get('wins',0)}W/{stats.get('losses',0)}L | "
+          f"{active_tickers or 'none'}")
 
     # 5. Append to history
     _append_history(portfolio, now)
