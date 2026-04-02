@@ -483,7 +483,7 @@ class AutoTweakEngine:
         for symbol in self.config.CRYPTO_SYMBOLS + self.config.FOREX_PAIRS:
             stats = self.database.get_accuracy_stats(symbol=symbol)
             
-            if stats['total_signals'] < 5:
+            if stats['total_signals'] < 3:
                 continue  # Not enough data
             
             accuracy = stats['accuracy']

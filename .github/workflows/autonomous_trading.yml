@@ -86,19 +86,96 @@ jobs:
     - name: Generate Performance Report
       run: |
         echo " Generating performance summary..."
-        if [ -f trading_results.json ]; then
-          echo "### Latest Trading Results" > PERFORMANCE_REPORT.md
-          echo "" >> PERFORMANCE_REPORT.md
-          echo "**Last Updated:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> PERFORMANCE_REPORT.md
-          echo "" >> PERFORMANCE_REPORT.md
-          echo "```json" >> PERFORMANCE_REPORT.md
-          cat trading_results.json >> PERFORMANCE_REPORT.md
-          echo "```" >> PERFORMANCE_REPORT.md
-          echo "" >> PERFORMANCE_REPORT.md
-          echo "---" >> PERFORMANCE_REPORT.md
-          echo "" >> PERFORMANCE_REPORT.md
-          echo "*This report is auto-generated every 4 hours by the autonomous trading bot.*" >> PERFORMANCE_REPORT.md
-        fi
+        python3 << 'PYEOF'
+        import json, os
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        lines = []
+        lines.append("# Autonomous Trading Bot - Performance Report")
+        lines.append("")
+        lines.append(f"**Last Updated:** {now}")
+        lines.append("")
+
+        if not os.path.isfile("trading_results.json"):
+            lines.append("> No trading_results.json found. The bot may not have completed its cycle.")
+            lines.append("")
+        else:
+            try:
+                with open("trading_results.json") as f:
+                    data = json.load(f)
+            except (json.JSONDecodeError, Exception) as e:
+                lines.append(f"> Error reading trading_results.json: {e}")
+                data = {}
+
+            stats = data.get("stats", {})
+            portfolio = data.get("portfolio", {})
+            config = data.get("config", {})
+            positions = portfolio.get("positions", {})
+            history = data.get("trade_history", [])
+
+            # Summary table
+            lines.append("## Portfolio Summary")
+            lines.append("")
+            lines.append("| Metric | Value |")
+            lines.append("|--------|-------|")
+            lines.append(f"| Initial Capital | ${config.get('initial_capital', 'N/A'):,.2f} |")
+            lines.append(f"| Current Equity | ${stats.get('current_equity', portfolio.get('equity', 0)):,.2f} |")
+            lines.append(f"| Cash | ${portfolio.get('cash', 0):,.2f} |")
+            lines.append(f"| Return | {stats.get('return_pct', portfolio.get('return_pct', 0)):.2f}% |")
+            lines.append(f"| Total Trades | {stats.get('total_trades', len(history))} |")
+            lines.append(f"| Win Rate | {stats.get('win_rate', 0):.1f}% |")
+            lines.append(f"| Total PnL | ${stats.get('total_pnl', 0):,.2f} |")
+            lines.append(f"| Avg Trade | ${stats.get('avg_trade', 0):,.2f} |")
+            lines.append(f"| Risk Per Trade | {config.get('risk_per_trade', 0)*100:.1f}% |")
+            lines.append(f"| Max Positions | {config.get('max_positions', 'N/A')} |")
+            lines.append("")
+
+            # Open positions
+            if positions:
+                lines.append(f"## Open Positions ({len(positions)})")
+                lines.append("")
+                lines.append("| Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |")
+                lines.append("|--------|-----------|-------------|-----------|-------------|----------|")
+                for sym, pos in positions.items():
+                    lines.append(
+                        f"| {sym} | {pos.get('direction', '?')} "
+                        f"| ${pos.get('entry_price', 0):,.2f} "
+                        f"| ${pos.get('stop_loss', 0):,.2f} "
+                        f"| ${pos.get('take_profit', 0):,.2f} "
+                        f"| {pos.get('strategy', '?')} |"
+                    )
+                lines.append("")
+            else:
+                lines.append("## Open Positions")
+                lines.append("No open positions.")
+                lines.append("")
+
+            # Trade history
+            if history:
+                lines.append(f"## Recent Trade History ({len(history)} trades)")
+                lines.append("")
+                lines.append("| Symbol | Direction | Entry | Exit | PnL | Strategy |")
+                lines.append("|--------|-----------|-------|------|-----|----------|")
+                for t in history[-20:]:
+                    lines.append(
+                        f"| {t.get('symbol', '?')} | {t.get('direction', '?')} "
+                        f"| ${t.get('entry_price', 0):,.2f} "
+                        f"| ${t.get('exit_price', 0):,.2f} "
+                        f"| ${t.get('pnl', 0):,.2f} "
+                        f"| {t.get('strategy', '?')} |"
+                    )
+                lines.append("")
+
+        lines.append("---")
+        lines.append("")
+        lines.append("*This report is auto-generated every 4 hours by the autonomous trading bot.*")
+
+        with open("PERFORMANCE_REPORT.md", "w") as f:
+            f.write("\n".join(lines) + "\n")
+
+        print(f"Report written to PERFORMANCE_REPORT.md ({len(lines)} lines)")
+        PYEOF
         
     - name: Commit results back to repository
       run: |

@@ -551,11 +551,14 @@ def _add_position(portfolio: dict, pick: dict, live_price: float, config: dict) 
         tp_price = live_price * (1.0 - tp_pct / 100.0)
         sl_price = live_price * (1.0 + sl_pct / 100.0)
 
-    # Quarter Kelly sizing
-    win_rate = 0.55
+    # Quarter Kelly sizing — conservative default when insufficient history
     closed = portfolio.get("total_wins", 0) + portfolio.get("total_losses", 0)
     if closed >= 10:
         win_rate = portfolio["total_wins"] / closed
+    else:
+        # No assumed edge with <10 trades — use coin-flip (50%) instead of fake 55%
+        win_rate = 0.50
+        print(f"[POSITION SIZING] Using conservative 50% WR — insufficient trade history ({closed} < 10 closed)")
     allocation = quarter_kelly_size(portfolio["equity"], win_rate, tp_pct / sl_pct)
     allocation = max(allocation, 5.0)  # Minimum $5
     allocation = min(allocation, portfolio["equity"] * 0.10)  # Max 10% per position

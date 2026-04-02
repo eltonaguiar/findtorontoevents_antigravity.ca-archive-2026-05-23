@@ -1,3 +1,32 @@
+# End-to-End Verification + Top 10 Tasks -- 2026-04-02 05:30 UTC (Claude Opus)
+
+## Verification: 16/16 CHATWITHIT Claims Now TRUE
+All files exist, syntax passes, functions verified. Two items were missing (lost in git rebases) and re-implemented:
+- `_in_cooldown()` in real_money_tracker.py — 48h cooldown now wired
+- `check_gini_drift_alerts()` in hourly_performance_monitor.py — Gini drift now monitored
+
+## E2E System Test: 7/7 PASS
+Monitor, mutations, tracker, portfolios (B-G), Mercury scorer, winner model, non-crypto resolver — all working.
+
+## Critical Fixes Shipped
+- Portfolio F KeyError: reset data file to include all 6 portfolios (B-G)
+- Fast pipeline timeout: 25min -> 40min (dead 4+ days, 4 consecutive cancellations)
+- Mobile CSS: Samsung Galaxy S21 (360px) responsive overhaul
+
+## Top 10 Next Tasks (from new-tasks agent)
+1. ~~Non-crypto resolver never fires~~ VERIFIED: already wired into standard cycle
+2. **CRITICAL**: 10+ core workflows consistently failing (Binance geoblocking, push contention)
+3. **FIXED**: Fast pipeline dead 4+ days (timeout increased)
+4. **HIGH**: Kill list not enforced at scanner level (520 killed strategies still producing picks)
+5. **HIGH**: 3 data-backed strategies not implemented (Q12 streak filter agent working)
+6. **HIGH**: Mercury 2 not wired into live scoring (Q13 agent working)
+7. **HIGH**: Gainer capture misaligned (17% capture rate, need momentum-continuation)
+8. **MEDIUM**: Regime hyper-parameter calibration job missing
+9. **MEDIUM**: MySQL schema not deployed / no promotion audit log
+10. **MEDIUM**: Anti-lookahead bias gate missing
+
+---
+
 # Data Quality Remediation: 7 CRITICAL Fake Data Files Fixed -- 2026-04-02 03:30 UTC (Claude Opus)
 
 ## Problem

@@ -183,11 +183,11 @@ def permutation_test(pnls: list[float], n_permutations: int = 5000) -> dict:
     for _ in range(n_permutations):
         shuffled = pnls.copy()
         random.shuffle(shuffled)
-        # Randomly flip signs to break any sequential structure
-        permuted = [p * random.choice([1, -1]) for p in shuffled]
+        # Permutation test: shuffle trade ORDER only, never flip signs
+        # (sign-flipping is a different test — symmetric-returns sign test)
 
-        perm_wr = sum(1 for p in permuted if p > 0) / n
-        perm_avg = sum(permuted) / n
+        perm_wr = sum(1 for p in shuffled if p > 0) / n
+        perm_avg = sum(shuffled) / n
 
         if perm_wr >= actual_wr:
             wr_count += 1
