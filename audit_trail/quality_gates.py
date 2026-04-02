@@ -195,6 +195,32 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "goldmine_1x_consensus",                      # 24% WR, -2.73% avg PnL
     "goldmine_2x_consensus",                      # 29% WR, -1.04% avg PnL
     "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
+
+    # Production audit ban (2026-04-01): 31.1% WR, -48.67% PnL, fails 75% WF folds
+    "st_rsi_momentum_confluence",                 # BANNED: 31% WR, -49% PnL, 75% WF fail
+}
+
+# ── Symbol-Restricted Strategies ────────────────────────────────────────
+# Strategies that are profitable on SOME symbols but toxic on others.
+# Only picks matching allowed symbols pass through; all others are blocked.
+# Data source: per-symbol PnL analysis from closed trades (2026-04-01 audit).
+SYMBOL_RESTRICTED_STRATEGIES = {
+    # st_obv_support_divergence: 7/15 symbols profitable (46.7% robustness per tiers JSON)
+    # Top 7 profitable symbols by PnL: AVAXUSDT (+49.9%), UNIUSDT (+17.4%),
+    # BTCUSDT (+12.3%), LTCUSDT (+8.7%), ETHUSDT (+8.0%), ARBUSDT (+6.1%), LINKUSDT (+3.9%)
+    # Banned symbols include DOTUSDT (-51.6%), ADAUSDT (-48.6%), BNBUSDT (-34.6%)
+    "st_obv_support_divergence": {
+        "AVAXUSDT", "UNIUSDT", "BTCUSDT", "LTCUSDT", "ETHUSDT", "ARBUSDT", "LINKUSDT",
+    },
+}
+
+# ── Protected Elite Strategies (DO NOT BAN) ─────────────────────────────
+# These strategies have proven elite performance and must NEVER be added to
+# PERMANENTLY_KILLED_STRATEGIES or any block list.
+PROTECTED_ELITE_STRATEGIES = {
+    # st_fear_greed_contrarian: 83.1% WR, +173.69% PnL, passes ALL walk-forward folds
+    # ALL_SYMBOL tier: profitable on 17/19 symbols (89.5% robustness)
+    "st_fear_greed_contrarian",
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -684,6 +710,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if strategy in PERMANENTLY_KILLED_STRATEGIES:
         score -= 40
         penalties.append("killed_strategy:-40")
+
+    # Symbol-restricted strategies on non-allowed symbols get heavy penalty
+    if strategy in SYMBOL_RESTRICTED_STRATEGIES:
+        _sym = str(pick.get("symbol", "") or "").upper()
+        if _sym not in SYMBOL_RESTRICTED_STRATEGIES[strategy]:
+            score -= 35
+            penalties.append("symbol_restricted:-35")
 
     # 15m anti-predictive models
     if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
@@ -1183,13 +1216,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # 15 combos with 100% WR across 141 picks — give massive boost when matched
     _100WR_COMBOS = {
         ("ml_crypto_predictor", "FETUSDT", "SHORT"): 25,
-        ("st_rsi_momentum_confluence", "ARBUSDT", "LONG"): 20,
-        ("st_rsi_momentum_confluence", "AVAXUSDT", "LONG"): 15,
+        # st_rsi_momentum_confluence combos REMOVED — strategy BANNED (2026-04-01)
         ("st_fear_greed_contrarian", "XRPUSDT", "LONG"): 15,
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
-        ("st_rsi_momentum_confluence", "ETHUSDT", "LONG"): 12,
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -1426,7 +1457,7 @@ _STRATEGY_SCORES = {
     "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
     "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
     "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
-    "st_rsi_momentum_confluence": 8,     # 62.8% WR, +0.63% avg PnL, n=258
+    # st_rsi_momentum_confluence: REMOVED — BANNED (31% WR, -49% PnL)
     "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
@@ -1479,8 +1510,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
         return False
 
-    # Block specific strategy+symbol pairs with proven 0% WR
+    # Block symbol-restricted strategies on non-allowed symbols
     strategy = str(pick.get("strategy", "") or "")
+    if strategy in SYMBOL_RESTRICTED_STRATEGIES:
+        allowed_symbols = SYMBOL_RESTRICTED_STRATEGIES[strategy]
+        if symbol.upper() not in allowed_symbols:
+            logger.debug(f"Pick rejected: {strategy} restricted to {len(allowed_symbols)} symbols, {symbol} not allowed")
+            return False
+
+    # Block specific strategy+symbol pairs with proven 0% WR
     if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
         logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
         return False
