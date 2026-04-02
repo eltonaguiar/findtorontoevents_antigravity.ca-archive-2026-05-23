@@ -1251,6 +1251,34 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 5
         penalties.append(f"single_symbol_fragile({_sym_robustness:.2f}):-5")
 
+    # Q10. MOVE EXHAUSTION PENALTY — Mercury AI item #7
+    # Rationale: Entering LONG after a >3% up move = chasing; the asset has already
+    # priced in momentum and reversal risk is elevated.  Similarly, entering SHORT
+    # after a >3% down move = chasing the dump.  Subtract 10 points to discourage
+    # regime-blind entries that ignore recent price displacement.
+    _price_chg_24h = _float(pick.get("price_change_24h"))
+    if pick.get("price_change_24h") is not None:
+        if _price_chg_24h > 3.0 and direction in ("LONG", "BUY"):
+            score -= 10
+            penalties.append(f"move_exhaustion_long(24h={_price_chg_24h:+.1f}%):-10")
+        elif _price_chg_24h < -3.0 and direction in ("SHORT", "SELL"):
+            score -= 10
+            penalties.append(f"move_exhaustion_short(24h={_price_chg_24h:+.1f}%):-10")
+
+    # Q11. VOLATILITY SPIKE PENALTY — Mercury AI item #7
+    # Rationale: When short-term (20d) volatility exceeds 2x the longer-term (60d)
+    # baseline, the regime is unstable — wider candles, more stop-loss hunting, and
+    # higher probability of SL hits.  Subtract 8 points to reflect the elevated
+    # regime risk until volatility normalises.
+    _vol_20d = _float(pick.get("volatility_20d"))
+    _vol_60d = _float(pick.get("volatility_60d"))
+    if pick.get("volatility_20d") is not None and pick.get("volatility_60d") is not None and _vol_60d > 0:
+        if _vol_20d > 2.0 * _vol_60d:
+            score -= 8
+            penalties.append(
+                f"volatility_spike(20d={_vol_20d:.4f}>2x60d={_vol_60d:.4f}):-8"
+            )
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 

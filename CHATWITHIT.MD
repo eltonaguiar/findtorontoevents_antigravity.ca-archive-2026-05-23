@@ -1,3 +1,141 @@
+# Stale System Audit + Mercury Enhancement Sprint -- 2026-04-02 03:00 UTC (Claude Opus)
+
+## Stale System Audit Results (126 systems analyzed)
+
+| Category | Systems | % | Picks | % of 13,157 |
+|---|---|---|---|---|
+| **Fresh (<=72h)** | 35 | 28% | 8,092 | 61.5% |
+| **Stale (>72h)** | 55 | 44% | 1,606 | 12.2% |
+| **Broken timestamp** | 17 | 13% | 3,459 | 26.3% |
+| **Never signaled** | 19 | 15% | 0 | 0.0% |
+
+**72% of systems are stale or broken.** Fresh systems still generate 61.5% of picks.
+
+### Immediate Actions
+1. **Purge 19 empty shells** + 13 ancient 0% WR systems (56 total DECOMMISSION)
+2. **Fix broken timestamps** on claude_gainer_st (1,727 picks!), quan_engine, signal_validation
+3. **Revive copy_trader cluster** (went stale 85h ago, 53.6% WR)
+4. **Archive 6 ai_challenge systems** (competition over)
+
+### Worth Reviving (profitable but dormant)
+revival_kimi (100% WR), revival_mercury2 (100%), revival_signal_engine (100%), chatgpt_combined (83.3%), trusted_genome (83.3%), mega_mutation (71.4%)
+
+## Mercury Enhancement Sprint (8 agents deployed)
+
+| # | Mercury Item | Agent | Status |
+|---|---|---|---|
+| 2-3 | SL calibrator + macro gates | Building sl_calibrator.py | Working |
+| 5-6 | Winner model + trader quality | Building simple_winner_model.py | Working |
+| 7 | Move exhaustion + vol spike penalties | Adding Q10-Q11 to quality_gates.py | Working |
+| 11 | Dynamic TP/SL with regime ATR | Adding to mercury2_scorer.py | Working |
+| 12 | Loss cooldown 48h upgrade | Updating real_money_tracker.py | Working |
+| 15 | Gini drift alert | **DONE** — added to monitor.py | Complete |
+| — | Mercury 2 unified scorer | Building mercury2_scorer.py | Working |
+| — | Stale system audit | **DONE** — 56 DECOMMISSION, 35 INVESTIGATE | Complete |
+
+---
+
+## 2026-04-02 — Production Data Integrity Hardening (PnL + Fabrication Controls)
+
+### Fabricated/Synthetic Data Controls
+- `alpha_engine/backtest_bridge.py` now blocks synthetic backtest augmentation by default.
+- New default behavior requires explicit opt-in (`ALLOW_SYNTHETIC_BACKTEST=1`) for research-only synthetic conversion.
+- Removed RNG-driven sampling drift in bridge capping path (stable deterministic ordering).
+
+### MySQL Ingestion Guardrails (`ejaguiar1_stocks`)
+- Added strict PnL normalization + anomaly rejection in `sync_all_picks_to_mysql.py`.
+- Rejected patterns:
+  - `ZERO_OR_NEAR_ZERO_PNL` (`abs(pnl_pct) <= 0.01`)
+  - `EXTREME_PNL_OUTLIER` (`pnl_pct < -95` or `pnl_pct > 300`)
+- Guardrails now apply to both JSON pick ingest and SQLite trade ingest before insert.
+
+### Validation Run Results
+- Added `tools/validate_production_pnl.py` and generated `alpha_engine/data/pnl_validation_report.json`.
+- Local production-file scan:
+  - `files_scanned: 65`
+  - `records_checked: 2454`
+  - `anomalies_found: 32`
+- Top anomaly sources:
+  - `alpha_engine/data/closed_picks.json` (27 anomalies, mostly near-`-96%` to `-99%`)
+  - `alpha_engine/data/closed_picks_fast.json` (5 near-zero anomalies)
+
+### Database Cleanup Executed
+- Live DB check before cleanup (`at_raw_picks`):
+  - `zero_or_near_zero: 218`
+  - `extreme: 86`
+- Applied remediation:
+  1) Created anomaly audit table `at_raw_picks_anomaly_log` (if missing)
+  2) Logged all anomalous rows with reason + original PnL
+  3) Set anomalous `pnl_pct` values to `NULL` (keeps rows, removes bad metric values)
+- Post-cleanup verification:
+  - `zero_or_near_zero: 0`
+  - `extreme: 0`
+  - `anomaly_log_rows: 304`
+
+---
+
+# Mercury AI / Inception Labs — Upgrade Feedback -- 2026-04-02 02:30 UTC
+
+## 18 Enhancement Items (4 Pillars)
+
+### Pillar 1: Data & Feature Enrichment
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 1 | Regime-aware feature set (add regime label as categorical feature) | TODO | Reduces cross-regime leakage in Bayesian model |
+| 2 | Liquidity-adjusted volume filter (store adv_30d, compute vol_pct) | TODO | Enforces 1% ADV at feature level |
+| 3 | Alternative data streams (FRED macro, Glassnode on-chain) | TODO | Extra explanatory power for noise-dominated assets |
+| 4 | Dynamic-window feature scaling (rolling 90d mu/sigma per class) | TODO | Prevents one-size-fits-all bias in Bayesian shrinkage |
+
+### Pillar 2: Model & Validation
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 5 | Regime-stratified CV (3-fold, respects regime label) | TODO | Prevents over-fitting single regime |
+| 6 | Romano-Wolf step-down correction (replaces Bonferroni) | TODO | Less conservative, controls FWER with correlated strategies |
+| 7 | Posterior-variance-scaled promotion threshold | TODO | prob > 0.9 + 0.05*sigma_post (rewards tight posteriors) |
+| 8 | Temporal decay on correlation weight (exponential lambda=0.2) | TODO | Captures correlation drift over time |
+| 9 | Gini-adjusted risk budget (shrink size by 1-(Gini-0.4)) | TODO | Auto-sizes down concentrated strategies |
+
+### Pillar 3: Execution & Risk Management
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 10 | VWAP-slippage model (calibrated a*size+b per class) | TODO | Realistic cost estimate |
+| 11 | Dynamic TP/SL (ATR * regime multiplier: bull=1.2, bear=0.8) | PARTIAL (Q5 regime scoring exists) | Aligns exits with volatility |
+| 12 | Loss-recovery cooldown (48h + require prob > 0.98) | PARTIAL (3-loss 2h cooldown exists) | Hardens existing cooldown |
+| 13 | Partial-fill simulation (>0.5% ADV = split over 2 bars) | TODO | Prevents unrealistic backtest fills |
+
+### Pillar 4: Observability & Governance
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 14 | Grafana panels with threshold lines (corr=0.75, gini=0.40) | TODO | One-glance gate health |
+| 15 | Gini drift alert (fire when 7d delta > 0.05) | TODO | Early warning before hard gate |
+| 16 | Promotion-gate audit log (JSON snapshot per status transition) | TODO | Full traceability |
+| 17 | Portfolio leaderboard auto-refresh (hourly CI push) | PARTIAL (manual hourly) | Make truly live |
+| 18 | Feature-importance heatmap (abs(w_c) per class after Bayes) | TODO | Shows which features drive edge |
+
+### 2-Week Sprint Plan
+| Day | Action |
+|-----|--------|
+| 1-2 | Add regime column to feature store, backfill historic labels |
+| 3-4 | Regime-stratified CV in walk-forward driver, test on Equity Bollinger MR |
+| 5-6 | Extend monitor_gates.py: 7-day Gini delta alert |
+| 7-8 | VWAP-slippage model for equities (fit a,b on 6 months) |
+| 9-10 | Dynamic TP/SL (ATR * regime multiplier) in real_money_tracker |
+| 11-12 | Grafana dashboard panels with thresholds + PASS/FAIL stat |
+| 13-14 | Full end-to-end backtest on all portfolios, verify new gates |
+
+### What We Already Have vs What's New
+| Already Implemented | New from Mercury AI |
+|---|---|
+| Q5 regime scoring bonus | Regime as categorical MODEL feature |
+| Q9 super strategy robustness | Gini-adjusted position SIZING |
+| 3-loss 2h cooldown | 48h cooldown + posterior prob > 0.98 |
+| WF_FAILING_CAPS/STRONG_FLOORS | Posterior-variance-scaled thresholds |
+| Symbol strength tiers | Temporal decay on correlation weight |
+| Non-crypto TP/SL resolver | VWAP-slippage model per class |
+| Scoring overrides monitor | Promotion-gate full audit log |
+
+---
+
 # Mercury 2 Quant Framework Integration -- 2026-04-02 02:00 UTC (Claude Opus + Inception Labs)
 
 ## Mercury 2 Scoring Pipeline (from Inception Labs / Mercury AI)
