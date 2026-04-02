@@ -12775,14 +12775,14 @@ setTimeout(function() { init(); }, 0);
     el('st-timeline').innerHTML = html;
   }
 
-  // Wire up buttons
-  el('st-clear').addEventListener('click', () => {
+  // Wire up buttons (null-safe — elements may not exist in template mode)
+  if (el('st-clear')) el('st-clear').addEventListener('click', () => {
     if (confirm('Clear all score tracking history? This cannot be undone.')) {
       localStorage.removeItem(ST_KEY);
       renderScoreTracker();
     }
   });
-  el('st-export').addEventListener('click', () => {
+  if (el('st-export')) el('st-export').addEventListener('click', () => {
     const snaps = getSnapshots();
     let csv = 'snapshot_time,rank,symbol,direction,score,entry,tp,sl,pnl_pct,confidence,strategy,system,trust_tier\n';
     snaps.forEach(snap => {
