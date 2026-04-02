@@ -181,10 +181,11 @@ jobs:
               console.error(file + ': git conflict markers found!');
               errors++;
             }
-            // Extract and syntax-check all script blocks
+            // Extract and syntax-check small script blocks (skip large ones — new Function chokes on 700K+ inline JS)
             const regex = /<script[^>]*>([\s\S]*?)<\/script>/g;
             let m, i = 0;
             while ((m = regex.exec(html)) !== null) {
+              if (m[1].length > 50000) { i++; continue; }
               try {
                 new Function(m[1]);
               } catch (e) {

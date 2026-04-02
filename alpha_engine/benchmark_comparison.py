@@ -246,13 +246,18 @@ def _sharpe_ratio(returns: list[float], periods_per_year: float = 365.0,
     return round((excess / std_r) * math.sqrt(periods_per_year), 4)
 
 
+def _trade_date_sort_key(x: dict) -> str:
+    d = x.get("exit_date") or x.get("entry_date") or ""
+    return d if isinstance(d, str) else ""
+
+
 def _equity_curve_from_trades(trades: list[dict]) -> list[float]:
     """Build equity curve from a list of trades with pnl_pct.
 
     Starts at 1.0 (normalized). Each trade compounds.
     """
     equity = [1.0]
-    for t in sorted(trades, key=lambda x: x.get("exit_date", x.get("entry_date", ""))):
+    for t in sorted(trades, key=_trade_date_sort_key):
         pnl = t.get("pnl_pct", 0.0)
         if pnl is None:
             pnl = 0.0
