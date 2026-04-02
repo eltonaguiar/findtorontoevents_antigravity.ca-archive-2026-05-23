@@ -44,6 +44,10 @@ DATA = BASE / "data"
 PORTFOLIO_FILE = DATA / "real_money_portfolio.json"
 PORTFOLIO_HISTORY = DATA / "real_money_history.json"
 
+BLOCKED_WEEKDAYS = {0, 6}  # Mon=0, Sun=6: 32.8-40.8% WR
+CONSEC_LOSS_COOLDOWN_THRESHOLD = 3
+CONSEC_LOSS_COOLDOWN_HOURS = 2
+
 # Selection criteria (data-backed thresholds)
 PROVEN_STRATEGIES = {
     "hs_lb_None", "drawdown_recovery_rsi_eth", "crypto_keltner_compression_expansion_v1",
