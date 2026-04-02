@@ -1,3 +1,102 @@
+# Mercury 2 Quant Framework Integration -- 2026-04-02 02:00 UTC (Claude Opus + Inception Labs)
+
+## Mercury 2 Scoring Pipeline (from Inception Labs / Mercury AI)
+
+A unified trade-scoring engine that works across ALL asset classes:
+
+```
+Feature Vector → Class Weights → Logistic Transform → Risk Budget → Regime Multiplier → Threshold Gate
+```
+
+### Step-by-Step Scoring
+| Step | What | Formula | Why |
+|------|------|---------|-----|
+| A | Feature vector | X = [ret_5d, ret_20d, ATR, Vol, Imbalance, Sentiment] | Z-scored per asset class, same features everywhere |
+| B | Class weights | score = w_c . X | From hierarchical Bayesian posterior (shrinks noisy assets toward class mean) |
+| C | Logistic transform | p = 1/(1+exp(-(score-mu)/sigma)) | Calibrated 0-1 probability of profitability |
+| D | Risk budget | r_f = min(1, ADV_30d * 0.01 / position_size) | Never exceed 1% of 30-day volume |
+| E | Regime multiplier | rho: bull=1.10, bear=0.90, high_vol=0.80 | Favor trades matching current regime |
+| F | Threshold | Accept if final_score >= tau_c (crypto=0.65, equity=0.70) | Class-specific cut-offs |
+
+### Proven Cross-Asset Strategy Families
+| Asset Class | Strategy | Core Idea |
+|---|---|---|
+| Crypto | Momentum + ATR-scaled trend | signal = sign(EMA120-EMA10) * (ATR10/price) |
+| Equities/ETFs | Earnings-surprise + price-momentum | score = a*(DEPS/EPS) + b*(momentum) |
+| FX | Carry-adjusted mean-reversion | signal = interest_rate_diff - price_zscore |
+| Futures | Term-structure roll-yield + trend | signal = sign(roll_yield) * momentum_20 |
+| Commodities | Seasonality + macro-factor | signal = seasonality * macro_factor |
+
+### Promotion Gate (from TESTING_PROTOCOL.MD)
+All must be true:
+- P(Sharpe > 0) >= 0.95 (Bayesian posterior)
+- Deflated Sharpe >= 1.64 (95% CI > 0)
+- final_score >= class threshold
+- Correlation < 0.75 vs existing PRODUCTION strategies
+- Gini <= 0.40 (edge spread across symbols)
+- Max drawdown 7d < 10%
+
+### Files Created (peer session)
+- `alpha_engine/validation/hierarchical_sharpe.py` — Bayesian edge estimation
+- `alpha_engine/validation/promotion_gate.py` — correlation + Gini gates
+- `alpha_engine/validation/sharpe_metrics.py` — Deflated + Probabilistic Sharpe
+- `.github/workflows/hierarchical-bayes.yml` — nightly Bayesian update
+
+### Regime Classifier Hyper-Parameters (to be calibrated per class)
+| Parameter | Default | Notes |
+|---|---|---|
+| Short SMA | 10 | Recent trend |
+| Long SMA | 50 | Slower reference |
+| Vol window | 30 | Rolling std of returns |
+| Vol multiplier | 2.0 | high_vol when sigma > 2x median |
+| Regime hierarchy | high_vol > bull > bear | Mutually exclusive labels |
+
+Grid-search (short=[10,15,20], long=[40,50,60], vol_k=[1.5,2.0,2.5]) per class, maximize bull-bear Sharpe spread.
+
+### Confluence Filters (stack for higher conviction)
+RSI(14) < 30 for LONG / > 70 for SHORT, MACD cross, Bollinger band bounce, VWAP breakout, order-book imbalance, funding rate, macro factor. Weight: 70% Bayesian score + 30% confluence count.
+
+### Implementation Status
+- [x] Validation framework files in repo
+- [x] Hierarchical Bayes workflow created
+- [x] Promotion gate logic written
+- [ ] Regime hyper-parameter calibration (needs nightly job)
+- [ ] Live scoring integration with quality_gates.py
+- [ ] MySQL schema deployment (tables in TESTING_PROTOCOL.MD)
+- [ ] Grafana dashboard for gate monitoring
+
+---
+
+# 7-Agent Parallel Audit: Silent Errors, API Failover, Data Quality -- 2026-04-02 01:30 UTC (Claude Opus)
+
+## Agent Results Summary
+
+### Sparse-Checkout Fix
+Added sparse-checkout to 8 failing workflows (crypto-ml-tracker, claude-gainer-ml-live, alpha-gainer-capture, quan-engine-live, volatile-alt-scanner, prediction-market-agents, alpha-engine-fast, sustained-gainer-scan) to prevent setup-python timeout from 10K+ file checkout.
+
+### API Failover Gap: 13 scripts with single-endpoint Binance calls
+system_scanner.py, outcome_tracker.py, price_validator.py, order_book_depth.py, beta_confluence_scorer.py, signal_validator.py, generate_presentation_picks.py, run_super_mutations_all.py, dna_revival.py, mega_mutation_live_tracker.py, proven_mean_reversion.py, emergency_triage.py, alpha_engine_v2.py
+
+### Silent Error Deep Scan: 6/20 "successful" workflows produce zero data
+- AsterDEX/Live Trading Bot: ALL Binance calls 451, zero market data
+- Prediction Market Agents: api_failover.get_price doesn't exist (FIXED -> fetch_price)
+- Alpha Engine Daily Picks: CRITICAL BUG - iterating over string chars not symbol list
+- Rise of the Claw: 3 circuit breakers tripped + CoinGecko trending API format changed
+
+### Fake Data Audit: 7 CRITICAL files
+onchain_metrics_agent.py, backtest_bridge.py, backtest_bundle.py, train_model.py, agent3_speculative.py, generate_trade_logs.py, comprehensive_strategy_analysis.py all use random/fabricated data in production paths.
+
+## Fixes Applied
+1. prediction_market_agents/orchestrator.py: get_price -> fetch_price
+2. momentum_catcher.py: full api_failover (verified in CI)
+3. forward_test_picks.py: api_failover + 4-mirror fallback
+4. external_data.py: fapi mirrors + Bybit OI fallback
+5. genome-daily-pipeline.yml: push retry break-on-success
+6. 8 workflows: sparse-checkout
+7. 2 workflows: YAML parse error fixes
+
+---
+
 # Testing Protocol Enhancements (v1.5) -- 2026-04-02 (Antigravity)
 
 ## 📋 Protocol Review Summary
@@ -3406,5 +3505,25 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 
 ### UI: Collapsible winners, asset filter bar, BTC tab removed
 ### Docs: LEARNINGS.md +10 entries, TESTING_PROTOCOL.MD (in progress)
+
+---
+
+### Additional Fixes (2026-04-02 continued)
+
+- **Live price sanity check**: Reject prices deviating >50% from entry (CVX -99.11% fix)
+- **CORS fix**: data-api.binance.vision moved first in Binance host list
+- **Payload optimization**: MAX_CLOSED_PICKS 2000->1000, field stripping for closed picks
+- **Verified Alpha expanded**: 3 new gates (history WR>=55%, walkforward p<0.05, score>=80+trust>=6)
+- **R:R scoring recalibrated**: Peak moved from 2.0 to 1.5 (data: 70.6% WR at 1.0-1.5)
+- **Strategy testing audit**: 148 strategies stuck after backtest, 1 super strategy found
+- **ETF picks flowing**: 1 active ETF pick confirmed after symbol field fix
+- **Score 80+ WR: 77%** (20/26) — best this session
+
+### Agents Still Running (may complete after this update)
+- TESTING_PROTOCOL.MD creation
+- What-if analysis on losers
+- Test portfolio tracker
+- Feed health monitor
+- MySQL schema extension (hit usage limit)
 
 ---

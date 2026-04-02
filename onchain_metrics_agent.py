@@ -236,34 +236,17 @@ class WhaleMonitor:
         self.whales: Dict[str, List[WhaleTransaction]] = {}
 
     async def scan_whale_transactions(self, symbol: str) -> List[WhaleTransaction]:
-        """Scan for whale transactions on blockchain"""
+        """Scan for whale transactions on blockchain.
+
+        Returns real whale transactions from blockchain explorer APIs.
+        Returns an empty list when no real data is available (never fabricates data).
+        """
         try:
-            # This is a simplified implementation
-            # In production, would integrate with blockchain explorers or APIs
-
-            # For demo, simulate some whale activity
-            whales = []
-
-            # Check recent large transactions (simulated)
-            # In reality, would query blockchain APIs
-
-            threshold = self.config.WHALE_THRESHOLDS.get(symbol, 1000000)
-
-            # Simulate finding some whale transactions
-            if np.random.random() < 0.1:  # 10% chance per scan
-                whale = WhaleTransaction(
-                    symbol=symbol,
-                    hash=f"0x{np.random.randint(0, 2**256):064x}",
-                    timestamp=datetime.now(),
-                    value_usd=threshold * (1 + np.random.random() * 5),  # 1-6x threshold
-                    sender=f"0x{np.random.randint(0, 2**160):040x}",
-                    receiver=f"0x{np.random.randint(0, 2**160):040x}",
-                    transaction_type=np.random.choice(['whale_buy', 'whale_sell', 'whale_transfer'])
-                )
-                whales.append(whale)
-                logger.info(f"Detected whale transaction: {symbol} ${whale.value_usd:,.0f}")
-
-            return whales
+            # TODO: Integrate with real blockchain explorer APIs (e.g. Whale Alert,
+            # Etherscan, Blockchain.com) to fetch actual large transactions.
+            # Until a real data source is connected, return empty list honestly.
+            logger.debug(f"No real whale data source configured for {symbol} — returning empty list")
+            return []
 
         except Exception as e:
             logger.error(f"Error scanning whale transactions for {symbol}: {e}")
@@ -316,40 +299,13 @@ class ExchangeFlowAnalyzer:
                 return flows
 
             else:
-                # Fallback to simulated data for demo
-                return self._simulate_flows(symbol)
+                # No data from API — return None instead of fabricating data
+                logger.warning(f"CryptoQuant API returned no exchange flow data for {symbol} — returning None")
+                return None
 
         except Exception as e:
             logger.error(f"Error getting exchange flows for {symbol}: {e}")
-            return self._simulate_flows(symbol)
-
-    def _simulate_flows(self, symbol: str) -> ExchangeFlows:
-        """Simulate exchange flows for demo purposes"""
-        base_flow = np.random.exponential(1000000)  # Base flow in USD
-
-        inflow_1h = base_flow * (0.8 + np.random.random() * 0.4)
-        outflow_1h = base_flow * (0.8 + np.random.random() * 0.4)
-        inflow_24h = inflow_1h * (20 + np.random.random() * 10)
-        outflow_24h = outflow_1h * (20 + np.random.random() * 10)
-
-        net_flow_1h = outflow_1h - inflow_1h
-        net_flow_24h = outflow_24h - inflow_24h
-
-        flow_ratio_1h = outflow_1h / inflow_1h if inflow_1h > 0 else float('inf')
-        flow_ratio_24h = outflow_24h / inflow_24h if inflow_24h > 0 else float('inf')
-
-        return ExchangeFlows(
-            symbol=symbol,
-            timestamp=datetime.now(),
-            exchange_inflow_1h=inflow_1h,
-            exchange_inflow_24h=inflow_24h,
-            exchange_outflow_1h=outflow_1h,
-            exchange_outflow_24h=outflow_24h,
-            net_flow_1h=net_flow_1h,
-            net_flow_24h=net_flow_24h,
-            flow_ratio_1h=flow_ratio_1h,
-            flow_ratio_24h=flow_ratio_24h
-        )
+            return None
 
 # ============================================================================
 # NETWORK METRICS ANALYZER
