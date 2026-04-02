@@ -46,7 +46,7 @@ PORTFOLIO_HISTORY = DATA / "real_money_history.json"
 
 BLOCKED_WEEKDAYS = {0, 6}  # Mon=0, Sun=6: 32.8-40.8% WR
 CONSEC_LOSS_COOLDOWN_THRESHOLD = 3
-CONSEC_LOSS_COOLDOWN_HOURS = 2
+CONSEC_LOSS_COOLDOWN_HOURS = 48  # Mercury #12: 2h->48h. Future: require posterior prob > 0.98
 
 # Selection criteria (data-backed thresholds)
 PROVEN_STRATEGIES = {
