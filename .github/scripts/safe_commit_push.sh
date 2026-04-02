@@ -28,6 +28,15 @@ if [ -n "$_TOKEN" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
     git remote set-url origin "https://x-access-token:${_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null || true
 fi
 
+# Helper: sanitize output to prevent token leakage in logs
+_sanitize() {
+    if [ -n "$_TOKEN" ]; then
+        sed "s/${_TOKEN}/***TOKEN***/g"
+    else
+        cat
+    fi
+}
+
 # Stage files
 for f in "${files_to_add[@]}"; do
     git add "$f" 2>/dev/null || true
@@ -47,12 +56,10 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     echo "=== Push attempt $attempt/$MAX_RETRIES ==="
 
     # Fresh pull before each attempt
-    git pull --rebase -X theirs origin main 2>/dev/null || {
+    git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
         echo "Rebase failed, trying merge strategy..."
         git rebase --abort 2>/dev/null || true
-        git checkout --theirs -- . 2>/dev/null || true
-        git add . 2>/dev/null || true
-        git pull --no-rebase -X theirs origin main 2>/dev/null || true
+        git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize || true
     }
 
     # Restore our stashed changes
@@ -81,14 +88,19 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Only commit if HEAD doesn't already have our message (avoid duplicate commits)
     git diff --cached --quiet || git commit -m "$commit_msg" 2>/dev/null || true
 
-    # Push (disable set -e for this command so retry loop continues)
-    set +e
-    git push origin main 2>/dev/null
-    push_rc=$?
-    set -e
+    # Push — capture exit code for retry logic
+    push_output=$(git push origin main 2>&1) && push_rc=0 || push_rc=$?
+    echo "$push_output" | _sanitize
+
     if [ $push_rc -eq 0 ]; then
         echo "Pushed successfully on attempt $attempt"
         exit 0
+    fi
+
+    # Detect fatal auth errors — no point retrying
+    if echo "$push_output" | grep -qiE "403|401|Authentication|Permission denied"; then
+        echo "ERROR: Authentication/permission failure — aborting (no retry)"
+        exit 1
     fi
 
     echo "Push failed on attempt $attempt, backing off ${backoff}s..."

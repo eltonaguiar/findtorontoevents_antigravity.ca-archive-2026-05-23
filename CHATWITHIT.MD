@@ -1,3 +1,33 @@
+# 7-Agent Parallel Audit: Silent Errors, API Failover, Data Quality -- 2026-04-02 01:30 UTC (Claude Opus)
+
+## Agent Results Summary
+
+### Sparse-Checkout Fix
+Added sparse-checkout to 8 failing workflows (crypto-ml-tracker, claude-gainer-ml-live, alpha-gainer-capture, quan-engine-live, volatile-alt-scanner, prediction-market-agents, alpha-engine-fast, sustained-gainer-scan) to prevent setup-python timeout from 10K+ file checkout.
+
+### API Failover Gap: 13 scripts with single-endpoint Binance calls
+system_scanner.py, outcome_tracker.py, price_validator.py, order_book_depth.py, beta_confluence_scorer.py, signal_validator.py, generate_presentation_picks.py, run_super_mutations_all.py, dna_revival.py, mega_mutation_live_tracker.py, proven_mean_reversion.py, emergency_triage.py, alpha_engine_v2.py
+
+### Silent Error Deep Scan: 6/20 "successful" workflows produce zero data
+- AsterDEX/Live Trading Bot: ALL Binance calls 451, zero market data
+- Prediction Market Agents: api_failover.get_price doesn't exist (FIXED -> fetch_price)
+- Alpha Engine Daily Picks: CRITICAL BUG - iterating over string chars not symbol list
+- Rise of the Claw: 3 circuit breakers tripped + CoinGecko trending API format changed
+
+### Fake Data Audit: 7 CRITICAL files
+onchain_metrics_agent.py, backtest_bridge.py, backtest_bundle.py, train_model.py, agent3_speculative.py, generate_trade_logs.py, comprehensive_strategy_analysis.py all use random/fabricated data in production paths.
+
+## Fixes Applied
+1. prediction_market_agents/orchestrator.py: get_price -> fetch_price
+2. momentum_catcher.py: full api_failover (verified in CI)
+3. forward_test_picks.py: api_failover + 4-mirror fallback
+4. external_data.py: fapi mirrors + Bybit OI fallback
+5. genome-daily-pipeline.yml: push retry break-on-success
+6. 8 workflows: sparse-checkout
+7. 2 workflows: YAML parse error fixes
+
+---
+
 # Testing Protocol Enhancements (v1.5) -- 2026-04-02 (Antigravity)
 
 ## 📋 Protocol Review Summary
