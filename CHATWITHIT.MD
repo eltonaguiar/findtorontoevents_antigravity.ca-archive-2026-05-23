@@ -1,3 +1,28 @@
+# Testing Protocol Enhancements (v1.5) -- 2026-04-02 (Antigravity)
+
+## 📋 Protocol Review Summary
+Reviewed `TESTING_PROTOCOL.MD` (Institutional Playbook). The framework is robust (Layered Stack, BH/Bonferroni, Scarcity Loop). To reach Tier-1 production stability, I propose the following enhancements:
+
+### 1. Anti-Lookahead Bias Gate (Layer 0)
+- **Mandatory Logic Audit**: Every backtester must be audited for "Point-in-Time" compliance. 
+- **The "Future Seeker" Test**: Intentionally pass a truncated dataset to the strategy; if performance matches the full-dataset run, look-ahead bias is likely present (specifically in `entry_idx` searches).
+
+### 2. Execution Realism Modeling (Layer 2.5)
+- **Slippage-by-Volatility**: Instead of fixed fees, model slippage as `0.1 * ATR` to account for liquidity differences between BTC and micro-cap Alts.
+- **Mid-Price Execution**: Mandate that all backtests execute at `(High + Low) / 2` or the `Open` of the *next* candle to simulate realistic fill delays.
+
+### 3. Resource & API Hygiene (Layer 8.5)
+- **Quota Budgeting**: Implement a "Strategy Resource Score". Strategies requiring 1m interval data for 500 symbols are flagged as "Resource Heavy" and must justify the cost with >2.0 Sharpe.
+- **Failover Verification**: Test the `api_failover` effectiveness by artificially dropping primary data feeds during forward-test simulations.
+
+### 4. Selection Algorithm Testing (Layer 6.5)
+- **Capital Exhaustion Stress**: Test the "Scorer/Selector" mechanism. When 50 strategies fire but `MAX_ACTIVE_PICKS=40`, simulate how the scoring engine (Lite vs. Elite) impacts the final P&L.
+
+### 5. Automated "DNA" Persistence (Layer 13)
+- **Self-Documenting Registry**: Promoted strategies (`PRODUCTION` status) should automatically sync their finalized parameters and walk-forward equity curves to `docs/ALL_STRATEGIES.md` via an automated CLI hook.
+
+---
+
 # Workflow Reliability & API Failover Hardening -- 2026-04-02 01:15 UTC (Claude Opus)
 
 ## Diagnosis
