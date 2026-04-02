@@ -76,6 +76,26 @@ Reviewed `TESTING_PROTOCOL.MD` (Institutional Playbook). The framework is robust
 
 # 5-Agent Audit & Non-Crypto Pipeline Fix -- 2026-04-02 01:00 UTC (Claude Opus)
 
+## TRXUSDT BLACKLISTED (-10,064% PnL)
+TRXUSDT accounts for 103% of ALL negative crypto PnL. Added to `BLOCKED_SYMBOLS` in quality_gates.py. Without TRXUSDT, crypto PnL flips from -7,279% to **+295%**.
+
+## Verified Alpha = ONLY Proven Positive Edge
+415 trades, 53.5% WR, +0.35 expectancy per trade, +146.6% total PnL. Best sources: ml_crypto_pred (PF 2.37), battleground (PF 2.10), prediction_market_consensus.
+
+## Asset Class Ranking (by provable edge, from picks inspector agent)
+1. **Crypto (ex-TRX)**: ~9,800 trades, ~46% WR, +295% PnL
+2. **Equity (clean)**: 186 trades, 46.2% WR, +16% PnL
+3. **ETF**: 15 trades, 66.7% WR (too small to trust)
+4. **Forex**: 160 trades, 32.1% WR, -36% PnL — **no edge**
+5. **Futures**: 22 trades, 28.6% WR — losing
+6. **Commodity**: 0 closures (now being resolved by new non-crypto pipeline)
+
+## System-Wide Alerts
+- Zero A-grade picks (max score 59 = grade B)
+- 10 HIGH severity strategy alerts firing
+- Smart Picks 26h stale, 33.5% historical WR
+- `ml_crypto_predictor` raw: -5,365% PnL despite 52.5% WR (tiny wins, massive losses)
+
 ## 5-Agent Parallel Audit Results
 
 Deployed 5 subagents simultaneously for comprehensive quality review:
