@@ -3713,6 +3713,26 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if forward_wr >= 0.55 and forward_trades >= 5:
         return True
 
+    # v102: Expanded verified-alpha gates
+    # Systems with history WR >= 55% on 20+ closed trades
+    history_wr = _float((pick or {}).get("history_wr"))
+    if history_wr > 1.5:
+        history_wr = history_wr / 100.0
+    history_trades = int(_float((pick or {}).get("history_trades", 0)))
+    if history_wr >= 0.55 and history_trades >= 20:
+        return True
+
+    # Walk-forward validated picks (p-value < 0.05)
+    wf_p = _float((pick or {}).get("wf_p_value"))
+    if 0 < wf_p < 0.05:
+        return True
+
+    # High-score + high-trust picks (score >= 80, trust_score >= 6)
+    score = _float((pick or {}).get("score", 0))
+    trust = _float((pick or {}).get("trust_score", 0))
+    if score >= 80 and trust >= 6:
+        return True
+
     return False
 
 
