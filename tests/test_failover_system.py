@@ -47,6 +47,17 @@ from quan_engine.health_dashboard import (
 )
 
 
+def _dummy_klines_df(n: int = 55) -> pd.DataFrame:
+    """fetch_klines accepts a source only when len(df) >= 50."""
+    return pd.DataFrame({
+        "open": [100.0] * n,
+        "high": [110.0] * n,
+        "low": [90.0] * n,
+        "close": [105.0] * n,
+        "volume": [1000.0] * n,
+    })
+
+
 # ============================================================================
 # FIXTURES
 # ============================================================================
@@ -227,11 +238,8 @@ class TestFailoverDataFetcher:
     def test_fetch_saves_to_cache(self, fetcher, cache_manager):
         """Test that successful fetches are cached."""
         symbol = "BTCUSDT"
-        mock_df = pd.DataFrame({
-            "open": [100.0], "high": [110.0],
-            "low": [90.0], "close": [105.0], "volume": [1000.0]
-        })
-        
+        mock_df = _dummy_klines_df()
+
         # Mock yfinance to succeed
         fetcher._fetch_yfinance = Mock(return_value=mock_df)
         fetcher._fetch_binance = Mock(return_value=None)
@@ -260,7 +268,7 @@ class TestFailoverDataFetcher:
         
         def mock_coingecko(*args):
             call_order.append("coingecko")
-            return pd.DataFrame({"open": [1.0], "high": [1.1], "low": [0.9], "close": [1.0], "volume": [100]})
+            return _dummy_klines_df()
         
         fetcher._fetch_yfinance = mock_yfinance
         fetcher._fetch_binance = mock_binance

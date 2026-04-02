@@ -2,8 +2,8 @@ name: Meme Coin Scanner v2  Fixed & Monitored
 
 on:
   schedule:
-    # Scan (was */10  hourly + */3h below are sufficient, saves ~4320 min/month)
-    # - cron: '*/10 * * * *'
+    # Scan every 10 minutes to maintain data freshness (Resolved 4-day staleness)
+    - cron: '*/10 * * * *'
     # Resolve past signals every 3 hours (2h window + buffer)
     - cron: '0 */3 * * *'
     # Health check every hour

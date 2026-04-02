@@ -49,7 +49,7 @@ def test_train_completes():
     from rl_agent.train import train, generate_synthetic_prices
 
     prices = generate_synthetic_prices(500)
-    results = train(prices, n_episodes=5, sharpe_penalty=0.1)
+    _agent, results = train(prices, n_episodes=5, sharpe_penalty=0.1)
 
     assert results["n_episodes"] == 5
     assert "best_sharpe" in results

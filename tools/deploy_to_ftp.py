@@ -349,6 +349,19 @@ def deploy_crypto(ftp: ftplib.FTP, main_remote_base: str = "") -> bool:
     return total > 0
 
 
+def deploy_live_monitor(ftp: ftplib.FTP, main_remote_base: str = "") -> bool:
+    """Upload live-monitor/ (sports betting API, goldmine, etc.) to /live-monitor/."""
+    base = main_remote_base if main_remote_base else "findtorontoevents.ca"
+    local_dir = WORKSPACE / "live-monitor"
+    if not local_dir.is_dir():
+        print("  -> live-monitor/ not found, skipping")
+        return False
+    remote_dir = f"{base}/live-monitor"
+    n = _upload_tree(ftp, local_dir, remote_dir)
+    print(f"  -> {n} files under live-monitor/")
+    return n > 0
+
+
 def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
     """Upload audit HTML/JS/data to /audit/ and /audit_dashboard/ (live mirrors common URLs)."""
     base = main_remote_base.rstrip("/")
@@ -524,6 +537,12 @@ def main() -> None:
             deploy_crypto(ftp, remote_path)
             if parent_root:
                 deploy_crypto(ftp, parent_root)
+            print()
+
+            print("Uploading Live Monitor (sports API, goldmine) to /live-monitor/ ...")
+            deploy_live_monitor(ftp, remote_path)
+            if parent_root:
+                deploy_live_monitor(ftp, parent_root)
             print()
 
             print("Uploading Unified Audit Dashboard to /audit/ and /audit_dashboard/ ...")

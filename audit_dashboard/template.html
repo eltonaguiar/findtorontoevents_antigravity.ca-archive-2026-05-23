@@ -12313,6 +12313,27 @@ async function init() {
           window._provenLosers = d.proven_losers || {};
         }
       }).catch(() => {});
+    // Investment Hub integrations (Protocol v4.0)
+    // 1) Multi-dimensional market context (Fear/Greed, regime, VIX, conviction)
+    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/multi_dimensional.php?action=market')
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (d) { window._multiDimMarket = d; renderMarketIntelCard(); }
+      }).catch(() => {});
+    // 2) Edge Finder algorithm win rates
+    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/edge_finder.php?action=edge_stats')
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (d) { window._edgeStats = d; }
+      }).catch(() => {});
+    // 3) Goldmine system health
+    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/goldmine_tracker.php?action=dashboard')
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (d) { window._goldmineHealth = d; }
+      }).catch(() => {});
+    // 4) KIMI unified picks (GitHub raw)
+    fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/unified_picks.json?' + Date.now())
+      .then(r => r.ok ? r.json() : null).then(d => {
+        if (d) { window._kimiPicks = d; }
+      }).catch(() => {});
   } catch(e) {}
   // Retry same-origin site JSON if we still only have embedded data and it looks stale.
   if (!freshLoaded && D.generated_at) {

@@ -387,7 +387,7 @@
 
         <div class="stats-grid">
             <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div></div>
-            <div class="stat-card"><div class="stat-label">Total Bets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0</div></div>
+            <div class="stat-card"><div class="stat-label">Settled Tickets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0 V:0</div><div class="stat-sub" id="stat-lifetime" style="font-size:0.68rem;color:#667;"></div></div>
             <div class="stat-card" style="position:relative;">
                 <div class="stat-label">Win Rate <span class="winrate-alert-icon" style="color:#f59e0b;cursor:help;font-size:0.9em;">&#9888;<span class="winrate-tooltip">
                     <strong style="color:#f59e0b;">&#9888; Win Rate Currently Low or Unknown</strong><br><br>
@@ -400,11 +400,18 @@
                     <em style="color:#888;">Paper trading only — no real money at risk.</em>
                 </span></span></div>
                 <div class="stat-value" id="stat-win-rate">0%</div>
-                <div class="stat-sub">settled bets</div>
+                <div class="stat-sub" id="stat-wr-den">wins / (W+L)</div>
             </div>
             <div class="stat-card"><div class="stat-label">ROI</div><div class="stat-value" id="stat-roi">0%</div><div class="stat-sub" id="stat-pnl">$0.00 P&amp;L</div></div>
             <div class="stat-card"><div class="stat-label">Today's Picks</div><div class="stat-value" id="stat-picks">0</div><div class="stat-sub" id="stat-avg-ev">Avg EV: --%</div></div>
             <div class="stat-card"><div class="stat-label">Active Bets</div><div class="stat-value" id="stat-active">0</div><div class="stat-sub" id="stat-reserved">$0 reserved</div></div>
+        </div>
+
+        <div id="reconciliation-banner" style="display:none;margin-bottom:1rem;padding:0.65rem 1rem;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);border-radius:10px;font-size:0.82rem;color:#fecaca;">
+            <strong>Data reconciliation flag</strong> — settled row counts do not match W+L+P/V+pending. Check lm_sports_bets <code>result</code> values.
+        </div>
+        <div id="clv-banner" style="display:none;margin-bottom:1rem;padding:0.65rem 1rem;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:10px;font-size:0.82rem;color:#b0b0d0;">
+            <strong>CLV beat rate</strong> <span id="clv-beat-inline">--</span> (entry vs closing line, where closing is known).
         </div>
 
         <div class="sport-filters">
@@ -1321,8 +1328,23 @@ function fetchDashboard() {
         chEl.style.color = ch >= 0 ? 'var(--green)' : 'var(--red)';
         document.getElementById('stat-bankroll').style.color = ch >= 0 ? 'var(--green)' : 'var(--red)';
         document.getElementById('stat-total-bets').textContent = d.total_bets || 0;
-        document.getElementById('stat-wlp').textContent = 'W:' + (d.total_wins||0) + ' L:' + (d.total_losses||0) + ' P:' + (d.total_pushes||0);
+        document.getElementById('stat-wlp').textContent = 'W:' + (d.total_wins||0) + ' L:' + (d.total_losses||0) + ' P:' + (d.total_pushes||0) + ' V:' + (d.total_voids||0);
+        var lifeEl = document.getElementById('stat-lifetime');
+        if (lifeEl && d.lifetime_bet_rows != null && d.lifetime_bet_rows !== d.total_bets) {
+            lifeEl.textContent = 'All rows in DB: ' + d.lifetime_bet_rows + ' (includes pending)';
+        } else if (lifeEl) { lifeEl.textContent = ''; }
+        var den = d.win_rate_denominator;
+        var denEl = document.getElementById('stat-wr-den');
+        if (denEl && den != null) { denEl.textContent = 'wins / (W+L) n=' + den; }
         document.getElementById('stat-win-rate').textContent = fmtPct(d.win_rate || 0);
+        var rb = document.getElementById('reconciliation-banner');
+        if (rb) { rb.style.display = (d.reconciliation_ok === false) ? 'block' : 'none'; }
+        var cb = document.getElementById('clv-banner');
+        var cbi = document.getElementById('clv-beat-inline');
+        if (cb && cbi && d.clv_beat_rate_pct != null && d.clv_tracked_settled > 0) {
+            cb.style.display = 'block';
+            cbi.textContent = fmtPct(d.clv_beat_rate_pct) + ' on ' + d.clv_tracked_settled + ' tickets (avg CLV $' + (d.avg_clv_dollars || 0) + ')';
+        } else if (cb) { cb.style.display = 'none'; }
         document.getElementById('stat-roi').textContent = fmtPct(d.roi_pct || 0);
         document.getElementById('stat-roi').style.color = (d.roi_pct||0) >= 0 ? 'var(--green)' : 'var(--red)';
         document.getElementById('stat-pnl').textContent = fmtUsd(d.total_pnl || 0) + ' P&L';
@@ -1664,8 +1686,8 @@ function fetchPerformance() {
         }
         var tablesHtml = '';
         if (d.by_sport && d.by_sport.length > 0) {
-            tablesHtml += '<h3 class="section-title">Performance by Sport</h3><table><tr><th>Sport</th><th>Bets</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>P&amp;L</th><th>ROI</th></tr>';
-            for (var i = 0; i < d.by_sport.length; i++) { var s = d.by_sport[i]; var pc = parseFloat(s.pnl) >= 0 ? 'text-green' : 'text-red'; tablesHtml += '<tr><td><strong>' + (s.sport_short||s.sport) + '</strong></td><td>' + s.bets + '</td><td>' + s.wins + '</td><td>' + s.losses + '</td><td>' + fmtPct(s.win_rate) + '</td><td class="' + pc + '">' + fmtUsd(s.pnl) + '</td><td class="' + pc + '">' + fmtPct(s.roi) + '</td></tr>'; }
+            tablesHtml += '<h3 class="section-title">Performance by Sport</h3><table><tr><th>Sport</th><th>Bets</th><th>W</th><th>L</th><th>P/V</th><th>Win Rate</th><th>CLV beat</th><th>P&amp;L</th><th>ROI</th></tr>';
+            for (var i = 0; i < d.by_sport.length; i++) { var s = d.by_sport[i]; var pc = parseFloat(s.pnl) >= 0 ? 'text-green' : 'text-red'; var pv = (s.pushes||0) + (s.voids||0); var clvb = (s.clv_beat_rate_pct != null) ? fmtPct(s.clv_beat_rate_pct) : '--'; tablesHtml += '<tr><td><strong>' + (s.sport_short||s.sport) + '</strong></td><td>' + s.bets + '</td><td>' + s.wins + '</td><td>' + s.losses + '</td><td>' + pv + '</td><td>' + fmtPct(s.win_rate) + '</td><td>' + clvb + '</td><td class="' + pc + '">' + fmtUsd(s.pnl) + '</td><td class="' + pc + '">' + fmtPct(s.roi) + '</td></tr>'; }
             tablesHtml += '</table>';
         }
         if (d.by_algorithm && d.by_algorithm.length > 0) {
@@ -1680,8 +1702,8 @@ function fetchPerformance() {
         var html = document.getElementById('perf-tables').innerHTML;
         if (d.ev_buckets && d.ev_buckets.length > 0) {
             html += '<h3 class="section-title" style="margin-top:1.5rem">EV Bucket Analysis</h3><p class="text-dim" style="font-size:0.85rem;margin-bottom:0.5rem">Do higher EV picks actually win more often?</p>';
-            html += '<table><tr><th>EV Range</th><th>Picks</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>P&amp;L</th></tr>';
-            for (var i = 0; i < d.ev_buckets.length; i++) { var b = d.ev_buckets[i]; var pc = b.pnl >= 0 ? 'text-green' : 'text-red'; html += '<tr><td><strong>' + b.range + '</strong></td><td>' + b.total + '</td><td>' + b.wins + '</td><td>' + b.losses + '</td><td>' + fmtPct(b.win_rate) + '</td><td class="' + pc + '">' + fmtUsd(b.pnl) + '</td></tr>'; }
+            html += '<table><tr><th>EV Range</th><th>Bets (W+L)</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>BEHR≈</th><th>ROI</th><th>P&amp;L</th></tr>';
+            for (var i = 0; i < d.ev_buckets.length; i++) { var b = d.ev_buckets[i]; var pc = b.pnl >= 0 ? 'text-green' : 'text-red'; var behr = (b.approx_behr_pct != null && b.approx_behr_pct > 0) ? fmtPct(b.approx_behr_pct) : '--'; var roiB = (b.roi_pct != null) ? fmtPct(b.roi_pct) : '--'; html += '<tr><td><strong>' + b.range + '</strong></td><td>' + b.total + '</td><td>' + b.wins + '</td><td>' + b.losses + '</td><td>' + fmtPct(b.win_rate) + '</td><td>' + behr + '</td><td class="' + pc + '">' + roiB + '</td><td class="' + pc + '">' + fmtUsd(b.pnl) + '</td></tr>'; }
             html += '</table>';
         }
         if (d.streaks) {
@@ -1692,11 +1714,26 @@ function fetchPerformance() {
             html += '<div class="stat-card"><div class="stat-label">Generated</div><div class="stat-value" style="font-size:0.85rem">' + (d.generated_at||'--') + '</div></div></div>';
         }
         if (d.by_book && d.by_book.length > 0) {
-            html += '<h3 class="section-title" style="margin-top:1.5rem">Performance by Sportsbook</h3><table><tr><th>Sportsbook</th><th>Picks</th><th>Wins</th><th>Win Rate</th><th>P&amp;L</th></tr>';
-            for (var i = 0; i < d.by_book.length; i++) { var b = d.by_book[i]; var pc = b.pnl >= 0 ? 'text-green' : 'text-red'; html += '<tr><td><strong>' + b.best_book + '</strong></td><td>' + b.total + '</td><td>' + b.wins + '</td><td>' + fmtPct(b.win_rate) + '</td><td class="' + pc + '">' + fmtUsd(b.pnl) + '</td></tr>'; }
+            html += '<h3 class="section-title" style="margin-top:1.5rem">Performance by Sportsbook</h3><p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">From paper tickets (<code>lm_sports_bets</code>). ROI on win+loss stake; CLV where closing line matched.</p><table><tr><th>Sportsbook</th><th>Tickets</th><th>W+L</th><th>Win Rate</th><th>BEHR≈</th><th>ROI</th><th>Avg CLV $</th><th>CLV beat</th><th>P&amp;L</th></tr>';
+            for (var i = 0; i < d.by_book.length; i++) { var b = d.by_book[i]; var pc = b.pnl >= 0 ? 'text-green' : 'text-red'; var behr = (b.approx_behr_pct != null && b.approx_behr_pct > 0) ? fmtPct(b.approx_behr_pct) : '--'; var roiBk = fmtPct(b.roi_pct || 0); var aclv = (b.avg_clv_usd != null && b.avg_clv_usd !== 0) ? b.avg_clv_usd : '--'; var clvbt = (b.clv_beat_rate_pct != null && b.clv_sample > 0) ? fmtPct(b.clv_beat_rate_pct) : '--'; html += '<tr><td><strong>' + b.best_book + '</strong></td><td>' + b.total + '</td><td>' + (b.settled_directional||0) + '</td><td>' + fmtPct(b.win_rate) + '</td><td>' + behr + '</td><td class="' + pc + '">' + roiBk + '</td><td>' + aclv + '</td><td>' + clvbt + '</td><td class="' + pc + '">' + fmtUsd(b.pnl) + '</td></tr>'; }
             html += '</table>';
         }
         document.getElementById('perf-tables').innerHTML = html;
+    });
+    fetchJson(API_BASE + 'sports_forensics.php?action=segments', function(f) {
+        if (!f || !f.ok || !f.segments || f.segments.length === 0) return;
+        var el = document.getElementById('perf-tables');
+        if (!el) return;
+        var rows = f.segments.slice().sort(function(a, b) { return Math.abs(b.pnl) - Math.abs(a.pnl); }).slice(0, 25);
+        var fh = '<h3 class="section-title" style="margin-top:1.5rem">Forensics (top segments by |P&amp;L|)</h3><p class="text-dim" style="font-size:0.78rem;margin-bottom:0.4rem">Sport × market × odds bucket × EV bucket × book. BEHR ≈ break-even hit rate at avg decimal odds.</p>';
+        fh += '<table><tr><th>Sport</th><th>Mkt</th><th>Odds</th><th>EV</th><th>Book</th><th>W-L</th><th>WR</th><th>BEHR</th><th>ROI</th><th>P&amp;L</th></tr>';
+        for (var j = 0; j < rows.length; j++) {
+            var s = rows[j];
+            var pc2 = s.pnl >= 0 ? 'text-green' : 'text-red';
+            fh += '<tr><td>' + (s.sport_short||s.sport) + '</td><td>' + (s.market||'') + '</td><td>' + s.odds_bucket + '</td><td>' + s.ev_bucket + '</td><td>' + (s.book||'') + '</td><td>' + s.wins + '-' + s.losses + '</td><td>' + fmtPct(s.win_rate_pct) + '</td><td>' + fmtPct(s.approx_behr_pct||0) + '</td><td class="' + pc2 + '">' + fmtPct(s.roi_pct||0) + '</td><td class="' + pc2 + '">' + fmtUsd(s.pnl) + '</td></tr>';
+        }
+        fh += '</table>';
+        el.innerHTML = el.innerHTML + fh;
     });
 }
 
