@@ -52,7 +52,7 @@ SYSTEM_MAP = {
     "connors_rsi2":     ["mercury2", "alpha_engine", "crypto_ml_edge"],
 }
 
-MAX_HOLD_HOURS = 240  # 10 days
+MAX_HOLD_HOURS = 168  # 7 days — auto-close stale positions (was 240/10d, anomalous accumulation)
 TP_PCT = 5.0   # 5% take-profit
 SL_PCT = 3.0   # 3% stop-loss
 MAX_CONCURRENT = 5  # max open trades per system
@@ -124,6 +124,64 @@ def _fetch_prices(symbols: list) -> dict:
         except Exception:
             continue
     return {}
+
+
+def enforce_max_concurrent(conn):
+    """Close excess open trades per system so each system never exceeds MAX_CONCURRENT.
+
+    This handles the bulk-insert anomaly where historical signals were loaded all at once
+    bypassing the MAX_CONCURRENT gate in check_new_signals, resulting in 88 open trades
+    across 2 systems (44 each) instead of the intended 5 per system.
+
+    Strategy: keep the MAX_CONCURRENT newest open trades per system; close the rest as
+    EXPIRED with the current price (fetched) or entry price if unavailable.
+    """
+    now = datetime.now(timezone.utc)
+
+    for sys_key in ALLOCATION:
+        open_trades = conn.execute(
+            "SELECT * FROM forward_test WHERE system_key=? AND status='OPEN' ORDER BY entry_time DESC",
+            (sys_key,)
+        ).fetchall()
+
+        if len(open_trades) <= MAX_CONCURRENT:
+            continue
+
+        # Keep the MAX_CONCURRENT newest; close the rest (oldest first)
+        to_close = list(open_trades)[MAX_CONCURRENT:]  # oldest are at the end (DESC sort)
+        symbols = list(set(t["symbol"] for t in to_close))
+        prices = _fetch_prices(symbols)
+
+        closed_count = 0
+        for trade in to_close:
+            sym = trade["symbol"]
+            current = prices.get(sym, trade["entry_price"])  # fallback to entry
+            entry = trade["entry_price"]
+            direction = trade["direction"]
+
+            try:
+                entry_time = datetime.fromisoformat(trade["entry_time"])
+                age_hours = (now - entry_time).total_seconds() / 3600
+            except (ValueError, TypeError):
+                age_hours = 0
+
+            if direction == "BUY":
+                pnl = round((current - entry) / entry * 100, 4)
+            else:
+                pnl = round((entry - current) / entry * 100, 4)
+
+            conn.execute("""
+                UPDATE forward_test
+                SET status='EXPIRED', exit_price=?, exit_time=?, pnl_pct=?, notes=?
+                WHERE id=?
+            """, (current, now.isoformat(), pnl,
+                  f"Closed by MAX_CONCURRENT enforcer after {age_hours:.1f}h (limit={MAX_CONCURRENT}/system)",
+                  trade["id"]))
+            closed_count += 1
+
+        if closed_count:
+            conn.commit()
+            print(f"[FWD-TEST] MAX_CONCURRENT enforcer: closed {closed_count} excess open trades for {sys_key}")
 
 
 def check_new_signals(conn):
@@ -342,6 +400,7 @@ def run():
         return
 
     conn = _get_db()
+    enforce_max_concurrent(conn)  # trim excess open trades before processing new ones
     check_new_signals(conn)
     check_open_trades(conn)
     export_results(conn)
