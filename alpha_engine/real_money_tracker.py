@@ -130,6 +130,123 @@ def _in_cooldown(portfolio: dict) -> bool:
         return False
 
 
+def _fetch_atr(symbol: str, period: int = 14) -> float:
+    """Fetch ATR from recent klines. Stdlib only."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    for mirror in BINANCE_MIRRORS:
+        try:
+            url = f"{mirror}/api/v3/klines?symbol={symbol}&interval=1h&limit={period + 1}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=8, context=ctx)
+            klines = json.loads(resp.read())
+            if len(klines) < 2:
+                continue
+            trs = []
+            for i in range(1, len(klines)):
+                high = float(klines[i][2])
+                low = float(klines[i][3])
+                prev_close = float(klines[i - 1][4])
+                tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
+                trs.append(tr)
+            return sum(trs[-period:]) / min(len(trs), period) if trs else 0.0
+        except Exception:
+            continue
+    return 0.0
+
+
+def _fetch_recent_returns(symbol: str, limit: int = 24) -> list:
+    """Fetch recent hourly returns for correlation check. Stdlib only."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    for mirror in BINANCE_MIRRORS:
+        try:
+            url = f"{mirror}/api/v3/klines?symbol={symbol}&interval=1h&limit={limit}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=8, context=ctx)
+            klines = json.loads(resp.read())
+            closes = [float(k[4]) for k in klines]
+            if len(closes) < 2:
+                return []
+            return [(closes[i] - closes[i-1]) / closes[i-1] for i in range(1, len(closes))]
+        except Exception:
+            continue
+    return []
+
+
+def _pearson_r(x: list, y: list) -> float:
+    """Compute Pearson correlation coefficient. Stdlib only."""
+    n = min(len(x), len(y))
+    if n < 5:
+        return 0.0
+    x, y = x[:n], y[:n]
+    mx = sum(x) / n
+    my = sum(y) / n
+    num = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y))
+    dx = sum((xi - mx) ** 2 for xi in x) ** 0.5
+    dy = sum((yi - my) ** 2 for yi in y) ** 0.5
+    if dx == 0 or dy == 0:
+        return 0.0
+    return num / (dx * dy)
+
+
+def _passes_correlation_gate(symbol: str, portfolio: dict, threshold: float = 0.75) -> bool:
+    """Reject if new symbol has Pearson r > threshold with any existing position."""
+    active = portfolio.get("active_positions", [])
+    if not active:
+        return True
+    new_returns = _fetch_recent_returns(symbol)
+    if not new_returns:
+        return True
+    existing_symbols = set(p.get("symbol", "") for p in active)
+    for existing_sym in existing_symbols:
+        if existing_sym == symbol:
+            continue
+        existing_returns = _fetch_recent_returns(existing_sym)
+        if not existing_returns:
+            continue
+        r = _pearson_r(new_returns, existing_returns)
+        if abs(r) > threshold:
+            print(f"  [CORRELATION GATE] Rejected {symbol}: r={r:.3f} with {existing_sym} exceeds {threshold}")
+            return False
+    return True
+
+
+def _compute_position_size(symbol: str, entry_price: float, portfolio: dict) -> float:
+    """
+    Volatility-scaled position sizing (TESTING_PROTOCOL v4.0 Section 3).
+    Risk per trade = 1% of equity scaled by ATR, capped at half-Kelly.
+    Floor 2%, ceiling 8%.
+    """
+    equity = portfolio.get("virtual_capital", VIRTUAL_CAPITAL)
+    risk_pct = 0.01
+    atr = _fetch_atr(symbol)
+    if atr > 0 and entry_price > 0:
+        risk_amount = equity * risk_pct
+        position_value = risk_amount / (atr / entry_price)
+    else:
+        position_value = equity * POSITION_SIZE_PCT
+    stats = portfolio.get("stats", {})
+    wr = stats.get("win_rate", 0.5)
+    total = stats.get("total_trades", 0)
+    if total >= 10 and wr > 0:
+        closed = portfolio.get("closed_positions", [])
+        wins = [abs(p.get("realized_pnl_pct", 0)) for p in closed if (p.get("realized_pnl_pct", 0) or 0) > 0]
+        losses = [abs(p.get("realized_pnl_pct", 0)) for p in closed if (p.get("realized_pnl_pct", 0) or 0) < 0]
+        avg_win = sum(wins) / len(wins) if wins else 1.0
+        avg_loss = sum(losses) / len(losses) if losses else 1.0
+        rr = avg_win / avg_loss if avg_loss > 0 else 1.0
+        kelly = wr - (1 - wr) / rr if rr > 0 else 0
+        half_kelly = max(kelly / 2, 0.02)
+        kelly_cap = equity * min(half_kelly, 0.08)
+        position_value = min(position_value, kelly_cap)
+    position_value = max(position_value, equity * 0.02)
+    position_value = min(position_value, equity * 0.08)
+    return round(position_value, 2)
+
+
 def _qualifies(pick: dict) -> bool:
     """Does this pick meet Real Money criteria?"""
     if datetime.now(timezone.utc).weekday() in BLOCKED_WEEKDAYS:
@@ -223,6 +340,10 @@ def select_new_positions(portfolio: dict) -> list[dict]:
 
         symbol = pick.get("symbol", "")
 
+        # Correlation gate (Protocol v4.0 Section 3)
+        if not _passes_correlation_gate(symbol, portfolio):
+            continue
+
         # Max per symbol
         if active_symbols.get(symbol, 0) >= MAX_PER_SYMBOL:
             continue
@@ -240,7 +361,7 @@ def select_new_positions(portfolio: dict) -> list[dict]:
         if entry_price <= 0:
             continue
 
-        position_value = portfolio["virtual_capital"] * POSITION_SIZE_PCT
+        position_value = _compute_position_size(symbol, entry_price, portfolio)
 
         new_positions.append({
             "symbol": symbol,
