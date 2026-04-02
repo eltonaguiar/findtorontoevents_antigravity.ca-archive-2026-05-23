@@ -220,20 +220,6 @@ function sports_perf_ev_bucket_key($ev) {
     return '0-3';
 }
 
-function sports_perf_odds_bucket_key($odds) {
-    $o = floatval($odds);
-    if ($o < 2.0) {
-        return 'lt_2';
-    }
-    if ($o < 3.0) {
-        return '2_to_3';
-    }
-    if ($o < 6.0) {
-        return '3_to_6';
-    }
-    return 'ge_6';
-}
-
 function sports_action_performance($mysqli) {
     $q = "SELECT b.*, c.closing_price AS closing_odds FROM lm_sports_bets b
           LEFT JOIN lm_sports_clv c ON b.event_id = c.event_id AND b.bookmaker_key = c.bookmaker_key
@@ -249,7 +235,6 @@ function sports_action_performance($mysqli) {
     $by_book = array();
     if ($r) {
         while ($row = $r->fetch_assoc()) {
-            $metric = sports_bet_row_to_metric_array($row);
             $nr = sports_normalize_result($row['result']);
             $ev = floatval($row['ev_pct']);
             $bk = isset($row['bookmaker']) ? $row['bookmaker'] : '';
@@ -361,7 +346,7 @@ function sports_action_performance($mysqli) {
         );
     }
     $seq = array();
-    $streak_q = $mysqli->query("SELECT result FROM lm_sports_bets WHERE result IS NOT NULL AND result != '' AND settled_at IS NOT NULL ORDER BY settled_at DESC, id DESC LIMIT 400");
+    $streak_q = $mysqli->query("SELECT result FROM lm_sports_bets WHERE result IS NOT NULL AND result != '' ORDER BY COALESCE(settled_at, placed_at) DESC, id DESC LIMIT 400");
     if ($streak_q) {
         while ($srow = $streak_q->fetch_assoc()) {
             $seq[] = sports_normalize_result($srow['result']);
@@ -379,10 +364,7 @@ function sports_action_performance($mysqli) {
             continue;
         }
         $u = ($x === 'win') ? 'w' : 'l';
-        if ($last === '') {
-            $last = $u;
-            $run = 1;
-        } else if ($u === $last) {
+        if ($last === '' || $u === $last) {
             $run++;
         } else {
             if ($last === 'w' && $run > $longest_win) {
@@ -391,9 +373,9 @@ function sports_action_performance($mysqli) {
             if ($last === 'l' && $run > $longest_loss) {
                 $longest_loss = $run;
             }
-            $last = $u;
             $run = 1;
         }
+        $last = $u;
     }
     if ($last === 'w' && $run > $longest_win) {
         $longest_win = $run;
