@@ -15,10 +15,10 @@ logger = logging.getLogger("paper_trading.mysql_sync")
 PAPER_DB = Path(__file__).parent / "data" / "paper.db"
 
 # MySQL config — same as strategy_health
-MYSQL_HOST = os.environ.get("MYSQL_HOST", "mysql.50webs.com")
-MYSQL_USER = os.environ.get("MYSQL_USER", "ejaguiar1_stocks")
-MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "stocks")
-MYSQL_DB = os.environ.get("MYSQL_DB", "ejaguiar1_stocks")
+MYSQL_HOST = os.environ.get("MYSQL_HOST") or "mysql.50webs.com"
+MYSQL_USER = os.environ.get("MYSQL_USER") or "ejaguiar1_stocks"
+MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD") or "stocks"
+MYSQL_DB = os.environ.get("MYSQL_DB") or "ejaguiar1_stocks"
 
 
 def _source_system(strategy_name: str) -> str:

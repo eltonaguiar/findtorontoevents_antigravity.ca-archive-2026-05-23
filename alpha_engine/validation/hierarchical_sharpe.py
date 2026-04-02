@@ -41,14 +41,18 @@ except ImportError:
 
 
 def get_db_connection():
-    """Create MySQL connection from environment variables."""
+    """Create MySQL connection from environment variables.
+
+    Uses `or` fallback so that empty strings (e.g. from a blank GitHub secret)
+    also trigger the default, not just absent variables.
+    """
     if not HAS_MYSQL:
         raise ImportError("mysql-connector-python is required")
     return mysql.connector.connect(
-        user=os.getenv("MYSQL_USER", "ejaguiar1_stocks"),
-        password=os.getenv("MYSQL_PASSWORD", ""),
-        host=os.getenv("MYSQL_HOST", "mysql.50webs.com"),
-        database=os.getenv("MYSQL_DB", "ejaguiar1_stocks"),
+        user=os.getenv("MYSQL_USER") or "ejaguiar1_stocks",
+        password=os.getenv("MYSQL_PASSWORD") or "",
+        host=os.getenv("MYSQL_HOST") or "mysql.50webs.com",
+        database=os.getenv("MYSQL_DB") or "ejaguiar1_stocks",
         raise_on_warnings=True,
     )
 

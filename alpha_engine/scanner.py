@@ -2962,7 +2962,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
 
         # Forward-test gate annotation -- mark signal before filtering
         gate_pass, gate_reason, tc, wr = passes_forward_gate(
-            signal["strategy"], strategy_stats)
+            signal.get("strategy", ""), strategy_stats)
         signal["forward_validated"] = gate_pass
         signal["forward_status"] = gate_reason
         signal["forward_trades"] = tc
@@ -3369,7 +3369,7 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
         if total_open >= MAX_OPEN_PICKS:
             break
 
-        strategy = signal["strategy"]
+        strategy = signal.get("strategy", "")
         strategy_open = db.count_open_picks(strategy)
         if strategy_open >= MAX_PICKS_PER_STRATEGY:
             continue
@@ -3377,7 +3377,7 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
         # Check if we already have this symbol open from this strategy
         existing = db.get_open_picks(strategy)
         existing_symbols = {p["symbol"] for p in existing}
-        if signal["symbol"] in existing_symbols:
+        if signal.get("symbol") in existing_symbols:
             continue
 
         # Per-symbol limit: max N concurrent positions on same symbol (any strategy)

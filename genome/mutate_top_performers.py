@@ -532,10 +532,10 @@ def main() -> int:
         default="",
         help="Optional source_system filter for at_signal_outcomes (empty = all sources).",
     )
-    parser.add_argument("--mysql-host", type=str, default=os.environ.get("MYSQL_HOST", "mysql.50webs.com"))
-    parser.add_argument("--mysql-user", type=str, default=os.environ.get("MYSQL_USER", "ejaguiar1_stocks"))
-    parser.add_argument("--mysql-password", type=str, default=os.environ.get("MYSQL_PASSWORD", "stocks"))
-    parser.add_argument("--mysql-db", type=str, default=os.environ.get("MYSQL_DB", "ejaguiar1_stocks"))
+    parser.add_argument("--mysql-host", type=str, default=os.environ.get("MYSQL_HOST") or "mysql.50webs.com")
+    parser.add_argument("--mysql-user", type=str, default=os.environ.get("MYSQL_USER") or "ejaguiar1_stocks")
+    parser.add_argument("--mysql-password", type=str, default=os.environ.get("MYSQL_PASSWORD") or "stocks")
+    parser.add_argument("--mysql-db", type=str, default=os.environ.get("MYSQL_DB") or "ejaguiar1_stocks")
     parser.add_argument("--csv-fallback", type=Path, default=DEFAULT_CSV_FALLBACK, help="Fallback rankings CSV.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="Output directory.")
     parser.add_argument("--no-onchain-bias", action="store_true", help="Disable on-chain bias in mutation.")

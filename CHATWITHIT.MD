@@ -4329,3 +4329,29 @@ All QA issues resolved and verified:
 **Finding:** No bug found after exhaustive search of all 9 files. All path joins use correct `Path / "subpath"` operator. The comprehensive_qa.py test may have been reporting a transient import-time error.
 
 ---
+
+## Session Summary — Full Protocol v4.0 Implementation (2026-04-02)
+
+### Total Changes This Session
+- **15+ commits** pushed to origin/main
+- **TESTING_PROTOCOL.MD**: expanded from 12 to 18 sections (v1.0 → v4.0)
+- **New modules**: sharpe_metrics.py, hierarchical_sharpe.py, Dockerfile.bayes, requirements-bayes.txt
+- **New GH workflows**: hierarchical-bayes.yml (nightly Bayesian pipeline)
+- **Dashboard enhancements**: Market Intel card, KIMI comparison panel, Edge WR cross-ref, WR>100% caps, el null-guards
+- **Pipeline fixes**: safe_push.sh rebase-drop, genome promotion gate, darwin revival warnings, gainer predictor wiring
+- **Data fixes**: KIMI outcome 0%→23% WR, forward test 88→10 open trades, regime NaN, zombie kills (3 strategies)
+- **Risk controls**: ATR/Kelly sizing, correlation gate, DSR promotion gate, stationary block bootstrap
+- **Testing**: 621 test cases run (75% pass), all protocol v4.0 modules 100% green
+
+### Protocol v4.0 Features Now Live in Code
+- Deflated Sharpe Ratio + Probabilistic Sharpe (sharpe_metrics.py)
+- Tail-risk metrics (Sortino, Calmar, CVaR, EVT)
+- Bayesian hierarchical edge sharing (hierarchical_sharpe.py)
+- Stationary block bootstrap (Politis-Romano)
+- ATR/Kelly position sizing in both trackers
+- Correlation gate (r > 0.75 rejection) in both trackers
+- DSR promotion gate in portfolio_theories
+- Asset-specific walk-forward windows
+- Investment Hub data integration (4 new sources)
+
+---

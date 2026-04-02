@@ -5933,10 +5933,18 @@ def collect_all_picks():
                 kept.append(group[0])
                 continue
             # Sort: highest score first, then most recent timestamp, then strategy name
+            def _ts_sort_key(p):
+                ts = p.get("timestamp") or p.get("created_at") or ""
+                try:
+                    from datetime import datetime
+                    return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    return 0
+
             group.sort(
                 key=lambda p: (
                     -(p.get("score") or p.get("elite_score") or 0),
-                    -(p.get("timestamp") or ""),
+                    -_ts_sort_key(p),
                     p.get("strategy") or "",
                 ),
             )

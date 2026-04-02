@@ -714,10 +714,10 @@ def store_to_mysql(results: List[StrategyResult]):
         print("pymysql not installed — skipping MySQL store")
         return
 
-    host = os.environ.get("MYSQL_HOST", "mysql.50webs.com")
-    user = os.environ.get("MYSQL_USER", "ejaguiar1_stocks")
-    password = os.environ.get("MYSQL_PASSWORD", "stocks")
-    database = os.environ.get("MYSQL_DB", "ejaguiar1_stocks")
+    host = os.environ.get("MYSQL_HOST") or "mysql.50webs.com"
+    user = os.environ.get("MYSQL_USER") or "ejaguiar1_stocks"
+    password = os.environ.get("MYSQL_PASSWORD") or "stocks"
+    database = os.environ.get("MYSQL_DB") or "ejaguiar1_stocks"
 
     try:
         conn = pymysql.connect(host=host, user=user, password=password, database=database, charset="utf8mb4", connect_timeout=10)
