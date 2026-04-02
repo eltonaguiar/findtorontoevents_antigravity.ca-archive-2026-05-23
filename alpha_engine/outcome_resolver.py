@@ -1352,16 +1352,191 @@ def print_report(report: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Non-Crypto Active Pick TP/SL Resolver (C1 fix — 2026-04-02)
+# ---------------------------------------------------------------------------
+# Problem: Futures/Commodity have 0 closures, Forex only 7/160.
+# Root cause: No pipeline checks ACTIVE non-crypto picks against live prices.
+# This function loads active picks, fetches yfinance prices, and closes
+# any that have hit TP or SL.
+
+ACTIVE_PICKS_FILE = DATA_DIR / "active_picks.json"
+MULTI_ASSET_PICKS = Path(__file__).resolve().parent.parent / "multi_asset" / "data" / "active_picks.json"
+FOREX_FUTURES_FILE = Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "forex_futures_picks.json"
+
+
+def resolve_active_non_crypto(dry_run: bool = False) -> dict:
+    """Check active non-crypto picks against live prices for TP/SL hits.
+
+    Loads from multiple sources, fetches yfinance prices, and resolves
+    any picks where price has crossed TP or SL.
+    """
+    report = {
+        "checked": 0, "resolved": 0, "tp_hits": 0, "sl_hits": 0,
+        "no_price": 0, "by_asset_class": {},
+    }
+
+    # Load active picks from multiple sources
+    active_non_crypto = []
+    for source_file in [ACTIVE_PICKS_FILE, MULTI_ASSET_PICKS, FOREX_FUTURES_FILE]:
+        if not source_file.exists():
+            continue
+        try:
+            with open(source_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            picks = data if isinstance(data, list) else data.get("picks", data.get("active", []))
+            for p in picks:
+                if _is_non_crypto(p) and is_unresolved(p):
+                    p["_source_file"] = str(source_file)
+                    active_non_crypto.append(p)
+        except Exception as e:
+            log.warning("Failed to load %s: %s", source_file, e)
+
+    # Deduplicate by symbol + direction + strategy
+    seen = set()
+    unique_picks = []
+    for p in active_non_crypto:
+        key = f"{p.get('symbol', '')}_{p.get('direction', '')}_{p.get('strategy', p.get('source', ''))}"
+        if key not in seen:
+            seen.add(key)
+            unique_picks.append(p)
+
+    log.info("Found %d unique active non-crypto picks to check", len(unique_picks))
+
+    resolved_picks = []
+    for pick in unique_picks:
+        symbol = pick.get("symbol", "")
+        entry = _safe_float(pick.get("entry_price"))
+        tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
+        sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
+        direction = _infer_direction(pick)
+        asset_class = str(pick.get("asset_class", pick.get("category", "UNKNOWN"))).upper()
+
+        if entry <= 0:
+            continue
+
+        report["checked"] += 1
+        if asset_class not in report["by_asset_class"]:
+            report["by_asset_class"][asset_class] = {"checked": 0, "resolved": 0}
+        report["by_asset_class"][asset_class]["checked"] += 1
+
+        # Fetch live price
+        live_price = fetch_price_for_pick(pick)
+        if live_price is None or live_price <= 0:
+            report["no_price"] += 1
+            continue
+
+        # Check TP/SL
+        hit_tp = False
+        hit_sl = False
+
+        if direction == "LONG":
+            if tp > 0 and live_price >= tp:
+                hit_tp = True
+            if sl > 0 and live_price <= sl:
+                hit_sl = True
+        else:  # SHORT
+            if tp > 0 and live_price <= tp:
+                hit_tp = True
+            if sl > 0 and live_price >= sl:
+                hit_sl = True
+
+        if hit_tp or hit_sl:
+            exit_price = tp if hit_tp else sl
+            pnl_pct = compute_pnl(entry, exit_price, direction)
+            outcome = classify_outcome(pnl_pct)
+
+            pick["exit_price"] = exit_price
+            pick["pnl_pct"] = round(pnl_pct, 6)
+            pick["status"] = outcome
+            pick["exit_reason"] = "TP_HIT" if hit_tp else "SL_HIT"
+            pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
+            pick["resolved_by"] = "non_crypto_resolver"
+            pick["direction"] = direction
+
+            resolved_picks.append(pick)
+            report["resolved"] += 1
+            report["by_asset_class"][asset_class]["resolved"] += 1
+            if hit_tp:
+                report["tp_hits"] += 1
+            else:
+                report["sl_hits"] += 1
+
+            log.info("RESOLVED: %s %s %s -> %s PnL=%.2f%%",
+                     symbol, direction, "TP_HIT" if hit_tp else "SL_HIT",
+                     asset_class, pnl_pct)
+
+    # Save resolved picks to closed_picks.json
+    if resolved_picks and not dry_run:
+        closed_picks = []
+        if CLOSED_PICKS_FILE.exists():
+            try:
+                with open(CLOSED_PICKS_FILE, "r", encoding="utf-8") as f:
+                    closed_picks = json.load(f)
+            except Exception:
+                pass
+
+        existing_ids = {p.get("id", "") for p in closed_picks if p.get("id")}
+        added = 0
+        for rp in resolved_picks:
+            pid = rp.get("id", f"{rp.get('symbol', '')}_{rp.get('strategy', '')}_{rp.get('resolved_at', '')}")
+            if pid not in existing_ids:
+                rp["id"] = pid
+                closed_picks.append(rp)
+                existing_ids.add(pid)
+                added += 1
+
+        with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
+            json.dump(closed_picks, f, indent=2, default=str)
+        log.info("Added %d non-crypto resolved picks to closed_picks.json", added)
+
+    # Log report
+    log_file = DATA_DIR / "outcome_resolver_log.json"
+    try:
+        log_data = []
+        if log_file.exists():
+            log_data = json.load(open(log_file, "r", encoding="utf-8"))
+        log_data.append({
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "type": "non_crypto_resolver",
+            **report,
+        })
+        if len(log_data) > 200:
+            log_data = log_data[-200:]
+        with open(log_file, "w", encoding="utf-8") as f:
+            json.dump(log_data, f, indent=2, default=str)
+    except Exception:
+        pass
+
+    return report
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Outcome Resolver for closed picks")
     parser.add_argument("--dry-run", action="store_true",
                         help="Preview resolution without modifying files")
+    parser.add_argument("--non-crypto", action="store_true",
+                        help="Also resolve active non-crypto picks against live TP/SL")
     args = parser.parse_args()
 
     report = run_outcome_resolver(dry_run=args.dry_run)
     print_report(report)
+
+    if args.non_crypto:
+        print("\n  [NON-CRYPTO RESOLVER] Checking active non-crypto picks...")
+        nc_report = resolve_active_non_crypto(dry_run=args.dry_run)
+        print(f"  Checked: {nc_report['checked']} | Resolved: {nc_report['resolved']} "
+              f"(TP: {nc_report['tp_hits']}, SL: {nc_report['sl_hits']}) | No price: {nc_report['no_price']}")
+        for ac, counts in nc_report.get("by_asset_class", {}).items():
+            print(f"    {ac}: checked={counts['checked']} resolved={counts['resolved']}")
+    elif not args.dry_run:
+        # Always run non-crypto resolver as part of the standard cycle
+        nc_report = resolve_active_non_crypto(dry_run=args.dry_run)
+        if nc_report["resolved"] > 0:
+            print(f"\n  [NON-CRYPTO] Resolved {nc_report['resolved']} picks "
+                  f"(TP: {nc_report['tp_hits']}, SL: {nc_report['sl_hits']})")
 
     if args.dry_run:
         print("\n  [DRY RUN] No files were modified.\n")
