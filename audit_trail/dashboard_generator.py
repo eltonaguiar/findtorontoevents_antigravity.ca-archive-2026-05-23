@@ -253,6 +253,57 @@ def _normalize_symbol(sym: str) -> str:
     return s
 
 
+# Multi-asset / UI labels that map to canonical survivor leaderboard keys
+_STRATEGY_BT_ALIAS_TO_CANONICAL: dict[str, str] = {
+    "multi_asset_futures_connors_rsi2": "connors_rsi2",
+}
+
+
+def _normalize_strategy_tooltip_key(name: str) -> str:
+    """Match audit_dashboard/template.html normalizeStrategyName (collapse _- and space)."""
+    if not name:
+        return ""
+    return re.sub(r"[_\-\s]+", "", name.lower()).strip()
+
+
+def _leaderboard_name_candidates_for_pick(pick: dict, strat_name: str) -> list[str]:
+    """Ordered keys to resolve collect_strategy_leaderboard rows (display label vs id prefix)."""
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def add(x: str) -> None:
+        x = (x or "").strip()
+        if not x or x in seen:
+            return
+        seen.add(x)
+        out.append(x)
+
+    add(strat_name)
+    pid = str(pick.get("id") or "")
+    if "::" in pid:
+        prefix = pid.split("::", 1)[0].strip()
+        if prefix and re.match(r"^[A-Za-z][A-Za-z0-9_]*$", prefix):
+            add(prefix)
+    for key in list(out):
+        alias = _STRATEGY_BT_ALIAS_TO_CANONICAL.get(key)
+        if alias:
+            add(alias)
+    return out
+
+
+def _resolve_leaderboard_row(strat_lookup: dict, pick: dict, strat_name: str) -> dict:
+    for cand in _leaderboard_name_candidates_for_pick(pick, strat_name):
+        row = strat_lookup.get(cand)
+        if row:
+            return row
+        nk = _normalize_strategy_tooltip_key(cand)
+        if nk:
+            row = strat_lookup.get(nk)
+            if row:
+                return row
+    return {}
+
+
 _OPEN_ACTIVE_STATUSES = {"", "OPEN", "ACTIVE", "PENDING", "LIVE"}
 
 
@@ -496,6 +547,10 @@ def _apply_external_source_gate(pick: dict, source_system: str):
         sl = _float(pick.get("stop_loss", 0))
         if entry > 0 and tp > 0 and sl > 0 and abs(entry - sl) > 0:
             rr = abs(tp - entry) / abs(entry - sl)
+    # Cap R:R at 10 — values above indicate SL too close to entry (data quality issue)
+    if rr > 10.0:
+        rr = 10.0
+        pick["rr_ratio"] = 10.0
     if 0 < rr < _EXTERNAL_RR_FLOOR:
         pick["_low_rr"] = True
         tags.append(f"low_rr={rr:.2f}")
@@ -3049,32 +3104,6 @@ JSON_PICK_SOURCES = [
     ),
     ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
     ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
-    # ── Institutional Orphan Rescue (discovered 2026-04-02) ──
-    (
-        "augmented_training",
-        None,
-        "alpha_engine/data/augmented_training.json",
-    ),
-    (
-        "pilot_cross_momentum",
-        "ml_battleground/pilots/data/cross_asset_momentum.json",
-        None,
-    ),
-    (
-        "pilot_funding_carry",
-        "ml_battleground/pilots/data/funding_carry.json",
-        None,
-    ),
-    (
-        "pilot_ou_pairs",
-        "ml_battleground/pilots/data/ou_pairs.json",
-        None,
-    ),
-    (
-        "pilot_hmm_regime",
-        "ml_battleground/pilots/data/hmm_regime_gate.json",
-        None,
-    ),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -4258,9 +4287,9 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             raw.get("signal_type", raw.get("signal", raw.get("action", ""))),
         )
     ).upper()
-    if "BUY" in direction or "LONG" in direction:
+    if "BUY" in direction or "LONG" in direction or direction == "OVER":
         direction = "LONG"
-    elif "SELL" in direction or "SHORT" in direction:
+    elif "SELL" in direction or "SHORT" in direction or direction == "UNDER":
         direction = "SHORT"
     elif not direction or direction in ("", "NONE", "UNKNOWN"):
         # Infer from TP/SL vs entry: if TP > entry, it's LONG
@@ -4696,7 +4725,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "age_hours": age_hours,
         "tp_remaining_pct": tp_remaining_pct,
         "sl_remaining_pct": sl_remaining_pct,
-        "rr_ratio": round(abs(tp_val - entry_val) / abs(entry_val - sl_val), 2)
+        "rr_ratio": min(round(abs(tp_val - entry_val) / abs(entry_val - sl_val), 2), 10.0)
         if entry_val and tp_val and sl_val and abs(entry_val - sl_val) > 0
         else None,
         "trade_timeframe": classify_timeframe(raw, source_system),
@@ -5877,7 +5906,7 @@ def collect_all_picks():
             intra_collapsed_closed,
         )
 
-    # ── Pass 2b: collapse active picks sharing (source_system, symbol, direction) ──
+    # ── Pass 2b: collapse active picks that share (source_system, symbol, direction) ──
     # The previous pass only collapses when timestamps match within 1 minute.
     # But the same system can emit picks for the same symbol+direction via
     # different strategies at different times (e.g. super_signals fires
@@ -5885,7 +5914,7 @@ def collect_all_picks():
     # "super_consensus_(alpha_engine,_kimi,_ml_crypto_pred)" hours apart).
     # For active picks, keep only the highest-scored pick per system+symbol+direction.
     def _collapse_active_same_system_symbol(picks):
-        """Remove same-system same-symbol-direction dupes regardless of strategy/timestamp."""
+        """Remove same-system same-symbol-direction duplicates regardless of strategy/timestamp."""
         from collections import defaultdict as _dd_b
 
         buckets = _dd_b(list)
@@ -5903,14 +5932,16 @@ def collect_all_picks():
             if len(group) == 1:
                 kept.append(group[0])
                 continue
-            # Pick best: highest score, then most recent timestamp
-            winner = max(
-                group,
+            # Sort: highest score first, then most recent timestamp, then strategy name
+            group.sort(
                 key=lambda p: (
-                    p.get("score") or p.get("elite_score") or 0,
-                    p.get("timestamp") or "",
+                    -(p.get("score") or p.get("elite_score") or 0),
+                    -(p.get("timestamp") or ""),
+                    p.get("strategy") or "",
                 ),
             )
+            winner = group[0]
+            # Record collapsed strategies (merge with any already collapsed)
             prev_collapsed = winner.get("_collapsed_strategies", [])
             new_collapsed = [p.get("strategy", "") for p in group[1:]]
             winner["_collapsed_strategies"] = prev_collapsed + new_collapsed
@@ -5922,8 +5953,7 @@ def collect_all_picks():
     active, same_sys_collapsed = _collapse_active_same_system_symbol(active)
     if same_sys_collapsed:
         log.info(
-            "  Same-system symbol dedup: removed %d active picks"
-            " (same source_system + symbol + direction, different strategy/timestamp)",
+            "  Same-system symbol dedup: removed %d active picks (same source_system + symbol + direction, different strategy/timestamp)",
             same_sys_collapsed,
         )
 
@@ -9437,20 +9467,21 @@ def generate():
         if _wf_path.exists():
             _wf_data = json.loads(_wf_path.read_text(encoding="utf-8"))
             for _wfs in _wf_data.get("strategies", []):
-                sk = (_wfs.get("strategy") or "").strip()
-                if not sk:
-                    continue
-                _wf_lookup[sk.lower()] = _wfs
-                # Normalized key (collapse _ - space) for id-prefix / alias alignment with leaderboard
-                _nk = re.sub(r"[_\-\s]+", "", sk.lower())
-                if _nk and _nk not in _wf_lookup:
-                    _wf_lookup[_nk] = _wfs
-            log.info("  Walk-forward results loaded: %d lookup keys", len(_wf_lookup))
+                _wf_lookup[(_wfs.get("strategy") or "").lower()] = _wfs
+            log.info("  Walk-forward results loaded: %d strategies", len(_wf_lookup))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
     # ── Enrich active picks with strategy leaderboard stats ──
-    strat_lookup = {s["strategy"]: s for s in leaderboard}
+    strat_lookup: dict[str, dict] = {}
+    for s in leaderboard:
+        name = (s.get("strategy") or "").strip()
+        if not name:
+            continue
+        strat_lookup[name] = s
+        nk = _normalize_strategy_tooltip_key(name)
+        if nk and nk not in strat_lookup:
+            strat_lookup[nk] = s
     conflict_symbols = set()
     for c in _detect_conflicts(active):
         conflict_symbols.add(
@@ -9469,14 +9500,16 @@ def generate():
 
     for pick in active + recent_closed:
         strat_name = pick.get("strategy", "")
-        lb = strat_lookup.get(strat_name, {})
+        lb = _resolve_leaderboard_row(strat_lookup, pick, strat_name)
         pick["strat_fwd_wr"] = lb.get("fwd_wr")
         pick["strat_fwd_pf"] = lb.get("fwd_pf")
         pick["strat_fwd_trades"] = lb.get("fwd_trades", 0)
         # v101: Walk-forward validation scores from walkforward_validator.py
-        wf_strat = _wf_lookup.get((strat_name or "").lower())
-        if not wf_strat and strat_name:
-            wf_strat = _wf_lookup.get(re.sub(r"[_\-\s]+", "", strat_name.lower()))
+        wf_strat = None
+        for _wf_cand in _leaderboard_name_candidates_for_pick(pick, strat_name):
+            wf_strat = _wf_lookup.get(_wf_cand.lower())
+            if wf_strat:
+                break
         if wf_strat:
             pick["wf_p_value"] = wf_strat.get("p_value")
             pick["wf_final_score"] = wf_strat.get("final_score")
@@ -9861,8 +9894,7 @@ def generate():
         log.warning("ML health collection failed: %s", e)
 
     final_active_picks = sorted(
-        [p for p in active if _is_pre_score_active_candidate(p)
-         and (p.get("asset_class") or "").upper() != "SPORTS"],  # v102: exclude sports betting
+        [p for p in active if _is_pre_score_active_candidate(p)],
         key=lambda x: x.get("timestamp", ""),
         reverse=True,
     )
@@ -10434,25 +10466,6 @@ def build_html(payload):
     template_path = ROOT / "audit_dashboard" / "template.html"
     output_path = ROOT / "audit_dashboard" / "index.html"
     external_data_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
-
-    # ── DEFINITIVE score clamp [0,100] — re-read payload from disk after booster ──
-    # The score_booster writes to disk, then we re-read. But the re-read payload
-    # might still have scores >100 from the booster's own additions.
-    # Force-clamp the DISK version that will be served to users.
-    _payload_path = ROOT / "audit_trail" / "data" / "dashboard_payload.json"
-    if _payload_path.exists():
-        _disk_payload = json.loads(_payload_path.read_text(encoding="utf-8", errors="replace"))
-        _clamped_n = 0
-        for _pl_key in ("active", "recent_closed"):
-            for _p in _disk_payload.get("picks", {}).get(_pl_key, []):
-                _s = _p.get("score")
-                if _s is not None and (float(_s) > 100 or float(_s) < 0):
-                    _p["score"] = int(min(100, max(0, float(_s))))
-                    _clamped_n += 1
-        if _clamped_n:
-            _payload_path.write_text(json.dumps(_disk_payload, indent=2, default=str), encoding="utf-8")
-            payload = _disk_payload  # use clamped version for HTML embed
-            log.info("  Final score clamp: %d picks forced to [0,100]", _clamped_n)
 
     # ── Write external JSON data file (always, even if template is missing) ──
     external_data_path.parent.mkdir(parents=True, exist_ok=True)

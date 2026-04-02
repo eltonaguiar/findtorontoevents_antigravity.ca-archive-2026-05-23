@@ -291,7 +291,19 @@ def _score_sentiment(articles: list) -> dict:
 
 
 def generate_news_picks() -> list:
-    """Portfolio B: Contrarian news sentiment picks."""
+    """Portfolio B: Contrarian news sentiment picks.
+
+    TWEAK: Added Mercury 2 regime gate (same as C).
+    In bear: only SHORT picks. In bull: only LONG picks.
+    Data: LONG 0W/1L (0% WR) vs SHORT 4W/2L (67% WR) across all portfolios.
+    """
+    # Regime gate
+    try:
+        from alpha_engine.mercury2_scorer import score_trade
+        _regime = score_trade("BTCUSDT", "LONG", "CRYPTO").get("regime", "bear")
+    except Exception:
+        _regime = "bear"
+
     articles = _fetch_crypto_news()
     if not articles:
         return []
@@ -313,17 +325,20 @@ def generate_news_picks() -> list:
         # Lowered thresholds — crypto news is sparse, net=-1 with 10 mentions is signal
         if net < 0 and s["mentions"] >= 3:
             direction = "LONG"
+            if _regime == "bear":
+                continue  # Block LONGs in bear regime (0% WR historically)
             confidence = min(0.85, 0.55 + abs(net) * 0.05 + s["mentions"] * 0.01)
             reason = f"News contrarian: {s['bear']} bearish vs {s['bull']} bullish headlines ({s['mentions']} mentions). Fading fear."
         elif net > 0 and s["mentions"] >= 3:
             direction = "SHORT"
+            if _regime == "bull":
+                continue  # Block SHORTs in bull regime
             confidence = min(0.85, 0.55 + abs(net) * 0.05 + s["mentions"] * 0.01)
             reason = f"News contrarian: {s['bull']} bullish vs {s['bear']} bearish headlines ({s['mentions']} mentions). Fading euphoria."
         elif s["mentions"] >= 5 and net == 0:
-            # High mentions but neutral sentiment — volatility play, go with trend
-            direction = "LONG"  # Default to LONG in high-attention neutral
+            direction = "SHORT" if _regime == "bear" else "LONG"
             confidence = 0.55
-            reason = f"News momentum: {s['mentions']} mentions, neutral sentiment. High attention = volatility."
+            reason = f"News momentum: {s['mentions']} mentions, regime={_regime}. Following trend."
         else:
             continue
 

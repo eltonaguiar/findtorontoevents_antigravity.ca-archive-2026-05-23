@@ -3,16 +3,6 @@ from datetime import datetime, timezone
 from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
 
 
-def _fresh_ts() -> str:
-    """UTC now — avoids crypto 48h staleness hard-reject as the calendar advances."""
-    return (
-        datetime.now(timezone.utc)
-        .replace(microsecond=0)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
-
-
 def _base_pick(**overrides):
     pick = {
         "id": "pick-1",
@@ -30,7 +20,8 @@ def _base_pick(**overrides):
         "trust_score": 6,
         "trust_label": "MODERATE",
         "confidence": 0.88,
-        "timestamp": _fresh_ts(),
+        # Fresh timestamp so age/staleness gates stay stable as wall-clock moves
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_tier": "PROVEN",
     }
     pick.update(overrides)

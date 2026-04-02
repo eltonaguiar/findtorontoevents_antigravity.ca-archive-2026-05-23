@@ -48,6 +48,9 @@ BLOCKED_WEEKDAYS = {0, 6}  # Mon=0, Sun=6: 32.8-40.8% WR
 CONSEC_LOSS_COOLDOWN_THRESHOLD = 3
 CONSEC_LOSS_COOLDOWN_HOURS = 48  # Mercury #12: 2h->48h. Future: require posterior prob > 0.98
 
+# Symbols that consistently lose in our portfolios — blacklisted from new entries
+PORTFOLIO_BLOCKED_SYMBOLS = {"ADAUSDT"}  # 0W/2L (-5.26%) in Portfolio A
+
 # Selection criteria (data-backed thresholds)
 PROVEN_STRATEGIES = {
     "hs_lb_None", "drawdown_recovery_rsi_eth", "crypto_keltner_compression_expansion_v1",
