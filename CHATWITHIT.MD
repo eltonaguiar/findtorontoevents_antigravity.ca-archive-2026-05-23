@@ -3921,3 +3921,13 @@ All 6 Python files + safe_push.sh pass syntax checks (py_compile + bash -n).
 | monte_carlo.py uses standard block bootstrap, not Politis-Romano | P3 | Protocol requires stationary block bootstrap |
 
 ---
+
+### QA Findings (2026-04-02 field-level audit)
+
+**33 scores >100**: score_booster adds points AFTER the [0,100] clamp. Need to clamp inside score_booster itself.
+**9 R:R ratios >50**: SL too close to entry (GS=132.73, OPUSDT=77.83). Need R:R cap at 10.
+**2 sports direction="OVER"**: Not LONG/SHORT. Goldmine sports picks need direction normalization.
+**1 float confidence garbage**: ADAUSDT 0.6765000000000001 from claude_gainer_st.
+**7 duplicate picks**: Same sym+dir+sys (super_signals, aggregated_picks).
+
+---
