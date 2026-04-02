@@ -272,26 +272,25 @@ class MarketBeatingBot:
         report = []
         report.append("# 🎯 Market Beating Trading System Report")
         report.append(f"\n**Generated:** {datetime.now().isoformat()}")
-        target_acc = self.config.MIN_ACCURACY_FOR_LIVE
-        report.append(f"**Status:** {'✅ BEATING MARKET' if summary['overall']['accuracy'] >= target_acc else '⏳ OPTIMIZING'}")
+        report.append(f"**Status:** {'✅ BEATING MARKET' if summary['overall']['accuracy'] >= 0.60 else '⏳ OPTIMIZING'}")
         report.append("\n---\n")
-
+        
         # Overall stats
         report.append("## 📊 Overall Performance")
         report.append(f"- **Total Signals Tracked:** {summary['total_signals_tracked']}")
         report.append(f"- **Signals Validated:** {summary['total_validated']}")
         report.append(f"- **Overall Accuracy:** {summary['overall']['accuracy']:.1%}")
-        report.append(f"- **Target Accuracy:** {target_acc:.0%}")
-        report.append(f"- **Status:** {'✅ ABOVE TARGET' if summary['overall']['accuracy'] >= target_acc else '⏳ BELOW TARGET'}")
+        report.append(f"- **Target Accuracy:** 60%")
+        report.append(f"- **Status:** {'✅ ABOVE TARGET' if summary['overall']['accuracy'] >= 0.60 else '⏳ BELOW TARGET'}")
         report.append("")
-
+        
         # Crypto performance (priority)
         report.append("## 💎 Crypto Performance (Priority)")
         report.append("| Asset | Accuracy | Signals | Status |")
         report.append("|-------|----------|---------|--------|")
         for symbol, stats in summary['crypto'].items():
             if stats['total_signals'] > 0:
-                status = "✅" if stats['accuracy'] >= target_acc else "⚠️" if stats['accuracy'] >= 0.50 else "❌"
+                status = "✅" if stats['accuracy'] >= self.config.MIN_ACCURACY_FOR_LIVE else "⚠️" if stats['accuracy'] >= 0.50 else "❌"
                 report.append(f"| {symbol} | {stats['accuracy']:.1%} | {stats['total_signals']} | {status} |")
         report.append("")
 
@@ -301,7 +300,7 @@ class MarketBeatingBot:
         report.append("|------|----------|---------|--------|")
         for symbol, stats in summary['forex'].items():
             if stats['total_signals'] > 0:
-                status = "✅" if stats['accuracy'] >= target_acc else "⚠️" if stats['accuracy'] >= 0.50 else "❌"
+                status = "✅" if stats['accuracy'] >= self.config.MIN_ACCURACY_FOR_LIVE else "⚠️" if stats['accuracy'] >= 0.50 else "❌"
                 report.append(f"| {symbol} | {stats['accuracy']:.1%} | {stats['total_signals']} | {status} |")
         report.append("")
         
