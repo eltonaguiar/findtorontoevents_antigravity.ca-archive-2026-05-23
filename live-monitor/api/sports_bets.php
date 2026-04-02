@@ -1,0 +1,367 @@
+<?php
+/**
+ * Paper sports bets: dashboard, active/history, auto_place, settle.
+ * PHP 5.2 compatible.
+ */
+require_once dirname(__FILE__) . '/sports_db.php';
+require_once dirname(__FILE__) . '/sports_metrics_lib.php';
+
+$action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : 'dashboard');
+$key = isset($_GET['key']) ? $_GET['key'] : (isset($_POST['key']) ? $_POST['key'] : '');
+
+function sports_api_key_ok($k) {
+    return ($k === 'livetrader2026');
+}
+
+function sports_fetch_all_bets_for_metrics($mysqli) {
+    $q = "SELECT b.*, c.closing_price AS closing_odds FROM lm_sports_bets b
+          LEFT JOIN lm_sports_clv c ON b.event_id = c.event_id AND b.bookmaker_key = c.bookmaker_key
+          AND b.market = c.market AND b.pick = c.outcome_name";
+    $r = $mysqli->query($q);
+    $rows = array();
+    if ($r) {
+        while ($row = $r->fetch_assoc()) {
+            $rows[] = sports_bet_row_to_metric_array($row);
+        }
+    }
+    return $rows;
+}
+
+function sports_fetch_bets_rows($mysqli, $whereSql) {
+    $q = "SELECT b.*, c.closing_price AS closing_odds FROM lm_sports_bets b
+          LEFT JOIN lm_sports_clv c ON b.event_id = c.event_id AND b.bookmaker_key = c.bookmaker_key
+          AND b.market = c.market AND b.pick = c.outcome_name
+          WHERE " . $whereSql;
+    $r = $mysqli->query($q);
+    $rows = array();
+    if ($r) {
+        while ($row = $r->fetch_assoc()) {
+            $rows[] = $row;
+        }
+    }
+    return $rows;
+}
+
+function sports_dashboard($mysqli) {
+    $INITIAL = 1000.0;
+    $allMetricRows = sports_fetch_all_bets_for_metrics($mysqli);
+    $m = sports_compute_settled_metrics($allMetricRows);
+
+    $pnlRow = $mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
+    $total_pnl = 0.0;
+    if ($pnlRow && ($pr = $pnlRow->fetch_assoc())) {
+        $total_pnl = floatval($pr['tp']);
+    }
+    $bankroll = $INITIAL + $total_pnl;
+
+    $activeR = $mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending'");
+    $active_bets = 0;
+    if ($activeR && ($ar = $activeR->fetch_assoc())) {
+        $active_bets = intval($ar['c']);
+    }
+
+    $resR = $mysqli->query("SELECT COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending'");
+    $reserved = 0.0;
+    if ($resR && ($rr = $resR->fetch_assoc())) {
+        $reserved = floatval($rr['s']);
+    }
+
+    $hist = array();
+    $hr = $mysqli->query("SELECT snapshot_date, bankroll FROM lm_sports_bankroll ORDER BY snapshot_date ASC LIMIT 90");
+    if ($hr) {
+        while ($hrow = $hr->fetch_assoc()) {
+            $hist[] = array(
+                'snapshot_date' => $hrow['snapshot_date'],
+                'bankroll' => floatval($hrow['bankroll']),
+            );
+        }
+    }
+
+    $by_sport = array();
+    $sr = $mysqli->query("SELECT DISTINCT sport FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
+    $sports = array();
+    if ($sr) {
+        while ($srow = $sr->fetch_assoc()) {
+            $sports[] = $srow['sport'];
+        }
+    }
+    for ($si = 0; $si < count($sports); $si++) {
+        $sp = $sports[$si];
+        $spEsc = $mysqli->real_escape_string($sp);
+        $br = sports_fetch_bets_rows($mysqli, "b.sport = '" . $spEsc . "' AND b.result IS NOT NULL AND b.result != ''");
+        $metricArr = array();
+        for ($bi = 0; $bi < count($br); $bi++) {
+            $metricArr[] = sports_bet_row_to_metric_array($br[$bi]);
+        }
+        $sm = sports_compute_settled_metrics($metricArr);
+        $pnlSp = 0.0;
+        for ($bi = 0; $bi < count($br); $bi++) {
+            $pnlSp += floatval($br[$bi]['pnl']);
+        }
+        $staked = floatval($sm['total_staked_settled']);
+        $roi_sp = ($staked > 0) ? round(100.0 * $pnlSp / $staked, 2) : 0.0;
+        $by_sport[] = array(
+            'sport' => $sp,
+            'sport_short' => sports_sport_short($sp),
+            'bets' => $sm['wins'] + $sm['losses'] + $sm['pushes'] + $sm['voids'],
+            'wins' => $sm['wins'],
+            'losses' => $sm['losses'],
+            'pushes' => $sm['pushes'],
+            'voids' => $sm['voids'],
+            'settled_directional' => $sm['settled_for_wr'],
+            'win_rate' => $sm['win_rate_pct'],
+            'pnl' => round($pnlSp, 2),
+            'roi' => $roi_sp,
+            'avg_clv' => $sm['avg_clv'],
+            'clv_beat_rate_pct' => $sm['clv_beat_rate_pct'],
+        );
+    }
+
+    $by_alg = array();
+    $ar2 = $mysqli->query("SELECT DISTINCT algorithm FROM lm_sports_bets WHERE result IS NOT NULL AND result != ''");
+    $algs = array();
+    if ($ar2) {
+        while ($arow = $ar2->fetch_assoc()) {
+            $algs[] = $arow['algorithm'];
+        }
+    }
+    for ($ai = 0; $ai < count($algs); $ai++) {
+        $alg = $algs[$ai];
+        $algEsc = $mysqli->real_escape_string($alg);
+        $br = sports_fetch_bets_rows($mysqli, "b.algorithm = '" . $algEsc . "' AND b.result IS NOT NULL AND b.result != ''");
+        $metricArr = array();
+        for ($bi = 0; $bi < count($br); $bi++) {
+            $metricArr[] = sports_bet_row_to_metric_array($br[$bi]);
+        }
+        $am = sports_compute_settled_metrics($metricArr);
+        $pnlA = 0.0;
+        for ($bi = 0; $bi < count($br); $bi++) {
+            $pnlA += floatval($br[$bi]['pnl']);
+        }
+        $stakedA = floatval($am['total_staked_settled']);
+        $roi_a = ($stakedA > 0) ? round(100.0 * $pnlA / $stakedA, 2) : 0.0;
+        $by_alg[] = array(
+            'algorithm' => $alg,
+            'bets' => $am['wins'] + $am['losses'] + $am['pushes'] + $am['voids'],
+            'wins' => $am['wins'],
+            'losses' => $am['losses'],
+            'win_rate' => $am['win_rate_pct'],
+            'pnl' => round($pnlA, 2),
+            'roi' => $roi_a,
+        );
+    }
+
+    $total_settled_tickets = $m['closed_bets'];
+    $life = 0;
+    $lc = $mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_bets");
+    if ($lc && ($lrow = $lc->fetch_assoc())) {
+        $life = intval($lrow['c']);
+    }
+    $out = array(
+        'ok' => true,
+        'bankroll' => round($bankroll, 2),
+        'bankroll_change' => round($bankroll - $INITIAL, 2),
+        'total_bets' => $total_settled_tickets,
+        'lifetime_bet_rows' => $life,
+        'total_wins' => $m['wins'],
+        'total_losses' => $m['losses'],
+        'total_pushes' => $m['pushes'],
+        'total_voids' => $m['voids'],
+        'total_pushes_voids_combined' => $m['pushes'] + $m['voids'],
+        'win_rate' => $m['win_rate_pct'],
+        'win_rate_denominator' => $m['settled_for_wr'],
+        'metrics_caption' => 'Win rate uses wins / (wins + losses) only. Pushes and voids are separate. ROI uses stake on win+loss tickets.',
+        'roi_pct' => $m['roi_pct'],
+        'total_pnl' => round($total_pnl, 2),
+        'active_bets' => $active_bets,
+        'pending_bets' => $active_bets,
+        'reserved_amount' => round($reserved, 2),
+        'bankroll_history' => $hist,
+        'by_sport' => $by_sport,
+        'by_algorithm' => $by_alg,
+        'metrics_detail' => $m,
+        'avg_clv_dollars' => $m['avg_clv'],
+        'clv_beat_rate_pct' => $m['clv_beat_rate_pct'],
+        'clv_tracked_settled' => $m['avg_clv_sample'],
+        'reconciliation_ok' => $m['reconciliation_ok'],
+    );
+    echo json_encode($out);
+}
+
+function sports_bet_out_json($mysqli, $rows) {
+    $out = array();
+    for ($i = 0; $i < count($rows); $i++) {
+        $b = $rows[$i];
+        $nr = sports_normalize_result(isset($b['result']) ? $b['result'] : '');
+        $resUi = $nr;
+        if ($resUi === 'win') {
+            $resUi = 'won';
+        }
+        if ($resUi === 'loss') {
+            $resUi = 'lost';
+        }
+        $out[] = array(
+            'sport' => $b['sport'],
+            'sport_short' => sports_sport_short($b['sport']),
+            'home_team' => $b['home_team'],
+            'away_team' => $b['away_team'],
+            'pick' => $b['pick'],
+            'market' => $b['market'],
+            'bookmaker' => $b['bookmaker'],
+            'odds' => floatval($b['odds']),
+            'bet_amount' => floatval($b['bet_amount']),
+            'ev_pct' => floatval($b['ev_pct']),
+            'commence_time' => $b['commence_time'],
+            'game_date' => isset($b['game_date']) ? $b['game_date'] : '',
+            'result' => $resUi,
+            'pnl' => isset($b['pnl']) ? floatval($b['pnl']) : null,
+        );
+    }
+    echo json_encode(array('ok' => true, 'bets' => $out));
+}
+
+if ($action === 'dashboard') {
+    sports_dashboard($sports_mysqli);
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'active') {
+    $rows = sports_fetch_bets_rows($sports_mysqli, "(b.result IS NULL OR b.result = '') AND b.status = 'pending'");
+    sports_bet_out_json($sports_mysqli, $rows);
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'history') {
+    $sport = isset($_GET['sport']) ? $_GET['sport'] : '';
+    $where = "b.result IS NOT NULL AND b.result != ''";
+    if ($sport !== '' && $sport !== 'all') {
+        $where .= " AND b.sport = '" . $sports_mysqli->real_escape_string($sport) . "'";
+    }
+    $rows = sports_fetch_bets_rows($sports_mysqli, $where . " ORDER BY b.settled_at DESC LIMIT 500");
+    sports_bet_out_json($sports_mysqli, $rows);
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'auto_place') {
+    if (!sports_api_key_ok($key)) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $min_ev = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 3.0;
+    $max_bets = isset($_GET['max_bets']) ? intval($_GET['max_bets']) : 5;
+    if ($max_bets < 1) {
+        $max_bets = 1;
+    }
+    if ($max_bets > 20) {
+        $max_bets = 20;
+    }
+
+    $denyBooks = array('fliff', 'betanysports');
+    $denyParts = array();
+    for ($di = 0; $di < count($denyBooks); $di++) {
+        $denyParts[] = "'" . $sports_mysqli->real_escape_string($denyBooks[$di]) . "'";
+    }
+    $denyList = implode(',', $denyParts);
+
+    $q = "SELECT * FROM lm_sports_value_bets WHERE status = 'active' AND ev_pct >= " . floatval($min_ev) . "
+          AND best_book_key NOT IN (" . $denyList . ")
+          ORDER BY ev_pct DESC LIMIT " . intval($max_bets * 3);
+    $r = $sports_mysqli->query($q);
+    $placed = 0;
+    $skipped = 0;
+    $details = array();
+    if ($r) {
+        while ($row = $r->fetch_assoc()) {
+            if ($placed >= $max_bets) {
+                break;
+            }
+            $eid = $sports_mysqli->real_escape_string($row['event_id']);
+            $chk = $sports_mysqli->query("SELECT id FROM lm_sports_bets WHERE event_id = '" . $eid . "' AND pick = '" . $sports_mysqli->real_escape_string($row['outcome_name']) . "' LIMIT 1");
+            if ($chk && $chk->num_rows > 0) {
+                $skipped++;
+                continue;
+            }
+            $odds = floatval($row['best_odds']);
+            if ($odds > 6.0 && floatval($row['ev_pct']) < 15.0) {
+                $skipped++;
+                continue;
+            }
+            $kelly = floatval($row['kelly_bet']);
+            if ($kelly < 0.5) {
+                $kelly = 0.5;
+            }
+            $ct = $row['commence_time'];
+            $gd = (strlen($ct) >= 10) ? substr($ct, 0, 10) : $ct;
+            $imp = ($odds > 0) ? round(1.0 / $odds, 4) : 0;
+            $ins = "INSERT INTO lm_sports_bets (event_id, sport, home_team, away_team, commence_time, game_date, bet_type, market, pick, pick_point, bookmaker, bookmaker_key, odds, implied_prob, bet_amount, potential_payout, algorithm, ev_pct, status, placed_at) VALUES ('"
+                . $eid . "','"
+                . $sports_mysqli->real_escape_string($row['sport']) . "','"
+                . $sports_mysqli->real_escape_string($row['home_team']) . "','"
+                . $sports_mysqli->real_escape_string($row['away_team']) . "','"
+                . $sports_mysqli->real_escape_string($ct) . "','"
+                . $sports_mysqli->real_escape_string($gd) . "','"
+                . $sports_mysqli->real_escape_string($row['bet_type']) . "','"
+                . $sports_mysqli->real_escape_string($row['market']) . "','"
+                . $sports_mysqli->real_escape_string($row['outcome_name']) . "',NULL,'"
+                . $sports_mysqli->real_escape_string($row['best_book']) . "','"
+                . $sports_mysqli->real_escape_string($row['best_book_key']) . "',"
+                . $odds . "," . $imp . ","
+                . $kelly . ","
+                . round($kelly * $odds, 2) . ",'value_bet',"
+                . floatval($row['ev_pct']) . ",'pending',NOW())";
+            if ($sports_mysqli->query($ins)) {
+                $placed++;
+                $details[] = array(
+                    'event' => $row['away_team'] . ' @ ' . $row['home_team'],
+                    'pick' => $row['outcome_name'],
+                    'market' => $row['market'],
+                    'odds' => $odds,
+                    'ev_pct' => floatval($row['ev_pct']),
+                    'bet_amount' => $kelly,
+                );
+            }
+        }
+    }
+    $pnlRow = $sports_mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IS NOT NULL");
+    $br = 1000.0;
+    if ($pnlRow && ($pr = $pnlRow->fetch_assoc())) {
+        $br += floatval($pr['tp']);
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'bets_placed' => $placed,
+        'bets_skipped' => $skipped,
+        'bankroll' => round($br, 2),
+        'details' => $details,
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'settle') {
+    if (!sports_api_key_ok($key)) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'settled' => 0,
+        'won' => 0,
+        'lost' => 0,
+        'push' => 0,
+        'voided' => 0,
+        'net_pnl' => 0,
+        'bankroll' => 1000,
+        'note' => 'Use production ESPN settlement job or extend this endpoint with score lookup.',
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
+echo json_encode(array('ok' => false, 'error' => 'unknown action'));
+$sports_mysqli->close();
