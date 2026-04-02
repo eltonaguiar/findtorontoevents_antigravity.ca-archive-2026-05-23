@@ -191,6 +191,16 @@ def select_new_positions(portfolio: dict) -> list[dict]:
     """Select new qualifying picks not already in portfolio."""
     if _in_cooldown(portfolio):
         return []
+
+    # Drawdown circuit breaker: skip new entries if breaker is active
+    try:
+        from alpha_engine.drawdown_circuit_breaker import is_drawdown_breaker_active
+        if is_drawdown_breaker_active():
+            print("  [REAL MONEY] Drawdown circuit breaker ACTIVE -- skipping new entries")
+            return []
+    except ImportError:
+        pass
+
     # Load dashboard data
     dashboard_path = BASE.parent / "audit_dashboard" / "data" / "dashboard_data.json"
     if not dashboard_path.exists():
@@ -380,6 +390,15 @@ def run_tracker() -> dict:
 
     # 5. Append to history
     _append_history(portfolio, now)
+
+    # 6. Run drawdown circuit breaker check (after stats + history updated)
+    try:
+        from alpha_engine.drawdown_circuit_breaker import check_drawdown_breaker
+        check_drawdown_breaker(portfolio)
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"  [REAL MONEY] Drawdown breaker check failed (non-fatal): {e}")
 
     return portfolio
 
