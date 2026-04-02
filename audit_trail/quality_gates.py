@@ -216,7 +216,8 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
 # Symbols with known data quality issues (token redenomination, bad price feeds)
 # These should be excluded from ALL strategies until price feed is verified.
 BLOCKED_SYMBOLS = {
-    "KATUSDT",   # Token redenomination: entry 0.0108 → live 0.1408 (13x jump)
+    "KATUSDT",   # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
+    "TRXUSDT",   # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
 }
 
 # PnL sanity bounds — if computed PnL is outside these bounds and entry/live math
