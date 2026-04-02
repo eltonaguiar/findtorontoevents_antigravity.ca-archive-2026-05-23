@@ -120,6 +120,48 @@ HARDCODED_PASS_MUTATIONS: Dict[str, Dict[str, Any]] = {
         "trades": 27,
         "confidence": 0.74,
     },
+    "quan_engine_scalp": {
+        "inverse_name": "inverse_quan_engine_scalp",
+        "wr": 0.70,
+        "pf": 2.0,
+        "trades": 1643,
+        "confidence": 0.70,
+    },
+    "binance_smart_money": {
+        "inverse_name": "inverse_binance_smart_money",
+        "wr": 0.70,
+        "pf": 2.0,
+        "trades": 10,
+        "confidence": 0.70,
+    },
+    "CCI Reversal Scout": {
+        "inverse_name": "inverse_cci_reversal_scout",
+        "wr": 0.70,
+        "pf": 2.0,
+        "trades": 10,
+        "confidence": 0.70,
+    },
+    "macd-momentum": {
+        "inverse_name": "inverse_macd_momentum",
+        "wr": 0.70,
+        "pf": 2.0,
+        "trades": 6,
+        "confidence": 0.65,
+    },
+    "gainer_compression_relaxed_mut": {
+        "inverse_name": "inverse_gainer_compression_relaxed",
+        "wr": 0.65,
+        "pf": 1.5,
+        "trades": 15,
+        "confidence": 0.65,
+    },
+    "MeanReversionBB": {
+        "inverse_name": "inverse_mean_reversion_bb",
+        "wr": 0.60,
+        "pf": 1.3,
+        "trades": 37,
+        "confidence": 0.60,
+    },
 }
 
 # Default ATR multipliers for inverse TP/SL when no ATR data available

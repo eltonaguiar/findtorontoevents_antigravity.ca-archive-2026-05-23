@@ -144,6 +144,13 @@ PROVEN_INVERSE_STRATEGIES = {
     "crypto_rsi_whaleconfirmed_v1",
     "atr_regime_rsi",
     "winner_pattern_precursor_inverse",
+    # 2026-04-01: Degraded strategy inverses (0% WR originals)
+    "inverse_quan_engine_scalp",
+    "inverse_binance_smart_money",
+    "inverse_cci_reversal_scout",
+    "inverse_macd_momentum",
+    "inverse_gainer_compression_relaxed",
+    "inverse_mean_reversion_bb",
 }
 
 # SHORT strategy exemptions - these have proven profitable SHORT performance
