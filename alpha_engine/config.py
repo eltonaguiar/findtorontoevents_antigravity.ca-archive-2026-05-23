@@ -23,8 +23,23 @@ MACRO_TICKERS = {
 # Backtest start date for data loading (YYYY-MM-DD)
 BACKTEST_START = "2020-01-01"
 
-# Default universe identifier used by UniverseManager
-DEFAULT_UNIVERSE = "default"
+# Default universe for UniverseManager (must be a list of tickers, NOT a string)
+DEFAULT_UNIVERSE = [
+    # Mega-cap tech
+    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA",
+    # Financials
+    "JPM", "GS", "WFC", "BAC", "V", "MA",
+    # Healthcare
+    "UNH", "JNJ", "PFE", "ABBV", "LLY",
+    # Consumer
+    "WMT", "HD", "MCD", "KO", "PEP", "PG", "COST",
+    # Industrials / Energy
+    "BA", "CAT", "CVX", "XOM",
+    # Telecom / Media
+    "DIS", "VZ", "T", "NFLX", "CRM",
+    # Broad ETFs (benchmark)
+    "SPY", "QQQ", "IWM",
+]
 
 # Sector ETFs for sector analysis (used by UniverseManager)
 SECTOR_ETFS = ["XLK", "XLV", "XLF", "XLY", "XLP", "XLI", "XLE", "XLB", "XLU", "XLRE", "XLC"]
@@ -425,29 +440,32 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
 }
 
 # -- Forex (yfinance tickers) --
+# carry_yield_diff: annualized interest rate differential (base - quote)
+# Updated 2026-04-01: Fed 4.25%, ECB 2.50%, BoJ 0.50%, RBA 4.10%, RBNZ 3.75%,
+#   BoC 2.75%, SNB 0.25%, BoE 4.50%
 FOREX_SYMBOLS: dict[str, dict] = {
     "EURUSD=X": {"name": "EUR/USD", "cat": "forex",
-                 "base": "EUR", "quote": "USD", "carry_yield_diff": -0.5},
+                 "base": "EUR", "quote": "USD", "carry_yield_diff": -1.75},
     "GBPUSD=X": {"name": "GBP/USD", "cat": "forex",
                  "base": "GBP", "quote": "USD", "carry_yield_diff": 0.25},
     "USDJPY=X": {"name": "USD/JPY", "cat": "forex",
                  "base": "USD", "quote": "JPY", "carry_yield_diff": 4.5},
     "AUDUSD=X": {"name": "AUD/USD", "cat": "forex",
-                 "base": "AUD", "quote": "USD", "carry_yield_diff": 0.75},
+                 "base": "AUD", "quote": "USD", "carry_yield_diff": 1.2},
     "USDCAD=X": {"name": "USD/CAD", "cat": "forex",
-                 "base": "USD", "quote": "CAD", "carry_yield_diff": 0.5},
+                 "base": "USD", "quote": "CAD", "carry_yield_diff": -0.3},
     "NZDUSD=X": {"name": "NZD/USD", "cat": "forex",
-                 "base": "NZD", "quote": "USD", "carry_yield_diff": 1.0},
+                 "base": "NZD", "quote": "USD", "carry_yield_diff": 1.5},
     "USDCHF=X": {"name": "USD/CHF", "cat": "forex",
-                 "base": "USD", "quote": "CHF", "carry_yield_diff": 3.0},
+                 "base": "USD", "quote": "CHF", "carry_yield_diff": 4.0},
     "EURJPY=X": {"name": "EUR/JPY", "cat": "forex",
-                 "base": "EUR", "quote": "JPY", "carry_yield_diff": 4.0},
+                 "base": "EUR", "quote": "JPY", "carry_yield_diff": 2.0},
     "GBPJPY=X": {"name": "GBP/JPY", "cat": "forex",
-                 "base": "GBP", "quote": "JPY", "carry_yield_diff": 4.75},
+                 "base": "GBP", "quote": "JPY", "carry_yield_diff": 4.0},
     "AUDJPY=X": {"name": "AUD/JPY", "cat": "forex",
-                 "base": "AUD", "quote": "JPY", "carry_yield_diff": 5.25},
+                 "base": "AUD", "quote": "JPY", "carry_yield_diff": 3.6},
     "EURGBP=X": {"name": "EUR/GBP", "cat": "forex",
-                 "base": "EUR", "quote": "GBP", "carry_yield_diff": -0.75},
+                 "base": "EUR", "quote": "GBP", "carry_yield_diff": -2.0},
 }
 
 # Per-symbol PnL concentration cap (FETUSDT was 52% of all profits)
@@ -506,6 +524,8 @@ FUTURES_SYMBOLS: dict[str, dict] = {
     "GC=F":  {"name": "Gold",              "cat": "futures", "exchange": "COMEX"},
     "SI=F":  {"name": "Silver",            "cat": "futures", "exchange": "COMEX"},
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures", "exchange": "CBOT"},
+    "ZT=F":  {"name": "2-Year T-Note",     "cat": "futures", "exchange": "CBOT"},
+    "RTY=F": {"name": "Russell 2000 E-mini","cat": "futures", "exchange": "CME"},
 }
 
 # -- ETF symbols (distinct from EQUITY_SYMBOLS for clarity) --

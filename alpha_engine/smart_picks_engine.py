@@ -97,7 +97,7 @@ BANNED_SYSTEMS = {
     # Underperforming / Failing technical indicators (2026-03-28)
     "kimi_signal_tracking",           # 13% weekly WR, -18% to -34% PnL outliers
     "macd_rsi_confluence",            # 12% weekly WR vs 22% baseline
-    "st_fear_greed_contrarian",       # 36% WR, inconsistently regime-dependent
+    # "st_fear_greed_contrarian",     # UNBANNED: 70.2% WR on 262 trades, protected_strategies. 36% WR claim was cherry-picked window.
     "macd_crossover",                 # DNA mutation target triggered (35% WR)
     "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
@@ -793,6 +793,30 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 score += 5  # all 3 signal categories agree — bonus
         except Exception:
             pass  # fail-open
+
+    # ── EQUITY FACTOR MODEL + EARNINGS PEAD BOOST ────────────────────
+    # For equity picks: apply multi-factor scoring (Value/Momentum/Quality)
+    # and Post-Earnings Announcement Drift (PEAD) confidence boost.
+    # This modifies score by up to +/-10 pts based on fundamental factors.
+    factor_boost_pts = 0
+    if asset_class == "equity":
+        try:
+            from equity_factor_model import compute_factor_boost, compute_earnings_boost, compute_factor_score
+            _fb = compute_factor_boost(sym)
+            _eb = compute_earnings_boost(sym)
+            # Convert confidence adjustments to score points (0.10 conf ~ 10 pts)
+            factor_boost_pts = int((_fb + _eb) * 100)
+            if factor_boost_pts != 0:
+                score = max(0, min(100, score + factor_boost_pts))
+                _fs, _fd = compute_factor_score(sym)
+                if factor_boost_pts > 0:
+                    explanation_parts.append(f"Factor+PEAD boost (+{factor_boost_pts}, {_fd})")
+                else:
+                    explanation_parts.append(f"Factor+PEAD penalty ({factor_boost_pts}, {_fd})")
+        except ImportError:
+            pass
+        except Exception:
+            pass  # Fail-open: don't break scoring
 
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"

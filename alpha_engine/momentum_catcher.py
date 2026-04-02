@@ -19,6 +19,14 @@ try:
 except ImportError:
     raise SystemExit("requests library required: pip install requests")
 
+# Use shared api_failover for resilient multi-exchange data fetching
+try:
+    from alpha_engine import api_failover as _failover
+except ImportError:
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from alpha_engine import api_failover as _failover
+
 # -- Constants ------------------------------------------------------------------
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -32,120 +40,53 @@ MIN_SCORE = 60
 TP_PCT = 0.05   # 5% take profit
 SL_PCT = 0.03   # 3% stop loss
 
-# Binance Futures API failover chain (per MEMORY.md rule)
-BINANCE_FUTURES_URLS = [
-    "https://fapi.binance.com",
-    "https://fapi1.binance.com",
-    "https://fapi2.binance.com",
-    "https://fapi3.binance.com",
-]
-BINANCE_SPOT_URL = "https://api.binance.com"
-
 KLINE_DELAY = 0.1  # 100ms between kline fetches
 
 # Death hours (UTC 13-16) -- low liquidity, more fakeouts
 DEATH_HOURS = {13, 14, 15, 16}
 
-# Binance spot klines for BTC regime detection (api1/api2/api3 failover)
-BINANCE_KLINE_URLS = [
-    "https://api1.binance.com",
-    "https://api2.binance.com",
-    "https://api3.binance.com",
-    "https://api.binance.com",
-    "https://data-api.binance.vision",
-]
-
 
 def fetch_btc_4h_regime():
-    """Fetch BTC 4h regime with Binance klines failover.
+    """Fetch BTC 4h regime via api_failover (Binance->Bybit->KuCoin->CoinGecko->CryptoCompare).
 
     Returns (regime, change_pct):
       "bearish" if < -1%, "bullish" if > +1%, else "neutral".
     """
-    for base in BINANCE_KLINE_URLS:
+    klines = _failover.fetch_klines("BTCUSDT", interval="1h", limit=5)
+    if klines and len(klines) >= 4:
         try:
-            resp = requests.get(
-                f"{base}/api/v3/klines",
-                params={"symbol": "BTCUSDT", "interval": "1h", "limit": 5},
-                timeout=10,
-            )
-            resp.raise_for_status()
-            klines = resp.json()
-            if klines and len(klines) >= 4:
-                open_4h = float(klines[0][1])
-                close_now = float(klines[-1][4])
-                if open_4h > 0:
-                    change = (close_now - open_4h) / open_4h * 100
-                    if change < -1.0:
-                        return "bearish", round(change, 2)
-                    elif change > 1.0:
-                        return "bullish", round(change, 2)
-                    return "neutral", round(change, 2)
-        except Exception:
-            continue
-
-    # Fallback: CoinGecko
-    try:
-        resp = requests.get(
-            "https://api.coingecko.com/api/v3/simple/price",
-            params={"ids": "bitcoin", "vs_currencies": "usd", "include_24hr_change": "true"},
-            timeout=10,
-        )
-        data = resp.json()
-        approx_4h = data.get("bitcoin", {}).get("usd_24h_change", 0) / 6.0
-        if approx_4h < -1.0:
-            return "bearish", round(approx_4h, 2)
-        elif approx_4h > 1.0:
-            return "bullish", round(approx_4h, 2)
-        return "neutral", round(approx_4h, 2)
-    except Exception:
-        pass
+            open_4h = float(klines[0][1])
+            close_now = float(klines[-1][4])
+            if open_4h > 0:
+                change = (close_now - open_4h) / open_4h * 100
+                if change < -1.0:
+                    return "bearish", round(change, 2)
+                elif change > 1.0:
+                    return "bullish", round(change, 2)
+                return "neutral", round(change, 2)
+        except (ValueError, IndexError, TypeError):
+            pass
     return "neutral", 0.0
 
 
-# -- API helpers ----------------------------------------------------------------
-
-def _get(url, params=None, timeout=15):
-    """HTTP GET with timeout."""
-    resp = requests.get(url, params=params, timeout=timeout)
-    resp.raise_for_status()
-    return resp.json()
-
+# -- API helpers (using shared api_failover) ------------------------------------
 
 def fetch_futures_tickers():
-    """Fetch 24hr ticker for ALL Binance Futures USDT pairs with failover."""
-    for base in BINANCE_FUTURES_URLS:
-        try:
-            data = _get(f"{base}/fapi/v1/ticker/24hr")
-            # Filter to USDT pairs only
-            return [t for t in data if t["symbol"].endswith("USDT")]
-        except Exception as e:
-            print(f"  Futures ticker failed on {base}: {e}")
-            continue
+    """Fetch 24hr ticker for ALL USDT pairs via api_failover.
 
-    # Last resort: spot API (different endpoint format)
-    try:
-        print("  Falling back to Binance spot API...")
-        data = _get(f"{BINANCE_SPOT_URL}/api/v3/ticker/24hr")
-        return [t for t in data if t["symbol"].endswith("USDT")]
-    except Exception as e:
-        print(f"  Spot API also failed: {e}")
-        return []
+    Uses multi-exchange failover: Binance mirrors -> Bybit -> CoinGecko.
+    """
+    data = _failover.fetch_ticker_24h("")  # empty = all tickers
+    if data and isinstance(data, list):
+        return [t for t in data if t.get("symbol", "").endswith("USDT")]
+    print("  WARNING: All ticker sources failed")
+    return []
 
 
 def fetch_klines(symbol, interval="1h", limit=12):
-    """Fetch klines for a symbol with failover."""
-    params = {"symbol": symbol, "interval": interval, "limit": limit}
-    for base in BINANCE_FUTURES_URLS:
-        try:
-            return _get(f"{base}/fapi/v1/klines", params=params)
-        except Exception:
-            continue
-    # Spot fallback
-    try:
-        return _get(f"{BINANCE_SPOT_URL}/api/v3/klines", params=params)
-    except Exception:
-        return []
+    """Fetch klines via api_failover (Binance->Bybit->KuCoin->CoinGecko->CryptoCompare)."""
+    result = _failover.fetch_klines(symbol, interval=interval, limit=limit)
+    return result if result else []
 
 
 # -- Technical indicators -------------------------------------------------------

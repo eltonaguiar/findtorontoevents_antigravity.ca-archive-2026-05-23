@@ -115,7 +115,7 @@ UNIVERSE = {
     "SOXX":  {"name": "Semiconductor", "class": "ETF",         "sector": "Technology"},
     "ARKK":  {"name": "ARK Innovation","class": "ETF",         "sector": "Innovation"},
 
-    # --- FUTURES (10 contracts) ---
+    # --- FUTURES (11 contracts) ---
     "ES=F":  {"name": "S&P 500 E-mini","class": "FUTURES",     "sector": "Indices"},
     "NQ=F":  {"name": "Nasdaq E-mini", "class": "FUTURES",     "sector": "Indices"},
     "YM=F":  {"name": "Dow E-mini",    "class": "FUTURES",     "sector": "Indices"},
@@ -125,19 +125,22 @@ UNIVERSE = {
     "ZN=F":  {"name": "10-Yr T-Note",  "class": "FUTURES",     "sector": "Rates"},
     "HG=F":  {"name": "Copper",        "class": "FUTURES",     "sector": "Metals"},
     "NG=F":  {"name": "Natural Gas",   "class": "FUTURES",     "sector": "Energy"},
+    "ZT=F":  {"name": "2-Yr T-Note",   "class": "FUTURES",     "sector": "Rates"},
 
     # --- FOREX (11 pairs) ---
-    "EURUSD=X": {"name": "EUR/USD",    "class": "FOREX",       "sector": "Major", "carry": -0.5},
+    # Carry yields updated 2026-04-01 (Fed 4.25%, ECB 2.50%, BoJ 0.50%,
+    # RBA 4.10%, RBNZ 3.75%, BoC 2.75%, SNB 0.25%, BoE 4.50%)
+    "EURUSD=X": {"name": "EUR/USD",    "class": "FOREX",       "sector": "Major", "carry": -1.75},
     "USDJPY=X": {"name": "USD/JPY",    "class": "FOREX",       "sector": "Major", "carry": 4.5},
     "GBPUSD=X": {"name": "GBP/USD",    "class": "FOREX",       "sector": "Major", "carry": 0.25},
-    "AUDUSD=X": {"name": "AUD/USD",    "class": "FOREX",       "sector": "Commodity", "carry": 0.75},
-    "NZDUSD=X": {"name": "NZD/USD",    "class": "FOREX",       "sector": "Commodity", "carry": 1.0},
-    "USDCAD=X": {"name": "USD/CAD",    "class": "FOREX",       "sector": "Commodity", "carry": 0.5},
-    "USDCHF=X": {"name": "USD/CHF",    "class": "FOREX",       "sector": "Major", "carry": 2.0},
-    "EURJPY=X": {"name": "EUR/JPY",    "class": "FOREX",       "sector": "Cross", "carry": 4.0},
-    "EURGBP=X": {"name": "EUR/GBP",    "class": "FOREX",       "sector": "Cross", "carry": -0.75},
-    "AUDNZD=X": {"name": "AUD/NZD",    "class": "FOREX",       "sector": "Cross", "carry": -0.25},
-    "CADJPY=X": {"name": "CAD/JPY",    "class": "FOREX",       "sector": "Cross", "carry": 4.0},
+    "AUDUSD=X": {"name": "AUD/USD",    "class": "FOREX",       "sector": "Commodity", "carry": 1.2},
+    "NZDUSD=X": {"name": "NZD/USD",    "class": "FOREX",       "sector": "Commodity", "carry": 1.5},
+    "USDCAD=X": {"name": "USD/CAD",    "class": "FOREX",       "sector": "Commodity", "carry": -0.3},
+    "USDCHF=X": {"name": "USD/CHF",    "class": "FOREX",       "sector": "Major", "carry": 4.0},
+    "EURJPY=X": {"name": "EUR/JPY",    "class": "FOREX",       "sector": "Cross", "carry": 2.0},
+    "EURGBP=X": {"name": "EUR/GBP",    "class": "FOREX",       "sector": "Cross", "carry": -2.0},
+    "AUDNZD=X": {"name": "AUD/NZD",    "class": "FOREX",       "sector": "Cross", "carry": 0.35},
+    "CADJPY=X": {"name": "CAD/JPY",    "class": "FOREX",       "sector": "Cross", "carry": 2.25},
 }
 
 # ---------------------------------------------------------------------------
@@ -145,7 +148,7 @@ UNIVERSE = {
 # ---------------------------------------------------------------------------
 CORRELATION_GROUPS = {
     "us_large_index": ["SPY", "QQQ", "ES=F", "NQ=F", "XLK", "IWM", "YM=F"],
-    "us_bonds": ["TLT", "ZN=F", "HYG"],
+    "us_bonds": ["TLT", "ZN=F", "ZT=F", "HYG"],
     "gold": ["GLD", "GC=F"],
     "oil_energy": ["CL=F", "XLE", "XOM", "CVX"],
     "big_tech": ["AAPL", "MSFT", "NVDA", "GOOGL", "META"],
@@ -957,51 +960,166 @@ def strategy_credit_spread(df, symbol, info, regime, all_data):
 
 
 def strategy_forex_carry_momentum(df, symbol, info, regime):
-    """Forex Connors RSI-2 mean reversion — adapted from our proven stock strategy.
+    """Forex carry trade with trend filter (Lustig et al., 2011).
 
-    Backtest learnings: original carry+momentum had 46% WR, -0.041% avg PnL.
-    Problem was 59% of trades expired at max hold with 2% SL / 3% TP too tight.
-
-    New approach: Use the proven Connors RSI-2 logic (60.9% WR on stocks) adapted
-    for forex with wider TP/SL to account for forex lower volatility.
-    Only trade when RSI(2) is extreme — this is our best edge.
+    Rule: go LONG high-yield currencies ONLY when carry > 0 AND price > SMA200.
+    Interest rate differential momentum: if carry is widening (recent price
+    momentum accelerating in carry direction), boost confidence.
+    Previous approach (Connors RSI-2) was wrong for carry — carry is a trend
+    strategy, not mean-reversion. 23 closed trades showed 4.3% WR.
     """
     if info.get("class") != "FOREX":
         return None
-    if len(df) < 100:
+    if len(df) < 200:
+        return None
+
+    carry = info.get("carry", 0)
+    # --- CORE RULE: Only trade positive carry (Lustig 2011) ---
+    if carry <= 0:
         return None
 
     close = df["Close"]
     price = float(close.iloc[-1])
-    rsi2 = float(rsi(close, 2).iloc[-1])
-    rsi14 = float(rsi(close, 14).iloc[-1])
-    sma200 = float(sma(close, 200).iloc[-1]) if len(df) >= 200 else float(sma(close, 50).iloc[-1])
+    sma200_val = float(sma(close, 200).iloc[-1])
 
-    if not all(np.isfinite([price, rsi2, rsi14, sma200])):
+    if not all(np.isfinite([price, sma200_val])):
         return None
 
-    # LONG: RSI(2) < 5 (extreme oversold) + price above long-term trend
-    # This mirrors our proven hyperopt_connors_rsi2 which has Sharpe 1.46
-    if rsi2 < 5 and price > sma200:
-        conf = min(0.85, 0.65 + (5 - rsi2) * 0.04)
-        if rsi14 < 30:
-            conf += 0.05  # Double oversold confirmation
+    # --- TREND FILTER: price must be > SMA200 ---
+    if price <= sma200_val:
+        return None  # Below trend = carry crash risk
+
+    rsi14 = float(rsi(close, 14).iloc[-1])
+    if rsi14 > 70:
+        return None  # Overbought, wait for pullback
+
+    # --- Interest rate differential momentum ---
+    # Proxy: 20d momentum accelerating vs 60d = "widening" differential
+    mom_20d = float(close.iloc[-1] / close.iloc[-20] - 1) if len(close) >= 20 else 0
+    mom_60d = float(close.iloc[-1] / close.iloc[-60] - 1) if len(close) >= 60 else mom_20d
+    carry_widening = mom_20d > 0 and mom_20d > mom_60d / 3
+
+    # Volatility filter: skip elevated vol (carry unwind conditions)
+    returns = close.pct_change().dropna()
+    if len(returns) >= 60:
+        vol_20d = float(returns.iloc[-20:].std() * (252 ** 0.5))
+        vol_60d = float(returns.iloc[-60:].std() * (252 ** 0.5))
+        if vol_60d > 0 and vol_20d / vol_60d > 1.3:
+            return None  # Vol spike = carry unwind risk
+
+    # Confidence: carry size + trend strength + differential momentum
+    trend_strength = (price - sma200_val) / sma200_val
+    conf = min(0.78, 0.52 + carry / 15.0 + min(0.05, trend_strength * 2.0))
+    if carry_widening:
+        conf += 0.04
+    else:
+        conf -= 0.03
+    conf = max(0.52, min(0.78, conf))
+
+    return {
+        "direction": "LONG",
+        "signal_type": "BUY",
+        "confidence": conf,
+        "reason": (f"Carry +{carry:.1f}% + SMA200 trend, "
+                   f"{'widening' if carry_widening else 'narrowing'} diff, "
+                   f"RSI(14)={rsi14:.0f}, trend_str={trend_strength:.3f}"),
+    }
+
+
+def strategy_commodity_momentum(df, symbol, info, regime, all_data):
+    """Cross-Commodity Momentum (Asness, Moskowitz, Pedersen 2013).
+
+    Rank commodities by 3-month (63 trading day) return.
+    Go LONG top 2 performers, SHORT bottom 1.
+
+    Academic basis: "Value and Momentum Everywhere" (AMP 2013, JFE).
+    Cross-sectional momentum in commodities: Sharpe 0.60-0.90,
+    low correlation with equity momentum. Works because commodity
+    returns are driven by fundamental supply/demand cycles that
+    trend persistently.
+
+    Only activates for FUTURES-class symbols in energy/metals sectors.
+    """
+    if info.get("class") != "FUTURES":
+        return None
+    sector = info.get("sector", "")
+    if sector not in ("Energy", "Metals"):
+        return None
+    if len(df) < 80:
+        return None
+
+    # Commodity universe: only energy and metals futures from all_data
+    COMMODITY_TICKERS = {
+        "CL=F", "GC=F", "SI=F", "HG=F", "NG=F",
+        "ZN=F",  # include for ranking diversity
+    }
+
+    # Compute 63-day (3-month) returns for all available commodities
+    returns_list = []
+    for ticker in COMMODITY_TICKERS:
+        if ticker not in all_data:
+            continue
+        tdf = all_data[ticker]
+        if len(tdf) < 70:
+            continue
+        close = tdf["Close"]
+        price_now = float(close.iloc[-1])
+        price_63d = float(close.iloc[-63]) if len(close) >= 63 else float(close.iloc[0])
+        if price_63d <= 0:
+            continue
+        ret_3m = (price_now - price_63d) / price_63d
+        returns_list.append((ticker, ret_3m, price_now))
+
+    if len(returns_list) < 4:
+        return None  # Need at least 4 commodities to rank meaningfully
+
+    # Sort by 3-month return (highest first)
+    returns_list.sort(key=lambda x: x[1], reverse=True)
+
+    # Find this symbol's rank
+    symbol_rank = None
+    symbol_ret = None
+    for i, (t, r, _) in enumerate(returns_list):
+        if t == symbol:
+            symbol_rank = i
+            symbol_ret = r
+            break
+
+    if symbol_rank is None:
+        return None
+
+    total = len(returns_list)
+
+    # LONG top 2 performers
+    if symbol_rank < 2 and symbol_ret > 0.01:
+        conf = min(0.82, 0.58 + abs(symbol_ret) * 1.5 + (2 - symbol_rank) * 0.03)
+        seasonal = _seasonal_confidence_adj(symbol, "LONG")
+        conf *= seasonal
+        conf = min(0.85, max(0.55, conf))
         return {
             "direction": "LONG",
             "signal_type": "BUY",
-            "confidence": max(0.55, conf),
-            "reason": f"Forex RSI-2 MR: RSI(2)={rsi2:.1f}, above SMA200, RSI(14)={rsi14:.0f}",
+            "confidence": round(conf, 2),
+            "reason": (f"Commodity momentum: {symbol} ranked #{symbol_rank+1}/{total} "
+                       f"(3m ret={symbol_ret*100:+.1f}%), LONG top-2 [AMP 2013]"),
+            "seasonal_adj": seasonal,
         }
 
-    # SHORT: RSI(2) > 95 (extreme overbought) + price below long-term trend
-    if rsi2 > 95 and price < sma200:
-        conf = min(0.80, 0.60 + (rsi2 - 95) * 0.04)
+    # SHORT bottom 1 performer
+    if symbol_rank == total - 1 and symbol_ret < -0.01:
+        conf = min(0.78, 0.55 + abs(symbol_ret) * 1.2)
+        seasonal = _seasonal_confidence_adj(symbol, "SHORT")
+        conf *= seasonal
+        conf = min(0.80, max(0.55, conf))
         return {
             "direction": "SHORT",
             "signal_type": "SELL",
-            "confidence": max(0.55, conf),
-            "reason": f"Forex RSI-2 MR short: RSI(2)={rsi2:.1f}, below SMA200, RSI(14)={rsi14:.0f}",
+            "confidence": round(conf, 2),
+            "reason": (f"Commodity momentum: {symbol} ranked #{symbol_rank+1}/{total} "
+                       f"(3m ret={symbol_ret*100:+.1f}%), SHORT bottom-1 [AMP 2013]"),
+            "seasonal_adj": seasonal,
         }
+
     return None
 
 
@@ -1021,6 +1139,7 @@ STRATEGIES = [
     ("penny_deep_oversold", strategy_penny_deep_oversold),
     ("futures_mean_reversion", strategy_futures_mean_reversion),
     ("forex_carry_momentum", strategy_forex_carry_momentum),
+    ("commodity_momentum", strategy_commodity_momentum),
 ]
 
 
@@ -1211,7 +1330,7 @@ def main():
                 continue
 
             try:
-                if strat_name in ("pairs_divergence", "dual_momentum", "sector_rotation_enhanced", "credit_spread"):
+                if strat_name in ("pairs_divergence", "dual_momentum", "sector_rotation_enhanced", "credit_spread", "commodity_momentum"):
                     result = strat_fn(df, sym, info, regime, data)
                 else:
                     result = strat_fn(df, sym, info, regime)

@@ -31,52 +31,87 @@ def _save_cache(key: str, data):
         json.dump(data, f, default=str)
 
 
-# === 1. Binance Futures Open Interest ===
+# === 1. Futures Open Interest (multi-exchange failover) ===
+
+# Binance fapi mirrors + Bybit fallback for OI data
+_BINANCE_FAPI_BASES = [
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+]
+_BYBIT_BASE = "https://api.bybit.com"
+
+
 def fetch_open_interest(symbol: str = "BTCUSDT") -> Dict[str, float]:
-    """Fetch open interest from Binance Futures. Returns {oi_value, oi_notional}."""
+    """Fetch open interest with failover: Binance fapi mirrors -> Bybit v5."""
     cache_key = f"oi_{symbol}"
     cached = _cached(cache_key, 0.25)  # 15 min cache
     if cached:
         return cached
+
+    # Try Binance fapi mirrors
+    for base in _BINANCE_FAPI_BASES:
+        try:
+            r = requests.get(f"{base}/fapi/v1/openInterest",
+                             params={"symbol": symbol}, timeout=10)
+            r.raise_for_status()
+            data = r.json()
+            result = {"oi_value": float(data.get("openInterest", 0)),
+                      "symbol": symbol, "time": data.get("time", 0)}
+            _save_cache(cache_key, result)
+            return result
+        except Exception:
+            continue
+
+    # Fallback: Bybit v5
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/openInterest",
-                         params={"symbol": symbol}, timeout=10)
+        r = requests.get(f"{_BYBIT_BASE}/v5/market/tickers",
+                         params={"category": "linear", "symbol": symbol}, timeout=10)
         r.raise_for_status()
         data = r.json()
-        result = {"oi_value": float(data.get("openInterest", 0)),
-                  "symbol": symbol, "time": data.get("time", 0)}
-        _save_cache(cache_key, result)
-        return result
+        tickers = data.get("result", {}).get("list", [])
+        if tickers:
+            oi = float(tickers[0].get("openInterest", 0))
+            result = {"oi_value": oi, "symbol": symbol, "time": int(time.time() * 1000)}
+            _save_cache(cache_key, result)
+            return result
     except Exception as e:
-        print(f"[external] OI fetch failed for {symbol}: {e}")
-        return {"oi_value": 0.0, "symbol": symbol, "time": 0}
+        print(f"[external] OI fetch failed for {symbol} (all sources): {e}")
+
+    return {"oi_value": 0.0, "symbol": symbol, "time": 0}
 
 
 def fetch_open_interest_history(symbol: str = "BTCUSDT", period: str = "1h",
                                  limit: int = 48) -> pd.DataFrame:
-    """Fetch OI history for rate-of-change features. Returns DataFrame with oi column."""
+    """Fetch OI history with failover: Binance fapi mirrors -> Bybit v5."""
     cache_key = f"oi_hist_{symbol}_{period}_{limit}"
     cached = _cached(cache_key, 0.5)
     if cached:
         return pd.DataFrame(cached)
-    try:
-        r = requests.get("https://fapi.binance.com/futures/data/openInterestHist",
-                         params={"symbol": symbol, "period": period, "limit": limit},
-                         timeout=10)
-        r.raise_for_status()
-        data = r.json()
-        rows = [{"timestamp": pd.Timestamp(d["timestamp"], unit="ms", tz="UTC"),
-                 "oi": float(d.get("sumOpenInterest", 0)),
-                 "oi_value": float(d.get("sumOpenInterestValue", 0))}
-                for d in data]
-        df = pd.DataFrame(rows)
-        if not df.empty:
-            df.set_index("timestamp", inplace=True)
-            _save_cache(cache_key, df.reset_index().to_dict("records"))
-        return df
-    except Exception as e:
-        print(f"[external] OI history failed for {symbol}: {e}")
-        return pd.DataFrame()
+
+    # Try Binance fapi mirrors
+    for base in _BINANCE_FAPI_BASES:
+        try:
+            r = requests.get(f"{base}/futures/data/openInterestHist",
+                             params={"symbol": symbol, "period": period, "limit": limit},
+                             timeout=10)
+            r.raise_for_status()
+            data = r.json()
+            rows = [{"timestamp": pd.Timestamp(d["timestamp"], unit="ms", tz="UTC"),
+                     "oi": float(d.get("sumOpenInterest", 0)),
+                     "oi_value": float(d.get("sumOpenInterestValue", 0))}
+                    for d in data]
+            df = pd.DataFrame(rows)
+            if not df.empty:
+                df.set_index("timestamp", inplace=True)
+                _save_cache(cache_key, df.reset_index().to_dict("records"))
+            return df
+        except Exception:
+            continue
+
+    # Bybit doesn't have historical OI in free API, return empty
+    print(f"[external] OI history failed for {symbol} (all Binance mirrors)")
+    return pd.DataFrame()
 
 
 # === 2. Deribit DVOL (Bitcoin Implied Volatility Index) ===

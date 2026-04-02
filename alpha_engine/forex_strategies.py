@@ -107,82 +107,111 @@ def _fx_regime_ok(df: pd.DataFrame) -> tuple[bool, float]:
     return ratio <= 2.0, ratio
 
 # =========================================================================
-# STRATEGY 1: Carry Trade (High Yield Long / Low Yield Short)
+# STRATEGY 1: Carry Trade with Trend Filter (Lustig et al., 2011)
 # =========================================================================
-# Academic: Lustig & Verdelhan (2007) -- carry profitable due to crash risk premium.
+# Academic: Lustig, Roussanov & Verdelhan (2011) -- carry + trend confirmation.
+# Rule: go LONG high-yield currencies ONLY when carry > 0 AND price > SMA200.
+# This avoids carry crash risk (drawdowns happen when trend breaks).
+# Interest rate differential momentum: if carry differential is WIDENING
+# (3m carry > 6m carry), add confidence boost (institutions piling in).
+# If NARROWING, reduce confidence (carry unwinding).
+# =========================================================================
 def carry_trade(data: dict[str, pd.DataFrame]) -> list[dict]:
     signals = []
-    carry_scores = []
     for symbol, info in FOREX_SYMBOLS.items():
         df = data.get(symbol)
-        if df is None or len(df) < 50:
+        if df is None or len(df) < 200:
             continue
+
         carry_diff = info.get("carry_yield_diff", 0)
-        mom_20d = (df["Close"].iloc[-1] / df["Close"].iloc[-20] - 1)
-        score = carry_diff + mom_20d * 10  # Carry + momentum
-        carry_scores.append((symbol, score, df, carry_diff))
-    
-    carry_scores.sort(key=lambda x: x[1], reverse=True)
-    top_long = carry_scores[:3]
-    bottom_short = carry_scores[-3:][::-1]  # Highest negative first for short
-    
-    for symbol, score, df, carry in top_long + bottom_short:
+
+        # --- CORE RULE: Only trade when carry > 0 (Lustig 2011) ---
+        if carry_diff <= 0:
+            continue  # Negative carry = no edge, skip entirely
+
         close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
         current = float(close.iloc[-1])
-        rsi_val = float(rsi(close, 14).iloc[-1])
-        direction = "BUY" if score > 0 else "SELL"
 
-        # Trend filter: must be above (BUY) or below (SELL) 50d SMA
-        sma50_val = float(sma(close, 50).iloc[-1]) if len(close) >= 50 else current
-        if direction == "BUY" and current < sma50_val:
-            continue
-        if direction == "SELL" and current > sma50_val:
-            continue
+        # --- TREND FILTER: price must be > SMA200 (trend confirmation) ---
+        sma200_val = float(sma(close, 200).iloc[-1])
+        if not np.isfinite(sma200_val) or current <= sma200_val:
+            continue  # Below trend = carry crash risk, skip
 
-        # RSI filter: not overextended against direction (tightened from 70/30)
-        if direction == "BUY" and rsi_val > 65:
-            continue
-        if direction == "SELL" and rsi_val < 35:
+        # FX regime gate: skip during vol spikes (carry unwind conditions)
+        regime_ok, vol_ratio = _fx_regime_ok(df)
+        if not regime_ok:
             continue
 
-        # Volatility timing: skip if recent vol > 1.5x baseline (carry unwind risk)
+        # Volatility timing: skip if recent vol > 1.3x baseline (tighter than before)
         returns = close.pct_change()
         vol_20d = float(returns.iloc[-20:].std() * (252 ** 0.5))
-        vol_60d = float(returns.iloc[-60:].std() * (252 ** 0.5)) if len(close) >= 60 else vol_20d
-        if vol_60d > 0 and vol_20d / vol_60d > 1.5:
-            continue
+        vol_60d = float(returns.iloc[-60:].std() * (252 ** 0.5))
+        if vol_60d > 0 and vol_20d / vol_60d > 1.3:
+            continue  # Vol rising = carry unwind risk
 
-        # ADX gate: carry trade requires a trending market (not sideways)
-        # In ranging markets, carry positions get whipsawed by mean-reversion.
-        adx_v = float(adx(df["High"], df["Low"], close).iloc[-1]) if len(close) >= 20 else 20.0
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if rsi_val > 70:
+            continue  # Overbought — wait for pullback
+
+        # --- INTEREST RATE DIFFERENTIAL MOMENTUM ---
+        # Proxy: if 1-month price momentum > 3-month price momentum direction,
+        # the carry differential is effectively "widening" (price confirming carry).
+        # If price momentum is decelerating, carry may be narrowing.
+        mom_20d = float(close.iloc[-1] / close.iloc[-20] - 1)
+        mom_60d = float(close.iloc[-1] / close.iloc[-60] - 1) if len(close) >= 60 else mom_20d
+        carry_widening = mom_20d > 0 and mom_20d > mom_60d / 3  # Recent trend accelerating
+
+        # ADX: carry works in trending markets
+        adx_v = float(adx(high, low, close).iloc[-1]) if len(close) >= 20 else 20.0
         if adx_v < 18:
-            continue  # Not trending enough for carry to work
+            continue  # No trend = no carry momentum
 
-        entry, tp, sl = _forex_tp_sl(close, df["High"], df["Low"], tp_mult=1.5, sl_mult=1.0)
-        if direction == "SELL":
-            # Invert for short
-            tp = entry - (tp - entry)
-            sl = entry + (entry - sl)
+        # --- TP/SL: Use forex-appropriate tight targets ---
+        entry, tp, sl = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0
         if rr < 1.0:
             continue
 
-        conf = _forex_conf_cap(min(0.72, 0.50 + abs(carry) / 10), "carry_trade_momentum")
+        # --- CONFIDENCE: base from carry size + trend + momentum modifier ---
+        base_conf = min(0.72, 0.52 + carry_diff / 15.0)  # Higher carry = higher conf
+        # Trend strength bonus: distance above SMA200
+        trend_strength = (current - sma200_val) / sma200_val
+        base_conf += min(0.05, trend_strength * 2.0)  # Up to +5% for strong trend
+        # Interest rate differential momentum modifier
+        if carry_widening:
+            base_conf += 0.04  # Widening carry = institutions piling in
+        else:
+            base_conf -= 0.03  # Narrowing carry = reduce conviction
+
+        conf = _forex_conf_cap(max(0.52, min(0.78, base_conf)), "carry_trade_momentum")
+
+        vol_r = vol_20d / max(vol_60d, 0.0001)
         signals.append({
             "strategy": "carry_trade_momentum",
             "symbol": symbol, "category": "forex",
-            "signal_type": direction,
+            "signal_type": "BUY",  # Always LONG for positive carry
             "entry_price": round(entry, 5),
             "take_profit": round(tp, 5),
             "stop_loss": round(sl, 5),
             "confidence": conf,
             "risk_reward": round(rr, 2),
-            "reason": (f"Carry {carry:.2f}% + mom, vol_ratio={vol_20d/vol_60d:.2f}, "
-                       f"RSI={rsi_val:.0f}"),
+            "reason": (f"Carry +{carry_diff:.1f}% + SMA200 trend, "
+                       f"{'widening' if carry_widening else 'narrowing'} differential, "
+                       f"vol_ratio={vol_r:.2f}, ADX={adx_v:.0f}, RSI={rsi_val:.0f}"),
             "timeframe": "1d",
             "max_hold_bars": 7,
             "rsi_at_entry": round(rsi_val, 1),
-            "extra": {"carry_diff": carry, "vol_ratio": round(vol_20d/max(vol_60d, 0.0001), 3)},
+            "extra": {
+                "carry_diff": carry_diff,
+                "above_sma200_pct": round(trend_strength * 100, 3),
+                "carry_widening": carry_widening,
+                "mom_20d": round(mom_20d, 5),
+                "mom_60d": round(mom_60d, 5),
+                "vol_ratio": round(vol_r, 3),
+                "adx": round(adx_v, 1),
+            },
             "timestamp": _now_iso(),
         })
     return signals

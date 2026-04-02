@@ -240,9 +240,13 @@ jobs:
           git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)"
           for i in 1 2 3; do
             git stash --include-untracked 2>/dev/null || true
-            bash .github/scripts/safe_push.sh
+            if bash .github/scripts/safe_push.sh; then
+              git stash pop 2>/dev/null || true
+              echo "Push succeeded on retry $i"
+              exit 0
+            fi
             git stash pop 2>/dev/null || true
-            echo "Push retry $i failed"
+            echo "Push retry $i failed, retrying..."
             sleep $((i * 4))
           done
           echo "::error::Failed to push DNA picks after retries"

@@ -68,6 +68,10 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("alpha_engine/data/revival_picks.json", "picks", "dna_revival"),
     # --- Claude Gainer ST (short-term prop strategies: fear_greed, atr_vol, etc.) ---
     ("claude_gainer_ml/tracker/short_term_active.json", None, "claude_gainer_st"),
+    # --- TSMOM (Time-Series Momentum with Vol Scaling — academic Sharpe 1.12-2.17) ---
+    ("alpha_engine/data/tsmom_picks.json", "picks", "tsmom_volscaled"),
+    # --- Experimental New Strategies ---
+    ("alpha_engine/new_strategies/active_picks.json", None, "experimental_new"),
 ]
 
 
@@ -473,6 +477,7 @@ _NORMALIZERS: dict[str, Any] = {
     "battleground": _normalize_battleground,
     "dna_revival": _normalize_genome,
     "claude_gainer_st": _normalize_claude_gainer_st,
+    "experimental_new": _normalize_ml_reviver,  # Use same passthrough as ml_reviver
 }
 
 

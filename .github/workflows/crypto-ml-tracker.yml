@@ -9,6 +9,7 @@ on:
 jobs:
   predict-and-track:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 25
     permissions:
       contents: write
     
@@ -18,6 +19,12 @@ jobs:
         with:
           token: ${{ secrets.GH_PAT || github.token }}
           fetch-depth: 1
+          sparse-checkout: |
+            .github
+            crypto_gainer_ml
+            shared
+            alpha_engine
+            updates/data
 
       - name: Set up Python
         uses: actions/setup-python@v5

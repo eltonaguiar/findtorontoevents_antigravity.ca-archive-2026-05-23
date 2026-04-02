@@ -416,6 +416,8 @@ def _load_portfolios() -> dict:
             "C_technical_confluence": json.loads(json.dumps(template)),
             "D_funding_contrarian": json.loads(json.dumps(template)),
             "E_multi_asset_proven": json.loads(json.dumps(template)),
+            "F_night_streak_shorts": json.loads(json.dumps(template)),
+            "G_equity_mean_reversion": json.loads(json.dumps(template)),
         },
     }
 
@@ -576,6 +578,214 @@ def generate_multi_asset_picks() -> list:
     return list(seen.values())[:MAX_POSITIONS]
 
 
+# ─── Portfolio G: Equity Mean Reversion (Bollinger + RSI) ────────────
+
+EQUITY_SYMBOLS = ["AAPL", "MSFT", "GOOGL", "META", "NVDA"]
+EQUITY_TP_PCT = 0.03   # +3% take profit
+EQUITY_SL_PCT = 0.02   # -2% stop loss  (R:R = 1.5, proven sweet spot)
+
+
+def _compute_bollinger(closes: list, period: int = 20, num_std: float = 2.0) -> tuple:
+    """Compute Bollinger Bands (middle, upper, lower)."""
+    if len(closes) < period:
+        mid = sum(closes) / len(closes) if closes else 0
+        return mid, mid, mid
+    window = closes[-period:]
+    mid = sum(window) / period
+    variance = sum((c - mid) ** 2 for c in window) / period
+    std = variance ** 0.5
+    return mid, mid + num_std * std, mid - num_std * std
+
+
+def _fetch_equity_data(symbol: str) -> list:
+    """Fetch daily closing prices for an equity symbol via yfinance.
+
+    Returns list of floats (closing prices, oldest first) or empty list on failure.
+    """
+    try:
+        import yfinance as yf
+    except ImportError:
+        print(f"    [equity_mr] yfinance not installed -- skipping {symbol}")
+        return []
+
+    try:
+        ticker = yf.Ticker(symbol)
+        hist = ticker.history(period="60d", interval="1d")
+        if hist is None or hist.empty:
+            return []
+        return hist["Close"].dropna().tolist()
+    except Exception as e:
+        print(f"    [equity_mr] Failed to fetch {symbol}: {e}")
+        return []
+
+
+def generate_equity_mean_reversion_picks() -> list:
+    """Portfolio G: Equity Bollinger Band + RSI mean-reversion.
+
+    Based on real data: Bollinger MR is the best non-crypto strategy
+    (80% WR on 10 closed trades, +39.93% PnL).
+
+    Rules:
+    - LONG when RSI(14) < 35 AND price < lower Bollinger Band (oversold + below band)
+    - SHORT when RSI(14) > 65 AND price > upper Bollinger Band (overbought + above band)
+    - TP: +3% / SL: -2% (tight R:R < 1.5 sweet spot)
+    - Only trade Tue-Fri (skip Mon/Sun per historical data)
+    """
+    now = datetime.now(timezone.utc)
+
+    # Gate: Only trade Tue(1) through Fri(4) -- skip Mon(0), Sat(5), Sun(6)
+    if now.weekday() not in (1, 2, 3, 4):
+        return []
+
+    picks = []
+
+    for sym in EQUITY_SYMBOLS:
+        closes = _fetch_equity_data(sym)
+        if len(closes) < 30:
+            continue
+
+        price = closes[-1]
+        if price <= 0:
+            continue
+
+        rsi = _compute_rsi(closes, 14)
+        _mid, upper, lower = _compute_bollinger(closes, 20, 2.0)
+
+        # LONG: oversold + below lower band = mean reversion buy
+        if rsi < 35 and price < lower:
+            confidence = min(0.88, 0.65 + (35 - rsi) * 0.005 + (lower - price) / price * 5)
+            reason = (f"Equity MR LONG: {sym} RSI={rsi:.1f}<35, "
+                      f"price ${price:.2f} < lower BB ${lower:.2f}. "
+                      f"Oversold + below band = mean revert.")
+            picks.append(_make_pick(sym, "LONG", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
+                                    confidence, "equity_bollinger_mean_reversion", reason))
+
+        # SHORT: overbought + above upper band
+        elif rsi > 65 and price > upper:
+            confidence = min(0.88, 0.65 + (rsi - 65) * 0.005 + (price - upper) / price * 5)
+            reason = (f"Equity MR SHORT: {sym} RSI={rsi:.1f}>65, "
+                      f"price ${price:.2f} > upper BB ${upper:.2f}. "
+                      f"Overbought + above band = mean revert.")
+            picks.append(_make_pick(sym, "SHORT", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
+                                    confidence, "equity_bollinger_mean_reversion", reason))
+
+    # Sort by confidence descending
+    picks.sort(key=lambda p: p["confidence"], reverse=True)
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio F: Night Shorts + Streak Filter ──────────────────────
+
+# Statistical edge from 2,000 closed picks analysis:
+# - Night session 01-05 UTC: 61.1% WR (vs 41.2% rest of day)
+# - Crypto SHORTs with Score>=50: 72.5% WR
+# - Autocorrelation +0.273: after 2 consecutive wins, next pick more likely to win
+# - Thursday best (61.9% WR), Sunday worst (32.8%)
+
+NIGHT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+                 "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT"]
+
+NIGHT_SESSION_START = 1   # UTC hour
+NIGHT_SESSION_END = 5     # UTC hour (exclusive: trades 01:00-04:59)
+NIGHT_TP_PCT = 0.025      # 2.5% take profit
+NIGHT_SL_PCT = 0.015      # 1.5% stop loss  (R:R = 1.67)
+NIGHT_BASE_CONFIDENCE = 0.60
+NIGHT_STREAK_THRESHOLD = 2  # consecutive wins before loosening entry
+
+
+def _get_streak_count(portfolio: dict) -> int:
+    """Count consecutive wins from the most recent closed positions."""
+    closed = portfolio.get("closed_positions", [])
+    if not closed:
+        return 0
+    streak = 0
+    for pos in reversed(closed):
+        if (pos.get("realized_pnl_pct", 0) or 0) > 0:
+            streak += 1
+        else:
+            break
+    return streak
+
+
+def generate_night_streak_picks() -> list:
+    """Portfolio F: Night session SHORT-only with streak-based confidence.
+
+    Only generates picks during 01-05 UTC (the proven 61.1% WR window).
+    Only takes SHORT direction (72.5% WR for crypto shorts with score>=50).
+    After 2+ consecutive wins, loosens RSI entry threshold (autocorrelation edge).
+    Avoids Sunday (worst day at 32.8% WR).
+    """
+    now = datetime.now(timezone.utc)
+
+    # Gate 1: Only trade during 01-05 UTC night session
+    if not (NIGHT_SESSION_START <= now.hour < NIGHT_SESSION_END):
+        return []
+
+    # Gate 2: Skip Sunday (weekday 6) — worst day at 32.8% WR
+    if now.weekday() == 6:
+        return []
+
+    # Load portfolio to check streak
+    data = _load_portfolios()
+    port = data.get("portfolios", {}).get("F_night_streak_shorts", {})
+    streak = _get_streak_count(port)
+    streak_active = streak >= NIGHT_STREAK_THRESHOLD
+
+    # Loosen RSI threshold when on a winning streak (autocorrelation edge)
+    rsi_threshold = 52 if streak_active else 55
+
+    # Boost confidence on Thursday (best day at 61.9% WR)
+    thursday_bonus = 0.05 if now.weekday() == 3 else 0.0
+
+    picks = []
+
+    for sym in NIGHT_SYMBOLS:
+        try:
+            klines = _fetch_klines(sym, "1h", 50)
+            if len(klines) < 30:
+                continue
+
+            closes = [float(k[4]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            # Signal 1: RSI > threshold (neutral-high, not overbought)
+            rsi = _compute_rsi(closes, 14)
+            if rsi <= rsi_threshold:
+                continue
+
+            # Signal 2: EMA9 < EMA21 (downtrend confirmation)
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            if ema9 >= ema21:
+                continue
+
+            # Both signals confirmed — generate SHORT pick
+            confidence = NIGHT_BASE_CONFIDENCE + thursday_bonus
+            if streak_active:
+                confidence += 0.05  # Streak bonus
+            confidence = min(confidence, 0.88)
+
+            streak_note = f" Streak={streak} (loosened entry)." if streak_active else ""
+            thursday_note = " Thursday bonus." if thursday_bonus > 0 else ""
+            reason = (f"Night SHORT {now.hour:02d}UTC: RSI={rsi:.1f}>{rsi_threshold} "
+                      f"EMA9({ema9:.2f})<EMA21({ema21:.2f}).{streak_note}{thursday_note}")
+
+            picks.append(_make_pick(
+                sym, "SHORT", price,
+                NIGHT_TP_PCT, NIGHT_SL_PCT,
+                confidence, "night_streak_short",
+                reason,
+            ))
+        except Exception:
+            continue
+
+    # Sort by confidence descending, take top positions
+    picks.sort(key=lambda p: p["confidence"], reverse=True)
+    return picks[:MAX_POSITIONS]
+
+
 def run_all_portfolios() -> dict:
     """Main entry — run hourly for all 4 theory portfolios."""
     now = datetime.now(timezone.utc)
@@ -586,6 +796,8 @@ def run_all_portfolios() -> dict:
         "C_technical_confluence": generate_confluence_picks,
         "D_funding_contrarian": generate_funding_picks,
         "E_multi_asset_proven": generate_multi_asset_picks,
+        "F_night_streak_shorts": generate_night_streak_picks,
+        "G_equity_mean_reversion": generate_equity_mean_reversion_picks,
     }
 
     for name, gen_fn in generators.items():
@@ -618,8 +830,14 @@ def run_all_portfolios() -> dict:
         _update_stats(port)
 
         s = port["stats"]
-        print(f"  [{name}] Active:{len(port['active_positions'])} Closed:{s['total_trades']} "
-              f"WR:{s['win_rate']}% PnL:{s['total_pnl_pct']:+.2f}% Eq:${s['current_equity']:,.2f}")
+        unrealized = s.get("current_equity", VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL - s.get("total_profit", 0)
+        tickers = ", ".join(f"{p['symbol']} {p['direction'][0]}" for p in port["active_positions"][:5])
+        if len(port["active_positions"]) > 5:
+            tickers += f" +{len(port['active_positions'])-5}"
+        print(f"  [{name}] Eq:${s['current_equity']:,.2f} ({s['current_equity']-VIRTUAL_CAPITAL:+.2f}) "
+              f"Real:{s['total_pnl_pct']:+.2f}% Unreal:{unrealized:+.1f} "
+              f"WR:{s['win_rate']}% ({s.get('wins',0)}W/{s.get('losses',0)}L) "
+              f"| {tickers or 'no positions'}")
 
     data["last_updated"] = now.isoformat()
     DATA.mkdir(parents=True, exist_ok=True)

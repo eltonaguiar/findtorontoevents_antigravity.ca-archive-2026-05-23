@@ -63,6 +63,16 @@ except ImportError:
     def vix_confidence_adj(data, strategy_name=""): return 1.0
     _INVERSE_PENDING = frozenset()
 
+# Multi-Asset Strategy Engineering (600 Variants) Integration
+try:
+    from alpha_engine.generated_v2_bundle import ALL_GENERATED_STRATEGIES
+    from alpha_engine.strategy_runner import run_strategy as run_universal_strategy
+    _GENERATED_BUNDLE_AVAILABLE = True
+except ImportError:
+    ALL_GENERATED_STRATEGIES = []
+    _GENERATED_BUNDLE_AVAILABLE = False
+    def run_universal_strategy(strat_def, df): return []
+
 # ---------------------------------------------------------------------------
 # Paths & constants
 # ---------------------------------------------------------------------------
@@ -320,7 +330,12 @@ def detect_regime(vix_data: pd.DataFrame | None, spy_data: pd.DataFrame | None) 
     spy_sma200 = float(sma(spy_close, 200).iloc[-1])
 
     vix_close = vix_data["Close"]
-    vix_val = float(vix_close.iloc[-1].item() if hasattr(vix_close.iloc[-1], 'item') else vix_close.iloc[-1])
+    try:
+        vix_last = vix_close.iloc[-1]
+        if hasattr(vix_last, 'values'): vix_last = vix_last.values[0]
+        vix_val = float(vix_last)
+    except:
+        vix_val = 20.0 # Default neutral
 
     if not all(np.isfinite([spy_price, spy_sma200, vix_val])):
         return REGIME_CHOP
@@ -2105,6 +2120,56 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
             except Exception as e:
                 print(f"  ERROR: {strat_name} on {symbol}: {e}")
 
+        # --- 600-Variant Integrated Bundle Scan (v1.5) ---
+        if _GENERATED_BUNDLE_AVAILABLE:
+            for strat_def in ALL_GENERATED_STRATEGIES:
+                # Filter by asset class to save compute
+                strat_asset = strat_def.get("asset_class", "MULTI")
+                if strat_asset != "MULTI" and strat_asset != asset_class:
+                    continue
+                
+                try:
+                    gen_signals = run_universal_strategy(strat_def, df)
+                    for sig in gen_signals:
+                        # Apply ATR-standardized exits from v1.5 milestone
+                        # Standard for bundle: ATR x 1.5 (TP) / ATR x 0.75 (SL)
+                        if "take_profit" not in sig or "stop_loss" not in sig:
+                            atr_series = atr(df["High"], df["Low"], df["Close"], 14)
+                            curr_atr = float(atr_series.iloc[-1])
+                            if np.isfinite(curr_atr) and curr_atr > 0:
+                                entry_p = sig.get("entry_price", float(df["Close"].iloc[-1]))
+                                if sig["direction"] == "LONG":
+                                    sig["take_profit"] = entry_p + (1.5 * curr_atr)
+                                    sig["stop_loss"] = entry_p - (0.75 * curr_atr)
+                                else:
+                                    sig["take_profit"] = entry_p - (1.5 * curr_atr)
+                                    sig["stop_loss"] = entry_p + (0.75 * curr_atr)
+
+                        sig["strategy"] = strat_def["id"]
+                        sig["id"] = _pick_id(sig["strategy"], symbol, today)
+                        sig["timestamp"] = now_iso
+                        sig["created_at"] = now_iso
+                        sig["status"] = "OPEN"
+                        sig["source_system"] = "multi_asset_scanner"
+                        sig["asset_class"] = asset_class
+                        
+                        # Confidence cap/floor
+                        sig["confidence"] = max(0.50, min(0.95, sig.get("confidence", 0.70)))
+                        
+                        # RR calculation
+                        if "risk_reward" not in sig and sig.get("take_profit") and sig.get("stop_loss"):
+                            tp_dist = abs(sig["take_profit"] - sig.get("entry_price", float(df["Close"].iloc[-1])))
+                            sl_dist = abs(sig["stop_loss"] - sig.get("entry_price", float(df["Close"].iloc[-1])))
+                            sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.0
+                            
+                        # Macro gate check for bundle signals
+                        if cat in ("stock", "etf") and sig.get("direction") == "LONG" and not equity_gate_ok:
+                            continue
+                            
+                        all_signals.append(sig)
+                except Exception as e:
+                    pass # Skip faulty variants
+
         # VIX-dependent strategies
         for strat_name, strat_fn in VIX_STRATEGIES.items():
             try:
@@ -2169,7 +2234,8 @@ def main():
     print(f"\n{'='*60}")
     print(f"MULTI-ASSET SCANNER v{VERSION}")
     print(f"{'='*60}")
-    print(f"Mode: {label} | Symbols: {len(symbols)} | Strategies: {len(STRATEGIES) + len(VIX_STRATEGIES)}")
+    bundle_count = len(ALL_GENERATED_STRATEGIES) if _GENERATED_BUNDLE_AVAILABLE else 0
+    print(f"Mode: {label} | Symbols: {len(symbols)} | Strategies: {len(STRATEGIES) + len(VIX_STRATEGIES)} (+ {bundle_count} variants)")
     print()
 
     # Fetch data

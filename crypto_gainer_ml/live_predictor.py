@@ -265,11 +265,22 @@ TOP_COINS = [
 
 
 def fetch_live_prices() -> List[Dict]:
-    """Fetch current prices and 24h data from CoinGecko."""
+    """Fetch live market data from real APIs only.
+
+    Fallback order:
+      1) CoinGecko markets API
+      2) Binance 24h ticker API (mapped symbols only)
+      3) AsterDEX 24h ticker API (mapped symbols only)
+
+    Returns an empty list if all live sources fail.
+    """
     if not HAS_REQUESTS:
-        print("requests not installed, using simulated data")
-        return _simulate_live_prices()
-    
+        print("requests not installed; cannot fetch live market data")
+        return []
+
+    fetched_at = datetime.now(timezone.utc).isoformat()
+
+    # 1) CoinGecko primary
     try:
         coins_str = ",".join(TOP_COINS)
         url = f"{COINGECKO_API}/coins/markets"
@@ -282,11 +293,11 @@ def fetch_live_prices() -> List[Dict]:
             "sparkline": False,
             "price_change_percentage": "1h,24h,7d,30d"
         }
-        
+
         resp = requests.get(url, params=params, timeout=30)
         resp.raise_for_status()
         data = resp.json()
-        
+
         coins = []
         for coin in data:
             coins.append({
@@ -304,46 +315,110 @@ def fetch_live_prices() -> List[Dict]:
                 "low_24h": coin.get("low_24h", 0) or 0,
                 "ath": coin.get("ath", 0) or 0,
                 "ath_change_pct": coin.get("ath_change_percentage", 0) or 0,
-                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "fetched_at": fetched_at,
             })
-        
-        print(f"Fetched live prices for {len(coins)} coins")
-        return coins
-        
+
+        if coins:
+            print(f"Fetched live prices from CoinGecko for {len(coins)} coins")
+            return coins
     except Exception as e:
         print(f"CoinGecko API error: {e}")
-        return _simulate_live_prices()
 
+    # 2) Binance fallback
+    try:
+        resp = requests.get("https://api.binance.com/api/v3/ticker/24hr", timeout=30)
+        resp.raise_for_status()
+        tickers = resp.json()
+        if isinstance(tickers, list):
+            ticker_by_symbol = {}
+            for row in tickers:
+                sym = row.get("symbol")
+                if sym:
+                    ticker_by_symbol[sym] = row
 
-def _simulate_live_prices() -> List[Dict]:
-    """Generate simulated prices for testing when API is unavailable."""
-    import random
-    random.seed(int(time.time()) % 10000)
-    
-    coins = []
-    base_prices = {"bitcoin": 97000, "ethereum": 2700, "solana": 180, "binancecoin": 650}
-    
-    for coin_id in TOP_COINS[:30]:
-        base = base_prices.get(coin_id, random.uniform(0.5, 100))
-        coins.append({
-            "coin_id": coin_id,
-            "symbol": coin_id[:4].upper(),
-            "name": coin_id.replace("-", " ").title(),
-            "price": base * (1 + random.uniform(-0.05, 0.05)),
-            "market_cap": base * random.randint(1000000, 100000000),
-            "volume_24h": base * random.randint(100000, 10000000),
-            "pct_1h": random.uniform(-3, 3),
-            "pct_24h": random.uniform(-10, 15),
-            "pct_7d": random.uniform(-20, 30),
-            "pct_30d": random.uniform(-30, 50),
-            "high_24h": base * 1.05,
-            "low_24h": base * 0.95,
-            "ath": base * random.uniform(1.5, 5),
-            "ath_change_pct": random.uniform(-80, -10),
-            "fetched_at": datetime.now(timezone.utc).isoformat(),
-        })
-    
-    return coins
+            coins = []
+            for coin_id in TOP_COINS:
+                aster_sym = COIN_TO_ASTERDEX.get(coin_id)
+                if not aster_sym:
+                    continue
+                # Normalize 1000x symbols to spot symbols when possible.
+                binance_sym = aster_sym
+                if aster_sym.startswith("1000"):
+                    binance_sym = aster_sym[4:]
+                row = ticker_by_symbol.get(binance_sym)
+                if not row:
+                    continue
+                try:
+                    price = float(row.get("lastPrice", 0) or 0)
+                    high_24h = float(row.get("highPrice", 0) or 0)
+                    low_24h = float(row.get("lowPrice", 0) or 0)
+                    volume_24h = float(row.get("quoteVolume", 0) or 0)
+                    pct_24h = float(row.get("priceChangePercent", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                coins.append({
+                    "coin_id": coin_id,
+                    "symbol": coin_id[:4].upper(),
+                    "name": coin_id.replace("-", " ").title(),
+                    "price": price,
+                    "market_cap": 0,
+                    "volume_24h": volume_24h,
+                    "pct_1h": 0,
+                    "pct_24h": pct_24h,
+                    "pct_7d": 0,
+                    "pct_30d": 0,
+                    "high_24h": high_24h,
+                    "low_24h": low_24h,
+                    "ath": high_24h if high_24h > 0 else price,
+                    "ath_change_pct": 0,
+                    "fetched_at": fetched_at,
+                })
+
+            if coins:
+                print(f"Fetched live prices from Binance fallback for {len(coins)} coins")
+                return coins
+    except Exception as e:
+        print(f"Binance fallback error: {e}")
+
+    # 3) AsterDEX fallback
+    try:
+        aster_map = fetch_asterdex_prices_for_picks(TOP_COINS)
+        coins = []
+        for coin_id in TOP_COINS:
+            payload = aster_map.get(coin_id)
+            if not payload:
+                continue
+            price = float(payload.get("price", 0) or 0)
+            high_24h = float(payload.get("high_24h", 0) or 0)
+            low_24h = float(payload.get("low_24h", 0) or 0)
+            if price <= 0:
+                continue
+            coins.append({
+                "coin_id": coin_id,
+                "symbol": coin_id[:4].upper(),
+                "name": coin_id.replace("-", " ").title(),
+                "price": price,
+                "market_cap": 0,
+                "volume_24h": 0,
+                "pct_1h": 0,
+                "pct_24h": 0,
+                "pct_7d": 0,
+                "pct_30d": 0,
+                "high_24h": high_24h if high_24h > 0 else price,
+                "low_24h": low_24h if low_24h > 0 else price,
+                "ath": high_24h if high_24h > 0 else price,
+                "ath_change_pct": 0,
+                "fetched_at": fetched_at,
+            })
+
+        if coins:
+            print(f"Fetched live prices from AsterDEX fallback for {len(coins)} coins")
+            return coins
+    except Exception as e:
+        print(f"AsterDEX fallback error: {e}")
+
+    print("All live price sources failed; returning empty dataset")
+    return []
 
 
 # ─── ML Feedback Loop Config ─────────────────────────────────

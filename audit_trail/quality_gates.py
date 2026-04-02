@@ -14,13 +14,43 @@ Usage:
         smart_picks.append(pick)
 """
 
+import json
 import logging
+import os
 import re
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
+# ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
+# A strategy that profits across many symbols is more trustworthy than one
+# that only works on a single symbol. This is the 'super strategy' concept:
+#   ALL_SYMBOL (10+ profitable symbols) = highest trust
+#   MULTI_SYMBOL (5-9) = high trust
+#   FEW_SYMBOL (3-4) = moderate trust
+#   SINGLE_SYMBOL = lowest trust (curve-fit risk)
+_SYMBOL_STRENGTH_TIERS: Dict[str, Any] = {}
+
+def _load_symbol_strength_tiers() -> Dict[str, Any]:
+    """Load symbol_strength_tiers.json once at module level. Cached."""
+    global _SYMBOL_STRENGTH_TIERS
+    if _SYMBOL_STRENGTH_TIERS:
+        return _SYMBOL_STRENGTH_TIERS
+    _tiers_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "alpha_engine", "data", "ab_test_portfolios", "symbol_strength_tiers.json"
+    )
+    try:
+        with open(_tiers_path, "r", encoding="utf-8") as f:
+            _SYMBOL_STRENGTH_TIERS = json.load(f)
+        logger.info("Loaded symbol_strength_tiers.json: %d strategies",
+                     len(_SYMBOL_STRENGTH_TIERS.get("details", {})))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.warning("Could not load symbol_strength_tiers.json: %s", exc)
+        _SYMBOL_STRENGTH_TIERS = {}
+    return _SYMBOL_STRENGTH_TIERS
+
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
@@ -128,6 +158,38 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
 }
 
+# ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
+
+# BLOCKED_SOURCE_SYSTEMS: Statistically proven losers (10+ trades, negative PnL, PF < 1.0)
+# These systems are HARD-BLOCKED - their picks are completely hidden from all views.
+# Sync with template.html's BLOCKED_SYSTEMS.
+BLOCKED_SOURCE_SYSTEMS = {
+    "mercury2_fast",          # 14 trades, 25% WR, -639% PnL, PF 0.02
+    "stocks_competition",     # 58 trades, 19.6% WR, -132% PnL, PF 0.31
+    "fast_stocks_competition",# 38 trades, 7.9% WR, -91% PnL, PF 0.17
+    "kimi_signal_tracking",   # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    "ml_bg_system_a",         # 19 trades, 10.5% WR, -50% PnL, PF 0.14
+    "ml_bg_system_b",         # 19 trades, 5.6% WR, -55% PnL, PF 0.02
+    "ml_crypto_pred_v12",     # 117 trades, 36.8% WR, -32% PnL, PF 0.55
+    "crypto_winners",         # 48 trades, 39.6% WR, PF 0.30
+    "ml_bg_system_c",         # 5 trades, 0% WR
+    "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
+    "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
+    "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
+}
+
+# Rapid_fire score floor (score < 10 = pure noise)
+RAPID_FIRE_MIN_SCORE = 10
+
+# Entry price bounds (prevent broken entry-price outliers)
+MAX_ENTRY_PRICE = 1_000_000.0
+
+# Age-based staleness bounds: only reject if PnL is also low (winners can run)
+# Sync with template.html's renderPicks filtering
+CRYPTO_HARD_MAX_AGE_HOURS = 48
+NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE = 336  # 14 days
+STALENESS_PNL_LIMIT = 1.0
+
 # Low confidence strategies (0.4x multiplier)
 LOW_CONFIDENCE_STRATEGIES = {
     "futures_bb_mean_reversion",
@@ -184,7 +246,8 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
 # Symbols with known data quality issues (token redenomination, bad price feeds)
 # These should be excluded from ALL strategies until price feed is verified.
 BLOCKED_SYMBOLS = {
-    "KATUSDT",   # Token redenomination: entry 0.0108 → live 0.1408 (13x jump)
+    "KATUSDT",   # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
+    "TRXUSDT",   # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
 }
 
 # PnL sanity bounds — if computed PnL is outside these bounds and entry/live math
@@ -1111,6 +1174,83 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += _regime_penalty
             penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
 
+    # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
+    # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
+    #   RSI ~56 (neutral, NOT oversold), price near upper BB (67%), ATR < 3% (61%),
+    #   ADX > 20 (89%), gradual volume increase (not spike).
+    # This is the OPPOSITE of mean-reversion signals. Reward momentum/breakout
+    # strategies that catch neutral-RSI setups with decent confidence.
+    _MOMENTUM_KEYWORDS = ("momentum", "gainer", "breakout", "trend")
+    _rsi = _float(pick.get("rsi", pick.get("rsi_14", 0)))
+    _strat_lower = strategy.lower()
+    if (40 <= _rsi <= 60
+            and conf >= 0.60
+            and direction in ("LONG", "BUY")
+            and any(kw in _strat_lower for kw in _MOMENTUM_KEYWORDS)):
+        score += 8
+        penalties.append(f"gainer_paradigm_bonus(rsi={_rsi:.1f}):+8")
+
+    # Q7. TIME-OF-DAY EDGE (from 2,000 closed pick statistical analysis)
+    # Night session 01-05 UTC: 61.1% WR vs 41.2% rest of day
+    # Dead zones: 07-08 UTC (26% WR), 17-21 UTC (30% WR)
+    # Autocorrelation lag-1 = +0.273 — wins cluster, time-of-day is a real edge.
+    _ts_raw = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    _pick_dt = None
+    if _ts_raw:
+        try:
+            _pick_dt = datetime.fromisoformat(str(_ts_raw).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            _pick_dt = None
+    if _pick_dt is not None:
+        _utc_hour = _pick_dt.hour
+        if 1 <= _utc_hour <= 5:
+            score += 6
+            penalties.append(f"night_session_edge(h={_utc_hour}):+6")
+        elif 7 <= _utc_hour <= 8:
+            score -= 8
+            penalties.append(f"dead_zone_morning(h={_utc_hour}):-8")
+        elif 17 <= _utc_hour <= 21:
+            score -= 6
+            penalties.append(f"dead_zone_evening(h={_utc_hour}):-6")
+
+        # Q8. DAY-OF-WEEK EDGE (from 2,000 closed pick statistical analysis)
+        # Thursday: 61.9% WR (best), Sunday: 32.8% WR (worst), Monday: 40.8% WR
+        _dow = _pick_dt.weekday()  # 0=Monday ... 6=Sunday
+        if _dow == 3:  # Thursday
+            score += 4
+            penalties.append("thursday_edge:61.9%WR:+4")
+        elif _dow == 6:  # Sunday
+            score -= 6
+            penalties.append("sunday_penalty:32.8%WR:-6")
+        elif _dow == 0:  # Monday
+            score -= 3
+            penalties.append("monday_penalty:40.8%WR:-3")
+
+
+    # Q9. MULTI-SYMBOL ROBUSTNESS BONUS — the "super strategy" concept
+    # A strategy that profits across 10+ symbols (ALL_SYMBOL tier) is far more
+    # trustworthy than one profitable on a single symbol (likely curve-fit).
+    # Data: st_fear_greed_contrarian = 69.4% WR across 17/19 symbols (ALL_SYMBOL).
+    # SINGLE_SYMBOL strategies with low robustness are unreliable — penalize them.
+    _tiers_data = _load_symbol_strength_tiers()
+    _tier_details = _tiers_data.get("details", {})
+    # Normalize strategy name for lookup (try exact, then lowercase)
+    _tier_info = _tier_details.get(strategy) or _tier_details.get(strategy_l) or {}
+    _sym_tier = str(_tier_info.get("tier", "")).upper()
+    _sym_robustness = _float(_tier_info.get("robustness", 0))
+    if _sym_tier == "ALL_SYMBOL":
+        score += 12
+        penalties.append(f"super_strategy_all_symbol({_sym_robustness:.2f}):+12")
+    elif _sym_tier == "MULTI_SYMBOL":
+        score += 8
+        penalties.append(f"super_strategy_multi_symbol({_sym_robustness:.2f}):+8")
+    elif _sym_tier == "FEW_SYMBOL":
+        score += 4
+        penalties.append(f"super_strategy_few_symbol({_sym_robustness:.2f}):+4")
+    elif _sym_tier == "SINGLE_SYMBOL" and _sym_robustness < 0.3:
+        score -= 5
+        penalties.append(f"single_symbol_fragile({_sym_robustness:.2f}):-5")
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
@@ -1296,6 +1436,45 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven 0% WR on this specific strategy+symbol with enough data
         if sym_track_total >= 10 and sym_track_wr < 20:
+            return False
+
+    # ── v101.1 Dashboard Visibility Sync: Hard-rejects from template.html ──
+
+    # 1. Blocked source systems (proven losers)
+    source_lower = str(pick.get("source_system", "") or "").lower().strip()
+    if source_lower in BLOCKED_SOURCE_SYSTEMS:
+        logger.debug(f"Pick rejected: blocked source system {source_lower}")
+        return False
+
+    # 2. Rapid_fire noise filter (score < 10)
+    if source_lower == "rapid_fire":
+        # Check initial score BEFORE penalties (it will get capped later)
+        score_val, _ = _extract_final_score(pick)
+        if score_val < RAPID_FIRE_MIN_SCORE:
+            logger.debug("Pick rejected: rapid_fire noise (score < 10)")
+            return False
+
+    # 3. Entry price range (broken entries)
+    entry_price = _float(pick.get("entry_price", 0))
+    if entry_price <= 0:
+        logger.debug("Pick rejected: missing entry price")
+        return False
+    if entry_price > MAX_ENTRY_PRICE:
+        logger.debug(f"Pick rejected: insane entry price={entry_price}")
+        return False
+
+    # 4. Age-based staleness (if not winning)
+    # Picks > 48h (crypto) or > 336h (non-crypto) with |PnL| < 1% are hidden
+    created_ts = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    if created_ts:
+        age_hours = _calculate_age_hours(created_ts)
+        pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct", 0))
+        
+        is_nc = (asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF"})
+        max_age_h = NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE if is_nc else CRYPTO_HARD_MAX_AGE_HOURS
+        
+        if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
+            logger.debug(f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)")
             return False
 
     return True
