@@ -336,7 +336,20 @@ def generate_news_picks() -> list:
 # ─── Portfolio C: Technical Confluence ────────────────────────────────
 
 def generate_confluence_picks() -> list:
-    """Portfolio C: Only trade when RSI + EMA + Volume ALL agree."""
+    """Portfolio C: Only trade when RSI + EMA + Volume ALL agree.
+
+    TWEAK (2026-04-02): Added Mercury 2 regime check.
+    Don't enter LONG in bear regime, don't enter SHORT in bull regime.
+    C was -$13 entering LONGs while BTC dropped — fighting the trend.
+    """
+    # Regime check via Mercury 2
+    try:
+        from alpha_engine.mercury2_scorer import score_trade
+        regime_info = score_trade("BTCUSDT", "LONG", "CRYPTO")
+        market_regime = regime_info.get("regime", "unknown")
+    except Exception:
+        market_regime = "unknown"
+
     picks = []
 
     for sym in SYMBOLS:
@@ -375,16 +388,16 @@ def generate_confluence_picks() -> list:
             long_signals = sum([rsi_long, ema_long, vol_confirm, vwap_long])
             short_signals = sum([rsi_short, ema_short, vol_confirm, vwap_short])
 
-            # Need 3+ signals agreeing
-            if long_signals >= 3:
+            # Need 3+ signals agreeing + regime filter
+            if long_signals >= 3 and market_regime != "bear":
                 conf = min(0.88, 0.55 + long_signals * 0.08)
                 reason = (f"Confluence LONG: RSI={rsi:.0f}{'<35' if rsi_long else ''} "
                           f"EMA9{'>' if ema_long else '<'}EMA21 "
                           f"Vol={'above' if vol_confirm else 'below'}avg "
-                          f"VWAP={'below' if vwap_long else 'above'} ({long_signals}/4 signals)")
+                          f"VWAP={'below' if vwap_long else 'above'} ({long_signals}/4 regime={market_regime})")
                 picks.append(_make_pick(sym, "LONG", price, 0.012, 0.010, conf,
                                         "technical_confluence_3plus", reason))
-            elif short_signals >= 3:
+            elif short_signals >= 3 and market_regime != "bull":
                 conf = min(0.88, 0.55 + short_signals * 0.08)
                 reason = (f"Confluence SHORT: RSI={rsi:.0f}{'> 65' if rsi_short else ''} "
                           f"EMA9{'<' if ema_short else '>'}EMA21 "
