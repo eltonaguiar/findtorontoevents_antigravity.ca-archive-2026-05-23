@@ -1,53 +1,51 @@
 {
-  "generated_at": "2026-04-01T13:54:27.023525+00:00",
+  "generated_at": "2026-04-02T06:49:39.577559+00:00",
   "rolling_window_days": 30,
   "correlation_matrix": {
     "BTCUSDT": {
       "BTCUSDT": 1.0,
-      "ETHUSDT": 0.941,
-      "FETUSDT": 0.6811,
-      "JTOUSDT": 0.6146
+      "ETHUSDT": 0.9381,
+      "BNBUSDT": 0.9323
     },
     "ETHUSDT": {
-      "BTCUSDT": 0.941,
+      "BTCUSDT": 0.9381,
       "ETHUSDT": 1.0,
-      "FETUSDT": 0.7827,
-      "JTOUSDT": 0.5585
+      "BNBUSDT": 0.8743
     },
-    "FETUSDT": {
-      "BTCUSDT": 0.6811,
-      "ETHUSDT": 0.7827,
-      "FETUSDT": 1.0,
-      "JTOUSDT": 0.6301
-    },
-    "JTOUSDT": {
-      "BTCUSDT": 0.6146,
-      "ETHUSDT": 0.5585,
-      "FETUSDT": 0.6301,
-      "JTOUSDT": 1.0
+    "BNBUSDT": {
+      "BTCUSDT": 0.9323,
+      "ETHUSDT": 0.8743,
+      "BNBUSDT": 1.0
     }
   },
   "symbols": [
     "BTCUSDT",
     "ETHUSDT",
-    "FETUSDT",
-    "JTOUSDT"
+    "BNBUSDT"
   ],
   "diversification": {
-    "avg_pairwise_correlation": 0.7013,
+    "avg_pairwise_correlation": 0.9149,
     "diversification_score": 0.0,
     "risk_level": "HIGH_RISK",
-    "crypto_symbol_count": 4,
-    "pair_count": 6
+    "crypto_symbol_count": 3,
+    "pair_count": 3
   },
   "cross_asset_correlations": {
     "btc_vs_spy": null,
     "btc_vs_dxy": null,
-    "btc_vs_eth": 0.941
+    "btc_vs_eth": 0.9381
   },
-  "alerts": [],
-  "alert_count": 0,
-  "high_severity_alerts": 0,
+  "alerts": [
+    {
+      "type": "BTC_PORTFOLIO_CORRELATION",
+      "severity": "HIGH",
+      "avg_btc_correlation": 0.9352,
+      "threshold": 0.85,
+      "message": "Portfolio avg BTC correlation 0.94 > 0.85 \u2014 effectively a BTC bet"
+    }
+  ],
+  "alert_count": 1,
+  "high_severity_alerts": 1,
   "diversification_history": [
     {
       "timestamp": "2026-03-24T07:02:06.934321+00:00",
@@ -161,6 +159,12 @@
       "timestamp": "2026-04-01T13:54:27.023525+00:00",
       "score": 0.0,
       "avg_corr": 0.7013,
+      "risk_level": "HIGH_RISK"
+    },
+    {
+      "timestamp": "2026-04-02T06:49:39.577559+00:00",
+      "score": 0.0,
+      "avg_corr": 0.9149,
       "risk_level": "HIGH_RISK"
     }
   ]
