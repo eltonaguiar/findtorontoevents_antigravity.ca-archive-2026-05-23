@@ -35,6 +35,45 @@ revival_kimi (100% WR), revival_mercury2 (100%), revival_signal_engine (100%), c
 
 ---
 
+## 2026-04-02 — Production Data Integrity Hardening (PnL + Fabrication Controls)
+
+### Fabricated/Synthetic Data Controls
+- `alpha_engine/backtest_bridge.py` now blocks synthetic backtest augmentation by default.
+- New default behavior requires explicit opt-in (`ALLOW_SYNTHETIC_BACKTEST=1`) for research-only synthetic conversion.
+- Removed RNG-driven sampling drift in bridge capping path (stable deterministic ordering).
+
+### MySQL Ingestion Guardrails (`ejaguiar1_stocks`)
+- Added strict PnL normalization + anomaly rejection in `sync_all_picks_to_mysql.py`.
+- Rejected patterns:
+  - `ZERO_OR_NEAR_ZERO_PNL` (`abs(pnl_pct) <= 0.01`)
+  - `EXTREME_PNL_OUTLIER` (`pnl_pct < -95` or `pnl_pct > 300`)
+- Guardrails now apply to both JSON pick ingest and SQLite trade ingest before insert.
+
+### Validation Run Results
+- Added `tools/validate_production_pnl.py` and generated `alpha_engine/data/pnl_validation_report.json`.
+- Local production-file scan:
+  - `files_scanned: 65`
+  - `records_checked: 2454`
+  - `anomalies_found: 32`
+- Top anomaly sources:
+  - `alpha_engine/data/closed_picks.json` (27 anomalies, mostly near-`-96%` to `-99%`)
+  - `alpha_engine/data/closed_picks_fast.json` (5 near-zero anomalies)
+
+### Database Cleanup Executed
+- Live DB check before cleanup (`at_raw_picks`):
+  - `zero_or_near_zero: 218`
+  - `extreme: 86`
+- Applied remediation:
+  1) Created anomaly audit table `at_raw_picks_anomaly_log` (if missing)
+  2) Logged all anomalous rows with reason + original PnL
+  3) Set anomalous `pnl_pct` values to `NULL` (keeps rows, removes bad metric values)
+- Post-cleanup verification:
+  - `zero_or_near_zero: 0`
+  - `extreme: 0`
+  - `anomaly_log_rows: 304`
+
+---
+
 # Mercury AI / Inception Labs — Upgrade Feedback -- 2026-04-02 02:30 UTC
 
 ## 18 Enhancement Items (4 Pillars)
