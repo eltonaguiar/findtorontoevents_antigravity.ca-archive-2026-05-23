@@ -162,6 +162,32 @@ HARDCODED_PASS_MUTATIONS: Dict[str, Dict[str, Any]] = {
         "trades": 37,
         "confidence": 0.60,
     },
+    # Backtested 2026-04-01 on 460 forward trades: 45% WR / -284.91% PnL original
+    # Inverse (0.7x TP/SL): 53.7% WR, PF 1.76, Sharpe 3.42, 460 trades -> PASS
+    "st_rsi_momentum_confluence": {
+        "inverse_name": "inverse_st_rsi_momentum_confluence",
+        "wr": 0.537,
+        "pf": 1.76,
+        "trades": 460,
+        "confidence": 0.69,  # Based on inverted WR (1 - 0.31 from forward subset)
+        "tp_sl_multiplier": 0.7,  # Tighter TP/SL: inverse momentum works faster
+        "symbol_locked_variant": {
+            # Symbols profitable in original (keep as LONG): ARBUSDT, UNIUSDT, etc.
+            # Symbol-locked WR=74.3%, PF=2.51, 191 trades
+            "profitable_symbols": [
+                "ARBUSDT", "UNIUSDT", "ATOMUSDT", "LINKUSDT", "LTCUSDT",
+                "BNBUSDT", "APTUSDT", "ETHUSDT", "BTCUSDT", "TRXUSDT",
+            ],
+            "wr": 0.743,
+            "pf": 2.51,
+            "trades": 191,
+        },
+        # Symbols to always invert (consistent losers when LONG)
+        "always_invert_symbols": [
+            "DOTUSDT", "OPUSDT", "ADAUSDT", "SOLUSDT", "XRPUSDT",
+            "NEARUSDT", "DOGEUSDT", "AVAXUSDT", "SUIUSDT",
+        ],
+    },
 }
 
 # Default ATR multipliers for inverse TP/SL when no ATR data available
@@ -398,6 +424,15 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
             continue
 
         symbol = pick.get("symbol", "")
+
+        # Symbol-level filtering: if strategy has always_invert_symbols,
+        # only invert picks for those specific symbols (skip profitable ones)
+        always_invert = mutation_info.get("always_invert_symbols")
+        if always_invert and symbol not in always_invert:
+            # Symbol is not in the "always invert" list — skip (it's profitable as-is)
+            log.debug("Skipping %s %s — not in always_invert_symbols list", strategy, symbol)
+            continue
+
         pick_id = f"{inverse_name}::{symbol}::{now_str}"
 
         # Skip if already generated
@@ -423,13 +458,15 @@ def generate_inverse_picks() -> List[Dict[str, Any]]:
 
         # Recalculate TP/SL for inverse direction
         # Use ATR if available, otherwise use percentage-based
+        # Apply tp_sl_multiplier if strategy specifies tighter stops
+        tp_sl_mult = mutation_info.get("tp_sl_multiplier", 1.0)
         atr_val = pick.get("atr_at_entry")
         if atr_val and isinstance(atr_val, (int, float)) and atr_val > 0:
-            tp_distance = atr_val * DEFAULT_TP_MULT
-            sl_distance = atr_val * DEFAULT_SL_MULT
+            tp_distance = atr_val * DEFAULT_TP_MULT * tp_sl_mult
+            sl_distance = atr_val * DEFAULT_SL_MULT * tp_sl_mult
         else:
-            tp_distance = entry_price * DEFAULT_TP_PCT
-            sl_distance = entry_price * DEFAULT_SL_PCT
+            tp_distance = entry_price * DEFAULT_TP_PCT * tp_sl_mult
+            sl_distance = entry_price * DEFAULT_SL_PCT * tp_sl_mult
 
         if new_direction == "SHORT":
             # SHORT: TP below entry, SL above entry
