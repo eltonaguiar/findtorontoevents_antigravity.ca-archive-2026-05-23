@@ -346,7 +346,7 @@ def generate_confluence_picks() -> list:
     try:
         from alpha_engine.mercury2_scorer import score_trade
         regime_info = score_trade("BTCUSDT", "LONG", "CRYPTO")
-        market_regime = regime_info.get("regime", "unknown")
+        market_regime = regime_info.get("regime", "bear")
     except Exception:
         market_regime = "bear"  # Default bear = safer (blocks LONGs when detection fails)
 
