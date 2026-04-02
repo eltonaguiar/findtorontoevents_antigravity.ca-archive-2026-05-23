@@ -262,15 +262,21 @@ def fetch_klines(symbol: str, interval: str = "4h", limit: int = 100) -> Optiona
 
 
 def fetch_current_price(symbol: str) -> Optional[float]:
-    """Get current price from Binance."""
+    """Get current price from Binance (with mirror failover)."""
     import requests
-    try:
-        resp = requests.get("https://api.binance.com/api/v3/ticker/price",
-                            params={"symbol": symbol}, timeout=10)
-        if resp.status_code == 200:
-            return float(resp.json()["price"])
-    except Exception:
-        pass
+    mirrors = [
+        "https://api.binance.com", "https://api1.binance.com",
+        "https://api2.binance.com", "https://api3.binance.com",
+        "https://data-api.binance.vision",
+    ]
+    for base in mirrors:
+        try:
+            resp = requests.get(f"{base}/api/v3/ticker/price",
+                                params={"symbol": symbol}, timeout=10)
+            if resp.status_code == 200:
+                return float(resp.json()["price"])
+        except Exception:
+            continue
     return None
 
 
