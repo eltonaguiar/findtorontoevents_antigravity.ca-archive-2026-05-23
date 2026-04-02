@@ -2461,73 +2461,6 @@
     "expires_at": "2026-04-03T06:26:20.023045+00:00"
   },
   {
-    "id": "pmconsensus_SOLUSDT_L_202604022046",
-    "strategy": "prediction_market_consensus",
-    "symbol": "SOLUSDT",
-    "category": "crypto",
-    "signal_type": "BUY",
-    "direction": "LONG",
-    "entry_price": 79.2,
-    "entry_date": "2026-04-02",
-    "take_profit": 81.18,
-    "stop_loss": 78.012,
-    "confidence": 0.852,
-    "ml_score": null,
-    "status": "ACTIVE",
-    "source_system": "prediction_market_consensus",
-    "created_at": "2026-04-02T20:46:22.101697+00:00",
-    "has_conflict": false,
-    "type_label": "\ud83d\udd2e PM Consensus",
-    "trader_label": null,
-    "cross_source_agreement": true,
-    "sources": [
-      "kalshi",
-      "polymarket_reverse"
-    ],
-    "source_count": 2,
-    "source_systems": [
-      "kalshi",
-      "polymarket"
-    ],
-    "strategies": [
-      "kalshi_mtf_consensus",
-      "polymarket_momentum"
-    ],
-    "consensus_count": 2,
-    "history_wr_bayes": null,
-    "history_trades": null,
-    "forward_wr": null,
-    "forward_trades": null,
-    "agreeing_sources": [
-      "\ud83d\udd2e PM"
-    ],
-    "consensus_data": {
-      "winner_score": 1.0076,
-      "loser_score": 0,
-      "long_score": 1.0076,
-      "short_score": 0,
-      "source_category_count": 2,
-      "wallet_copy_present": false,
-      "source_details": [
-        {
-          "source_category": "polymarket_reverse",
-          "confidence": 0.746,
-          "contributors": 1,
-          "strategy": "polymarket_momentum",
-          "reason": ""
-        },
-        {
-          "source_category": "kalshi",
-          "confidence": 0.615,
-          "contributors": 1,
-          "strategy": "kalshi_mtf_consensus",
-          "reason": ""
-        }
-      ]
-    },
-    "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG SOLUSDT"
-  },
-  {
     "id": "pm_consensus_BTCUSDT_202604022047",
     "strategy": "prediction_market_consensus",
     "symbol": "BTCUSDT",
@@ -6691,5 +6624,39 @@
     "feedback_win_prob": null,
     "fear_greed": null,
     "btc_regime": null
+  },
+  {
+    "id": "pm_consensus_ETHUSDT_202604022228",
+    "strategy": "prediction_market_consensus",
+    "symbol": "ETHUSDT",
+    "category": "crypto",
+    "signal_type": "SELL",
+    "direction": "SHORT",
+    "entry_price": 2057.33,
+    "entry_date": "2026-04-02",
+    "take_profit": 2005.89675,
+    "stop_loss": 2088.18995,
+    "confidence": 0.806,
+    "ml_score": null,
+    "status": "OPEN",
+    "source_system": "prediction_market_agents",
+    "source": "prediction_market_agents",
+    "consensus_data": {
+      "score": 0.3198,
+      "num_sources": 2,
+      "sources": [
+        "kalshi_signal_agent",
+        "polymarket_prediction"
+      ],
+      "high_conviction": false,
+      "long_score": 0,
+      "short_score": 0.3198
+    },
+    "whale_data": null,
+    "momentum_data": null,
+    "kalshi_data": null,
+    "reason": "Prediction market consensus: 2 sources agree SHORT ETHUSDT (score: 0.32, moderate). Sources: kalshi_signal_agent, polymarket_prediction",
+    "timestamp": "2026-04-02T22:28:54.817113+00:00",
+    "created_at": "2026-04-02T22:28:54.821473+00:00"
   }
 ]
