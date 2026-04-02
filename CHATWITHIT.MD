@@ -1,3 +1,54 @@
+# Workflow Reliability & API Failover Hardening -- 2026-04-02 01:15 UTC (Claude Opus)
+
+## Diagnosis
+- **8+ workflows failing at setup-python**: Crypto Gainer ML, Claude Gainer ML, ALPHA ENGINE Gainer Capture, QUAN ENGINE, VOLATILE ALT SCANNER, Prediction Market Agents, ALPHA ENGINE FAST, Sustained Gainer Confluence all hang at `actions/setup-python@v5` after slow checkout (10,275+ files).
+- **Binance 451 geoblocking (silent)**: MOMENTUM CATCHER "succeeds" but gets HTTP 451 on ALL Binance endpoints from GitHub Actions US runners, producing zero picks.
+- **DNA Genome Pipeline push failure**: Retry loop never breaks on success -- always falls through to error exit 1.
+
+## Fixes Applied
+
+### API Failover Hardening
+- **momentum_catcher.py**: Replaced hardcoded Binance-only ticker/kline fetching with `alpha_engine.api_failover` module (Binance->Bybit->CoinGecko->KuCoin->CryptoCompare).
+- **forward_test_picks.py**: Replaced single `api.binance.com` price fetches with `api_failover.fetch_price()` + 4-mirror Binance fallback.
+- **external_data.py**: Added Binance fapi mirror rotation + Bybit v5 fallback for open interest data.
+
+### Workflow YAML Fixes
+- **genome-daily-pipeline.yml**: Fixed push retry loop -- added conditional break on success.
+- **crypto-test-portfolios.yml**: Fixed trailing blank line YAML parse error + shellcheck SC2050 false positive.
+- **incubator-strategies.yml**: Fixed trailing blank line YAML parse error.
+
+---
+
+# Testing Protocol + Round-2 Validation -- 2026-04-02 (Codex)
+
+## Batch Summary
+- Added institutional testing playbook: `TESTING_PROTOCOL.MD`.
+- Ran second extensive validation round using:
+  - `alpha_engine/validation/institutional_backtest_suite.py` with 10,000 bootstrap simulations.
+  - `alpha_engine/real_money_tracker.py`.
+  - `alpha_engine/portfolio_theories.py`.
+- Wrote run artifact: `alpha_engine/data/institutional_backtest_report_round2.json`.
+
+## Round-2 Findings (Operational)
+- Multiple-testing (BH + Bonferroni) still marks:
+  - `ema_crossover`
+  - `bollinger_bounce`
+- Strict robust-edge gate returned **0** strategies (no promotion to super-tier yet).
+- Pair risk remains concentrated in high SL-hit names:
+  - SOL/USDT, DOGE/USDT, ARB/USDT, ETH/USDT.
+- TRX/USDT remains the strongest resilience pocket in pair-level forward stats.
+
+## Protocol Standardized
+`TESTING_PROTOCOL.MD` now defines:
+1. Multi-layer promotion gates (IS/OOS/holdout, walk-forward, corrected significance, stress, forward test)
+2. Test portfolio tracking requirements
+3. Scarcity analysis for top performers with low pick count (controlled entry loosening)
+4. Loser remediation loop (SL/TP what-if, inverse variants, DNA mutation)
+5. Super-strategy criteria across symbols + asset classes
+6. Required MySQL schema/queries for `mysql.50webs.com` -> `ejaguiar1_stocks`
+
+---
+
 # 5-Agent Audit & Non-Crypto Pipeline Fix -- 2026-04-02 01:00 UTC (Claude Opus)
 
 ## 5-Agent Parallel Audit Results
