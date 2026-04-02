@@ -22,8 +22,10 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+import math
 import numpy as np
 import pandas as pd
+import requests
 
 # Setup logging
 logging.basicConfig(
@@ -32,6 +34,151 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("alpha_engine")
+
+# ---------------------------------------------------------------------------
+# BTC Regime Gate — skip Alpha Engine picks in ranging (low-vol) markets
+# ---------------------------------------------------------------------------
+# Backtest shows Alpha Engine: 61.3% WR / PF 2.01 in high-vol vs 21.7% WR /
+# PF 0.41 in ranging.  Gate uses BTC 14-day realized volatility (annualized).
+# Threshold: 60% annualized.  Below = ranging → skip picks entirely.
+#
+# NOTE: This gate does NOT apply to Battleground (performs well in both regimes).
+# ---------------------------------------------------------------------------
+
+_BTC_KLINE_URLS = [
+    "https://api.binance.com/api/v3/klines",
+    "https://api1.binance.com/api/v3/klines",
+    "https://api2.binance.com/api/v3/klines",
+    "https://api3.binance.com/api/v3/klines",
+    "https://data-api.binance.vision/api/v3/klines",
+]
+
+_COINGECKO_BTC_MARKET_CHART = "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart"
+_KUCOIN_KLINES = "https://api.kucoin.com/api/v1/market/candles"
+_CRYPTOCOMPARE_HISTODAY = "https://min-api.cryptocompare.com/data/v2/histoday"
+
+BTC_VOL_THRESHOLD = 0.60  # 60% annualized
+
+
+def _fetch_btc_daily_closes(days: int = 20) -> list[float] | None:
+    """Fetch BTC daily close prices using 3+ fallback chain.
+
+    Returns list of daily close prices (oldest first) or None on total failure.
+    Tries: Binance mirrors → CoinGecko → KuCoin → CryptoCompare
+    """
+    # --- Binance mirrors ---
+    for base_url in _BTC_KLINE_URLS:
+        try:
+            resp = requests.get(
+                base_url,
+                params={"symbol": "BTCUSDT", "interval": "1d", "limit": days},
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, list) and len(data) >= days:
+                    return [float(candle[4]) for candle in data]  # index 4 = close
+        except Exception:
+            continue
+
+    # --- CoinGecko ---
+    try:
+        resp = requests.get(
+            _COINGECKO_BTC_MARKET_CHART,
+            params={"vs_currency": "usd", "days": str(days), "interval": "daily"},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            prices = resp.json().get("prices", [])
+            if len(prices) >= days:
+                return [p[1] for p in prices[-days:]]
+    except Exception:
+        pass
+
+    # --- KuCoin ---
+    try:
+        import time as _time
+        end_at = int(_time.time())
+        start_at = end_at - days * 86400
+        resp = requests.get(
+            _KUCOIN_KLINES,
+            params={"type": "1day", "symbol": "BTC-USDT",
+                    "startAt": str(start_at), "endAt": str(end_at)},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            data = resp.json().get("data", [])
+            if data and len(data) >= days:
+                # KuCoin returns newest first; index 2 = close
+                closes = [float(c[2]) for c in reversed(data)]
+                return closes[-days:]
+    except Exception:
+        pass
+
+    # --- CryptoCompare ---
+    try:
+        resp = requests.get(
+            _CRYPTOCOMPARE_HISTODAY,
+            params={"fsym": "BTC", "tsym": "USD", "limit": str(days)},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            data_points = resp.json().get("Data", {}).get("Data", [])
+            if data_points and len(data_points) >= days:
+                return [float(d["close"]) for d in data_points[-days:]]
+    except Exception:
+        pass
+
+    return None
+
+
+def compute_btc_annualized_vol(closes: list[float], window: int = 14) -> float:
+    """Compute annualized realized volatility from daily close prices.
+
+    Uses log returns, standard deviation, annualized by sqrt(365) (crypto = 365 days).
+    """
+    if len(closes) < window + 1:
+        return 0.0
+    # Use the last (window+1) prices to get (window) log returns
+    recent = closes[-(window + 1):]
+    log_returns = [math.log(recent[i] / recent[i - 1]) for i in range(1, len(recent))]
+    mean_r = sum(log_returns) / len(log_returns)
+    variance = sum((r - mean_r) ** 2 for r in log_returns) / (len(log_returns) - 1)
+    daily_vol = math.sqrt(variance)
+    annualized = daily_vol * math.sqrt(365)
+    return annualized
+
+
+def check_btc_regime_gate() -> tuple[bool, float]:
+    """Check if BTC regime is suitable for Alpha Engine trading.
+
+    Returns:
+        (should_trade, annualized_vol)
+        should_trade = True if high-volatility regime (vol >= 60% annualized)
+        should_trade = False if ranging regime (vol < 60% annualized)
+    """
+    closes = _fetch_btc_daily_closes(days=20)
+    if closes is None:
+        # If we can't fetch data, allow trading (fail-open to avoid blocking on API issues)
+        logger.warning("[REGIME GATE] Could not fetch BTC prices — fail-open, allowing picks")
+        return True, 0.0
+
+    vol = compute_btc_annualized_vol(closes, window=14)
+    should_trade = vol >= BTC_VOL_THRESHOLD
+
+    if not should_trade:
+        logger.info(
+            f"[REGIME GATE] Skipping Alpha Engine picks — ranging regime detected "
+            f"(BTC 14d vol = {vol:.1%} < {BTC_VOL_THRESHOLD:.0%} annualized)"
+        )
+    else:
+        logger.info(
+            f"[REGIME GATE] High-volatility regime confirmed "
+            f"(BTC 14d vol = {vol:.1%} >= {BTC_VOL_THRESHOLD:.0%} annualized) — proceeding"
+        )
+
+    return should_trade, vol
+
 
 def sanity_check(pick: dict) -> bool:
     """Reject trades with unrealistic risk-reward ratio.
@@ -58,6 +205,21 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
     
     This is the main daily/weekly workflow.
     """
+    # ── Regime Gate (MUST be first — saves all API calls if ranging) ────
+    should_trade, btc_vol = check_btc_regime_gate()
+    if not should_trade:
+        print("=" * 70)
+        print("  ALPHA ENGINE — REGIME GATE ACTIVATED")
+        print("=" * 70)
+        print()
+        print(f"  [REGIME GATE] Skipping Alpha Engine picks — ranging regime detected")
+        print(f"  BTC 14-day realized vol: {btc_vol:.1%}  (threshold: {BTC_VOL_THRESHOLD:.0%})")
+        print(f"  Alpha Engine WR in ranging: 21.7% / PF 0.41 — not worth the risk.")
+        print(f"  Battleground is NOT affected (performs well in both regimes).")
+        print()
+        return pd.DataFrame(), pd.DataFrame(), ""
+    # ── End Regime Gate ───────────────────────────────────────────────
+
     from .data import PriceLoader, FundamentalsLoader, MacroLoader, SentimentLoader, InsiderLoader, EarningsLoader, UniverseManager
     from .features import FeatureFactory
     from .strategies import StrategyGenerator
@@ -67,6 +229,7 @@ def run_picks(universe_size: str = "default", top_k: int = 20):
 
     print("=" * 70)
     print("  ALPHA ENGINE v1.0 - Multi-Strategy Quantitative Research Platform")
+    print(f"  BTC 14d vol: {btc_vol:.1%} (high-volatility regime confirmed)")
     print("=" * 70)
     print()
 

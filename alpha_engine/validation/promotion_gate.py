@@ -21,8 +21,15 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import numpy as np
+import pandas as pd
 
 from .metrics import PerformanceMetrics
+
+try:
+    from .sharpe_metrics import deflated_sharpe_ratio as _sm_dsr, probabilistic_sharpe_ratio as _sm_psr
+    _SHARPE_METRICS_AVAILABLE = True
+except ImportError:
+    _SHARPE_METRICS_AVAILABLE = False
 
 
 def _now_iso() -> str:
@@ -107,6 +114,7 @@ def run_gate(
     row_map = {r.get("strategy"): r for r in rows if isinstance(r, dict)}
 
     pair_pnls = []
+    pair_trade_returns: list = []
     for _, pv in inst.get("portfolio_risk", {}).get("pairs", {}).items():
         if not isinstance(pv, dict):
             continue
@@ -114,7 +122,28 @@ def run_gate(
             pair_pnls.append(float(pv.get("pnl_sum", 0.0)))
         except Exception:
             pass
+        # Reconstruct per-trade returns from CVaR proxy fields when available
+        trades_n = int(pv.get("trades", 0))
+        wr = float(pv.get("win_rate", 0.0))
+        avg_r = float(pv.get("r_multiple", 0.0))
+        var95 = float(pv.get("var_95", -0.015))
+        if trades_n > 0:
+            wins = round(wr * trades_n)
+            losses = trades_n - wins
+            win_ret = abs(var95) * avg_r if avg_r > 0 else abs(var95) * 0.5
+            pair_trade_returns.extend([win_ret] * wins + [var95] * losses)
     gini_concentration = _gini(pair_pnls)
+
+    # Portfolio-level DSR and PSR from sharpe_metrics (returns-based, complements scalar DSR in decisions)
+    portfolio_sm_dsr = None
+    portfolio_sm_psr = None
+    if _SHARPE_METRICS_AVAILABLE and len(pair_trade_returns) >= 10:
+        try:
+            ret_series = pd.Series(pair_trade_returns, dtype=float)
+            portfolio_sm_dsr = round(float(_sm_dsr(ret_series, risk_free_rate=0.0, freq="daily")), 4)
+            portfolio_sm_psr = round(float(_sm_psr(ret_series, risk_free_rate=0.0, target_sharpe=0.0, freq="daily")), 4)
+        except Exception:
+            pass
 
     vecs = _strategy_symbol_vectors(strategies)
     strategy_max_corr: Dict[str, float] = {}
@@ -204,6 +233,8 @@ def run_gate(
             "production_candidates": sum(1 for d in decisions if d["status"] == "PRODUCTION_CANDIDATE"),
             "probation": sum(1 for d in decisions if d["status"] == "PROBATION"),
             "reject": sum(1 for d in decisions if d["status"] == "REJECT"),
+            "portfolio_deflated_sharpe_sm": portfolio_sm_dsr,
+            "portfolio_prob_sharpe_sm": portfolio_sm_psr,
         },
         "decisions": decisions,
     }

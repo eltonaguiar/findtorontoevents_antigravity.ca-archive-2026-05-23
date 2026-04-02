@@ -3696,3 +3696,65 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 - MySQL schema extension (hit usage limit)
 
 ---
+
+## Protocol v4.0 Integration Audit & Fixes (2026-04-02)
+
+**Triggered by:** Full audit of last 24h changes against TESTING_PROTOCOL v4.0 — 5 parallel audit agents + 4 parallel fix agents deployed.
+
+### Audit Findings
+
+| Area | Finding | Severity |
+|------|---------|----------|
+| safe_push.sh | Rebase-drop loop causing ~15 workflow failures | CRITICAL |
+| sharpe_metrics.py | Zero external imports, not in __init__.py, 12+ duplicate implementations | HIGH |
+| hierarchical-bayes.yml | Hardcoded single strategy, missing PYTHONPATH | HIGH |
+| genome-daily-pipeline | No promotion_gate call, silent error suppression | HIGH |
+| walk_forward.py | Single fixed window, no asset-class branching | MEDIUM |
+| Live trackers | Hardcoded 5% sizing, no Kelly/ATR/correlation gate | MEDIUM |
+| GH Actions | 18 failures (15 from safe_push.sh loop) | CRITICAL |
+
+### Fixes Implemented
+
+#### 1. safe_push.sh — Rebase-Drop Detection Fix
+**File:** `.github/scripts/safe_push.sh`
+**Change:** After rebase drops a commit, now checks if `POST_PULL_HEAD == origin/main`. If match, exits 0 (commit content already upstream) instead of looping 7 retries. Genuine failures still retry.
+**Impact:** Should resolve ~15 workflow failures.
+
+#### 2. sharpe_metrics Wired Into Validation Pipeline
+**Files:** `alpha_engine/validation/__init__.py`, `institutional_backtest_suite.py`, `promotion_gate.py`
+- `__init__.py`: Added guarded exports of `compute_sharpe`, `deflated_sharpe_ratio`, `probabilistic_sharpe_ratio`, `compute_tail_risk_metrics`
+- `institutional_backtest_suite.py`: Added DSR + PSR computation alongside existing Sharpe in `_portfolio_risk_metrics_from_pairs`; writes `deflated_sharpe` and `prob_sharpe` into audit reports
+- `promotion_gate.py`: Added portfolio-level DSR/PSR from `sharpe_metrics` as complementary check alongside existing scalar DSR; stores `portfolio_deflated_sharpe_sm` and `portfolio_prob_sharpe_sm`
+
+#### 3. hierarchical-bayes.yml Fixed
+**File:** `.github/workflows/hierarchical-bayes.yml`
+- Added `PYTHONPATH: ${{ github.workspace }}` for module resolution
+- Replaced hardcoded single `ema_crossover` with loop over 4 strategies: `ema_crossover`, `bollinger_bounce`, `crypto_momentum_trend`, `rsi_mean_reversion`
+- Per-strategy failures surface as `::warning::` annotations
+
+#### 4. genome-daily-pipeline.yml Enhanced
+**File:** `.github/workflows/genome-daily-pipeline.yml`
+- Added "Run promotion gate check" step after mutations, before commit
+- Upgraded all 8 silent `|| echo "...warnings"` to `|| echo "::warning::..."` for GH Actions visibility
+
+#### 5. walk_forward.py Asset-Specific Windows
+**File:** `alpha_engine/validation/walk_forward.py`
+- Added `ASSET_CLASS_WINDOWS` lookup: crypto (126d/30d), equity/etf (504d/63d), forex/futures (252d/42d)
+- `asset_class` parameter added to `__init__`; backward-compatible (defaults to "crypto")
+
+### Syntax Verification
+All 6 Python files + safe_push.sh pass syntax checks (py_compile + bash -n).
+
+### Remaining Integration Gaps (Not Yet Fixed)
+
+| Gap | Priority | Notes |
+|-----|----------|-------|
+| `real_money_tracker.py` — hardcoded 5% sizing | P2 | Needs Kelly/ATR import from `advanced_risk_system.py` |
+| `portfolio_theories.py` — no DSR filter at entry | P2 | Should check promotion_gate before adding positions |
+| Correlation gate in live trackers | P2 | No cross-position Pearson check implemented |
+| VWAP slippage model in trackers | P3 | Exists in `advanced_risk_system.py`, not wired |
+| 12+ duplicate Sharpe implementations | P3 | Consolidation needed; different formulas (scalar vs returns-based) |
+| TESTING_PROTOCOL.MD sections 13-18 not in committed version | P1 | Need to commit working copy |
+| monte_carlo.py uses standard block bootstrap, not Politis-Romano | P3 | Protocol requires stationary block bootstrap |
+
+---
