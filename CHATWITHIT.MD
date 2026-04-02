@@ -25,6 +25,11 @@
 - **Audit Dashboard Refresh**: Finalized the `findtorontoevents.ca/audit` integration, ensuring real-time visibility for the new multi-asset signal pool.
 
 ## 🛠️ Technical Enhancements
+- **Equity Factor Model (PEAD Boost)**: Integrated `equity_factor_model.py` into `smart_picks_engine.py`. Equity picks now receive +/-10 point adjustments based on multi-factor scoring (Value/Momentum/Quality) and Post-Earnings Announcement Drift (PEAD) confidence.
+- **Strategy Performance Calibration**: 
+    - **Unbanned**: `st_fear_greed_contrarian` restored after audit confirmed 70.2% raw WR (262 trades), concluding that the previous 36% WR claim was based on an overly narrow window.
+    - **Mutation v1 Promotions**: Deployed and boosted `st_fear_greed_contrarian_regime_filtered`, `keltner_multi_pair_adaptive`, and `bollinger_fear_hybrid` to capitalize on confirmed regime-filtered alpha.
+- **Production Scanner Consolidation**: Modularized `production_scanner.py` to unify 15+ sub-systems including ML health gates, dynamic universe rotation, causal BTC-lead filters, and prediction anomaly detectors.
 - **ATR-Based Risk Governance**: Applied 1.5x-2.5x ATR dynamic trailing stops across all 600 new variants to solve the "TP too aggressive" failure pattern identified in the audit.
 - **Cross-Asset Thresholding**: Implemented hard TP caps (15% Crypto, 0.3% Forex) to align strategy behavior with historical volatility profiles.
 - **Pipeline Circuit Breaker**: Verified that the `MAX_ACTIVE_PICKS = 40` hard cap is active to prevent over-exposure while maintaining a high-conviction "Elite" signal feed.
