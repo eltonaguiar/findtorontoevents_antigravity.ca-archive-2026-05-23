@@ -3379,3 +3379,32 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 | Portfolio blow-up | Correlation gate, concentration caps, aggregate drawdown breaker |
 
 ---
+
+## 2026-04-01 to 2026-04-02 — Claude Opus 4.6 (Asset Class Expansion + Strategy Testing)
+
+### 5 Asset Class Specialists Deployed
+
+| Asset | New Strategies | Key Fix |
+|---|---|---|
+| CRYPTO | fear_greed F&G<=20, funding bidirectional | OOS decay fix |
+| ETF | Dual momentum, sector rotation, credit spread | Symbol field fix |
+| FOREX | Carry+trend, rate updates | TP/SL 1.5%->0.5% (actual WR was 4.3%) |
+| EQUITY | Factor model (P/E, ROE, PEAD) | Goldmine TP/SL key fix |
+| COMMODITY+FUTURES | Cross-commodity momentum | Futures price resolver, TSMOM wired |
+
+### Scoring Recalibrations
+- R:R peak: 2.0 -> 1.5 (70.6% WR at 1.0-1.5 vs 36.8% at 2.0-2.5)
+- Score clamp [0,100] (40 picks were 120)
+- 25 strategies demoted, 6 DNA inverses created
+- 4 academic pairs added: IWM/SPY, GLD/SLV, ES/NQ, GC/HG
+
+### Winner Analysis (2000 trades)
+- Best combo: score>=70 + trust>=6 = 74.5% WR
+- R:R 1.0-1.5 sweet spot, age 24-48h golden window
+- SHORT beats LONG by 6.8pp in crypto
+- RELIABLE trust tier paradoxically worst (34.6%)
+
+### UI: Collapsible winners, asset filter bar, BTC tab removed
+### Docs: LEARNINGS.md +10 entries, TESTING_PROTOCOL.MD (in progress)
+
+---
