@@ -1,3 +1,42 @@
+# Winner/Loser Analysis + Variant Strategies -- 2026-04-02 17:00 UTC (Claude Opus)
+
+## Closed Pick Analysis (970 crypto, 21 equity, 8 forex)
+
+### Direction: SHORT 67% WR vs LONG 0% WR (all portfolios combined)
+
+### Top 5 Crypto Combos (scale these up)
+| Strategy+Direction | Record | WR | PnL |
+|---|---|---|---|
+| hs_lb_None SHORT | 12W/1L | 92% | +13.8% |
+| atr_regime_rsi LONG | 13W/2L | 87% | +7.6% |
+| gainer_compression_relaxed_mut SHORT | 9W/2L | 82% | +18.3% |
+| copy_hl_whale SHORT | 10W/3L | 77% | +24.0% |
+| st_fear_greed_contrarian LONG | 100W/34L | 75% | +136.1% |
+
+### Killed (worst combos)
+- st_rsi_momentum_confluence: **10% WR LONG (10W/95L, -296.5% PnL)**
+- crypto_roc_acceleration_trend: 20% WR
+- crypto_drawdown_convexity_recovery SHORT: 25% WR
+
+### Q14: Direction-Specific Loser Penalty (NEW)
+rsi_overbought SHORT: -15 (29% WR despite 76% overall — the strategy works LONG not SHORT)
+
+### Portfolio A Upgraded
+Removed: rsi_overbought (29% WR SHORT)
+Added: hs_lb_None (92%), copy_whale (77%), gainer_compression (82%), atr_regime (87%)
+
+### Equity: 81% WR — The Model
+Winning: Short-Term Reversal (5W/0L), Bollinger MR (4W/0L), VIX Mean Rev (3W/0L)
+Losing: Energy (XLE/CVX/XOM: 0W/4L) — BLOCKED
+Added: TSLA, NFLX, IONQ to equity symbol list
+
+### 3 Variant Strategies (from winners, per TESTING_PROTOCOL.MD)
+- Mutation 11: hs_lb_tighter_tp — 30% tighter TP for faster profit-taking
+- Mutation 12: whale_short_fear_only — whale SHORTs only during extreme fear
+- Mutation 13: fear_greed_regime_split — pure direction alignment with FGI
+
+---
+
 # Stale Data Root Causes Fixed -- 2026-04-02 16:30 UTC (Claude Opus)
 
 ## 5 Root Causes Found & Fixed
