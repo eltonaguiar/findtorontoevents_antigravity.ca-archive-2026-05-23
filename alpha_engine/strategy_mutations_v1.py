@@ -2,9 +2,9 @@
 """
 Strategy Mutations v1 — Data-Driven Improvements to Top Strategies
 ===================================================================
-Ten mutations derived from Monte Carlo validation, walk-forward
-backtesting, multi-symbol robustness analysis, and gainer paradigm
-shift research (2026-03-29 to 2026-04-01).
+Thirteen mutations derived from Monte Carlo validation, walk-forward
+backtesting, multi-symbol robustness analysis, gainer paradigm
+shift research, and closed-pick winner analysis (2026-03-29 to 2026-04-01).
 
 Mutation 1: st_fear_greed_contrarian_regime_filtered
   Base: st_fear_greed_contrarian (69% WR, 17/19 symbols profitable)
@@ -1296,12 +1296,155 @@ def mutation_momentum_gainer_interceptor() -> list[dict]:
     return picks
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 11: hs_lb Tighter TP (winner variant)
+# ═══════════════════════════════════════════════════════════════════════
+
+def mutation_hs_lb_tighter_tp(fear_greed: int = None) -> list[dict]:
+    """hs_lb_None SHORT with 30% tighter TP for faster profit-taking.
+
+    Base: hs_lb_None SHORT (92% WR, 12W/1L). Hypothesis: tighter TP
+    maintains WR while reducing hold time. TP mult = 0.70x base.
+    Lineage: parent=hs_lb_None, mutation=tight, param_diff=tp_mult -30%.
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+    picks = []
+    now = datetime.now(timezone.utc)
+    for symbol in HS_LB_EXPANSION_SYMBOLS:
+        try:
+            klines = _fetch_klines(symbol, "4h", 50)
+            if len(klines) < 20:
+                continue
+            closes = [float(k[4]) for k in klines]
+            price = closes[-1]
+            atr_val = _compute_atr(klines, 14)
+            if price <= 0 or atr_val <= 0:
+                continue
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            if ema9 >= ema21:
+                continue  # SHORT only: need bearish EMA cross
+            tp = _smart_round(price - atr_val * 0.7)   # 30% tighter TP
+            sl = _smart_round(price + atr_val * 1.5)
+            picks.append({
+                "symbol": symbol, "direction": "SHORT",
+                "entry_price": price, "take_profit": tp, "stop_loss": sl,
+                "confidence": 0.82, "strategy": "hs_lb_tighter_tp",
+                "source_system": "alpha_engine", "asset_class": "CRYPTO",
+                "rr": round(abs(price - tp) / abs(sl - price), 2),
+                "timestamp": now.isoformat(),
+                "reason": f"hs_lb SHORT with 30% tighter TP. EMA9<EMA21 bearish. FGI={fear_greed}.",
+                "_mutation": "v1_tight", "_base_strategy": "hs_lb_None",
+                "_base_wr": 92.0, "_param_diff": "tp_mult=-30%",
+            })
+        except Exception:
+            continue
+    return picks
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 12: Whale Short Fear-Only
+# ═══════════════════════════════════════════════════════════════════════
+
+def mutation_whale_short_fear_only(fear_greed: int = None) -> list[dict]:
+    """copy_hl_whale SHORT gated to extreme fear only (FGI < 25).
+
+    Base: copy_hl_whale_24.5M SHORT (77% WR, 10W/3L, +24% PnL).
+    Hypothesis: whale shorts during fear are even more reliable.
+    Lineage: parent=copy_hl_whale_24.5M, mutation=regime-filtered, param_diff=fgi<25.
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+    if fear_greed >= 25:
+        return []  # Only fire during extreme fear
+    picks = []
+    now = datetime.now(timezone.utc)
+    for symbol in ATR_WHALE_SYMBOLS:
+        try:
+            klines = _fetch_klines(symbol, "4h", 50)
+            if len(klines) < 20:
+                continue
+            closes = [float(k[4]) for k in klines]
+            price = closes[-1]
+            atr_val = _compute_atr(klines, 14)
+            if price <= 0 or atr_val <= 0:
+                continue
+            tp = _smart_round(price - atr_val * 1.0)
+            sl = _smart_round(price + atr_val * 1.5)
+            conf = min(0.90, 0.70 + (25 - fear_greed) / 100)
+            picks.append({
+                "symbol": symbol, "direction": "SHORT",
+                "entry_price": price, "take_profit": tp, "stop_loss": sl,
+                "confidence": round(conf, 3), "strategy": "whale_short_fear_only",
+                "source_system": "alpha_engine", "asset_class": "CRYPTO",
+                "rr": round(abs(price - tp) / abs(sl - price), 2),
+                "timestamp": now.isoformat(),
+                "reason": f"Whale SHORT in extreme fear FGI={fear_greed}. "
+                          f"Fear amplifies whale short edge.",
+                "_mutation": "v1_regime_filtered", "_base_strategy": "copy_hl_whale_24.5M",
+                "_base_wr": 77.0, "_param_diff": "fgi_gate<25",
+            })
+        except Exception:
+            continue
+    return picks
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MUTATION 13: Fear-Greed Regime Split (pure directional)
+# ═══════════════════════════════════════════════════════════════════════
+
+def mutation_fear_greed_regime_split(fear_greed: int = None) -> list[dict]:
+    """Fear-greed contrarian split: LONG-only in extreme fear, SHORT-only in extreme greed.
+
+    Base: st_fear_greed_contrarian (75% WR, 100W/34L, +136% PnL).
+    Hypothesis: pure direction alignment with regime improves WR beyond 75%.
+    Stricter FGI thresholds: fear < 20 (LONG), greed > 80 (SHORT).
+    Lineage: parent=st_fear_greed_contrarian, mutation=regime-filtered, param_diff=split_fgi20_80.
+    """
+    if fear_greed is None:
+        fear_greed = _fetch_fear_greed()
+    if 20 <= fear_greed <= 80:
+        return []  # Dead zone: no trades
+    direction = "LONG" if fear_greed < 20 else "SHORT"
+    conf = min(0.92, 0.60 + abs(fear_greed - 50) / 100)
+    tp_pct = 0.025 if direction == "LONG" else 0.02
+    sl_pct = 0.015
+    picks = []
+    now = datetime.now(timezone.utc)
+    for symbol in FG_PROFITABLE:
+        if symbol in FG_EXCLUDED:
+            continue
+        price = _fetch_price(symbol)
+        if price <= 0:
+            continue
+        if direction == "LONG":
+            tp = _smart_round(price * (1 + tp_pct))
+            sl = _smart_round(price * (1 - sl_pct))
+        else:
+            tp = _smart_round(price * (1 - tp_pct))
+            sl = _smart_round(price * (1 + sl_pct))
+        picks.append({
+            "symbol": symbol, "direction": direction,
+            "entry_price": price, "take_profit": tp, "stop_loss": sl,
+            "confidence": round(conf, 3), "strategy": "fear_greed_regime_split",
+            "source_system": "alpha_engine", "asset_class": "CRYPTO",
+            "rr": round(tp_pct / sl_pct, 2),
+            "timestamp": now.isoformat(),
+            "reason": f"Regime split: FGI={fear_greed} → pure {direction}. "
+                      f"Stricter thresholds (20/80) vs base (25/75).",
+            "_mutation": "v1_regime_split", "_base_strategy": "st_fear_greed_contrarian",
+            "_base_wr": 75.0, "_param_diff": "split_fgi20_80_pure_direction",
+        })
+    return picks
+
+
 def run_all_mutations() -> dict:
-    """Execute all 10 mutations and return combined picks."""
+    """Execute all 13 mutations and return combined picks."""
     now = datetime.now(timezone.utc)
     fgi = _fetch_fear_greed()
 
-    print(f"  [MUTATIONS] Running 10 strategy mutations (FGI={fgi})...")
+    print(f"  [MUTATIONS] Running 13 strategy mutations (FGI={fgi})...")
 
     fg_picks = mutation_fear_greed_regime_filtered(fgi)
     print(f"  [MUTATION 1] Fear-Greed Regime Filtered: {len(fg_picks)} picks")
@@ -1333,7 +1476,16 @@ def run_all_mutations() -> dict:
     gainer_picks = mutation_momentum_gainer_interceptor()
     print(f"  [MUTATION 10] Momentum Gainer Interceptor: {len(gainer_picks)} picks")
 
-    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks + vwap_picks + gainer_picks
+    hs_tight_picks = mutation_hs_lb_tighter_tp(fgi)
+    print(f"  [MUTATION 11] hs_lb Tighter TP: {len(hs_tight_picks)} picks")
+
+    whale_fear_picks = mutation_whale_short_fear_only(fgi)
+    print(f"  [MUTATION 12] Whale Short Fear-Only: {len(whale_fear_picks)} picks")
+
+    fg_split_picks = mutation_fear_greed_regime_split(fgi)
+    print(f"  [MUTATION 13] Fear-Greed Regime Split: {len(fg_split_picks)} picks")
+
+    all_picks = fg_picks + keltner_picks + bb_picks + dd_picks + kalman_picks + vsb_picks + atr_whale_picks + hs_lb_picks + vwap_picks + gainer_picks + hs_tight_picks + whale_fear_picks + fg_split_picks
 
     report = {
         "timestamp": now.isoformat(),
@@ -1378,6 +1530,18 @@ def run_all_mutations() -> dict:
             "momentum_gainer_interceptor": {
                 "count": len(gainer_picks),
                 "symbols": [p["symbol"] for p in gainer_picks],
+            },
+            "hs_lb_tighter_tp": {
+                "count": len(hs_tight_picks),
+                "symbols": [p["symbol"] for p in hs_tight_picks],
+            },
+            "whale_short_fear_only": {
+                "count": len(whale_fear_picks),
+                "symbols": [p["symbol"] for p in whale_fear_picks],
+            },
+            "fear_greed_regime_split": {
+                "count": len(fg_split_picks),
+                "symbols": [p["symbol"] for p in fg_split_picks],
             },
         },
         "total_picks": len(all_picks),
