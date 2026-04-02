@@ -44,27 +44,50 @@ class WalkForwardResult:
     total_oos_trades: int
 
 
+ASSET_CLASS_WINDOWS: Dict[str, Dict[str, int]] = {
+    # (train_days, test_days) per TESTING_PROTOCOL v4.0 Section Layer 3
+    "crypto":   {"train_days": 126, "test_days": 30},   # 6-month train, 6-week forward
+    "equity":   {"train_days": 504, "test_days": 63},   # 2-year train, 3-month forward
+    "etf":      {"train_days": 504, "test_days": 63},   # same as equity
+    "forex":    {"train_days": 252, "test_days": 42},   # 1-year train, 2-month forward
+    "futures":  {"train_days": 252, "test_days": 42},   # same as forex
+}
+
+
 class WalkForwardValidator:
     """
     Walk-forward optimization and validation.
-    
+
     Splits data into rolling train/test windows.
     Trains strategy on each window, tests on next period.
     Aggregates results across all folds.
-    
+
     This is the "truth machine" — if it works here, it's real.
+
+    Asset-class-specific window defaults (TESTING_PROTOCOL v4.0 Layer 3):
+      crypto:          train=126d (~6 months),  test=30d  (~6 weeks)
+      equity / etf:    train=504d (~2 years),   test=63d  (~3 months)
+      forex / futures: train=252d (~1 year),    test=42d  (~2 months)
+
+    Explicit train_days / test_days always take precedence over asset_class.
     """
 
     def __init__(
         self,
-        train_days: int = 756,    # ~3 years
-        test_days: int = 126,     # ~6 months
+        train_days: Optional[int] = None,
+        test_days: Optional[int] = None,
         step_days: int = 63,      # ~3 months roll
         min_trades: int = 10,
+        asset_class: str = "crypto",   # crypto | equity | etf | forex | futures
     ):
         from .. import config
-        self.train_days = train_days
-        self.test_days = test_days
+
+        # Resolve window sizes: explicit args beat asset_class lookup, which beats
+        # the legacy hard-coded defaults (756 / 126) kept here only as last resort.
+        _defaults = ASSET_CLASS_WINDOWS.get(asset_class.lower(), ASSET_CLASS_WINDOWS["crypto"])
+        self.asset_class = asset_class.lower()
+        self.train_days = train_days if train_days is not None else _defaults["train_days"]
+        self.test_days  = test_days  if test_days  is not None else _defaults["test_days"]
         self.step_days = step_days
         self.min_trades = min_trades
 

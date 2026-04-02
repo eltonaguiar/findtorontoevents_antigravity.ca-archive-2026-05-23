@@ -26,6 +26,12 @@ import pandas as pd
 from .metrics import PerformanceMetrics
 from .monte_carlo import MonteCarloSimulator
 
+try:
+    from .sharpe_metrics import deflated_sharpe_ratio, probabilistic_sharpe_ratio
+    _SHARPE_METRICS_AVAILABLE = True
+except ImportError:
+    _SHARPE_METRICS_AVAILABLE = False
+
 
 @dataclass
 class HypothesisResult:
@@ -180,6 +186,15 @@ def _portfolio_risk_metrics_from_pairs(pair_results: Dict[str, Any]) -> Dict[str
         "var_95": round(perf.var_95, 6),
         "cvar_95": round(perf.cvar_95, 6),
     }
+    if _SHARPE_METRICS_AVAILABLE:
+        try:
+            dsr = deflated_sharpe_ratio(ser, risk_free_rate=0.0, freq="daily")
+            psr = probabilistic_sharpe_ratio(ser, risk_free_rate=0.0, target_sharpe=0.0, freq="daily")
+            summary["deflated_sharpe"] = round(float(dsr), 4) if dsr is not None and dsr == dsr else None
+            summary["prob_sharpe"] = round(float(psr), 4) if psr is not None and psr == psr else None
+        except Exception:
+            summary["deflated_sharpe"] = None
+            summary["prob_sharpe"] = None
     return {"portfolio": summary, "pairs": pair_stats}
 
 

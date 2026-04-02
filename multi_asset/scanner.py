@@ -1489,20 +1489,53 @@ TWELVE_DATA_KEY = os.environ.get("TWELVE_DATA_KEY", "")
 POLYGON_KEY = os.environ.get("POLYGON_API_KEY", "")
 
 
+def _yf_download_with_retry(tickers: str, period: str = "1y", interval: str = "1d",
+                            group_by=None, max_retries: int = 3,
+                            label: str = "yfinance") -> pd.DataFrame | None:
+    """Execute a yf.download with exponential backoff retry.
+
+    Retries up to *max_retries* times with delays of 2s, 4s, 8s … before
+    giving up and returning None.  This prevents stale signals caused by
+    transient Yahoo Finance API failures.
+    """
+    base_delay = 2  # seconds
+    last_err = None
+
+    for attempt in range(1, max_retries + 1):
+        try:
+            raw = yf.download(tickers, period=period, interval=interval,
+                              group_by=group_by,
+                              auto_adjust=True, threads=True, progress=False)
+            if raw is not None and not raw.empty:
+                return raw
+            # Empty response – treat as transient failure and retry
+            last_err = "empty response"
+        except Exception as e:
+            last_err = e
+
+        if attempt < max_retries + 1:
+            delay = base_delay * (2 ** (attempt - 1))  # 2, 4, 8
+            print(f"    [{label}] Attempt {attempt}/{max_retries} failed ({last_err}), "
+                  f"retrying in {delay}s...")
+            time.sleep(delay)
+
+    print(f"    [{label}] All {max_retries} attempts failed ({last_err})")
+    return None
+
+
 def _fetch_yfinance(symbols: dict, period: str = "1y", interval: str = "1d") -> dict[str, pd.DataFrame]:
-    """Primary data source: yfinance (Yahoo Finance)."""
+    """Primary data source: yfinance (Yahoo Finance) with retry + backoff."""
     tickers = " ".join(symbols.keys())
     print(f"    [yfinance] Fetching {len(symbols)} symbols...")
 
-    try:
-        raw = yf.download(tickers, period=period, interval=interval,
-                          group_by="ticker" if len(symbols) > 1 else None,
-                          auto_adjust=True, threads=True, progress=False)
-    except Exception as e:
-        print(f"    [yfinance] FAILED: {e}")
-        return {}
+    raw = _yf_download_with_retry(
+        tickers, period=period, interval=interval,
+        group_by="ticker" if len(symbols) > 1 else None,
+        max_retries=3, label="yfinance",
+    )
 
     if raw is None or raw.empty:
+        print("    [yfinance] WARNING: returning None after retries — data is stale")
         return {}
 
     data = {}
@@ -2245,16 +2278,15 @@ def main():
         print("FATAL: No data. Aborting.")
         sys.exit(1)
 
-    # Fetch VIX for VIX-dependent strategies
+    # Fetch VIX for VIX-dependent strategies (with retry + backoff)
     vix_data = None
-    try:
-        vix_raw = yf.download("^VIX", period="3mo", interval="1d",
-                              auto_adjust=True, progress=False)
-        if vix_raw is not None and not vix_raw.empty:
-            vix_data = vix_raw
-            print(f"  VIX data: {len(vix_data)} bars")
-    except Exception as e:
-        print(f"  VIX data unavailable: {e}")
+    vix_raw = _yf_download_with_retry("^VIX", period="3mo", interval="1d",
+                                       max_retries=3, label="VIX")
+    if vix_raw is not None and not vix_raw.empty:
+        vix_data = vix_raw
+        print(f"  VIX data: {len(vix_data)} bars")
+    else:
+        print("  VIX data unavailable after retries")
 
     # Detect market regime
     spy_data = data.get("SPY")
