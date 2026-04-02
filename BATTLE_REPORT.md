@@ -1,6 +1,6 @@
 ##  Battle Test Report
 
-**Last Run:** 2026-04-02 11:26:47 UTC
+**Last Run:** 2026-04-02 12:31:58 UTC
 
 ### Summary
 - **Prices Fetched:** 7
@@ -12,10 +12,10 @@
 
 | Symbol | Strategy | Signal | Entry | TP | SL | Confidence |
 |--------|----------|--------|-------|-------|-------|------------|
-| ETH | Funding_Rate_Arbitrage | SHORT | $2036.6500 | $1975.5505 | $2077.3830 | 100% |
+| ETH | Funding_Rate_Arbitrage | SHORT | $2029.9000 | $1969.0030 | $2070.4980 | 100% |
 | DOGE | Funding_Rate_Arbitrage | SHORT | $0.0899 | $0.0872 | $0.0917 | 100% |
-| AVAX | Funding_Rate_Arbitrage | SHORT | $8.6900 | $8.4293 | $8.8638 | 100% |
-| LINK | Funding_Rate_Arbitrage | LONG | $8.5000 | $8.7550 | $8.3300 | 100% |
+| AVAX | Funding_Rate_Arbitrage | SHORT | $8.6800 | $8.4196 | $8.8536 | 100% |
+| LINK | Funding_Rate_Arbitrage | LONG | $8.4800 | $8.7344 | $8.3104 | 100% |
 
 ###  Survivors (Battle-Tested)
 - **Funding Rate Arbitrage** (Grade: A, Score: 88)
