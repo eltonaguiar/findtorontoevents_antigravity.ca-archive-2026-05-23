@@ -22,12 +22,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GH_PAT || github.token }}
+          fetch-depth: 1
+          sparse-checkout: |
+            .github
+            alpha_engine
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          update-environment: false
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            alpha_engine/requirements.txt
 
       - name: Install dependencies
         run: python -m pip install requests numpy
