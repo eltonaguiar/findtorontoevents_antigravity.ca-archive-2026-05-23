@@ -108,6 +108,7 @@ UNIVERSE = {
     "XLRE":  {"name": "Real Estate",   "class": "ETF",         "sector": "Real Estate"},
     "XLU":   {"name": "Utilities",     "class": "ETF",         "sector": "Utilities"},
     "GLD":   {"name": "Gold ETF",      "class": "ETF",         "sector": "Commodities"},
+    "SLV":   {"name": "Silver ETF",    "class": "ETF",         "sector": "Commodities"},
     "TLT":   {"name": "20+ Yr Treasury","class": "ETF",        "sector": "Bonds"},
     "HYG":   {"name": "High Yield",    "class": "ETF",         "sector": "Bonds"},
     "DBC":   {"name": "Commodities",   "class": "ETF",         "sector": "Commodities"},
@@ -505,6 +506,13 @@ def strategy_pairs_divergence(df, symbol, info, regime, all_data):
         "XOM": "CVX",  "CVX": "XOM",
         "JPM": "V",    "V":   "JPM",
         "AAPL": "MSFT", "MSFT": "AAPL",
+        # v101: ETF pairs (proven academic strategies)
+        "IWM": "SPY",  "SPY": "IWM",   # Size factor mean reversion (Fama-French)
+        "GLD": "SLV",  "SLV": "GLD",   # Gold/Silver ratio (80-90 range, mean-reverts)
+        # v101: Futures pairs
+        "ES=F": "NQ=F", "NQ=F": "ES=F",  # Tech vs broad market rotation
+        # v101: Commodity pairs
+        "GC=F": "HG=F", "HG=F": "GC=F",  # Gold/Copper ratio (economic indicator, Gundlach)
     }
     pair = PAIRS.get(symbol)
     if not pair or pair not in all_data or len(df) < 60:
@@ -698,6 +706,7 @@ def strategy_futures_mean_reversion(df, symbol, info, regime):
             "confidence": max(0.55, conf),
             "take_profit": mid_v,
             "reason": f"Futures BB MR: price=${price:.2f} < BB lower=${lower_v:.2f}, RSI(3)={rsi_val:.0f}",
+            "seasonal_adj": _seasonal_confidence_adj(symbol, "LONG"),
         }
 
     # SHORT: price near/above upper band + RSI > 80
@@ -709,8 +718,35 @@ def strategy_futures_mean_reversion(df, symbol, info, regime):
             "confidence": max(0.55, conf),
             "take_profit": mid_v,
             "reason": f"Futures BB MR short: price=${price:.2f} > BB upper=${upper_v:.2f}, RSI(3)={rsi_val:.0f}",
+            "seasonal_adj": _seasonal_confidence_adj(symbol, "SHORT"),
         }
     return None
+
+
+def _seasonal_confidence_adj(symbol: str, direction: str) -> float:
+    """Seasonal confidence adjustment for commodities/futures.
+
+    Source: Moore Research Center (MRCI), CME Group seasonal studies.
+    Returns a multiplier (0.8-1.15) based on historically favorable/unfavorable months.
+    """
+    from datetime import datetime
+    month = datetime.now().month
+    SEASONAL = {
+        # Gold: strong Jan-Feb (wedding/CNY), Aug-Sep. Weak Jun-Jul.
+        "GC=F":  {1: 1.10, 2: 1.10, 3: 1.0, 4: 1.0, 5: 0.95, 6: 0.85, 7: 0.85, 8: 1.05, 9: 1.05, 10: 1.0, 11: 1.0, 12: 1.05},
+        "GLD":   {1: 1.10, 2: 1.10, 3: 1.0, 4: 1.0, 5: 0.95, 6: 0.85, 7: 0.85, 8: 1.05, 9: 1.05, 10: 1.0, 11: 1.0, 12: 1.05},
+        # Nat gas: strong Oct-Feb (heating), weak Mar-May
+        "NG=F":  {1: 1.10, 2: 1.05, 3: 0.85, 4: 0.85, 5: 0.85, 6: 0.90, 7: 0.95, 8: 1.0, 9: 1.0, 10: 1.10, 11: 1.15, 12: 1.10},
+        # Crude: strong Feb-Jun (refinery+driving), weak Sep-Nov
+        "CL=F":  {1: 1.0, 2: 1.05, 3: 1.10, 4: 1.10, 5: 1.05, 6: 1.05, 7: 1.0, 8: 0.95, 9: 0.85, 10: 0.85, 11: 0.85, 12: 0.95},
+        # Copper: strong Jan-Apr (construction)
+        "HG=F":  {1: 1.10, 2: 1.10, 3: 1.05, 4: 1.05, 5: 1.0, 6: 0.95, 7: 0.90, 8: 0.90, 9: 0.95, 10: 1.0, 11: 1.0, 12: 1.0},
+    }
+    adj = SEASONAL.get(symbol, {}).get(month, 1.0)
+    # Seasonal applies to LONG direction; inverse for SHORT
+    if direction == "SHORT":
+        adj = 2.0 - adj  # e.g., 1.10 LONG favorable = 0.90 SHORT favorable
+    return adj
 
 
 def strategy_forex_carry_momentum(df, symbol, info, regime):
