@@ -10,10 +10,22 @@ Usage:
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
 from datetime import datetime, timezone
+
+
+def clean_nan(obj):
+    """Recursively replace NaN/Inf floats with None so json.dump produces valid JSON."""
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if isinstance(obj, dict):
+        return {k: clean_nan(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [clean_nan(v) for v in obj]
+    return obj
 
 # Add parent dir to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -215,7 +227,7 @@ def scan_all_markets(categories=None, run_backtest=False):
     # Main regime state
     regime_path = os.path.join(data_dir, "regime_state.json")
     with open(regime_path, "w") as f:
-        json.dump(output, f, indent=2, default=str)
+        json.dump(clean_nan(output), f, indent=2, default=str)
     print(f"\n  → Regime state saved to {regime_path}")
 
     # Active signals (lightweight file for other systems to consume)
@@ -226,14 +238,14 @@ def scan_all_markets(categories=None, run_backtest=False):
         "market_overview": market_overview,
     }
     with open(signals_path, "w") as f:
-        json.dump(signals_output, f, indent=2)
+        json.dump(clean_nan(signals_output), f, indent=2)
     print(f"  → Active signals saved to {signals_path}")
 
     # Backtest results
     if backtest_results:
         bt_path = os.path.join(data_dir, "backtest_results.json")
         with open(bt_path, "w") as f:
-            json.dump(backtest_results, f, indent=2, default=str)
+            json.dump(clean_nan(backtest_results), f, indent=2, default=str)
         print(f"  → Backtest results saved to {bt_path}")
 
     # ── 7. Print Summary ────────────────────────────────────────────────────

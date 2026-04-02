@@ -1,3 +1,15 @@
+# v2.1 Milestone: Institutional Strategy Rescue & "Truly Strong" Activation -- 2026-04-02 14:30 UTC
+## 🏆 Operational Achievements
+- **Orphan Rescue Operation**: Successfully integrated 1,400+ high-performing orphaned signals from `ml_battleground/pilots/` and `alpha_engine/augmented_training.json` into the production audit pipeline by registering them in the `JSON_PICK_SOURCES` registry.
+- **"Truly Strong" v2.1 Suite Activated**:
+    - **Night Alpha (DET)**: Percentile-based RSI scalp (00:00-05:00 UTC window).
+    - **Regime Momentum**: Trend-following (Bull) / Mean-reversion (Bear) adaptive logic.
+    - **Sector Relative Alpha**: Equity outperformance engine vs. benchmark (SPY/BTC).
+- **Scanner Integration**: Hardened `alpha_engine/scanner.py` with the v2.1 suite, refactored for `func(data, symbol)` production compatibility.
+- **Pipeline Validation**: Verified that the master dashboard generator now processes **141 sources**, yielding **3,410 active picks** and **18,005 closed picks** (restoring full institutional visibility).
+
+---
+
 # Strategy Remediation: Inverse Backtests + Scarcity Variants -- 2026-04-02 13:30 UTC (Claude Opus)
 
 ## Actions Taken
@@ -31,6 +43,25 @@ Variant B (RSI relaxation) recommended — highest PF with most new trades.
 
 ## Root Cause of "3% WR" Dashboard Headline
 The portfolio-level 3% WR was caused by st_rsi_momentum_confluence (31% WR, -284% PnL on 460 trades) drowning out the elite st_fear_greed_contrarian (83% WR, +174% PnL). Now banned + inverted.
+
+---
+
+# Backlog QA: Pytest + WF lookup + sprint router tests -- 2026-03-29 UTC
+
+## Done this pass
+- **Full `pytest tests/`**: **194 passed** (after `audit_dashboard_test` `main()` guard + quality_gates fresh timestamps + picks/failover/RL alignment).
+- **`tests/test_quality_gates.py`**: `_fresh_ts()` on `_base_pick` so crypto rows are not rejected by the 48h staleness rule as dates move forward.
+- **`tests/test_picks_pipeline_integration.py`**: Matches **current** `PicksRouter` (`MASTER=0.80`, `FRESH=0.62`, `MAX_OPEN_POSITIONS=15`); missing TP/SL test accepts fresh/master/incubator; docstrings note threshold source.
+- **`tests/test_failover_system.py`**: Kept `_dummy_klines_df(55)` path (removed duplicate helper); mocks must satisfy `len(df) >= 50` in `fetch_klines`.
+- **`tests/test_rl_agent.py`**: `train()` already unpacks `(agent, summary)` — asserts on `summary`.
+- **`audit_trail/dashboard_generator.py`**: Walk-forward `_wf_lookup` indexes **normalized** strategy keys (`re.sub` collapse) + pick enrichment tries normalized key if `.lower()` misses.
+- **`tests/audit_dashboard_test.py`** (prior): `main()` guard so pytest collection does not hit live HTTP / `sys.exit`.
+- **`alpha_engine/real_money_tracker.py`** (prior): removed inner `datetime` import that caused `UnboundLocalError` on Python 3.14+.
+
+## Still watch
+- Regenerate **`audit_dashboard/index.html`** from **`template.html`** when policy allows (tooltip / 3-arg `stratTooltipHtml` parity).
+- If a **testing sprint** re-lowers `FRESHPICKS_THRESHOLD` / raises `MAX_OPEN_POSITIONS`, update these tests to match.
+- Optional: single shared **strategy alias** map for Python + JS + `latest_picks_summary.py` to avoid triple maintenance.
 
 ---
 

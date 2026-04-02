@@ -56,6 +56,7 @@ BANNED = {
     "smart_money_fvg", "fourier_cycle_detector", "exchange_netflow_reversal",
     "price_touch_recurrence", "halloween_effect", "altcoin_season_rotation",
     "momentum_mean_rev_blend", "cross_sectional_momentum",
+    "quan_engine_position",  # 0% WR, 13/13 SL exits, -$995 (2026-04-01 audit)
 }
 
 # Map section headers to (system_name, asset_class, module_file)
