@@ -248,7 +248,7 @@ def run_gate(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run strategy promotion gate checks.")
     parser.add_argument("--walk-forward", default="alpha_engine/data/walk_forward_results.json")
-    parser.add_argument("--institutional", default="alpha_engine/data/institutional_backtest_report_round2.json")
+    parser.add_argument("--institutional", default="alpha_engine/data/institutional_backtest_report.json")
     parser.add_argument("--output", default="alpha_engine/data/promotion_gate_report.json")
     parser.add_argument("--min-trades", type=int, default=50)
     args = parser.parse_args()
