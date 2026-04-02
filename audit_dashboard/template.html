@@ -4220,6 +4220,47 @@ function normalizeStrategyName(name) {
   return name.toLowerCase().replace(/[_\-\s]+/g, '').trim();
 }
 
+// Align with audit_trail/dashboard_generator._STRATEGY_BT_ALIAS_TO_CANONICAL
+const LEADERBOARD_STRATEGY_ALIASES = {
+  multi_asset_futures_connors_rsi2: 'connors_rsi2'
+};
+function leaderboardKeysFromPick(pick) {
+  const out = [];
+  const seen = new Set();
+  function add(x) {
+    if (!x || seen.has(x)) return;
+    seen.add(x);
+    out.push(x);
+  }
+  if (pick && pick.strategy) add(String(pick.strategy));
+  const idStr = pick && pick.id != null ? String(pick.id) : '';
+  const idx = idStr.indexOf('::');
+  if (idx > 0) {
+    const prefix = idStr.slice(0, idx).trim();
+    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(prefix)) add(prefix);
+  }
+  out.slice().forEach(function (k) {
+    const a = LEADERBOARD_STRATEGY_ALIASES[k];
+    if (a) add(a);
+  });
+  return out;
+}
+function resolveLeaderboardRow(stratName, lookup, pick) {
+  if (pick) {
+    for (const k of leaderboardKeysFromPick(pick)) {
+      let row = lookup[k];
+      if (!row && k) row = lookup[normalizeStrategyName(k)];
+      if (row) return row;
+    }
+  }
+  if (stratName) {
+    let row = lookup[stratName];
+    if (!row) row = lookup[normalizeStrategyName(stratName)];
+    if (row) return row;
+  }
+  return null;
+}
+
 // ?? Build history summary map from closed trades (fallback for tooltips) ??
 function getStrategyHistorySummaryMap() {
   const map = {};
@@ -4409,12 +4450,9 @@ function buildStratLookup() {
   });
   return map;
 }
-function stratTooltipHtml(stratName, lookup) {
-  // Try raw key first, then normalized key
-  let r = lookup[stratName];
-  if (!r && stratName) {
-    r = lookup[normalizeStrategyName(stratName)];
-  }
+function stratTooltipHtml(stratName, lookup, pick) {
+  // Resolve row using display strategy, pick id prefix (::), and aliases (matches generator)
+  let r = resolveLeaderboardRow(stratName, lookup, pick);
 
   // Get history fallback data from closed trades
   const histMap = getStrategyHistorySummaryMap();
@@ -4444,6 +4482,10 @@ function stratTooltipHtml(stratName, lookup) {
   const vc = {SURVIVOR:'var(--green)',PROMISING:'var(--blue)',MARGINAL:'var(--yellow)',ELIMINATED:'var(--red)'}[r.bt_verdict] || 'var(--text-dim)';
   function row(l,v,c){ return '<div class="tip-row"><span class="tip-label">'+l+'</span><span class="tip-val"'+(c?' style="color:'+c+'"':'')+'>'+v+'</span></div>'; }
   let h = '<span class="strat-tip-wrap">' + display + '<div class="strat-tip"><div class="tip-title">' + display + '</div>';
+  if (pick && r.strategy && stratName && normalizeStrategyName(r.strategy) !== normalizeStrategyName(stratName)) {
+    const canon = String(r.strategy).replace(/_/g, ' ');
+    h += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:6px;line-height:1.35">BT/FWD stats from leaderboard key <b style="color:var(--cyan)">' + canon + '</b> (pick id / alias matched).</div>';
+  }
   if (r.bt_verdict) h += row('Verdict','<span style="color:'+vc+';font-weight:700">'+r.bt_verdict+'</span>');
   if (r.portfolio_type) h += row('Type', r.portfolio_type);
   if (r.fwd_trades > 0) {
@@ -4939,7 +4981,7 @@ function _picksTableInner(picks, cols) {
             strongBadge = ` <span class="insight-badge-wrap"><span style="cursor:help;font-size:9px;font-weight:700;background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:4px;padding:1px 5px;margin-left:3px;white-space:nowrap">\u2B50 Strong</span><div class="insight-tooltip" style="border-top:3px solid #fbbf24"><div style="background:linear-gradient(135deg,#fbbf24,#f59e0b);padding:6px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">STRONG SIGNAL</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">Passed 5-filter institutional quality gate: regime alignment, R:R \u2265 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.</div><div style="font-size:11px;color:#cbd5e1;margin-bottom:4px">Score: <span style="color:#fbbf24;font-weight:700">${ssScore}/100</span> | R:R: <span style="color:#22c55e;font-weight:700">${ssRR}x</span> | Position: <span style="color:#60a5fa;font-weight:700">${ssPos}%</span></div><div style="font-size:10px;color:#64748b">Half-Kelly sizing with volatility scaling</div></div></div></span>`;
           }
         }
-        return `<td>${stratTooltipHtml(v, stratLookup)}${copyBadge}${strongBadge}${ib}${ab}</td>`;
+        return `<td>${stratTooltipHtml(v, stratLookup, p)}${copyBadge}${strongBadge}${ib}${ab}</td>`;
       }
       if (c.key === 'trade_timeframe') {
         const tfMap = {
