@@ -57,6 +57,8 @@ BANNED = {
     "price_touch_recurrence", "halloween_effect", "altcoin_season_rotation",
     "momentum_mean_rev_blend", "cross_sectional_momentum",
     "quan_engine_position",  # 0% WR, 13/13 SL exits, -$995 (2026-04-01 audit)
+    "quan_engine_scalp",     # 0% WR zombie — killed 2026-04-02
+    "quan_engine_swing",     # 0% WR zombie — killed 2026-04-02
 }
 
 # Map section headers to (system_name, asset_class, module_file)
