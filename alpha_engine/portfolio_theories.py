@@ -510,6 +510,9 @@ def _load_portfolios() -> dict:
             "E_multi_asset_proven": json.loads(json.dumps(template)),
             "F_night_streak_shorts": json.loads(json.dumps(template)),
             "G_equity_mean_reversion": json.loads(json.dumps(template)),
+            "H_forex_carry_reversion": json.loads(json.dumps(template)),
+            "I_futures_commodity_momentum": json.loads(json.dumps(template)),
+            "J_etf_rotation": json.loads(json.dumps(template)),
         },
     }
 
@@ -893,8 +896,127 @@ def generate_night_streak_picks() -> list:
     return picks[:MAX_POSITIONS]
 
 
+# ─── Portfolio H: Forex Carry + Mean Reversion ────────────────────────
+
+FOREX_PAIRS = ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X", "USDCAD=X"]
+
+
+def generate_forex_picks() -> list:
+    """Portfolio H: Forex RSI mean-reversion using yfinance.
+
+    Proven approach: FX is mean-reverting around equilibrium.
+    Enter when RSI extreme (< 30 LONG, > 70 SHORT) on daily data.
+    """
+    picks = []
+    for pair in FOREX_PAIRS:
+        closes = _fetch_equity_data(pair)  # yfinance works for forex =X pairs
+        if len(closes) < 20:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        rsi = _compute_rsi(closes, 14)
+
+        if rsi < 30:
+            picks.append(_make_pick(pair, "LONG", price, 0.008, 0.005, 0.70,
+                "forex_rsi_mean_reversion",
+                f"Forex MR LONG: {pair} RSI={rsi:.1f}<30 (oversold). Mean-revert."))
+        elif rsi > 70:
+            picks.append(_make_pick(pair, "SHORT", price, 0.008, 0.005, 0.70,
+                "forex_rsi_mean_reversion",
+                f"Forex MR SHORT: {pair} RSI={rsi:.1f}>70 (overbought). Mean-revert."))
+        elif rsi < 35:
+            picks.append(_make_pick(pair, "LONG", price, 0.006, 0.004, 0.60,
+                "forex_rsi_mild_oversold",
+                f"Forex LONG: {pair} RSI={rsi:.1f}<35 (mildly oversold)."))
+        elif rsi > 65:
+            picks.append(_make_pick(pair, "SHORT", price, 0.006, 0.004, 0.60,
+                "forex_rsi_mild_overbought",
+                f"Forex SHORT: {pair} RSI={rsi:.1f}>65 (mildly overbought)."))
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio I: Futures/Commodity Momentum ───────────────────────────
+
+FUTURES_SYMBOLS = ["GC=F", "SI=F", "CL=F", "NG=F", "ZC=F"]  # Gold, Silver, Oil, Gas, Corn
+
+
+def generate_futures_picks() -> list:
+    """Portfolio I: Futures momentum using yfinance.
+
+    Commodities have strong trend-following characteristics.
+    Enter when EMA(9) > EMA(21) for LONG, reversed for SHORT.
+    """
+    picks = []
+    for sym in FUTURES_SYMBOLS:
+        closes = _fetch_equity_data(sym)
+        if len(closes) < 25:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        ema9 = _compute_ema(closes, 9)
+        ema21 = _compute_ema(closes, 21)
+        rsi = _compute_rsi(closes, 14)
+
+        if ema9 > ema21 and rsi < 70:
+            picks.append(_make_pick(sym, "LONG", price, 0.015, 0.010, 0.68,
+                "futures_ema_momentum",
+                f"Futures LONG: {sym} EMA9>{ema21:.2f} trend up, RSI={rsi:.0f}."))
+        elif ema9 < ema21 and rsi > 30:
+            picks.append(_make_pick(sym, "SHORT", price, 0.015, 0.010, 0.68,
+                "futures_ema_momentum",
+                f"Futures SHORT: {sym} EMA9<{ema21:.2f} trend down, RSI={rsi:.0f}."))
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio J: ETF Rotation ─────────────────────────────────────────
+
+ETF_SYMBOLS = ["SPY", "QQQ", "IWM", "TLT", "GLD", "XLE"]
+
+
+def generate_etf_picks() -> list:
+    """Portfolio J: ETF rotation — buy strongest momentum, short weakest.
+
+    Simple relative-strength approach across sector ETFs.
+    """
+    scores = []
+    for sym in ETF_SYMBOLS:
+        closes = _fetch_equity_data(sym)
+        if len(closes) < 25:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        ret_20d = (closes[-1] / closes[-21] - 1) if len(closes) > 21 else 0
+        rsi = _compute_rsi(closes, 14)
+        scores.append((sym, price, ret_20d, rsi))
+
+    if len(scores) < 3:
+        return []
+
+    scores.sort(key=lambda x: x[2], reverse=True)
+    picks = []
+
+    # LONG the strongest
+    best = scores[0]
+    if best[2] > 0:
+        picks.append(_make_pick(best[0], "LONG", best[1], 0.020, 0.012, 0.72,
+            "etf_momentum_rotation",
+            f"ETF Rotation LONG: {best[0]} best 20d return {best[2]*100:.1f}%, RSI={best[3]:.0f}."))
+
+    # SHORT the weakest
+    worst = scores[-1]
+    if worst[2] < 0:
+        picks.append(_make_pick(worst[0], "SHORT", worst[1], 0.020, 0.012, 0.72,
+            "etf_momentum_rotation",
+            f"ETF Rotation SHORT: {worst[0]} worst 20d return {worst[2]*100:.1f}%, RSI={worst[3]:.0f}."))
+
+    return picks[:MAX_POSITIONS]
+
+
 def run_all_portfolios() -> dict:
-    """Main entry — run hourly for all 4 theory portfolios."""
+    """Main entry — run hourly for all theory portfolios."""
     now = datetime.now(timezone.utc)
     data = _load_portfolios()
 
@@ -905,6 +1027,9 @@ def run_all_portfolios() -> dict:
         "E_multi_asset_proven": generate_multi_asset_picks,
         "F_night_streak_shorts": generate_night_streak_picks,
         "G_equity_mean_reversion": generate_equity_mean_reversion_picks,
+        "H_forex_carry_reversion": generate_forex_picks,
+        "I_futures_commodity_momentum": generate_futures_picks,
+        "J_etf_rotation": generate_etf_picks,
     }
 
     for name, gen_fn in generators.items():
