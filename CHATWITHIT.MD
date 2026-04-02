@@ -3507,3 +3507,23 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 ### Docs: LEARNINGS.md +10 entries, TESTING_PROTOCOL.MD (in progress)
 
 ---
+
+### Additional Fixes (2026-04-02 continued)
+
+- **Live price sanity check**: Reject prices deviating >50% from entry (CVX -99.11% fix)
+- **CORS fix**: data-api.binance.vision moved first in Binance host list
+- **Payload optimization**: MAX_CLOSED_PICKS 2000->1000, field stripping for closed picks
+- **Verified Alpha expanded**: 3 new gates (history WR>=55%, walkforward p<0.05, score>=80+trust>=6)
+- **R:R scoring recalibrated**: Peak moved from 2.0 to 1.5 (data: 70.6% WR at 1.0-1.5)
+- **Strategy testing audit**: 148 strategies stuck after backtest, 1 super strategy found
+- **ETF picks flowing**: 1 active ETF pick confirmed after symbol field fix
+- **Score 80+ WR: 77%** (20/26) — best this session
+
+### Agents Still Running (may complete after this update)
+- TESTING_PROTOCOL.MD creation
+- What-if analysis on losers
+- Test portfolio tracker
+- Feed health monitor
+- MySQL schema extension (hit usage limit)
+
+---
