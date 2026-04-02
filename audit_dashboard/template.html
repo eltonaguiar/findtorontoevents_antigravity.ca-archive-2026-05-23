@@ -11976,6 +11976,93 @@ function renderPerformance() {
   });
 }
 
+function renderMarketIntelCard() {
+  const mkt = window._multiDimMarket;
+  if (!mkt) return;
+  // Find or create the market intel container
+  let container = document.getElementById('market-intel-card');
+  if (!container) {
+    // Insert before the overview tab content
+    const overviewTab = document.getElementById('tab-overview');
+    if (!overviewTab) return;
+    container = document.createElement('div');
+    container.id = 'market-intel-card';
+    container.style.cssText = 'margin:12px 0;padding:16px;border-radius:12px;background:rgba(30,30,50,0.8);border:1px solid rgba(100,100,255,0.2);';
+    overviewTab.insertBefore(container, overviewTab.firstChild);
+  }
+  const fg = mkt.fear_greed || mkt.fearGreed || {};
+  const fgVal = fg.value || fg.score || window._fearGreedValue || '?';
+  const fgLabel = fg.label || fg.classification || (fgVal > 70 ? 'Greed' : fgVal > 55 ? 'Neutral' : fgVal > 30 ? 'Fear' : 'Extreme Fear');
+  const fgColor = fgVal > 70 ? '#22c55e' : fgVal > 55 ? '#eab308' : fgVal > 30 ? '#f97316' : '#ef4444';
+  const regime = mkt.regime || mkt.market_regime || mkt.regime_label || '?';
+  const regimeColor = /bull/i.test(regime) ? '#22c55e' : /bear/i.test(regime) ? '#ef4444' : /high.?vol/i.test(regime) ? '#f97316' : '#94a3b8';
+  const vix = mkt.vix || mkt.VIX || '?';
+  const topConviction = mkt.top_picks || mkt.top_conviction || [];
+  const dimensions = mkt.dimensions || mkt.scores || {};
+
+  let html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">';
+  html += '<span style="font-size:16px;font-weight:700;color:var(--cyan)">Market Intelligence</span>';
+  html += '<span style="font-size:10px;color:var(--text-dim);margin-left:auto">via Investment Hub Multi-Dim</span>';
+  html += '</div>';
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px">';
+  // Fear & Greed
+  html += '<div style="text-align:center;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:11px;color:var(--text-dim)">Fear & Greed</div>';
+  html += '<div style="font-size:24px;font-weight:700;color:' + fgColor + '">' + fgVal + '</div>';
+  html += '<div style="font-size:10px;color:' + fgColor + '">' + fgLabel + '</div>';
+  html += '</div>';
+  // Regime
+  html += '<div style="text-align:center;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:11px;color:var(--text-dim)">Market Regime</div>';
+  html += '<div style="font-size:18px;font-weight:700;color:' + regimeColor + '">' + regime + '</div>';
+  html += '</div>';
+  // VIX
+  html += '<div style="text-align:center;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+  html += '<div style="font-size:11px;color:var(--text-dim)">VIX</div>';
+  html += '<div style="font-size:24px;font-weight:700;color:' + (vix > 25 ? '#ef4444' : vix > 18 ? '#f97316' : '#22c55e') + '">' + (typeof vix === 'number' ? vix.toFixed(1) : vix) + '</div>';
+  html += '</div>';
+  // Edge Stats count
+  const edgeStats = window._edgeStats;
+  if (edgeStats) {
+    const edgeAlgos = edgeStats.algorithms || edgeStats.stats || [];
+    const edgeCount = Array.isArray(edgeAlgos) ? edgeAlgos.filter(a => a.edge || a.has_edge).length : 0;
+    html += '<div style="text-align:center;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+    html += '<div style="font-size:11px;color:var(--text-dim)">Edge Algos</div>';
+    html += '<div style="font-size:24px;font-weight:700;color:var(--cyan)">' + edgeCount + '</div>';
+    html += '<div style="font-size:10px;color:var(--text-dim)">with proven edge</div>';
+    html += '</div>';
+  }
+  // Goldmine health
+  const gm = window._goldmineHealth;
+  if (gm) {
+    const gmSystems = gm.systems || gm.system_count || '?';
+    const gmAlerts = gm.alerts || gm.alert_count || 0;
+    html += '<div style="text-align:center;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3)">';
+    html += '<div style="font-size:11px;color:var(--text-dim)">Goldmine</div>';
+    html += '<div style="font-size:18px;font-weight:700;color:' + (gmAlerts > 5 ? '#ef4444' : '#22c55e') + '">' + gmAlerts + ' alerts</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  // Dimension scores if available
+  const dimKeys = Object.keys(dimensions);
+  if (dimKeys.length > 0) {
+    html += '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">';
+    dimKeys.slice(0, 8).forEach(k => {
+      const v = dimensions[k];
+      const pct = typeof v === 'number' ? v : parseFloat(v) || 0;
+      html += '<span style="padding:3px 8px;border-radius:4px;font-size:10px;background:rgba(100,100,255,0.15);color:var(--text)">' + k + ': ' + (pct > 1 ? pct.toFixed(0) + '%' : (pct*100).toFixed(0) + '%') + '</span>';
+    });
+    html += '</div>';
+  }
+  // Top conviction tickers
+  if (topConviction.length > 0) {
+    html += '<div style="margin-top:8px;font-size:10px;color:var(--text-dim)">Top conviction: ';
+    html += topConviction.slice(0, 5).map(t => '<span style="color:var(--cyan)">' + (t.symbol || t.ticker || t) + '</span>').join(', ');
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
 // ?? ML Health Tab ??
 function renderMLHealth() {
   const container = el('tab-mlhealth');
@@ -12358,6 +12445,7 @@ async function init() {
 
   renderAgreementMatrix();
   renderOverview();
+  renderMarketIntelCard();
   renderResearchReports();
   renderPicks();
   renderVerifiedAlpha();
