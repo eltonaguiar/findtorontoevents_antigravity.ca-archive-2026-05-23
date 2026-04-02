@@ -1,3 +1,26 @@
+# Deep QA: Portfolio Bugs Fixed + First Equity Pick -- 2026-04-02 12:00 UTC (Claude Opus)
+
+## Issues Found & Fixed
+
+| Issue | Root Cause | Fix |
+|---|---|---|
+| **G (Equity) never traded** | RSI<35 AND price<BB required together — MSFT RSI=26.9 but above BB | Added RSI-only entry (RSI<30 without BB). MSFT LONG immediately qualified |
+| **F (Night Shorts) never traded** | Window 01-05 UTC, but runs happened at hour 0 and 5 (both excluded) | Widened to 00-06 UTC |
+| **D (Funding) always empty** | Threshold 0.02% too high for current regime | Lowered to 0.008%. Still no picks — funding rates genuinely flat |
+| **B shows PnL but 0W/0L** | Unrealized PnL from open positions, no TP/SL hits yet | Display is correct — confusing but accurate |
+| **B and E similar returns** | 3 overlapping symbols (SOL/ETH/BTC) but different directions | Coincidental, not a bug |
+
+## Portfolio A Success Story
+Portfolio A (Proven Only) now **+$34 (3W/3L, 50% WR)**:
+- Wins: BNB SHORT +5.16%, SOL SHORT +3.20%, plus one more
+- Losses: ETH LONG -5.35%, plus two ADA losses
+- Net: profitable as BTC dropped $68.5K -> $66.4K
+
+## First Equity Pick!
+Portfolio G generated **MSFT LONG** at RSI=26.9 (deeply oversold). This is the first non-crypto portfolio pick in the entire system.
+
+---
+
 # Workflow Fix Pass: 6 Failing Workflows Diagnosed & Fixed -- 2026-04-02 11:30 UTC (Claude Opus)
 
 ## 6 Failing Workflows (latest run = failure, no subsequent success)
