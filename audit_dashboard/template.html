@@ -89,6 +89,7 @@ a:hover { text-decoration: underline; }
 #filter-active-indicator .filter-tag { display: inline-block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); border-radius: 4px; padding: 1px 6px; margin: 0 3px; font-weight: 600; color: #ef4444; font-size: 11px; }
 .limit-order-badge { display: inline-block; font-size: 9px; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); border-radius: 3px; padding: 0 4px; margin-left: 3px; cursor: help; white-space: nowrap; vertical-align: middle; }
 .decile-body.collapsed { display: none; }
+.sp-asset-btn.sp-asset-active { background: rgba(245,158,11,0.2) !important; color: #f59e0b !important; border-color: rgba(245,158,11,0.4) !important; }
 
 /* Filter bar */
 .filter-bar {
@@ -828,13 +829,25 @@ a:hover { text-decoration: underline; }
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
 
+    <!-- Asset Class Filter Bar for Smart Picks -->
+    <div id="sp-asset-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+      <span style="font-size:11px;color:var(--text-dim);font-weight:600;margin-right:4px">ASSET CLASS:</span>
+      <button class="sp-asset-btn sp-asset-active" data-sp-asset="" onclick="filterSmartPicksByAsset('')" style="background:rgba(245,158,11,0.2);color:#f59e0b;border:1px solid rgba(245,158,11,0.4);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">All</button>
+      <button class="sp-asset-btn" data-sp-asset="CRYPTO" onclick="filterSmartPicksByAsset('CRYPTO')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">Crypto</button>
+      <button class="sp-asset-btn" data-sp-asset="EQUITY" onclick="filterSmartPicksByAsset('EQUITY')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">Equity</button>
+      <button class="sp-asset-btn" data-sp-asset="FOREX" onclick="filterSmartPicksByAsset('FOREX')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">Forex</button>
+      <button class="sp-asset-btn" data-sp-asset="COMMODITY" onclick="filterSmartPicksByAsset('COMMODITY')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">Commodity</button>
+      <button class="sp-asset-btn" data-sp-asset="FUTURES" onclick="filterSmartPicksByAsset('FUTURES')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">Futures</button>
+      <button class="sp-asset-btn" data-sp-asset="ETF" onclick="filterSmartPicksByAsset('ETF')" style="background:var(--bg);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">ETF</button>
+    </div>
+
     <!-- -?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?
          WHAT MAKES A WINNER - Decile Test Results (2026-03-24)
          Backtested on 1,927 closed picks. Spearman rank correlation + WR by decile.
          -?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-?-? -->
     <div id="decile-results-panel" style="margin-bottom:16px">
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden">
-        <div onclick="this.parentElement.querySelector('.decile-body').classList.toggle('collapsed')" style="padding:14px 18px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(239,68,68,0.06))">
+        <div onclick="var b=this.parentElement.querySelector('.decile-body');b.classList.toggle('collapsed');var h=this.querySelector('.decile-toggle-hint');if(h)h.innerHTML=b.classList.contains('collapsed')?'&#x25B6; click to expand':'&#x25BC; click to collapse'" style="padding:14px 18px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(239,68,68,0.06))">
           <h3 style="margin:0;font-size:15px;color:#f59e0b;display:flex;align-items:center;gap:8px">
             <span style="font-size:18px">&#x1F3AF;</span> What Makes a Winner - Decile Test Results
             <span style="font-size:10px;color:var(--text-dim);font-weight:400;background:var(--bg);padding:2px 8px;border-radius:4px">1,927 closed picks</span>
@@ -5601,12 +5614,16 @@ function computeScore(p) {
   if (entry && tp && sl) {
     const slDist = Math.abs(entry - sl);
     const rr = slDist > 0.001 ? Math.abs(tp - entry) / slDist : 0; // v98.1: guard against sl===entry garbage R:R
-    // v97: Parabolic R:R scoring. Data shows R:R 1.5-2.0 is the sweet spot (76.9% WR, +9.71% PnL).
-    // R:R >3 has only 22.2% WR. Old linear scoring (rr*40) over-rewarded extreme R:R.
-    if (rr < 0.5) rrScore = 10;
-    else if (rr <= 2.0) rrScore = Math.min(100, Math.round(20 + (rr - 0.5) * 53.3)); // 0.5?20, 1.0?47, 1.5?73, 2.0?100
-    else if (rr <= 3.0) rrScore = Math.round(100 - (rr - 2.0) * 30); // 2.0?100, 3.0?70
-    else rrScore = Math.max(30, Math.round(70 - (rr - 3.0) * 20)); // >3.0 declines further
+    // v101: R:R scoring recalibrated from 2000-trade analysis.
+    // DATA: R:R 1.0-1.5 = 70.6% WR (n=34), R:R 2.0-2.5 = 36.8% (n=893), R:R >3.0 = 18.8%.
+    // Tighter TPs that actually get hit > wide TPs that never trigger.
+    if (rr < 0.5) rrScore = 15;
+    else if (rr <= 1.0) rrScore = Math.round(40 + (rr - 0.5) * 80);     // 0.5->40, 1.0->80
+    else if (rr <= 1.5) rrScore = Math.round(80 + (rr - 1.0) * 40);     // 1.0->80, 1.5->100 (SWEET SPOT)
+    else if (rr <= 2.0) rrScore = Math.round(100 - (rr - 1.5) * 40);    // 1.5->100, 2.0->80
+    else if (rr <= 2.5) rrScore = Math.round(80 - (rr - 2.0) * 60);     // 2.0->80, 2.5->50
+    else if (rr <= 3.0) rrScore = Math.round(50 - (rr - 2.5) * 40);     // 2.5->50, 3.0->30
+    else rrScore = Math.max(10, Math.round(30 - (rr - 3.0) * 10));      // >3.0 declines to 10
   }
   breakdown.signal = Math.round(conf * 0.6 + rrScore * 0.4);
 
@@ -8030,7 +8047,16 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ?? Filter events ??
-function onFilterChange() { renderSummary(); renderPicks(); renderVerifiedAlpha(); }
+function onFilterChange() { renderSummary(); renderPicks(); renderVerifiedAlpha(); syncSpAssetBarWithGlobal(); loadSmartPicks(); }
+function syncSpAssetBarWithGlobal() {
+  var globalVal = (document.getElementById('f-asset') || {}).value || '';
+  _spAssetFilter = globalVal.toUpperCase();
+  document.querySelectorAll('.sp-asset-btn').forEach(function(btn) {
+    var btnAsset = (btn.getAttribute('data-sp-asset') || '').toUpperCase();
+    if (btnAsset === _spAssetFilter) btn.classList.add('sp-asset-active');
+    else btn.classList.remove('sp-asset-active');
+  });
+}
 ['f-asset', 'f-system', 'f-status', 'f-dir', 'f-pnl', 'f-conf', 'f-age', 'f-tp-rem', 'f-sort', 'f-conflicts', 'f-timeframe'].forEach(id => {
   el(id).addEventListener('change', onFilterChange);
 });
@@ -8430,6 +8456,37 @@ function renderSmartPicksTable(picks, staleRows, data) {
   container.innerHTML = html;
 }
 
+// ?? Smart Picks asset class filter ??
+var _spAssetFilter = '';
+
+function filterSmartPicksByAsset(assetClass) {
+  _spAssetFilter = (assetClass || '').toUpperCase();
+  // Update button active states
+  document.querySelectorAll('.sp-asset-btn').forEach(function(btn) {
+    var btnAsset = (btn.getAttribute('data-sp-asset') || '').toUpperCase();
+    if (btnAsset === _spAssetFilter) {
+      btn.classList.add('sp-asset-active');
+    } else {
+      btn.classList.remove('sp-asset-active');
+    }
+  });
+  // Sync with global f-asset filter if user explicitly picks from SP bar
+  var globalAssetEl = document.getElementById('f-asset');
+  if (globalAssetEl && globalAssetEl.value !== _spAssetFilter) {
+    globalAssetEl.value = _spAssetFilter;
+    if (typeof onFilterChange === 'function') onFilterChange();
+  }
+  // Re-render smart picks table with the filter applied
+  loadSmartPicks();
+}
+
+function smartPickMatchesAssetFilter(pick, wantAsset) {
+  if (!wantAsset) return true;
+  if (typeof pickMatchesAssetFilter === 'function') return pickMatchesAssetFilter(pick, wantAsset);
+  var ac = String(pick.asset_class || '').toUpperCase();
+  return ac === wantAsset.toUpperCase();
+}
+
 // ?? Load Smart Picks data from JSON ??
 function loadSmartPicks() {
   var container = document.getElementById('smart-picks-current');
@@ -8531,12 +8588,30 @@ function loadSmartPicks() {
       '</div>' +
       '<div style="margin-top:8px;font-size:11px;color:var(--text-dim)">' + leader + ' Live PnL is noisy; use Smart Picks for the curated quality decision and Best Score as an exploratory shortlist.</div>';
   }
+  // Apply asset class filter (from SP bar or synced global f-asset)
+  var spAssetVal = _spAssetFilter || (document.getElementById('f-asset') || {}).value || '';
+  var filteredStale = resolved.staleRows || [];
+  if (spAssetVal) {
+    picks = picks.filter(function(p) { return smartPickMatchesAssetFilter(p, spAssetVal); });
+    filteredStale = filteredStale.filter(function(p) { return smartPickMatchesAssetFilter(p, spAssetVal); });
+  }
+
+  // Sync SP asset bar highlight with current filter
+  document.querySelectorAll('.sp-asset-btn').forEach(function(btn) {
+    var btnAsset = (btn.getAttribute('data-sp-asset') || '').toUpperCase();
+    if (btnAsset === spAssetVal.toUpperCase()) {
+      btn.classList.add('sp-asset-active');
+    } else {
+      btn.classList.remove('sp-asset-active');
+    }
+  });
+
   if (picks.length === 0) {
-    container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">No smart picks generated yet. Engine runs every scan cycle (~15 min).</div>';
+    container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)">' + (spAssetVal ? 'No smart picks match the <strong>' + spAssetVal + '</strong> asset class filter.' : 'No smart picks generated yet. Engine runs every scan cycle (~15 min).') + '</div>';
     return;
   }
 
-  renderSmartPicksTable(picks, resolved.staleRows, data);
+  renderSmartPicksTable(picks, filteredStale, data);
 }
 
 // Auto-load smart picks when tab is clicked
