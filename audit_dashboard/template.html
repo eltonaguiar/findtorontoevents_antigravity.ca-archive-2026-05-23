@@ -558,21 +558,24 @@ a:hover { text-decoration: underline; }
 .insight-badge-wrap { position: relative; display: inline-block; }
 .insight-badge-wrap:hover .insight-tooltip { display: block; }
 /* Responsive */
+/* ── Mobile: Samsung Galaxy S21 (360px), iPhone (375px), general ── */
 @media (max-width: 768px) {
-  .summary-row { grid-template-columns: repeat(2, 1fr); }
-  .filter-bar { flex-direction: column; align-items: stretch; gap: 10px; }
-  .filter-bar label { margin-right: 0; }
+  .summary-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .filter-bar { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 10px; }
+  .filter-bar label { margin-right: 0; font-size: 11px; }
   .filter-bar select,
   .filter-bar input[type="text"] {
     width: 100%;
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
+    font-size: 14px; /* prevent iOS zoom on focus */
+    padding: 8px;
   }
   #filter-bar-advanced {
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 10px;
+    gap: 8px;
   }
   #filter-bar-advanced > label:not([style*="inline-flex"]) { display: block; margin-bottom: 2px; font-size: 11px; }
   #filter-bar-advanced select,
@@ -584,6 +587,7 @@ a:hover { text-decoration: underline; }
     margin-left: 0 !important;
     margin-right: 0 !important;
     box-sizing: border-box;
+    font-size: 14px;
   }
   #btn-refresh,
   #btn-full-refresh,
@@ -591,6 +595,8 @@ a:hover { text-decoration: underline; }
     margin-left: 0 !important;
     width: 100%;
     max-width: 100%;
+    padding: 10px;
+    font-size: 14px;
   }
   #score-tier-leverage-label,
   #data-age-indicator,
@@ -600,43 +606,104 @@ a:hover { text-decoration: underline; }
     justify-content: center;
     text-align: center;
   }
-  .header h1 { font-size: 18px; line-height: 1.25; word-break: break-word; }
-  .header .subtitle { font-size: 12px; }
-  .tab-btn { padding: 8px 10px; font-size: 12px; }
+  .header h1 { font-size: 16px; line-height: 1.25; word-break: break-word; }
+  .header .subtitle { font-size: 11px; }
+
+  /* Tab bar: horizontal scroll with touch momentum */
   .tab-bar {
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     padding-bottom: 4px;
+    gap: 1px;
   }
-  .trade-modal-overlay { padding: 12px 8px; align-items: flex-start; }
-  .trade-modal { padding: 16px 14px; max-height: 90vh; }
-  .sym-modal-grid { grid-template-columns: 1fr !important; }
-  .sym-perf-grid { grid-template-columns: repeat(3, 1fr) !important; }
-  .perf-bar-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .tab-bar::-webkit-scrollbar { display: none; }
+  .tab-btn { padding: 8px 8px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+
+  /* DATA TABLE: horizontal scroll wrapper — critical for mobile */
+  .data-table { font-size: 11px; }
+  .data-table th { padding: 6px 4px; font-size: 9px; letter-spacing: 0; }
+  .data-table td { padding: 5px 4px; font-size: 11px; }
+  .data-table .num { min-width: 40px; }
+
+  /* Wrap all tables in a scrollable container */
+  .tab-content { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab-content .data-table { min-width: 800px; } /* force scroll on narrow screens */
+
+  /* Score badge: compact on mobile */
+  .score-badge { font-size: 10px !important; padding: 1px 5px !important; gap: 2px !important; }
+
+  /* Non-crypto cards */
   .nc-grid { grid-template-columns: 1fr; }
+  .nc-card { padding: 10px; }
+  .nc-row { font-size: 11px; }
+
+  /* Modals */
+  .trade-modal-overlay { padding: 8px 4px; align-items: flex-start; }
+  .trade-modal { padding: 12px 10px; max-height: 92vh; max-width: 100vw; }
+  .sym-modal-grid { grid-template-columns: 1fr !important; }
+  .sym-perf-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .perf-bar-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .nc-drill-tbl { font-size: 10px; }
+  .nc-drill-tbl th { font-size: 9px; padding: 4px; }
+  .nc-drill-tbl td { padding: 4px; }
+  .nc-drill-stat { padding: 6px 8px; }
+
+  /* Column settings panel */
   #col-settings-panel {
-    left: 8px !important;
-    right: 8px !important;
+    left: 4px !important;
+    right: 4px !important;
     max-width: none !important;
     min-width: 0 !important;
+    max-height: 70vh;
+    overflow-y: auto;
   }
+
+  /* Strategy tooltip: show below on mobile, not floating */
+  .strat-tip { min-width: 260px; max-width: 300px; left: -20px; }
+
+  /* Toast notifications */
   .toast-container {
-    left: 12px;
-    right: 12px;
+    left: 8px;
+    right: 8px;
     bottom: calc(56px + env(safe-area-inset-bottom, 0px));
     align-items: stretch;
   }
+
+  /* Body padding */
   body {
-    padding: 12px;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
-    padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+    padding: 8px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
   }
   .audit-footer-disclaimer {
-    font-size: 10px;
-    padding-left: max(10px, env(safe-area-inset-left, 0px));
-    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    font-size: 9px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
   }
+
+  /* Hide less important columns on mobile by default */
+  .mobile-hide { display: none !important; }
+
+  /* Price position gauge: compact */
+  .price-position-gauge { min-width: 60px !important; max-width: 80px !important; }
+
+  /* Pulse animation for SUPER badge */
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+}
+
+/* Extra-small: Samsung Galaxy S series, older iPhones */
+@media (max-width: 400px) {
+  body { padding: 6px; }
+  .header h1 { font-size: 14px; }
+  .summary-row { grid-template-columns: 1fr; }
+  .tab-btn { padding: 6px 6px; font-size: 10px; }
+  .data-table { font-size: 10px; }
+  .data-table th { font-size: 8px; padding: 4px 3px; }
+  .data-table td { padding: 4px 3px; }
+  .tab-content .data-table { min-width: 700px; }
+  .filter-bar { padding: 6px 8px; }
+  .nc-grid { gap: 8px; }
 }
 /* IC Winner Predictor columns */
 .ic-regime-ok { color: #22c55e; font-weight: 700; }
