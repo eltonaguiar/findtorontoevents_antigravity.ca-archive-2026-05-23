@@ -2962,7 +2962,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
 
         # Forward-test gate annotation -- mark signal before filtering
         gate_pass, gate_reason, tc, wr = passes_forward_gate(
-            signal["strategy"], strategy_stats)
+            signal.get("strategy", ""), strategy_stats)
         signal["forward_validated"] = gate_pass
         signal["forward_status"] = gate_reason
         signal["forward_trades"] = tc
