@@ -1282,52 +1282,55 @@ def sell_the_rally(df: pd.DataFrame, pair: str) -> list[dict]:
 
     close = df["Close"].values
     high = df["High"].values
-    c = float(close[-1])
+    # FIX: use previous bar's close to avoid intra-bar look-ahead bias.
+    # At signal time the current bar is still forming — only the previous
+    # bar's close is known with certainty.
+    c = float(close[-2])  # previous bar close (was close[-1])
 
     ema20 = ind.ema(df["Close"], 20).values
     sma200 = ind.sma(df["Close"], 200).values
     rsi14 = ind.rsi(df["Close"], 14).values
 
-    # Conditions:
+    # Conditions (all use previous-bar data to prevent look-ahead):
     # 1. Price below 200 SMA (confirmed bear)
     # 2. 20 EMA is declining (bearish momentum)
     # 3. Price touched or exceeded 20 EMA in recent bar (the rally)
     # 4. Price closed back below 20 EMA (rejection)
     # 5. RSI is in 45-65 range (not oversold — the rally brought it up)
-    ema20_declining = ema20[-1] < ema20[-5] if len(ema20) > 5 else False
-    price_touched_ema = float(high[-1]) >= ema20[-1] * 0.998  # within 0.2%
-    price_rejected = c < ema20[-1]
-    rsi_val = float(rsi14[-1]) if len(rsi14) > 0 else 50
+    ema20_declining = ema20[-2] < ema20[-6] if len(ema20) > 6 else False
+    price_touched_ema = float(high[-2]) >= ema20[-2] * 0.998  # within 0.2%
+    price_rejected = c < ema20[-2]
+    rsi_val = float(rsi14[-2]) if len(rsi14) > 1 else 50
     rsi_in_range = 45 <= rsi_val <= 65
 
-    if (c < sma200[-1]
+    if (c < sma200[-2]
         and ema20_declining
         and price_touched_ema
         and price_rejected
         and rsi_in_range):
 
         confidence = 0.62
-        # Stronger if multiple touches and rejections
-        recent_highs_near_ema = sum(1 for i in range(-5, 0) if float(high[i]) >= ema20[i] * 0.998)
+        # Stronger if multiple touches and rejections (previous bars only)
+        recent_highs_near_ema = sum(1 for i in range(-6, -1) if float(high[i]) >= ema20[i] * 0.998)
         if recent_highs_near_ema >= 2:
             confidence += 0.05  # Multiple rejections = stronger resistance
 
         vol = df["Volume"].values
-        vol_ratio = float(vol[-1]) / float(np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+        vol_ratio = float(vol[-2]) / float(np.mean(vol[-21:-1])) if np.mean(vol[-21:-1]) > 0 else 1.0
         if vol_ratio > 1.3:
             confidence += 0.04  # Volume on rejection
 
-        atr_now = float(ind.atr(df["High"], df["Low"], df["Close"], 14).iloc[-1])
+        atr_now = float(ind.atr(df["High"], df["Low"], df["Close"], 14).iloc[-2])
         confidence = min(0.85, confidence)
 
         signals.append(_base_signal(
             "sell_the_rally", pair, "SELL", c, confidence,
-            (f"Rally rejected at declining 20 EMA ({float(ema20[-1]):.4g}). "
+            (f"Rally rejected at declining 20 EMA ({float(ema20[-2]):.4g}). "
              f"RSI={rsi_val:.0f}, {recent_highs_near_ema} recent rejections. "
-             f"Price {((sma200[-1]-c)/sma200[-1])*100:.1f}% below 200 SMA"),
+             f"Price {((sma200[-2]-c)/sma200[-2])*100:.1f}% below 200 SMA"),
             atr_value=atr_now,
-            ema20=round(float(ema20[-1]), 8),
-            sma200=round(float(sma200[-1]), 8),
+            ema20=round(float(ema20[-2]), 8),
+            sma200=round(float(sma200[-2]), 8),
             rsi_value=round(rsi_val, 2),
             rejection_count=recent_highs_near_ema,
         ))
