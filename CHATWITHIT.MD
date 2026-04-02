@@ -1,3 +1,38 @@
+# Data Quality + MySQL Audit: 4,084 Trades Analyzed -- 2026-04-02 14:45 UTC (Claude Opus)
+
+## Closed Picks: 7 Critical Issues (4,084 trades across 21 files)
+1. **KIMI duplicates**: 1,273 trades are duplicates (forex pairs copied 120x each) — deduplicating
+2. **st_multi_day_momentum**: 5.6% WR on 71 trades, -296% PnL — banning
+3. **system_f_clawsofdoom**: 118 hollow records (no PnL, no dates) — marking UNRESOLVED
+4. **ROBOUSDT -99.26%**: likely delisted/rugged token — flagging outlier
+5. **967 trades with NO strategy name** (all KIMI) — part of dedup fix
+6. **30% missing TP, 27% missing SL** across all data
+7. **breakout_arena "BUY"/"SELL" as strategy names** — fixing field mapping
+
+## MySQL ejaguiar1_stocks Audit
+| Table | Protocol Status | Reality |
+|-------|----------------|---------|
+| strategy_registry | Required | EXISTS but wrong schema |
+| strategy_test_runs | Required | **MISSING** |
+| strategy_symbol_coverage | Required | **MISSING** |
+| strategy_whatif_results | Required | **MISSING** |
+| test_portfolio_positions | Required | **MISSING** |
+| super_strategy_candidates | Required | **MISSING** |
+
+- **5 of 6 TESTING_PROTOCOL tables never created**
+- **at_raw_picks has ~5 rows vs 2,263 local picks** (99.8% not synced)
+- **bt_backtest_runs/bt_backtest_trades are empty** (zero backtest records in DB)
+- **9 strategies traded live with ZERO backtest evidence** (492 trades, now banned)
+- **SQL dump 25 days stale** (March 6)
+- **The entire testing pipeline has NO MySQL backing** — protocol is documentation only
+
+## Strategy Remediation Results (this session)
+- Inverse st_rsi_momentum: 53.7% WR, PF 1.76 (was 45%/0.57)
+- Symbol-locked variant: 74.3% WR, PF 2.51 on 191 trades
+- Fear_greed scarcity Variant B (RSI<45): +45% more picks, PF 1.96
+
+---
+
 # v2.1 Milestone: Institutional Strategy Rescue & "Truly Strong" Activation -- 2026-04-02 14:30 UTC
 ## 🏆 Operational Achievements
 - **Orphan Rescue Operation**: Successfully integrated 1,400+ high-performing orphaned signals from `ml_battleground/pilots/` and `alpha_engine/augmented_training.json` into the production audit pipeline by registering them in the `JSON_PICK_SOURCES` registry.
