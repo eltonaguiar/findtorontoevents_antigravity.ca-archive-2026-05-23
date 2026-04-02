@@ -142,14 +142,15 @@ def fetch_binance_tickers():
                     if yf_sym:
                         results[yf_sym] = {
                             "price": float(t["lastPrice"]),
-                        "change_24h_pct": float(t["priceChangePercent"]),
-                        "volume_usd": float(t["quoteVolume"]),
-                        "high_24h": float(t["highPrice"]),
-                        "low_24h": float(t["lowPrice"]),
-                        "trades": int(t["count"]),
-                    }
-    except Exception as e:
-        print(f"  ❌ Binance ticker error: {e}")
+                            "change_24h_pct": float(t["priceChangePercent"]),
+                            "volume_usd": float(t["quoteVolume"]),
+                            "high_24h": float(t["highPrice"]),
+                            "low_24h": float(t["lowPrice"]),
+                            "trades": int(t["count"]),
+                        }
+                break
+        except Exception as e:
+            print(f"  ❌ Binance ticker error: {e}")
     return results
 
 
@@ -162,18 +163,21 @@ def fetch_whale_trades(yf_sym, min_usd=100_000):
     bn_sym = YF_TO_BINANCE.get(yf_sym)
     if not bn_sym:
         return {}
-    # Binance with fallback URLs for trades
-    for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
-        try:
-            resp = requests.get(f"{base}/api/v3/trades",
-                                params={"symbol": bn_sym, "limit": 500}, timeout=5)
-            if resp.status_code == 200:
-                break
-        except Exception:
-            continue
-    else:
-        return {}
-        trades = resp.json()
+    try:
+        # Binance with fallback URLs for trades
+        data = None
+        for base in [BINANCE_BASE] + BINANCE_FALLBACK_URLS:
+            try:
+                resp = requests.get(f"{base}/api/v3/trades",
+                                    params={"symbol": bn_sym, "limit": 500}, timeout=5)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    break
+            except Exception:
+                continue
+        if data is None:
+            return {}
+        trades = data
         buy_usd = sell_usd = 0.0
         whale_count = 0
         for t in trades:
@@ -245,9 +249,16 @@ def fetch_coingecko_data():
         try:
             resp = requests.get(f"{cg_base}/search/trending", headers=headers, timeout=10)
             if resp.status_code == 200:
-                coins = resp.json().get("coins", [])
+                raw = resp.json()
+                # Handle both dict {"coins": [...]} and unexpected list format
+                if isinstance(raw, dict):
+                    coins = raw.get("coins", [])
+                elif isinstance(raw, list):
+                    coins = raw
+                else:
+                    coins = []
                 for c in coins:
-                    item = c.get("item", {})
+                    item = c.get("item", {}) if isinstance(c, dict) else {}
                     trending.append({
                         "name": item.get("name", ""),
                         "symbol": item.get("symbol", "").upper(),
