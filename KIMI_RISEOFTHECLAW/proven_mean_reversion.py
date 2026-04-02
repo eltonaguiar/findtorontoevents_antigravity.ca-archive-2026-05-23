@@ -581,13 +581,23 @@ def _compute_crypto_momentum_ranks() -> dict:
         bn = YF_TO_BINANCE.get(sym)
         try:
             if bn and HAS_REQUESTS:
-                r = requests.get("https://api.binance.com/api/v3/klines",
-                                 params={"symbol": bn, "interval": "1d", "limit": 20}, timeout=5)
-                data = r.json()
-                if isinstance(data, list) and len(data) >= 15:
-                    p_now = float(data[-1][4])
-                    p_14d = float(data[-15][4])
-                    returns_14d[sym] = (p_now - p_14d) / p_14d * 100
+                _mirrors = [
+                    "https://api.binance.com", "https://api1.binance.com",
+                    "https://api2.binance.com", "https://api3.binance.com",
+                    "https://data-api.binance.vision",
+                ]
+                for _base in _mirrors:
+                    try:
+                        r = requests.get(f"{_base}/api/v3/klines",
+                                         params={"symbol": bn, "interval": "1d", "limit": 20}, timeout=5)
+                        data = r.json()
+                        if isinstance(data, list) and len(data) >= 15:
+                            p_now = float(data[-1][4])
+                            p_14d = float(data[-15][4])
+                            returns_14d[sym] = (p_now - p_14d) / p_14d * 100
+                        break
+                    except Exception:
+                        continue
         except Exception:
             pass
 

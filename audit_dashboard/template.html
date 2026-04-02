@@ -1496,7 +1496,20 @@ function isVerifiedAlphaPick(pick) {
   
   // Picks with strong forward track records
   if (forward_wr >= 0.55 && forward_trades >= 5) return true;
-  
+
+  // v102: Expanded verified-alpha gates
+  var history_wr = parseFloat((pick || {}).history_wr || 0);
+  if (history_wr > 1.5) history_wr = history_wr / 100.0;
+  var history_trades = parseInt((pick || {}).history_trades || 0, 10);
+  if (history_wr >= 0.55 && history_trades >= 20) return true;
+
+  var wf_p = parseFloat((pick || {}).wf_p_value || 0);
+  if (wf_p > 0 && wf_p < 0.05) return true;
+
+  var pickScore = parseFloat((pick || {}).score || 0);
+  var trustScore = parseFloat((pick || {}).trust_score || 0);
+  if (pickScore >= 80 && trustScore >= 6) return true;
+
   return false;
 }
 
@@ -1868,7 +1881,7 @@ const PRICE_APIS = [
     name: 'Binance',
     fetch: async () => {
       // Try multiple Binance hosts for geo-block failover
-      const hosts = ['api.binance.com','api1.binance.com','api2.binance.com','api.binance.us','data-api.binance.vision'];
+      const hosts = ['data-api.binance.vision','api.binance.com','api1.binance.com','api2.binance.com','api.binance.us'];
       for (const host of hosts) {
         try {
           const r = await fetch(`https://${host}/api/v3/ticker/price`, {signal: AbortSignal.timeout(8000)});
@@ -2082,6 +2095,12 @@ async function fetchForexPrices(picks) {
     const livePrice = baseRate / quoteRate;
     const entry = parseFloat(p.entry_price) || 0;
     if (!entry || !livePrice) continue;
+    // v101: Price sanity check — reject live prices that deviate >50% from entry
+    // Prevents -99% PnL from bad API responses (CVX showed -99.11% from wrong price)
+    if (entry > 0 && Math.abs(livePrice - entry) / entry > 0.50) {
+      console.warn('[Price] Rejected', p.symbol, 'live=', livePrice, 'entry=', entry, 'deviation>', '50%');
+      continue; // Keep server-side PnL
+    }
 
     p._livePrice = livePrice;
     p.current_price = livePrice;
@@ -2090,7 +2109,7 @@ async function fetchForexPrices(picks) {
     } else {
       p.pnl_pct = parseFloat(((livePrice - entry) / entry * 100).toFixed(4));
     }
-    if (Math.abs(p.pnl_pct) > 500) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
+    if (Math.abs(p.pnl_pct) > 100) { p.pnl_flagged = true; p.pnl_pct = null; continue; }
     const tp = parseFloat(p.take_profit), sl = parseFloat(p.stop_loss);
     if (tp && sl && entry) {
       const tpDist = Math.abs(tp - entry), slDist = Math.abs(sl - entry);

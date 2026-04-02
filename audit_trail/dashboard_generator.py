@@ -71,9 +71,33 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
-MAX_CLOSED_PICKS = 2000  # Show more closed picks (payload is ~600KB, well under 2MB)
+MAX_CLOSED_PICKS = 1000  # v101: halved from 2000 to cut payload ~7MB for mobile
 RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
 PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
+
+# v101: Strip heavy fields from closed picks to reduce payload size
+_CLOSED_PICK_KEEP_FIELDS = {
+    "symbol", "direction", "strategy", "entry_price", "exit_price", "take_profit",
+    "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "closed_at",
+    "exit_reason", "status", "source_system", "asset_class", "confidence",
+    "trust_score", "trust_tier", "trade_timeframe", "timeframe", "id",
+    "elite_score", "elite_grade", "grade", "forward_wr", "forward_trades",
+    "strat_fwd_wr", "strat_fwd_pf", "strat_fwd_trades", "track_record",
+    "strong", "wf_verdict", "wf_p_value", "age_hours", "rr_ratio",
+    "_direction_conflict", "has_conflict",
+}
+
+
+def _slim_closed_pick(pick: dict) -> dict:
+    """Strip heavy fields from closed picks to reduce payload size."""
+    slim = {k: v for k, v in pick.items() if k in _CLOSED_PICK_KEEP_FIELDS}
+    # Truncate reason if present
+    reason = pick.get("reason", "")
+    if reason and len(str(reason)) > 120:
+        slim["reason"] = str(reason)[:120]
+    elif reason:
+        slim["reason"] = reason
+    return slim
 UNIVERSAL_RESOLVER_MAX_AGE_MINUTES = 30
 UNIVERSAL_RESOLVER_WATCH_FILES = (
     "predictions/data/active_predictions.json",
@@ -3687,6 +3711,26 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
         forward_wr = forward_wr / 100.0
     forward_trades = int(_float((pick or {}).get("forward_trades", 0)))
     if forward_wr >= 0.55 and forward_trades >= 5:
+        return True
+
+    # v102: Expanded verified-alpha gates
+    # Systems with history WR >= 55% on 20+ closed trades
+    history_wr = _float((pick or {}).get("history_wr"))
+    if history_wr > 1.5:
+        history_wr = history_wr / 100.0
+    history_trades = int(_float((pick or {}).get("history_trades", 0)))
+    if history_wr >= 0.55 and history_trades >= 20:
+        return True
+
+    # Walk-forward validated picks (p-value < 0.05)
+    wf_p = _float((pick or {}).get("wf_p_value"))
+    if 0 < wf_p < 0.05:
+        return True
+
+    # High-score + high-trust picks (score >= 80, trust_score >= 6)
+    score = _float((pick or {}).get("score", 0))
+    trust = _float((pick or {}).get("trust_score", 0))
+    if score >= 80 and trust >= 6:
         return True
 
     return False
@@ -9817,7 +9861,7 @@ def generate():
             # - Active Picks: tradeable (entry>0), not stale, not killed strategy
             # - Smart Picks: top quartile score, confidence sweet spot, R:R >= 1.5
             "active": final_active_picks,
-            "recent_closed": recent_closed,
+            "recent_closed": [_slim_closed_pick(p) for p in recent_closed],
         },
         "portfolios": portfolios,
         "performance": {

@@ -1,3 +1,134 @@
+# Mercury AI / Inception Labs — Upgrade Feedback -- 2026-04-02 02:30 UTC
+
+## 18 Enhancement Items (4 Pillars)
+
+### Pillar 1: Data & Feature Enrichment
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 1 | Regime-aware feature set (add regime label as categorical feature) | TODO | Reduces cross-regime leakage in Bayesian model |
+| 2 | Liquidity-adjusted volume filter (store adv_30d, compute vol_pct) | TODO | Enforces 1% ADV at feature level |
+| 3 | Alternative data streams (FRED macro, Glassnode on-chain) | TODO | Extra explanatory power for noise-dominated assets |
+| 4 | Dynamic-window feature scaling (rolling 90d mu/sigma per class) | TODO | Prevents one-size-fits-all bias in Bayesian shrinkage |
+
+### Pillar 2: Model & Validation
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 5 | Regime-stratified CV (3-fold, respects regime label) | TODO | Prevents over-fitting single regime |
+| 6 | Romano-Wolf step-down correction (replaces Bonferroni) | TODO | Less conservative, controls FWER with correlated strategies |
+| 7 | Posterior-variance-scaled promotion threshold | TODO | prob > 0.9 + 0.05*sigma_post (rewards tight posteriors) |
+| 8 | Temporal decay on correlation weight (exponential lambda=0.2) | TODO | Captures correlation drift over time |
+| 9 | Gini-adjusted risk budget (shrink size by 1-(Gini-0.4)) | TODO | Auto-sizes down concentrated strategies |
+
+### Pillar 3: Execution & Risk Management
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 10 | VWAP-slippage model (calibrated a*size+b per class) | TODO | Realistic cost estimate |
+| 11 | Dynamic TP/SL (ATR * regime multiplier: bull=1.2, bear=0.8) | PARTIAL (Q5 regime scoring exists) | Aligns exits with volatility |
+| 12 | Loss-recovery cooldown (48h + require prob > 0.98) | PARTIAL (3-loss 2h cooldown exists) | Hardens existing cooldown |
+| 13 | Partial-fill simulation (>0.5% ADV = split over 2 bars) | TODO | Prevents unrealistic backtest fills |
+
+### Pillar 4: Observability & Governance
+| # | Enhancement | Status | Impact |
+|---|---|---|---|
+| 14 | Grafana panels with threshold lines (corr=0.75, gini=0.40) | TODO | One-glance gate health |
+| 15 | Gini drift alert (fire when 7d delta > 0.05) | TODO | Early warning before hard gate |
+| 16 | Promotion-gate audit log (JSON snapshot per status transition) | TODO | Full traceability |
+| 17 | Portfolio leaderboard auto-refresh (hourly CI push) | PARTIAL (manual hourly) | Make truly live |
+| 18 | Feature-importance heatmap (abs(w_c) per class after Bayes) | TODO | Shows which features drive edge |
+
+### 2-Week Sprint Plan
+| Day | Action |
+|-----|--------|
+| 1-2 | Add regime column to feature store, backfill historic labels |
+| 3-4 | Regime-stratified CV in walk-forward driver, test on Equity Bollinger MR |
+| 5-6 | Extend monitor_gates.py: 7-day Gini delta alert |
+| 7-8 | VWAP-slippage model for equities (fit a,b on 6 months) |
+| 9-10 | Dynamic TP/SL (ATR * regime multiplier) in real_money_tracker |
+| 11-12 | Grafana dashboard panels with thresholds + PASS/FAIL stat |
+| 13-14 | Full end-to-end backtest on all portfolios, verify new gates |
+
+### What We Already Have vs What's New
+| Already Implemented | New from Mercury AI |
+|---|---|
+| Q5 regime scoring bonus | Regime as categorical MODEL feature |
+| Q9 super strategy robustness | Gini-adjusted position SIZING |
+| 3-loss 2h cooldown | 48h cooldown + posterior prob > 0.98 |
+| WF_FAILING_CAPS/STRONG_FLOORS | Posterior-variance-scaled thresholds |
+| Symbol strength tiers | Temporal decay on correlation weight |
+| Non-crypto TP/SL resolver | VWAP-slippage model per class |
+| Scoring overrides monitor | Promotion-gate full audit log |
+
+---
+
+# Mercury 2 Quant Framework Integration -- 2026-04-02 02:00 UTC (Claude Opus + Inception Labs)
+
+## Mercury 2 Scoring Pipeline (from Inception Labs / Mercury AI)
+
+A unified trade-scoring engine that works across ALL asset classes:
+
+```
+Feature Vector → Class Weights → Logistic Transform → Risk Budget → Regime Multiplier → Threshold Gate
+```
+
+### Step-by-Step Scoring
+| Step | What | Formula | Why |
+|------|------|---------|-----|
+| A | Feature vector | X = [ret_5d, ret_20d, ATR, Vol, Imbalance, Sentiment] | Z-scored per asset class, same features everywhere |
+| B | Class weights | score = w_c . X | From hierarchical Bayesian posterior (shrinks noisy assets toward class mean) |
+| C | Logistic transform | p = 1/(1+exp(-(score-mu)/sigma)) | Calibrated 0-1 probability of profitability |
+| D | Risk budget | r_f = min(1, ADV_30d * 0.01 / position_size) | Never exceed 1% of 30-day volume |
+| E | Regime multiplier | rho: bull=1.10, bear=0.90, high_vol=0.80 | Favor trades matching current regime |
+| F | Threshold | Accept if final_score >= tau_c (crypto=0.65, equity=0.70) | Class-specific cut-offs |
+
+### Proven Cross-Asset Strategy Families
+| Asset Class | Strategy | Core Idea |
+|---|---|---|
+| Crypto | Momentum + ATR-scaled trend | signal = sign(EMA120-EMA10) * (ATR10/price) |
+| Equities/ETFs | Earnings-surprise + price-momentum | score = a*(DEPS/EPS) + b*(momentum) |
+| FX | Carry-adjusted mean-reversion | signal = interest_rate_diff - price_zscore |
+| Futures | Term-structure roll-yield + trend | signal = sign(roll_yield) * momentum_20 |
+| Commodities | Seasonality + macro-factor | signal = seasonality * macro_factor |
+
+### Promotion Gate (from TESTING_PROTOCOL.MD)
+All must be true:
+- P(Sharpe > 0) >= 0.95 (Bayesian posterior)
+- Deflated Sharpe >= 1.64 (95% CI > 0)
+- final_score >= class threshold
+- Correlation < 0.75 vs existing PRODUCTION strategies
+- Gini <= 0.40 (edge spread across symbols)
+- Max drawdown 7d < 10%
+
+### Files Created (peer session)
+- `alpha_engine/validation/hierarchical_sharpe.py` — Bayesian edge estimation
+- `alpha_engine/validation/promotion_gate.py` — correlation + Gini gates
+- `alpha_engine/validation/sharpe_metrics.py` — Deflated + Probabilistic Sharpe
+- `.github/workflows/hierarchical-bayes.yml` — nightly Bayesian update
+
+### Regime Classifier Hyper-Parameters (to be calibrated per class)
+| Parameter | Default | Notes |
+|---|---|---|
+| Short SMA | 10 | Recent trend |
+| Long SMA | 50 | Slower reference |
+| Vol window | 30 | Rolling std of returns |
+| Vol multiplier | 2.0 | high_vol when sigma > 2x median |
+| Regime hierarchy | high_vol > bull > bear | Mutually exclusive labels |
+
+Grid-search (short=[10,15,20], long=[40,50,60], vol_k=[1.5,2.0,2.5]) per class, maximize bull-bear Sharpe spread.
+
+### Confluence Filters (stack for higher conviction)
+RSI(14) < 30 for LONG / > 70 for SHORT, MACD cross, Bollinger band bounce, VWAP breakout, order-book imbalance, funding rate, macro factor. Weight: 70% Bayesian score + 30% confluence count.
+
+### Implementation Status
+- [x] Validation framework files in repo
+- [x] Hierarchical Bayes workflow created
+- [x] Promotion gate logic written
+- [ ] Regime hyper-parameter calibration (needs nightly job)
+- [ ] Live scoring integration with quality_gates.py
+- [ ] MySQL schema deployment (tables in TESTING_PROTOCOL.MD)
+- [ ] Grafana dashboard for gate monitoring
+
+---
+
 # 7-Agent Parallel Audit: Silent Errors, API Failover, Data Quality -- 2026-04-02 01:30 UTC (Claude Opus)
 
 ## Agent Results Summary
@@ -3436,5 +3567,25 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 
 ### UI: Collapsible winners, asset filter bar, BTC tab removed
 ### Docs: LEARNINGS.md +10 entries, TESTING_PROTOCOL.MD (in progress)
+
+---
+
+### Additional Fixes (2026-04-02 continued)
+
+- **Live price sanity check**: Reject prices deviating >50% from entry (CVX -99.11% fix)
+- **CORS fix**: data-api.binance.vision moved first in Binance host list
+- **Payload optimization**: MAX_CLOSED_PICKS 2000->1000, field stripping for closed picks
+- **Verified Alpha expanded**: 3 new gates (history WR>=55%, walkforward p<0.05, score>=80+trust>=6)
+- **R:R scoring recalibrated**: Peak moved from 2.0 to 1.5 (data: 70.6% WR at 1.0-1.5)
+- **Strategy testing audit**: 148 strategies stuck after backtest, 1 super strategy found
+- **ETF picks flowing**: 1 active ETF pick confirmed after symbol field fix
+- **Score 80+ WR: 77%** (20/26) — best this session
+
+### Agents Still Running (may complete after this update)
+- TESTING_PROTOCOL.MD creation
+- What-if analysis on losers
+- Test portfolio tracker
+- Feed health monitor
+- MySQL schema extension (hit usage limit)
 
 ---
