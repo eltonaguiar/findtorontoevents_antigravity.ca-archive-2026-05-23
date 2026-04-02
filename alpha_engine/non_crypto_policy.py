@@ -76,6 +76,15 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
         "min_forward_wr": 0.45,
         "allow_without_forward": False,
     },
+    "carry_trade_momentum": {
+        "categories": {"forex"},
+        "min_confidence": 0.52,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.40,
+        "allow_without_forward": True,  # New strategy, build forward record
+    },
 }
 
 
@@ -89,7 +98,10 @@ NON_CRYPTO_TP_SL_CAPS: dict[str, tuple[float, float]] = {
     #   SL < 1% = 60% WR, +0.48% avg | SL 2-3% = 37% WR, -5.05% avg
     #   SL > 5% = 45% WR, -16.88% avg — catastrophic tail losses
     "crypto":    (0.050, 0.020),   # 5.0% TP, 2.0% SL — data shows 2% is the quality cliff
-    "forex":     (0.015, 0.010),   # 1.5% TP, 1.0% SL
+    # 2026-04-01: Tightened from 1.5%/1.0% — forex daily ATR is 0.3-0.8%.
+    # 23 closed trades at wider levels showed 4.3% WR: 22L hit SL, only 1W.
+    # TP > 0.5% never gets hit on forex daily; SL > 0.5% = catastrophic drawdown.
+    "forex":     (0.005, 0.004),   # 0.5% TP, 0.4% SL — achievable in 1-2 days
     "equity":    (0.080, 0.050),   # 8.0% TP, 5.0% SL
     "etf":       (0.050, 0.030),   # 5.0% TP, 3.0% SL
     "commodity": (0.030, 0.020),   # 3.0% TP, 2.0% SL (commodities move 1-3%/day)
