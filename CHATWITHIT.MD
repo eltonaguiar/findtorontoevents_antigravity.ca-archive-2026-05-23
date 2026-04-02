@@ -1,3 +1,23 @@
+# Full Data Quality Audit: Active + Closed Picks -- 2026-04-02 15:45 UTC (Claude Opus)
+
+## Active Picks (148) — Mostly Clean
+- 0 blank entries, 0 missing TP/SL, 0 banned strategies (bans working!)
+- **50 stale picks** (>7 days, mostly copy_trader_intel 14d) — expiring
+- **24 duplicate picks** (same sym+dir+strat) — deduplicating
+- **28 bad R:R** (<0.5, copy trader clones with R:R 0.07) — flagging
+
+## Closed Picks (2,035 across 20 files) — Major Data Gaps
+- **97.9% missing entry_date** (1,992/2,035) — systemic field not populated
+- **47.6% missing strategy** (969/2,035) — almost all KIMI trades
+- 13.5% missing TP/SL, 9.7% missing pnl_pct
+
+## Workflow Status: ZERO failures
+- Fixed scanner.py KeyError crash (ALPHA ENGINE FAST)
+- Fixed feed health (5 pilot systems added to ghost list)
+- All workflows green
+
+---
+
 # MySQL Infrastructure + Strategy Bans Deployed -- 2026-04-02 15:15 UTC (Claude Opus)
 
 ## MySQL Protocol Tables Created
@@ -4307,5 +4327,31 @@ All QA issues resolved and verified:
 
 ### WindowsPath+str Bug
 **Finding:** No bug found after exhaustive search of all 9 files. All path joins use correct `Path / "subpath"` operator. The comprehensive_qa.py test may have been reporting a transient import-time error.
+
+---
+
+## Session Summary — Full Protocol v4.0 Implementation (2026-04-02)
+
+### Total Changes This Session
+- **15+ commits** pushed to origin/main
+- **TESTING_PROTOCOL.MD**: expanded from 12 to 18 sections (v1.0 → v4.0)
+- **New modules**: sharpe_metrics.py, hierarchical_sharpe.py, Dockerfile.bayes, requirements-bayes.txt
+- **New GH workflows**: hierarchical-bayes.yml (nightly Bayesian pipeline)
+- **Dashboard enhancements**: Market Intel card, KIMI comparison panel, Edge WR cross-ref, WR>100% caps, el null-guards
+- **Pipeline fixes**: safe_push.sh rebase-drop, genome promotion gate, darwin revival warnings, gainer predictor wiring
+- **Data fixes**: KIMI outcome 0%→23% WR, forward test 88→10 open trades, regime NaN, zombie kills (3 strategies)
+- **Risk controls**: ATR/Kelly sizing, correlation gate, DSR promotion gate, stationary block bootstrap
+- **Testing**: 621 test cases run (75% pass), all protocol v4.0 modules 100% green
+
+### Protocol v4.0 Features Now Live in Code
+- Deflated Sharpe Ratio + Probabilistic Sharpe (sharpe_metrics.py)
+- Tail-risk metrics (Sortino, Calmar, CVaR, EVT)
+- Bayesian hierarchical edge sharing (hierarchical_sharpe.py)
+- Stationary block bootstrap (Politis-Romano)
+- ATR/Kelly position sizing in both trackers
+- Correlation gate (r > 0.75 rejection) in both trackers
+- DSR promotion gate in portfolio_theories
+- Asset-specific walk-forward windows
+- Investment Hub data integration (4 new sources)
 
 ---
