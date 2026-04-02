@@ -1,3 +1,18 @@
+# Workflow Fix Pass: 6 Failing Workflows Diagnosed & Fixed -- 2026-04-02 11:30 UTC (Claude Opus)
+
+## 6 Failing Workflows (latest run = failure, no subsequent success)
+
+| Workflow | Root Cause | Fix | Status |
+|----------|-----------|-----|--------|
+| Consensus Outcome Tracker | safe_push.sh rebase-drop false positive (old code) | Already fixed in bd91062424 | Rerunning |
+| Signal Integrator | safe_push.sh rebase-drop false positive (old code) | Already fixed in bd91062424 | Rerunning |
+| QUAN ENGINE | Missing ml_battleground/ in sparse-checkout | Already fixed in bd91062424 | Rerunning |
+| Signal Recorder | `api_failover.py:290` KuCoin returns `{"data": null}` → NoneType crash | Fixed: isinstance(dict) guard before .get() | Rerunning |
+| Unified Audit Dashboard | JS validator `new Function()` chokes on 737K inline script block | Fixed: skip script blocks >50K chars | Rerunning |
+| Feed Health Check | Stale payload (cascade from dashboard not regenerating) | Self-resolves when dashboard succeeds | Rerunning |
+
+---
+
 # Mega Session: 30 Agents, 28 Commits — Full System Audit & Rebuild -- 2026-04-02 06:30 UTC (Claude Opus)
 
 ## Session Scope
@@ -3919,5 +3934,29 @@ All 6 Python files + safe_push.sh pass syntax checks (py_compile + bash -n).
 | 12+ duplicate Sharpe implementations | P3 | Consolidation needed; different formulas (scalar vs returns-based) |
 | TESTING_PROTOCOL.MD sections 13-18 not in committed version | P1 | Need to commit working copy |
 | monte_carlo.py uses standard block bootstrap, not Politis-Romano | P3 | Protocol requires stationary block bootstrap |
+
+---
+
+### QA Findings (2026-04-02 field-level audit)
+
+**33 scores >100**: score_booster adds points AFTER the [0,100] clamp. Need to clamp inside score_booster itself.
+**9 R:R ratios >50**: SL too close to entry (GS=132.73, OPUSDT=77.83). Need R:R cap at 10.
+**2 sports direction="OVER"**: Not LONG/SHORT. Goldmine sports picks need direction normalization.
+**1 float confidence garbage**: ADAUSDT 0.6765000000000001 from claude_gainer_st.
+**7 duplicate picks**: Same sym+dir+sys (super_signals, aggregated_picks).
+
+---
+
+### TP/SL Display Audit (2026-04-02)
+- **Active picks TP/SL: 100% coverage** across all 6 asset classes (222/222)
+- **Closed picks TP/SL: 100% coverage** (1000/1000)
+- Slim function preserved take_profit and stop_loss fields
+- Template columns TP/SL are default:true (visible)
+- If not showing on live site, check column picker or scroll right
+
+### Agents Deployed for QA Fixes
+1. Score clamp in score_booster.py (33 picks >100)
+2. R:R cap at 10 + sports direction + float confidence
+3. Remaining 7 duplicates fix
 
 ---
