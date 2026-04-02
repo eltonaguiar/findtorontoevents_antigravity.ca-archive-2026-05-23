@@ -805,10 +805,14 @@ BAD_SYMBOLS = {
 # TP cap: max allowed distance from entry (as a fraction)
 TP_CAP_CRYPTO = 0.15   # 15% max for crypto (hedge-fund risk cap)
 TP_CAP_FOREX = 0.003   # 0.3% max for forex (aligned with forex_strategies.py calibration)
+TP_CAP_COMMODITY = 0.12  # 12% max for commodities (wider than forex)
+TP_CAP_EQUITY = 0.10  # 10% max for stocks/ETF (swing-style picks)
 
 # SL cap: max allowed SL distance from entry (as a fraction)
 SL_CAP_CRYPTO = 0.10   # 10% max SL for crypto
 SL_CAP_FOREX = 0.002   # 0.2% max SL for forex (aligned with forex_strategies.py calibration)
+SL_CAP_COMMODITY = 0.08
+SL_CAP_EQUITY = 0.07
 
 # Stale pick threshold: picks open >48h with no price update are closed
 STALE_HOURS_THRESHOLD = 48
