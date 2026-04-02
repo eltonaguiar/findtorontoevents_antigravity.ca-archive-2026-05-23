@@ -794,6 +794,30 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # fail-open
 
+    # ── EQUITY FACTOR MODEL + EARNINGS PEAD BOOST ────────────────────
+    # For equity picks: apply multi-factor scoring (Value/Momentum/Quality)
+    # and Post-Earnings Announcement Drift (PEAD) confidence boost.
+    # This modifies score by up to +/-10 pts based on fundamental factors.
+    factor_boost_pts = 0
+    if asset_class == "equity":
+        try:
+            from equity_factor_model import compute_factor_boost, compute_earnings_boost, compute_factor_score
+            _fb = compute_factor_boost(sym)
+            _eb = compute_earnings_boost(sym)
+            # Convert confidence adjustments to score points (0.10 conf ~ 10 pts)
+            factor_boost_pts = int((_fb + _eb) * 100)
+            if factor_boost_pts != 0:
+                score = max(0, min(100, score + factor_boost_pts))
+                _fs, _fd = compute_factor_score(sym)
+                if factor_boost_pts > 0:
+                    explanation_parts.append(f"Factor+PEAD boost (+{factor_boost_pts}, {_fd})")
+                else:
+                    explanation_parts.append(f"Factor+PEAD penalty ({factor_boost_pts}, {_fd})")
+        except ImportError:
+            pass
+        except Exception:
+            pass  # Fail-open: don't break scoring
+
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 

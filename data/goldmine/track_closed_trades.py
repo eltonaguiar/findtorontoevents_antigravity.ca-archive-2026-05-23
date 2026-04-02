@@ -50,15 +50,16 @@ def get_current_picks():
                     "ticker": ticker,
                     "name": pick.get("name", pick.get("company_name", "")),
                     "entry_price": pick.get("entry_price", pick.get("avg_entry_price")),
-                    "current_price": pick.get("current_price", pick.get("last_price")),
-                    "target_price": pick.get("target_price"),
-                    "stop_loss": pick.get("stop_loss", pick.get("stop_loss_price")),
+                    "current_price": pick.get("current_price", pick.get("last_price", pick.get("latest_price"))),
+                    # BUG FIX: goldmine stock_picks.json uses tp_price/sl_price, not target_price/stop_loss
+                    "target_price": pick.get("target_price") or pick.get("tp_price"),
+                    "stop_loss": pick.get("stop_loss") or pick.get("stop_loss_price") or pick.get("sl_price"),
                     "return_pct": pick.get("return_pct", pick.get("current_return_pct", 0)),
-                    "algo_count": pick.get("algo_count", pick.get("algorithm_count", 1)),
+                    "algo_count": pick.get("algo_count", pick.get("algorithm_count", pick.get("consensus_count", 1))),
                     "direction": pick.get("direction", "LONG"),
-                    "confidence": pick.get("confidence", pick.get("confidence_score", 0)),
-                    "first_seen": pick.get("first_seen", datetime.now(timezone.utc).isoformat()),
-                    "algorithms": pick.get("algorithms", [])
+                    "confidence": pick.get("confidence", pick.get("confidence_score", pick.get("consensus_score", 0))),
+                    "first_seen": pick.get("first_seen", pick.get("earliest_pick_date", datetime.now(timezone.utc).isoformat())),
+                    "algorithms": pick.get("algorithms", pick.get("sources", []))
                 }
     return picks
 

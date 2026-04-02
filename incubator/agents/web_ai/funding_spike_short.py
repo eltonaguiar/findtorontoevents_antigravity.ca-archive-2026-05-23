@@ -6,9 +6,9 @@ Created by: web_ai
 Date: 2026-04-01
 
 Strategy Logic:
-- SHORT when funding rate > 0.05% (longs overleveraged)
+- SHORT when funding rate > 0.008% (longs overleveraged, ~P90 threshold)
   AND RSI(14) > 55 AND close > EMA(20) (positive momentum = greedy market).
-- Contrarian: when everyone is long and paying high funding,
+- Contrarian: when everyone is long and paying elevated funding,
   the market is primed for a squeeze / reversal.
 - TP = 2.0x ATR, SL = 1.2x ATR
 - 6-bar cooldown between signals
@@ -55,7 +55,7 @@ class FundingSpikeShortStrategy:
 
     def __init__(self, params: Optional[Dict] = None):
         self.params = params or {}
-        self.funding_threshold = self.params.get('funding_threshold', 0.0005)  # 0.05%
+        self.funding_threshold = self.params.get('funding_threshold', 0.00008)  # 0.008% (~P90)
         self.rsi_period = self.params.get('rsi_period', 14)
         self.rsi_min = self.params.get('rsi_min', 55)
         self.ema_period = self.params.get('ema_period', 20)
@@ -311,7 +311,7 @@ if __name__ == "__main__":
 
     print("=" * 74)
     print("BACKTEST: Funding Spike Short (Contrarian)")
-    print("  Funding > 0.05% + RSI(14) > 55 + price > EMA(20)")
+    print("  Funding > 0.008% (~P90) + RSI(14) > 55 + price > EMA(20)")
     print("  TP=2.0x ATR | SL=1.2x ATR | Cooldown=6 bars | Lookahead=12")
     print("=" * 74)
 
