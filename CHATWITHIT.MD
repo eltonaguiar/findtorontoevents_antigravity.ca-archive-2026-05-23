@@ -1,3 +1,15 @@
+# Playwright Test Suite: 15 PASS / 4 FAIL -- 2026-04-02 12:15 UTC (Claude Opus)
+
+## 4 Test Suites (Chromium headless)
+- **JS Error Audit (10 pages)**: 9/10 PASS, 1 fixed (template.html null addEventListener)
+- **Dashboard Data Integrity**: 58 tables, 2231 rows, 0 broken images — PASS
+- **Mobile Responsiveness**: No JS errors, no overflow. 119 small touch targets (cosmetic)
+- **Console/Network**: 26 warnings from file:// CORS (expected), 3 Yahoo CORS (expected)
+
+Fix: `template.html:12779` null-guard on st-clear/st-export buttons.
+
+---
+
 # 10 Portfolios Covering ALL Asset Classes -- 2026-04-02 12:30 UTC (Claude Opus)
 
 ## Portfolio System: Complete Coverage
