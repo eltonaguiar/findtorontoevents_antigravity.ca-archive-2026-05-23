@@ -1318,35 +1318,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 f"volatility_spike(20d={_vol_20d:.4f}>2x60d={_vol_60d:.4f}):-8"
             )
 
-    # Q12. MERCURY 2 UNIFIED SCORE — live regime awareness from mercury2_scorer
-    # Rationale: Mercury 2 fetches live klines, detects regime (bull/bear/high_vol),
-    # and returns a probability score. This injects real-time market state into the
-    # otherwise static scoring pipeline. Cache per symbol+direction to avoid repeated
-    # API calls within a single scoring batch.
-    try:
-        from alpha_engine.mercury2_scorer import score_trade as _m2_score_trade
-        _m2_cache_key = f"{_sym}|{direction}"
-        if not hasattr(_apply_score_penalties, "_m2_cache"):
-            _apply_score_penalties._m2_cache = {}
-        if _sym and direction and _sym not in ("", "UNKNOWN"):
-            if _m2_cache_key not in _apply_score_penalties._m2_cache:
-                _apply_score_penalties._m2_cache[_m2_cache_key] = _m2_score_trade(
-                    _sym, direction, "CRYPTO"
-                )
-            _m2 = _apply_score_penalties._m2_cache[_m2_cache_key]
-            _m2_s = _m2.get("score", 0)
-            _m2_r = _m2.get("regime", "")
-            if _m2_s > 0.70:
-                score += 6
-                penalties.append(f"mercury2_high({_m2_s:.2f}|{_m2_r}):+6")
-            elif _m2_s < 0.40:
-                score -= 6
-                penalties.append(f"mercury2_low({_m2_s:.2f}|{_m2_r}):-6")
-            if _m2_r == "bear" and direction in ("LONG", "BUY"):
-                score -= 4
-                penalties.append(f"mercury2_regime_mismatch(bear+{direction}):-4")
-    except Exception:
-        pass  # Mercury 2 unavailable — degrade gracefully
+    # Q12. MERCURY 2 UNIFIED SCORE — FROZEN (p=0.76, pure noise)
+    # 46 trades, 39.1% WR, CI includes zero — no statistical significance.
+    # All scoring boosts set to 0 until Mercury2 proves edge on fresh data.
+    # Original: +6 for score>0.70, -6 for score<0.40, -4 for regime mismatch.
+    pass  # Mercury 2 frozen — no scoring impact
 
     # Q13. STREAK MOMENTUM FILTER — autocorrelation lag-1 = +0.273
     # Rationale: Wins cluster (2,000-pick analysis). After 2 consecutive wins

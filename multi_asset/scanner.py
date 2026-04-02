@@ -97,7 +97,7 @@ FUTURES = {
     "ES=F":  {"name": "S&P 500 E-mini",   "cat": "futures"},
     "NQ=F":  {"name": "Nasdaq 100 E-mini", "cat": "futures"},
     "YM=F":  {"name": "Dow E-mini",        "cat": "futures"},
-    "CL=F":  {"name": "Crude Oil WTI",     "cat": "futures"},
+    # "CL=F" REMOVED: 26 futures trades, 3.8% WR, -29.82% PnL — worse than random
     "GC=F":  {"name": "Gold",              "cat": "futures"},
     "SI=F":  {"name": "Silver",            "cat": "futures"},
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures"},
@@ -171,7 +171,7 @@ CORRELATION_GROUPS = {
     "us_equity_index": ["SPY", "QQQ", "ES=F", "NQ=F", "XLK", "IWM", "YM=F"],
     "us_bonds": ["TLT", "ZN=F"],
     "gold": ["GLD", "GC=F"],
-    "oil_energy": ["CL=F", "XLE"],
+    "oil_energy": ["XLE"],  # CL=F removed: 3.8% WR, -29.82% PnL
     "usd_pairs": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X", "USDCAD=X", "USDCHF=X"],
     "jpy_cross": ["USDJPY=X", "EURJPY=X"],
 }
@@ -2118,7 +2118,7 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
             # connors_rsi2: disable for index futures in CHOP (avg -0.38%)
             # Commodity futures (CL, GC, HG) are exempt
             if strat_name == "connors_rsi2" and cat == "futures" and regime == REGIME_CHOP:
-                if symbol not in ("CL=F", "GC=F", "HG=F", "SI=F"):
+                if symbol not in ("GC=F", "HG=F", "SI=F"):  # CL=F removed from universe
                     continue
             try:
                 signals = strat_fn(df, symbol, info)
