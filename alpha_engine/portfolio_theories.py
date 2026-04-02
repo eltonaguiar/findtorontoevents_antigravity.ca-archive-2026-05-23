@@ -618,8 +618,14 @@ def run_all_portfolios() -> dict:
         _update_stats(port)
 
         s = port["stats"]
-        print(f"  [{name}] Active:{len(port['active_positions'])} Closed:{s['total_trades']} "
-              f"WR:{s['win_rate']}% PnL:{s['total_pnl_pct']:+.2f}% Eq:${s['current_equity']:,.2f}")
+        unrealized = s.get("current_equity", VIRTUAL_CAPITAL) - VIRTUAL_CAPITAL - s.get("total_profit", 0)
+        tickers = ", ".join(f"{p['symbol']} {p['direction'][0]}" for p in port["active_positions"][:5])
+        if len(port["active_positions"]) > 5:
+            tickers += f" +{len(port['active_positions'])-5}"
+        print(f"  [{name}] Eq:${s['current_equity']:,.2f} ({s['current_equity']-VIRTUAL_CAPITAL:+.2f}) "
+              f"Real:{s['total_pnl_pct']:+.2f}% Unreal:{unrealized:+.1f} "
+              f"WR:{s['win_rate']}% ({s.get('wins',0)}W/{s.get('losses',0)}L) "
+              f"| {tickers or 'no positions'}")
 
     data["last_updated"] = now.isoformat()
     DATA.mkdir(parents=True, exist_ok=True)
