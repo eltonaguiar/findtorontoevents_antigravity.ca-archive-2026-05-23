@@ -10,8 +10,8 @@
   "passed_backtest": 162,
   "failed_backtest": 73,
   "in_paper_trading": 150,
-  "forward_live_pick_strategies": 0,
-  "forward_live_picks_total": 0,
+  "forward_live_pick_strategies": 2,
+  "forward_live_picks_total": 2,
   "graduated": 0,
   "verification_summary": {
     "real_data_verified": 259,
@@ -3362,8 +3362,17 @@
         "max_drawdown": 12.5,
         "total_trades": 33
       },
-      "forward_live_pick_count": 0,
-      "forward_live_picks": [],
+      "forward_live_pick_count": 1,
+      "forward_live_picks": [
+        {
+          "side": "SELL",
+          "symbol": "BTCUSDT",
+          "entry_price": 66901.1,
+          "take_profit": 65940.2,
+          "stop_loss": 67468.9,
+          "generated_at": "2026-04-02T19:00:00+00:00"
+        }
+      ],
       "forward_trades": [
         {
           "symbol": "BTCUSDT",
@@ -123248,8 +123257,17 @@
         "max_drawdown": 22.56,
         "total_trades": 82
       },
-      "forward_live_pick_count": 0,
-      "forward_live_picks": [],
+      "forward_live_pick_count": 1,
+      "forward_live_picks": [
+        {
+          "side": "BUY",
+          "symbol": "BTCUSDT",
+          "entry_price": 66901.1,
+          "take_profit": 67862.0,
+          "stop_loss": 66289.62,
+          "generated_at": "2026-04-02T19:00:00+00:00"
+        }
+      ],
       "forward_trades": [
         {
           "symbol": "BTCUSDT",
@@ -131485,6 +131503,48 @@
             "blended_wr": 44.6
           },
           "quality_score": 44.6,
+          "rank": 6
+        },
+        {
+          "bundle_id": "bundle_delta_divergence_20260304",
+          "name": "Delta Divergence Scanner",
+          "classification": {
+            "symbol_scope": "multi_symbol",
+            "timeframe_scope": "multi_timeframe",
+            "direction_bias": "both_directions"
+          },
+          "strategies": [
+            "crypto_soc_delta_divergence_a01_v1",
+            "crypto_soc_delta_divergence_a06_v1",
+            "crypto_soc_delta_divergence_a02_v1",
+            "crypto_soc_delta_divergence_a08_v1"
+          ],
+          "backtest": {
+            "sharpe": 0,
+            "win_rate": 44.2,
+            "max_dd": 0,
+            "trades": 278,
+            "total_return": 14.04
+          },
+          "forward": {
+            "status": "paper",
+            "start_date": "2026-02-27",
+            "sharpe": 0,
+            "win_rate": 44.2,
+            "max_dd": 0,
+            "trades": 278,
+            "realized_pnl": 14.04,
+            "unrealized_pnl": 0
+          },
+          "confidence": "forward-confirmed",
+          "trade_breakdown": {
+            "forward_trades": 278,
+            "backtest_trades": 0,
+            "forward_wr": 44.2,
+            "backtest_wr": null,
+            "blended_wr": 44.2
+          },
+          "quality_score": 44.2,
           "rank": 7
         },
         {
