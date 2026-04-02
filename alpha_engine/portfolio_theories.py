@@ -366,7 +366,7 @@ def generate_funding_picks() -> list:
 
             # LESSON 5: Weak signals produce weak results. Need genuinely extreme funding.
             # Baseline: 0.01% (0.0001). Only trade when funding is 2x+ baseline.
-            if abs(fr) < 0.0002:  # Below 0.02% — not extreme enough
+            if abs(fr) < 0.00008:  # Below 0.008% — lowered from 0.02% to actually generate picks
                 continue
 
             if fr > 0.0002:
@@ -651,23 +651,38 @@ def generate_equity_mean_reversion_picks() -> list:
         rsi = _compute_rsi(closes, 14)
         _mid, upper, lower = _compute_bollinger(closes, 20, 2.0)
 
-        # LONG: oversold + below lower band = mean reversion buy
+        # LONG: oversold + below lower band = highest conviction
         if rsi < 35 and price < lower:
-            confidence = min(0.88, 0.65 + (35 - rsi) * 0.005 + (lower - price) / price * 5)
-            reason = (f"Equity MR LONG: {sym} RSI={rsi:.1f}<35, "
+            confidence = min(0.88, 0.70 + (35 - rsi) * 0.005 + (lower - price) / price * 5)
+            reason = (f"Equity MR LONG: {sym} RSI={rsi:.1f}<35 + "
                       f"price ${price:.2f} < lower BB ${lower:.2f}. "
-                      f"Oversold + below band = mean revert.")
+                      f"Full oversold + below band signal.")
             picks.append(_make_pick(sym, "LONG", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
                                     confidence, "equity_bollinger_mean_reversion", reason))
 
+        # LONG: RSI very oversold even if not below BB (relaxed entry)
+        elif rsi < 30:
+            confidence = min(0.78, 0.60 + (30 - rsi) * 0.008)
+            reason = (f"Equity MR LONG: {sym} RSI={rsi:.1f}<30 (deeply oversold). "
+                      f"Price ${price:.2f}, BB lower ${lower:.2f}.")
+            picks.append(_make_pick(sym, "LONG", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
+                                    confidence, "equity_rsi_oversold", reason))
+
         # SHORT: overbought + above upper band
         elif rsi > 65 and price > upper:
-            confidence = min(0.88, 0.65 + (rsi - 65) * 0.005 + (price - upper) / price * 5)
-            reason = (f"Equity MR SHORT: {sym} RSI={rsi:.1f}>65, "
-                      f"price ${price:.2f} > upper BB ${upper:.2f}. "
-                      f"Overbought + above band = mean revert.")
+            confidence = min(0.88, 0.70 + (rsi - 65) * 0.005 + (price - upper) / price * 5)
+            reason = (f"Equity MR SHORT: {sym} RSI={rsi:.1f}>65 + "
+                      f"price ${price:.2f} > upper BB ${upper:.2f}.")
             picks.append(_make_pick(sym, "SHORT", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
                                     confidence, "equity_bollinger_mean_reversion", reason))
+
+        # SHORT: RSI very overbought even if not above BB
+        elif rsi > 70:
+            confidence = min(0.78, 0.60 + (rsi - 70) * 0.008)
+            reason = (f"Equity MR SHORT: {sym} RSI={rsi:.1f}>70 (overbought). "
+                      f"Price ${price:.2f}, BB upper ${upper:.2f}.")
+            picks.append(_make_pick(sym, "SHORT", price, EQUITY_TP_PCT, EQUITY_SL_PCT,
+                                    confidence, "equity_rsi_overbought", reason))
 
     # Sort by confidence descending
     picks.sort(key=lambda p: p["confidence"], reverse=True)
@@ -685,8 +700,8 @@ def generate_equity_mean_reversion_picks() -> list:
 NIGHT_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
                  "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT"]
 
-NIGHT_SESSION_START = 1   # UTC hour
-NIGHT_SESSION_END = 5     # UTC hour (exclusive: trades 01:00-04:59)
+NIGHT_SESSION_START = 0   # UTC hour (widened: was 1, missed hour 0 runs)
+NIGHT_SESSION_END = 6     # UTC hour (exclusive: trades 00:00-05:59)
 NIGHT_TP_PCT = 0.025      # 2.5% take profit
 NIGHT_SL_PCT = 0.015      # 1.5% stop loss  (R:R = 1.67)
 NIGHT_BASE_CONFIDENCE = 0.60
