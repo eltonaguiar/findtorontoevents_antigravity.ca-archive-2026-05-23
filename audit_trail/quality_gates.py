@@ -14,13 +14,43 @@ Usage:
         smart_picks.append(pick)
 """
 
+import json
 import logging
+import os
 import re
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
+# ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
+# A strategy that profits across many symbols is more trustworthy than one
+# that only works on a single symbol. This is the 'super strategy' concept:
+#   ALL_SYMBOL (10+ profitable symbols) = highest trust
+#   MULTI_SYMBOL (5-9) = high trust
+#   FEW_SYMBOL (3-4) = moderate trust
+#   SINGLE_SYMBOL = lowest trust (curve-fit risk)
+_SYMBOL_STRENGTH_TIERS: Dict[str, Any] = {}
+
+def _load_symbol_strength_tiers() -> Dict[str, Any]:
+    """Load symbol_strength_tiers.json once at module level. Cached."""
+    global _SYMBOL_STRENGTH_TIERS
+    if _SYMBOL_STRENGTH_TIERS:
+        return _SYMBOL_STRENGTH_TIERS
+    _tiers_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "alpha_engine", "data", "ab_test_portfolios", "symbol_strength_tiers.json"
+    )
+    try:
+        with open(_tiers_path, "r", encoding="utf-8") as f:
+            _SYMBOL_STRENGTH_TIERS = json.load(f)
+        logger.info("Loaded symbol_strength_tiers.json: %d strategies",
+                     len(_SYMBOL_STRENGTH_TIERS.get("details", {})))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.warning("Could not load symbol_strength_tiers.json: %s", exc)
+        _SYMBOL_STRENGTH_TIERS = {}
+    return _SYMBOL_STRENGTH_TIERS
+
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
@@ -1159,6 +1189,67 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             and any(kw in _strat_lower for kw in _MOMENTUM_KEYWORDS)):
         score += 8
         penalties.append(f"gainer_paradigm_bonus(rsi={_rsi:.1f}):+8")
+
+    # Q7. TIME-OF-DAY EDGE (from 2,000 closed pick statistical analysis)
+    # Night session 01-05 UTC: 61.1% WR vs 41.2% rest of day
+    # Dead zones: 07-08 UTC (26% WR), 17-21 UTC (30% WR)
+    # Autocorrelation lag-1 = +0.273 — wins cluster, time-of-day is a real edge.
+    _ts_raw = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    _pick_dt = None
+    if _ts_raw:
+        try:
+            _pick_dt = datetime.fromisoformat(str(_ts_raw).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            _pick_dt = None
+    if _pick_dt is not None:
+        _utc_hour = _pick_dt.hour
+        if 1 <= _utc_hour <= 5:
+            score += 6
+            penalties.append(f"night_session_edge(h={_utc_hour}):+6")
+        elif 7 <= _utc_hour <= 8:
+            score -= 8
+            penalties.append(f"dead_zone_morning(h={_utc_hour}):-8")
+        elif 17 <= _utc_hour <= 21:
+            score -= 6
+            penalties.append(f"dead_zone_evening(h={_utc_hour}):-6")
+
+        # Q8. DAY-OF-WEEK EDGE (from 2,000 closed pick statistical analysis)
+        # Thursday: 61.9% WR (best), Sunday: 32.8% WR (worst), Monday: 40.8% WR
+        _dow = _pick_dt.weekday()  # 0=Monday ... 6=Sunday
+        if _dow == 3:  # Thursday
+            score += 4
+            penalties.append("thursday_edge:61.9%WR:+4")
+        elif _dow == 6:  # Sunday
+            score -= 6
+            penalties.append("sunday_penalty:32.8%WR:-6")
+        elif _dow == 0:  # Monday
+            score -= 3
+            penalties.append("monday_penalty:40.8%WR:-3")
+
+
+    # Q9. MULTI-SYMBOL ROBUSTNESS BONUS — the "super strategy" concept
+    # A strategy that profits across 10+ symbols (ALL_SYMBOL tier) is far more
+    # trustworthy than one profitable on a single symbol (likely curve-fit).
+    # Data: st_fear_greed_contrarian = 69.4% WR across 17/19 symbols (ALL_SYMBOL).
+    # SINGLE_SYMBOL strategies with low robustness are unreliable — penalize them.
+    _tiers_data = _load_symbol_strength_tiers()
+    _tier_details = _tiers_data.get("details", {})
+    # Normalize strategy name for lookup (try exact, then lowercase)
+    _tier_info = _tier_details.get(strategy) or _tier_details.get(strategy_l) or {}
+    _sym_tier = str(_tier_info.get("tier", "")).upper()
+    _sym_robustness = _float(_tier_info.get("robustness", 0))
+    if _sym_tier == "ALL_SYMBOL":
+        score += 12
+        penalties.append(f"super_strategy_all_symbol({_sym_robustness:.2f}):+12")
+    elif _sym_tier == "MULTI_SYMBOL":
+        score += 8
+        penalties.append(f"super_strategy_multi_symbol({_sym_robustness:.2f}):+8")
+    elif _sym_tier == "FEW_SYMBOL":
+        score += 4
+        penalties.append(f"super_strategy_few_symbol({_sym_robustness:.2f}):+4")
+    elif _sym_tier == "SINGLE_SYMBOL" and _sym_robustness < 0.3:
+        score -= 5
+        penalties.append(f"single_symbol_fragile({_sym_robustness:.2f}):-5")
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
