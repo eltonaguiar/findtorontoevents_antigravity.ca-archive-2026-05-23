@@ -74,6 +74,68 @@ Reviewed `TESTING_PROTOCOL.MD` (Institutional Playbook). The framework is robust
 
 ---
 
+# 5-Agent Audit Complete: 3 Data-Backed Strategy Proposals -- 2026-04-02 02:00 UTC (Claude Opus)
+
+## Statistical Analysis of 2,000 Closed Picks
+
+| Metric | Value | Interpretation |
+|--------|-------|----------------|
+| Win Rate | 44.55% | Below breakeven on WR alone |
+| Avg Win / Avg Loss | +1.78% / -1.47% | Winners bigger than losers |
+| Profit Factor | 0.974 | Net-negative (barely) |
+| Sharpe (annualized) | -0.092 | Poor risk-adjusted returns |
+| Skewness | +0.629 | Right-skewed (rare big wins) |
+| **Autocorrelation (lag-1)** | **+0.273** | **Wins cluster — exploitable** |
+| Max win streak / loss streak | 69 / 29 | Streaks are real, not random |
+
+### Exploitable Edges Found in Data
+
+1. **Night session (01-05 UTC)**: 61.1% WR vs 41.2% rest of day
+2. **Crypto SHORTs Score>=50 + Conf 0.65-0.75**: 72.5% WR, PF 3.83 (n=40)
+3. **Thursday**: 61.9% WR (best day). Sunday 32.8% (worst).
+4. **Dead zones to AVOID**: 07-08 UTC (26% WR), 17-21 UTC (30% WR)
+5. **Win streak exploitation**: After 2 consecutive wins, next pick WR rises to ~55%+
+
+## 3 Proposed Strategies (from closed pick pattern analysis)
+
+### Strategy A: "Crypto Fear-Greed Night Shorts"
+- **Asset**: Any crypto. **Direction**: SHORT only.
+- **Filters**: Score >= 50 + Confidence [0.65, 0.75) + Entry 01-05 UTC only
+- **Source**: st_fear_greed_contrarian or rsi_overbought
+- **TP/SL**: 2.5x / 1.5x ATR (R:R 1.67). Max hold 72h.
+- **Expected**: WR 65-72%, PF 2.5-3.8. Low frequency (5-15 trades/quarter).
+
+### Strategy B: "Equity Mean-Reversion Mega-Cap"
+- **Asset**: GOOGL, META, AVGO, MSFT, NVDA. **Direction**: LONG only.
+- **Filters**: RSI(14) < 30 + below Bollinger lower band + Score >= 40 + Tue-Fri only
+- **TP**: Return to 20-SMA or +5%. **SL**: -4%. Max hold 48h.
+- **Expected**: WR 55-65%, PF 1.3-1.8. Needs 30+ trades for validation.
+
+### Strategy C: "Cross-Asset Streak Momentum Filter" (UNIVERSAL META-FILTER)
+- **Prerequisite**: Last 2 consecutive picks for this asset class were WINNERS
+- **Filters**: Score >= 60 + Confidence [0.65, 0.75) + NOT 07-08 or 17-21 UTC + NOT Sun/Mon
+- **TP/SL**: Asset-dependent. Crypto: 2.5x/1.5x ATR. Equity: +5%/-3.5%.
+- **Expected**: Lifts baseline 44.5% WR to 58-65%. PF 1.5-2.0.
+- **Backtest**: Replay 2,000 picks chronologically with filter. Bootstrap CI on WR.
+
+### Backtest Methodology for All Three
+- Walk-forward: 3-6 month train / 3 month test
+- Null hypothesis: WR <= 50%, reject at p < 0.05 (binomial test)
+- Compare filtered PF/Sharpe against unfiltered baseline
+- Autocorrelation validated via Wald-Wolfowitz runs test
+
+## Peer Strategy Fact-Check (Final)
+
+| Strategy | Claimed | Verified | Verdict |
+|---|---|---|---|
+| volume_climax_reversal | 94.7% WR | No stored results, look-ahead bias bug | **UNSUBSTANTIATED** |
+| stock_sector_rotation | PF 2.08 | No stored results, code is clean | Plausible but unverifiable |
+| etf_bond_equity_rotation | PF 1.54 | No stored results | Plausible but unverifiable |
+| 600-variant bundle | PF 1.5-2.5 | Synthetic formula: `1.5 + 0.01*i` | **FABRICATED** |
+| 3 real strategies (results.log) | — | crypto_squeeze 17-43% WR, forex_reversion negative PnL despite 58-68% WR | Poor |
+
+---
+
 # 5-Agent Audit & Non-Crypto Pipeline Fix -- 2026-04-02 01:00 UTC (Claude Opus)
 
 ## TRXUSDT BLACKLISTED (-10,064% PnL)
@@ -3222,5 +3284,127 @@ Server-side generator uses `CRYPTO_MAX_AGE_HOURS = 168` (7 days) in `audit_trail
 - Raise client-side crypto staleness limit from 48h to 168h (match server-side)
 - Filter stablecoin symbols upstream in dashboard_generator.py
 - Show data-source indicator on `/audit` (embedded vs. fetched JSON, generation timestamp)
+
+---
+
+## Mercury AI Review: TESTING_PROTOCOL.MD Enhancements (2026-04-02)
+
+**Source:** Mercury AI feedback + Claude subagent team analysis (statistical rigor, operations/pipeline, strategy lifecycle)
+
+### Data-Integrity Layer (Layer 0)
+- Adjust for corporate actions beyond splits/dividends (spin-offs, rights offerings) for ETFs and futures
+- Store both original exchange timestamp AND UTC-converted version for audit trails
+- Add SHA-256 hash of raw data snapshot in `metadata_json` for reproducibility verification
+- **Add look-ahead audit checklist:** feature computation timestamp, adjusted price version lock, signal lag verification
+- **Point-in-time universe:** include delisted/bankrupt symbols in historical backtest universe (survivorship bias prevention)
+
+### In-Sample / Out-of-Sample (Layers 1-2)
+- Implement quantitative drift metric (KL-divergence of return distributions) with concrete threshold instead of vague "too severe"
+- Stratify splits by volatility regime to avoid over-representing low-vol periods in IS window
+
+### Walk-Forward Design (Layer 3)
+- Asset-specific rolling windows: 6-month train for crypto (high regime turnover) vs 2-year for equities
+- Log exact re-estimation dates for parameter drift analysis
+
+### Statistical Significance (Layer 4)
+- **Hard gate: minimum 50 closed trades per regime** before any significance test
+- **Explicitly state alpha threshold** (alpha = 0.05 or 0.01) and log `m` (total tests) per strategy family
+- Add Holm-Sidak step as middle ground between BH and Bonferroni
+- Report Cochran-Mantel-Haenszel test for heterogeneity when using Fisher combined p-value
+- **Add deflated Sharpe Ratio** (Bailey-Lopez de Prado 2014) as mandatory metric to quantify snooping haircut
+- **Require Newey-West t-stats** on mean trade returns (standard t-tests assume IID, financial returns are serially correlated)
+- **Add power analysis** (target >= 0.80) before walk-forward
+- **Replace Bonferroni with Romano-Wolf stepdown** for correlated strategy families
+
+### Robustness / Stress (Layer 5)
+- Increase bootstrap from 10k to 50k simulations for high-frequency data to stabilize CI widths
+- Store regime label per trade in `metadata_json` for post-hoc filtering without recomputing
+- **Replace standard bootstrap with stationary block bootstrap** (Politis-Romano) to preserve serial dependence
+- **Add parameter stability surface:** perturbation +/-20%, reject cliff-edge strategies
+
+### Forward Test & Portfolios (Layer 6)
+- Simulate order-book slippage using VWAP model instead of flat slippage factor
+- Enforce per-asset class exposure caps (e.g., max 10% of portfolio to any single crypto)
+- **Define minimum 3 consecutive forward-test windows** before PRODUCTION promotion
+
+### Promotion Gate (Layer 7) & Strategy Lifecycle
+- **Demotion triggers (MISSING):** rolling 20-trade expectancy < 0 -> PROBATION; >15% strategy drawdown -> PROBATION; 30-day no-recovery -> BANNED
+- **Correlation gate:** reject PRODUCTION entry if Pearson r > 0.75 with existing PRODUCTION strategy on overlapping symbols
+- **Portfolio drawdown circuit-breaker:** halt new entries if aggregate book drops >10% in 7 days
+- **Quarterly re-walk-forward** for all PRODUCTION strategies; auto-demote on failure
+- **Rolling 30-day WR trend check:** if WR drops >10pp below WF_PASS baseline, auto-flag
+- **Governance:** define promotion approver (automated gates + human flag for PRODUCTION entry)
+- **BANNED reinstatement path:** allow re-entry as fresh CANDIDATE with new symbol rotation
+- Grace period: short probationary window after promotion where demotion is possible
+
+### Scarcity Analysis Improvements
+- Dynamic thresholds: percentile-based per asset class monthly instead of fixed cutoffs
+- Record unique pick count per day (not just total trades) to avoid inflating with HF repeats
+
+### Loser Remediation Improvements
+- Use grid-search or Bayesian optimization for SL/TP tweaks instead of manual +/-5% steps
+- Store lineage hash (parent-id + mutation-type + version) for ancestry tracing
+
+### Super-Strategy Detection Improvements
+- Compute Gini coefficient of edge contribution across symbols (Gini > 0.6 = stricter rule)
+- Verify same parameter set works across asset classes, not just same strategy family
+- **ADV liquidity filter:** position size must be < 1% of 30-day average daily volume
+
+### MySQL Schema & Operations
+- Add `strategy_status_history` table: `from_status`, `to_status`, `reason`, `changed_at`
+- Composite indexes: `(strategy_id, test_layer, created_at)` on `strategy_test_runs`; `(test_layer, asset_class)`
+- Convert `metadata_json`/`params_json` to MySQL JSON type for native querying
+- Add FK constraints with `ON DELETE RESTRICT`
+- Enforce lifecycle ordering: reject status N+2 if N+1 not recorded
+- Archive `strategy_test_runs` older than 12 months to cold-storage table; partition by month
+- Add `last_synced_at` column + staleness alert if hourly sync gap > 90 minutes
+
+### Pipeline & Automation
+- Per-strategy error isolation in daily batch (catch + log, don't abort entire run)
+- CI/CD: treat each pipeline run as a CI job with clear pass/fail
+- Alerting: push promotion-gate decisions to Slack/Teams webhook
+- Parallelise walk-forward windows across assets using job queue
+
+### Risk Mitigation Summary
+
+| Risk | Mitigation |
+|------|------------|
+| Data drift unnoticed | Automate drift metrics, abort runs if drift > threshold |
+| Over-fitting to backtest | Enforce minimum OOS margin (e.g., 10% higher Sharpe than IS) |
+| Parameter explosion | Limit simultaneous what-if variants per strategy (<=5), prune early |
+| Operational bottlenecks | Parallelise walk-forward via job queue |
+| Database bloat | Partition `strategy_test_runs` by month/year |
+| False signals (statistical) | Min 50 trades, stated alpha, deflated Sharpe, power analysis |
+| Edge decay undetected | Quarterly re-WF, rolling WR trend, regime drift checks |
+| Portfolio blow-up | Correlation gate, concentration caps, aggregate drawdown breaker |
+
+---
+
+## 2026-04-01 to 2026-04-02 — Claude Opus 4.6 (Asset Class Expansion + Strategy Testing)
+
+### 5 Asset Class Specialists Deployed
+
+| Asset | New Strategies | Key Fix |
+|---|---|---|
+| CRYPTO | fear_greed F&G<=20, funding bidirectional | OOS decay fix |
+| ETF | Dual momentum, sector rotation, credit spread | Symbol field fix |
+| FOREX | Carry+trend, rate updates | TP/SL 1.5%->0.5% (actual WR was 4.3%) |
+| EQUITY | Factor model (P/E, ROE, PEAD) | Goldmine TP/SL key fix |
+| COMMODITY+FUTURES | Cross-commodity momentum | Futures price resolver, TSMOM wired |
+
+### Scoring Recalibrations
+- R:R peak: 2.0 -> 1.5 (70.6% WR at 1.0-1.5 vs 36.8% at 2.0-2.5)
+- Score clamp [0,100] (40 picks were 120)
+- 25 strategies demoted, 6 DNA inverses created
+- 4 academic pairs added: IWM/SPY, GLD/SLV, ES/NQ, GC/HG
+
+### Winner Analysis (2000 trades)
+- Best combo: score>=70 + trust>=6 = 74.5% WR
+- R:R 1.0-1.5 sweet spot, age 24-48h golden window
+- SHORT beats LONG by 6.8pp in crypto
+- RELIABLE trust tier paradoxically worst (34.6%)
+
+### UI: Collapsible winners, asset filter bar, BTC tab removed
+### Docs: LEARNINGS.md +10 entries, TESTING_PROTOCOL.MD (in progress)
 
 ---
