@@ -391,6 +391,10 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
     pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
     pick["resolved_by"] = "outcome_resolver"
 
+    # Backfill entry_date if missing (fixes 97.9% missing entry_date in closed picks)
+    if not pick.get("entry_date"):
+        pick["entry_date"] = (pick.get("created_at") or pick.get("entry_time") or pick.get("timestamp") or "")[:10]
+
     # Compute dollar PnL if allocation exists
     allocation = _safe_float(pick.get("allocation", 2000.0))
     if allocation > 0:
