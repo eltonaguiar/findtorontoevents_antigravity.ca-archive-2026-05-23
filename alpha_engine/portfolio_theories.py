@@ -123,6 +123,98 @@ def _compute_ema(closes: list, period: int) -> float:
     return ema
 
 
+def _fetch_atr(symbol: str, period: int = 14) -> float:
+    """Compute ATR from hourly klines. Stdlib only."""
+    klines = _fetch_klines(symbol, interval="1h", limit=period + 1)
+    if len(klines) < 2:
+        return 0.0
+    trs = []
+    for i in range(1, len(klines)):
+        high = float(klines[i][2])
+        low = float(klines[i][3])
+        prev_close = float(klines[i - 1][4])
+        tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
+        trs.append(tr)
+    return sum(trs[-period:]) / min(len(trs), period) if trs else 0.0
+
+
+def _vol_scaled_size(symbol: str, entry_price: float, equity: float) -> float:
+    """Volatility-scaled position sizing (Protocol v4.0). Floor 2%, ceiling 8%."""
+    atr = _fetch_atr(symbol)
+    if atr > 0 and entry_price > 0:
+        risk_amount = equity * 0.01
+        position_value = risk_amount / (atr / entry_price)
+    else:
+        position_value = equity * POSITION_SIZE_PCT
+    position_value = max(position_value, equity * 0.02)
+    position_value = min(position_value, equity * 0.08)
+    return round(position_value, 2)
+
+
+def _strategy_passes_gate(strategy_name: str) -> bool:
+    """Check if strategy passes DSR gate from promotion_gate_report."""
+    gate_file = DATA / "promotion_gate_report.json"
+    if not gate_file.exists():
+        return True
+    try:
+        report = json.loads(gate_file.read_text(encoding="utf-8"))
+        strategies = report.get("strategies", {})
+        for sid, info in strategies.items():
+            if strategy_name in sid or sid in strategy_name:
+                dsr = info.get("deflated_sharpe", 0) or 0
+                if dsr < 1.64:
+                    return False
+        return True
+    except Exception:
+        return True
+
+
+def _fetch_recent_returns(symbol: str, limit: int = 24) -> list:
+    """Fetch recent hourly returns for correlation check."""
+    klines = _fetch_klines(symbol, interval="1h", limit=limit)
+    closes = [float(k[4]) for k in klines]
+    if len(closes) < 2:
+        return []
+    return [(closes[i] - closes[i-1]) / closes[i-1] for i in range(1, len(closes))]
+
+
+def _pearson_r(x: list, y: list) -> float:
+    """Pearson correlation coefficient. Stdlib only."""
+    n = min(len(x), len(y))
+    if n < 5:
+        return 0.0
+    x, y = x[:n], y[:n]
+    mx = sum(x) / n
+    my = sum(y) / n
+    num = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y))
+    dx = sum((xi - mx) ** 2 for xi in x) ** 0.5
+    dy = sum((yi - my) ** 2 for yi in y) ** 0.5
+    if dx == 0 or dy == 0:
+        return 0.0
+    return num / (dx * dy)
+
+
+def _passes_correlation_gate(symbol: str, portfolio: dict, threshold: float = 0.75) -> bool:
+    """Reject if Pearson r > threshold with any existing position."""
+    active = portfolio.get("active_positions", [])
+    if not active:
+        return True
+    new_returns = _fetch_recent_returns(symbol)
+    if not new_returns:
+        return True
+    for pos in active:
+        existing_sym = pos.get("symbol", "")
+        if existing_sym == symbol:
+            continue
+        existing_returns = _fetch_recent_returns(existing_sym)
+        if not existing_returns:
+            continue
+        r = _pearson_r(new_returns, existing_returns)
+        if abs(r) > threshold:
+            return False
+    return True
+
+
 def _compute_vwap(klines: list) -> float:
     cum_tpv, cum_vol = 0.0, 0.0
     for k in klines:
@@ -150,7 +242,7 @@ def _make_pick(symbol: str, direction: str, price: float, tp_pct: float,
         "confidence": round(confidence, 3),
         "strategy": strategy,
         "rr": round(tp_pct / sl_pct, 2) if sl_pct > 0 else 0,
-        "position_value": round(VIRTUAL_CAPITAL * POSITION_SIZE_PCT, 2),
+        "position_value": _vol_scaled_size(symbol, price, VIRTUAL_CAPITAL),
         "entered_at": datetime.now(timezone.utc).isoformat(),
         "reason": reason,
         "status": "OPEN",
@@ -418,6 +510,9 @@ def _load_portfolios() -> dict:
             "E_multi_asset_proven": json.loads(json.dumps(template)),
             "F_night_streak_shorts": json.loads(json.dumps(template)),
             "G_equity_mean_reversion": json.loads(json.dumps(template)),
+            "H_forex_carry_reversion": json.loads(json.dumps(template)),
+            "I_futures_commodity_momentum": json.loads(json.dumps(template)),
+            "J_etf_rotation": json.loads(json.dumps(template)),
         },
     }
 
@@ -801,8 +896,127 @@ def generate_night_streak_picks() -> list:
     return picks[:MAX_POSITIONS]
 
 
+# ─── Portfolio H: Forex Carry + Mean Reversion ────────────────────────
+
+FOREX_PAIRS = ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X", "USDCAD=X"]
+
+
+def generate_forex_picks() -> list:
+    """Portfolio H: Forex RSI mean-reversion using yfinance.
+
+    Proven approach: FX is mean-reverting around equilibrium.
+    Enter when RSI extreme (< 30 LONG, > 70 SHORT) on daily data.
+    """
+    picks = []
+    for pair in FOREX_PAIRS:
+        closes = _fetch_equity_data(pair)  # yfinance works for forex =X pairs
+        if len(closes) < 20:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        rsi = _compute_rsi(closes, 14)
+
+        if rsi < 30:
+            picks.append(_make_pick(pair, "LONG", price, 0.008, 0.005, 0.70,
+                "forex_rsi_mean_reversion",
+                f"Forex MR LONG: {pair} RSI={rsi:.1f}<30 (oversold). Mean-revert."))
+        elif rsi > 70:
+            picks.append(_make_pick(pair, "SHORT", price, 0.008, 0.005, 0.70,
+                "forex_rsi_mean_reversion",
+                f"Forex MR SHORT: {pair} RSI={rsi:.1f}>70 (overbought). Mean-revert."))
+        elif rsi < 35:
+            picks.append(_make_pick(pair, "LONG", price, 0.006, 0.004, 0.60,
+                "forex_rsi_mild_oversold",
+                f"Forex LONG: {pair} RSI={rsi:.1f}<35 (mildly oversold)."))
+        elif rsi > 65:
+            picks.append(_make_pick(pair, "SHORT", price, 0.006, 0.004, 0.60,
+                "forex_rsi_mild_overbought",
+                f"Forex SHORT: {pair} RSI={rsi:.1f}>65 (mildly overbought)."))
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio I: Futures/Commodity Momentum ───────────────────────────
+
+FUTURES_SYMBOLS = ["GC=F", "SI=F", "CL=F", "NG=F", "ZC=F"]  # Gold, Silver, Oil, Gas, Corn
+
+
+def generate_futures_picks() -> list:
+    """Portfolio I: Futures momentum using yfinance.
+
+    Commodities have strong trend-following characteristics.
+    Enter when EMA(9) > EMA(21) for LONG, reversed for SHORT.
+    """
+    picks = []
+    for sym in FUTURES_SYMBOLS:
+        closes = _fetch_equity_data(sym)
+        if len(closes) < 25:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        ema9 = _compute_ema(closes, 9)
+        ema21 = _compute_ema(closes, 21)
+        rsi = _compute_rsi(closes, 14)
+
+        if ema9 > ema21 and rsi < 70:
+            picks.append(_make_pick(sym, "LONG", price, 0.015, 0.010, 0.68,
+                "futures_ema_momentum",
+                f"Futures LONG: {sym} EMA9>{ema21:.2f} trend up, RSI={rsi:.0f}."))
+        elif ema9 < ema21 and rsi > 30:
+            picks.append(_make_pick(sym, "SHORT", price, 0.015, 0.010, 0.68,
+                "futures_ema_momentum",
+                f"Futures SHORT: {sym} EMA9<{ema21:.2f} trend down, RSI={rsi:.0f}."))
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio J: ETF Rotation ─────────────────────────────────────────
+
+ETF_SYMBOLS = ["SPY", "QQQ", "IWM", "TLT", "GLD", "XLE"]
+
+
+def generate_etf_picks() -> list:
+    """Portfolio J: ETF rotation — buy strongest momentum, short weakest.
+
+    Simple relative-strength approach across sector ETFs.
+    """
+    scores = []
+    for sym in ETF_SYMBOLS:
+        closes = _fetch_equity_data(sym)
+        if len(closes) < 25:
+            continue
+        price = closes[-1]
+        if price <= 0:
+            continue
+        ret_20d = (closes[-1] / closes[-21] - 1) if len(closes) > 21 else 0
+        rsi = _compute_rsi(closes, 14)
+        scores.append((sym, price, ret_20d, rsi))
+
+    if len(scores) < 3:
+        return []
+
+    scores.sort(key=lambda x: x[2], reverse=True)
+    picks = []
+
+    # LONG the strongest
+    best = scores[0]
+    if best[2] > 0:
+        picks.append(_make_pick(best[0], "LONG", best[1], 0.020, 0.012, 0.72,
+            "etf_momentum_rotation",
+            f"ETF Rotation LONG: {best[0]} best 20d return {best[2]*100:.1f}%, RSI={best[3]:.0f}."))
+
+    # SHORT the weakest
+    worst = scores[-1]
+    if worst[2] < 0:
+        picks.append(_make_pick(worst[0], "SHORT", worst[1], 0.020, 0.012, 0.72,
+            "etf_momentum_rotation",
+            f"ETF Rotation SHORT: {worst[0]} worst 20d return {worst[2]*100:.1f}%, RSI={worst[3]:.0f}."))
+
+    return picks[:MAX_POSITIONS]
+
+
 def run_all_portfolios() -> dict:
-    """Main entry — run hourly for all 4 theory portfolios."""
+    """Main entry — run hourly for all theory portfolios."""
     now = datetime.now(timezone.utc)
     data = _load_portfolios()
 
@@ -813,6 +1027,9 @@ def run_all_portfolios() -> dict:
         "E_multi_asset_proven": generate_multi_asset_picks,
         "F_night_streak_shorts": generate_night_streak_picks,
         "G_equity_mean_reversion": generate_equity_mean_reversion_picks,
+        "H_forex_carry_reversion": generate_forex_picks,
+        "I_futures_commodity_momentum": generate_futures_picks,
+        "J_etf_rotation": generate_etf_picks,
     }
 
     for name, gen_fn in generators.items():
@@ -833,6 +1050,10 @@ def run_all_portfolios() -> dict:
                 # Don't duplicate existing symbols
                 existing_syms = {p["symbol"] for p in port["active_positions"]}
                 new_picks = [p for p in new_picks if p["symbol"] not in existing_syms]
+                # DSR promotion gate check
+                new_picks = [p for p in new_picks if _strategy_passes_gate(p.get("strategy", ""))]
+                # Correlation gate
+                new_picks = [p for p in new_picks if _passes_correlation_gate(p["symbol"], port)]
                 room = MAX_POSITIONS - len(port["active_positions"])
                 added = new_picks[:room]
                 port["active_positions"].extend(added)

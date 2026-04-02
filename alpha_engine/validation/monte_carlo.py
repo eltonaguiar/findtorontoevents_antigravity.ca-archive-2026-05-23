@@ -51,7 +51,7 @@ class MonteCarloSimulator:
         # Block bootstrap swap for momentum/trend strategies (preserves autocorrelation)
         if use_block_bootstrap and any(kw in strategy_type.lower() for kw in ("momentum", "trend")):
             logger.info(f"Using block bootstrap (block_size={block_size}) for {strategy_type}")
-            return self.block_bootstrap(returns, block_size=block_size, n_sims=n_sims)
+            return self.stationary_block_bootstrap(returns, avg_block_size=block_size, n_sims=n_sims)
 
         returns = returns.dropna()
         n = len(returns)
@@ -171,6 +171,83 @@ class MonteCarloSimulator:
             },
             "block_size": block_size,
             "n_simulations": n_sims,
+        }
+
+    def stationary_block_bootstrap(
+        self,
+        returns: pd.Series,
+        avg_block_size: int = 21,
+        n_sims: int = None,
+    ) -> Dict:
+        """
+        Stationary block bootstrap (Politis-Romano 1994).
+        Block lengths from geometric distribution. Required by TESTING_PROTOCOL v4.0 Layer 5.
+        """
+        if n_sims is None:
+            n_sims = self.n_simulations
+        returns = returns.dropna().values
+        n = len(returns)
+        if n < 30:
+            return {"error": "insufficient_data", "n_returns": n}
+        p_geom = 1.0 / avg_block_size
+        sim_sharpes = []
+        sim_total_returns = []
+        sim_max_drawdowns = []
+        sim_sortinos = []
+        for _ in range(n_sims):
+            sample_parts = []
+            total_len = 0
+            while total_len < n:
+                start = self.rng.randint(0, n)
+                block_len = self.rng.geometric(p_geom)
+                block_len = min(block_len, n - total_len)
+                indices = [(start + j) % n for j in range(block_len)]
+                sample_parts.append(returns[indices])
+                total_len += block_len
+            sample = np.concatenate(sample_parts)[:n]
+            total_ret = np.prod(1 + sample) - 1
+            sim_total_returns.append(total_ret)
+            if sample.std() > 0:
+                sim_sharpes.append(sample.mean() / sample.std() * np.sqrt(252))
+            else:
+                sim_sharpes.append(0)
+            equity = np.cumprod(1 + sample)
+            peak = np.maximum.accumulate(equity)
+            dd = (equity - peak) / peak
+            sim_max_drawdowns.append(abs(dd.min()))
+            downside = sample[sample < 0]
+            if len(downside) > 0 and downside.std() > 0:
+                sim_sortinos.append(sample.mean() / downside.std() * np.sqrt(252))
+        return {
+            "sharpe": {
+                "mean": np.mean(sim_sharpes),
+                "median": np.median(sim_sharpes),
+                "std": np.std(sim_sharpes),
+                "ci_5": np.percentile(sim_sharpes, 5),
+                "ci_95": np.percentile(sim_sharpes, 95),
+                "pct_positive": np.mean(np.array(sim_sharpes) > 0),
+            },
+            "total_return": {
+                "mean": np.mean(sim_total_returns),
+                "median": np.median(sim_total_returns),
+                "ci_5": np.percentile(sim_total_returns, 5),
+                "ci_95": np.percentile(sim_total_returns, 95),
+            },
+            "max_drawdown": {
+                "mean": np.mean(sim_max_drawdowns),
+                "median": np.median(sim_max_drawdowns),
+                "ci_5": np.percentile(sim_max_drawdowns, 5),
+                "ci_95": np.percentile(sim_max_drawdowns, 95),
+            },
+            "sortino": {
+                "mean": np.mean(sim_sortinos) if sim_sortinos else 0,
+                "ci_5": np.percentile(sim_sortinos, 5) if sim_sortinos else 0,
+                "ci_95": np.percentile(sim_sortinos, 95) if sim_sortinos else 0,
+            },
+            "bootstrap_type": "stationary_politis_romano",
+            "avg_block_size": avg_block_size,
+            "n_simulations": n_sims,
+            "n_returns": n,
         }
 
     def whites_reality_check(

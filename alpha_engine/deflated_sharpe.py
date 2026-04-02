@@ -175,6 +175,7 @@ def expected_max_sharpe(mean_sr: float, var_sr: float, nb_trials: int) -> float:
     return mean_sr + std_sr * z
 
 
+# DEPRECATED: Use alpha_engine.validation.sharpe_metrics instead (canonical implementation per TESTING_PROTOCOL v4.0)
 def deflated_sharpe_ratio(
     estimated_sharpe: float,
     sr_variance: float,
