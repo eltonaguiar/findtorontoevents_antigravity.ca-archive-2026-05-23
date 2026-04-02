@@ -1014,12 +1014,15 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if sys_capped:
         log.info("System score cap: %d picks capped to prevent Q5 inversion", sys_capped)
 
-    # ── Cap all scores at 100 (safety net) ──
+    # ── Final [0, 100] clamp (safety net) ──
+    # Every boost/penalty above may push scores outside the valid range.
+    # This MUST be the last scoring operation before the payload is saved.
     for pick in active_picks:
         s = _float(pick.get("score", 0))
-        if s > 100:
-            pick["score"] = 100
-            pick["_capped_at_100"] = True
+        clamped = int(min(100, max(0, s)))
+        if clamped != int(s):
+            pick["score"] = clamped
+            pick["_clamped_to_range"] = True
 
     # ── Save updated payload ──
     log.info("Boosted %d picks (total +%d score points)", boosted_count, total_boost_pts)
