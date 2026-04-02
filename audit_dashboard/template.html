@@ -1588,7 +1588,7 @@ function getSystemWinRateDisplay(sys) {
   if (basis === 'audited' && Number.isFinite(audited) && audited > 0) {
     return {
       value: audited,
-      text: fmt(audited, 1) + '%*',
+      text: fmt(Math.min(audited, 100), 1) + '%*',
       color: audited >= 55 ? 'var(--green)' : audited >= 50 ? 'var(--yellow)' : 'var(--red)',
       title: 'Audited upstream WR from verified PM / pro-trader source history. No realized forward closes yet.'
     };
@@ -3197,7 +3197,7 @@ function renderSummary() {
     { label: 'Active Picks', value: totalActive, tip: cardTips.active,
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
     { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
-    { label: 'Win Rate', value: fmt(displayWinRate) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' - Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
+    { label: 'Win Rate', value: fmt(Math.min(displayWinRate, 100)) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' - Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
     // Smart Picks WR - embedded from dashboard_payload.json so /audit stays on one runtime artifact
     (function() {
       var spSummary = getEmbeddedSmartSnapshotSummary();
@@ -4429,7 +4429,7 @@ function stratTooltipHtml(stratName, lookup) {
       const wrColor = hist.winRate >= 50 ? 'var(--green)' : hist.winRate >= 40 ? 'var(--yellow)' : 'var(--red)';
       const pnlColor = hist.totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
       h += '<div class="tip-row"><span class="tip-label">History Trades</span><span class="tip-val">' + hist.trades + '</span></div>';
-      h += '<div class="tip-row"><span class="tip-label">History Win Rate</span><span class="tip-val" style="color:' + wrColor + '">' + hist.winRate.toFixed(1) + '%</span></div>';
+      h += '<div class="tip-row"><span class="tip-label">History Win Rate</span><span class="tip-val" style="color:' + wrColor + '">' + Math.min(hist.winRate, 100).toFixed(1) + '%</span></div>';
       h += '<div class="tip-row"><span class="tip-label">History Total PnL</span><span class="tip-val" style="color:' + pnlColor + '">' + (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%</span></div>';
       h += '<div class="tip-row"><span class="tip-label">Avg PnL/Trade</span><span class="tip-val">' + (hist.avgPnl >= 0 ? '+' : '') + hist.avgPnl.toFixed(2) + '%</span></div>';
       h += '<div class="tip-row"><span class="tip-label">W / L / F</span><span class="tip-val">' + hist.wins + ' / ' + hist.losses + ' / ' + hist.flat + '</span></div>';
@@ -4449,7 +4449,7 @@ function stratTooltipHtml(stratName, lookup) {
   if (r.fwd_trades > 0) {
     h += '<div class="tip-divider"></div>';
     h += row('Forward Trades', r.fwd_trades);
-    h += row('Forward Win Rate', r.fwd_wr!=null ? fmt(r.fwd_wr)+'%' : '\u2014', r.fwd_wr>=50?'var(--green)':r.fwd_wr>=40?'var(--yellow)':'var(--red)');
+    h += row('Forward Win Rate', r.fwd_wr!=null ? fmt(Math.min(r.fwd_wr, 100))+'%' : '\u2014', r.fwd_wr>=50?'var(--green)':r.fwd_wr>=40?'var(--yellow)':'var(--red)');
     h += row('Forward PnL', r.fwd_total_pnl ? (r.fwd_total_pnl>0?'+':'')+fmt(r.fwd_total_pnl,2)+'%' : '\u2014', r.fwd_total_pnl>0?'var(--green)':'var(--red)');
     h += row('Avg PnL/Trade', r.fwd_avg_pnl ? (r.fwd_avg_pnl>0?'+':'')+fmt(r.fwd_avg_pnl,2)+'%' : '\u2014');
     h += row('W / L', (r.fwd_wins||0)+' / '+(r.fwd_losses||0));
@@ -4459,7 +4459,7 @@ function stratTooltipHtml(stratName, lookup) {
   if (r.bt_trades > 0) {
     h += '<div class="tip-divider"></div>';
     h += row('Backtest Trades', r.bt_trades);
-    h += row('Backtest WR', r.bt_wr!=null ? fmt(r.bt_wr)+'%' : '\u2014', r.bt_wr>=55?'var(--green)':r.bt_wr>=45?'var(--yellow)':'var(--red)');
+    h += row('Backtest WR', r.bt_wr!=null ? fmt(Math.min(r.bt_wr, 100))+'%' : '\u2014', r.bt_wr>=55?'var(--green)':r.bt_wr>=45?'var(--yellow)':'var(--red)');
     h += row('Backtest Sharpe', r.bt_sharpe!=null ? fmt(r.bt_sharpe,2) : '\u2014', r.bt_sharpe>1.5?'var(--green)':r.bt_sharpe>0?'var(--yellow)':'var(--red)');
     if (r.bt_pf!=null) h += row('Profit Factor', fmt(r.bt_pf,2));
     if (r.bt_return!=null) h += row('Backtest Return', (r.bt_return>0?'+':'')+fmt(r.bt_return,1)+'%');
@@ -4474,7 +4474,7 @@ function stratTooltipHtml(stratName, lookup) {
     const histWrColor = hist.winRate >= 50 ? 'var(--green)' : hist.winRate >= 40 ? 'var(--yellow)' : 'var(--red)';
     const histPnlColor = hist.totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
     h += row('History Trades', hist.trades);
-    h += row('History Win Rate', hist.winRate.toFixed(1) + '%', histWrColor);
+    h += row('History Win Rate', Math.min(hist.winRate, 100).toFixed(1) + '%', histWrColor);
     h += row('History Total PnL', (hist.totalPnl >= 0 ? '+' : '') + hist.totalPnl.toFixed(2) + '%', histPnlColor);
   }
 
@@ -4851,14 +4851,15 @@ function _picksTableInner(picks, cols) {
         const dispN = useSym ? symTot : (p.strat_fwd_trades || 0);
         const trackLevel = p.track_level || 'none';
         if (dispWr == null || trackLevel === 'none') return `<td class="num" style="color:#6b7280" title="No track record for ${p.strategy || '?'} on ${p.symbol || '?'} (${dispN} trades)">\u2014</td>`;
-        const wrColor = dispWr >= 55 ? 'var(--green)' : dispWr >= 45 ? 'var(--yellow)' : 'var(--red)';
+        const cappedWr = Math.min(dispWr, 100);
+        const wrColor = cappedWr >= 55 ? 'var(--green)' : cappedWr >= 45 ? 'var(--yellow)' : 'var(--red)';
         const symName = p.symbol || '?';
         const tipExtra = String(p.track_record_tooltip || '').replace(/"/g, '&quot;');
         const tipSuffix = tipExtra ? (' \u2014 ' + tipExtra) : '';
         if (useSym) {
-          return `<td class="num" style="color:${wrColor};font-weight:600" title="${dispWr.toFixed(1)}% WR on ${symName} (${dispN} closed)${tipSuffix}">${dispWr.toFixed(0)}%</td>`;
+          return `<td class="num" style="color:${wrColor};font-weight:600" title="${cappedWr.toFixed(1)}% WR on ${symName} (${dispN} closed)${tipSuffix}">${cappedWr.toFixed(0)}%</td>`;
         }
-        return `<td class="num" style="color:${wrColor}" title="${dispWr.toFixed(1)}% WR strategy-wide (${dispN} trades, no ${symName}-specific WR)${tipSuffix}"><i>${dispWr.toFixed(0)}%</i></td>`;
+        return `<td class="num" style="color:${wrColor}" title="${cappedWr.toFixed(1)}% WR strategy-wide (${dispN} trades, no ${symName}-specific WR)${tipSuffix}"><i>${cappedWr.toFixed(0)}%</i></td>`;
       }
       if (c.key === '_ic_htf') {
         const htf = (p.htf_bias || p.htf_alignment || '').toLowerCase();
@@ -5182,7 +5183,7 @@ function _picksTableInner(picks, cols) {
       if (c.key === 'source_system') {
         const sUrl = sysLinks[v]; const sDisp = (v||'').replace(/_/g, ' ');
         const sysData = (D.systems||[]).find(s => s.name === v);
-        const sysWr = sysData ? fmt(sysData.win_rate) + '% WR' : '';
+        const sysWr = sysData ? fmt(Math.min(sysData.win_rate, 100)) + '% WR' : '';
         const sysClosed = sysData ? sysData.closed_picks + ' closed' : '';
         const sysPnl = sysData ? fmtPct(sysData.total_pnl_pct) + ' PnL' : '';
         const sysPf = sysData && sysData.profit_factor != null ? 'PF ' + fmt(sysData.profit_factor,2) : '';
@@ -5431,6 +5432,8 @@ const BLOCKED_SYSTEMS = new Set([
   'ml_bg_system_f',         // 7 trades, 0% WR, -37.8% PnL
   // ml_crypto_predictor: UNBLOCKED v101.1 — user wants all picks shown with low scores, not hidden
   // alpha_engine_fast: UNBLOCKED v101.1 — same reason
+  'quan_engine_scalp',      // 449 trades, 0% WR zombie — killed 2026-04-02
+  'quan_engine_swing',      // 39 trades, 0% WR zombie — killed 2026-04-02
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -6637,12 +6640,14 @@ function renderPicks() {
   const warnBtnEl = document.getElementById('tab-btn-warnings');
   if (warnCount > 0) {
     if (warnBtnEl) { warnBtnEl.style.display = ''; warnBtnEl.innerHTML = '\u26a0\ufe0f Warnings <span style="background:#ef4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px">'+warnCount+'</span>'; }
-    el('tab-warnings').innerHTML = `<h2 style="margin-bottom:12px">\u26a0\ufe0f ${warnCount} Warning${warnCount!==1?'s':''}</h2>
+    const _twEl = el('tab-warnings');
+    if (_twEl) _twEl.innerHTML = `<h2 style="margin-bottom:12px">\u26a0\ufe0f ${warnCount} Warning${warnCount!==1?'s':''}</h2>
       <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Direction conflicts (LONG vs SHORT on same symbol) and correlated exposure (same strategy on 3+ assets).</p>
       ${corrWarnings}`;
   } else {
     if (warnBtnEl) warnBtnEl.style.display = 'none';
-    el('tab-warnings').innerHTML = '<div class="empty-state">No warnings detected.</div>';
+    const _twEl = el('tab-warnings');
+    if (_twEl) _twEl.innerHTML = '<div class="empty-state">No warnings detected.</div>';
   }
   // Small inline link to warnings tab from active picks (non-intrusive)
   let warningSection = '';
@@ -8958,7 +8963,7 @@ window.showWrDrillDown = function() {
       h += '<td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td>';
       h += '<td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td>';
       h += '<td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td>';
-      h += '<td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td>';
+      h += '<td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+Math.min(d.wr, 100).toFixed(1)+'%</td>';
       h += '<td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td>';
       h += '<td style="text-align:right;padding:5px;font-size:11px;color:#9ca3af">'+fmtTs(d.lastClosed)+'</td></tr>';
       if (hasS) {
@@ -8971,7 +8976,7 @@ window.showWrDrillDown = function() {
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#22c55e">'+st.wins+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:#ef4444">'+st.losses+'</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:var(--text-dim)">'+st.flat+'</td>';
-          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+wrClr(st.wr)+';font-weight:600">'+st.wr.toFixed(1)+'%</td>';
+          h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+wrClr(st.wr)+';font-weight:600">'+Math.min(st.wr, 100).toFixed(1)+'%</td>';
           h += '<td style="text-align:right;padding:4px 5px;font-size:11px;color:'+pnlClr(st.avgPnl)+'">'+(st.avgPnl>=0?'+':'')+st.avgPnl.toFixed(2)+'%</td>';
           h += '<td></td></tr>';
         });
@@ -8987,7 +8992,7 @@ window.showWrDrillDown = function() {
     const arr = Object.entries(mc).map(([m,d]) => { const r = d.wins + d.losses; const total = d.wins + d.losses + d.flat; return {month:m,...d, wr:r>0?d.wins/r*100:0, avgPnl:total>0?d.pnl/total:0}; }).sort((a,b)=>a.month.localeCompare(b.month));
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'">Month</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th></tr></thead><tbody>';
-    arr.forEach(d => { const r = d.wins + d.losses + d.flat; h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(d.wr)+';font-weight:700">'+d.wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
+    arr.forEach(d => { const r = d.wins + d.losses + d.flat; const cappedWr = Math.min(d.wr, 100); h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+d.month+'</td><td style="text-align:right;padding:5px">'+r+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+d.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+d.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+d.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(cappedWr)+';font-weight:700">'+cappedWr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(d.avgPnl)+'">'+(d.avgPnl>=0?'+':'')+d.avgPnl.toFixed(2)+'%</td></tr>'; });
     h += '</tbody></table>';
     return h;
   }
@@ -8996,7 +9001,7 @@ window.showWrDrillDown = function() {
     let h = '<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>';
     h += '<th style="'+thSL+'">Score Tier</th><th style="'+thS+'">Trades</th><th style="'+thS+'">W</th><th style="'+thS+'">L</th><th style="'+thS+'">F</th><th style="'+thS+'">WR %</th><th style="'+thS+'">Avg PnL</th><th style="'+thS+'">Leverage</th></tr></thead><tbody>';
     // WR standard: wins(pnl>0) / resolved(pnl!=0), excludes zero-PnL and open trades
-    tc.forEach(t => { const total = t.wins + t.losses + t.flat; if(!total) return; const resolved = t.wins + t.losses; const wr=resolved>0?t.wins/resolved*100:0, ap=t.pnl/total; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
+    tc.forEach(t => { const total = t.wins + t.losses + t.flat; if(!total) return; const resolved = t.wins + t.losses; const wr=Math.min(resolved>0?t.wins/resolved*100:0, 100), ap=t.pnl/total; const lev=t.lo>=70?'2x max':t.lo>=50?'1x only':t.lo>=30?'Paper only':'Do not trade';
       h += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px;color:var(--text)">'+t.label+'</td><td style="text-align:right;padding:5px">'+total+'</td><td style="text-align:right;padding:5px;color:#22c55e">'+t.wins+'</td><td style="text-align:right;padding:5px;color:#ef4444">'+t.losses+'</td><td style="text-align:right;padding:5px;color:var(--text-dim)">'+t.flat+'</td><td style="text-align:right;padding:5px;color:'+wrClr(wr)+';font-weight:700">'+wr.toFixed(1)+'%</td><td style="text-align:right;padding:5px;color:'+pnlClr(ap)+'">'+(ap>=0?'+':'')+ap.toFixed(2)+'%</td><td style="text-align:right;padding:5px;font-weight:600">'+lev+'</td></tr>'; });
     h += '</tbody></table>';
     return h;
@@ -10417,7 +10422,7 @@ function renderPermutations() {
       h += '<tr style="background:'+rowBg+';'+border+'cursor:pointer;" title="'+tipText+'" onclick="showTradeModal(\'Agreement: '+l.label.replace(/'/g,"\\'")+'\', window.__agreeLevelPicks_'+l.min+'_'+l.max+')">';
       h += '<td style="padding:8px 10px;font-weight:600;">'+l.label+(isBest ? ' <span style="color:#a78bfa;font-size:10px;">BEST</span>' : '')+'</td>';
       h += '<td class="num">'+l.count+'</td>';
-      h += '<td class="num" style="color:'+(l.winRate >= 55 ? 'var(--green)' : l.winRate >= 45 ? 'var(--yellow)' : 'var(--red)')+';">'+l.winRate.toFixed(1)+'%</td>';
+      h += '<td class="num" style="color:'+(l.winRate >= 55 ? 'var(--green)' : l.winRate >= 45 ? 'var(--yellow)' : 'var(--red)')+';">'+Math.min(l.winRate, 100).toFixed(1)+'%</td>';
       h += '<td class="num '+pnlCls(l.avgPnl)+'">'+(l.avgPnl >= 0 ? '+' : '')+l.avgPnl.toFixed(2)+'%</td>';
       h += '<td class="num '+pnlCls(l.totalPnl)+'"><strong>'+(l.totalPnl >= 0 ? '+' : '')+l.totalPnl.toFixed(1)+'%</strong></td>';
       h += '<td class="num" style="color:'+(l.profitFactor >= 1.5 ? 'var(--green)' : l.profitFactor >= 1 ? 'var(--yellow)' : 'var(--red)')+';">'+(l.profitFactor >= 999 ? '&#8734;' : l.profitFactor.toFixed(2))+'</td>';
@@ -12772,7 +12777,8 @@ setTimeout(function() { init(); }, 0);
     });
     if (reversed.length > 50) html += `<div style="text-align:center;color:var(--text-dim);font-size:12px">... and ${reversed.length - 50} more snapshots</div>`;
     html += '</div>';
-    el('st-timeline').innerHTML = html;
+    const _stEl = el('st-timeline');
+    if (_stEl) _stEl.innerHTML = html;
   }
 
   // Wire up buttons (null-safe — elements may not exist in template mode)

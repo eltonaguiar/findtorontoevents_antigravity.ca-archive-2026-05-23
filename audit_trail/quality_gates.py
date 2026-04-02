@@ -187,6 +187,8 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
     "quan_engine_position",                       # 0% WR, -$995, 100% SL exits
+    "quan_engine_scalp",                          # 0% WR zombie — killed 2026-04-02
+    "quan_engine_swing",                          # 0% WR zombie — killed 2026-04-02
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
     "maplestax_vwap_cbc_flip",                    # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
