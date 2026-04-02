@@ -1,19 +1,50 @@
 {
   "metadata": {
-    "timestamp": "2026-04-02T13:19:05.037199+00:00",
+    "timestamp": "2026-04-02T13:55:28.602040+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "BUY",
+      "entry_price": 572.66,
+      "take_profit": 581.8241,
+      "stop_loss": 565.7869,
+      "confidence": 0.665,
+      "risk_reward": 1.33,
+      "reason": "Signal engine wide net: conf_score=0.49 (>= 0.45), RSI=17.8, vol=2.9x (>= 0.8), 15-symbol scan",
+      "timestamp": "2026-04-02T13:55:28.455682+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "moderate",
+      "conf_score": 0.49,
+      "rsi_14": 17.8,
+      "volume_ratio": 2.93,
+      "bb_position": 0.08,
+      "momentum_3d": -0.015,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "moderate",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_wide_net_mut",
     "signal_engine_no_premium_mut",
     "signal_engine_momentum_mut"
   ]
