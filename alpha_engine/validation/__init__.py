@@ -1,5 +1,5 @@
 """Validation engine - the 'truth machine' for strategy evaluation."""
-from .walk_forward import WalkForwardValidator
+from .walk_forward import WalkForwardValidator, TradeWalkForwardValidator
 from .purged_cv import PurgedKFoldCV
 from .monte_carlo import MonteCarloSimulator
 from .stress_test import StressTester
@@ -18,3 +18,12 @@ except ImportError:
     deflated_sharpe_ratio = None
     probabilistic_sharpe_ratio = None
     compute_tail_risk_metrics = None
+
+# Layer 4 statistical gates (numpy-only, no scipy)
+from .statistical_gates import (
+    benjamini_hochberg,
+    deflated_sharpe_ratio as dsr_gate,
+    newey_west_tstat,
+    power_analysis,
+    run_all_gates,
+)

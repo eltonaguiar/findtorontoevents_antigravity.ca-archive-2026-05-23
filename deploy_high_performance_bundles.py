@@ -54,7 +54,6 @@ def _get_estimated_metric(bundle_key: str, metric: str) -> float:
         )
     return entry[metric]
 
-
 def create_high_performance_bundles():
     """Create new baby bundles from high-performing strategies"""
 
@@ -186,9 +185,9 @@ def create_high_performance_bundles():
     # Save new bundles
     system._save_bundles(new_bundles)
 
-    print(f"Created {len(new_bundles)} high-performance baby bundles:")
+    print(f"✅ Created {len(new_bundles)} high-performance baby bundles:")
     for bundle in new_bundles:
-        print(f"  - {bundle.name}")
+        print(f"  • {bundle.name}")
         print(f"    Sharpe: {bundle.backtest_sharpe:.1f} | Win Rate: {bundle.backtest_win_rate:.1%}")
         print(f"    Max DD: {bundle.backtest_max_dd:.2%} | Trades: {bundle.backtest_trades}")
         print()
@@ -200,7 +199,7 @@ def create_high_performance_bundles():
 
 def run_bundle_backtests():
     """Run comprehensive backtests on all bundles"""
-    print("RUNNING COMPREHENSIVE BUNDLE BACKTESTS...")
+    print("🔬 RUNNING COMPREHENSIVE BUNDLE BACKTESTS...")
 
     # Run tiered backtest system
     import subprocess
@@ -211,17 +210,17 @@ def run_bundle_backtests():
     ], capture_output=True, text=True, cwd='.')
 
     if result.returncode == 0:
-        print("Bundle backtests completed successfully")
+        print("✅ Bundle backtests completed successfully")
         print(result.stdout)
     else:
-        print("Bundle backtests failed")
+        print("❌ Bundle backtests failed")
         print(result.stderr)
 
     return result.returncode == 0
 
 def deploy_to_github():
     """Deploy changes to GitHub"""
-    print("DEPLOYING TO GITHUB...")
+    print("🚀 DEPLOYING TO GITHUB...")
 
     import subprocess
 
@@ -235,7 +234,7 @@ def deploy_to_github():
     # Push to main branch
     subprocess.run(['git', 'push', 'origin', 'main'], check=True)
 
-    print("Successfully deployed to GitHub")
+    print("✅ Successfully deployed to GitHub")
     return True
 
 if __name__ == "__main__":
@@ -249,11 +248,11 @@ if __name__ == "__main__":
         # Deploy to GitHub
         if backtest_success:
             deploy_to_github()
-            print("\nALL COMPLETE: High-performance bundles created, backtested, and deployed!")
+            print("\n🎉 ALL COMPLETE: High-performance bundles created, backtested, and deployed!")
         else:
-            print("\nBacktests failed, but bundles created. Manual review needed.")
+            print("\n⚠️  Backtests failed, but bundles created. Manual review needed.")
 
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"❌ Error: {e}")
         import traceback
         traceback.print_exc()
