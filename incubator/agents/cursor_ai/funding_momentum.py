@@ -40,7 +40,8 @@ class FundingMomentumStrategy:
     def __init__(self, params: Optional[dict] = None):
         self.p = params or {}
         self.sma_period = self.p.get('sma_period', 5)
-        self.funding_threshold = self.p.get('funding_threshold', -0.0001)
+        self.funding_threshold_long = self.p.get('funding_threshold', -0.0001)
+        self.funding_threshold_short = self.p.get('funding_threshold_short', 0.0003)
         self.atr_period = self.p.get('atr_period', 14)
         self.tp_atr_mult = self.p.get('tp_atr_mult', 3.0)
         self.sl_atr_mult = self.p.get('sl_atr_mult', 2.0)
@@ -69,45 +70,45 @@ class FundingMomentumStrategy:
         
         signals = []
         
-        # Entry conditions
+        # Shared conditions
         price_above_sma = current_price > current_sma
-        funding_ok = funding_rate < self.funding_threshold
+        price_below_sma = current_price < current_sma
         up_tick = data['close'].iloc[-1] > data['close'].iloc[-2] if len(data) > 1 else False
-        
-        if price_above_sma and funding_ok and up_tick:
-            # Long entry
-            confidence = 0.6  # Moderate confidence
+        down_tick = data['close'].iloc[-1] < data['close'].iloc[-2] if len(data) > 1 else False
+
+        # LONG entry: shorts overleveraged (negative funding) + bullish trend
+        funding_negative = funding_rate < self.funding_threshold_long
+        if price_above_sma and funding_negative and up_tick:
+            confidence = 0.6 + min(abs(funding_rate) * 1000, 0.15)
             tp = current_price + (current_atr * self.tp_atr_mult)
             sl = current_price - (current_atr * self.sl_atr_mult)
-            
+
             signals.append(Signal(
                 symbol=symbol,
                 direction="BUY",
-                confidence=confidence,
+                confidence=round(min(confidence, 0.85), 2),
                 entry_price=round(current_price, 2),
                 take_profit=round(tp, 2),
                 stop_loss=round(sl, 2),
-                reason=f"SMA({self.sma_period}) trend up + funding negative ({funding_rate:.6f}) + up-tick"
+                reason=f"LONG: SMA({self.sma_period}) up + funding negative ({funding_rate:.6f}) + up-tick. Short squeeze potential."
             ))
-        
-        # Exit conditions for existing long positions
-        elif price_above_sma == False or funding_ok == False:
-            # Exit long if we have a signal (in a real system, this would close position)
-            # For baby strat, we can generate SELL signals
-            if has_funding or len(data) > 1:
-                confidence = 0.5
-                tp = current_price - (current_atr * self.tp_atr_mult)
-                sl = current_price + (current_atr * self.sl_atr_mult)
-                
-                signals.append(Signal(
-                    symbol=symbol,
-                    direction="SELL",
-                    confidence=confidence,
-                    entry_price=round(current_price, 2),
-                    take_profit=round(tp, 2),
-                    stop_loss=round(sl, 2),
-                    reason=f"Exit signal: price {'below SMA' if not price_above_sma else 'funding turned positive'}"
-                ))
+
+        # SHORT entry: longs overleveraged (high positive funding) + bearish trend
+        funding_high_positive = funding_rate > self.funding_threshold_short
+        if price_below_sma and funding_high_positive and down_tick:
+            confidence = 0.6 + min(funding_rate * 1000, 0.15)
+            tp = current_price - (current_atr * self.tp_atr_mult)
+            sl = current_price + (current_atr * self.sl_atr_mult)
+
+            signals.append(Signal(
+                symbol=symbol,
+                direction="SELL",
+                confidence=round(min(confidence, 0.85), 2),
+                entry_price=round(current_price, 2),
+                take_profit=round(tp, 2),
+                stop_loss=round(sl, 2),
+                reason=f"SHORT: SMA({self.sma_period}) down + funding positive ({funding_rate:.6f}) + down-tick. Long squeeze potential."
+            ))
         
         return signals
     

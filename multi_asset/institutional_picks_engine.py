@@ -108,6 +108,7 @@ UNIVERSE = {
     "XLRE":  {"name": "Real Estate",   "class": "ETF",         "sector": "Real Estate"},
     "XLU":   {"name": "Utilities",     "class": "ETF",         "sector": "Utilities"},
     "GLD":   {"name": "Gold ETF",      "class": "ETF",         "sector": "Commodities"},
+    "SLV":   {"name": "Silver ETF",    "class": "ETF",         "sector": "Commodities"},
     "TLT":   {"name": "20+ Yr Treasury","class": "ETF",        "sector": "Bonds"},
     "HYG":   {"name": "High Yield",    "class": "ETF",         "sector": "Bonds"},
     "DBC":   {"name": "Commodities",   "class": "ETF",         "sector": "Commodities"},
@@ -505,6 +506,13 @@ def strategy_pairs_divergence(df, symbol, info, regime, all_data):
         "XOM": "CVX",  "CVX": "XOM",
         "JPM": "V",    "V":   "JPM",
         "AAPL": "MSFT", "MSFT": "AAPL",
+        # v101: ETF pairs (proven academic strategies)
+        "IWM": "SPY",  "SPY": "IWM",   # Size factor mean reversion (Fama-French)
+        "GLD": "SLV",  "SLV": "GLD",   # Gold/Silver ratio (80-90 range, mean-reverts)
+        # v101: Futures pairs
+        "ES=F": "NQ=F", "NQ=F": "ES=F",  # Tech vs broad market rotation
+        # v101: Commodity pairs
+        "GC=F": "HG=F", "HG=F": "GC=F",  # Gold/Copper ratio (economic indicator, Gundlach)
     }
     pair = PAIRS.get(symbol)
     if not pair or pair not in all_data or len(df) < 60:
@@ -698,6 +706,7 @@ def strategy_futures_mean_reversion(df, symbol, info, regime):
             "confidence": max(0.55, conf),
             "take_profit": mid_v,
             "reason": f"Futures BB MR: price=${price:.2f} < BB lower=${lower_v:.2f}, RSI(3)={rsi_val:.0f}",
+            "seasonal_adj": _seasonal_confidence_adj(symbol, "LONG"),
         }
 
     # SHORT: price near/above upper band + RSI > 80
@@ -709,6 +718,240 @@ def strategy_futures_mean_reversion(df, symbol, info, regime):
             "confidence": max(0.55, conf),
             "take_profit": mid_v,
             "reason": f"Futures BB MR short: price=${price:.2f} > BB upper=${upper_v:.2f}, RSI(3)={rsi_val:.0f}",
+            "seasonal_adj": _seasonal_confidence_adj(symbol, "SHORT"),
+        }
+    return None
+
+
+def _seasonal_confidence_adj(symbol: str, direction: str) -> float:
+    """Seasonal confidence adjustment for commodities/futures.
+
+    Source: Moore Research Center (MRCI), CME Group seasonal studies.
+    Returns a multiplier (0.8-1.15) based on historically favorable/unfavorable months.
+    """
+    from datetime import datetime
+    month = datetime.now().month
+    SEASONAL = {
+        # Gold: strong Jan-Feb (wedding/CNY), Aug-Sep. Weak Jun-Jul.
+        "GC=F":  {1: 1.10, 2: 1.10, 3: 1.0, 4: 1.0, 5: 0.95, 6: 0.85, 7: 0.85, 8: 1.05, 9: 1.05, 10: 1.0, 11: 1.0, 12: 1.05},
+        "GLD":   {1: 1.10, 2: 1.10, 3: 1.0, 4: 1.0, 5: 0.95, 6: 0.85, 7: 0.85, 8: 1.05, 9: 1.05, 10: 1.0, 11: 1.0, 12: 1.05},
+        # Nat gas: strong Oct-Feb (heating), weak Mar-May
+        "NG=F":  {1: 1.10, 2: 1.05, 3: 0.85, 4: 0.85, 5: 0.85, 6: 0.90, 7: 0.95, 8: 1.0, 9: 1.0, 10: 1.10, 11: 1.15, 12: 1.10},
+        # Crude: strong Feb-Jun (refinery+driving), weak Sep-Nov
+        "CL=F":  {1: 1.0, 2: 1.05, 3: 1.10, 4: 1.10, 5: 1.05, 6: 1.05, 7: 1.0, 8: 0.95, 9: 0.85, 10: 0.85, 11: 0.85, 12: 0.95},
+        # Copper: strong Jan-Apr (construction)
+        "HG=F":  {1: 1.10, 2: 1.10, 3: 1.05, 4: 1.05, 5: 1.0, 6: 0.95, 7: 0.90, 8: 0.90, 9: 0.95, 10: 1.0, 11: 1.0, 12: 1.0},
+    }
+    adj = SEASONAL.get(symbol, {}).get(month, 1.0)
+    # Seasonal applies to LONG direction; inverse for SHORT
+    if direction == "SHORT":
+        adj = 2.0 - adj  # e.g., 1.10 LONG favorable = 0.90 SHORT favorable
+    return adj
+
+
+def strategy_dual_momentum(df, symbol, info, regime, all_data):
+    """Dual Momentum (Antonacci 2014) — absolute + relative momentum.
+
+    Academic basis: Gary Antonacci, "Dual Momentum Investing" (2014).
+    Combines relative momentum (SPY vs TLT) with absolute momentum (>0 return).
+    Monthly signal, hold for 1 month. Historically ~15% CAGR with max DD ~20%.
+
+    Rules:
+    - If SPY 12m return > TLT 12m return AND SPY 12m > 0: LONG SPY
+    - If SPY 12m return < 0 (absolute momentum fails): LONG TLT (safety)
+    - If TLT 12m > SPY 12m AND TLT 12m > 0: LONG TLT
+    """
+    if symbol not in ("SPY", "TLT"):
+        return None
+    if "SPY" not in all_data or "TLT" not in all_data:
+        return None
+
+    spy_df = all_data["SPY"]
+    tlt_df = all_data["TLT"]
+    if len(spy_df) < 252 or len(tlt_df) < 252:
+        return None
+
+    spy_close = spy_df["Close"]
+    tlt_close = tlt_df["Close"]
+    spy_price = float(spy_close.iloc[-1])
+    tlt_price = float(tlt_close.iloc[-1])
+    spy_12m = (spy_price / float(spy_close.iloc[-252]) - 1) if len(spy_close) >= 252 else 0
+    tlt_12m = (tlt_price / float(tlt_close.iloc[-252]) - 1) if len(tlt_close) >= 252 else 0
+
+    # Determine which asset to hold
+    if spy_12m > tlt_12m and spy_12m > 0:
+        # Relative + absolute momentum: LONG SPY
+        if symbol != "SPY":
+            return None
+        conf = min(0.85, 0.65 + spy_12m * 0.5)  # Scale with strength
+        if regime == "BULL":
+            conf += 0.05
+        return {
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "confidence": min(0.90, max(0.60, conf)),
+            "reason": f"Dual Momentum: SPY 12m={spy_12m*100:+.1f}% > TLT {tlt_12m*100:+.1f}%, absolute positive",
+        }
+    elif spy_12m <= 0 or tlt_12m > spy_12m:
+        # Absolute momentum fails or TLT wins: LONG TLT (safety)
+        if symbol != "TLT":
+            return None
+        conf = min(0.80, 0.60 + abs(tlt_12m) * 0.3)
+        return {
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "confidence": min(0.85, max(0.60, conf)),
+            "reason": f"Dual Momentum: TLT 12m={tlt_12m*100:+.1f}% > SPY {spy_12m*100:+.1f}%, risk-off rotation",
+        }
+    return None
+
+
+def strategy_sector_rotation_enhanced(df, symbol, info, regime, all_data):
+    """Enhanced Sector Rotation — composite multi-period momentum + SMA200 filter.
+
+    Academic basis: Moskowitz & Grinblatt (1999) "Do Industries Explain Momentum?",
+    Faber (2007) "A Quantitative Approach to Tactical Asset Allocation".
+
+    Ranks all 11 SPDR sector ETFs by composite momentum:
+      composite = 3m_return * 0.5 + 6m_return * 0.3 + 12m_return * 0.2
+    Go LONG top 3 sectors (if above SMA200), avoid bottom 3.
+
+    Replaces naive 1m/3m independent checks with proper cross-sectional ranking.
+    """
+    SECTOR_ETFS = ["XLK", "XLF", "XLE", "XLV", "XLP", "XLY", "XLI", "XLB", "XLC", "XLRE", "XLU"]
+    if symbol not in SECTOR_ETFS:
+        return None
+    if len(df) < 252:
+        return None
+
+    # Compute composite momentum for all sectors we have data for
+    sector_scores = {}
+    for etf in SECTOR_ETFS:
+        if etf not in all_data or len(all_data[etf]) < 252:
+            continue
+        etf_close = all_data[etf]["Close"]
+        etf_price = float(etf_close.iloc[-1])
+        mom_3m = (etf_price / float(etf_close.iloc[-63]) - 1) if len(etf_close) >= 63 else 0
+        mom_6m = (etf_price / float(etf_close.iloc[-126]) - 1) if len(etf_close) >= 126 else 0
+        mom_12m = (etf_price / float(etf_close.iloc[-252]) - 1) if len(etf_close) >= 252 else 0
+        composite = mom_3m * 0.5 + mom_6m * 0.3 + mom_12m * 0.2
+        sector_scores[etf] = {
+            "composite": composite, "mom_3m": mom_3m, "mom_6m": mom_6m, "mom_12m": mom_12m,
+        }
+
+    if len(sector_scores) < 6 or symbol not in sector_scores:
+        return None
+
+    # Rank sectors by composite momentum
+    ranked = sorted(sector_scores.keys(), key=lambda s: sector_scores[s]["composite"], reverse=True)
+    rank = ranked.index(symbol) + 1  # 1-indexed
+    total = len(ranked)
+    sc = sector_scores[symbol]
+
+    # SMA200 filter: skip if below 200-day SMA
+    close = df["Close"]
+    price = float(close.iloc[-1])
+    sma200_val = float(sma(close, 200).iloc[-1])
+    if not np.isfinite(sma200_val):
+        return None
+
+    # TOP 3: LONG (if above SMA200)
+    if rank <= 3:
+        if price < sma200_val:
+            return None  # Below SMA200 — skip even if top-ranked
+        conf = min(0.85, 0.60 + sc["composite"] * 2.0 + (4 - rank) * 0.03)
+        if regime == "BULL":
+            conf += 0.05
+        return {
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "confidence": min(0.90, max(0.55, conf)),
+            "reason": f"Sector rotation (rank {rank}/{total}): composite={sc['composite']*100:+.1f}% "
+                      f"(3m={sc['mom_3m']*100:+.1f}%, 6m={sc['mom_6m']*100:+.1f}%, 12m={sc['mom_12m']*100:+.1f}%), above SMA200",
+        }
+
+    # BOTTOM 3: SHORT (only in bear regimes, adds directional edge)
+    if rank > total - 3 and regime in ("BEAR", "BEAR_MILD"):
+        if price > sma200_val:
+            return None  # Above SMA200 — don't short
+        conf = min(0.75, 0.50 + abs(sc["composite"]) * 1.5)
+        return {
+            "direction": "SHORT",
+            "signal_type": "SELL",
+            "confidence": min(0.80, max(0.55, conf)),
+            "reason": f"Sector rotation SHORT (rank {rank}/{total}): composite={sc['composite']*100:+.1f}%, below SMA200",
+        }
+    return None
+
+
+def strategy_credit_spread(df, symbol, info, regime, all_data):
+    """Credit Spread Signal (HYG/TLT ratio) — risk-on/risk-off regime indicator.
+
+    Academic basis: Fama & French (1993) default spread factor,
+    Gilchrist & Zakrajsek (2012) "Credit Spreads and Business Cycle Fluctuations".
+
+    HYG/TLT ratio rising = credit improving = risk-on (favor equities)
+    HYG/TLT ratio falling = credit deteriorating = risk-off (favor treasuries)
+
+    Uses 20-day ROC of HYG/TLT ratio as the signal.
+    Applies to SPY (risk-on beneficiary) and TLT (risk-off beneficiary).
+    """
+    if symbol not in ("SPY", "QQQ", "TLT"):
+        return None
+    if "HYG" not in all_data or "TLT" not in all_data:
+        return None
+
+    hyg_df = all_data["HYG"]
+    tlt_df = all_data["TLT"]
+    if len(hyg_df) < 60 or len(tlt_df) < 60:
+        return None
+
+    hyg_close = hyg_df["Close"]
+    tlt_close = tlt_df["Close"]
+
+    # Compute HYG/TLT ratio and its 20-day ROC
+    min_len = min(len(hyg_close), len(tlt_close))
+    hyg_aligned = hyg_close.iloc[-min_len:]
+    tlt_aligned = tlt_close.iloc[-min_len:]
+    ratio = hyg_aligned.values / tlt_aligned.values
+
+    if len(ratio) < 25:
+        return None
+
+    ratio_now = float(ratio[-1])
+    ratio_20d_ago = float(ratio[-21])
+    roc_20d = (ratio_now / ratio_20d_ago - 1) * 100  # percent change
+    ratio_50d_ago = float(ratio[-51]) if len(ratio) >= 51 else ratio_20d_ago
+    roc_50d = (ratio_now / ratio_50d_ago - 1) * 100 if len(ratio) >= 51 else roc_20d
+
+    # Need the symbol's own RSI for confirmation
+    sym_close = df["Close"]
+    rsi14 = float(rsi(sym_close, 14).iloc[-1]) if len(sym_close) >= 20 else 50
+
+    # Risk-ON signal: HYG/TLT rising -> favor SPY/QQQ
+    if roc_20d > 0.5 and symbol in ("SPY", "QQQ"):
+        conf = min(0.80, 0.55 + roc_20d * 0.05)
+        if roc_50d > 0:
+            conf += 0.05  # Longer-term confirmation
+        if rsi14 < 40:
+            conf += 0.05  # Oversold equity + improving credit = strong combo
+        return {
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "confidence": min(0.85, max(0.55, conf)),
+            "reason": f"Credit spread risk-ON: HYG/TLT 20d ROC={roc_20d:+.2f}%, 50d={roc_50d:+.2f}%, RSI(14)={rsi14:.0f}",
+        }
+
+    # Risk-OFF signal: HYG/TLT falling -> favor TLT
+    if roc_20d < -0.5 and symbol == "TLT":
+        conf = min(0.80, 0.55 + abs(roc_20d) * 0.05)
+        if roc_50d < 0:
+            conf += 0.05
+        return {
+            "direction": "LONG",
+            "signal_type": "BUY",
+            "confidence": min(0.85, max(0.55, conf)),
+            "reason": f"Credit spread risk-OFF: HYG/TLT 20d ROC={roc_20d:+.2f}%, flight to safety",
         }
     return None
 
@@ -769,6 +1012,9 @@ STRATEGIES = [
     ("extreme_oversold_bounce", strategy_extreme_oversold),
     ("rsi_overbought_short", strategy_rsi_overbought_short),
     ("sector_rotation", strategy_sector_rotation),
+    ("sector_rotation_enhanced", strategy_sector_rotation_enhanced),
+    ("dual_momentum", strategy_dual_momentum),
+    ("credit_spread", strategy_credit_spread),
     ("pairs_divergence", strategy_pairs_divergence),
     ("macd_divergence_tuned", strategy_macd_divergence_tuned),
     ("volume_breakout", strategy_volume_breakout),
@@ -965,7 +1211,7 @@ def main():
                 continue
 
             try:
-                if strat_name == "pairs_divergence":
+                if strat_name in ("pairs_divergence", "dual_momentum", "sector_rotation_enhanced", "credit_spread"):
                     result = strat_fn(df, sym, info, regime, data)
                 else:
                     result = strat_fn(df, sym, info, regime)
