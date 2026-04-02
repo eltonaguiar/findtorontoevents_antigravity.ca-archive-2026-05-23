@@ -58,25 +58,22 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         fi
     }
 
-    # Safety check: if rebase silently dropped our commit, reset and retry
+    # After git pull --rebase, replayed commits get new SHAs, so PRE_PULL_HEAD is usually NOT an
+    # ancestor of HEAD even though nothing was lost. The old merge-base check falsely triggered
+    # reset --hard and an infinite retry loop. Only exit early if we truly have nothing to push.
     POST_PULL_HEAD=$(git rev-parse HEAD 2>/dev/null)
     if [ "$pull_ok" = true ] && [ "$PRE_PULL_HEAD" != "$POST_PULL_HEAD" ]; then
-        # Verify our original commit is still in the history
+        CURRENT_REMOTE_HEAD=$(git rev-parse origin/main 2>/dev/null || echo "")
+        if [ -n "$CURRENT_REMOTE_HEAD" ] && [ "$POST_PULL_HEAD" = "$CURRENT_REMOTE_HEAD" ]; then
+            echo "Commit already present on remote — push successful"
+            exit 0
+        fi
+        AHEAD=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
         if ! git merge-base --is-ancestor "$PRE_PULL_HEAD" HEAD 2>/dev/null; then
-            # Rebase dropped the commit — check if it's because the content is already upstream
-            CURRENT_REMOTE_HEAD=$(git rev-parse origin/main 2>/dev/null || echo "")
-            if [ -n "$CURRENT_REMOTE_HEAD" ] && [ "$POST_PULL_HEAD" = "$CURRENT_REMOTE_HEAD" ]; then
-                echo "Commit already present on remote — push successful"
+            if [ "${AHEAD:-0}" -eq 0 ]; then
+                echo "Rebase left no commits ahead of origin — changes likely upstream already"
                 exit 0
             fi
-            echo "WARNING: Rebase dropped local commit $PRE_PULL_HEAD — resetting and retrying"
-            git reset --hard "$PRE_PULL_HEAD" 2>/dev/null || true
-            # Skip push on this attempt, go to next retry
-            jitter=$((RANDOM % 4))
-            wait_time=$((backoff + jitter))
-            sleep $wait_time
-            backoff=$((backoff * 2))
-            continue
         fi
     fi
 
