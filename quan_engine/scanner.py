@@ -18,7 +18,7 @@ import sys
 import json
 import logging
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -344,6 +344,7 @@ def run_scan():
                 "confidence": setup.confidence,
                 "consensus_pct": setup.consensus_pct,
                 "position_size": risk_result["position_size"],
+                "entry_date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             })
 
         except Exception as e:
