@@ -59,6 +59,7 @@ BANNED = {
     "quan_engine_position",  # 0% WR, 13/13 SL exits, -$995 (2026-04-01 audit)
     "quan_engine_scalp",     # 0% WR zombie — killed 2026-04-02
     "quan_engine_swing",     # 0% WR zombie — killed 2026-04-02
+    "futures_ema_stack_momentum",  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
 }
 
 # Map section headers to (system_name, asset_class, module_file)

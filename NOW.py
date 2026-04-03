@@ -611,6 +611,15 @@ _killed_strategies: set = set()  # strategies disabled due to terrible WR
 # Minimum confidence to appear on dashboard — filters out noise
 MIN_DISPLAY_CONFIDENCE = 58
 
+# Hard-BANNED strategies — blocked at generation time regardless of DB stats.
+# These are proven losers that must never enter now_picks.json / active_picks.json.
+# macd_crossover: 25-31% WR, confirmed loser across LONGs and SHORTs.
+# rsi_overbought: 29% WR on SHORTs, -17.1% PnL — the SHORT branch of strategy_rsi_bounce.
+BANNED_STRATEGIES: set = {
+    "macd_crossover",
+    "rsi_overbought",
+}
+
 def load_strategy_weights():
     """Load strategy performance from DB and compute adaptive weights.
 
@@ -680,8 +689,13 @@ def load_strategy_weights():
 
 def apply_strategy_weight(signal: Signal) -> Optional[Signal]:
     """Apply self-learning weight to a signal's confidence score.
-    Returns None if strategy is killed or confidence falls below threshold."""
-    # Kill switch: strategy is disabled
+    Returns None if strategy is banned/killed or confidence falls below threshold."""
+    # Hard BANNED check — enforced at generation time, never enters picks files
+    if signal.strategy in BANNED_STRATEGIES:
+        log.info(f"  BANNED: {signal.symbol} {signal.direction} via {signal.strategy} (hard-banned, proven loser)")
+        return None
+
+    # Kill switch: strategy is disabled (dynamic, from DB WR stats)
     if signal.strategy in _killed_strategies:
         log.info(f"  BLOCKED: {signal.symbol} {signal.direction} via {signal.strategy} (killed)")
         return None
