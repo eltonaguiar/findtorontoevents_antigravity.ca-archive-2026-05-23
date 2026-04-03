@@ -1,54 +1,106 @@
 {
-  "generated_at": "2026-04-01T23:48:55Z",
-  "total_analyzed": 2000,
+  "generated_at": "2026-04-03T03:43:06Z",
+  "total_analyzed": 1000,
   "dangers": {
     "confidence": {
-      "0.50-0.65": {
-        "trades": 538,
-        "wr": 41.4,
-        "avg_pnl": -0.04,
-        "total_pnl": -23.77,
-        "level": "CAUTION",
-        "reason": "Below-average confidence. Consider waiting for higher-conviction setups."
+      "0.65-0.75": {
+        "trades": 235,
+        "wr": 33.6,
+        "avg_pnl": -0.79,
+        "total_pnl": -185.73,
+        "level": "DANGER",
+        "reason": "Moderate confidence picks with below-average returns."
       },
       ">=0.85": {
-        "trades": 143,
-        "wr": 35.7,
-        "avg_pnl": -1.58,
-        "total_pnl": -225.35,
+        "trades": 50,
+        "wr": 22.0,
+        "avg_pnl": -3.03,
+        "total_pnl": -151.32,
+        "level": "DANGER",
+        "reason": "Overconfident picks lose 78.0% of the time. The 0.75-0.85 range is the only profitable confidence tier."
+      }
+    },
+    "asset_class": {
+      "CRYPTO": {
+        "trades": 990,
+        "wr": 42.3,
+        "avg_pnl": -0.19,
+        "total_pnl": -184.69,
         "level": "CAUTION",
-        "reason": "Overconfident picks lose 64.0% of the time. The 0.75-0.85 range is the only profitable confidence tier."
+        "reason": "Crypto picks showing 42.3% WR and -0.19% avg PnL."
       }
     },
     "timeframe": {
       "POSITION": {
-        "trades": 55,
-        "wr": 36.4,
-        "avg_pnl": -0.29,
-        "total_pnl": -16.2,
+        "trades": 47,
+        "wr": 38.3,
+        "avg_pnl": -0.09,
+        "total_pnl": -4.0,
         "level": "CAUTION",
-        "reason": "Position trades have 36.4% WR and -0.29% avg PnL."
+        "reason": "Position trades have 38.3% WR and -0.09% avg PnL."
       },
       "SWING": {
-        "trades": 652,
-        "wr": 44.5,
-        "avg_pnl": -0.06,
-        "total_pnl": -37.4,
+        "trades": 547,
+        "wr": 42.0,
+        "avg_pnl": -0.13,
+        "total_pnl": -68.45,
         "level": "CAUTION",
-        "reason": "Swing trades showing 44.5% WR and -0.06% avg PnL."
+        "reason": "Swing trades showing 42.0% WR and -0.13% avg PnL."
+      },
+      "SCALP": {
+        "trades": 56,
+        "wr": 35.7,
+        "avg_pnl": -0.08,
+        "total_pnl": -4.65,
+        "level": "CAUTION",
+        "reason": "Scalp trades have 35.7% WR and -0.08% avg PnL."
+      },
+      "INTRADAY": {
+        "trades": 350,
+        "wr": 44.6,
+        "avg_pnl": -0.3,
+        "total_pnl": -105.13,
+        "level": "CAUTION",
+        "reason": "Intraday trades are our biggest losing category by volume. SWING and SCALP perform better."
+      }
+    },
+    "direction": {
+      "LONG": {
+        "trades": 732,
+        "wr": 36.9,
+        "avg_pnl": -0.42,
+        "total_pnl": -309.74,
+        "level": "CAUTION",
+        "reason": "Long picks showing 36.9% WR and -0.42% avg PnL."
       }
     },
     "score_tier": {
       "<30": {
-        "trades": 17,
-        "wr": 20.0,
-        "avg_pnl": -0.99,
-        "total_pnl": -16.77,
-        "level": "DANGER",
-        "reason": "Ultra-low score picks win only 20.0% of the time. Score >= 50 is the minimum for any edge."
+        "trades": 224,
+        "wr": 29.5,
+        "avg_pnl": -0.18,
+        "total_pnl": -39.7,
+        "level": "CAUTION",
+        "reason": "Ultra-low score picks win only 29.5% of the time. Score >= 50 is the minimum for any edge."
+      },
+      "30-49": {
+        "trades": 442,
+        "wr": 38.5,
+        "avg_pnl": -0.69,
+        "total_pnl": -306.28,
+        "level": "CAUTION",
+        "reason": "Below-threshold picks at 38.5% WR and -0.69% avg. Paper trade zone only."
       }
     },
     "source_system": {
+      "aggregated_picks": {
+        "trades": 15,
+        "wr": 13.3,
+        "avg_pnl": -0.65,
+        "total_pnl": -9.71,
+        "level": "DANGER",
+        "reason": "aggregated_picks system has 13.3% WR and -0.65% avg PnL across 15 trades."
+      },
       "alpha_engine_fast": {
         "trades": 38,
         "wr": 39.5,
@@ -58,44 +110,28 @@
         "reason": "alpha_engine_fast system has 39.5% WR and -0.53% avg PnL across 38 trades."
       },
       "ml_crypto_pred": {
-        "trades": 49,
-        "wr": 34.7,
-        "avg_pnl": -0.27,
-        "total_pnl": -13.0,
+        "trades": 47,
+        "wr": 38.3,
+        "avg_pnl": -0.09,
+        "total_pnl": -4.0,
         "level": "CAUTION",
-        "reason": "ml_crypto_pred system has 34.7% WR and -0.27% avg PnL across 49 trades."
+        "reason": "ml_crypto_pred system has 38.3% WR and -0.09% avg PnL across 47 trades."
+      },
+      "claude_gainer_st": {
+        "trades": 124,
+        "wr": 40.3,
+        "avg_pnl": -1.67,
+        "total_pnl": -207.38,
+        "level": "CAUTION",
+        "reason": "claude_gainer_st system has 40.3% WR and -1.67% avg PnL across 124 trades."
       },
       "claude_gainer": {
-        "trades": 68,
-        "wr": 38.2,
-        "avg_pnl": -3.32,
-        "total_pnl": -225.76,
-        "level": "CAUTION",
-        "reason": "claude_gainer system has 38.2% WR and -3.32% avg PnL across 68 trades."
-      },
-      "luxalgo_filters": {
-        "trades": 154,
-        "wr": 37.7,
-        "avg_pnl": -0.18,
-        "total_pnl": -27.12,
-        "level": "CAUTION",
-        "reason": "luxalgo_filters system has 37.7% WR and -0.18% avg PnL across 154 trades."
-      },
-      "aggregated_picks": {
-        "trades": 16,
-        "wr": 25.0,
-        "avg_pnl": -0.69,
-        "total_pnl": -11.0,
+        "trades": 22,
+        "wr": 13.6,
+        "avg_pnl": -5.67,
+        "total_pnl": -124.63,
         "level": "DANGER",
-        "reason": "aggregated_picks system has 25.0% WR and -0.69% avg PnL across 16 trades."
-      },
-      "signal_validation": {
-        "trades": 20,
-        "wr": 35.0,
-        "avg_pnl": -0.34,
-        "total_pnl": -6.71,
-        "level": "CAUTION",
-        "reason": "signal_validation system has 35.0% WR and -0.34% avg PnL across 20 trades."
+        "reason": "claude_gainer system has 13.6% WR and -5.67% avg PnL across 22 trades."
       },
       "copy_trader_clones": {
         "trades": 11,
@@ -108,8 +144,8 @@
     }
   },
   "summary": {
-    "danger_count": 3,
-    "caution_count": 9,
-    "total_flags": 12
+    "danger_count": 5,
+    "caution_count": 11,
+    "total_flags": 16
   }
 }
