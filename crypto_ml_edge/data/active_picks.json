@@ -228,6 +228,52 @@
           "Base confidence: 0.73"
         ]
       }
+    },
+    {
+      "id": "connors_rsi2::XRP-USD::2026-04-03",
+      "symbol": "XRP-USD",
+      "pair": "XRP-USD",
+      "symbol_display": "XRP-USD",
+      "asset_class": "Crypto",
+      "asset_description": null,
+      "timeframe": "1d",
+      "direction": "long",
+      "confidence": 0.73,
+      "tier": "MEDIUM",
+      "entry_price": 1.318263,
+      "tp_price": 1.3775166,
+      "sl_price": 1.268885,
+      "position_size_usd": 356.0,
+      "position_size_pct": 0.0356,
+      "risk_reward_ratio": 1.2,
+      "max_hold_bars": 10,
+      "signal_time": "2026-04-03T06:41:14Z",
+      "signal_time_est": "2026-04-03 01:41:14 AM EST",
+      "source": "quick_engine",
+      "status": "active",
+      "bars_held": 0,
+      "audit": {
+        "strategy_id": "connors_rsi2",
+        "strategy_name": "Connors RSI-2 Mean Reversion",
+        "reasons": [
+          "RSI-2 = 0.0 (EXTREME OVERSOLD, threshold < 5)",
+          "Connors RSI = 37.8",
+          "Below 200-day SMA (trend: BEAR)",
+          "RSI-2=0.0 EXTREME OVERSOLD (<5.0). ConnorsRSI=37.8. Price below 200SMA ($2.01). Academic: Connors 2008 -- 73% WR historically."
+        ],
+        "academic_source": "Connors & Alvarez (2008) 'Short Term Trading Strategies That Work'",
+        "market_regime": "bear",
+        "strategy_indicators": {
+          "rsi2": 0.0,
+          "connors_rsi": 37.76,
+          "sma200": 2.0096,
+          "atr": 0.0494
+        },
+        "confidence_factors": [
+          "Base confidence: 0.73",
+          "Below 200 SMA penalty: -0.10"
+        ]
+      }
     }
   ],
   "closed_picks": [
@@ -1549,7 +1595,7 @@
       "pnl_pct": -0.0019
     }
   ],
-  "generated_at": "2026-04-03T06:27:11Z",
+  "generated_at": "2026-04-03T06:41:47Z",
   "engine_version": "1.0.0",
   "capital_base": 10000,
   "gainer_picks": [],
@@ -1573,15 +1619,17 @@
   "model_health": {
     "models_loaded": 10,
     "last_training": "2026-02-25T16:01:47.857078+00:00",
-    "last_scan": "2026-04-03T06:26:42Z",
+    "last_scan": "2026-04-03T06:41:19Z",
     "dsr_pass_count": 10,
     "dsr_fail_count": 3
   },
   "quick_engine": {
     "strategies_active": 3,
-    "last_scan_est": "2026-04-03 01:26:31 AM EST",
-    "last_scan_utc": "2026-04-03T06:26:42Z",
-    "strategy_counts": {},
+    "last_scan_est": "2026-04-03 01:41:12 AM EST",
+    "last_scan_utc": "2026-04-03T06:41:19Z",
+    "strategy_counts": {
+      "connors_rsi2": 1
+    },
     "errors": null
   }
 }
