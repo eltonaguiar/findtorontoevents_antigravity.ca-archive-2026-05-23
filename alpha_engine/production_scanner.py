@@ -2766,7 +2766,7 @@ def main():
         if os.path.exists(_kill_list_path):
             with open(_kill_list_path) as _kf:
                 _kdata = json.load(_kf)
-                for _ks in _kdata.get("institutional_kill_list", []):
+                for _ks in _kdata.get("strategies", _kdata.get("institutional_kill_list", [])):
                     _institutional_kills.add(_ks.lower())
         
         _wl_path = os.path.join(os.path.dirname(__file__), "data", "core_whitelist.json")
