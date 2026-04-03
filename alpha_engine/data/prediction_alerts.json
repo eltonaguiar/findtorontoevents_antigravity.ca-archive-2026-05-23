@@ -1,10 +1,18 @@
 {
   "alerts": [
     {
-      "type": "PSI_SHIFT",
+      "type": "MODEL_FLAT",
+      "severity": "WARNING",
+      "message": "Prediction variance 0.0028 < 0.01 -- model not discriminating between good and bad picks",
+      "timestamp": "2026-04-03T03:14:37.494203+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "PSI = 0.925 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-03T02:38:37.405842+00:00"
+      "message": "Strategy 'quan_engine_scalp' has 8 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_scalp",
+      "streak": 8,
+      "timestamp": "2026-04-03T03:14:37.519940+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -12,7 +20,7 @@
       "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 21,
-      "timestamp": "2026-04-03T02:38:37.451681+00:00"
+      "timestamp": "2026-04-03T03:14:37.519967+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -20,25 +28,33 @@
       "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
       "streak": 13,
-      "timestamp": "2026-04-03T02:38:37.451704+00:00"
+      "timestamp": "2026-04-03T03:14:37.519976+00:00"
+    },
+    {
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "11 consecutive LONG trades system-wide -- possible herding / directional bias",
+      "direction": "LONG",
+      "streak": 11,
+      "timestamp": "2026-04-03T03:14:37.520200+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 3,
+    "total_alerts": 5,
     "critical": 3,
-    "warning": 0,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
-    "status": "ERROR",
-    "rolling_wr": null,
-    "center_line": null
+    "status": "NORMAL",
+    "rolling_wr": 0.1,
+    "center_line": 0.248
   },
   "prediction_dist": {
-    "psi": 0.9246,
-    "mean_shift": 0.029,
-    "current_var": 0.011
+    "psi": 0.1309,
+    "mean_shift": 0.006,
+    "current_var": 0.0028
   },
-  "updated_at": "2026-04-03T02:38:37.405842+00:00"
+  "updated_at": "2026-04-03T03:14:37.494203+00:00"
 }
