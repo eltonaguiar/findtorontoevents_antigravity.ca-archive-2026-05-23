@@ -129,13 +129,13 @@ TABLES = {
 # Indexes from CHATWITHIT.MD / TESTING_PROTOCOL operational queries
 # ---------------------------------------------------------------------------
 INDEXES = [
-    "CREATE INDEX IF NOT EXISTS idx_str_layer_created ON strategy_test_runs (strategy_id, test_layer, created_at)",
-    "CREATE INDEX IF NOT EXISTS idx_layer_asset ON strategy_test_runs (test_layer, asset_class)",
-    "CREATE INDEX IF NOT EXISTS idx_str_pass ON strategy_test_runs (strategy_id, pass_flag)",
-    "CREATE INDEX IF NOT EXISTS idx_whatif_strat ON strategy_whatif_results (strategy_id)",
-    "CREATE INDEX IF NOT EXISTS idx_portfolio_strat ON test_portfolio_positions (strategy_id)",
-    "CREATE INDEX IF NOT EXISTS idx_portfolio_status ON test_portfolio_positions (status)",
-    "CREATE INDEX IF NOT EXISTS idx_status_hist_strat ON strategy_status_history (strategy_id, changed_at)",
+    ("idx_str_layer_created", "strategy_test_runs", "(strategy_id, test_layer, created_at)"),
+    ("idx_layer_asset", "strategy_test_runs", "(test_layer, asset_class)"),
+    ("idx_str_pass", "strategy_test_runs", "(strategy_id, pass_flag)"),
+    ("idx_whatif_strat", "strategy_whatif_results", "(strategy_id)"),
+    ("idx_portfolio_strat", "test_portfolio_positions", "(strategy_id)"),
+    ("idx_portfolio_status", "test_portfolio_positions", "(status)"),
+    ("idx_status_hist_strat", "strategy_status_history", "(strategy_id, changed_at)"),
 ]
 
 
@@ -179,15 +179,14 @@ def main():
             print(f"  [FAIL] {name}: {exc}")
             failed += 1
 
-    # ── Create indexes (MySQL < 8.0.29 lacks IF NOT EXISTS for indexes) ──
+    # ── Create indexes (compatible with MySQL < 8.0.29) ──
     print()
     idx_ok = 0
     idx_skip = 0
-    for idx_sql in INDEXES:
-        # Extract index name for duplicate-safe fallback
-        idx_name = idx_sql.split("IF NOT EXISTS")[-1].strip().split()[0] if "IF NOT EXISTS" in idx_sql else "unknown"
+    for idx_name, table, cols in INDEXES:
+        sql = f"CREATE INDEX {idx_name} ON {table} {cols}"
         try:
-            cur.execute(idx_sql)
+            cur.execute(sql)
             print(f"  [IDX]  {idx_name}")
             idx_ok += 1
         except pymysql.err.OperationalError as exc:
@@ -195,18 +194,7 @@ def main():
                 print(f"  [SKIP] {idx_name} (already exists)")
                 idx_skip += 1
             else:
-                # MySQL < 8.0.29: strip IF NOT EXISTS and retry
-                fallback_sql = idx_sql.replace("IF NOT EXISTS ", "")
-                try:
-                    cur.execute(fallback_sql)
-                    print(f"  [IDX]  {idx_name}")
-                    idx_ok += 1
-                except pymysql.err.OperationalError as exc2:
-                    if "Duplicate key name" in str(exc2) or "1061" in str(exc2):
-                        print(f"  [SKIP] {idx_name} (already exists)")
-                        idx_skip += 1
-                    else:
-                        print(f"  [FAIL] {idx_name}: {exc2}")
+                print(f"  [FAIL] {idx_name}: {exc}")
         except Exception as exc:
             print(f"  [FAIL] {idx_name}: {exc}")
 

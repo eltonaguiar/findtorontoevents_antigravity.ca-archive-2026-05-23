@@ -150,6 +150,7 @@ SYSTEMS: Dict[str, str] = {
     "chatgpt_combined":     "battleground/data/chatgpt_combined_signals.json",
     "stocks_competition":   "STOCKS/competition/forward_picks.json",
     "smart_money":          "smart_money/data/active_picks.json",
+    "kol_consensus":        "predictions/data/kol_consensus_picks.json",
     # Removed dead systems: kimi_feb17 (no file), fc_crypto_pro (no file),
     # quantum_fusion (no file), crypto_gainer (empty file)
 }

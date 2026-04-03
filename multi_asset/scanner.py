@@ -1472,10 +1472,11 @@ STRATEGIES = {
     "bb_mean_reversion_forex": bb_mean_reversion_forex,
 }
 
-# VIX strategies — DISABLED by default (poor WR in current market)
-# Re-enable only when VIX > 30 for extended period
+# VIX strategies — RE-ENABLED as cross-asset variant
+# vix_spike_reversal hits 72% WR on equities (banned in crypto only).
+# The vix_reversal function already filters to stock/etf/futures categories.
 VIX_STRATEGIES = {
-    # "vix_reversal": vix_reversal,  # DISABLED: 0% WR in live trading
+    "vix_reversal": vix_reversal,  # RE-ENABLED: 72% WR on equities (CANDIDATE)
 }
 
 

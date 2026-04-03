@@ -18,8 +18,26 @@ import json
 import logging
 import os
 import re
+import sys
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
+
+# Mutation filter — enforce symbol-lock and direction-filter constraints
+# for CANDIDATE strategies derived from banned parents
+try:
+    from alpha_engine.strategy_mutations import (
+        check_mutation_filter,
+        get_mutation_for_parent,
+        ALL_MUTATIONS,
+        SYMBOL_LOCKED_VARIANTS,
+        DIRECTION_FILTERED_VARIANTS,
+    )
+    _MUTATIONS_AVAILABLE = True
+except ImportError:
+    _MUTATIONS_AVAILABLE = False
+    ALL_MUTATIONS = {}
+    SYMBOL_LOCKED_VARIANTS = {}
+    DIRECTION_FILTERED_VARIANTS = {}
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
@@ -130,6 +148,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
     
+    # Rapid Fire now_picks.json banned strategies (2026-04-02 leak fix: 183/500 picks were from these)
+    "macd_crossover",                             # 25-31% WR LONG/SHORT, 139 leaked picks
+    "rsi_overbought",                             # 29% WR SHORT, -17.1% PnL, 44 leaked picks
+
     # 0% WR strategies ( bleeding capital, identified 2026-03-26)
     "stoch-rsi-crypto",                           # 0% WR, -$4,000
     "keltner_compression_expansion_doge",         # 2.2% WR, -$57
@@ -1220,13 +1242,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # 15 combos with 100% WR across 141 picks — give massive boost when matched
     _100WR_COMBOS = {
         ("ml_crypto_predictor", "FETUSDT", "SHORT"): 25,
-        ("st_rsi_momentum_confluence", "ARBUSDT", "LONG"): 20,
-        ("st_rsi_momentum_confluence", "AVAXUSDT", "LONG"): 15,
+        # st_rsi_momentum_confluence combos REMOVED — strategy killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
         ("st_fear_greed_contrarian", "XRPUSDT", "LONG"): 15,
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
-        ("st_rsi_momentum_confluence", "ETHUSDT", "LONG"): 12,
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -1474,7 +1494,7 @@ _STRATEGY_SCORES = {
     "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
     "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
     "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
-    "st_rsi_momentum_confluence": 8,     # 62.8% WR, +0.63% avg PnL, n=258
+    # "st_rsi_momentum_confluence": REMOVED — killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
     "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
@@ -1531,6 +1551,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
         logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
         return False
+
+    # ── Mutation filter: enforce symbol-lock / direction-filter for CANDIDATE mutations ──
+    if _MUTATIONS_AVAILABLE and strategy in ALL_MUTATIONS:
+        direction = str(pick.get("direction", "") or "").upper()
+        allowed, mutation_reason = check_mutation_filter(strategy, symbol, direction)
+        if not allowed:
+            logger.debug(f"Pick rejected by mutation filter: {mutation_reason}")
+            return False
+
+    # ── Mutation re-attribution: if a BANNED parent strategy has a viable mutation,
+    #    re-attribute the pick to the mutation variant instead of hard-blocking ──
+    if _MUTATIONS_AVAILABLE and strategy in PERMANENTLY_KILLED_STRATEGIES:
+        direction = str(pick.get("direction", "") or "").upper()
+        variant_id = get_mutation_for_parent(strategy, symbol, direction)
+        if variant_id:
+            logger.info(
+                f"Pick re-attributed from banned {strategy} to mutation {variant_id} "
+                f"(symbol={symbol}, direction={direction})"
+            )
+            pick["strategy"] = variant_id
+            pick["_original_strategy"] = strategy
+            pick["_mutation_applied"] = True
+            strategy = variant_id  # update local var for downstream checks
 
     # PnL sanity check — flag picks with impossible PnL values
     _pnl = _float(pick.get("pnl_pct", 0))

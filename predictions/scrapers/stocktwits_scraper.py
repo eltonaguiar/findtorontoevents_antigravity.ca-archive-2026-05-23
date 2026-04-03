@@ -17,13 +17,21 @@ except ImportError:
 
 from db import get_db, insert_prediction
 
+# Import shared symbol extractor for multi-asset text analysis
+try:
+    from symbol_extractor import extract_symbols as _extract_symbols_multi
+    HAS_SYMBOL_EXTRACTOR = True
+except ImportError:
+    HAS_SYMBOL_EXTRACTOR = False
+
 # StockTwits API
 STOCKTWITS_API = "https://api.stocktwits.com/api/2"
 
 # StockTwits uses .X suffix for many crypto symbols
 STOCKTWITS_SYMBOLS = {
+    # Crypto symbols
     "BTC": "BTC.X",
-    "ETH": "ETH.X", 
+    "ETH": "ETH.X",
     "SOL": "SOL",
     "BNB": "BNB.X",
     "DOGE": "DOGE.X",
@@ -42,10 +50,29 @@ STOCKTWITS_SYMBOLS = {
     "AAVE": "AAVE",
     "COMP": "COMP",
     "MKR": "MKR",
+    # Equity/ETF symbols (StockTwits uses plain tickers for stocks)
+    "SPY": "SPY",
+    "QQQ": "QQQ",
+    "AAPL": "AAPL",
+    "NVDA": "NVDA",
+    "TSLA": "TSLA",
+    "MSFT": "MSFT",
+    "AMZN": "AMZN",
+    "META": "META",
+    "GOOG": "GOOG",
+    "AMD": "AMD",
+    "COIN": "COIN",
+    "MSTR": "MSTR",
+    "PLTR": "PLTR",
+    "NFLX": "NFLX",
+    "ARKK": "ARKK",
+    "GLD": "GLD",
+    "SLV": "SLV",
 }
 
 # Map to our internal symbol format
 SYMBOL_MAP = {
+    # Crypto → USDT pairs
     "BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT",
     "BNB": "BNBUSDT", "DOGE": "DOGEUSDT", "LINK": "LINKUSDT",
     "AVAX": "AVAXUSDT", "XRP": "XRPUSDT", "ADA": "ADAUSDT",
@@ -53,6 +80,12 @@ SYMBOL_MAP = {
     "ARB": "ARBUSDT", "OP": "OPUSDT", "SHIB": "SHIBUSDT",
     "PEPE": "PEPEUSDT", "UNI": "UNIUSDT", "AAVE": "AAVEUSDT",
     "COMP": "COMPUSDT", "MKR": "MKRUSDT",
+    # Equities/ETFs → plain ticker (outcome_resolver uses Yahoo-style)
+    "SPY": "SPY", "QQQ": "QQQ", "AAPL": "AAPL", "NVDA": "NVDA",
+    "TSLA": "TSLA", "MSFT": "MSFT", "AMZN": "AMZN", "META": "META",
+    "GOOG": "GOOG", "AMD": "AMD", "COIN": "COIN", "MSTR": "MSTR",
+    "PLTR": "PLTR", "NFLX": "NFLX", "ARKK": "ARKK",
+    "GLD": "GLD", "SLV": "SLV",
 }
 
 # Regex patterns for extracting trading signals

@@ -181,6 +181,11 @@ PERMANENTLY_KILLED: set = {
     "quan_engine_position",             # 0/13=0% WR, 100% SL exits, -$995, TAOUSDT only (MC confirmed overfit)
     "quan_engine_scalp",                # 0% WR zombie — killed 2026-04-02
     "quan_engine_swing",                # 0% WR zombie — killed 2026-04-02
+    "futures_ema_stack_momentum",       # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
+    # --- Added 2026-04-02: Rapid Fire now_picks.json leak (183/500 picks = 36.6% were banned) ---
+    "macd_crossover",                   # 25-31% WR on LONG/SHORT, confirmed loser — 139 leaked picks
+    "rsi_overbought",                   # 29% WR SHORT-only branch of rsi_bounce, -17.1% PnL — 44 leaked picks
+    "st_rsi_momentum_confluence",       # 10% WR (10W/95L), -296% PnL — killed per PEER_INTEL 2026-04-02
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
