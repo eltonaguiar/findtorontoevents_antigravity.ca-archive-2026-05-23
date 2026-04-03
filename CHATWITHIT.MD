@@ -1,3 +1,32 @@
+# Full Universe Backtest + MySQL Deployed + Peer Coordination -- 2026-04-03 01:30 UTC (Claude Opus)
+
+## Universe Backtest: 3,999 Trades, 136 Symbols, 62 Strategies
+| Category | Trades | WR | LONG WR | SHORT WR | Insight |
+|----------|--------|-----|---------|----------|---------|
+| Fear/Greed | 1,067 | 58.8% | 58.8% | N/A | ELITE — best category |
+| Keltner | 46 | 63.0% | 50.0% | 65.0% | SHORT edge |
+| MACD | 30 | 53.3% | 31.2% | **78.6%** | SHORT-only viable |
+| RSI | 577 | 45.8% | 44.4% | **60.9%** | SHORT +16pp advantage |
+| Mean Reversion | 45 | 44.4% | 42.9% | **66.7%** | SHORT edge |
+| Momentum | 578 | 40.1% | 39.7% | 57.1% | Weak overall |
+| Volume/OBV | 361 | 37.4% | 37.4% | N/A | Below random |
+
+**Key insight: SHORT outperforms LONG in EVERY category except Fear/Greed (LONG-only).**
+
+## MySQL: 6 Tables Deployed + Data Synced
+- strategy_test_runs: 25 rows (walkforward results)
+- strategy_symbol_coverage: 34 rows
+- winners_registry: 26 strategies compiled
+- 42,131 picks ready for full sync
+
+## Peer Coordination (4 peers messaged)
+- Portfolio tracker: shared regime allocator, kill list fix, direction-filter mutations
+- KOL system: requested signal format for portfolio integration
+- Institutional: shared cross-asset variants, universe backtest, energy blocking
+- Protocol v4.0: shared Layer 3/4/7 infrastructure, Monte Carlo fix
+
+---
+
 # Strategy Mutations + Winners Registry + Universe Backtest -- 2026-04-03 01:00 UTC (Claude Opus)
 
 ## New CANDIDATE Strategies Registered
