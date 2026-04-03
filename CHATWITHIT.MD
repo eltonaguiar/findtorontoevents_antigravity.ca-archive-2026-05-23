@@ -1,3 +1,32 @@
+# Stock PnL Verification: 40.61% CONDITIONALLY LEGITIMATE -- 2026-04-02 17:15 UTC (Claude Opus)
+
+## Prices Verified Against TradingView
+All 10 entry/exit prices fall within actual OHLC ranges. PnL math correct (40.62%).
+
+## Red Flags
+1. **6/8 winners from one crash-bounce event** (Mar 30 dip → Mar 31 recovery)
+2. **META double-counted** (2 LONG trades same day, different strategies)
+3. **Entry prices near day lows** (META 0.6% from exact bottom)
+4. **Only 10 trades** — need 50+ per TESTING_PROTOCOL
+
+## Per-Trade Verification
+| Trade | PnL | Entry In Range? | Exit Hit? | Concern |
+|-------|-----|----------------|-----------|---------|
+| TQQQ | +10.74% | Yes | Apr 1 H=43.98 | Near bottom |
+| META | +6.25% | Yes | Mar 31 H=573.69 | 0.6% from low |
+| META | +6.07% | Yes | Mar 31 H=573.69 | Double exposure |
+| SOXX | +6.80% | Yes | Apr 1 | OK |
+| GLD | +5.11% | Yes | Apr 1 | OK |
+| GOOGL | +4.15% | Yes | Mar 31 | OK |
+| NFLX | +3.83% | Yes | Apr 2 | OK |
+| AAPL | +3.03% | Yes | Apr 1 | OK |
+| XLE | -3.12% | Yes | SL hit | Loss legit |
+| XLE | -2.24% | Yes | SL hit | Loss legit |
+
+**Verdict**: Prices real, math correct. But 80% WR from 1 crash-bounce event ≠ proven system.
+
+---
+
 # Winner/Loser Analysis + Variant Strategies -- 2026-04-02 17:00 UTC (Claude Opus)
 
 ## Closed Pick Analysis (970 crypto, 21 equity, 8 forex)
