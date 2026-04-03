@@ -95,7 +95,37 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _sanitize_price_levels(pred: dict) -> dict:
+    """Sanitize TP/SL to prevent absurd values from corrupting outcomes.
+
+    Rules:
+    - TP/SL must be within 50% of entry_price (if entry_price exists)
+    - If no entry_price, TP/SL must be within 10x of each other
+    - Nullify values that fail sanity checks rather than rejecting the prediction
+    """
+    entry = pred.get("entry_price")
+    tp = pred.get("take_profit")
+    sl = pred.get("stop_loss")
+
+    if entry and entry > 0:
+        # TP/SL shouldn't be more than 50% away from entry for crypto/stocks
+        max_dist = entry * 0.50
+        if tp is not None and abs(tp - entry) > max_dist:
+            pred["take_profit"] = None
+        if sl is not None and abs(sl - entry) > max_dist:
+            pred["stop_loss"] = None
+    elif tp and sl and sl > 0:
+        # No entry — check TP vs SL ratio isn't absurd
+        ratio = tp / sl if sl > 0 else 999
+        if ratio > 10 or ratio < 0.1:
+            pred["take_profit"] = None
+            pred["stop_loss"] = None
+
+    return pred
+
+
 def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
+    pred = _sanitize_price_levels(pred)
     if pred.get("source_url"):
         existing = conn.execute(
             "SELECT id FROM predictions WHERE source_url = ?",
