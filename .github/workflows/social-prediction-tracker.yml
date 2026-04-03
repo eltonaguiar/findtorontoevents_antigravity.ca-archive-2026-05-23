@@ -175,7 +175,11 @@ jobs:
         run: cd predictions && python scrapers/web_kol_scraper.py
         continue-on-error: true
 
-      # ── KOL Performance & Consensus ──
+      # ── KOL Enrichment, Performance & Consensus ──
+      - name: Enrich predictions with live prices
+        run: cd predictions && python -c "from kol.enrich_predictions import enrich_active_predictions; enrich_active_predictions()"
+        continue-on-error: true
+
       - name: Compute KOL performance stats
         run: cd predictions && python -c "from kol.kol_performance_tracker import update_all_kol_stats; update_all_kol_stats()"
         continue-on-error: true

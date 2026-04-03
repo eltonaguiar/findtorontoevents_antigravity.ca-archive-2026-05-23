@@ -178,13 +178,22 @@ def extract_predictions_from_articles(
         if dir_match:
             dir_word = dir_match.group(1).lower()
             direction = "LONG" if dir_word in ("long", "bullish") else "SHORT"
-        elif er_sentiment > 0.3:
+        elif er_sentiment > 0.15:
             direction = "LONG"
-        elif er_sentiment < -0.3:
+        elif er_sentiment < -0.15:
             direction = "SHORT"
         else:
-            # No clear signal — skip
-            continue
+            # Weak/neutral sentiment — still capture with neutral direction
+            # based on keyword fallback
+            text_lower = combined.lower()
+            bull_kw = sum(1 for w in ("rally", "surge", "bullish", "gain", "rise", "breakout", "buy", "accumulate") if w in text_lower)
+            bear_kw = sum(1 for w in ("crash", "drop", "bearish", "fear", "sell", "dump", "plunge", "collapse") if w in text_lower)
+            if bull_kw > bear_kw:
+                direction = "LONG"
+            elif bear_kw > bull_kw:
+                direction = "SHORT"
+            else:
+                continue  # Truly neutral — skip
 
         # Extract price levels
         entry_m = ENTRY_RE.search(combined)
