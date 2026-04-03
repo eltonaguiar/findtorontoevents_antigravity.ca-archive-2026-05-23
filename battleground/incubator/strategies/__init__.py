@@ -10,6 +10,7 @@ from .tournament_ema_momentum_v1 import TournamentEmaMomentumStrategy
 from .tournament_macd_rsi_v1 import TournamentMacdRsiStrategy
 from .volatility_regime_switch_v1 import VolatilityRegimeSwitchStrategy
 from .nadaraya_watson_envelope_v1 import NadarayaWatsonEnvelopeStrategy
+from .keltner_compression_generic_v1 import KeltnerCompressionGenericV1
 
 # Registry: name -> class. The runner iterates this dict.
 STRATEGY_REGISTRY = {
@@ -25,6 +26,7 @@ STRATEGY_REGISTRY = {
     "tournament_macd_rsi_v1": TournamentMacdRsiStrategy,
     "volatility_regime_switch_v1": VolatilityRegimeSwitchStrategy,
     "nadaraya_watson_envelope_v1": NadarayaWatsonEnvelopeStrategy,
+    "keltner_compression_generic_v1": KeltnerCompressionGenericV1,
 }
 
 __all__ = [
@@ -40,5 +42,6 @@ __all__ = [
     "TournamentMacdRsiStrategy",
     "VolatilityRegimeSwitchStrategy",
     "NadarayaWatsonEnvelopeStrategy",
+    "KeltnerCompressionGenericV1",
     "STRATEGY_REGISTRY",
 ]
