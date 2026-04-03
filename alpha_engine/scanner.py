@@ -3485,8 +3485,8 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
 
         # Open pick with cost-adjusted TP and risk-based allocation
         pick_id = db.open_pick({
-            "strategy": signal["strategy"],
-            "symbol": signal["symbol"],
+            "strategy": signal.get("strategy", ""),
+            "symbol": signal.get("symbol", ""),
             "category": category,
             "signal_type": signal_type,
             "entry_price": entry_price,
