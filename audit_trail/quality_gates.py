@@ -1242,13 +1242,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # 15 combos with 100% WR across 141 picks — give massive boost when matched
     _100WR_COMBOS = {
         ("ml_crypto_predictor", "FETUSDT", "SHORT"): 25,
-        ("st_rsi_momentum_confluence", "ARBUSDT", "LONG"): 20,
-        ("st_rsi_momentum_confluence", "AVAXUSDT", "LONG"): 15,
+        # st_rsi_momentum_confluence combos REMOVED — strategy killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
         ("st_fear_greed_contrarian", "XRPUSDT", "LONG"): 15,
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
-        ("st_rsi_momentum_confluence", "ETHUSDT", "LONG"): 12,
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -1496,7 +1494,7 @@ _STRATEGY_SCORES = {
     "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
     "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
     "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
-    "st_rsi_momentum_confluence": 8,     # 62.8% WR, +0.63% avg PnL, n=258
+    # "st_rsi_momentum_confluence": REMOVED — killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
     "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
