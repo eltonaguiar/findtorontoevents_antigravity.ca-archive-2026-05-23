@@ -542,6 +542,8 @@ def _load_portfolios() -> dict:
             "H_forex_carry_reversion": json.loads(json.dumps(template)),
             "I_futures_commodity_momentum": json.loads(json.dumps(template)),
             "J_etf_rotation": json.loads(json.dumps(template)),
+            "F_momentum_continuation": json.loads(json.dumps(template)),
+            "G_atr_compression_breakout": json.loads(json.dumps(template)),
         },
     }
 
@@ -1050,6 +1052,171 @@ def generate_etf_picks() -> list:
     return picks[:MAX_POSITIONS]
 
 
+# ─── Portfolio F_momentum_continuation: Momentum Continuation ────────
+
+def generate_momentum_continuation_picks() -> list:
+    """Portfolio F: Momentum Continuation — catches pre-pump setups.
+    Based on gainer analysis: 17/18 top gainers had RSI 35-60, ATR<3%, EMA9>EMA21.
+    """
+    picks = []
+    for sym in SYMBOLS:
+        try:
+            klines = _fetch_klines(sym, "1h", 50)
+            if len(klines) < 30:
+                continue
+            closes = [float(k[4]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            rsi = _compute_rsi(closes, 14)
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            atr = _fetch_atr(sym, 14)
+            atr_pct = (atr / price * 100) if price > 0 and atr > 0 else 999
+
+            # Volume increasing: last 6h avg > prior 12h avg
+            recent_vol = volumes[-6:] if len(volumes) >= 6 else volumes
+            prior_vol = volumes[-18:-6] if len(volumes) >= 18 else volumes[:len(volumes)//2]
+            avg_recent = sum(recent_vol) / len(recent_vol) if recent_vol else 0
+            avg_prior = sum(prior_vol) / len(prior_vol) if prior_vol else 1
+            vol_increasing = avg_recent > avg_prior * 1.1  # 10% volume increase
+
+            # Bollinger position
+            mid, upper, lower = _compute_bollinger(closes, 20, 2.0)
+            bb_position = (price - lower) / (upper - lower) if upper != lower else 0.5
+
+            # LONG signal: momentum continuation setup
+            if (35 <= rsi <= 60
+                    and ema9 > ema21
+                    and atr_pct < 3.0
+                    and vol_increasing
+                    and bb_position > 0.5):
+                # Confidence based on how many factors align
+                conf = 0.60
+                if rsi >= 45:
+                    conf += 0.05
+                if atr_pct < 2.0:
+                    conf += 0.05
+                if avg_recent > avg_prior * 1.3:
+                    conf += 0.05
+                if bb_position > 0.6:
+                    conf += 0.05
+                conf = min(conf, 0.85)
+
+                # Tight R:R per PEER_INTEL: optimal crypto R:R is 1.0-1.5
+                tp_pct = 0.025  # 2.5% TP
+                sl_pct = 0.018  # 1.8% SL → R:R ~1.4
+
+                reason = (f"Momentum LONG: RSI={rsi:.0f} (neutral zone), "
+                         f"EMA9>EMA21, ATR={atr_pct:.1f}%<3%, "
+                         f"Vol+{((avg_recent/avg_prior-1)*100):.0f}%, BB={bb_position:.2f}")
+                picks.append(_make_pick(sym, "LONG", price, tp_pct, sl_pct, conf,
+                                        "momentum_continuation", reason))
+
+            # SHORT signal: momentum exhaustion (opposite conditions)
+            elif (rsi > 70
+                    and ema9 < ema21
+                    and vol_increasing
+                    and bb_position < 0.3):
+                conf = 0.65
+                tp_pct = 0.020
+                sl_pct = 0.015
+                reason = (f"Momentum SHORT: RSI={rsi:.0f} (overbought), "
+                         f"EMA9<EMA21, Vol+{((avg_recent/avg_prior-1)*100):.0f}%")
+                picks.append(_make_pick(sym, "SHORT", price, tp_pct, sl_pct, conf,
+                                        "momentum_continuation", reason))
+        except Exception:
+            continue
+    return picks[:MAX_POSITIONS]
+
+
+# ─── Portfolio G_atr_compression_breakout: ATR Compression Breakout ───
+
+def generate_atr_compression_breakout_picks() -> list:
+    """Portfolio G: ATR Compression Breakout — low volatility squeeze before expansion.
+    61% of top gainers had ATR < 3% before the move. ADX > 20 confirms trend starting.
+    """
+    picks = []
+    for sym in SYMBOLS:
+        try:
+            klines = _fetch_klines(sym, "1h", 50)
+            if len(klines) < 30:
+                continue
+            closes = [float(k[4]) for k in klines]
+            highs = [float(k[2]) for k in klines]
+            lows = [float(k[3]) for k in klines]
+            volumes = [float(k[5]) for k in klines]
+            price = closes[-1]
+            if price <= 0:
+                continue
+
+            atr = _fetch_atr(sym, 14)
+            atr_pct = (atr / price * 100) if price > 0 and atr > 0 else 999
+            rsi = _compute_rsi(closes, 14)
+            ema9 = _compute_ema(closes, 9)
+            ema21 = _compute_ema(closes, 21)
+            mid, upper, lower = _compute_bollinger(closes, 20, 2.0)
+            bb_width = (upper - lower) / mid * 100 if mid > 0 else 999
+
+            # ADX approximation: use directional movement
+            # Simplified: trend strength from EMA slope
+            if len(closes) >= 10:
+                slope = (closes[-1] - closes[-10]) / closes[-10] * 100
+            else:
+                slope = 0
+
+            # Volume spike: current > 1.5x 20-period average
+            avg_vol_20 = sum(volumes[-20:]) / min(len(volumes), 20) if volumes else 0
+            vol_spike = volumes[-1] > avg_vol_20 * 1.5 if avg_vol_20 > 0 else False
+
+            # LONG: ATR compressed + BB squeeze + trend starting up + volume spike
+            if (atr_pct < 3.0
+                    and bb_width < 4.0
+                    and ema9 > ema21
+                    and slope > 0.5
+                    and (vol_spike or rsi > 50)):
+                conf = 0.62
+                if atr_pct < 2.0:
+                    conf += 0.05
+                if vol_spike:
+                    conf += 0.08
+                if bb_width < 2.5:
+                    conf += 0.05
+                conf = min(conf, 0.85)
+
+                tp_pct = 0.030  # 3% TP (breakout moves are larger)
+                sl_pct = 0.015  # 1.5% SL → R:R 2.0
+
+                reason = (f"Compression LONG: ATR={atr_pct:.1f}%<3%, "
+                         f"BB_width={bb_width:.1f}%<4%, slope=+{slope:.1f}%, "
+                         f"{'VolSpike ' if vol_spike else ''}RSI={rsi:.0f}")
+                picks.append(_make_pick(sym, "LONG", price, tp_pct, sl_pct, conf,
+                                        "atr_compression_breakout", reason))
+
+            # SHORT: compression + breakdown
+            elif (atr_pct < 3.0
+                    and bb_width < 4.0
+                    and ema9 < ema21
+                    and slope < -0.5
+                    and (vol_spike or rsi < 45)):
+                conf = 0.62
+                if vol_spike:
+                    conf += 0.08
+                conf = min(conf, 0.85)
+
+                tp_pct = 0.025
+                sl_pct = 0.015
+                reason = (f"Compression SHORT: ATR={atr_pct:.1f}%<3%, "
+                         f"BB_width={bb_width:.1f}%<4%, slope={slope:.1f}%")
+                picks.append(_make_pick(sym, "SHORT", price, tp_pct, sl_pct, conf,
+                                        "atr_compression_breakout", reason))
+        except Exception:
+            continue
+    return picks[:MAX_POSITIONS]
+
+
 def run_all_portfolios() -> dict:
     """Main entry — run hourly for all theory portfolios."""
     now = datetime.now(timezone.utc)
@@ -1065,6 +1232,8 @@ def run_all_portfolios() -> dict:
         "H_forex_carry_reversion": generate_forex_picks,
         "I_futures_commodity_momentum": generate_futures_picks,
         "J_etf_rotation": generate_etf_picks,
+        "F_momentum_continuation": generate_momentum_continuation_picks,
+        "G_atr_compression_breakout": generate_atr_compression_breakout_picks,
     }
 
     for name, gen_fn in generators.items():
