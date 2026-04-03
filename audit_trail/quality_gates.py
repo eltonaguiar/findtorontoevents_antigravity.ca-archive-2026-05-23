@@ -130,6 +130,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
     
+    # Rapid Fire now_picks.json banned strategies (2026-04-02 leak fix: 183/500 picks were from these)
+    "macd_crossover",                             # 25-31% WR LONG/SHORT, 139 leaked picks
+    "rsi_overbought",                             # 29% WR SHORT, -17.1% PnL, 44 leaked picks
+
     # 0% WR strategies ( bleeding capital, identified 2026-03-26)
     "stoch-rsi-crypto",                           # 0% WR, -$4,000
     "keltner_compression_expansion_doge",         # 2.2% WR, -$57
