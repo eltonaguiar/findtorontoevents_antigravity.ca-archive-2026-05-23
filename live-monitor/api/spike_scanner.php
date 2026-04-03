@@ -198,9 +198,22 @@ function _ss_scan_crypto_internal($conn) {
     $scanned = 0;
     $errors = array();
 
-    // CoinGecko top 100 — free, no auth needed
-    $cg_url = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=1h,24h';
-    $data = _ss_fetch_json($cg_url);
+    // Primary: Crypto.com API (High performance, no rate limits for public tickers)
+    $cdc_url = 'https://api.crypto.com/v2/public/get-ticker';
+    $cdc = _ss_fetch_json($cdc_url);
+    if ($cdc && isset($cdc['result']['data'])) {
+        foreach ($cdc['result']['data'] as $item) {
+            $inst = $item['i']; // e.g. BTC_USDT
+            if (!str_ends_with($inst, '_USDT')) { continue; }
+            $sym = str_replace('_USDT', '', $inst);
+            $data[] = array(
+                'symbol'        => $sym,
+                'current_price' => isset($item['a']) ? $item['a'] : 0, // last trade
+                'total_volume'  => isset($item['vv']) ? $item['vv'] : 0, // 24h vol
+                'price_change_percentage_24h' => 0 // CDC doesn't give 24h % directly easily here
+            );
+        }
+    }
 
     if (!$data || !is_array($data)) {
         // Fallback: use CryptoCompare

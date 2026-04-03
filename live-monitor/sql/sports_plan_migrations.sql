@@ -54,3 +54,11 @@ CREATE TABLE IF NOT EXISTS `lm_sports_pre_game_features` (
 -- FROM lm_sports_bets
 -- WHERE result IS NOT NULL AND result != ''
 -- GROUP BY sport, market, book, odds_bucket;
+
+-- Optional: extra columns on lm_sports_bets for line history and audit (uncomment and run once per host).
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `initial_odds` decimal(10,4) DEFAULT NULL;
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `final_odds` decimal(10,4) DEFAULT NULL;
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `odds_change_pct` decimal(8,4) DEFAULT NULL;
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `placed_at_utc` datetime DEFAULT NULL;
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `raw_events_json` mediumtext;
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `book_jurisdiction` varchar(16) DEFAULT NULL;

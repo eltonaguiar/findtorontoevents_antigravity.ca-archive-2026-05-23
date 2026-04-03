@@ -112,6 +112,18 @@ def compute_clean_metrics(closed_picks, cap_pct=10.0):
     else:
         median_trade_pnl = (sorted_pnls[n // 2 - 1] + sorted_pnls[n // 2]) / 2
 
+    # ── 3. Institutional Purge (Toxic Assets & Broken Systems) ──
+    # These symbols and systems are excluded from "Purged" metrics
+    # because they represent data errors, tracking failures, or extreme anomalies.
+    purge_symbols = {"TRXUSDT", "KATUSDT", "KITEUSDT", "RESOLVUSDT"}
+    purge_systems = {"mercury2_fast", "mercury2_slow"}
+    
+    purged = [p for p in resolved if 
+              p.get("symbol", "").upper() not in purge_symbols and
+              p.get("source_system", "").lower() not in purge_systems]
+    purged_pnls = [float(p.get("pnl_pct", 0) or 0) for p in purged]
+    total_pnl_purged = sum(purged_pnls)
+
     # Sharpe ratio (per-trade, not annualized)
     sharpe_per_trade = None
     if n >= 5:
@@ -170,15 +182,28 @@ def compute_clean_metrics(closed_picks, cap_pct=10.0):
 
     # Top 5 symbols by PnL contribution
     top_symbols = sorted(symbol_pnl.items(), key=lambda x: abs(x[1]), reverse=True)[:5]
-    top_symbols_detail = [
-        {"symbol": sym, "pnl": round(pnl, 2),
-         "pct_of_total": round(abs(pnl) / abs(total_pnl_raw) * 100, 1) if total_pnl_raw != 0 else 0}
-        for sym, pnl in top_symbols
-    ]
+    top_symbols_detail = []
+    for sym, pnl in top_symbols:
+        item = {
+            "symbol": sym, 
+            "pnl": round(pnl, 2),
+            "pct_of_total": round(abs(pnl) / abs(total_pnl_raw) * 100, 1) if total_pnl_raw != 0 else 0
+        }
+        if sym.upper() in purge_symbols:
+            item["is_purged"] = True
+            item["tooltip"] = f"Symbol {sym} is a known outlier/toxic asset. It is purged from Institutional Alpha metrics."
+        top_symbols_detail.append(item)
+
+    # Tooltip data (v102: "Do It" Purge)
+    purged_count = len(resolved) - len(purged)
+    purge_summary = f"Purged {purged_count} toxic/broken outliers (TRX, KATUSDT, Mercury2) from 'Purged PnL'."
 
     return {
         "total_pnl_raw": round(total_pnl_raw, 2),
         "total_pnl_capped": round(total_pnl_capped, 2),
+        "purged_pnl_raw": round(total_pnl_purged, 2),
+        "purged_count": purged_count,
+        "purge_summary": purge_summary,
         "cap_pct": cap_pct,
         "avg_trade_pnl": round(avg_trade_pnl, 2),
         "avg_trade_pnl_capped": round(avg_trade_pnl_capped, 2),

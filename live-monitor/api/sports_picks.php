@@ -68,6 +68,10 @@ function sports_decimal_to_american($dec) {
 
 function sports_action_today($mysqli) {
     $sport = isset($_GET['sport']) ? $_GET['sport'] : 'all';
+    $dual_mode = 'ev_primary';
+    if (isset($_GET['dual_mode']) && $_GET['dual_mode'] === 'stability') {
+        $dual_mode = 'stability';
+    }
     $dr = $mysqli->query("SELECT MAX(pick_date) AS d FROM lm_sports_daily_picks");
     $pickDate = date('Y-m-d');
     if ($dr && ($drow = $dr->fetch_assoc()) && $drow['d'] !== null && $drow['d'] !== '') {
@@ -116,6 +120,18 @@ function sports_action_today($mysqli) {
             $grade = sports_ev_to_grade($ev);
             $score = min(100, intval(35 + $ev * 4));
             $bk = isset($row['best_book_key']) ? $row['best_book_key'] : '';
+            $decOdds = floatval($row['best_odds']);
+            $bookBonus = sports_ca_book($bk) ? 6 : 0;
+            $oddNudge = 0;
+            if ($decOdds > 0 && $decOdds < 2.5) {
+                $oddNudge = 4;
+            } else if ($decOdds >= 6.0) {
+                $oddNudge = 2;
+            }
+            $composite_score = min(100, intval(22 + $ev * 2.6 + $bookBonus + $oddNudge));
+            if ($dual_mode === 'stability') {
+                $composite_score = min(100, intval(30 + $ev * 2.0 + ($bookBonus * 0.5)));
+            }
             $vb = array(
                 'sport' => $row['sport'],
                 'sport_short' => sports_sport_short($row['sport']),
@@ -127,16 +143,18 @@ function sports_action_today($mysqli) {
                 'bet_type' => $row['pick_type'],
                 'outcome_name' => $row['outcome_name'],
                 'best_book' => $row['best_book'],
-                'best_odds' => floatval($row['best_odds']),
+                'best_odds' => $decOdds,
                 'american_odds' => sports_decimal_to_american($row['best_odds']),
                 'ev_pct' => $ev,
                 'kelly_bet' => floatval($row['kelly_bet']),
                 'win_probability' => ($row['best_odds'] > 0) ? round(100.0 / floatval($row['best_odds']), 2) : 0,
                 'rating_grade' => $grade,
                 'rating_score' => $score,
+                'composite_score' => $composite_score,
+                'dual_mode' => $dual_mode,
                 'recommendation' => $rec,
                 'rec_detail' => 'EV-driven paper recommendation.',
-                'rating_reasons' => array('EV% from multi-book consensus', 'CA-legal book boost when applicable'),
+                'rating_reasons' => array('EV% from multi-book consensus', 'CA-legal book boost when applicable', 'Composite blends EV, book quality, odds bucket'),
                 'is_canadian_book' => sports_ca_book($bk),
                 'event_id' => $row['event_id'],
             );
@@ -202,6 +220,8 @@ function sports_action_today($mysqli) {
             'takes' => $takes,
             'waits' => $waits,
             'avg_ev_pct' => $avgEv,
+            'dual_mode' => $dual_mode,
+            'scoring_version' => 'composite_v1',
         ),
     ));
 }
