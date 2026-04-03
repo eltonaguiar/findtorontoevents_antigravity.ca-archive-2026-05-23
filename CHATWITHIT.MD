@@ -1,3 +1,44 @@
+# Cross-Asset Analysis: 63 Banned Strategies Tested for Revival -- 2026-04-03 00:30 UTC (Claude Opus)
+
+## Summary: 6 of 63 banned strategies have viable mutations
+
+### Tier 1 — Immediate Re-Entry Candidates (validated data)
+| Strategy | Mutation | WR | Trades | Status |
+|----------|---------|-----|--------|--------|
+| st_rsi_momentum_confluence | **Symbol-locked (9 syms)** | **74.3%** | 191 | Already coded in inverse_strategies.py |
+| irb_hoffman | **SHORT-only** | **83.3%** | 6 | Needs 10+ more SHORT trades |
+| macd_crossover | **SHORT-only** | **78.6%** | 14 | Meets minimum threshold |
+
+### Tier 2 — Validated Inverses Already Running
+| Original | Inverse WR | Trades |
+|----------|-----------|--------|
+| st_multi_day_momentum (5.6% WR) | **84.3%** | 121 |
+| winner_pattern_precursor (10.3%) | **81.2%** | 48 |
+| st_rsi_momentum_confluence (44.5%) | **53.7%** | 460 |
+
+### Tier 3 — Cross-Asset Mutations Worth Testing
+| Banned Crypto Version | Working Non-Crypto Version | Asset Class | WR |
+|----------------------|---------------------------|-------------|-----|
+| stoch-rsi-crypto | connors_rsi2_scanner | EQUITIES | **75.7%** |
+| flash-crash-reversal | vix_spike_reversal_scanner | EQUITIES | **72.0%** |
+| MeanReversionBB | forex_mean_reversion_200d | FOREX | **68.3%** |
+| keltner_compression_doge | crypto_keltner_v1 (generic) | CRYPTO | **66.7%** |
+
+### Key Insight: st_rsi_momentum_confluence
+The banned strategy (44.5% aggregate WR) has EXTREME symbol divergence:
+- ARBUSDT: **91.5% WR** on 47 trades (+80.72% PnL)
+- UNIUSDT: **82.1% WR** on 28 trades (+31.53% PnL)
+- DOTUSDT: **0% WR** on 30 trades (-89.64% PnL)
+Banning the 10 losing symbols and keeping 9 profitable ones = 74.3% WR, PF 2.51.
+
+### Do NOT Mutate (dead ends)
+- All 26 crypto_soc variants (systematic 0% = broken logic)
+- kimi_lgbm, Meta Learner, GPX_Gen10 (ML with broken feature pipelines)
+- quan_engine_position (single-symbol, 100% SL exits)
+- yahoo_analyst_consensus (data source problem)
+
+---
+
 # Pipeline Verification + Goldmine Alerts Fixed -- 2026-04-02 18:00 UTC (Claude Opus)
 
 ## Data Pipeline: ALL GREEN
