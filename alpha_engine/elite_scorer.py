@@ -82,6 +82,58 @@ TIER2_COINS: set[str] = {
     'ZECUSDT', 'QNTUSDT', 'TAOUSDT', 'RUNEUSDT', 'PENDLEUSDT', 'WIFUSDT',
 }  # top 50
 
+# ---------------------------------------------------------------------------
+# KOL consensus alignment cache.
+# Loaded once per scoring batch from predictions/data/kol_consensus_picks.json.
+# Provides bonus when non-KOL picks align with KOL consensus direction.
+# ---------------------------------------------------------------------------
+_KOL_CONSENSUS_CACHE: dict[tuple[str, str], dict] | None = None
+_KOL_CACHE_TIME: float = 0
+
+
+def _check_kol_alignment(symbol: str, direction: str) -> dict | None:
+    """Check if a pick's symbol+direction aligns with active KOL consensus.
+
+    Returns {"bonus": int, "strength": str, "count": int} or None.
+    Cache refreshes every 5 minutes.
+    """
+    global _KOL_CONSENSUS_CACHE, _KOL_CACHE_TIME
+
+    now = time.time()
+    if _KOL_CONSENSUS_CACHE is None or (now - _KOL_CACHE_TIME) > 300:
+        _KOL_CONSENSUS_CACHE = {}
+        kol_path = Path(__file__).parent.parent / "predictions" / "data" / "kol_consensus_picks.json"
+        if kol_path.exists():
+            try:
+                with open(kol_path) as f:
+                    picks = json.load(f)
+                for p in (picks if isinstance(picks, list) else []):
+                    sym = (p.get("symbol") or "").upper()
+                    d = (p.get("direction") or "").upper()
+                    if sym and d:
+                        strength = p.get("reason", "")
+                        count = p.get("consensus_count", 0) or 0
+                        diversity = p.get("kol_category_diversity", 1) or 1
+                        bonus = 0
+                        if "ULTRA" in strength:
+                            bonus = 5
+                        elif "STRONG" in strength:
+                            bonus = 3
+                        elif "MODERATE" in strength:
+                            bonus = 1
+                        _KOL_CONSENSUS_CACHE[(sym, d)] = {
+                            "bonus": bonus,
+                            "strength": strength,
+                            "count": count,
+                            "diversity": diversity,
+                        }
+            except (json.JSONDecodeError, OSError):
+                pass
+        _KOL_CACHE_TIME = now
+
+    key = (symbol.upper(), direction.upper())
+    return _KOL_CONSENSUS_CACHE.get(key)
+
 
 def market_cap_tier_score(symbol: str, category: str = "") -> int:
     """Return score adjustment based on market cap tier.
@@ -1581,6 +1633,8 @@ def compute_elite_score(
         # TIER 2b: Proven alpha sources — quan_engine has +27% PnL on TAO, +42% on HYPE
         "quan_engine": 7,  # Boosted from 3: proven fat-tail winner source
         "coinglass": 3, "rapid_fire": 2,
+        # TIER 3a: KOL consensus — multi-platform analyst agreement
+        "kol_consensus": 6,  # WATCH tier, forward_test_only; promote after 30+ closed trades
         # TIER 3b: Copy trader systems — halved from 5-10
         "copy_trader_intel": 3, "copy_trader_bitget": 3,
         "copy_trader_okx": 3, "copy_trader_clones": 3,
@@ -1632,7 +1686,48 @@ def compute_elite_score(
     score += confl_pts
 
     # =========================================================================
-    # 3b. Position performance -- ZEROED (P1-05)
+    # 3b. KOL Consensus Alignment (0-15 pts)
+    #     Bonus when pick aligns with KOL consensus from predictions/kol/.
+    #     Two modes:
+    #     A) Pick IS a kol_consensus pick — use its embedded metadata
+    #     B) Pick from another system — check if KOL consensus agrees
+    #     Category diversity is the key discriminant (not raw vote count):
+    #       TA + on-chain + macro agreeing is far stronger than 5 TA analysts.
+    #     Capped at 15 pts to avoid KOL-dominance. forward_test_only until proven.
+    # =========================================================================
+    kol_pts = 0.0
+    kol_count = pick.get("consensus_count") or pick.get("kol_consensus_count") or 0
+    kol_diversity = pick.get("kol_category_diversity") or 0
+    kol_avg_wr = pick.get("kol_avg_wr") or 0.0
+
+    if kol_count > 0:
+        # Mode A: this IS a KOL consensus pick or has KOL metadata
+        if kol_count >= 5 and kol_diversity >= 3:
+            kol_pts = 12  # ULTRA: 5+ KOLs from 3+ categories
+        elif kol_count >= 3 and kol_diversity >= 2:
+            kol_pts = 8   # STRONG: 3-4 KOLs from 2+ categories
+        elif kol_count >= 2:
+            kol_pts = 4   # MODERATE: 2 KOLs
+        # Track record bonus
+        if kol_avg_wr >= 0.60:
+            kol_pts += 3
+        elif kol_avg_wr >= 0.50:
+            kol_pts += 1
+    else:
+        # Mode B: check if KOL consensus file agrees with this pick's symbol+direction
+        # (lazy-loaded once per scoring batch via module-level cache)
+        _kol_match = _check_kol_alignment(
+            pick.get("symbol", ""), pick.get("direction", "")
+        )
+        if _kol_match:
+            kol_pts = _kol_match.get("bonus", 0)
+
+    kol_pts = min(15.0, kol_pts)
+    breakdown["kol_consensus"] = round(kol_pts, 1)
+    score += kol_pts
+
+    # =========================================================================
+    # 3c. Position performance -- ZEROED (P1-05)
     #     Position performance is backward-looking momentum, not predictive.
     #     It rewarded picks already winning (up to 10 pts) -- momentum-chasing
     #     bias. Was also double-counted with "Currently Winning" in
