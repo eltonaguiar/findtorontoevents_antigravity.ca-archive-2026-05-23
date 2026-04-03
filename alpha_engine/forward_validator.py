@@ -691,13 +691,16 @@ def save_active_picks(picks: list[dict]):
         'ml_enhanced_RENDERUSDT_1h_D_ensemble_stack',
         'ml_enhanced_RENDERUSDT_4h_D_ensemble_stack',
         'copy_hl_NMTD_25M',
+        'stocks_rsi2_pullback',            # Top equities (80% WR)
+        'myfxbook_retail_contrarian',      # Top forex
+        'world_class_strategies_v21',      # Institutional rescue
     }
-    MAX_PICKS = 40  # raised from 25 to accommodate multi-asset diversity (Mar 28 2026)
+    MAX_PICKS = 100  # raised from 40 to accommodate 50% non-crypto representation (Apr 3 2026)
     if len(picks) > MAX_PICKS:
         before = len(picks)
-        proven = [p for p in picks if p.get('strategy', '') in PROVEN_STRATEGIES]
-        others = [p for p in picks if p.get('strategy', '') not in PROVEN_STRATEGIES]
-        others = sorted(others, key=lambda p: p.get('elite_score', 0), reverse=True)
+        proven = [p for p in picks if any(s in p.get('strategy', '') for s in PROVEN_STRATEGIES)]
+        others = [p for p in picks if not any(s in p.get('strategy', '') for s in PROVEN_STRATEGIES)]
+        others = sorted(others, key=lambda p: float(p.get('ml_composite', p.get('elite_score', 0)) or 0), reverse=True)
         remaining_slots = MAX_PICKS - len(proven)
         picks = proven + others[:max(0, remaining_slots)]
         print(f"  [PORTFOLIO CAP] Trimmed from {before} to {len(picks)} (kept {len(proven)} proven, {len(picks)-len(proven)} others)")
@@ -2553,13 +2556,13 @@ def run_generation():
             continue
 
         pick = {
-            "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
-            "strategy": signal["strategy"],
-            "symbol": signal["symbol"],
+            "id": f"{signal.get('strategy', '')}::{signal.get('symbol', '')}::{_now_date()}",
+            "strategy": signal.get("strategy", ""),
+            "symbol": signal.get("symbol", ""),
             "category": signal.get("category", ""),
             "signal_type": signal.get("signal_type", "BUY"),
             "direction": _direction,
-            "entry_price": signal["entry_price"],
+            "entry_price": signal.get("entry_price", 0),
             "entry_date": _now_date(),
             "timestamp": _now_iso(),
             "take_profit": signal.get("take_profit"),
