@@ -151,6 +151,58 @@ function sports_dashboard($mysqli) {
         );
     }
 
+    $clv_quadrants = sports_compute_clv_quadrants($allMetricRows);
+
+    $by_market = array();
+    $mrk = $mysqli->query("SELECT DISTINCT market FROM lm_sports_bets WHERE result IS NOT NULL AND result != '' AND market IS NOT NULL AND market != ''");
+    $markets = array();
+    if ($mrk) {
+        while ($mrow = $mrk->fetch_assoc()) {
+            $markets[] = $mrow['market'];
+        }
+    }
+    for ($mi = 0; $mi < count($markets); $mi++) {
+        $mk = $markets[$mi];
+        $mkEsc = $mysqli->real_escape_string($mk);
+        $brm = sports_fetch_bets_rows($mysqli, "b.market = '" . $mkEsc . "' AND b.result IS NOT NULL AND b.result != ''");
+        $marr = array();
+        for ($bi = 0; $bi < count($brm); $bi++) {
+            $marr[] = sports_bet_row_to_metric_array($brm[$bi]);
+        }
+        $mm = sports_compute_settled_metrics($marr);
+        $pnlM = 0.0;
+        for ($bi = 0; $bi < count($brm); $bi++) {
+            $pnlM += floatval($brm[$bi]['pnl']);
+        }
+        $stkM = floatval($mm['total_staked_settled']);
+        $roiM = ($stkM > 0) ? round(100.0 * $pnlM / $stkM, 2) : 0.0;
+        $by_market[] = array(
+            'market' => $mk,
+            'bets' => $mm['wins'] + $mm['losses'] + $mm['pushes'] + $mm['voids'],
+            'wins' => $mm['wins'],
+            'losses' => $mm['losses'],
+            'win_rate' => $mm['win_rate_pct'],
+            'pnl' => round($pnlM, 2),
+            'roi' => $roiM,
+            'avg_clv' => $mm['avg_clv'],
+            'clv_beat_rate_pct' => $mm['clv_beat_rate_pct'],
+            'clv_tracked' => $mm['avg_clv_sample'],
+        );
+    }
+
+    $pending_by_sport = array();
+    $pex = $mysqli->query("SELECT sport, COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending' GROUP BY sport");
+    if ($pex) {
+        while ($prow = $pex->fetch_assoc()) {
+            $pending_by_sport[] = array(
+                'sport' => $prow['sport'],
+                'sport_short' => sports_sport_short($prow['sport']),
+                'pending_stake' => round(floatval($prow['s']), 2),
+                'pct_of_bankroll' => ($bankroll > 0) ? round(100.0 * floatval($prow['s']) / $bankroll, 2) : 0,
+            );
+        }
+    }
+
     $total_settled_tickets = $m['closed_bets'];
     $life = 0;
     $lc = $mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_bets");
@@ -183,6 +235,14 @@ function sports_dashboard($mysqli) {
         'avg_clv_dollars' => $m['avg_clv'],
         'clv_beat_rate_pct' => $m['clv_beat_rate_pct'],
         'clv_tracked_settled' => $m['avg_clv_sample'],
+        'clv_quadrants' => $clv_quadrants,
+        'by_market' => $by_market,
+        'pending_exposure_by_sport' => $pending_by_sport,
+        'risk_budget' => array(
+            'max_single_bet_frac' => 0.05,
+            'max_sport_exposure_frac' => 0.20,
+            'caption' => 'Auto-place caps: single bet <= 5% bankroll; pending per sport <= 20% bankroll. MLB uses 0.85x Kelly.',
+        ),
         'reconciliation_ok' => $m['reconciliation_ok'],
     );
     echo json_encode($out);
@@ -286,6 +346,22 @@ if ($action === 'auto_place') {
         }
     }
 
+    $INITIAL_BR = 1000.0;
+    $pnlPre = $sports_mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IS NOT NULL");
+    $bankrollNow = $INITIAL_BR;
+    if ($pnlPre && ($pr0 = $pnlPre->fetch_assoc())) {
+        $bankrollNow = $INITIAL_BR + floatval($pr0['tp']);
+    }
+    $maxSingleStake = $bankrollNow * 0.05;
+    $maxSportPendingFrac = 0.20;
+    $pendingBySport = array();
+    $pex0 = $sports_mysqli->query("SELECT sport, COALESCE(SUM(bet_amount),0) AS s FROM lm_sports_bets WHERE (result IS NULL OR result = '') AND status = 'pending' GROUP BY sport");
+    if ($pex0) {
+        while ($px = $pex0->fetch_assoc()) {
+            $pendingBySport[$px['sport']] = floatval($px['s']);
+        }
+    }
+
     $q = "SELECT * FROM lm_sports_value_bets WHERE status = 'active' AND ev_pct >= " . floatval($min_ev) . "
           AND best_book_key NOT IN (" . $denyList . ")
           ORDER BY ev_pct DESC LIMIT " . intval($max_bets * 3);
@@ -320,6 +396,16 @@ if ($action === 'auto_place') {
             if ($kelly < 0.5) {
                 $kelly = 0.5;
             }
+            if ($kelly > $maxSingleStake) {
+                $kelly = $maxSingleStake;
+            }
+            $spKey = $row['sport'];
+            $pendSp = isset($pendingBySport[$spKey]) ? $pendingBySport[$spKey] : 0.0;
+            $sportCap = $bankrollNow * $maxSportPendingFrac;
+            if ($pendSp + $kelly > $sportCap) {
+                $skipped++;
+                continue;
+            }
             $ct = $row['commence_time'];
             $gd = (strlen($ct) >= 10) ? substr($ct, 0, 10) : $ct;
             $imp = ($odds > 0) ? round(1.0 / $odds, 4) : 0;
@@ -341,6 +427,10 @@ if ($action === 'auto_place') {
                 . floatval($row['ev_pct']) . ",'pending',NOW())";
             if ($sports_mysqli->query($ins)) {
                 $placed++;
+                if (!isset($pendingBySport[$spKey])) {
+                    $pendingBySport[$spKey] = 0.0;
+                }
+                $pendingBySport[$spKey] += $kelly;
                 $details[] = array(
                     'event' => $row['away_team'] . ' @ ' . $row['home_team'],
                     'pick' => $row['outcome_name'],
@@ -368,6 +458,10 @@ if ($action === 'auto_place') {
             'mlb_last_n' => $mlbN,
             'mlb_sample_roi' => ($mlbStake > 0) ? round(100.0 * $mlbPnl / $mlbStake, 2) : null,
             'deny_book_keys' => $denyBooks,
+            'quarter_kelly_note' => 'Kelly from value table is capped at 25% of full Kelly upstream; here further capped at 5% bankroll per ticket and 20% bankroll pending per sport.',
+            'max_single_bet_dollars' => round($maxSingleStake, 2),
+            'max_sport_pending_frac' => $maxSportPendingFrac,
+            'bankroll_used_for_caps' => round($bankrollNow, 2),
         ),
     ));
     $sports_mysqli->close();

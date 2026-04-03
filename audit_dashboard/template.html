@@ -266,6 +266,7 @@ a:hover { text-decoration: underline; }
 .badge-futures { background: rgba(245,158,11,0.2); color: var(--yellow); }
 .badge-bond { background: rgba(136,136,136,0.2); color: #aaa; }
 .badge-etf { background: rgba(34,211,238,0.2); color: var(--cyan); }
+.badge-inverse { background: rgba(236,72,153,0.2); color: #ec4899; }
 
 /* Non-crypto panel */
 .nc-panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
@@ -301,6 +302,7 @@ a:hover { text-decoration: underline; }
 .ac-mini-fut { background: rgba(245,158,11,0.2); color: var(--yellow); border: 1px solid rgba(245,158,11,0.4); }
 .ac-mini-bnd { background: rgba(136,136,136,0.2); color: #aaa; border: 1px solid rgba(136,136,136,0.4); }
 .ac-mini-etf { background: rgba(34,211,238,0.2); color: var(--cyan); border: 1px solid rgba(34,211,238,0.4); }
+.ac-mini-inv { background: rgba(236,72,153,0.15); color: #ec4899; border: 1px solid rgba(236,72,153,0.4); }
 
 .pnl-pos { color: var(--green); }
 .pnl-neg { color: var(--red); }
@@ -3142,6 +3144,10 @@ function renderSummary() {
 
   // ?? Institutional clean metrics (filter-aware) ??
   const cm = s.clean_metrics || {};
+  const purgedPnl = cm.purged_pnl_raw;
+  const purgeSummary = cm.purge_summary || '';
+  const purgedCount = cm.purged_count || 0;
+
   // Recompute clean metrics from filtered data when filters are active
   let cappedPnl, medianPnl, outlierCount, topSymbol, topSymbolPct, concWarning, sharpePerTrade, winLossRatio;
   if (hasFilters && closedPicks.length > 0) {
@@ -3256,7 +3262,7 @@ function renderSummary() {
       sub: `<span style="font-size:9px;color:var(--text-dim)">${verifiedAlpha?.realized?.trades || 0} trades - ${fmtPct(verifiedAlpha?.realized?.total_pnl_pct || 0)} total</span>`
     },
     { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
-      sub: cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '' },
+      sub: purgedPnl != null && !hasFilters ? `<span style="color:var(--cyan);font-size:10px;font-weight:600" title="${purgeSummary}">Institutional Alpha: ${fmtPct(purgedPnl)}</span>` : (cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '') },
     ...((!hasFilters && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
@@ -3960,6 +3966,9 @@ function showNcDrillDown(catKey) {
     if (p._cross_feed_dup) {
       dupBadge += ' <span title="Also in Smart Picks" style="cursor:help;font-size:10px;background:#a78bfa22;color:#a78bfa;border:1px solid #a78bfa55;border-radius:3px;padding:0 3px;margin-left:1px">SP</span>';
     }
+    if (p.source_system === 'inverse_mutations') {
+      dupBadge += ' <span class="ac-mini ac-mini-inv" style="font-size:9px;padding:0 3px;margin-left:2px" title="Inverse Mutation - reversing consistent losers">INV</span>';
+    }
     var strat = p.strategy || p.signal_type || '\u2014';
     var stratTip = ncStratTooltip(strat, p.direction || '?', p.symbol || '?');
 
@@ -4081,6 +4090,7 @@ function getAcMiniBadge(pick) {
   if (ac === 'FUTURES') return '<span class="ac-mini ac-mini-fut" title="Futures">FUT</span>';
   if (ac === 'BOND') return '<span class="ac-mini ac-mini-bnd" title="Bond">BND</span>';
   if (ac === 'ETF') return '<span class="ac-mini ac-mini-etf" title="ETF">ETF</span>';
+  if (pick.source_system === 'inverse_mutations') return '<span class="ac-mini ac-mini-inv" title="Inverse LOSER Strategy Mutation - reversing a historically poor strategy to capture alpha">INV</span>';
   return '<span class="ac-mini" style="background:rgba(136,136,136,0.2);color:#aaa;border:1px solid rgba(136,136,136,0.4)" title="' + ac + '">' + ac.substring(0, 3) + '</span>';
 }
 
@@ -9177,6 +9187,10 @@ window.showPnlDrillDown = function() {
   const top5Sym = symArr.slice(0, 5);
   const bot5Sym = symArr.slice(-5).reverse();
 
+  // Toxic Asset Tags (v102: "Do It")
+  const BLOCKED_SYMBOLS = new Set(['TRXUSDT','KATUSDT','KITEUSDT','RESOLVUSDT']);
+  const isToxic = s => BLOCKED_SYMBOLS.has((s || '').toUpperCase());
+
   // Concentration: any single trade > 10% of total
   const concAlerts = sorted.filter(t => totalPnlCapped !== 0 && Math.abs(t.pnlCapped / totalPnlCapped * 100) > 10);
 
@@ -9188,21 +9202,23 @@ window.showPnlDrillDown = function() {
   function tradeRow(t) {
     const pctOfTotal = totalPnlCapped !== 0 ? (t.pnlCapped / totalPnlCapped * 100).toFixed(1) : '0.0';
     const flagged = Math.abs(parseFloat(pctOfTotal)) > 10;
-    return '<tr style="border-bottom:1px solid var(--border)">'
-      + '<td style="' + tdSL + '">' + t.symbol + '</td>'
+    const toxic = isToxic(t.symbol);
+    return '<tr style="border-bottom:1px solid var(--border);' + (toxic ? 'background:rgba(239,68,68,0.05)' : '') + '">'
+      + '<td style="' + tdSL + ';' + (toxic ? 'color:#ef4444;font-weight:800' : '') + '">' + t.symbol + (toxic ? ' <span style="font-size:8px;background:#ef4444;color:#fff;padding:0 3px;border-radius:2px">TOXIC</span>' : '') + '</td>'
       + '<td style="' + tdSL + ';color:var(--text-dim);max-width:150px;overflow:hidden;text-overflow:ellipsis">' + t.system + '</td>'
       + '<td style="' + tdS + ';color:' + pnlClr(t.pnl) + ';font-weight:700">' + fmtP(t.pnl) + '</td>'
       + '<td style="' + tdS + ';color:' + pnlClr(t.pnlCapped) + '">' + fmtP(t.pnlCapped) + '</td>'
-      + '<td style="' + tdS + (flagged ? ';color:#f59e0b;font-weight:700' : ';color:var(--text-dim)') + '">' + pctOfTotal + '%' + (flagged ? ' \u26a0' : '') + '</td>'
+      + '<td style="' + tdS + (flagged || toxic ? ';color:#f59e0b;font-weight:700' : ';color:var(--text-dim)') + '">' + pctOfTotal + '%' + (flagged || toxic ? ' \u26a0' : '') + '</td>'
       + '<td style="' + tdS + ';color:var(--text-dim)">' + (t.timestamp ? t.timestamp.substring(0, 10) : '\u2014') + '</td>'
       + '</tr>';
   }
 
   function symRow(s) {
     const pctOfTotal = totalPnlCapped !== 0 ? (s.pnl / totalPnlCapped * 100).toFixed(1) : '0.0';
-    const flagged = Math.abs(parseFloat(pctOfTotal)) > 25;
-    return '<tr style="border-bottom:1px solid var(--border)">'
-      + '<td style="' + tdSL + ';font-weight:600">' + s.symbol + '</td>'
+    const toxic = isToxic(s.symbol);
+    const flagged = Math.abs(parseFloat(pctOfTotal)) > 25 || toxic;
+    return '<tr style="border-bottom:1px solid var(--border);' + (toxic ? 'background:rgba(239,68,68,0.05)' : '') + '">'
+      + '<td style="' + tdSL + ';font-weight:600;' + (toxic ? 'color:#ef4444' : '') + '">' + s.symbol + (toxic ? ' <span style="font-size:8px;background:#ef4444;color:#fff;padding:0 3px;border-radius:2px">TOXIC</span>' : '') + '</td>'
       + '<td style="' + tdS + '">' + s.trades + '</td>'
       + '<td style="' + tdS + ';color:' + pnlClr(s.pnl) + ';font-weight:700">' + fmtP(s.pnl) + '</td>'
       + '<td style="' + tdS + (flagged ? ';color:#f59e0b;font-weight:700' : ';color:var(--text-dim)') + '">' + pctOfTotal + '%' + (flagged ? ' \u26a0' : '') + '</td>'
@@ -9222,14 +9238,16 @@ window.showPnlDrillDown = function() {
   // Summary header
   h += '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border);margin-bottom:12px">';
   h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Raw Total (500% cap)</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(totalPnlCapped) + '">' + fmtP(totalPnlCapped) + '</div></div>';
+  if (cm.purged_pnl_raw != null) {
+    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;font-weight:700">Institutional Alpha</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(cm.purged_pnl_raw) + '">' + fmtP(cm.purged_pnl_raw) + '</div><div style="font-size:9px;color:var(--text-dim)">Excl. TRX/KATUSDT/Mercury</div></div>';
+  }
   if (instCapped != null) {
-    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Institutional (10% cap)</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(instCapped) + '">' + fmtP(instCapped) + '</div></div>';
+    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Capped (10%)</div><div style="font-size:24px;font-weight:700;color:' + pnlClr(instCapped) + '">' + fmtP(instCapped) + '</div></div>';
   }
   if (instMedian != null) {
     h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Median Trade</div><div style="font-size:22px;font-weight:700;color:' + pnlClr(instMedian) + '">' + fmtP(instMedian) + '</div></div>';
   }
-  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Resolved Trades</div><div style="font-size:22px;font-weight:700;color:var(--text)">' + resolved.length.toLocaleString() + '</div></div>';
-  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Top 10 % of Total</div><div style="font-size:22px;font-weight:700;color:' + (top10PctOfTotal > 50 ? '#f59e0b' : 'var(--text)') + '">' + top10PctOfTotal.toFixed(1) + '%</div></div>';
+  h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Resolved</div><div style="font-size:22px;font-weight:700;color:var(--text)">' + resolved.length.toLocaleString() + '</div></div>';
   h += '</div>';
 
   // Warning banner

@@ -649,12 +649,34 @@ def apply_tier_gates(picks: list[dict]) -> tuple[list[dict], list[dict]]:
     kill_set = set(tiers["auto_kill"])
     mutation_set = set(tiers.get("mutation_candidates", []))
 
+    # S1 FIX: Load institutional kill list (hard suppresses)
+    institutional_kills = set()
+    inst_path = DATA_DIR.parent / "strategy_kill_list.json"
+    if inst_path.exists():
+        try:
+            with open(inst_path) as f:
+                inst_data = json.load(f)
+                institutional_kills.update(
+                    k.lower() for k in inst_data.get("institutional_kill_list", [])
+                )
+        except Exception:
+            pass
+
     passed = []
     rejected = []
 
     for pick in picks:
         strat = pick.get("strategy", "")
+        strat_low = strat.lower()
         conf = pick.get("confidence", 0) or 0
+
+        # Institutional hard-kill gate
+        if strat_low in institutional_kills:
+            pick["_tier_rejected"] = (
+                f"INSTITUTIONAL-KILL: {strat} -- hard suppressed by April 2026 Audit"
+            )
+            rejected.append(pick)
+            continue
 
         # Auto-kill gate (mutation was tried and failed)
         if strat in kill_set:

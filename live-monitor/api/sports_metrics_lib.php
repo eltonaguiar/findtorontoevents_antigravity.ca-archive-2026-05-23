@@ -133,6 +133,75 @@ function sports_compute_settled_metrics($bets) {
     );
 }
 
+/**
+ * CLV × outcome matrix for settled directional bets with a closing line.
+ * +CLV & win = sharp; +CLV & loss = variance; -CLV & win = luck; -CLV & loss = bad line/timing.
+ */
+function sports_compute_clv_quadrants($bets) {
+    $pp = 0;
+    $pn = 0;
+    $np = 0;
+    $nn = 0;
+    $unk = 0;
+    if (!is_array($bets)) {
+        $bets = array();
+    }
+    foreach ($bets as $bet) {
+        $result = isset($bet['result']) ? $bet['result'] : 'pending';
+        if ($result !== 'win' && $result !== 'loss') {
+            continue;
+        }
+        $odds = floatval(isset($bet['odds']) ? $bet['odds'] : 0);
+        $closing = floatval(isset($bet['closing_odds']) ? $bet['closing_odds'] : 0);
+        if ($closing <= 0 || $odds <= 0) {
+            $unk++;
+            continue;
+        }
+        $beatClose = ($odds > $closing);
+        $won = ($result === 'win');
+        if ($beatClose && $won) {
+            $pp++;
+        } else if ($beatClose && !$won) {
+            $pn++;
+        } else if (!$beatClose && $won) {
+            $np++;
+        } else {
+            $nn++;
+        }
+    }
+    return array(
+        'plus_clv_win' => $pp,
+        'plus_clv_loss' => $pn,
+        'minus_clv_win' => $np,
+        'minus_clv_loss' => $nn,
+        'no_closing_line' => $unk,
+        'caption' => '+CLV & loss often variance; -CLV & win often luck; -CLV & loss review selection.',
+    );
+}
+
+/**
+ * Wilson score interval for binomial win rate (approx 95% when z=1.96).
+ */
+function sports_wilson_ci_pct($wins, $n, $z) {
+    if ($n < 1) {
+        return array(null, null);
+    }
+    $w = floatval($wins);
+    $nf = floatval($n);
+    $p = $w / $nf;
+    $z2 = $z * $z;
+    $denom = 1.0 + $z2 / $nf;
+    $centre = ($p + $z2 / (2.0 * $nf)) / $denom;
+    $inner = $p * (1.0 - $p) / $nf + $z2 / (4.0 * $nf * $nf);
+    if ($inner < 0) {
+        $inner = 0;
+    }
+    $margin = ($z / $denom) * sqrt($inner);
+    $lo = 100.0 * max(0.0, $centre - $margin);
+    $hi = 100.0 * min(1.0, $centre + $margin);
+    return array(round($lo, 2), round($hi, 2));
+}
+
 function sports_sport_short($sport) {
     $s = strval($sport);
     if (strpos($s, 'basketball_nba') !== false) {

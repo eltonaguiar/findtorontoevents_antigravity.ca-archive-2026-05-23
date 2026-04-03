@@ -467,7 +467,8 @@ MINIMUM_RR_EVEN_EXEMPT = 0.5
 
 # Hard cap on total active picks (Mar 28 2026: raised for multi-asset diversity)
 # Forces system to keep only TOP 40 picks, cutting low-quality tail
-MAX_ACTIVE_PICKS = 40
+MAX_ACTIVE_PICKS = 100
+DIVERSITY_QUOTA_PCT = 0.50
 
 
 def normalize_pnl_format(picks: list[dict]) -> list[dict]:
@@ -508,51 +509,98 @@ def normalize_confidence(picks: list[dict]) -> list[dict]:
     return picks
 
 
+def _get_asset_category(p: dict) -> str:
+    """Accurately identify asset category for diversity quota enforcement."""
+    cat = (p.get("category") or "").lower()
+    symbol = (p.get("symbol") or "").upper().strip()
+    
+    # Check manual overrides
+    if symbol in _STOCK_CATEGORY_OVERRIDES:
+        return _STOCK_CATEGORY_OVERRIDES[symbol]
+    
+    # Explicitly tagged
+    if cat in ("stock", "equity", "etf", "forex", "futures", "commodity"):
+        return cat
+    if "=X" in symbol:
+        return "forex"
+    if "=F" in symbol:
+        return "futures"
+    
+    # Fallback to config lookup
+    try:
+        from config import ALL_SYMBOLS
+        meta = ALL_SYMBOLS.get(symbol)
+        if meta and "cat" in meta:
+            return meta["cat"]
+    except ImportError:
+        pass
+        
+    return "crypto"
+
+
 def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dict]) -> list[dict]:
-    """Hard cap on total active picks to prevent over-exposure.
-
-    Keeps only the top N new picks by ml_composite (ml_score*0.6 + confidence*0.3 + forward_wr*0.1).
-    elite_score has r=-0.001 with PnL and is no longer used for selection.
-
-    Copy trader quota: minimum 50% of slots go to copy trader picks (when available).
-    Empirical: copy trader 58% WR vs 37% non-copy crypto.
+    """Hard cap on total active picks with institutional diversity quota (50%).
+    
+    Prioritizes:
+    1. Diversity Assets: Non-Crypto (Equity, Forex, Futures, Commodities)
+    2. Elite Copy Traders: Tier core/verified
+    3. High-Conviction Alpha: Rest sorted by ml_composite
+    
+    Goal: Force 50% non-crypto representation to stabilize portfolio WR.
     """
+    total_allowed = MAX_ACTIVE_PICKS
+    # Current active picks on disk/live
     current_count = len(existing_active_picks)
-    available_slots = MAX_ACTIVE_PICKS - current_count
+    available_slots = total_allowed - current_count
+    
     if available_slots <= 0:
-        print(f"[PORTFOLIO CAP] {current_count} active picks >= {MAX_ACTIVE_PICKS} max, blocking all new picks")
+        print(f"[PORTFOLIO CAP] {current_count} active picks >= {total_allowed} max, blocking all new picks")
         return []
+    
     if len(new_picks) <= available_slots:
         return new_picks
 
-    # Reserve copy slots only for core/verified/probationary copy traders.
-    # Junk copy sources should never receive quota just because they carry a
-    # copy-trader tag.
-    qualified_copy_picks = sorted(
-        [p for p in new_picks if _copy_source_quality(p)["tier"] in ("core", "verified", "probation")],
-        key=_ml_composite_key,
-        reverse=True,
-    )
-    qualified_ids = {id(p) for p in qualified_copy_picks}
-    other_picks = sorted(
-        [p for p in new_picks if id(p) not in qualified_ids],
-        key=_ml_composite_key,
-        reverse=True,
-    )
-
-    # Minimum 50% of slots reserved for vetted copy traders (when available)
-    copy_quota = max(available_slots // 2, 1)  # at least 1 slot for copy traders
-    kept_copy = qualified_copy_picks[:copy_quota]
-    remaining_slots = available_slots - len(kept_copy)
-    kept_other = other_picks[:remaining_slots]
-
-    kept = kept_copy + kept_other
-    # Final safety: ensure we don't exceed available_slots
-    kept = kept[:available_slots]
-
-    ct_count = len([p for p in kept if _is_copy_trader_pick(p)])
-    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} new picks (max {MAX_ACTIVE_PICKS} total) -- {ct_count} copy trader, {len(kept) - ct_count} non-copy")
-    return kept
+    # 1. Categorize new picks
+    diversity_picks = []
+    other_picks = []
+    
+    for p in new_picks:
+        asset_cat = _get_asset_category(p)
+        is_elite_copy = _copy_source_quality(p)["tier"] in ("core", "verified")
+        
+        if asset_cat in ("stock", "forex", "futures", "commodity", "equity", "etf") or is_elite_copy:
+            diversity_picks.append(p)
+        else:
+            other_picks.append(p)
+            
+    # Sort both pools by ml_composite
+    diversity_picks.sort(key=_ml_composite_key, reverse=True)
+    other_picks.sort(key=_ml_composite_key, reverse=True)
+    
+    # 2. Allocate Slots
+    # Target 50% for diversity picks, but don't waste slots if we don't have enough
+    diversity_target = max(available_slots // 2, 1)
+    
+    kept_diversity = diversity_picks[:diversity_target]
+    remaining_after_diversity = available_slots - len(kept_diversity)
+    
+    # Fill remaining slots with the best picks from either pool
+    remaining_pool = diversity_picks[len(kept_diversity):] + other_picks
+    remaining_pool.sort(key=_ml_composite_key, reverse=True)
+    
+    kept_others = remaining_pool[:remaining_after_diversity]
+    
+    kept = kept_diversity + kept_others
+    # Final sort for stability
+    kept.sort(key=_ml_composite_key, reverse=True)
+    
+    # Reporting
+    dc = sum(1 for p in kept if _get_asset_category(p) in ("stock", "forex", "futures", "commodity", "equity", "etf"))
+    ec = sum(1 for p in kept if _copy_source_quality(p)["tier"] in ("core", "verified"))
+    print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} picks (max {total_allowed}). "
+          f"Diversity: {dc} Institutional, {ec} Elite Copy. Non-crypto representation: {(dc/len(kept)*100):.1f}%")
+    
+    return kept[:available_slots]
 
 
 def enforce_sector_concentration_cap(picks: list[dict]) -> list[dict]:
@@ -2725,6 +2773,32 @@ def main():
                   f"{len(_trio_picks) - len(_trio_new)} deduped)")
     except Exception as _trio_err:
         print(f"  [TRIO_BOT] Skipped (non-fatal): {_trio_err}")
+
+    # 3b-INV. Inverse Loser Mutations (Mar 29 2026)
+    #   Flipps consistent losers into potential winners.
+    #   Audit finding: ADA/RENDER experiment showed +42% PnL on inverted signals.
+    try:
+        from inverse_loser_mutations import run_inverse_mutations
+        _inv_report = run_inverse_mutations()
+        if _inv_report and _inv_report.get("total_mutations_created", 0) > 0:
+            # Load the generated inverse picks
+            _inv_picks_path = Path(__file__).resolve().parent / "data" / "inverse_picks.json"
+            if _inv_picks_path.exists():
+                with open(_inv_picks_path, "r", encoding="utf-8") as _inv_f:
+                    _inv_picks = json.load(_inv_f)
+                if _inv_picks:
+                    _inv_added = 0
+                    existing_keys = {(p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                                    for p in active}
+                    for _ip in _inv_picks:
+                        _ik = (_ip.get("symbol"), _ip.get("direction") or _ip.get("signal_type"))
+                        if _ik not in existing_keys:
+                            active.append(_ip)
+                            existing_keys.add(_ik)
+                            _inv_added += 1
+                    print(f"  [INVERSE_LOSER] Merged {_inv_added} inverse picks into pipeline")
+    except Exception as _inv_err:
+        print(f"  [INVERSE_LOSER] Failed (non-fatal): {_inv_err}")
 
     # 3c2. OUTCOME RESOLVER: Resolve unresolved closed picks (pnl_pct=0/None)
     #   Runs once per hour (checks timestamp of last run). Fetches exit prices
