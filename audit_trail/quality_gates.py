@@ -18,8 +18,26 @@ import json
 import logging
 import os
 import re
+import sys
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
+
+# Mutation filter — enforce symbol-lock and direction-filter constraints
+# for CANDIDATE strategies derived from banned parents
+try:
+    from alpha_engine.strategy_mutations import (
+        check_mutation_filter,
+        get_mutation_for_parent,
+        ALL_MUTATIONS,
+        SYMBOL_LOCKED_VARIANTS,
+        DIRECTION_FILTERED_VARIANTS,
+    )
+    _MUTATIONS_AVAILABLE = True
+except ImportError:
+    _MUTATIONS_AVAILABLE = False
+    ALL_MUTATIONS = {}
+    SYMBOL_LOCKED_VARIANTS = {}
+    DIRECTION_FILTERED_VARIANTS = {}
 
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
@@ -1535,6 +1553,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
         logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
         return False
+
+    # ── Mutation filter: enforce symbol-lock / direction-filter for CANDIDATE mutations ──
+    if _MUTATIONS_AVAILABLE and strategy in ALL_MUTATIONS:
+        direction = str(pick.get("direction", "") or "").upper()
+        allowed, mutation_reason = check_mutation_filter(strategy, symbol, direction)
+        if not allowed:
+            logger.debug(f"Pick rejected by mutation filter: {mutation_reason}")
+            return False
+
+    # ── Mutation re-attribution: if a BANNED parent strategy has a viable mutation,
+    #    re-attribute the pick to the mutation variant instead of hard-blocking ──
+    if _MUTATIONS_AVAILABLE and strategy in PERMANENTLY_KILLED_STRATEGIES:
+        direction = str(pick.get("direction", "") or "").upper()
+        variant_id = get_mutation_for_parent(strategy, symbol, direction)
+        if variant_id:
+            logger.info(
+                f"Pick re-attributed from banned {strategy} to mutation {variant_id} "
+                f"(symbol={symbol}, direction={direction})"
+            )
+            pick["strategy"] = variant_id
+            pick["_original_strategy"] = strategy
+            pick["_mutation_applied"] = True
+            strategy = variant_id  # update local var for downstream checks
 
     # PnL sanity check — flag picks with impossible PnL values
     _pnl = _float(pick.get("pnl_pct", 0))
