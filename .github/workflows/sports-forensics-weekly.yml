@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Fetch forensics segments
         run: |
           curl -sS --max-time 60 "https://findtorontoevents.ca/live-monitor/api/sports_forensics.php?action=segments" | python3 -c "
@@ -29,3 +30,5 @@ jobs:
           if not d.get('ok'):
               sys.exit(1)
           "
+      - name: Validate sports API schema (remote)
+        run: python3 tools/validate_sports_api_schema.py https://findtorontoevents.ca/live-monitor/api/

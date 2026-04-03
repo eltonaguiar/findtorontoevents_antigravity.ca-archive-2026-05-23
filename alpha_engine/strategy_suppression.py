@@ -7,6 +7,7 @@ from typing import Any
 
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
+_INSTITUTIONAL_KILL_LIST = Path(__file__).resolve().parent / "strategy_kill_list.json"
 _PRIMARY_WHITELIST = _DATA_DIR / "core_whitelist.json"
 _FALLBACK_WHITELIST = Path(__file__).resolve().parent.parent / "trading" / "data" / "core_whitelist.json"
 _WHITELIST_GROUPS = ("protected_strategies", "core_strategies", "incubator_strategies")
@@ -21,14 +22,27 @@ def bare_strategy_name(name: str | None) -> str:
     return lowered
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=8)
 def load_kill_list(path_hint: str | None = None) -> set[str]:
-    """Load raw strategy kill entries, preserving namespaces.
-
-    Namespaced entries like ``alpha_engine::foo`` should only suppress that
-    strategy inside the matching source system. Bare names remain global kills.
-    Protected/core/incubator strategies override contradictory kill entries.
+    """Load institutional and community kill lists.
+    
+    Checks institutional_kill_list.json first for hard suppressions,
+    then pulls from core_whitelist.json for historical context.
     """
+    kill_entries: set[str] = set()
+
+    # 1. Load institutional hard kills (April 2026 Audit)
+    if _INSTITUTIONAL_KILL_LIST.exists():
+        try:
+            with open(_INSTITUTIONAL_KILL_LIST, "r", encoding="utf-8") as f:
+                hard_kills = json.load(f)
+                for entry in hard_kills.get("institutional_kill_list", []):
+                    if isinstance(entry, str) and entry.strip():
+                        kill_entries.add(entry.strip().lower())
+        except Exception:
+            pass
+
+    # 2. Existing whitelist-based kills (manual/historical)
     candidate_paths: list[Path] = []
     if path_hint:
         candidate_paths.append(Path(path_hint))

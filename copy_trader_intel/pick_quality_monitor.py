@@ -35,6 +35,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 
 ACTIVE_PICKS_FILE = os.path.join(REPO_ROOT, "alpha_engine", "data", "active_picks.json")
+MULTI_ASSET_MIRROR_FILE = os.path.join(REPO_ROOT, "multi_asset", "data", "active_picks.json")
 QUALITY_REPORT_FILE = os.path.join(SCRIPT_DIR, "data", "pick_quality_report.json")
 
 # Distance thresholds by category (max TP distance %, max SL distance %)
@@ -129,6 +130,33 @@ def validate_pick(pick):
             issues.append(f"SL distance {sl_dist:.1f}% exceeds {category} max {limits['sl_max_pct']}%")
 
     return issues
+
+
+def _mirror_commodity_summary():
+    """Counts commodity-class rows on multi_asset mirror (dashboard-style hints)."""
+    data = load_json(MULTI_ASSET_MIRROR_FILE)
+    if not isinstance(data, list):
+        return None
+    n_commod = 0
+    for p in data:
+        if not isinstance(p, dict):
+            continue
+        ac = (p.get("asset_class") or "").upper()
+        cat = (p.get("category") or "").upper()
+        sym = (p.get("symbol") or "").upper()
+        if (
+            ac == "COMMODITY"
+            or cat == "COMMODITY"
+            or cat == "COMMODITIES"
+            or sym.startswith("XAG")
+            or sym.startswith("XAU")
+        ):
+            n_commod += 1
+    return {
+        "path": MULTI_ASSET_MIRROR_FILE,
+        "total_picks": len(data),
+        "commodity_class_count": n_commod,
+    }
 
 
 def compute_quality_metrics(all_picks, flagged_picks):
@@ -246,6 +274,7 @@ def run_quality_monitor():
         "metrics": metrics,
         "flagged_picks": flagged,
         "thresholds_used": DISTANCE_LIMITS,
+        "multi_asset_mirror": _mirror_commodity_summary(),
     }
 
     save_json(QUALITY_REPORT_FILE, report)

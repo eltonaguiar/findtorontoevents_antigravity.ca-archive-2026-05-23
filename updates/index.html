@@ -111,12 +111,55 @@
       <li><strong style="color:#f59e0b;">Regime Check</strong> - <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/" style="color:#06b6d4" target="_blank">Audit dashboard</a> Predictability tab. Fear and Greed, funding rates, BTC dominance.</li>
       <li><strong style="color:#ef4444;">Avoid:</strong> Systems A/B/Ensemble (5% WR), Paper Trading (-124% PnL), Claude Gainer ML (AUC 0.537 = random)</li>
     </ol>
-    <p style="color:#777;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Last audit: Mar 14, 2026. Only Battleground DNA and System F have statistically significant edge. Everything else is breakeven or losing.</p>
+    <p style="color:#777;font-size:0.78em;margin:10px 0 0;border-top:1px solid #333;padding-top:8px;">Last audit: Apr 3, 2026. Battleground DNA and System F remain top crypto systems. NEW: Triple_EMA (PF 1.50, 6/6 symbols) and Volume_Spike (PF 3.84-6.93 on majors) confirmed as TradingView superstars from 66-script backtest sweep.</p>
   </div>
 
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 3, 2026 - Mega Audit: 40 Agents, 35 Commits -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,data-quality,ml,backtest,mysql,strategy,risk,infrastructure,testing-protocol" data-category="trading" data-types="fix,improvement,milestone,feature">
+      <div class="update-date">Apr 3, 2026 &mdash; Mega Audit Session: 40+ Agents, 35+ Commits, Full System Rebuild</div>
+      <div class="update-badges">
+        <span class="badge badge-fix">520 Kill List Bypass Fixed</span>
+        <span class="badge badge-fix">10 Fake Data Files Remediated</span>
+        <span class="badge badge-feature">26 Winners Registered</span>
+        <span class="badge badge-feature">6 MySQL Tables Deployed</span>
+        <span class="badge badge-improvement">13 Strategies Banned</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>CRITICAL FIX &mdash; Kill List Key Mismatch:</strong> production_scanner.py was reading &ldquo;institutional_kill_list&rdquo; but the JSON uses &ldquo;strategies&rdquo;. <strong>520 banned strategies were silently bypassed.</strong> Now reads the correct key. This was the single most impactful bug fix of the session.</li>
+        <li><strong>Backtest Analysis Debunked:</strong> Battleground claimed +177% PnL / Sharpe 3.70. Actual: <strong>+35% net over 17 days</strong> (not 4 months), costs not applied. LuxAlgo &ldquo;11/11 perfect wins&rdquo; was <strong>1 correlated SHORT bet during a crash</strong> (actual: 523 trades, 38% WR, -6% PnL). Institutional WR claims inflated 28-46 percentage points. All documented with TradingView price verification.</li>
+        <li><strong>ML Systems Audit &mdash; All 4 Broken:</strong> claude_gainer_ml trained on 98.9% synthetic data (P=0, R=0). crypto_gainer_ml has NO ML model (rule-based only). ml_battleground A/B/C never used ML (bootstrap heuristic), forced 100% SELL at market bottom. crypto_ml_edge stale 5+ weeks with no retraining.</li>
+        <li><strong>Data Quality:</strong> 10 CRITICAL fake data files fixed (fabricated whale transactions, random ML training labels, fake audit trails). Monte Carlo validator sign-flip bug produced meaningless p-values (fixed). KIMI duplicates (727 copies removed). 97.9% of closed picks were missing entry_date (backfill added).</li>
+        <li><strong>Universe Backtest (3,999 trades, 136 symbols):</strong> SHORT outperforms LONG in every strategy category. Best: Fear/Greed 58.8% WR, Keltner 63.0% WR, MACD SHORT 78.6% WR. Symbol divergence is extreme: st_rsi_momentum on ARBUSDT = 91.5% WR but DOTUSDT = 0% WR.</li>
+        <li><strong>Strategy Mutations:</strong> 3 CANDIDATE strategies from banned parents: symbol-locked st_rsi_momentum (74.3% WR, 191 trades), macd_crossover SHORT-only (78.6% WR), irb_hoffman SHORT-only (83.3% WR). Cross-asset variants: ConnorsRSI2 for equities (75.7% WR), Keltner generic for all crypto (66.7% WR), VIX crash reversal re-enabled for equities (72% WR).</li>
+        <li><strong>Infrastructure Built:</strong> Drawdown circuit breaker (5%/10% auto-pause), per-system Sharpe monitor + auto-demotion, Alpha Engine regime filter (disabled in ranging markets), walk-forward validator, Layer 4 statistical gates (BH-FDR, Deflated Sharpe, Newey-West), promotion gate enforcer, regime-switching allocator.</li>
+        <li><strong>MySQL Protocol Tables:</strong> 6 TESTING_PROTOCOL tables deployed to ejaguiar1_stocks. 26 winning strategies compiled into winners_registry.json and synced. 25 test runs + 34 symbol coverages pushed to DB.</li>
+        <li><strong>Winners Registry (Top 5 by PF):</strong> inverse_st_multi_day_momentum (84.3% WR, 121 trades), inverse_claude_gainer_1h (78.7% WR, 47 trades), hs_lb_None (92.3% WR, 13 trades), atr_regime_rsi (80.0% WR, 15 trades), st_fear_greed_contrarian (73.9% WR, 138 trades &mdash; the only ELITE strategy).</li>
+      </ul>
+    </div>
+    <!-- Update: April 3, 2026 - Pine Script Backtest Sweep + Superstar Strategy Discovery -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="pine-script,backtest,strategy,tradingview,multi-symbol,multi-timeframe,superstar,institutional,etf,forex,commodity" data-category="trading" data-types="feature,milestone,improvement">
+      <div class="update-date">Apr 3, 2026 &mdash; 66-Script Backtest Sweep + Superstar Strategy Discovery + Multi-Asset Engine Live</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">66 Pine Scripts Tested</span>
+        <span class="badge badge-feature">Superstar v1.0 Created</span>
+        <span class="badge badge-improvement">19 Institutional Picks</span>
+        <span class="badge badge-feature">Multi-Asset Engine</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>66 Pine Script Full Sweep via TradingView MCP:</strong> Systematically backtested all 66 saved TradingView scripts across multiple symbols (BTC, ETH, SOL, XRP, DOGE, AVAX, ADA, LINK) and timeframes (1H, 4H, 1D, 1W). Identified <strong>16 strategies</strong> and <strong>~50 indicators/screeners</strong>. Extracted performance metrics directly from TradingView&rsquo;s internal API.</li>
+        <li><strong>Superstar #1 &mdash; Triple_EMA_STEPFUN:</strong> Most consistent strategy across ALL symbols tested. <strong>6/6 symbols profitable</strong> on 1D. Average Profit Factor 1.50. BTC: PF 1.57 (104 trades), ETH: PF 1.49 (95 trades), SOL: PF 1.49 (71 trades), DOGE: PF 1.77 (79 trades), AVAX: PF 1.46 (67 trades). Uses EMA 5/10/20 stack + RSI momentum confirmation.</li>
+        <li><strong>Superstar #2 &mdash; Volume_Spike_STEPFUN:</strong> Highest profit factor on major pairs. BTC: <strong>PF 3.84</strong> (56.5% WR, 23 trades), ETH: <strong>PF 6.93</strong> (65.2% WR, 23 trades), AVAX: <strong>PF 4.58</strong> (43.8% WR). 5/8 symbols profitable. Uses 2x volume spike + bullish/bearish candle + 1% price move threshold + SMA50 trend filter.</li>
+        <li><strong>Superstar #3 &mdash; MACD_Crossover_STEPFUN:</strong> Strong and consistent. BTC: PF 1.60 (88 trades), ETH: PF 1.59 (99 trades), SOL: PF 1.27 (57 trades). 3/4 symbols profitable. Classic MACD crossover with volume confirmation.</li>
+        <li><strong>Superstar #4 &mdash; Ichimoku_Cloud_STEPFUN:</strong> ETH-specific edge. ETH: <strong>PF 9.50</strong> (66.7% WR, 12 trades). Not consistent across altcoins (SOL PF 0.47, AVAX PF 0.29). Best used as ETH-only strategy.</li>
+        <li><strong>Antigravity Superstar v1.0 [Triple-Confirmed] Created:</strong> New hybrid strategy combining Triple EMA stack + Volume Spike detection + MACD confluence. Requires 2-of-3 confirmations for entry. Backtested: BTC +302% (PF 1.13, 428 trades), ETH +403% (PF 1.04), SOL +146% (PF 1.08), AVAX +313% (PF 1.08). <strong>5/6 symbols profitable</strong>. Written in Pine Script v6.</li>
+        <li><strong>Multi-Asset Institutional Picks Engine Live:</strong> First-ever scan of 77 non-crypto symbols. Generated <strong>19 new institutional signals</strong> across 6 new strategy types: Dual Momentum (SPY), Sector Rotation Enhanced (XLE), Commodity Momentum (GC=F long, NG=F short), Credit Spread (SPY/QQQ risk-ON), Carry Trade (USD/JPY, USD/CHF, EUR/JPY), and MACD Divergence (META). Bear mild regime confirmed (VIX=23.9).</li>
+        <li><strong>Strategy Kill List Validated:</strong> RSI2_Optimized_STEPFUN confirmed as worst performer &mdash; 30.8% WR, PF 0.20 on BTC (0 wins out of 18 trades before fix). Simpleton v0.01 CURSOR also poor: 31.9% WR, PF 0.78 (279 trades overtrading). Both flagged for ban or major parameter rework.</li>
+        <li><strong>Key Insight &mdash; Trend-Following Beats Mean-Reversion in Crypto:</strong> All top performers use trend-following (EMA stacks, MACD, volume breakouts). Mean-reversion strategies (RSI2, Bollinger MR) consistently underperform. Win rates cluster 30-45% but winners are 2-5x larger than losers, yielding PF &gt; 1.0.</li>
+      </ul>
+    </div>
     <!-- Update: April 2, 2026 - Truly Strong v2.1 + Institutional Signal Rescue -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="milestone,institutional,rescue,v2.1,truly-strong,alpha,stocks,crypto,forex" data-category="trading" data-types="feature,milestone,improvement">
       <div class="update-date">Apr 2, 2026 &mdash; Truly Strong v2.1 Milestone + Institutional Rescue (1,400+ Signals)</div>

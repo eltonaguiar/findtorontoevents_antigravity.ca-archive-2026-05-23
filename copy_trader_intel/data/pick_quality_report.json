@@ -1,29 +1,30 @@
 {
-  "generated_at": "2026-04-03T11:49:13.987733+00:00",
+  "generated_at": "2026-04-03T00:33:43.054959+00:00",
   "metrics": {
-    "total_non_crypto": 28,
-    "flagged_count": 2,
-    "pass_count": 26,
-    "pass_rate": 92.9,
-    "avg_confidence": 0.646,
-    "avg_risk_reward": 1.41,
+    "total_non_crypto": 42,
+    "flagged_count": 9,
+    "pass_count": 33,
+    "pass_rate": 78.6,
+    "avg_confidence": 0.576,
+    "avg_risk_reward": 1.53,
     "direction_balance": {
-      "long": 8,
-      "short": 20,
-      "ratio": "8L/20S",
-      "pct_long": 28.6
+      "long": 13,
+      "short": 29,
+      "ratio": "13L/29S",
+      "pct_long": 31.0
     },
-    "freshness_hours": 0.0,
+    "freshness_hours": 1.3,
     "coverage": {
-      "commodity": 11,
-      "forex": 10,
       "equity": 6,
-      "bond": 1
+      "futures": 2,
+      "forex": 12,
+      "commodity": 20,
+      "bond": 2
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-04-03_1149",
+      "id": "cta_commodity_momentum_term::SI=F::2026-04-02_2317",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
@@ -34,14 +35,84 @@
       ]
     },
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-03_1149",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-02_2317",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
         "TP distance 15.3% exceeds commodity max 15.0%",
-        "SL distance 11.5% exceeds commodity max 10.0%"
+        "SL distance 11.4% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::CL=F::2026-04-02_2316",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::ZN=F::2026-04-02_2316",
+      "symbol": "ZN=F",
+      "category": "bond",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::NG=F::2026-04-02_2316",
+      "symbol": "NG=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::ZW=F::2026-04-02_2316",
+      "symbol": "ZW=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::ZC=F::2026-04-02_2316",
+      "symbol": "ZC=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::ZS=F::2026-04-02_2316",
+      "symbol": "ZS=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_ema_stack_momentum::KC=F::2026-04-02_2316",
+      "symbol": "KC=F",
+      "category": "commodity",
+      "strategy": "futures_ema_stack_momentum",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.10 < 0.50 minimum"
       ]
     }
   ],
@@ -70,5 +141,10 @@
       "tp_max_pct": 20.0,
       "sl_max_pct": 15.0
     }
+  },
+  "multi_asset_mirror": {
+    "path": "E:\\findtorontoevents_antigravity.ca\\multi_asset\\data\\active_picks.json",
+    "total_picks": 40,
+    "commodity_class_count": 20
   }
 }

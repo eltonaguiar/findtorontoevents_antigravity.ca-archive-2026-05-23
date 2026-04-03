@@ -152,6 +152,13 @@ jobs:
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
 
+      - name: Non-crypto pick class audit (counts + mirror diff)
+        env:
+          MULTI_ASSET_MIRROR: multi_asset/data/active_picks.json
+          # Optional: STRICT_PICK_CLASS_COUNTS=1 and PICK_COUNT_MIN_* to fail the job
+        run: python tools/non_crypto_pick_audit.py audit_trail/data/dashboard_payload.json
+        continue-on-error: true
+
       - name: Sync portfolio data to MySQL (ejaguiar1_stocks)
         continue-on-error: true
         env:
@@ -211,7 +218,7 @@ jobs:
           git config --global protocol.version 2
           # Unshallow if needed (fetch-depth: 1 saves clone time but rebase needs history)
           git fetch --unshallow 2>/dev/null || true
-          for f in audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json prediction_market_agents/data/*.json; do
+          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json prediction_market_agents/data/*.json; do
             git add "$f" 2>/dev/null || true
           done
           git diff --cached --quiet && echo "No changes to commit" && exit 0
@@ -254,7 +261,7 @@ jobs:
                 echo "Changes lost during conflict resolution, re-generating"
                 python -m audit_trail.dashboard_generator 2>/dev/null || true
                 python -m audit_dashboard.blueprint_generator 2>/dev/null || true
-                for f in audit_trail/data/dashboard_payload.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json prediction_market_agents/data/*.json; do
+                for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json alpha_engine/data/active_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json prediction_market_agents/data/*.json; do
                   git add "$f" 2>/dev/null || true
                 done
                 git diff --cached --quiet && echo "No changes to recommit" && push_ok=true && break

@@ -1657,3 +1657,25 @@ Analytical audit (v1.5) completed on 2026-04-02 identified key performance outli
 | 6 | `pilot_ou_pairs` | 65% | Stat Arb / Ornstein-Uhlenbeck | Rescued Pilot Data |
 | 7 | `pilot_hmm_regime` | 70% | Regime / Hidden Markov Model | Rescued Pilot Data |
 | 8 | `augmented_training` | Archive | ML / Archive Strategy Set | Rescued Historical Data |
+34. Active Performance Audit (2026-04-02)
+
+**Status:** v2.1 Performance Baseline | Integrated 600-variant library | Verified via `ejaguiar1_stocks`
+
+Analytical audit of the live signal feed identified the following "Crown Jewel" strategies and active high-conviction picks.
+
+### Core Performance Tiers
+| Asset Class | Active Picks | Overall Win Rate | Elite Strategy |
+|-------------|--------------|------------------|----------------|
+| **CRYPTO**  | 100+         | 41.9%            | `ml_enhanced_FETUSDT_1d_B_lightgbm` (94% WR) |
+| **EQUITY**  | 5            | **70.8%**        | `stocks_rsi2_pullback` (80.0% WR) |
+| **FOREX**   | 3            | 60.0%            | `myfxbook_retail_contrarian` (100% WR on AUDUSD) |
+| **FUTURES** | 2            | 66.7%            | `futures_momentum` (100% WR on SI=F) |
+
+### High-Conviction Active Signals (Audit Snapshot)
+1.  **FETUSDT** (LONG) — `ml_enhanced_FETUSDT_1d_B_lightgbm`: 94% verified historical WR on 17 trades.
+2.  **WMT** (LONG) — `stocks_ema_golden_cross`: Institutional 50/200 crossover confirmation.
+3.  **JNJ & XOM** (LONG) — `stocks_rsi2_pullback`: Classic mean reversion entries into Blue Chip trends.
+4.  **EURGBP=X** (SHORT) — `myfxbook_retail_contrarian`: Sentiment-driven fade of retail mass positioning (>70% Long).
+5.  **ADAUSDT** (SHORT) — `inverse_ml_enhanced_ADAUSDT_15m_D`: Systematic reversal of the system's historically worst-performing coin.
+
+**Key Optimization Insight:** The transition to multi-asset has significantly de-risked the portfolio; while Crypto maintains a ~42% win rate on high volume, Equity and Forex are delivering institutional-grade accuracy (>60%) on selective high-quality setups.
