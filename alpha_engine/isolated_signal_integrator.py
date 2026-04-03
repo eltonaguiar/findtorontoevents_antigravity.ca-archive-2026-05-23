@@ -445,6 +445,9 @@ def _normalize_predictions(pick: dict) -> dict | None:
         return None
     predictor = pick.get("predictor_id", "unknown")
     platform = pick.get("platform", "social")
+    # Prefer DB asset_class when present (from KOL registry); fallback to heuristic
+    db_asset_class = pick.get("asset_class")
+    category = db_asset_class.lower() if db_asset_class else "crypto"
     return {
         "symbol": _normalize_symbol(pick.get("symbol", "")),
         "direction": _normalize_direction(pick.get("direction")),
@@ -455,7 +458,7 @@ def _normalize_predictions(pick: dict) -> dict | None:
         "confidence": _normalize_confidence(pick.get("sentiment_score", 0.65)),
         "strategy": f"pred_{platform}/{predictor}",
         "source_system": "predictions",
-        "category": "crypto",
+        "category": category,
         "created_at": pick.get("scraped_at", ""),
     }
 

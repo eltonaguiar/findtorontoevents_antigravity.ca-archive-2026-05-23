@@ -191,6 +191,13 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "Smart Money Intelligence — Finnhub analyst + insider sentiment for 12 equities. New system, WATCH tier until proven.",
     },
+    "kol_consensus": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": 0,
+        "closed_trades": 0,
+        "notes": "KOL consensus signal — weighted multi-platform analyst agreement (Twitter, YouTube, Telegram, Substack, NewsAPI). WATCH until forward-validated.",
+    },
     "quan_engine": {
         "tier": TIER_WATCH,
         "forward_wr": None,

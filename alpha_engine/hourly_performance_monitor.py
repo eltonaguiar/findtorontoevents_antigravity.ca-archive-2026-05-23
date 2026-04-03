@@ -258,7 +258,7 @@ def compute_scoring_adjustments(snapshot: dict) -> dict:
         "drawdown_recovery_rsi_eth": -5,      # WF STRONG 76.2% WR
         "hs_lb_None": 10,                     # WF STRONG 91.7% WR
         "crypto_kalman_trend_residual_reversion_v1": 5,  # WF STRONG 83.3% WR
-        "vwap_deviation_reversion_sol_v1": 0,  # WF STRONG 70.0% WR (newly promoted)
+        "vwap_deviation_reversion_sol_v1": 10,  # WF STRONG 70.0% WR — boosted per PEER_INTEL 2026-04-02
     }
 
     for strat, data in snapshot.get("strategies", {}).items():
