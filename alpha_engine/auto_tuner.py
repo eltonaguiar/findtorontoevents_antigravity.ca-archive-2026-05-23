@@ -185,6 +185,7 @@ PERMANENTLY_KILLED: set = {
     # --- Added 2026-04-02: Rapid Fire now_picks.json leak (183/500 picks = 36.6% were banned) ---
     "macd_crossover",                   # 25-31% WR on LONG/SHORT, confirmed loser — 139 leaked picks
     "rsi_overbought",                   # 29% WR SHORT-only branch of rsi_bounce, -17.1% PnL — 44 leaked picks
+    "st_rsi_momentum_confluence",       # 10% WR (10W/95L), -296% PnL — killed per PEER_INTEL 2026-04-02
 }
 
 # Pattern-based disables: strategies matching these patterns are auto-killed.
