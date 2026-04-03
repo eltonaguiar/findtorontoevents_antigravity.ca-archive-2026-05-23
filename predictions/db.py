@@ -74,12 +74,24 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         ("analyst_category", "TEXT"),
         ("event_id", "TEXT"),  # For prediction market tracking
         ("resolution_date", "TEXT"),  # When prediction resolves
+        ("asset_class", "TEXT"),  # crypto | equity | etf | forex | futures
     ]:
         for table in ["predictions", "predictors"]:
             try:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}")
             except sqlite3.OperationalError:
                 pass  # column already exists
+    # KOL performance tracking columns on predictors table
+    for col, typedef in [
+        ("calibration_score", "REAL"),
+        ("dynamic_weight", "REAL DEFAULT 1.0"),
+        ("specialty_wr", "REAL"),
+        ("last_recalc", "TEXT"),
+    ]:
+        try:
+            conn.execute(f"ALTER TABLE predictors ADD COLUMN {col} {typedef}")
+        except sqlite3.OperationalError:
+            pass  # column already exists
     conn.commit()
 
 
@@ -111,8 +123,8 @@ def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
             (predictor_id, platform, symbol, direction, entry_price,
              take_profit, stop_loss, sentiment_score, source_url,
              source_text, scraped_at, status, is_known_analyst,
-             analyst_category, event_id, resolution_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)
+             analyst_category, event_id, resolution_date, asset_class)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)
     """, (
         pred["predictor_id"], pred["platform"], pred["symbol"],
         pred["direction"], pred.get("entry_price"),
@@ -124,6 +136,7 @@ def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
         pred.get("analyst_category"),
         pred.get("event_id"),
         pred.get("resolution_date"),
+        pred.get("asset_class"),
     ))
     conn.commit()
     _upsert_predictor(conn, pred)
@@ -328,3 +341,45 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
     path.write_text(json.dumps(data, indent=2, default=str))
     active_standalone = path.parent / "active_predictions.json"
     active_standalone.write_text(json.dumps(active, indent=2, default=str))
+
+
+def export_kol_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
+    """Export KOL-specific leaderboard with performance stats and dynamic weights."""
+    from collections import defaultdict
+    sample_predictors = get_sample_predictor_ids(conn)
+    rows = conn.execute("""
+        SELECT * FROM predictors
+        WHERE is_known_analyst = 1 AND total_predictions >= 1
+        ORDER BY win_rate DESC, total_predictions DESC
+    """).fetchall()
+    leaders = [dict(r) for r in rows if r["predictor_id"] not in sample_predictors]
+
+    # Category summary
+    cat_stats = defaultdict(lambda: {"count": 0, "total_wr": 0.0, "total_preds": 0})
+    for r in leaders:
+        cat = r.get("analyst_category") or "unknown"
+        cat_stats[cat]["count"] += 1
+        cat_stats[cat]["total_wr"] += (r.get("win_rate") or 0.0)
+        cat_stats[cat]["total_preds"] += (r.get("total_predictions") or 0)
+
+    category_summary = {}
+    for cat, stats in cat_stats.items():
+        category_summary[cat] = {
+            "count": stats["count"],
+            "avg_wr": round(stats["total_wr"] / stats["count"], 4) if stats["count"] else 0,
+            "total_predictions": stats["total_preds"],
+        }
+
+    # Rank leaders by composite score
+    for i, r in enumerate(leaders):
+        r["rank"] = i + 1
+        r["dynamic_weight"] = r.get("dynamic_weight") or 1.0
+
+    data = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "total_kols": len(leaders),
+        "leaderboard": leaders[:100],
+        "category_summary": category_summary,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, default=str))

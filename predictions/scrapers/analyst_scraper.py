@@ -25,163 +25,28 @@ import requests
 from db import get_db, insert_prediction
 
 # ────────────────────────────────────────────────────────────
-# Analyst Registry — from KIMI Research Compilation Section 4
+# Analyst Registry — unified via predictions/kol/kol_registry.py
+# Falls back to inline dict if registry not available
 # ────────────────────────────────────────────────────────────
 
-ANALYSTS = {
-    # On-Chain analysts
-    "woonomic": {
-        "display_name": "Willy Woo",
-        "category": "on_chain",
-        "platform": "twitter",
-        "tradingview_handle": None,  # primarily Twitter/Substack
-        "specialty": "On-chain analytics, macro positioning",
-    },
-    "ki_young_ju": {
-        "display_name": "Ki Young Ju",
-        "category": "on_chain",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "On-chain data, exchange flows",
-    },
-    "WClementeIII": {
-        "display_name": "Will Clemente",
-        "category": "on_chain",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "On-chain analytics, LTH behavior",
-    },
-    "100trillionUSD": {
-        "display_name": "Plan B",
-        "category": "on_chain",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "S2F model, BTC cycle",
-    },
-    "intocryptoverse": {
-        "display_name": "Benjamin Cowen",
-        "category": "on_chain",
-        "platform": "youtube",
-        "tradingview_handle": "intocryptoverse",
-        "specialty": "Cycle analysis, BTC/alt timing",
-    },
-    "DylanLeClair_": {
-        "display_name": "Dylan LeClair",
-        "category": "on_chain",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "On-chain/macro, BTC-focused",
-    },
-    # Macro analysts
-    "RaoulGMI": {
-        "display_name": "Raoul Pal",
-        "category": "macro",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Macro/institutional, multi-month positioning",
-    },
-    "CryptoHayes": {
-        "display_name": "Arthur Hayes",
-        "category": "macro",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Macro narrative, 3-12 month thesis",
-    },
-    "krugermacro": {
-        "display_name": "Alex Kruger",
-        "category": "macro",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Quant/macro, short-to-medium term",
-    },
-    # TA Daily analysts
-    "CryptoMichNL": {
-        "display_name": "Michael van de Poppe",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": "CryptoMichNL",
-        "specialty": "Altcoin TA, daily setups",
-    },
-    "CryptoDonAlt": {
-        "display_name": "DonAlt",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": "CryptoDonAlt",
-        "specialty": "TA contrarian, swing trades",
-    },
-    "CredibleCrypto": {
-        "display_name": "Credible Crypto",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": "CredibleCrypto",
-        "specialty": "Elliott Wave, BTC + altcoin waves",
-    },
-    "davthewave": {
-        "display_name": "Dave the Wave",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": "davthewave",
-        "specialty": "LGC model, BTC macro floors",
-    },
-    "HsakaTrades": {
-        "display_name": "Hsaka",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Professional trading, intraday/swing",
-    },
-    "Pentosh1": {
-        "display_name": "Pentoshi",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Altcoin picks, long-term bets",
-    },
-    "Josh_Rager": {
-        "display_name": "Josh Rager",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "TA + price levels, key S/R levels",
-    },
-    "scottmelker": {
-        "display_name": "Scott Melker",
-        "category": "ta_daily",
-        "platform": "twitter",
-        "tradingview_handle": "scottmelker",
-        "specialty": "TA + macro, daily market wrap",
-    },
-    # Narrative analysts
-    "milesdeutscher": {
-        "display_name": "Miles Deutscher",
-        "category": "narrative",
-        "platform": "twitter",
-        "tradingview_handle": None,
-        "specialty": "Altcoin research, narrative plays",
-    },
-    "coinbureau": {
-        "display_name": "Coin Bureau",
-        "category": "narrative",
-        "platform": "youtube",
-        "tradingview_handle": None,
-        "specialty": "Deep-dive research, project analysis",
-    },
-    "TheCryptoLark": {
-        "display_name": "Lark Davis",
-        "category": "narrative",
-        "platform": "youtube",
-        "tradingview_handle": None,
-        "specialty": "Daily altcoin content, daily picks",
-    },
-}
-
-# Category labels for display
-CATEGORY_LABELS = {
-    "on_chain": "On-Chain",
-    "macro": "Macro",
-    "ta_daily": "TA Daily",
-    "narrative": "Narrative",
-}
+try:
+    sys.path.insert(0, str(Path(__file__).parent.parent / "kol"))
+    from kol_registry import get_analysts_dict, CATEGORY_LABELS
+    ANALYSTS = get_analysts_dict()
+except ImportError:
+    ANALYSTS = {
+        "woonomic": {"display_name": "Willy Woo", "category": "on_chain", "platform": "twitter", "tradingview_handle": None, "specialty": "On-chain analytics"},
+        "intocryptoverse": {"display_name": "Benjamin Cowen", "category": "on_chain", "platform": "youtube", "tradingview_handle": "intocryptoverse", "specialty": "Cycle analysis"},
+        "CryptoMichNL": {"display_name": "Michael van de Poppe", "category": "ta_daily", "platform": "twitter", "tradingview_handle": "CryptoMichNL", "specialty": "Altcoin TA"},
+        "CryptoDonAlt": {"display_name": "DonAlt", "category": "ta_daily", "platform": "twitter", "tradingview_handle": "CryptoDonAlt", "specialty": "TA contrarian"},
+        "CredibleCrypto": {"display_name": "Credible Crypto", "category": "ta_daily", "platform": "twitter", "tradingview_handle": "CredibleCrypto", "specialty": "Elliott Wave"},
+        "davthewave": {"display_name": "Dave the Wave", "category": "ta_daily", "platform": "twitter", "tradingview_handle": "davthewave", "specialty": "LGC model"},
+        "scottmelker": {"display_name": "Scott Melker", "category": "ta_daily", "platform": "twitter", "tradingview_handle": "scottmelker", "specialty": "TA + macro"},
+        "RaoulGMI": {"display_name": "Raoul Pal", "category": "macro", "platform": "twitter", "tradingview_handle": None, "specialty": "Macro/institutional"},
+        "CryptoHayes": {"display_name": "Arthur Hayes", "category": "macro", "platform": "twitter", "tradingview_handle": None, "specialty": "Macro narrative"},
+        "coinbureau": {"display_name": "Coin Bureau", "category": "narrative", "platform": "youtube", "tradingview_handle": None, "specialty": "Deep-dive research"},
+    }
+    CATEGORY_LABELS = {"on_chain": "On-Chain", "macro": "Macro", "ta_daily": "TA Daily", "narrative": "Narrative"}
 
 # Symbols to scan on TradingView for each analyst
 TV_SYMBOLS = [

@@ -111,6 +111,42 @@ jobs:
         run: cd predictions && python scrapers/crypto_community_scraper.py
         continue-on-error: true
 
+      # ── KOL Multi-Platform Scrapers ──
+      - name: Run Telegram KOL scraper
+        run: cd predictions && python scrapers/telegram_kol_scraper.py
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
+        continue-on-error: true
+
+      - name: Run YouTube KOL transcript scraper
+        run: cd predictions && python scrapers/youtube_kol_scraper.py
+        continue-on-error: true
+
+      - name: Run Substack KOL scraper
+        run: cd predictions && python scrapers/substack_kol_scraper.py
+        continue-on-error: true
+
+      - name: Run NewsAPI KOL scraper
+        run: cd predictions && python scrapers/newsapi_kol_scraper.py
+        env:
+          NEWSAPI_KEY: ${{ secrets.NEWSAPI_KEY }}
+        continue-on-error: true
+
+      - name: Run Web KOL scraper
+        run: cd predictions && python scrapers/web_kol_scraper.py
+        continue-on-error: true
+
+      # ── KOL Performance & Consensus ──
+      - name: Compute KOL performance stats
+        run: cd predictions && python -c "from kol.kol_performance_tracker import update_all_kol_stats; update_all_kol_stats()"
+        continue-on-error: true
+
+      - name: Generate KOL consensus signal
+        run: cd predictions && python -c "from kol.kol_consensus_engine import run; run()"
+        continue-on-error: true
+
       - name: Run price validator
         run: cd predictions && python validation/price_validator.py
 

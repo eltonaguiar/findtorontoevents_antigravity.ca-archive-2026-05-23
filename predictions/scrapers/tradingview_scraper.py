@@ -17,6 +17,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from db import get_db, insert_prediction
 
+# Import shared symbol extractor for multi-asset text analysis
+try:
+    from symbol_extractor import extract_symbols as _extract_symbols_multi
+    HAS_SYMBOL_EXTRACTOR = True
+except ImportError:
+    HAS_SYMBOL_EXTRACTOR = False
+
 # Import crawler engine
 try:
     from crawler_engine import CrawlerEngine
@@ -26,6 +33,7 @@ except ImportError:
     print("Warning: crawler_engine not available, using basic requests")
 
 TV_SYMBOLS = [
+    # Crypto
     ("BTCUSD", "BTCUSDT"),
     ("ETHUSD", "ETHUSDT"),
     ("SOLUSD", "SOLUSDT"),
@@ -37,6 +45,23 @@ TV_SYMBOLS = [
     ("ADAUSD", "ADAUSDT"),
     ("DOTUSD", "DOTUSDT"),
     ("SUIUSD", "SUIUSDT"),
+    # Major Equities/ETFs (TradingView uses NASDAQ:AAPL style, ideas page uses plain)
+    ("SPY", "SPY"),
+    ("QQQ", "QQQ"),
+    ("AAPL", "AAPL"),
+    ("NVDA", "NVDA"),
+    ("TSLA", "TSLA"),
+    ("MSFT", "MSFT"),
+    ("AMD", "AMD"),
+    ("META", "META"),
+    # Forex (TradingView uses FX:EURUSD)
+    ("EURUSD", "EURUSD=X"),
+    ("GBPUSD", "GBPUSD=X"),
+    ("USDJPY", "USDJPY=X"),
+    # Futures (TradingView uses CME_MINI:ES1!)
+    ("ES1!", "ES=F"),
+    ("NQ1!", "NQ=F"),
+    ("GC1!", "GC=F"),
 ]
 
 # Regex patterns for extracting trade ideas
