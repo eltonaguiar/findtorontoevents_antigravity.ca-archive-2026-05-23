@@ -131,7 +131,32 @@ jobs:
       - name: Run NewsAPI KOL scraper
         run: cd predictions && python scrapers/newsapi_kol_scraper.py
         env:
+          NEWSAPIDOTORG: ${{ secrets.NEWSAPIDOTORG }}
           NEWSAPI_KEY: ${{ secrets.NEWSAPI_KEY }}
+        continue-on-error: true
+
+      - name: Run GNews KOL scraper
+        run: cd predictions && python scrapers/gnews_kol_scraper.py
+        env:
+          GNEWS_API_KEY: ${{ secrets.GNEWS_API_KEY }}
+        continue-on-error: true
+
+      - name: Run TheNewsAPI KOL scraper
+        run: cd predictions && python scrapers/thenewsapi_kol_scraper.py
+        env:
+          THENEWSAPI: ${{ secrets.THENEWSAPI }}
+        continue-on-error: true
+
+      - name: Run Mediastack news scraper
+        run: cd predictions && python scrapers/mediastack_kol_scraper.py
+        env:
+          MEDIASTACK_API_KEY: ${{ secrets.MEDIASTACK_API_KEY }}
+        continue-on-error: true
+
+      - name: Run Currents API news scraper
+        run: cd predictions && python scrapers/currents_kol_scraper.py
+        env:
+          CURRENTS_NEWS_API: ${{ secrets.CURRENTS_NEWS_API }}
         continue-on-error: true
 
       - name: Run Web KOL scraper

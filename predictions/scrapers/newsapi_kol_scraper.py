@@ -33,7 +33,7 @@ from db import get_db, insert_prediction
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-NEWSAPI_KEY = os.getenv("NEWSAPI_KEY", "")
+NEWSAPI_KEY = os.getenv("NEWSAPIDOTORG") or os.getenv("NEWSAPI_KEY", "")
 BASE = "https://newsapi.org/v2"
 
 # ---------------------------------------------------------------------------
