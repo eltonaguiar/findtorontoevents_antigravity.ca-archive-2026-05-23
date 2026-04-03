@@ -256,6 +256,76 @@ def compute_kol_consensus(conn: sqlite3.Connection) -> list[dict]:
     return consensus_signals
 
 
+def compute_news_consensus(conn: sqlite3.Connection) -> list[dict]:
+    """Compute consensus from cross-platform NEWS agreement.
+
+    Unlike KOL consensus (first-person calls), this uses news-inferred signals.
+    Requires 3+ different news platforms agreeing on symbol+direction to produce
+    a signal. These are weaker than KOL calls, so confidence is capped lower.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=MAX_PREDICTION_AGE_HOURS)).isoformat()
+
+    try:
+        rows = conn.execute("""
+            SELECT symbol, direction, platform, COUNT(*) as cnt
+            FROM predictions
+            WHERE status = 'ACTIVE'
+              AND scraped_at >= ?
+              AND analyst_category = 'news_inferred'
+            GROUP BY symbol, direction, platform
+        """, (cutoff,)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+    # Group by (symbol, direction) → set of platforms
+    from collections import defaultdict
+    groups: dict[tuple[str, str], dict] = defaultdict(lambda: {"platforms": set(), "total": 0})
+    for r in rows:
+        key = (r["symbol"].upper(), r["direction"].upper())
+        groups[key]["platforms"].add(r["platform"])
+        groups[key]["total"] += r["cnt"]
+
+    signals = []
+    for (symbol, direction), info in groups.items():
+        n_platforms = len(info["platforms"])
+        if n_platforms < 3:
+            continue  # Need 3+ platforms for news consensus
+
+        # Weaker confidence than KOL consensus
+        if n_platforms >= 5:
+            strength = "STRONG"
+            confidence = 0.60
+        elif n_platforms >= 4:
+            strength = "MODERATE"
+            confidence = 0.55
+        else:  # 3 platforms
+            strength = "MODERATE"
+            confidence = 0.50
+
+        signals.append({
+            "symbol": symbol,
+            "direction": direction,
+            "strength": strength,
+            "confidence": confidence,
+            "weighted_votes": float(n_platforms),
+            "consensus_count": info["total"],
+            "kol_handles": [],
+            "kol_names": list(info["platforms"]),
+            "categories": ["news_inferred"],
+            "category_diversity": 1,  # all news — 1 category
+            "avg_kol_wr": 0.0,
+            "avg_entry_price": None,
+            "median_take_profit": None,
+            "median_stop_loss": None,
+            "tp_sources": 0,
+            "sl_sources": 0,
+            "computed_at": datetime.now(timezone.utc).isoformat(),
+            "_news_consensus": True,  # tag for bridge to apply different rules
+        })
+
+    return signals
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -271,9 +341,21 @@ def run() -> None:
     try:
         signals = compute_kol_consensus(conn)
     except Exception as exc:
-        print(f"[kol_consensus] Error computing consensus: {exc}")
-        conn.close()
-        return
+        print(f"[kol_consensus] Error computing KOL consensus: {exc}")
+        signals = []
+
+    # Also compute news consensus (cross-platform news agreement)
+    try:
+        news_signals = compute_news_consensus(conn)
+        if news_signals:
+            # Avoid duplicating symbols already in KOL consensus
+            kol_keys = {(s["symbol"], s["direction"]) for s in signals}
+            for ns in news_signals:
+                if (ns["symbol"], ns["direction"]) not in kol_keys:
+                    signals.append(ns)
+            print(f"[kol_consensus] Added {len(news_signals)} news consensus signals")
+    except Exception as exc:
+        print(f"[kol_consensus] Error computing news consensus: {exc}")
 
     # Count by strength
     ultra = sum(1 for s in signals if s["strength"] == "ULTRA")
