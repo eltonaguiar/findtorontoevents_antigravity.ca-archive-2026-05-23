@@ -17,19 +17,17 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from db import get_db
 
-# Top crypto analysts to track
-ANALYST_HANDLES = [
-    "CryptoMichNL",      # Michael van de Poppe
-    "CryptoDonAlt",      # DonAlt
-    "CredibleCrypto",    # Credible Crypto
-    "davthewave",        # Dave the Wave
-    "scottmelker",       # Scott Melker
-    "intocryptoverse",   # Benjamin Cowen
-    "woonomic",          # Willy Woo
-    "RaoulGMI",          # Raoul Pal
-    "CryptoHayes",       # Arthur Hayes
-    "100trillionUSD",    # Plan B
-]
+# Import KOL registry (unified source of truth); fallback to hardcoded list
+try:
+    sys.path.insert(0, str(Path(__file__).parent.parent / "kol"))
+    from kol_registry import get_kol_handles_for_twitter
+    ANALYST_HANDLES = get_kol_handles_for_twitter()
+except ImportError:
+    ANALYST_HANDLES = [
+        "CryptoMichNL", "CryptoDonAlt", "CredibleCrypto", "davthewave",
+        "scottmelker", "intocryptoverse", "woonomic", "RaoulGMI",
+        "CryptoHayes", "100trillionUSD",
+    ]
 
 # Regex patterns for extracting predictions
 ENTRY_RE = re.compile(r'(?:entry|buy|short|long|target\s*1?)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)

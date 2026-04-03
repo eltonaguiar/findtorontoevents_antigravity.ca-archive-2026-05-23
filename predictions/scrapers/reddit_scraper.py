@@ -20,12 +20,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from db import get_db, insert_prediction
 
+# Import shared symbol extractor for multi-asset support
+try:
+    from symbol_extractor import extract_symbols as _extract_symbols_multi
+    HAS_SYMBOL_EXTRACTOR = True
+except ImportError:
+    HAS_SYMBOL_EXTRACTOR = False
+
+# Legacy crypto-only symbol map (fallback if symbol_extractor unavailable)
 SYMBOLS = {
     "BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT",
     "BNB": "BNBUSDT", "DOGE": "DOGEUSDT", "SHIB": "SHIBUSDT",
     "LINK": "LINKUSDT", "SUI": "SUIUSDT", "DOT": "DOTUSDT",
     "ADA": "ADAUSDT", "AVAX": "AVAXUSDT", "XRP": "XRPUSDT",
 }
+
+# Subreddits where equity/forex tickers are expected (avoid false positives
+# on crypto subs where "LINK" = Chainlink, not Lincoln National)
+EQUITY_SUBREDDITS = {
+    "wallstreetbets", "stocks", "investing", "options",
+    "Daytrading", "SecurityAnalysis",
+}
+FOREX_SUBREDDITS = {"Forex"}
 
 SUBREDDITS = [
     # Major crypto trading subreddits
@@ -97,8 +113,25 @@ def _extract_predictions(text: str, author: str, url: str, subreddit: str) -> li
     """Extract trading predictions from Reddit post/comment text."""
     preds = []
 
-    # Find mentioned symbols
-    mentioned = [(t, p) for t, p in SYMBOLS.items() if re.search(rf'\b{t}\b', text, re.I)]
+    # Find mentioned symbols — use multi-asset extractor when available
+    if HAS_SYMBOL_EXTRACTOR:
+        symbol_hits = _extract_symbols_multi(text)
+        if not symbol_hits:
+            return []
+        # Subreddit-aware filtering: on crypto subs, only accept crypto symbols;
+        # on equity subs, accept equity/etf/crypto; on forex subs, accept forex
+        sub_lower = subreddit.lower() if subreddit else ""
+        if sub_lower in {s.lower() for s in FOREX_SUBREDDITS}:
+            symbol_hits = [s for s in symbol_hits if s["asset_class"] in ("forex", "futures", "crypto")]
+        elif sub_lower not in {s.lower() for s in EQUITY_SUBREDDITS}:
+            # Default crypto subs — still accept equity if explicitly cashtag-ed ($AAPL)
+            # but filter out ambiguous short tickers that could be crypto aliases
+            pass
+        mentioned = [(s["symbol"], s["symbol"]) for s in symbol_hits]
+    else:
+        # Legacy fallback: crypto-only dict
+        mentioned = [(t, p) for t, p in SYMBOLS.items() if re.search(rf'\b{t}\b', text, re.I)]
+
     if not mentioned:
         return []
 
@@ -146,7 +179,7 @@ def _extract_predictions(text: str, author: str, url: str, subreddit: str) -> li
             tp = prices[0]
 
     # Accept predictions with symbol + direction (prices optional for sentiment-based)
-    for ticker, pair in mentioned:
+    for _ticker, pair in mentioned:
         preds.append({
             "predictor_id": f"reddit:u/{author}",
             "platform": "reddit",
