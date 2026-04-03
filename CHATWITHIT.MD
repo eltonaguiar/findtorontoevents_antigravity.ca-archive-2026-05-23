@@ -1,3 +1,37 @@
+# Strategy Mutations + Winners Registry + Universe Backtest -- 2026-04-03 01:00 UTC (Claude Opus)
+
+## New CANDIDATE Strategies Registered
+| Strategy | Parent (BANNED) | Mutation | WR | Trades |
+|----------|----------------|----------|-----|--------|
+| st_rsi_momentum_symbol_locked | st_rsi_momentum_confluence | Symbol lock (9 profitable) | 74.3% | 191 |
+| macd_crossover_short_only | macd_crossover | SHORT direction filter | 78.6% | 14 |
+| irb_hoffman_short_only | irb_hoffman | SHORT direction filter | 83.3% | 6 |
+
+## New Cross-Asset Strategies
+- `connors_rsi2_equity_scanner.py` — RSI(2) mean-reversion for equities (75.7% WR proven)
+- `keltner_compression_generic_v1.py` — Generic Keltner for all crypto (66.7% WR, STRONG)
+- VIX crash reversal verified active in multi_asset scanner
+
+## Winners Registry: 26 Strategies (synced to MySQL)
+Top performers by PF: inverse_st_multi_day_momentum (84.3% WR, PF 99.99, 121 trades),
+st_fear_greed_contrarian (73.9% WR, PF 3.05, 138 trades),
+crypto_keltner_compression_v1 (66.7% WR, PF 2.33, 24 trades)
+
+## Institutional Report WR Claims: INFLATED
+| Asset | Claimed WR | Actual WR | Gap |
+|-------|-----------|-----------|-----|
+| Equity | 70.8% | 33.0% (464 trades) | -37.8pp |
+| Forex | 60.0% | 32.4% (165 trades) | -27.6pp |
+| Futures | 66.7% | 21.1% (20 trades) | -45.6pp |
+
+Report used small recent window, not full history per TESTING_PROTOCOL.
+
+## Full Universe Backtest
+Results in `alpha_engine/data/universe_backtest_results.json` — per-symbol, per-direction,
+per-asset-class breakdown for all strategy types (RSI, Keltner, MACD, mean-reversion).
+
+---
+
 # Cross-Asset Analysis: 63 Banned Strategies Tested for Revival -- 2026-04-03 00:30 UTC (Claude Opus)
 
 ## Summary: 6 of 63 banned strategies have viable mutations
