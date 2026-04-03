@@ -1,3 +1,30 @@
+# Pipeline Verification + Goldmine Alerts Fixed -- 2026-04-02 18:00 UTC (Claude Opus)
+
+## Data Pipeline: ALL GREEN
+- Dashboard: fresh (23:41 UTC), hourly workflow succeeding
+- MySQL sync: 5/5 success, hourly at :30
+- Kill list: 0 banned in active picks
+- 600-variant bundle: deployed (810KB)
+
+## CRITICAL BUG FIXED: Kill list key mismatch
+`production_scanner.py` read `"institutional_kill_list"` but JSON uses `"strategies"`.
+**520 banned strategies were silently bypassed.** Fixed to read correct key.
+
+## Goldmine Alerts: All 10 STALE (Feb 16, stuck in DB)
+Root cause: `goldmine-tracker.yml` called `?action=archive_and_check` which doesn't exist.
+Health check function `_gm_check_health()` was never invoked — alerts never refresh.
+Fix: Split into `?action=archive` + `?action=check_health&key=livetrader2026`.
+
+| Alert | Status | Current Reality |
+|-------|--------|----------------|
+| Consolidated 11.1% WR | STALE | Now 0-35% WR (still bad) |
+| 11 consecutive losses | STALE | Scanner running fine |
+| Meme 0% WR | STALE | No meme wins ever recorded |
+| Consensus 24.2% WR | STALE | Improved to 35% |
+| Edge/Meme/Sports stale | STALE | All workflows running |
+
+---
+
 # Stock PnL Verification: 40.61% CONDITIONALLY LEGITIMATE -- 2026-04-02 17:15 UTC (Claude Opus)
 
 ## Prices Verified Against TradingView
