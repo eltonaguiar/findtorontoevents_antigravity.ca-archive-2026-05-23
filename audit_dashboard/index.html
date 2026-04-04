@@ -3550,7 +3550,8 @@ function renderNonCryptoPanel() {
     {key: 'FOREX', label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)', borderColor: 'rgba(96,165,250,0.3)'},
     {key: 'COMMODITY', label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)', borderColor: 'rgba(251,146,60,0.3)'},
     {key: 'FUTURES', label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)', borderColor: 'rgba(245,158,11,0.3)'},
-    {key: 'ETF', label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'}
+    {key: 'ETF', label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)', borderColor: 'rgba(34,211,238,0.3)'},
+    {key: 'BOND', label: 'Bonds', icon: '\u{1F4DC}', color: 'var(--purple)', borderColor: 'rgba(168,85,247,0.3)'}
   ];
 
   function matchCategory(pick, catKey) {
@@ -3562,6 +3563,7 @@ function renderNonCryptoPanel() {
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
+    if (catKey === 'BOND') return ac === 'BOND' || ac === 'BONDS' || cat === 'BOND' || cat === 'BONDS';
     return false;
   }
 
