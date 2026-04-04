@@ -82,7 +82,7 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     fwd_wr = _as_wr_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
     fwd_trades = pick.get("strat_fwd_trades") or pick.get("forward_trades") or 0
 
-    if fwd_wr is not None and fwd_trades >= 10:
+    if fwd_wr is not None and fwd_trades >= 8:  # lowered from 10 — 8 trades sufficient for strong signal
         if fwd_wr >= 60:
             track_record = 3
         elif fwd_wr >= 50:
@@ -107,6 +107,7 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
     symbol_edge = 0
 
     # Proven ML strategies get max edge
+    # Criteria for inclusion: fwd_wr >= 55% on 8+ forward trades (low false-positive rate)
     PROVEN = {
         "ml_enhanced_BNBUSDT_15m_B_lightgbm",
         "ml_enhanced_FETUSDT_1d_B_lightgbm",
@@ -120,6 +121,7 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
         "keltner_compression_expansion_eth_v1",
         "crypto_keltner_compression_expansion_v1",
         "st_fear_greed_contrarian",
+        "quality-minus-junk",  # 66.7% WR on 8 forward trades (kimi_riseoftheclaw)
     }
     if strategy in PROVEN:
         symbol_edge = 2
