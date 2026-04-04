@@ -4187,6 +4187,17 @@ def _compute_verified_alpha_summary(
             "median_wr_pct": audited_median,
             "avg_sample_size": audited_sample_avg,
         },
+        # Slim list so peers / APIs need not re-run _is_verified_alpha_pick on the full book.
+        "active_pick_refs": [
+            {
+                "id": pick.get("id"),
+                "symbol": pick.get("symbol"),
+                "source_system": pick.get("source_system"),
+                "strategy": pick.get("strategy"),
+                "direction": pick.get("direction") or pick.get("signal_type"),
+            }
+            for pick in active_rows
+        ],
         "status_note": note,
     }
 
@@ -10933,6 +10944,15 @@ def generate():
             len(smart_picks),
             len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100,
         )
+
+    # Verified-alpha cohort tag (server-side, matches _is_verified_alpha_pick) so QA/tools
+    # can filter without treating payload["verified_alpha"] as a picks array.
+    for _rp in payload["picks"]["active"]:
+        if _is_verified_alpha_pick(_rp):
+            _rp["research_cohort"] = "verified_alpha"
+    for _rp in payload["picks"].get("smart_picks") or []:
+        if _is_verified_alpha_pick(_rp):
+            _rp["research_cohort"] = "verified_alpha"
 
     _refresh_verified_alpha_system_stats(
         payload.get("systems", []),
