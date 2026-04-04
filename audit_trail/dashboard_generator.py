@@ -9084,17 +9084,30 @@ def generate():
             log.warning("  Auto-tuner kill list unavailable: %s", _auto_kill_err)
         if _kill_set:
             _killed_count = 0
+            _already_penalized = 0
             for p in active:
                 strat_lower = (p.get("strategy", "") or "").lower().split("::")[-1]
                 if strat_lower in _kill_set:
-                    p["score"] = max(0, _float(p.get("score", 50)) - 40)
-                    p["_killed_strategy"] = True
-                    _killed_count += 1
-            if _killed_count:
+                    # BUG FIX (2026-04-04 claude-opus-scoring): skip if quality_gates.py
+                    # already penalized via 'killed_strategy' or 'corroborated_killed_strategy'
+                    # _penalties marker. Previously this double-penalized: -40 on top of
+                    # the -40/-10 already applied, zeroing out 22 picks that should score 15-30.
+                    _pens = p.get("_penalties", []) or []
+                    _already_killed = any(
+                        "killed_strategy" in str(pen) for pen in _pens
+                    )
+                    if _already_killed:
+                        p["_killed_strategy"] = True
+                        _already_penalized += 1
+                    else:
+                        p["score"] = max(0, _float(p.get("score", 50)) - 40)
+                        p["_killed_strategy"] = True
+                        _killed_count += 1
+            if _killed_count or _already_penalized:
                 log.info(
-                    "  Kill list enforcement: penalized %d picks from %d killed strategies (still shown)",
+                    "  Kill list enforcement: penalized %d picks (%d already penalized via quality_gates)",
                     _killed_count,
-                    len(_kill_set),
+                    _already_penalized,
                 )
     except Exception as _ke:
         log.warning("  Kill list enforcement failed: %s", _ke)
@@ -10470,7 +10483,12 @@ def generate():
     _fallback_scored = 0
     for pick_list in [payload["picks"]["active"], payload["picks"]["recent_closed"]]:
         for pick in pick_list:
-            score = pick.get("score") or pick.get("elite_score") or 0
+            # BUG FIX (2026-04-04 claude-opus-scoring): use pick.score only.
+            # Previously: score = pick.get("score") or pick.get("elite_score") or 0
+            # That skipped picks with score=0 but elite_score>0, leaving 87 picks unscored
+            # after kill-list penalties zeroed them out. Now any pick with score<1
+            # gets a fallback score regardless of elite_score presence.
+            score = pick.get("score") or 0
             if score < 1:
                 conf = pick.get("confidence") or 0.5
                 pnl = pick.get("pnl_pct") or 0
