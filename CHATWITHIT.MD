@@ -186,14 +186,18 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study
-- [x] Created Pine Script: AG RSI2 MeanRev (RSI2 < 10 LONG / RSI2 > 90 SHORT + EMA200 filter)
-- [x] Deployed to TV chart — ran on BTC daily, trades visible in Strategy Tester
-- [ ] IN PROGRESS: Python backtest running 15 symbols x 3 timeframes x 3 time periods = 135 combinations
-- [ ] Compare TV Strategy Tester results vs our Python backtester (case study)
-- [ ] Identify consistent-edge combos (WR>55% AND PF>1.2 on ALL time periods)
-- [ ] Integrate winning combos as new strategy in quality_gates.py
-- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial on BTC)
+### TradingView Strategy Development + Backtesting Case Study (HOURLY UPDATE: 03:50 UTC)
+- [x] Created Pine Script: AG RSI2 MeanRev — deployed to TV chart, trades visible
+- [x] RSI2 Python backtest COMPLETE: 126 runs (14 symbols x 3 TFs x 3 periods)
+  - Best: BNBUSDT 1H (113T, 52.2%WR, PF 1.32, +14%, Sharpe 1.30)
+  - Daily TF: LTC +109%, XRP +92%, ETH +82% | Needs regime filtering for production
+- [x] Web research: TV community top strategies (SuperTrend, VWAP, Ichimoku, Multi-Band, DCA)
+- [ ] IN PROGRESS: Batch 1 — 5 strategies x 10 symbols x 3 TFs = 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
+- [ ] IN PROGRESS: Batch 2 — 4 strategies x 10 symbols x 3 TFs = 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku Cloud)
+- [ ] ~400 total backtest runs across 10 strategies — results pending
+- [ ] Compare TV Strategy Tester vs Python backtester (case study doc)
+- [ ] Integrate winning combos as new production strategies
+- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial)
 
 ---
 
