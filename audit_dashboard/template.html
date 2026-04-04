@@ -4778,8 +4778,10 @@ function _picksTableInner(picks, cols) {
         return `<td><a href="javascript:void(0)" onclick="openSymModal('${v}')" title="${assetTip}" style="text-decoration: underline dotted;cursor:pointer">${v}</a>${dupIcon}${acMini}${symWrBadge}${memeWarn}${liqWarn}</td>`;
       }
       if (c.key === 'score') {
-        if (p.score == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
-        const s = p.score ?? 0;
+        // elite_score/ml_score fallback: some picks store score in alternate fields
+        const _rawScore = p.score != null ? p.score : (p.elite_score != null ? p.elite_score : p.ml_score);
+        if (_rawScore == null) return '<td class="num" style="color:var(--text-dim)">\u2014</td>';
+        const s = _rawScore ?? 0;
         const b = p._scoreBreakdown || {};
         const color = s > 100 ? '#f59e0b' : s >= 70 ? 'var(--green)' : s >= 45 ? 'var(--yellow)' : 'var(--red)';
         // v99: ADJUSTED GRADE THRESHOLDS - 98% F grades was meaningless
