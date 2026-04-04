@@ -96,6 +96,72 @@
       "status": "CANDIDATE",
       "priority": "P1",
       "notes": "Highest trade count (113). Most statistically reliable result."
+    },
+    {
+      "name": "vwma_momentum_btc_1d",
+      "type": "VWMA Momentum Trend",
+      "symbol": "BTCUSDT",
+      "timeframe": "1d",
+      "params": {"vwma_period": 20, "ema_period": 20, "adx_period": 14, "adx_threshold": 20, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 0, "win_rate": 62.2, "profit_factor": 2.180, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 2.22},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "Best risk-adjusted return (Sharpe 2.22). Codebuff 690-backtest discovery #1."
+    },
+    {
+      "name": "vwma_momentum_bnb_4h",
+      "type": "VWMA Momentum Trend",
+      "symbol": "BNBUSDT",
+      "timeframe": "4h",
+      "params": {"vwma_period": 20, "ema_period": 20, "adx_period": 14, "adx_threshold": 20, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 0, "win_rate": 68.2, "profit_factor": 2.130, "net_pnl_pct": 0, "max_dd_pct": 6.7, "sharpe": 0},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "Lowest drawdown (6.7%). Codebuff 690-backtest #1 variant."
+    },
+    {
+      "name": "supertrend_opt_btc_1h",
+      "type": "SuperTrend Optimized",
+      "symbol": "BTCUSDT",
+      "timeframe": "1h",
+      "params": {"atr_period": 10, "multiplier": 3.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 9, "win_rate": 88.9, "profit_factor": 9.020, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 1.23},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "Highest PF (9.02) but low trade count (9). Codebuff 690-backtest #2."
+    },
+    {
+      "name": "supertrend_opt_ada_1h",
+      "type": "SuperTrend Optimized",
+      "symbol": "ADAUSDT",
+      "timeframe": "1h",
+      "params": {"atr_period": 10, "multiplier": 3.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 14, "win_rate": 78.6, "profit_factor": 4.990, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 0.86},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "ADA = golden pair. Best mid-cap performer. Codebuff 690-backtest #2."
+    },
+    {
+      "name": "supertrend_opt_avax_4h",
+      "type": "SuperTrend Optimized",
+      "symbol": "AVAXUSDT",
+      "timeframe": "4h",
+      "params": {"atr_period": 10, "multiplier": 3.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 6, "win_rate": 83.3, "profit_factor": 4.020, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 0.73},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "Consistent alt-coin edge. Codebuff 690-backtest #2."
+    },
+    {
+      "name": "macd_divergence_xrp_1d",
+      "type": "MACD Divergence Scanner",
+      "symbol": "XRPUSDT",
+      "timeframe": "1d",
+      "params": {"macd_fast": 12, "macd_slow": 26, "macd_signal": 9, "lookback": 10, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 5, "win_rate": 80.0, "profit_factor": 7.630, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 0},
+      "status": "PRODUCTION",
+      "priority": "P0",
+      "notes": "Extreme PF (7.63), needs more trades. Codebuff 690-backtest #3."
     }
   ]
 }
