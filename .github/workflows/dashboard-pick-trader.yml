@@ -3,7 +3,7 @@ name: Dashboard Pick Trader
 on:
   schedule:
     # Every 15 minutes, aligned with audit dashboard refresh
-    - cron: '48 * * * *' # Reduced from 4x/hr doesn't feed audit
+    - cron: '43 * * * *' # Staggered from :48 to reduce push contention
   workflow_dispatch:
 
 permissions:
