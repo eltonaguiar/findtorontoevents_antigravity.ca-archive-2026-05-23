@@ -1807,7 +1807,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
-    # Hard-block BANNED/AVOID trust tiers before any further processing
+    # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
         logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
@@ -1950,12 +1950,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: insane entry price={entry_price}")
         return False
 
-    # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
-    # Only apply when score is explicitly set (>0); unscored picks skip this gate.
-    if raw_active_score > 0 and raw_active_score < 40:
-        logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
-        return False
-
     # 4. Age-based staleness (if not winning)
     # Picks > 48h (crypto) or > 336h (non-crypto) with |PnL| < 1% are hidden
     created_ts = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
@@ -1969,6 +1963,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
             logger.debug(f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)")
             return False
+
+    # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
+    # Skip if score is 0/null — unscored picks are not yet evaluated
+    if raw_active_score > 0 and raw_active_score < 40:
+        logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
+        return False
 
     return True
 
