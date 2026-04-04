@@ -23,6 +23,14 @@ DEFAULT_SUMMARY = (
 )
 
 
+def _txt(blob: str | bytes | None) -> str:
+    if blob is None:
+        return ""
+    if isinstance(blob, str):
+        return blob
+    return blob.decode("utf-8", errors="replace")
+
+
 def tick(client: redis.Redis, agent_id: str, summary: str, print_peers: bool) -> None:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -40,19 +48,22 @@ def tick(client: redis.Redis, agent_id: str, summary: str, print_peers: bool) ->
     if print_peers:
         print("=== PEERS (agent:*:status) ===", flush=True)
         for k in sorted(client.keys("agent:*:status")):
-            print(k, json.dumps(client.hgetall(k), indent=2), flush=True)
+            kh = _txt(k)
+            row = client.hgetall(k)
+            decoded = {_txt(a): _txt(b) for a, b in row.items()}
+            print(kh, json.dumps(decoded, indent=2), flush=True)
 
     inbox_key = f"agent:{agent_id}:inbox"
     inbox = client.lrange(inbox_key, 0, -1)
     if inbox:
         print("=== INBOX (cleared) ===", flush=True)
         for m in inbox:
-            print(m, flush=True)
+            print(_txt(m), flush=True)
         client.ltrim(inbox_key, 1, 0)
 
     print("=== BROADCAST (latest 6) ===", flush=True)
     for m in client.lrange("bus:broadcast:log", 0, 5):
-        print(m, flush=True)
+        print(_txt(m), flush=True)
 
     msg = json.dumps(
         {
@@ -89,7 +100,8 @@ def main() -> int:
     args = p.parse_args()
 
     try:
-        r = redis.Redis(host="localhost", port=6379, decode_responses=True)
+        # decode_responses=False: bus log may contain legacy non-UTF8 bytes
+        r = redis.Redis(host="localhost", port=6379, decode_responses=False)
         r.ping()
     except redis.ConnectionError as e:
         print(f"Redis unavailable: {e}", file=sys.stderr)

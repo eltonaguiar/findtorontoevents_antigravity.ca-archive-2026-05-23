@@ -2,8 +2,10 @@
 """
 Deploy Toronto Events + FavCreators to FTP (full set — no partial deploy).
 
-Quick audit-only upload (index + JS + template to /audit/ and /audit_dashboard/):
+Quick partial uploads (same FTP_* env vars):
   python tools/deploy_to_ftp.py --audit-only
+  python tools/deploy_to_ftp.py --updates-only
+  python tools/deploy_to_ftp.py --live-monitor-only
 
 Uploads to FTP_REMOTE_PATH only (never to FTP account root). Puts index.html,
 .htaccess, events.json, last_update.json, next/_next/, stats/, fc/, api/ under
@@ -443,6 +445,72 @@ def deploy_audit_only() -> None:
         raise SystemExit(1)
 
 
+def deploy_live_monitor_only() -> None:
+    """FTP upload live-monitor/ only. Same env vars as full deploy."""
+    host = _env("FTP_SERVER") or _env("FTP_HOST")
+    user = _env("FTP_USER")
+    password = _env("FTP_PASS")
+    remote_path = _env("FTP_REMOTE_PATH") or DEFAULT_REMOTE_PATH
+
+    if not host or not user or not password:
+        print("Set FTP_SERVER (or FTP_HOST), FTP_USER, FTP_PASS in environment.")
+        raise SystemExit(1)
+
+    parent_root = ""
+    if remote_path.rstrip("/").count("/") >= 1:
+        parent_root = "/".join(remote_path.rstrip("/").split("/")[:-1])
+
+    print(f"Live-monitor-only deploy to FTP: {host}")
+    print(f"Remote: {remote_path}/live-monitor/")
+    if parent_root:
+        print(f"Also: {parent_root}/live-monitor/")
+    print()
+
+    try:
+        with ftplib.FTP(host) as ftp:
+            ftp.login(user, password)
+            deploy_live_monitor(ftp, remote_path)
+            if parent_root:
+                deploy_live_monitor(ftp, parent_root)
+        print("Live-monitor deploy complete.")
+    except Exception as e:
+        print(f"Live-monitor deploy failed: {e}")
+        raise SystemExit(1)
+
+
+def deploy_updates_only() -> None:
+    """FTP upload updates/ only (changelog). Same env vars as full deploy."""
+    host = _env("FTP_SERVER") or _env("FTP_HOST")
+    user = _env("FTP_USER")
+    password = _env("FTP_PASS")
+    remote_path = _env("FTP_REMOTE_PATH") or DEFAULT_REMOTE_PATH
+
+    if not host or not user or not password:
+        print("Set FTP_SERVER (or FTP_HOST), FTP_USER, FTP_PASS in environment.")
+        raise SystemExit(1)
+
+    parent_root = ""
+    if remote_path.rstrip("/").count("/") >= 1:
+        parent_root = "/".join(remote_path.rstrip("/").split("/")[:-1])
+
+    print(f"Updates-only deploy to FTP: {host}")
+    print(f"Remote: {remote_path}/updates/")
+    if parent_root:
+        print(f"Also: {parent_root}/updates/")
+    print()
+
+    try:
+        with ftplib.FTP(host) as ftp:
+            ftp.login(user, password)
+            deploy_updates(ftp, remote_path)
+            if parent_root:
+                deploy_updates(ftp, parent_root)
+        print("Updates deploy complete.")
+    except Exception as e:
+        print(f"Updates deploy failed: {e}")
+        raise SystemExit(1)
+
+
 def main() -> None:
     host = _env("FTP_SERVER") or _env("FTP_HOST")
     user = _env("FTP_USER")
@@ -567,5 +635,9 @@ if __name__ == "__main__":
 
     if "--audit-only" in sys.argv:
         deploy_audit_only()
+    elif "--live-monitor-only" in sys.argv:
+        deploy_live_monitor_only()
+    elif "--updates-only" in sys.argv:
+        deploy_updates_only()
     else:
         main()
