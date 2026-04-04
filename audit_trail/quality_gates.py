@@ -117,7 +117,8 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 50   # Raised from 35: score<50 picks have 38% WR vs 60% for score>=50
+SMART_PICKS_MIN_SCORE = 60   # Attribution data (1,241 closed picks 2026-04-04): score<60=losing zone (PF<1), 60-70=92.9%WR PF7.20
+SMART_PICKS_MIN_SCORE_EQUITY = 30  # EQUITY optimal threshold differs: score 30-50 = 66.7% WR PF 2.61 (claude-noncrypto-drilldown 2026-04-04)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -274,6 +275,19 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Root cause: symbol format mismatch (/ES /NQ /CL /GC on picks vs ES=F NQ=F=F in scanner)
 #   - Unblock when symbol resolution is fixed (yfinance format consistency)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
+
+# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
+# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
+# Removed in b517808f0b by mistake; restored here with attribution data backing.
+ASSET_CLASS_BONUSES = {
+    "EQUITY": 8,      # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
+    "BOND": 5,        # 50.0% WR, PF 25.90, small sample (8 trades)
+    "ETF": 5,         # 75.0% WR, small sample (4 trades)
+    "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
+    "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
+    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
+    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
+}
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
@@ -1015,6 +1029,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             elif age_hours < 2:
                 score += 5
                 penalties.append(f"crypto_fresh({age_hours:.0f}h):+5")
+
+    # ASSET CLASS TRUST BONUS — DATA 2026-04-04 (attribution_tracker on 1200 closed picks):
+    # EQUITY 67.2% WR, FOREX 55.7%, CRYPTO 49.8% — route picks toward proven classes.
+    # Corrects under-allocation: 43 active CRYPTO vs 2 EQUITY despite EQUITY PF 2.17.
+    _ac_bonus = ASSET_CLASS_BONUSES.get(_asset_class, 0)
+    if _ac_bonus != 0:
+        score += _ac_bonus
+        penalties.append(f"asset_class({_asset_class}):{_ac_bonus:+d}")
+
+    # Copy-trader staleness penalty (2026-04-04 antigrav-dash-integrity P1 request):
+    # copy_trader_intel/highscore/clones ingestion dead 7 days (last_signal=2026-03-28).
+    # Penalize picks where last_signal_at exceeds 72h threshold.
+    _last_signal = pick.get("last_signal_at") or pick.get("last_signal")
+    _source_sys = str(pick.get("source_system", pick.get("source", "")) or "").lower()
+    if _last_signal and ("copy_trader" in _source_sys or "copytrader" in _source_sys):
+        _signal_age_hrs = _calculate_age_hours(_last_signal)
+        if _signal_age_hrs > 168:  # 7 days
+            score -= 35
+            penalties.append(f"copytrader_dead_signal({_signal_age_hrs:.0f}h):-35")
+        elif _signal_age_hrs > 72:  # 3 days
+            score -= 20
+            penalties.append(f"copytrader_stale_signal({_signal_age_hrs:.0f}h):-20")
 
     # Trust penalties
     trust_label = str(pick.get("trust_label", "") or "").upper()
@@ -2023,7 +2059,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             return False
 
     # Primary: score threshold (all quality signals already baked in)
-    if score < SMART_PICKS_MIN_SCORE:
+    # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
+    _ac = str(pick.get("asset_class", "CRYPTO")).upper()
+    _min_score = SMART_PICKS_MIN_SCORE_EQUITY if _ac == "EQUITY" else SMART_PICKS_MIN_SCORE
+    if score < _min_score:
         return False
 
     # Golden criteria disqualifiers — picks that empirically lose
