@@ -141,6 +141,23 @@ def consensus_to_picks(consensus_signals: list[dict]) -> list[dict]:
         # --- Asset category ---
         asset_category = _detect_category(symbol)
 
+        news_inferred = bool(
+            sig.get("_news_consensus")
+            or sig.get("consensus_signal_source") == "news_inferred"
+            or (sig.get("categories") == ["news_inferred"])
+        )
+        signal_source = "news_inferred" if news_inferred else "kol_weighted"
+        if news_inferred:
+            reason = (
+                f"News headline consensus: {consensus_count} articles/sources align "
+                f"({strength}) — not verified individual KOL calls; weak prior"
+            )
+        else:
+            reason = (
+                f"KOL consensus: {consensus_count} KOLs from "
+                f"{category_diversity} categories agree ({strength})"
+            )
+
         pick = {
             "id": f"kol_consensus::{symbol}::{direction}::{date_str}",
             "source_system": "kol_consensus",
@@ -154,14 +171,12 @@ def consensus_to_picks(consensus_signals: list[dict]) -> list[dict]:
             "take_profit": tp,
             "stop_loss": sl,
             "risk_reward": risk_reward,
-            "reason": (
-                f"KOL consensus: {consensus_count} KOLs from "
-                f"{category_diversity} categories agree ({strength})"
-            ),
+            "reason": reason,
             "consensus_count": consensus_count,
             "consensus_sources": kol_names,
             "kol_category_diversity": category_diversity,
             "kol_avg_wr": avg_wr,
+            "consensus_signal_source": signal_source,
             "forward_test_only": True,
             "status": "ACTIVE",
             "created_at": datetime.now(timezone.utc).isoformat(),
