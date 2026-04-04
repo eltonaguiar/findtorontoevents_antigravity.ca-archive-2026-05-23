@@ -1575,9 +1575,19 @@ function isVerifiedAlphaPick(pick) {
   var wf_p = parseFloat((pick || {}).wf_p_value || 0);
   if (wf_p > 0 && wf_p < 0.05) return true;
 
+  // v102: Robustness - strat_fwd_wr fallback if primary forward_wr is missing
+  var strat_fwd_wr = parseFloat((pick || {}).strat_fwd_wr || (pick || {}).forward_wr || 0);
+  if (strat_fwd_wr > 1.5) strat_fwd_wr = strat_fwd_wr / 100.0;
+  var strat_fwd_trades = parseInt((pick || {}).strat_fwd_trades || (pick || {}).forward_trades || 0, 10);
+  if (strat_fwd_wr >= 0.55 && strat_fwd_trades >= 5) return true;
+
   var pickScore = parseFloat((pick || {}).score || 0);
   var trustScore = parseFloat((pick || {}).trust_score || 0);
   if (pickScore >= 80 && trustScore >= 6) return true;
+
+  // High-conviction consensus with decent forward history (parity with Python gate)
+  var agreementCount = parseInt((pick || {}).agreement_count || 0, 10);
+  if (agreementCount >= 3 && strat_fwd_wr >= 0.50 && strat_fwd_trades >= 3) return true;
 
   return false;
 }
@@ -3711,8 +3721,12 @@ function showNcDrillDown(catKey) {
   var wr = catStats.winRate;
   var totalPnl = catStats.totalPnl;
 
-  // Unrealized PnL from active picks
-  var unrealizedPnl = catActive.reduce(function(s, p) { return s + parseFloat(p.pnl_pct || 0); }, 0);
+  // Unrealized PnL from active picks (same field precedence as NC cards: unrealized_pnl_pct, _livePnl, then pnl_pct)
+  var unrealizedPnl = catActive.reduce(function(s, p) {
+    var raw = p.unrealized_pnl_pct != null ? p.unrealized_pnl_pct : (p._livePnl != null ? p._livePnl : (p.pnl_pct || 0));
+    var upnl = parseFloat(raw) || 0;
+    return s + Math.max(-500, Math.min(500, upnl));
+  }, 0);
 
   // Best / worst trade
   var bestTrade = null, worstTrade = null;
@@ -12244,8 +12258,9 @@ function renderKimiComparison() {
   const pnlText = totalPnl != null ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '\u2014';
   const pnlColor = totalPnl == null ? 'var(--text-dim)' : totalPnl >= 0 ? '#22c55e' : '#ef4444';
 
-  // Overlap with audit active picks
-  const auditActive = (D.picks || []).filter(p => (p.status || '').toLowerCase() === 'active');
+  // Overlap with audit active picks (D.picks is { active, recent_closed }, not an array)
+  const auditPickList = (D.picks && Array.isArray(D.picks.active)) ? D.picks.active : (Array.isArray(D.picks) ? D.picks : []);
+  const auditActive = auditPickList.filter(p => (p.status || '').toLowerCase() === 'active');
   const auditSymbols = new Set(auditActive.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, '')));
   const kimiSymbols = activePicks.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, ''));
   const overlapSymbols = kimiSymbols.filter(s => auditSymbols.has(s));
@@ -12306,8 +12321,8 @@ function renderKimiComparison() {
     html += '</tr></thead><tbody>';
     activePicks.slice(0, 5).forEach(p => {
       const sym = p.symbol || p.ticker || '?';
-      const entry = p.entryPrice || p.entry_price || 0;
-      const current = p.currentPrice || p.current_price || 0;
+      const entry = parseFloat(p.entryPrice || p.entry_price || 0) || 0;
+      const current = parseFloat(p.currentPrice || p.current_price || 0) || 0;
       const pnlPct = entry > 0 && current > 0 ? ((current - entry) / entry * 100) : (p.pnl_pct || p.realized_pnl_pct || null);
       const pnlStr = pnlPct != null ? (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%' : '\u2014';
       const pnlC = pnlPct == null ? 'var(--text-dim)' : pnlPct >= 0 ? '#22c55e' : '#ef4444';
