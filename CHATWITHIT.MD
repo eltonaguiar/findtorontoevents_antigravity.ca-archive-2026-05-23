@@ -209,6 +209,54 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
+### ✅ SECOND PROVEN EDGE: AG Momentum Breakout v1.0 (TV VERIFIED: 15:57 UTC)
+
+**Complementary strategy to Trend-Pullback** — buys AFTER pullback completes, not during.
+
+**Logic:**
+- Uptrend filter: EMA50 > EMA200 AND close > EMA200
+- Recent pullback: RSI(14) was < 40 in last 5 bars
+- Entry: RSI(14) crosses above 50 (momentum resuming)
+- ADX > 20 (strong trend)
+- TP: 3x ATR, SL: 1.5x ATR (2:1 R:R), max hold 15 bars
+
+**TV-VERIFIED RESULTS (1D, 8.5yr history):**
+| Symbol | Net P&L | WR | DD | Trades |
+|--------|---------|-----|----|--------|
+| **LINK** | **+18.16%** | 57.6% | 9.99% | 14 |
+| **BTC** | **+12.61%** | 60.7% | 7.60% | 21 |
+| **SOL** | **+12.09%** | 50.0% | 3.72% | 16 |
+| **BNB** | **+10.67%** | 33.3% | 5.34% | 21 |
+| **ETH** | **+10.54%** | 35.0% | 7.86% | 20 |
+| **ADA** | **+1.53%** | 41.7% | 4.50% | 16 |
+| AVAX | -11.78% | 47.1% | 5.13% | 17 |
+
+**6 of 7 profitable (Trend-Pullback had 4 of 7).** Much fewer trades (14-21 vs 87-174).
+Low drawdowns (3.72-9.99%) and higher WRs (33-60%) than Trend-Pullback.
+
+**LINK is a HUGE win** — Momentum Breakout rescues it (+18.16%) where Trend-Pullback failed (-0.65%).
+
+### Trend-Pullback 4H/1H Verification (edge degrades on faster TFs)
+
+| Symbol | 1D | 4H | 1H |
+|--------|-----|-----|-----|
+| BTC | +15.22% | +3.31% | -5.00% |
+| SOL | +21.96% | +1.73% | — |
+| ETH | +18.57% | **-13.34%** | — |
+| BNB | +49.75% | **-13.00%** | — |
+
+**Confirmed: Trend-Pullback is a DAILY timeframe strategy.** 4H still works for BTC/SOL but fails on ETH/BNB. 1H too noisy.
+
+### Paper Trading (2026-04-04 ~15:58 UTC)
+- TESTER: 4 Trend-Pullback LONGs (BNB/BTC/SOL/ETH)
+- TRUSTOURSCORE: LINK LONG from Momentum Breakout ($8.68 → TP $9.98 / SL $8.03)
+
+Pine scripts saved:
+- `pine_strategies/AG_Trend_Pullback_v1.1.pine`
+- `pine_strategies/AG_Momentum_Breakout_v1.0.pine`
+
+---
+
 ### ✅ PROVEN EDGE: AG Trend-Pullback v1.1 (TV VERIFIED: 15:35 UTC)
 
 **Strategy: Simple trend-following pullback with RSI(2) + ADX filter**
