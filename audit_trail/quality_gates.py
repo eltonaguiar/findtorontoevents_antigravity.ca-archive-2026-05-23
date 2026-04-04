@@ -224,6 +224,13 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "crypto_roc_acceleration_trend_v1",            # 20% WR LONG (1W/4L)
     "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
     "futures_ema_stack_momentum",                  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
+
+    # 2026-04-03: Codebuff closed pick analysis + Claude deep audit
+    "claude_gainer_1h",                             # 14.3% WR, 35 trades, -168.7% PnL — MUST ADD
+    "enhanced_ml_A_xgboost",                        # 32.7% WR, 49 trades, -18.0% PnL
+    "widened_tp_momentum_carry",                    # 22.2% WR, 9 trades, -24.1% PnL
+    "Extreme Fear Contrarian Buy",                  # 20.0% WR, 5 trades, -3.5% PnL (NOT same as st_fear_greed_contrarian)
+    "crypto_adx_pullback_trendresume_v1",           # 14.3% WR, 7 trades, -2.9% PnL
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -244,6 +251,9 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 BLOCKED_SYMBOLS = {
     "MATICUSDT",   # 424 trades, 0% WR, -63.60% total PnL — delisted, phantom TIME_EXIT trades
     "UUSDT",       # 14 trades, 0% WR — broken symbol
+    "XMR",         # 23 trades, 0% WR, -115% PnL — most destructive symbol (codebuff confirmed)
+    "ENAUSDT",     # 8 trades, 12.5% WR, -15.6% PnL
+    "IMXUSDT",     # 7 trades, 0% WR, -12.6% PnL
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -268,6 +278,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
     "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
+    # 2026-04-03: Codebuff analysis additions
+    "claude_gainer",          # 14.3% WR, 35 trades, -168.7% PnL — worst source by PnL
+    "aggregated_picks",       # 16.7% WR, 12 trades, -8.3% PnL
 }
 
 # Rapid_fire score floor (raised from 10 to match quality floor)
