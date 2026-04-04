@@ -6,14 +6,13 @@ on:
     paths:
       - 'genome/**'
       - '.github/workflows/dna_strategy_pipeline.yml'
-    paths-ignore:
-      # These files are written BY this workflow — ignoring them prevents a
-      # self-triggering runaway loop (5+ consecutive cancellations observed).
-      - 'genome/active_picks.json'
-      - 'genome/strategy_registry.db'
-      - 'genome/phoenix_registry.db'
-      - 'genome/results/**'
-      - 'genome/data/**'
+      # These files are written BY this workflow — negated to prevent self-trigger loop
+      # (paths + paths-ignore cannot coexist in same event trigger per GHA docs)
+      - '!genome/active_picks.json'
+      - '!genome/strategy_registry.db'
+      - '!genome/phoenix_registry.db'
+      - '!genome/results/**'
+      - '!genome/data/**'
   schedule:
     # Run every 4 hours
     - cron: '11 */4 * * *'  # Staggered from :00 mega-cluster
