@@ -260,6 +260,13 @@ DIRECTION_SPECIFIC_LOSERS = {
 # Energy stocks consistently lose — block from equity portfolios
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
+# Asset-class-level blocks — temporarily disable entire classes with systemic issues
+# FUTURES blocked per kilo-audit-agent + user recommendation (2026-04-04 via Redis bus):
+#   - 0% WR, -94% PnL on 5 closed trades
+#   - Root cause: symbol format mismatch (/ES /NQ /CL /GC on picks vs ES=F NQ=F=F in scanner)
+#   - Unblock when symbol resolution is fixed (yfinance format consistency)
+BLOCKED_ASSET_CLASSES = {"FUTURES"}
+
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
 # There is NO separate BLOCKED_SYMBOLS below — all symbol blocks go HERE.
@@ -785,6 +792,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _symbol in BLOCKED_SYMBOLS:
         score -= 50
         penalties.append(f"blocked_symbol({_symbol}):-50")
+
+    # BLOCKED ASSET CLASSES — temporarily disable entire classes with systemic issues
+    _asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+    if _asset_class in BLOCKED_ASSET_CLASSES:
+        score -= 60
+        penalties.append(f"blocked_asset_class({_asset_class}):-60")
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
