@@ -721,5 +721,63 @@ if ($action === 'settle_by_scores') {
     exit;
 }
 
+if ($action === 'void_pending') {
+    if (!sports_api_key_ok($key)) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $idsRaw = isset($_GET['ids']) ? $_GET['ids'] : '';
+    $parts = explode(',', $idsRaw);
+    $ids = array();
+    for ($i = 0; $i < count($parts); $i++) {
+        $v = intval(trim($parts[$i]));
+        if ($v > 0) {
+            $ids[] = $v;
+        }
+    }
+    $ids = array_values(array_unique($ids));
+    if (count($ids) < 1) {
+        echo json_encode(array('ok' => false, 'error' => 'ids required (comma-separated lm_sports_bets.id)'));
+        $sports_mysqli->close();
+        exit;
+    }
+    if (count($ids) > 50) {
+        echo json_encode(array('ok' => false, 'error' => 'max 50 ids'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $idSql = implode(',', $ids);
+    $pre = $sports_mysqli->query("SELECT id, pick, odds, bookmaker_key, bet_amount, home_team, away_team FROM lm_sports_bets WHERE id IN (" . $idSql . ") AND status = 'pending' AND (result IS NULL OR result = '')");
+    $before = array();
+    $stakeSum = 0.0;
+    if ($pre) {
+        while ($row = $pre->fetch_assoc()) {
+            $stakeSum += floatval($row['bet_amount']);
+            $before[] = array(
+                'id' => intval($row['id']),
+                'pick' => $row['pick'],
+                'odds' => floatval($row['odds']),
+                'bookmaker_key' => isset($row['bookmaker_key']) ? $row['bookmaker_key'] : '',
+                'stake' => floatval($row['bet_amount']),
+                'event' => $row['away_team'] . ' @ ' . $row['home_team'],
+            );
+        }
+    }
+    $upd = $sports_mysqli->query("UPDATE lm_sports_bets SET result = 'void', status = 'void', pnl = 0, settled_at = NOW() WHERE id IN (" . $idSql . ") AND status = 'pending' AND (result IS NULL OR result = '')");
+    $voided = $upd ? intval($sports_mysqli->affected_rows) : 0;
+    $reasonOut = isset($_GET['reason']) ? substr(strval($_GET['reason']), 0, 160) : 'manual_void';
+    echo json_encode(array(
+        'ok' => true,
+        'voided' => $voided,
+        'reason' => $reasonOut,
+        'stake_freed_est' => round($stakeSum, 2),
+        'matched_pending' => $before,
+        'note' => 'Void selected pending ids: pnl=0; stake freed for paper bankroll. Use action=active or DB to list ids.',
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
 echo json_encode(array('ok' => false, 'error' => 'unknown action'));
 $sports_mysqli->close();
