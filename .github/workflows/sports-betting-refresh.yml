@@ -119,7 +119,7 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Settling completed bets ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=settle&key=livetrader2026") || true
+        RESULT=$(curl -s --max-time 45 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=settle&key=livetrader2026&stale_days=21") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:

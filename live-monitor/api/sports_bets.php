@@ -13,6 +13,16 @@ function sports_api_key_ok($k) {
     return ($k === 'livetrader2026');
 }
 
+/**
+ * SQL predicate: pending ticket is old enough to void (no score-grade available).
+ * Uses commence_time OR game_date so bad commence timestamps still clear via game_date.
+ * PHP 5.2 / MySQL 5.0+.
+ */
+function sports_bets_stale_pending_predicate_sql($staleDays) {
+    $d = intval($staleDays);
+    return "(commence_time < DATE_SUB(NOW(), INTERVAL " . $d . " DAY) OR (game_date IS NOT NULL AND game_date <> '0000-00-00' AND game_date < DATE_SUB(CURDATE(), INTERVAL " . $d . " DAY)))";
+}
+
 function sports_fetch_all_bets_for_metrics($mysqli) {
     $q = "SELECT b.*, c.closing_price AS closing_odds FROM lm_sports_bets b
           LEFT JOIN lm_sports_clv c ON b.event_id = c.event_id AND b.bookmaker_key = c.bookmaker_key
@@ -64,6 +74,22 @@ function sports_dashboard($mysqli) {
     $reserved = 0.0;
     if ($resR && ($rr = $resR->fetch_assoc())) {
         $reserved = floatval($rr['s']);
+    }
+
+    $stalePred14 = sports_bets_stale_pending_predicate_sql(14);
+    $pending_stale_14d = 0;
+    $ps = $mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND " . $stalePred14);
+    if ($ps && ($prow = $ps->fetch_assoc())) {
+        $pending_stale_14d = intval($prow['c']);
+    }
+    $oldest_pending_commence = null;
+    $pending_stale_stake = 0.0;
+    $op = $mysqli->query("SELECT MIN(commence_time) AS oc, COALESCE(SUM(bet_amount),0) AS ss FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND " . $stalePred14);
+    if ($op && ($orow = $op->fetch_assoc())) {
+        if ($orow['oc'] !== null && $orow['oc'] !== '') {
+            $oldest_pending_commence = $orow['oc'];
+        }
+        $pending_stale_stake = floatval($orow['ss']);
     }
 
     $hist = array();
@@ -238,6 +264,10 @@ function sports_dashboard($mysqli) {
         'clv_quadrants' => $clv_quadrants,
         'by_market' => $by_market,
         'pending_exposure_by_sport' => $pending_by_sport,
+        'pending_stale_14d_count' => $pending_stale_14d,
+        'pending_stale_14d_stake' => round($pending_stale_stake, 2),
+        'oldest_stale_pending_commence' => $oldest_pending_commence,
+        'stale_pending_hint' => ($pending_stale_14d > 0) ? 'Run sports_bets.php?action=settle&key=…&stale_days=21 (or 90 for backlog). Void uses commence_time OR game_date vs NOW.' : null,
         'risk_budget' => array(
             'max_single_bet_frac' => 0.05,
             'max_sport_exposure_frac' => 0.20,
@@ -477,11 +507,12 @@ if ($action === 'settle') {
     // Void any pending bet whose game is > stale_days days in the past and
     // was never graded (no score API settlement ran). Voiding preserves
     // accounting honesty: we don't invent a result, we mark it void with pnl=0,
-    // freeing the reserved stake. Default stale_days=3.
-    $staleDays = isset($_GET['stale_days']) ? intval($_GET['stale_days']) : 3;
+    // freeing the reserved stake. Default stale_days=14; max 730 for backlog drain.
+    $staleDays = isset($_GET['stale_days']) ? intval($_GET['stale_days']) : 14;
     if ($staleDays < 1) { $staleDays = 1; }
-    if ($staleDays > 90) { $staleDays = 90; }
-    $pre = $sports_mysqli->query("SELECT id, sport, home_team, away_team, commence_time, bet_amount FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < DATE_SUB(NOW(), INTERVAL " . intval($staleDays) . " DAY) ORDER BY commence_time ASC");
+    if ($staleDays > 730) { $staleDays = 730; }
+    $stalePred = sports_bets_stale_pending_predicate_sql($staleDays);
+    $pre = $sports_mysqli->query("SELECT id, sport, home_team, away_team, commence_time, game_date, bet_amount FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND " . $stalePred . " ORDER BY commence_time ASC");
     $voidedDetails = array();
     $voidedStake = 0.0;
     if ($pre) {
@@ -492,11 +523,12 @@ if ($action === 'settle') {
                 'event' => $vr['away_team'] . ' @ ' . $vr['home_team'],
                 'sport' => $vr['sport'],
                 'commence_time' => $vr['commence_time'],
+                'game_date' => isset($vr['game_date']) ? $vr['game_date'] : null,
                 'stake' => floatval($vr['bet_amount']),
             );
         }
     }
-    $upd = $sports_mysqli->query("UPDATE lm_sports_bets SET result = 'void', status = 'void', pnl = 0, settled_at = NOW() WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < DATE_SUB(NOW(), INTERVAL " . intval($staleDays) . " DAY)");
+    $upd = $sports_mysqli->query("UPDATE lm_sports_bets SET result = 'void', status = 'void', pnl = 0, settled_at = NOW() WHERE status = 'pending' AND (result IS NULL OR result = '') AND " . $stalePred);
     $voided = $upd ? intval($sports_mysqli->affected_rows) : 0;
 
     $INITIAL = 1000.0;
@@ -517,7 +549,7 @@ if ($action === 'settle') {
         'stale_days_threshold' => $staleDays,
         'net_pnl' => 0,
         'bankroll' => round($INITIAL + $prow, 2),
-        'note' => 'Void-stale only; real score-based settlement still requires ESPN job or score API lookup.',
+        'note' => 'Void-stale only (commence_time OR game_date older than stale_days); real score-based settlement still requires ESPN job or score API lookup. Use stale_days=60–120 once to drain multi-month backlog.',
     ));
     $sports_mysqli->close();
     exit;
