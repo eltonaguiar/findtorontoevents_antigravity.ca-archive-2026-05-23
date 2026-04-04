@@ -1688,11 +1688,12 @@ _STRATEGY_FAMILY_SCORES = {
 }
 
 # Symbol+Direction bonuses/penalties (data: 1000 closed dashboard picks, 2026-04-03)
+# Updated 2026-04-04: KAS flip (+10), BTC/SOL/DOGE LONG degraded from recent 200 picks
 SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
     ("LTCUSDT", "LONG"): 14,    # 92% WR, 13 trades
-    ("DOGEUSDT", "LONG"): 13,   # 91% WR, 11 trades
     ("AVAXUSDT", "LONG"): 12,   # 89% WR, 18 trades
     ("SEIUSDT", "LONG"): 11,    # 83% WR, 12 trades
+    ("KASUSDT", "LONG"): 10,    # FLIPPED: was -19 (12% WR overall) -> recent 13 trades 85% WR
     ("APTUSDT", "LONG"): 8,     # 76% WR, 29 trades
     ("BNBUSDT", "LONG"): 7,     # 73% WR, 22 trades
     ("XRPUSDT", "LONG"): 7,     # 72% WR, 18 trades
@@ -1701,10 +1702,11 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
     ("BTCUSDT", "SHORT"): 5,    # 55% WR, 62 trades
     ("XMR", "LONG"): -20,       # 0% WR, 23 trades
     ("TRXUSDT", "LONG"): -20,   # 8% WR, 25 trades
-    ("KASUSDT", "LONG"): -19,   # 12% WR, 25 trades
     ("ICPUSDT", "LONG"): -16,   # 17% WR, 23 trades
+    ("SOLUSDT", "LONG"): -15,   # NEW: recent 1/10=10% WR -- severe degradation
     ("ONDOUSDT", "LONG"): -13,  # 24% WR, 21 trades
-    ("BTCUSDT", "LONG"): -5,    # 38% WR, 99 trades
+    ("BTCUSDT", "LONG"): -12,   # DEGRADED: recent 2/11=18% WR (was -5 at 38% overall)
+    ("DOGEUSDT", "LONG"): -10,  # FLIPPED: was +13 (91% overall) -> recent 1/7=14% WR
 }
 
 # Strategy+Symbol combos with extreme edge (5+ trades)
@@ -1714,7 +1716,7 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "NEARUSDT"): 8,
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
-    ("st_fear_greed_contrarian", "UNIUSDT"): -8,
+    ("st_fear_greed_contrarian", "UNIUSDT"): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
