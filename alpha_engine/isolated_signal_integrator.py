@@ -150,6 +150,26 @@ def _identify_asset_class(symbol: str) -> str:
     return "UNKNOWN"
 
 
+def _map_db_asset_class_field(raw: Any) -> str | None:
+    """Map predictions DB / registry asset_class string to integrator gate enum."""
+    if raw is None or not isinstance(raw, str):
+        return None
+    x = raw.strip().lower()
+    if not x:
+        return None
+    if x == "crypto":
+        return "CRYPTO"
+    if x in ("equity", "etf", "stock", "stocks"):
+        return "STOCKS"
+    if x == "forex":
+        return "FOREX"
+    if x in ("futures", "future"):
+        return "FUTURES"
+    if x in ("commodity", "commodities"):
+        return "COMMODITY"
+    return None
+
+
 def _is_tradeable_asset(symbol: str) -> bool:
     """Check if symbol is an asset we support."""
     asset_class = _identify_asset_class(symbol)
@@ -555,7 +575,12 @@ def integrate_isolated_signals(existing_picks: list[dict]) -> list[dict]:
             confidence = normalized.get("confidence")
 
             # --- Quality gates ---
+            hinted = _map_db_asset_class_field(raw_pick.get("asset_class"))
             asset_class = _identify_asset_class(symbol)
+            if source_name == "predictions" and hinted:
+                asset_class = hinted
+            elif asset_class == "UNKNOWN" and hinted:
+                asset_class = hinted
             if asset_class == "UNKNOWN":
                 src_stats["filtered"] += 1
                 continue

@@ -121,6 +121,10 @@ def _check_kol_alignment(symbol: str, direction: str) -> dict | None:
                             bonus = 3
                         elif "MODERATE" in strength:
                             bonus = 1
+                        if p.get("consensus_signal_source") == "news_inferred":
+                            bonus = max(0, int(round(bonus * 0.25)))
+                            if bonus > 1:
+                                bonus = 1
                         _KOL_CONSENSUS_CACHE[(sym, d)] = {
                             "bonus": bonus,
                             "strength": strength,
@@ -1713,6 +1717,8 @@ def compute_elite_score(
             kol_pts += 3
         elif kol_avg_wr >= 0.50:
             kol_pts += 1
+        if pick.get("consensus_signal_source") == "news_inferred":
+            kol_pts = min(kol_pts * 0.25, 2.0)
     else:
         # Mode B: check if KOL consensus file agrees with this pick's symbol+direction
         # (lazy-loaded once per scoring batch via module-level cache)
