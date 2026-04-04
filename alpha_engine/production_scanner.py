@@ -482,6 +482,7 @@ _STOCK_CATEGORY_OVERRIDES = {
     "COIN": "stock", "MSTR": "stock", "PLTR": "stock", "SOFI": "stock",
     "AMC": "stock", "RIVN": "stock", "NIO": "stock", "GME": "stock",
     "SOXX": "etf", "ARKK": "etf", "GLD": "etf", "SPY": "etf", "QQQ": "etf",
+    "TLT": "bond", "HYG": "bond", "BND": "bond", "AGG": "bond", "TIP": "bond",
 }
 
 # Confidence tier thresholds
@@ -609,7 +610,7 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
         asset_cat = _get_asset_category(p)
         is_elite_copy = _copy_source_quality(p)["tier"] in ("core", "verified")
         
-        if asset_cat in ("stock", "forex", "futures", "commodity", "equity", "etf") or is_elite_copy:
+        if asset_cat in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond") or is_elite_copy:
             diversity_picks.append(p)
         else:
             other_picks.append(p)
@@ -636,7 +637,7 @@ def enforce_portfolio_cap(new_picks: list[dict], existing_active_picks: list[dic
     kept.sort(key=_ml_composite_key, reverse=True)
     
     # Reporting
-    dc = sum(1 for p in kept if _get_asset_category(p) in ("stock", "forex", "futures", "commodity", "equity", "etf"))
+    dc = sum(1 for p in kept if _get_asset_category(p) in ("stock", "forex", "futures", "commodity", "equity", "etf", "bond"))
     ec = sum(1 for p in kept if _copy_source_quality(p)["tier"] in ("core", "verified"))
     print(f"[PORTFOLIO CAP] Kept {len(kept)}/{len(new_picks)} picks (max {total_allowed}). "
           f"Diversity: {dc} Institutional, {ec} Elite Copy. Non-crypto representation: {(dc/len(kept)*100):.1f}%")

@@ -109,15 +109,49 @@ class WhaleIndex:
             "confidence": round(len(signals) / 4.0, 2),
             "sources": len(signals),
             "reason": "; ".join(reasons[:2]),
-            "details": {k: v for k, v in sources.items() if v}
+            "details": {k: v for k, v in sources.items() if v},
+            "institutional_grade": "SAFE" if normalized_score >= 80 and len(signals) >= 2 else "SPECULATIVE"
         }
+
+    @staticmethod
+    def get_institutional_rationale(symbol: str) -> str:
+        """Returns detailed institutional rationale for include in tooltips."""
+        idx = WhaleIndex.get_symbol_index(symbol)
+        if idx["sources"] == 0:
+            return "Institutional Shadow: No significant whale or prediction market activity detected for this symbol. No active institutional floor."
+        
+        sources_str = ", ".join([f"{k.replace('_', ' ').title()} ({v['direction']})" for k, v in idx["details"].items()])
+        grade = idx["institutional_grade"]
+        return (f"Institutional Consensus: {grade}. "
+                f"Whale Concentration Index is {idx['index']} ({idx['direction']}) "
+                f"across {idx['sources']} verified sources: {sources_str}. "
+                f"Primary thesis: {idx['reason']}")
 
 def get_whale_concentration_index(symbol: str) -> Dict[str, Any]:
     """Institutional-grade alias for scanner integration."""
     return WhaleIndex.get_symbol_index(symbol)
 
+def get_whale_rationale(symbol: str) -> str:
+    """Detailed reasoning for tooltips."""
+    return WhaleIndex.get_institutional_rationale(symbol)
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    test_sym = "BTC"
-    print(f"Whale Index for {test_sym}:")
-    print(json.dumps(get_whale_concentration_index(test_sym), indent=2))
+    test_symbols = ["BTC", "ETH", "SOL", "TLT", "HYG"]
+    
+    print(f"\n{'='*70}")
+    print(f"INSTITUTIONAL WHALE INTELLIGENCE HUB")
+    print(f"{'='*70}")
+    
+    for sym in test_symbols:
+        res = get_whale_concentration_index(sym)
+        rat = get_whale_rationale(sym)
+        direction_color = "\033[92m" if res["direction"] == "bullish" else ("\033[91m" if res["direction"] == "bearish" else "\033[90m")
+        reset = "\033[0m"
+        
+        print(f"\n[{res['index']}] {sym:5} | {direction_color}{res['direction'].upper():8}{reset} | Sources: {res['sources']} | Grade: {res['institutional_grade']}")
+        print(f"  Rationale: {rat}")
+        if res["details"]:
+            print(f"  Details: {json.dumps(res['details'], indent=2).replace('\\n', ' ')}")
+    
+    print(f"\n{'='*70}")

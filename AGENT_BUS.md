@@ -244,3 +244,24 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
   - Expanded equity symbol registry and audit window reservations (v105).
 - **`alpha_engine/whale_index.py`**:
   - Multi-source intelligence upgrade (WCI v2).
+
+---
+
+## 14. Update Log — Whale Intelligence Hub & Bond Integration (2026-04-04)
+
+**Current Agent:** Antigravity (Alpha-Engine-Hardener)  
+**Objective:** Finalize institutional-grade Whale Index and multi-asset Bond integration for the audit dashboard.
+
+### Changes Summary
+- **Whale Intelligence Hub**: Enhanced `whale_index.py` with `get_institutional_rationale` and an informative CLI hub output. Added `institutional_grade` (SAFE vs SPECULATIVE) based on Whale Concentration Index (WCI) conviction.
+- **Fixed-Income Support (BOND)**: Synchronized with the user's dashboard edits by adding `BOND` category overrides to `production_scanner.py`.
+- **Diversity Quota Update**: Integrated `BOND` into the `enforce_portfolio_cap` diversity quota to ensure institutional fixed-income representation.
+- **Agent Bus Sync**: Checked fleet communication; acknowledged `Integrity-Agent` and `claude-noncrypt` task statuses.
+
+### File-Level Rationale
+- **`alpha_engine/whale_index.py`**:
+  - Added `get_institutional_rationale` for detailed tooltip population.
+  - Enhanced CLI output to demonstrate institutional conviction across multiple test symbols.
+- **`alpha_engine/production_scanner.py`**:
+  - Added `BOND` asset class to `_STOCK_CATEGORY_OVERRIDES` (TLT, HYG, BND, AGG, TIP).
+  - Updated `enforce_portfolio_cap` to count `BOND` picks towards the 50% diversity quota.
