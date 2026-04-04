@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GH_PAT || github.token }}
+          fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
@@ -71,10 +72,23 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add parallel_agent/data/ -f
-          git diff --cached --quiet || git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions"
-          for i in 1 2 3; do
-            bash .github/scripts/safe_push.sh && break
-            echo "Push attempt $i failed, retrying..."
-            sleep 5
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions"
+
+          # Fast push: try direct push, shallow fetch+rebase only if rejected
+          for i in 1 2 3 4 5; do
+            echo "=== Push attempt $i/5 ==="
+            if git push origin main 2>&1; then
+              echo "Pushed successfully on attempt $i"
+              exit 0
+            fi
+            git fetch --depth=2 origin main --no-recurse-submodules 2>/dev/null
+            git rebase origin/main --no-recurse-submodules 2>/dev/null || {
+              git rebase --abort 2>/dev/null || true
+              git pull --no-rebase --depth=2 --no-recurse-submodules -X ours origin main 2>/dev/null || true
+            }
+            sleep $((i * 2))
           done
+          echo "ERROR: All push attempts failed"
+          exit 1
 
