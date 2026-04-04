@@ -1,10 +1,10 @@
 {
   "metadata": {
-    "timestamp": "2026-04-04T12:42:57.571999+00:00",
+    "timestamp": "2026-04-04T13:25:46.413391+00:00",
     "total_mutations": 5,
-    "total_picks": 3,
-    "mutations_triggered": 3,
-    "mutations_silent": 2,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_pumpwatch_v2_mutations",
@@ -12,101 +12,13 @@
     "version": "v2",
     "focus": "loss_prevention"
   },
-  "picks": [
-    {
-      "strategy": "pump_trend_confirmed_v2",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.244,
-      "take_profit": 1.2634,
-      "stop_loss": 1.2295,
-      "confidence": 0.6212,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 trend-confirmed: vol=2.2x, price $1.2440 > EMA50=$1.2058 > EMA20=$1.2209 (EMA stack aligned) \u2014 uptrend pump only",
-      "timestamp": "2026-04-04T12:42:57.552540+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "trend_filter",
-      "volume_ratio": 2.16,
-      "ema_50": 1.2058,
-      "ema_20": 1.2209,
-      "ema_aligned": true,
-      "trend_strength": 0.0317,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "pump_btc_correlated_v2",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.244,
-      "take_profit": 1.2634,
-      "stop_loss": 1.2295,
-      "confidence": 0.6093,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 BTC-correlated: vol=2.2x, BTC bullish (>$66967 EMA20), price > SMA10 \u2014 alt pump with BTC tailwind",
-      "timestamp": "2026-04-04T12:42:57.558231+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "btc_correlation",
-      "volume_ratio": 2.16,
-      "btc_bullish": true,
-      "btc_ema20": 66967.23,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "pump_momentum_continuation_v2",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.244,
-      "take_profit": 1.2634,
-      "stop_loss": 1.2295,
-      "confidence": 0.5978,
-      "risk_reward": 1.33,
-      "reason": "PumpV2 momentum: vol=2.2x + 3-bar momentum=1.39%, 1 green bars \u2014 continuation confirmed, not dead cat",
-      "timestamp": "2026-04-04T12:42:57.564270+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "pumpwatch_v2",
-      "mutation_type": "momentum_continuation",
-      "volume_ratio": 2.16,
-      "momentum_3d": 0.0139,
-      "green_bars": 1,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "pump_trend_confirmed_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "pump_btc_correlated_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "btc_correlation",
-      "picks": 1
-    },
-    {
-      "strategy": "pump_momentum_continuation_v2",
-      "parent": "pumpwatch_v2",
-      "mutation": "momentum_continuation",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
+    "pump_trend_confirmed_v2",
+    "pump_btc_correlated_v2",
     "pump_large_cap_only_v2",
+    "pump_momentum_continuation_v2",
     "pump_fear_greed_filter_v2"
   ]
 }
