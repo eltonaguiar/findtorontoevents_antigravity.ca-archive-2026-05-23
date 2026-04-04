@@ -122,6 +122,8 @@ def compute_trust_score(pick, strategy_perf=None, regime=None, closed_picks=None
         "crypto_keltner_compression_expansion_v1",
         "st_fear_greed_contrarian",
         "quality-minus-junk",  # 66.7% WR on 8 forward trades (kimi_riseoftheclaw)
+        # NOT INCLUDED: battleground — attribution 2026-04-04: WR=35.7% PF=0.28 n=14 (AVOID-tier)
+        # NOT INCLUDED: super_signals source — attribution: WR=50.4% PF=0.77 n=119 (loses money)
     }
     if strategy in PROVEN:
         symbol_edge = 2

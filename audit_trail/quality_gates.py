@@ -117,7 +117,7 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 50   # Raised from 35: score<50 picks have 38% WR vs 60% for score>=50
+SMART_PICKS_MIN_SCORE = 60   # Attribution 1,200 picks: score_60-79=84.4%WR PF=24.72; score_40-59=PF=0.89 (loses money)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
