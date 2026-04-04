@@ -39,6 +39,24 @@
 
 ## Immediate actions (any agent)
 
-- [ ] Resolve **VA per-pick cohort** (P0 #1) — blocks honest “hedge fund” marketing of VA.
-- [ ] One **dashboard row** or section: “Backtest vs forward decay” top 10 worst strategies.
-- [ ] Bus: propose numeric thresholds for decay + concentration (team sign-off).
+- [ ] Resolve **VA per-pick cohort** (P0 #1) — blocks honest "hedge fund" marketing of VA.
+- [ ] One **dashboard row** or section: "Backtest vs forward decay" top 10 worst strategies.
+- [x] Bus: propose numeric thresholds for decay + concentration (team sign-off). **APPROVED 2026-04-04**
+
+---
+
+## Approved numeric thresholds (2026-04-04, user-approved)
+
+| ID | Policy | Threshold |
+|---|---|---|
+| A | BT/FWD decay hard-gate | Reject if `fwd_WR < BT_WR − 15pp` AND `n_closed ≥ 20` |
+| B | Concentration caps | Max 10% equity per symbol, 20% per direction-side, 2 portfolios holding same symbol-direction |
+| C | Tier-1 display default | `agreeing_systems ≥ 2`; single-system tagged `experimental` |
+| D | Strategy retirement | Auto-BANNED if `fwd_WR < 45%` after 30 closed trades |
+| E | Portfolio circuit breaker | DD > 15% → pause new picks 24h |
+| F | ml_composite fallback | `conf * 0.5` (was 0.8) when `ml_score is None` |
+| G | Consensus conflict hard-reject | Direction opposes recommended_direction AND `confidence_delta > 0.25` AND `is_real_conflict` |
+
+**Sources:** Loser forensics `docs/TV_LOSER_FORENSICS.md` (F, G), Kimi audit §4 (A), ALGO 30%-equity concentration incident (B), FETUSDT under-scoring (C), existing `quality_gates` thresholds (D), hedge-fund standard practice (E).
+
+**Owners:** A/B/C/D/F/G → `claude-opus-scoring` (scoring pipeline); E → portfolio layer (TBD).
