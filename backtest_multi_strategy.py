@@ -65,14 +65,33 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000) -> np.ndarray | 
 # ── Indicator helpers ─────────────────────────────────────────────────────────
 
 def ema(data: np.ndarray, period: int) -> np.ndarray:
-    """Exponential moving average."""
+    """Exponential moving average, handles leading NaN values."""
     out = np.full_like(data, np.nan)
     if len(data) < period:
         return out
     k = 2.0 / (period + 1)
-    out[period - 1] = np.mean(data[:period])
-    for i in range(period, len(data)):
-        out[i] = data[i] * k + out[i - 1] * (1 - k)
+    # Find first window of `period` consecutive non-NaN values for seeding
+    seed_start = -1
+    count = 0
+    for i in range(len(data)):
+        if not np.isnan(data[i]):
+            if count == 0:
+                seed_start = i
+            count += 1
+            if count == period:
+                break
+        else:
+            count = 0
+            seed_start = -1
+    if seed_start < 0 or count < period:
+        return out
+    seed_end = seed_start + period
+    out[seed_end - 1] = np.mean(data[seed_start:seed_end])
+    for i in range(seed_end, len(data)):
+        if np.isnan(data[i]):
+            out[i] = out[i - 1]  # hold previous value
+        else:
+            out[i] = data[i] * k + out[i - 1] * (1 - k)
     return out
 
 
@@ -401,86 +420,99 @@ def strategy_ema_crossover_vol(ohlcv: np.ndarray) -> tuple:
 
 def strategy_macd_divergence(ohlcv: np.ndarray) -> tuple:
     """Strategy 3: MACD Histogram Divergence.
-    Compares two swing points within a lookback window."""
+    Compares consecutive same-type MACD histogram waves for divergence."""
     o, h, l, c, v = ohlcv[:, 0], ohlcv[:, 1], ohlcv[:, 2], ohlcv[:, 3], ohlcv[:, 4]
     atr_arr = atr(h, l, c, 14)
     _, _, hist = macd(c, 12, 26, 9)
-    lookback = 10
-    min_gap = 3  # minimum bars between the two swing points
 
-    signals = []
-    last_signal_bar = -10  # avoid duplicate signals too close together
+    # Collect trough waves and peak waves separately
+    troughs = []  # list of (bar, hist_val, price_at_bar)
+    peaks = []
 
-    for i in range(lookback + 26, len(c)):  # start after MACD warmup
+    # Find valid start
+    start = 0
+    for j in range(len(hist)):
+        if not np.isnan(hist[j]):
+            start = j
+            break
+
+    # Segment histogram by zero crosses
+    wave_start = start
+    for i in range(start + 1, len(hist)):
         if np.isnan(hist[i]):
             continue
-        if i - last_signal_bar < 3:
+        crossed = (hist[i] >= 0 and hist[i - 1] < 0) or (hist[i] < 0 and hist[i - 1] >= 0)
+        is_last = (i == len(hist) - 1)
+        if crossed or is_last:
+            end = i if crossed else i + 1
+            seg_h = hist[wave_start:end]
+            seg_c = c[wave_start:end]
+            if len(seg_h) >= 2:
+                valid = ~np.isnan(seg_h)
+                if np.any(valid):
+                    if seg_h[valid][0] < 0:  # negative segment
+                        idx = np.argmin(seg_h)
+                        troughs.append((wave_start + idx, float(seg_h[idx]), float(np.min(seg_c))))
+                    else:  # positive segment
+                        idx = np.argmax(seg_h)
+                        peaks.append((wave_start + idx, float(seg_h[idx]), float(np.max(seg_c))))
+            if crossed:
+                wave_start = i
+
+    signals = []
+    last_signal_bar = -10
+
+    # Bullish divergence: consecutive troughs where price lower but hist higher
+    for ti in range(1, len(troughs)):
+        bar_prev, hist_prev, price_prev = troughs[ti - 1]
+        bar_curr, hist_curr, price_curr = troughs[ti]
+        if bar_curr - last_signal_bar < 5:
             continue
+        if price_curr < price_prev and hist_curr > hist_prev:
+            signals.append((bar_curr, 1))
+            last_signal_bar = bar_curr
 
-        # Scan for swing lows in lookback window (bullish divergence)
-        # Find the lowest close in first half and check current area
-        first_half = slice(i - lookback, i - min_gap)
-        second_half_end = i + 1
-
-        fh_prices = c[first_half]
-        fh_hist = hist[first_half]
-        if len(fh_prices) < 2 or np.any(np.isnan(fh_hist)):
+    # Bearish divergence: consecutive peaks where price higher but hist lower
+    for pi in range(1, len(peaks)):
+        bar_prev, hist_prev, price_prev = peaks[pi - 1]
+        bar_curr, hist_curr, price_curr = peaks[pi]
+        if bar_curr - last_signal_bar < 5:
             continue
+        if price_curr > price_prev and hist_curr < hist_prev:
+            signals.append((bar_curr, -1))
+            last_signal_bar = bar_curr
 
-        # Bullish: price lower low, MACD hist higher low
-        prev_low_price = np.min(fh_prices)
-        prev_low_idx = np.argmin(fh_prices)
-        prev_low_hist = fh_hist[prev_low_idx]
-        curr_area_prices = c[i - min_gap + 1:i + 1]
-        curr_low_price = np.min(curr_area_prices)
-
-        if curr_low_price < prev_low_price:  # price makes lower low
-            # Find histogram value at the current low
-            curr_low_offset = np.argmin(curr_area_prices)
-            curr_low_bar = i - min_gap + 1 + curr_low_offset
-            curr_low_hist = hist[curr_low_bar]
-            if not np.isnan(curr_low_hist) and not np.isnan(prev_low_hist):
-                if curr_low_hist > prev_low_hist:  # histogram higher low = bullish div
-                    signals.append((i, 1))
-                    last_signal_bar = i
-                    continue
-
-        # Bearish: price higher high, MACD hist lower high
-        prev_high_price = np.max(fh_prices)
-        prev_high_idx = np.argmax(fh_prices)
-        prev_high_hist = fh_hist[prev_high_idx]
-        curr_high_price = np.max(curr_area_prices)
-
-        if curr_high_price > prev_high_price:  # price makes higher high
-            curr_high_offset = np.argmax(curr_area_prices)
-            curr_high_bar = i - min_gap + 1 + curr_high_offset
-            curr_high_hist = hist[curr_high_bar]
-            if not np.isnan(curr_high_hist) and not np.isnan(prev_high_hist):
-                if curr_high_hist < prev_high_hist:  # histogram lower high = bearish div
-                    signals.append((i, -1))
-                    last_signal_bar = i
+    # Sort signals by bar index
+    signals.sort(key=lambda x: x[0])
 
     trades = simulate_trades(c, signals, atr_arr, tp_mult=3.0, sl_mult=1.5, max_hold=20)
     return trades, "MACD_Divergence"
 
 
 def strategy_stoch_rsi_trend(ohlcv: np.ndarray) -> tuple:
-    """Strategy 4: Stochastic RSI Oversold/Overbought with Trend."""
+    """Strategy 4: Stochastic RSI Oversold/Overbought with Trend.
+    Avoid re-entry within cooldown bars after a signal."""
     o, h, l, c, v = ohlcv[:, 0], ohlcv[:, 1], ohlcv[:, 2], ohlcv[:, 3], ohlcv[:, 4]
     atr_arr = atr(h, l, c, 14)
     k_line, d_line = stoch_rsi(c, 14, 14, 3, 3)
     ema50 = ema(c, 50)
 
     signals = []
-    for i in range(1, len(c)):
+    cooldown = 0
+    for i in range(50, len(c)):
         if np.isnan(k_line[i]) or np.isnan(ema50[i]):
+            continue
+        if cooldown > 0:
+            cooldown -= 1
             continue
         # Oversold in uptrend
         if k_line[i] < 20 and c[i] > ema50[i]:
             signals.append((i, 1))
+            cooldown = 5
         # Overbought in downtrend
         elif k_line[i] > 80 and c[i] < ema50[i]:
             signals.append((i, -1))
+            cooldown = 5
 
     trades = simulate_trades(c, signals, atr_arr, tp_mult=1.5, sl_mult=1.0, max_hold=8)
     return trades, "StochRSI_Trend"

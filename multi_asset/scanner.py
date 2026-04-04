@@ -85,6 +85,12 @@ try:
         bond_equity_rotation as _bond_equity_rotation,
         dr_copper_indicator as _dr_copper_indicator,
         gold_safe_haven as _gold_safe_haven,
+        treasury_yield_curve as _treasury_yield_curve,
+        credit_spread_strategy as _credit_spread_strategy,
+        duration_rotation as _duration_rotation,
+        futures_momentum as _futures_momentum,
+        precious_metals_momentum as _precious_metals_momentum,
+        energy_sector_rotation as _energy_sector_rotation,
     )
     _COMMODITY_FUTURES_AVAILABLE = True
 except ImportError:
@@ -186,6 +192,19 @@ ETFS = {
     "GLD":  {"name": "Gold ETF",          "cat": "etf"},
     "TLT":  {"name": "20+ Year Treasury", "cat": "etf"},
     "IWM":  {"name": "Russell 2000",      "cat": "etf"},
+    # Bond ETFs for bond strategies
+    "IEF":  {"name": "7-10 Year Treasury", "cat": "etf"},
+    "SHY":  {"name": "1-3 Year Treasury",  "cat": "etf"},
+    "BND":  {"name": "Total Bond Market",  "cat": "etf"},
+    "HYG":  {"name": "High Yield Corp",    "cat": "etf"},
+    "LQD":  {"name": "Inv. Grade Corp",    "cat": "etf"},
+    "AGG":  {"name": "Agg Bond Index",     "cat": "etf"},
+    "TIP":  {"name": "TIPS",               "cat": "etf"},
+    # Commodity ETFs for expanded commodity strategies
+    "SLV":  {"name": "Silver ETF",         "cat": "etf"},
+    "USO":  {"name": "US Oil Fund",        "cat": "etf"},
+    "UNG":  {"name": "US Natural Gas",     "cat": "etf"},
+    "PPLT": {"name": "Platinum ETF",       "cat": "etf"},
 }
 
 PENNY = {
@@ -227,11 +246,12 @@ RISK_PARAMS = {
 # ---------------------------------------------------------------------------
 CORRELATION_GROUPS = {
     "us_equity_index": ["SPY", "QQQ", "ES=F", "NQ=F", "XLK", "IWM", "YM=F"],
-    "us_bonds": ["TLT", "ZN=F"],
+    "us_bonds": ["TLT", "IEF", "SHY", "BND", "AGG", "TIP", "ZN=F", "ZB=F"],
+    "credit_bonds": ["HYG", "LQD"],
     "gold": ["GLD", "GC=F"],
-    "oil_energy": ["XLE", "CL=F"],  # CL=F re-added for commodity-specific strategies only
+    "silver_plat": ["SLV", "SI=F", "PPLT"],
+    "oil_energy": ["XLE", "CL=F", "USO", "UNG"],  # CL=F re-added for commodity-specific strategies only
     "nat_gas": ["NG=F"],
-    "silver": ["SI=F"],
     "copper": ["HG=F"],
     "agriculture": ["CORN", "WEAT", "SOYB"],
     "usd_pairs": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X", "USDCAD=X", "USDCHF=X"],
@@ -2106,7 +2126,7 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
 _CAT_TO_ASSET_CLASS = {
     "futures": "FUTURES", "commodity": "COMMODITY", "stock": "EQUITY",
     "forex": "FOREX", "etf": "ETF", "penny": "PENNY_STOCK",
-    "crypto": "CRYPTO", "meme": "MEMECOIN",
+    "crypto": "CRYPTO", "meme": "MEMECOIN", "bond": "BOND",
 }
 
 
@@ -2309,7 +2329,9 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
                 sig["created_at"] = now_iso
                 sig["status"] = "OPEN"
                 sig["source_system"] = "multi_asset_scanner"
-                sig["asset_class"] = "EQUITY"
+                # Use category to assign correct asset_class (ETF vs EQUITY)
+                sig_cat = sig.get("category", cat)
+                sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(sig_cat, "EQUITY")
                 if "risk_reward" not in sig and sig.get("take_profit") and sig.get("stop_loss"):
                     tp_dist = abs(sig["take_profit"] - sig["entry_price"])
                     sl_dist = abs(sig["stop_loss"] - sig["entry_price"])
@@ -2614,7 +2636,8 @@ def main():
                     sig["created_at"] = now_iso_cf
                     sig["status"] = "OPEN"
                     sig["source_system"] = "multi_asset_scanner"
-                    sig["asset_class"] = "COMMODITY"
+                    sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                        sig.get("category", "commodity"), "COMMODITY")
                     cf_signals.append(sig)
             except Exception as e:
                 print(f"    ERROR: commodity_momentum: {e}")
@@ -2632,6 +2655,32 @@ def main():
                     cf_signals.append(sig)
             except Exception as e:
                 print(f"    ERROR: bond_equity_rotation: {e}")
+
+            # --- NEW cross-asset strategies (v1.1): bond, futures, PM, energy ---
+            _new_cross_strategies = [
+                ("treasury_yield_curve", _treasury_yield_curve),
+                ("credit_spread", _credit_spread_strategy),
+                ("duration_rotation", _duration_rotation),
+                ("futures_momentum", _futures_momentum),
+                ("precious_metals_momentum", _precious_metals_momentum),
+                ("energy_sector_rotation", _energy_sector_rotation),
+            ]
+            for _strat_name, _strat_fn in _new_cross_strategies:
+                if _strat_name in (killed_strategies or set()):
+                    continue
+                try:
+                    _sigs = _strat_fn(data)
+                    for sig in _sigs:
+                        sig["id"] = _pick_id(sig["strategy"], sig["symbol"], today_cf)
+                        sig["timestamp"] = now_iso_cf
+                        sig["created_at"] = now_iso_cf
+                        sig["status"] = "OPEN"
+                        sig["source_system"] = "multi_asset_scanner"
+                        sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                            sig.get("category", "commodity"), "COMMODITY")
+                        cf_signals.append(sig)
+                except Exception as e:
+                    print(f"    ERROR: {_strat_name}: {e}")
 
             if cf_signals:
                 new_signals.extend(cf_signals)

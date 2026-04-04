@@ -4393,3 +4393,13 @@ try:
     CRYPTO_STRATEGIES.update(TVL_MOMENTUM_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Confluence strategies -- Wave 23 (multi-factor high-conviction)
+# fear_keltner_confluence, rsi_volume_regime_triple, whale_momentum_trust,
+# multi_source_validated, night_fear_short_triple.
+# Each requires ALL confluence factors to agree; higher base confidence (0.75+).
+try:
+    from confluence_strategies import CONFLUENCE_STRATEGIES
+    CRYPTO_STRATEGIES.update(CONFLUENCE_STRATEGIES)
+except ImportError:
+    pass
