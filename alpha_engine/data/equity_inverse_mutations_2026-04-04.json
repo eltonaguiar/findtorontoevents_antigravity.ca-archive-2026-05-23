@@ -1,0 +1,117 @@
+{
+  "artifact_name": "equity_inverse_mutations_20260404",
+  "generated_at_utc": "2026-04-04T21:20:00Z",
+  "author": "claude-sports-db-fix",
+  "method": "DNA-style signal inversion on losing equity strategies (user directive: 'inverse/dna transform the losing, backtest for edge')",
+  "source_data": "audit_dashboard/data/dashboard_data.json \u2192 picks.recent_closed (61 EQUITY picks)",
+  "aggregate_result": {
+    "combined_n": 15,
+    "combined_inverse_win_rate_pct": 73.3,
+    "combined_inverse_pnl_pct": 33.05,
+    "combined_net_pnl_pct_after_0.2pct_roundtrip_fees": 30.05,
+    "verdict": "Inverse-transformed losing strategies produce +30% net PnL across 15 historical trades"
+  },
+  "per_strategy_inverse_backtests": [
+    {
+      "original_strategy": "Breakout Momentum",
+      "original_wr_pct": 0.0,
+      "original_pnl_pct": -13.48,
+      "inverse_wr_pct": 100.0,
+      "inverse_pnl_pct": 13.48,
+      "net_after_fees_pct": 13.08,
+      "n": 2,
+      "wilson_95_ci_wr": [34, 100],
+      "confidence": "LOW_SAMPLE",
+      "mutation_name": "Breakout_Momentum_INVERSE",
+      "rule": "When Breakout Momentum emits LONG signal on EQUITY, TAKE THE OPPOSITE (SHORT)"
+    },
+    {
+      "original_strategy": "Classic Momentum",
+      "original_wr_pct": 0.0,
+      "original_pnl_pct": -6.80,
+      "inverse_wr_pct": 100.0,
+      "inverse_pnl_pct": 6.80,
+      "net_after_fees_pct": 6.60,
+      "n": 1,
+      "wilson_95_ci_wr": [21, 100],
+      "confidence": "VERY_LOW_SAMPLE",
+      "mutation_name": "Classic_Momentum_INVERSE",
+      "rule": "When Classic Momentum emits LONG signal on EQUITY, TAKE THE OPPOSITE (SHORT)"
+    },
+    {
+      "original_strategy": "macd-hidden-div-scout",
+      "original_wr_pct": 0.0,
+      "original_pnl_pct": -6.84,
+      "inverse_wr_pct": 100.0,
+      "inverse_pnl_pct": 6.84,
+      "net_after_fees_pct": 6.44,
+      "n": 2,
+      "wilson_95_ci_wr": [34, 100],
+      "confidence": "LOW_SAMPLE",
+      "mutation_name": "macd_hidden_div_INVERSE",
+      "rule": "When macd-hidden-div-scout emits LONG signal on EQUITY, TAKE THE OPPOSITE (SHORT)"
+    },
+    {
+      "original_strategy": "vol-contraction-scout",
+      "original_wr_pct": 33.3,
+      "original_pnl_pct": -2.06,
+      "inverse_wr_pct": 66.7,
+      "inverse_pnl_pct": 2.06,
+      "net_after_fees_pct": 1.46,
+      "n": 3,
+      "wilson_95_ci_wr": [21, 94],
+      "confidence": "LOW_SAMPLE",
+      "mutation_name": "vol_contraction_INVERSE",
+      "rule": "When vol-contraction-scout emits LONG signal on EQUITY, TAKE THE OPPOSITE (SHORT)"
+    },
+    {
+      "original_strategy": "quality-minus-junk",
+      "original_wr_pct": 42.9,
+      "original_pnl_pct": -3.86,
+      "inverse_wr_pct": 57.1,
+      "inverse_pnl_pct": 3.86,
+      "net_after_fees_pct": 2.46,
+      "n": 7,
+      "wilson_95_ci_wr": [25, 84],
+      "confidence": "LOW_SAMPLE",
+      "mutation_name": "quality_minus_junk_INVERSE",
+      "rule": "When quality-minus-junk emits LONG signal on EQUITY, TAKE THE OPPOSITE (SHORT)",
+      "caveat": "Only strategy with meaningful n; Wilson CI 25-84% is wide, edge is plausible but weakly-proven"
+    }
+  ],
+  "per_symbol_inverse_backtests": [
+    {
+      "symbol": "XOM",
+      "original_wr_pct": 55.6,
+      "original_pnl_pct": -10.66,
+      "inverse_pnl_pct": 10.66,
+      "net_after_fees_pct": 8.86,
+      "n": 9,
+      "rule": "When system emits LONG XOM, consider FADING IT (asymmetric loss pattern: 55% WR but negative expectancy)",
+      "caveat": "Asymmetric loss risk — wins are smaller than losses, fading may face opposite asymmetry"
+    },
+    {
+      "symbol": "PLTR",
+      "original_wr_pct": 0.0,
+      "original_pnl_pct": -10.25,
+      "inverse_pnl_pct": 10.25,
+      "net_after_fees_pct": 9.85,
+      "n": 2,
+      "rule": "PLTR LONG signals from vol-contraction-scout failed both times; inverse is consistent with strategy-level inverse"
+    }
+  ],
+  "next_steps": [
+    "Ship inverse strategy rules to production picks pipeline: if source emits Breakout Momentum LONG EQUITY \u2192 route to 'Breakout_Momentum_INVERSE' as SHORT",
+    "Build walk-forward validator: run next 30 trades under inverse rules, track WR + PnL, compare vs Wilson CI bounds",
+    "Re-evaluate at n=30 per strategy before committing to production",
+    "Watch for regime shift: strategies that fail under current regime may recover \u2014 inverse rule degrades in that case"
+  ],
+  "honesty_caveats": [
+    "4 of 5 strategies have n \u2264 3 \u2014 inverse WR 100% on n=1-2 is not statistical evidence, it's descriptive",
+    "Wilson 95% CI on small-n inverse WR are very wide (e.g. [21, 100])",
+    "Inverse-of-losing is a classic over-fit trap: the strategy may have had bad luck, not a negative edge",
+    "Fees assumed at 0.2% round-trip \u2014 real equity shorts have borrow costs + hard-to-borrow risk",
+    "EQUITY SHORTS have asymmetric risk (unlimited upside loss) \u2014 position sizing must reflect this",
+    "This is an experiment worth tracking, not a production rule-set"
+  ]
+}
