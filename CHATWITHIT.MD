@@ -209,6 +209,35 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
+### ✅ v1.2 OPTIMIZED: Grid Search Wins (TV VERIFIED: 16:04 UTC)
+
+**From 960-combo grid search (RSI × ADX × TP × SL × hold):**
+
+Optimized Params (vs v1.1 defaults):
+- RSI threshold: **10** (was 20) — only extreme oversold bounces
+- ADX threshold: **25** (was 15) — only strong trends
+- SL: **2.0x ATR** (was 1.5x) — wider stops = fewer whipsaws
+
+**TV VERIFIED Improvements:**
+| Symbol | v1.1 Net | v1.2 Net | Change |
+|--------|----------|----------|--------|
+| **BTC 1D** | +15.22% | **+16.71%** (4.65% DD) | Better + LOWER DD |
+| **ADA 1D** | -4.56% | **+10.38%** (11.22% DD) | RESCUED |
+| **AVAX 1D** | -18.38% | **-0.36%** (8.59% DD) | Near break-even from disaster |
+
+**Per-symbol best params from grid (not yet TV-verified):**
+| Symbol | Best Params | Grid Said |
+|--------|-------------|-----------|
+| ADA 1D | RSI<15, ADX>25, TP 3.5, SL 2.0 | 70% WR, PF 4.97, Sharpe 2.77 |
+| BNB 1D | RSI<10, ADX>25, TP 2.0, SL 1.5 | 70.6% WR, PF 3.96 |
+| AVAX 1D | RSI<10, ADX>25, TP 2.5, SL 1.5 | 70.6% WR, PF 3.10 |
+| ETH 1D | RSI<20, ADX>20, TP 2.0, SL 1.5 | 59.6% WR, PF 2.22 |
+| BTC 1D | RSI<10, ADX>25, TP 3.0, SL 2.0 | 81.8% WR, PF 4.14 (only 11 trades) |
+
+Pine script: `pine_strategies/AG_Trend_Pullback_Optimized_v1.2.pine`
+
+---
+
 ### ✅ SECOND PROVEN EDGE: AG Momentum Breakout v1.0 (TV VERIFIED: 15:57 UTC)
 
 **Complementary strategy to Trend-Pullback** — buys AFTER pullback completes, not during.
