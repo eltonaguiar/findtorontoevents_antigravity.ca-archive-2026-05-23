@@ -195,7 +195,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # Additional 0% WR strategies from kill list analysis
     "kimi_lgbm_features",                         # 0% WR, -$43,420
     "stocktwits:QuietZonePlayers",                # 0% WR, -$36,000
-    "ttm_squeeze",                                # 0% WR, -$35,560
+    # "ttm_squeeze",                              # REMOVED 2026-04-04: unfairly tested (3/5 grade-gated,
+    #                                              # only 2 real trades). John Carter's BB-inside-KC squeeze
+    #                                              # has documented 60-75% WR on equities. Needs 50+ trades
+    #                                              # across equities/forex/crypto before kill decision.
     "irb_hoffman",                                # 0% WR, -$35,500
     "corr_kama_adaptive",                         # 0% WR, -$32,000
     "Meta Learner",                               # 0% WR, -$32,000

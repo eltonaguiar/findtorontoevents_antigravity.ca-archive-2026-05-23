@@ -149,11 +149,56 @@ INVERSE_SYMBOL_VARIANTS: Dict[str, Dict[str, Any]] = {
 # Combined registry of all mutation variants
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Inverse contrarian variants: parent's LONG signal used as SHORT indicator
+# ---------------------------------------------------------------------------
+
+INVERSE_CONTRARIAN_VARIANTS: Dict[str, Dict[str, Any]] = {
+    "stochrsi_macd_combo_inverse_short": {
+        "parent": "stochrsi_macd_combo",
+        "mutation_type": "inverse_direction",
+        "status": "CANDIDATE",
+        "original_direction": "LONG",
+        "mutated_direction": "SHORT",
+        "blocked_symbols": ["UUSDT", "DUSDT", "BFUSDUSDT", "RLUSDUSDT"],  # noise/broken
+        "estimated_wr": 0.692,
+        "estimated_trades": 13,  # real trades only
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent LONG signal = 42.1% WR. Inverse (SHORT when parent says LONG) "
+            "= 69.2% WR on 13 real trades. Winning symbols: BTCUSDT, KERNELUSDT, "
+            "ZBTUSDT. Needs broken symbols blocked. Cross-asset potential high "
+            "(MACD+EMA+volume logic is universal)."
+        ),
+    },
+    "widened_tp_momentum_carry_night_short": {
+        "parent": "widened_tp_momentum_carry",
+        "mutation_type": "combo_filter",
+        "status": "CANDIDATE",
+        "allowed_direction": "SHORT",
+        "allowed_hours_utc": [22, 23, 0, 1, 2],
+        "allowed_asset_classes": ["FOREX", "EQUITY", "CRYPTO"],
+        "disable_trailing_stop": True,
+        "estimated_wr": 0.833,
+        "estimated_trades": 6,
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent 33.3% WR overall, but Hour-0 UTC window = 83% WR (5/6). "
+            "Non-crypto assets 67% WR (2/3). SHORT-only + time expiry exits "
+            "are the only winning combination. Wider TP works better on less "
+            "volatile instruments (forex/equities). Trailing stop kills winners — "
+            "disable it. SMALL SAMPLE — monitor closely."
+        ),
+        "monitor_closely": True,
+    },
+}
+
 ALL_MUTATIONS: Dict[str, Dict[str, Any]] = {
     **SYMBOL_LOCKED_VARIANTS,
     **DIRECTION_FILTERED_VARIANTS,
     **COMBO_FILTERED_VARIANTS,
     **INVERSE_SYMBOL_VARIANTS,
+    **INVERSE_CONTRARIAN_VARIANTS,
 }
 
 
