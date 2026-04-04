@@ -237,6 +237,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # "crypto_adx_pullback_trendresume_v1", # 14.3% WR → try inverse or different symbols
 }
 
+# FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
+# Codebuff audit found 33 active picks leaking through (24 from enhanced_ml_A_xgboost alone).
+_KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
+
 # Direction-specific penalties: strategies that lose in one direction but win in another
 # Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
 # The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
@@ -647,7 +651,7 @@ def _get_strategy_tier(strategy: str) -> str:
         return "TOP_TIER"
     if strategy in LOW_CONFIDENCE_STRATEGIES:
         return "UNDERPERFORMING"
-    if strategy in PERMANENTLY_KILLED_STRATEGIES:
+    if strategy.lower() in _KILLED_STRATEGIES_LOWER:
         return "TOXIC"
     return "WATCH"  # Default
 
@@ -787,7 +791,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-25")
 
     # Killed strategies get heavy penalty but still show (so user sees them flagged)
-    if strategy in PERMANENTLY_KILLED_STRATEGIES:
+    if strategy.lower() in _KILLED_STRATEGIES_LOWER:
         score -= 40
         penalties.append("killed_strategy:-40")
 
@@ -1751,7 +1755,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # ── Mutation re-attribution: if a BANNED parent strategy has a viable mutation,
     #    re-attribute the pick to the mutation variant instead of hard-blocking ──
-    if _MUTATIONS_AVAILABLE and strategy in PERMANENTLY_KILLED_STRATEGIES:
+    if _MUTATIONS_AVAILABLE and strategy.lower() in _KILLED_STRATEGIES_LOWER:
         direction = str(pick.get("direction", "") or "").upper()
         variant_id = get_mutation_for_parent(strategy, symbol, direction)
         if variant_id:
@@ -2214,7 +2218,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
         "has_entry_price": _float(pick.get("entry_price", 0)) > 0,
         "has_tp_sl": _float(pick.get("take_profit", 0)) > 0 and _float(pick.get("stop_loss", 0)) > 0,
         "valid_trade_geometry": _has_valid_trade_geometry(pick),
-        "not_killed": pick.get("strategy", "") not in PERMANENTLY_KILLED_STRATEGIES,
+        "not_killed": pick.get("strategy", "").lower() not in _KILLED_STRATEGIES_LOWER,
         "not_15m": not _is_15m_model(pick.get("strategy", "")),
         "fresh_enough": True,  # Would need timestamp check
         "allowed_tier": _get_strategy_tier(pick.get("strategy", "")) in ALLOWED_SOURCE_TIERS,
