@@ -73,6 +73,56 @@ except ImportError:
     _GENERATED_BUNDLE_AVAILABLE = False
     def run_universal_strategy(strat_def, df): return []
 
+# Commodity & Futures-specific strategies (v1.0)
+try:
+    from multi_asset.commodity_futures_strategies import (
+        COMMODITY_STRATEGIES as _CF_STRATEGIES,
+        COMMODITY_VIX_STRATEGIES as _CF_VIX_STRATEGIES,
+        COMMODITY_CROSS_STRATEGIES as _CF_CROSS_STRATEGIES,
+        COMMODITY_SYMBOLS as _CF_COMMODITY_SYMBOLS,
+        FUTURES_SYMBOLS as _CF_FUTURES_SYMBOLS,
+        commodity_momentum as _commodity_momentum,
+        bond_equity_rotation as _bond_equity_rotation,
+        dr_copper_indicator as _dr_copper_indicator,
+        gold_safe_haven as _gold_safe_haven,
+    )
+    _COMMODITY_FUTURES_AVAILABLE = True
+except ImportError:
+    _COMMODITY_FUTURES_AVAILABLE = False
+    _CF_STRATEGIES = {}
+    _CF_VIX_STRATEGIES = {}
+    _CF_CROSS_STRATEGIES = {}
+    _CF_COMMODITY_SYMBOLS = {}
+    _CF_FUTURES_SYMBOLS = {}
+
+# Forex-specific strategies (v1.0)
+try:
+    from multi_asset.forex_strategies import (
+        FOREX_STRATEGIES as _FX_STRATEGIES,
+        scan_forex as _scan_forex,
+        DXY_TICKER as _DXY_TICKER,
+    )
+    _FOREX_STRATEGIES_AVAILABLE = True
+except ImportError:
+    _FOREX_STRATEGIES_AVAILABLE = False
+    _FX_STRATEGIES = {}
+    _DXY_TICKER = "DX-Y.NYB"
+    def _scan_forex(symbols, data, dxy_df=None, killed_strategies=None, use_dxy_filter=True): return []
+
+# Equity/ETF-specific strategies (v1.0)
+try:
+    from multi_asset.equity_strategies import (
+        EQUITY_ETF_STRATEGIES as _EQ_STRATEGIES,
+        EQUITY_ETF_SYMBOLS as _EQ_SYMBOLS,
+        run_all_equity_strategies as _run_equity_strategies,
+    )
+    _EQUITY_STRATEGIES_AVAILABLE = True
+except ImportError:
+    _EQUITY_STRATEGIES_AVAILABLE = False
+    _EQ_STRATEGIES = {}
+    _EQ_SYMBOLS = {}
+    def _run_equity_strategies(data, vix_data=None, spy_data=None): return []
+
 # ---------------------------------------------------------------------------
 # Paths & constants
 # ---------------------------------------------------------------------------
@@ -152,15 +202,23 @@ PENNY = {
 # Penny: SOFI -1.31%, IONQ -96.65% (institutional) — too volatile, no proven strategy.
 # All AIs (Claude, Grok, Antigravity, Mercury, Kilo-Code) unanimously agreed.
 # Keeping dicts + --forex-only flag for historical reference / future resurrection.
-ALL_SYMBOLS = {**FUTURES, **STOCKS, **ETFS}  # Concentrated: ETFs + stocks + commodities
+# Merge commodity/futures symbols from dedicated module
+_EXTRA_CF_SYMS = {}
+if _COMMODITY_FUTURES_AVAILABLE:
+    for _s, _i in {**_CF_COMMODITY_SYMBOLS, **_CF_FUTURES_SYMBOLS}.items():
+        if _s not in FUTURES:  # Don't duplicate existing futures
+            _EXTRA_CF_SYMS[_s] = _i
+
+ALL_SYMBOLS = {**FUTURES, **STOCKS, **ETFS, **_EXTRA_CF_SYMS}  # Concentrated: ETFs + stocks + commodities + dedicated CF
 
 # Risk parameters per category: (stop_loss_pct, take_profit_pct, max_hold_days)
 RISK_PARAMS = {
-    "futures": (-0.04, 0.08, 10),
-    "stock":   (-0.06, 0.12, 10),
-    "forex":   (-0.025, 0.03, 14),
-    "etf":     (-0.05, 0.10, 15),
-    "penny":   (-0.12, 0.25, 5),
+    "futures":    (-0.04, 0.08, 10),
+    "commodity":  (-0.04, 0.08, 10),
+    "stock":      (-0.06, 0.12, 10),
+    "forex":      (-0.025, 0.03, 14),
+    "etf":        (-0.05, 0.10, 15),
+    "penny":      (-0.12, 0.25, 5),
 }
 
 
@@ -171,7 +229,11 @@ CORRELATION_GROUPS = {
     "us_equity_index": ["SPY", "QQQ", "ES=F", "NQ=F", "XLK", "IWM", "YM=F"],
     "us_bonds": ["TLT", "ZN=F"],
     "gold": ["GLD", "GC=F"],
-    "oil_energy": ["XLE"],  # CL=F removed: 3.8% WR, -29.82% PnL
+    "oil_energy": ["XLE", "CL=F"],  # CL=F re-added for commodity-specific strategies only
+    "nat_gas": ["NG=F"],
+    "silver": ["SI=F"],
+    "copper": ["HG=F"],
+    "agriculture": ["CORN", "WEAT", "SOYB"],
     "usd_pairs": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X", "USDCAD=X", "USDCHF=X"],
     "jpy_cross": ["USDJPY=X", "EURJPY=X"],
 }
@@ -2042,9 +2104,9 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
 
 # Map category to DB-compatible asset_class
 _CAT_TO_ASSET_CLASS = {
-    "futures": "FUTURES", "stock": "EQUITY", "forex": "FOREX",
-    "etf": "ETF", "penny": "PENNY_STOCK", "crypto": "CRYPTO",
-    "meme": "MEMECOIN",
+    "futures": "FUTURES", "commodity": "COMMODITY", "stock": "EQUITY",
+    "forex": "FOREX", "etf": "ETF", "penny": "PENNY_STOCK",
+    "crypto": "CRYPTO", "meme": "MEMECOIN",
 }
 
 
@@ -2223,6 +2285,39 @@ def scan(symbols: dict, data: dict[str, pd.DataFrame],
             except Exception as e:
                 print(f"  ERROR: {strat_name} on {symbol}: {e}")
 
+    # --- Equity/ETF dedicated strategies (v1.0) ---
+    if _EQUITY_STRATEGIES_AVAILABLE:
+        try:
+            spy_df = data.get("SPY")
+            eq_signals = _run_equity_strategies(data, vix_data=vix_data, spy_data=spy_df)
+            for sig in eq_signals:
+                strat_name = sig.get("strategy", "")
+                if strat_name in killed:
+                    continue
+                cat = sig.get("category", "stock")
+                # Equity macro gate: block LONG equity entries in bear market
+                if cat in ("stock", "etf") and sig.get("direction") == "LONG" and not equity_gate_ok:
+                    continue
+                # VIX confidence adjustment
+                if _MACRO_GATES_AVAILABLE:
+                    vix_mult = vix_confidence_adj(gate_data, strategy_name=strat_name)
+                    if vix_mult <= 0.0:
+                        continue
+                    if "confidence" in sig:
+                        sig["confidence"] = round(sig["confidence"] * vix_mult, 3)
+                sig["id"] = _pick_id(strat_name, sig.get("symbol", ""), today)
+                sig["created_at"] = now_iso
+                sig["status"] = "OPEN"
+                sig["source_system"] = "multi_asset_scanner"
+                sig["asset_class"] = "EQUITY"
+                if "risk_reward" not in sig and sig.get("take_profit") and sig.get("stop_loss"):
+                    tp_dist = abs(sig["take_profit"] - sig["entry_price"])
+                    sl_dist = abs(sig["stop_loss"] - sig["entry_price"])
+                    sig["risk_reward"] = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 1.0
+                all_signals.append(sig)
+        except Exception as e:
+            print(f"  ERROR: equity_etf_strategies: {e}")
+
     return all_signals
 
 
@@ -2261,7 +2356,12 @@ def main():
             parts.append("etfs")
         label = "+".join(parts)
     else:
-        symbols = ALL_SYMBOLS
+        symbols = dict(ALL_SYMBOLS)
+        # Merge equity/ETF strategy symbols for data download
+        if _EQUITY_STRATEGIES_AVAILABLE:
+            for sym, info in _EQ_SYMBOLS.items():
+                if sym not in symbols:
+                    symbols[sym] = info
         label = "all"
 
     start = time.time()
@@ -2269,7 +2369,9 @@ def main():
     print(f"MULTI-ASSET SCANNER v{VERSION}")
     print(f"{'='*60}")
     bundle_count = len(ALL_GENERATED_STRATEGIES) if _GENERATED_BUNDLE_AVAILABLE else 0
-    print(f"Mode: {label} | Symbols: {len(symbols)} | Strategies: {len(STRATEGIES) + len(VIX_STRATEGIES)} (+ {bundle_count} variants)")
+    eq_count = len(_EQ_STRATEGIES) if _EQUITY_STRATEGIES_AVAILABLE else 0
+    cf_count = (len(_CF_STRATEGIES) + len(_CF_VIX_STRATEGIES) + len(_CF_CROSS_STRATEGIES)) if _COMMODITY_FUTURES_AVAILABLE else 0
+    print(f"Mode: {label} | Symbols: {len(symbols)} | Strategies: {len(STRATEGIES) + len(VIX_STRATEGIES) + eq_count + cf_count} (+ {bundle_count} variants)")
     print()
 
     # Fetch data
@@ -2402,6 +2504,140 @@ def main():
         new_signals = scan(symbols, data, vix_data, regime=regime,
                            killed_strategies=killed_strategies)
         print(f"  Raw signals: {len(new_signals)}")
+
+        # --- Forex-specific strategies (v1.0) ---
+        # Run purpose-built forex strategies when forex symbols are in the scan
+        forex_syms = {s: info for s, info in symbols.items() if info.get("cat") == "forex"}
+        if forex_syms and _FOREX_STRATEGIES_AVAILABLE:
+            print(f"  [FOREX] Running {len(_FX_STRATEGIES)} forex-specific strategies "
+                  f"on {len(forex_syms)} pairs...")
+            # Fetch DXY data for macro filter
+            dxy_data = None
+            dxy_raw = _yf_download_with_retry(_DXY_TICKER, period="1y", interval="1d",
+                                               max_retries=2, label="DXY")
+            if dxy_raw is not None and not dxy_raw.empty:
+                dxy_data = dxy_raw
+                print(f"    DXY data: {len(dxy_data)} bars")
+            else:
+                print(f"    DXY data unavailable — DXY filter disabled")
+
+            fx_signals = _scan_forex(forex_syms, data, dxy_df=dxy_data,
+                                     killed_strategies=killed_strategies,
+                                     use_dxy_filter=(dxy_data is not None))
+            if fx_signals:
+                new_signals.extend(fx_signals)
+                print(f"    Forex strategies generated {len(fx_signals)} signal(s)")
+            else:
+                print(f"    Forex strategies: no signals")
+
+        # --- Commodity & Futures-specific strategies (v1.0) ---
+        if _COMMODITY_FUTURES_AVAILABLE:
+            cf_count = len(_CF_STRATEGIES) + len(_CF_VIX_STRATEGIES) + len(_CF_CROSS_STRATEGIES)
+            cf_syms = {s: info for s, info in symbols.items()
+                       if info.get("cat") in ("commodity", "futures")}
+            print(f"  [COMMODITY/FUTURES] Running {cf_count} strategies "
+                  f"on {len(cf_syms)} symbols...")
+
+            now_iso_cf = datetime.now(timezone.utc).isoformat()
+            today_cf = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            cf_signals = []
+
+            # Per-symbol strategies
+            for sym, info in cf_syms.items():
+                df = data.get(sym)
+                if df is None or len(df) < 20:
+                    continue
+                for strat_name, strat_fn in _CF_STRATEGIES.items():
+                    if strat_name in (killed_strategies or set()):
+                        continue
+                    try:
+                        sigs = strat_fn(df, sym, info)
+                        for sig in sigs:
+                            sig["id"] = _pick_id(sig["strategy"], sym, today_cf)
+                            sig["timestamp"] = now_iso_cf
+                            sig["created_at"] = now_iso_cf
+                            sig["status"] = "OPEN"
+                            sig["source_system"] = "multi_asset_scanner"
+                            sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                                info.get("cat", "commodity"), "COMMODITY")
+                            cf_signals.append(sig)
+                    except Exception as e:
+                        print(f"    ERROR: {strat_name} on {sym}: {e}")
+
+            # VIX-dependent strategies (gold safe haven)
+            spy_data_cf = data.get("SPY")
+            for sym, info in cf_syms.items():
+                df = data.get(sym)
+                if df is None:
+                    continue
+                try:
+                    sigs = _gold_safe_haven(df, sym, info,
+                                            vix_data=vix_data, spy_data=spy_data_cf)
+                    for sig in sigs:
+                        sig["id"] = _pick_id(sig["strategy"], sym, today_cf)
+                        sig["timestamp"] = now_iso_cf
+                        sig["created_at"] = now_iso_cf
+                        sig["status"] = "OPEN"
+                        sig["source_system"] = "multi_asset_scanner"
+                        sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                            info.get("cat", "commodity"), "COMMODITY")
+                        cf_signals.append(sig)
+                except Exception as e:
+                    print(f"    ERROR: gold_safe_haven on {sym}: {e}")
+
+            # Dr. Copper (cross-asset: reads copper data, signals on cyclicals)
+            copper_data = data.get("HG=F")
+            for sym, info in cf_syms.items():
+                df = data.get(sym)
+                if df is None:
+                    continue
+                try:
+                    sigs = _dr_copper_indicator(df, sym, info, copper_data=copper_data)
+                    for sig in sigs:
+                        sig["id"] = _pick_id(sig["strategy"], sym, today_cf)
+                        sig["timestamp"] = now_iso_cf
+                        sig["created_at"] = now_iso_cf
+                        sig["status"] = "OPEN"
+                        sig["source_system"] = "multi_asset_scanner"
+                        sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                            info.get("cat", "commodity"), "COMMODITY")
+                        cf_signals.append(sig)
+                except Exception as e:
+                    print(f"    ERROR: dr_copper on {sym}: {e}")
+
+            # Cross-asset strategies (called once, not per-symbol)
+            try:
+                momentum_sigs = _commodity_momentum(data)
+                for sig in momentum_sigs:
+                    sig["id"] = _pick_id(sig["strategy"], sig["symbol"], today_cf)
+                    sig["timestamp"] = now_iso_cf
+                    sig["created_at"] = now_iso_cf
+                    sig["status"] = "OPEN"
+                    sig["source_system"] = "multi_asset_scanner"
+                    sig["asset_class"] = "COMMODITY"
+                    cf_signals.append(sig)
+            except Exception as e:
+                print(f"    ERROR: commodity_momentum: {e}")
+
+            try:
+                rotation_sigs = _bond_equity_rotation(data)
+                for sig in rotation_sigs:
+                    sig["id"] = _pick_id(sig["strategy"], sig["symbol"], today_cf)
+                    sig["timestamp"] = now_iso_cf
+                    sig["created_at"] = now_iso_cf
+                    sig["status"] = "OPEN"
+                    sig["source_system"] = "multi_asset_scanner"
+                    sig["asset_class"] = _CAT_TO_ASSET_CLASS.get(
+                        sig.get("category", "futures"), "FUTURES")
+                    cf_signals.append(sig)
+            except Exception as e:
+                print(f"    ERROR: bond_equity_rotation: {e}")
+
+            if cf_signals:
+                new_signals.extend(cf_signals)
+                print(f"    Commodity/futures strategies generated {len(cf_signals)} signal(s)")
+            else:
+                print(f"    Commodity/futures strategies: no signals")
 
     # --- RR Gate: Mercury data shows RR>=1.5 lifts WR 39%->68% ---
     MIN_RR_GATE = 1.5
