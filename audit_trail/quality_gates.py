@@ -117,7 +117,7 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 60   # Attribution 1,200 picks: score_60-79=84.4%WR PF=24.72; score_40-59=PF=0.89 (loses money)
+SMART_PICKS_MIN_SCORE = 50   # Raised from 35: score<50 picks have 38% WR vs 60% for score>=50
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -274,20 +274,6 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Root cause: symbol format mismatch (/ES /NQ /CL /GC on picks vs ES=F NQ=F=F in scanner)
 #   - Unblock when symbol resolution is fixed (yfinance format consistency)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
-
-# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
-# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
-# We are UNDER-allocating: 2 active EQUITY picks vs 43 CRYPTO despite EQUITY being best.
-# These bonuses route picks toward proven asset classes at scoring time.
-ASSET_CLASS_BONUSES = {
-    "EQUITY": 8,      # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
-    "BOND": 5,        # 50.0% WR, PF 25.90, small sample (8 trades)
-    "ETF": 5,         # 75.0% WR, small sample (4 trades)
-    "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
-    "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
-    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
-    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
-}
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
@@ -834,14 +820,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 60
         penalties.append(f"blocked_asset_class({_asset_class}):-60")
 
-    # ASSET CLASS TRUST BONUS — DATA 2026-04-04 (attribution_tracker on 1200 closed picks):
-    # EQUITY 67.2% WR, FOREX 55.7%, CRYPTO 49.8% — route picks toward proven classes.
-    # Corrects under-allocation: 43 active CRYPTO vs 2 EQUITY despite EQUITY PF 2.17.
-    _ac_bonus = ASSET_CLASS_BONUSES.get(_asset_class, 0)
-    if _ac_bonus != 0:
-        score += _ac_bonus
-        penalties.append(f"asset_class({_asset_class}):{_ac_bonus:+d}")
-
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
     #   These are high-confidence picks from low-quality strategies — deadly combo
@@ -1037,20 +1015,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             elif age_hours < 2:
                 score += 5
                 penalties.append(f"crypto_fresh({age_hours:.0f}h):+5")
-
-    # Copy-trader staleness penalty (2026-04-04 antigrav-dash-integrity P1 request):
-    # copy_trader_intel/highscore/clones ingestion dead 7 days (last_signal=2026-03-28).
-    # Penalize picks where last_signal_at exceeds 72h threshold.
-    _last_signal = pick.get("last_signal_at") or pick.get("last_signal")
-    _source_sys = str(pick.get("source_system", pick.get("source", "")) or "").lower()
-    if _last_signal and ("copy_trader" in _source_sys or "copytrader" in _source_sys):
-        _signal_age_hrs = _calculate_age_hours(_last_signal)
-        if _signal_age_hrs > 168:  # 7 days
-            score -= 35
-            penalties.append(f"copytrader_dead_signal({_signal_age_hrs:.0f}h):-35")
-        elif _signal_age_hrs > 72:  # 3 days
-            score -= 20
-            penalties.append(f"copytrader_stale_signal({_signal_age_hrs:.0f}h):-20")
 
     # Trust penalties
     trust_label = str(pick.get("trust_label", "") or "").upper()
@@ -1678,30 +1642,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
 
-    # Clamp to 0-100 (capped per claude-noncrypto-drilldown score audit 2026-04-04:
-    # score 40-60 LOSING zone, 60+ genuine edge. Historical score 120 inflation from
-    # degraded strategies like enhanced_ml_A_xgboost must not exceed 100.)
-    # SUPER_PICK is now a metadata flag on raw_score_pre_cap, not score>100.
-    _raw_score_pre_cap = score
-    score = max(0.0, min(100.0, score))
+    # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
+    score = max(0.0, min(120.0, score))
 
-    # ── SUPER_PICK DESIGNATION (flag only — score capped at 100) ──
-    # Raw pre-cap scores above 100 designate SUPER_PICK for display purposes.
-    # Actual score value stays capped so dashboard sort is honest.
+    # ── SUPER_PICK DESIGNATION ──
+    # Scores above 100 are extremely rare — every signal must align.
+    # These are "once in a blue moon" trades with the highest historical probability.
+    # Requirements: score > 100 AND proven strategy AND tight R:R AND high confidence
     is_super = False
-    if _raw_score_pre_cap > 100:
+    if score > 100:
         is_super = True
         pick["super_pick"] = True
-        pick["super_pick_score"] = round(_raw_score_pre_cap, 1)  # stores uncapped
-        penalties.append(f"SUPER_PICK(raw={_raw_score_pre_cap:.0f})")
-    elif _raw_score_pre_cap >= 85:
+        pick["super_pick_score"] = round(score, 1)
+        penalties.append(f"SUPER_PICK(score={score:.0f})")
+    elif score >= 85:
         # Near-super: all signals aligned but just below threshold
         # Check if it hits the golden combo: SHORT + highConf + tightRR = 80% WR
         if (direction in ("SHORT", "SELL") and conf >= 0.70 and 0 < rr <= 1.5
                 and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 10):
             is_super = True
+            score = min(score + 10, 120.0)
             pick["super_pick"] = True
-            pick["super_pick_score"] = round(min(_raw_score_pre_cap + 10, 100), 1)
+            pick["super_pick_score"] = round(score, 1)
             penalties.append("SUPER_PICK(golden_combo_boost)")
 
     # ── SAFETY TAG ──

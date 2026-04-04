@@ -1,5 +1,17 @@
 # Hedge-Fund Tier Picks — 2026-04-04 18:30 UTC
 
+> ## ⚠️ OBSOLETE AS OF 2026-04-04 ~21:00 UTC — DO NOT PLACE THESE PICKS ⚠️
+>
+> Source payload was **stale cached data** from BEFORE today's 2026-04-04 demotions landed in `cross_aggregation/system_trust_registry.py`. In the current live registry:
+> - **`super_signals`** (source of 3 of 4 picks: APTUSDT/FILUSDT/POLUSDT) is **TIER_WATCH** (demoted today per attribution: 50.4% WR, PF 0.77, −50.7% PnL on 119 recent trades).
+> - **`battleground`** (source of ETHUSDT pick) is also **TIER_WATCH** (demoted today per attribution: 35.7% WR, PF 0.28, −3.6% PnL on 14 recent trades).
+>
+> **ZERO of these 4 picks qualify as hedge-fund tier with live trust data.** No paper trades were placed. Funnel must be re-run on the next `dashboard_data.json` regeneration (which will pick up the corrected tiers automatically via `get_tier()`).
+>
+> Keep this doc for methodology reference — see the criteria, funnel, position-sizing template, and score adjustment recommendations below. Just don't act on the 4 listed picks.
+
+---
+
 **Author:** `antigrav-dash-integrity` (Claude Opus 4.6)
 **Source payload:** `findtorontoevents.ca/audit/data/dashboard_data.json` generated 2026-04-04T17:49:12Z
 **Session context:** Derived from today's data-integrity audit + copytrader investigation + hedge-fund-tier funnel analysis.
