@@ -265,12 +265,21 @@ def is_unresolved(pick: dict) -> bool:
     status = str(pick.get("status", "")).upper()
     pnl = pick.get("pnl_pct")
     entry = _safe_float(pick.get("entry_price"))
+    exit_raw = pick.get("exit_price")
+    exit_p = _safe_float(exit_raw)
 
     # Must have an entry price
     if not entry or entry <= 0:
         return False
 
-    # Must have pnl_pct == 0 or None
+    # FIX: Closed picks with NO exit_price are ALWAYS unresolved, regardless of pnl_pct.
+    # Previously missed: 393 forex/commodity copy-trader picks with
+    # status=CLOSED, exit_price=None, pnl_pct=0.0 went undetected.
+    if status in ("WON", "LOST", "CLOSED", "EXPIRED"):
+        if exit_raw is None or exit_p <= 0:
+            return True
+
+    # Must have pnl_pct == 0 or None for the remaining checks
     pnl_val = _safe_float(pnl)
     if pnl_val != 0.0:
         return False
@@ -280,7 +289,6 @@ def is_unresolved(pick: dict) -> bool:
         return True
 
     # pnl_pct == 0 but has exit_price equal to entry (copy artifact)
-    exit_p = _safe_float(pick.get("exit_price"))
     if exit_p > 0 and abs(exit_p - entry) / entry < 0.00001:
         # exit == entry, was never properly resolved
         return True
@@ -376,7 +384,21 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None) -> dict:
                 exit_reason = "PRICE_RESOLVED"
 
     if effective_exit is None or effective_exit <= 0:
-        # Can't resolve — no usable exit price
+        # Can't fetch live price (e.g. yfinance forex timeout). Instead of
+        # leaving exit_price=None and status=CLOSED (which triggers the 393
+        # "missing exit_price" bug in the audit dashboard), persist a breakeven
+        # exit using entry price with a distinct exit_reason so these picks
+        # can be retried later AND are no longer data-integrity violations.
+        status = str(pick.get("status", "")).upper()
+        if status in ("CLOSED", "EXPIRED", "WON", "LOST") and entry > 0:
+            pick["exit_price"] = entry
+            pick["pnl_pct"] = 0.0
+            if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
+                pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
+            pick["direction"] = direction
+            pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
+            pick["resolved_by"] = "outcome_resolver_fallback"
+            pick["_resolve_retry_needed"] = True  # flag for later re-resolution
         return pick
 
     pnl_pct = compute_pnl(entry, effective_exit, direction)
