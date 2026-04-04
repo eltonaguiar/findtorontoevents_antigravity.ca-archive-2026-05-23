@@ -41,6 +41,30 @@ Theory: SHORT direction has 50.2% WR vs LONG 43.6% in current market
 - Score >= 60 AND Trust >= 5 = 74.5% WR in backtest data
 - Needs separate BROKIE USD account to isolate
 
+## Portfolio: TV_AP3_Superstar (Good Friday Session — Apr 3, 2026)
+Based on 66-script backtest sweep superstars + FGI=9 extreme fear contrarian signals
+
+| # | Symbol | Side | Entry | Score | Source | Strategy |
+|---|--------|------|-------|-------|--------|----------|
+| 9 | BTCUSDT | LONG | 67,006.56 | 130 | superstar+fgi | Triple_EMA+Vol_Spike+FGI_contrarian |
+| 10 | ETHUSDT | LONG | 2,062.66 | 130 | superstar+fgi | Triple_EMA+Ichimoku(PF9.5)+FGI_contrarian |
+| 11 | SOLUSDT | LONG | ~80.17 | 125 | superstar+fgi | Triple_EMA(PF1.49)+FGI_contrarian |
+| 12 | ALGOUSDT | LONG | 0.1173 | 120 | momentum+fgi | +10.6% momentum + super signal + FGI=9 |
+| 13 | BNBUSDT | LONG | 586.21 | 120 | fgi_contrarian | st_fear_greed_contrarian_regime_filtered (69.4% WR) |
+| 14 | DYDXUSDT | LONG | 0.1037 | 115 | momentum | +8% daily momentum + EMA stack alignment |
+
+### TV_AP3 Theory Rationale
+- **FGI = 9 (Extreme Fear):** st_fear_greed_contrarian has 69.4% base WR — best contrarian signal
+- **Superstar Strategy Confluence:** Triple_EMA (PF 1.50 avg, 6/6 profitable) + Volume_Spike (PF 3.84-6.93 on majors) both confirm LONG bias on BTC/ETH/SOL
+- **Good Friday Low Volume:** Crypto markets thin on holidays — mean-reversion expected from extreme fear overshoot
+- **All LONGs:** Bearish sentiment has been priced in; contrarian LONG edge is statistically validated
+
+### Account Snapshot (Apr 3, 2026 00:30 UTC)
+- **Starting Balance:** $3,000.00
+- **Realized PnL:** +$1,996.11 (from prior TV_AP2 trades)
+- **Open Positions:** 6 (all LONG crypto)
+- **Available Funds:** $2,925.47
+
 ## Tracking
 - Monitor via TradingView Paper Trading panel
 - Compare against findtorontoevents.ca/audit closed picks WR
