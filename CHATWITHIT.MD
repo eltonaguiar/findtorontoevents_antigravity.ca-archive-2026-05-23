@@ -5100,3 +5100,31 @@ All QA issues resolved and verified:
 - Investment Hub data integration (4 new sources)
 
 ---
+
+---
+
+## 2026-04-04 — FIXES APPLIED (from TESTING_PROTOCOL.MD audit)
+
+### Critical Fixes Completed
+- **Forward test pipeline (FIXED):** Created `alpha_engine/sync_forward_test_picks.py` to sync forward test portfolio positions to `live_forward_test_picks.json`. Now produces 22 picks (was 0).
+- **Strategy registry (DONE):** Created `alpha_engine/data/strategy_registry.json` following TESTING_PROTOCOL.MD schema - tracks 8 strategies with forward_path and rehabilitation_path statuses.
+- **Case-sensitivity bug (FIXED):** Updated `alpha_engine/auto_tuner.py` and `alpha_engine/cta_bridge.py` to use case-insensitive comparison when checking `PERMANENTLY_KILLED` strategies - prevents killed strategies from leaking through as lowercase.
+- **Rehabilitation pipeline router (CREATED):** Built `alpha_engine/strategy_rehab_router.py` implementing the 6-stage rehabilitation process (cross-symbol → cross-asset → inverse → mutation → regime → crossover) - follows "rehabilitate, don't kill" philosophy.
+
+### Repo artifacts added / updated
+- [x] `alpha_engine/sync_forward_test_picks.py` - NEW - syncs forward test picks to dashboard
+- [x] `alpha_engine/data/strategy_registry.json` - NEW - strategy status registry
+- [x] `alpha_engine/strategy_rehab_router.py` - NEW - rehabilitation pipeline router
+- [x] `alpha_engine/auto_tuner.py` - case-insensitive kill check
+- [x] `alpha_engine/cta_bridge.py` - case-insensitive kill check
+- [x] `TESTING_PROTOCOL.MD` - marked tasks 1 and 5 as completed
+
+### Verified
+- Forward test now produces 22 open positions (was 0)
+- Strategy registry tracks: st_fear_greed_contrarian (PRODUCTION), claude_gainer_st (PRODUCTION), copy_trader_highscore (CANDIDATE), etc.
+- Rehabilitation router identifies candidates with WR < 35% on 10+ trades
+
+### Follow-ups
+- Run walk-forward refresh (currently 21 days stale)
+- Add Score Floor ≥ 40 as hard gate in quality_gates.py
+- Connect rehabilitation router to actual backtest tools
