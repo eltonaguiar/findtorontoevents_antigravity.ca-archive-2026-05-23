@@ -6516,6 +6516,34 @@ def collect_system_stats(active, closed, all_closed=None):
             s["excluded_closed"] += 1
             continue
 
+        # ── Entry/exit price ratio sanity check ──
+        # Catches decimal-scale corruption (e.g. WLDUSDT closed with
+        # entry=66936.96, exit=0.2614 — off by ~256,000x). If the ratio
+        # between entry and exit is absurdly large, the entry price was
+        # almost certainly written from another symbol's scale. Exclude
+        # from metrics rather than poisoning the system's total PnL.
+        _entry_p = _float(pick.get("entry_price", 0))
+        _exit_p = _float(pick.get("exit_price", 0))
+        if _entry_p > 0 and _exit_p > 0:
+            _ratio = _entry_p / _exit_p if _entry_p >= _exit_p else _exit_p / _entry_p
+            if _ratio > 100.0:
+                pick["_entry_corrupt"] = True
+                pick["_entry_corrupt_reason"] = (
+                    f"entry/exit ratio {_ratio:.0f}x (entry={_entry_p}, "
+                    f"exit={_exit_p}) — likely decimal-scale corruption"
+                )
+                log.warning(
+                    "Corrupt entry price detected: %s system=%s entry=%.6f "
+                    "exit=%.6f ratio=%.0fx — excluded from metrics",
+                    pick.get("symbol"),
+                    sys_name,
+                    _entry_p,
+                    _exit_p,
+                    _ratio,
+                )
+                s["excluded_closed"] += 1
+                continue
+
         pnl = pick.get("pnl_pct", 0)
         # Guard: cap per-pick PnL at ±500% — anything beyond is almost
         # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
@@ -6681,6 +6709,29 @@ def collect_system_stats(active, closed, all_closed=None):
                     3,
                 )
 
+        # ── Toxic symbol concentration flag ──
+        # Flags systems where a single symbol dominates total PnL (>70% share).
+        # Example: ml_crypto_predictor has 93% TRXUSDT concentration producing
+        # −15,238% total PnL — the headline number is meaningless without
+        # surfacing the concentration.
+        _toxic_concentration = None
+        _toxic_symbol = None
+        _toxic_share_pct = None
+        if sys_strategies.get(name) and abs(s["total_pnl"]) > 50.0:
+            _sym_pnl: dict = {}
+            for _strat_obj in sys_strategies[name].values():
+                for _sym, _sstats in _strat_obj.get("symbols", {}).items():
+                    _sym_pnl[_sym] = _sym_pnl.get(_sym, 0.0) + _sstats.get("pnl", 0.0)
+            if _sym_pnl:
+                _top_sym, _top_pnl = max(_sym_pnl.items(), key=lambda kv: abs(kv[1]))
+                _denom = sum(abs(v) for v in _sym_pnl.values())
+                if _denom > 0:
+                    _share = abs(_top_pnl) / _denom
+                    if _share >= 0.70:
+                        _toxic_concentration = True
+                        _toxic_symbol = _top_sym
+                        _toxic_share_pct = round(_share * 100, 1)
+
         result.append(
             {
                 "name": name,
@@ -6690,6 +6741,9 @@ def collect_system_stats(active, closed, all_closed=None):
                 "zero_pnl": s["zero_pnl"],
                 "flat_picks": s["zero_pnl"],
                 "excluded_closed": s["excluded_closed"],
+                "toxic_concentration": _toxic_concentration,
+                "toxic_symbol": _toxic_symbol,
+                "toxic_share_pct": _toxic_share_pct,
                 "wins": s["wins"],
                 "losses": s["losses"],
                 "win_rate": round(wr, 1),
