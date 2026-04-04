@@ -5128,3 +5128,52 @@ All QA issues resolved and verified:
 - Run walk-forward refresh (currently 21 days stale)
 - Add Score Floor ≥ 40 as hard gate in quality_gates.py
 - Connect rehabilitation router to actual backtest tools
+
+---
+
+## 2026-04-05 — PROPOSED CHANGES (Documentation & Commit)
+
+### Files Modified (Pending Commit)
+
+#### 1. AGENTS.md - Response Looping Prevention
+- **Change:** Added mandatory "Response Quality — Avoid Looping" section
+- **Details:**
+  - Warning at top of file: "MANDATORY: Check for Looping Before Every Response"
+  - 5-step looping detection checklist
+  - Prevention strategies (lead with answer, use subagents, break into smaller steps)
+- **Reason:** Prevent repetitive responses and encourage concise communication
+
+#### 2. alpha_engine/scanner.py - New Strategy Sets Integration
+- **Change:** Integrated three new strategy collections
+- **Details:**
+  - Added `PROVEN_EDGE_STRATEGIES` import
+  - Added `CRYPTO_EDGE_STRATEGIES` import  
+  - Added `CONFLUENCE_V2_STRATEGIES` (from confluence_strategies)
+  - Updated `run_strategies` function to include new strategy sets
+  - Updated `all_strategies` set for performance reporting
+- **Reason:** Expand scanner coverage with validated strategy sets
+
+#### 3. audit_trail/quality_gates.py - Backtest-Validated Strategy Bonus
+- **Change:** Added `BACKTEST_VALIDATED_STRATEGIES` bonus scoring
+- **Details:**
+  - New constant with predefined bonus values (8-15 points)
+  - Applied in `_apply_score_penalties` function
+  - Strategies include `supertrend_vwma_confluence`, `short_only_contrarian`
+  - Based on 970-run backtest case study from 2026-04-04
+- **Reason:** Reward strategies with proven backtest performance
+
+### New Files (Untracked)
+
+1. **alpha_engine/integrate_audit_dashboard.py** (7.5KB)
+   - Integrates backtested strategies into audit dashboard
+   - Reads new_strategies_backtest_results.json and injects into dashboard_data.json
+
+2. **alpha_engine/data/strategy_rehabilitation_tracker.json** (629 bytes)
+   - Tracks rehabilitation pipeline progress
+   - Schema: strategy_id, original_metrics, stages (1-6), verdict
+
+3. **alpha_engine/backtest_quant_algorithms.py** (44 bytes)
+   - Placeholder for quant algorithm backtesting
+
+### Recommendation
+These changes improve strategy coverage, add quality gates based on backtest validation, and prevent response looping. Commit recommended.
