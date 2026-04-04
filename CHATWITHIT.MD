@@ -6,6 +6,55 @@
 
 ---
 
+## 2026-04-04 — Cursor: Commodities / non-crypto pick pipeline audit + signal-path check
+
+### Why Commodities can show 0 active while Futures shows ES=F / NQ=F
+- **Different UI buckets:** `matchCategory` in `audit_dashboard/template.html` — **Futures** = FUTURES class; **Commodities** = COMMODITY / XAU* / XAG* (not “all =F contracts”). Index roots (ES, NQ) → **Futures**; CL/GC/ZW etc. with commodity labeling → **Commodities**.
+- **Stale vs mirror:** `multi_asset/data/active_picks.json` can list open CL= / ZW= rows while `dashboard_payload.json` (older snapshot) shows **COMMODITY active count 0** — run `python tools/non_crypto_pick_audit.py` to see `only_in_mirror` vs payload.
+- **Closures:** `outcome_resolver` / universal resolver moves symbols to closed (e.g. CL=F SL_HIT) — explains empty active commodity drill-down after exits.
+
+### GitHub Actions (checked with `gh run view --log`)
+- **`multi-asset-scanner.yml`:** every Python step uses **`continue-on-error: true`** — workflow can stay green if a step failed; inspect each step log. Typical lines: **`CFTC COT: API unavailable, falling back to RSI + seasonal proxy`**, **`FDAX=F`** Yahoo 404 / delisted, **`Binance Futures ping failed`** when disabled.
+- **`audit-dashboard.yml`:** Binance **HTTP 451** on some runners; non-crypto consensus may log **Commodity(0)** if upstream files were empty at that minute.
+
+### Repo artifacts added / updated
+- [x] **`docs/NON_CRYPTO_PICK_THRESHOLDS.md`** — scraper volume **1.5×** gate, institutional **`RISK_PARAMS` max_picks**, **`NON_CRYPTO_POLICY`** in `smart_picks_engine.py`, dashboard **3% / 2%** TP/SL fallback, log search hints, optional strict env vars.
+- [x] **`tools/non_crypto_pick_audit.py`** — per-class active counts (blocked systems aligned with `BLOCKED_SYSTEMS` in template); commodity symbol diff vs `multi_asset/data/active_picks.json`; **`STRICT_PICK_CLASS_COUNTS=1`** + **`PICK_COUNT_MIN_COMMODITY`** (etc.) → exit 1.
+- [x] **`.github/workflows/audit-dashboard.yml`** — after `dashboard_generator`, runs **`python tools/non_crypto_pick_audit.py`**; adds **`audit_trail/data/non_crypto_pick_audit.json`** to commit list; step **`continue-on-error: true`** (flip off when ready to hard-fail on thresholds).
+- [x] **`copy_trader_intel/pick_quality_monitor.py`** — report includes **`multi_asset_mirror`** (`commodity_class_count`, `total_picks`).
+
+### “Are these used to find winning picks?” — wiring summary
+- **Yes (forward path):** `dashboard_generator` ingests **`multi_asset/data/active_picks.json`**; picks get scored (incl. **`score_booster`** bonus for **`cftc_cot_commercial_signal`** / forex+stocks RSI2 on **`multi_asset_copytrader`**); closes feed WR/PF stats.
+- **`smart_picks_engine.py`** loads **`audit_trail/data/dashboard_payload.json` → `picks.active`** and merges with other sources → **`alpha_engine/data/smart_picks.json`** (with **`NON_CRYPTO_POLICY`** + **`MAX_NON_CRYPTO_PICKS`** cap).
+- **No (consensus voter):** **`cross_aggregation/aggregator.py`** — **`multi_asset` / `multi_asset_institutional`** commented out of **`SOURCES`** and in **`DEMOTED_SYSTEMS`** — they do **not** vote in super-signal consensus; dashboard feed is separate.
+- **Smart Picks UI slice:** **`passes_smart_gate`** in `quality_gates.py` excludes **SCALP** (and other rules) — many non-crypto actives stay **active** but never land in **`picks.smart_picks`**.
+
+### Follow-ups
+- [ ] Replace CFTC proxy with a live COT feed when API/key is stable.
+- [ ] Optionally enable **strict** pick-count failure in audit workflow after agreeing baselines.
+
+---
+
+## 2026-04-04 — Cursor: KOL multi-asset plan + production pipeline verification
+
+### Plan work (no execution — planning / audit only)
+- Merged original multi-asset KOL flow plan with peer doc `giggly-imagining-peach.md` (registry package, Telegram/YouTube/Substack/NewsAPI/web scrapers, performance weights, consensus → `cross_aggregation`).
+- Updated Cursor plan `kol_multi-asset_data_flow_49d7a7ab.plan.md` (user `.cursor/plans/`) — mermaid flow, phased tasks, risk notes (NewsAPI weak signal, dedup, single-path for consensus), new todo **`kol-trust-audit`**.
+
+### Verified: are social/KOL feeds driving “winning” consensus picks?
+- **`predictions` / `active_predictions.json`:** **Not** used for high-trust multi-system consensus. `cross_aggregation/aggregator.py` `_BANNED_PURGE` drops this system entirely; `system_trust_registry.py` marks it **TIER_BANNED**; `super_signal.py` gives BANNED systems **zero votes**. Separate path: `production_scanner` → `integrate_isolated_signals()` can still merge rows if JSON is populated — workspace snapshot had **`active_predictions.json` = `[]`**, so **zero** merge until scrapers export again.
+- **`kol_consensus` / `kol_consensus_picks.json`:** **Admitted** to aggregator (not in purge list); **WATCH** tier in trust registry; `elite_scorer.py` reads file for **KOL alignment bonus** (cache ~5 min, up to ~15 pts from metadata/alignment). **Caveat:** `predictions/kol/kol_consensus_engine.py` also runs **`compute_news_consensus()`** (news APIs, `category_diversity: 1`); live JSON may show sources like gnews/mediastack — **news-stack agreement ≠ named multi-category KOL consensus**. Treat forward validation as measuring **blended** signal until DB is KOL-rich and news is split or down-weighted.
+
+### Plan doc additions
+- New section **“Verified: usage for winning / high-consensus picks”** in the KOL plan (code citations: aggregator purge, registry tiers, super_signal, isolated integrator, kol_consensus_engine news merge).
+
+### Follow-ups (for implementation phase)
+- [ ] Repopulate `active_predictions.json` via CI; decide if `predictions` system ever moves **BANNED → WATCH** with strict staleness caps after forward audit.
+- [ ] Label or separate **news vs true KOL** in `kol_consensus_picks.json` / elite_scorer so category-diversity story matches data.
+- [ ] Execute remaining plan todos (registry refactor, `symbol_extractor`, scrapers, DB columns, workflow steps) when user asks to implement.
+
+---
+
 ## 2026-04-04 — Cursor: TESTING_PROTOCOL review + walk-forward audit integration
 
 ### TESTING_PROTOCOL.MD (checked)
@@ -35,6 +84,11 @@
 ### Follow-ups (not done here)
 - Expand WF symbol set + **forex majors** (or wire `multi_asset` WF outputs) for non-correlated validation.  
 - Regime conditioning (ADX / FGI) before treating multi-symbol agreement as “stronger edge.”
+
+### Tests (post-integration — Cursor)
+- [x] `python -m py_compile alpha_engine/generate_wf_audit_picks.py audit_trail/dashboard_generator.py` — exit 0  
+- [x] `pytest tests/test_dashboard_generator.py tests/test_quality_gates.py -q` — **29 passed**  
+- [x] `pytest tests/test_validation_gate.py -q` — **4 passed**
 
 ---
 
