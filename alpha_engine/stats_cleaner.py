@@ -37,6 +37,23 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # ── 1. Winsorized / Capped Returns ──
 
+def _compound_pct_ew_chronological(picks, max_abs_pct=None):
+    """Geometric compound of pnl_pct in timestamp order (equal notional)."""
+    if not picks:
+        return 0.0
+
+    def sort_key(p):
+        return (str(p.get("timestamp") or ""), str(p.get("symbol") or ""))
+
+    prod = 1.0
+    for p in sorted(picks, key=sort_key):
+        raw = float(p.get("pnl_pct", 0) or 0)
+        if max_abs_pct is not None:
+            raw = max(-max_abs_pct, min(max_abs_pct, raw))
+        prod *= 1.0 + raw / 100.0
+    return round((prod - 1.0) * 100.0, 2)
+
+
 def clean_stats(closed_picks, cap_pct=10.0):
     """Return cleaned stats with outlier capping.
 
@@ -123,6 +140,7 @@ def compute_clean_metrics(closed_picks, cap_pct=10.0):
               p.get("source_system", "").lower() not in purge_systems]
     purged_pnls = [float(p.get("pnl_pct", 0) or 0) for p in purged]
     total_pnl_purged = sum(purged_pnls)
+    purged_pnl_compounded_ew = _compound_pct_ew_chronological(purged, None)
 
     # Sharpe ratio (per-trade, not annualized)
     sharpe_per_trade = None
@@ -202,6 +220,7 @@ def compute_clean_metrics(closed_picks, cap_pct=10.0):
         "total_pnl_raw": round(total_pnl_raw, 2),
         "total_pnl_capped": round(total_pnl_capped, 2),
         "purged_pnl_raw": round(total_pnl_purged, 2),
+        "purged_pnl_compounded_ew": purged_pnl_compounded_ew,
         "purged_count": purged_count,
         "purge_summary": purge_summary,
         "cap_pct": cap_pct,
@@ -295,6 +314,10 @@ def _empty_metrics():
         "top_symbol_pnl_pct": 0,
         "top_symbols": [],
         "max_drawdown": 0,
+        "purged_pnl_raw": 0,
+        "purged_pnl_compounded_ew": 0.0,
+        "purged_count": 0,
+        "purge_summary": "",
     }
 
 
