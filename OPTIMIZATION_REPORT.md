@@ -1,38 +1,35 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-04-04T04:48:53.955653
+**Generated:** 2026-04-04T06:26:14.308130
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 91
-- **Accuracy:** 59.6%
+- **Total Signals:** 96
+- **Accuracy:** 61.4%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
 
 ### Crypto
-- ⚠️ **BTC-USD**: 57.1% (7 signals)
-- ❌ **ETH-USD**: 50.0% (10 signals)
+- ⚠️ **BTC-USD**: 62.5% (8 signals)
+- ⚠️ **ETH-USD**: 57.1% (11 signals)
 - ✅ **SOL-USD**: 66.7% (6 signals)
 - ✅ **ADA-USD**: 80.0% (8 signals)
 - ✅ **DOT-USD**: 66.7% (10 signals)
 
 ### Forex
 - ⚠️ **EUR-USD**: 60.0% (6 signals)
-- ❌ **GBP-USD**: 40.0% (5 signals)
+- ❌ **GBP-USD**: 33.3% (6 signals)
 - ⚠️ **USD-JPY**: 60.0% (5 signals)
 
 ## 🔧 Recent Tweaks
 
-**2026-04-04T04:48:53**
+**2026-04-04T06:26:13**
 - TIMEFRAME_OPTIMIZATION: BTC-USD
+  - Reason: Accuracy 62.5% below target, best at 48h
+  - Change: default → 48h
+- TIMEFRAME_OPTIMIZATION: ETH-USD
   - Reason: Accuracy 57.1% below target, best at 48h
   - Change: default → 48h
-- SYMBOL_DISABLE: ETH-USD
-  - Reason: Accuracy 50.0% below minimum 55.0%
-  - Change: enabled → disabled
-- SYMBOL_DISABLE: XRP-USD
-  - Reason: Accuracy 50.0% below minimum 55.0%
-  - Change: enabled → disabled
 - SYMBOL_DISABLE: DOGE-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled
@@ -40,7 +37,7 @@
   - Reason: Accuracy 60.0% below target, best at 4h
   - Change: default → 4h
 - SYMBOL_DISABLE: GBP-USD
-  - Reason: Accuracy 40.0% below minimum 55.0%
+  - Reason: Accuracy 33.3% below minimum 55.0%
   - Change: enabled → disabled
 - TIMEFRAME_OPTIMIZATION: USD-JPY
   - Reason: Accuracy 60.0% below target, best at 4h
