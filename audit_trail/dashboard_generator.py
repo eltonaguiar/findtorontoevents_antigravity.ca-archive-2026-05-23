@@ -4187,6 +4187,17 @@ def _compute_verified_alpha_summary(
             "median_wr_pct": audited_median,
             "avg_sample_size": audited_sample_avg,
         },
+        # Slim list so peers / APIs need not re-run _is_verified_alpha_pick on the full book.
+        "active_pick_refs": [
+            {
+                "id": pick.get("id"),
+                "symbol": pick.get("symbol"),
+                "source_system": pick.get("source_system"),
+                "strategy": pick.get("strategy"),
+                "direction": pick.get("direction") or pick.get("signal_type"),
+            }
+            for pick in active_rows
+        ],
         "status_note": note,
     }
 
@@ -10765,6 +10776,50 @@ def generate():
         log.info("  Strong flag: %d / %d active picks flagged as hedge-fund-level conviction",
                  _strong_cnt, len(payload["picks"]["active"]))
 
+        # ── Tier-routing: surface profitable systems, deprioritize losers ──
+        # Assigns display_tier to each active pick so the template can visually
+        # group and highlight picks by conviction level.
+        #
+        # Data thresholds (TESTING_PROTOCOL.MD + 1000-pick closed analysis):
+        #   ELITE:   strong=True, trust=PROVEN, score≥70, strat_fwd_wr≥65, n≥10
+        #   PREMIUM: trust in PROVEN/RELIABLE, score≥55, strat_fwd_wr≥50, n≥5
+        #   STANDARD: score≥40 (passes score floor gate)
+        #   WATCH:   unscored (score=0/safety-net) or underperforming strategies
+        _tier_counts = {"ELITE": 0, "PREMIUM": 0, "STANDARD": 0, "WATCH": 0}
+        for _p in payload["picks"]["active"]:
+            _dt_score = 0.0
+            try:
+                _dt_score = float(_p.get("score") or 0)
+            except (TypeError, ValueError):
+                _dt_score = 0.0
+            _dt_trust = str(_p.get("trust_tier") or "").upper()
+            _dt_fwd_wr = 0.0
+            _dt_fwd_n = 0
+            try:
+                _dt_fwd_wr = float(_p.get("strat_fwd_wr") or 0)
+                _dt_fwd_n = int(_p.get("strat_fwd_total") or _p.get("sym_track_total") or 0)
+            except (TypeError, ValueError):
+                pass
+            _dt_strong = bool(_p.get("strong"))
+
+            if _dt_strong and _dt_trust == "PROVEN" and _dt_score >= 70 and _dt_fwd_wr >= 65 and _dt_fwd_n >= 10:
+                _p["display_tier"] = "ELITE"
+            elif _dt_trust in ("PROVEN", "RELIABLE") and _dt_score >= 55 and _dt_fwd_wr >= 50 and _dt_fwd_n >= 5:
+                _p["display_tier"] = "PREMIUM"
+            elif _dt_score >= 40:
+                _p["display_tier"] = "STANDARD"
+            else:
+                _p["display_tier"] = "WATCH"
+            _tier_counts[_p["display_tier"]] = _tier_counts.get(_p["display_tier"], 0) + 1
+
+        quality_stats["display_tier_counts"] = _tier_counts
+        payload["summary"]["quality_stats"] = quality_stats
+        log.info(
+            "  Tier-routing: ELITE=%d PREMIUM=%d STANDARD=%d WATCH=%d",
+            _tier_counts["ELITE"], _tier_counts["PREMIUM"],
+            _tier_counts["STANDARD"], _tier_counts["WATCH"],
+        )
+
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
@@ -10889,6 +10944,15 @@ def generate():
             len(smart_picks),
             len(smart_picks) / max(len(payload["picks"]["active"]), 1) * 100,
         )
+
+    # Verified-alpha cohort tag (server-side, matches _is_verified_alpha_pick) so QA/tools
+    # can filter without treating payload["verified_alpha"] as a picks array.
+    for _rp in payload["picks"]["active"]:
+        if _is_verified_alpha_pick(_rp):
+            _rp["research_cohort"] = "verified_alpha"
+    for _rp in payload["picks"].get("smart_picks") or []:
+        if _is_verified_alpha_pick(_rp):
+            _rp["research_cohort"] = "verified_alpha"
 
     _refresh_verified_alpha_system_stats(
         payload.get("systems", []),

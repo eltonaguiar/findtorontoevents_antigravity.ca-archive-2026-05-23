@@ -72,6 +72,22 @@ def main():
             print("clv_quadrants missing", k)
             return 1
 
+    for k in (
+        "pending_stale_14d_count",
+        "pending_stale_14d_stake",
+        "oldest_stale_pending_commence",
+        "stale_pending_hint",
+    ):
+        if k not in d:
+            print("dashboard missing stale-pending key:", k)
+            return 1
+    try:
+        int(d.get("pending_stale_14d_count", -1))
+        float(d.get("pending_stale_14d_stake", -1.0))
+    except (TypeError, ValueError):
+        print("dashboard stale-pending fields not numeric")
+        return 1
+
     f = fetch("sports_forensics.php?action=segments&include_ci=1")
     if not f or not f.get("ok"):
         print("forensics segments: missing or not ok")

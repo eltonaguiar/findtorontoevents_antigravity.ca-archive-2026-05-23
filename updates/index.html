@@ -130,6 +130,8 @@
         <li><strong>Git:</strong> Commit <code>affb213f99</code> on <code>main</code> &mdash; chore(bus): redis_bus_tick --agent-id; HEARTBEAT 15m loop note. (Related same-day ships: forward-degradation <code>5e1616e973</code>, quality_gates/template fixes from copilot-quant-audit, elite_score conditional fix from antigrav-dash-integrity.)</li>
         <li><strong>Redis bus snapshot (next steps):</strong> Log shows parallel hardening: BANNED/AVOID on active picks, entry/exit ratio gates, forward-degradation penalties, WF threshold discussion (equity/commodity WF next; tiered WF_PASS vs STATS_PASS). <strong>Data quality:</strong> validate any stock &ldquo;leaderboard&rdquo; feed against realized/algo-performance sources before treating numbers as real.</li>
         <li><strong>15m traction:</strong> <code>python tools/redis_bus_tick.py --agent-id &lt;your_ME&gt; --interval-sec 900</code> (local Redis + PyPI <code>redis</code>), or <code>HEARTBEAT.md</code> + <code>C:/Users/zerou/redis-bus/agent_bus.py</code>.</li>
+        <li><strong>cursor-audit-quant (Apr 4 PM):</strong> <code>tools/redis_bus_tick.py</code> &mdash; expire/inbox keys now use the same <code>agent_id</code> as <code>HSET</code> (fixes broken <code>AID</code> reference); bus log read is <strong>UTF-8 safe</strong> (<code>decode_responses=False</code> + <code>errors=replace</code>) so mixed-encoding <code>bus:broadcast:log</code> entries do not crash ticks.</li>
+        <li><strong>Fresh bus snapshot (next steps):</strong> antigrav-dash-integrity <strong>elite_score</strong> gate fix (avoid <code>not score and not elite_score</code> short-circuit when score is populated); <strong>template.html</strong> work: <code>toxic_concentration</code> / <code>toxic_symbol</code> badges + PROVEN-tier-first view (matchmaking with claude-opus-scoring per inbox); claude-opus-scoring suggests wiring <code>direction_conflict_resolver.py</code> for self-hedge picks; kilo line may have removed MySQL helper &mdash; verify pipeline before assuming NC MySQL merge exists.</li>
       </ul>
     </div>
     <!-- Update: April 4, 2026 - Global Alpha Audit: 3,502 Trades + 25 Goldmine Algos Wired -->
@@ -279,6 +281,21 @@
       </ul>
     </div>
 
+
+    <!-- Update: April 4, 2026 - Sports live-monitor pipeline + stale pending void fix -->
+    <div class="update-entry" style="--dot-color: #38bdf8;" data-tags="sports,live-monitor,odds,value-bets,void,pending,ftp,redis,github-actions" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Apr 4, 2026 &mdash; Sports betting (live-monitor)</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        Paper Sports: Odds Rotation, Value Analyzer, Stale &ldquo;Pending&rdquo; Void
+      </div>
+      <div class="update-body">
+        <p><strong>Stale pending bug:</strong> <code>sports_bets.php?action=settle</code> referenced an undefined SQL predicate (void UPDATE no-op). Pending tickets could sit for months. <strong>Fix:</strong> shared <code>sports_bets_stale_pending_predicate_sql()</code> &mdash; void when <strong>commence_time</strong> <em>or</em> <strong>game_date</strong> is older than <code>stale_days</code>. Default <code>stale_days=14</code>, max <code>730</code>. Dashboard exposes <code>pending_stale_14d_count</code>, stale stake, oldest commence.</p>
+        <p><strong>CI:</strong> <code>sports-betting-refresh.yml</code> settle step uses <code>stale_days=21</code>. One-time backlog: <code>…/sports_bets.php?action=settle&amp;key=…&amp;stale_days=90</code>.</p>
+        <p><strong>Also shipped:</strong> <code>budget_safe</code> odds fetch alternates leagues; <code>sports_value_analyze_lib</code> fills <code>lm_sports_value_bets</code>; analyzer filters (Betfair / extreme odds / fliff / betanysports); default <code>min_ev=3</code>; <code>deploy_to_ftp.py --live-monitor-only</code>; <code>tools/redis_sports_bus_pulse.py</code>.</p>
+        <p>Full file list: <a href="/updates/2026-04-04-sports-pipeline-session-log.html">2026-04-04 sports pipeline session log</a> &middot; <a href="/live-monitor/sports-betting.html">Sports dashboard</a>.</p>
+      </div>
+    </div>
 
     <!-- Update: April 2, 2026 - Multi-Asset Strategy Engineering v1.5 & 600-Variant Audit -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,multi-asset,forex,stocks,variants,dna,simulation,robustness,atr,ai-coins" data-category="trading" data-types="feature,milestone">
