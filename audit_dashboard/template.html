@@ -5418,6 +5418,16 @@ function _picksTableInner(picks, cols) {
     }
     // Inject insight badge after strategy column
     const finalTds = tds.replace(/(<td>[^<]*stratTooltipHtml|<td>[^<]*<\/td>)/, (match, offset) => match);
+    // Tier-routing: apply visual prominence by display_tier (set by dashboard generator)
+    // ELITE = top gold glow (overrides other styles), PREMIUM = green glow, WATCH = dimmed
+    const _dt = p.display_tier || '';
+    if (_dt === 'ELITE' && !trStyle) {
+      trStyle = ' style="background:linear-gradient(90deg,rgba(251,191,36,0.13) 0%,transparent 70%);box-shadow:inset 5px 0 0 #fbbf24;border-bottom:1px solid rgba(251,191,36,0.08)"';
+    } else if (_dt === 'PREMIUM' && !trStyle) {
+      trStyle = ' style="background:linear-gradient(90deg,rgba(34,197,94,0.08) 0%,transparent 60%);box-shadow:inset 4px 0 0 #22c55e"';
+    } else if (_dt === 'WATCH' && !trStyle) {
+      trStyle = ' style="opacity:0.65"';
+    }
     return `<tr${trStyle}>${tds}</tr>`;
   }).join('');
   return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
@@ -6977,6 +6987,19 @@ function renderPicks() {
   });
 }
 
+/** TOXIC badge when payload has toxic_concentration (single-symbol PnL mass >=70%). */
+function toxicConcBadgeHtml(s) {
+  if (!s || !s.toxic_concentration) return '';
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const sym = esc(s.toxic_symbol || '?');
+  const pctRaw = s.toxic_share_pct != null ? String(s.toxic_share_pct) + '%' : '';
+  const tip = esc(
+    'Single-symbol dominance: ' + (s.toxic_symbol || '') + ' drives ' + pctRaw +
+    ' of abs(per-symbol PnL) mass. Headline system PnL can be misleading.'
+  );
+  return '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(239,68,68,0.22);color:#fecaca;border:1px solid rgba(239,68,68,0.5);cursor:help;vertical-align:middle" title="' + tip + '">TOXIC ' + sym + '</span>';
+}
+
 // ?? Overview tab ??
 function renderOverview() {
   const ac = D.performance?.by_asset_class || {};
@@ -6985,6 +7008,14 @@ function renderOverview() {
   const drillCountsByAsset = {};
   const drillCountsBySystem = {};
   const ovEsc = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function classifySysTier(s) {
+    const nm = (s.name || '').toLowerCase();
+    for (const k of Object.keys(_TRUST_PROBATION)) { if (nm.includes(k)) return 'PROBATION'; }
+    for (const k of Object.keys(_TRUST_PROVEN_SYSTEMS)) { if (nm.includes(k)) return 'PROVEN'; }
+    for (const k of Object.keys(_TRUST_DEMOTED)) { if (nm.includes(k)) return 'DEMOTED'; }
+    return 'SANDBOX';
+  }
 
   function addDrillCount(bucket, key, field) {
     if (!key) return;
@@ -7048,11 +7079,7 @@ function renderOverview() {
     // Track record length score (0-100)
     s._trackRecord = Math.min(100, closed * 2); // 50 trades = 100
 
-    // Tier classification for badge
-    const nm = (s.name || '').toLowerCase();
-    s._tier = 'SANDBOX';
-    for (const k of Object.keys(_TRUST_PROVEN_SYSTEMS)) { if (nm.includes(k)) { s._tier = 'PROVEN'; break; } }
-    for (const k of Object.keys(_TRUST_PROBATION)) { if (nm.includes(k)) { s._tier = 'PROBATION'; break; } }
+    s._tier = classifySysTier(s);
   });
 
   // Compute percentile ranks for each metric
@@ -7079,12 +7106,22 @@ function renderOverview() {
     s._quartile = s._composite >= 75 ? 'Q1' : s._composite >= 50 ? 'Q2' : s._composite >= 25 ? 'Q3' : 'Q4';
   });
 
-  // Sort by composite score
-  rankedSys.sort((a, b) => b._composite - a._composite);
+  function _overviewTierSortRank(t) {
+    if (t === 'PROVEN') return 3;
+    if (t === 'SANDBOX') return 2;
+    if (t === 'DEMOTED') return 1;
+    if (t === 'PROBATION') return 0;
+    return 2;
+  }
+  rankedSys.sort((a, b) => {
+    const td = _overviewTierSortRank(b._tier) - _overviewTierSortRank(a._tier);
+    if (td !== 0) return td;
+    return (b._composite || 0) - (a._composite || 0);
+  });
   const topSys = rankedSys.slice(0, 15);
 
   const qColors = {Q1: '#22c55e', Q2: '#60a5fa', Q3: '#f59e0b', Q4: '#ef4444'};
-  const tierBadges = {PROVEN: '\u2605', PROBATION: '\u26a0', SANDBOX: '\u2610'};
+  const tierBadges = {PROVEN: '\u2605', PROBATION: '\u26a0', SANDBOX: '\u2610', DEMOTED: '\u2716'};
 
   // Strategy drill-down table builder (used in system ranking rows)
   function buildStratDrillDown(sys) {
@@ -7115,7 +7152,7 @@ function renderOverview() {
     const qColor = qColors[s._quartile];
     const rank = i + 1;
     const tierIcon = tierBadges[s._tier] || '';
-    const tierColor = s._tier === 'PROVEN' ? '#22c55e' : s._tier === 'PROBATION' ? '#f59e0b' : 'var(--text-dim)';
+    const tierColor = s._tier === 'PROVEN' ? '#22c55e' : s._tier === 'PROBATION' ? '#f59e0b' : s._tier === 'DEMOTED' ? '#f97316' : 'var(--text-dim)';
     const compositeTitle = `Composite Score: ${s._composite}/100\nWR Percentile: ${Math.round(percentileRank(wrArr, s.win_rate||0))}%\nPF Percentile: ${Math.round(percentileRank(pfArr, s.profit_factor||0))}%\nExpectancy Percentile: ${Math.round(percentileRank(expArr, s.expectancy||0))}%\nSharpe Proxy Percentile: ${Math.round(percentileRank(sharpeArr, s._sharpeProxy||0))}%\nTrack Record: ${s.closed_picks} trades`;
     const sc = _scm[s.name] || {};
     const medPnl = sc.median_trade_pnl;
@@ -7126,7 +7163,7 @@ function renderOverview() {
     const wrDisplay = getSystemWinRateDisplay(s);
     return `<tr>
     <td style="text-align:center;font-weight:700;color:${qColor}">#${rank}</td>
-    <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span>${(s.strategies||[]).length > 0 ? ' <span onclick="event.stopPropagation();_toggleStratDD(\''+s.name+'\')" style="cursor:pointer;font-size:10px;color:var(--cyan);opacity:0.7;margin-left:4px" title="Show strategy breakdown">\u25B6 '+s.strategies.length+' strats</span>' : ''}</td>
+    <td><span style="background:${qColor}22;color:${qColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:4px">${s._quartile}</span>${sysLink(s.name)} <span style="color:${tierColor};font-size:9px">${tierIcon}</span>${toxicConcBadgeHtml(s)}${(s.strategies||[]).length > 0 ? ' <span onclick="event.stopPropagation();_toggleStratDD(\''+s.name+'\')" style="cursor:pointer;font-size:10px;color:var(--cyan);opacity:0.7;margin-left:4px" title="Show strategy breakdown">\u25B6 '+s.strategies.length+' strats</span>' : ''}</td>
     <td class="num">${drillLink(drill.active, 'f-system', s.name, 'active')}</td>
     <td class="num">${drillLink(drill.closed, 'f-system', s.name, 'closed')}</td>
     <td class="num" style="color:${wrDisplay.color}; font-weight:600" title="${wrDisplay.title}">${wrDisplay.text}</td>
@@ -7150,13 +7187,6 @@ function renderOverview() {
   // ?? Performance Breakdown by Category ??
   // Group systems by tier and WR threshold to show "the good within the horrible"
   const allSys = (D.systems || []).filter(s => (s.closed_picks || 0) >= 1 && !isBlockedSystem(s.name));
-  function classifySysTier(s) {
-    const nm = (s.name || '').toLowerCase();
-    for (const k of Object.keys(_TRUST_PROBATION)) { if (nm.includes(k)) return 'PROBATION'; }
-    for (const k of Object.keys(_TRUST_PROVEN_SYSTEMS)) { if (nm.includes(k)) return 'PROVEN'; }
-    for (const k of Object.keys(_TRUST_DEMOTED)) { if (nm.includes(k)) return 'DEMOTED'; }
-    return 'SANDBOX';
-  }
   const tierGroups = {PROVEN: [], SANDBOX: [], PROBATION: [], DEMOTED: []};
   allSys.forEach(s => { const t = classifySysTier(s); tierGroups[t].push(s); });
 
@@ -7227,7 +7257,7 @@ function renderOverview() {
         const sGrossWin = (s.gross_win||s.avg_win||0)*sWins;
         const sGrossLoss = Math.abs(s.gross_loss||s.avg_loss||0)*sLosses;
         const sPf = sGrossLoss > 0 ? (sGrossWin / sGrossLoss) : (sGrossWin > 0 ? 99 : 0);
-        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+bestWrHtml+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
+        return '<tr class="tier-sub-'+rowId+'" style="display:none;background:rgba(255,255,255,0.02)"><td style="padding-left:28px;font-size:12px">'+nameHtml+toxicConcBadgeHtml(s)+reasonHtml+'</td><td class="num" style="font-size:12px"></td><td class="num" style="font-size:12px">'+active+'</td><td class="num" style="font-size:12px">'+closed+'</td><td class="num" style="font-size:12px">'+sWins+'</td><td class="num" style="font-size:12px">'+sLosses+'</td><td class="num" style="font-size:12px;color:'+(s.win_rate>=50?'var(--green)':'var(--red)')+'">'+wr+bestWrHtml+'</td><td class="num '+pnlC+'" style="font-size:12px">'+pnl+'</td><td class="num" style="font-size:12px;color:'+(sPf>=1?'var(--green)':'var(--red)')+'">'+( sPf < 90 ? fmt(sPf,2) : '\u221e')+'</td></tr>';
       }).join('');
       expandHtml = sysRows;
       // Add footnote for Proven Systems explaining WR discrepancy
@@ -7743,8 +7773,11 @@ function renderSystems() {
       ? `<div class="row"><span class="lbl">WR Basis</span><span class="val" style="color:var(--yellow)" title="Audited source WR used because this verified PM / pro-trader feed has no realized forward closes yet.">${wrBasisLabel}</span></div>
          <div class="row"><span class="lbl">Audit Coverage</span><span class="val">${wrCoverage} active rows</span></div>`
       : '';
+    const toxicH3 = s.toxic_concentration
+      ? `${toxicConcBadgeHtml(s)}`
+      : '';
     return `<div class="info-card" style="${cardBorder}">
-      <h3>${nameHtml} ${statusBadge(s.status)} ${tierBadge}</h3>
+      <h3>${nameHtml} ${statusBadge(s.status)} ${tierBadge}${toxicH3}</h3>
       <div class="row"><span class="lbl">Active</span><span class="val">${s.active_picks}</span></div>
       <div class="row"><span class="lbl">Closed</span><span class="val">${s.closed_picks}</span></div>
       <div class="row"><span class="lbl">Win Rate</span><span class="val" style="color:${wrDisplay.color}" title="${wrDisplay.title}">${wrDisplay.text}</span></div>
