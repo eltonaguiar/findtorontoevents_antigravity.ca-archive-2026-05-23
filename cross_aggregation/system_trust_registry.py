@@ -161,6 +161,20 @@ SYSTEM_TRUST = {
         "closed_trades": 0,
         "notes": "Walk-forward validated in tournament. No live closures yet.",
     },
+    "multi_asset_copytrader": {
+        "tier": TIER_RELIABLE,
+        "forward_wr": 0.464,
+        "total_pnl": 61.17,
+        "closed_trades": 468,
+        "notes": (
+            "PROMOTED 2026-04-04: 468 closed / 46.4% WR / PF 1.75 / +61.17% PnL / "
+            "calmar 1.26. Diversified across BOND/COMMODITY/EQUITY/FOREX, daily-fresh. "
+            "Sub-strategies: futures_momentum 158t +30.57% (metals/rates), "
+            "stocks_rsi2_pullback 8W/0L +15.91%. Only copytrader source with both "
+            "legitimate PnL and active signals. Re-promote to PROVEN if PF>2.0 "
+            "sustained over 30d AND last_signal_at stays <12h."
+        ),
+    },
 
     # --- WATCH (mixed or insufficient data) ---
     "kimi": {
