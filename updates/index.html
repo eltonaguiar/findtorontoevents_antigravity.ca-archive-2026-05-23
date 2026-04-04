@@ -122,6 +122,49 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 — Score→Edge Audit + Leveraged ETF Decay Strategy -->
+    <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="score-audit,backtest,etf,leveraged,decay-harvest,transparency,nfa" data-category="trading" data-types="improvement,milestone,fix">
+      <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#3b82f6;">Score→Edge audit</strong> + 4 leveraged ETF decay SHORTs wired</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Score Audit: 1,241 closed picks</span>
+        <span class="badge badge-feature">4 Leveraged ETF SHORTs</span>
+        <span class="badge badge-improvement">Score Inflation Found</span>
+      </div>
+      <h4 style="color:#3b82f6;margin:12px 0 6px">Historical Score Bucket → Edge Analysis (closed picks)</h4>
+      <p style="color:#e0e0e0;line-height:1.6">Validated that our scoring model historically predicts performance &mdash; but only above score 60:</p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Score Bucket</th><th style="padding:6px">N</th><th style="padding:6px">WR%</th><th style="padding:6px">PF</th><th style="padding:6px">Total PnL</th><th style="padding:6px">Verdict</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">20-40</td><td style="padding:6px;text-align:center">161</td><td style="padding:6px;text-align:center">39.1%</td><td style="padding:6px;text-align:center">0.99</td><td style="padding:6px;text-align:center">-1.35%</td><td style="padding:6px;color:#ef4444">WEAK</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">40-60</td><td style="padding:6px;text-align:center">952</td><td style="padding:6px;text-align:center">53.1%</td><td style="padding:6px;text-align:center;color:#ef4444">0.87</td><td style="padding:6px;text-align:center;color:#ef4444"><strong>-109.03%</strong></td><td style="padding:6px;color:#ef4444">LOSING ZONE</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>60-70</strong></td><td style="padding:6px;text-align:center">113</td><td style="padding:6px;text-align:center;color:#22c55e"><strong>92.9%</strong></td><td style="padding:6px;text-align:center;color:#22c55e"><strong>7.20</strong></td><td style="padding:6px;text-align:center;color:#22c55e"><strong>+146.48%</strong></td><td style="padding:6px;color:#22c55e">EDGE STARTS</td></tr>
+          <tr><td style="padding:6px"><strong>70-80</strong></td><td style="padding:6px;text-align:center">15</td><td style="padding:6px;text-align:center;color:#22c55e">93.3%</td><td style="padding:6px;text-align:center;color:#22c55e">122.3</td><td style="padding:6px;text-align:center;color:#22c55e">+38.08%</td><td style="padding:6px;color:#22c55e">STRONG</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.9em"><strong>Takeaway:</strong> Picks with score &ge; 60 have genuine edge (92-93% WR). Picks with score 40-60 have <strong>lost $109% across 952 trades</strong> &mdash; that&rsquo;s our biggest leak. Recommendation: users filtering for real-money consideration should require <code>score &ge; 60</code> minimum.</p>
+
+      <h4 style="color:#f59e0b;margin:12px 0 6px">Score Inflation Issue (transparency)</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.9em">Discovered current active picks have scores up to <strong>120</strong> (above intended 0-100 range) due to <code>score_booster</code> bonuses stacking without a cap. Top 15 active picks (scores 81-120) are dominated by <code>enhanced_ml_A_xgboost</code> (8 of 15) &mdash; a strategy flagged as KILL CANDIDATE with -35% realized PnL + 26% forward WR. Score cap + degradation-penalty increase coordinated with peer agents on bus.</p>
+
+      <h4 style="color:#22c55e;margin:12px 0 6px">New: 4 Leveraged ETF Decay-Harvest SHORTs</h4>
+      <p style="color:#e0e0e0;line-height:1.6">Added 38 leveraged ETFs (FAS/FAZ, TQQQ/SQQQ, SOXL/SOXS, etc.) to universe + backtested all per TESTING_PROTOCOL.MD Layers 1-5 (RSI2 mean-reversion, 2yr yfinance, 70/15/15 IS/OOS/holdout split). Discovery: <strong>shorting 3x bear ETFs captures systematic daily-compounding decay.</strong> 4 production-ready picks wired to dashboard:</p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.86em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Symbol</th><th style="padding:6px">Entry</th><th style="padding:6px">TP</th><th style="padding:6px">SL</th><th style="padding:6px">WR</th><th style="padding:6px">PF</th><th style="padding:6px">Sharpe</th><th style="padding:6px;text-align:left">Thesis</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>JDST</strong> SHORT</td><td style="padding:6px;text-align:center">33.18</td><td style="padding:6px;text-align:center">31.19</td><td style="padding:6px;text-align:center">34.18</td><td style="padding:6px;text-align:center">60.6%</td><td style="padding:6px;text-align:center">2.45</td><td style="padding:6px;text-align:center">4.23</td><td style="padding:6px">3x Junior Gold Bear (decay = long junior golds)</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>LABD</strong> SHORT</td><td style="padding:6px;text-align:center">15.80</td><td style="padding:6px;text-align:center">14.85</td><td style="padding:6px;text-align:center">16.27</td><td style="padding:6px;text-align:center">56.8%</td><td style="padding:6px;text-align:center">2.50</td><td style="padding:6px;text-align:center">4.46</td><td style="padding:6px">3x Biotech Bear (decay = long biotech)</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>SOXS</strong> SHORT</td><td style="padding:6px;text-align:center">35.93</td><td style="padding:6px;text-align:center">33.77</td><td style="padding:6px;text-align:center">37.01</td><td style="padding:6px;text-align:center">55.6%</td><td style="padding:6px;text-align:center">2.46</td><td style="padding:6px;text-align:center">4.40</td><td style="padding:6px">3x Semi Bear (decay = long semis)</td></tr>
+          <tr><td style="padding:6px"><strong>DRIP</strong> SHORT</td><td style="padding:6px;text-align:center">4.32</td><td style="padding:6px;text-align:center">4.06</td><td style="padding:6px;text-align:center">4.45</td><td style="padding:6px;text-align:center">58.7%</td><td style="padding:6px;text-align:center">1.81</td><td style="padding:6px;text-align:center">2.76</td><td style="padding:6px">2x Oil-Explor Bear (decay = long oil explor)</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;font-size:0.85em;line-height:1.6">All 4 tagged <code>trust_tier='DEVELOPING'</code> (backtest-validated, needs live-forward). Risk: -3% SL, +6% TP, max 5-day hold (daily-decay hurts in chop). <strong>Not placed on TradingView paper yet</strong> &mdash; ETF LIMIT orders are silently rejected on weekends; will retry Monday 9:30 AM ET. Picks visible on <a href="/audit/" style="color:#06b6d4">/audit/</a> after next dashboard refresh.</p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:12px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> Score buckets reflect historical data and may not persist. Leveraged ETFs compound daily and are NOT buy-and-hold instruments. Paper-trade first. All trading carries risk of total loss.
+      </p>
+    </div>
+
     <!-- Update: April 4, 2026 — Safe Trading Protocol v1: What Qualifies for Real Money (7-pick $100k paper portfolio) -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="safe-trading,real-money,protocol,nfa,paper-portfolio,whale-index,antigravity,crypto,hedge-fund,disclaimer" data-category="trading" data-types="feature,milestone,improvement">
       <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#22c55e;">Safe Trading Protocol v1</strong>: what qualifies for real-money consideration + $100k paper portfolio</div>
