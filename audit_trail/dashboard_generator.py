@@ -381,12 +381,22 @@ def _parse_pick_timestamp_utc(ts_raw: str):
         return None
 
 
+_HARD_BLOCKED_TRUST_TIERS = {"BANNED", "AVOID"}
+_HARD_BLOCKED_TRUST_LABELS = {"BANNED", "AVOID"}
+
+
 def _is_pre_score_active_candidate(pick: dict) -> bool:
     """Keep scorable active candidates alive until score-based gates can run.
 
     passes_active_gate() enforces final score floors, so calling it before
     elite scoring/score_booster collapses the active book prematurely.
+    Trust-tier/label BANNED/AVOID picks are hard-blocked here regardless of
+    score stage — trust is system-level metadata, not pick-derived.
     """
+    trust_tier = str(pick.get("trust_tier", "") or "").strip().upper()
+    trust_label = str(pick.get("trust_label", "") or "").strip().upper()
+    if trust_tier in _HARD_BLOCKED_TRUST_TIERS or trust_label in _HARD_BLOCKED_TRUST_LABELS:
+        return False
     strategy = str(pick.get("strategy", "") or "").strip().lower()
     return bool(strategy) and strategy not in {"", "none", "null", "unknown"}
 
@@ -3293,6 +3303,29 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
 def _filter_valid_resolved_picks(picks):
     """Filter a pick list down to realized, metric-safe resolved trades."""
     return [pick for pick in picks if _is_valid_resolved_pick(pick)]
+
+
+def _compound_equal_weight_capped_sequence(
+    picks: list[dict], max_pnl_pct: float = 500.0
+) -> float:
+    """Equal-notional geometric compound of capped per-trade PnL% (chronological).
+
+    Each trade's ``pnl_pct`` is treated as a percent return on one unit of capital,
+    capped at +/- ``max_pnl_pct`` to match headline summation, then multiplied in
+    timestamp order (tie-break by symbol).
+    """
+    if not picks:
+        return 0.0
+
+    def _sort_key(p: dict) -> tuple[str, str]:
+        return (str(p.get("timestamp") or ""), str(p.get("symbol") or ""))
+
+    prod = 1.0
+    for p in sorted(picks, key=_sort_key):
+        raw = float(p.get("pnl_pct", 0) or 0)
+        capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
+        prod *= 1.0 + capped / 100.0
+    return round((prod - 1.0) * 100.0, 2)
 
 
 def _outcome_bucket_from_pnl(
@@ -9208,6 +9241,9 @@ def generate():
         ),
         2,
     )
+    total_pnl_pct_compounded_ew = _compound_equal_weight_capped_sequence(
+        resolved_closed, float(_MAX_PNL_SUMMARY)
+    )
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
         for p in resolved_closed
@@ -10194,6 +10230,7 @@ def generate():
             "auto_expired_excluded": len(all_closed_including_expired) - total_closed,
             "overall_win_rate": overall_wr,
             "total_pnl_pct": total_pnl,
+            "total_pnl_pct_compounded_ew": total_pnl_pct_compounded_ew,
             "profit_factor": overall_pf,
             "avg_win": overall_avg_win,
             "avg_loss": overall_avg_loss,

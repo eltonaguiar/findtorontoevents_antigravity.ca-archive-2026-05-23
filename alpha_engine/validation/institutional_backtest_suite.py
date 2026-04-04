@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import mean
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -239,11 +239,72 @@ def _cross_asset_holdout(strategy_results: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _robust_edge_list(
+    hypothesis_rows: List[HypothesisResult], strategy_payloads: Dict[str, Any]
+) -> List[str]:
+    out: List[str] = []
+    for h in hypothesis_rows:
+        strat = strategy_payloads.get(h.strategy, {})
+        agg = strat.get("aggregate_oos", {})
+        if (
+            h.significant_5pct_bh
+            and float(agg.get("win_rate", 0.0)) >= 55.0
+            and float(agg.get("profit_factor", 0.0)) >= 1.5
+            and float(agg.get("sharpe", 0.0)) > 0
+            and int(agg.get("total_trades", 0)) >= 20
+        ):
+            out.append(h.strategy)
+    return out
+
+
+def _forex_walk_forward_extension(
+    crypto_strategies: Dict[str, Any], forex_results_path: Path
+) -> Optional[Dict[str, Any]]:
+    """Secondary hypothesis tests + crypto vs forex OOS table (yfinance WF report)."""
+    if not forex_results_path.exists():
+        return None
+    data = _load_json(forex_results_path)
+    fs = data.get("strategies") or {}
+    if not fs:
+        return None
+    rows, fisher_fx = _strategy_hypothesis_table(fs)
+    robust_fx = _robust_edge_list(rows, fs)
+    cmp: List[Dict[str, Any]] = []
+    for name in sorted(set(crypto_strategies.keys()) & set(fs.keys())):
+        c = (crypto_strategies.get(name) or {}).get("aggregate_oos") or {}
+        f = (fs.get(name) or {}).get("aggregate_oos") or {}
+        cmp.append(
+            {
+                "strategy": name,
+                "crypto_oos_win_rate": c.get("win_rate"),
+                "crypto_oos_trades": c.get("total_trades"),
+                "crypto_oos_pf": c.get("profit_factor"),
+                "forex_oos_win_rate": f.get("win_rate"),
+                "forex_oos_trades": f.get("total_trades"),
+                "forex_oos_pf": f.get("profit_factor"),
+            }
+        )
+    return {
+        "source_report_type": data.get("report_type"),
+        "source_generated_at": data.get("generated_at"),
+        "data_source": data.get("data_source"),
+        "input_path": str(forex_results_path),
+        "symbols": (data.get("parameters") or {}).get("symbols"),
+        "fisher_combined_p_value": round(float(fisher_fx), 6),
+        "multiple_testing_rows": [asdict(r) for r in rows],
+        "significant_after_bh": [h.strategy for h in rows if h.significant_5pct_bh],
+        "significant_after_bonferroni": [h.strategy for h in rows if h.significant_5pct_bonf],
+        "robust_edge_candidates": robust_fx,
+        "crypto_vs_forex_oos": cmp,
+    }
+
+
 def run_suite(
     strategy_results_path: Path,
     pair_results_path: Path,
     output_path: Path,
     n_bootstrap: int,
+    forex_strategy_results_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     strategy_data = _load_json(strategy_results_path)
     strategy_results = strategy_data.get("strategies", {})
@@ -259,24 +320,20 @@ def run_suite(
     mc = MonteCarloSimulator(n_simulations=n_bootstrap, random_seed=42)
     mc_result = mc.bootstrap_returns(pd.Series(all_pair_returns), n_sims=n_bootstrap, use_block_bootstrap=True, strategy_type="multi_asset_trend")
 
-    robust_after_bh: List[str] = []
-    for h in hypothesis_rows:
-        strat = strategy_results.get(h.strategy, {})
-        agg = strat.get("aggregate_oos", {})
-        if (
-            h.significant_5pct_bh
-            and float(agg.get("win_rate", 0.0)) >= 55.0
-            and float(agg.get("profit_factor", 0.0)) >= 1.5
-            and float(agg.get("sharpe", 0.0)) > 0
-            and int(agg.get("total_trades", 0)) >= 20
-        ):
-            robust_after_bh.append(h.strategy)
+    robust_after_bh = _robust_edge_list(hypothesis_rows, strategy_results)
+
+    forex_block: Optional[Dict[str, Any]] = None
+    if forex_strategy_results_path is not None:
+        forex_block = _forex_walk_forward_extension(strategy_results, forex_strategy_results_path)
 
     report = {
         "generated_at": _now_iso(),
         "input_files": {
             "strategy_results": str(strategy_results_path),
             "pair_results": str(pair_results_path),
+            "forex_strategy_results": str(forex_strategy_results_path)
+            if forex_strategy_results_path and forex_strategy_results_path.exists()
+            else None,
         },
         "industry_workflow_coverage": {
             "data_split_check": "in-sample / out-of-sample already present in source report",
@@ -285,6 +342,7 @@ def run_suite(
             "bootstrap_ci": "Monte Carlo bootstrap applied on aggregated trade returns",
             "pick_risk_metrics": "PoL / SL hit / R-multiple / VaR / CVaR computed",
             "cross_asset_holdout": "bucketed OOS pass/fail summary generated",
+            "forex_walk_forward_merge": "optional yfinance WF report: BH/Bonf on FX + crypto vs forex OOS table",
         },
         "multiple_testing": {
             "strategies_evaluated": len(hypothesis_rows),
@@ -297,6 +355,7 @@ def run_suite(
         "portfolio_risk": risk_block,
         "bootstrap": mc_result,
         "cross_asset_holdout": holdout,
+        "forex_walk_forward": forex_block,
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -323,16 +382,27 @@ def main() -> None:
         help="Output report JSON path",
     )
     parser.add_argument("--bootstrap-sims", type=int, default=3000, help="Bootstrap simulation count")
+    parser.add_argument(
+        "--forex-results",
+        default="alpha_engine/data/forex_walk_forward_results.json",
+        help="Forex walk-forward JSON (yfinance); omitted from report if file missing",
+    )
     args = parser.parse_args()
 
+    _fx = Path(args.forex_results)
     report = run_suite(
         strategy_results_path=Path(args.strategy_results),
         pair_results_path=Path(args.pair_results),
         output_path=Path(args.output),
         n_bootstrap=args.bootstrap_sims,
+        forex_strategy_results_path=_fx if _fx.exists() else None,
     )
     print("Institutional suite completed")
     print(f"Robust edge candidates after BH: {len(report.get('robust_edge_candidates', []))}")
+    _fxb = report.get("forex_walk_forward") or {}
+    _ov = _fxb.get("crypto_vs_forex_oos") or []
+    if _ov:
+        print(f"Forex WF merged: {len(_ov)} strategies with crypto+forex OOS rows")
     print(f"Output: {args.output}")
 
 
