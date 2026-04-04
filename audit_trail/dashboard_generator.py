@@ -2439,8 +2439,16 @@ _KNOWN_CRYPTO = {
 }
 _KNOWN_EQUITY = {
     # Indices & ETFs
-    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "VEU", "VWO", "ARKK", "XLF", "XLE", "XLK", "XLV", "XLP", "XLY", "XLI", "XLB", "XLU", "XLRE",
-    "GLD", "SLV", "USO", "TLT", "IEF", "SHY", "VIX", "UVXY", "SQQQ", "TQQQ", "SOXX", "SOXL", "SMH",
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "VEU", "VWO", "ARKK", "XLF", "XLE", "XLK", "XLV", "XLP", "XLY", "XLI", "XLB", "XLU", "XLRE", "XLC",
+    "GLD", "SLV", "USO", "TLT", "IEF", "SHY", "VIX", "UVXY", "VIXY", "SVXY", "SQQQ", "TQQQ", "SOXX", "SOXL", "SOXS", "SMH",
+    # Leveraged 3x bull/bear pairs (tactical trend-following only)
+    "SPXL", "SPXS", "UPRO", "SPXU", "TNA", "TZA", "UDOW", "SDOW",
+    "FAS", "FAZ", "ERX", "ERY", "LABU", "LABD", "CURE", "DRN", "DRV",
+    "DPST", "WDRW", "RETL", "NAIL",
+    # 2x commodity leveraged
+    "NUGT", "DUST", "JNUG", "JDST", "GUSH", "DRIP",
+    # International leveraged
+    "YINN", "YANG", "EDC", "EDZ",
     # Tech / Magnificent 7
     "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD", "NFLX", "AVGO", "ORCL", "CRM", "ADBE", "CSCO", "IBM", "TXN", "QCOM", "INTC", "MU", "AMAT", "LRCX", "ADI", "KLAC", "SNPS", "CDNS", "PANW", "FTNT", "CRWD", "PLTR", "SNOW", "U", "SHOP", "SE", "TEAM", "SQ", "PYPL", "ABNB", "UBER", "LYFT", "DASH", "MELI", "PDD", "JD", "BABA", "BIDU", "Tencent",
     # Finance

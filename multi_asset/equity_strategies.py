@@ -119,6 +119,65 @@ SECTOR_ETFS = {
 # Index ETFs for VIX timing
 INDEX_ETFS = {"SPY", "QQQ", "IWM", "DIA"}
 
+# ── Leveraged ETF Universe (3x bull/bear pairs) ──
+# High-beta instruments for tactical regime plays. MUST be paired with
+# tight stops (1x ATR max) — daily compounding decays unleveraged exposure
+# in choppy markets. Only trade in confirmed regime (bull/bear trend).
+LEVERAGED_ETFS_3X = {
+    # Broad market
+    "TQQQ": {"name": "3x Long QQQ (Nasdaq-100)",     "sector": "tech",          "direction": "long",  "pair": "SQQQ"},
+    "SQQQ": {"name": "3x Short QQQ (Nasdaq-100)",    "sector": "tech",          "direction": "short", "pair": "TQQQ"},
+    "SPXL": {"name": "3x Long S&P 500",              "sector": "broad_market",  "direction": "long",  "pair": "SPXS"},
+    "SPXS": {"name": "3x Short S&P 500",             "sector": "broad_market",  "direction": "short", "pair": "SPXL"},
+    "UPRO": {"name": "3x Long S&P 500 (ProShares)",  "sector": "broad_market",  "direction": "long",  "pair": "SPXU"},
+    "SPXU": {"name": "3x Short S&P 500 (ProShares)", "sector": "broad_market",  "direction": "short", "pair": "UPRO"},
+    "TNA":  {"name": "3x Long Russell 2000",         "sector": "small_cap",     "direction": "long",  "pair": "TZA"},
+    "TZA":  {"name": "3x Short Russell 2000",        "sector": "small_cap",     "direction": "short", "pair": "TNA"},
+    "UDOW": {"name": "3x Long Dow Jones",            "sector": "broad_market",  "direction": "long",  "pair": "SDOW"},
+    "SDOW": {"name": "3x Short Dow Jones",           "sector": "broad_market",  "direction": "short", "pair": "UDOW"},
+    # Sector leveraged
+    "FAS":  {"name": "3x Long Financials",           "sector": "financials",    "direction": "long",  "pair": "FAZ"},
+    "FAZ":  {"name": "3x Short Financials",          "sector": "financials",    "direction": "short", "pair": "FAS"},
+    "SOXL": {"name": "3x Long Semiconductors",       "sector": "semiconductors","direction": "long",  "pair": "SOXS"},
+    "SOXS": {"name": "3x Short Semiconductors",      "sector": "semiconductors","direction": "short", "pair": "SOXL"},
+    "ERX":  {"name": "3x Long Energy",               "sector": "energy",        "direction": "long",  "pair": "ERY"},
+    "ERY":  {"name": "3x Short Energy",              "sector": "energy",        "direction": "short", "pair": "ERX"},
+    "LABU": {"name": "3x Long Biotech (S&P)",        "sector": "biotech",       "direction": "long",  "pair": "LABD"},
+    "LABD": {"name": "3x Short Biotech (S&P)",       "sector": "biotech",       "direction": "short", "pair": "LABU"},
+    "CURE": {"name": "3x Long Healthcare",           "sector": "healthcare",    "direction": "long",  "pair": None},
+    "DRN":  {"name": "3x Long Real Estate",          "sector": "real_estate",   "direction": "long",  "pair": "DRV"},
+    "DRV":  {"name": "3x Short Real Estate",         "sector": "real_estate",   "direction": "short", "pair": "DRN"},
+    "DPST": {"name": "3x Long Regional Banks",       "sector": "financials",    "direction": "long",  "pair": "WDRW"},
+    "WDRW": {"name": "3x Short Regional Banks",      "sector": "financials",    "direction": "short", "pair": "DPST"},
+    "RETL": {"name": "3x Long Retail",               "sector": "consumer_disc", "direction": "long",  "pair": None},
+    "NAIL": {"name": "3x Long Homebuilders",         "sector": "homebuilders",  "direction": "long",  "pair": None},
+    # Commodity leveraged
+    "NUGT": {"name": "2x Long Gold Miners",          "sector": "precious_metals","direction":"long",  "pair": "DUST"},
+    "DUST": {"name": "2x Short Gold Miners",         "sector": "precious_metals","direction":"short", "pair": "NUGT"},
+    "JNUG": {"name": "2x Long Junior Gold Miners",   "sector": "precious_metals","direction":"long",  "pair": "JDST"},
+    "JDST": {"name": "2x Short Junior Gold Miners",  "sector": "precious_metals","direction":"short", "pair": "JNUG"},
+    "GUSH": {"name": "2x Long Oil & Gas Exploration","sector": "energy",        "direction": "long",  "pair": "DRIP"},
+    "DRIP": {"name": "2x Short Oil & Gas Exploration","sector":"energy",        "direction": "short", "pair": "GUSH"},
+    # Volatility
+    "UVXY": {"name": "1.5x Long VIX Short-Term",     "sector": "volatility",    "direction": "long",  "pair": "SVXY"},
+    "SVXY": {"name": "-0.5x Short VIX Short-Term",   "sector": "volatility",    "direction": "short", "pair": "UVXY"},
+    "VIXY": {"name": "1x Long VIX Short-Term",       "sector": "volatility",    "direction": "long",  "pair": None},
+    # International leveraged
+    "YINN": {"name": "3x Long FTSE China 50",        "sector": "china",         "direction": "long",  "pair": "YANG"},
+    "YANG": {"name": "3x Short FTSE China 50",       "sector": "china",         "direction": "short", "pair": "YINN"},
+    "EDC":  {"name": "3x Long Emerging Markets",     "sector": "emerging_mkt",  "direction": "long",  "pair": "EDZ"},
+    "EDZ":  {"name": "3x Short Emerging Markets",    "sector": "emerging_mkt",  "direction": "short", "pair": "EDC"},
+}
+
+# Leveraged ETFs are HIGH-RISK — reserved for strong-trend regimes only.
+# Risk parameters: tighter stops, shorter hold (daily decay hurts).
+LEVERAGED_ETF_RISK = {
+    "stop_loss_pct": -0.03,    # -3% (3x leverage = 1% underlying move)
+    "take_profit_pct": 0.06,   # +6% (2:1 R:R)
+    "max_hold_days": 5,        # Daily-compounded decay means <= 1 week
+    "min_adv_usd": 10_000_000, # Minimum $10M average daily volume (liquidity)
+}
+
 # Dividend aristocrats (25+ years of consecutive dividend increases)
 DIVIDEND_ARISTOCRATS = {
     "PG", "JNJ", "KO", "PEP", "MMM", "ABT", "ABBV",
@@ -1073,6 +1132,8 @@ EQUITY_ETF_SYMBOLS = {
     **{s: {"name": v["name"], "cat": "etf"} for s, v in SECTOR_ETFS.items()},
     # Index ETFs
     **{s: {"name": s, "cat": "etf"} for s in INDEX_ETFS},
+    # Leveraged ETFs (3x bull/bear pairs) — tactical only, tight stops
+    **{s: {"name": v["name"], "cat": "leveraged_etf"} for s, v in LEVERAGED_ETFS_3X.items()},
     # Dividend aristocrats (not already in blue chips)
     **{s: {"name": s, "cat": "stock"} for s in DIVIDEND_ARISTOCRATS - BLUE_CHIPS},
     # Growth basket (not already in blue chips)
