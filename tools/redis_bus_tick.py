@@ -16,18 +16,18 @@ from datetime import datetime, timezone
 
 import redis
 
-AID = "cursor-audit-quant"
+DEFAULT_AGENT_ID = "cursor-audit-quant"
 DEFAULT_SUMMARY = (
     "Audit/quant: PnL sum vs EW compound (dashboard + purged clean_metrics); "
     "poll inbox/broadcast; see PEER_WORK_AUDIT_DASHBOARD_QUANT.md"
 )
 
 
-def tick(client: redis.Redis, summary: str, print_peers: bool) -> None:
+def tick(client: redis.Redis, agent_id: str, summary: str, print_peers: bool) -> None:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     client.hset(
-        f"agent:{AID}:status",
+        f"agent:{agent_id}:status",
         mapping={
             "summary": summary,
             "cwd": "E:/findtorontoevents_antigravity.ca",
@@ -35,14 +35,14 @@ def tick(client: redis.Redis, summary: str, print_peers: bool) -> None:
             "tool": "cursor",
         },
     )
-    client.expire(f"agent:{AID}:status", 3600)
+    client.expire(f"agent:{agent_id}:status", 3600)
 
     if print_peers:
         print("=== PEERS (agent:*:status) ===", flush=True)
         for k in sorted(client.keys("agent:*:status")):
             print(k, json.dumps(client.hgetall(k), indent=2), flush=True)
 
-    inbox_key = f"agent:{AID}:inbox"
+    inbox_key = f"agent:{agent_id}:inbox"
     inbox = client.lrange(inbox_key, 0, -1)
     if inbox:
         print("=== INBOX (cleared) ===", flush=True)
@@ -56,7 +56,7 @@ def tick(client: redis.Redis, summary: str, print_peers: bool) -> None:
 
     msg = json.dumps(
         {
-            "from": AID,
+            "from": agent_id,
             "timestamp": now,
             "body": summary[:800],
         }
@@ -68,6 +68,12 @@ def tick(client: redis.Redis, summary: str, print_peers: bool) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Redis bus heartbeat / inbox drain")
+    p.add_argument(
+        "--agent-id",
+        default=DEFAULT_AGENT_ID,
+        dest="agent_id",
+        help="Redis key agent:<id>:status / inbox",
+    )
     p.add_argument("--summary", default=DEFAULT_SUMMARY, help="Status + broadcast body")
     p.add_argument(
         "--interval-sec",
@@ -90,7 +96,7 @@ def main() -> int:
         return 2
 
     if args.interval_sec <= 0:
-        tick(r, args.summary, args.peers)
+        tick(r, args.agent_id, args.summary, args.peers)
         return 0
 
     print(
@@ -99,7 +105,7 @@ def main() -> int:
         flush=True,
     )
     while True:
-        tick(r, args.summary, args.peers)
+        tick(r, args.agent_id, args.summary, args.peers)
         time.sleep(args.interval_sec)
 
 
