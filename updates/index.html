@@ -122,6 +122,61 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 — BOND fix on Non-Crypto panel + EQUITY legacy-vs-recent finding -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="bond,equity,non-crypto,panel,dashboard,legacy-data,strategy-ban,mean-reversion,momentum,nfa" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#a855f7;">BOND panel fix</strong> + EQUITY edge isn&rsquo;t broken, it&rsquo;s buried</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-fix">BOND category added</span>
+        <span class="badge badge-improvement">EQUITY root cause</span>
+        <span class="badge badge-improvement">Legacy vs recent 67% WR</span>
+      </div>
+      <p style="color:#e0e0e0;line-height:1.6"><strong>Two fixes in one session:</strong> Non-Crypto panel was silently missing <strong>Bonds</strong>, and the headline EQUITY &ldquo;35% WR losing&rdquo; metric turned out to be legacy-data drag masking a 67% WR recent cohort.</p>
+
+      <h4 style="color:#a855f7;margin:14px 0 6px">(1) BOND category added to Non-Crypto panel</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em"><code>audit_dashboard/template.html:3553</code> &mdash; the <code>categories</code> array in <code>renderNonCryptoPanel()</code> stopped at ETF. BOND was excluded from the Non-Crypto panel entirely, even though bond picks exist and show <strong>57% WR, PF 25.9, expectancy +0.71</strong> (on a tiny n=8 sample). Fix: added BOND entry with purple/scroll icon + <code>matchCategory</code> branch for BOND/BONDS. Will appear on dashboard after next regen. Shipped: commit <code>b517808f0b</code>.</p>
+
+      <h4 style="color:#a855f7;margin:14px 0 6px">(2) EQUITY: headline 35% WR is stale backfill &mdash; recent 61 picks are 67% WR</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em">User asked: &ldquo;EQUITY was our edge, what went wrong?&rdquo; Investigation showed: nothing went wrong in the <em>recent</em> pipeline. The degradation is in the <em>legacy long-tail</em> that dominates the aggregate.</p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Data source</th><th style="padding:6px">N</th><th style="padding:6px">WR</th><th style="padding:6px">PF</th><th style="padding:6px">Expectancy</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">performance.by_asset_class (full legacy)</td><td style="padding:6px;text-align:center">493</td><td style="padding:6px;text-align:center;color:#ef4444">34.9%</td><td style="padding:6px;text-align:center;color:#ef4444">0.57</td><td style="padding:6px;text-align:center;color:#ef4444">&minus;1.03</td></tr>
+          <tr><td style="padding:6px">picks.recent_closed (last 61)</td><td style="padding:6px;text-align:center">61</td><td style="padding:6px;text-align:center;color:#22c55e"><strong>67.2%</strong></td><td style="padding:6px;text-align:center;color:#22c55e"><strong>2.17</strong></td><td style="padding:6px;text-align:center;color:#22c55e"><strong>+1.73</strong></td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#a855f7;margin:14px 0 6px">Strategy-level truth: mean-reversion wins, momentum dies</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.86em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px">N</th><th style="padding:6px">WR</th><th style="padding:6px">Verdict</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>Short-Term Reversal</strong></td><td style="padding:6px;text-align:center">9</td><td style="padding:6px;text-align:center;color:#22c55e">100%</td><td style="padding:6px;color:#22c55e">promote</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>stocks_rsi2_pullback</strong></td><td style="padding:6px;text-align:center">8</td><td style="padding:6px;text-align:center;color:#22c55e">100%</td><td style="padding:6px;color:#22c55e">promote</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>multi_asset_copytrader</strong></td><td style="padding:6px;text-align:center">8</td><td style="padding:6px;text-align:center;color:#22c55e">100%</td><td style="padding:6px;color:#22c55e">promote</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>Bollinger MR</strong></td><td style="padding:6px;text-align:center">10</td><td style="padding:6px;text-align:center;color:#22c55e">80%</td><td style="padding:6px;color:#22c55e">promote</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">rsi-divergence-scout</td><td style="padding:6px;text-align:center">4</td><td style="padding:6px;text-align:center;color:#22c55e">75%</td><td style="padding:6px;color:#22c55e">promote</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444">Breakout Momentum</td><td style="padding:6px;text-align:center">2</td><td style="padding:6px;text-align:center;color:#ef4444">0%</td><td style="padding:6px;color:#ef4444">ban</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444">Classic Momentum</td><td style="padding:6px;text-align:center">1</td><td style="padding:6px;text-align:center;color:#ef4444">0%</td><td style="padding:6px;color:#ef4444">ban</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444">macd-hidden-div-scout</td><td style="padding:6px;text-align:center">2</td><td style="padding:6px;text-align:center;color:#ef4444">0%</td><td style="padding:6px;color:#ef4444">ban</td></tr>
+          <tr><td style="padding:6px;color:#ef4444">vol-contraction-scout</td><td style="padding:6px;text-align:center">3</td><td style="padding:6px;text-align:center;color:#ef4444">33%</td><td style="padding:6px;color:#ef4444">ban</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#a855f7;margin:14px 0 6px">Recurring loss drivers</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.9em">
+        <strong style="color:#ef4444">XOM</strong>: 3 losses, all from Breakout / Classic Momentum strategies<br>
+        <strong style="color:#ef4444">PLTR</strong>: 2 losses, vol-contraction-scout<br>
+        <strong style="color:#ef4444">SOXX</strong>: 2 losses
+      </p>
+
+      <h4 style="color:#3b82f6;margin:14px 0 6px">Conclusion</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.9em">The EQUITY edge is <strong>mean-reversion</strong> (RSI2, Bollinger, Short-Term Reversal, copytrader). It's drowning in the headline because momentum strategies (Breakout/Classic Momentum, vol-contraction) kept emitting losing picks through a regime shift. Ban the losers, weight the mean-rev ones, and the EQUITY aggregate will flip positive within the next ~100 closed trades.</p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:14px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> Sample sizes remain small (2&ndash;10 per strategy). Filter recommendations reflect one snapshot of post-filter production data. Regime shifts can kill mean-reversion edges too. Paper-trade any rule-set before risking real capital. Past performance is not indicative of future results.
+      </p>
+    </div>
+
     <!-- Update: April 4, 2026 — EQUITY Deep-Dive: Optimal Criteria Different from Crypto (score>=30 not >=60) -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="equity,stocks,criteria,score,real-money,nfa,optimal,rsi2,bollinger" data-category="trading" data-types="feature,milestone,improvement">
       <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#22c55e;">EQUITY Deep-Dive</strong>: optimal real-money criteria (different from crypto!)</div>
