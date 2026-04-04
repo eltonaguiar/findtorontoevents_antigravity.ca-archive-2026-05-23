@@ -1,29 +1,47 @@
 {
   "alerts": [
     {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0035 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-03T09:07:41.342447+00:00"
-    },
-    {
       "type": "PSI_SHIFT",
-      "severity": "WARNING",
-      "message": "PSI = 0.280 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
-      "timestamp": "2026-04-03T09:07:41.342447+00:00"
+      "severity": "CRITICAL",
+      "message": "PSI = 1.136 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-04T00:28:18.996243+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
       "severity": "CRITICAL",
-      "message": "Strategy 'quan_engine_position' has 10 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "message": "Strategy 'quan_engine_swing' has 21 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "quan_engine_swing",
+      "streak": 21,
+      "timestamp": "2026-04-04T00:28:19.288830+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "CRITICAL",
+      "message": "Strategy 'quan_engine_position' has 13 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_position",
+      "streak": 13,
+      "timestamp": "2026-04-04T00:28:19.288845+00:00"
+    },
+    {
+      "type": "CONSECUTIVE_LOSSES",
+      "severity": "WARNING",
+      "message": "Strategy 'stochrsi_macd_combo' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
+      "strategy": "stochrsi_macd_combo",
+      "streak": 5,
+      "timestamp": "2026-04-04T00:28:19.288863+00:00"
+    },
+    {
+      "type": "HERDING_BEHAVIOR",
+      "severity": "WARNING",
+      "message": "10 consecutive LONG trades system-wide -- possible herding / directional bias",
+      "direction": "LONG",
       "streak": 10,
-      "timestamp": "2026-04-03T09:07:41.429250+00:00"
+      "timestamp": "2026-04-04T00:28:19.289094+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 3,
-    "critical": 1,
+    "total_alerts": 5,
+    "critical": 3,
     "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
@@ -31,12 +49,12 @@
   "spc": {
     "status": "NORMAL",
     "rolling_wr": 0.5,
-    "center_line": 0.2572
+    "center_line": 0.2602
   },
   "prediction_dist": {
-    "psi": 0.2797,
-    "mean_shift": 0.0101,
-    "current_var": 0.0035
+    "psi": 1.1359,
+    "mean_shift": 0.0091,
+    "current_var": 0.0105
   },
-  "updated_at": "2026-04-03T09:07:41.342447+00:00"
+  "updated_at": "2026-04-04T00:28:18.996243+00:00"
 }
