@@ -71,22 +71,27 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add parallel_agent/data/ -f
-          git diff --cached --quiet && echo "No changes" && exit 0
-          git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions"
+          TARGET="parallel_agent/data"
 
-          # Fast push: try direct push, pull --rebase only if rejected
+          # Snapshot our directory, then fetch+reset+restore+push (avoids rebase)
+          SNAP=$(mktemp -d)
+          [ -d "$TARGET" ] && cp -r "$TARGET" "$SNAP/" || true
+
           for i in 1 2 3 4 5; do
             echo "=== Push attempt $i/5 ==="
+            git fetch --depth=1 --no-recurse-submodules origin main || true
+            git reset --hard origin/main --quiet
+            [ -d "$SNAP/$(basename $TARGET)" ] && cp -rf "$SNAP/$(basename $TARGET)" "$(dirname $TARGET)/" || true
+            git add "$TARGET" -f 2>/dev/null || true
+            if git diff --cached --quiet; then
+              echo "No changes after reset"
+              exit 0
+            fi
+            git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions" --quiet
             if git push origin main 2>&1; then
               echo "Pushed successfully on attempt $i"
               exit 0
             fi
-            echo "Push rejected, pulling with rebase..."
-            git pull --rebase --no-recurse-submodules origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null || true
-              git pull --no-rebase --no-recurse-submodules -X ours origin main 2>/dev/null || true
-            }
             sleep $((i * 2))
           done
           echo "ERROR: All push attempts failed"
