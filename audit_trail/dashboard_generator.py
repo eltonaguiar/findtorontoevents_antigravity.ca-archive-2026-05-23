@@ -6240,6 +6240,46 @@ def collect_all_picks():
     except Exception as e:
         log.warning("MySQL non-crypto fetch skipped: %s", e)
 
+    # ── Active pick deduplication ──
+    # Multiple sources emit the same (symbol, direction, strategy) — the
+    # audit dashboard previously had 7 exact duplicates. Dedup by normalized
+    # key, keeping the pick with the highest score (ties broken by latest
+    # timestamp).
+    if active:
+        _seen_key: dict[tuple, dict] = {}
+        for _p in active:
+            _norm_sym = _normalize_symbol(str(_p.get("symbol") or ""))
+            _dir = str(_p.get("direction") or "").upper().strip()
+            _strat = str(_p.get("strategy") or "").strip()
+            _key = (_norm_sym, _dir, _strat)
+            if _key == ("", "", ""):
+                continue  # malformed — leave in place, elsewhere handled
+            _existing = _seen_key.get(_key)
+            if _existing is None:
+                _seen_key[_key] = _p
+            else:
+                _s_new = _float(_p.get("score", 0))
+                _s_old = _float(_existing.get("score", 0))
+                if _s_new > _s_old:
+                    _seen_key[_key] = _p
+                elif _s_new == _s_old:
+                    # Prefer newest timestamp
+                    _ts_new = str(_p.get("timestamp") or "")
+                    _ts_old = str(_existing.get("timestamp") or "")
+                    if _ts_new > _ts_old:
+                        _seen_key[_key] = _p
+        _deduped_active = list(_seen_key.values())
+        _removed = len(active) - len(_deduped_active)
+        if _removed > 0:
+            log.info("Active pick dedup: removed %d exact duplicates (%d -> %d)",
+                     _removed, len(active), len(_deduped_active))
+        # Preserve any malformed picks that were skipped above
+        _kept_malformed = [_p for _p in active
+                           if (_normalize_symbol(str(_p.get("symbol") or "")),
+                               str(_p.get("direction") or "").upper().strip(),
+                               str(_p.get("strategy") or "").strip()) == ("", "", "")]
+        active = _deduped_active + _kept_malformed
+
     return active, closed, all_closed_including_expired
 
 
@@ -9154,10 +9194,18 @@ def generate():
             mercury_net_sharpe_annual = 0.0
 
         # Rolling 30-day max drawdown
+        # NOTE: daily_pnl[day] is a SUM of pnl_pct across all trades that day.
+        # With 500+ trades/day at 1-2% each, raw sums reach 500-1000% and make
+        # drawdown values meaningless (was displaying 19,702%). To make the
+        # metric reflect a per-trade portfolio return instead, normalize each
+        # day's sum by average trades-per-day (equal-weight sizing assumption).
         if len(daily_vals) >= 30:
+            # Normalize daily sums to average per-trade return
+            _tpd = trades_per_day if trades_per_day > 0 else 1.0
+            daily_vals_norm = [v / _tpd for v in daily_vals]
             worst_30d_dd = 0.0
-            for i in range(len(daily_vals) - 29):
-                window = daily_vals[i : i + 30]
+            for i in range(len(daily_vals_norm) - 29):
+                window = daily_vals_norm[i : i + 30]
                 cum = 0.0
                 peak = 0.0
                 window_dd = 0.0
@@ -9170,7 +9218,8 @@ def generate():
                         window_dd = dd
                 if window_dd > worst_30d_dd:
                     worst_30d_dd = window_dd
-            mercury_rolling_30d_dd = round(worst_30d_dd, 2)
+            # Cap at 100% as a sanity floor (DD can't exceed initial capital)
+            mercury_rolling_30d_dd = round(min(worst_30d_dd, 100.0), 2)
     else:
         mercury_net_sharpe_annual = None
 
@@ -10400,8 +10449,61 @@ def generate():
             }
         )
         payload["summary"]["quality_stats"] = quality_stats
-        # Recompute non_crypto_performance with FINAL (post-gate) active picks
-        # so the card numbers match what the drill-down modal can actually show.
+
+        # ── Score safety-net ──
+        # Ensure no active pick has score < 10 after all scoring passes.
+        # 70% of picks were showing score=0 in the payload because external
+        # sources (pm_whale, dna_winner, super_signals, tsmom, wf_audit)
+        # don't emit confidence/kelly/strategy_win_rate fields. Force a
+        # minimum floor so they rank consistently below enriched picks.
+        _safety_net_applied = 0
+        for _p in payload["picks"]["active"]:
+            _s = _p.get("score") or _p.get("elite_score") or 0
+            try:
+                _s = float(_s)
+            except (TypeError, ValueError):
+                _s = 0
+            if _s < 10:
+                _conf = _p.get("confidence")
+                if _conf is None or _conf == 0:
+                    _conf = 0.5
+                try:
+                    _conf = float(_conf)
+                except (TypeError, ValueError):
+                    _conf = 0.5
+                # Minimum score 20, scales up with confidence
+                _p["score"] = max(20, min(40, int(_conf * 40 + 10)))
+                _p["_score_from_safety_net"] = True
+                _safety_net_applied += 1
+        if _safety_net_applied > 0:
+            quality_stats["score_safety_net_applied"] = _safety_net_applied
+            payload["summary"]["quality_stats"] = quality_stats
+            log.info("  Score safety-net: applied floor to %d active picks", _safety_net_applied)
+
+        # ── Direction conflict resolution ──
+        # Drops minority-direction picks on symbols with LONG+SHORT conflicts,
+        # using trust-weighted voting (system_trust_registry). Prevents
+        # self-hedging that wastes capital (9 symbols, ~22 minority picks
+        # observed on 2026-04-04).
+        try:
+            from audit_trail.direction_conflict_resolver import filter_direction_conflicts
+            _pre_conflict_count = len(payload["picks"]["active"])
+            payload["picks"]["active"] = filter_direction_conflicts(
+                payload["picks"]["active"], strategy="trust_weighted", tag_survivors=True
+            )
+            _conflict_dropped = _pre_conflict_count - len(payload["picks"]["active"])
+            quality_stats["conflict_minority_dropped"] = _conflict_dropped
+            payload["summary"]["quality_stats"] = quality_stats
+            if _conflict_dropped > 0:
+                log.info(
+                    "  Direction conflict filter: dropped %d minority-direction picks (%d -> %d)",
+                    _conflict_dropped, _pre_conflict_count, len(payload["picks"]["active"]),
+                )
+        except Exception as _e:
+            log.warning("Direction conflict filter skipped: %s", _e)
+
+        # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
+        # active picks so the card numbers match what the drill-down modal shows.
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
             payload["picks"]["active"], payload["picks"]["recent_closed"]
         )
