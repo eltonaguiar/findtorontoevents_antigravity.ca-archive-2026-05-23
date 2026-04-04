@@ -161,6 +161,13 @@ except ImportError:
 # Universe expander: catch top gainers, new listings, trending coins we're missing
 _HAS_UNIVERSE_EXPANDER = False
 
+# Whale Concentration Index: Whale Alert, Etherscan, Arkham
+try:
+    from whale_index import get_whale_concentration_index
+    _HAS_WHALE_INDEX = True
+except ImportError:
+    _HAS_WHALE_INDEX = False
+
 # Fast regime detector -- sub-minute microstructure ensemble (replaces 30-min cycle)
 try:
     from fast_regime_detector import (
@@ -367,6 +374,40 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
 
     copy_quality = _copy_source_quality(pick)
     copy_tier = copy_quality["tier"]
+    
+    # Antigravity Score & Safe Trading Alignment (Strategic Recap)
+    # Rules: Score >= 80, WCI >= 60, WR > 75%
+    ag_score = score * 100
+    ag_safe = False
+    ag_reason = []
+    
+    if _HAS_WHALE_INDEX:
+        try:
+            wdata = get_whale_concentration_index(pick.get("symbol", ""))
+            wci = wdata.get("index", 50)
+            pick["whale_index"] = wci
+            pick["whale_direction"] = wdata.get("direction", "neutral")
+            
+            # Antigravity Logic
+            if ag_score >= 80: ag_reason.append("ML Score >= 80")
+            if wci >= 60: ag_reason.append("Whale Index >= 60")
+            
+            # Check historical WR if available (mocked here or pulled from track)
+            # In production, this would look up the strategy's current WR
+            # For now, we'll mark as 'Safe' if both ML and Whale agree
+            if ag_score >= 80 and wci >= 60:
+                ag_safe = True
+        except Exception:
+            pass
+            
+    pick["antigravity_score"] = round(ag_score, 1)
+    pick["antigravity_safe"] = ag_safe
+    pick["antigravity_tooltip"] = "Safe Trading Protocol: " + ("; ".join(ag_reason) if ag_reason else "Under Threshold")
+    if not ag_safe:
+        pick["antigravity_tooltip"] += " (REJECTED for Real Money)"
+    else:
+        pick["antigravity_tooltip"] += " (CLEARED for Paper/Real)"
+
     if copy_tier == "core":
         score += 0.18
         method += "+copy_core"

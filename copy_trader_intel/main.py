@@ -204,6 +204,21 @@ def run_binance_scraper() -> list:
         return []
 
 
+def run_multi_asset_bridge() -> list:
+    """Run Multi-Asset Bridge (Forex, CTA, DNA Clones, High-Quality institutional sources)."""
+    try:
+        # Avoid circular imports or missing files if not in correct dir
+        from multi_asset_bridge import load_multi_asset_picks, load_cta_picks, load_dna_clone_picks
+        picks = []
+        picks.extend(load_multi_asset_picks() or [])
+        picks.extend(load_cta_picks() or [])
+        picks.extend(load_dna_clone_picks() or [])
+        return picks
+    except Exception as e:
+        print(f"  [ERROR] Multi-asset bridge failed (check multi_asset_bridge.py): {e}")
+        return []
+
+
 def run_coinglass_scraper() -> list:
     """Run CoinGlass top trader sentiment scraper, return list of picks."""
     try:
@@ -581,6 +596,13 @@ def main():
         all_picks.extend(zt_picks)
         scraper_results["ZuluTrade"] = len(zt_picks)
         print(f"  ZuluTrade: {len(zt_picks)} picks")
+
+        # Multi-Asset Bridge: Forex, Commodity, Equity from institutional-style models
+        print("\n--- Multi-Asset Bridge (Forex/Futures) ---")
+        mab_picks = run_multi_asset_bridge()
+        all_picks.extend(mab_picks)
+        scraper_results["MultiAsset-MAB"] = len(mab_picks)
+        print(f"  Multi-Asset MAB: {len(mab_picks)} picks (ELITE tier)")
 
     # -- Forex/Crypto: eToro Popular Investors --
     if not okx_only and not hl_only and not cex_only and not dex_only and not myfxbook_only:
@@ -1633,6 +1655,9 @@ def main():
                     _p["confidence"] = _merge_cap
             ae_picks.extend(ct_all)
 
+            # Post-merge: Apply hygiene checks (100x ratio floor etc)
+            ae_picks = sanitize_active_picks(ae_picks, "alpha_engine_merge_gate")
+
             # Post-merge conflict resolution: resolve LONG vs SHORT on same symbol
             seen_symbols = {}
             final_merged = []
@@ -1680,6 +1705,9 @@ def main():
                     print(f"  [MERGE] Elite-scored {len(_unscored)} previously unscored picks")
             except Exception as _es_err:
                 print(f"  [MERGE] Elite scoring failed (non-fatal): {_es_err}")
+
+            # FINAL HYGIENE CHECK after scoring (just in case)
+            ae_picks = sanitize_active_picks(ae_picks, "alpha_engine_final_safety")
 
             with open(ae_file, "w", encoding="utf-8") as f:
                 json.dump(ae_picks, f, indent=2)

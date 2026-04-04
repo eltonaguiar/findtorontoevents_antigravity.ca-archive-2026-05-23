@@ -10,6 +10,7 @@ Run:  py -m audit_trail.build_strategy_registry
 
 import re
 import sys
+import json
 from pathlib import Path
 
 try:
@@ -22,6 +23,36 @@ except ImportError:
 
 REPO = Path(__file__).resolve().parent.parent
 MD_PATH = REPO / "docs" / "ALL_STRATEGIES.md"
+KILL_LIST_PATH = REPO / "alpha_engine" / "strategy_kill_list.json"
+
+
+def get_kill_list():
+    """Load institutional kill list from JSON and combine with legacy BANNED list."""
+    legacy_banned = {
+        "smart_money_fvg", "fourier_cycle_detector", "exchange_netflow_reversal",
+        "price_touch_recurrence", "halloween_effect", "altcoin_season_rotation",
+        "momentum_mean_rev_blend", "cross_sectional_momentum",
+        "quan_engine_position",  # 0% WR, 13/13 SL exits, -$995 (2026-04-01 audit)
+        "quan_engine_scalp",     # 0% WR zombie — killed 2026-04-02
+        "quan_engine_swing",     # 0% WR zombie — killed 2026-04-02
+        "futures_ema_stack_momentum",  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
+        "st_rsi_momentum_confluence",  # 10% WR (10W/95L), -296% PnL — killed per PEER_INTEL 2026-04-02
+    }
+    
+    if KILL_LIST_PATH.exists():
+        try:
+            with open(KILL_LIST_PATH, "r") as f:
+                data = json.load(f)
+                institutional = set(data.get("institutional_kills", []))
+                # Normalize names (strip spaces, etc.)
+                institutional = {k.strip().replace(" ", "_").lower() for k in institutional}
+                return legacy_banned.union(institutional)
+        except Exception as e:
+            print(f"Warning: Failed to load kill list: {e}")
+    
+    return legacy_banned
+
+BANNED = get_kill_list()
 
 
 def create_table(cur):
@@ -51,17 +82,6 @@ def create_table(cur):
     """)
     print("Table strategy_registry ready.")
 
-
-BANNED = {
-    "smart_money_fvg", "fourier_cycle_detector", "exchange_netflow_reversal",
-    "price_touch_recurrence", "halloween_effect", "altcoin_season_rotation",
-    "momentum_mean_rev_blend", "cross_sectional_momentum",
-    "quan_engine_position",  # 0% WR, 13/13 SL exits, -$995 (2026-04-01 audit)
-    "quan_engine_scalp",     # 0% WR zombie — killed 2026-04-02
-    "quan_engine_swing",     # 0% WR zombie — killed 2026-04-02
-    "futures_ema_stack_momentum",  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
-    "st_rsi_momentum_confluence",  # 10% WR (10W/95L), -296% PnL — killed per PEER_INTEL 2026-04-02
-}
 
 # Map section headers to (system_name, asset_class, module_file)
 SECTION_MAP = {
