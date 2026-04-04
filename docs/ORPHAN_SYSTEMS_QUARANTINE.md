@@ -38,6 +38,25 @@ A hidden-goldmine hunt starting from `live-monitor/live-monitor.html` identified
 ### 5. `live-monitor/api/goldmine_tracker.php` — `consolidated` + `live_signal` sub-systems
 **Reality:** `consolidated` 9.5% WR / -83%. `live_signal` 1,656 closed / 44.8% WR / -356%. Both bleeding. The "edge" sub-system does show 75% WR on 4 closed picks — too small a sample to trust.
 
+### 6. `investments/goldmines/antigravity/` (Cursor Genius goldmine) — STALE / SYNTHETIC
+**Claim:** 49 trades, 67.3% WR, +$117 total, avg $2.39/trade (via `api/unified_predictions.php`).
+**Reality:**
+- Data is **stale since 2026-02-05** (58+ days at time of audit).
+- All 185 system-wide PnL values are integer-dollar ($2.47, $1.80, -$0.82) — synthetic signature, inconsistent with real market execution.
+- Round-number aggregates ($47, $117, $18, $23, $53, -$9) suggest backtest-generated test fixtures.
+- `recent` endpoint caps at 168h and returns 0 records — dead system.
+- No raw-trade endpoint: stats cannot be independently verified per-trade.
+
+### 7. `STOCKS/competition/competition-slim.json` (backtest leaderboard)
+**Claim:** Classic Momentum penny_stocks = +1487% return, Sharpe 2.66 (on only 21.4% WR).
+**Reality:**
+- Low-WR + fat-tail-return combo is a classic curve-fit signature.
+- Live forward picks confirm: penny_stocks ML Ranker = **−43.95% total (26.7% WR)**.
+- Backtest leaderboard diverges materially from forward performance (already flagged in `audit_trail/quality_gates.py:293`).
+- Only the live `forward_picks.json` is trustworthy — it's already integrated as `stocks_competition` (line 5166 of dashboard_generator.py).
+
+**Guidance:** the backtest view of this competition is parameter-curve-fit and should never be wired as a picks source. The live forward tracker is already in the main audit dashboard.
+
 ## Guidance for future agents
 
 - **DO NOT** add any `findstocks` / `findforex2` / `findcryptopairs` / `findmutualfunds2` endpoint to `JSON_PICK_SOURCES` in `audit_trail/dashboard_generator.py`.
