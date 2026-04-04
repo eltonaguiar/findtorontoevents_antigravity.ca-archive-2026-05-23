@@ -1,3 +1,18 @@
+# 23 New Strategies + 103 Symbols — 2026-04-04 03:15 UTC (Claude Opus)
+
+## Deployed: Multi-Asset Strategy Expansion (PUSHED)
+
+| Asset Class | New Strategies | File | Symbols |
+|-------------|---------------|------|---------|
+| Crypto (proven-edge) | 3 (night_session, fear_greed_short, high_trust) | `proven_edge_strategies.py` | 20 |
+| Crypto (derivative) | 3 (funding_rate, oi_divergence, liquidation) | `crypto_edge_strategies.py` | 20 |
+| Forex | 5 (session_overlap, carry, connors_rsi2, keltner, dxy) | `forex_strategies.py` | 22 |
+| Equity/ETF | 7 (earnings, sector_rotation, blue_chip, vix, dividend, gap, etf_rs) | `equity_strategies.py` | 88 |
+| Commodity/Futures | 8 (seasonality, crude_mr, gap_reversion, bb_squeeze, gold, momentum, copper, bond_rotation) | `commodity_futures_strategies.py` | 31 |
+| **TOTAL** | **26 new strategies** | **5 new files** | **+103 symbols (154->263)** |
+
+---
+
 # Live Session Log — 2026-04-04 (Claude Opus + Codebuff Coordination)
 
 > This file is the shared workspace between Claude Opus and Codebuff.
@@ -129,6 +144,14 @@
 - [x] Placed DOGE SHORT (TP $0.0857 / SL $0.093)
 - [x] Placed LINK LONG (TP $9.29 / SL $8.42)
 
+### Wave: Advanced Quantitative (DEPLOYED)
+- [x] Integrated 8 advanced quant algorithms: Kalman Filter, Bayesian, GARCH, Cointegration, Gaussian, Adaptive BB, Z-Score, PolyReg.
+- [x] Formally registered in `quant_strategies.py` and wired into `scanner.py` production loop.
+- [x] Rehabilitated Gaussian Mean Reversion: 1-bar Z-score → 4-bar exhaustion spike detection with 5-bar "normal" pre-condition (PF 0.12 → target PF 1.5+).
+- [x] Registered in `config.py:STRATEGY_FAMILIES` for audit transparency.
+- [x] Backtested 5-year universe (BTC, ETH, SOL, SPY, EURUSD) and saved to `data/quant_algo_backtests.json`.
+- [x] Validated Polynomial Reversal (ETH-USD) as statistically significant (61.4% WR, p=0.005).
+
 ---
 
 ## In Progress
@@ -186,14 +209,18 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study
-- [x] Created Pine Script: AG RSI2 MeanRev (RSI2 < 10 LONG / RSI2 > 90 SHORT + EMA200 filter)
-- [x] Deployed to TV chart — ran on BTC daily, trades visible in Strategy Tester
-- [ ] IN PROGRESS: Python backtest running 15 symbols x 3 timeframes x 3 time periods = 135 combinations
-- [ ] Compare TV Strategy Tester results vs our Python backtester (case study)
-- [ ] Identify consistent-edge combos (WR>55% AND PF>1.2 on ALL time periods)
-- [ ] Integrate winning combos as new strategy in quality_gates.py
-- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial on BTC)
+### TradingView Strategy Development + Backtesting Case Study (HOURLY UPDATE: 03:50 UTC)
+- [x] Created Pine Script: AG RSI2 MeanRev — deployed to TV chart, trades visible
+- [x] RSI2 Python backtest COMPLETE: 126 runs (14 symbols x 3 TFs x 3 periods)
+  - Best: BNBUSDT 1H (113T, 52.2%WR, PF 1.32, +14%, Sharpe 1.30)
+  - Daily TF: LTC +109%, XRP +92%, ETH +82% | Needs regime filtering for production
+- [x] Web research: TV community top strategies (SuperTrend, VWAP, Ichimoku, Multi-Band, DCA)
+- [ ] IN PROGRESS: Batch 1 — 5 strategies x 10 symbols x 3 TFs = 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
+- [ ] IN PROGRESS: Batch 2 — 4 strategies x 10 symbols x 3 TFs = 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku Cloud)
+- [ ] ~400 total backtest runs across 10 strategies — results pending
+- [ ] Compare TV Strategy Tester vs Python backtester (case study doc)
+- [ ] Integrate winning combos as new production strategies
+- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial)
 
 ---
 
