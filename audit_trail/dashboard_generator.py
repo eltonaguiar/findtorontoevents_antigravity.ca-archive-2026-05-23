@@ -80,10 +80,10 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
-MAX_CLOSED_PICKS = 1200  # v102: bumped from 1000 to accommodate non-crypto history
-RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
-RESERVED_NON_CRYPTO_CLOSED_PICKS = 200  # Guarantee non-crypto picks survive the cap
-PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
+MAX_CLOSED_PICKS = 3500  # v105: bumped to accommodate 365-day audit
+RESERVED_TRACK_RECORD_CLOSED_PICKS = 500
+RESERVED_NON_CRYPTO_CLOSED_PICKS = 2000  # Guarantee non-crypto picks survive the cap
+PAYLOAD_SIZE_WARN_KB = 4096  # Warn if payload exceeds 4MB
 
 # v101: Strip heavy fields from closed picks to reduce payload size
 _CLOSED_PICK_KEEP_FIELDS = {
@@ -177,48 +177,23 @@ def _normalize_symbol(sym: str) -> str:
 
     # Known equity/index symbols — don't append crypto suffixes
     _EQUITY_SYMBOLS = {
-        "SPY",
-        "QQQ",
-        "AAPL",
-        "MSFT",
-        "GOOGL",
-        "GOOG",
-        "AMZN",
-        "TSLA",
-        "META",
-        "NVDA",
-        "AMD",
-        "NFLX",
-        "DIS",
-        "BA",
-        "JPM",
-        "GS",
-        "V",
-        "MA",
-        "PYPL",
-        "SQ",
-        "COIN",
-        "MSTR",
-        "RIOT",
-        "MARA",
-        "HUT",
-        "BITF",
-        "IWM",
-        "DIA",
-        "VTI",
-        "VOO",
-        "ARKK",
-        "XLF",
-        "XLE",
-        "XLK",
-        "GLD",
-        "SLV",
-        "USO",
-        "TLT",
-        "VIX",
-        "UVXY",
-        "SQQQ",
-        "TQQQ",
+        "SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD", "NFLX", 
+        "DIS", "BA", "JPM", "GS", "V", "MA", "PYPL", "SQ", "COIN", "MSTR", "RIOT", "MARA", "HUT", "BITF",
+        "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK", "GLD", "SLV", "USO", "TLT", "VIX", 
+        "UVXY", "SQQQ", "TQQQ", "INTC", "CSCO", "ORCL", "ADBE", "CRM", "SAP", "ASML", "AVGO", "TXN",
+        "QCOM", "MU", "AMAT", "LRCX", "ADI", "KLAC", "SNPS", "CDNS", "MRVL", "NXPI", "MCHP", "ON",
+        "TER", "ENTP", "SMH", "SOXX", "XBI", "KRE", "GDX", "GDXJ", "TLT", "SHV", "IEI", "IEF", "TLH",
+        "BIL", "VGK", "EWJ", "EEM", "EFA", "VWO", "IYW", "IYT", "IBB", "XOP", "XRT", "XME", "XHB",
+        "XLP", "XLV", "XLY", "XLU", "XLB", "XLI", "VGT", "VFH", "VNQ", "VNQI", "SCHD", "VYM", "DGRO",
+        "IBM", "ORCL", "CSCO", "INTC", "QCOM", "TXN", "MU", "AMD", "ADI", "LRCX", "AMAT", "KLAC",
+        "SNPS", "CDNS", "PANW", "FTNT", "CRWD", "DDOG", "NET", "SNOW", "PLTR", "ZS", "OKTA", "NET",
+        "SHOP", "SQ", "U", "TWLO", "DOCU", "ZM", "PYPL", "V", "MA", "AXP", "DFS", "COF", "JPM",
+        "BAC", "WFC", "C", "GS", "MS", "BLK", "SCHW", "TROW", "KRE", "KBE", "XLF", "XLI", "XLY",
+        "CAT", "DE", "HON", "GE", "UPS", "FDX", "MMM", "LMT", "RTX", "NOC", "GD", "BA", "JNJ",
+        "UNH", "PFE", "ABBV", "BMY", "MRK", "MRNA", "AMGEN", "GILD", "VRTX", "ISRG", "TMO", "DHR",
+        "ABT", "MDT", "SYK", "STR", "ZTS", "PG", "KO", "PEP", "COST", "WMT", "TGT", "PM", "MO",
+        "MDLZ", "CL", "KMB", "HSY", "STZ", "XLP", "XLU", "XLE", "XOP", "XME", "FCX", "NEM", "GOLD",
+        "EUG", "OXY", "CVX", "XOM", "COP", "SLB", "HAL", "MPC", "PSX", "VLO"
     }
     if s in _EQUITY_SYMBOLS:
         return s
@@ -3107,6 +3082,8 @@ JSON_PICK_SOURCES = [
     ("maplestax_cbc", "alpha_engine/data/maplestax_picks.json", None),
     ("contrarian_consensus", "alpha_engine/data/contrarian_picks.json", None),
     ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
+    # Leveraged ETF decay-harvest SHORTs (backtest-validated per TESTING_PROTOCOL.MD)
+    ("leveraged_etf_decay", "alpha_engine/data/leveraged_etf_decay_picks.json", None),
     # Walk-forward builtins (4h Binance OHLCV; weekly refresh with walk-forward job)
     ("wf_audit_signals", "alpha_engine/data/wf_audit_picks.json", None),
     ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
