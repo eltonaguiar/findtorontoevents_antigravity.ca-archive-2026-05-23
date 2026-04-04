@@ -12321,8 +12321,8 @@ function renderKimiComparison() {
     html += '</tr></thead><tbody>';
     activePicks.slice(0, 5).forEach(p => {
       const sym = p.symbol || p.ticker || '?';
-      const entry = p.entryPrice || p.entry_price || 0;
-      const current = p.currentPrice || p.current_price || 0;
+      const entry = parseFloat(p.entryPrice || p.entry_price || 0) || 0;
+      const current = parseFloat(p.currentPrice || p.current_price || 0) || 0;
       const pnlPct = entry > 0 && current > 0 ? ((current - entry) / entry * 100) : (p.pnl_pct || p.realized_pnl_pct || null);
       const pnlStr = pnlPct != null ? (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%' : '\u2014';
       const pnlC = pnlPct == null ? 'var(--text-dim)' : pnlPct >= 0 ? '#22c55e' : '#ef4444';
