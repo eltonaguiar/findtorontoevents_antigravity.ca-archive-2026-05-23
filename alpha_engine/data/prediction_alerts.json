@@ -1,10 +1,10 @@
 {
   "alerts": [
     {
-      "type": "MODEL_FLAT",
-      "severity": "WARNING",
-      "message": "Prediction variance 0.0029 < 0.01 -- model not discriminating between good and bad picks",
-      "timestamp": "2026-04-04T20:41:47.794853+00:00"
+      "type": "PSI_SHIFT",
+      "severity": "CRITICAL",
+      "message": "PSI = 0.645 (threshold 0.2) -- prediction distribution has shifted significantly, retrain needed",
+      "timestamp": "2026-04-04T22:13:38.624299+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -12,7 +12,7 @@
       "message": "Strategy 'quan_engine_scalp' has 15 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_scalp",
       "streak": 15,
-      "timestamp": "2026-04-04T20:41:47.798701+00:00"
+      "timestamp": "2026-04-04T22:13:38.874450+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -20,7 +20,7 @@
       "message": "Strategy 'quan_engine_swing' has 20 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "quan_engine_swing",
       "streak": 20,
-      "timestamp": "2026-04-04T20:41:47.798740+00:00"
+      "timestamp": "2026-04-04T22:13:38.874480+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -28,7 +28,7 @@
       "message": "Strategy 'volume_spike_breakout' has 5 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "volume_spike_breakout",
       "streak": 5,
-      "timestamp": "2026-04-04T20:41:47.798774+00:00"
+      "timestamp": "2026-04-04T22:13:38.874498+00:00"
     },
     {
       "type": "CONSECUTIVE_LOSSES",
@@ -36,33 +36,25 @@
       "message": "Strategy 'stochrsi_macd_combo' has 7 consecutive losses -- should be auto-paused for 24h (verify risk_controls.py)",
       "strategy": "stochrsi_macd_combo",
       "streak": 7,
-      "timestamp": "2026-04-04T20:41:47.798805+00:00"
-    },
-    {
-      "type": "HERDING_BEHAVIOR",
-      "severity": "WARNING",
-      "message": "13 consecutive LONG trades system-wide -- possible herding / directional bias",
-      "direction": "LONG",
-      "streak": 13,
-      "timestamp": "2026-04-04T20:41:47.799511+00:00"
+      "timestamp": "2026-04-04T22:13:38.874506+00:00"
     }
   ],
   "summary": {
-    "total_alerts": 6,
-    "critical": 2,
-    "warning": 4,
+    "total_alerts": 5,
+    "critical": 3,
+    "warning": 2,
     "info": 0,
     "sizing_multiplier": 0.5
   },
   "spc": {
     "status": "NORMAL",
-    "rolling_wr": 0.35,
-    "center_line": 0.2767
+    "rolling_wr": 0.05,
+    "center_line": 0.2748
   },
   "prediction_dist": {
-    "psi": 0.1946,
-    "mean_shift": 0.0173,
-    "current_var": 0.0029
+    "psi": 0.6445,
+    "mean_shift": 0.0086,
+    "current_var": 0.0105
   },
-  "updated_at": "2026-04-04T20:41:47.794853+00:00"
+  "updated_at": "2026-04-04T22:13:38.624299+00:00"
 }
