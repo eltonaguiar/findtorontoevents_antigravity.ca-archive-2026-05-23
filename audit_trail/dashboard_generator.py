@@ -10556,6 +10556,56 @@ def generate():
         except Exception as _e:
             log.warning("Direction conflict filter skipped: %s", _e)
 
+        # ── STRONG flag — hedge-fund-level conviction signal ──
+        # Every active pick gets a `strong` boolean. Previously only set when
+        # technical-analysis enrichment matched narrow criteria (3+ timeframes
+        # + v_4h='STRONG BUY/SELL'), leaving 73/189 picks with no flag at all.
+        # Expand criteria to combine multiple high-conviction signals so users
+        # can quickly filter to trusted picks suitable for TV paper trading.
+        _strong_cnt = 0
+        for _p in payload["picks"]["active"]:
+            # Signal 1: already flagged by technical alignment above
+            if _p.get("strong") is True:
+                _strong_cnt += 1
+                continue
+            # Collect conviction signals
+            _sigs = 0
+            _score = 0.0
+            try:
+                _score = float(_p.get("score") or _p.get("elite_score") or 0)
+            except (TypeError, ValueError):
+                _score = 0.0
+            # Signal A: high score (top of distribution)
+            if _score >= 70:
+                _sigs += 1
+            # Signal B: PROVEN trust tier
+            _tier = str(_p.get("trust_tier") or "").upper()
+            if _tier == "PROVEN":
+                _sigs += 1
+            # Signal C: forward-tested edge (55%+ WR with 10+ trades)
+            try:
+                _fwd_wr = float(_p.get("strat_fwd_wr") or 0)
+                _fwd_n = int(_p.get("strat_fwd_total") or _p.get("sym_track_total") or 0)
+                if _fwd_wr >= 55 and _fwd_n >= 10:
+                    _sigs += 1
+            except (TypeError, ValueError):
+                pass
+            # Signal D: multi-source agreement (3+ sources same direction)
+            try:
+                _agree = int(_p.get("agreement_count") or _p.get("agreement_level") or 0)
+                if _agree >= 3:
+                    _sigs += 1
+            except (TypeError, ValueError):
+                pass
+            # Require 2+ independent signals to be strong
+            _p["strong"] = _sigs >= 2
+            if _p["strong"]:
+                _strong_cnt += 1
+        quality_stats["strong_active_count"] = _strong_cnt
+        payload["summary"]["quality_stats"] = quality_stats
+        log.info("  Strong flag: %d / %d active picks flagged as hedge-fund-level conviction",
+                 _strong_cnt, len(payload["picks"]["active"]))
+
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
