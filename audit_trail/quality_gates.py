@@ -2068,13 +2068,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if trust_label in BLOCKED_ACTIVE_TRUST_LABELS or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
         return False
     if _has_direction_conflict(pick):
-        # PROVEN/RELIABLE + trust>=7: bypass stale has_conflict flags.
-        # has_conflict is set at ingestion when any source disagreed; it can persist
-        # even when no opposing pick is currently active. High-trust PROVEN picks
-        # have empirical backing that outweighs a stale conflict signal.
-        _bypass_conflict = trust_score >= 7 and trust_tier in {"PROVEN", "RELIABLE"}
-        if not _bypass_conflict:
-            return False
+        return False
     if sym_track_total >= 3 and sym_track_wr < 45:
         return False
     # Hard-block only REJECTED/BROKEN; FAILING is a soft penalty (score already penalizes it)
@@ -2087,10 +2081,6 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             trust_score >= 7
             and (
                 wf_verdict in {"VIABLE", "STRONG", "ELITE"}
-                # Aligned with trust_score fwd_trades threshold (lowered 20→8 to match
-                # trust_score.py change 2026-04-04). High WR (>=0.65) on 8+ trades is
-                # statistically meaningful evidence to override weak tech opposition.
-                or (edge_trades >= 8 and edge_wr >= 0.65)
                 or (edge_trades >= 20 and edge_wr >= 0.55)
             )
         )
