@@ -848,12 +848,16 @@ def macd_divergence_scanner(
 #    captures the edge before mean reversion kicks in.
 # ══════════════════════════════════════════════════════════════════════════════
 
-# ── ATR percentile gate — proven symbols ──
+# ── ATR percentile gate — proven symbols + mid-cap expansion (2026-04-04) ──
 ATR_GATE_SYMBOLS = [
+    # Original 20 (core)
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
     "AVAXUSDT", "LINKUSDT", "ADAUSDT", "DOTUSDT", "NEARUSDT",
     "LTCUSDT", "UNIUSDT", "APTUSDT", "SUIUSDT", "DOGEUSDT",
     "SEIUSDT", "HYPEUSDT", "RENDERUSDT", "OPUSDT", "INJUSDT",
+    # Mid-cap expansion (11 adds per scarcity analysis)
+    "ARBUSDT", "FILUSDT", "ATOMUSDT", "TIAUSDT", "PENDLEUSDT",
+    "TAOUSDT", "WIFUSDT", "JUPUSDT", "STRKUSDT", "ALGOUSDT", "ETCUSDT",
 ]
 
 
@@ -921,9 +925,10 @@ def atr_percentile_gate_scanner(
         if pd.isna(atr_val) or atr_val <= 0 or current <= 0:
             continue
 
-        # ── PRIMARY GATE: ATR percentile rank must be 40-95 ──
+        # ── PRIMARY GATE: ATR percentile rank 35-97 (loosened from 40-95) ──
+        # Loosening V2: widens window slightly — filters dead/chaos markets
         atr_pct = _atr_percentile_rank(atr_s, lookback=100)
-        if atr_pct < 40.0 or atr_pct > 95.0:
+        if atr_pct < 35.0 or atr_pct > 97.0:
             continue
 
         # EMA direction
@@ -937,15 +942,16 @@ def atr_percentile_gate_scanner(
         else:
             continue
 
-        # RSI sweet spot
+        # RSI band 30-70 (loosened from 35-65, Loosening V1)
+        # Per scarcity analysis: +40% expected pick count, WR drop < 5pp acceptable
         rsi_val = float(_rsi(close, 14).iloc[-1])
-        if pd.isna(rsi_val) or rsi_val < 35 or rsi_val > 65:
+        if pd.isna(rsi_val) or rsi_val < 30 or rsi_val > 70:
             continue
 
-        # Volume confirmation
+        # Volume confirmation (softened: 0.85x avg, Loosening V3)
         vol_avg = float(volume.rolling(20).mean().iloc[-1]) if len(volume) > 20 else 0
         vol_now = float(volume.iloc[-1]) if len(volume) > 0 else 0
-        if vol_avg > 0 and vol_now < vol_avg:
+        if vol_avg > 0 and vol_now < 0.85 * vol_avg:
             continue  # below-average volume — skip
 
         # TP/SL — tighter because ATR gate pre-selects good conditions
@@ -1150,6 +1156,121 @@ def run_proven_edge_strategies(
     return signals
 
 
+# ── keltner_rsi2_squeeze — expanded from ETH 4H only ──
+# Parent had 72.7% WR, PF 5.27 on 22 trades (ETHUSDT 4H only).
+# This variant expands to 8 symbols on multi-timeframe logic.
+KELTNER_RSI2_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",
+    "XRPUSDT", "NEARUSDT", "AVAXUSDT", "LINKUSDT",
+]
+
+
+def keltner_rsi2_squeeze_multi(
+    data: Dict[str, pd.DataFrame],
+    fear_greed: Optional[int] = None,
+    **kwargs,
+) -> List[Dict[str, Any]]:
+    """
+    Keltner squeeze + RSI-2 extreme (multi-symbol variant).
+
+    Parent backtest: 72.7% WR, PF 5.27 on ETHUSDT 4H (22 trades).
+    Symbol-agnostic pattern — expands to 8 top liquid symbols.
+
+    Entry:
+      1. Keltner channel width < 85% of 50-bar average (squeeze compression)
+      2. RSI(2) <= 15 for LONG (parent used 10, loosened per scarcity V1)
+      3. RSI(2) >= 85 for SHORT
+      4. Price above EMA50 for LONG / below for SHORT (trend filter)
+
+    TP: 2.5x ATR, SL: 1.5x ATR (parent proven config).
+    """
+    signals: List[Dict[str, Any]] = []
+
+    for symbol in KELTNER_RSI2_SYMBOLS:
+        sym_key = symbol.replace("USDT", "-USD")
+        df = data.get(sym_key) or data.get(symbol)
+        if df is None or len(df) < 60:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        atr_val = float(_atr(high, low, close, 14).iloc[-1])
+        if pd.isna(atr_val) or atr_val <= 0:
+            continue
+
+        # Keltner Channel width (EMA20 +/- 2x ATR)
+        ema20 = _ema(close, 20)
+        kc_width = 4.0 * atr_val  # 2x ATR above + 2x ATR below
+        kc_width_series = 4.0 * _atr(high, low, close, 14)
+        kc_avg_width = float(kc_width_series.rolling(50).mean().iloc[-1])
+
+        if pd.isna(kc_avg_width) or kc_avg_width <= 0:
+            continue
+
+        # Squeeze: current width < 85% of 50-bar avg
+        if kc_width >= 0.85 * kc_avg_width:
+            continue
+
+        # RSI(2) for extreme mean reversion entries
+        rsi2_val = float(_rsi(close, 2).iloc[-1])
+        if pd.isna(rsi2_val):
+            continue
+
+        # EMA50 trend filter
+        ema50_val = float(_ema(close, 50).iloc[-1])
+        if pd.isna(ema50_val):
+            continue
+
+        direction = None
+        if rsi2_val <= 15 and current > ema50_val:
+            direction = "BUY"
+        elif rsi2_val >= 85 and current < ema50_val:
+            direction = "SELL"
+
+        if direction is None:
+            continue
+
+        # TP/SL
+        if direction == "BUY":
+            tp = current + 2.5 * atr_val
+            sl = current - 1.5 * atr_val
+        else:
+            tp = current - 2.5 * atr_val
+            sl = current + 1.5 * atr_val
+
+        # Confidence
+        conf = 0.68
+        # Extreme RSI boost
+        if rsi2_val <= 10 or rsi2_val >= 90:
+            conf += 0.05
+        # Tight squeeze boost
+        squeeze_ratio = kc_width / kc_avg_width
+        if squeeze_ratio < 0.70:
+            conf += 0.04
+
+        conf = min(conf, 0.80)
+
+        signals.append({
+            "symbol": symbol,
+            "direction": direction,
+            "confidence": round(conf, 4),
+            "entry_price": current,
+            "take_profit": round(tp, 6),
+            "stop_loss": round(sl, 6),
+            "strategy": "keltner_rsi2_squeeze_multi",
+            "source_system": "proven_edge",
+            "rationale": (
+                f"Keltner squeeze ({squeeze_ratio:.2f}x avg width), "
+                f"RSI(2)={rsi2_val:.0f}, trend-filtered {direction}"
+            ),
+        })
+
+    return signals
+
+
 # ---------------------------------------------------------------------------
 # Strategy registry for scanner.py integration
 # ---------------------------------------------------------------------------
@@ -1162,4 +1283,5 @@ PROVEN_EDGE_STRATEGIES: Dict[str, Any] = {
     "macd_divergence_scanner": macd_divergence_scanner,
     "atr_percentile_gate_scanner": atr_percentile_gate_scanner,
     "early_exit_wrapper": early_exit_wrapper,
+    "keltner_rsi2_squeeze_multi": keltner_rsi2_squeeze_multi,
 }

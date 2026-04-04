@@ -269,9 +269,10 @@ def strategy_1_rsi2_regime(df, i):
         return None
 
     # Long: RSI-2 extremely oversold in uptrend + low ADX (ranging = mean reversion works)
+    # TP widened from 1.5x to 2.25x ATR per backtest analysis (fee drag eats 1.5x R:R)
     if rsi2 < 10 and price > sma200 and adx_val < 25:
         sl = price - 1.0 * atr_val
-        tp = price + 1.5 * atr_val
+        tp = price + 2.25 * atr_val
         return (1, sl, tp)
 
     return None
@@ -488,13 +489,14 @@ def strategy_5_hurst_adaptive_momentum(df, i):
 
     elif hurst < 0.45:
         # Mean-reverting market → mean reversion
+        # TP widened to 2.25x ATR per backtest analysis
         if rsi14 < 25 and price > sma200_val:
             sl = price - 1.0 * atr_val
-            tp = price + 1.5 * atr_val
+            tp = price + 2.25 * atr_val
             return (1, sl, tp)
         elif rsi14 > 75 and price < sma200_val:
             sl = price + 1.0 * atr_val
-            tp = price - 1.5 * atr_val
+            tp = price - 2.25 * atr_val
             return (-1, sl, tp)
 
     return None
@@ -646,10 +648,10 @@ def strategy_8_prop_firm_conservative(df, i):
         # Pullback: price near EMA20 + RSI 40-55
         if abs(price - ema20) < 0.3 * atr_val and 40 < rsi14 < 55:
             # Confirmation: current bar closes above previous bar
+            # TP widened to 2.25x ATR (2.8:1 RR) per backtest analysis
             if i > 0 and close.iloc[i] > close.iloc[i-1]:
-                # Tight risk: SL at 0.8x ATR, TP at 1.5x ATR (1.875:1 RR)
                 sl = price - 0.8 * atr_val
-                tp = price + 1.5 * atr_val
+                tp = price + 2.25 * atr_val
                 return (1, sl, tp)
 
     # Bearish setup
@@ -657,7 +659,7 @@ def strategy_8_prop_firm_conservative(df, i):
         if abs(price - ema20) < 0.3 * atr_val and 45 < rsi14 < 60:
             if i > 0 and close.iloc[i] < close.iloc[i-1]:
                 sl = price + 0.8 * atr_val
-                tp = price - 1.5 * atr_val
+                tp = price - 2.25 * atr_val
                 return (-1, sl, tp)
 
     return None
