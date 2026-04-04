@@ -297,8 +297,18 @@ def _normalize_direction(pick: dict) -> str:
     return direction
 
 
-def _apply_symbol_hard_cap(active_picks: list[dict], max_per_symbol: int = 3) -> int:
-    """Cap symbol crowding while preserving the best pick on each side first."""
+def _apply_symbol_hard_cap(
+    active_picks: list[dict],
+    max_per_symbol: int = 3,
+    max_per_direction: int = 2,
+) -> int:
+    """Cap symbol crowding with per-direction + total limits.
+
+    Per approved hedge-fund threshold B (docs/HEDGE_FUND_QUALITY_NEXT_STEPS.md):
+    max 2 per direction-side, max 2 portfolios holding same symbol-direction.
+    Total cap preserves opposite-side picks; per-direction cap prevents
+    single-side concentration (e.g. ETH×3 LONG observed in 2026-04-04 audit).
+    """
     symbol_groups: dict[str, list[dict]] = defaultdict(list)
     for pick in active_picks:
         sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
@@ -307,24 +317,34 @@ def _apply_symbol_hard_cap(active_picks: list[dict], max_per_symbol: int = 3) ->
 
     symbol_capped_count = 0
     for sym, group in symbol_groups.items():
-        if len(group) <= max_per_symbol:
-            continue
-
-        group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
-        kept_ids = set()
-
-        # Keep the best long and best short first when both exist.
-        for direction in ("LONG", "SHORT"):
-            for pick in group:
-                if _normalize_direction(pick) == direction:
-                    kept_ids.add(id(pick))
-                    break
-
-        # Fill the remaining slots by score.
+        # Apply per-direction cap first (threshold B enforcement).
+        by_direction: dict[str, list[dict]] = defaultdict(list)
         for pick in group:
-            if len(kept_ids) >= max_per_symbol:
-                break
-            kept_ids.add(id(pick))
+            by_direction[_normalize_direction(pick)].append(pick)
+
+        kept_ids: set = set()
+        for direction, dir_group in by_direction.items():
+            dir_group.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
+            for pick in dir_group[:max_per_direction]:
+                kept_ids.add(id(pick))
+
+        # Apply total cap (preserves best long + best short + fills by score).
+        if len(kept_ids) > max_per_symbol:
+            # Too many kept after per-direction cap — re-rank and trim to total cap.
+            kept_picks = [p for p in group if id(p) in kept_ids]
+            kept_picks.sort(key=lambda p: _float(p.get("score", 0)), reverse=True)
+            # Guarantee best-of-each-direction first, then fill by score.
+            final_ids: set = set()
+            for direction in ("LONG", "SHORT"):
+                for pick in kept_picks:
+                    if _normalize_direction(pick) == direction:
+                        final_ids.add(id(pick))
+                        break
+            for pick in kept_picks:
+                if len(final_ids) >= max_per_symbol:
+                    break
+                final_ids.add(id(pick))
+            kept_ids = final_ids
 
         for pick in group:
             if id(pick) in kept_ids:
@@ -828,13 +848,19 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("TP/SL check: %d picks flagged suboptimal SL, %d picks penalized for R:R < 1.5",
                  tp_sl_flagged, rr_penalized)
 
-    # ── Mercury 2: Max 3 picks per symbol (hard cap) ──
+    # ── Mercury 2: Symbol hard cap — max 3 total, max 2 per direction (threshold B) ──
     # Preserve the best long and best short first so one crowded side does not
     # erase the only valid opposite-direction pick on the symbol.
-    symbol_capped_count = _apply_symbol_hard_cap(active_picks, max_per_symbol=3)
+    # Per-direction cap (2) enforces approved HF threshold B; total cap (3) allows
+    # one extra pick on the dominant side when consensus agrees.
+    symbol_capped_count = _apply_symbol_hard_cap(
+        active_picks, max_per_symbol=3, max_per_direction=2
+    )
     if symbol_capped_count:
-        log.info("Symbol hard cap: %d excess picks zeroed (max 3 per symbol)",
-                 symbol_capped_count)
+        log.info(
+            "Symbol hard cap: %d excess picks zeroed (max 3/symbol, max 2/direction)",
+            symbol_capped_count,
+        )
 
     # ── Mercury 2: Liquidity-aware penalty ──
     # Penalizes picks on low-volume symbols to prevent high scores on illiquid micro-caps.
