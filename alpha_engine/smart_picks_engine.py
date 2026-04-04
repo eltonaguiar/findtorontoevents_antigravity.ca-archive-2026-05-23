@@ -856,6 +856,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
         "strategy": pick.get("strategy") or pick.get("source_system", "unknown"),
+        "source": pick.get("source_system") or pick.get("source") or "alpha_engine",
         "source_system": pick.get("source_system", ""),
         "trust_tier": pick.get("trust_tier", ""),
         "validated_score": validated_score,
