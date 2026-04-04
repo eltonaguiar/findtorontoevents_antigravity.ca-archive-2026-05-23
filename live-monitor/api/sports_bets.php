@@ -15,6 +15,29 @@ function sports_api_key_ok($k) {
 }
 
 /**
+ * auto_place ticket placement: Odds API bookmaker_key allow-list only (lowercase).
+ * CA-legal / sharp bucket per claude-sports-db-fix SHIP PLAN 2026-04-04.
+ */
+function sports_auto_place_book_whitelisted($bookKey) {
+    $k = strtolower(trim(strval($bookKey)));
+    $ok = array(
+        'fanduel' => 1,
+        'draftkings' => 1,
+        'betmgm' => 1,
+        'betrivers' => 1,
+        'espnbet' => 1,
+        'pinnacle' => 1,
+        'caesars' => 1,
+        'coolbet' => 1,
+        'ballybet' => 1,
+        'hardrockbet' => 1,
+        'thescorebet' => 1,
+        'thescore' => 1,
+    );
+    return isset($ok[$k]);
+}
+
+/**
  * SQL predicate: pending ticket is old enough to void (no score-grade available).
  * Uses commence_time OR game_date so bad commence timestamps still clear via game_date.
  * PHP 5.2 / MySQL 5.0+.
@@ -395,6 +418,8 @@ if ($action === 'auto_place') {
 
     $q = "SELECT * FROM lm_sports_value_bets WHERE status = 'active' AND ev_pct >= " . floatval($min_ev) . "
           AND best_book_key NOT IN (" . $denyList . ")
+          AND true_prob IS NOT NULL AND true_prob >= 0.25
+          AND best_odds <= 5.0
           ORDER BY ev_pct DESC LIMIT " . intval($max_bets * 3);
     $r = $sports_mysqli->query($q);
     $placed = 0;
@@ -412,15 +437,28 @@ if ($action === 'auto_place') {
                 continue;
             }
             $odds = floatval($row['best_odds']);
+            if ($odds > 5.0) {
+                $skipped++;
+                continue;
+            }
+            $bkPlace = isset($row['best_book_key']) ? $row['best_book_key'] : '';
+            if (!sports_auto_place_book_whitelisted($bkPlace)) {
+                $skipped++;
+                continue;
+            }
+            $tpRow = isset($row['true_prob']) ? floatval($row['true_prob']) : 0.0;
+            if ($tpRow < 0.25) {
+                $skipped++;
+                continue;
+            }
             if (strpos($row['sport'], 'baseball_mlb') !== false && $mlbPaused) {
                 $skipped++;
                 continue;
             }
-            if ($odds > 6.0 && floatval($row['ev_pct']) < 15.0) {
-                $skipped++;
-                continue;
-            }
             $kelly = floatval($row['kelly_bet']);
+            if ($odds > 3.0) {
+                $kelly = $kelly * 0.5;
+            }
             if (strpos($row['sport'], 'baseball_mlb') !== false) {
                 $kelly = $kelly * 0.85;
             }
@@ -489,7 +527,13 @@ if ($action === 'auto_place') {
             'mlb_last_n' => $mlbN,
             'mlb_sample_roi' => ($mlbStake > 0) ? round(100.0 * $mlbPnl / $mlbStake, 2) : null,
             'deny_book_keys' => $denyBooks,
-            'quarter_kelly_note' => 'Kelly from value table is capped at 25% of full Kelly upstream; here further capped at 5% bankroll per ticket and 20% bankroll pending per sport.',
+            'auto_place_ship_20260404' => array(
+                'max_decimal_odds' => 5.0,
+                'min_true_prob' => 0.25,
+                'kelly_halve_if_odds_gt' => 3.0,
+                'placement_book_whitelist' => array('fanduel', 'draftkings', 'betmgm', 'betrivers', 'espnbet', 'pinnacle', 'caesars', 'coolbet', 'ballybet', 'hardrockbet', 'thescorebet', 'thescore'),
+            ),
+            'quarter_kelly_note' => 'Kelly from value table is capped at 25% of full Kelly upstream; odds>3 get extra 0.5x dampening; then capped at 5% bankroll per ticket and 20% bankroll pending per sport.',
             'max_single_bet_dollars' => round($maxSingleStake, 2),
             'max_sport_pending_frac' => $maxSportPendingFrac,
             'bankroll_used_for_caps' => round($bankrollNow, 2),
@@ -672,6 +716,64 @@ if ($action === 'settle_by_scores') {
         'sports_scanned' => count($sportsWithPending),
         'credits_used' => $creditsUsed,
         'details' => $details,
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
+if ($action === 'void_pending') {
+    if (!sports_api_key_ok($key)) {
+        echo json_encode(array('ok' => false, 'error' => 'unauthorized'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $idsRaw = isset($_GET['ids']) ? $_GET['ids'] : '';
+    $parts = explode(',', $idsRaw);
+    $ids = array();
+    for ($i = 0; $i < count($parts); $i++) {
+        $v = intval(trim($parts[$i]));
+        if ($v > 0) {
+            $ids[] = $v;
+        }
+    }
+    $ids = array_values(array_unique($ids));
+    if (count($ids) < 1) {
+        echo json_encode(array('ok' => false, 'error' => 'ids required (comma-separated lm_sports_bets.id)'));
+        $sports_mysqli->close();
+        exit;
+    }
+    if (count($ids) > 50) {
+        echo json_encode(array('ok' => false, 'error' => 'max 50 ids'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $idSql = implode(',', $ids);
+    $pre = $sports_mysqli->query("SELECT id, pick, odds, bookmaker_key, bet_amount, home_team, away_team FROM lm_sports_bets WHERE id IN (" . $idSql . ") AND status = 'pending' AND (result IS NULL OR result = '')");
+    $before = array();
+    $stakeSum = 0.0;
+    if ($pre) {
+        while ($row = $pre->fetch_assoc()) {
+            $stakeSum += floatval($row['bet_amount']);
+            $before[] = array(
+                'id' => intval($row['id']),
+                'pick' => $row['pick'],
+                'odds' => floatval($row['odds']),
+                'bookmaker_key' => isset($row['bookmaker_key']) ? $row['bookmaker_key'] : '',
+                'stake' => floatval($row['bet_amount']),
+                'event' => $row['away_team'] . ' @ ' . $row['home_team'],
+            );
+        }
+    }
+    $upd = $sports_mysqli->query("UPDATE lm_sports_bets SET result = 'void', status = 'void', pnl = 0, settled_at = NOW() WHERE id IN (" . $idSql . ") AND status = 'pending' AND (result IS NULL OR result = '')");
+    $voided = $upd ? intval($sports_mysqli->affected_rows) : 0;
+    $reasonOut = isset($_GET['reason']) ? substr(strval($_GET['reason']), 0, 160) : 'manual_void';
+    echo json_encode(array(
+        'ok' => true,
+        'voided' => $voided,
+        'reason' => $reasonOut,
+        'stake_freed_est' => round($stakeSum, 2),
+        'matched_pending' => $before,
+        'note' => 'Void selected pending ids: pnl=0; stake freed for paper bankroll. Use action=active or DB to list ids.',
     ));
     $sports_mysqli->close();
     exit;
