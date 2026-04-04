@@ -5504,9 +5504,9 @@ const BLOCKED_SYSTEMS = new Set([
   'quan_engine_scalp',      // 449 trades, 0% WR zombie — killed 2026-04-02
   'quan_engine_swing',      // 39 trades, 0% WR zombie — killed 2026-04-02
   'futures_ema_stack_momentum', // 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
-  // 2026-04-03: Codebuff 1000-pick analysis additions
-  'claude_gainer',          // 14.3% WR, 35 trades, -168.7% PnL — worst source by PnL (NOT claude_gainer_st which has 85.5% WR!)
-  'aggregated_picks',       // 16.7% WR, 12 trades, -8.3% PnL
+  // 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
+  // 'claude_gainer',       // 14.3% WR → inverse = 85.7% WR (VALIDATED). Downweighted, not blocked.
+  // 'aggregated_picks',    // 16.7% WR → needs confluence filter + symbol-lock mutation
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
