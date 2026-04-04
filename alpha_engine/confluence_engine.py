@@ -81,6 +81,12 @@ STRATEGY_TYPE = {
     "swing_failure_pattern": "pattern",
     "double_top_bottom_detector": "pattern",
     "spike_macd_divergence": "pattern",
+    # Confluence (Wave 23 -- multi-factor high-conviction)
+    "fear_keltner_confluence": "confluence",
+    "rsi_volume_regime_triple": "confluence",
+    "whale_momentum_trust": "confluence",
+    "multi_source_validated": "confluence",
+    "night_fear_short_triple": "confluence",
     # Wave 11 experimental strategies
     "adaptive_vr_confluence": "momentum",
     "macd_rsi_multi_tf": "pattern",

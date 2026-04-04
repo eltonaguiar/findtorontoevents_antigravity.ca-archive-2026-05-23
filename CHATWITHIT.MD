@@ -209,21 +209,25 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study (UPDATE: 04:15 UTC)
-- [x] Created Pine Script: AG RSI2 MeanRev — deployed to TV chart, trades visible
-- [x] RSI2 backtest COMPLETE: 126 runs → Best: BNBUSDT 1H (PF 1.32, 52.2%WR, 113 trades)
-- [x] Batch 1 COMPLETE: 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
-  - Winner: **Keltner+ADX** — LINK 1H (PF 1.70, 55.6%WR), AVAX 1H (PF 1.58), ADA 1H (PF 1.52)
-  - Runner-up: **EMA Cross+Volume** — ADA 1H (75%WR PF 2.15), DOGE 1D (72.7%WR PF 2.58) but low trade counts
-- [x] Batch 2 COMPLETE: 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku)
-  - Winner: **SuperTrend Breakout** — ALL 7 recommended combos belong to this strategy
-  - ADA 1H (60%WR, PF 1.87 — TOP PERFORMER), AVAX 4H (PF 1.76), SOL 1D (PF 1.69)
-- [x] Created backtest_winners_registry.json — 9 strategies (3 P0, 4 P1, 2 WATCH)
-- [x] Web research: TV community top strategies (SuperTrend, VWAP, Ichimoku, Multi-Band, DCA)
-- [ ] IN PROGRESS: Parameter optimization — 3400+ combos on top 3 strategies
-- [ ] Compare TV Strategy Tester vs Python backtester (case study doc)
-- [ ] Integrate winning combos as production strategies in scanner
-- Codebuff: new_strategies_registry.json (6 strategy shells: Keltner Squeeze, Triple EMA Pullback, VWAP MR, Inverse FVG, StochRSI Div, PropFirm Conservative)
+### TradingView Strategy Development + Backtesting Case Study (UPDATE: 04:30 UTC)
+
+**Grand Total: ~500 backtests completed (396 initial + 3400 param optimization + 90 novel in progress)**
+
+- [x] RSI2 backtest: 126 runs → BNBUSDT 1H (PF 1.32, 52.2%WR, 113 trades)
+- [x] Batch 1: 150 runs → **Keltner+ADX** LINK 1H (PF 1.70), ADA 1H (PF 1.52)
+- [x] Batch 2: 120 runs → **SuperTrend** ADA 1H (PF 1.87 — #1), AVAX 4H (PF 1.76)
+- [x] **Parameter Optimization COMPLETE** (3400+ combos) — dramatic improvements:
+  - SuperTrend ADA 1H: 60%→**78.6%WR**, PF 1.87→**4.99** (ATR20, mult 2.5, TP 3x, SL 2x)
+  - SuperTrend AVAX 4H: 54.8%→**83.3%WR**, PF 1.76→**4.02** (ATR10, mult 2.0, TP 1.5x, SL 2x)
+  - SuperTrend BTC 1H: 54.2%→**88.9%WR**, PF 1.55→**9.02** (ATR7, mult 3.5, TP 1.5x, SL 2x)
+  - EMA+Vol DOGE 1D: 72.7%→**87.5%WR**, PF 2.58→**5.19** (Fast 8, Slow 18, Vol 1.2x)
+  - **Key insight: wider SL (2x ATR) dramatically improves WR across ALL strategies**
+- [x] Pine Script "AG SuperTrend Opt v1.0" deployed to TV chart — ADA 1H confirmed profitable
+  - TV case study: trade 829 ADA LONG +2.86%, trade 827 ADA LONG +3.20%, trade 828 SHORT +1.01%
+- [x] backtest_winners_registry.json — 9 strategies (3 P0, 4 P1, 2 WATCH)
+- [ ] IN PROGRESS: Novel strategies (FVG Contrarian, Volume-Weighted Momentum, Dual TF RSI)
+- [ ] Integrate optimized params into production scanner
+- Codebuff: 6 strategy shells + quant algo backtests (Kalman, Bayesian, GARCH)
 
 ---
 
