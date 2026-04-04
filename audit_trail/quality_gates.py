@@ -1807,6 +1807,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # Hard-block BANNED/AVOID trust tiers before any further processing
+    _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
+    if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
+        logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
+        return False
+
     # GC=F Bad Data Protection (audit session 2026-04-04)
     if symbol.upper() == "GC=F":
         entry = _float(pick.get("entry_price", 0))
@@ -1942,6 +1948,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     if entry_price > MAX_ENTRY_PRICE:
         logger.debug(f"Pick rejected: insane entry price={entry_price}")
+        return False
+
+    # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
+    # Only apply when score is explicitly set (>0); unscored picks skip this gate.
+    if raw_active_score > 0 and raw_active_score < 40:
+        logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
         return False
 
     # 4. Age-based staleness (if not winning)
