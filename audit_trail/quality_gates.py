@@ -225,12 +225,13 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
     "futures_ema_stack_momentum",                  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
 
-    # 2026-04-03: Codebuff closed pick analysis + Claude deep audit
-    "claude_gainer_1h",                             # 14.3% WR, 35 trades, -168.7% PnL — MUST ADD
-    "enhanced_ml_A_xgboost",                        # 32.7% WR, 49 trades, -18.0% PnL
-    "widened_tp_momentum_carry",                    # 22.2% WR, 9 trades, -24.1% PnL
-    "Extreme Fear Contrarian Buy",                  # 20.0% WR, 5 trades, -3.5% PnL (NOT same as st_fear_greed_contrarian)
-    "crypto_adx_pullback_trendresume_v1",           # 14.3% WR, 7 trades, -2.9% PnL
+    # 2026-04-04: MUTATION CANDIDATES — NOT killed, moved to inverse/symbol-lock pipeline
+    # Per user policy: oppose killing strategies, prefer inverse/DNA mutation/symbol-lock/TP-SL tweak
+    # "claude_gainer_1h",         # 14.3% WR LONG → inverse_claude_gainer_1h = 85.7% WR (VALIDATED)
+    # "enhanced_ml_A_xgboost",   # 30.8% WR LONG → symbol-lock SEI/ALGO/JTO = 67%+ WR; drop TRX(0%)
+    # "widened_tp_momentum_carry",# 22.2% WR → try tighter TP/SL or inverse
+    # "Extreme Fear Contrarian Buy",# 20% WR → distinct from st_fear_greed_contrarian(87.7%!), try inverse
+    # "crypto_adx_pullback_trendresume_v1", # 14.3% WR → try inverse or different symbols
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -248,12 +249,19 @@ DIRECTION_SPECIFIC_LOSERS = {
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
+# NOTE: This set is referenced by both the penalty scorer AND the pick filter.
+# There is NO separate BLOCKED_SYMBOLS below — all symbol blocks go HERE.
 BLOCKED_SYMBOLS = {
     "MATICUSDT",   # 424 trades, 0% WR, -63.60% total PnL — delisted, phantom TIME_EXIT trades
     "UUSDT",       # 14 trades, 0% WR — broken symbol
     "XMR",         # 23 trades, 0% WR, -115% PnL — most destructive symbol (codebuff confirmed)
+    "XMRUSDT",     # alias for XMR — same 0% WR, -115% PnL data
     "ENAUSDT",     # 8 trades, 12.5% WR, -15.6% PnL
     "IMXUSDT",     # 7 trades, 0% WR, -12.6% PnL
+    "KASUSDT",     # 12% WR, 25 trades — P1 kill
+    # Data quality / redenomination blocks (merged from second definition)
+    "KATUSDT",     # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
+    "TRXUSDT",     # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -278,9 +286,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
     "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
-    # 2026-04-03: Codebuff analysis additions
-    "claude_gainer",          # 14.3% WR, 35 trades, -168.7% PnL — worst source by PnL
-    "aggregated_picks",       # 16.7% WR, 12 trades, -8.3% PnL
+    # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
+    # "claude_gainer",        # 14.3% WR → inverse_claude_gainer = 85.7% WR (VALIDATED)
+    # "aggregated_picks",     # 16.7% WR → needs confluence filter + symbol-lock mutation
 }
 
 # Rapid_fire score floor (raised from 10 to match quality floor)
@@ -353,11 +361,8 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
-# These should be excluded from ALL strategies until price feed is verified.
-BLOCKED_SYMBOLS = {
-    "KATUSDT",   # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
-    "TRXUSDT",   # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
-}
+# MERGED into BLOCKED_SYMBOLS above (line ~251) — do NOT redefine here.
+# "KATUSDT" and "TRXUSDT" are now in the main BLOCKED_SYMBOLS set.
 
 # PnL sanity bounds — if computed PnL is outside these bounds and entry/live math
 # disagrees, the pick has a data quality issue and should be flagged.
