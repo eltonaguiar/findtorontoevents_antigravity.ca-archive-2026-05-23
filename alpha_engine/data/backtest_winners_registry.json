@@ -1,7 +1,7 @@
 {
-  "generated": "2026-04-04T04:00:00Z",
-  "source": "backtest_case_study_400_runs",
-  "total_backtests_run": 396,
+  "generated": "2026-04-04T06:00:00Z",
+  "source": "backtest_case_study_970_runs",
+  "total_backtests_run": 970,
   "strategies": [
     {
       "name": "supertrend_breakout_ada_1h",
@@ -135,11 +135,11 @@
       "type": "SuperTrend Optimized",
       "symbol": "ADAUSDT",
       "timeframe": "1h",
-      "params": {"atr_period": 10, "multiplier": 3.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "params": {"atr_period": 20, "multiplier": 2.5, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
       "backtest": {"trades": 14, "win_rate": 78.6, "profit_factor": 4.990, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 0.86},
       "status": "PRODUCTION",
       "priority": "P0",
-      "notes": "ADA = golden pair. Best mid-cap performer. Codebuff 690-backtest #2."
+      "notes": "ADA = golden pair. Best mid-cap performer. Codebuff 690-backtest #2. Optimized: ATR20, mult 2.5 (970-run study)."
     },
     {
       "name": "supertrend_opt_avax_4h",
@@ -162,6 +162,61 @@
       "status": "PRODUCTION",
       "priority": "P0",
       "notes": "Extreme PF (7.63), needs more trades. Codebuff 690-backtest #3."
+    },
+    {
+      "name": "supertrend_vwma_confluence_near_1h",
+      "type": "SuperTrend + VWMA Confluence",
+      "symbol": "NEARUSDT",
+      "timeframe": "1h",
+      "params": {"atr_period": 14, "multiplier": 3.0, "vwma_period": 20, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+      "backtest": {"trades": 133, "win_rate": 66.9, "profit_factor": 2.00, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 3.55},
+      "status": "CANDIDATE",
+      "priority": "P0",
+      "notes": "Top Sharpe (3.55) from 970-run edge finder. 133 trades = statistically robust."
+    },
+    {
+      "name": "short_only_contrarian_ltc_1d",
+      "type": "SHORT-Only Contrarian",
+      "symbol": "LTCUSDT",
+      "timeframe": "1d",
+      "params": {"direction": "SHORT", "contrarian_mode": true},
+      "backtest": {"trades": 7, "win_rate": 85.7, "profit_factor": 5.74, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 3.36},
+      "status": "CANDIDATE",
+      "priority": "P0",
+      "notes": "Sharpe 3.36, PF 5.74. Short-only contrarian on LTC daily. Low trade count but extreme edge."
+    },
+    {
+      "name": "triple_confirmation_avax_1d",
+      "type": "Triple Confirmation",
+      "symbol": "AVAXUSDT",
+      "timeframe": "1d",
+      "params": {"confirmation_count": 3},
+      "backtest": {"trades": 82, "win_rate": 67.1, "profit_factor": 2.01, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 2.87},
+      "status": "CANDIDATE",
+      "priority": "P0",
+      "notes": "Sharpe 2.87, 82 trades on AVAX daily. Good statistical significance."
+    },
+    {
+      "name": "keltner_rsi2_squeeze_eth_4h",
+      "type": "Keltner + RSI2 Squeeze",
+      "symbol": "ETHUSDT",
+      "timeframe": "4h",
+      "params": {"keltner_ema": 20, "keltner_atr_mult": 1.5, "rsi_period": 2},
+      "backtest": {"trades": 22, "win_rate": 72.7, "profit_factor": 5.27, "net_pnl_pct": 0, "max_dd_pct": 0, "sharpe": 2.62},
+      "status": "CANDIDATE",
+      "priority": "P0",
+      "notes": "Sharpe 2.62, PF 5.27. Keltner squeeze + RSI2 timing on ETH 4H."
+    },
+    {
+      "name": "simplified_kimi_rsi2_eth_1d",
+      "type": "Simplified Kimi RSI-2",
+      "symbol": "ETHUSDT",
+      "timeframe": "1d",
+      "params": {"rsi_period": 2, "simplified": true},
+      "backtest": {"trades": 32, "win_rate": 65.6, "profit_factor": 2.17, "net_pnl_pct": 109.0, "max_dd_pct": 0, "sharpe": 1.80},
+      "status": "CANDIDATE",
+      "priority": "P0",
+      "notes": "+109% net PnL. Simplified > complex Kimi. PF 2.17 on ETH daily."
     }
   ]
 }

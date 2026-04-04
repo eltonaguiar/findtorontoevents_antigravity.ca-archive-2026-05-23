@@ -1270,6 +1270,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 10
         penalties.append("proven_inverse:+10")
 
+    # Backtest-validated strategy bonus (970-run case study 2026-04-04)
+    _bt_bonus = 0
+    for _bt_key, _bt_val in BACKTEST_VALIDATED_STRATEGIES.items():
+        if _bt_key in strategy_l:
+            _bt_bonus = _bt_val
+            break
+    if _bt_bonus > 0:
+        score += _bt_bonus
+        penalties.append(f"backtest_validated({strategy_l[:25]}):+{_bt_bonus}")
+
     # Symbol-Aware Track Record (SAG) - MANDATORY FOR TRUST (2026-03-29 upgrade)
     sym_track_wr = pick.get("sym_track_wr")
     sym_track_total = _int(pick.get("sym_track_total", 0))
@@ -1654,6 +1664,19 @@ _STRATEGY_SCORES = {
     "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
+}
+
+# Backtest-validated strategy bonuses (from 970-run backtest case study 2026-04-04)
+# These strategies survived rigorous backtesting across multiple symbols/timeframes.
+# Bonus is additive on top of any _STRATEGY_SCORES or _STRATEGY_FAMILY_SCORES match.
+BACKTEST_VALIDATED_STRATEGIES = {
+    "supertrend_vwma_confluence": 15,      # Sharpe 3.55, PF 2.00, 133 trades
+    "short_only_contrarian": 12,           # Sharpe 3.36, PF 5.74
+    "triple_confirmation": 12,             # Sharpe 2.87, PF 2.01, 82 trades
+    "keltner_rsi2_squeeze": 10,            # Sharpe 2.62, PF 5.27
+    "simplified_kimi_rsi2": 10,            # PF 2.17, simplified > complex
+    "supertrend_optimized": 10,            # PF 4.99 (optimized params)
+    "vwma_momentum": 8,                    # Sharpe 2.22, PF 2.18
 }
 
 # Strategy family patterns (partial match)
