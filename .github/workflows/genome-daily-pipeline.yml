@@ -6,11 +6,10 @@ on:
     paths:
       - 'genome/**'
       - '.github/workflows/genome-daily-pipeline.yml'
-    paths-ignore:
-      # Output files written by this workflow — prevents self-trigger loop
-      - 'genome/active_picks.json'
-      - 'genome/data/**'
-      - 'genome/results/**'
+      # Output files written by this workflow — prevented via negation (paths + paths-ignore cannot coexist)
+      - '!genome/active_picks.json'
+      - '!genome/data/**'
+      - '!genome/results/**'
   schedule:
     - cron: '0 */3 * * *'  # Every 3 hours
   workflow_dispatch:

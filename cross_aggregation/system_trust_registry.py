@@ -62,12 +62,21 @@ TIER_VOTE_WEIGHTS = {
 # Master registry — update as new performance data arrives
 SYSTEM_TRUST = {
     # --- PROVEN (forward-validated, profitable) ---
+    # DEMOTED 2026-04-04 per attribution_tracker on 1,200 closed picks:
+    #   battleground: 35.7% WR, PF 0.28, PnL -3.6% (n=14 recent) -> WATCH
+    #   super_signals: 50.4% WR, PF 0.77, PnL -50.7% (n=119 recent) -> WATCH
+    # Both LOSE money despite historical PROVEN labels. Historical 63.7%/68.6% WR
+    # was stale. Fresh attribution shows systematic degradation.
     "battleground": {
-        "tier": TIER_PROVEN,
-        "forward_wr": 0.637,
-        "total_pnl": 105.30,
-        "closed_trades": 92,
-        "notes": "92 trades, 63.7% WR, PF 2.48. Statistically significant alpha on 4 strategies (p<0.05).",
+        "tier": TIER_WATCH,
+        "forward_wr": 0.357,
+        "total_pnl": -3.6,
+        "closed_trades": 14,
+        "notes": (
+            "DEMOTED 2026-04-04: attribution shows 35.7% WR, PF 0.28 on recent 14 picks. "
+            "Historical 63.7% WR / PF 2.48 (92 picks) was stale. Re-promote if "
+            "30-day rolling WR exceeds 55% AND PF exceeds 1.3."
+        ),
         "significant_strategies": [
             "multi_period_rsi_confluence_eth",
             "drawdown_recovery_rsi_eth",
@@ -83,11 +92,16 @@ SYSTEM_TRUST = {
         "notes": "634 trades, 72.7% WR, PF 6.39. Top system by WR and PF. Promoted Mar 18 2026.",
     },
     "super_signals": {
-        "tier": TIER_PROVEN,
-        "forward_wr": 0.686,
-        "total_pnl": None,
-        "closed_trades": 70,
-        "notes": "70 trades, 68.6% WR, PF 3.78. Strong performer. Promoted Mar 18 2026.",
+        "tier": TIER_WATCH,
+        "forward_wr": 0.504,
+        "total_pnl": -50.7,
+        "closed_trades": 119,
+        "notes": (
+            "DEMOTED 2026-04-04: attribution shows 50.4% WR, PF 0.77, -50.7% PnL "
+            "on recent 119 picks. Historical 68.6% WR / PF 3.78 (70 picks) was stale. "
+            "Asymmetric losses — 50% WR but PF<1 means losses dwarf wins. "
+            "Re-promote if 30-day rolling PF > 1.3 AND calmar > 0."
+        ),
     },
     "claws_of_doom": {
         "tier": TIER_PROVEN,
