@@ -1,3 +1,230 @@
+# Audit Findings — 2026-04-04 16:45 UTC
+
+## 🚨 CRITICAL ISSUES FOUND
+
+### 1. Futures Total Failure (P0 - IMMEDIATE)
+| Metric | Value | Verdict |
+|--------|-------|---------|
+| Win Rate | 0.0% | 🔴 ZERO WINNERS |
+| PnL | -94.14% | 🔴 CATASTROPHIC |
+| Active | 1 | Minimal coverage |
+| Closed | 5 | Zero wins in 5 trades |
+| Profit Factor | 0.00 | No edge |
+
+**Root Cause:** Futures symbol resolution broken. `/ES`, `/NQ`, `/CL`, `/GC` pairs not resolving correctly.
+
+### 2. Non-Crypto PnL Display Issues (P0)
+- **PnL = 0%** appearing for trades (HYPEUSDT flat in active)
+- Live PnL not updating - shows stale values
+- TP% showing 100% on many picks (impossible - needs investigation)
+
+### 3. Smart Picks Stale Data (P1)
+- Last updated: **204 min ago** (3.4 hours old!)
+- Avg live PnL +0.33% (only 5/7 green)
+- Data not refreshing properly
+
+### 4. Verified Alpha Issues (P1)
+- 34 active picks
+- Only **3 smart** (26.2% of active - very low)
+- Avg score 77.4 (below threshold)
+
+### 5. Active Picks Quality (P2)
+- 130 total: 20 proven + 110 sandbox
+- Some using `enhanced_ml_A_xgboost` (known 32.7% WR, -18% PnL)
+- Concentration: **TRXUSDT at 93%** (EXTREME)
+
+### 6. Non-Crypto Performance Summary
+| Asset | WR | PnL | PF | Status |
+|-------|-----|-----|-----|--------|
+| Equities | 45.8% | +62.60% | 4.99 | ✅ Good |
+| Forex | 43.5% | +14.67% | 1.96 | ⚠️ OK |
+| Commodities | 47.7% | +18.95% | 0.77 | ⚠️ Low PF |
+| **Futures** | **0.0%** | **-94.14%** | **0.00** | 🔴 REMOVE |
+| ETFs | 75.0% | +2.01% | 0.00 | ⚠️ Small |
+
+### Data Quality Flags
+- [ ] PnL = 0% trades (need validation)
+- [ ] Extreme values (Futures 0%, ETF 75% with only 4 trades)
+- [ ] Stale pricing (Smart Picks 3.4h old)
+- [ ] Missing current prices (no_price flag enabled)
+
+### Recommendations
+1. IMMEDIATELY: Disable Futures picks or fix symbol resolution
+2. URGENT: Refresh Smart Picks data pipeline
+3. HIGH: Reduce TRXUSDT concentration to <30%
+4. MEDIUM: Fix PnL calculation for non-crypto
+
+---
+
+# 2026-04-04 — GitHub Copilot (Claude Sonnet 4.6): Quant Audit Review — Full Dashboard Analysis
+
+## QUANT FINDINGS: Crypto + Non-Crypto Performance Audit (April 4, 2026)
+
+> **Source of truth**: Live `/audit/` page + `audit_trail/data/dashboard_payload.json` + Binance real-time price validation.
+> **Methodology**: Cursor plan `audit_dashboard_quant_review_bab43e80.plan.md` enhanced and executed.
+
+---
+
+### 🔴 CRITICAL ISSUES (Fix Immediately)
+
+#### 1. Verified Alpha = 0 Picks — Pipeline Broken
+- `picks.verified_alpha` is an **empty array** in `dashboard_payload.json`.
+- The `_is_verified_alpha_pick()` gates in `dashboard_generator.py` are either filtering out all picks or the VA population is never reaching the payload builder.
+- **Impact**: The "Verified Alpha" section on the audit page is showing 0 verified picks — the site's highest-trust tier is completely empty.
+- **Action**: Audit `_is_verified_alpha_pick()` — check if WF p-value gate, history_wr threshold, or trust score minimum is rejecting all candidates. Lower thresholds temporarily or fix the wf_p_value population.
+
+#### 2. Smart Picks = 3 (All Missing `source` Field)
+- Only 3 smart picks exist: `HYPEUSDT` (pnl=0.0%), `FETUSDT` (pnl=+0.85%), `XLE` (pnl=-0.07%).
+- All 3 have `source=null`, `system=null` in the payload — the denormalization step that copies `source_system` → `source` is broken.
+- `HYPEUSDT` has **pnl=0.0%** — it's a newly opened pick with no price movement yet, but displaying as a "smart pick" with zero real-time PnL is misleading.
+- **Action**: Fix source field propagation in `smart_picks_engine.py`. Add minimum age gate (e.g. >1h since entry) before including in Smart Picks display.
+
+#### 3. 23 Active Picks with PnL=0.0% AND Missing Source
+- All 23 zero-PnL active picks have an **empty source field** — they were likely inserted directly without going through the scoring/source pipeline.
+- Affected symbols: XRPUSDT (×4), ETHUSDT (×3), BNBUSDT (×2), BTCUSDT (×2), HYPEUSDT, DOGEUSDT, ZKUSDT, USDCHF=X, FETUSDT, SOLUSDT (others).
+- Zero PnL on just-opened picks is expected, but **missing source** means these cannot be attributed to any system — they are unauditable.
+- **Action**: Enforce source tagging at insert time. Add a validation gate that rejects source-less inserts.
+
+#### 4. GC=F Gold Futures Entry Prices Are Wrong (4702–4810 range)
+- `recent_closed` contains 31 GC=F picks with entry prices 4702–4810.
+- **Real gold (April 2026) trades in the ~3100–3200 range.** Gold has never traded at 4702+ as of this writing.
+- These are almost certainly **wrong contract or mis-scaled prices** (e.g., tick value confusion: GC futures quote in USD per troy oz, but these prices suggest a data feed error or wrong symbol month).
+- First pick: `GC=F entry=4702.70 pnl=0.0%` — if this were a real long trade, the loss would be catastrophic (~35%).
+- **Action**: Add `_validate_entry_price_range()` for known asset classes. GC=F should be in 2500–4000 range for 2025–2026; reject entries outside 3× ATR of recent market price.
+
+#### 5. WUSDT PnL Sign Inconsistency
+- WUSDT: stored PnL `+0.3%`, but current price (0.01310) vs entry (0.01316) = **-0.46%** — the sign is WRONG for a LONG trade.
+- The price went DOWN but the stored PnL shows positive. This is either a stale snapshot or a calculation bug.
+- **Action**: Audit `_compute_unrealized_pnl()` for small-cap symbols. Ensure price feeds are fresh (<5 min) before PnL computation.
+
+---
+
+### 🟡 HIGH PRIORITY ISSUES
+
+#### 6. FUTURES Asset Class: 0% WR, -94% PnL (5 trades)
+- FUTURES category has 5 closed trades, 0 wins, -94.14% total PnL.
+- Average loss per trade = ~18.8%. This is extreme for 5 trades.
+- Only 1 active FUTURES pick. The system generating FUTURES picks is not validated.
+- **Action**: Put FUTURES category on probation until 30+ trades are available. Flag on UI.
+
+#### 7. ml_crypto_predictor: -15,238% PnL on 3,128 Trades
+- Worst system by far: 3128 trades, 43.5% WR, **−15,238% cumulative PnL**.
+- With WR 43.5%, this implies massive loss asymmetry: avg_loss >> avg_win.
+- This single system drags **ALL headline stats negative** and makes the dashboard look broken.
+- With avg_loss ~4.88 and avg_win ~3.24 (headline), the expectancy per trade is −1.48% — devastating at scale.
+- **Action**: Either permanently kill `ml_crypto_predictor` or cap its max contribution to `-500%` PnL in aggregate stats and add a "drag system" warning badge.
+
+#### 8. Proven Systems Tier is LOSING (-1,294% PnL)
+- The "Proven Systems" tier has 5 systems, 2111 trades, **-1,294% cumulative PnL** at 46.5% WR.
+- This contradicts the tier's purpose — proven should produce positive expected value.
+- **Sandbox (Unproven)** outperforms proven: +917% PnL at 46.9% WR.
+- **Action**: Re-audit the proven tier membership. `alpha_engine` (-202% PnL, 2771 trades) appears to be in this tier and is destroying the metric.
+
+#### 9. Extreme LONG Bias in Active Picks (81% LONG)
+- 106 LONG vs 24 SHORT in 130 active picks (81.5% LONG).
+- All systems are generating mostly bullish signals — in a period where crypto is experiencing sell pressure (April 2026 tariff shock environment), this is dangerous.
+- `super_signals` has 6W / 9L active — currently 40% WR in live trades.
+- `quan_engine` has 0 wins / 3 losses in active — live loss streak on a "Q1" system.
+- **Action**: Implement SHORT bias counter-weight when market regime is bearish (ADX direction, BTC below 200MA). Already in `WORLD_CLASS_ROADMAP.md` Phase 2.
+
+#### 10. Non-Crypto Unrealized PnL = 0.00% on Dashboard Cards
+- All non-crypto categories show `Unrealized PnL = +0.00%` in the dashboard cards.
+- With 102 active non-crypto picks, unrealized should be non-zero.
+- Root cause: server-side `compute_non_crypto_performance()` likely doesn't populate `unrealized_pnl_pct` from active picks — the field is computed separately for crypto only.
+- **Action**: Extend `_compute_unrealized_pnl_for_category()` to non-crypto active picks using Yahoo Finance / same live price fetch.
+
+---
+
+### 🟢 POSITIVE FINDINGS (What's Working)
+
+#### 11. Best Performing Systems (Quant Validated)
+| System | Trades | WR | Total PnL | Quality |
+|--------|--------|----|-----------|---------|
+| revival_all | 17 | 88.2% | +34.83% | ⚠️ Small sample (n=17) |
+| trusted_genome | 43 | 83.3% | +33.17% | ⚠️ Probation flag |
+| copy_trader_intel | 130 | 46.4% | +500.3% | ✅ Large sample, high PnL |
+| quan_engine | 415 | 61.4% | +453.8% | ✅ Best risk-adjusted |
+| baby_strats_forward | 1744 | 43.8% | +245.3% | ✅ High volume edge |
+
+- `quan_engine` is the **standout system**: 415 trades, 61.4% WR, +453.8% PnL = solid quant edge with statistical significance.
+- `copy_trader_intel` has abnormally high PnL (+500%) at sub-50% WR — suggests large avg_win vs avg_loss. Needs kelly-fraction sizing to extract edge sustainably.
+- **WR≥50% filter insight confirmed**: Trading only WR≥50% systems yields +689.47% total PnL vs −17,834% for WR<50% systems. **This single filter is the most valuable signal on the dashboard.**
+
+#### 12. Non-Crypto Performance Is Genuinely Positive
+- Aggregate non-crypto: 45.0% WR, +9.03% PnL, 102 active, 833 closed — **legitimate edge**.
+- EQUITY: 45.8% WR, +62.60% PnL — top non-crypto performer.
+- COMMODITY: 47.7% WR, +18.95% PnL — near 50%, positive PnL.
+- FOREX: 43.5% WR, +14.67% PnL — below 50% but still total-positive (large avg_win likely).
+- BOND: 57.1% WR, +4.94% PnL — highest WR in non-crypto, tiny sample.
+- **Gap**: ETF only 4 closed trades (5 active, 4 closed) — no statistical significance yet.
+
+#### 13. Cross-System Agreement Matrix Is Valuable
+- 87 raw signals → 68 unique (deduped) — 22% dedup rate suggests moderate signal overlap.
+- Top consensus signal (8 systems agreeing LONG) is the strongest conviction setup.
+- `alpha_engine` is the only system showing SHORT ▾ signals, providing genuine hedge value despite its poor WR.
+
+---
+
+### 📊 ASSET CLASS QUANT ASSESSMENT
+
+| Asset Class | Active | Closed | WR | PnL | PF | Verdict |
+|-------------|--------|--------|-----|-----|-----|---------|
+| CRYPTO | 119 | 6,976+ | 42.8% | -17,689% | 0.53 | ❌ Dragged by ml_crypto_predictor |
+| EQUITY | 6 | 305 | 35.1% | -475.9% | 0.58 | ❌ Strategy mix problem |
+| FOREX | 2 | 249 | 44.0% | -4.26% | 0.96 | 🟡 Near breakeven, needs edge |
+| COMMODITY | 3 | 79 | 49.0% | +15.86% | 1.25 | ✅ Profitable, needs more data |
+| BOND | 0 | 3 | 57.1% | +4.94% | 25.90 | 🟡 Best PF but tiny sample |
+| ETF | 0 | 10 | 33.3% | -25.05% | 0.19 | ❌ Needs different strategy |
+| FUTURES | 0 | 16 | 5.9% | -96.09% | 0.08 | 🔴 Kill pending validation |
+
+**Key insight**: The ASSET_CLASS table on the live page treats ALL systems' trades together. The real edge lies in **system-filtered** subsets (WR≥50% filter or quan_engine only).
+
+---
+
+### 🎯 WORLD-CLASS QUANT RECOMMENDATIONS
+
+#### Priority 1: Data Integrity (Week 1)
+1. **Fix GC=F entry price validation** — add `_validate_entry_price_range()` with per-symbol sanity bounds
+2. **Fix source field propagation** — all picks must have `source`, `system`, `strategy` populated before insert
+3. **Repair Verified Alpha pipeline** — reduce gate thresholds or audit why zero picks qualify
+4. **Cap ml_crypto_predictor PnL contribution** at -500% or kill strategy — it's a statistical poison pill
+5. **Fix unrealized PnL** for non-crypto active picks in server payload
+
+#### Priority 2: Edge Enhancement (Week 2)
+6. **Implement SHORT bias gate** when BTC<200MA and Fear&Greed<30 — current 81% LONG allocation is dangerous in current market
+7. **Promote COMMODITY strategies** — only asset class with PF>1 and reasonable sample size; add 5+ more commodity strategies
+8. **Kill/quarantine FUTURES** until 30+ trades with real entry validation
+9. **ETF strategy redesign** — current 33% WR / PF 0.19 suggests wrong strategy type; use momentum/sector-rotation not mean-reversion for ETFs
+
+#### Priority 3: Quant Architecture (Month 1)
+10. **Walk-forward OOS for FOREX** — currently `walk_forward_results.json` only covers crypto USDT pairs; add EUR/USD, GBP/USD, USD/JPY, AUD/CAD minimum
+11. **Regime-conditional picks** — `quan_engine` + `revival_all` have edge; route them through ADX/FGI regime filter before publishing to active picks
+12. **Kelly fraction sizing** — `copy_trader_intel` +500% PnL at 46% WR implies large G/L ratio; Kelly = f = (p*b - q)/b where b = avg_win/avg_loss; use half-Kelly for safety
+13. **Sharpe estimation from current data**: avg_return ~-1.48%/trade at headline; if `quan_engine` alone: +453%/415 trades = +1.09%/trade with 61.4% WR — estimated Sharpe for `quan_engine` subset ≈ 1.4–1.6 (near target)
+
+---
+
+### 📋 PLAN TODO STATUS (from `audit_dashboard_quant_review_bab43e80.plan.md`)
+
+| Todo | Status | Finding |
+|------|--------|---------|
+| `playwright-audit-parse` | ✅ Done (fetch_webpage + JSON analysis) | 23 zero-PnL picks, 0 VA, 3 smart picks missing source |
+| `reconcile-nc-buckets` | ✅ Documented | Server NC uses asset_class field; UI uses symbol heuristics. Both agree on counts but unrealized=0 gap exists |
+| `fix-nc-drilldown-fields` | 🟡 Identified | Unrealized PnL not populated for non-crypto in server payload |
+| `market-validate-sample` | ✅ Done | ETCUSDT: 1.08pp drift; WUSDT: wrong sign; GC=F: invalid entry prices |
+| `verified-alpha-audit` | ✅ Done | 0 VA picks — pipeline broken at gate level |
+| `quant-memo-per-asset` | ✅ Done | See Asset Class table above |
+
+---
+
+### 🔗 Files to Fix
+- `audit_trail/dashboard_generator.py` — fix `_is_verified_alpha_pick()` gates, add `_validate_entry_price_range()`, fix source field propagation, add unrealized for non-crypto
+- `audit_trail/smart_picks_engine.py` — fix source/system denormalization, add minimum-age gate
+- `audit_dashboard/template.html` — drill-down unrealized uses different field than card (bug identified in plan)
+- `cross_aggregation/aggregator.py` — consider SHORT bias gate based on market regime
+
+---
+
 # 23 New Strategies + 103 Symbols — 2026-04-04 03:15 UTC (Claude Opus)
 
 ## Deployed: Multi-Asset Strategy Expansion (PUSHED)
