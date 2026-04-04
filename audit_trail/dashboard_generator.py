@@ -3891,7 +3891,40 @@ def _should_reserve_closed_pick_for_track_record(pick: dict) -> bool:
     return _is_verified_alpha_pick(pick)
 
 
-_NC_ASSET_CLASSES = {"FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "ETF", "BOND"}
+_NC_ASSET_CLASSES = frozenset(
+    {"FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "ETF", "BOND"}
+)
+_NC_ALIAS_MAP = {
+    "FX": "FOREX",
+    "EQUITIES": "EQUITY",
+    "STOCKS": "STOCK",
+    "COMMODITIES": "COMMODITY",
+    "FUTURE": "FUTURES",
+    "BONDS": "BOND",
+}
+
+
+def _normalize_nc_asset(value) -> str:
+    ac = str(value or "").upper().strip()
+    return _NC_ALIAS_MAP.get(ac, ac)
+
+
+def nc_asset_category_for_pick(pick: dict) -> str | None:
+    """Non-crypto performance bucket: asset_class/category first, then symbol heuristics
+    aligned with ``audit_dashboard/template.html`` ``matchCategory`` (forex =X, XAU/XAG, =F).
+    """
+    for field in ("asset_class", "category"):
+        normalized = _normalize_nc_asset(pick.get(field))
+        if normalized in _NC_ASSET_CLASSES:
+            return normalized
+    sym = str((pick or {}).get("symbol") or "").upper()
+    if "=X" in sym:
+        return "FOREX"
+    if sym.startswith("XAU") or sym.startswith("XAG"):
+        return "COMMODITY"
+    if sym.endswith("=F"):
+        return "FUTURES"
+    return None
 
 
 def _build_recent_closed_picks(
@@ -3923,22 +3956,10 @@ def _build_recent_closed_picks(
     # ETF/FUTURES/BOND entirely — drill-down modals then show empty tables.
     nc_reserved: list[dict] = []
     if nc_reserved_slots > 0:
-        # Normalize asset class using same logic as compute_non_crypto_performance
-        _alias = {"FX": "FOREX", "EQUITIES": "EQUITY", "STOCKS": "STOCK",
-                  "COMMODITIES": "COMMODITY", "FUTURE": "FUTURES", "BONDS": "BOND"}
-
-        def _nc_category(pick: dict) -> str | None:
-            for field in ("asset_class", "category"):
-                ac = str(pick.get(field) or "").upper().strip()
-                norm = _alias.get(ac, ac)
-                if norm in _NC_ASSET_CLASSES:
-                    return norm
-            return None
-
-        # Bucket non-crypto picks by category (preserving timestamp order)
+        # Bucket non-crypto picks by category (same rules as compute_non_crypto_performance)
         nc_buckets: dict[str, list[dict]] = {}
         for pick in ordered:
-            cat = _nc_category(pick)
+            cat = nc_asset_category_for_pick(pick)
             if cat is None:
                 continue
             nc_buckets.setdefault(cat, []).append(pick)
@@ -8766,25 +8787,6 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     """Compute non-crypto aggregate/category metrics from active + resolved closed picks."""
 
     categories = ("FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "BOND", "ETF")
-    alias_map = {
-        "FX": "FOREX",
-        "EQUITIES": "EQUITY",
-        "STOCKS": "STOCK",
-        "COMMODITIES": "COMMODITY",
-        "FUTURE": "FUTURES",
-        "BONDS": "BOND",
-    }
-
-    def _normalize_asset(value) -> str:
-        ac = str(value or "").upper().strip()
-        return alias_map.get(ac, ac)
-
-    def _category_for_pick(pick: dict) -> str | None:
-        for field in ("asset_class", "category"):
-            normalized = _normalize_asset(pick.get(field))
-            if normalized in categories:
-                return normalized
-        return None
 
     stats = {
         c: {
@@ -8801,12 +8803,12 @@ def compute_non_crypto_performance(active: list, closed: list) -> dict:
     }
 
     for pick in active:
-        cat = _category_for_pick(pick)
+        cat = nc_asset_category_for_pick(pick)
         if cat:
             stats[cat]["active"] += 1
 
     for pick in closed:
-        cat = _category_for_pick(pick)
+        cat = nc_asset_category_for_pick(pick)
         if not cat:
             continue
         pnl = _float(pick.get("net_pnl_pct", pick.get("pnl_pct", 0)))
@@ -10416,10 +10418,9 @@ def generate():
     # NOTE: Use resolved_closed (full list) instead of payload["picks"]["recent_closed"]
     # (capped to 1000). The cap crowded out non-crypto closed picks, causing the gate
     # to see zero history and apply a 0.35x penalty even to systems with real track records.
-    _NC_ASSET_CLASSES = {"EQUITY", "FOREX", "COMMODITY", "FUTURES", "ETF"}
     _nc_sys_closed = {}
     for _p in resolved_closed:
-        _pac = (_p.get("asset_class") or _p.get("category") or "").upper()
+        _pac = nc_asset_category_for_pick(_p)
         if _pac in _NC_ASSET_CLASSES:
             _psys = _p.get("source_system", "")
             _nc_sys_closed[_psys] = _nc_sys_closed.get(_psys, 0) + 1
