@@ -1270,6 +1270,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 10
         penalties.append("proven_inverse:+10")
 
+    # Backtest-validated strategy bonus (970-run case study 2026-04-04)
+    _bt_bonus = 0
+    for _bt_key, _bt_val in BACKTEST_VALIDATED_STRATEGIES.items():
+        if _bt_key in strategy_l:
+            _bt_bonus = _bt_val
+            break
+    if _bt_bonus > 0:
+        score += _bt_bonus
+        penalties.append(f"backtest_validated({strategy_l[:25]}):+{_bt_bonus}")
+
     # Symbol-Aware Track Record (SAG) - MANDATORY FOR TRUST (2026-03-29 upgrade)
     sym_track_wr = pick.get("sym_track_wr")
     sym_track_total = _int(pick.get("sym_track_total", 0))
@@ -1656,6 +1666,19 @@ _STRATEGY_SCORES = {
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
 }
 
+# Backtest-validated strategy bonuses (from 970-run backtest case study 2026-04-04)
+# These strategies survived rigorous backtesting across multiple symbols/timeframes.
+# Bonus is additive on top of any _STRATEGY_SCORES or _STRATEGY_FAMILY_SCORES match.
+BACKTEST_VALIDATED_STRATEGIES = {
+    "supertrend_vwma_confluence": 15,      # Sharpe 3.55, PF 2.00, 133 trades
+    "short_only_contrarian": 12,           # Sharpe 3.36, PF 5.74
+    "triple_confirmation": 12,             # Sharpe 2.87, PF 2.01, 82 trades
+    "keltner_rsi2_squeeze": 10,            # Sharpe 2.62, PF 5.27
+    "simplified_kimi_rsi2": 10,            # PF 2.17, simplified > complex
+    "supertrend_optimized": 10,            # PF 4.99 (optimized params)
+    "vwma_momentum": 8,                    # Sharpe 2.22, PF 2.18
+}
+
 # Strategy family patterns (partial match)
 _STRATEGY_FAMILY_SCORES = {
     "enhanced_ml_": 10,         # ML enhanced family generally strong
@@ -1665,11 +1688,12 @@ _STRATEGY_FAMILY_SCORES = {
 }
 
 # Symbol+Direction bonuses/penalties (data: 1000 closed dashboard picks, 2026-04-03)
+# Updated 2026-04-04: KAS flip (+10), BTC/SOL/DOGE LONG degraded from recent 200 picks
 SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
     ("LTCUSDT", "LONG"): 14,    # 92% WR, 13 trades
-    ("DOGEUSDT", "LONG"): 13,   # 91% WR, 11 trades
     ("AVAXUSDT", "LONG"): 12,   # 89% WR, 18 trades
     ("SEIUSDT", "LONG"): 11,    # 83% WR, 12 trades
+    ("KASUSDT", "LONG"): 10,    # FLIPPED: was -19 (12% WR overall) -> recent 13 trades 85% WR
     ("APTUSDT", "LONG"): 8,     # 76% WR, 29 trades
     ("BNBUSDT", "LONG"): 7,     # 73% WR, 22 trades
     ("XRPUSDT", "LONG"): 7,     # 72% WR, 18 trades
@@ -1678,10 +1702,11 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
     ("BTCUSDT", "SHORT"): 5,    # 55% WR, 62 trades
     ("XMR", "LONG"): -20,       # 0% WR, 23 trades
     ("TRXUSDT", "LONG"): -20,   # 8% WR, 25 trades
-    ("KASUSDT", "LONG"): -19,   # 12% WR, 25 trades
     ("ICPUSDT", "LONG"): -16,   # 17% WR, 23 trades
+    ("SOLUSDT", "LONG"): -15,   # NEW: recent 1/10=10% WR -- severe degradation
     ("ONDOUSDT", "LONG"): -13,  # 24% WR, 21 trades
-    ("BTCUSDT", "LONG"): -5,    # 38% WR, 99 trades
+    ("BTCUSDT", "LONG"): -12,   # DEGRADED: recent 2/11=18% WR (was -5 at 38% overall)
+    ("DOGEUSDT", "LONG"): -10,  # FLIPPED: was +13 (91% overall) -> recent 1/7=14% WR
 }
 
 # Strategy+Symbol combos with extreme edge (5+ trades)
@@ -1691,7 +1716,7 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "NEARUSDT"): 8,
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
-    ("st_fear_greed_contrarian", "UNIUSDT"): -8,
+    ("st_fear_greed_contrarian", "UNIUSDT"): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
