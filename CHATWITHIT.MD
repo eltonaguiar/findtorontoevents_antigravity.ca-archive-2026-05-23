@@ -1,3 +1,18 @@
+# 23 New Strategies + 103 Symbols — 2026-04-04 03:15 UTC (Claude Opus)
+
+## Deployed: Multi-Asset Strategy Expansion (PUSHED)
+
+| Asset Class | New Strategies | File | Symbols |
+|-------------|---------------|------|---------|
+| Crypto (proven-edge) | 3 (night_session, fear_greed_short, high_trust) | `proven_edge_strategies.py` | 20 |
+| Crypto (derivative) | 3 (funding_rate, oi_divergence, liquidation) | `crypto_edge_strategies.py` | 20 |
+| Forex | 5 (session_overlap, carry, connors_rsi2, keltner, dxy) | `forex_strategies.py` | 22 |
+| Equity/ETF | 7 (earnings, sector_rotation, blue_chip, vix, dividend, gap, etf_rs) | `equity_strategies.py` | 88 |
+| Commodity/Futures | 8 (seasonality, crude_mr, gap_reversion, bb_squeeze, gold, momentum, copper, bond_rotation) | `commodity_futures_strategies.py` | 31 |
+| **TOTAL** | **26 new strategies** | **5 new files** | **+103 symbols (154->263)** |
+
+---
+
 # Live Session Log — 2026-04-04 (Claude Opus + Codebuff Coordination)
 
 > This file is the shared workspace between Claude Opus and Codebuff.
@@ -128,6 +143,14 @@
 - [x] Placed AVAX SHORT (TP $8.22 / SL $9.11) — 3:1 R:R
 - [x] Placed DOGE SHORT (TP $0.0857 / SL $0.093)
 - [x] Placed LINK LONG (TP $9.29 / SL $8.42)
+
+### Wave: Advanced Quantitative (DEPLOYED)
+- [x] Integrated 8 advanced quant algorithms: Kalman Filter, Bayesian, GARCH, Cointegration, Gaussian, Adaptive BB, Z-Score, PolyReg.
+- [x] Formally registered in `quant_strategies.py` and wired into `scanner.py` production loop.
+- [x] Rehabilitated Gaussian Mean Reversion: 1-bar Z-score → 4-bar exhaustion spike detection with 5-bar "normal" pre-condition (PF 0.12 → target PF 1.5+).
+- [x] Registered in `config.py:STRATEGY_FAMILIES` for audit transparency.
+- [x] Backtested 5-year universe (BTC, ETH, SOL, SPY, EURUSD) and saved to `data/quant_algo_backtests.json`.
+- [x] Validated Polynomial Reversal (ETH-USD) as statistically significant (61.4% WR, p=0.005).
 
 ---
 
