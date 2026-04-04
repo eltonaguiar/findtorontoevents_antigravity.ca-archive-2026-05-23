@@ -75,6 +75,22 @@ DIRECTION_FILTERED_VARIANTS: Dict[str, Dict[str, Any]] = {
         "created_at": "2026-04-03",
         "rationale": "SHORT 83.3% WR vs LONG 0% WR. Clear direction edge.",
     },
+    "ml_crypto_predictor_short_only": {
+        "parent": "ml_crypto_predictor",
+        "mutation_type": "direction_filter",
+        "status": "CANDIDATE",
+        "allowed_direction": "SHORT",
+        "backtest_wr": None,  # Known 100% WR on FETUSDT/SUIUSDT SHORT combos
+        "backtest_trades": None,
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent LONG 0% WR, 41 trades, contributed -15238% cum PnL "
+            "(flagged by copilot-quant-audit). Parent added to PERMANENTLY_KILLED. "
+            "SHORT direction retained — existing _100WR_COMBOS already reward "
+            "ml_crypto_predictor SHORT on FETUSDT/SUIUSDT. This mutation formalizes "
+            "the SHORT-only variant."
+        ),
+    },
 }
 
 # ---------------------------------------------------------------------------
