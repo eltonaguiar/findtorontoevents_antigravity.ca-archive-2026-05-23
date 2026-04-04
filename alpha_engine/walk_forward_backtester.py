@@ -555,6 +555,7 @@ def walk_forward_test(
     test_days: int = 30,
     step_days: int = 15,
     interval: str = "4h",
+    ohlcv: Optional[list] = None,
 ) -> dict:
     """Run walk-forward analysis on a strategy.
 
@@ -566,9 +567,13 @@ def walk_forward_test(
     Returns dict with:
       - symbol, strategy, windows (list of per-window results),
       - aggregate (combined OOS metrics), in_sample_aggregate
+
+    If ``ohlcv`` is provided (Binance-style rows: ``[ts_ms, o, h, l, c, v]``),
+    historical data is **not** fetched; use for Yahoo forex/equity series.
     """
     total_days = train_days + test_days + step_days * 3  # ensure enough data
-    ohlcv = fetch_historical_klines(symbol, interval=interval, days=total_days)
+    if ohlcv is None:
+        ohlcv = fetch_historical_klines(symbol, interval=interval, days=total_days)
 
     if not ohlcv or len(ohlcv) < 50:
         _log.warning("Insufficient data for %s walk-forward", symbol)
