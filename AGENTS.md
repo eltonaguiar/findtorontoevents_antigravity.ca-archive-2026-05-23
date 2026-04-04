@@ -1,5 +1,10 @@
 # AGENTS.md - Your Workspace
 
+⚠️ **MANDATORY: Check for Looping Before Every Response**
+- See "Response Quality — Avoid Looping" section below
+- Check logs for duplicate responses
+- Use subagents or rewording if stuck in loops
+
 This folder is home. Treat it that way.
 
 ## First Run
@@ -261,6 +266,49 @@ if barstate.islast
 - **Voting/Ensemble systems**: Never add to both long AND short in the same condition (cancels out)
 - Each module should contribute to ONE side only based on directional bias
 - Test edge cases: what if all modules fire? Should get max signal on one side
+
+## Response Quality — Avoid Looping
+
+### Looping Detection (MANDATORY)
+
+Before sending any response, you MUST check for these patterns:
+
+**What "looping" looks like:**
+- Saying the same thing multiple ways without new value
+- Circular reasoning that ends where it started
+- Repeating the same point in each section/paragraph
+- Verbose explanations where a concise version would work
+- Over-justifying or over-explaining simple points
+- Identical or near-identical tool calls made repeatedly
+
+### How to Check Before Responding
+
+1. **Read your response as if you're the user** — Does anything feel redundant?
+2. **Count unique ideas** — If you have 5 paragraphs but only 2 real points, that's looping
+3. **Check your transitions** — Each section should add new information, not rehash
+4. **Check recent logs** — Look at conversation history for duplicate responses or repeated tool calls
+5. **Ask: "Would I say this in a real conversation?"** — Humans don't repeat themselves constantly
+
+### If You Detect Looping
+
+- Cut redundant sentences/paragraphs
+- Consolidate multiple similar points into one clear statement
+- If you've made a point, move on — don't rephrase it again
+- End the response cleanly rather than padding with repetition
+- **Try a different approach:**
+  - Use subagents instead of doing everything yourself
+  - Break the task into smaller steps with clear milestones
+  - Reword the prompt to approach the problem differently
+  - Use TODO tracking for multi-step tasks
+
+### Prevention Strategies
+
+- Lead with your answer/insight first
+- Provide only necessary context and justification
+- When you've answered the question, STOP — don't add filler
+- Use structure: one idea per paragraph, each paragraph advances the response
+- Use subagents for parallel tasks instead of sequential processing
+- Set TODO checkpoints for complex workflows
 
 ## Make It Yours
 

@@ -633,6 +633,25 @@ try:
 except ImportError:
     WORLD_CLASS_V21_STRATEGIES = {}
 
+# Proven Edge: night_session_scalper, fear_greed_short_contrarian, high_trust_momentum,
+#              vwma_momentum_trend, supertrend_optimized, macd_divergence_scanner
+try:
+    from proven_edge_strategies import PROVEN_EDGE_STRATEGIES
+except ImportError:
+    PROVEN_EDGE_STRATEGIES = {}
+
+# Crypto Edge: funding_rate_extreme, oi_price_divergence_v2, liquidation_flush_recovery
+try:
+    from crypto_edge_strategies import CRYPTO_EDGE_STRATEGIES
+except ImportError:
+    CRYPTO_EDGE_STRATEGIES = {}
+
+# Confluence Strategies: fear_keltner, rsi_volume_regime, whale_momentum, multi_source, night_fear_short
+try:
+    from confluence_strategies import CONFLUENCE_STRATEGIES as CONFLUENCE_V2_STRATEGIES
+except ImportError:
+    CONFLUENCE_V2_STRATEGIES = {}
+
 # Crypto ML Tuner: optimized XGBoost params, cross-asset correlation, retrain triggers
 try:
     from crypto_ml_tuner import should_force_retrain as _should_force_retrain
@@ -2048,6 +2067,15 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # World-Class v2.1 "Truly Strong" Suite: Night Alpha, Regime Momentum, Sector Relative
     if strategy_filter == "all" and WORLD_CLASS_V21_STRATEGIES:
         strategies.update(WORLD_CLASS_V21_STRATEGIES)
+    # Proven Edge: night session scalper, fear/greed short contrarian, high trust momentum
+    if strategy_filter in ("all", "crypto") and PROVEN_EDGE_STRATEGIES:
+        strategies.update(PROVEN_EDGE_STRATEGIES)
+    # Crypto Edge: funding rate extreme, OI-price divergence v2, liquidation flush recovery
+    if strategy_filter in ("all", "crypto") and CRYPTO_EDGE_STRATEGIES:
+        strategies.update(CRYPTO_EDGE_STRATEGIES)
+    # Confluence V2: fear+keltner, RSI+volume+regime, whale+momentum+trust, multi-source, night+fear+short
+    if strategy_filter in ("all", "crypto") and CONFLUENCE_V2_STRATEGIES:
+        strategies.update(CONFLUENCE_V2_STRATEGIES)
 
     # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
@@ -4586,7 +4614,7 @@ def main():
         print(f"  Saved {len(deduped_closed)} closed picks to {closed_picks_path}")
 
         # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
-        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys()) | set(ADVANCED_STATISTICAL_STRATEGIES.keys())
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys()) | set(ADVANCED_STRATEGIES.keys()) | set(KELTNER_EVOLVED_STRATEGIES.keys()) | set(SUPER_STRATEGIES.keys()) | set(SURVIVOR_STRATEGIES.keys()) | set(FUNDAMENTAL_VALUATION_STRATEGIES.keys()) | set(ADVANCED_QUANT_STRATEGIES.keys()) | set(ADVANCED_STATISTICAL_STRATEGIES.keys()) | set(PROVEN_EDGE_STRATEGIES.keys()) | set(CRYPTO_EDGE_STRATEGIES.keys()) | set(CONFLUENCE_V2_STRATEGIES.keys())
         strat_perf = {}
         for strat_name in all_strategies:
             stats = db.compute_strategy_stats(strat_name)

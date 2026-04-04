@@ -850,14 +850,24 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if _strat_fwd_trades is not None:
         _strat_fwd_trades = int(float(_strat_fwd_trades))
 
+    # Asset-specific sanity check (e.g. Gold GC=F Bad Data Protection)
+    if sym == "GC=F":
+        # Realistic gold prices 2025-2026: 2200-3500. 4700+ is definitely bad data.
+        if entry < 1800 or entry > 3800:
+            return None
+    # General sanity check: if entry is more than 40% away from live price, discard (bad data/flash crash)
+    if abs(entry - live_price) / live_price > 0.4:
+        return None
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
-        "strategy": pick.get("strategy") or pick.get("source_system", "unknown"),
-        "source": pick.get("source_system") or pick.get("source") or "alpha_engine",
-        "source_system": pick.get("source_system", ""),
+        "strategy": str(pick.get("strategy") or pick.get("source_system") or "unknown"),
+        "source": str(pick.get("source") or pick.get("source_system") or "unknown"),
+        "source_system": str(pick.get("source_system") or "unknown"),
+        "system": str(pick.get("system") or pick.get("strategy") or "unknown"),
         "trust_tier": pick.get("trust_tier", ""),
         "validated_score": validated_score,
         "timeframe": pick.get("timeframe", "SWING"),
