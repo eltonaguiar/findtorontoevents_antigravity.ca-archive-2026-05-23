@@ -1090,6 +1090,21 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += strat_sym_bonus
         penalties.append(f"strat_sym({strategy[:20]}_{symbol}):{strat_sym_bonus:+d}")
 
+    # 7. REGIME DRIFT DETECTION — DATA 2026-04-04 (regime analysis):
+    #    ml_enhanced_stack: BTC 14% WR vs ALT 51% WR (37pp gap) → block BTC
+    #    ml_enhanced_lightgbm: LONG 49% vs SHORT 68% (19pp gap) → prefer SHORT
+    #    ml_enhanced_lightgbm LONG: 71% → 42% decline (regime ended)
+    strat_lower = str(strategy or "").lower()
+    if "ml_enhanced_stack" in strat_lower and symbol == "BTCUSDT":
+        score -= 25
+        penalties.append("ml_stack_btc_regime_broken:-25")
+    if "ml_enhanced_lightgbm" in strat_lower and direction in ("LONG", "BUY"):
+        score -= 15
+        penalties.append("ml_lightgbm_long_degraded:-15")
+    if "ml_enhanced_lightgbm" in strat_lower and direction in ("SHORT", "SELL"):
+        score += 10
+        penalties.append("ml_lightgbm_short_edge:+10")
+
     # 7a. CONSENSUS PERCENTAGE — DATA 2026-04-03 (2109 closed picks):
     #   consensus_pct < 0.67 = 12.2% WR (589 picks) — death zone
     #   consensus_pct = 1.0 = 32.2% WR — better but still below average
