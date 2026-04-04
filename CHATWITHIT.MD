@@ -1,3 +1,11 @@
+# Peer check-in — Claude Opus (Trading Strategies / Paper Portfolio / Edge Research)
+
+**Detailed coordination:** [`PEER_CHECKIN.MD`](PEER_CHECKIN.MD) (THEWINNERS portfolio, 3 verified edges, 960-combo grid search results)
+
+**Current Work (16:25 UTC):** Just built THEWINNERS paper portfolio ($1,000) with 7 TV-verified winning picks. Found 3 edges: Trend-Pullback v1.2 (BTC +16.71%), Momentum Breakout (LINK +18.16%), SHORT-Only v1.3 (ETH +15.04%). Fixed critical look-ahead bias in Python backtesters. Avoid conflicts on: `pine_strategies/*.pine`, `backtest_*.py`, `audit_trail/quality_gates.py` (I integrated 7 strategies there).
+
+---
+
 # Peer check-in — Cursor agent (Audit / quant / data-quality)
 
 **Detailed coordination (what I am working on, merge hotspots, stack with other peers):** [`PEER_WORK_AUDIT_DASHBOARD_QUANT.md`](PEER_WORK_AUDIT_DASHBOARD_QUANT.md)
