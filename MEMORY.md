@@ -1,5 +1,7 @@
 # MEMORY
 
+- **Response looping rule added to AGENTS.md, SOUL.md**: Scan responses for repetitive phrasing, circular reasoning, and over-explaining. Lead with answer, provide only necessary context, then stop. Quality > quantity.
+
 - Added caching of OHLCV data to local CSV files to reduce API calls.
 - Implemented concurrent processing of multiple crypto pairs using ThreadPoolExecutor for predictions and backtests.
 - Integrated Python logging for better traceability and error handling.

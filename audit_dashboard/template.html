@@ -1585,7 +1585,11 @@ function isVerifiedAlphaPick(pick) {
   var trustScore = parseFloat((pick || {}).trust_score || 0);
   if (pickScore >= 80 && trustScore >= 6) return true;
 
+<<<<<<< Updated upstream
   // High-conviction consensus with decent forward history (parity with Python gate)
+=======
+  // High-conviction consensus with decent forward history
+>>>>>>> Stashed changes
   var agreementCount = parseInt((pick || {}).agreement_count || 0, 10);
   if (agreementCount >= 3 && strat_fwd_wr >= 0.50 && strat_fwd_trades >= 3) return true;
 
@@ -3135,7 +3139,10 @@ function renderSummary() {
 
   // Use filtered stats when filters active, otherwise use pre-computed summary
   const displayWinRate = hasFilters ? winRate : (s.overall_win_rate || 0);
-  const displayPnl = hasFilters ? totalPnl : (s.total_pnl_pct || 0);
+  // Institutional PnL: prefer purged (excl. TRXUSDT/KATUSDT/Mercury2) as headline when no filters active
+  const rawTotalPnl = s.total_pnl_pct || 0;
+  const usingInstitutionalPnl = !hasFilters && purgedPnl != null;
+  const displayPnl = hasFilters ? totalPnl : (usingInstitutionalPnl ? purgedPnl : rawTotalPnl);
   const displayPF = hasFilters ? profitFactor : (s.profit_factor || 0);
   const displayExpectancy = hasFilters ? expectancy : (s.expectancy || 0);
   const displayAvgWin = hasFilters ? avgWin : (s.avg_win || 0);
@@ -3271,8 +3278,8 @@ function renderSummary() {
       tip: cardTips.verifiedRealized,
       sub: `<span style="font-size:9px;color:var(--text-dim)">${verifiedAlpha?.realized?.trades || 0} trades - ${fmtPct(verifiedAlpha?.realized?.total_pnl_pct || 0)} total</span>`
     },
-    { label: 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
-      sub: purgedPnl != null && !hasFilters ? `<span style="color:var(--cyan);font-size:10px;font-weight:600" title="${purgeSummary}">Institutional Alpha: ${fmtPct(purgedPnl)}</span>` : (cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '') },
+    { label: usingInstitutionalPnl ? 'Institutional PnL' : 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: (usingInstitutionalPnl ? `Institutional PnL: excludes known toxic/broken assets (TRXUSDT, KATUSDT, Mercury2 — ${purgedCount} purged picks).\n\nRaw total (incl. toxic): ${fmtPct(rawTotalPnl)}\nTop toxic: TRXUSDT alone = 93% of raw total.\n\n` : '') + cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
+      sub: usingInstitutionalPnl ? `<span style="color:var(--text-dim);font-size:10px">Raw incl. toxic: <span style="color:var(--red);font-weight:600">${fmtPct(rawTotalPnl)}</span></span>` : (cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '') },
     ...((!hasFilters && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';

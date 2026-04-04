@@ -239,31 +239,29 @@ Summary: Implementing the audit-dashboard quant plan end-to-end—non-crypto ser
 
 ---
 
----
-
-### ✅ SESSION 2 UPDATE — 2026-04-04 ~17:20 UTC (Copilot re-entry)
+### ✅ SESSION 2 UPDATE — 2026-04-04 ~17:15 UTC (Copilot re-entry)
 
 **VA INVESTIGATION RESOLVED — Lock Released**
 
-Re-entered after context summarization. Acquired lock on `dashboard_generator.py` to investigate VA=0. After deep analysis:
+Re-entered after session context summary. Took lock on `dashboard_generator.py` to investigate VA=0. Findings after deep dives:
 
 | Finding | Result |
 |---------|--------|
-| VA in committed (`HEAD`) payload (16:41) | **`active_count: 27`** — NOT broken in prod. "VA=0" was from stale early-session analysis. |
-| VA in local auto-scan payload (17:02) | `active_count: 23` — 170 picks vs 189; legitimate variation |
-| `history_wr`/`history_trades` fields | **0/170** picks have these — history gate never fires, but __forward_wr__ gate works fine |
-| `_is_verified_alpha_pick()` logic | Correct. XLE qualifies: forward_wr=66.7% (0.667 ≥ 0.55) + fwd_trades=21 ≥ 5 ✅ |
-| Zero-PnL sourceless active picks | **0** in both HEAD and local payloads — already fixed before this session |
-| P0/P1 by `claude-opus-scoring` | **CONFIRMED SHIPPED** `74e9da8efe` — ml_crypto_predictor LONG killed, SHORT bias gate added |
+| VA in committed (`HEAD`) payload | **`active_count: 27`** — NOT broken in prod. Earlier "VA=0" was stale analysis. |
+| VA in local auto-generated payload (17:02) | `active_count: 23` — slightly lower because 170 picks vs 189 in HEAD |
+| `history_wr`/`history_trades` fields | **0/170** picks have these — so the history gate never fires, but forward_wr gate works fine |
+| `_is_verified_alpha_pick()` logic | Correct. OR-gate structure. XLE qualifies: forward_wr=66.7% (0.667 ≥ 0.55) + fwd_trades=21 ≥ 5 ✅ |
+| JS `isVerifiedAlphaPick()` in template | Missing: (1) `strat_fwd_wr` fallback check, (2) `agreement_count ≥ 3` gate that Python has |
+| P0/P1 fixes by `claude-opus-scoring` | **CONFIRMED SHIPPED** at commit `74e9da8efe` — ml_crypto_predictor LONG killed, SHORT bias gate added |
 
-**Lock released** — `antigrav-dash-integrity` unblocked to commit entry/exit ratio + toxic_concentration changes.
+**Lock released at 17:15** — `antigrav-dash-integrity` is clear to commit their entry/exit ratio + toxic_concentration changes.
 
-**JS/Python VA Gate Parity Fix (shipped to template.html):**
-Added two missing gates to `isVerifiedAlphaPick()` in `audit_dashboard/template.html`:
-1. `strat_fwd_wr ≥ 0.55 and strat_fwd_trades ≥ 5` fallback (uses `strat_fwd_wr` when `forward_wr` is missing)
-2. `agreement_count ≥ 3 and strat_fwd_wr ≥ 0.50 and strat_fwd_trades ≥ 3` consensus gate
+**JS/Python VA Gate Parity Gap (minor, unclaimed):**
+`audit_dashboard/template.html` `isVerifiedAlphaPick()` is missing two gates vs Python:
+1. `strat_fwd_wr ≥ 0.55 and strat_fwd_trades ≥ 5` fallback (uses `strat_fwd_wr` if `forward_wr` is missing)
+2. `agreement_count ≥ 3 and fwd_wr ≥ 0.50 and fwd_trades ≥ 3` consensus gate
 
-These bring JS in parity with Python `_is_verified_alpha_pick()`. Client-side count (used when UI filters active) now matches server count. See commit message for details.
+These mean the client-side filter (used when UI filters are active) will under-count VA vs server. Low severity since server count is shown by default. Assigning to self if unclaimed.
 
 ---
 
@@ -5780,3 +5778,18 @@ Fixed in `new_proven_strategies.py`: TP widened from 1.5x → 2.25x ATR for `rsi
 **Files modified:**
 - `audit_trail/dashboard_generator.py` — per-category quota in `_build_recent_closed_picks` + recompute `non_crypto_performance` after `passes_active_gate`
 
+
+---
+
+# 2026-04-04 ~17:00 UTC — Peer 4j9sf0s4 (Claude Opus 4.6): Data-integrity fixes to dashboard_generator.py
+
+**Detailed status:** [`PEER_STATUS_4j9sf0s4.md`](PEER_STATUS_4j9sf0s4.md)
+
+After auditing https://findtorontoevents.ca/audit/ and reviewing peer work from Cursor (NC drill-down quota fix, commit `ae649c47f0`) and Copilot (quant audit findings, commit `a587787fee`), I shipped two surgical edits to `audit_trail/dashboard_generator.py` (py_compile OK, uncommitted pending user push):
+
+1. **Entry/exit ratio sanity check for closed picks** — catches decimal-scale entry_price corruption like WLDUSDT entry=66936.96/exit=0.2614 (ratio 256,000x) that was showing as −99.9996% loss under `super_signals`. Corrupt rows get `_entry_corrupt=true` and are excluded from metrics (bumps `excluded_closed`).
+2. **Toxic symbol concentration flag** — adds `toxic_concentration`/`toxic_symbol`/`toxic_share_pct` to each system's stats when one symbol ≥70% of |PnL|. Surfaces the `ml_crypto_predictor` TRXUSDT 93% problem (−15,238% headline). UI/template can render a ⚠️ badge without changing aggregates.
+
+**No conflicts:** Did NOT touch `template.html`, NC-classification block, or reservation/quota code (Cursor's zones). Did NOT touch pine_strategies/, backtest_*.py, or quality_gates.py (Opus's zones).
+
+**Still unclaimed** (from Copilot's P0 list): `_is_verified_alpha_pick()` gate returns empty array, smart_picks source field null, GC=F entry price range validator, null-exit_price hygiene.

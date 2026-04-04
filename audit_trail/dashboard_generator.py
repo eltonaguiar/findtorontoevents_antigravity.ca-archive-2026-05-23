@@ -34,6 +34,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cross_aggregation.timeframe_classifier import classify_timeframe
 from cross_aggregation.performance_alerts import check_all_alerts
 
+# Direction conflict resolver — filters self-hedging LONG+SHORT pairs
+try:
+    from audit_trail.direction_conflict_resolver import filter_direction_conflicts
+    _CONFLICT_RESOLVER_AVAILABLE = True
+except ImportError:
+    _CONFLICT_RESOLVER_AVAILABLE = False
+    def filter_direction_conflicts(picks, strategy="trust_weighted"):
+        return picks
+
 # Quality gates for high-quality picks filtering
 try:
     from audit_trail.quality_gates import (
@@ -3628,6 +3637,8 @@ _VERIFIED_ALPHA_COPY_SOURCES = {
     "copy_trader_consensus",
     "copy_trader_clones",
     "highscore_pick",
+    "alpha_engine",
+    "smart_picks",
 }
 _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
     "forex_rsi2_mean_reversion",
@@ -3801,10 +3812,23 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if 0 < wf_p < 0.05:
         return True
 
+    # v102: Robustness - check strat_fwd_wr fields if primary forward_wr is missing
+    fwd_wr = _float(pick.get("strat_fwd_wr", pick.get("forward_wr")))
+    if fwd_wr > 1.5:
+        fwd_wr = fwd_wr / 100.0
+    fwd_trades = int(_float(pick.get("strat_fwd_trades", pick.get("forward_trades", 0))))
+    if fwd_wr >= 0.55 and fwd_trades >= 5:
+        return True
+
     # High-score + high-trust picks (score >= 80, trust_score >= 6)
     score = _float((pick or {}).get("score", 0))
     trust = _float((pick or {}).get("trust_score", 0))
     if score >= 80 and trust >= 6:
+        return True
+
+    # High-conviction consensus with decent history
+    agreement = int(_float(pick.get("agreement_count", 0)))
+    if agreement >= 3 and fwd_wr >= 0.50 and fwd_trades >= 3:
         return True
 
     return False
@@ -10136,6 +10160,16 @@ def generate():
         key=lambda x: x.get("timestamp", ""),
         reverse=True,
     )
+    # Filter self-hedging LONG+SHORT conflicts: keep trust-weighted majority direction
+    if _CONFLICT_RESOLVER_AVAILABLE:
+        try:
+            pre_conflict_count = len(final_active_picks)
+            final_active_picks = filter_direction_conflicts(final_active_picks, strategy="trust_weighted")
+            removed_by_conflict = pre_conflict_count - len(final_active_picks)
+            if removed_by_conflict > 0:
+                log.info("Direction conflict resolver: removed %d minority-direction picks", removed_by_conflict)
+        except Exception as e:
+            log.warning("Direction conflict resolver failed (non-fatal): %s", e)
     total_active_final = len(final_active_picks)
     verified_alpha_summary = _compute_verified_alpha_summary(
         final_active_picks,
