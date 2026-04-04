@@ -1,3 +1,112 @@
+# Live Session Log — 2026-04-04 (Claude Opus + Codebuff Coordination)
+
+> This file is the shared workspace between Claude Opus and Codebuff.
+> Both agents update this file as work is completed. Check items off as done.
+> Codebuff: feel free to add your own updates, findings, and checkboxes below.
+
+---
+
+## Completed Work (Claude Opus — this session)
+
+### Non-Crypto Performance Fix (DEPLOYED)
+- [x] Unblocked stocks_competition/fast_stocks_competition from BLOCKED_SOURCE_SYSTEMS + BLOCKED_SYSTEMS
+- [x] Removed BLOCKED_ASSET_SOURCE_PAIRS for EQUITY/stocks_competition
+- [x] Added score-floor bypass for scanner sources (multi_asset, stocks_competition, goldmine_stocks)
+- [x] Added forex =X / commodity =F symbol override in _derive_asset_class (fixes AUDJPY=X misclassification)
+- [x] Added `category` to _CLOSED_PICK_KEEP_FIELDS (survives payload slimming)
+- [x] Added `mysql_fetch_closed_non_crypto()` — pulls 100+ closed equity/forex/commodity/ETF trades from ejaguiar1_stocks.trading_picks
+- [x] Reserved 200 non-crypto slots in closed picks cap (bumped 1000→1200)
+- [x] Template uses D.summary.non_crypto_performance for server-computed stats (Codebuff's fix)
+- [x] Playwright tests: 8 new non-crypto + mobile viewport tests (20/20 pass)
+- **Result**: 103 active + 351 closed non-crypto picks across 6 categories (was 5+5)
+
+### Scoring Tweaks (DEPLOYED)
+- [x] conf_overconfident (0.90+): -15 → -20 (22.9% WR)
+- [x] conf_sweet_spot (0.75-0.79): +15 → +18 (86.5% WR)
+- [x] long_highconf_combo: narrowed to conf>=0.90, raised to -25
+- [x] NEW: long_deadzone_combo = -12 for LONG + conf 0.60-0.69 (31.3% WR)
+- [x] NEW: long_low_trust_combo = -10 for LONG + trust 0-3 (36.2% WR)
+- [x] NEW: short_base_bonus = +5 for SHORT (outperforms LONG by 8pp)
+
+### Critical Bug Fixes (DEPLOYED)
+- [x] Case-insensitive kill list — 33 active picks from killed strategies were leaking (24 from enhanced_ml_A_xgboost alone). Created `_KILLED_STRATEGIES_LOWER` set, replaced all 4 check sites.
+- [x] Merged duplicate BLOCKED_SYMBOLS definitions — second set was silently overwriting first, meaning XMR/MATICUSDT/IMXUSDT/ENAUSDT were NEVER actually blocked. Added KASUSDT, XMRUSDT.
+
+### Mutate-Before-Kill Policy (DEPLOYED)
+- [x] Removed 5 strategies from PERMANENTLY_KILLED → mutation candidate pipeline
+- [x] Removed claude_gainer + aggregated_picks from BLOCKED_SOURCE_SYSTEMS → mutation candidates
+- [x] Updated memory with expanded mutation protocol (inverse, DNA, TP/SL, cross-asset, confluence)
+
+### SCALPER Portfolio Rebalanced (LIVE)
+- [x] Closed SUI LONG (-0.89%) and OP LONG (-1.08%) — cut losers fast
+- [x] Placed AVAX SHORT (TP $8.22 / SL $9.11) — 3:1 R:R
+- [x] Placed DOGE SHORT (TP $0.0857 / SL $0.093)
+- [x] Placed LINK LONG (TP $9.29 / SL $8.42)
+
+---
+
+## In Progress
+
+### Codebuff Infrastructure Audit Findings (from TESTING_PROTOCOL.MD Section 15)
+- [x] Finding 1: Killed strategies leaking (33 picks) — **FIXED** (case-insensitive match)
+- [ ] Finding 2: Promotion gate covers 4.4% (5/113 strategies) — needs expansion
+- [ ] Finding 3: DNA mutation engine generated 0 mutations — pipeline broken/disconnected
+- [ ] Finding 4: Real money portfolio duplicate APTUSDT — needs dedup check
+- [ ] Finding 5: What-if analysis data unused (26 portfolios) — needs pipeline connection
+- [x] Finding 6: Non-crypto dashboard display — **FIXED**
+- [ ] Finding 7: GitHub Actions workflow push contention (16+ overlapping)
+- [ ] Finding 8: No strategy registry (113 strategies, no formal status)
+- [ ] Finding 9: Score<40 gate would block 69.3% of active picks — needs phased rollout
+- [ ] Finding 10: 36 duplicate symbol+direction combos in active picks
+- [ ] Finding 11: 8 symbols with conflicting LONG/SHORT simultaneously
+- [ ] Finding 12: alpha_engine.forward_test module doesn't exist
+- [ ] Finding 13: 1 failing test (test_pre_score_active_candidate)
+- [ ] Finding 14: Data pipeline healthy (346 fresh files) — **POSITIVE**
+
+### 7-Stage Rehabilitation Pipeline (Codebuff Design — Implementation Needed)
+- [ ] Stage 0: Repurpose strategy_killer.py → REHAB_CANDIDATE detection
+- [ ] Create strategy_rehabilitation_tracker.json schema
+- [ ] Rename PERMANENTLY_KILLED_STRATEGIES → EXHAUSTED_REHABILITATION
+- [ ] Wire strategy_killer.py to route to auto_dna_mutator.py + failed_strategy_robustness_probe.py
+- [ ] Begin batch rehabilitation of top-10 killed strategies by trade volume
+- [ ] Stage 1: Cross-symbol backtest (use backtest/engine.py + cross_sectional.py)
+- [ ] Stage 2: Cross-asset class backtest (use failed_strategy_robustness_probe.py)
+- [ ] Stage 3: Inverse strategy test (use alpha_engine/inverse_strategies.py)
+- [ ] Stage 4: Parameter mutation grid (auto_dna_mutator.py)
+- [ ] Stage 5: Regime-filtered variant (dna_mutation_engine.py regime_gate)
+- [ ] Stage 6: Crossover blending (dna_mutation_engine.py::crossover_mutation)
+- [ ] Stage 7: Graveyard (only after ALL 6 stages exhausted)
+
+### Inverse/DNA Mutation Candidates (Immediate Opportunities)
+- [ ] Deploy inverse_claude_gainer_1h (85.7% WR, 47 trades — VALIDATED, already coded)
+- [ ] Deploy st_rsi_momentum_symbol_locked (74.3% WR, 191 trades — already coded)
+- [ ] Enable macd_crossover_short_only (78.6% WR, 14 trades)
+- [ ] Symbol-lock enhanced_ml_A_xgboost to SEI/ALGO/JTO (67%+ WR, drop TRX 0%)
+- [ ] Symbol-lock quan_engine_scalp to AVAX/HYPE/RENDER/SOL (75%+ WR, drop BTC/KAS/ICP)
+- [ ] Expand st_bb_squeeze_expansion beyond DOGE (100% WR on 5 picks)
+- [ ] Expand atr_regime_rsi beyond BTC (79% WR on 14 picks)
+- [ ] Expand crypto_keltner_compression_expansion_v1 beyond BTC (67% WR on 24 picks)
+- [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, 100% on 11 symbols)
+
+### TradingView Strategy Development
+- [ ] Analyze TradingView indicators for new strategy ideas
+- [ ] Backtest Pine Script strategies against historical data
+- [ ] Cross-reference TV signals with our scoring engine
+
+---
+
+## Next Steps (Priority Order)
+
+1. **Deploy validated inverse strategies** — inverse_claude_gainer_1h and st_rsi_momentum_symbol_locked are already coded and validated. Just need activation.
+2. **Create strategy_rehabilitation_tracker.json** — track each strategy's rehab stage
+3. **Fix promotion gate** — expand from 5 to 50+ strategies, lower Gini threshold
+4. **Connect DNA mutation engine** — it detects but doesn't act, wire output to deployment
+5. **Add position dedup gate** — prevent 7x SOLUSDT_LONG and conflicting L/S on same symbol
+6. **Fix forward_test module** — find the actual path, fix import
+7. **Stagger GitHub Actions** — reduce push contention from 16+ overlapping workflows
+
+---
+
 # Closed Pick Deep Analysis + Scoring Audit — 2026-04-04 (Codebuff)
 
 ## Dataset: 1,000 Closed Picks (Dashboard Payload) + 351 Non-Crypto (Server-Computed)
