@@ -90,19 +90,59 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 
 ### Inverse/DNA Mutation Candidates (Immediate Opportunities)
 - [ ] Deploy inverse_claude_gainer_1h (85.7% WR, 47 trades — VALIDATED, already coded)
-- [ ] Deploy st_rsi_momentum_symbol_locked (74.3% WR, 191 trades — already coded)
-- [ ] Enable macd_crossover_short_only (78.6% WR, 14 trades)
+- [x] Deploy st_rsi_momentum_symbol_locked (74.3% WR, 191 trades — already in strategy_mutations.py)
+- [x] Enable macd_crossover_short_only (78.6% WR, 14 trades — already in strategy_mutations.py)
 - [ ] Symbol-lock enhanced_ml_A_xgboost to SEI/ALGO/JTO (67%+ WR, drop TRX 0%)
-- [ ] Symbol-lock quan_engine_scalp to AVAX/HYPE/RENDER/SOL (75%+ WR, drop BTC/KAS/ICP)
+- [x] Symbol-lock quan_engine_scalp to AVAX/TRX/XRP/ETC + night hours (65.1% WR — registered as mutation)
 - [ ] Expand st_bb_squeeze_expansion beyond DOGE (100% WR on 5 picks)
 - [ ] Expand atr_regime_rsi beyond BTC (79% WR on 14 picks)
 - [ ] Expand crypto_keltner_compression_expansion_v1 beyond BTC (67% WR on 24 picks)
-- [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, 100% on 11 symbols)
+- [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
+- [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
 ### TradingView Strategy Development
 - [ ] Analyze TradingView indicators for new strategy ideas
 - [ ] Backtest Pine Script strategies against historical data
 - [ ] Cross-reference TV signals with our scoring engine
+
+---
+
+## Completed Work (Claude Opus — extended session, 2026-04-04 02:30 UTC)
+
+### 50+ Data-Backed Scoring Rules (5 commits pushed)
+- [x] Symbol+Direction bonuses: 16 rules (LTCUSDT LONG +14, XMR LONG -20, BTCUSDT SHORT +5)
+- [x] Strategy+Symbol combos: 13 rules (FGC+AVAX +10, claude_gainer_1h+XMR -25)
+- [x] Blocked: MATICUSDT (424 phantom trades), UUSDT, XMR, ENAUSDT, IMXUSDT
+- [x] Killed: quan_engine_scalp (1793 trades, -353% PnL)
+- [x] Confidence trap: conf>=0.65 + elite<40 = -25 (581 picks at 9% WR)
+- [x] Consensus death zone: consensus_pct<0.67 = -10 (12.2% WR)
+- [x] Toxic combo: propfirm+triple_ema = -15 (1.7% WR, 481 picks)
+- [x] FGI contrarian LONGs: +15 boost (88% WR) instead of penalty
+- [x] Time: 16:00-17:00 UTC = -15 (9% WR), Sunday = -12, Tuesday = +5
+- [x] Adopted all 7 codebuff recommendations (conf -20, sweet +18, trust x2.0, etc.)
+
+### DNA Mutations: 8 New Variants Registered
+- [x] quan_engine_scalp_symbol_time_locked (65.1% WR, 86t, PF 1.89)
+- [x] quan_engine_scalp_best4_hours (68.0% WR, 50t, PF 2.35)
+- [x] quan_engine_scalp_inverse_weak_symbols (~83% WR, 507t)
+- [x] stochrsi_macd_combo_inverse_short (69.2% WR)
+- [x] widened_tp_momentum_carry_night_short (83% WR at hour-0)
+- [x] New mutation types: combo_filter, inverse_symbol_lock, inverse_direction
+
+### Strategy Expansion + Full Universe Autopsy
+- [x] st_fear_greed_contrarian: 5 -> 20 symbols (was artificially hardcoded)
+- [x] stochrsi_macd_combo: SALVAGED as inverse SHORT (69.2% WR)
+- [x] widened_tp_momentum_carry: SALVAGED (83% WR at hour-0 + SHORT)
+- [x] ttm_squeeze: UN-KILLED (only 2 real trades, 3/5 grade-gated)
+- [x] quan_engine_position: confirmed TRULY DEAD
+
+### TradingView Paper Trading (5 portfolios, 23 positions)
+- [x] SCALPER, TESTER, TRUSTOURSCORE, BROKIE, ZEROUNDERSCORE all filled
+- [x] Created tv-paper-trade skill for future automation
+
+### Dashboard Fixes
+- [x] KIMI path fix, Binance CORS proxy, ?? display bug fix
+- [x] atilaahmettaner MCP configured for backtesting/sentiment
 
 ---
 
