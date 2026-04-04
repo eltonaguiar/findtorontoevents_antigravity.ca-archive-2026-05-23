@@ -108,13 +108,27 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 
 ## Next Steps (Priority Order)
 
-1. **Deploy validated inverse strategies** — inverse_claude_gainer_1h and st_rsi_momentum_symbol_locked are already coded and validated. Just need activation.
-2. **Create strategy_rehabilitation_tracker.json** — track each strategy's rehab stage
-3. **Fix promotion gate** — expand from 5 to 50+ strategies, lower Gini threshold
-4. **Connect DNA mutation engine** — it detects but doesn't act, wire output to deployment
-5. **Add position dedup gate** — prevent 7x SOLUSDT_LONG and conflicting L/S on same symbol
-6. **Fix forward_test module** — find the actual path, fix import
-7. **Stagger GitHub Actions** — reduce push contention from 16+ overlapping workflows
+### P0 — Immediate (today/tomorrow)
+1. **Deploy validated inverse strategies** — inverse_claude_gainer_1h (85.7% WR) and st_rsi_momentum_symbol_locked (74.3% WR) are already coded in `alpha_engine/inverse_strategies.py`. Just need activation in quality_gates.py PROVEN_INVERSE_STRATEGIES.
+2. **Symbol-lock mutations** — enhanced_ml_A_xgboost to SEI/ALGO/JTO only; quan_engine_scalp to AVAX/HYPE/RENDER/SOL only. Use BLOCKED_STRATEGY_SYMBOL_PAIRS to drop toxic symbols.
+3. **Create strategy_rehabilitation_tracker.json** — schema with rehab stage, dates, results per stage. First batch: top-10 killed strategies by trade volume.
+
+### P1 — This week
+4. **Connect DNA mutation engine** — `auto_dna_mutator.py` detects super losers/winners but generates 0 mutations. Wire its output to actually create and deploy variants.
+5. **Fix promotion gate** — expand from 5 to 50+ strategies, lower Gini threshold from 0.40 (impossible) to 0.70.
+6. **Expand single-symbol winners** — st_bb_squeeze_expansion (100% DOGE→BTC/ETH/SOL), atr_regime_rsi (79% BTC→ETH/SOL), keltner_v1 (67% BTC→10 symbols).
+7. **Test st_fear_greed_contrarian on equities/ETFs** — 87.9% WR on crypto, VIX-based adaptation for stocks.
+
+### P2 — Next week
+8. **Stagger GitHub Actions** — reduce push contention from 16+ overlapping workflows.
+9. **Connect what-if analysis** — 26 portfolios exist in data but aren't used for decisions.
+10. **Score<40 phased rollout** — currently 69.3% of active picks have no score. Fix scoring coverage first, then soft-flag, then hard-block.
+
+### Resolved (no action needed)
+- ~~Finding 4: Duplicate active picks~~ — BY DESIGN (cross-system confluence)
+- ~~Finding 10-11: Duplicate combos / conflicting L/S~~ — BY DESIGN (3-pass dedup exists)
+- ~~Finding 12: forward_test module~~ — actual modules at forward_test_new_strategies.py etc.
+- ~~Finding 13: Failing test~~ — FIXED (assertion corrected)
 
 ---
 
