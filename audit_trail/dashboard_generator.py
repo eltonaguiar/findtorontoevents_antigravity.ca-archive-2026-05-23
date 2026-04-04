@@ -10463,7 +10463,12 @@ def generate():
         ]:
             for pick in pick_list:
                 _attach_strategy_concentration_meta(pick)
-                if not pick.get("score") and not pick.get("elite_score"):
+                # Fix: was `if not score and not elite_score` — but upstream
+                # systems populate `score` (e.g. 120.0) while leaving
+                # `elite_score` null, so the double-null guard never fires
+                # and 96% of picks got elite_score=None. Now recomputes
+                # elite_score whenever missing, regardless of raw score.
+                if not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
                     # Use Method C (ml_composite) when available — it's 2.5x more predictive
                     pick["score"] = (
