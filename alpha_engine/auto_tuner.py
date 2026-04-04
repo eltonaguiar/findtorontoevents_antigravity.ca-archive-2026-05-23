@@ -749,7 +749,8 @@ def get_disabled_strategies() -> set[str]:
     # Always include hard-disabled strategies
     disabled.update(HARD_DISABLED_STRATEGIES)
     # Always include permanently killed strategies (absolute block)
-    disabled.update(PERMANENTLY_KILLED)
+    # Use case-insensitive comparison for killed strategies
+    disabled.update({s.lower() for s in PERMANENTLY_KILLED})
     # Also merge stabilization/disabled_strategies.json (strategy_guard list)
     stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
     if stab_path.exists():
@@ -945,7 +946,8 @@ def apply_drawdown_gating(state: dict) -> tuple[int, int]:
         loss_streak = metrics.get("longest_losing_streak", 0)
 
         # Skip permanently killed — they're already blocked at a higher level
-        if strategy_name in PERMANENTLY_KILLED:
+        # Use case-insensitive comparison (strategies may arrive as lowercase)
+        if strategy_name.lower() in {s.lower() for s in PERMANENTLY_KILLED}:
             continue
 
         in_low_confidence = strategy_name in LOW_CONFIDENCE_STRATEGIES

@@ -813,11 +813,11 @@ SHORT outperforms LONG by 8pp. SHORT is under-represented (24% of volume).
 
 | # | Task | Impact | Effort | Status |
 |---|------|--------|--------|--------|
-| 1 | **Fix forward test pipeline** (0 picks) | Critical — Layer 6 broken | Medium | ❌ Not started |
+| 1 | **Fix forward test pipeline** (0 picks) | Critical — Layer 6 broken | Medium | ✅ FIXED (2026-04-04) |
 | 2 | **Add Score Floor ≥ 40 as hard gate** in quality_gates.py | High — eliminates 37% of losing volume | Low | ❌ Not started |
 | 3 | **Build rehabilitation pipeline router** — connect `strategy_killer.py` → `auto_dna_mutator.py` → `failed_strategy_robustness_probe.py` into unified 6-stage pipeline | High — extracts value from underperformers instead of destroying them | Medium | ❌ Not started |
 | 4 | **Refresh walk-forward** (21 days stale) | Medium — Layer 3 stale | Medium | ❌ Not started |
-| 5 | **Create `strategy_registry.json`** to track statuses | Medium — enables status model | Low | ❌ Not started |
+| 5 | **Create `strategy_registry.json`** to track statuses | Medium — enables status model | Low | ✅ DONE (2026-04-04) |
 | 6 | **Add `testing_health_check.py`** daily script | Medium — prevents future staleness | Medium | ❌ Not started |
 | 7 | **Run first scarcity analysis** | Medium — unlocks scarce winners | Low | ❌ Not started |
 | 8 | **Add hold time extension test** (EXPIRED = 94.9% WR) | Medium — could improve PnL significantly | Medium | ❌ Not started |

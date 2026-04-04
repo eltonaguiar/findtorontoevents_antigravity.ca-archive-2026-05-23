@@ -333,7 +333,8 @@ def cta_all_strategies(data: dict[str, pd.DataFrame]) -> list[dict]:
     # Run each CTA strategy
     for func in [cta_tsmom_blend, cta_donchian_55, cta_golden_cross,
                  cta_fx_multifactor, cta_commodity_momentum, cta_cross_asset_tsmom]:
-        if func.__name__ in _PERMANENTLY_KILLED:
+        # Use case-insensitive comparison
+        if func.__name__.lower() in {s.lower() for s in _PERMANENTLY_KILLED}:
             continue
         try:
             sigs = func(data)
