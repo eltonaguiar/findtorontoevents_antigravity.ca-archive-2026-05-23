@@ -57,24 +57,34 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/data/portfolio_copytrader.json \
-                  alpha_engine/data/portfolio_copytrader_raw.json \
-                  copy_trader_intel/data/ battleground/data/ 2>/dev/null || true
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "copy-trader forward-test: $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]"
+          # Save our target files, then reset to origin and reapply (avoids rebase)
+          TARGET_FILES="alpha_engine/data/portfolio_copytrader.json alpha_engine/data/portfolio_copytrader_raw.json copy_trader_intel/data battleground/data"
 
-          # Fast push: try direct push, pull --rebase only if rejected
+          # Snapshot our changes to a temp dir
+          SNAP=$(mktemp -d)
+          for f in $TARGET_FILES; do
+            [ -e "$f" ] && (mkdir -p "$SNAP/$(dirname $f)" && cp -r "$f" "$SNAP/$(dirname $f)/") || true
+          done
+
           for i in 1 2 3 4 5; do
             echo "=== Push attempt $i/5 ==="
+            # Fetch latest and hard-reset to it (fast on shallow repo)
+            git fetch --depth=1 --no-recurse-submodules origin main || true
+            git reset --hard origin/main --quiet
+            # Restore our files from snapshot
+            for f in $TARGET_FILES; do
+              [ -e "$SNAP/$f" ] && cp -rf "$SNAP/$f" "$(dirname $f)/" || true
+            done
+            git add $TARGET_FILES 2>/dev/null || true
+            if git diff --cached --quiet; then
+              echo "No changes after reset"
+              exit 0
+            fi
+            git commit -m "copy-trader forward-test: $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" --quiet
             if git push origin main 2>&1; then
               echo "Pushed successfully on attempt $i"
               exit 0
             fi
-            echo "Push rejected, pulling with rebase..."
-            git pull --rebase --no-recurse-submodules origin main 2>/dev/null || {
-              git rebase --abort 2>/dev/null || true
-              git pull --no-rebase --no-recurse-submodules -X ours origin main 2>/dev/null || true
-            }
             sleep $((i * 2))
           done
           echo "ERROR: All push attempts failed"
