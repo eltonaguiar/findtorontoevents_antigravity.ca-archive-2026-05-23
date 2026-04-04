@@ -153,6 +153,32 @@ INVERSE_SYMBOL_VARIANTS: Dict[str, Dict[str, Any]] = {
 # Inverse contrarian variants: parent's LONG signal used as SHORT indicator
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Revival variants: resurrecting killed strategies on proven symbol+direction
+# ---------------------------------------------------------------------------
+
+REVIVAL_VARIANTS: Dict[str, Dict[str, Any]] = {
+    "obv_divergence_revival": {
+        "parent": "st_obv_support_divergence",
+        "mutation_type": "symbol_direction_lock",
+        "status": "CANDIDATE",
+        "allowed_symbols": ["DOTUSDT", "ETHUSDT", "OPUSDT", "APTUSDT"],
+        "allowed_direction": "LONG",
+        "recent_wr": 0.73,
+        "recent_trades": 11,
+        "backtest_wr": None,  # Needs backtesting — forward-test data only
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent st_obv_support_divergence is in PERMANENTLY_KILLED but "
+            "recent 11 trades show 73% WR. All wins are LONG on DOT (3 wins), "
+            "ETH, OP, APT. Revival locks to these 4 symbols + LONG-only. "
+            "OBV divergence near support + RSI < 45 is the core signal. "
+            "Symbol-lock isolates the profitable subset."
+        ),
+        "monitor_closely": True,
+    },
+}
+
 INVERSE_CONTRARIAN_VARIANTS: Dict[str, Dict[str, Any]] = {
     "stochrsi_macd_combo_inverse_short": {
         "parent": "stochrsi_macd_combo",
@@ -198,6 +224,7 @@ ALL_MUTATIONS: Dict[str, Dict[str, Any]] = {
     **DIRECTION_FILTERED_VARIANTS,
     **COMBO_FILTERED_VARIANTS,
     **INVERSE_SYMBOL_VARIANTS,
+    **REVIVAL_VARIANTS,
     **INVERSE_CONTRARIAN_VARIANTS,
 }
 
@@ -265,6 +292,22 @@ def check_mutation_filter(
                 )
             return True, "Passes inverse-symbol filter"
 
+    # Check revival variants (symbol + direction lock)
+    for variant_id, cfg in REVIVAL_VARIANTS.items():
+        if strategy == variant_id:
+            sym_upper = symbol.upper()
+            if sym_upper not in cfg["allowed_symbols"]:
+                return False, (
+                    f"Symbol {sym_upper} not in allowed list for "
+                    f"revival mutation {variant_id}"
+                )
+            if direction.upper() != cfg["allowed_direction"]:
+                return False, (
+                    f"Direction {direction} not allowed for "
+                    f"revival mutation {variant_id} (requires {cfg['allowed_direction']})"
+                )
+            return True, "Passes revival symbol+direction filter"
+
     # Not a mutation strategy — always allowed
     return True, "Not a mutation strategy"
 
@@ -306,5 +349,10 @@ def get_mutation_for_parent(
         elif mutation_type == "inverse_symbol_lock":
             if symbol.upper() in cfg["inverse_symbols"]:
                 return variant_id
+
+        elif mutation_type == "symbol_direction_lock":
+            if symbol.upper() in cfg["allowed_symbols"]:
+                if direction.upper() == cfg["allowed_direction"]:
+                    return variant_id
 
     return None
