@@ -471,6 +471,28 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
+### 🏆 THEWINNERS Portfolio Built (2026-04-04 16:55 UTC)
+
+**Account:** THEWINNERS USD ($1,000 initial, equity $999.51)
+**Strategy:** Only TV-verified winning picks
+
+| Pos | Symbol | Side | Entry | TP | SL | Strategy | Historical Edge |
+|-----|--------|------|-------|-----|-----|----------|-----------------|
+| 1 | AVAX | SHORT | $8.96 | $8.10 | $9.90 | SHORT-Only v1.3 | +9.68% |
+| 2 | ETH | SHORT | $2,059.93 | $1,854 | $2,163 | SHORT-Only v1.3 | +15.04% |
+| 3 | BNB | LONG | $592.33 | $621 | $574 | Trend-Pullback v1.1 | +49.75% |
+| 4 | SOL | LONG | $81.20 | $89.29 | $77.11 | Trend-Pullback v1.1 | +21.96% |
+| 5 | ADA | LONG | $0.2464 | $0.2710 | $0.2315 | Trend-Pullback v1.2 | +10.38% |
+| 6 | LINK | LONG | $8.71 | $10.03 | $8.07 | Momentum Breakout v1.0 | +18.16% |
+
+**BTC skipped:** $67K/unit too expensive for $1K budget (min order would require ~$4,500 margin).
+
+**Combined historical expected: +125.97% if past results repeat**
+
+**Check-in doc for peers:** See [`PEER_CHECKIN.MD`](PEER_CHECKIN.MD)
+
+---
+
 ### ✅ THIRD EDGE: SHORT-Only v1.3 (TV VERIFIED: 16:10 UTC)
 
 **Grid search revealed: SHORTs carry the edge.** In top variants, shorts have PF 1.36-1.43 while longs sit near break-even (PF 0.93-1.17). Built pure SHORT-only strategy:
