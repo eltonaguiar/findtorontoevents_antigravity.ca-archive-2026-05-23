@@ -71,15 +71,16 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 _GHOST_SYSTEMS: set[str] = set()
 LOCK_FILE = ROOT / "audit_trail" / "data" / ".generator.lock"
-MAX_CLOSED_PICKS = 1000  # v101: halved from 2000 to cut payload ~7MB for mobile
+MAX_CLOSED_PICKS = 1200  # v102: bumped from 1000 to accommodate non-crypto history
 RESERVED_TRACK_RECORD_CLOSED_PICKS = 250
+RESERVED_NON_CRYPTO_CLOSED_PICKS = 200  # Guarantee non-crypto picks survive the cap
 PAYLOAD_SIZE_WARN_KB = 2048  # Warn if payload exceeds 2MB
 
 # v101: Strip heavy fields from closed picks to reduce payload size
 _CLOSED_PICK_KEEP_FIELDS = {
     "symbol", "direction", "strategy", "entry_price", "exit_price", "take_profit",
     "stop_loss", "pnl_pct", "net_pnl_pct", "score", "timestamp", "closed_at",
-    "exit_reason", "status", "source_system", "asset_class", "confidence",
+    "exit_reason", "status", "source_system", "asset_class", "category", "confidence",
     "trust_score", "trust_tier", "trade_timeframe", "timeframe", "id",
     "elite_score", "elite_grade", "grade", "forward_wr", "forward_trades",
     "strat_fwd_wr", "strat_fwd_pf", "strat_fwd_trades", "track_record",
@@ -2618,6 +2619,17 @@ def _derive_asset_class(
     if _symbol_strongly_crypto(stripped_symbol):
         return "CRYPTO"
 
+    # 1b. Unambiguous forex/commodity: =X or =F suffix overrides upstream hints.
+    # Upstream data often mislabels these (e.g. AUDJPY=X tagged as "crypto").
+    if raw_symbol.endswith("=X") and len(stripped_symbol) == 6:
+        _b3, _q3 = stripped_symbol[:3], stripped_symbol[3:6]
+        if _b3 in _FOREX_PREFIXES and _q3 in _FOREX_PREFIXES:
+            return "FOREX"
+    if is_explicit_futures_contract:
+        _fr = stripped_symbol[:2]
+        if _fr in _COMMODITY_ROOTS:
+            return "COMMODITY"
+
     # 2. Explicit hints from the raw payload (after symbol-based crypto lock-in).
     hint_keys = (
         "asset_class",
@@ -3631,11 +3643,16 @@ _VERIFIED_ALPHA_COPY_PREFIXES = (
 _TRACK_RECORD_CLOSED_SOURCES = {
     "copy_trader_intel",
     "multi_asset_copytrader",
+    "multi_asset",
+    "multi_asset_institutional",
     "pm_whale_signals",
     "pm_kalshi_signals",
     "polymarket_signals",
     "prediction_market_consensus",
 }
+# Non-crypto asset classes that should always have reserved closed-pick slots.
+# Without reservation, high-frequency crypto picks crowd them out of the 1000 cap.
+_NON_CRYPTO_ASSET_CLASSES = {"EQUITY", "ETF", "FOREX", "FUTURES", "COMMODITY", "BOND"}
 
 
 def _track_stats_key(strategy: str, symbol: str) -> str:
@@ -3865,19 +3882,26 @@ def _should_reserve_closed_pick_for_track_record(pick: dict) -> bool:
     source = str((pick or {}).get("source_system", "") or "").strip().lower()
     if source in _TRACK_RECORD_CLOSED_SOURCES:
         return True
+    # Reserve non-crypto picks so they aren't crowded out by high-frequency crypto
+    asset_class = str((pick or {}).get("asset_class") or (pick or {}).get("category") or "").upper().strip()
+    if asset_class in _NON_CRYPTO_ASSET_CLASSES:
+        return True
     return _is_verified_alpha_pick(pick)
+
+
+_NC_ASSET_CLASSES = {"FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "ETF", "BOND"}
 
 
 def _build_recent_closed_picks(
     resolved_closed: list[dict],
     max_picks: int = MAX_CLOSED_PICKS,
     reserved_slots: int = RESERVED_TRACK_RECORD_CLOSED_PICKS,
+    nc_reserved_slots: int = RESERVED_NON_CRYPTO_CLOSED_PICKS,
 ) -> list[dict]:
-    """Build the published closed list while reserving room for audited track-record sources.
+    """Build the published closed list with reservations for track-record and non-crypto.
 
-    Pure recency truncation was hiding copy-trader / prediction-market history behind
-    bulk high-frequency ledgers, which made the Closed tab and CSV exports imply that
-    those systems had no realized history. Reserve a modest slice for them.
+    Two reservation passes run first (non-crypto + track-record) so that the
+    payload cap never crowds out equity/forex/commodity/ETF history.
     """
     ordered = sorted(
         resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True
@@ -3886,21 +3910,39 @@ def _build_recent_closed_picks(
         return ordered
 
     reserved_slots = max(0, min(int(reserved_slots), int(max_picks)))
-    reserved: list[dict] = []
+    nc_reserved_slots = max(0, min(int(nc_reserved_slots), int(max_picks) - reserved_slots))
     seen: set[tuple] = set()
+
+    # Pass 1: Reserve non-crypto closed picks
+    nc_reserved: list[dict] = []
+    for pick in ordered:
+        ac = str(pick.get("asset_class", "")).upper()
+        cat = str(pick.get("category", "")).upper()
+        if ac not in _NC_ASSET_CLASSES and cat not in _NC_ASSET_CLASSES:
+            continue
+        key = _closed_pick_identity(pick)
+        if key in seen:
+            continue
+        nc_reserved.append(pick)
+        seen.add(key)
+        if len(nc_reserved) >= nc_reserved_slots:
+            break
+
+    # Pass 2: Reserve track-record picks (copy-traders, prediction markets)
+    tr_reserved: list[dict] = []
     for pick in ordered:
         if not _should_reserve_closed_pick_for_track_record(pick):
             continue
         key = _closed_pick_identity(pick)
         if key in seen:
             continue
-        reserved.append(pick)
+        tr_reserved.append(pick)
         seen.add(key)
-        if len(reserved) >= reserved_slots:
+        if len(tr_reserved) >= reserved_slots:
             break
 
-    recent_closed: list[dict] = list(reserved)
-    remaining_slots = max(0, max_picks - len(recent_closed))
+    # Pass 3: Fill remaining slots with most recent picks
+    recent_closed: list[dict] = nc_reserved + tr_reserved
     for pick in ordered:
         key = _closed_pick_identity(pick)
         if key in seen:
@@ -3910,13 +3952,11 @@ def _build_recent_closed_picks(
         if len(recent_closed) >= max_picks:
             break
 
-    if remaining_slots <= 0:
-        return sorted(
-            recent_closed[:max_picks],
-            key=lambda x: x.get("timestamp", ""),
-            reverse=True,
-        )
-    return sorted(recent_closed, key=lambda x: x.get("timestamp", ""), reverse=True)
+    return sorted(
+        recent_closed[:max_picks],
+        key=lambda x: x.get("timestamp", ""),
+        reverse=True,
+    )
 
 
 def _compute_verified_alpha_summary(
@@ -6093,6 +6133,33 @@ def collect_all_picks():
 
     if _ghost_skipped:
         log.info("Skipped %d ghost systems", _ghost_skipped)
+
+    # ── MySQL non-crypto closed picks ──
+    # The local JSON files have sparse non-crypto closed data. Pull from MySQL
+    # trading_picks table which has comprehensive equity/forex/commodity history.
+    try:
+        from audit_trail.mysql_client import mysql_fetch_closed_non_crypto
+        mysql_closed = mysql_fetch_closed_non_crypto(max_age_days=60, limit=800)
+        if mysql_closed:
+            # Deduplicate: skip if same symbol+direction+strategy already in closed
+            existing_keys = set()
+            for p in closed:
+                _k = (p.get("symbol", ""), p.get("direction", ""), p.get("strategy", ""),
+                       str(p.get("pnl_pct", "")))
+                existing_keys.add(_k)
+            added = 0
+            for mp in mysql_closed:
+                _k = (mp.get("symbol", ""), mp.get("direction", ""), mp.get("strategy", ""),
+                       str(mp.get("pnl_pct", "")))
+                if _k not in existing_keys:
+                    existing_keys.add(_k)
+                    closed.append(mp)
+                    all_closed_including_expired.append(mp)
+                    added += 1
+            if added:
+                log.info("MySQL: added %d non-crypto closed picks (deduped from %d)", added, len(mysql_closed))
+    except Exception as e:
+        log.warning("MySQL non-crypto fetch skipped: %s", e)
 
     return active, closed, all_closed_including_expired
 
@@ -10283,10 +10350,13 @@ def generate():
     # ── v100: Non-crypto quality gate (FINAL pass, after score booster) ──
     # Systems with zero non-crypto track record should not score 100 on
     # equity/forex picks. Applied last so score_booster can't override it.
+    # NOTE: Use resolved_closed (full list) instead of payload["picks"]["recent_closed"]
+    # (capped to 1000). The cap crowded out non-crypto closed picks, causing the gate
+    # to see zero history and apply a 0.35x penalty even to systems with real track records.
     _NC_ASSET_CLASSES = {"EQUITY", "FOREX", "COMMODITY", "FUTURES", "ETF"}
     _nc_sys_closed = {}
-    for _p in payload["picks"]["recent_closed"]:
-        _pac = (_p.get("asset_class") or "").upper()
+    for _p in resolved_closed:
+        _pac = (_p.get("asset_class") or _p.get("category") or "").upper()
         if _pac in _NC_ASSET_CLASSES:
             _psys = _p.get("source_system", "")
             _nc_sys_closed[_psys] = _nc_sys_closed.get(_psys, 0) + 1
