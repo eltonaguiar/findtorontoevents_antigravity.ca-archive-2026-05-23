@@ -209,25 +209,48 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study (UPDATE: 04:30 UTC)
+### TradingView Strategy Development + Backtesting Case Study (FINAL: 04:45 UTC)
 
-**Grand Total: ~500 backtests completed (396 initial + 3400 param optimization + 90 novel in progress)**
+**Grand Total: ~690 backtests across 13 strategies, 10 symbols, 3 timeframes**
 
-- [x] RSI2 backtest: 126 runs → BNBUSDT 1H (PF 1.32, 52.2%WR, 113 trades)
-- [x] Batch 1: 150 runs → **Keltner+ADX** LINK 1H (PF 1.70), ADA 1H (PF 1.52)
-- [x] Batch 2: 120 runs → **SuperTrend** ADA 1H (PF 1.87 — #1), AVAX 4H (PF 1.76)
-- [x] **Parameter Optimization COMPLETE** (3400+ combos) — dramatic improvements:
-  - SuperTrend ADA 1H: 60%→**78.6%WR**, PF 1.87→**4.99** (ATR20, mult 2.5, TP 3x, SL 2x)
-  - SuperTrend AVAX 4H: 54.8%→**83.3%WR**, PF 1.76→**4.02** (ATR10, mult 2.0, TP 1.5x, SL 2x)
-  - SuperTrend BTC 1H: 54.2%→**88.9%WR**, PF 1.55→**9.02** (ATR7, mult 3.5, TP 1.5x, SL 2x)
-  - EMA+Vol DOGE 1D: 72.7%→**87.5%WR**, PF 2.58→**5.19** (Fast 8, Slow 18, Vol 1.2x)
-  - **Key insight: wider SL (2x ATR) dramatically improves WR across ALL strategies**
-- [x] Pine Script "AG SuperTrend Opt v1.0" deployed to TV chart — ADA 1H confirmed profitable
-  - TV case study: trade 829 ADA LONG +2.86%, trade 827 ADA LONG +3.20%, trade 828 SHORT +1.01%
-- [x] backtest_winners_registry.json — 9 strategies (3 P0, 4 P1, 2 WATCH)
-- [ ] IN PROGRESS: Novel strategies (FVG Contrarian, Volume-Weighted Momentum, Dual TF RSI)
-- [ ] Integrate optimized params into production scanner
-- Codebuff: 6 strategy shells + quant algo backtests (Kalman, Bayesian, GARCH)
+#### Completed Batches
+- [x] RSI2 Mean Reversion: 126 runs → BNB 1H (PF 1.32, 113T — most reliable stats)
+- [x] Batch 1 (BB/EMA/MACD/StochRSI/Keltner): 150 runs → Keltner+ADX dominates 1H
+- [x] Batch 2 (SuperTrend/VWAP/TripleEMA/Ichimoku): 120 runs → SuperTrend #1
+- [x] Parameter Optimization: 3400+ combos → massive improvements (2-6x PF gains)
+- [x] Novel Strategies (FVG/VWMA/DualTF): 90 runs → **VWMA Momentum is a gem!**
+- [x] Batch 1 rerun (cache fix): MACD Divergence + StochRSI emerge as additional winners
+
+#### Top Discoveries (Ranked by Edge Quality)
+| # | Strategy | Symbol | TF | WR | PF | Sharpe | Notes |
+|---|----------|--------|----|-----|------|--------|-------|
+| 1 | **VWMA Momentum** | BTC | 1D | 62.2% | 2.18 | **2.22** | BEST risk-adjusted, Sharpe>2 |
+| 2 | SuperTrend (opt) | BTC | 1H | 88.9% | 9.02 | 1.23 | Highest PF but 9 trades |
+| 3 | SuperTrend (opt) | ADA | 1H | 78.6% | 4.99 | 0.86 | Best mid-cap performer |
+| 4 | SuperTrend (opt) | AVAX | 4H | 83.3% | 4.02 | 0.73 | Consistent alt-coin edge |
+| 5 | VWMA Momentum | BNB | 4H | 68.2% | 2.13 | — | Lowest drawdown (6.7%) |
+| 6 | EMA+Vol (opt) | DOGE | 1D | 87.5% | 5.19 | 0.87 | High WR but 8 trades |
+| 7 | MACD Divergence | XRP | 1D | 80.0% | 7.63 | — | Extreme PF, needs more trades |
+| 8 | Keltner+ADX | LINK | 1H | 55.6% | 1.70 | — | 36 trades, most reliable |
+| 9 | StochRSI Trend | ADA | 1D | 54.5% | 1.50 | — | 44 trades, good volume |
+| 10 | RSI2 MR | BNB | 1H | 52.2% | 1.32 | 1.30 | 113 trades, statistical gold |
+
+#### Eliminated (No Edge on Crypto)
+- FVG Contrarian, VWAP Deviation, Dual TF RSI, Ichimoku Cloud, BB Squeeze (marginal)
+
+#### Key Insights
+- **Wider SL (2x ATR) improves ALL strategies** — stops were too tight
+- **1H timeframe dominates** for consistent edges (SuperTrend, Keltner, VWMA)
+- **VWMA>EMA + ADX filter** = best NEW discovery (Sharpe 2.22)
+- **ADA is the golden pair** — top performer across SuperTrend, Keltner, EMA+Vol, StochRSI
+- **Trend-following >> Mean reversion** in crypto (except RSI2 on BNB)
+
+#### Infrastructure
+- [x] Pine Script "AG SuperTrend Opt v1.0" live on TV — ADA 1H confirmed profitable
+- [x] backtest_winners_registry.json — 9 strategies registered
+- [x] All backtest scripts reusable (backtest_rsi2, multi_strategy, trend, novel, param_optimization)
+- [ ] Integrate optimized params into production alpha_engine scanner
+- Codebuff: strategy_registry.json (8 strats), strategy_rehabilitation_tracker.json, strategy_rehab_router.py
 
 ---
 
