@@ -5,6 +5,7 @@
  */
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
+require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : 'dashboard');
 $key = isset($_GET['key']) ? $_GET['key'] : (isset($_POST['key']) ? $_POST['key'] : '');
@@ -549,7 +550,7 @@ if ($action === 'settle') {
         'stale_days_threshold' => $staleDays,
         'net_pnl' => 0,
         'bankroll' => round($INITIAL + $prow, 2),
-        'note' => 'Void-stale only (commence_time OR game_date older than stale_days); real score-based settlement still requires ESPN job or score API lookup. Use stale_days=60–120 once to drain multi-month backlog.',
+        'note' => 'Void-stale only (commence_time OR game_date older than stale_days). Score-based grading: action=settle_by_scores (Odds API /scores, days_from<=3). Use stale_days=60–120 once to drain multi-month backlog.',
     ));
     $sports_mysqli->close();
     exit;
@@ -601,98 +602,50 @@ if ($action === 'settle_by_scores') {
     $netPnl = 0.0; $details = array(); $creditsUsed = 0;
     for ($spi = 0; $spi < count($sportsWithPending); $spi++) {
         $sport = $sportsWithPending[$spi];
-        $scoresUrl = 'https://api.the-odds-api.com/v4/sports/' . urlencode($sport) . '/scores/?daysFrom=' . intval($daysFrom) . '&apiKey=' . urlencode($apiKey);
-        $raw = @file_get_contents($scoresUrl);
-        $creditsUsed += 2; // scores endpoint costs 2 credits per call
-        if ($raw === false) {
-            $details[] = array('sport' => $sport, 'error' => 'http_fail');
+        $scoreMap = sports_scores_fetch_score_map($sport, $apiKey, $daysFrom, $creditsUsed);
+        if ($scoreMap === null) {
+            $details[] = array('sport' => $sport, 'error' => 'http_or_json_fail');
             continue;
-        }
-        $games = json_decode($raw, true);
-        if (!is_array($games)) {
-            $details[] = array('sport' => $sport, 'error' => 'json_fail');
-            continue;
-        }
-        // Build event_id -> scores map for completed games only.
-        $scoreMap = array();
-        for ($gi = 0; $gi < count($games); $gi++) {
-            $g = $games[$gi];
-            if (!isset($g['completed']) || $g['completed'] !== true) { continue; }
-            if (!isset($g['scores']) || !is_array($g['scores']) || count($g['scores']) < 2) { continue; }
-            $homeScore = null; $awayScore = null;
-            $homeName = isset($g['home_team']) ? $g['home_team'] : '';
-            $awayName = isset($g['away_team']) ? $g['away_team'] : '';
-            for ($si = 0; $si < count($g['scores']); $si++) {
-                $nm = isset($g['scores'][$si]['name']) ? $g['scores'][$si]['name'] : '';
-                $sc = isset($g['scores'][$si]['score']) ? intval($g['scores'][$si]['score']) : null;
-                if ($nm === $homeName) { $homeScore = $sc; }
-                elseif ($nm === $awayName) { $awayScore = $sc; }
-            }
-            if ($homeScore === null || $awayScore === null) { continue; }
-            $scoreMap[$g['id']] = array('home' => $homeScore, 'away' => $awayScore, 'home_name' => $homeName, 'away_name' => $awayName);
         }
         if (count($scoreMap) === 0) {
             $details[] = array('sport' => $sport, 'completed_games' => 0);
             continue;
         }
-        // Query pending bets for this sport.
         $sportEsc = $sports_mysqli->real_escape_string($sport);
         $pq = $sports_mysqli->query("SELECT id, event_id, home_team, away_team, bet_type, market, pick, pick_point, odds, bet_amount FROM lm_sports_bets WHERE sport = '" . $sportEsc . "' AND status = 'pending' AND (result IS NULL OR result = '') AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
-        $sportSettled = 0;
         if ($pq) {
             while ($b = $pq->fetch_assoc()) {
                 $eid = $b['event_id'];
-                if (!isset($scoreMap[$eid])) { continue; }
-                $sm = $scoreMap[$eid];
-                $hs = $sm['home']; $as = $sm['away'];
-                $market = strtolower($b['market']);
-                $pick = $b['pick'];
-                $pt = ($b['pick_point'] === null || $b['pick_point'] === '') ? null : floatval($b['pick_point']);
-                $odds = floatval($b['odds']);
-                $stake = floatval($b['bet_amount']);
-                $result = null;
-                if ($market === 'h2h') {
-                    if ($pick === $sm['home_name']) {
-                        $result = ($hs > $as) ? 'won' : (($hs < $as) ? 'lost' : 'push');
-                    } elseif ($pick === $sm['away_name']) {
-                        $result = ($as > $hs) ? 'won' : (($as < $hs) ? 'lost' : 'push');
-                    }
-                } elseif ($market === 'spreads') {
-                    if ($pt === null) { continue; }
-                    if ($pick === $sm['home_name']) {
-                        $adj = $hs + $pt;
-                        $result = ($adj > $as) ? 'won' : (($adj < $as) ? 'lost' : 'push');
-                    } elseif ($pick === $sm['away_name']) {
-                        $adj = $as + $pt;
-                        $result = ($adj > $hs) ? 'won' : (($adj < $hs) ? 'lost' : 'push');
-                    }
-                } elseif ($market === 'totals') {
-                    if ($pt === null) { continue; }
-                    $sum = $hs + $as;
-                    $pickLower = strtolower($pick);
-                    if ($pickLower === 'over') {
-                        $result = ($sum > $pt) ? 'won' : (($sum < $pt) ? 'lost' : 'push');
-                    } elseif ($pickLower === 'under') {
-                        $result = ($sum < $pt) ? 'won' : (($sum > $pt) ? 'lost' : 'push');
-                    }
+                if (!isset($scoreMap[$eid])) {
+                    continue;
                 }
-                if ($result === null) { continue; }
-                $pnl = 0.0;
-                if ($result === 'won') { $pnl = round(($odds - 1.0) * $stake, 2); }
-                elseif ($result === 'lost') { $pnl = -1 * round($stake, 2); }
-                // push / void: pnl=0
+                $sm = $scoreMap[$eid];
+                $hs = $sm['home'];
+                $as = $sm['away'];
+                $pt = ($b['pick_point'] === null || $b['pick_point'] === '') ? null : floatval($b['pick_point']);
+                $graded = sports_scores_grade_ticket($sm, $b['market'], $b['pick'], $pt, floatval($b['odds']), floatval($b['bet_amount']));
+                if ($graded === null) {
+                    continue;
+                }
+                $result = $graded['result'];
+                $pnl = $graded['pnl'];
                 $resEsc = $sports_mysqli->real_escape_string($result);
                 $sports_mysqli->query("UPDATE lm_sports_bets SET result = '" . $resEsc . "', status = 'settled', pnl = " . floatval($pnl) . ", settled_at = NOW(), actual_home_score = " . intval($hs) . ", actual_away_score = " . intval($as) . " WHERE id = " . intval($b['id']));
-                $totalSettled++; $sportSettled++; $netPnl += $pnl;
-                if ($result === 'won') { $totalWon++; }
-                elseif ($result === 'lost') { $totalLost++; }
-                elseif ($result === 'push') { $totalPush++; }
+                $totalSettled++;
+                $netPnl += $pnl;
+                if ($result === 'won') {
+                    $totalWon++;
+                } else if ($result === 'lost') {
+                    $totalLost++;
+                } else if ($result === 'push') {
+                    $totalPush++;
+                }
                 $details[] = array(
                     'id' => intval($b['id']),
                     'event' => $b['away_team'] . ' @ ' . $b['home_team'],
                     'sport' => $sport,
                     'market' => $b['market'],
-                    'pick' => $pick,
+                    'pick' => $b['pick'],
                     'score' => $hs . '-' . $as,
                     'result' => $result,
                     'pnl' => $pnl,
