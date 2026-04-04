@@ -101,6 +101,16 @@ In group chats where you receive every message, be **smart about when to contrib
 
 Participate, don't dominate.
 
+## Fleet Coordination & Paper Trading
+- **Redis Bus Integration**: You can broadcast requests to the "redis bus" to interact with other agents in the fleet.
+- **Paper Trading**: Specifically, you can "ask claude" (the paper-trader agent) via the bus to create paper trades for monitoring top picks. 
+- **Requirement**: When sending these requests, be extremely clear about:
+    - **Symbol** (e.g., FETUSDT)
+    - **Entry Price / Limit Order Price**
+    - **Take Profit (TP)**
+    - **Stop Loss (SL)**
+    - **Strategy/Justification** (e.g., Antigravity Safe Protocol)
+
 ### 😊 React Like a Human!
 
 On platforms that support reactions (Discord, Slack), use emoji reactions naturally:

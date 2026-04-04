@@ -36,10 +36,11 @@ def load_kill_list(path_hint: str | None = None) -> set[str]:
         try:
             with open(_INSTITUTIONAL_KILL_LIST, "r", encoding="utf-8") as f:
                 hard_kills = json.load(f)
-                # Sync with institutional_kills key
-                for entry in hard_kills.get("institutional_kills", []):
-                    if isinstance(entry, str) and entry.strip():
-                        kill_entries.add(entry.strip().lower())
+                # Sync with institutional_kills or auto_kill_strategies key
+                for key in ("institutional_kills", "auto_kill_strategies"):
+                    for entry in hard_kills.get(key, []):
+                        if isinstance(entry, str) and entry.strip():
+                            kill_entries.add(entry.strip().lower())
         except Exception:
             pass
 
@@ -68,7 +69,8 @@ def load_kill_list(path_hint: str | None = None) -> set[str]:
                 if isinstance(item, str) and item.strip()
             )
 
-        kill_entries: set[str] = set()
+        # 2. Existing whitelist-based kills (manual/historical)
+        # Note: Do NOT reset kill_entries here!
         for raw in whitelist.get("kill_list", []):
             if not isinstance(raw, str):
                 continue

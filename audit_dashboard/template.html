@@ -4667,6 +4667,7 @@ const colTips = {
   '_ic_track': 'TRACK RECORD (IC=0.173) - #2 winner predictor. Shows SYMBOL-SPECIFIC win rate when 3+ trades exist for this strategy+symbol combo (bold). Falls back to strategy-wide WR (italic) when 5+ strategy trades but <3 symbol trades. Green >=55%, Yellow 45-55%, Red <45%, Gray dash = no data.',
   '_ic_htf': 'HTF ALIGNMENT (IC=0.160) - #4 winner predictor. Shows higher-timeframe bias confirmation. Arrow up = HTF bullish, Arrow down = HTF bearish, Dash = neutral/unknown.',
   '_ic_strong': 'STRONG SIGNAL - Pick passed the 5-filter institutional quality gate: regime alignment, R:R >= 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.',
+  'antigravity_score': 'ANTIGRAVITY SCORE (0-100) - Institutional-grade safety metric. 80+ = SAFE (Institutional Buy), 60-79 = PROBABLE (Confirmed), 40-59 = SPECULATIVE, <40 = AVOID. Incorporates ML confidence (80+) and Whale Intensity (60+).',
 };
 
 // ?? Meme / high-volatility coin warning ??
@@ -4913,6 +4914,14 @@ function _picksTableInner(picks, cols) {
         const safetyBadge = p.safety === 'SAFE' ? `<span style="display:inline-block;margin-left:3px;background:#22c55e33;color:#22c55e;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Proven safe based on historical WR'}">SAFE</span>` : p.safety === 'LIKELY' ? `<span style="display:inline-block;margin-left:3px;background:#3b82f633;color:#3b82f6;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Likely profitable based on history'}">LIKELY</span>` : p.safety === 'RISKY' ? `<span style="display:inline-block;margin-left:3px;background:#ef444433;color:#ef4444;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Poor historical performance'}">RISKY</span>` : '';
         const superGlow = p.super_pick ? 'box-shadow:0 0 8px #f59e0b88;' : '';
         return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px;${superGlow}">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${superBadge}${safetyBadge}${mcBadge}${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+      }
+      if (c.key === 'antigravity_score') {
+        const as = p.antigravity_score;
+        if (as == null) return `<td class="num" style="color:var(--text-dim)">\u2014</td>`;
+        const color = as >= 80 ? '#22c55e' : as >= 60 ? '#3b82f6' : as >= 40 ? '#f59e0b' : '#ef4444';
+        const tip = (p.antigravity_tooltip || 'Safe Trading Protocol score (0-100). Higher is safer for institutional execution.').replace(/"/g, '&quot;');
+        const safeBadge = p.antigravity_safe ? ' <span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="Institutional Proof: ML Confidence \u2265 80, Whale Index \u2265 60">SAFE</span>' : '';
+        return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:32px;padding:3px 8px;border-radius:10px;font-weight:700;color:#fff;background:${color};font-size:11px;cursor:help;box-shadow:0 0 5px ${color}44" title="${tip}">${as}${safeBadge}</span></td>`;
       }
       if (c.key === 'trust_score') {
         const ts = p.trust_score;
@@ -5431,6 +5440,7 @@ function _picksTableInner(picks, cols) {
 
 // All available columns - user can toggle visibility via gear icon
 const allActiveCols = [
+  {key:'antigravity_score',label:'AGV', default:true, tip:'Antigravity Safe Trading Score (0-100). Institutional-grade safety metric. Incorporates Whale Intensity (WCI), ML Win Confidence, and Strategy Track Record.'},
   {key:'score',label:'Score', default:true},
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},

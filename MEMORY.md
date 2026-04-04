@@ -12,3 +12,5 @@
 - Copy-trading research note: BingX and MQL5 are the strongest public source families for large-scale verified trader pools. BingX exposes crypto leaderboard cards with public performance stats; MQL5 exposes forex signal cards with growth, reliability, copy price, and category listings.
 
 - Heartbeat 2026-03-26: Detected negative average PnL across active portfolios. Triggered mutate_top_performers.py subagent to evolve new strategies based on best-performing DNA from MySQL. 64 new mutations registered into the registry.
+
+- **Institutional Strategy Policy (Rehabilitation-First):** Never "kill" a strategy outright. Every underperformer must cycle through the 6-stage Rehabilitation Pipeline defined in `TESTING_PROTOCOL.MD` (Cross-symbol → Cross-asset → Inverse → Mutation → Regime → Crossover) before reaching the Graveyard. Evidence: `winner_pattern_precursor_inverse` = 81.2% WR, `claude_gainer_ml_inverse` = 80.0% WR.

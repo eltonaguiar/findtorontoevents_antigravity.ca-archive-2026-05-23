@@ -341,31 +341,40 @@ def main():
     
     if not candidates:
         print("\nNo rehabilitation candidates found.")
-        print("All strategies are either performing well or already in rehabilitation.")
         return 0
     
-    # Process top candidate (for demo - in production would batch process)
-    top_candidate = candidates[0]
-    result = run_rehabilitation(
-        top_candidate["strategy"],
-        top_candidate["asset_class"],
-        top_candidate["recommended_stage"]
-    )
+    # Process all candidates
+    for candidate in candidates:
+        result = run_rehabilitation(
+            candidate["strategy"],
+            candidate["asset_class"],
+            candidate["recommended_stage"]
+        )
+        
+        print("\n" + "=" * 60)
+        print(f"REHABILITATION RESULT for {candidate['strategy']}: {result['status']}")
+        print(f"Recommendation: {result.get('recommendation')}")
+        print("=" * 60)
+        
+        # Update tracker with result
+        if result["status"] in ["REHABILITATED", "EXHAUSTED"]:
+            # Check if already in completed_rehabilitations and update or append
+            found_existing = False
+            for rehab in tracker.get("completed_rehabilitations", []):
+                if rehab.get("strategy") == result["strategy"]:
+                    rehab["result"] = result["status"]
+                    rehab["completed_at"] = datetime.now(timezone.utc).isoformat()
+                    found_existing = True
+                    break
+            if not found_existing:
+                tracker.setdefault("completed_rehabilitations", []).append({
+                    "strategy": result["strategy"],
+                    "result": result["status"],
+                    "completed_at": datetime.now(timezone.utc).isoformat()
+                })
     
-    print("\n" + "=" * 60)
-    print(f"REHABILITATION RESULT: {result['status']}")
-    print(f"Recommendation: {result.get('recommendation')}")
-    print("=" * 60)
-    
-    # Update tracker
+    # Save overall state
     tracker["candidates"] = candidates
-    if result["status"] in ["REHABILITATED", "EXHAUSTED"]:
-        tracker["completed_rehabilitations"].append({
-            "strategy": result["strategy"],
-            "result": result["status"],
-            "completed_at": datetime.now(timezone.utc).isoformat()
-        })
-    
     save_rehabilitation_tracker(tracker)
     
     return 0

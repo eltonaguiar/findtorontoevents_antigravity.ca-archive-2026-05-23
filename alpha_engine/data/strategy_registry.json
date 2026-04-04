@@ -222,6 +222,33 @@
       "recommended_symbols": ["ETHUSDT"],
       "recommended_timeframes": ["1d"],
       "notes": "+109% net PnL. Simplified > complex Kimi. PF 2.17 on ETH daily."
+    },
+    "Consensus": {
+      "status": "REHAB_CANDIDATE",
+      "asset_class": "MULTI_ASSET",
+      "win_rate": 0.32,
+      "total_trades": 87,
+      "source": "institutional_audit_april_2026",
+      "rehabilitation_attempts": 1,
+      "notes": "Underperforming cross-system consensus signals. Starting rehabilitation pipeline stage 1."
+    },
+    "Meme Scanner": {
+      "status": "REHAB_CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.28,
+      "total_trades": 56,
+      "source": "institutional_audit_april_2026",
+      "rehabilitation_attempts": 1,
+      "notes": "Low signal-to-noise ratio. Mutation and inverse testing in progress."
+    },
+    "Edge Finder": {
+      "status": "REHAB_CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.31,
+      "total_trades": 42,
+      "source": "institutional_audit_april_2026",
+      "rehabilitation_attempts": 1,
+      "notes": "Edge decay below limit. Testing parameter mutation grid and cross-asset variations."
     }
   },
   "summary": {
@@ -230,7 +257,8 @@
     "candidates": 7,
     "rehab_candidates": 2,
     "rehabilitated": 2,
-    "exhausted": 0
+    "exhausted": 0,
+    "institutional_kill_list": ["Consensus", "Meme Scanner", "Edge Finder"]
   },
   "rehabilitation_queue": [
     {
@@ -246,6 +274,27 @@
       "reason": "WR 32.7% on 49 trades",
       "recommended_stage": 1,
       "notes": "Large sample - test cross-symbol first"
+    },
+    {
+      "strategy": "Consensus",
+      "priority": "P1",
+      "reason": "Institutional suppressing",
+      "recommended_stage": 1,
+      "notes": "Starting 6-stage testing cycle"
+    },
+    {
+      "strategy": "Meme Scanner",
+      "priority": "P1",
+      "reason": "Institutional suppressing",
+      "recommended_stage": 3,
+      "notes": "Inverse already proved effective for other high-leak systems"
+    },
+    {
+      "strategy": "Edge Finder",
+      "priority": "P1",
+      "reason": "Institutional suppressing",
+      "recommended_stage": 1,
+      "notes": "Grid search required"
     }
   ]
 }

@@ -42,6 +42,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+try:
+    import binance_sentiment
+except ImportError:
+    binance_sentiment = None
+
 logger = logging.getLogger("quant_algorithms")
 
 # ---------------------------------------------------------------------------
@@ -1176,6 +1181,44 @@ _SINGLE_EVALUATORS = [
 ]
 
 
+def _get_sentiment_weight(symbol: str, signal_type: str) -> Dict[str, Any]:
+    """
+    Get sentiment weighting for a signal.
+    Hedge-Fund Rule: Reversals happen when crowd is overleveraged.
+    We favor signals that go AGAINST the crowded retail trade (L/S Ratio).
+    """
+    if binance_sentiment is None:
+        return {"weight": 1.0, "reason": "sentiment module not found"}
+
+    try:
+        sentiment = binance_sentiment.get_sentiment_score(symbol)
+        if sentiment["signal"] == "NEUTRAL":
+            return {"weight": 1.0, "reason": "Sentiment Neutral"}
+
+        # Contrarian Scaling:
+        # If we are BUYING and sentiment is BEARISH (retail is crowded short), boost.
+        # If we are SELLING and sentiment is BULLISH (retail is crowded long), boost.
+        # If we follow the crowd, penalize (crowded trades often mean reversal is near).
+        
+        is_contrarian = (
+            (signal_type == "BUY" and sentiment["signal"] == "BEARISH") or
+            (signal_type == "SELL" and sentiment["signal"] == "BULLISH")
+        )
+        
+        if is_contrarian:
+            # Boost: Max 1.3x for high-conviction divergence
+            weight = 1.0 + (abs(sentiment["score"]) * 0.3)
+            return {"weight": weight, "reason": f"Sentiment Divergence ({sentiment['signal']})"}
+        else:
+            # Penalty: Min 0.7x for following a crowded retail trade
+            weight = 1.0 - (abs(sentiment["score"]) * 0.3)
+            return {"weight": weight, "reason": f"Crowded Retail Trade ({sentiment['signal']})"}
+            
+    except Exception as e:
+        logger.debug(f"Sentiment weight fetch failed for {symbol}: {e}")
+        return {"weight": 1.0, "reason": f"sentiment error: {e}"}
+
+
 # ---------------------------------------------------------------------------
 # Main generator
 # ---------------------------------------------------------------------------
@@ -1225,17 +1268,31 @@ def generate_quant_algorithm_picks(symbols: Optional[List[str]] = None) -> List[
             try:
                 pick = evaluator(ohlcv, symbol, price, atr_val)
                 if pick:
-                    # Apply whale weighting to confidence
+                    # 1. Whale weighting
                     orig_conf = pick.get("confidence", 0.6)
-                    new_conf = min(0.98, orig_conf * whale_weight)
-                    pick["confidence"] = round(new_conf, 2)
+                    conf_with_whale = min(0.98, orig_conf * whale_weight)
                     
+                    # 2. Sentiment weighting (Institutional Contrarian)
+                    sent_ctx = _get_sentiment_weight(symbol, pick["signal_type"])
+                    sent_weight = sent_ctx["weight"]
+                    final_conf = min(0.98, conf_with_whale * sent_weight)
+                    
+                    pick["confidence"] = round(final_conf, 2)
+                    
+                    # Metadata for Elite Scorer
                     if whale_weight > 1.1:
                         pick["whale_corroborated"] = True
                         pick["detail"] += f" | WHALE_BOOST: {whale_ctx['reason']}"
                     elif whale_weight < 0.9:
                         pick["whale_penalty"] = True
                         pick["detail"] += f" | WHALE_PENALTY: {whale_ctx['reason']}"
+                        
+                    if sent_weight > 1.1:
+                        pick["sentiment_divergence"] = True
+                        pick["detail"] += f" | SENTIMENT_BOOST: {sent_ctx['reason']}"
+                    elif sent_weight < 0.9:
+                        pick["sentiment_penalty"] = True
+                        pick["detail"] += f" | SENTIMENT_PENALTY: {sent_ctx['reason']}"
 
                     picks.append(pick)
             except Exception as exc:
