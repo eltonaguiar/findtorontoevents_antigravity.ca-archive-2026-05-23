@@ -5504,6 +5504,9 @@ const BLOCKED_SYSTEMS = new Set([
   'quan_engine_scalp',      // 449 trades, 0% WR zombie — killed 2026-04-02
   'quan_engine_swing',      // 39 trades, 0% WR zombie — killed 2026-04-02
   'futures_ema_stack_momentum', // 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
+  // 2026-04-03: Codebuff 1000-pick analysis additions
+  'claude_gainer',          // 14.3% WR, 35 trades, -168.7% PnL — worst source by PnL (NOT claude_gainer_st which has 85.5% WR!)
+  'aggregated_picks',       // 16.7% WR, 12 trades, -8.3% PnL
 ]);
 function isBlockedSystem(name) {
   const nm = (name || '').toLowerCase();
@@ -6183,8 +6186,25 @@ function computeScore(p) {
   else if (pickPnl >= 1) pnlBoost = 3;        // +1% ? +3 pts
   adjustedTotal += pnlBoost;
 
-  // v100: Untradeable pick penalty � no entry price = can't trade it
+  // v100: Untradeable pick penalty — no entry price = can't trade it
   if (!entry) adjustedTotal = Math.round(adjustedTotal * 0.15);
+
+  // v102: Confidence + direction additive penalties (mirrors quality_gates.py 2026-04-03 analysis)
+  // These are ADDITIVE adjustments on top of the multiplier-based score.
+  const _confNorm = _rawConf > 1 ? _rawConf / 100 : _rawConf; // normalize to 0-1
+  const _trustScore = p.trust_score ?? 5;
+  // Overconfidence penalty: conf >= 0.90 = 22.2% WR (worst bucket)
+  if (_confNorm >= 0.90) { adjustedTotal -= 20; breakdown.conf_overconfident = -20; }
+  // Sweet spot bonus: conf 0.75-0.79 = 87.4% WR (best bucket)
+  else if (_confNorm >= 0.75 && _confNorm < 0.80) { adjustedTotal += 18; breakdown.conf_sweet_spot = 18; }
+  // LONG + overconfident combo: 19.5% WR — toxic
+  if (isLongDir && _confNorm >= 0.90) { adjustedTotal -= 25; breakdown.long_highconf_combo = -25; }
+  // LONG + dead zone combo: conf 0.60-0.69 = 31.3% WR on LONGs
+  if (isLongDir && _confNorm >= 0.60 && _confNorm < 0.70) { adjustedTotal -= 12; breakdown.long_deadzone_combo = -12; }
+  // LONG + low trust combo: trust 0-3 = 36.2% WR on 506 picks
+  if (isLongDir && _trustScore > 0 && _trustScore <= 3) { adjustedTotal -= 10; breakdown.long_low_trust_combo = -10; }
+  // SHORT base bonus: SHORTs outperform LONGs by 8pp overall
+  if (isShortDir) { adjustedTotal += 5; breakdown.short_base_bonus = 5; }
 
   // HARD FLOORS: Never let a profitable pick score below passing threshold
   // Floor: +1% PnL ? min score 35, +3% ? 45, +5% ? 55, +10% ? 70, +15% ? 80
