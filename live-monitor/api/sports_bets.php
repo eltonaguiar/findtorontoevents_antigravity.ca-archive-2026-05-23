@@ -549,7 +549,7 @@ if ($action === 'settle') {
         'stale_days_threshold' => $staleDays,
         'net_pnl' => 0,
         'bankroll' => round($INITIAL + $prow, 2),
-        'note' => 'Void-stale only (commence_time OR game_date older than stale_days); real score-based settlement still requires ESPN job or score API lookup. Use stale_days=60–120 once to drain multi-month backlog.',
+        'note' => 'Void-stale only (commence_time OR game_date older than stale_days). Score-based grading: action=settle_by_scores (Odds API /scores, days_from<=3). Use stale_days=60–120 once to drain multi-month backlog.',
     ));
     $sports_mysqli->close();
     exit;

@@ -121,7 +121,9 @@ SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
-BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID"}
+# UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
+# 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
+BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID", "UNTRUSTED"}
 AUDITED_PM_MIN_HISTORY_WR = 0.65
 AUDITED_PM_MIN_HISTORY_TRADES = 20
 AUDITED_PM_MIN_SOURCE_COUNT = 2
