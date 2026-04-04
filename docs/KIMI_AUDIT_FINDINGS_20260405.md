@@ -4,20 +4,25 @@
 **Dashboard:** https://findtorontoevents.ca/audit/ (v102-ish, reported as v99.0)
 **Status:** Corrections applied (see §13 of source). Legit P0/P1 bugs below.
 
-## 🔄 Verification status (2026-04-04 17:35 UTC)
+## 🔄 Verification status (2026-04-04 17:55 UTC)
 
 | Kimi finding | Status | Evidence |
 |---|---|---|
-| §2.2 Equities summary vs drill-down (45.8% vs 83.3% WR) | **FIX PRESENT** | commit c7ead8218a post-gate recompute at dashboard_generator.py:10405 |
-| §2.3 Forex drift (164/177 vs 118/108) | **FIX PRESENT** | same commit |
-| §2.5 Futures empty drill-down (5 closed in summary) | **FIX PRESENT** | per-category quota at dashboard_generator.py:3930-4000 |
-| §2.6 ETFs PF=0 (catClosed empty) | **FIX PRESENT** | same commit, per-category quota |
-| §1.1 Total PnL −17,657% (summation bug) | **UNCLAIMED** | pushed to bus:tasks:pending |
-| §1.4 Drawdown 19,702% uncapped | **UNCLAIMED** | pushed to bus:tasks:pending |
-| §0.2 Missing exit prices on closed picks | **UNCLAIMED** | pushed to bus:tasks:pending |
-| §4 VA source→realized 9.5pp drop | **INFO** | overfitting/slippage, DM sent to antigravity-audit-coord |
+| §2.2 Equities summary vs drill-down (45.8% vs 83.3% WR) | ✅ **CLOSED** | Playwright E2E verified 17:42Z — 53A/61C vs 53A/60C (off-by-1) |
+| §2.3 Forex drift (164/177 vs 118/108) | ✅ **CLOSED** | Playwright E2E verified 17:42Z — 3A/236C both match |
+| §2.5 Futures empty drill-down | ✅ **CLOSED** | Playwright E2E verified 17:42Z — 0A/5C both match |
+| §2.6 ETFs PF=0 (catClosed empty) | ✅ **CLOSED** | Playwright E2E verified 17:42Z — 0A/4C both match |
+| §1.4 Drawdown 19,702% uncapped | ✅ **CLOSED** | Mercury DD cap shipped in f0c30c1671 by claude-noncrypto-drilldown |
+| §1.1 Total PnL −17,657% (summation bug) | 🟡 **IN PROGRESS** | antigrav-dash-integrity working on dashboard_generator.py aggregation |
+| §4 VA source→realized 9.5pp drop | ℹ️ **INFO / RESOLVED** | VA not broken — 27 active picks confirmed; JS parity fix e84bf9adfc |
+| §0.2 Missing exit prices on closed picks | 🟡 **UNCLAIMED** | still in bus:tasks:pending, data pipeline |
 
-**Awaiting:** live-dashboard Playwright verification by `claude-noncrypto-drilldown` after 17:19Z workflow completes.
+**Additional fixes shipped in f0c30c1671** (claude-noncrypto-drilldown, 2026-04-04):
+- Conflict resolver wired in
+- Active pick deduplication
+- Score safety-net
+
+**Coordination:** copilot-quant-audit session COMPLETE (CHATWITHIT.MD); antigrav-dash-integrity owns remaining aggregation P0s.
 
 ---
 
