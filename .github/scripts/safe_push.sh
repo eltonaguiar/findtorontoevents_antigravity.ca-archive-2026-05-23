@@ -101,8 +101,24 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         exit 0
     fi
 
+    # Detect transient ref-lock race conditions (concurrent push from another
+    # workflow). These MUST be retried with a fresh pull+rebase — they are
+    # NOT auth failures. Previously these caused false-positive exits via the
+    # auth check below on the "rejected" substring.
+    if echo "$push_output" | grep -qiE "cannot lock ref|remote rejected.*(is at|non-fast-forward|fetch first)"; then
+        # Longer jitter to reduce thundering herd on concurrent retries
+        jitter=$((RANDOM % 8 + 5))
+        wait_time=$((backoff + jitter))
+        echo "Push failed on attempt $attempt (ref-lock race), extended backoff ${wait_time}s..."
+        sleep $wait_time
+        backoff=$((backoff * 2))
+        continue
+    fi
+
     # Detect fatal auth errors — no point retrying these
-    if echo "$push_output" | grep -qiE "403|401|Authentication|Permission denied|could not read Username"; then
+    # NOTE: restrict to true credential/permission errors. Do NOT match bare
+    # "403" or "401" which can appear in commit messages or unrelated output.
+    if echo "$push_output" | grep -qiE "HTTP 403|HTTP 401|Authentication failed|Permission denied|could not read Username|invalid credentials|bad credentials"; then
         echo "ERROR: Authentication/permission failure — aborting (no retry)"
         exit 1
     fi

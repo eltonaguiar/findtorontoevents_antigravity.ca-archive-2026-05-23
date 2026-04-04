@@ -1025,3 +1025,13 @@ def run_all_edge_strategies(data: dict[str, pd.DataFrame],
         except Exception as e:
             logger.warning("Edge strategy %s failed: %s", strategy_fn.__name__, e)
     return all_signals
+
+
+# ---------------------------------------------------------------------------
+# Strategy registry for scanner.py integration (dict format)
+# ---------------------------------------------------------------------------
+CRYPTO_EDGE_STRATEGIES: dict[str, callable] = {
+    "funding_rate_extreme_contrarian": funding_rate_extreme_contrarian,
+    "oi_price_divergence_v2": oi_price_divergence_v2,
+    "liquidation_flush_recovery": liquidation_flush_recovery,
+}

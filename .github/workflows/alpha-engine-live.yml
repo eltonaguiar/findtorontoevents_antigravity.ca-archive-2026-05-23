@@ -115,7 +115,13 @@ jobs:
           echo "============================================"
           python alpha_engine/production_scanner.py
 
-      #  ML Strategy Reviver 
+      #  Multi-Asset Scanner: forex, equity, commodity, futures strategies
+      - name: Multi-Asset Scanner (forex/equity/commodity/futures)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python multi_asset/scanner.py || echo 'Multi-asset scanner failed (non-fatal)'
+
+      #  ML Strategy Reviver
       - name: ML Strategy Reviver
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:

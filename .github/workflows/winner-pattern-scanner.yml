@@ -2,8 +2,8 @@ name: Winner Pattern Precursor Scanner
 
 on:
   schedule:
-    # Every 30 minutes catch pre-pump patterns (was */15, reduced to ease queue pressure)
-    - cron: '*/30 * * * *'
+    # Every 30 minutes, staggered away from :00/:30 mega-cluster
+    - cron: '18,48 * * * *'
   workflow_dispatch:
     inputs:
       top_n:
@@ -14,7 +14,7 @@ on:
 
 concurrency:
   group: winner-pattern-scanner-writer
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write

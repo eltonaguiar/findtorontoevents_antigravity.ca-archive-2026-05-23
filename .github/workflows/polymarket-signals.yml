@@ -2,12 +2,12 @@ name: Polymarket Prediction Market Signals
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '13,43 * * * *'  # Staggered from :00/:30 mega-cluster
   workflow_dispatch:
 
 concurrency:
   group: polymarket-signals
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
