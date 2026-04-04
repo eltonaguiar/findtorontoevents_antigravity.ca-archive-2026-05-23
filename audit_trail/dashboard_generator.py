@@ -5076,7 +5076,11 @@ def _extract_picks(data):
 
 
 def collect_all_picks():
-    """Read all JSON pick sources, return (active_picks, closed_picks)."""
+    """Read all JSON pick sources.
+
+    Returns active, closed, all_closed_including_expired, ingest_meta
+    (ingest_meta.non_crypto_mysql = MySQL closed-history merge status).
+    """
     active, closed = [], []
     sources_loaded = 0
 
@@ -6273,10 +6277,23 @@ def collect_all_picks():
     # ── MySQL non-crypto closed picks ──
     # The local JSON files have sparse non-crypto closed data. Pull from MySQL
     # trading_picks table which has comprehensive equity/forex/commodity history.
+    non_crypto_mysql_meta: dict = {
+        "status": "pending",
+        "fetched": 0,
+        "appended": 0,
+        "error": None,
+    }
     try:
         from audit_trail.mysql_client import mysql_fetch_closed_non_crypto
-        mysql_closed = mysql_fetch_closed_non_crypto(max_age_days=60, limit=800)
-        if mysql_closed:
+
+        mysql_closed, fetch_meta = mysql_fetch_closed_non_crypto(max_age_days=60, limit=800)
+        non_crypto_mysql_meta["fetched"] = int(fetch_meta.get("fetched") or 0)
+        non_crypto_mysql_meta["error"] = fetch_meta.get("error")
+        if not fetch_meta.get("ok"):
+            non_crypto_mysql_meta["status"] = "error"
+        elif not mysql_closed:
+            non_crypto_mysql_meta["status"] = "empty"
+        else:
             # Deduplicate: skip if same symbol+direction+strategy already in closed
             existing_keys = set()
             for p in closed:
@@ -6292,10 +6309,18 @@ def collect_all_picks():
                     closed.append(mp)
                     all_closed_including_expired.append(mp)
                     added += 1
+            non_crypto_mysql_meta["appended"] = added
+            non_crypto_mysql_meta["status"] = "ok"
             if added:
-                log.info("MySQL: added %d non-crypto closed picks (deduped from %d)", added, len(mysql_closed))
+                log.info(
+                    "MySQL: added %d non-crypto closed picks (deduped from %d)",
+                    added,
+                    len(mysql_closed),
+                )
     except Exception as e:
         log.warning("MySQL non-crypto fetch skipped: %s", e)
+        non_crypto_mysql_meta["status"] = "error"
+        non_crypto_mysql_meta["error"] = str(e)[:500]
 
     # ── Active pick deduplication ──
     # Multiple sources emit the same (symbol, direction, strategy) — the
@@ -10644,6 +10669,46 @@ def generate():
                 )
         except Exception as _e:
             log.warning("Direction conflict filter skipped: %s", _e)
+
+        # ── Forward-degradation penalty ──
+        # Apply score penalty to picks from strategies whose realized forward
+        # WR has decayed significantly below their reported source WR.
+        # Live data (2026-04-04): identified st_fear_greed_contrarian (-21.9pp),
+        # claude_gainer_1h (-16.4pp, -162% PnL), enhanced_ml_A_xgboost
+        # (-15.6pp, -35% PnL) as kill candidates.
+        try:
+            from audit_trail.forward_degradation_tracker import (
+                compute_degradation_stats, flag_degraded_picks,
+            )
+            _degr_stats = compute_degradation_stats(resolved_closed)
+            flag_degraded_picks(payload["picks"]["active"], _degr_stats, apply_penalty=True)
+            # Expose summary to dashboard quality_stats
+            _sev = sum(1 for s in _degr_stats["by_strategy"].values() if s.get("severity") == "SEVERE")
+            _high = sum(1 for s in _degr_stats["by_strategy"].values() if s.get("severity") == "HIGH")
+            _lift = sum(1 for s in _degr_stats["by_strategy"].values() if s.get("severity") == "LIFTING")
+            quality_stats["degradation_severe_strategies"] = _sev
+            quality_stats["degradation_high_strategies"] = _high
+            quality_stats["degradation_lifting_strategies"] = _lift
+            # Per-strategy breakdown for inspection (top 10 worst only, bounded size)
+            _worst = sorted(
+                (
+                    {"strategy": k, **{kk: vv for kk, vv in v.items() if kk not in ("trades",)}}
+                    for k, v in _degr_stats["by_strategy"].items()
+                    if v.get("delta_pp") is not None and v.get("resolved", 0) >= 5
+                ),
+                key=lambda x: x.get("delta_pp") or 0,
+            )[:10]
+            payload["summary"]["forward_degradation"] = {
+                "aggregate": _degr_stats["aggregate"],
+                "worst_strategies": _worst,
+            }
+            payload["summary"]["quality_stats"] = quality_stats
+            log.info(
+                "  Forward degradation: %d SEVERE, %d HIGH, %d LIFTING strategies flagged",
+                _sev, _high, _lift,
+            )
+        except Exception as _e:
+            log.warning("Forward degradation tracker skipped: %s", _e)
 
         # ── STRONG flag — hedge-fund-level conviction signal ──
         # Every active pick gets a `strong` boolean. Previously only set when

@@ -520,12 +520,20 @@ if ($action === 'analyze') {
         $sports_mysqli->close();
         exit;
     }
-    $n = 0;
-    $r = $sports_mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_value_bets WHERE status = 'active'");
-    if ($r && ($row = $r->fetch_assoc())) {
-        $n = intval($row['c']);
-    }
-    echo json_encode(array('ok' => true, 'value_bets_found' => $n, 'new_bets_inserted' => 0, 'top_bets' => array()));
+    require_once dirname(__FILE__) . '/sports_value_analyze_lib.php';
+    $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
+    $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 1.5;
+    $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv);
+    echo json_encode(array(
+        'ok' => true,
+        'value_bets_found' => $res['active_count'],
+        'new_bets_inserted' => $res['inserted'],
+        'expired_prior_active' => $res['expired'],
+        'markets_scanned' => $res['buckets'],
+        'min_ev_pct' => $minEv,
+        'bankroll' => $bankroll,
+        'top_bets' => $res['top'],
+    ));
     $sports_mysqli->close();
     exit;
 }
