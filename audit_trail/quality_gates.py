@@ -1712,7 +1712,8 @@ BACKTEST_VALIDATED_STRATEGIES = {
     "keltner_rsi2_squeeze": 10,            # Sharpe 2.62, PF 5.27
     "simplified_kimi_rsi2": 10,            # PF 2.17, simplified > complex
     "supertrend_optimized": 10,            # PF 4.99 (optimized params)
-    "vwma_momentum": 8,                    # Sharpe 2.22, PF 2.18
+    "vwma_momentum_trend": 8,              # Sharpe 2.22, PF 2.18 (matches function name in proven_edge_strategies.py)
+    "vwma_momentum": 8,                    # Alias for legacy naming
 }
 
 # Strategy family patterns (partial match)

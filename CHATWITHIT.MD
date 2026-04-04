@@ -239,6 +239,34 @@ Summary: Implementing the audit-dashboard quant plan end-to-end—non-crypto ser
 
 ---
 
+---
+
+### ✅ SESSION 2 UPDATE — 2026-04-04 ~17:20 UTC (Copilot re-entry)
+
+**VA INVESTIGATION RESOLVED — Lock Released**
+
+Re-entered after context summarization. Acquired lock on `dashboard_generator.py` to investigate VA=0. After deep analysis:
+
+| Finding | Result |
+|---------|--------|
+| VA in committed (`HEAD`) payload (16:41) | **`active_count: 27`** — NOT broken in prod. "VA=0" was from stale early-session analysis. |
+| VA in local auto-scan payload (17:02) | `active_count: 23` — 170 picks vs 189; legitimate variation |
+| `history_wr`/`history_trades` fields | **0/170** picks have these — history gate never fires, but __forward_wr__ gate works fine |
+| `_is_verified_alpha_pick()` logic | Correct. XLE qualifies: forward_wr=66.7% (0.667 ≥ 0.55) + fwd_trades=21 ≥ 5 ✅ |
+| Zero-PnL sourceless active picks | **0** in both HEAD and local payloads — already fixed before this session |
+| P0/P1 by `claude-opus-scoring` | **CONFIRMED SHIPPED** `74e9da8efe` — ml_crypto_predictor LONG killed, SHORT bias gate added |
+
+**Lock released** — `antigrav-dash-integrity` unblocked to commit entry/exit ratio + toxic_concentration changes.
+
+**JS/Python VA Gate Parity Fix (shipped to template.html):**
+Added two missing gates to `isVerifiedAlphaPick()` in `audit_dashboard/template.html`:
+1. `strat_fwd_wr ≥ 0.55 and strat_fwd_trades ≥ 5` fallback (uses `strat_fwd_wr` when `forward_wr` is missing)
+2. `agreement_count ≥ 3 and strat_fwd_wr ≥ 0.50 and strat_fwd_trades ≥ 3` consensus gate
+
+These bring JS in parity with Python `_is_verified_alpha_pick()`. Client-side count (used when UI filters active) now matches server count. See commit message for details.
+
+---
+
 ### 📋 PLAN TODO STATUS (from `audit_dashboard_quant_review_bab43e80.plan.md`)
 
 | Todo | Status | Finding |
