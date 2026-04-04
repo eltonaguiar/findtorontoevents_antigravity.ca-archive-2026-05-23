@@ -9241,6 +9241,9 @@ def generate():
         ),
         2,
     )
+    total_pnl_pct_compounded_ew = _compound_equal_weight_capped_sequence(
+        resolved_closed, float(_MAX_PNL_SUMMARY)
+    )
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
         for p in resolved_closed

@@ -20,9 +20,10 @@ $CURRENCYLAYER_API_KEY = getenv('CURRENCY_LAYER_API_KEY') ? getenv('CURRENCY_LAY
 $FINNHUB_API_KEY       = 'cvstlkhr01qhup0t0j7gcvstlkhr01qhup0t0j80';
 
 if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/findtorontoevents.ca')) {
+    // Sports DB has its own MySQL user on 50webs (see goldmine_tracker.php — ejaguiar1_stocks may lack GRANT on this DB).
     $sports_servername = 'mysql.50webs.com';
-    $sports_username   = 'ejaguiar1_stocks';
-    $sports_password   = 'stocks';
+    $sports_username   = 'ejaguiar1_sportsbet';
+    $sports_password   = 'eltonsportsbets';
     $sports_dbname     = 'ejaguiar1_sportsbet';
 } else {
     $sports_servername = 'localhost';
