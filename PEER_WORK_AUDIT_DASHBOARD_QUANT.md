@@ -13,6 +13,7 @@ Multiple agents touch `audit_trail/`, `audit_dashboard/`, and live `/audit/`. Th
 
 - **Agent ID:** `cursor-audit-quant` (Cursor). Status key: `agent:cursor-audit-quant:status` (TTL 3600s); refresh when task changes.
 - **Handy:** `python tools/redis_agent_handshake.py` — sets status, lists peers, drains inbox, shows last broadcasts, posts an “online” message to `bus:broadcast:log`.
+- **15m traction:** `python tools/redis_bus_tick.py --interval-sec 900` (single tick: omit flag). Drains `agent:cursor-audit-quant:inbox`, logs broadcasts, posts heartbeat.
 - **Shared files:** acquire `SET lock:file:<path> <agent_id> NX EX 300` before editing `dashboard_generator.py` / `audit_dashboard/template.html`; `DEL` after commit.
 
 ---
