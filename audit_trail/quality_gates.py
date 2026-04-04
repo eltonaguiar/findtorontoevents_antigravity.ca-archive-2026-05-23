@@ -1941,9 +1941,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
 
     # Non-crypto: require moderate trust + minimum raw score (audited history can bypass)
-    # Scanner-generated picks (multi_asset, stocks_competition) arrive without
-    # pre-computed scores — exempt them from the raw-score floor so they can
-    # reach the dashboard where the template's own scoring ranks them.
+    # Scanner-generated picks (multi_asset, stocks_competition, multi_asset_copytrader, etc.)
+    # arrive without pre-computed scores — only apply the raw-score floor when the pick
+    # has an EXPLICIT score field (raw_active_score > 0). Unscored picks are scored by
+    # _apply_score_penalties and their quality is evaluated post-scoring.
     _NC_SCORE_EXEMPT_SOURCES = {
         "multi_asset", "multi_asset_institutional",
         "stocks_competition", "fast_stocks_competition",
@@ -1955,7 +1956,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             logger.debug("Pick rejected: non-crypto trust_score < 4")
             return False
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
-            if raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE and not _non_crypto_active_raw_score_bypass(pick):
+            # Only apply floor for picks that have an explicit pre-penalty score.
+            # raw_active_score == 0 means unscored (no score field) — not bad score.
+            if raw_active_score > 0 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE and not _non_crypto_active_raw_score_bypass(pick):
                 logger.debug("Pick rejected: non-crypto raw score below active-display floor")
                 return False
 
@@ -2090,7 +2093,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     conf = _float(pick.get("confidence", 0))
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
-    trust_score = _float(pick.get("trust_score", 0))
+    _raw_trust_score = pick.get("trust_score")
+    trust_score = _float(_raw_trust_score) if _raw_trust_score is not None else None
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier = _trust_tier(pick)
     wf_verdict = _wf_verdict(pick)
@@ -2102,7 +2106,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         return False
     if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
         return False
-    if trust_score < SMART_PICKS_MIN_TRUST_SCORE:
+    # Only block on numeric trust_score if the field is explicitly set.
+    # trust_score=None means "unrated by registry" — not the same as bad.
+    # tier/label checks below still protect against explicitly bad picks.
+    if trust_score is not None and trust_score < SMART_PICKS_MIN_TRUST_SCORE:
         return False
     if trust_label in BLOCKED_ACTIVE_TRUST_LABELS or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
         return False
