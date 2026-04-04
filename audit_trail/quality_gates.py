@@ -39,6 +39,12 @@ except ImportError:
     SYMBOL_LOCKED_VARIANTS = {}
     DIRECTION_FILTERED_VARIANTS = {}
 
+try:
+    from audit_trail.forward_degradation_tracker import _is_rehab_variant_strategy
+except ImportError:
+    def _is_rehab_variant_strategy(strategy_name: str) -> bool:
+        return False
+
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
@@ -796,6 +802,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score = 50.0  # Default baseline for unscored picks
 
     strategy = pick.get("strategy", "")
+
+    # Rehab child strategies (parent_* + rsi2/confluence/mtf/regime/...) — mutate-before-kill path
+    if _is_rehab_variant_strategy(strategy):
+        score += 8
+        penalties.append("rehab_variant_confluence:+8")
 
     # BLOCKED SYMBOLS — phantom/delisted symbols that generate 0% WR trades
     _symbol = str(pick.get("symbol", "") or "").upper()
