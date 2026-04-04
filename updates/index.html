@@ -122,6 +122,77 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 — Safe Trading Protocol v1: What Qualifies for Real Money (7-pick $100k paper portfolio) -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="safe-trading,real-money,protocol,nfa,paper-portfolio,whale-index,antigravity,crypto,hedge-fund,disclaimer" data-category="trading" data-types="feature,milestone,improvement">
+      <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#22c55e;">Safe Trading Protocol v1</strong>: what qualifies for real-money consideration + $100k paper portfolio</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Safe Trading Protocol v1</span>
+        <span class="badge badge-feature">$100k Paper Portfolio</span>
+        <span class="badge badge-improvement">antigravity_safe flag</span>
+        <span class="badge badge-improvement">Whale Index integration</span>
+      </div>
+      <p style="color:#fecaca;font-size:0.88em;margin:10px 0;font-weight:700;border:2px solid #ef4444;padding:10px 14px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE (NFA) &mdash; READ FIRST.</strong> Nothing on this page constitutes investment, legal, tax, or professional advice. We publish engineering protocols, audits, and research for <strong>education only</strong>. All trading carries risk of total loss. Past performance of backtests or forward tests does NOT predict future results. We do NOT manage funds. Consult a licensed professional in your jurisdiction before committing real capital. The "Safe Trading Protocol" below is an <em>internal engineering threshold</em> that defines which picks our system flags as candidates for further due diligence &mdash; it is NOT a recommendation to trade any asset.
+      </p>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">What "Safe for Real Money" Means (Engineering Definition Only)</h4>
+      <p style="color:#e0e0e0;line-height:1.6">A pick receives the <code>antigravity_safe: true</code> flag when <strong>ALL FIVE</strong> conditions below are met. Anything failing any criterion is <strong>paper-trading only</strong>, regardless of how high its score:</p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.86em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">#</th><th style="padding:6px;text-align:left">Criterion</th><th style="padding:6px">Threshold</th><th style="padding:6px;text-align:left">Why</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">1</td><td style="padding:6px"><strong>ML Composite Score</strong></td><td style="padding:6px;text-align:center">&ge; 0.80</td><td style="padding:6px">Top ~10% of scoring &mdash; 60% ML model output + 30% confidence + 10% forward WR</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">2</td><td style="padding:6px"><strong>Whale Concentration Index (WCI)</strong></td><td style="padding:6px;text-align:center">&ge; 60/100</td><td style="padding:6px">Smart-money on-chain flow aligns with direction. Aggregates Whale Alert, Etherscan, Arkham, PMs</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">3</td><td style="padding:6px"><strong>Forward-tested WR</strong></td><td style="padding:6px;text-align:center">&ge; 75% (n&ge;10)</td><td style="padding:6px">Real forward edge, not backtest overfit. Below 75% on 10+ trades = insufficient statistical confidence</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">4</td><td style="padding:6px"><strong>Trust tier</strong></td><td style="padding:6px;text-align:center">PROVEN</td><td style="padding:6px">System has audited track record. Excludes SANDBOX / WATCH / PROBATION / DEMOTED</td></tr>
+          <tr><td style="padding:6px">5</td><td style="padding:6px"><strong>Not degraded</strong></td><td style="padding:6px;text-align:center">NOT SEVERE/HIGH</td><td style="padding:6px">Strategy's forward WR has not decayed &gt;15pp below its reported source WR (forward_degradation_tracker)</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;font-size:0.85em;font-style:italic">Full protocol: <code>docs/SAFE_TRADING_PROTOCOL.md</code></p>
+
+      <h4 style="color:#f59e0b;margin:14px 0 6px">Current Paper Portfolio ($100,000) &mdash; Antigravity Institutional Crypto Alpha</h4>
+      <p style="color:#e0e0e0;line-height:1.6">These are the current <strong>paper-traded</strong> positions derived from picks that meet or approach the Safe Trading Protocol. <strong>None of these are real-money positions.</strong> They are forward-tested to accumulate data.</p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.86em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Symbol</th><th style="padding:6px">Dir</th><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px;text-align:right">Allocation</th><th style="padding:6px;text-align:left">Rationale</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#f5d76e"><strong>BNBUSDT</strong> <span style="background:#22c55e;color:#000;padding:1px 6px;border-radius:4px;font-size:0.75em;font-weight:700;margin-left:4px">CROWN</span></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">ml_enhanced_BNBUSDT</td><td style="padding:6px;text-align:right">$20,000</td><td style="padding:6px">89.4% historical WR + LightGBM 1h alignment. <strong>p-value 0.00029</strong> &mdash; most statistically significant pick in the system</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>DOGEUSDT</strong></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">ml_enhanced_DOGEUSDT</td><td style="padding:6px;text-align:right">$20,000</td><td style="padding:6px">80% historical WR + prediction-market consensus support</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>BTCUSDT</strong></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">prediction_market_consensus</td><td style="padding:6px;text-align:right">$30,000</td><td style="padding:6px">Kalshi + Polymarket agreement + Whale Alert monitoring</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>SOLUSDT</strong></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">prediction_market_consensus</td><td style="padding:6px;text-align:right">$15,000</td><td style="padding:6px">Strong PM consensus alignment</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>RENDERUSDT</strong></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">ml_enhanced_RENDERUSDT_1h_D_ensemble_stack</td><td style="padding:6px;text-align:right">$15,000</td><td style="padding:6px">ml_score 0.92 + Monte Carlo verified edge</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px"><strong>IWM</strong> <span style="color:#f59e0b;font-size:0.75em">(pending)</span></td><td style="padding:6px;text-align:center;color:#ef4444">SHORT</td><td style="padding:6px">cta_cross_asset_tsmom</td><td style="padding:6px;text-align:right">$5,000</td><td style="padding:6px">Cross-Asset TSMOM bearish signal (LIMIT, market closed)</td></tr>
+          <tr><td style="padding:6px"><strong>EURJPY=X</strong> <span style="color:#f59e0b;font-size:0.75em">(pending)</span></td><td style="padding:6px;text-align:center;color:#22c55e">LONG</td><td style="padding:6px">fx_smart_carry_trade_momentum</td><td style="padding:6px;text-align:right">$5,000</td><td style="padding:6px">Carry + momentum alignment (LIMIT, market closed)</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#fecaca;font-size:0.82em;margin:6px 0">Paper-portfolio file (read-only): <code>alpha_engine/data/paper_trading_portfolio_v1.json</code> &mdash; coordinated by <code>antigravity-whale-integration</code> agent.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">How to Apply the Protocol on <code>/audit/</code></h4>
+      <p style="color:#e0e0e0;line-height:1.6">On the Audit Dashboard Active Picks section, apply <strong>ALL</strong> of these filters:</p>
+      <ol style="color:#e0e0e0;line-height:1.7;font-size:0.9em">
+        <li><code>strong = true</code> (2+ conviction signals: score&ge;70, trust=PROVEN, forward WR&ge;55%/10trades, 3+ source agreement)</li>
+        <li><code>score &ge; 70</code> (post-degradation penalty, post-score-booster)</li>
+        <li><code>trust_tier = 'PROVEN'</code></li>
+        <li><code>_degraded NOT IN ('SEVERE', 'HIGH')</code></li>
+        <li><code>antigravity_safe = true</code> (once the field is surfaced in the dashboard UI)</li>
+      </ol>
+      <p style="color:#e0e0e0;line-height:1.6">Sort by <code>score</code> descending. These picks are the system's candidates for further due diligence &mdash; <strong>NOT a green-light to deploy real capital.</strong></p>
+
+      <h4 style="color:#ef4444;margin:14px 0 6px">Honest Limitations (Read Carefully)</h4>
+      <ul style="color:#e0e0e0;line-height:1.7;font-size:0.88em">
+        <li>Our Verified Alpha forward WR (49.7%) is <strong>9.5pp below</strong> the claimed Source WR (59.2%) &mdash; strategies tend to underperform their backtests. The Protocol's forward-WR threshold (75%) and degradation penalty are our mitigations</li>
+        <li>Only <strong>~10%</strong> of closed picks (~1,200 of ~11,900) are visible in drill-down modals due to payload cap</li>
+        <li>The "89.4% WR" BNBUSDT figure is a <strong>historical sample</strong>, not a guaranteed future return. p-value 0.00029 means strong statistical significance vs null hypothesis, not future certainty</li>
+        <li>Whale Index is aggregated from public sources (Whale Alert, Etherscan, Arkham free tier) which can have lag and gaps</li>
+        <li>SHORT positions on crypto remain risky &mdash; only allowed on whitelisted 100% WR combos</li>
+        <li>Market microstructure, slippage, exchange failures, regulatory shifts, and black-swan events are NOT modeled</li>
+        <li>Paper portfolio has not yet accumulated 30+ closed trades &mdash; forward performance is unproven</li>
+      </ul>
+
+      <p style="color:#fecaca;font-size:0.88em;margin:14px 0 0;font-weight:700;border:2px solid #ef4444;padding:10px 14px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>FINAL NFA REMINDER:</strong> This protocol reflects our internal audit and engineering thresholds as of Apr 4, 2026. Markets evolve. Our systems evolve. Strategies that work today may fail tomorrow. <strong>Paper-trade first. Size positions small. Never risk money you cannot afford to lose entirely.</strong> We do not manage funds, give personalized advice, or guarantee outcomes. If you choose to trade based on any information here, you do so entirely at your own risk and discretion.
+      </p>
+    </div>
+
     <!-- Update: April 4, 2026 — NOT FINANCIAL ADVICE: system state, risk ladder, Redis coordination -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="nfa,disclaimer,audit,risk,hedge-fund,redis,coordination,crypto,forex,equity,trading" data-category="trading" data-types="improvement,feature">
       <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#fecaca;">NOT FINANCIAL ADVICE</strong>: Current system state &amp; risk framing (Redis bus). Standalone map: <a href="/updates/2026-04-04-systems-state-real-money-criteria.html" style="color:#fbbf24;">systems &amp; virtual-tracker criteria</a>.</div>
