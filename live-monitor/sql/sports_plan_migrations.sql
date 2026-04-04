@@ -62,3 +62,5 @@ CREATE TABLE IF NOT EXISTS `lm_sports_pre_game_features` (
 -- ALTER TABLE `lm_sports_bets` ADD COLUMN `placed_at_utc` datetime DEFAULT NULL;
 -- ALTER TABLE `lm_sports_bets` ADD COLUMN `raw_events_json` mediumtext;
 -- ALTER TABLE `lm_sports_bets` ADD COLUMN `book_jurisdiction` varchar(16) DEFAULT NULL;
+-- Post–Apr 2026 policy cohort for headline metrics (see ensure_sports_bets_cohort.php).
+-- ALTER TABLE `lm_sports_bets` ADD COLUMN `cohort` varchar(64) DEFAULT NULL;

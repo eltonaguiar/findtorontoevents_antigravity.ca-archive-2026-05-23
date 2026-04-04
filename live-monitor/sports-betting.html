@@ -80,6 +80,19 @@
             border-radius: var(--radius); padding: 0.8rem 1.2rem;
             font-size: 0.82rem; color: var(--text-dim); margin-bottom: 1rem; text-align: center;
         }
+        .dash-scope-bar {
+            display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+            margin-bottom: 0.65rem; font-size: 0.78rem; color: var(--text-dim);
+        }
+        .dash-scope-bar strong { color: var(--text); font-weight: 600; }
+        .dash-scope-option {
+            display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;
+            padding: 0.25rem 0.55rem; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-card); transition: border-color 0.15s, background 0.15s;
+        }
+        .dash-scope-option:hover { border-color: var(--accent); }
+        .dash-scope-option input { margin: 0; accent-color: var(--accent); }
+        .dash-scope-option.active { border-color: rgba(99,102,241,0.55); background: rgba(99,102,241,0.08); }
         .stats-grid {
             display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
             gap: 0.8rem; margin-bottom: 1rem;
@@ -385,15 +398,23 @@
             <span style="color:#b0b0d0">All picks now use <strong style="color:#e0e0f0">research-backed situation scoring</strong> (0&ndash;30 bonus pts) on top of market analysis. Factors include <strong style="color:#eab308">back-to-back fatigue</strong> (Dean Oliver 2004, Hockey Graphs 2014), <strong style="color:#eab308">rest advantage</strong> (Entine &amp; Small 2008), <strong style="color:#eab308">turnover margin</strong> (Biro 2017, 70% win rate), <strong style="color:#eab308">team ERA</strong> (MDPI 2021), and <strong style="color:#eab308">injury reports</strong>. Intelligence covers <strong style="color:#e0e0f0">NBA, NHL, NFL, MLB</strong> via ESPN APIs with failover + 2h cache. Auto-betting includes <strong style="color:#eab308">circuit breakers</strong>: $100/day loss limit &amp; $800 bankroll floor.</span>
         </div>
 
+        <div class="dash-scope-bar" id="dash-scope-bar">
+            <strong>Headline metrics</strong>
+            <span class="text-dim">(WR / ROI / P&amp;L slice)</span>
+            <label class="dash-scope-option active" id="dash-scope-label-all"><input type="radio" name="dash-scope" value="all" checked onclick="setDashboardScope('all')"> All settled history</label>
+            <label class="dash-scope-option" id="dash-scope-label-fix"><input type="radio" name="dash-scope" value="since_fix" onclick="setDashboardScope('since_fix')"> Since policy fix (Apr&nbsp;2026)</label>
+        </div>
+        <p class="text-dim" id="dash-scope-caption" style="font-size:0.72rem;margin:-0.35rem 0 0.55rem 0;line-height:1.4;"></p>
+
         <div class="stats-grid">
-            <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div></div>
+            <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div><div class="stat-sub text-dim" id="stat-bankroll-note" style="font-size:0.65rem;margin-top:0.2rem;"></div></div>
             <div class="stat-card"><div class="stat-label">Settled Tickets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0 V:0</div><div class="stat-sub" id="stat-lifetime" style="font-size:0.68rem;color:#667;"></div></div>
             <div class="stat-card" style="position:relative;">
                 <div class="stat-label">Win Rate <span class="winrate-alert-icon" style="color:#f59e0b;cursor:help;font-size:0.9em;">&#9888;<span class="winrate-tooltip">
                     <strong style="color:#f59e0b;">&#9888; Win Rate Currently Low or Unknown</strong><br><br>
-                    <strong>Why:</strong> Sports betting markets are highly efficient. The algorithm has minimal settled data (0-3 bets), making win rate statistically meaningless.<br><br>
+                    <strong>Why:</strong> Sports betting markets are highly efficient. Headline &ldquo;All settled history&rdquo; can blend a tiny legacy sample with post-policy bets &mdash; use <strong>Since policy fix</strong> for the Apr&nbsp;2026 cohort only.<br><br>
                     <strong>What We're Doing:</strong><br>
-                    &#8226; Collecting 100+ settled bets before evaluation<br>
+                    &#8226; Wilson CI + cohort toggle; accumulating 30+ directional bets on the new policy<br>
                     &#8226; Research-backed situation scoring (B2B fatigue, injuries, rest)<br>
                     &#8226; Quarter-Kelly sizing limits losses<br>
                     &#8226; Planned ML filter to improve pick quality<br><br>
@@ -1317,9 +1338,67 @@ function fetchJson(url, cb) {
     x.send();
 }
 
+window._dashboardScope = window._dashboardScope || 'all';
+
+function setDashboardScope(scope) {
+    window._dashboardScope = scope;
+    var labAll = document.getElementById('dash-scope-label-all');
+    var labFix = document.getElementById('dash-scope-label-fix');
+    if (labAll) { labAll.className = 'dash-scope-option' + (scope === 'all' ? ' active' : ''); }
+    if (labFix) { labFix.className = 'dash-scope-option' + (scope === 'since_fix' ? ' active' : ''); }
+    var rads = document.getElementsByName('dash-scope');
+    for (var ri = 0; ri < rads.length; ri++) {
+        rads[ri].checked = (rads[ri].value === 'all' && scope === 'all') || (rads[ri].value === 'since_fix' && scope === 'since_fix');
+    }
+    renderDashboardHeadline();
+}
+
+function renderDashboardHeadline() {
+    var d = window._dashboardData;
+    if (!d || !d.ok) return;
+    var scope = window._dashboardScope || 'all';
+    var spf = d.since_policy_fix;
+    var capEl = document.getElementById('dash-scope-caption');
+    var bankNote = document.getElementById('stat-bankroll-note');
+    if (scope === 'since_fix' && spf) {
+        if (capEl) capEl.textContent = spf.caption || '';
+        if (bankNote) bankNote.textContent = 'Full paper bankroll includes all tickets';
+        document.getElementById('stat-total-bets').textContent = spf.settled_tickets != null ? spf.settled_tickets : 0;
+        document.getElementById('stat-wlp').textContent = 'W:' + (spf.wins||0) + ' L:' + (spf.losses||0) + ' P:' + (spf.pushes||0) + ' V:' + (spf.voids||0);
+        var lifeEl = document.getElementById('stat-lifetime');
+        if (lifeEl) { lifeEl.textContent = 'Directional n=' + (spf.directional_n||0) + ' (W+L for WR)'; }
+        var wq = spf.win_rate_quality || {};
+        var denEl = document.getElementById('stat-wr-den');
+        if (denEl) { denEl.textContent = 'wins / (W+L) n=' + (wq.directional_n != null ? wq.directional_n : spf.directional_n); }
+        document.getElementById('stat-win-rate').textContent = fmtPct(spf.win_rate_pct || 0);
+        document.getElementById('stat-roi').textContent = fmtPct(spf.roi_pct || 0);
+        document.getElementById('stat-roi').style.color = (spf.roi_pct||0) >= 0 ? 'var(--green)' : 'var(--red)';
+        document.getElementById('stat-pnl').textContent = fmtUsd(spf.total_pnl || 0) + ' cohort P&L';
+    } else {
+        if (capEl) {
+            capEl.textContent = (d.win_rate_quality && d.win_rate_quality.caption) ? d.win_rate_quality.caption : '';
+        }
+        if (bankNote) bankNote.textContent = '';
+        document.getElementById('stat-total-bets').textContent = d.total_bets || 0;
+        document.getElementById('stat-wlp').textContent = 'W:' + (d.total_wins||0) + ' L:' + (d.total_losses||0) + ' P:' + (d.total_pushes||0) + ' V:' + (d.total_voids||0);
+        var lifeEl2 = document.getElementById('stat-lifetime');
+        if (lifeEl2 && d.lifetime_bet_rows != null && d.lifetime_bet_rows !== d.total_bets) {
+            lifeEl2.textContent = 'All rows in DB: ' + d.lifetime_bet_rows + ' (includes pending)';
+        } else if (lifeEl2) { lifeEl2.textContent = ''; }
+        var den = d.win_rate_denominator;
+        var denEl2 = document.getElementById('stat-wr-den');
+        if (denEl2 && den != null) { denEl2.textContent = 'wins / (W+L) n=' + den; }
+        document.getElementById('stat-win-rate').textContent = fmtPct(d.win_rate || 0);
+        document.getElementById('stat-roi').textContent = fmtPct(d.roi_pct || 0);
+        document.getElementById('stat-roi').style.color = (d.roi_pct||0) >= 0 ? 'var(--green)' : 'var(--red)';
+        document.getElementById('stat-pnl').textContent = fmtUsd(d.total_pnl || 0) + ' P&L';
+    }
+}
+
 function fetchDashboard() {
     fetchJson(API_BASE + 'sports_bets.php?action=dashboard', function(d) {
         if (!d.ok) return;
+        window._dashboardData = d;
         document.getElementById('stat-bankroll').textContent = fmtUsd(d.bankroll);
         document.getElementById('status-bankroll').textContent = fmtUsd(d.bankroll);
         var ch = d.bankroll_change || 0;
@@ -1327,16 +1406,7 @@ function fetchDashboard() {
         chEl.textContent = (ch >= 0 ? '+' : '') + fmtUsd(ch);
         chEl.style.color = ch >= 0 ? 'var(--green)' : 'var(--red)';
         document.getElementById('stat-bankroll').style.color = ch >= 0 ? 'var(--green)' : 'var(--red)';
-        document.getElementById('stat-total-bets').textContent = d.total_bets || 0;
-        document.getElementById('stat-wlp').textContent = 'W:' + (d.total_wins||0) + ' L:' + (d.total_losses||0) + ' P:' + (d.total_pushes||0) + ' V:' + (d.total_voids||0);
-        var lifeEl = document.getElementById('stat-lifetime');
-        if (lifeEl && d.lifetime_bet_rows != null && d.lifetime_bet_rows !== d.total_bets) {
-            lifeEl.textContent = 'All rows in DB: ' + d.lifetime_bet_rows + ' (includes pending)';
-        } else if (lifeEl) { lifeEl.textContent = ''; }
-        var den = d.win_rate_denominator;
-        var denEl = document.getElementById('stat-wr-den');
-        if (denEl && den != null) { denEl.textContent = 'wins / (W+L) n=' + den; }
-        document.getElementById('stat-win-rate').textContent = fmtPct(d.win_rate || 0);
+        renderDashboardHeadline();
         var rb = document.getElementById('reconciliation-banner');
         if (rb) { rb.style.display = (d.reconciliation_ok === false) ? 'block' : 'none'; }
         var cb = document.getElementById('clv-banner');
@@ -1345,9 +1415,6 @@ function fetchDashboard() {
             cb.style.display = 'block';
             cbi.textContent = fmtPct(d.clv_beat_rate_pct) + ' on ' + d.clv_tracked_settled + ' tickets (avg CLV $' + (d.avg_clv_dollars || 0) + ')';
         } else if (cb) { cb.style.display = 'none'; }
-        document.getElementById('stat-roi').textContent = fmtPct(d.roi_pct || 0);
-        document.getElementById('stat-roi').style.color = (d.roi_pct||0) >= 0 ? 'var(--green)' : 'var(--red)';
-        document.getElementById('stat-pnl').textContent = fmtUsd(d.total_pnl || 0) + ' P&L';
         document.getElementById('stat-active').textContent = d.active_bets || 0;
         document.getElementById('status-active').textContent = d.active_bets || 0;
         document.getElementById('stat-reserved').textContent = fmtUsd(d.reserved_amount || 0) + ' reserved';

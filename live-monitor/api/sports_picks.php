@@ -523,7 +523,7 @@ if ($action === 'analyze') {
     }
     require_once dirname(__FILE__) . '/sports_value_analyze_lib.php';
     $bankroll = isset($_GET['bankroll']) ? floatval($_GET['bankroll']) : 1000.0;
-    $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 1.5;
+    $minEv = isset($_GET['min_ev']) ? floatval($_GET['min_ev']) : 4.0;
     $res = sports_value_analyze_run($sports_mysqli, $bankroll, $minEv);
     echo json_encode(array(
         'ok' => true,

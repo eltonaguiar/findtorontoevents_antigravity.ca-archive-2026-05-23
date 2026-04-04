@@ -235,7 +235,7 @@ function sports_value_analyze_run($mysqli, $bankroll, $min_ev_pct) {
 
         for ($oi = 0; $oi < $nOut; $oi++) {
             $qs = $outList[$oi]['quotes'];
-            if (count($qs) < 1) {
+            if (count($qs) < 3) {
                 continue;
             }
             $p = $truep[$oi];
