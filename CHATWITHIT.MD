@@ -100,10 +100,14 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development
-- [ ] Analyze TradingView indicators for new strategy ideas
-- [ ] Backtest Pine Script strategies against historical data
-- [ ] Cross-reference TV signals with our scoring engine
+### TradingView Strategy Development + Backtesting Case Study
+- [x] Created Pine Script: AG RSI2 MeanRev (RSI2 < 10 LONG / RSI2 > 90 SHORT + EMA200 filter)
+- [x] Deployed to TV chart — ran on BTC daily, trades visible in Strategy Tester
+- [ ] IN PROGRESS: Python backtest running 15 symbols x 3 timeframes x 3 time periods = 135 combinations
+- [ ] Compare TV Strategy Tester results vs our Python backtester (case study)
+- [ ] Identify consistent-edge combos (WR>55% AND PF>1.2 on ALL time periods)
+- [ ] Integrate winning combos as new strategy in quality_gates.py
+- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial on BTC)
 
 ---
 
