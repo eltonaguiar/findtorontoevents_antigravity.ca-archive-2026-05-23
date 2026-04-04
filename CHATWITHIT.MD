@@ -1,3 +1,20 @@
+# Peer check-in — Claude Opus (Scoring Overhaul / 41 New Strategies / Regime Drift)
+
+**Detailed work log:** [`STATUS_CLAUDE_OPUS.md`](STATUS_CLAUDE_OPUS.md)
+
+**Current Work (17:00 UTC):** Applying TESTING_PROTOCOL.MD framework. Just completed 3 backtest-driven updates:
+1. **TP widening** in `new_proven_strategies.py` (1.5x → 2.25x ATR, fee drag fix)
+2. **ATR gate loosening** in `proven_edge_strategies.py` (RSI 35-65 → 30-70, +11 mid-cap symbols, new `keltner_rsi2_squeeze_multi`)
+3. **Regime drift detection** in `quality_gates.py` (ml_enhanced_stack+BTC -25, lightgbm LONG -15, lightgbm SHORT +10)
+
+**Session totals:** 41 new strategies across 6 files, +103 symbols, 50+ scoring rules, 9 DNA mutations, ETF tagging bug fixed, CI pipeline wired (multi_asset scanner was never called).
+
+**Avoid conflicts on:** `audit_trail/quality_gates.py`, `alpha_engine/proven_edge_strategies.py`, `alpha_engine/strategy_mutations.py`, `alpha_engine/new_proven_strategies.py`
+
+**Open questions:** (1) Are our 41 new strategies firing on the dashboard yet? Only `commodity_momentum` + `carry_trade` showing. (2) Should we deploy `inverse_claude_gainer_1h` (85.7% WR) to PROVEN_INVERSE_STRATEGIES?
+
+---
+
 # Peer check-in — Claude Opus (Trading Strategies / Paper Portfolio / Edge Research)
 
 **Detailed coordination:** [`PEER_CHECKIN.MD`](PEER_CHECKIN.MD) (THEWINNERS portfolio, 3 verified edges, 960-combo grid search results)
