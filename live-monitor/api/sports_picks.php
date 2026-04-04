@@ -1,10 +1,11 @@
 <?php
 /**
- * Daily picks, performance analytics, pick history, analyze/daily_picks/settle stubs.
+ * Daily picks, performance analytics, pick history, analyze; settle_picks grades via Odds /scores.
  * PHP 5.2 compatible.
  */
 require_once dirname(__FILE__) . '/sports_db.php';
 require_once dirname(__FILE__) . '/sports_metrics_lib.php';
+require_once dirname(__FILE__) . '/sports_scores_settle_lib.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'today';
 
@@ -555,7 +556,135 @@ if ($action === 'settle_picks') {
         $sports_mysqli->close();
         exit;
     }
-    echo json_encode(array('ok' => true, 'settled' => 0, 'won' => 0, 'lost' => 0, 'push' => 0, 'voided' => 0, 'details' => array()));
+    $apiKey = isset($THE_ODDS_API_KEY) ? $THE_ODDS_API_KEY : '';
+    if ($apiKey === '') {
+        echo json_encode(array('ok' => false, 'error' => 'missing THE_ODDS_API_KEY'));
+        $sports_mysqli->close();
+        exit;
+    }
+    $daysFrom = isset($_GET['days_from']) ? intval($_GET['days_from']) : 3;
+    if ($daysFrom < 1) {
+        $daysFrom = 1;
+    }
+    if ($daysFrom > 3) {
+        $daysFrom = 3;
+    }
+    $pendingWhere = "(result IS NULL OR result = '' OR LOWER(result) = 'pending')";
+    $sportsWithPending = array();
+    $sw = $sports_mysqli->query("SELECT DISTINCT sport FROM lm_sports_daily_picks WHERE " . $pendingWhere . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)");
+    if ($sw) {
+        while ($swr = $sw->fetch_assoc()) {
+            $sportsWithPending[] = $swr['sport'];
+        }
+    }
+    if (count($sportsWithPending) === 0) {
+        echo json_encode(array(
+            'ok' => true,
+            'settled' => 0,
+            'won' => 0,
+            'lost' => 0,
+            'push' => 0,
+            'voided' => 0,
+            'net_pnl' => 0,
+            'sports_scanned' => 0,
+            'source' => 'lm_sports_daily_picks',
+            'note' => 'No pending daily picks in score window (days_from).',
+            'details' => array(),
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+    $totalSettled = 0;
+    $totalWon = 0;
+    $totalLost = 0;
+    $totalPush = 0;
+    $netPnl = 0.0;
+    $details = array();
+    $creditsUsed = 0;
+    for ($spi = 0; $spi < count($sportsWithPending); $spi++) {
+        $sport = $sportsWithPending[$spi];
+        $scoreMap = sports_scores_fetch_score_map($sport, $apiKey, $daysFrom, $creditsUsed);
+        if ($scoreMap === null) {
+            $details[] = array('sport' => $sport, 'error' => 'http_or_json_fail');
+            continue;
+        }
+        if (count($scoreMap) === 0) {
+            $details[] = array('sport' => $sport, 'completed_games' => 0);
+            continue;
+        }
+        $sportEsc = $sports_mysqli->real_escape_string($sport);
+        $pq = $sports_mysqli->query(
+            "SELECT id, event_id, home_team, away_team, market, outcome_name, outcome_point, best_odds, kelly_bet, commence_time FROM lm_sports_daily_picks WHERE sport = '" . $sportEsc . "' AND " . $pendingWhere
+            . " AND commence_time < NOW() AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($daysFrom) . " DAY)"
+        );
+        if ($pq) {
+            while ($b = $pq->fetch_assoc()) {
+                $eid = isset($b['event_id']) ? $b['event_id'] : '';
+                if ($eid === '' || !isset($scoreMap[$eid])) {
+                    continue;
+                }
+                $sm = $scoreMap[$eid];
+                $hs = $sm['home'];
+                $as = $sm['away'];
+                $pick = isset($b['outcome_name']) ? $b['outcome_name'] : '';
+                $pt = null;
+                if (isset($b['outcome_point']) && $b['outcome_point'] !== null && $b['outcome_point'] !== '') {
+                    $pt = floatval($b['outcome_point']);
+                }
+                $odds = floatval($b['best_odds']);
+                $stake = floatval($b['kelly_bet']);
+                if ($stake <= 0) {
+                    $stake = 1.0;
+                }
+                $graded = sports_scores_grade_ticket($sm, $b['market'], $pick, $pt, $odds, $stake);
+                if ($graded === null) {
+                    continue;
+                }
+                $result = $graded['result'];
+                $pnl = $graded['pnl'];
+                $resEsc = $sports_mysqli->real_escape_string($result);
+                $sports_mysqli->query("UPDATE lm_sports_daily_picks SET result = '" . $resEsc . "', pnl = " . floatval($pnl) . " WHERE id = " . intval($b['id']));
+                $totalSettled++;
+                $netPnl += $pnl;
+                if ($result === 'won') {
+                    $totalWon++;
+                } else if ($result === 'lost') {
+                    $totalLost++;
+                } else if ($result === 'push') {
+                    $totalPush++;
+                }
+                $details[] = array(
+                    'id' => intval($b['id']),
+                    'event' => $b['away_team'] . ' @ ' . $b['home_team'],
+                    'sport' => $sport,
+                    'market' => $b['market'],
+                    'pick' => $pick,
+                    'score' => $hs . '-' . $as,
+                    'result' => $result,
+                    'pnl' => $pnl,
+                );
+            }
+        }
+    }
+    $tpnl = 0.0;
+    $pr = $sports_mysqli->query("SELECT SUM(COALESCE(pnl,0)) AS s FROM lm_sports_daily_picks WHERE result IS NOT NULL AND result != '' AND LOWER(result) != 'pending'");
+    if ($pr && ($prr = $pr->fetch_assoc())) {
+        $tpnl = floatval($prr['s']);
+    }
+    echo json_encode(array(
+        'ok' => true,
+        'settled' => $totalSettled,
+        'won' => $totalWon,
+        'lost' => $totalLost,
+        'push' => $totalPush,
+        'voided' => 0,
+        'net_pnl' => round($netPnl, 2),
+        'total_tracked_pick_pnl' => round($tpnl, 2),
+        'sports_scanned' => count($sportsWithPending),
+        'credits_used' => $creditsUsed,
+        'source' => 'lm_sports_daily_picks',
+        'details' => $details,
+    ));
     $sports_mysqli->close();
     exit;
 }
