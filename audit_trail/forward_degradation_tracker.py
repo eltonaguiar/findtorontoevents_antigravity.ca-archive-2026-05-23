@@ -38,6 +38,10 @@ Degradation Thresholds
 - OK (< -10pp):             no penalty
 - LIFTING (+5pp or more):   +5 score bonus (strategy outperforming its history)
 
+**Rehab parents** (see REHAB_CONFLUENCE_PARENT_STRATEGIES): penalties are **scaled down** when the
+pick has MTF / elite / agreement confluence; child strategies matching ``_is_rehab_variant_strategy``
+skip parent penalty. See docs/STRATEGY_REHAB_CONFLUENCE_2026-04-04.md .
+
 Min trade requirement: 5 forward-realized trades before flagging.
 """
 from __future__ import annotations
@@ -56,6 +60,16 @@ PENALTY_SEVERE = -30
 PENALTY_HIGH = -20
 PENALTY_MODERATE = -10
 BONUS_LIFTING = 5
+
+# Strategies with large source-vs-realized gaps — do not hard-kill; prefer confluence
+# variants (RSI2, MTF, regime) per docs/STRATEGY_REHAB_CONFLUENCE_2026-04-04.md
+REHAB_CONFLUENCE_PARENT_STRATEGIES = frozenset({
+    "claude_gainer_1h",
+    "enhanced_ml_A_xgboost",
+    "st_fear_greed_contrarian",
+    "quality-minus-junk",
+    "crypto_bayesian_regime_transition_momentum_v1",
+})
 
 
 def _float(v) -> float:
@@ -191,6 +205,190 @@ def compute_degradation_stats(closed_picks: Iterable[dict]) -> dict:
     }
 
 
+def compute_rehabilitation_hints(
+    closed_picks: Iterable[dict],
+    strategy_name: str,
+    min_combo_trades: int = 3,
+    winner_wr_threshold: float = 60.0,
+) -> dict:
+    """
+    Per project policy 'Mutate Before Kill' — find profitable subsets of a
+    degraded strategy BEFORE recommending a kill. Returns rehabilitation
+    hints (winning symbol/direction combos, profitable asset classes,
+    winning-side directions, inverse-candidate signals).
+
+    Args:
+        closed_picks: full closed picks list
+        strategy_name: the strategy to analyze
+        min_combo_trades: minimum trades for a (sym, dir) combo to count
+        winner_wr_threshold: WR% to qualify as a "winner" subset
+
+    Returns:
+        dict with keys: winning_combos, winning_directions,
+        winning_asset_classes, inverse_candidate, recommendations
+    """
+    candidates = [
+        p for p in (closed_picks or [])
+        if (p.get("strategy") or p.get("signal_type") or "") == strategy_name
+    ]
+    if not candidates:
+        return {"recommendations": [], "winning_combos": [], "winning_directions": [],
+                "winning_asset_classes": [], "inverse_candidate": False}
+
+    by_sym_dir: dict[tuple, dict] = defaultdict(lambda: {"w": 0, "l": 0, "pnl": 0.0})
+    by_dir: dict[str, dict] = defaultdict(lambda: {"w": 0, "l": 0, "pnl": 0.0})
+    by_ac: dict[str, dict] = defaultdict(lambda: {"w": 0, "l": 0, "pnl": 0.0})
+    for p in candidates:
+        pnl = _float(p.get("pnl_pct") or p.get("net_pnl_pct"))
+        sym = str(p.get("symbol") or "?")
+        d = str(p.get("direction") or "?").upper()
+        ac = str(p.get("asset_class") or "CRYPTO").upper()
+        for bucket in (by_sym_dir[(sym, d)], by_dir[d], by_ac[ac]):
+            bucket["pnl"] += pnl
+            if pnl > 0:
+                bucket["w"] += 1
+            elif pnl < 0:
+                bucket["l"] += 1
+
+    winning_combos = []
+    for (sym, d), s in by_sym_dir.items():
+        total = s["w"] + s["l"]
+        if total >= min_combo_trades:
+            wr = s["w"] / total * 100
+            if wr >= winner_wr_threshold:
+                winning_combos.append({
+                    "symbol": sym, "direction": d, "trades": total,
+                    "win_rate": round(wr, 1), "pnl_pct": round(s["pnl"], 2),
+                })
+    winning_combos.sort(key=lambda x: (-x["win_rate"], -x["trades"]))
+
+    winning_directions = []
+    for d, s in by_dir.items():
+        total = s["w"] + s["l"]
+        if total >= 5:
+            wr = s["w"] / total * 100
+            if wr >= 55:
+                winning_directions.append({
+                    "direction": d, "trades": total,
+                    "win_rate": round(wr, 1), "pnl_pct": round(s["pnl"], 2),
+                })
+
+    winning_asset_classes = []
+    for ac, s in by_ac.items():
+        total = s["w"] + s["l"]
+        if total >= 5:
+            wr = s["w"] / total * 100
+            if wr >= 55:
+                winning_asset_classes.append({
+                    "asset_class": ac, "trades": total,
+                    "win_rate": round(wr, 1), "pnl_pct": round(s["pnl"], 2),
+                })
+
+    # Inverse candidate: if overall WR < 40% on 10+ trades, inverse is worth testing
+    all_resolved = sum((by_dir[d]["w"] + by_dir[d]["l"]) for d in by_dir)
+    all_wins = sum(by_dir[d]["w"] for d in by_dir)
+    inverse_candidate = bool(all_resolved >= 10 and (all_wins / all_resolved) < 0.40)
+
+    recs = []
+    if winning_combos:
+        top = winning_combos[0]
+        recs.append(
+            f"SYMBOL_WHITELIST: restrict to {top['symbol']} {top['direction']} "
+            f"({top['win_rate']}% WR on {top['trades']} trades, {top['pnl_pct']:+.2f}% PnL)"
+        )
+    if winning_directions:
+        d = winning_directions[0]
+        recs.append(
+            f"DIRECTION_RESTRICT: {d['direction']}-only "
+            f"({d['win_rate']}% WR on {d['trades']} trades)"
+        )
+    if winning_asset_classes:
+        ac = winning_asset_classes[0]
+        if ac["asset_class"] != "CRYPTO":
+            recs.append(
+                f"ASSET_ROTATION: {ac['asset_class']}-only "
+                f"({ac['win_rate']}% WR on {ac['trades']} trades)"
+            )
+    if inverse_candidate:
+        recs.append(
+            f"INVERSE_CANDIDATE: overall WR {all_wins/all_resolved*100:.1f}% "
+            f"< 40% — test inverse_{strategy_name}"
+        )
+    if not recs:
+        recs.append(
+            "DNA_MUTATION: no clear subset winner — crossover with proven strategy "
+            "parameters or forward-test with tighter TP/SL"
+        )
+
+    return {
+        "recommendations": recs,
+        "winning_combos": winning_combos[:5],
+        "winning_directions": winning_directions,
+        "winning_asset_classes": winning_asset_classes,
+        "inverse_candidate": inverse_candidate,
+    }
+
+
+def _degradation_penalty_relief(pick: dict, base_penalty: int) -> tuple[int, float]:
+    """
+    Reduce |penalty| when pick shows technical confluence / quality — mutate-before-kill
+    for REHAB_CONFLUENCE_PARENT_STRATEGIES only. Always retains >= 15% of magnitude.
+    Returns (adjusted_penalty, relief_factor 0.15-1.0).
+    """
+    if base_penalty >= 0:
+        return base_penalty, 1.0
+    mult = 1.0
+    direction = str(pick.get("direction") or "").upper()
+    tech_long = _int(pick.get("technical_buy_tfs", 0))
+    tech_short = _int(pick.get("technical_sell_tfs", 0))
+    supporting = tech_long if direction in ("LONG", "BUY") else tech_short
+    if supporting >= 3:
+        mult *= 0.38
+    elif supporting >= 2:
+        mult *= 0.58
+    elite = _float(pick.get("elite_score", 0))
+    if elite >= 62:
+        mult *= 0.72
+    elif elite >= 55:
+        mult *= 0.85
+    try:
+        ac = _int(pick.get("agreement_count", 0))
+        if ac >= 2:
+            mult *= 0.72
+    except (TypeError, ValueError):
+        pass
+    mult = max(0.15, min(1.0, mult))
+    adj = int(round(base_penalty * mult))
+    if adj > 0 and base_penalty < 0:
+        adj = int(round(base_penalty * 0.15))
+    return adj, mult
+
+
+def _is_rehab_variant_strategy(strategy_name: str) -> bool:
+    """Child strategies (suffix) exempt from parent degradation bucket."""
+    s = str(strategy_name or "").lower().strip()
+    for parent in REHAB_CONFLUENCE_PARENT_STRATEGIES:
+        p = parent.lower()
+        if s == p or not s.startswith(p + "_"):
+            continue
+        tail = s[len(p) + 1 :]
+        if any(
+            k in tail
+            for k in (
+                "rehab",
+                "confluence",
+                "rsi2",
+                "rsi_2",
+                "mtf",
+                "multi_tf",
+                "regime",
+                "filter",
+            )
+        ):
+            return True
+    return False
+
+
 def flag_degraded_picks(
     active_picks: list[dict],
     stats: dict,
@@ -211,6 +409,12 @@ def flag_degraded_picks(
     by_strat = stats.get("by_strategy", {})
     for p in active_picks or []:
         strat = _strategy_key(p)
+        if _is_rehab_variant_strategy(strat):
+            p["_degraded"] = "REHAB_VARIANT"
+            p["_degradation_delta_pp"] = None
+            p["_degradation_penalty"] = 0
+            p["_degradation_note"] = "exempt_parent_penalty_rehab_child"
+            continue
         s = by_strat.get(strat)
         if not s or s.get("resolved", 0) < MIN_TRADES_FOR_FLAG:
             p["_degraded"] = "UNRATED"
@@ -219,10 +423,18 @@ def flag_degraded_picks(
             continue
         p["_degraded"] = s["severity"]
         p["_degradation_delta_pp"] = s["delta_pp"]
-        p["_degradation_penalty"] = s["penalty"]
-        if apply_penalty and s["penalty"] != 0:
+        base_pen = s["penalty"]
+        relief = 1.0
+        if (
+            strat in REHAB_CONFLUENCE_PARENT_STRATEGIES
+            and base_pen < 0
+        ):
+            base_pen, relief = _degradation_penalty_relief(p, base_pen)
+            p["_degradation_relief_factor"] = relief
+        p["_degradation_penalty"] = base_pen
+        if apply_penalty and base_pen != 0:
             cur = _float(p.get("score"))
-            p["score"] = max(0, cur + s["penalty"])
+            p["score"] = max(0, cur + base_pen)
             p["_original_score"] = cur
     return active_picks
 

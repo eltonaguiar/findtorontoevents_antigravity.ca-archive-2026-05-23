@@ -121,7 +121,9 @@ SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
-BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID"}
+# UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
+# 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
+BLOCKED_ACTIVE_TRUST_TIERS = {"BANNED", "AVOID", "UNTRUSTED"}
 AUDITED_PM_MIN_HISTORY_WR = 0.65
 AUDITED_PM_MIN_HISTORY_TRADES = 20
 AUDITED_PM_MIN_SOURCE_COUNT = 2
@@ -609,12 +611,20 @@ def _trade_rr(pick: Dict[str, Any]) -> float:
 
 
 def _extract_final_score(pick: Dict[str, Any]) -> tuple[float, bool]:
-    """Return (score_value, has_explicit_score_field)."""
+    """Return (score_value, has_explicit_score_field).
+
+    has_explicit_score_field=False means the pick has no meaningful score yet
+    and _apply_score_penalties will apply the baseline of 50.
+    Treat score=0 as 'unscored' — upstream scanners emit 0 as a sentinel for
+    'not yet scored', not as a legitimate quality signal of zero.
+    """
     # Prefer the final post-penalty score, then fall back through scoring fields
     for key in ("score", "elite_score", "smart_score", "ml_score"):
         raw = pick.get(key)
         if raw not in (None, ""):
-            return _float(raw), True
+            val = _float(raw)
+            if val > 0:  # treat 0 as unscored (scanners emit 0 as sentinel)
+                return val, True
     # Confidence (0-1 scale) → map to 0-100 scale
     conf = pick.get("confidence")
     if conf not in (None, ""):
