@@ -27,6 +27,7 @@ function sports_db_json_error($msg) {
 }
 
 if ($sports_mysqli->connect_error) {
+    error_log('sports_db: ' . $sports_mysqli->connect_error);
     sports_db_json_error('Sports DB connection failed');
 }
 
