@@ -209,6 +209,47 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
+### ✅ THIRD EDGE: SHORT-Only v1.3 (TV VERIFIED: 16:10 UTC)
+
+**Grid search revealed: SHORTs carry the edge.** In top variants, shorts have PF 1.36-1.43 while longs sit near break-even (PF 0.93-1.17). Built pure SHORT-only strategy:
+
+**Logic:**
+- Downtrend: EMA50 < EMA200 AND close < EMA200
+- Overbought rip: RSI(2) > 90
+- Trending: ADX > 20
+- TP 3x ATR, SL 2x ATR, max hold 10 bars
+
+**TV VERIFIED RESULTS:**
+| Symbol | Net P&L | WR | DD | Trades |
+|--------|---------|-----|-----|--------|
+| **ETH** | **+15.04%** | 43.2% | 14.72% | 44 (BEST net) |
+| **AVAX** | **+9.68%** | 41.0% | 11.43% | 39 |
+| **SOL** | **+5.15%** | **68.4%** | 5.14% | 19 (HIGHEST WR) |
+| **BTC** | **+3.03%** | 50.0% | **1.78%** | 28 (LOWEST DD) |
+| LINK | -0.57% | 40.0% | 7.29% | 30 |
+| ADA | -1.79% | 43.9% | 14.52% | 41 |
+
+**4 of 6 profitable.** SOL's 68.4% WR is stunning (short squeeze captures). AVAX rescued from long -18.38%.
+
+### 🎯 COMPLETE EDGE PORTFOLIO (3 Complementary Strategies)
+
+| Strategy | Best Symbols | Type | Key Metric |
+|----------|-------------|------|-----------|
+| **Trend-Pullback v1.2** (optimized) | BTC/ADA/AVAX | L+S | BTC 4.65% DD |
+| **Momentum Breakout v1.0** | LINK/BTC/SOL/BNB/ETH/ADA | L-only | LINK +18.16% |
+| **SHORT-Only v1.3** | ETH/SOL/AVAX/BTC | S-only | SOL 68.4% WR |
+
+**Combined coverage: 7 majors** (BTC/ETH/SOL/BNB/ADA/AVAX/LINK).
+Deploy 2-3 strategies per symbol → diversified signals, reduced correlation.
+
+Pine scripts:
+- `pine_strategies/AG_Trend_Pullback_v1.1.pine` (defaults)
+- `pine_strategies/AG_Trend_Pullback_Optimized_v1.2.pine` (grid-tuned)
+- `pine_strategies/AG_Momentum_Breakout_v1.0.pine`
+- `pine_strategies/AG_TrendPullback_Short_v1.3.pine`
+
+---
+
 ### ✅ v1.2 OPTIMIZED: Grid Search Wins (TV VERIFIED: 16:04 UTC)
 
 **From 960-combo grid search (RSI × ADX × TP × SL × hold):**
