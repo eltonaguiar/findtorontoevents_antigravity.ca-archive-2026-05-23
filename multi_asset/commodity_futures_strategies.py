@@ -1078,6 +1078,741 @@ def commodity_bollinger_squeeze(df: pd.DataFrame, symbol: str, info: dict) -> li
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 9: Treasury Yield Curve (Bond)
+# ---------------------------------------------------------------------------
+
+def treasury_yield_curve(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Treasury Yield Curve Strategy
+    ==============================
+    Compares short-duration (SHY/ZT=F) vs long-duration (TLT/ZB=F) bonds.
+    When the yield curve inverts (short-term bonds outperform long-term),
+    it signals recession risk -> go LONG TLT (flight to safety).
+    When curve normalizes (long-term outperforms), SHORT TLT (risk-on).
+
+    Proxy: We use price ratio SHY/TLT as a yield curve proxy.
+    When SHY outperforms TLT (ratio rising), curve is flattening/inverting.
+    When TLT outperforms SHY (ratio falling), curve is steepening.
+
+    Estimated WR: 60-65% with 2-4 week hold periods.
+    """
+    signals = []
+
+    # Get short-duration data (SHY preferred, ZT=F fallback)
+    short_df = None
+    short_sym = None
+    for sym in ["SHY", "ZT=F"]:
+        if sym in all_data and len(all_data[sym]) >= 50:
+            short_df = all_data[sym]
+            short_sym = sym
+            break
+
+    # Get long-duration data (TLT preferred, ZB=F fallback)
+    long_df = None
+    long_sym = None
+    for sym in ["TLT", "ZB=F"]:
+        if sym in all_data and len(all_data[sym]) >= 50:
+            long_df = all_data[sym]
+            long_sym = sym
+            break
+
+    if short_df is None or long_df is None:
+        return signals
+
+    short_close = short_df["Close"]
+    long_close = long_df["Close"]
+
+    # Price ratio: SHY/TLT (rising = curve flattening/inverting)
+    # Use aligned data (last 50 bars)
+    min_len = min(len(short_close), len(long_close))
+    if min_len < 50:
+        return signals
+
+    short_prices = short_close.iloc[-min_len:]
+    long_prices = long_close.iloc[-min_len:]
+
+    # 20-day rate of change for both
+    short_roc = float((short_prices.iloc[-1] / short_prices.iloc[-21]) - 1)
+    long_roc = float((long_prices.iloc[-1] / long_prices.iloc[-21]) - 1)
+
+    long_price = float(long_prices.iloc[-1])
+    long_rsi = float(rsi(long_prices, 14).iloc[-1])
+    long_atr = float(atr(long_df["High"].iloc[-min_len:],
+                         long_df["Low"].iloc[-min_len:],
+                         long_prices, 14).iloc[-1])
+
+    if not all(np.isfinite([short_roc, long_roc, long_price, long_rsi, long_atr])):
+        return signals
+
+    # Curve differential: positive = short outperforming (flattening/inverting)
+    curve_diff = short_roc - long_roc
+    sl_pct, tp_pct, max_hold = RISK_PARAMS["rotation"]
+
+    # CURVE INVERTING: Short bonds outperforming long bonds -> recession signal
+    # LONG TLT (flight to safety, rates will eventually drop)
+    if curve_diff > 0.01 and long_rsi < 60:
+        confidence = 0.58 + min(0.17, curve_diff * 5.0)
+        confidence = min(0.80, confidence)
+        tp = long_price * (1 + abs(tp_pct))
+        sl = long_price * (1 + sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "treasury_yield_curve",
+                "symbol": long_sym,
+                "category": "bond",
+                "direction": "LONG",
+                "signal_type": "BUY",
+                "entry_price": long_price,
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Yield curve flattening: {short_sym} ROC(20)={short_roc*100:+.1f}% "
+                           f"vs {long_sym} {long_roc*100:+.1f}%, diff={curve_diff*100:+.1f}%"),
+                "rsi_at_entry": round(long_rsi, 1),
+                "atr_at_entry": round(long_atr, 4),
+                "max_hold_days": max_hold,
+            })
+
+    # CURVE STEEPENING: Long bonds outperforming short bonds -> growth signal
+    # SHORT TLT (rates rising, bonds falling)
+    elif curve_diff < -0.01 and long_rsi > 40:
+        confidence = 0.55 + min(0.15, abs(curve_diff) * 4.0)
+        confidence = min(0.75, confidence)
+        tp = long_price * (1 - abs(tp_pct))
+        sl = long_price * (1 - sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "treasury_yield_curve",
+                "symbol": long_sym,
+                "category": "bond",
+                "direction": "SHORT",
+                "signal_type": "SELL",
+                "entry_price": long_price,
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Yield curve steepening: {long_sym} ROC(20)={long_roc*100:+.1f}% "
+                           f"vs {short_sym} {short_roc*100:+.1f}%, diff={curve_diff*100:+.1f}%"),
+                "rsi_at_entry": round(long_rsi, 1),
+                "atr_at_entry": round(long_atr, 4),
+                "max_hold_days": max_hold,
+            })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 10: Credit Spread (Bond)
+# ---------------------------------------------------------------------------
+
+def credit_spread_strategy(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Credit Spread Strategy
+    =======================
+    Monitors HYG/LQD ratio (high yield vs investment grade corporate bonds).
+    When ratio drops (credit stress), go LONG treasuries (TLT/IEF).
+    When ratio rises (risk-on), SHORT treasuries.
+
+    Edge: Credit spreads lead equity selloffs by 2-4 weeks.
+    When HYG underperforms LQD, smart money is de-risking.
+    Estimated WR: 60-65% on 2-3 week holds.
+    """
+    signals = []
+
+    # Need HYG and LQD
+    hyg_df = all_data.get("HYG")
+    lqd_df = all_data.get("LQD")
+
+    if hyg_df is None or lqd_df is None:
+        return signals
+    if len(hyg_df) < 50 or len(lqd_df) < 50:
+        return signals
+
+    # Get treasury target
+    treas_df = None
+    treas_sym = None
+    for sym in ["TLT", "IEF", "BND"]:
+        if sym in all_data and len(all_data[sym]) >= 50:
+            treas_df = all_data[sym]
+            treas_sym = sym
+            break
+
+    if treas_df is None:
+        return signals
+
+    hyg_close = hyg_df["Close"]
+    lqd_close = lqd_df["Close"]
+    treas_close = treas_df["Close"]
+
+    # HYG/LQD ratio and its momentum
+    min_len = min(len(hyg_close), len(lqd_close))
+    if min_len < 30:
+        return signals
+
+    hyg_prices = hyg_close.iloc[-min_len:]
+    lqd_prices = lqd_close.iloc[-min_len:]
+
+    # Compute ratio
+    ratio = hyg_prices / lqd_prices.values
+    ratio_now = float(ratio.iloc[-1])
+    ratio_10d = float(ratio.iloc[-11]) if len(ratio) > 10 else ratio_now
+    ratio_20d = float(ratio.iloc[-21]) if len(ratio) > 20 else ratio_now
+
+    ratio_change_10d = (ratio_now / ratio_10d) - 1 if ratio_10d > 0 else 0
+    ratio_change_20d = (ratio_now / ratio_20d) - 1 if ratio_20d > 0 else 0
+
+    treas_price = float(treas_close.iloc[-1])
+    treas_rsi = float(rsi(treas_close, 14).iloc[-1])
+    treas_atr = float(atr(treas_df["High"], treas_df["Low"], treas_close, 14).iloc[-1])
+
+    if not all(np.isfinite([ratio_now, ratio_change_10d, ratio_change_20d,
+                            treas_price, treas_rsi, treas_atr])):
+        return signals
+
+    sl_pct, tp_pct, max_hold = RISK_PARAMS["rotation"]
+
+    # CREDIT STRESS: HYG/LQD ratio falling (HYG underperforming)
+    # -> LONG treasuries (flight to safety)
+    if ratio_change_10d < -0.005 and ratio_change_20d < -0.005 and treas_rsi < 65:
+        stress_magnitude = abs(ratio_change_10d) + abs(ratio_change_20d)
+        confidence = 0.60 + min(0.18, stress_magnitude * 5.0)
+        confidence = min(0.82, confidence)
+        tp = treas_price * (1 + abs(tp_pct))
+        sl = treas_price * (1 + sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "credit_spread",
+                "symbol": treas_sym,
+                "category": "bond",
+                "direction": "LONG",
+                "signal_type": "BUY",
+                "entry_price": round(treas_price, 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Credit stress: HYG/LQD ratio falling "
+                           f"10d={ratio_change_10d*100:+.2f}%, "
+                           f"20d={ratio_change_20d*100:+.2f}%"),
+                "rsi_at_entry": round(treas_rsi, 1),
+                "atr_at_entry": round(treas_atr, 4),
+                "max_hold_days": max_hold,
+                "extra": {
+                    "hyg_lqd_ratio": round(ratio_now, 4),
+                    "ratio_change_10d": round(ratio_change_10d, 4),
+                    "ratio_change_20d": round(ratio_change_20d, 4),
+                },
+            })
+
+    # RISK-ON: HYG/LQD ratio rising (credit appetite improving)
+    # -> SHORT treasuries (money rotating out of safety)
+    elif ratio_change_10d > 0.005 and ratio_change_20d > 0.005 and treas_rsi > 35:
+        confidence = 0.55 + min(0.15, (ratio_change_10d + ratio_change_20d) * 3.0)
+        confidence = min(0.75, confidence)
+        tp = treas_price * (1 - abs(tp_pct))
+        sl = treas_price * (1 - sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "credit_spread",
+                "symbol": treas_sym,
+                "category": "bond",
+                "direction": "SHORT",
+                "signal_type": "SELL",
+                "entry_price": round(treas_price, 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Risk-on: HYG/LQD ratio rising "
+                           f"10d={ratio_change_10d*100:+.2f}%, "
+                           f"20d={ratio_change_20d*100:+.2f}%"),
+                "rsi_at_entry": round(treas_rsi, 1),
+                "atr_at_entry": round(treas_atr, 4),
+                "max_hold_days": max_hold,
+                "extra": {
+                    "hyg_lqd_ratio": round(ratio_now, 4),
+                    "ratio_change_10d": round(ratio_change_10d, 4),
+                    "ratio_change_20d": round(ratio_change_20d, 4),
+                },
+            })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 11: Duration Rotation (Bond)
+# ---------------------------------------------------------------------------
+
+def duration_rotation(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Duration Rotation Strategy
+    ===========================
+    Rotate between TLT (long duration, 20+ year) and SHY (short duration, 1-3y)
+    based on rate expectations inferred from price momentum.
+
+    When TLT momentum is positive and SHY is flat/negative -> LONG TLT
+    (rates expected to fall, long duration benefits more).
+    When SHY outperforms TLT -> LONG SHY (rates rising, short duration safer).
+    Also considers IEF as intermediate duration option.
+
+    Estimated WR: 55-60% with monthly rotation.
+    """
+    signals = []
+
+    # Check for available bond ETFs
+    bond_etfs = {}
+    for sym in ["TLT", "IEF", "SHY"]:
+        if sym in all_data and len(all_data[sym]) >= 50:
+            bond_etfs[sym] = all_data[sym]
+
+    if len(bond_etfs) < 2:
+        return signals  # Need at least 2 duration buckets
+
+    # Calculate 20-day and 50-day momentum for each
+    momentum = {}
+    for sym, df in bond_etfs.items():
+        close = df["Close"]
+        roc_20 = float((close.iloc[-1] / close.iloc[-21]) - 1) if len(close) > 20 else 0.0
+        roc_50 = float((close.iloc[-1] / close.iloc[-51]) - 1) if len(close) > 50 else 0.0
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        price = float(close.iloc[-1])
+        atr_val = float(atr(df["High"], df["Low"], close, 14).iloc[-1])
+        sma_50_val = float(sma(close, 50).iloc[-1])
+
+        if all(np.isfinite([roc_20, roc_50, rsi_val, price, atr_val, sma_50_val])):
+            momentum[sym] = {
+                "roc_20": roc_20, "roc_50": roc_50, "rsi": rsi_val,
+                "price": price, "atr": atr_val, "sma_50": sma_50_val,
+            }
+
+    if len(momentum) < 2:
+        return signals
+
+    # Rank by 20-day momentum
+    ranked = sorted(momentum.items(), key=lambda x: x[1]["roc_20"], reverse=True)
+    best_sym, best = ranked[0]
+    worst_sym, worst = ranked[-1]
+
+    sl_pct, tp_pct, max_hold = RISK_PARAMS["rotation"]
+
+    # LONG the strongest duration bucket if trending
+    diff = best["roc_20"] - worst["roc_20"]
+    if diff > 0.01 and best["roc_20"] > 0 and best["rsi"] < 70 and best["price"] > best["sma_50"]:
+        confidence = 0.58 + min(0.17, diff * 4.0)
+        confidence = min(0.78, confidence)
+        tp = best["price"] * (1 + abs(tp_pct))
+        sl = best["price"] * (1 + sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "duration_rotation",
+                "symbol": best_sym,
+                "category": "bond",
+                "direction": "LONG",
+                "signal_type": "BUY",
+                "entry_price": round(best["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Duration rotation: {best_sym} strongest "
+                           f"(ROC20={best['roc_20']*100:+.1f}%) vs "
+                           f"{worst_sym} ({worst['roc_20']*100:+.1f}%), "
+                           f"RSI={best['rsi']:.0f}"),
+                "rsi_at_entry": round(best["rsi"], 1),
+                "atr_at_entry": round(best["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    # SHORT the weakest if it's in a downtrend
+    if diff > 0.01 and worst["roc_20"] < 0 and worst["rsi"] > 30 and worst["price"] < worst["sma_50"]:
+        confidence = 0.55 + min(0.12, diff * 3.0)
+        confidence = min(0.72, confidence)
+        tp = worst["price"] * (1 - abs(tp_pct))
+        sl = worst["price"] * (1 - sl_pct)
+        rr = abs(tp_pct) / abs(sl_pct)
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "duration_rotation",
+                "symbol": worst_sym,
+                "category": "bond",
+                "direction": "SHORT",
+                "signal_type": "SELL",
+                "entry_price": round(worst["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Duration rotation: SHORT {worst_sym} weakest "
+                           f"(ROC20={worst['roc_20']*100:+.1f}%), "
+                           f"below SMA50, RSI={worst['rsi']:.0f}"),
+                "rsi_at_entry": round(worst["rsi"], 1),
+                "atr_at_entry": round(worst["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 12: Futures Momentum
+# ---------------------------------------------------------------------------
+
+def futures_momentum(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Futures Momentum Strategy
+    ==========================
+    LONG ES/NQ when price is above 20d SMA + volume confirmation (vol > 1.2x avg).
+    SHORT when below 20d SMA + volume confirmation.
+    Additional filter: ADX > 20 (trending market) and RSI not extreme.
+
+    Edge: Index futures trend strongly in momentum regimes.
+    Estimated WR: 55-60% with proper trend/volume filters.
+    """
+    signals = []
+    targets = {
+        "ES=F": {"name": "S&P 500 E-mini", "cat": "futures"},
+        "NQ=F": {"name": "Nasdaq 100 E-mini", "cat": "futures"},
+        "YM=F": {"name": "Dow E-mini", "cat": "futures"},
+        "RTY=F": {"name": "Russell 2000 E-mini", "cat": "futures"},
+    }
+
+    for sym, info in targets.items():
+        df = all_data.get(sym)
+        if df is None or len(df) < 50:
+            continue
+
+        close = df["Close"]
+        volume = df["Volume"]
+        price = float(close.iloc[-1])
+
+        sma_20 = float(sma(close, 20).iloc[-1])
+        sma_50_val = float(sma(close, 50).iloc[-1])
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        adx_val = float(adx(df["High"], df["Low"], close, 14).iloc[-1])
+        atr_val = float(atr(df["High"], df["Low"], close, 14).iloc[-1])
+
+        # Volume confirmation
+        avg_vol = float(volume.iloc[-20:].mean())
+        curr_vol = float(volume.iloc[-1])
+        vol_ratio = curr_vol / avg_vol if avg_vol > 0 else 0
+
+        if not all(np.isfinite([price, sma_20, sma_50_val, rsi_val,
+                                adx_val, atr_val, vol_ratio])):
+            continue
+
+        # Need trending market
+        if adx_val < 20:
+            continue
+
+        sl_pct, tp_pct, max_hold = RISK_PARAMS["futures"]
+
+        # LONG: Price above 20d SMA, volume confirmation, RSI not overbought
+        if price > sma_20 and price > sma_50_val and vol_ratio > 1.2 and rsi_val < 70:
+            # Stronger signal if well above SMA
+            above_pct = (price / sma_20) - 1
+            confidence = 0.58 + min(0.17, above_pct * 5.0 + (adx_val - 20) * 0.003)
+            confidence = min(0.80, confidence)
+            tp = price + 2.5 * atr_val
+            sl = price - 1.5 * atr_val
+            rr = (tp - price) / (price - sl) if price > sl else 0
+
+            if rr >= 1.5:
+                signals.append({
+                    "strategy": "futures_momentum",
+                    "symbol": sym,
+                    "category": "futures",
+                    "direction": "LONG",
+                    "signal_type": "BUY",
+                    "entry_price": round(price, 2),
+                    "take_profit": round(tp, 2),
+                    "stop_loss": round(sl, 2),
+                    "confidence": round(confidence, 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Futures momentum: above SMA20 ({sma_20:.0f}) + "
+                               f"SMA50 ({sma_50_val:.0f}), vol={vol_ratio:.1f}x, "
+                               f"ADX={adx_val:.0f}, RSI={rsi_val:.0f}"),
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "atr_at_entry": round(atr_val, 2),
+                    "max_hold_days": max_hold,
+                })
+
+        # SHORT: Price below 20d SMA, volume confirmation, RSI not oversold
+        elif price < sma_20 and price < sma_50_val and vol_ratio > 1.2 and rsi_val > 30:
+            below_pct = 1 - (price / sma_20)
+            confidence = 0.55 + min(0.15, below_pct * 5.0 + (adx_val - 20) * 0.003)
+            confidence = min(0.75, confidence)
+            tp = price - 2.5 * atr_val
+            sl = price + 1.5 * atr_val
+            rr = (price - tp) / (sl - price) if sl > price else 0
+
+            if rr >= 1.5:
+                signals.append({
+                    "strategy": "futures_momentum",
+                    "symbol": sym,
+                    "category": "futures",
+                    "direction": "SHORT",
+                    "signal_type": "SELL",
+                    "entry_price": round(price, 2),
+                    "take_profit": round(tp, 2),
+                    "stop_loss": round(sl, 2),
+                    "confidence": round(confidence, 3),
+                    "risk_reward": round(rr, 2),
+                    "reason": (f"Futures momentum: below SMA20 ({sma_20:.0f}) + "
+                               f"SMA50 ({sma_50_val:.0f}), vol={vol_ratio:.1f}x, "
+                               f"ADX={adx_val:.0f}, RSI={rsi_val:.0f}"),
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "atr_at_entry": round(atr_val, 2),
+                    "max_hold_days": max_hold,
+                })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 13: Precious Metals Momentum
+# ---------------------------------------------------------------------------
+
+def precious_metals_momentum(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Precious Metals Momentum
+    =========================
+    Rank GLD, SLV, PPLT (ETFs -- more liquid than futures) by 20-day momentum.
+    LONG the strongest, SHORT the weakest if both trending (ADX > 20).
+    Can also use GC=F, SI=F as substitutes.
+
+    Edge: Precious metals trend for extended periods due to macro drivers
+    (inflation, USD weakness, geopolitical risk).
+    Estimated WR: 55-60%.
+    """
+    signals = []
+    # Prefer ETFs for liquidity; fall back to futures
+    pm_map = {
+        "GLD": "GC=F", "SLV": "SI=F", "PPLT": None,
+    }
+
+    scores = []
+    for etf_sym, fut_sym in pm_map.items():
+        sym = etf_sym
+        df = all_data.get(etf_sym)
+        if df is None or len(df) < 50:
+            if fut_sym:
+                df = all_data.get(fut_sym)
+                sym = fut_sym
+            if df is None or len(df) < 50:
+                continue
+
+        close = df["Close"]
+        price = float(close.iloc[-1])
+        roc_20 = float((close.iloc[-1] / close.iloc[-21]) - 1)
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        adx_val = float(adx(df["High"], df["Low"], close, 14).iloc[-1])
+        atr_val = float(atr(df["High"], df["Low"], close, 14).iloc[-1])
+        sma_50_val = float(sma(close, 50).iloc[-1])
+
+        if not all(np.isfinite([price, roc_20, rsi_val, adx_val, atr_val, sma_50_val])):
+            continue
+
+        cat = "commodity" if sym.endswith("=F") else "etf"
+        scores.append({
+            "symbol": sym, "cat": cat, "price": price,
+            "roc_20": roc_20, "rsi": rsi_val, "adx": adx_val,
+            "atr": atr_val, "sma_50": sma_50_val,
+        })
+
+    if len(scores) < 2:
+        return signals
+
+    # Rank by momentum
+    scores.sort(key=lambda x: x["roc_20"], reverse=True)
+    best = scores[0]
+    worst = scores[-1]
+
+    sl_pct, tp_pct, max_hold = RISK_PARAMS.get("commodity", (-0.04, 0.08, 10))
+
+    # LONG strongest if trending up
+    if (best["roc_20"] > 0.01 and best["adx"] > 20 and
+            best["rsi"] < 72 and best["price"] > best["sma_50"]):
+        confidence = 0.58 + min(0.17, best["roc_20"] * 5.0)
+        confidence = min(0.80, confidence)
+        tp = best["price"] + 2.5 * best["atr"]
+        sl = best["price"] - 1.5 * best["atr"]
+        rr = (tp - best["price"]) / (best["price"] - sl) if best["price"] > sl else 0
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "precious_metals_momentum",
+                "symbol": best["symbol"],
+                "category": best["cat"],
+                "direction": "LONG",
+                "signal_type": "BUY",
+                "entry_price": round(best["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"PM momentum leader: ROC20={best['roc_20']*100:+.1f}%, "
+                           f"ADX={best['adx']:.0f}, RSI={best['rsi']:.0f}"),
+                "rsi_at_entry": round(best["rsi"], 1),
+                "atr_at_entry": round(best["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    # SHORT weakest if trending down
+    if (worst["roc_20"] < -0.01 and worst["adx"] > 20 and
+            worst["rsi"] > 28 and worst["price"] < worst["sma_50"]):
+        confidence = 0.55 + min(0.12, abs(worst["roc_20"]) * 4.0)
+        confidence = min(0.72, confidence)
+        tp = worst["price"] - 2.5 * worst["atr"]
+        sl = worst["price"] + 1.5 * worst["atr"]
+        rr = (worst["price"] - tp) / (sl - worst["price"]) if sl > worst["price"] else 0
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "precious_metals_momentum",
+                "symbol": worst["symbol"],
+                "category": worst["cat"],
+                "direction": "SHORT",
+                "signal_type": "SELL",
+                "entry_price": round(worst["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"PM momentum laggard: ROC20={worst['roc_20']*100:+.1f}%, "
+                           f"ADX={worst['adx']:.0f}, RSI={worst['rsi']:.0f}"),
+                "rsi_at_entry": round(worst["rsi"], 1),
+                "atr_at_entry": round(worst["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 14: Energy Sector Rotation
+# ---------------------------------------------------------------------------
+
+def energy_sector_rotation(all_data: dict[str, pd.DataFrame]) -> list[dict]:
+    """
+    Energy Sector Rotation
+    =======================
+    Rotate between XLE (energy sector ETF), USO (crude oil ETF), and
+    UNG (natural gas ETF) based on relative strength.
+    LONG the strongest, SHORT the weakest.
+
+    Edge: Energy sub-sectors diverge significantly due to different
+    supply/demand dynamics (oil vs gas vs integrated).
+    Estimated WR: 55-60%.
+    """
+    signals = []
+    energy_symbols = {
+        "XLE": {"name": "Energy Sector", "cat": "etf"},
+        "USO": {"name": "US Oil Fund", "cat": "etf"},
+        "UNG": {"name": "US Natural Gas", "cat": "etf"},
+        "CL=F": {"name": "WTI Crude", "cat": "commodity"},
+        "NG=F": {"name": "Natural Gas", "cat": "commodity"},
+    }
+
+    scores = []
+    for sym, info in energy_symbols.items():
+        df = all_data.get(sym)
+        if df is None or len(df) < 50:
+            continue
+
+        close = df["Close"]
+        price = float(close.iloc[-1])
+        roc_20 = float((close.iloc[-1] / close.iloc[-21]) - 1)
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        adx_val = float(adx(df["High"], df["Low"], close, 14).iloc[-1])
+        atr_val = float(atr(df["High"], df["Low"], close, 14).iloc[-1])
+        sma_50_val = float(sma(close, 50).iloc[-1])
+
+        if not all(np.isfinite([price, roc_20, rsi_val, adx_val, atr_val, sma_50_val])):
+            continue
+
+        scores.append({
+            "symbol": sym, "cat": info["cat"], "price": price,
+            "roc_20": roc_20, "rsi": rsi_val, "adx": adx_val,
+            "atr": atr_val, "sma_50": sma_50_val,
+        })
+
+    if len(scores) < 2:
+        return signals
+
+    # Rank by 20d momentum
+    scores.sort(key=lambda x: x["roc_20"], reverse=True)
+    best = scores[0]
+    worst = scores[-1]
+    diff = best["roc_20"] - worst["roc_20"]
+
+    if diff < 0.02:
+        return signals  # Not enough divergence
+
+    sl_pct, tp_pct, max_hold = RISK_PARAMS.get("commodity", (-0.04, 0.08, 10))
+
+    # LONG the strongest energy asset
+    if best["roc_20"] > 0 and best["adx"] > 18 and best["rsi"] < 72 and best["price"] > best["sma_50"]:
+        confidence = 0.58 + min(0.15, diff * 3.0)
+        confidence = min(0.78, confidence)
+        tp = best["price"] + 2.5 * best["atr"]
+        sl = best["price"] - 1.5 * best["atr"]
+        rr = (tp - best["price"]) / (best["price"] - sl) if best["price"] > sl else 0
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "energy_sector_rotation",
+                "symbol": best["symbol"],
+                "category": best["cat"],
+                "direction": "LONG",
+                "signal_type": "BUY",
+                "entry_price": round(best["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Energy rotation leader: {best['symbol']} "
+                           f"ROC20={best['roc_20']*100:+.1f}%, "
+                           f"ADX={best['adx']:.0f}, spread={diff*100:.1f}%"),
+                "rsi_at_entry": round(best["rsi"], 1),
+                "atr_at_entry": round(best["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    # SHORT the weakest energy asset
+    if worst["roc_20"] < 0 and worst["adx"] > 18 and worst["rsi"] > 28 and worst["price"] < worst["sma_50"]:
+        confidence = 0.55 + min(0.12, diff * 2.5)
+        confidence = min(0.72, confidence)
+        tp = worst["price"] - 2.5 * worst["atr"]
+        sl = worst["price"] + 1.5 * worst["atr"]
+        rr = (worst["price"] - tp) / (sl - worst["price"]) if sl > worst["price"] else 0
+        if rr >= 1.5:
+            signals.append({
+                "strategy": "energy_sector_rotation",
+                "symbol": worst["symbol"],
+                "category": worst["cat"],
+                "direction": "SHORT",
+                "signal_type": "SELL",
+                "entry_price": round(worst["price"], 2),
+                "take_profit": round(tp, 2),
+                "stop_loss": round(sl, 2),
+                "confidence": round(confidence, 3),
+                "risk_reward": round(rr, 2),
+                "reason": (f"Energy rotation laggard: {worst['symbol']} "
+                           f"ROC20={worst['roc_20']*100:+.1f}%, "
+                           f"ADX={worst['adx']:.0f}, spread={diff*100:.1f}%"),
+                "rsi_at_entry": round(worst["rsi"], 1),
+                "atr_at_entry": round(worst["atr"], 4),
+                "max_hold_days": max_hold,
+            })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Strategy registry — for integration with scanner.py
 # ---------------------------------------------------------------------------
 # Per-symbol strategies (called once per symbol)
@@ -1098,6 +1833,12 @@ COMMODITY_CROSS_STRATEGIES = {
     "commodity_momentum": commodity_momentum,
     "bond_equity_rotation": bond_equity_rotation,
     "dr_copper_indicator": dr_copper_indicator,
+    "treasury_yield_curve": treasury_yield_curve,
+    "credit_spread": credit_spread_strategy,
+    "duration_rotation": duration_rotation,
+    "futures_momentum": futures_momentum,
+    "precious_metals_momentum": precious_metals_momentum,
+    "energy_sector_rotation": energy_sector_rotation,
 }
 
 

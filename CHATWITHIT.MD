@@ -209,18 +209,48 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study (HOURLY UPDATE: 03:50 UTC)
-- [x] Created Pine Script: AG RSI2 MeanRev — deployed to TV chart, trades visible
-- [x] RSI2 Python backtest COMPLETE: 126 runs (14 symbols x 3 TFs x 3 periods)
-  - Best: BNBUSDT 1H (113T, 52.2%WR, PF 1.32, +14%, Sharpe 1.30)
-  - Daily TF: LTC +109%, XRP +92%, ETH +82% | Needs regime filtering for production
-- [x] Web research: TV community top strategies (SuperTrend, VWAP, Ichimoku, Multi-Band, DCA)
-- [ ] IN PROGRESS: Batch 1 — 5 strategies x 10 symbols x 3 TFs = 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
-- [ ] IN PROGRESS: Batch 2 — 4 strategies x 10 symbols x 3 TFs = 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku Cloud)
-- [ ] ~400 total backtest runs across 10 strategies — results pending
-- [ ] Compare TV Strategy Tester vs Python backtester (case study doc)
-- [ ] Integrate winning combos as new production strategies
-- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial)
+### TradingView Strategy Development + Backtesting Case Study (FINAL: 04:45 UTC)
+
+**Grand Total: ~690 backtests across 13 strategies, 10 symbols, 3 timeframes**
+
+#### Completed Batches
+- [x] RSI2 Mean Reversion: 126 runs → BNB 1H (PF 1.32, 113T — most reliable stats)
+- [x] Batch 1 (BB/EMA/MACD/StochRSI/Keltner): 150 runs → Keltner+ADX dominates 1H
+- [x] Batch 2 (SuperTrend/VWAP/TripleEMA/Ichimoku): 120 runs → SuperTrend #1
+- [x] Parameter Optimization: 3400+ combos → massive improvements (2-6x PF gains)
+- [x] Novel Strategies (FVG/VWMA/DualTF): 90 runs → **VWMA Momentum is a gem!**
+- [x] Batch 1 rerun (cache fix): MACD Divergence + StochRSI emerge as additional winners
+
+#### Top Discoveries (Ranked by Edge Quality)
+| # | Strategy | Symbol | TF | WR | PF | Sharpe | Notes |
+|---|----------|--------|----|-----|------|--------|-------|
+| 1 | **VWMA Momentum** | BTC | 1D | 62.2% | 2.18 | **2.22** | BEST risk-adjusted, Sharpe>2 |
+| 2 | SuperTrend (opt) | BTC | 1H | 88.9% | 9.02 | 1.23 | Highest PF but 9 trades |
+| 3 | SuperTrend (opt) | ADA | 1H | 78.6% | 4.99 | 0.86 | Best mid-cap performer |
+| 4 | SuperTrend (opt) | AVAX | 4H | 83.3% | 4.02 | 0.73 | Consistent alt-coin edge |
+| 5 | VWMA Momentum | BNB | 4H | 68.2% | 2.13 | — | Lowest drawdown (6.7%) |
+| 6 | EMA+Vol (opt) | DOGE | 1D | 87.5% | 5.19 | 0.87 | High WR but 8 trades |
+| 7 | MACD Divergence | XRP | 1D | 80.0% | 7.63 | — | Extreme PF, needs more trades |
+| 8 | Keltner+ADX | LINK | 1H | 55.6% | 1.70 | — | 36 trades, most reliable |
+| 9 | StochRSI Trend | ADA | 1D | 54.5% | 1.50 | — | 44 trades, good volume |
+| 10 | RSI2 MR | BNB | 1H | 52.2% | 1.32 | 1.30 | 113 trades, statistical gold |
+
+#### Eliminated (No Edge on Crypto)
+- FVG Contrarian, VWAP Deviation, Dual TF RSI, Ichimoku Cloud, BB Squeeze (marginal)
+
+#### Key Insights
+- **Wider SL (2x ATR) improves ALL strategies** — stops were too tight
+- **1H timeframe dominates** for consistent edges (SuperTrend, Keltner, VWMA)
+- **VWMA>EMA + ADX filter** = best NEW discovery (Sharpe 2.22)
+- **ADA is the golden pair** — top performer across SuperTrend, Keltner, EMA+Vol, StochRSI
+- **Trend-following >> Mean reversion** in crypto (except RSI2 on BNB)
+
+#### Infrastructure
+- [x] Pine Script "AG SuperTrend Opt v1.0" live on TV — ADA 1H confirmed profitable
+- [x] backtest_winners_registry.json — 9 strategies registered
+- [x] All backtest scripts reusable (backtest_rsi2, multi_strategy, trend, novel, param_optimization)
+- [ ] Integrate optimized params into production alpha_engine scanner
+- Codebuff: strategy_registry.json (8 strats), strategy_rehabilitation_tracker.json, strategy_rehab_router.py
 
 ---
 

@@ -109,6 +109,8 @@ def normalize_asset_class(pick):
         "ETF": "ETF",
         "PENNY_STOCK": "Penny",
         "PENNY": "Penny",
+        "BOND": "Bond",
+        "COMMODITY": "Commodity",
     }
     return mapping.get(ac, ac.title())
 
