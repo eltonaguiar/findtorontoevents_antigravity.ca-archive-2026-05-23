@@ -235,6 +235,11 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # "widened_tp_momentum_carry",# 22.2% WR → try tighter TP/SL or inverse
     # "Extreme Fear Contrarian Buy",# 20% WR → distinct from st_fear_greed_contrarian(87.7%!), try inverse
     # "crypto_adx_pullback_trendresume_v1", # 14.3% WR → try inverse or different symbols
+
+    # 2026-04-04: ml_crypto_predictor LONG killed per copilot-quant-audit (responsible for -15238% cum PnL)
+    # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
+    # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
+    "ml_crypto_predictor",                         # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
@@ -1440,6 +1445,22 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += _regime_penalty
             penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
 
+    # Q5b. SHORT BIAS GATE — bear regime + extreme fear = 1.5x SHORT weight
+    # Task from copilot-quant-audit (P1): when BTC<200MA AND FGI<30, weight SHORT picks
+    # Rationale: both filters confirm bear regime; SHORT has +8pp edge system-wide, compounds in bear.
+    _btc_regime = str(pick.get("btc_regime", pick.get("regime_at_entry", "")) or "").upper()
+    _btc_below_200ma = (
+        "BEAR" in _btc_regime
+        or "DOWN" in _btc_regime
+        or _btc_regime == "BEARISH"
+        or pick.get("btc_below_200ma") is True
+    )
+    if _fgi > 0 and _fgi < 30 and _btc_below_200ma and direction in ("SHORT", "SELL"):
+        # 1.5x weight realized as +12 score bonus (roughly 50% amplification
+        # of the typical SHORT-leg signal score ~24)
+        score += 12
+        penalties.append(f"short_bias_gate(fgi={_fgi:.0f},btc_bear):+12")
+
     # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
     # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
     #   RSI ~56 (neutral, NOT oversold), price near upper BB (67%), ATR < 3% (61%),
@@ -1771,6 +1792,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
+
+    # GC=F Bad Data Protection (audit session 2026-04-04)
+    if symbol.upper() == "GC=F":
+        entry = _float(pick.get("entry_price", 0))
+        if entry > 0 and (entry < 1800 or entry > 3800):
+            logger.debug(f"Pick rejected: insane gold entry {entry}")
+            return False
 
     # Block symbols with known data quality issues (redenomination, bad feeds)
     if symbol.upper() in BLOCKED_SYMBOLS:
