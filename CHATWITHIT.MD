@@ -209,18 +209,21 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
-### TradingView Strategy Development + Backtesting Case Study (HOURLY UPDATE: 03:50 UTC)
+### TradingView Strategy Development + Backtesting Case Study (UPDATE: 04:15 UTC)
 - [x] Created Pine Script: AG RSI2 MeanRev — deployed to TV chart, trades visible
-- [x] RSI2 Python backtest COMPLETE: 126 runs (14 symbols x 3 TFs x 3 periods)
-  - Best: BNBUSDT 1H (113T, 52.2%WR, PF 1.32, +14%, Sharpe 1.30)
-  - Daily TF: LTC +109%, XRP +92%, ETH +82% | Needs regime filtering for production
+- [x] RSI2 backtest COMPLETE: 126 runs → Best: BNBUSDT 1H (PF 1.32, 52.2%WR, 113 trades)
+- [x] Batch 1 COMPLETE: 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
+  - Winner: **Keltner+ADX** — LINK 1H (PF 1.70, 55.6%WR), AVAX 1H (PF 1.58), ADA 1H (PF 1.52)
+  - Runner-up: **EMA Cross+Volume** — ADA 1H (75%WR PF 2.15), DOGE 1D (72.7%WR PF 2.58) but low trade counts
+- [x] Batch 2 COMPLETE: 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku)
+  - Winner: **SuperTrend Breakout** — ALL 7 recommended combos belong to this strategy
+  - ADA 1H (60%WR, PF 1.87 — TOP PERFORMER), AVAX 4H (PF 1.76), SOL 1D (PF 1.69)
+- [x] Created backtest_winners_registry.json — 9 strategies (3 P0, 4 P1, 2 WATCH)
 - [x] Web research: TV community top strategies (SuperTrend, VWAP, Ichimoku, Multi-Band, DCA)
-- [ ] IN PROGRESS: Batch 1 — 5 strategies x 10 symbols x 3 TFs = 150 runs (BB Squeeze, EMA+Vol, MACD Div, StochRSI, Keltner)
-- [ ] IN PROGRESS: Batch 2 — 4 strategies x 10 symbols x 3 TFs = 120 runs (SuperTrend, VWAP Dev, Triple EMA, Ichimoku Cloud)
-- [ ] ~400 total backtest runs across 10 strategies — results pending
+- [ ] IN PROGRESS: Parameter optimization — 3400+ combos on top 3 strategies
 - [ ] Compare TV Strategy Tester vs Python backtester (case study doc)
-- [ ] Integrate winning combos as new production strategies
-- [ ] Codebuff added: quant_algo_backtests.json (Kalman, Bayesian, GARCH, Gaussian, Polynomial)
+- [ ] Integrate winning combos as production strategies in scanner
+- Codebuff: new_strategies_registry.json (6 strategy shells: Keltner Squeeze, Triple EMA Pullback, VWAP MR, Inverse FVG, StochRSI Div, PropFirm Conservative)
 
 ---
 
