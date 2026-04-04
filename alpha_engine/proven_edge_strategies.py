@@ -1271,6 +1271,236 @@ def keltner_rsi2_squeeze_multi(
     return signals
 
 
+# ── SuperTrend + VWMA confluence — validated winner ──
+# Backtest: Sharpe 3.55, PF 2.00, 133 trades on NEARUSDT 1H
+# Combines SuperTrend flip (trend direction) + VWMA alignment (volume-weighted price)
+SUPERTREND_VWMA_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+    "AVAXUSDT", "NEARUSDT", "LINKUSDT", "ADAUSDT", "DOGEUSDT",
+]
+
+
+def supertrend_vwma_confluence(
+    data: Dict[str, pd.DataFrame],
+    fear_greed: Optional[int] = None,
+    **kwargs,
+) -> List[Dict[str, Any]]:
+    """
+    SuperTrend + VWMA Confluence — validated backtest winner.
+
+    Backtest: Sharpe 3.55, PF 2.00, 133 trades (NEARUSDT 1H baseline).
+    Source: claude-opus-trading-strategies BACKTEST_VALIDATED_STRATEGIES (+15 bonus).
+
+    Logic:
+      BUY  when SuperTrend bullish AND close > VWMA(20) AND VWMA slope up
+      SELL when SuperTrend bearish AND close < VWMA(20) AND VWMA slope down
+
+    The CONFLUENCE requirement filters weak SuperTrend flips where volume
+    doesn't confirm the price move. This is the key edge.
+
+    TP/SL: 3x ATR TP, 2x ATR SL (per codebuff wider-SL finding).
+    """
+    signals: List[Dict[str, Any]] = []
+    ATR_PERIOD = 10
+    ST_MULT = 3.0
+    VWMA_LEN = 20
+
+    for symbol in SUPERTREND_VWMA_SYMBOLS:
+        sym_key = symbol.replace("USDT", "-USD")
+        df = data.get(sym_key) or data.get(symbol)
+        if df is None or len(df) < 40:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        volume = df.get("Volume", pd.Series([1.0] * len(df)))
+
+        st_dir, st_val = _supertrend_pd(high, low, close, ATR_PERIOD, ST_MULT)
+        atr_val = float(_atr(high, low, close, ATR_PERIOD).iloc[-1])
+        vwma = _vwma(close, volume, VWMA_LEN)
+        current = float(close.iloc[-1])
+
+        if pd.isna(atr_val) or atr_val <= 0 or current <= 0:
+            continue
+
+        cur_dir = int(st_dir.iloc[-1])
+        vwma_now = float(vwma.iloc[-1])
+        vwma_prev = float(vwma.iloc[-3]) if len(vwma) >= 3 else vwma_now
+
+        if pd.isna(vwma_now):
+            continue
+
+        vwma_slope_up = vwma_now > vwma_prev
+        vwma_slope_down = vwma_now < vwma_prev
+
+        # CONFLUENCE gate: both SuperTrend AND VWMA must agree
+        direction = None
+        if cur_dir == 1 and current > vwma_now and vwma_slope_up:
+            direction = "BUY"
+        elif cur_dir == -1 and current < vwma_now and vwma_slope_down:
+            direction = "SELL"
+        else:
+            continue
+
+        # TP/SL — 3x ATR TP, 2x ATR SL
+        if direction == "BUY":
+            tp = current + 3.0 * atr_val
+            sl = current - 2.0 * atr_val
+        else:
+            tp = current - 3.0 * atr_val
+            sl = current + 2.0 * atr_val
+
+        # Confidence — base high since confluence required
+        conf = 0.72
+        # Fresh SuperTrend flip = strongest signal
+        prev_dir = int(st_dir.iloc[-2]) if len(st_dir) > 1 else cur_dir
+        if cur_dir != prev_dir:
+            conf += 0.08
+        # Strong VWMA separation
+        vwma_separation = abs(current - vwma_now) / current
+        if vwma_separation > 0.01:
+            conf += 0.04
+
+        conf = min(conf, 0.86)
+
+        signals.append({
+            "symbol": symbol,
+            "direction": direction,
+            "confidence": round(conf, 4),
+            "entry_price": current,
+            "take_profit": round(tp, 6),
+            "stop_loss": round(sl, 6),
+            "strategy": "supertrend_vwma_confluence",
+            "source_system": "proven_edge",
+            "rationale": (
+                f"ST({direction}) + VWMA({VWMA_LEN}) "
+                f"{'above' if direction == 'BUY' else 'below'} + "
+                f"slope {'up' if vwma_slope_up else 'down'}, ATR({ATR_PERIOD})"
+            ),
+        })
+
+    return signals
+
+
+# ── Short-only contrarian — validated winner ──
+# Backtest: Sharpe 3.36, PF 5.74, LTCUSDT 1D baseline
+# Fades over-extended moves (RSI overbought + upper BB + below trendline)
+SHORT_CONTRARIAN_SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "LTCUSDT", "BNBUSDT",
+    "XRPUSDT", "AVAXUSDT", "LINKUSDT", "DOGEUSDT", "ADAUSDT",
+]
+
+
+def short_only_contrarian(
+    data: Dict[str, pd.DataFrame],
+    fear_greed: Optional[int] = None,
+    **kwargs,
+) -> List[Dict[str, Any]]:
+    """
+    Short-Only Contrarian — validated backtest winner (SHORT direction only).
+
+    Backtest: Sharpe 3.36, PF 5.74 on LTCUSDT 1D baseline (7 trades, 85.7% WR).
+    Source: claude-opus-trading-strategies BACKTEST_VALIDATED_STRATEGIES (+12 bonus).
+
+    Fades over-extended rallies when:
+      1. RSI(14) >= 70 (overbought)
+      2. Price >= 98% of upper Bollinger Band (2σ)
+      3. Price > 200 SMA but rate of change decaying (momentum exhaustion)
+      4. Volume declining vs 20-bar average (rally losing steam)
+
+    Only emits SHORT signals. SHORT has +8pp system-wide edge anyway.
+
+    TP/SL: 3x ATR TP (downside), 2x ATR SL (stop above).
+    """
+    signals: List[Dict[str, Any]] = []
+
+    for symbol in SHORT_CONTRARIAN_SYMBOLS:
+        sym_key = symbol.replace("USDT", "-USD")
+        df = data.get(sym_key) or data.get(symbol)
+        if df is None or len(df) < 210:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        volume = df.get("Volume", pd.Series([1.0] * len(df)))
+        current = float(close.iloc[-1])
+
+        atr_val = float(_atr(high, low, close, 14).iloc[-1])
+        rsi_val = float(_rsi(close, 14).iloc[-1])
+        sma200_val = float(_sma(close, 200).iloc[-1])
+        _, bb_upper, _, _ = _bb_width(close, 20, 2.0)
+        bb_up = float(bb_upper.iloc[-1])
+
+        if pd.isna(atr_val) or atr_val <= 0 or current <= 0:
+            continue
+        if pd.isna(rsi_val) or pd.isna(sma200_val) or pd.isna(bb_up):
+            continue
+
+        # Gate 1: RSI overbought
+        if rsi_val < 70:
+            continue
+
+        # Gate 2: Price at/near upper BB
+        if current < bb_up * 0.98:
+            continue
+
+        # Gate 3: Uptrend exhaustion (above 200 SMA but rate of change slowing)
+        if current < sma200_val:
+            continue  # Not in uptrend, skip
+
+        # ROC decay: current 5-bar ROC < prior 5-bar ROC
+        if len(close) < 11:
+            continue
+        roc_now = (current - float(close.iloc[-6])) / float(close.iloc[-6])
+        roc_prev = (float(close.iloc[-6]) - float(close.iloc[-11])) / float(close.iloc[-11])
+        if roc_now >= roc_prev:
+            continue  # Momentum still accelerating, not exhausted
+
+        # Gate 4: Volume declining (rally losing steam)
+        vol_avg_20 = float(volume.rolling(20).mean().iloc[-1]) if len(volume) > 20 else 0
+        vol_avg_5 = float(volume.rolling(5).mean().iloc[-1]) if len(volume) > 5 else 0
+        if vol_avg_20 > 0 and vol_avg_5 >= vol_avg_20:
+            continue  # Volume not declining, skip
+
+        # All gates passed — SHORT signal
+        tp = current - 3.0 * atr_val
+        sl = current + 2.0 * atr_val
+
+        # Confidence
+        conf = 0.70
+        # Extreme RSI boost
+        if rsi_val >= 78:
+            conf += 0.05
+        # Above upper BB (not just near)
+        if current > bb_up:
+            conf += 0.04
+        # LTC boost (proven symbol in original backtest)
+        if symbol == "LTCUSDT":
+            conf += 0.03
+
+        conf = min(conf, 0.84)
+
+        signals.append({
+            "symbol": symbol,
+            "direction": "SELL",
+            "confidence": round(conf, 4),
+            "entry_price": current,
+            "take_profit": round(tp, 6),
+            "stop_loss": round(sl, 6),
+            "strategy": "short_only_contrarian",
+            "source_system": "proven_edge",
+            "rationale": (
+                f"RSI={rsi_val:.0f} (overbought), "
+                f"{'above' if current > bb_up else 'near'} upper BB, "
+                f"ROC decay ({roc_now:.3f} < {roc_prev:.3f}), vol declining"
+            ),
+        })
+
+    return signals
+
+
 # ---------------------------------------------------------------------------
 # Strategy registry for scanner.py integration
 # ---------------------------------------------------------------------------
@@ -1284,4 +1514,6 @@ PROVEN_EDGE_STRATEGIES: Dict[str, Any] = {
     "atr_percentile_gate_scanner": atr_percentile_gate_scanner,
     "early_exit_wrapper": early_exit_wrapper,
     "keltner_rsi2_squeeze_multi": keltner_rsi2_squeeze_multi,
+    "supertrend_vwma_confluence": supertrend_vwma_confluence,
+    "short_only_contrarian": short_only_contrarian,
 }

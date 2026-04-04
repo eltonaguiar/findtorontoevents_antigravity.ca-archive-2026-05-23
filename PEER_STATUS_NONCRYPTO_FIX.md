@@ -97,3 +97,59 @@ Temp files (will be cleaned up before commit): `tmp_live_payload.json`,
 2. Commit + push to main
 3. Wait for audit-dashboard GH Actions workflow to regenerate payload
 4. Re-run Playwright test to verify ETF/FUTURES drill-downs show data
+
+---
+
+## Second Fix (2026-04-04 ~17:30 UTC): outcome_resolver.py missing exit_price bug
+
+### Bug
+393 of 1200 closed picks (33%) in the audit dashboard payload have `exit_price=None`
+despite `status="CLOSED"` and `exit_reason="CLOSED"`. Most are forex/commodity
+copy-trader picks (AUDUSD=X, EURJPY=X, NZDUSD=X, USDCAD=X, GC=F, etc.).
+
+### Root Cause (traced via Explore subagent)
+Two-layer bug in `alpha_engine/outcome_resolver.py`:
+
+**Layer 1: `is_unresolved()` lines 263-292** — Check order put `pnl_val != 0` early
+exit before the exit_price check. Picks with `pnl_pct != 0 + exit_price=None` were
+never detected.
+
+**Layer 2: `resolve_single_pick()` line 378-380** — When yfinance forex price fetch
+fails (returns None for `live_price`), `effective_exit` stays None and the function
+silently returns the pick UNCHANGED, leaving `exit_price=None` permanently.
+
+### Fix
+1. `is_unresolved()`: Added explicit check — any pick with `status in (WON,LOST,CLOSED,EXPIRED)`
+   AND `exit_price is None or <= 0` is ALWAYS unresolved. Catches all 393 cases.
+
+2. `resolve_single_pick()`: When `effective_exit` cannot be determined, write a
+   fallback: `exit_price=entry`, `pnl_pct=0`, `exit_reason="RESOLVE_FAILED_BREAKEVEN"`,
+   `_resolve_retry_needed=True`. This eliminates the data-integrity violation
+   (exit_price=None on CLOSED picks) while flagging the pick for re-resolution.
+
+### Tests
+`tmp_test_resolver.py` — 7/7 passing (null exit_price, non-zero pnl+null exit,
+fallback breakeven, live_price still works, no entry_price, exit_price=0).
+
+### Files Modified
+- `alpha_engine/outcome_resolver.py` — `is_unresolved()` + `resolve_single_pick()`
+
+---
+
+## Kilo Audit Findings (full verification summary)
+
+Verified against live payload `ts=2026-04-04T16:41Z` via `tmp_kilo_verify.py`:
+
+| Bug | Status | Location |
+|-----|--------|----------|
+| Conflicting LONG+SHORT on 7 symbols | CONFIRMED, deferred (policy call) | quality_gates.py |
+| 393 missing exit_price (33% of closed) | **FIXED** this session | outcome_resolver.py |
+| 26 SHORT picks active | NOT A BUG (intentionally whitelisted) | — |
+| 133/189 score=0 (70%) | CONFIRMED, BLOCKED by lock | dashboard_generator.py |
+| STRONG field partial | CONFIRMED, BLOCKED by lock | dashboard_generator.py |
+| 7 duplicate picks | CONFIRMED, BLOCKED by lock | dashboard_generator.py |
+| 54 unparseable timestamps | CONFIRMED, BLOCKED by lock | dashboard_generator.py |
+| Mercury drawdown 19702% | IDENTIFIED, BLOCKED by lock | dashboard_generator.py |
+
+5 remaining fixes require `dashboard_generator.py` which is currently locked by
+another agent.
