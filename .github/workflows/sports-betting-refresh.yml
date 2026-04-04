@@ -61,7 +61,7 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Analyzing value bets ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026") || true
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=analyze&key=livetrader2026&min_ev=4") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
@@ -98,7 +98,7 @@ jobs:
       continue-on-error: true
       run: |
         echo "=== Auto-placing top value bets ==="
-        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=auto_place&key=livetrader2026&min_ev=3.0&max_bets=5") || true
+        RESULT=$(curl -s --max-time 30 "https://findtorontoevents.ca/live-monitor/api/sports_bets.php?action=auto_place&key=livetrader2026&min_ev=4.0&max_bets=5") || true
         echo "$RESULT" | python3 -c "
         import sys, json
         try:
