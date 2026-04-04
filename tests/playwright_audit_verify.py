@@ -121,7 +121,77 @@ with sync_playwright() as p:
     critical = [e for e in errors if "ReferenceError" in e or "TypeError" in e or "SyntaxError" in e]
     results.append(("No critical JS errors", len(critical) == 0, "; ".join(critical[:3]) if critical else "clean"))
 
+    # TEST 10: Non-Crypto Performance Panel renders
+    nc_panel = page.evaluate("""() => {
+        const data = window.DASHBOARD_DATA;
+        if (!data || !data.summary) return {no_summary: true};
+        const ncPerf = data.summary.non_crypto_performance || {};
+        const cats = ncPerf.categories || {};
+        const agg = ncPerf.aggregate || {};
+        const result = {aggregate: agg, categories: {}};
+        for (const [k, v] of Object.entries(cats)) {
+            if (v.active > 0 || v.closed > 0) result.categories[k] = v;
+        }
+        return result;
+    }""")
+    nc_cats = nc_panel.get("categories", {})
+    nc_agg = nc_panel.get("aggregate", {})
+    has_nc = len(nc_cats) > 0
+    results.append(("Non-Crypto categories present", has_nc,
+        f'{len(nc_cats)} categories: {", ".join(nc_cats.keys())}'))
+    results.append(("Non-Crypto aggregate stats", nc_agg.get("resolved", 0) > 0,
+        f'active={nc_agg.get("active",0)}, closed={nc_agg.get("closed",0)}, '
+        f'WR={nc_agg.get("win_rate","N/A")}%, PnL={nc_agg.get("total_pnl_pct","N/A")}%'))
+
+    # TEST 11: Equities have closed picks (not just "No closed picks yet")
+    equity_cat = nc_cats.get("EQUITY", nc_cats.get("STOCK", {}))
+    results.append(("Equities have closed history", equity_cat.get("closed", 0) > 0,
+        f'active={equity_cat.get("active",0)}, closed={equity_cat.get("closed",0)}, '
+        f'wins={equity_cat.get("wins",0)}, losses={equity_cat.get("losses",0)}'))
+
+    # TEST 12: Forex has closed picks
+    forex_cat = nc_cats.get("FOREX", {})
+    results.append(("Forex has closed history", forex_cat.get("closed", 0) > 0,
+        f'active={forex_cat.get("active",0)}, closed={forex_cat.get("closed",0)}, '
+        f'wins={forex_cat.get("wins",0)}, losses={forex_cat.get("losses",0)}'))
+
+    # TEST 13: Commodity/ETF categories exist
+    commodity_cat = nc_cats.get("COMMODITY", {})
+    etf_cat = nc_cats.get("ETF", {})
+    results.append(("Commodity data exists", commodity_cat.get("active", 0) > 0 or commodity_cat.get("closed", 0) > 0,
+        f'active={commodity_cat.get("active",0)}, closed={commodity_cat.get("closed",0)}'))
+    results.append(("ETF data exists", etf_cat.get("active", 0) > 0 or etf_cat.get("closed", 0) > 0,
+        f'active={etf_cat.get("active",0)}, closed={etf_cat.get("closed",0)}'))
+
+    # TEST 14: Non-crypto panel HTML renders on page
+    nc_html = page.locator("#non-crypto-panel").inner_html()
+    has_nc_html = "Non-Crypto Performance" in nc_html or "nc-card" in nc_html
+    results.append(("NC panel HTML rendered", has_nc_html,
+        f'{len(nc_html)} chars' if nc_html else 'empty'))
+
     page.screenshot(path="tests/screenshots/audit_fixed_verify.png", full_page=False)
+
+    # ── MOBILE VIEWPORT TEST ──
+    mobile_page = browser.new_page(viewport={"width": 375, "height": 812})  # iPhone SE
+    mobile_page.goto("file:///E:/findtorontoevents_antigravity.ca/audit_dashboard/index.html", timeout=60000)
+    mobile_page.wait_for_load_state("domcontentloaded", timeout=30000)
+    time.sleep(5)
+
+    # TEST 15: Mobile loads without crash
+    mobile_body = mobile_page.text_content("body") or ""
+    results.append(("Mobile viewport loads", len(mobile_body) > 100, f'{len(mobile_body)} chars'))
+
+    # TEST 16: Mobile NC panel renders
+    mobile_nc = mobile_page.locator("#non-crypto-panel").inner_html()
+    results.append(("Mobile NC panel renders", len(mobile_nc) > 10,
+        f'{len(mobile_nc)} chars'))
+
+    # TEST 17: Mobile no critical JS errors
+    # (errors list is shared from page.on above - mobile runs after desktop)
+
+    mobile_page.screenshot(path="tests/screenshots/audit_mobile_verify.png", full_page=False)
+    mobile_page.close()
+
     browser.close()
 
 print("=" * 80)

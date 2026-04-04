@@ -554,6 +554,79 @@ def mysql_record_filter(
     ))
 
 
+def mysql_fetch_closed_non_crypto(max_age_days: int = 30, limit: int = 500) -> list:
+    """
+    Fetch closed non-crypto picks from trading_picks for dashboard display.
+
+    Returns list of dicts compatible with _normalize_pick() schema.
+    Only pulls resolved picks (WON/LOST/CLOSED/tp_hit/sl_hit) with non-crypto categories.
+    """
+    try:
+        conn = _get_conn()
+        cur = conn.cursor()
+        sql = """
+            SELECT symbol, direction, strategy, entry_price, take_profit, stop_loss,
+                   confidence, source_system, category, status, pnl_pct, created_at, closed_at
+            FROM trading_picks
+            WHERE category IN ('equity','stock','stocks','forex','commodity','commodities',
+                               'futures','etf','bond','penny','pennystock','index')
+              AND status IN ('WON','WIN','LOST','LOSS','CLOSED','CLOSED_TP','CLOSED_SL',
+                             'tp_hit','sl_hit','EXPIRED','FLAT','time_exit')
+              AND created_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
+            ORDER BY closed_at DESC
+            LIMIT %s
+        """
+        cur.execute(sql, (max_age_days, limit))
+        columns = [desc[0] for desc in cur.description]
+        rows = cur.fetchall()
+        _return_conn(conn)
+
+        picks = []
+        _status_map = {
+            "WON": "WON", "WIN": "WON", "tp_hit": "WON", "CLOSED_TP": "WON",
+            "LOST": "LOST", "LOSS": "LOST", "sl_hit": "LOST", "CLOSED_SL": "LOST",
+            "EXPIRED": "EXPIRED", "FLAT": "CLOSED", "CLOSED": "CLOSED",
+            "time_exit": "EXPIRED",
+        }
+        _cat_map = {
+            "equity": "EQUITY", "stock": "EQUITY", "stocks": "EQUITY",
+            "forex": "FOREX", "commodity": "COMMODITY", "commodities": "COMMODITY",
+            "futures": "FUTURES", "etf": "ETF", "bond": "BOND",
+            "penny": "EQUITY", "pennystock": "EQUITY", "index": "FUTURES",
+        }
+        for row in rows:
+            r = dict(zip(columns, row))
+            pnl = float(r.get("pnl_pct") or 0)
+            status_raw = str(r.get("status", "")).strip()
+            norm_status = _status_map.get(status_raw, "CLOSED")
+            cat_raw = str(r.get("category", "")).strip().lower()
+            asset_class = _cat_map.get(cat_raw, "EQUITY")
+            picks.append({
+                "symbol": r.get("symbol", ""),
+                "direction": str(r.get("direction", "LONG")).upper(),
+                "strategy": r.get("strategy", ""),
+                "entry_price": float(r.get("entry_price") or 0),
+                "take_profit": float(r.get("take_profit") or 0),
+                "stop_loss": float(r.get("stop_loss") or 0),
+                "confidence": float(r.get("confidence") or 0),
+                "source_system": r.get("source_system", "mysql_trading_picks"),
+                "asset_class": asset_class,
+                "category": cat_raw,
+                "status": norm_status,
+                "pnl_pct": pnl,
+                "net_pnl_pct": pnl,
+                "timestamp": str(r.get("created_at", "")),
+                "closed_at": str(r.get("closed_at", "")),
+                "exit_reason": norm_status,
+                "_from_mysql": True,
+            })
+        logger.info(f"MySQL: fetched {len(picks)} closed non-crypto picks")
+        return picks
+    except Exception as e:
+        logger.warning(f"MySQL fetch_closed_non_crypto failed: {e}")
+        return []
+
+
 def mysql_record_event(
     event_type: str, pick_id: str = None, run_id: str = None,
     symbol: str = None, payload: dict = None, origin: str = "aggregator",
