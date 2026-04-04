@@ -54,9 +54,10 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          # Stage all changed data files first, then use safe push
-          git add -A
-          git diff --cached --quiet && echo "No changes" && exit 0
-          git reset HEAD  # unstage so the script can re-add
-          bash .github/scripts/safe_commit_push.sh "Auto-update $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" alpha_engine/data/ copy_trader_intel/data/ battleground/data/
+          bash .github/scripts/safe_commit_push.sh \
+            "copy-trader forward-test: $(date -u '+%Y-%m-%d %H:%M') UTC [skip ci]" \
+            alpha_engine/data/portfolio_copytrader.json \
+            alpha_engine/data/portfolio_copytrader_raw.json \
+            copy_trader_intel/data/ \
+            battleground/data/
 

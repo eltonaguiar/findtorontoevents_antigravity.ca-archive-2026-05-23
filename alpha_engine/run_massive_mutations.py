@@ -134,19 +134,26 @@ _market_cache: Dict[str, list] = {}
 
 
 def fetch_candles(symbol: str, interval: str = "1h", limit: int = 2000) -> list:
-    """Fetch OHLCV candles from Binance API. Cached in memory."""
+    """Fetch OHLCV candles with Binance mirror failover + CoinGecko fallback."""
     cache_key = f"{symbol}_{interval}_{limit}"
     if cache_key in _market_cache:
         return _market_cache[cache_key]
 
     ctx = ssl.create_default_context()
-    url = (f"https://api.binance.com/api/v3/klines"
-           f"?symbol={symbol}&interval={interval}&limit={limit}")
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
 
-    for attempt in range(3):
+    # Binance mirror failover chain (mandatory per project rules)
+    binance_mirrors = [
+        "https://api1.binance.com", "https://api2.binance.com",
+        "https://api3.binance.com", "https://api4.binance.com",
+        "https://api.binance.com",
+    ]
+    random.shuffle(binance_mirrors)
+
+    for base_url in binance_mirrors:
+        url = f"{base_url}/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:
-            resp = urllib.request.urlopen(req, timeout=30, context=ctx)
+            resp = urllib.request.urlopen(req, timeout=20, context=ctx)
             data = json.loads(resp.read())
             candles = []
             for k in data:
@@ -159,14 +166,45 @@ def fetch_candles(symbol: str, interval: str = "1h", limit: int = 2000) -> list:
                     "volume": float(k[5]),
                 })
             _market_cache[cache_key] = candles
-            log.info(f"Fetched {symbol}: {len(candles)} candles ({interval})")
+            log.info(f"Fetched {symbol}: {len(candles)} candles ({interval}) via {base_url}")
             return candles
         except Exception as e:
-            if attempt < 2:
-                time.sleep(2)
-            else:
-                log.warning(f"Failed to fetch {symbol}: {e}")
-                return []
+            log.warning(f"Mirror {base_url} failed for {symbol}: {e}")
+            time.sleep(1)
+
+    # CoinGecko fallback for major pairs
+    coin_map = {
+        "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+        "BNBUSDT": "binancecoin", "DOGEUSDT": "dogecoin", "AVAXUSDT": "avalanche-2",
+        "XRPUSDT": "ripple", "ADAUSDT": "cardano", "LINKUSDT": "chainlink",
+    }
+    coin_id = coin_map.get(symbol)
+    if coin_id:
+        try:
+            days = max(limit // 24, 7)
+            cg_url = f"https://api.coingecko.com/api/v3/coins/{coin_id}/ohlc?vs_currency=usd&days={days}"
+            req = urllib.request.Request(cg_url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=20, context=ctx)
+            data = json.loads(resp.read())
+            candles = []
+            for k in data:
+                candles.append({
+                    "ts": int(k[0]),
+                    "open": float(k[1]),
+                    "high": float(k[2]),
+                    "low": float(k[3]),
+                    "close": float(k[4]),
+                    "volume": 0.0,
+                })
+            if candles:
+                _market_cache[cache_key] = candles
+                log.info(f"CoinGecko fallback for {symbol}: {len(candles)} candles")
+                return candles
+        except Exception as e:
+            log.warning(f"CoinGecko fallback failed for {symbol}: {e}")
+
+    log.warning(f"All sources failed for {symbol}")
+    return []
 
 
 def candles_to_arrays(candles: list):
