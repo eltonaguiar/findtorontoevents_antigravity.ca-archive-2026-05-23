@@ -12245,7 +12245,8 @@ function renderKimiComparison() {
   const pnlColor = totalPnl == null ? 'var(--text-dim)' : totalPnl >= 0 ? '#22c55e' : '#ef4444';
 
   // Overlap with audit active picks
-  const auditActive = (D.picks || []).filter(p => (p.status || '').toLowerCase() === 'active');
+  const auditActive = (Array.isArray(D.picks) ? D.picks : (((D.picks || {}).active) || []))
+    .filter(p => (p.status || '').toLowerCase() === 'active');
   const auditSymbols = new Set(auditActive.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, '')));
   const kimiSymbols = activePicks.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, ''));
   const overlapSymbols = kimiSymbols.filter(s => auditSymbols.has(s));

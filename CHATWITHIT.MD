@@ -5730,3 +5730,210 @@ Fixed in `new_proven_strategies.py`: TP widened from 1.5x → 2.25x ATR for `rsi
 **Files modified:**
 - `audit_trail/dashboard_generator.py` — per-category quota in `_build_recent_closed_picks` + recompute `non_crypto_performance` after `passes_active_gate`
 
+---
+
+## 2026-04-04 17:35 UTC — Codex Audit Of `/audit/` (Crypto + Non-Crypto + Smart Picks + Verified Alpha)
+
+### Scope
+
+- Reviewed live page: `https://findtorontoevents.ca/audit/`
+- Validated payload/runtime: `audit_trail/data/dashboard_payload.json`, `audit_dashboard/index.html`, `audit_dashboard/template.html`
+- Cross-checked market sanity with live exchange/market data:
+  - Binance `WLDUSDT` 1m candles around **2026-04-04 11:19-11:21 UTC**
+  - Yahoo Finance `XOM` 5m chart for **2026-04-01**
+
+### Highest-Priority Findings
+
+1. **Headline performance is not decision-grade right now.**
+   - Payload summary reports `total_pnl_pct = -17657.56%`.
+   - The same payload already admits this is contaminated: `clean_metrics` says **595 toxic/broken outliers** were purged and **93% of the raw loss comes from TRXUSDT alone**.
+   - Until feed hygiene is fixed, the raw headline should not be the primary scorecard. Promote `clean_metrics.total_pnl_capped` / `purged_pnl_raw` instead.
+
+2. **Hard-invalid crypto close found: WLDUSDT price contamination.**
+   - Record:
+     - `super_signals_WLDUSDT_LONG_strong_consensus_(alpha_engine,_ml_crypto_pred)_20260404T111956Z`
+   - Payload values:
+     - `entry_price = 66936.96`
+     - `exit_price = 0.2614`
+     - `pnl_pct = -99.9996`
+   - External validation:
+     - Binance 1m candles around **2026-04-04 11:19-11:21 UTC** printed **0.2615-0.2616**.
+   - Conclusion:
+     - Entry is off by roughly **256,000x** and appears contaminated with a BTC-like price. This is a hard reject row and should never reach realized metrics.
+
+3. **Non-crypto closed-trade set is polluted with placeholder chronology and synthetic exits.**
+   - In `recent_closed` non-crypto rows:
+     - **19** have `closed_at = 00:00:00` on the same date as a later `timestamp`
+     - **2** are `status = WON` with `closed_at = None`
+     - **19** are `status = CLOSED` with `pnl_pct = 0`
+     - **189** recent non-crypto closes are missing `exit_price`
+   - The non-crypto drill-down modal surfaces these rows directly, so the magnifier is exposing broken lineage instead of auditable fills.
+
+4. **There are templated non-crypto PnLs masquerading as real closes.**
+   - Exact `pnl_pct = 4.9475` repeats across unrelated symbols:
+     - `XOM`
+     - `GOOGL`
+     - `AMD`
+     - `NG=F`
+   - Those rows also carry midnight placeholder closes and missing `exit_price`.
+   - This strongly suggests a formula/template backfill rather than market-derived realized exits.
+
+5. **Smart Picks is still effectively crypto-only.**
+   - `smart_picks_feed` reports:
+     - `non_crypto_scored = 0`
+     - `non_crypto_in_portfolio = 0`
+   - At the same time, summary stats claim non-crypto has **102 active picks** and **+9.03% aggregate realized PnL**.
+   - Current state is not world-class multi-asset coverage for forex/equities/ETFs/commodities.
+
+6. **Smart Picks feed integrity is inconsistent with the live basket.**
+   - Raw embedded smart feed contains **8** rows.
+   - Live join resolves only **7** rows because **ALGOUSDT** exists in the smart feed but not in the active book.
+   - Another smart-feed row (`ZECUSDT`) has:
+     - blank `source_system`
+     - blank `trust_tier`
+     - null `validated_score`
+   - Smart Picks should reject rows with missing provenance before publish.
+
+7. **Verified Alpha is mixing provisional PM rows into a "verified" bucket too early.**
+   - Among the explicit PM/whale bonus rows checked:
+     - **6 / 7** are `LOW/WATCH`
+     - **6 / 7** have `forward_trades = 0`
+     - **6 / 7** have `forward_status = NO_DATA`
+   - These rows may be interesting, but they are not yet "verified" in the same sense as auditable realized rows.
+
+8. **The active book still contains unresolved long/short conflicts on the same symbols.**
+   - At least **7** symbols have simultaneous long + short live picks:
+     - `BTCUSDT`
+     - `BNBUSDT`
+     - `SOLUSDT`
+     - `XRPUSDT`
+     - `DOGEUSDT`
+     - `ADAUSDT`
+     - `AVAXUSDT`
+   - World-class baskets should route these conflicts before publish, not after.
+
+9. **There is still structural duplication / mislabeling in the active book.**
+   - Duplicate active ID:
+     - `pmconsensus_BTCUSDT_L_202604041453`
+     - appears twice under different `source_system` wrappers
+   - Asset-class mislabels:
+     - `VDE`
+     - `SLV`
+     - are ETF/equity-style instruments but appear as `asset_class = CRYPTO` in the active payload
+   - These two defects alone can distort counts, Smart Picks joins, and non-crypto performance attribution.
+
+### Live Page / UI Findings
+
+- The page throws a real runtime error:
+  - `(D.picks || []).filter is not a function`
+- Root cause:
+  - `audit_dashboard/template.html`
+  - `audit_dashboard/index.html`
+  - both treated `D.picks` as an array, but the runtime shape is `{ active, recent_closed }`
+- I patched both files so the overlap logic now reads `D.picks.active` when `D.picks` is an object.
+
+### Non-Crypto Drill-Down: What Is Actually Broken
+
+The magnifying glass itself opens, but the underlying rows are not reliable enough yet.
+
+Examples exposed in the live modal:
+
+- `XOM / multi_asset_copytrader / stocks_rsi2_pullback`
+  - `timestamp = 2026-04-01 19:58:33`
+  - `closed_at = 2026-04-01 00:00:00`
+  - `status = WON`
+  - `pnl_pct = 0.0302`
+- `XOM / multi_asset_copytrader / stocks_rsi2_pullback`
+  - `timestamp = 2026-04-01 17:51:35`
+  - `closed_at = 2026-04-01 00:00:00`
+  - `status = WON`
+  - `pnl_pct = 4.9475`
+- `AUDUSD=X / cta_replicator / cta_cross_asset_tsmom`
+  - `status = WON`
+  - `closed_at = None`
+  - `pnl_pct = 0.3`
+
+External sanity check:
+
+- Yahoo Finance `XOM` 5m chart for **2026-04-01** had **no `00:00:00` UTC bar**.
+- Available bars ran from **08:00:00 UTC** to **23:55:00 UTC**.
+- So these `closed_at = 00:00:00` rows are placeholders, not real execution timestamps.
+
+### Strategy-Level Problem Children
+
+These are the non-crypto strategies I would distrust first until the lineage is repaired:
+
+- `multi_asset_copytrader :: forex_rsi2_mean_reversion`
+  - 235 recent closes
+  - 11 zero-PnL closes
+  - 235 / 235 missing `exit_price`
+- `multi_asset_copytrader :: futures_momentum`
+  - 131 recent closes
+  - 8 zero-PnL closes
+  - 131 / 131 missing `exit_price`
+- `multi_asset_copytrader :: myfxbook_retail_contrarian`
+  - 10 recent closes
+  - 10 / 10 same-day midnight placeholder `closed_at`
+  - 10 / 10 missing `exit_price`
+- `multi_asset_copytrader :: stocks_rsi2_pullback`
+  - 8 / 8 wins
+  - 8 / 8 same-day midnight placeholder `closed_at`
+  - 8 / 8 missing `exit_price`
+- `cta_replicator :: cta_cross_asset_tsmom`
+  - 5 recent closes
+  - 3 with `closed_at = None`
+  - 5 / 5 missing `exit_price`
+
+### What Looks Better
+
+These cohorts were materially cleaner than the broken non-crypto backfills above:
+
+- `stocks_competition :: Bollinger MR`
+- `stocks_competition :: Short-Term Reversal`
+- `kimi_riseoftheclaw` equity scouts such as `vix-mean-rev-scout` and `rsi-divergence-scout`
+
+They still need normal audit discipline, but they at least carry more realistic timestamp/exit structure.
+
+### Quant-Style TODOs
+
+1. **Promote clean metrics to the headline.**
+   - If `concentration_warning` is present, hide or de-emphasize raw total PnL.
+
+2. **Add hard reject gates before payload publish.**
+   - reject if `closed_at <= timestamp`
+   - reject if resolved row has `closed_at in {None, '', 00:00:00 placeholder}`
+   - reject if resolved row has missing `exit_price`
+   - reject if `status = CLOSED` and `pnl_pct = 0`
+   - reject if `entry_price / reference_price > 20x` or `< 0.05x`
+   - reject duplicate active IDs
+   - reject asset-class / ticker mismatches (for example ETFs labeled `CRYPTO`)
+   - reject repeated templated PnL fingerprints across distinct symbols
+
+3. **Split Verified Alpha into two cohorts.**
+   - `verified_realized`
+   - `verified_provisional`
+   - PM/whale/copier rows with no realized sample should not inflate the realized verified cohort.
+
+4. **Extend Smart Picks to real multi-asset scoring.**
+   - add non-crypto scoring now
+   - enforce per-asset quotas across crypto, forex, equities/ETFs, commodities
+   - do not let crypto crowd out all non-crypto candidates
+
+5. **Route symbol-level conflicts before publish.**
+   - one symbol, one thesis, one direction per curated basket
+
+6. **Require provenance fields in Smart Picks.**
+   - `source_system`
+   - `trust_tier`
+   - `validated_score`
+   - if any are missing, quarantine row instead of showing it live
+
+7. **Repair or quarantine non-crypto realized closes.**
+   - backfill true exit timestamps and exit prices from market data
+   - or remove these strategies from realized metrics until reconstructed
+
+8. **Add nightly reconciliation against external bars.**
+   - Binance / exchange bars for crypto
+   - Yahoo / market-data bars for non-crypto
+   - compare `entry`, `exit`, `timestamp`, `closed_at`, and realized PnL before rows are promoted to "verified" or "realized"
+
