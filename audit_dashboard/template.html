@@ -1585,11 +1585,7 @@ function isVerifiedAlphaPick(pick) {
   var trustScore = parseFloat((pick || {}).trust_score || 0);
   if (pickScore >= 80 && trustScore >= 6) return true;
 
-<<<<<<< Updated upstream
   // High-conviction consensus with decent forward history (parity with Python gate)
-=======
-  // High-conviction consensus with decent forward history
->>>>>>> Stashed changes
   var agreementCount = parseInt((pick || {}).agreement_count || 0, 10);
   if (agreementCount >= 3 && strat_fwd_wr >= 0.50 && strat_fwd_trades >= 3) return true;
 
