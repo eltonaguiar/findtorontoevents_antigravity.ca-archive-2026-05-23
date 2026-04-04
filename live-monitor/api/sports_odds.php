@@ -167,13 +167,54 @@ if ($action === 'fetch') {
         $sports_mysqli->close();
         exit;
     }
+    // Hard-stop: if monthly budget is exhausted, skip the fetch entirely.
+    // Prevents hammering The Odds API with doomed requests and wasting its
+    // 1-per-region-per-market cost once quota is depleted. Reserve buffer=20.
+    $preCu = $sports_mysqli->query("SELECT COALESCE(SUM(credits_used),0) AS u FROM lm_sports_credit_usage WHERE request_time >= DATE_FORMAT(NOW(), '%Y-%m-01 00:00:00')");
+    $preUsed = 0;
+    if ($preCu && ($preRow = $preCu->fetch_assoc())) {
+        $preUsed = intval($preRow['u']);
+    }
+    $preRem = 500 - $preUsed;
+    if ($preRem <= 20) {
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'monthly_budget_exhausted',
+            'monthly_used' => $preUsed,
+            'monthly_limit' => 500,
+            'monthly_remaining' => ($preRem > 0 ? $preRem : 0),
+            'hint' => 'Budget buffer (20 credits) reached; fetch skipped. Resets on 1st of month.',
+        ));
+        $sports_mysqli->close();
+        exit;
+    }
+
     $budget = isset($_GET['budget_safe']) ? true : false;
-    $maxSports = $budget ? 3 : count($SPORT_TARGETS);
+    $indices = array();
+    $budgetRotationGroup = null;
+    if ($budget) {
+        $dayRuns = 0;
+        $rSlot = $sports_mysqli->query("SELECT COUNT(*) AS c FROM lm_sports_credit_usage WHERE request_time >= CURDATE()");
+        if ($rSlot && ($row = $rSlot->fetch_assoc())) {
+            $dayRuns = intval($row['c']);
+        }
+        $budgetRotationGroup = $dayRuns % 2;
+        if ($budgetRotationGroup === 0) {
+            $indices = array(0, 1, 2);
+        } else {
+            $indices = array(3, 4, 5);
+        }
+    } else {
+        for ($ij = 0; $ij < count($SPORT_TARGETS); $ij++) {
+            $indices[] = $ij;
+        }
+    }
     $rowsTotal = 0;
     $eventsCached = 0;
     $details = array();
     $creditsThisRun = 0;
-    for ($si = 0; $si < $maxSports; $si++) {
+    for ($ii = 0; $ii < count($indices); $ii++) {
+        $si = $indices[$ii];
         $sk = $SPORT_TARGETS[$si]['key'];
         $url = 'https://api.the-odds-api.com/v4/sports/' . $sk . '/odds/?regions=us,us2,uk,eu&markets=h2h,spreads,totals&oddsFormat=decimal&apiKey=' . urlencode($apiKey);
         $raw = @file_get_contents($url);
@@ -265,9 +306,9 @@ if ($action === 'fetch') {
     if ($lr && ($lrow = $lr->fetch_assoc()) && $lrow['credits_remaining'] !== null) {
         $creditsRem = intval($lrow['credits_remaining']);
     }
-    echo json_encode(array(
+    $outFetch = array(
         'ok' => true,
-        'sports_fetched' => $maxSports,
+        'sports_fetched' => count($indices),
         'events_cached' => $eventsCached,
         'odds_rows' => $rowsTotal,
         'credits_used' => $creditsThisRun,
@@ -275,7 +316,12 @@ if ($action === 'fetch') {
         'monthly_used' => $monthUsed,
         'monthly_remaining' => $monthRem,
         'sport_details' => $details,
-    ));
+    );
+    if ($budgetRotationGroup !== null) {
+        $outFetch['budget_rotation_group'] = $budgetRotationGroup;
+        $outFetch['budget_indices'] = $indices;
+    }
+    echo json_encode($outFetch);
     $sports_mysqli->close();
     exit;
 }
