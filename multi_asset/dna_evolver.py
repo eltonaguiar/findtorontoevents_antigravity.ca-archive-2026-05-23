@@ -119,7 +119,10 @@ SYMBOLS = {
     "futures": ["ES=F", "NQ=F", "YM=F", "CL=F", "GC=F", "SI=F", "ZN=F"],
     "stock":   ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "JPM", "V"],
     "forex":   ["EURUSD=X", "USDJPY=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X"],
-    "etf":     ["SPY", "QQQ", "XLK", "XLF", "XLE", "GLD", "TLT", "IWM"],
+    "etf":     ["SPY", "QQQ", "XLK", "XLF", "XLE", "GLD", "TLT", "IWM",
+                # Leveraged 3x bull/bear pairs for tactical regime plays
+                "TQQQ", "SQQQ", "SPXL", "SPXS", "FAS", "FAZ", "SOXL", "SOXS",
+                "TNA", "TZA", "LABU", "LABD", "NUGT", "DUST", "UVXY", "SVXY"],
     "penny":   ["SOFI", "NIO", "PLTR", "MARA", "RIOT", "IONQ"],
 }
 
