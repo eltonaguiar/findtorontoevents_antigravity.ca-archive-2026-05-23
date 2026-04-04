@@ -3103,6 +3103,8 @@ JSON_PICK_SOURCES = [
     ("maplestax_cbc", "alpha_engine/data/maplestax_picks.json", None),
     ("contrarian_consensus", "alpha_engine/data/contrarian_picks.json", None),
     ("inverse_mutations", "alpha_engine/data/inverse_picks.json", None),
+    # Walk-forward builtins (4h Binance OHLCV; weekly refresh with walk-forward job)
+    ("wf_audit_signals", "alpha_engine/data/wf_audit_picks.json", None),
     ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
     ("polymarket_signals", "copy_trader_intel/data/polymarket_picks.json", None),
     # ── Prediction Market Agents — momentum, whale, Kalshi signals ──

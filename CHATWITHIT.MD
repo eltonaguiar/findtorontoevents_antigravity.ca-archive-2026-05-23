@@ -6,6 +6,38 @@
 
 ---
 
+## 2026-04-04 — Cursor: TESTING_PROTOCOL review + walk-forward audit integration
+
+### TESTING_PROTOCOL.MD (checked)
+- Confirms **rehabilitation-first** pipeline, Layer 2.5 gates, Section 15 audit findings (forward test / registry / walk-forward staleness).
+- **Forex universe gap:** `alpha_engine/data/walk_forward_results.json` still covers **crypto USDT pairs only** (10 symbols, 4h). No dedicated forex walk-forward in that file — aligns with protocol note that WF should cover ≥3 asset classes (not yet).
+
+### Backtests run (local, real inputs)
+1. **`python -m alpha_engine.validation.institutional_backtest_suite`**  
+   - Inputs: `walk_forward_results.json` + `backtest_results/walk_forward_results.json`  
+   - Output: `alpha_engine/data/institutional_backtest_report_session.json`  
+   - **BH + Bonf significant:** `ema_crossover`, `bollinger_bounce` (significant p-values ≠ tradable edge — `ema_crossover` OOS is poor).  
+   - **`robust_edge_candidates`:** 0 after strict gates (matches protocol: no “production” edge from this layer alone).
+
+2. **Coverage / thin-backtest scan (OOS windows with trades)**  
+   - **`funding_rate_contrarian`:** only **4** symbols with ≥3 OOS trades; **25** total OOS trades — thinnest of the five builtins.  
+   - **`rsi_reversal`:** **9** symbols ≥3 OOS trades, **39** OOS trades; mean OOS WR ~53.9% (marginal).  
+   - **`bollinger_bounce`:** **9** symbols, **107** OOS trades; **mean OOS WR ~63.6%** — strongest of the five on this snapshot.  
+   - **Multi-window consistency (OOS window WR > 50%):** `bollinger_bounce` **21/36** windows; `rsi_reversal` **17/35**; `macd_divergence` **9/36**; `funding_rate_contrarian` **9/21**.  
+   - **Cross-symbol “edge” caveat:** several rules fire on many majors at once (correlated). True diversification requires **fx/commodities buckets** + **regime labels** (ranging vs trend); protocol FGI / regime stages still not wired into this JSON.
+
+### Actions taken (audit / GitHub)
+- **`alpha_engine/generate_wf_audit_picks.py`** — builds `alpha_engine/data/wf_audit_picks.json` from **live Binance 4h OHLCV** + same builtins as WF; **only** emits strategies with **aggregate OOS WR ≥ 52%** in `walk_forward_results.json` (drops `macd_divergence` ~44% OOS; `ema_crossover` not candidate). Confidence scaled from that real OOS WR — no invented win rates.  
+- **`audit_trail/dashboard_generator.py`** — new source **`wf_audit_signals`** → `wf_audit_picks.json` (findtorontoevents.ca/audit ingest).  
+- **`core_whitelist.json`** — incubator: `bollinger_bounce`, `rsi_reversal`, `funding_rate_contrarian`.  
+- **`.github/workflows/walk-forward-backtest.yml`** — after institutional suite, runs **`python -m alpha_engine.generate_wf_audit_picks`** and commits `wf_audit_picks.json`.
+
+### Follow-ups (not done here)
+- Expand WF symbol set + **forex majors** (or wire `multi_asset` WF outputs) for non-correlated validation.  
+- Regime conditioning (ADX / FGI) before treating multi-symbol agreement as “stronger edge.”
+
+---
+
 ## Completed Work (Claude Opus — this session)
 
 ### Non-Crypto Performance Fix (DEPLOYED)
