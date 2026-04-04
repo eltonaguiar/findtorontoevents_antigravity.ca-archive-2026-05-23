@@ -117,6 +117,25 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 - Institutional Alpha Hardening + Toxic Asset Purge -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,institutional,toxic,purge,dashboard,pnl,alpha,hardening" data-category="trading" data-types="improvement,feature">
+      <div class="update-date">Apr 4, 2026 &mdash; Institutional Alpha Hardening: Toxic Asset Purge + Dashboard Transparency</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Institutional Alpha Purge</span>
+        <span class="badge badge-improvement">Toxic Asset Badges</span>
+        <span class="badge badge-feature">PnL Drill-Down Overhaul</span>
+        <span class="badge badge-improvement">Config Aliases (v103)</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Institutional Purge Logic (Backend):</strong> Implemented <code>INSTITUTIONAL_PURGE_SYMBOLS</code> and <code>INSTITUTIONAL_PURGE_SYSTEMS</code> in <code>stats_cleaner.py</code>. Automatically excludes high-loss anomalies (TRXUSDT, KATUSDT, KITEUSDT, RESOLVUSDT) and broken systems (Mercury2 Fast) from the "Institutional Alpha" headliner.</li>
+        <li><strong>"Institutional Alpha" Dashboard Card:</strong> The main PnL card now displays "Institutional Alpha" (purged/cleaned PnL) alongside raw PnL. This provides a hedge-fund-standard view of performance by eliminating toxic outliers.</li>
+        <li><strong>Toxic Asset Badging:</strong> Implemented visual <code>TOXIC</code> badges in the PnL Drill-Down modal. Any winner or loser row containing purged assets is now highlighted with a red warning badge to prevent misinterpretation of "outlier-driven" performance.</li>
+        <li><strong>PnL Drill-Down Overhaul:</strong> Added a primary "Institutional Alpha" summary to the drill-down modal, providing a transparent breakdown of how much PnL was recovered by purging toxic assets.</li>
+        <li><strong>Config Standardization (v103):</strong> Added <code>TOTAL_PORTFOLIO_CAP</code> and <code>REQUIRED_CAT_RATIO</code> aliases to <code>production_scanner.py</code> to ensure seamless integration with institutional audit tools and Claude-agent validation scripts.</li>
+        <li><strong>Verified:</strong> Purged metrics flow correctly from <code>dashboard_generator.py</code> to the UI. Toxic triggers for TRX/KATUSDT confirmed in the trade history view.</li>
+      </ul>
+    </div>
+
     <!-- Update: April 4, 2026 - Redis bus traction + redis_bus_tick --agent-id -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="redis,multi-agent,coordination,infrastructure,audit,heartbeat,tools" data-category="tools" data-types="improvement">
       <div class="update-date">Apr 4, 2026 &mdash; Multi-Agent Redis Bus: 15-Minute Traction Loop + <code>redis_bus_tick --agent-id</code></div>

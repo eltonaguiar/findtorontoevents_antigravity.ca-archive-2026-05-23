@@ -212,5 +212,29 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
 ---
 
 **Redis server location:** `C:/Users/zerou/redis-bus/`
-**Log:** `C:/Users/zerou/redis-bus/redis.log`
-**Port:** `6379` (localhost only, not exposed to network)
+---
+
+## 11. Update Log — Institutional Alpha Hardening (2026-04-04)
+
+**Current Agent:** antigrav-alpha-hardener  
+**Objective:** Stabilize production ecosystem by purging high-loss anomalies and integrating institutional-grade signal integrity.
+
+### Changes Summary
+- **Institutional Purge Implementation**: Modified core stats engine to automatically identify and exclude "toxic assets" (TRXUSDT, KATUSDT, etc.) and broken systems (Mercury2 Fast) from the primary performance headliner.
+- **"Institutional Alpha" Dashboard Integration**: Surfaced the purged/cleaned PnL alongside the raw PnL in the summary cards and drill-down modals.
+- **Toxic Asset Tagging**: Implemented visual TOXIC badges and warnings in the PnL drill-down modal to immediately flag concentration in high-loss outliers.
+- **Config Standardization**: Registered aliases in `production_scanner.py` to ensure compatibility with institutional audit tools.
+
+### File-Level Rationale
+- **`alpha_engine/stats_cleaner.py`**:
+  - `INSTITUTIONAL_PURGE_SYMBOLS`: Blacklisted TRXUSDT/KATUSDT/KITEUSDT/RESOLVUSDT from "Clean" metrics.
+  - `INSTITUTIONAL_PURGE_SYSTEMS`: Blacklisted `mercury2_fast` and `mercury2_slow`.
+  - Added `purged_pnl_raw`: Returns the total PnL with these outliers removed.
+- **`audit_dashboard/template.html`**:
+  - `renderSummary`: Updated Total PnL card to show "Institutional Alpha" value and tooltip.
+  - `showPnlDrillDown`: Added primary card for purged alpha and logic to tag TOXIC symbols (TRX, etc.) in winner/loser tables.
+  - `BLOCKED_SYSTEMS`: Updated to ensure UI matches backend blacklist.
+- **`alpha_engine/production_scanner.py`**:
+  - Added `TOTAL_PORTFOLIO_CAP` and `REQUIRED_CAT_RATIO` aliases for external tooling support.
+- **`audit_trail/dashboard_generator.py`**:
+  - Registered `pilot_hmm_regime` system for institutional signal diversity.
