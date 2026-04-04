@@ -1,0 +1,140 @@
+{
+  "version": "1.0.0",
+  "generated_at": "2026-04-04T12:30:00.000000",
+  "description": "Strategy status registry following TESTING_PROTOCOL.MD - tracks promotion/rehabilitation status for all strategies",
+  "forward_path": [
+    "CANDIDATE",
+    "BACKTEST_PASS",
+    "WF_PASS",
+    "STATS_PASS",
+    "FORWARD_PASS",
+    "DATA_VALIDATED",
+    "PRODUCTION"
+  ],
+  "rehabilitation_path": [
+    "PROBATION",
+    "REHAB_CANDIDATE",
+    "REHAB_STAGE_1",
+    "REHAB_STAGE_2",
+    "REHAB_STAGE_3",
+    "REHAB_STAGE_4",
+    "REHAB_STAGE_5",
+    "REHAB_STAGE_6",
+    "REHABILITATED",
+    "EXHAUSTED"
+  ],
+  "strategies": {
+    "st_fear_greed_contrarian": {
+      "status": "PRODUCTION",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.877,
+      "total_trades": 138,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "entered_production": "2026-03-01",
+      "lineage": null,
+      "rehabilitation_attempts": 0
+    },
+    "claude_gainer_st": {
+      "status": "PRODUCTION",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.855,
+      "total_trades": 166,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "entered_production": "2026-03-01",
+      "lineage": null,
+      "rehabilitation_attempts": 0
+    },
+    "copy_trader_highscore": {
+      "status": "CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.923,
+      "total_trades": 13,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "lineage": null,
+      "rehabilitation_attempts": 0,
+      "notes": "Scarce - needs more picks to validate"
+    },
+    "super_signals": {
+      "status": "CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.846,
+      "total_trades": 13,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "lineage": null,
+      "rehabilitation_attempts": 0,
+      "notes": "Scarce - needs more picks to validate"
+    },
+    "claude_gainer_1h": {
+      "status": "REHAB_CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.143,
+      "total_trades": 35,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "lineage": null,
+      "rehabilitation_attempts": 1,
+      "notes": "Rehabilitation candidate - inverse already proven at 80% WR for claude_gainer_ml_inverse"
+    },
+    "enhanced_ml_A_xgboost": {
+      "status": "REHAB_CANDIDATE",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.327,
+      "total_trades": 49,
+      "profit_factor": null,
+      "source": "dashboard_analysis",
+      "lineage": null,
+      "rehabilitation_attempts": 1,
+      "notes": "Large sample (49 trades) - test cross-symbol + inverse"
+    },
+    "winner_pattern_precursor": {
+      "status": "REHABILITATED",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.812,
+      "total_trades": 48,
+      "profit_factor": 2.35,
+      "source": "rehabilitation_pipeline",
+      "lineage": "winner_pattern_precursor_inverse",
+      "rehabilitation_attempts": 1,
+      "notes": "Original 0% WR -> inverse is 81.2% WR - rehabilitation successful"
+    },
+    "claude_gainer_ml_inverse": {
+      "status": "REHABILITATED",
+      "asset_class": "CRYPTO",
+      "win_rate": 0.80,
+      "total_trades": 10,
+      "profit_factor": 19.56,
+      "source": "rehabilitation_pipeline",
+      "lineage": "claude_gainer_ml inverse",
+      "rehabilitation_attempts": 1,
+      "notes": "Rehabilitation successful - inverse of failing strategy"
+    }
+  },
+  "summary": {
+    "total_strategies": 8,
+    "production": 2,
+    "candidates": 2,
+    "rehab_candidates": 2,
+    "rehabilitated": 2,
+    "exhausted": 0
+  },
+  "rehabilitation_queue": [
+    {
+      "strategy": "claude_gainer_1h",
+      "priority": "P1",
+      "reason": "WR 14.3% on 35 trades",
+      "recommended_stage": 3,
+      "notes": "Inverse already proven for ml variant"
+    },
+    {
+      "strategy": "enhanced_ml_A_xgboost",
+      "priority": "P1",
+      "reason": "WR 32.7% on 49 trades",
+      "recommended_stage": 1,
+      "notes": "Large sample - test cross-symbol first"
+    }
+  ]
+}

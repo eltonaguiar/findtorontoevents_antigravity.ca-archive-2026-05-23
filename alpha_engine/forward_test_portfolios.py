@@ -1047,4 +1047,8 @@ def run() -> Dict[str, Dict[str, Any]]:
 
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    run()
+    state = run()
+    
+    # Sync picks to live_forward_test_picks.json for dashboard display
+    import sync_forward_test_picks
+    sync_forward_test_picks.sync_picks()
