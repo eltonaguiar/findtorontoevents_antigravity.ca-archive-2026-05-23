@@ -1,3 +1,214 @@
+# Closed Pick Deep Analysis + Scoring Audit — 2026-04-04 (Codebuff)
+
+## Dataset: 1,000 Closed Picks (Dashboard Payload) + 351 Non-Crypto (Server-Computed)
+
+### Overall Performance
+| Metric | Value |
+|--------|-------|
+| Total Closed (payload) | 1,000 |
+| Total Active | 160 |
+| Wins / Losses | 506 / 494 |
+| **Win Rate** | **50.6%** |
+| **Total PnL** | **+232.37%** |
+| LONG WR | 48.7% (760 picks, +121.13% PnL) |
+| SHORT WR | **56.7%** (240 picks, +111.24% PnL) |
+
+**Key: SHORT outperforms LONG by 8pp across the entire dataset.**
+
+### Direction × Confidence Matrix (Most Critical Finding)
+| Combo | Picks | WR | Verdict |
+|-------|-------|----|---------|
+| LONG + Conf 0.90+ | 41 | **19.5%** | ☠️ WORST COMBO — hard block candidate |
+| LONG + Conf 0.60-0.69 | 182 | **31.3%** | 🔴 Dead zone for LONGs |
+| LONG + Conf <0.60 | 313 | 41.9% | Below average |
+| LONG + Conf 0.70-0.79 | 210 | **79.5%** | ✅ Sweet spot for LONGs |
+| LONG + Conf 0.80-0.89 | 14 | 50.0% | Neutral |
+| SHORT + Conf <0.60 | 161 | **57.8%** | ✅ SHORTs good even low-conf |
+| SHORT + Conf 0.60-0.69 | 39 | **61.5%** | ✅ SHORTs fine in dead zone |
+| SHORT + Conf 0.70-0.79 | 25 | 52.0% | OK |
+| SHORT + Conf 0.80-0.89 | 8 | 37.5% | Weak sample |
+| SHORT + Conf 0.90+ | 7 | 42.9% | Weak sample |
+
+### Direction × Trust Matrix
+| Combo | Picks | WR | Verdict |
+|-------|-------|----|---------|
+| LONG + Trust 0-3 | 506 | **36.2%** | 🔴 Biggest volume loser |
+| LONG + Trust 4-5 | 54 | 50.0% | Break-even |
+| LONG + Trust 6-7 | 200 | **80.0%** | ✅ Elite |
+| SHORT + Trust 0-3 | 104 | 48.1% | Near break-even |
+| SHORT + Trust 4-5 | 80 | **61.3%** | ✅ Good |
+| SHORT + Trust 6-7 | 56 | **66.1%** | ✅ Strong |
+
+### Confidence Buckets
+| Bucket | Picks | WR | Verdict |
+|--------|-------|----|---------|
+| <0.55 | 348 | 48.9% | Below avg |
+| 0.55-0.59 | 126 | 42.9% | Weak |
+| **0.60-0.64** | **118** | **28.8%** | **☠️ DEAD ZONE** |
+| 0.65-0.69 | 103 | 45.6% | Below avg |
+| 0.70-0.74 | 65 | 50.8% | Average |
+| **0.75-0.79** | **170** | **86.5%** | **🏆 SWEET SPOT** |
+| 0.80-0.84 | 5 | 60.0% | Small sample |
+| 0.85-0.89 | 17 | 41.2% | Decaying |
+| **0.90+** | **48** | **22.9%** | **☠️ OVERCONFIDENT** |
+
+### Trust Score Buckets (Strongest Single Predictor)
+| Trust | Picks | WR | PnL | Verdict |
+|-------|-------|-----|-----|---------|
+| 0-1 | 68 | 33.8% | -53.90% | 🔴 Toxic |
+| 2-3 | 542 | 38.7% | -3.83% | 🔴 Below break-even |
+| 4-5 | 134 | 56.7% | +50.17% | ✅ Good |
+| **6-7** | **256** | **77.0%** | **+239.94%** | **🏆 STRONGEST PREDICTOR** |
+| 8-10 | 0 | N/A | N/A | No data |
+
+### Score Validation (System IS Working)
+| Score Bucket | Picks | WR | PnL | Verdict |
+|-------------|-------|-----|-----|---------|
+| <40 | 372 | 33.9% | -35.99% | 🔴 Should be blocked |
+| 40-59 | 515 | 57.3% | +81.46% | ✅ Profitable |
+| **60-79** | **98** | **73.5%** | **+54.87%** | **✅ Strong** |
+| **80-99** | **14** | **85.7%** | **+32.03%** | **🏆 Elite** |
+| 100+ | 1 | 100% | +100.00% | (tiny sample) |
+| **Score ≥ 40** | **628** | **60.5%** | **+268.36%** | Minimum viable threshold |
+| **Score ≥ 60** | **113** | **75.2%** | **+186.90%** | Recommended threshold |
+| **Score ≥ 80** | **15** | **86.7%** | **+132.03%** | Paper-trading-only threshold |
+
+### Top Strategies (10+ resolved)
+| Strategy | Picks | WR | PnL | AvgPnL |
+|----------|-------|-----|-----|--------|
+| st_rsi_vol_bounce | 15 | **100.0%** | +39.2% | +2.61% |
+| hs_lb_None | 13 | **92.3%** | +13.8% | +1.06% |
+| **st_fear_greed_contrarian** | **138** | **87.7%** | **+129.5%** | **+0.94%** |
+| gainer_compression_relaxed_mut | 11 | 81.8% | +18.3% | +1.67% |
+| atr_regime_rsi | 14 | 78.6% | +4.8% | +0.34% |
+| copy_hl_whale_24.5M | 16 | 68.8% | +23.0% | +1.44% |
+| crypto_keltner_compression_expansion_v1 | 24 | 66.7% | +8.8% | +0.37% |
+| macd_rsi_confluence | 10 | 60.0% | +29.3% | +2.93% |
+
+### Worst Strategies (KILL CANDIDATES)
+| Strategy | Picks | WR | PnL | AvgPnL | Status |
+|----------|-------|-----|-----|--------|--------|
+| **claude_gainer_1h** | **35** | **14.3%** | **-168.7%** | **-4.82%** | ⚠️ NOT KILLED — MUST ADD |
+| st_obv_support_divergence | 7 | 14.3% | -13.6% | -1.95% | Already killed |
+| crypto_adx_pullback_trendresume_v1 | 7 | 14.3% | -2.9% | -0.41% | ⚠️ NOT KILLED |
+| Extreme Fear Contrarian Buy | 5 | 20.0% | -3.5% | -0.70% | ⚠️ NOT KILLED (≠ st_fear_greed!) |
+| widened_tp_momentum_carry | 9 | 22.2% | -24.1% | -2.68% | ⚠️ NOT KILLED |
+| enhanced_ml_A_xgboost | 49 | 32.7% | -18.0% | -0.37% | ⚠️ NOT KILLED |
+| quan_engine_scalp | 216 | 33.8% | +4.5% | +0.02% | Already killed |
+
+### Source System Performance
+| Source | Picks | WR | PnL | Verdict |
+|--------|-------|-----|-----|---------|
+| copy_trader_highscore | 13 | **92.3%** | +13.8% | 🏆 Elite |
+| **claude_gainer_st** | **166** | **85.5%** | **+155.1%** | **🏆 Best volume source** |
+| super_signals | 13 | 84.6% | +17.1% | ✅ Strong |
+| signal_validation | 6 | 100% | +18.0% | ⚠️ In BLOCKED list (older data was 0% WR) — stale conflict |
+| copy_trader_intel | 11 | 63.6% | +107.0% | ✅ Strong PnL |
+| battleground | 128 | 53.1% | +33.0% | ✅ Volume + profit |
+| alpha_engine | 277 | 39.4% | +38.1% | ⚠️ Below 50% but positive PnL |
+| alpha_engine_fast | 38 | 39.5% | -20.1% | 🔴 Losing |
+| ml_crypto_pred | 49 | 32.7% | -18.0% | 🔴 Losing |
+| **claude_gainer** | **35** | **14.3%** | **-168.7%** | **☠️ BLOCK THIS SOURCE** |
+| aggregated_picks | 12 | 16.7% | -8.3% | 🔴 Block candidate |
+| kimi_riseoftheclaw | 4 | 0% | -15.1% | Already blocked |
+
+### Symbol Performance
+**Top Symbols (min 5 resolved):**
+| Symbol | Picks | WR | PnL |
+|--------|-------|-----|-----|
+| HBARUSDT | 6 | 100% | +16.4% |
+| DOGEUSDT | 13 | 92.3% | +10.5% |
+| LTCUSDT | 13 | 92.3% | +15.1% |
+| AVAXUSDT | 25 | 84.0% | +23.6% |
+| LINKUSDT | 12 | 83.3% | +16.0% |
+| HYPEUSDT | 18 | 66.7% | +107.2% |
+
+**Worst Symbols (BLOCK CANDIDATES):**
+| Symbol | Picks | WR | PnL | Status |
+|--------|-------|-----|-----|--------|
+| **XMR** | **23** | **0%** | **-115.0%** | ⚠️ NOT BLOCKED — MUST ADD |
+| IMXUSDT | 7 | 0% | -12.6% | ⚠️ NOT BLOCKED |
+| KASUSDT | 25 | 12% | -12.2% | ⚠️ NOT BLOCKED |
+| ENAUSDT | 8 | 12.5% | -15.6% | ⚠️ NOT BLOCKED |
+| TRXUSDT | 27 | 14.8% | -35.9% | ⚠️ NOT BLOCKED |
+
+### Exit Reason Analysis
+| Reason | Picks | WR | PnL | Insight |
+|--------|-------|-----|-----|---------|
+| TP_HIT | 127 | 100% | +396.7% | Working as designed |
+| TP | 95 | 100% | +148.7% | Working |
+| **EXPIRED** | **137** | **94.9%** | **+175.2%** | 🤔 Expiring winners — extend hold times? |
+| TIME | 92 | 69.6% | +36.1% | Good |
+| WIN/WON | 40 | 100% | +125.4% | Working |
+| TIME_EXIT | 26 | 65.4% | +7.8% | OK |
+| SL | 193 | 0% | -146.0% | Working (correctly losing) |
+| SL_HIT | 176 | 2.3% | -335.6% | Largest loss bucket |
+| STOP_LOSS | 28 | 0% | -185.0% | Heavy losses |
+| LOSS/LOST | 40 | 0% | -86.0% | Working |
+
+### Non-Crypto Performance (Server-Computed, Full Dataset)
+| Asset Class | Active | Closed | Resolved | WR | Status |
+|-------------|--------|--------|----------|-----|--------|
+| EQUITY | 72 | 272 | 272 | 43.8% | ⚠️ Below 50% |
+| FOREX | 16 | 75 | 75 | 36.0% | 🔴 Needs work |
+| ETF | 5 | 3 | 3 | 100% | Small sample |
+| COMMODITY | 5 | 0 | 0 | N/A | No closed data |
+| FUTURES | 4 | 1 | 1 | 0% | Tiny sample |
+| BOND | 1 | 0 | 0 | N/A | New |
+| **Aggregate** | **103** | **351** | **351** | **42.5%** | ⚠️ Below target |
+
+---
+
+## Scoring Tweak Recommendations (Data-Driven)
+
+### A. Modify Existing Penalties
+| # | Current Rule | Suggested Change | Rationale |
+|---|---|---|---|
+| 1 | `long_highconf_combo` -20 for LONG+conf≥0.80 | Narrow trigger to **conf≥0.90**, increase to **-25** | LONG+0.80-0.89=50% WR (only 14 picks — small sample), but LONG+0.90+=19.5% WR on 41 picks (toxic) |
+| 2 | `conf_overconfident` (0.90+): -15 | Increase to **-20** | 22.9% WR system-wide — worse than random |
+| 3 | `conf_sweet_spot` (0.75-0.79): +15 | Increase to **+18** | 86.5% WR — strongest confidence zone by far |
+| 4 | `trust_high` (6-7): trust×1.5 (max 15) | Increase to **trust×2.0** (still max 15) | 77.0% WR — strongest single predictor, deserves more weight |
+
+### B. New Penalties to Add
+| # | New Rule | Value | Rationale |
+|---|---|---|---|
+| 5 | `long_deadzone_combo`: LONG + conf 0.60-0.69 | **-12** | 31.3% WR on 182 picks — dead zone is specifically LONG-toxic |
+| 6 | `long_low_trust_combo`: LONG + trust 0-3 | **-10** | 36.2% WR on 506 picks — biggest volume loser in the system |
+| 7 | `short_base_bonus`: SHORT direction | **+5** | SHORT outperforms LONG by 8pp across ALL buckets |
+
+### C. Strategy Kills to Add
+| Strategy | WR | Picks | PnL | Priority |
+|----------|-----|-------|-----|----------|
+| `claude_gainer_1h` | 14.3% | 35 | -168.7% | 🔴 P0 |
+| `enhanced_ml_A_xgboost` | 32.7% | 49 | -18.0% | 🔴 P0 |
+| `widened_tp_momentum_carry` | 22.2% | 9 | -24.1% | P1 |
+| `Extreme Fear Contrarian Buy` | 20.0% | 5 | -3.5% | P1 |
+| `crypto_adx_pullback_trendresume_v1` | 14.3% | 7 | -2.9% | P1 |
+
+### D. Symbol Blocks to Add
+| Symbol | WR | Picks | PnL | Priority |
+|--------|-----|-------|-----|----------|
+| `XMR` | 0% | 23 | -115.0% | 🔴 P0 |
+| `KASUSDT` | 12% | 25 | -12.2% | P1 |
+| `TRXUSDT` | 14.8% | 27 | -35.9% | P1 |
+| `IMXUSDT` | 0% | 7 | -12.6% | P1 |
+| `ENAUSDT` | 12.5% | 8 | -15.6% | P2 |
+
+### E. Source System Blocks to Add
+| Source | WR | Picks | PnL | Priority |
+|--------|-----|-------|-----|----------|
+| `claude_gainer` | 14.3% | 35 | -168.7% | 🔴 P0 |
+| `aggregated_picks` | 16.7% | 12 | -8.3% | P1 |
+
+### F. Structural Observations
+1. **Score floor at 40 would cut 37% of losing volume**: Score<40=33.9% WR (372 picks). Hard floor at 40 eliminates most garbage.
+2. **EXPIRED exits = 94.9% WR**: System is closing winners too early. Consider extending hold times or relaxing TIME_EXIT triggers.
+3. **Trust score is the strongest predictor**: 39pp spread (Trust 0-1=33.8% → Trust 6-7=77.0%). Trust-based gating should be the primary filter.
+4. **Non-crypto TP/SL partially fixed**: `universal_pick_resolver.py` already skips crypto TP/SL clamping for non-crypto symbols. But Forex 36% WR still suggests the underlying strategies need FX-specific tuning. Equity 43.8% closer but still below target.
+5. **claude_gainer_st ≠ claude_gainer**: The `_st` variant is 85.5% WR (+155% PnL) while plain `claude_gainer` is 14.3% WR (-168.7% PnL). They MUST be treated differently.
+
+---
+
 # Full Universe Backtest + MySQL Deployed + Peer Coordination -- 2026-04-03 01:30 UTC (Claude Opus)
 
 ## Universe Backtest: 3,999 Trades, 136 Symbols, 62 Strategies

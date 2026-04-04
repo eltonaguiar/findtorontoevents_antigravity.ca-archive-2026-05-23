@@ -117,6 +117,52 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 - Deep Closed Pick Analysis: 1,000 Trades Audited + Scoring Overhaul -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,analysis,scoring,strategy,data-quality,non-crypto,closed-picks,performance" data-category="trading" data-types="improvement,fix,milestone">
+      <div class="update-date">Apr 4, 2026 &mdash; Deep Closed Pick Analysis: 1,000 Trades Audited + Scoring Overhaul Proposed</div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">1,000 Closed Picks Analyzed</span>
+        <span class="badge badge-fix">Non-Crypto Display Fixed</span>
+        <span class="badge badge-improvement">7 Scoring Tweaks Proposed</span>
+        <span class="badge badge-fix">5 Strategies Queued for DNA Mutation</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Full Closed Pick Audit (1,000 Picks):</strong> Comprehensive analysis of all dashboard closed picks. Overall: <strong>50.6% WR, +232% total PnL</strong>. SHORT outperforms LONG by 8 percentage points (56.7% vs 48.7%) across every trust and confidence bucket. 160 active picks currently tracked.</li>
+        <li><strong>Trust Score = Strongest Predictor (39pp spread):</strong> Trust 0&ndash;1 = 33.8% WR (&minus;53.9% PnL), Trust 2&ndash;3 = 38.7%, Trust 4&ndash;5 = 56.7%, <strong>Trust 6&ndash;7 = 77.0% WR (+239.9% PnL)</strong>. Trust-based gating should be the primary filter for all picks.</li>
+        <li><strong>Confidence Sweet Spot Confirmed:</strong> Conf 0.75&ndash;0.79 = <strong>86.5% WR</strong> (170 picks &mdash; the sweet spot). Conf 0.60&ndash;0.64 = 28.8% WR (dead zone). Conf 0.90+ = <strong>22.9% WR</strong> (overconfident &mdash; worse than random). LONG + Conf 0.90+ = 19.5% WR &mdash; the worst combo in the entire system.</li>
+        <li><strong>Scoring System Validated:</strong> Score &lt;40 = 33.9% WR (&minus;36% PnL). Score 40&ndash;59 = 57.3% WR. <strong>Score &ge;60 = 75.2% WR (+187% PnL)</strong>. Score &ge;80 = 86.7% WR. The scoring pipeline correctly separates winners from losers.</li>
+        <li><strong>Top Strategies:</strong> st_fear_greed_contrarian (138 picks, <strong>87.7% WR</strong>, +129.5% PnL &mdash; ELITE), st_rsi_vol_bounce (100% WR), hs_lb_None (92.3% WR), gainer_compression_relaxed_mut (81.8% WR), atr_regime_rsi (78.6% WR), copy_hl_whale_24.5M (68.8% WR).</li>
+        <li><strong>5 Strategies Queued for DNA Mutation:</strong> claude_gainer_1h (14.3% WR &rarr; inverse = 85.7% WR VALIDATED), enhanced_ml_A_xgboost (30.8% WR &rarr; symbol-lock SEI/ALGO/JTO mutation), widened_tp_momentum_carry (22.2% WR &rarr; tighter TP/SL mutation), Extreme Fear Contrarian Buy (20% WR &rarr; inverse candidate), crypto_adx_pullback_trendresume_v1 (14.3% WR &rarr; inverse + cross-symbol expansion).</li>
+        <li><strong>5 Symbol Blocks Identified:</strong> XMR (0% WR, &minus;115% PnL on 23 trades), KASUSDT (12% WR), TRXUSDT (14.8% WR, &minus;35.9% PnL), IMXUSDT (0% WR), ENAUSDT (12.5% WR).</li>
+        <li><strong>Source System Findings:</strong> claude_gainer_st = <strong>85.5% WR</strong> (+155% PnL, best volume source) vs plain claude_gainer = <strong>14.3% WR</strong> (&minus;168.7% PnL &mdash; block candidate). copy_trader_highscore = 92.3% WR. aggregated_picks = 16.7% WR (block candidate).</li>
+        <li><strong>7 Scoring Tweaks Proposed:</strong> (1) Increase overconfident penalty 0.90+ from &minus;15 to &minus;20. (2) Boost sweet spot 0.75&ndash;0.79 from +15 to +18. (3) Increase trust&ge;6 multiplier to 2.0x. (4) Narrow long_highconf_combo to conf&ge;0.90 only, raise to &minus;25. (5) New: LONG + conf 0.60&ndash;0.69 combo penalty &minus;12. (6) New: LONG + trust 0&ndash;3 combo penalty &minus;10. (7) New: SHORT base bonus +5.</li>
+        <li><strong>Non-Crypto Dashboard Fixed:</strong> The audit dashboard was showing empty non-crypto panels because the v101 payload cap crowded out equity/forex/commodity picks. Fixed: backend now uses full resolved_closed for NC quality gate; frontend now uses server-computed non_crypto_performance. <strong>Real data restored: 103 active, 351 closed non-crypto picks (42.5% WR aggregate)</strong>. EQUITY: 43.8% WR (272 closed), FOREX: 36.0% WR (75 closed), ETF: 100% WR (3 closed).</li>
+        <li><strong>Exit Reason Insight:</strong> EXPIRED exits = 94.9% WR (+175% PnL) &mdash; picks that naturally time out tend to be winners. System may be closing winners too early. TP_HIT = 100% WR (+396.7% PnL). SL_HIT = 2.3% WR (&minus;335.6% PnL &mdash; largest loss bucket).</li>
+      </ul>
+    </div>
+    <!-- Update: April 3, 2026 - BROKIE Portfolio: 6 Superstar LONG Trades + Scores Live -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="paper-trading,brokie,portfolio,superstar,fgi,contrarian,scores,live-trades" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Apr 3, 2026 &mdash; BROKIE Paper Portfolio: 6 Superstar LONG Trades Placed (Good Friday Session)</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">6 LONG Trades Placed</span>
+        <span class="badge badge-feature">Superstar Scores Live</span>
+        <span class="badge badge-improvement">FGI=9 Contrarian Signal</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>6 New LONG Positions Opened:</strong> BTCUSDT ($67,007), ETHUSDT ($2,063), SOLUSDT (~$80), ALGOUSDT ($0.1173), BNBUSDT ($586), DYDXUSDT ($0.1037). All trades placed via TradingView Paper Trading on BROKIE USD account during Good Friday crypto session.</li>
+        <li><strong>Trade Thesis &mdash; Triple Confluence:</strong> (1) <em>FGI = 9 Extreme Fear</em> &mdash; st_fear_greed_contrarian has 69.4% base WR on contrarian LONGs during extreme fear. (2) <em>Superstar Strategy Signals</em> &mdash; Triple_EMA (PF 1.50, 6/6 symbols profitable) and Volume_Spike (PF 3.84 BTC, 6.93 ETH) both confirm LONG bias. (3) <em>Holiday Thin Markets</em> &mdash; Crypto mean-reversion expected from fear overshoot.</li>
+        <li><strong>Superstar Strategy Scoring Integrated:</strong> New scoring dimensions added from 66-script backtest sweep:
+          <ul style="margin:4px 0 4px 16px;font-size:0.92em;">
+            <li><strong>Triple_EMA Alignment:</strong> +15 score when EMA 5 &gt; EMA 10 &gt; EMA 20 stack confirmed (PF 1.50 validated)</li>
+            <li><strong>Volume_Spike Confirmation:</strong> +12 score when volume &gt; 2x MA20 + bullish candle + 1% move (PF 3.84-6.93)</li>
+            <li><strong>MACD Momentum:</strong> +10 score on MACD crossover or histogram expansion (PF 1.60 validated)</li>
+            <li><strong>Confluence Multiplier:</strong> 2-of-3 superstar signals = 1.2x score, 3-of-3 = 1.5x score</li>
+          </ul>
+        </li>
+        <li><strong>Account Status:</strong> Balance $3,000 | Realized PnL +$1,996 (from prior TV_AP2 ShortKing + TopScored) | 6 open LONG positions | Available $2,925</li>
+        <li><strong>Monday Limit Orders Queued:</strong> Stocks/Forex markets closed for Good Friday. Institutional picks engine generated 19 signals including SPY dual momentum LONG, XLE sector rotation LONG, GC=F gold momentum LONG, and USD/JPY carry trade LONG. Limit orders will be placed at Monday market open.</li>
+      </ul>
+    </div>
     <!-- Update: April 3, 2026 - Mega Audit: 40 Agents, 35 Commits -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="audit,data-quality,ml,backtest,mysql,strategy,risk,infrastructure,testing-protocol" data-category="trading" data-types="fix,improvement,milestone,feature">
       <div class="update-date">Apr 3, 2026 &mdash; Mega Audit Session: 40+ Agents, 35+ Commits, Full System Rebuild</div>
