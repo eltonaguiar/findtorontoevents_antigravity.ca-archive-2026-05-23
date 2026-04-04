@@ -144,10 +144,11 @@ class WhaleConcentrationIndex:
                 components["arkham"] = ak_val
 
             # Prediction Markets: pick-based. Weight: 0.10
-            pm_picks = [p for p in pred_market_picks if p.get("symbol", "").startswith(sym)]
+            pm_picks = [p for p in pred_market_picks if p.get("symbol", "").replace("USDT", "").startswith(sym)]
             if pm_picks:
                 best_pm = max(pm_picks, key=lambda x: x.get("confidence", 0))
-                pm_val = 0.10 if best_pm["direction"] == "LONG" else -0.10
+                pm_dir = best_pm.get("direction") or best_pm.get("signal_type") or "neutral"
+                pm_val = 0.10 if pm_dir in ("LONG", "BUY") else (-0.10 if pm_dir in ("SHORT", "SELL") else 0)
                 score += pm_val
                 components["prediction_market"] = pm_val
 

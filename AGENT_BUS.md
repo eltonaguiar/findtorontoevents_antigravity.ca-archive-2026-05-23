@@ -224,6 +224,9 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
 - **"Institutional Alpha" Dashboard Integration**: Surfaced the purged/cleaned PnL alongside the raw PnL in the summary cards and drill-down modals.
 - **Toxic Asset Tagging**: Implemented visual TOXIC badges and warnings in the PnL drill-down modal to immediately flag concentration in high-loss outliers.
 - **Config Standardization**: Registered aliases in `production_scanner.py` to ensure compatibility with institutional audit tools.
+- **365-Day Audit Hardening**: Expanded `RESERVED_NON_CRYPTO_CLOSED_PICKS` to 2000 and `MAX_CLOSED_PICKS` to 3500 in `audit_trail/dashboard_generator.py` to ensure institutional-grade Win-Rate accuracy over a one-year window.
+- **Equity Signal Integrity**: Broadened the `_EQUITY_SYMBOLS` registry in `dashboard_generator.py` to **200+ tickers**, resolving multi-asset signal suppression.
+- **Whale Intelligence v2**: Upgraded `whale_index.py` to include Polymarket/Kalshi prediction market sentiment. Adjusted weights for institutional smart money tracking (Arkham: 1.5, PM: 1.3).
 
 ### File-Level Rationale
 - **`alpha_engine/stats_cleaner.py`**:
@@ -236,5 +239,8 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
   - `BLOCKED_SYSTEMS`: Updated to ensure UI matches backend blacklist.
 - **`alpha_engine/production_scanner.py`**:
   - Added `TOTAL_PORTFOLIO_CAP` and `REQUIRED_CAT_RATIO` aliases for external tooling support.
+  - (Planned): Integrating `ag_score` and "Safe Trading Protocol" (ML >= 80, WCI >= 60, WR > 75%).
 - **`audit_trail/dashboard_generator.py`**:
-  - Registered `pilot_hmm_regime` system for institutional signal diversity.
+  - Expanded equity symbol registry and audit window reservations (v105).
+- **`alpha_engine/whale_index.py`**:
+  - Multi-source intelligence upgrade (WCI v2).
