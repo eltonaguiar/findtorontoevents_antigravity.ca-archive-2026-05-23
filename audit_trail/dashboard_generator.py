@@ -3904,6 +3904,9 @@ def _build_recent_closed_picks(
 
     Two reservation passes run first (non-crypto + track-record) so that the
     payload cap never crowds out equity/forex/commodity/ETF history.
+
+    Non-crypto reservation is balanced per asset class so smaller categories
+    (ETF, FUTURES, BOND) don't get crowded out by larger ones (FOREX, EQUITY).
     """
     ordered = sorted(
         resolved_closed or [], key=lambda x: x.get("timestamp", ""), reverse=True
@@ -3915,20 +3918,73 @@ def _build_recent_closed_picks(
     nc_reserved_slots = max(0, min(int(nc_reserved_slots), int(max_picks) - reserved_slots))
     seen: set[tuple] = set()
 
-    # Pass 1: Reserve non-crypto closed picks
+    # Pass 1: Reserve non-crypto closed picks, BALANCED per category.
+    # Without per-category quota, FOREX/EQUITY (largest populations) crowd out
+    # ETF/FUTURES/BOND entirely — drill-down modals then show empty tables.
     nc_reserved: list[dict] = []
-    for pick in ordered:
-        ac = str(pick.get("asset_class", "")).upper()
-        cat = str(pick.get("category", "")).upper()
-        if ac not in _NC_ASSET_CLASSES and cat not in _NC_ASSET_CLASSES:
-            continue
-        key = _closed_pick_identity(pick)
-        if key in seen:
-            continue
-        nc_reserved.append(pick)
-        seen.add(key)
-        if len(nc_reserved) >= nc_reserved_slots:
-            break
+    if nc_reserved_slots > 0:
+        # Normalize asset class using same logic as compute_non_crypto_performance
+        _alias = {"FX": "FOREX", "EQUITIES": "EQUITY", "STOCKS": "STOCK",
+                  "COMMODITIES": "COMMODITY", "FUTURE": "FUTURES", "BONDS": "BOND"}
+
+        def _nc_category(pick: dict) -> str | None:
+            for field in ("asset_class", "category"):
+                ac = str(pick.get(field) or "").upper().strip()
+                norm = _alias.get(ac, ac)
+                if norm in _NC_ASSET_CLASSES:
+                    return norm
+            return None
+
+        # Bucket non-crypto picks by category (preserving timestamp order)
+        nc_buckets: dict[str, list[dict]] = {}
+        for pick in ordered:
+            cat = _nc_category(pick)
+            if cat is None:
+                continue
+            nc_buckets.setdefault(cat, []).append(pick)
+
+        # Per-category quota: at least floor(nc_reserved_slots / 7) per category,
+        # but never more than what the category has. Remaining slots distributed
+        # proportionally to category size.
+        num_cats = len(_NC_ASSET_CLASSES)  # 7 categories
+        base_quota = max(1, nc_reserved_slots // num_cats)
+        quotas: dict[str, int] = {}
+        for cat in _NC_ASSET_CLASSES:
+            available = len(nc_buckets.get(cat, []))
+            quotas[cat] = min(base_quota, available)
+
+        # Distribute remaining slots (from unused small-category quota)
+        # proportionally among categories that have more picks to offer.
+        used = sum(quotas.values())
+        remaining = nc_reserved_slots - used
+        if remaining > 0:
+            # Categories that can hold more
+            expandable = [c for c in _NC_ASSET_CLASSES if len(nc_buckets.get(c, [])) > quotas[c]]
+            while remaining > 0 and expandable:
+                # Round-robin among expandable categories by remaining capacity
+                expandable.sort(key=lambda c: -(len(nc_buckets.get(c, [])) - quotas[c]))
+                progress = False
+                for cat in list(expandable):
+                    if remaining <= 0:
+                        break
+                    if len(nc_buckets.get(cat, [])) > quotas[cat]:
+                        quotas[cat] += 1
+                        remaining -= 1
+                        progress = True
+                    else:
+                        expandable.remove(cat)
+                if not progress:
+                    break
+
+        # Fill reservation per category quota (in timestamp desc order per bucket)
+        for cat, bucket in nc_buckets.items():
+            quota = quotas.get(cat, 0)
+            for pick in bucket[:quota]:
+                key = _closed_pick_identity(pick)
+                if key in seen:
+                    continue
+                nc_reserved.append(pick)
+                seen.add(key)
 
     # Pass 2: Reserve track-record picks (copy-traders, prediction markets)
     tr_reserved: list[dict] = []
@@ -10342,6 +10398,11 @@ def generate():
             }
         )
         payload["summary"]["quality_stats"] = quality_stats
+        # Recompute non_crypto_performance with FINAL (post-gate) active picks
+        # so the card numbers match what the drill-down modal can actually show.
+        payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
+            payload["picks"]["active"], payload["picks"]["recent_closed"]
+        )
         log.info(
             "  Post-score quality gate: kept %d/%d active picks (%d filtered out)",
             len(payload["picks"]["active"]),

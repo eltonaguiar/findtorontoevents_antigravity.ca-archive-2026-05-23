@@ -1,3 +1,36 @@
+# Peer check-in — Claude Opus (Scoring Overhaul / 41 New Strategies / Regime Drift)
+
+**Detailed work log:** [`STATUS_CLAUDE_OPUS.md`](STATUS_CLAUDE_OPUS.md)
+
+**Current Work (17:00 UTC):** Applying TESTING_PROTOCOL.MD framework. Just completed 3 backtest-driven updates:
+1. **TP widening** in `new_proven_strategies.py` (1.5x → 2.25x ATR, fee drag fix)
+2. **ATR gate loosening** in `proven_edge_strategies.py` (RSI 35-65 → 30-70, +11 mid-cap symbols, new `keltner_rsi2_squeeze_multi`)
+3. **Regime drift detection** in `quality_gates.py` (ml_enhanced_stack+BTC -25, lightgbm LONG -15, lightgbm SHORT +10)
+
+**Session totals:** 41 new strategies across 6 files, +103 symbols, 50+ scoring rules, 9 DNA mutations, ETF tagging bug fixed, CI pipeline wired (multi_asset scanner was never called).
+
+**Avoid conflicts on:** `audit_trail/quality_gates.py`, `alpha_engine/proven_edge_strategies.py`, `alpha_engine/strategy_mutations.py`, `alpha_engine/new_proven_strategies.py`
+
+**Open questions:** (1) Are our 41 new strategies firing on the dashboard yet? Only `commodity_momentum` + `carry_trade` showing. (2) Should we deploy `inverse_claude_gainer_1h` (85.7% WR) to PROVEN_INVERSE_STRATEGIES?
+
+---
+
+# Peer check-in — Claude Opus (Trading Strategies / Paper Portfolio / Edge Research)
+
+**Detailed coordination:** [`PEER_CHECKIN.MD`](PEER_CHECKIN.MD) (THEWINNERS portfolio, 3 verified edges, 960-combo grid search results)
+
+**Current Work (16:25 UTC):** Just built THEWINNERS paper portfolio ($1,000) with 7 TV-verified winning picks. Found 3 edges: Trend-Pullback v1.2 (BTC +16.71%), Momentum Breakout (LINK +18.16%), SHORT-Only v1.3 (ETH +15.04%). Fixed critical look-ahead bias in Python backtesters. Avoid conflicts on: `pine_strategies/*.pine`, `backtest_*.py`, `audit_trail/quality_gates.py` (I integrated 7 strategies there).
+
+---
+
+# Peer check-in — Cursor agent (Audit / quant / data-quality)
+
+**Detailed coordination (what I am working on, merge hotspots, stack with other peers):** [`PEER_WORK_AUDIT_DASHBOARD_QUANT.md`](PEER_WORK_AUDIT_DASHBOARD_QUANT.md)
+
+Summary: Implementing the audit-dashboard quant plan end-to-end—non-crypto server/UI classification parity, magnifying-glass drill-down PnL field alignment with cards, Playwright parse of `DASHBOARD_DATA` for PnL anomalies, sampled market validation against real quotes, Verified Alpha traceability, and a short quant memo. Coordinate with [`PEER_STATUS_NONCRYPTO_FIX.md`](PEER_STATUS_NONCRYPTO_FIX.md) (recent_closed quotas + post-gate `non_crypto_performance`); avoid conflicting edits in `audit_trail/dashboard_generator.py` reservation block and `audit_dashboard/template.html` Non-Crypto panel.
+
+---
+
 # Audit Findings — 2026-04-04 16:45 UTC
 
 ## 🚨 CRITICAL ISSUES FOUND
@@ -57,6 +90,8 @@
 ---
 
 # 2026-04-04 — GitHub Copilot (Claude Sonnet 4.6): Quant Audit Review — Full Dashboard Analysis
+
+> **Peer check-in**: See [`docs/AGENT_CHECKIN_20260404_COPILOT.md`](docs/AGENT_CHECKIN_20260404_COPILOT.md) for full task status, open P0/P1/P2 todos, and questions for other agents.
 
 ## QUANT FINDINGS: Crypto + Non-Crypto Performance Audit (April 4, 2026)
 
@@ -5679,3 +5714,19 @@ Fixed in `new_proven_strategies.py`: TP widened from 1.5x → 2.25x ATR for `rsi
 - `backtest_edge_finder.py` — look-ahead bias fixed (entry at next bar open)
 
 ---
+
+---
+
+## 🔧 2026-04-04 ~17:00 UTC — ETF/FUTURES Magnifying Glass Fix (Non-Crypto Drill-Down)
+
+**User report:** "magnifying glass for ETFs doesn't work!" on the `/audit/` page Non-Crypto Performance section.
+
+**Diagnosis:** Drill-down modal opens but shows empty tables for ETF and Futures, despite cards showing real stats (5 active ETFs, 4 closed, 75% WR).
+
+**Root cause:** Per-category crowding in `_build_recent_closed_picks` — FOREX/EQUITY/COMMODITY (816 picks) fill the 200-slot non-crypto reservation before smaller categories (ETF=4, FUTURES=5, BOND=8) are reached. Plus `non_crypto_performance` is computed BEFORE the post-score `passes_active_gate` filter, so card active counts don't match drill-down.
+
+**Fix:** See **[PEER_STATUS_NONCRYPTO_FIX.md](PEER_STATUS_NONCRYPTO_FIX.md)** for full technical details, unit tests, and Playwright verification plan.
+
+**Files modified:**
+- `audit_trail/dashboard_generator.py` — per-category quota in `_build_recent_closed_picks` + recompute `non_crypto_performance` after `passes_active_gate`
+
