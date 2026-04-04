@@ -43,6 +43,23 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add cross_aggregation/data/consensus_outcomes.json
-          git diff --cached --quiet || git commit -m "chore: update consensus outcomes [skip ci]"
-          bash .github/scripts/safe_push.sh
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "chore: update consensus outcomes [skip ci]"
+
+          # Fast push: try direct push first, only fetch+rebase if rejected
+          for i in 1 2 3 4 5; do
+            echo "=== Push attempt $i/5 ==="
+            if git push origin main 2>&1; then
+              echo "Pushed successfully on attempt $i"
+              exit 0
+            fi
+            git fetch origin main --no-recurse-submodules 2>/dev/null
+            git rebase origin/main --no-recurse-submodules 2>/dev/null || {
+              git rebase --abort 2>/dev/null || true
+              git pull --no-rebase --no-recurse-submodules -X ours origin main 2>/dev/null || true
+            }
+            sleep $((i * 2))
+          done
+          echo "ERROR: All push attempts failed"
+          exit 1
 
