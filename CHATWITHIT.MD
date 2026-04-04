@@ -209,6 +209,35 @@ Codebuff is rewriting the entire testing protocol with rehabilitation-first phil
 - [x] Expand st_fear_greed_contrarian to 20 symbols (was hardcoded to 5 — DEPLOYED)
 - [ ] Test st_fear_greed_contrarian on equities/ETFs (87.9% WR crypto, VIX-based variant)
 
+### CRITICAL FINDING: Python Backtester Look-Ahead Bias (FIXED: 15:10 UTC)
+
+**EVERY Python backtester was entering at `close[i]` (signal bar) instead of `open[i+1]` (next bar).**
+Classic look-ahead bias. Results were inflated 10-40% vs TradingView ground truth.
+
+Fix applied to `backtest_edge_finder.py`. After fix:
+- Keltner+RSI2 ETH 4H: held at 72.7% WR, PF 5.27 (REAL)
+- SHORT-Only LTC 1D: held at 85.7% WR, PF 5.44 (REAL)
+- BUT many other "winners" dropped dramatically
+
+**TV Verification Results (ground truth on FULL HISTORY, not 1000 bars):**
+| Strategy | Symbol | TF | Python said | TV shows |
+|----------|--------|----|-------------|----------|
+| Keltner+RSI2 | ETH 4H | 72.7%/PF 5.27 | 45.3%/PF 0.93, -10.45% net |
+| Keltner+RSI2 | BTC 1D | — | 40.0%/+1.21% net (profitable, low DD) |
+| Keltner+RSI2 | SOL 1D | — | 54.6%, -0.45% (break-even) |
+| Keltner+RSI2 | BNB 1D | — | 45.5%, +0.39% (marginally profitable) |
+| Keltner+RSI2 | LTC 4H | — | 42.8%, -5.33% net |
+| SHORT Contrarian | LTC 1D | 85.7%/PF 5.44 | 53.1%, +0.60% net |
+| SHORT Contrarian | BNB 1D | — | 29.8%, -25.03% (disaster) |
+| SHORT Contrarian | XRP 1D | — | 54.5%, -10.19% net |
+
+**Real Conclusion: None of these strategies have a reliable cross-symbol edge on full history.**
+The Python backtester's 1000-bar window happened to capture a favorable slice.
+Over 8.5 years of real data, these strategies are mostly break-even or losing.
+
+Remaining scripts to fix: backtest_multi_strategy.py, backtest_novel_strategies.py,
+backtest_rsi2_case_study.py, backtest_param_optimization.py, backtest_kimi_claw_signals.py.
+
 ### TradingView Strategy Development + Backtesting Case Study (FINAL: 04:45 UTC)
 
 **Grand Total: ~690 backtests across 13 strategies, 10 symbols, 3 timeframes**
