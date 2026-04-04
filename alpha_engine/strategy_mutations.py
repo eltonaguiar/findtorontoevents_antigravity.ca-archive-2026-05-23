@@ -78,12 +78,82 @@ DIRECTION_FILTERED_VARIANTS: Dict[str, Dict[str, Any]] = {
 }
 
 # ---------------------------------------------------------------------------
+# Combo-filtered variants: symbol + time window restrictions
+# ---------------------------------------------------------------------------
+
+COMBO_FILTERED_VARIANTS: Dict[str, Dict[str, Any]] = {
+    "quan_engine_scalp_symbol_time_locked": {
+        "parent": "quan_engine_scalp",
+        "mutation_type": "combo_filter",
+        "status": "CANDIDATE",
+        "allowed_symbols": ["AVAXUSDT", "TRXUSDT", "XRPUSDT", "ETCUSDT"],
+        "allowed_hours_utc": [22, 23, 0, 1, 2, 3, 4, 5],  # Night session only
+        "backtest_wr": 0.651,
+        "backtest_pf": 1.89,
+        "backtest_trades": 86,
+        "backtest_pnl": 12.11,
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent 25% WR overall, but AVAX/TRX/XRP/ETC during 22:00-05:00 UTC "
+            "= 65.1% WR on 86 trades, PF 1.89. 4 non-correlated symbols. "
+            "Night session avoids the 08:00-17:00 death zone."
+        ),
+    },
+    "quan_engine_scalp_best4_hours": {
+        "parent": "quan_engine_scalp",
+        "mutation_type": "combo_filter",
+        "status": "CANDIDATE",
+        "allowed_symbols": ["AVAXUSDT", "TRXUSDT", "XRPUSDT", "ETCUSDT"],
+        "allowed_hours_utc": [0, 3, 22, 23],  # Tightest window
+        "backtest_wr": 0.680,
+        "backtest_pf": 2.35,
+        "backtest_trades": 50,
+        "backtest_pnl": 9.25,
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Higher-conviction variant of symbol_time_locked. "
+            "68.0% WR, PF 2.35 on 50 trades. Fewer signals but higher quality."
+        ),
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Inverse variants: flip direction on symbols where parent consistently loses
+# ---------------------------------------------------------------------------
+
+INVERSE_SYMBOL_VARIANTS: Dict[str, Dict[str, Any]] = {
+    "quan_engine_scalp_inverse_weak_symbols": {
+        "parent": "quan_engine_scalp",
+        "mutation_type": "inverse_symbol_lock",
+        "status": "CANDIDATE",
+        "inverse_symbols": [
+            "ICPUSDT", "ETHUSDT", "ADAUSDT", "DOTUSDT",
+            "ONDOUSDT", "KASUSDT", "XLMUSDT",
+        ],
+        "estimated_wr": 0.834,
+        "estimated_trades": 507,
+        "estimated_pnl": 181.84,
+        "created_at": "2026-04-04",
+        "rationale": (
+            "Parent has 21.1% WR on these 7 symbols (507 trades). "
+            "Inverting direction gives ~83.4% WR. All 7 symbols individually "
+            "profitable when inverted (ICP 89%, ETH 87%, ADA 87%, DOT 85%, "
+            "KAS 84%, ONDO 80%, XLM 71%). Multi-symbol = high robustness. "
+            "CAVEAT: R:R inverts too (2:1 becomes ~1:2). Monitor closely."
+        ),
+        "monitor_closely": True,
+    },
+}
+
+# ---------------------------------------------------------------------------
 # Combined registry of all mutation variants
 # ---------------------------------------------------------------------------
 
 ALL_MUTATIONS: Dict[str, Dict[str, Any]] = {
     **SYMBOL_LOCKED_VARIANTS,
     **DIRECTION_FILTERED_VARIANTS,
+    **COMBO_FILTERED_VARIANTS,
+    **INVERSE_SYMBOL_VARIANTS,
 }
 
 
@@ -128,6 +198,28 @@ def check_mutation_filter(
                 )
             return True, "Passes direction filter"
 
+    # Check combo-filtered variants (symbol + time window)
+    for variant_id, cfg in COMBO_FILTERED_VARIANTS.items():
+        if strategy == variant_id:
+            sym_upper = symbol.upper()
+            if sym_upper not in cfg["allowed_symbols"]:
+                return False, (
+                    f"Symbol {sym_upper} not in allowed list for "
+                    f"combo mutation {variant_id}"
+                )
+            return True, "Passes combo filter (time checked at entry)"
+
+    # Check inverse-symbol variants
+    for variant_id, cfg in INVERSE_SYMBOL_VARIANTS.items():
+        if strategy == variant_id:
+            sym_upper = symbol.upper()
+            if sym_upper not in cfg["inverse_symbols"]:
+                return False, (
+                    f"Symbol {sym_upper} not in inverse list for "
+                    f"mutation {variant_id}"
+                )
+            return True, "Passes inverse-symbol filter"
+
     # Not a mutation strategy — always allowed
     return True, "Not a mutation strategy"
 
@@ -158,6 +250,16 @@ def get_mutation_for_parent(
 
         elif mutation_type == "direction_filter":
             if direction.upper() == cfg["allowed_direction"]:
+                return variant_id
+
+        elif mutation_type == "combo_filter":
+            if symbol.upper() in cfg["allowed_symbols"]:
+                if cfg.get("direction") and direction.upper() != cfg["direction"]:
+                    continue
+                return variant_id
+
+        elif mutation_type == "inverse_symbol_lock":
+            if symbol.upper() in cfg["inverse_symbols"]:
                 return variant_id
 
     return None
