@@ -225,7 +225,9 @@ def test_pre_score_active_candidate_keeps_valid_zero_score_pick_alive() -> None:
     }
 
     assert dashboard_generator._is_pre_score_active_candidate(pick) is True
-    assert quality_gates.passes_active_gate(pick) is False
+    # Active gate is permissive for crypto — score=0 picks pass through
+    # (quality is expressed via sort order, not visibility hard-reject)
+    assert quality_gates.passes_active_gate(pick) is True
 
 
 def test_compute_verified_alpha_summary_segments_pm_and_curated_copy_rows() -> None:
