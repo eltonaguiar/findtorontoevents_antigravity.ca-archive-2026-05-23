@@ -275,6 +275,20 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #   - Unblock when symbol resolution is fixed (yfinance format consistency)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
 
+# Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
+# EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
+# We are UNDER-allocating: 2 active EQUITY picks vs 43 CRYPTO despite EQUITY being best.
+# These bonuses route picks toward proven asset classes at scoring time.
+ASSET_CLASS_BONUSES = {
+    "EQUITY": 8,      # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
+    "BOND": 5,        # 50.0% WR, PF 25.90, small sample (8 trades)
+    "ETF": 5,         # 75.0% WR, small sample (4 trades)
+    "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
+    "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
+    "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
+    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
+}
+
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
 # There is NO separate BLOCKED_SYMBOLS below — all symbol blocks go HERE.
@@ -819,6 +833,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _asset_class in BLOCKED_ASSET_CLASSES:
         score -= 60
         penalties.append(f"blocked_asset_class({_asset_class}):-60")
+
+    # ASSET CLASS TRUST BONUS — DATA 2026-04-04 (attribution_tracker on 1200 closed picks):
+    # EQUITY 67.2% WR, FOREX 55.7%, CRYPTO 49.8% — route picks toward proven classes.
+    # Corrects under-allocation: 43 active CRYPTO vs 2 EQUITY despite EQUITY PF 2.17.
+    _ac_bonus = ASSET_CLASS_BONUSES.get(_asset_class, 0)
+    if _ac_bonus != 0:
+        score += _ac_bonus
+        penalties.append(f"asset_class({_asset_class}):{_ac_bonus:+d}")
 
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
