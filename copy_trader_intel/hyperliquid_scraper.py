@@ -226,17 +226,34 @@ def get_user_fills(address: str, start_time: int = None) -> list:
 
 
 def get_leaderboard() -> list:
-    """Fetch the leaderboard from the stats API."""
-    try:
-        resp = requests.get(HL_LEADERBOARD_API, timeout=15)
-        resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, dict) and "leaderboardRows" in data:
-            return data["leaderboardRows"]
-        if isinstance(data, list):
-            return data
-    except Exception as e:
-        print(f"  [WARN] Leaderboard API failed: {e}")
+    """Fetch the leaderboard from the stats API (primary) with retries.
+
+    Failover: retried GET on transient errors / empty body. If still empty, seed
+    wallets in SEED_WALLETS still drive scans — do not invent placeholder rows.
+    Note: POST api.hyperliquid.xyz/info leaderboard variants returned 422 as of
+    2026-04 — re-validate against HL docs before wiring alternate POST shapes.
+    """
+    headers = {
+        "User-Agent": "FindTorontoEvents-Audit/1.0 (copy_trader_intel; +https://findtorontoevents.ca/audit)",
+        "Accept": "application/json",
+    }
+    for attempt in range(3):
+        try:
+            resp = requests.get(HL_LEADERBOARD_API, timeout=20, headers=headers)
+            resp.raise_for_status()
+            text = (resp.text or "").strip()
+            if not text:
+                raise ValueError("empty leaderboard body")
+            data = resp.json()
+            if isinstance(data, dict) and "leaderboardRows" in data:
+                rows = data["leaderboardRows"]
+                if rows:
+                    return rows
+            if isinstance(data, list) and data:
+                return data
+        except Exception as e:
+            print(f"  [WARN] Leaderboard API attempt {attempt + 1}/3: {e}")
+            time.sleep(1.2 * (attempt + 1))
     return []
 
 

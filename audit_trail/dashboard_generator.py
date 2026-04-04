@@ -2438,53 +2438,27 @@ _KNOWN_CRYPTO = {
     "OP",
 }
 _KNOWN_EQUITY = {
-    "SPY",
-    "QQQ",
-    "AAPL",
-    "MSFT",
-    "GOOGL",
-    "GOOG",
-    "AMZN",
-    "TSLA",
-    "META",
-    "NVDA",
-    "AMD",
-    "NFLX",
-    "DIS",
-    "BA",
-    "JPM",
-    "GS",
-    "V",
-    "MA",
-    "PYPL",
-    "SQ",
-    "COIN",
-    "MSTR",
-    "RIOT",
-    "MARA",
-    "HUT",
-    "BITF",
-    "IWM",
-    "DIA",
-    "VTI",
-    "VOO",
-    "ARKK",
-    "XLF",
-    "XLE",
-    "XLK",
-    "GLD",
-    "SLV",
-    "USO",
-    "TLT",
-    "IEF",
-    "VIX",
-    "UVXY",
-    "SQQQ",
-    "TQQQ",
-    "BAC",
-    "COST",
-    "PFE",
-    "JNJ",
+    # Indices & ETFs
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "VEU", "VWO", "ARKK", "XLF", "XLE", "XLK", "XLV", "XLP", "XLY", "XLI", "XLB", "XLU", "XLRE",
+    "GLD", "SLV", "USO", "TLT", "IEF", "SHY", "VIX", "UVXY", "SQQQ", "TQQQ", "SOXX", "SOXL", "SMH",
+    # Tech / Magnificent 7
+    "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "TSLA", "META", "NVDA", "AMD", "NFLX", "AVGO", "ORCL", "CRM", "ADBE", "CSCO", "IBM", "TXN", "QCOM", "INTC", "MU", "AMAT", "LRCX", "ADI", "KLAC", "SNPS", "CDNS", "PANW", "FTNT", "CRWD", "PLTR", "SNOW", "U", "SHOP", "SE", "TEAM", "SQ", "PYPL", "ABNB", "UBER", "LYFT", "DASH", "MELI", "PDD", "JD", "BABA", "BIDU", "Tencent",
+    # Finance
+    "JPM", "BAC", "WFC", "C", "GS", "MS", "BRK.B", "BRK.A", "V", "MA", "AXP", "PYPL", "BLK", "BX", "KKR", "APO", "SCHW", "TD", "RY", "BMO", "HSBC", "UBS",
+    # Healthcare
+    "JNJ", "PFE", "LLY", "ABBV", "UNH", "MRK", "TMO", "ABT", "DHR", "BMY", "AMGN", "GILD", "VRTX", "ISRG", "SYK", "ZTS", "REGN", "ELV", "CI", "CVS", "HCA", "MCK", "ABC", "BIIB", "BSX", "MDT",
+    # Energy / Commodities
+    "XOM", "CVX", "COP", "SLB", "HAL", "EOG", "PXD", "MPC", "PSX", "VLO", "OXY", "HES", "DVN", "FCX", "NEM", "NUE", "STLD", "AA", "ALB",
+    # Industrials / Aerospace
+    "BA", "LMT", "RTX", "NOC", "GD", "GE", "HON", "MMM", "CAT", "DE", "UNP", "FDX", "UPS", "WM", "RSG", "ITW", "ETN", "PH", "EMR", "CP", "CNI",
+    # Consumer / Retail
+    "WMT", "COST", "TGT", "HD", "LOW", "NKE", "SBUX", "MCD", "PEP", "KO", "PG", "PM", "MO", "EL", "CL", "KMB", "GIS", "K", "MDLZ", "TJX", "ROST", "MAR", "HLT", "LVS", "WYNN", "BKNG", "EXPE",
+    # Communications
+    "T", "VZ", "TMUS", "CMCSA", "CHTR", "DIS", "PARA", "WBD", "NFLX", "SONY",
+    # Crypto-Linked
+    "COIN", "MSTR", "MARA", "RIOT", "CLSK", "BITF", "HUT", "CAN", "WULF",
+    # Re-added from previous set for safety
+    "GME", "AMC", "PARA", "WBD", "RIVN", "NIO", "SOFI", "BEAT",
 }
 _COMMODITY_ROOTS = {
     "CL",
@@ -2749,6 +2723,9 @@ def _derive_asset_class(
         )
     ):
         return "CRYPTO"
+
+    if any(token in hint_blob for token in ("stock", "equity", "etf", "goldmine", "portfolio")):
+        return "EQUITY"
     if any(
         token in hint_blob
         for token in (
@@ -4498,28 +4475,25 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     entry = raw.get(
         "entry_price", raw.get("entryPrice", raw.get("entry", raw.get("price", 0)))
     )
-    tp = raw.get(
-        "take_profit",
-        raw.get(
-            "target_price",
-            raw.get(
-                "targetPrice",
-                raw.get(
-                    "tp",
-                    raw.get("tp_price", raw.get("tp_price_1_5", raw.get("tp_pct", 0))),
-                ),
-            ),
-        ),
-    )
-    sl = raw.get(
-        "stop_loss",
-        raw.get(
-            "stop_price",
-            raw.get(
-                "stopPrice", raw.get("sl", raw.get("sl_price", raw.get("sl_pct", 0)))
-            ),
-        ),
-    )
+    tp_candidates = [
+        "take_profit", "target_price", "targetPrice", "tp", "tp_price",
+        "tp_price_1_5", "tp_pct", "suggested_tp_pct"
+    ]
+    tp = 0
+    for k in tp_candidates:
+        if raw.get(k) is not None:
+            tp = raw.get(k)
+            break
+
+    sl_candidates = [
+        "stop_loss", "stop_price", "stopPrice", "sl", "sl_price",
+        "sl_pct", "suggested_sl_pct"
+    ]
+    sl = 0
+    for k in sl_candidates:
+        if raw.get(k) is not None:
+            sl = raw.get(k)
+            break
     conf = _extract_confidence(raw)
     strategy = raw.get("strategy", raw.get("strategy_name", raw.get("algorithm", "")))
     # Consensus/aggregated picks often have strategy=null — build from available fields
@@ -4861,7 +4835,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     source_score_meta = _extract_normalized_source_scores(raw, source_system)
 
-    return {
+    _pick = {
         "id": pick_id,
         "symbol": str(symbol),
         "direction": direction,
@@ -5022,6 +4996,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
+    # VA gate Option A (antigrav-dash-integrity 2026-04-04): stamp research_cohort so
+    # UI can filter verified-alpha picks without re-running the gate at render time.
+    if _pick.get("research_cohort") is None and _is_verified_alpha_pick(_pick):
+        _pick["research_cohort"] = "verified_alpha"
+    return _pick
 
 
 def _extract_picks(data):
@@ -6297,7 +6276,8 @@ def collect_all_picks():
     try:
         from audit_trail.mysql_client import mysql_fetch_closed_non_crypto
 
-        mysql_closed, fetch_meta = mysql_fetch_closed_non_crypto(max_age_days=60, limit=800)
+        # Institutional-grade audit: expand history to 1 year and 5000 picks (TESTING_PROTOCOL v104)
+        mysql_closed, fetch_meta = mysql_fetch_closed_non_crypto(max_age_days=365, limit=5000)
         non_crypto_mysql_meta["fetched"] = int(fetch_meta.get("fetched") or 0)
         non_crypto_mysql_meta["error"] = fetch_meta.get("error")
         if not fetch_meta.get("ok"):
@@ -10695,6 +10675,7 @@ def generate():
         try:
             from audit_trail.forward_degradation_tracker import (
                 compute_degradation_stats, flag_degraded_picks,
+                compute_rehabilitation_hints,
             )
             _degr_stats = compute_degradation_stats(resolved_closed)
             flag_degraded_picks(payload["picks"]["active"], _degr_stats, apply_penalty=True)
@@ -10714,13 +10695,20 @@ def generate():
                 ),
                 key=lambda x: x.get("delta_pp") or 0,
             )[:10]
+            # Mutate-Before-Kill: attach rehabilitation hints to severe/high cases
+            for _w in _worst:
+                if _w.get("severity") in ("SEVERE", "HIGH"):
+                    _w["rehabilitation"] = compute_rehabilitation_hints(
+                        resolved_closed, _w["strategy"]
+                    )
             payload["summary"]["forward_degradation"] = {
                 "aggregate": _degr_stats["aggregate"],
                 "worst_strategies": _worst,
+                "policy_note": "Mutate-Before-Kill: rehabilitation hints attached to SEVERE/HIGH strategies. Salvage paths: symbol_whitelist, direction_restrict, asset_rotation, inverse_candidate, dna_mutation.",
             }
             payload["summary"]["quality_stats"] = quality_stats
             log.info(
-                "  Forward degradation: %d SEVERE, %d HIGH, %d LIFTING strategies flagged",
+                "  Forward degradation: %d SEVERE, %d HIGH, %d LIFTING strategies (with rehab hints)",
                 _sev, _high, _lift,
             )
         except Exception as _e:
