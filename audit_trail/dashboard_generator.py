@@ -4835,7 +4835,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
 
     source_score_meta = _extract_normalized_source_scores(raw, source_system)
 
-    return {
+    _pick = {
         "id": pick_id,
         "symbol": str(symbol),
         "direction": direction,
@@ -4996,6 +4996,11 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "ml_features_at_entry": raw.get("ml_features_at_entry", ""),
     }
+    # VA gate Option A (antigrav-dash-integrity 2026-04-04): stamp research_cohort so
+    # UI can filter verified-alpha picks without re-running the gate at render time.
+    if _pick.get("research_cohort") is None and _is_verified_alpha_pick(_pick):
+        _pick["research_cohort"] = "verified_alpha"
+    return _pick
 
 
 def _extract_picks(data):
