@@ -5,6 +5,7 @@ const isRemoteVerify =
 
 export default defineConfig({
   testDir: '.',
+  testIgnore: ['**/.kilo/**'],
   testMatch: [
     /(?:^|\/)events-loading\.spec\.ts$/,
     /(?:^|\/)tests\/local_root_main_site\.spec\.ts$/,
@@ -82,6 +83,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_post_deploy_validation\.spec\.ts$/,
     /(?:^|\/)tests\/audit_smart_picks_inspection\.spec\.ts$/,
     /(?:^|\/)tests\/audit_metric_matrix_validation\.spec\.ts$/,
+    /(?:^|\/)tests\/audit_live_quant_data\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,

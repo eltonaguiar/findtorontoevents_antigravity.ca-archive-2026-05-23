@@ -3711,8 +3711,12 @@ function showNcDrillDown(catKey) {
   var wr = catStats.winRate;
   var totalPnl = catStats.totalPnl;
 
-  // Unrealized PnL from active picks
-  var unrealizedPnl = catActive.reduce(function(s, p) { return s + parseFloat(p.pnl_pct || 0); }, 0);
+  // Unrealized PnL from active picks (same field precedence as NC cards: unrealized_pnl_pct, _livePnl, then pnl_pct)
+  var unrealizedPnl = catActive.reduce(function(s, p) {
+    var raw = p.unrealized_pnl_pct != null ? p.unrealized_pnl_pct : (p._livePnl != null ? p._livePnl : (p.pnl_pct || 0));
+    var upnl = parseFloat(raw) || 0;
+    return s + Math.max(-500, Math.min(500, upnl));
+  }, 0);
 
   // Best / worst trade
   var bestTrade = null, worstTrade = null;
@@ -12244,8 +12248,9 @@ function renderKimiComparison() {
   const pnlText = totalPnl != null ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '\u2014';
   const pnlColor = totalPnl == null ? 'var(--text-dim)' : totalPnl >= 0 ? '#22c55e' : '#ef4444';
 
-  // Overlap with audit active picks
-  const auditActive = (D.picks || []).filter(p => (p.status || '').toLowerCase() === 'active');
+  // Overlap with audit active picks (D.picks is { active, recent_closed }, not an array)
+  const auditPickList = (D.picks && Array.isArray(D.picks.active)) ? D.picks.active : (Array.isArray(D.picks) ? D.picks : []);
+  const auditActive = auditPickList.filter(p => (p.status || '').toLowerCase() === 'active');
   const auditSymbols = new Set(auditActive.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, '')));
   const kimiSymbols = activePicks.map(p => (p.symbol || '').toUpperCase().replace(/-USD$/, ''));
   const overlapSymbols = kimiSymbols.filter(s => auditSymbols.has(s));
