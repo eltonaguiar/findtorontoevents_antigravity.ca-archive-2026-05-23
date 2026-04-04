@@ -1408,7 +1408,9 @@ def compute_elite_score(
     _is_copy_pick = any(tag in _ct_strategy for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
         "okx_copy", "okx_futures_", "hs_", "binance_smart",
-    ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy
+        "multi_asset_", "cta_", "dna_clone_",
+    ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy \
+       or _ct_source.startswith("multi_asset_")
     if _is_copy_pick:
         raw_conf = float(pick.get("confidence", 0) or 0)
         # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
@@ -1473,7 +1475,9 @@ def compute_elite_score(
     _is_copy_trader = any(tag in strategy_name.lower() for tag in [
         "copy_hl_", "copy_trader", "clone_hl_", "bitget_copy",
         "okx_copy", "okx_futures_", "hs_", "binance_smart",
-    ]) or "copy_trader" in (pick.get("source_system") or "").lower()
+        "multi_asset_", "cta_", "dna_clone_",
+    ]) or "copy_trader" in (pick.get("source_system") or "").lower() \
+       or (pick.get("source_system") or "").lower().startswith("multi_asset_")
 
     if _is_copy_trader:
         # Trader-reported stats are NOT forward-validated system performance.
@@ -1627,6 +1631,7 @@ def compute_elite_score(
     SYSTEM_TIERS = {
         # TIER 1: Proven winners (60%+ WR, 20+ trades) — halved from 20/18
         "alpha_engine": 10, "super_signals": 10,
+        "multi_asset_copytrader": 10, "cta_replicator": 9,
         "claude_gainer_st": 9, "claude_gainer": 9,
         # TIER 2: Reliable (50-60% WR, 20+ trades) — halved from 15/12
         "battleground": 8, "baby_strats_forward": 6,

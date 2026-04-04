@@ -25,8 +25,18 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """Return (ranking_score, ranking_method) for a pick.
 
     Primary: ml_score*0.6 + confidence*0.3 + forward_wr*0.1
-    Fallback (no ml_score): confidence*0.8
+    Fallback (no ml_score): confidence*0.8 * agreement_scale * ml_null_penalty
     elite_score is NOT used — it has near-zero correlation with PnL.
+
+    FALLBACK PENALTIES (2026-04-04 claude-opus-scoring per loser forensics P0):
+      Observed: fallback path (conf*0.8) was beating real ml_composite picks
+      because 0.8 multiplier > typical ml_composite values (0.3-0.5 range).
+      Example: ALGO ranked #1 with null ml_score + conf 0.85 * 0.8 = 0.68.
+
+      Fixes:
+      (a) ml_null_penalty = 0.5 multiplier (halves fallback score)
+      (b) require min_agreeing_systems for fallback to stay competitive.
+          Single-source fallback picks get further -20% hit.
     """
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
@@ -40,8 +50,16 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
         score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
         return (round(score, 4), "ml_composite")
     else:
-        score = conf * 0.8
-        return (round(score, 4), "confidence_fallback")
+        # Fallback path — apply penalty so it doesn't beat real composite picks.
+        # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
+        ml_null_penalty = 0.5
+        score = conf * 0.8 * ml_null_penalty
+        # Single-source picks take additional -20% hit (no consensus backing)
+        agreeing = int(pick.get("agreement_count", 0) or 0)
+        if agreeing < 2:
+            score *= 0.8
+            return (round(score, 4), "confidence_fallback_solo")
+        return (round(score, 4), "confidence_fallback_penalized")
 
 try:
     from alpha_engine.non_crypto_policy import clamp_non_crypto_tp_sl as _clamp_tp_sl
@@ -1113,7 +1131,45 @@ def run():
                             "hard_block_long_in_fear": 0,
                             "hard_block_short_in_greed": 0,
                             "low_validated_score": 0,
-                            "symbol_conflict": 0}
+                            "symbol_conflict": 0,
+                            "consensus_conflict": 0}
+
+    # ── Consensus-conflict gate (2026-04-04 claude-opus-scoring per loser forensics P0) ──
+    # Build per-symbol direction consensus from the full pick set.
+    # Hard-reject picks whose direction opposes strong majority consensus.
+    # Example caught: AVAX-S shipped at score=0 against 10L/1S consensus,
+    # DOGE-S shipped at score=10 against 7L/2S consensus.
+    _consensus = {}
+    for _p in picks:
+        _sym = _p.get("symbol", "")
+        _dir = str(_p.get("direction", "LONG")).upper()
+        if not _sym or _dir not in ("LONG", "BUY", "SHORT", "SELL"):
+            continue
+        _long = _dir in ("LONG", "BUY")
+        if _sym not in _consensus:
+            _consensus[_sym] = {"long": 0, "short": 0}
+        if _long:
+            _consensus[_sym]["long"] += 1
+        else:
+            _consensus[_sym]["short"] += 1
+
+    def _is_consensus_conflict(pick_sym: str, pick_dir: str) -> bool:
+        """True if pick opposes strong directional consensus (delta > 0.25, 5+ picks)."""
+        c = _consensus.get(pick_sym)
+        if not c:
+            return False
+        total = c["long"] + c["short"]
+        if total < 5:  # Need meaningful sample
+            return False
+        long_pct = c["long"] / total
+        delta = abs(long_pct - 0.5) * 2  # 0 = 50/50, 1 = 100% one-side
+        if delta < 0.5:  # conf_delta > 0.25 means long_pct > 0.75 or < 0.25
+            return False
+        majority_long = long_pct > 0.5
+        pick_is_long = str(pick_dir).upper() in ("LONG", "BUY")
+        # Conflict = pick direction opposes majority
+        return majority_long != pick_is_long
+
     for p in picks:
         _st = p.get("status", "").upper()
         if _st not in ("OPEN", "ACTIVE", ""): continue  # Accept OPEN and ACTIVE
@@ -1122,6 +1178,11 @@ def run():
         if strat in BANNED_SYSTEMS:
             excluded["banned_system"] += 1; continue
         sym = p.get("symbol", "")
+        # Consensus-conflict gate: hard-reject picks opposing strong majority
+        _pick_dir = str(p.get("direction", "LONG")).upper()
+        if _is_consensus_conflict(sym, _pick_dir):
+            excluded["consensus_conflict"] += 1
+            continue
         non_crypto = _is_non_crypto(p)
         # Use live price if available, otherwise fall back to pick's current_price or entry_price
         lp = prices.get(sym)

@@ -36,7 +36,8 @@ def load_kill_list(path_hint: str | None = None) -> set[str]:
         try:
             with open(_INSTITUTIONAL_KILL_LIST, "r", encoding="utf-8") as f:
                 hard_kills = json.load(f)
-                for entry in hard_kills.get("institutional_kill_list", []):
+                # Sync with institutional_kills key
+                for entry in hard_kills.get("institutional_kills", []):
                     if isinstance(entry, str) and entry.strip():
                         kill_entries.add(entry.strip().lower())
         except Exception:

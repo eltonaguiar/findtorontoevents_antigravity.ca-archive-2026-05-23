@@ -39,6 +39,7 @@ import statistics
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("quant_algorithms")
@@ -251,6 +252,65 @@ def _make_pick(symbol: str, strategy: str, signal: str, price: float,
         "detail": detail,
         "source": "quant_algorithms",
         "timestamp": _now_iso(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Whale Concentration Index (Phase 2 Hedge-Fund Layer)
+# ---------------------------------------------------------------------------
+
+def _get_whale_consensus_weight(symbol: str) -> Dict[str, Any]:
+    """
+    Get combined whale consensus from Etherscan and Arkham trackers.
+    Returns weight (0.5 to 1.5) and description.
+    """
+    try:
+        from alpha_engine.etherscan_whale_tracker import get_whale_wallet_signal
+        from alpha_engine.arkham_smart_money import get_smart_money_signal
+    except ImportError:
+        try:
+            from etherscan_whale_tracker import get_whale_wallet_signal
+            from arkham_smart_money import get_smart_money_signal
+        except ImportError:
+            return {"weight": 1.0, "reason": "Whale trackers unavailable"}
+
+    eth_sig = get_whale_wallet_signal(symbol)
+    ark_sig = get_smart_money_signal(symbol)
+
+    weight = 1.0
+    reasons = []
+
+    # Combined logic:
+    # Bullish consensus from both = +40%
+    # Bullish from one, unknown/neutral from other = +20%
+    # Conflicting = neutral (1.0)
+    # Bearish consensus from both = -30% (penalty)
+
+    eth_dir = eth_sig.get("direction") if eth_sig else "neutral"
+    ark_dir = ark_sig.get("direction") if ark_sig else "neutral"
+
+    if eth_dir == "bullish" and ark_dir == "bullish":
+        weight = 1.4
+        reasons.append("DUAL WHALE ACCUMULATION (Etherscan+Arkham)")
+    elif eth_dir == "bullish" or ark_dir == "bullish":
+        # Check for conflict
+        if eth_dir == "bearish" or ark_dir == "bearish":
+            weight = 1.0
+            reasons.append("Conflicting whale flow (Neutralized)")
+        else:
+            weight = 1.2
+            reasons.append(f"Whale Accumulation ({'Etherscan' if eth_dir=='bullish' else 'Arkham'})")
+    elif eth_dir == "bearish" and ark_dir == "bearish":
+        weight = 0.7
+        reasons.append("DUAL WHALE DISTRIBUTION (Bearish Divergence)")
+    elif eth_dir == "bearish" or ark_dir == "bearish":
+        weight = 0.85
+        reasons.append(f"Whale Distribution ({'Etherscan' if eth_dir=='bearish' else 'Arkham'})")
+
+    return {
+        "weight": weight,
+        "reason": "; ".join(reasons) if reasons else "Neutral whale flow",
+        "whale_data": {"etherscan": eth_dir, "arkham": ark_dir}
     }
 
 
@@ -1157,10 +1217,26 @@ def generate_quant_algorithm_picks(symbols: Optional[List[str]] = None) -> List[
         if atr_val <= 0 or price <= 0:
             continue
 
+        # Get whale consensus for this symbol
+        whale_ctx = _get_whale_consensus_weight(symbol)
+        whale_weight = whale_ctx["weight"]
+
         for evaluator in _SINGLE_EVALUATORS:
             try:
                 pick = evaluator(ohlcv, symbol, price, atr_val)
                 if pick:
+                    # Apply whale weighting to confidence
+                    orig_conf = pick.get("confidence", 0.6)
+                    new_conf = min(0.98, orig_conf * whale_weight)
+                    pick["confidence"] = round(new_conf, 2)
+                    
+                    if whale_weight > 1.1:
+                        pick["whale_corroborated"] = True
+                        pick["detail"] += f" | WHALE_BOOST: {whale_ctx['reason']}"
+                    elif whale_weight < 0.9:
+                        pick["whale_penalty"] = True
+                        pick["detail"] += f" | WHALE_PENALTY: {whale_ctx['reason']}"
+
                     picks.append(pick)
             except Exception as exc:
                 logger.debug("Evaluator %s failed on %s: %s",
