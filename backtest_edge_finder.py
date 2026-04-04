@@ -344,11 +344,12 @@ def simulate_trades(signals, candles, commission=COMMISSION):
     atr = calc_atr(candles)
     trades = []
     for idx, direction, tp_mult, sl_mult, max_hold in signals:
-        if idx >= len(candles) - 1:
+        if idx >= len(candles) - 2:
             continue
         if atr[idx] is None or atr[idx] == 0:
             continue
-        entry = candles[idx]["close"]
+        # FIX: Enter at NEXT bar open, not signal bar close (prevents look-ahead bias)
+        entry = candles[idx + 1]["open"]
         a = atr[idx]
         if direction == "LONG":
             tp = entry + tp_mult * a
@@ -360,7 +361,7 @@ def simulate_trades(signals, candles, commission=COMMISSION):
         exit_price = None
         exit_bar = None
         exit_reason = None
-        for j in range(idx + 1, min(idx + 1 + max_hold, len(candles))):
+        for j in range(idx + 2, min(idx + 2 + max_hold, len(candles))):
             h, l = candles[j]["high"], candles[j]["low"]
             if direction == "LONG":
                 if l <= sl:
@@ -373,7 +374,7 @@ def simulate_trades(signals, candles, commission=COMMISSION):
                 if l <= tp:
                     exit_price, exit_bar, exit_reason = tp, j, "TP"; break
         if exit_price is None:
-            exit_bar = min(idx + max_hold, len(candles) - 1)
+            exit_bar = min(idx + 1 + max_hold, len(candles) - 1)
             exit_price = candles[exit_bar]["close"]
             exit_reason = "HOLD"
 

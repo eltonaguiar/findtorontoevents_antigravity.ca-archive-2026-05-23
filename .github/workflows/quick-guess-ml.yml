@@ -75,17 +75,17 @@ jobs:
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "QuickGuess ML: $(date -u +'%Y-%m-%d %H:%M UTC') predictions"
 
-          # Fast push: try direct push, shallow fetch+rebase only if rejected
+          # Fast push: try direct push, pull --rebase only if rejected
           for i in 1 2 3 4 5; do
             echo "=== Push attempt $i/5 ==="
             if git push origin main 2>&1; then
               echo "Pushed successfully on attempt $i"
               exit 0
             fi
-            git fetch --depth=2 origin main --no-recurse-submodules 2>/dev/null
-            git rebase origin/main --no-recurse-submodules 2>/dev/null || {
+            echo "Push rejected, pulling with rebase..."
+            git pull --rebase --no-recurse-submodules origin main 2>/dev/null || {
               git rebase --abort 2>/dev/null || true
-              git pull --no-rebase --depth=2 --no-recurse-submodules -X ours origin main 2>/dev/null || true
+              git pull --no-rebase --no-recurse-submodules -X ours origin main 2>/dev/null || true
             }
             sleep $((i * 2))
           done
