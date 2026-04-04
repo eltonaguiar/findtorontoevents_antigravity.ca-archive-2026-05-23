@@ -224,6 +224,13 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "crypto_roc_acceleration_trend_v1",            # 20% WR LONG (1W/4L)
     "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
     "futures_ema_stack_momentum",                  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
+
+    # 2026-04-03: Codebuff closed pick analysis + Claude deep audit
+    "claude_gainer_1h",                             # 14.3% WR, 35 trades, -168.7% PnL — MUST ADD
+    "enhanced_ml_A_xgboost",                        # 32.7% WR, 49 trades, -18.0% PnL
+    "widened_tp_momentum_carry",                    # 22.2% WR, 9 trades, -24.1% PnL
+    "Extreme Fear Contrarian Buy",                  # 20.0% WR, 5 trades, -3.5% PnL (NOT same as st_fear_greed_contrarian)
+    "crypto_adx_pullback_trendresume_v1",           # 14.3% WR, 7 trades, -2.9% PnL
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -244,6 +251,9 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 BLOCKED_SYMBOLS = {
     "MATICUSDT",   # 424 trades, 0% WR, -63.60% total PnL — delisted, phantom TIME_EXIT trades
     "UUSDT",       # 14 trades, 0% WR — broken symbol
+    "XMR",         # 23 trades, 0% WR, -115% PnL — most destructive symbol (codebuff confirmed)
+    "ENAUSDT",     # 8 trades, 12.5% WR, -15.6% PnL
+    "IMXUSDT",     # 7 trades, 0% WR, -12.6% PnL
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -268,6 +278,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
     "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
+    # 2026-04-03: Codebuff analysis additions
+    "claude_gainer",          # 14.3% WR, 35 trades, -168.7% PnL — worst source by PnL
+    "aggregated_picks",       # 16.7% WR, 12 trades, -8.3% PnL
 }
 
 # Rapid_fire score floor (raised from 10 to match quality floor)
@@ -819,14 +832,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Prior scoring rewarded 0.90+ but it's the WORST bucket. 0.75-0.79 is best.
     conf = _float(pick.get("confidence", 0))
     if conf >= 0.90:
-        score -= 15
-        penalties.append(f"conf_overconfident({conf:.2f}):-15")
+        score -= 20
+        penalties.append(f"conf_overconfident({conf:.2f}):-20")
     elif 0.80 <= conf < 0.90:
         score += 0
         penalties.append(f"conf_high_mixed({conf:.2f}):+0")
     elif 0.75 <= conf < 0.80:
-        score += 15
-        penalties.append(f"conf_sweet_spot({conf:.2f}):+15")
+        score += 18
+        penalties.append(f"conf_sweet_spot({conf:.2f}):+18")
     elif 0.70 <= conf < 0.75:
         score += 5
         penalties.append(f"conf_good({conf:.2f}):+5")
@@ -853,8 +866,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"overconfident_unproven({conf:.2f}):-12")
 
     # Technical alignment must be evaluated against trade direction.
-    # The previous implementation rewarded raw SELL/BUY strings even when they
-    # opposed the trade, which let technically-bearish LONGs rank at the top.
+    # DATA UPDATE 2026-04-03: Dashboard analysis shows tech_alignment penalty
+    # averages -17.3 pts but picks receiving it still win 59.8% of the time.
+    # Penalties were too harsh — reduced to avoid over-penalizing winning picks.
     tech_bucket = _technical_alignment_bucket(pick)
     if tech_bucket == "full_support":
         score += 10
@@ -863,17 +877,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 6
         penalties.append("tech_strong_support:+6")
     elif tech_bucket == "weak_support":
-        score -= 6
-        penalties.append("tech_weak_support:-6")
+        score -= 3
+        penalties.append("tech_weak_support:-3")
     elif tech_bucket == "no_support":
-        score -= 15
-        penalties.append("tech_no_support:-15")
+        score -= 8
+        penalties.append("tech_no_support:-8")
     elif tech_bucket == "weak_opposition":
-        score -= 12
-        penalties.append("tech_weak_opposition:-12")
+        score -= 8
+        penalties.append("tech_weak_opposition:-8")
     elif tech_bucket == "strong_opposition":
-        score -= 20
-        penalties.append("tech_strong_opposition:-20")
+        score -= 12
+        penalties.append("tech_strong_opposition:-12")
 
     wf_verdict = _wf_verdict(pick)
     if wf_verdict in {"ELITE", "STRONG"}:
@@ -1017,24 +1031,34 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   Trust is the strongest single predictor (39pp spread). Low trust = penalty.
     trust_score = _float(pick.get("trust_score", 0))
     if trust_score >= 6:
-        trust_bonus = min(15, int(trust_score * 1.5))
+        trust_bonus = min(15, int(trust_score * 2.0))
         score += trust_bonus
         penalties.append(f"trust_high({trust_score:.0f}):+{trust_bonus}")
     elif trust_score >= 4:
-        trust_bonus = min(8, int(trust_score * 1.0))
+        trust_bonus = min(10, int(trust_score * 1.5))
         score += trust_bonus
         penalties.append(f"trust_mid({trust_score:.0f}):+{trust_bonus}")
     elif trust_score > 0:
         score -= 15
         penalties.append(f"trust_low({trust_score:.0f}):-15")
 
-    # LONG + HIGH CONFIDENCE COMBO PENALTY — DATA 2026-04-03:
-    #   LONG + conf >= 0.80 = 25% WR (WORST combo in the system)
-    #   SHORT + conf >= 0.80 = 40% WR (also bad but less so)
+    # LONG + CONFIDENCE COMBO PENALTIES — DATA 2026-04-03 + codebuff analysis:
+    #   LONG + conf 0.80-0.89 = 50% WR (fine, no penalty)
+    #   LONG + conf 0.90+ = 19.5% WR (TOXIC — worse than coin flip)
+    #   LONG + conf 0.60-0.69 = 31.3% WR on 182 picks (dead zone for LONGs)
+    #   LONG + trust 0-3 = 36.2% WR on 506 picks (biggest volume loser)
     direction = str(pick.get("direction", "") or "").upper()
-    if direction in ("LONG", "BUY") and conf >= 0.80:
-        score -= 20
-        penalties.append(f"long_highconf_combo({conf:.2f}):-20")
+    if direction in ("LONG", "BUY") and conf >= 0.90:
+        score -= 25
+        penalties.append(f"long_overconf_combo({conf:.2f}):-25")
+    elif direction in ("LONG", "BUY") and 0.60 <= conf < 0.70:
+        score -= 12
+        penalties.append(f"long_deadzone_combo({conf:.2f}):-12")
+
+    # LONG + LOW TRUST combo — 36.2% WR on 506 picks
+    if direction in ("LONG", "BUY") and 0 < trust_score <= 3:
+        score -= 10
+        penalties.append(f"long_low_trust_combo(trust={trust_score:.0f}):-10")
 
     # 5. SYMBOL+DIRECTION EDGE — DATA 2026-04-03 (1000 closed picks):
     #    Certain symbols have strong directional bias (e.g., LTCUSDT LONG 92% WR,
@@ -1053,6 +1077,38 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if strat_sym_bonus != 0:
         score += strat_sym_bonus
         penalties.append(f"strat_sym({strategy[:20]}_{symbol}):{strat_sym_bonus:+d}")
+
+    # 7a. CONSENSUS PERCENTAGE — DATA 2026-04-03 (2109 closed picks):
+    #   consensus_pct < 0.67 = 12.2% WR (589 picks) — death zone
+    #   consensus_pct = 1.0 = 32.2% WR — better but still below average
+    #   The specific strategy COMBINATION matters more than raw agreement count.
+    _consensus_pct = _float(pick.get("consensus_pct", 0))
+    if 0 < _consensus_pct < 0.67:
+        score -= 10
+        penalties.append(f"consensus_death_zone({_consensus_pct:.2f}):-10")
+
+    # 7b. METHOD A GRADE — DATA 2026-04-03 (2109 closed picks):
+    #   INVERTED relationship: Grade F = 76.5% WR, Grade D = 45.1%, Grade B = 14.3%
+    #   This is because method_a penalizes contrarian strategies which actually win.
+    #   Don't use method_a_grade for scoring since it's anti-predictive in this system.
+    #   Instead, use method_a_score >= 80 as a positive signal (42.8% WR vs 20.4%)
+    _method_a = _float(pick.get("method_a_score", 0))
+    if _method_a >= 80:
+        score += 8
+        penalties.append(f"method_a_strong({_method_a:.0f}):+8")
+
+    # 7c. TOXIC STRATEGY COMBINATIONS — DATA 2026-04-03 (2109 closed picks):
+    #   Specific 3-strategy combos have extreme WR. The composition of strategies_agreed
+    #   matters more than the count.
+    _strats_agreed = str(pick.get("strategies_agreed", "") or "")
+    if "proven_propfirm" in _strats_agreed and "proven_triple_ema" in _strats_agreed:
+        # This combo = 1.7% WR on 481 picks — toxic
+        score -= 15
+        penalties.append("toxic_strat_combo(propfirm+triple_ema):-15")
+    elif "corr_hma_trend" in _strats_agreed and "fear_greed_contrarian" in _strats_agreed:
+        # This combo = 70.6% WR on 34 picks — golden
+        score += 10
+        penalties.append("golden_strat_combo(hma+fgc):+10")
 
     # 4. MULTI-SOURCE CONSENSUS
     # Cross-run analysis shows raw agreement count is noisy by itself. Consensus
@@ -1131,9 +1187,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Closed analysis: SHORT 50.3% WR (+0.19% avg) vs LONG 43.6% (+0.06% avg)
     # SHORT+highConf+tightRR = 80.0% WR (best combo). Remove SHORT penalty.
     if direction in ("SHORT", "SELL"):
-        # SHORT outperforms in current regime — bonus instead of penalty
-        score += 3
-        penalties.append("short_regime_bonus:+3")
+        # SHORT outperforms LONG by 8pp (56.7% vs 48.7%) across ALL trust/conf buckets
+        score += 5
+        penalties.append("short_base_bonus:+5")
         # Extra boost if tight R:R + high confidence (golden combo: 80% WR)
         if rr <= 1.5 and rr > 0 and conf >= 0.70:
             score += 8
