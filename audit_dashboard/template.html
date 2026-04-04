@@ -3031,9 +3031,26 @@ function applyDrillFilter(filterKey, filterVal, tab) {
   renderPicks();
 }
 
+// Equal-notional geometric compound of capped PnL% (chronological; same cap as headline sum).
+function compoundEwCappedPct(picks, capAbs) {
+  const cap = capAbs == null ? 500 : capAbs;
+  if (!picks || !picks.length) return null;
+  const ord = picks.slice().sort((a, b) => (String(a.timestamp || '').localeCompare(String(b.timestamp || ''))) || (String(a.symbol || '').localeCompare(String(b.symbol || ''))));
+  let prod = 1;
+  for (let i = 0; i < ord.length; i++) {
+    const r = Math.max(-cap, Math.min(cap, Number(ord[i].pnl_pct) || 0)) / 100;
+    prod *= 1 + r;
+  }
+  return Math.round((prod - 1) * 10000) / 100;
+}
+
 // ?? Summary cards (filter-aware) ??
 function renderSummary() {
   const s = D.summary || {};
+  const cm = s.clean_metrics || {};
+  const purgedPnl = cm.purged_pnl_raw;
+  const purgeSummary = cm.purge_summary || '';
+  const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
   const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || window._verifiedAlphaFilter || scoreTierVal;
@@ -3159,12 +3176,6 @@ function renderSummary() {
   const verifiedRealizedWr = verifiedAlpha?.realized?.win_rate;
   const verifiedStatusNote = verifiedAlpha?.status_note || 'Verified-alpha portfolio metrics unavailable.';
 
-  // ?? Institutional clean metrics (filter-aware) ??
-  const cm = s.clean_metrics || {};
-  const purgedPnl = cm.purged_pnl_raw;
-  const purgeSummary = cm.purge_summary || '';
-  const purgedCount = cm.purged_count || 0;
-
   // Recompute clean metrics from filtered data when filters are active
   let cappedPnl, medianPnl, outlierCount, topSymbol, topSymbolPct, concWarning, sharpePerTrade, winLossRatio;
   if (hasFilters && closedPicks.length > 0) {
@@ -3201,11 +3212,24 @@ function renderSummary() {
     winLossRatio = cm.win_loss_ratio;
   }
 
+  const serverCompoundEw = typeof s.total_pnl_pct_compounded_ew === 'number' ? s.total_pnl_pct_compounded_ew : null;
+  const displayCompoundEw = hasFilters ? (closedPicks.length ? compoundEwCappedPct(closedPicks, 500) : null) : serverCompoundEw;
+  const totalPnlSubParts = [];
+  if (usingInstitutionalPnl) {
+    totalPnlSubParts.push(`<span style="color:var(--text-dim);font-size:10px">Raw incl. toxic: <span style="color:var(--red);font-weight:600">${fmtPct(rawTotalPnl)}</span></span>`);
+  } else if (cappedPnl != null) {
+    totalPnlSubParts.push(`<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>`);
+  }
+  if (displayCompoundEw != null && !usingInstitutionalPnl) {
+    totalPnlSubParts.push(`<span style="font-size:10px;color:var(--text-dim)">EW compound (\u00b1500 cap, chrono): <span style="color:${displayCompoundEw >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(displayCompoundEw)}</span></span>`);
+  }
+  const totalPnlSubHtml = totalPnlSubParts.join('<br>');
+
   const cardTips = {
     active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n????? PROVEN BREAKDOWN ?????\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
     winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
-    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. This is the sum of each trade's individual return, NOT compounded.${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
+    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. Headline (and card value) uses the sum of each trade's capped return; sub-line "EW compound" is equal-notional sequential compounding in timestamp order (same +/-500% cap per trade).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
     profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
     expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
@@ -3279,7 +3303,7 @@ function renderSummary() {
       sub: `<span style="font-size:9px;color:var(--text-dim)">${verifiedAlpha?.realized?.trades || 0} trades - ${fmtPct(verifiedAlpha?.realized?.total_pnl_pct || 0)} total</span>`
     },
     { label: usingInstitutionalPnl ? 'Institutional PnL' : 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: (usingInstitutionalPnl ? `Institutional PnL: excludes known toxic/broken assets (TRXUSDT, KATUSDT, Mercury2 — ${purgedCount} purged picks).\n\nRaw total (incl. toxic): ${fmtPct(rawTotalPnl)}\nTop toxic: TRXUSDT alone = 93% of raw total.\n\n` : '') + cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
-      sub: usingInstitutionalPnl ? `<span style="color:var(--text-dim);font-size:10px">Raw incl. toxic: <span style="color:var(--red);font-weight:600">${fmtPct(rawTotalPnl)}</span></span>` : (cappedPnl != null ? `<span style="color:var(--text-dim);font-size:10px">excl. outliers: <span style="color:${cappedPnl >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:600">${fmtPct(cappedPnl)}</span> (${outlierCount} capped)</span>` : '') },
+      sub: totalPnlSubHtml },
     ...((!hasFilters && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
@@ -9238,6 +9262,10 @@ window.showPnlDrillDown = function() {
 
   // Total PnL (500% capped, matching backend)
   const totalPnlCapped = resolved.reduce((s, p) => s + capPnl(p.pnl_pct), 0);
+  const chronologicalResolved = resolved.slice().sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
+  let _prodEw = 1;
+  chronologicalResolved.forEach(p => { const r = capPnl(p.pnl) / 100; _prodEw *= 1 + r; });
+  const compoundEwDrill = (_prodEw - 1) * 100;
   const top10Pnl = top10.reduce((s, t) => s + t.pnlCapped, 0);
   const top10PctOfTotal = totalPnlCapped !== 0 ? Math.abs(top10Pnl / totalPnlCapped * 100) : 0;
 
@@ -9304,6 +9332,9 @@ window.showPnlDrillDown = function() {
   // Summary header
   h += '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border);margin-bottom:12px">';
   h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">Raw Total (500% cap)</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(totalPnlCapped) + '">' + fmtP(totalPnlCapped) + '</div></div>';
+  if (typeof compoundEwDrill === 'number' && resolved.length) {
+    h += '<div style="text-align:center"><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px">EW Compound (chrono)</div><div style="font-size:24px;font-weight:800;color:' + pnlClr(compoundEwDrill) + '">' + fmtP(compoundEwDrill) + '</div><div style="font-size:9px;color:var(--text-dim)">Equal notional, \u00b1500 cap</div></div>';
+  }
   if (cm.purged_pnl_raw != null) {
     h += '<div style="text-align:center"><div style="font-size:10px;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;font-weight:700">Institutional Alpha</div><div style="font-size:28px;font-weight:800;color:' + pnlClr(cm.purged_pnl_raw) + '">' + fmtP(cm.purged_pnl_raw) + '</div><div style="font-size:9px;color:var(--text-dim)">Excl. TRX/KATUSDT/Mercury</div></div>';
   }
