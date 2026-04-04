@@ -2,12 +2,12 @@ name: Prediction Quality Tracker
 
 on:
   schedule:
-    - cron: '0 * * * *'  # Hourly
+    - cron: '47 * * * *'  # Staggered from :00 mega-cluster (was 100+ workflows at :00)
   workflow_dispatch:
 
 concurrency:
   group: prediction-quality-tracker
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write

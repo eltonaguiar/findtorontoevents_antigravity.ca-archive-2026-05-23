@@ -2,12 +2,12 @@ name: "Test Portfolios  Hourly Strategy Validation"
 
 on:
   schedule:
-    - cron: "10 * * * *"  # Every hour at :10
+    - cron: "22 * * * *"  # Staggered from :10 (audit-dashboard + 40 others)
   workflow_dispatch:
 
 concurrency:
   group: test-portfolios
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
