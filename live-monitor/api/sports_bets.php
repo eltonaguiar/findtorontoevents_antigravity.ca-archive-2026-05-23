@@ -47,6 +47,32 @@ function sports_bets_stale_pending_predicate_sql($staleDays) {
     return "(commence_time < DATE_SUB(NOW(), INTERVAL " . $d . " DAY) OR (game_date IS NOT NULL AND game_date <> '0000-00-00' AND game_date < DATE_SUB(CURDATE(), INTERVAL " . $d . " DAY)))";
 }
 
+/** Apr 2026 auto_place / analyzer guardrails — explicit DB tag + algorithm fallback. */
+function sports_bets_cohort_post_guardrail_key() {
+    return 'post_guardrail_20260404';
+}
+
+function sports_bets_has_cohort_column($mysqli) {
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $chk = $mysqli->query("SHOW COLUMNS FROM lm_sports_bets LIKE 'cohort'");
+    $cache = ($chk && $chk->num_rows > 0);
+    return $cache;
+}
+
+/**
+ * SQL predicate on table alias b: post–policy-fix cohort (cohort tag or legacy algorithm rows).
+ */
+function sports_bets_post_guardrail_where_b($mysqli) {
+    $ck = $mysqli->real_escape_string(sports_bets_cohort_post_guardrail_key());
+    if (sports_bets_has_cohort_column($mysqli)) {
+        return "((COALESCE(b.cohort,'') = '" . $ck . "') OR (b.algorithm = 'value_bet_gr202604'))";
+    }
+    return "(b.algorithm = 'value_bet_gr202604')";
+}
+
 function sports_fetch_all_bets_for_metrics($mysqli) {
     $q = "SELECT b.*, c.closing_price AS closing_odds FROM lm_sports_bets b
           LEFT JOIN lm_sports_clv c ON b.event_id = c.event_id AND b.bookmaker_key = c.bookmaker_key
@@ -259,6 +285,19 @@ function sports_dashboard($mysqli) {
     if ($lc && ($lrow = $lc->fetch_assoc())) {
         $life = intval($lrow['c']);
     }
+    $wil = sports_wilson_ci_pct($m['wins'], $m['settled_for_wr'], 1.96);
+    $predGr = sports_bets_post_guardrail_where_b($mysqli);
+    $brGr = sports_fetch_bets_rows($mysqli, $predGr . " AND b.result IS NOT NULL AND b.result != ''");
+    $metricGr = array();
+    for ($gi = 0; $gi < count($brGr); $gi++) {
+        $metricGr[] = sports_bet_row_to_metric_array($brGr[$gi]);
+    }
+    $mGr = sports_compute_settled_metrics($metricGr);
+    $pnlGr = 0.0;
+    for ($gi = 0; $gi < count($brGr); $gi++) {
+        $pnlGr += floatval($brGr[$gi]['pnl']);
+    }
+    $wilGr = sports_wilson_ci_pct($mGr['wins'], $mGr['settled_for_wr'], 1.96);
     $out = array(
         'ok' => true,
         'bankroll' => round($bankroll, 2),
@@ -273,6 +312,48 @@ function sports_dashboard($mysqli) {
         'win_rate' => $m['win_rate_pct'],
         'win_rate_denominator' => $m['settled_for_wr'],
         'metrics_caption' => 'Win rate uses wins / (wins + losses) only. Pushes and voids are separate. ROI uses stake on win+loss tickets.',
+        'win_rate_quality' => array(
+            'wilson_95_low_pct' => $wil[0],
+            'wilson_95_high_pct' => $wil[1],
+            'directional_n' => $m['settled_for_wr'],
+            'small_sample' => ($m['settled_for_wr'] < 30),
+            'caption' => 'Wilson ~95% CI on win rate (directional sample only). Do not overfit when directional_n is small.',
+        ),
+        'cohort_guardrail_v1' => array(
+            'cohort' => sports_bets_cohort_post_guardrail_key(),
+            'algorithm' => 'value_bet_gr202604',
+            'directional_n' => $mGr['settled_for_wr'],
+            'wins' => $mGr['wins'],
+            'losses' => $mGr['losses'],
+            'pushes' => $mGr['pushes'],
+            'voids' => $mGr['voids'],
+            'win_rate_pct' => $mGr['win_rate_pct'],
+            'wilson_95_low_pct' => $wilGr[0],
+            'wilson_95_high_pct' => $wilGr[1],
+            'total_pnl' => round($pnlGr, 2),
+            'roi_pct' => $mGr['roi_pct'],
+            'note' => 'Paper bets: cohort post_guardrail_20260404 or algorithm value_bet_gr202604 (Apr 2026 policy). Excludes legacy value_bet rows.',
+        ),
+        'since_policy_fix' => array(
+            'cohort' => sports_bets_cohort_post_guardrail_key(),
+            'settled_tickets' => $mGr['closed_bets'],
+            'wins' => $mGr['wins'],
+            'losses' => $mGr['losses'],
+            'pushes' => $mGr['pushes'],
+            'voids' => $mGr['voids'],
+            'directional_n' => $mGr['settled_for_wr'],
+            'win_rate_pct' => $mGr['win_rate_pct'],
+            'total_pnl' => round($pnlGr, 2),
+            'roi_pct' => $mGr['roi_pct'],
+            'win_rate_quality' => array(
+                'wilson_95_low_pct' => $wilGr[0],
+                'wilson_95_high_pct' => $wilGr[1],
+                'directional_n' => $mGr['settled_for_wr'],
+                'small_sample' => ($mGr['settled_for_wr'] < 30),
+                'caption' => 'Wilson ~95% CI on win rate for the post-policy cohort only. Expect 10–30 weeks to reach n≈30 under strict filters.',
+            ),
+            'caption' => 'Headline slice: bets tagged cohort post_guardrail_20260404 or algorithm value_bet_gr202604. Legacy pre-fix tickets stay in “All settled”.',
+        ),
         'roi_pct' => $m['roi_pct'],
         'total_pnl' => round($total_pnl, 2),
         'active_bets' => $active_bets,
@@ -478,22 +559,43 @@ if ($action === 'auto_place') {
             $ct = $row['commence_time'];
             $gd = (strlen($ct) >= 10) ? substr($ct, 0, 10) : $ct;
             $imp = ($odds > 0) ? round(1.0 / $odds, 4) : 0;
-            $ins = "INSERT INTO lm_sports_bets (event_id, sport, home_team, away_team, commence_time, game_date, bet_type, market, pick, pick_point, bookmaker, bookmaker_key, odds, implied_prob, bet_amount, potential_payout, algorithm, ev_pct, status, placed_at) VALUES ('"
-                . $eid . "','"
-                . $sports_mysqli->real_escape_string($row['sport']) . "','"
-                . $sports_mysqli->real_escape_string($row['home_team']) . "','"
-                . $sports_mysqli->real_escape_string($row['away_team']) . "','"
-                . $sports_mysqli->real_escape_string($ct) . "','"
-                . $sports_mysqli->real_escape_string($gd) . "','"
-                . $sports_mysqli->real_escape_string($row['bet_type']) . "','"
-                . $sports_mysqli->real_escape_string($row['market']) . "','"
-                . $sports_mysqli->real_escape_string($row['outcome_name']) . "',NULL,'"
-                . $sports_mysqli->real_escape_string($row['best_book']) . "','"
-                . $sports_mysqli->real_escape_string($row['best_book_key']) . "',"
-                . $odds . "," . $imp . ","
-                . $kelly . ","
-                . round($kelly * $odds, 2) . ",'value_bet',"
-                . floatval($row['ev_pct']) . ",'pending',NOW())";
+            $cohortKey = $sports_mysqli->real_escape_string(sports_bets_cohort_post_guardrail_key());
+            if (sports_bets_has_cohort_column($sports_mysqli)) {
+                $ins = "INSERT INTO lm_sports_bets (event_id, sport, home_team, away_team, commence_time, game_date, bet_type, market, pick, pick_point, bookmaker, bookmaker_key, odds, implied_prob, bet_amount, potential_payout, algorithm, cohort, ev_pct, status, placed_at) VALUES ('"
+                    . $eid . "','"
+                    . $sports_mysqli->real_escape_string($row['sport']) . "','"
+                    . $sports_mysqli->real_escape_string($row['home_team']) . "','"
+                    . $sports_mysqli->real_escape_string($row['away_team']) . "','"
+                    . $sports_mysqli->real_escape_string($ct) . "','"
+                    . $sports_mysqli->real_escape_string($gd) . "','"
+                    . $sports_mysqli->real_escape_string($row['bet_type']) . "','"
+                    . $sports_mysqli->real_escape_string($row['market']) . "','"
+                    . $sports_mysqli->real_escape_string($row['outcome_name']) . "',NULL,'"
+                    . $sports_mysqli->real_escape_string($row['best_book']) . "','"
+                    . $sports_mysqli->real_escape_string($row['best_book_key']) . "',"
+                    . $odds . "," . $imp . ","
+                    . $kelly . ","
+                    . round($kelly * $odds, 2) . ",'value_bet_gr202604','"
+                    . $cohortKey . "',"
+                    . floatval($row['ev_pct']) . ",'pending',NOW())";
+            } else {
+                $ins = "INSERT INTO lm_sports_bets (event_id, sport, home_team, away_team, commence_time, game_date, bet_type, market, pick, pick_point, bookmaker, bookmaker_key, odds, implied_prob, bet_amount, potential_payout, algorithm, ev_pct, status, placed_at) VALUES ('"
+                    . $eid . "','"
+                    . $sports_mysqli->real_escape_string($row['sport']) . "','"
+                    . $sports_mysqli->real_escape_string($row['home_team']) . "','"
+                    . $sports_mysqli->real_escape_string($row['away_team']) . "','"
+                    . $sports_mysqli->real_escape_string($ct) . "','"
+                    . $sports_mysqli->real_escape_string($gd) . "','"
+                    . $sports_mysqli->real_escape_string($row['bet_type']) . "','"
+                    . $sports_mysqli->real_escape_string($row['market']) . "','"
+                    . $sports_mysqli->real_escape_string($row['outcome_name']) . "',NULL,'"
+                    . $sports_mysqli->real_escape_string($row['best_book']) . "','"
+                    . $sports_mysqli->real_escape_string($row['best_book_key']) . "',"
+                    . $odds . "," . $imp . ","
+                    . $kelly . ","
+                    . round($kelly * $odds, 2) . ",'value_bet_gr202604',"
+                    . floatval($row['ev_pct']) . ",'pending',NOW())";
+            }
             if ($sports_mysqli->query($ins)) {
                 $placed++;
                 if (!isset($pendingBySport[$spKey])) {
