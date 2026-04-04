@@ -88,6 +88,54 @@ def main():
         print("dashboard stale-pending fields not numeric")
         return 1
 
+    wq = d.get("win_rate_quality") or {}
+    for k in ("wilson_95_low_pct", "wilson_95_high_pct", "directional_n", "small_sample"):
+        if k not in wq:
+            print("dashboard missing win_rate_quality key:", k)
+            return 1
+    cg = d.get("cohort_guardrail_v1") or {}
+    for k in (
+        "cohort",
+        "algorithm",
+        "directional_n",
+        "wins",
+        "losses",
+        "pushes",
+        "voids",
+        "win_rate_pct",
+        "wilson_95_low_pct",
+        "wilson_95_high_pct",
+        "total_pnl",
+        "roi_pct",
+    ):
+        if k not in cg:
+            print("dashboard missing cohort_guardrail_v1 key:", k)
+            return 1
+
+    spf = d.get("since_policy_fix") or {}
+    for k in (
+        "cohort",
+        "settled_tickets",
+        "wins",
+        "losses",
+        "pushes",
+        "voids",
+        "directional_n",
+        "win_rate_pct",
+        "total_pnl",
+        "roi_pct",
+        "win_rate_quality",
+        "caption",
+    ):
+        if k not in spf:
+            print("dashboard missing since_policy_fix key:", k)
+            return 1
+    wrq = spf.get("win_rate_quality") or {}
+    for k in ("wilson_95_low_pct", "wilson_95_high_pct", "directional_n", "small_sample"):
+        if k not in wrq:
+            print("since_policy_fix.win_rate_quality missing", k)
+            return 1
+
     f = fetch("sports_forensics.php?action=segments&include_ci=1")
     if not f or not f.get("ok"):
         print("forensics segments: missing or not ok")
