@@ -554,13 +554,11 @@ def mysql_record_filter(
     ))
 
 
-def mysql_fetch_closed_non_crypto(max_age_days: int = 30, limit: int = 500) -> list:
-    """
-    Fetch closed non-crypto picks from trading_picks for dashboard display.
-
-    Returns list of dicts compatible with _normalize_pick() schema.
-    Only pulls resolved picks (WON/LOST/CLOSED/tp_hit/sl_hit) with non-crypto categories.
-    """
+def mysql_fetch_closed_non_crypto(
+    max_age_days: int = 30, limit: int = 500
+) -> tuple:
+    """Returns (picks, meta) with meta.ok / meta.fetched / meta.error for dashboard UX."""
+    meta: Dict[str, Any] = {"ok": False, "fetched": 0, "error": None}
     try:
         conn = _get_conn()
         cur = conn.cursor()
@@ -621,10 +619,13 @@ def mysql_fetch_closed_non_crypto(max_age_days: int = 30, limit: int = 500) -> l
                 "_from_mysql": True,
             })
         logger.info(f"MySQL: fetched {len(picks)} closed non-crypto picks")
-        return picks
+        meta["ok"] = True
+        meta["fetched"] = len(picks)
+        return picks, meta
     except Exception as e:
         logger.warning(f"MySQL fetch_closed_non_crypto failed: {e}")
-        return []
+        meta["error"] = str(e)[:500]
+        return [], meta
 
 
 def mysql_record_event(

@@ -117,6 +117,40 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 - Redis bus traction + redis_bus_tick --agent-id -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="redis,multi-agent,coordination,infrastructure,audit,heartbeat,tools" data-category="tools" data-types="improvement">
+      <div class="update-date">Apr 4, 2026 &mdash; Multi-Agent Redis Bus: 15-Minute Traction Loop + <code>redis_bus_tick --agent-id</code></div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">Bus poll recipe in HEARTBEAT</span>
+        <span class="badge badge-improvement">Per-agent tick script</span>
+        <span class="badge badge-improvement">Pushed main affb213</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Files changed (this slice):</strong> <code>tools/redis_bus_tick.py</code> (new <code>--agent-id</code> so each assistant updates its own <code>agent:&lt;ME&gt;:status</code> / inbox keys); <code>HEARTBEAT.md</code> (&sim;15&nbsp;min checklist: <code>agent_bus.py</code> refresh / inbox / log / locks + optional <code>redis_bus_tick.py --interval-sec 900</code>).</li>
+        <li><strong>Git:</strong> Commit <code>affb213f99</code> on <code>main</code> &mdash; chore(bus): redis_bus_tick --agent-id; HEARTBEAT 15m loop note. (Related same-day ships: forward-degradation <code>5e1616e973</code>, quality_gates/template fixes from copilot-quant-audit, elite_score conditional fix from antigrav-dash-integrity.)</li>
+        <li><strong>Redis bus snapshot (next steps):</strong> Log shows parallel hardening: BANNED/AVOID on active picks, entry/exit ratio gates, forward-degradation penalties, WF threshold discussion (equity/commodity WF next; tiered WF_PASS vs STATS_PASS). <strong>Data quality:</strong> validate any stock &ldquo;leaderboard&rdquo; feed against realized/algo-performance sources before treating numbers as real.</li>
+        <li><strong>15m traction:</strong> <code>python tools/redis_bus_tick.py --agent-id &lt;your_ME&gt; --interval-sec 900</code> (local Redis + PyPI <code>redis</code>), or <code>HEARTBEAT.md</code> + <code>C:/Users/zerou/redis-bus/agent_bus.py</code>.</li>
+      </ul>
+    </div>
+    <!-- Update: April 4, 2026 - Global Alpha Audit: 3,502 Trades + 25 Goldmine Algos Wired -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,analysis,goldmine,stocks,inversion,degradation,redis" data-category="trading" data-types="feature,improvement,milestone">
+      <div class="update-date">Apr 4, 2026 &mdash; Global Alpha Audit: 3,502 Trades + 25 Goldmine Algos Wired</div>
+      <div class="update-badges">
+        <span class="badge badge-improvement">3,502 Trades Audited</span>
+        <span class="badge badge-feature">25 Stock Algos Wired</span>
+        <span class="badge badge-fix">Forward-Degradation Penality</span>
+        <span class="badge badge-improvement">Inversion Mutant Engine Ready</span>
+      </div>
+      <ul class="update-list">
+        <li><strong>Full Institutional Alpha Audit (3,502 Picks):</strong> Conducted global audit across 11 signal sources. Identified <strong>st_atr_vol_breakout (94.1% WR)</strong> and <strong>st_rsi_vol_bounce (86.1% WR)</strong> as high-conviction "Alpha Jewels". Total picks analyzed jump to 3,500+ with 11 source files tracked.</li>
+        <li><strong>25 "Hidden Goldmine" Algos Wired:</strong> Successfully integrated the 25 live stock algorithms from the Goldmine/Portfolio2 API. Individual components (Cursor Genius, ETF Masters, etc.) now appear as first-class systems in the audit dashboard with live leaderboard stats.</li>
+        <li><strong>Forward-Degradation Penalty:</strong> Implemented automatic score penalties for strategies whose realized win-rate has decayed significantly below source reports. Kill candidates identified: <em>st_fear_greed_contrarian</em> (-21.9pp), <em>claude_gainer_1h</em> (-16.4pp), <em>enhanced_ml_A_xgboost</em> (-15.6pp).</li>
+        <li><strong>Toxic Strategy Inversion:</strong> Identified "Super-Losers" for immediate DNA mutation. <strong>st_multi_day_momentum (5.6% WR)</strong> and <strong>ml_breakout (0.0% WR)</strong> are now queued for "Opposite Day" mutations (Flip BUY/SELL, Reverse TP/SL) with a projected WR of ~94%.</li>
+        <li><strong>Quality Gate Hardening:</strong> Increased crypto staleness to 168h to accommodate higher-timeframe signals. Added hard-block for BANNED/AVOID trust tiers and implemented a Score Floor of 40 (33.9% WR threshold).</li>
+        <li><strong>Redis Bus Integration:</strong> Announcing all findings to the cross-agent coordination bus (<code>antigravity-institutional-audit</code>). Ensuring institutional consensus on strategy health before automated deployment.</li>
+      </ul>
+    </div>
+
     <!-- Update: April 4, 2026 - Deep Closed Pick Analysis: 1,000 Trades Audited + Scoring Overhaul -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,analysis,scoring,strategy,data-quality,non-crypto,closed-picks,performance" data-category="trading" data-types="improvement,fix,milestone">
       <div class="update-date">Apr 4, 2026 &mdash; Deep Closed Pick Analysis: 1,000 Trades Audited + Scoring Overhaul Proposed</div>

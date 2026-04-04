@@ -1807,6 +1807,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: closed status={status}")
         return False
 
+    # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
+    _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
+    if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
+        logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
+        return False
+
     # GC=F Bad Data Protection (audit session 2026-04-04)
     if symbol.upper() == "GC=F":
         entry = _float(pick.get("entry_price", 0))
@@ -1957,6 +1963,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
             logger.debug(f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)")
             return False
+
+    # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
+    # Skip if score is 0/null — unscored picks are not yet evaluated
+    if raw_active_score > 0 and raw_active_score < 40:
+        logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
+        return False
 
     return True
 

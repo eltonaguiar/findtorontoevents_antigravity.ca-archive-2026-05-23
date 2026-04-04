@@ -474,16 +474,50 @@ if ($action === 'settle') {
         $sports_mysqli->close();
         exit;
     }
+    // Void any pending bet whose game is > stale_days days in the past and
+    // was never graded (no score API settlement ran). Voiding preserves
+    // accounting honesty: we don't invent a result, we mark it void with pnl=0,
+    // freeing the reserved stake. Default stale_days=3.
+    $staleDays = isset($_GET['stale_days']) ? intval($_GET['stale_days']) : 3;
+    if ($staleDays < 1) { $staleDays = 1; }
+    if ($staleDays > 90) { $staleDays = 90; }
+    $pre = $sports_mysqli->query("SELECT id, sport, home_team, away_team, commence_time, bet_amount FROM lm_sports_bets WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < DATE_SUB(NOW(), INTERVAL " . intval($staleDays) . " DAY) ORDER BY commence_time ASC");
+    $voidedDetails = array();
+    $voidedStake = 0.0;
+    if ($pre) {
+        while ($vr = $pre->fetch_assoc()) {
+            $voidedStake += floatval($vr['bet_amount']);
+            $voidedDetails[] = array(
+                'id' => intval($vr['id']),
+                'event' => $vr['away_team'] . ' @ ' . $vr['home_team'],
+                'sport' => $vr['sport'],
+                'commence_time' => $vr['commence_time'],
+                'stake' => floatval($vr['bet_amount']),
+            );
+        }
+    }
+    $upd = $sports_mysqli->query("UPDATE lm_sports_bets SET result = 'void', status = 'void', pnl = 0, settled_at = NOW() WHERE status = 'pending' AND (result IS NULL OR result = '') AND commence_time < DATE_SUB(NOW(), INTERVAL " . intval($staleDays) . " DAY)");
+    $voided = $upd ? intval($sports_mysqli->affected_rows) : 0;
+
+    $INITIAL = 1000.0;
+    $prow = 0.0;
+    $pq = $sports_mysqli->query("SELECT COALESCE(SUM(pnl),0) AS tp FROM lm_sports_bets WHERE result IN ('won','win','lost','loss','push')");
+    if ($pq && ($prr = $pq->fetch_assoc())) {
+        $prow = floatval($prr['tp']);
+    }
     echo json_encode(array(
         'ok' => true,
         'settled' => 0,
         'won' => 0,
         'lost' => 0,
         'push' => 0,
-        'voided' => 0,
+        'voided' => $voided,
+        'voided_stake_freed' => round($voidedStake, 2),
+        'voided_details' => $voidedDetails,
+        'stale_days_threshold' => $staleDays,
         'net_pnl' => 0,
-        'bankroll' => 1000,
-        'note' => 'Use production ESPN settlement job or extend this endpoint with score lookup.',
+        'bankroll' => round($INITIAL + $prow, 2),
+        'note' => 'Void-stale only; real score-based settlement still requires ESPN job or score API lookup.',
     ));
     $sports_mysqli->close();
     exit;
