@@ -5085,6 +5085,20 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "elite_grade": source_score_meta["elite_grade"],
         "grade": source_score_meta["grade"],
         "strategy": str(strategy),
+        "source": str(
+            raw.get("source")
+            or raw.get("source_system")
+            or dashboard_source_system
+            or source_system
+            or "unknown"
+        ),
+        "system": str(
+            raw.get("system")
+            or raw.get("source_system")
+            or dashboard_source_system
+            or source_system
+            or "unknown"
+        ),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
         "source_subsystem": raw.get("source_system")
@@ -8321,8 +8335,10 @@ def collect_volatility_tracking(active, closed):
     """
     alerts = []
     volatile_movers = []
+    # P2: metric-grade closed rows only (same gate as _filter_valid_resolved_picks)
+    _closed_vol = _filter_valid_resolved_picks(closed)
 
-    for p in active + closed:
+    for p in active + _closed_vol:
         sym = p.get("symbol", "")
         entry = _float(p.get("entry_price", 0))
         current = _float(p.get("current_price", p.get("exit_price", 0)))
@@ -9999,8 +10015,10 @@ def generate():
     )
 
     # ── Build symbol+direction to systems map for cross-system analysis ──
+    # P2 (peer review): use deduped/pruned resolved_closed — not raw closed — so agreement SETs
+    # match the headline performance truth set (junk mirror rows excluded).
     symdir_systems = defaultdict(set)
-    for pick in active + closed:
+    for pick in active + resolved_closed:
         key = (_normalize_symbol(pick.get("symbol", "")), pick.get("direction"))
         sys_name = pick.get("source_system", "unknown")
         symdir_systems[key].add(sys_name)
