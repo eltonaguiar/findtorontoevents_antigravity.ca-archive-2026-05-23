@@ -1623,6 +1623,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         elif _dow == 6:  # Sunday — 14.2% WR on 281 trades (2026-04-03 data)
             score -= 12
             penalties.append("sunday_penalty:32.8%WR:-6")
+        elif _dow == 4:  # Friday — 41.3% WR on 387 trades (attribution_tracker 2026-04-04)
+            # 18.1pp spread vs Wed (59.5% WR). Per attribution_report recommendation.
+            # Data source: alpha_engine/data/attribution_report.json (1200 closed picks)
+            score -= 9
+            penalties.append("friday_penalty:41.3%WR:-9")
         elif _dow == 0:  # Monday
             score -= 3
             penalties.append("monday_penalty:40.8%WR:-3")
