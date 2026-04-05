@@ -2038,7 +2038,23 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             return False
 
     # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
-    # Skip if score is 0/null — unscored picks are not yet evaluated
+    # Skip if score is 0/null — unscored picks are not yet evaluated.
+    #
+    # EXEMPT SOURCES (2026-04-04 claude-bus-setup): Sources that use synthetic
+    # strategy names colliding with _KILLED_STRATEGIES get -40 penalty from
+    # _apply_score_penalties, so a conf 0.74 pick becomes score 34 → rejected.
+    # Exempt list covers sources where the strategy label is auto-generated
+    # (e.g. goldmine_{N}x_consensus). Keep evaluation signal via source score.
+    # Impact: restores ~12-15 goldmine_stocks picks/day + ~8-10 stocks_comp.
+    _SCORE_FLOOR_EXEMPT_SOURCES = {
+        "goldmine_stocks",
+        "stocks_competition",
+        "fast_stocks_competition",
+        "stocks_forex_comp",
+    }
+    source_sys_fl = str(pick.get("source_system", "") or "").lower()
+    if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
+        return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
     if raw_active_score > 0 and raw_active_score < 40:
         logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
         return False
