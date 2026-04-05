@@ -119,6 +119,7 @@ _STREAK_CACHE = _load_streak_cache()
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
 SMART_PICKS_MIN_SCORE = 60   # Attribution data (1,241 closed picks 2026-04-04): score<60=losing zone (PF<1), 60-70=92.9%WR PF7.20
 SMART_PICKS_MIN_SCORE_EQUITY = 30  # EQUITY optimal threshold differs: score 30-50 = 66.7% WR PF 2.61 (claude-noncrypto-drilldown 2026-04-04)
+SMART_PICKS_MIN_SCORE_FOREX = 75   # MC sweep (n=367, 2026-04-05): FOREX WR=16% p=0.999 — catastrophic baseline, require much higher score bar
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -2069,8 +2070,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
 
     # Primary: score threshold (all quality signals already baked in)
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
+    # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
     _ac = str(pick.get("asset_class", "CRYPTO")).upper()
-    _min_score = SMART_PICKS_MIN_SCORE_EQUITY if _ac == "EQUITY" else SMART_PICKS_MIN_SCORE
+    if _ac == "EQUITY":
+        _min_score = SMART_PICKS_MIN_SCORE_EQUITY
+    elif _ac == "FOREX":
+        _min_score = SMART_PICKS_MIN_SCORE_FOREX
+    else:
+        _min_score = SMART_PICKS_MIN_SCORE
     if score < _min_score:
         return False
 
