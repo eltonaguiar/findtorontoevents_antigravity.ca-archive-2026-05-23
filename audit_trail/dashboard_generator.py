@@ -9909,6 +9909,48 @@ def generate():
             _normalize_symbol(pick.get("symbol", "")) in conflict_symbols
         )
         pick["trust_tier"] = get_tier(pick.get("source_system", ""))
+        # ── Backfill antigravity_score for picks that skip production_scanner ──
+        # Only ~4/61 picks currently have it because only production_scanner
+        # emits antigravity_score/antigravity_safe/antigravity_tooltip at
+        # alpha_engine/production_scanner.py:443. Backfill using same formula
+        # so the AGV column on /audit/ renders for all picks, not just alpha_engine.
+        if pick.get("antigravity_score") is None:
+            _conf = _float(pick.get("confidence", 0))
+            _elite = _float(pick.get("elite_score", 0))
+            _score_raw = _float(pick.get("score", 0))
+            # Prefer elite_score (0-100), fallback to confidence*100, floor at score
+            if _elite > 0:
+                _ag = _elite
+            elif _conf > 0:
+                _ag = _conf * 100
+            else:
+                _ag = min(_score_raw, 100)
+            _ag = max(0, min(100, round(_ag, 1)))
+            _wci = _float(pick.get("whale_index", 0))
+            _ag_safe = _ag >= 80 and _wci >= 60
+            _parts = []
+            if _ag >= 80:
+                _parts.append("ML/Elite >= 80")
+            elif _ag >= 60:
+                _parts.append("Confirmed band 60-79")
+            elif _ag >= 40:
+                _parts.append("Speculative band 40-59")
+            else:
+                _parts.append("Below institutional threshold")
+            if _wci >= 60:
+                _parts.append("Whale Index >= 60")
+            _tooltip_suffix = (
+                " (CLEARED for Paper/Real)"
+                if _ag_safe
+                else " (Paper only)"
+            )
+            pick["antigravity_score"] = _ag
+            pick["antigravity_safe"] = _ag_safe
+            pick["antigravity_tooltip"] = (
+                "Safe Trading Protocol: "
+                + "; ".join(_parts)
+                + _tooltip_suffix
+            )
         # Count how many unique SYSTEMS have the same symbol+direction active
         # (not picks — if one system has 10 picks, that's still 1 system agreeing)
         pick_sym = _normalize_symbol(pick.get("symbol", ""))

@@ -238,8 +238,11 @@ a:hover { text-decoration: underline; }
 
 /* Column header tooltips */
 .col-tip { position: relative; cursor: help; }
-.col-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 200px; max-width: 280px; background: #12122a; border: 1px solid var(--purple); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; color: var(--text); line-height: 1.4; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: normal; pointer-events: none; }
+.col-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 240px; max-width: 360px; width: max-content; background: #12122a; border: 1px solid var(--purple); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; color: var(--text); line-height: 1.4; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: normal; pointer-events: none; }
 .col-tip:hover::after { display: block; }
+/* Keep tooltip inside viewport on rightmost columns (smart anchor) */
+.col-tip.col-tip-right::after { left: auto; right: 0; transform: none; }
+.col-tip.col-tip-left::after { left: 0; transform: none; }
 
 /* Badges */
 .badge {
