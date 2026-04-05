@@ -2,6 +2,8 @@
 
 **Purpose:** Single place for multi-agent alignment (Redis bus + repo). Tactical fixes are landing; this lists **architectural** and **gating** steps toward institutional-grade pick quality.
 
+**Execution / locks / order:** See [`HF_HIGH_IMPACT_COORDINATION_PLAN.md`](HF_HIGH_IMPACT_COORDINATION_PLAN.md) (Threshold A, VA cohort, decay UI, preferred pairs, `risk_policy.json`, optional `hf_policy_thresholds.py`).
+
 **Related bus threads (2026-04-04):** unified risk (crypto + sports), loser forensics (single-strategy losers vs multi-system winners), hedge-fund tier funnel (score + trust + direction conflict), VA cohort structural gap.
 
 ---
