@@ -3110,7 +3110,8 @@ function renderSummary() {
     closedPicks = closedPicks.filter(p => matchFilter(p, f));
   }
   // Hedge-fund book / proven preset: PROVEN + DEVELOPING only (same as renderPicks)
-  if (trustBookNarrowed()) {
+  // BYPASS when _showAllPicks is ON so summary stats match the table's raw-pool view.
+  if (!window._showAllPicks && trustBookNarrowed()) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -3138,7 +3139,7 @@ function renderSummary() {
 
   let smartRows = (D.picks?.smart_picks || []).slice();
   if (hasFilters) smartRows = smartRows.filter(p => matchFilter(p, f));
-  if (trustBookNarrowed()) {
+  if (!window._showAllPicks && trustBookNarrowed()) {
     smartRows = smartRows.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -6500,7 +6501,10 @@ function renderPicks() {
   }
   window._marketRegime = _detectedRegime || 'UNKNOWN';
   // Filter out BLOCKED systems - proven losers that should never appear as recommendations
-  activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
+  // Bypass when _showAllPicks is ON (show all systems including blocked)
+  if (!_showAll) {
+    activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
+  }
   // HF book (default) or Proven preset: PROVEN + DEVELOPING trust tiers only
   // Bypass when _showAllPicks is ON (shows full trust tier spectrum)
   if (!_showAll && trustBookNarrowed()) {
@@ -8628,7 +8632,7 @@ function renderVerifiedAlpha() {
   var closedRows = getBaseVisibleClosedPicks().filter(function(p) { return matchFilter(p, f); });
   var smartRows = (D.picks?.smart_picks || []).filter(function(p) { return matchFilter(p, f); });
 
-  if (trustBookNarrowed()) {
+  if (!window._showAllPicks && trustBookNarrowed()) {
     var provenOnly = function(p) {
       var t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
