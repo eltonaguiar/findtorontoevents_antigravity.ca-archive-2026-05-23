@@ -1733,6 +1733,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
+    # ── SUPER_PICK QUALIFICATION GATE (2026-04-05) ──
+    # Previously the 100+ threshold was advisory only. Ml_crypto_pred flood of 14 picks
+    # at score=120 with trust=5 and conf=0.78 exposed the gap. Now enforcing a real cap:
+    # only picks meeting ALL super criteria can hold scores above 100; others capped at 100.
+    # Super requirements: trust>=6, proven strategy track record, conf in sweet spot (0.65-0.84).
+    if score > 100:
+        _trust_val = _float(pick.get("trust_score") or pick.get("trust") or 0)
+        _strat_lower = (strategy or "").lower()
+        _qualifies = (
+            _trust_val >= 6.0
+            and conf >= 0.65 and conf < 0.85
+            and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 15
+        )
+        if not _qualifies:
+            _old = score
+            score = 100.0
+            _reasons = []
+            if _trust_val < 6.0: _reasons.append(f"trust={_trust_val:.0f}<6")
+            if conf < 0.65 or conf >= 0.85: _reasons.append(f"conf={conf:.2f}_outside_sweet_spot")
+            if strat_fwd_wr < 0.55 or strat_fwd_trades < 15: _reasons.append(f"unproven_wr={strat_fwd_wr:.0%}_n={strat_fwd_trades:.0f}")
+            penalties.append(f"super_cap(was_{_old:.0f}->100,{'/'.join(_reasons)}):-{_old - 100:.0f}")
+
     # ── SUPER_PICK DESIGNATION ──
     # Scores above 100 are extremely rare — every signal must align.
     # These are "once in a blue moon" trades with the highest historical probability.
