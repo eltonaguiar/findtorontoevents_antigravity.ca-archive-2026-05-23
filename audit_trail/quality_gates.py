@@ -1263,11 +1263,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append("tech_strong_opposition:-12")
 
     wf_verdict = _wf_verdict(pick)
-    if wf_verdict in {"ELITE", "STRONG"}:
-        score += 8
-        penalties.append(f"wf_{wf_verdict.lower()}:+8")
+    # 2026-04-05: Rebalanced from 3500-pick forensic. wf_verdict is STRONGEST
+    # discrete signal (Spearman -0.132 on p_value, r=+0.173 on forward_wr).
+    # Data: ELITE=94% WR (n=16), STRONG=77% WR (n=64), VIABLE=56% WR (n=1132),
+    # FAILING=39% WR (n=1736). Previous lumped ELITE+STRONG at +8 underweighted ELITE.
+    if wf_verdict == "ELITE":
+        score += 18  # 94% WR - preserve the 48pp edge over baseline
+        penalties.append("wf_elite:+18")
+    elif wf_verdict == "STRONG":
+        score += 12  # 77% WR - 31pp edge
+        penalties.append("wf_strong:+12")
     elif wf_verdict == "VIABLE":
-        score += 4
+        score += 4   # 56% WR - 10pp edge
         penalties.append("wf_viable:+4")
     elif wf_verdict in {"DECAYING", "WEAK", "WARNING"}:
         score -= 10
@@ -2762,6 +2769,13 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score += 6
     elif trust_tier_val in ("BANNED", "AVOID"):
         pass  # No bonus
+
+    # 2026-04-05: SWING x RELIABLE biggest fixable bleed - 36.4% WR on n=1043.
+    # Apply -8 penalty specifically to SWING timeframe picks from RELIABLE tier.
+    _tf_upper = str(pick.get("trade_timeframe", "") or "").upper()
+    if _tf_upper == "SWING" and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE"):
+        score -= 8
+        # No append to penalties list here (not in that function scope)
 
     # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
     conf = _float(pick.get("confidence", 0))
