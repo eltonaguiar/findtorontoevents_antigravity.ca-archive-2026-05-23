@@ -927,33 +927,52 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 10
         penalties.append(f"overwide_rr({rr:.1f}):-10")
 
-    # Confidence — DATA CORRECTED 2026-04-03 (1000 closed dashboard picks):
-    #   <0.55 = 48.7% WR, 0.55-0.59 = 42.2%, 0.60-0.64 = 28.8% (DEAD ZONE),
-    #   0.65-0.69 = 46.7%, 0.70-0.74 = 49.3%, 0.75-0.79 = 87.4% (SWEET SPOT!),
-    #   0.80-0.84 = 60.0%, 0.85-0.89 = 37.5%, 0.90+ = 22.2% (OVERCONFIDENT!)
-    # Prior scoring rewarded 0.90+ but it's the WORST bucket. 0.75-0.79 is best.
+    # Confidence — RECALIBRATED 2026-04-05 on 3500 closed picks (bus task 2):
+    #   <0.60 = 42.7% WR (n=911), 0.60-0.64 = 37.9% WR (DANGER, n=663),
+    #   0.65-0.69 = 45.8% WR (n=411), 0.70-0.74 = 49.5% WR (n=276),
+    #   0.75-0.79 = 58.8% WR (SWEET SPOT, n=974, +337% totalPnL),
+    #   0.80-0.84 = 61.1% WR (PEAK, n=54, +1.70% avgPnL),
+    #   0.85-0.89 = 50.0% WR (n=36), 0.90-0.94 = 36.1% WR (DANGER, -2.60% avgPnL),
+    #   0.95-1.00 = 43.6% WR (n=78, -1.25% avgPnL).
+    # Previous 2026-04-03 claim (87.4% sweet spot, 22.2% overconf) was from n=1000
+    # older sample — revised down but pattern holds: 0.75-0.84 is best, 0.90+ worst.
     conf = _float(pick.get("confidence", 0))
-    if conf >= 0.90:
-        score -= 20
-        penalties.append(f"conf_overconfident({conf:.2f}):-20")
-    elif 0.80 <= conf < 0.90:
-        score += 0
-        penalties.append(f"conf_high_mixed({conf:.2f}):+0")
+    if conf >= 0.95:
+        # 43.6% WR but -1.25% avgPnL = still losing money
+        score -= 12
+        penalties.append(f"conf_extreme_overconfident({conf:.2f}):-12")
+    elif 0.90 <= conf < 0.95:
+        # 36.1% WR, -2.60% avgPnL = WORST avg PnL bucket
+        score -= 18
+        penalties.append(f"conf_overconfident({conf:.2f}):-18")
+    elif 0.85 <= conf < 0.90:
+        # 50% WR neutral
+        score += 2
+        penalties.append(f"conf_high_neutral({conf:.2f}):+2")
+    elif 0.80 <= conf < 0.85:
+        # 61.1% WR, +1.70% avgPnL = PEAK (small n=54, moderate bonus)
+        score += 10
+        penalties.append(f"conf_peak({conf:.2f}):+10")
     elif 0.75 <= conf < 0.80:
-        score += 18
-        penalties.append(f"conf_sweet_spot({conf:.2f}):+18")
+        # 58.8% WR, +0.35% avgPnL = SWEET SPOT (large n=974)
+        score += 12
+        penalties.append(f"conf_sweet_spot({conf:.2f}):+12")
     elif 0.70 <= conf < 0.75:
-        score += 5
-        penalties.append(f"conf_good({conf:.2f}):+5")
+        # 49.5% WR = break-even
+        score += 3
+        penalties.append(f"conf_good({conf:.2f}):+3")
     elif 0.65 <= conf < 0.70:
-        score -= 5
-        penalties.append(f"conf_below_avg({conf:.2f}):-5")
-    elif 0.60 <= conf < 0.65:
-        score -= 10
-        penalties.append(f"conf_deadzone({conf:.2f}):-10")
-    elif 0.50 <= conf < 0.60:
+        # 45.8% WR
         score -= 3
-        penalties.append(f"conf_mediocre({conf:.2f}):-3")
+        penalties.append(f"conf_below_avg({conf:.2f}):-3")
+    elif 0.60 <= conf < 0.65:
+        # 37.9% WR, ~flat avgPnL = DANGER ZONE
+        score -= 10
+        penalties.append(f"conf_danger_zone({conf:.2f}):-10")
+    elif conf < 0.60:
+        # 42.7% WR, ~flat avgPnL
+        score -= 3
+        penalties.append(f"conf_low({conf:.2f}):-3")
 
     edge_wr = _effective_forward_wr_ratio(pick)
     edge_trades = _effective_forward_trades(pick)
