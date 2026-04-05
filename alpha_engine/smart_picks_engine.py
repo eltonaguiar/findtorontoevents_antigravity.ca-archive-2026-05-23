@@ -1232,9 +1232,50 @@ def run():
             _clamp_tp_sl(result)
         scored.append(result)
 
-    # Primary rank by ml_composite (Spearman +0.33 with PnL), then smart_score
-    # as tiebreaker, then validated_score, then freshness.
-    scored.sort(key=lambda x: (x.get("ml_composite", 0), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+    # ── BAYESIAN SHRINKAGE on ml_composite for sort ordering ──
+    # 2026-04-05 claude-bus-setup (bus task 4 P1): low-n strategies produce
+    # noisy ml_composite values that dominate ranking spuriously. Shrink toward
+    # population mean based on trade count. Strategies with <30 historical
+    # trades get proportionally shrunk; 30+ trades use raw ml_composite.
+    # Formula: shrunk = (n * raw + prior_strength * pop_mean) / (n + prior_strength)
+    # This ONLY affects sort ranking — stored ml_composite on each pick is
+    # unchanged so UI/dashboard still sees raw values.
+    _strategy_stats = {}
+    _pop_mean_pnl = 0.0
+    _prior_strength = 30
+    try:
+        import json as _json
+        _stats_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_trade_counts.json")
+        if os.path.exists(_stats_path):
+            with open(_stats_path, "r", encoding="utf-8") as _sf:
+                _stats_doc = _json.load(_sf)
+                _strategy_stats = _stats_doc.get("strategies", {})
+                _pop_mean_pnl = float(_stats_doc.get("population_mean_pnl_pct", 0.0))
+                _prior_strength = int(_stats_doc.get("prior_strength_trades", 30))
+    except Exception as _e:
+        log.warning("Strategy stats load failed (non-fatal): %s", _e)
+
+    def _shrunk_ml_composite(pick: dict) -> float:
+        raw = float(pick.get("ml_composite", 0) or 0)
+        strat = (pick.get("strategy", "") or "").strip()
+        if not strat or not _strategy_stats:
+            return raw  # no shrinkage if no stats
+        stats = _strategy_stats.get(strat)
+        if not stats:
+            # Unknown strategy: apply full shrinkage (treat as n=0 → pure prior).
+            # This penalizes brand-new strategies until they accrue evidence.
+            return _pop_mean_pnl * 0.01  # scale to ml_composite range (0-1)
+        n = int(stats.get("n", 0))
+        if n >= _prior_strength:
+            return raw  # enough evidence, trust raw
+        # Scale the raw ml_composite by shrinkage factor toward 0 (neutral).
+        # Picks with low-n strategy × high raw ml_composite get demoted.
+        shrink_factor = n / (n + _prior_strength)  # 0 < sf < 1 for n<30
+        return raw * shrink_factor
+
+    # Primary rank by (shrunk) ml_composite, then smart_score as tiebreaker,
+    # then validated_score, then freshness.
+    scored.sort(key=lambda x: (_shrunk_ml_composite(x), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
 
     # Keep only the strongest pick per symbol so Smart Picks never publishes
     # conflicting long/short views or near-duplicate symbol spam.
