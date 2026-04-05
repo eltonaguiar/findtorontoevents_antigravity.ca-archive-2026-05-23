@@ -810,6 +810,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     score so weaker picks sort lower rather than being hidden entirely.
     Penalties are stored in pick["_penalties"] for transparency.
     """
+    # Idempotency guard: passes_active_gate and passes_smart_gate both call this
+    # function. The second call would re-apply all penalties to the already-penalized
+    # score, causing picks to be double-penalized into the floor (e.g. 50->36->7).
+    if pick.get("_penalties") is not None:
+        return  # Already scored — skip second application
+
     penalties = []
     score, has_score = _extract_final_score(pick)
     if not has_score:
