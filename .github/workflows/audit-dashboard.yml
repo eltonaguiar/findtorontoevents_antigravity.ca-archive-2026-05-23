@@ -232,10 +232,13 @@ jobs:
           }
           git stash pop || {
             echo " Stash pop conflict  resolving by keeping generated files"
-            # These are auto-generated, so always take ours (the stashed/generated version)
-            git checkout --theirs audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html 2>/dev/null || true
+            # BUG FIX 2026-04-04: these WERE --theirs, which meant 'take origin's stale version'
+            # after stash-pop conflict. That froze index.html for hours while the generator
+            # ran successfully. These files were JUST regenerated from current template.html,
+            # so we want --ours (the stashed = locally generated version).
+            git checkout --ours audit_trail/data/dashboard_payload.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html 2>/dev/null || true
             git add audit_trail/data/dashboard_payload.json audit_trail/data/stock_prices.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json
-            # Clean up any remaining conflict markers in other files
+            # Clean up any remaining conflict markers in other files (keep origin for non-generated)
             git diff --name-only --diff-filter=U | xargs -r git checkout --theirs
             git diff --name-only --diff-filter=U | xargs -r git add
             git stash drop 2>/dev/null || true
