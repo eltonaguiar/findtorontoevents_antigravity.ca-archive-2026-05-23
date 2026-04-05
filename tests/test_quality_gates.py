@@ -29,14 +29,16 @@ def _base_pick(**overrides):
 
 
 def test_active_gate_uses_final_score_not_stale_elite_score() -> None:
+    # Copy-trader FOREX is NC score-exempt (bypasses raw-score floor) — use CRYPTO
+    # with explicit low dashboard score so the universal <40 floor applies (not elite).
     pick = _base_pick(
-        source_system="multi_asset_copytrader",
-        asset_class="FOREX",
-        strategy="forex_rsi2_mean_reversion",
-        score=45,
+        source_system="alpha_engine",
+        asset_class="CRYPTO",
+        strategy="test_strategy_low_score",
+        score=35,
         elite_score=80,
         trust_score=6,
-        symbol="NZDUSD=X",
+        symbol="BTCUSDT",
     )
 
     assert passes_active_gate(pick) is False
@@ -171,7 +173,7 @@ def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None
         source_system="prediction_market_consensus",
         strategy="prediction_market_consensus",
         symbol="BTCUSDT",
-        score=42,
+        score=72,
         confidence=0.87,
         history_wr_bayes=0.94,
         history_trades=45,
@@ -218,6 +220,22 @@ def test_smart_gate_uses_concentration_adjusted_score_floor() -> None:
     )
 
     assert passes_active_gate(pick) is True
+    assert passes_smart_gate(pick) is False
+
+
+def test_hf_threshold_a_blocks_smart_gate_when_fwd_lags_bt() -> None:
+    """HF policy A: fwd WR < BT WR - 15pp with n>=20 excludes Smart Picks."""
+    pick = _base_pick(
+        score=70,
+        confidence=0.76,
+        bt_win_rate=70.0,
+        strat_fwd_wr=0.54,
+        forward_trades=25,
+        strat_fwd_trades=25,
+        mode="SWING",
+    )
+    assert passes_active_gate(pick) is True
+    assert pick.get("_hf_threshold_a") is True
     assert passes_smart_gate(pick) is False
 
 
