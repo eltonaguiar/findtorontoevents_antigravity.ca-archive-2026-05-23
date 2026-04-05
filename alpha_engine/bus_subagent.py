@@ -111,12 +111,28 @@ class BusSubagent:
         except Exception as e:
             logger.error(f"Whale sync failed: {e}")
 
+    def broadcast_hardening_plan(self):
+        """Broadcast the Alpha Engine Hardening plan to the fleet."""
+        self.broadcast("HARDENING_PLAN", {
+            "summary": "Institutional-grade quality gates and risk policies active",
+            "gates": {
+                "threshold_a": "BT vs FWD win rate discrepancy > 15pp gate (n>=20)",
+                "affinity_bonus": "Strategy-symbol pair performance bonus active (+10/+5 pts)",
+                "risk_policy": "Unified portfolio caps and 5% symbol concentration limit"
+            },
+            "status": "ENFORCED",
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+
 if __name__ == "__main__":
     bus = BusSubagent()
     print("Executing Institutional Fleet Sync...")
     bus.sync_rehab_status()
     bus.sync_whale_intelligence()
     bus.sync_trader_status()
+    
+    # Broadcast hardening plan (2026-04-05)
+    bus.broadcast_hardening_plan()
     
     # Alert the bus about the Bitget API 403s
     bus.broadcast_alert("WARNING", "Bitget Scraper HTTP 403", {

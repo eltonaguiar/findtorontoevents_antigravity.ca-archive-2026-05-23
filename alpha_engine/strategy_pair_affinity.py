@@ -229,6 +229,30 @@ def get_affinity(strategy_name: str, symbol: str) -> float | None:
     return strats.get(sym, 0.0)
 
 
+def get_backtest_win_rate(strategy_name: str, symbol: str) -> float | None:
+    """Returns the backtest win rate (0-100) for a strategy+symbol combo."""
+    _ensure_loaded()
+    sym = symbol.upper()
+    if not sym.endswith("USDT") and not sym.endswith("USD"):
+        sym = sym + "USDT"
+    details = _DETAIL.get(strategy_name, {}).get(sym)
+    if details:
+        return details.get("win_rate")
+    return None
+
+
+def get_backtest_trades(strategy_name: str, symbol: str) -> int | None:
+    """Returns the number of backtest trades for a strategy+symbol combo."""
+    _ensure_loaded()
+    sym = symbol.upper()
+    if not sym.endswith("USDT") and not sym.endswith("USD"):
+        sym = sym + "USDT"
+    details = _DETAIL.get(strategy_name, {}).get(sym)
+    if details:
+        return details.get("trades")
+    return None
+
+
 def get_best_strategies_for_symbol(symbol: str) -> list[tuple[str, float]]:
     """Returns sorted list of (strategy, affinity_score) for a symbol."""
     _ensure_loaded()

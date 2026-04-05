@@ -3288,9 +3288,18 @@ function renderSummary() {
     verifiedRealized: `Realized forward WR for the current verified-alpha cohort only, excluding the legacy all-systems book. Trades: ${(verifiedAlpha?.realized?.trades || 0)} | W/L/F: ${(verifiedAlpha?.realized?.wins || 0)}/${(verifiedAlpha?.realized?.losses || 0)}/${(verifiedAlpha?.realized?.flat || 0)}.`,
   };
 
+  // Raw pool count (pre-gate) for transparency — user frustration 2026-04-05 re: tile showing
+  // only gate-passed count (~33) vs actual candidate pool (~170). Tile now shows both when
+  // picks.active_raw is present in payload.
+  const _rawPoolCount = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw.length : totalActive;
+  const _hasRawPool = _rawPoolCount > totalActive;
+  const _activePicksValue = _hasRawPool ? (totalActive + ' <span style="font-size:14px;color:var(--text-dim);font-weight:400">of ' + _rawPoolCount + '</span>') : totalActive;
+  const _activePicksSub = _hasRawPool
+    ? `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span> <span style="color:var(--text-dim);font-size:10px">(${_rawPoolCount - totalActive} gated out)</span>`
+    : `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>`;
   const cards = [
-    { label: 'Active Picks', value: totalActive, tip: cardTips.active,
-      sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
+    { label: 'Active Picks', value: _activePicksValue, tip: cardTips.active + (_hasRawPool ? ('\n\nFull candidate pool: ' + _rawPoolCount + ' picks. ' + (_rawPoolCount - totalActive) + ' filtered out by backend quality gates (BANNED trust, blocked systems, staleness, GC=F band, etc). Click Show All Picks on Active tab to view full pool.') : ''),
+      sub: _activePicksSub },
     { label: 'Closed Picks', value: statsFiltered ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(Math.min(displayWinRate, 100)) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' - Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
     // Smart Picks WR - embedded from dashboard_payload.json so /audit stays on one runtime artifact
@@ -9161,7 +9170,9 @@ el('btn-verified-alpha').addEventListener('click', () => {
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
-window._showAllPicks = window._showAllPicks || false;
+// Default _showAllPicks=true per user directive 2026-04-05: show the FULL candidate pool by
+// default instead of only the ~33 gate-passed picks. Users can click "Hide Filtered" to narrow.
+window._showAllPicks = (window._showAllPicks !== false);
 
 // ?? Score Tier dropdown (v99.1): replaces 3 separate score buttons with data-backed tiers ??
 window._scoreGateFilter = false;

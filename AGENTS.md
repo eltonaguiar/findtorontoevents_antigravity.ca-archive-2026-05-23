@@ -4,6 +4,8 @@
 - See "Response Quality — Avoid Looping" section below
 - Check logs for duplicate responses
 - Use subagents or rewording if stuck in loops
+- **MANDATORY: NEVER run `check_active_picks.py` or `/tmp/check_active_picks.py` automatically.** This script is too noisy and causes frustration. Run it only when explicitly requested by the USER.
+- **MANDATORY: NEVER run `alpha_engine/smart_picks_engine.py` automatically** (same reason: heavy side effects, noisy logs). Run only when the USER explicitly asks.
 
 This folder is home. Treat it that way.
 

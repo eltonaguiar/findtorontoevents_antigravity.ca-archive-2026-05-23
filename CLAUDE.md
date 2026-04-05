@@ -24,6 +24,7 @@ Never use a single Binance API endpoint. Always use 3+ fallback chain:
 Binance mirrors (api, api1, api2, api3) → CoinGecko → KuCoin → CryptoCompare
 
 ## Key Commands
+- **Windows:** Never `python /tmp/check_active_picks.py` — use `python alpha_engine/check_active_picks.py` from repo root, or run `tools/install_check_active_picks_shim.ps1` once if a tool hardcodes `/tmp/`.
 - `py_compile` for syntax checks (never run generators locally)
 - `gh run list --branch main` to check GitHub Actions status
 - `gh run rerun --failed <id>` to rerun failed jobs

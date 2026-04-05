@@ -13,6 +13,22 @@ import importlib
 _DIR = Path(__file__).resolve().parent
 _DATA = _DIR / "data"
 
+try:
+    import alpha_engine.hf_policy_thresholds as hf_policy_thresholds
+    import alpha_engine.strategy_pair_affinity as affinity
+    from alpha_engine.risk_policy_loader import load_risk_policy
+except ImportError:
+    try:
+        import hf_policy_thresholds as hf_policy_thresholds
+        import strategy_pair_affinity as affinity
+        from risk_policy_loader import load_risk_policy
+    except ImportError:
+        hf_policy_thresholds = None
+        affinity = None
+        def load_risk_policy(*args, **kwargs): return {}
+
+
+
 
 # ---------------------------------------------------------------------------
 # ML-composite ranking — replaces elite_score as primary ranker.
@@ -597,6 +613,26 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if age_h > max_age: return None
 
     pnl_pct = ((live_price - entry) / entry * 100) if direction == "LONG" else ((entry - live_price) / entry * 100)
+
+    # ── THRESHOLD A & AFFINITY BONUS (2026-04-05 Hardening) ──────────
+    if hf_policy_thresholds and affinity:
+        bt_wr = affinity.get_backtest_win_rate(strat_name, sym)
+        if bt_wr is not None:
+            fwd_wr = _as_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
+            fwd_trades = int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0))
+            
+            # Threshold A Check: Hard gate on win-rate discrepancy
+            if not hf_policy_thresholds.validate_threshold_a(bt_wr, fwd_wr, fwd_trades):
+                log.info(f"Filtered {sym} ({strat_name}): Threshold A failed (BT {bt_wr*100:.1f}% vs FWD {fwd_wr:.1f}%)")
+                return {"_filter": "threshold_a"}
+
+            # Affinity Bonus: Prioritize strategy-symbol pairs with high OOS performance
+            aff_score = affinity.get_affinity(strat_name, sym)
+            if aff_score is not None:
+                if aff_score >= 0.8: elite += 15 # Institutional-grade affinity
+                elif aff_score >= 0.6: elite += 10
+                elif aff_score >= 0.4: elite += 5
+                elif aff_score < 0.2: elite -= 20 # Severe misfit penalty
 
     if tp and entry:
         total = (tp - entry) if direction == "LONG" else (entry - tp)
@@ -1417,6 +1453,25 @@ def run():
                      MAX_PORTFOLIOS_PER_SYMBOL, _flagged)
     except Exception as _e:
         log.warning("Fleet-state loader failed (non-fatal): %s", _e)
+
+    # ── RISK POLICY ENFORCEMENT (2026-04-05 Hardening) ──────────────────────
+    # Load unified risk policy and enforce symbol concentration caps.
+    _risk_policy = load_risk_policy()
+    # Institutional cap: max 5% per symbol by default, or from policy.
+    _symbol_cap_pct = _risk_policy.get("crypto", {}).get("max_equity_pct_per_symbol", 5)
+    _max_ports = _risk_policy.get("crypto", {}).get("max_portfolios_same_symbol_direction", 2)
+
+    # Note: Hard-blocking symbol concentration requires tracking allocated weight.
+    # For now, we flag and soft-demote or filter if already at cap in fleet.
+    _risk_filtered = []
+    for p in scored:
+        _s = p.get("symbol", "").upper()
+        # If symbol already in 3+ portfolios (as per fleet count), or exceeds local cap logic
+        if _fleet_symbol_count.get(_s, 0) >= _risk_policy.get("max_portfolios_per_symbol", 3):
+            excluded["symbol_concentration"] = excluded.get("symbol_concentration", 0) + 1
+            continue
+        _risk_filtered.append(p)
+    scored = _risk_filtered
 
     def _shrunk_ml_composite_v2(pick: dict) -> float:
         """Wraps _shrunk_ml_composite with cross-portfolio demotion."""
