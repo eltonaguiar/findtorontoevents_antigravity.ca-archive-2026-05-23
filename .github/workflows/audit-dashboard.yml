@@ -275,8 +275,10 @@ jobs:
               )
 
           active = (payload.get("picks") or {}).get("active") or []
-          missing_source = sum(1 for p in active if not (p.get("source") or "").strip())
-          missing_system = sum(1 for p in active if not (p.get("system") or "").strip())
+          # 2026-04-05: check both canonical ('source_system'/'source_subsystem') and short names.
+          # Backend writes source_system but the short-name variants were expected historically.
+          missing_source = sum(1 for p in active if not ((p.get("source") or p.get("source_system") or "").strip()))
+          missing_system = sum(1 for p in active if not ((p.get("system") or p.get("source_subsystem") or p.get("source_system") or "").strip()))
           summary = payload.get("summary") or {}
           if "portfolio_uniqueness" not in summary:
               raise SystemExit("Missing summary.portfolio_uniqueness in generated payload")
