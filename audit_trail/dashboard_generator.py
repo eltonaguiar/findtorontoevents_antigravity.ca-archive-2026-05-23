@@ -10568,19 +10568,59 @@ def generate():
             if conc_warning:
                 pick["strat_concentration_warning"] = conc_warning
 
+        # ===================================================================
+        # P0-A FIX (2026-04-04 claude-noncrypto-drilldown):
+        # Post-aggregation enrichment + scoring pass that runs on ALL picks
+        # regardless of upstream source. Previously aggregator sources
+        # (battleground, super_signals, ml_crypto_pred, alpha_engine) bypassed
+        # Method C scoring because they arrived with their own `score` value
+        # but elite_score=null, and the result fields (ml_composite_score,
+        # method_a_score, ml_composite_breakdown, etc.) were never persisted
+        # onto the pick. This left 35+ fields null on 95%+ of active picks.
+        # See docs/EMPTY_FIELDS_AUDIT_20260405.md.
+        # ===================================================================
+        _AGGREGATOR_SOURCES = {
+            "battleground",
+            "super_signals",
+            "ml_crypto_pred",
+            "ml_crypto_pred_v12",
+            "alpha_engine",
+            "aggregated_picks",
+            "consensus",
+            "super_consensus",
+        }
+        _capped_count = 0
         for pick_list in [
             payload["picks"]["active"],
             payload["picks"]["recent_closed"],
         ]:
             for pick in pick_list:
                 _attach_strategy_concentration_meta(pick)
-                # Fix: was `if not score and not elite_score` — but upstream
-                # systems populate `score` (e.g. 120.0) while leaving
-                # `elite_score` null, so the double-null guard never fires
-                # and 96% of picks got elite_score=None. Now recomputes
-                # elite_score whenever missing, regardless of raw score.
-                if not pick.get("elite_score"):
+                # Run compute_elite_score on EVERY pick that lacks Method C
+                # output. Previously keyed on `elite_score`, which aggregator
+                # picks silently filled with None, leaving the scorer's full
+                # result (ml_composite_score, method_a_score, breakdowns,
+                # grades) absent from the pick row.
+                if pick.get("ml_composite_score") is None or not pick.get("elite_score"):
                     result = compute_elite_score(pick, _mc, _sp, _ct)
+
+                    # --- Persist BOTH Method A and Method C outputs so the
+                    #     dashboard can show/sort by either and the UI columns
+                    #     (_metaWinProb, _metaGrade, method_a_score, etc.)
+                    #     have data to render.
+                    if "ml_composite_score" in result:
+                        pick["ml_composite_score"] = result["ml_composite_score"]
+                        pick["ml_composite_breakdown"] = result.get("ml_composite_breakdown")
+                        pick["ml_composite_grade"] = result.get("ml_composite_grade")
+                    if pick.get("elite_score") is None:
+                        pick["elite_score"] = result.get("elite_score")
+                    if pick.get("method_a_score") is None:
+                        pick["method_a_score"] = result.get("elite_score")
+                    if pick.get("method_a_grade") is None:
+                        pick["method_a_grade"] = result.get("elite_grade")
+                    if pick.get("elite_breakdown") is None:
+                        pick["elite_breakdown"] = result.get("elite_breakdown")
+
                     # Use Method C (ml_composite) when available — it's 2.5x more predictive
                     pick["score"] = (
                         result.get("ml_composite_score") or result["elite_score"]
@@ -10590,7 +10630,6 @@ def generate():
                     )
                     # Calculate grade from score for dashboard display
                     score = pick["score"] or 0
-                    # FIXED: Realistic grading scale based on actual score distribution
                     pick["grade"] = (
                         "A"
                         if score >= 60
@@ -10614,7 +10653,86 @@ def generate():
                         if meta_key in result:
                             pick[meta_key] = result[meta_key]
                     _scored += 1
-        print(f"  [DASHBOARD] Elite-scored {_scored} picks that had score=0")
+
+                # --- Null-ml safety cap: if the scorer couldn't produce a
+                #     ml_composite_score (e.g. missing ml_score + confidence)
+                #     AND the pick came through an aggregator source that
+                #     assigns max scores directly, cap the score at 70. This
+                #     prevents the 14-pick score=120 bug where aggregator
+                #     sources bypassed the ml_composite penalty in
+                #     smart_picks_engine.py (diagnosed by claude-bus-setup
+                #     2026-04-04T02:06Z on redis bus).
+                if pick.get("ml_composite_score") is None:
+                    _src = str(pick.get("source") or pick.get("system") or "").lower()
+                    if _src in _AGGREGATOR_SOURCES:
+                        try:
+                            _cur_score = float(pick.get("score") or 0)
+                        except (TypeError, ValueError):
+                            _cur_score = 0.0
+                        if _cur_score > 70:
+                            pick["score"] = 70
+                            pick["_score_capped_null_ml"] = True
+                            pick["grade"] = "A" if 70 >= 60 else "B"
+                            _capped_count += 1
+
+        # --- Historical-stats & backtest joins (fills history_wr,
+        #     history_trades, history_avg_pnl, bt_profit_factor, bt_win_rate,
+        #     strat_* concentration fields for picks whose upstream source
+        #     didn't emit them). Uses strategy_performance.json (_sp), which
+        #     is already loaded and rebuilt if stale.
+        _history_enriched = 0
+        for pick_list in [
+            payload["picks"]["active"],
+            payload["picks"]["recent_closed"],
+        ]:
+            for pick in pick_list:
+                strat_name = str(pick.get("strategy") or "").strip()
+                if not strat_name:
+                    continue
+                sp_row = _sp.get(strat_name)
+                if not isinstance(sp_row, dict):
+                    continue
+                _wr = sp_row.get("win_rate")
+                _trades = sp_row.get("closed_picks")
+                _avg = sp_row.get("avg_pnl")
+                _pf = sp_row.get("profit_factor")
+                did_fill = False
+                if pick.get("history_wr") is None and _wr is not None:
+                    pick["history_wr"] = round(float(_wr) * 100, 1)
+                    did_fill = True
+                if pick.get("history_trades") in (None, 0) and _trades:
+                    pick["history_trades"] = int(_trades)
+                    did_fill = True
+                if pick.get("history_avg_pnl") is None and _avg is not None:
+                    pick["history_avg_pnl"] = round(float(_avg), 4)
+                    did_fill = True
+                if pick.get("history_basis") is None and _trades:
+                    pick["history_basis"] = "strategy_performance"
+                    did_fill = True
+                if pick.get("bt_profit_factor") is None and _pf is not None:
+                    pick["bt_profit_factor"] = round(float(_pf), 3)
+                    did_fill = True
+                if pick.get("bt_win_rate") is None and _wr is not None:
+                    pick["bt_win_rate"] = round(float(_wr) * 100, 1)
+                    did_fill = True
+                # strat_decay: forward degradation signal (win_rate vs
+                # declared source WR). Only flag if we have both values.
+                _fwd_wr = pick.get("forward_wr")
+                if pick.get("strat_decay") is None and _fwd_wr is not None and _wr is not None:
+                    try:
+                        _decay = round(float(_fwd_wr) - float(_wr) * 100, 1)
+                        pick["strat_decay"] = _decay
+                        did_fill = True
+                    except (TypeError, ValueError):
+                        pass
+                if did_fill:
+                    _history_enriched += 1
+
+        print(
+            f"  [DASHBOARD] Elite-scored {_scored} picks, "
+            f"capped {_capped_count} null-ml aggregator picks, "
+            f"history-enriched {_history_enriched} picks"
+        )
     except Exception as e:
         print(f"  [DASHBOARD] Elite scorer warning: {e}")
 
