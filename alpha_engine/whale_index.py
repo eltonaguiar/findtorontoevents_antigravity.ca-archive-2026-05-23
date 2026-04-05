@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 
 class WhaleIndex:
     """
-    Aggregates whale intelligence from Whale Alert, Etherscan, and Arkham.
+    Ag
+    gregates whale intelligence from Whale Alert, Etherscan, and Arkham.
     Provides a unified Whale Concentration Index (0-100).
     """
     
