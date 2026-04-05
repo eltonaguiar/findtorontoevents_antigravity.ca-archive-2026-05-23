@@ -66,12 +66,26 @@ mcp__tradingview-desktop__ui_click(by="data-name", value="side-control-buy")
 mcp__tradingview-desktop__ui_click(by="data-name", value="side-control-sell")
 ```
 
-### Step 4: Set TP and SL via JavaScript
-The order panel has 4 visible non-quantity inputs:
+### Step 4: Set TP and SL via JavaScript — **HARD BLOCKER**
+The order panel has 4 visible non-quantity inputs WHEN TP/SL section is expanded:
 - visible[0] = TP ticks/points (ignore)
 - visible[1] = TP price (SET THIS)
 - visible[2] = SL ticks/points (ignore)
 - visible[3] = SL price (SET THIS)
+
+**CRITICAL:** If the TP/SL section is collapsed, `visible.length` will be 0 or 2 and
+this step returns a fail string. **YOU MUST NOT PROCEED TO STEP 5 IF THIS STEP FAILS.**
+Many violators on paper accounts came from agents who ignored the fail string and
+executed the market order anyway — positions opened with no protection. **DO NOT DO THIS.**
+
+If the TP/SL inputs aren't visible, EXPAND the Exits panel first:
+```
+mcp__tradingview-desktop__ui_click(by="text", value="Exits")
+// OR look for a toggle with data-name="exits-control-toggle" or "exit-settings-expand"
+// OR use the "Limits" tab instead of "Market" if Market view hides TP/SL
+```
+
+Then run Step 4:
 
 ```javascript
 mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
@@ -88,16 +102,39 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
     visible[3].focus(); nativeSet.call(visible[3], 'SL_PRICE');
     visible[3].dispatchEvent(new Event('input', {bubbles: true}));
     visible[3].dispatchEvent(new Event('change', {bubbles: true}));
-    return 'TP=TP_PRICE SL=SL_PRICE';
+    // Verify values actually landed
+    var tp_got = visible[1].value, sl_got = visible[3].value;
+    if (String(tp_got) === 'TP_PRICE' && String(sl_got) === 'SL_PRICE') {
+      return 'OK: TP=' + tp_got + ' SL=' + sl_got;
+    }
+    return 'VERIFY_FAIL: tp=' + tp_got + ' sl=' + sl_got;
   }
-  return 'fail: ' + visible.length + ' inputs';
+  return 'BLOCKER_FAIL: only ' + visible.length + ' inputs visible — TP/SL section collapsed. EXPAND Exits panel first, then re-run Step 4. DO NOT PROCEED TO STEP 5.';
 })()`)
 ```
+
+**GATE: Before running Step 5, check that Step 4 returned a string starting with "OK:".
+If it returned "BLOCKER_FAIL" or "VERIFY_FAIL", stop and fix the state. NEVER execute
+a market order without confirmed TP/SL set.**
 
 **For LONG:** TP must be ABOVE current price, SL must be BELOW.
 **For SHORT:** TP must be BELOW current price, SL must be ABOVE.
 
-### Step 5: Execute Order
+### Step 4.5: Side-Sanity Gate (MANDATORY — do NOT skip)
+
+After Step 4 returned `OK: TP=X SL=Y`, read the current quote and assert:
+- LONG → `tp > entry > sl`. If not, ABORT (do not click Buy/Sell).
+- SHORT → `sl > entry > tp`. If not, ABORT (do not click Buy/Sell).
+
+A wrong-side TP/SL fills at market and instantly stops out. Cycle-7 violators
+(JTOUSDT/SUIUSDT/OPUSDT/KITEUSDT/BTCUSDT/ADAUSDT/LINKUSDT) were opened because
+agents ignored the `BLOCKER_FAIL` string and clicked Buy/Sell anyway.
+
+**`tools/tv_paper_tpsl_audit.py` now runs as a watchdog** — any position you
+open without TP/SL (or with inverted TP/SL) is broadcast on the Redis bus
+tagged with the time window. Do not be the agent that trips it.
+
+### Step 5: Execute Order — **ONLY if Steps 4 AND 4.5 passed**
 ```javascript
 mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
   var b = document.querySelectorAll('button');
@@ -111,8 +148,37 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
 })()`)
 ```
 
-### Step 6: Verify Execution
-Take screenshot and confirm the position appeared in the positions list.
+### Step 6: Verify Execution — **MANDATORY TP/SL AUDIT**
+After execute, read the positions row for the newly-filled pick and **confirm TP and SL
+columns are populated**. If either is blank, the trade opened without protection — use
+the Protect Position dialog IMMEDIATELY to set them before doing anything else:
+
+```javascript
+mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
+  var rows = document.querySelectorAll('table tr');
+  for (var i = 0; i < rows.length; i++) {
+    var cells = rows[i].querySelectorAll('td');
+    if (cells.length >= 10) {
+      var sym = cells[0].textContent.trim();
+      if (sym === 'BINANCE:SYMBOL_HERE') {
+        var tp = cells[4].textContent.trim();
+        var sl = cells[5].textContent.trim();
+        if (!tp || !sl) {
+          return 'VIOLATION: ' + sym + ' opened without TP/SL. Click Protect Position now.';
+        }
+        return 'OK: TP=' + tp + ' SL=' + sl;
+      }
+    }
+  }
+  return 'nf';
+})()`)
+```
+
+If the audit returns "VIOLATION:", click the `button[data-name="edit-settings-cell-button"]`
+on that position's row, fill TP/SL in the Protect Position dialog, and click Confirm.
+
+**Never leave a market order unprotected.** This is a hard rule. Positions without TP/SL
+accumulate runaway losses on drawdown.
 
 ## Closing a Position
 

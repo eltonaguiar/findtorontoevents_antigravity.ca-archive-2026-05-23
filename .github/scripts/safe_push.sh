@@ -11,6 +11,8 @@ set -uo pipefail
 
 MAX_RETRIES=7
 INITIAL_BACKOFF=2  # seconds
+GIT_NET_TIMEOUT=60  # seconds — kill hanging git pull/push so we retry instead of
+                     # burning the job's timeout-minutes waiting on one stuck call.
 
 REMOTE_URL="${1:-}"
 
@@ -46,14 +48,16 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Remember our commit before pull so we can detect if rebase dropped it
     PRE_PULL_HEAD=$(git rev-parse HEAD 2>/dev/null)
 
-    # Pull latest before push — rebase keeps history linear
+    # Pull latest before push — rebase keeps history linear.
+    # Bounded by GIT_NET_TIMEOUT so a hung network call cannot burn the whole
+    # workflow timeout-minutes (root cause of chronic "cancelled" runs).
     pull_ok=true
-    git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
+    timeout "${GIT_NET_TIMEOUT}" git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
         pull_ok=false
-        echo "Rebase failed, aborting rebase and trying merge strategy..."
+        echo "Rebase failed or timed out, aborting rebase and trying merge strategy..."
         git rebase --abort 2>/dev/null || true
         # Use -X ours to preserve our local commits over remote on conflict
-        if ! git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize; then
+        if ! timeout "${GIT_NET_TIMEOUT}" git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize; then
             echo "WARNING: Merge pull also failed on attempt $attempt"
         fi
     }
@@ -89,9 +93,9 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     push_output=""
     push_rc=0
     if [ -n "$REMOTE_URL" ]; then
-        push_output=$(git push "$REMOTE_URL" HEAD:main 2>&1) || push_rc=$?
+        push_output=$(timeout "${GIT_NET_TIMEOUT}" git push "$REMOTE_URL" HEAD:main 2>&1) || push_rc=$?
     else
-        push_output=$(git push origin main 2>&1) || push_rc=$?
+        push_output=$(timeout "${GIT_NET_TIMEOUT}" git push origin main 2>&1) || push_rc=$?
     fi
 
     echo "$push_output" | _sanitize

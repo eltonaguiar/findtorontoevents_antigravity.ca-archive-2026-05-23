@@ -9,6 +9,8 @@ set -euo pipefail
 
 MAX_RETRIES=5
 INITIAL_BACKOFF=3  # seconds
+GIT_NET_TIMEOUT=60  # seconds — kill hanging git network ops (pull/push) so we actually retry
+                     # instead of burning the job's timeout-minutes waiting on one hung call.
 
 commit_msg="$1"
 shift
@@ -55,11 +57,11 @@ backoff=$INITIAL_BACKOFF
 for attempt in $(seq 1 $MAX_RETRIES); do
     echo "=== Push attempt $attempt/$MAX_RETRIES ==="
 
-    # Fresh pull before each attempt
-    git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
-        echo "Rebase failed, trying merge strategy..."
+    # Fresh pull before each attempt (bounded by GIT_NET_TIMEOUT to avoid hangs)
+    timeout "${GIT_NET_TIMEOUT}" git pull --rebase --no-recurse-submodules origin main 2>&1 | _sanitize || {
+        echo "Rebase failed or timed out, trying merge strategy..."
         git rebase --abort 2>/dev/null || true
-        git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize || true
+        timeout "${GIT_NET_TIMEOUT}" git pull --no-rebase --no-recurse-submodules -X ours origin main 2>&1 | _sanitize || true
     }
 
     # Restore our stashed changes
@@ -94,8 +96,8 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Only commit if HEAD doesn't already have our message (avoid duplicate commits)
     git diff --cached --quiet || git commit -m "$commit_msg" 2>/dev/null || true
 
-    # Push — capture exit code for retry logic
-    push_output=$(git push origin main 2>&1) && push_rc=0 || push_rc=$?
+    # Push — capture exit code for retry logic (bounded so hangs don't burn job time)
+    push_output=$(timeout "${GIT_NET_TIMEOUT}" git push origin main 2>&1) && push_rc=0 || push_rc=$?
     echo "$push_output" | _sanitize
 
     if [ $push_rc -eq 0 ]; then

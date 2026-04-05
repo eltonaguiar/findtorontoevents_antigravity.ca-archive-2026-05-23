@@ -3,14 +3,16 @@ name: DNA Genome Daily Pipeline
 on:
   push:
     branches: [main]
+    # NOTE: GitHub Actions rejects workflows that use both `paths` and
+    # `paths-ignore` on the same trigger. Use negation patterns in `paths`
+    # instead to exclude output files written by this workflow (prevents
+    # self-trigger loop).
     paths:
       - 'genome/**'
       - '.github/workflows/genome-daily-pipeline.yml'
-    paths-ignore:
-      # Output files written by this workflow — prevents self-trigger loop
-      - 'genome/active_picks.json'
-      - 'genome/data/**'
-      - 'genome/results/**'
+      - '!genome/active_picks.json'
+      - '!genome/data/**'
+      - '!genome/results/**'
   schedule:
     - cron: '0 */3 * * *'  # Every 3 hours
   workflow_dispatch:
