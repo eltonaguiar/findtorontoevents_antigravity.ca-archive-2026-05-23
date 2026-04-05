@@ -1189,6 +1189,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"mastered_pair({_ms[:12]}+{_msym[:8]}):+10")
             break
 
+    # 2026-04-05: SHARP TOOLS EDGE MAP - st_fear_greed_contrarian CROWN JEWEL.
+    # Validated on 525 closed picks, overall 61.9% WR. Per-symbol LONG verified:
+    # LTC 96% (n=25), BNB 93% (n=28), TRX 85% (n=13), XRP 82% (n=34), DOT 77% (n=35), LINK 75% (n=12).
+    # Boost is LARGER than mastered_pair because WR>75% on all 6 pairs.
+    _sharp_fear_greed = {"LTCUSDT","BNBUSDT","TRXUSDT","XRPUSDT","DOTUSDT","LINKUSDT"}
+    if ("fear_greed" in _strat_low and _dir_up in ("LONG","BUY")
+        and any(_sym_up.startswith(s) for s in _sharp_fear_greed)):
+        score += 12
+        penalties.append(f"sharp_fear_greed+{_sym_up[:8]}:+12")
+
     # 2026-04-05: QUALITY FILTER BOOSTS (user-verified asset-class edges).
     # CRYPTO filter: trust>=3.5 AND strat_fwd_wr>=50% -> 60.3% WR (+16.8pp, n=2881)
     # EQUITY filter: strat_fwd_wr>=60% AND strat_fwd_pf>=1.5 -> 65% WR (+31.3pp, n=531)
@@ -2042,6 +2052,24 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 6
             penalties.append(f"dead_zone_evening(h={_utc_hour}):-6")
 
+        # Q7b. ASSET-CLASS SPECIFIC SAFETY WINDOWS (Audit 2026-04-05)
+        # EQUITY: US Market Open (13-15 UTC) is the institutional edge for stocks.
+        # FOREX: London/NY overlap (08-16 UTC) is the high-liquidity alpha peak.
+        _ac_val = str(pick.get("asset_class", pick.get("mode", ""))).upper()
+        if "EQUITY" in _ac_val or "STOCK" in _ac_val:
+            if 13 <= _utc_hour <= 15:
+                score += 12
+                penalties.append(f"equity_us_open_bonus(h={_utc_hour}):+12")
+        elif "FOREX" in _ac_val or "FX" in _ac_val:
+            if 8 <= _utc_hour <= 16:
+                score += 8
+                penalties.append(f"forex_liquidity_bonus(h={_utc_hour}):+8")
+        
+        # Penalize "Morning Noise" (06-12 UTC) - Identified as -$125 PnL drain
+        if 6 <= _utc_hour <= 12 and not ("EQUITY" in _ac_val or "STOCK" in _ac_val):
+            score -= 5
+            penalties.append(f"morning_noise_penalty(h={_utc_hour}):-5")
+
         # Q8. DAY-OF-WEEK EDGE — UPDATED 2026-04-03 (1952 closed picks):
         # Tuesday: 50.5% WR (best, only profitable day)
         # Sunday: 14.2% WR over 281 trades (worst, massively significant)
@@ -2308,9 +2336,12 @@ _SOURCE_SYSTEM_SCORES = {
     "prediction_market_consensus": 10,
     "cross_aggregation": 8,
     # 2026-04-05: Closed-pick analysis on 3017 trades reveals source skew
-    "claude_gainer_st": 8,      # W:L 2.05x (31.4% winners vs 15.3% losers)
+    "claude_gainer_st": 10,     # W:L 2.05x (Elite Crypto 70.0% WR, audit 2026-04-05)
+    "stocks_competition": 15,   # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
+    "multi_asset_copytrader": 5, # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
     "alpha_engine": -5,         # W:L 0.74x (27.5% winners vs 37.3% losers)
-    # Underperformers (penalty)
+    # Underperformers / Drains (penalty)
+    "claude_gainer": -50,       # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
     "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks
     "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
 }
