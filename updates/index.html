@@ -117,6 +117,41 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 4, 2026 - BOND panel fix + EQUITY inverse-strategy MC retraction -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="bond,equity,monte-carlo,inverse,retraction,dashboard,non-crypto,nfa" data-category="trading" data-types="fix,improvement">
+      <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#a855f7;">BOND panel fix</strong> + EQUITY inverse-ban claim <strong style="color:#ef4444;">retracted after Monte Carlo</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-fix">BOND category shipped</span>
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">MC retraction</span>
+        <span class="badge badge-improvement">10K-iter bootstrap</span>
+      </div>
+
+      <h4 style="color:#a855f7;margin:14px 0 6px">BOND added to Non-Crypto panel</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em"><code>audit_dashboard/template.html:3553</code> &mdash; the <code>categories</code> array in <code>renderNonCryptoPanel()</code> stopped at ETF. BOND category was excluded from the Non-Crypto panel entirely despite <strong>57% WR, PF 25.9, expectancy +0.71</strong> on n=8. Added BOND entry with purple/scroll icon + <code>matchCategory</code> branch for BOND/BONDS.</p>
+
+      <h4 style="color:#ef4444;margin:14px 0 6px">&#x26A0;&#xFE0F; Retraction: &ldquo;ban losing equity strategies + flip to inverse&rdquo; plan</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em">Earlier in this session I claimed 5 equity strategies were losing and a DNA-style inverse transform produced +30% edge on n=15. <strong>Monte Carlo testing (10,000 bootstrap + 10,000 permutation) on the true n=81 dataset disproved that claim.</strong></p>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px">True n</th><th style="padding:6px">True WR</th><th style="padding:6px">True PnL</th><th style="padding:6px">Verdict</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">Breakout Momentum</td><td style="padding:6px;text-align:center">55</td><td style="padding:6px;text-align:center">43.6%</td><td style="padding:6px;text-align:center;color:#22c55e">+12.81%</td><td style="padding:6px;color:#22c55e">WINNING</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">Classic Momentum</td><td style="padding:6px;text-align:center">13</td><td style="padding:6px;text-align:center">38.5%</td><td style="padding:6px;text-align:center;color:#22c55e">+15.75%</td><td style="padding:6px;color:#22c55e">WINNING</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">quality-minus-junk</td><td style="padding:6px;text-align:center">21</td><td style="padding:6px;text-align:center">66.7%</td><td style="padding:6px;text-align:center;color:#22c55e">+19.07%</td><td style="padding:6px;color:#22c55e">WINNING</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">vol-contraction-scout</td><td style="padding:6px;text-align:center">11</td><td style="padding:6px;text-align:center">45.5%</td><td style="padding:6px;text-align:center;color:#ef4444">&minus;4.32%</td><td style="padding:6px;color:#f59e0b">losing (small n)</td></tr>
+          <tr><td style="padding:6px">macd-hidden-div-scout</td><td style="padding:6px;text-align:center">4</td><td style="padding:6px;text-align:center">25.0%</td><td style="padding:6px;text-align:center;color:#ef4444">&minus;8.22%</td><td style="padding:6px;color:#f59e0b">losing (tiny n)</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em"><strong>Inverse MC on full n=81:</strong> inverse WR 44.4% (95% CI [33.3, 55.6]%), mean net PnL &minus;0.88%/trade, permutation p=0.9455 (fail to reject null). P(positive cum PnL over 30 trades)=16.5%; over 100=3.2%; over 300=0.07%. <strong>Inverse has no edge.</strong> Only 2 of 5 strategies are genuinely losing, and both have samples too small (n=4, n=11) to justify a ban.</p>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em">The <strong>directional</strong> finding still holds: mean-reversion strategies (RSI2, Bollinger, Short-Term Reversal) lead on recent EQUITY WR. But the &ldquo;ban momentum + flip to inverse&rdquo; conclusion does NOT survive statistical scrutiny.</p>
+
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.88em;color:#777">Artifacts: <code>alpha_engine/data/equity_inverse_monte_carlo_2026-04-04.json</code>, <code>tools/monte_carlo_equity_inverse.py</code>, <code>strategy_health/data/equity_inverse_registry.json</code>.</p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:14px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> This is a documented self-retraction: an eyeballed 15-trade slice looked like edge; 10K-iter MC on the full population showed no edge. Always bootstrap/permutation-test strategy claims before acting on small slices. Past performance is not indicative of future results.
+      </p>
+    </div>
+
     <!-- Update: April 4, 2026 - Institutional Hardening: 365-Day Audit + Whale Concentration Index -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="audit,institutional,whale,wci,equity,stocks,pnl,alpha,hardening" data-category="trading" data-types="improvement,feature">
       <div class="update-date">Apr 4, 2026 &mdash; Institutional Hardening: 365-Day Audit + Whale Concentration Index</div>
