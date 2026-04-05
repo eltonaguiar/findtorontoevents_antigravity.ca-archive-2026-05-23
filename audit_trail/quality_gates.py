@@ -402,6 +402,16 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     ("quan_engine_scalp", "ADAUSDT"),     # 0/7 WR, -4.19% PnL
     ("quan_engine_scalp", "ICPUSDT"),     # 4/37 WR (10.8%), -16.40% PnL
     ("quan_engine_scalp", "SOLUSDT"),     # 3/20 WR (15%), -8.02% PnL
+    # 2026-04-05 claude-bus-setup (bus task 3): enhanced_ml_A_xgboost per-symbol
+    # audit on 104 closed picks. Strategy overall 32.7%WR PF=0.73. Winners kept
+    # (SEI 100%, CHZ 86%, JTO 57%, ETC 100% — mutate-before-kill policy).
+    # These specific symbol-pairs have proven 0-33% WR + negative PnL: hard-block.
+    ("enhanced_ml_A_xgboost", "TRXUSDT"),   # 0/38 WR, -76% PnL (worst) — already -20 penalty, now hard-block
+    ("enhanced_ml_A_xgboost", "FILUSDT"),   # 2/9 WR (22%), -8% PnL
+    ("enhanced_ml_A_xgboost", "TIAUSDT"),   # 0/3 WR, -6% PnL
+    ("enhanced_ml_A_xgboost", "FETUSDT"),   # 0/2 WR, -4% PnL
+    ("enhanced_ml_A_xgboost", "SOLUSDT"),   # 0/2 WR, -4% PnL
+    ("enhanced_ml_A_xgboost", "WLDUSDT"),   # 1/3 WR (33%), -1% PnL
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
