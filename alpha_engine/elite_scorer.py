@@ -2029,6 +2029,24 @@ def compute_elite_score(
     breakdown["source_direction_adj"] = _source_adj
     score += _source_adj
 
+    # 2026-04-05: "Distribution Cascade" signature boost (from KITE +8.7% forensic)
+    # When a SHORT pick carries tsmom/trend-continuation indicators AND BTC is bearish:
+    #   - momentum_14d rank in bottom quintile (already filtered by tsmom)
+    #   - realized_vol_ann >= 100% (high-vol name)
+    # Boost SHORTs by +4 when signature present. Strategies include tsmom_volscaled.
+    try:
+        _pick_mom = pick.get("momentum_pct") or pick.get("momentum_14d")
+        _pick_vol = pick.get("realized_vol_ann") or pick.get("volatility")
+        _btc_regime = (pick.get("btc_regime") or pick.get("regime") or "").upper()
+        if (_direction_for_source in ("SELL", "SHORT")
+            and _pick_mom is not None and float(_pick_mom) <= -15
+            and _pick_vol is not None and float(_pick_vol) >= 100
+            and ("BEAR" in _btc_regime or "CHOP" in _btc_regime)):
+            breakdown["distribution_cascade_boost"] = +4
+            score += 4
+    except (TypeError, ValueError):
+        pass
+
     # =========================================================================
     # 4c2. Volatility predictability score (-10 to +10 pts)
     #      Neural net + closed picks confirm ATR% is #1 predictive feature.
