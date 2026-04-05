@@ -17,37 +17,34 @@ Place, close, and manage positions across 5 paper trading portfolios via Trading
 | BROKIE | ~$1K | Low-risk proven, always set TP/SL | 0.75x ATR | 1.5x ATR |
 | zerounderscore | ~$100K | Diversified smart picks, balanced L/S | 1x ATR | 2x ATR |
 
-## CRITICAL: Account Switching Procedure
+## CRITICAL: Account Switching (DOM click — reliable)
 
-Account switching is unreliable via mouse clicks alone. Follow this exact procedure:
+**DO NOT use mouse coordinates** — row y-positions shift with scroll/window size. Use DOM:
 
-### Step 1: Open Account Dropdown
+### Step 1: Open dropdown
 ```javascript
-// Click the account selector button (coordinates near x=192, y=55)
-mcp__tradingview-desktop__ui_mouse_click(x=192, y=55)
+mcp__tradingview-desktop__ui_evaluate(expression=`document.querySelector('button.dropdownButton-dm1wtgNn').click(); 'opened'`)
 ```
 
-### Step 2: Find Target Account
+### Step 2: Click target account row by exact text
 ```javascript
-// Use ui_find_element to get exact coordinates
-mcp__tradingview-desktop__ui_find_element(query="ACCOUNT_NAME", strategy="text")
+mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
+  var divs = document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');
+  for (var i=0; i<divs.length; i++) {
+    if (divs[i].textContent.trim() === 'TARGET_NAME') { divs[i].click(); return 'clicked'; }
+  }
+  return 'not found';
+})()`)
 ```
+Replace `TARGET_NAME` with exact row text (no "USD" suffix): `THEWINNERS`, `SCALPER`, `TESTER`, `TRUSTOURSCORE`, `BROKIE`, or `zerounderscore`.
 
-### Step 3: Click Target Account
+### Step 3: VERIFY (MANDATORY)
 ```javascript
-// Click the span element with exact account name
-mcp__tradingview-desktop__ui_mouse_click(x=FOUND_X, y=FOUND_Y)
+mcp__tradingview-desktop__ui_evaluate(expression=`document.querySelector('span.accountName-dm1wtgNn').textContent.trim()`)
 ```
+Returned string must match target. If not, repeat steps 1-2.
 
-### Step 4: VERIFY Switch (MANDATORY)
-```javascript
-// Take screenshot and visually confirm the header shows correct account name
-mcp__tradingview-desktop__capture_screenshot(region="full")
-// READ the screenshot and confirm "Paper Trading > ACCOUNT_NAME USD" in header
-// If wrong account, REPEAT steps 1-4
-```
-
-**NEVER place a trade without verifying the account name in the header first.**
+**NEVER place a trade without verifying the account name first.**
 
 ## Placing a Trade
 
@@ -187,8 +184,26 @@ Key scoring rules:
 - **SHORT outperforms LONG** in BEAR regime (56% vs 49% WR)
 - **LONG + conf >= 0.80 = worst combo** (25% WR)
 
+## Position Sizing Justification (MANDATORY)
+
+Every trade MUST include a written justification for its position size BEFORE execution. State:
+
+1. **Size chosen** (e.g., "3% of balance" or "5%")
+2. **Why this size** — link it to one or more of: confidence score, trust tier, R:R, regime, correlation with existing positions, portfolio theme, liquidity, or volatility
+3. **Deviation reason (if any)** — if you size differently than default for this portfolio, explain why (e.g., "downsized to 2% because SHORT in BEAR regime with low-trust strategy", "upsized to 8% because trust-7 PROVEN tier + 0.77 confidence sweet spot + uncorrelated to book")
+
+Default sizing per portfolio (unless justified otherwise):
+- SCALPER: 3-5% (tight stops allow larger % exposure)
+- TESTER: 2-4% (experimental = smaller)
+- TRUSTOURSCORE: 5-10% (high conviction allowed)
+- BROKIE: 5-10% (tiny account, must meaningfully move balance)
+- zerounderscore: 2-5% (diversified = smaller per-position)
+
+If you place multiple differently-sized trades in one session, output a summary table with the size and justification for each. No trade goes in without a stated reason.
+
 ## DO NOT
 - Place trades without verifying account first
+- Place trades without stating position-size justification
 - Use flat commission - use percentage-based (0.04-0.05%)
 - Skip TP/SL on any trade
 - Go all LONGs in BEAR regime
