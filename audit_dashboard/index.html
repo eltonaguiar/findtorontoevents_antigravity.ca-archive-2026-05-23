@@ -9042,7 +9042,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderVerifiedAlpha();
 });
 
-el('btn-trust-book-toggle').addEventListener('click', function() {
+(function(){var _btnTB = el('btn-trust-book-toggle'); if (_btnTB) _btnTB.addEventListener('click', function() {
   if (trustBookNarrowed()) {
     window._hfTrustBook = false;
     window._provenOnlyFilter = false;
@@ -9053,10 +9053,10 @@ el('btn-trust-book-toggle').addEventListener('click', function() {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});
+});})();
 
 // Verified Alpha preset - only verified PM / audited pro-trader rows ??
-el('btn-verified-alpha').addEventListener('click', () => {
+(function(){var _btnVA = el('btn-verified-alpha'); if (_btnVA) _btnVA.addEventListener('click', () => {
   resetPickFilters();
   el('f-sort').value = 'score_desc';
   window._verifiedAlphaFilter = true;
@@ -9067,7 +9067,7 @@ el('btn-verified-alpha').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});
+});})();
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
