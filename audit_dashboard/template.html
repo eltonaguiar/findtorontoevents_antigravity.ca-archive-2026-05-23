@@ -3100,7 +3100,8 @@ function renderSummary() {
   const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
-  const baseVisibleActivePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true });
+  // When _showAllPicks is ON, also include resolved picks so summary stats match table's raw-pool view
+  const baseVisibleActivePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true, includeResolved: window._showAllPicks === true });
   let activePicks = baseVisibleActivePicks.slice();
   let closedPicks = getBaseVisibleClosedPicks();
   const loadedActiveUniverse = ((D.picks || {}).active || []).length;
@@ -6542,19 +6543,22 @@ function renderPicks() {
   // Hide resolved picks (TP HIT + SL HIT) by default - not active entries anymore
   // User can toggle TP winners back on with the button; SL hits always hidden
   const _isResolved = p => {
-    const rl = p._resolved_live || '';
-    const st = p.status || '';
-    const oc = p.outcome || '';
+    const rl = (p._resolved_live || '').toUpperCase();
+    const st = (p.status || '').toUpperCase();
+    const oc = (p.outcome || '').toUpperCase();
     return rl === 'TP_HIT' || rl === 'SL_HIT' || st === 'TP_HIT' || st === 'SL_HIT' || oc === 'TP_HIT' || oc === 'SL_HIT';
   };
   const _isTpHit = p => {
-    return (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT');
+    return ((p._resolved_live || '').toUpperCase() === 'TP_HIT' || (p.status || '').toUpperCase() === 'TP_HIT' || (p.outcome || '').toUpperCase() === 'TP_HIT');
   };
-  activePicks = activePicks.filter(p => {
-    if (!_isResolved(p)) return true;  // Not resolved - keep
-    if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on - keep
-    return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) - hide
-  });
+  // When _showAllPicks is ON, show resolved picks too so user sees full 154 pool.
+  if (!window._showAllPicks) {
+    activePicks = activePicks.filter(p => {
+      if (!_isResolved(p)) return true;  // Not resolved - keep
+      if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on - keep
+      return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) - hide
+    });
+  }
   // ?? Build proven strategy stats from closed picks (for Proven Confluence Boost) ??
   // Groups closed picks by strategy name ? {trades, wins, avgPnl, wr, pf}
   // Used by computeScore to boost picks when agreeing strategies are historically proven.
@@ -6964,11 +6968,12 @@ function renderPicks() {
   const regimeBanner = `<div style="background:${regimeColor}15;border:1px solid ${regimeColor}55;border-radius:8px;padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-size:16px">${regimeIcon}</span><span style="color:${regimeColor};font-weight:600">Market Regime: ${_marketRegime}</span><span style="color:#9ca3af">\u2014 ${regimeTip}</span><button onclick="(async()=>{try{const[r,h,f]=await Promise.all([fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/regime_report.json?'+Date.now()).then(r=>r.json()).catch(()=>null),fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/hmm_regime.json').then(r=>r.json()).catch(()=>null),fetch('https://api.alternative.me/fng/?limit=1').then(r=>r.json()).catch(()=>null)]);if(r)window._regimeFlipData=r;if(h)window._hmmRegimeData=h;if(f)window._fearGreedValue=parseInt(f?.data?.[0]?.value||50);renderPicks();renderSummary();}catch(e){}})()" style="margin-left:auto;background:${regimeColor}33;color:${regimeColor};border:1px solid ${regimeColor}55;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;font-weight:600" title="Re-fetch regime data (flip detector + HMM + Fear&amp;Greed) and recalculate">Refresh Regime</button></div>`;
 
   // Count resolved picks from ALL data (before filtering) for toggle button + info
-  const _allRaw = (D.picks?.active || []);
-  const _tpHitCount = _allRaw.filter(p => p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT').length;
-  const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
+  // When _showAllPicks is ON, use active_raw pool; otherwise use regular active pool
+  const _allRaw = (window._showAllPicks && D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : (D.picks?.active || []);
+  const _tpHitCount = _allRaw.filter(p => (p._resolved_live || '').toUpperCase() === 'TP_HIT' || (p.status || '').toUpperCase() === 'TP_HIT' || (p.outcome || '').toUpperCase() === 'TP_HIT').length;
+  const _slHitCount = _allRaw.filter(p => (p._resolved_live || '').toUpperCase() === 'SL_HIT' || (p.status || '').toUpperCase() === 'SL_HIT' || (p.outcome || '').toUpperCase() === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
-  const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
+  const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries. Note: SL hits are hidden by default; when 'Show All Picks' is ON, both TP and SL resolved picks are visible.">${_tpLabel}</button>`;
   // Show-All toggle: bypass BOTH backend gates (passes_active_gate) AND client quality filters
   // (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool.
   // Reads from picks.active_raw (~170 picks) when available, else falls back to picks.active (~35).
