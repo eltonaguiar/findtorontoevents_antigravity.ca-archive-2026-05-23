@@ -1537,6 +1537,189 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Forex/Commodity Null-Exit-Price Healer (2026-04-04)
+# ---------------------------------------------------------------------------
+# Problem: 540+ forex/commodity/equity/bond picks in secondary data files
+# (closed_picks_fast.json, augmented_training.json, forex_futures_picks.json,
+# consolidated_portfolios.json) have status=CLOSED/WON/LOST/EXPIRED but
+# exit_price=None and pnl_pct=None. These bypass the canonical
+# closed_picks.json resolver so they never get healed.
+#
+# Root cause: The non-crypto resolver (resolve_active_non_crypto) only
+# writes TP/SL hits to closed_picks.json. Picks that are closed by OTHER
+# pipelines (e.g. expiry scripts, scanners that write closed_picks_fast.json
+# directly) skip the resolver entirely. When yfinance fails to return a
+# price for forex (EURUSD=X) or commodity (GC=F) symbols, those picks end
+# up marked CLOSED with exit_price=None.
+#
+# Fix: Sweep secondary data files and heal null exit_price picks by
+# fetching live yfinance price OR falling back to breakeven
+# (exit_price = entry_price, exit_reason=RESOLVE_FAILED_BREAKEVEN), mirroring
+# the crypto fallback already present in resolve_single_pick().
+
+NON_CRYPTO_SECONDARY_FILES = [
+    DATA_DIR / "closed_picks_fast.json",
+    DATA_DIR / "augmented_training.json",
+    Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "forex_futures_picks.json",
+    Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "consolidated_portfolios.json",
+]
+
+
+def _extract_picks_from_obj(obj):
+    """Return (picks_list, mutate_callback) pairs found under obj.
+    Handles: top-level list, {picks: [...]}, {closed_picks: [...]},
+    {portfolios: [{trades_list: [...]}, ...]}.
+    """
+    out = []
+    if isinstance(obj, list):
+        # Only accept if first item looks like a pick
+        if obj and isinstance(obj[0], dict) and ("exit_price" in obj[0] or "entry_price" in obj[0]):
+            out.append(obj)
+        return out
+    if isinstance(obj, dict):
+        for key in ("picks", "closed_picks", "trades_list", "closed", "items", "history"):
+            v = obj.get(key)
+            if isinstance(v, list) and v and isinstance(v[0], dict) and ("exit_price" in v[0] or "entry_price" in v[0]):
+                out.append(v)
+        # Recurse into dict/list children (for portfolios[].trades_list etc.)
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                out.extend(_extract_picks_from_obj(v))
+    return out
+
+
+def heal_null_exit_prices_non_crypto(dry_run: bool = False) -> dict:
+    """Heal forex/commodity/equity/bond closed picks that have null exit_price.
+
+    Scans secondary data files that aren't touched by the canonical
+    closed_picks.json resolver. Applies the breakeven-fallback pattern:
+    attempt live yfinance fetch first, then fall back to
+    exit_price=entry_price with exit_reason=RESOLVE_FAILED_BREAKEVEN so
+    these picks stop corrupting backtest/audit aggregates.
+    """
+    report = {
+        "files_scanned": 0, "files_modified": 0,
+        "picks_scanned": 0, "healed_with_price": 0,
+        "healed_breakeven": 0, "skipped": 0,
+        "by_asset_class": {},
+    }
+
+    price_cache: dict = {}
+
+    for source_file in NON_CRYPTO_SECONDARY_FILES:
+        if not source_file.exists():
+            continue
+        try:
+            with open(source_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            log.warning("heal_null_exit: failed to load %s: %s", source_file, e)
+            continue
+
+        report["files_scanned"] += 1
+        pick_lists = _extract_picks_from_obj(data)
+        if not pick_lists:
+            continue
+
+        file_modified = False
+        for picks in pick_lists:
+            for pick in picks:
+                if not isinstance(pick, dict):
+                    continue
+                if not _is_non_crypto(pick):
+                    continue
+
+                report["picks_scanned"] += 1
+                status = str(pick.get("status", "")).upper()
+                exit_raw = pick.get("exit_price")
+                entry = _safe_float(pick.get("entry_price"))
+
+                # Only heal closed picks with null exit AND a valid entry
+                if status not in ("CLOSED", "EXPIRED", "WON", "LOST"):
+                    continue
+                if exit_raw is not None and _safe_float(exit_raw) > 0:
+                    continue
+                if entry <= 0:
+                    report["skipped"] += 1
+                    continue
+
+                asset_class = (
+                    str(pick.get("asset_class", pick.get("category", "UNKNOWN"))).upper()
+                    or ("FOREX" if str(pick.get("symbol", "")).endswith("=X")
+                        else "COMMODITY" if str(pick.get("symbol", "")).endswith("=F")
+                        else "UNKNOWN")
+                )
+                if asset_class not in report["by_asset_class"]:
+                    report["by_asset_class"][asset_class] = {
+                        "healed_with_price": 0, "healed_breakeven": 0,
+                    }
+
+                # Try live price fetch (yfinance + cached JSON fallback)
+                sym = pick.get("symbol", "")
+                if sym in price_cache:
+                    live_price = price_cache[sym]
+                else:
+                    live_price = _fetch_yfinance_price(sym) if sym else None
+                    price_cache[sym] = live_price
+
+                direction = _infer_direction(pick)
+                tp = _safe_float(pick.get("take_profit", pick.get("targetPrice", 0)))
+                sl = _safe_float(pick.get("stop_loss", pick.get("stopPrice", 0)))
+
+                if live_price and live_price > 0:
+                    # Prefer TP/SL if crossed, else live price
+                    effective_exit = live_price
+                    exit_reason = "PRICE_HEALED"
+                    if direction == "LONG":
+                        if tp > 0 and live_price >= tp:
+                            effective_exit = tp; exit_reason = "TP_HIT_HEALED"
+                        elif sl > 0 and live_price <= sl:
+                            effective_exit = sl; exit_reason = "SL_HIT_HEALED"
+                    else:
+                        if tp > 0 and live_price <= tp:
+                            effective_exit = tp; exit_reason = "TP_HIT_HEALED"
+                        elif sl > 0 and live_price >= sl:
+                            effective_exit = sl; exit_reason = "SL_HIT_HEALED"
+
+                    if not dry_run:
+                        pick["exit_price"] = effective_exit
+                        pnl_pct = compute_pnl(entry, effective_exit, direction)
+                        pick["pnl_pct"] = round(pnl_pct, 6)
+                        pick["status"] = classify_outcome(pnl_pct)
+                        pick["exit_reason"] = exit_reason
+                        pick["direction"] = direction
+                        pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
+                        pick["resolved_by"] = "heal_null_exit_non_crypto"
+                    report["healed_with_price"] += 1
+                    report["by_asset_class"][asset_class]["healed_with_price"] += 1
+                    file_modified = True
+                else:
+                    # Breakeven fallback — mirrors resolve_single_pick() pattern
+                    if not dry_run:
+                        pick["exit_price"] = entry
+                        pick["pnl_pct"] = 0.0
+                        pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
+                        pick["direction"] = direction
+                        pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
+                        pick["resolved_by"] = "heal_null_exit_non_crypto_breakeven"
+                        pick["_resolve_retry_needed"] = True
+                    report["healed_breakeven"] += 1
+                    report["by_asset_class"][asset_class]["healed_breakeven"] += 1
+                    file_modified = True
+
+        if file_modified and not dry_run:
+            try:
+                with open(source_file, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, default=str)
+                report["files_modified"] += 1
+                log.info("heal_null_exit: updated %s", source_file)
+            except Exception as e:
+                log.warning("heal_null_exit: failed to write %s: %s", source_file, e)
+
+    return report
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def main():
@@ -1545,6 +1728,8 @@ def main():
                         help="Preview resolution without modifying files")
     parser.add_argument("--non-crypto", action="store_true",
                         help="Also resolve active non-crypto picks against live TP/SL")
+    parser.add_argument("--heal-null-exit", action="store_true",
+                        help="Sweep secondary files and heal forex/commodity picks with null exit_price")
     args = parser.parse_args()
 
     report = run_outcome_resolver(dry_run=args.dry_run)
@@ -1563,6 +1748,20 @@ def main():
         if nc_report["resolved"] > 0:
             print(f"\n  [NON-CRYPTO] Resolved {nc_report['resolved']} picks "
                   f"(TP: {nc_report['tp_hits']}, SL: {nc_report['sl_hits']})")
+
+    # Heal null exit_price in secondary forex/commodity files
+    # (always runs as part of standard cycle — this is idempotent).
+    if args.heal_null_exit or not args.dry_run:
+        print("\n  [HEAL NULL EXIT] Sweeping forex/commodity secondary files...")
+        heal_report = heal_null_exit_prices_non_crypto(dry_run=args.dry_run)
+        print(f"  Files scanned: {heal_report['files_scanned']} | "
+              f"modified: {heal_report['files_modified']} | "
+              f"picks scanned: {heal_report['picks_scanned']}")
+        print(f"  Healed w/ live price: {heal_report['healed_with_price']} | "
+              f"breakeven fallback: {heal_report['healed_breakeven']}")
+        for ac, counts in heal_report.get("by_asset_class", {}).items():
+            print(f"    {ac}: price={counts['healed_with_price']} "
+                  f"breakeven={counts['healed_breakeven']}")
 
     if args.dry_run:
         print("\n  [DRY RUN] No files were modified.\n")
