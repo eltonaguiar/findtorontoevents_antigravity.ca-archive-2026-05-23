@@ -48,6 +48,17 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     # Remember our commit before pull so we can detect if rebase dropped it
     PRE_PULL_HEAD=$(git rev-parse HEAD 2>/dev/null)
 
+    # BUG FIX 2026-04-05: stash unstaged/untracked before rebase, pop after.
+    # Without this, rebase fails with "cannot pull with rebase: You have unstaged
+    # changes" when generators leave working-tree modifications. Observed in
+    # enhanced-ml-crypto.yml run 24001259151 (all 7 push attempts failed).
+    STASHED=false
+    if ! git diff --quiet HEAD 2>/dev/null || [ -n "$(git ls-files --others --exclude-standard 2>/dev/null)" ]; then
+        if git stash push --include-untracked --quiet -m "safe_push-pre-rebase-$$" 2>/dev/null; then
+            STASHED=true
+        fi
+    fi
+
     # Pull latest before push — rebase keeps history linear.
     # Bounded by GIT_NET_TIMEOUT so a hung network call cannot burn the whole
     # workflow timeout-minutes (root cause of chronic "cancelled" runs).
@@ -61,6 +72,12 @@ for attempt in $(seq 1 $MAX_RETRIES); do
             echo "WARNING: Merge pull also failed on attempt $attempt"
         fi
     }
+
+    # Restore stashed working-tree changes (best-effort — if pop conflicts, drop
+    # since this script only ships the committed HEAD, not working-tree state)
+    if [ "$STASHED" = true ]; then
+        git stash pop --quiet 2>/dev/null || git stash drop --quiet 2>/dev/null || true
+    fi
 
     # After git pull --rebase, replayed commits get new SHAs, so PRE_PULL_HEAD is usually NOT an
     # ancestor of HEAD even though nothing was lost. The old merge-base check falsely triggered
