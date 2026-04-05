@@ -743,6 +743,12 @@ def _trust_tier(pick: Dict[str, Any]) -> str:
     return str(pick.get("trust_tier", "") or "").upper()
 
 
+def _has_source_provenance(pick: Dict[str, Any]) -> bool:
+    """Return True when a pick has an explicit, non-placeholder source."""
+    source = str(pick.get("source_system", pick.get("source", "")) or "").strip().lower()
+    return bool(source and source not in {"unknown", "none", "null", "nan"})
+
+
 def _has_strong_audited_pm_history(pick: Dict[str, Any]) -> bool:
     """
     Allow audited PM consensus rows to survive a strict score floor if the
@@ -2055,6 +2061,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    if not _has_source_provenance(pick):
+        logger.debug("Smart gate: missing source provenance")
         return False
 
     score = _float(pick.get("score", 0))
