@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-04-05T03:39:32.908516+00:00",
+  "generated_at": "2026-04-05T05:16:30.287439+00:00",
   "market_regime": "NEUTRAL",
   "btc_price": 0.0,
   "fear_greed": 12,
@@ -10,17 +10,34 @@
         "direction": "SHORT",
         "score": 54.0,
         "grade": "C",
-        "entry": 67130.08,
+        "entry": 67125.2,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 65451.828,
-        "sl": 68137.0312,
+        "tp": 65447.07,
+        "sl": 68132.078,
         "rr": 1.67,
-        "size_pct": 18.5,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
-        "reason": "Prediction market consensus: 1 sources agree SHORT BTCUSDT (score: 0.28, moderate). Sources: polymarket_whale_tracker"
+        "reason": "Prediction market consensus: 2 sources agree SHORT BTCUSDT (score: 0.46, HIGH CONVICTION). Sources: kalshi_signal_agent,"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "direction": "LONG",
+        "score": 54.0,
+        "grade": "C",
+        "entry": 1.3122,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 1.345005,
+        "sl": 1.292517,
+        "rr": 1.67,
+        "size_pct": 25.0,
+        "conviction": "MEDIUM",
+        "strategy": "prediction_market_consensus",
+        "group": "other_XRP",
+        "reason": "Prediction market consensus: 2 sources agree LONG XRPUSDT (score: 0.29, moderate). Sources: polymarket_prediction, kalsh"
       },
       {
         "symbol": "BNBUSDT",
@@ -33,7 +50,7 @@
         "tp": 607.56875,
         "sl": 583.85875,
         "rr": 1.67,
-        "size_pct": 18.5,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "exchange",
@@ -50,54 +67,55 @@
         "tp": 2006.79375,
         "sl": 2089.12375,
         "rr": 1.67,
-        "size_pct": 18.5,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
         "reason": "Prediction market consensus: 1 sources agree SHORT ETHUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent"
-      },
-      {
-        "symbol": "NZDUSD=X",
-        "direction": "LONG",
-        "score": 49.0,
-        "grade": "C",
-        "entry": 0.569411,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 0.58561,
-        "sl": 0.566564,
-        "rr": 5.69,
-        "size_pct": 44.4,
-        "conviction": "LOW",
-        "strategy": "forex_zscore_200d_fade",
-        "group": "other_NZDUSD=X",
-        "reason": "Z-score=-1.81 below 200d SMA (0.58561), RSI=32. Backtest: 68.3% WR on 167 trades (p<0.001)."
       }
     ],
     "hedge": null,
     "diversification": "B",
     "correlation": 0.25,
-    "long_pct": 62.9,
-    "short_pct": 37.0
+    "long_pct": 50.0,
+    "short_pct": 50.0
   },
   "watchlist": [
     {
-      "symbol": "USDCAD=X",
-      "score": 49.0,
+      "symbol": "GC=F",
+      "score": 50.0,
       "grade": "C",
       "direction": "SHORT",
-      "rr": 2.12,
-      "conviction": "LOW",
-      "reason": "Z-score=2.10 above 200d SMA (1.38098), RSI=81. Backtest: 68.3% WR on 167 trades (p<0.001)."
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": "20d momentum=-8.6%, below 50d SMA, volume 12.9x avg. Gold."
     },
     {
-      "symbol": "USDJPY=X",
+      "symbol": "SI=F",
+      "score": 50.0,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": "20d momentum=-12.7%, below 50d SMA, volume 17.9x avg. Silver."
+    },
+    {
+      "symbol": "PL=F",
+      "score": 50.0,
+      "grade": "C",
+      "direction": "SHORT",
+      "rr": 1.67,
+      "conviction": "MEDIUM",
+      "reason": "20d momentum=-6.7%, below 50d SMA, volume 12.6x avg. Platinum."
+    },
+    {
+      "symbol": "NZDUSD=X",
       "score": 49.0,
       "grade": "C",
       "direction": "LONG",
-      "rr": 1.6,
+      "rr": 5.69,
       "conviction": "LOW",
-      "reason": "Carry yield diff=4.5%, 20d momentum=0.76%, vol_ratio=0.83. Burnside et al. (2011): Sharpe 0.9-1.2."
+      "reason": "Z-score=-1.81 below 200d SMA (0.58561), RSI=32. Backtest: 68.3% WR on 167 trades (p<0.001)."
     },
     {
       "symbol": "SOLUSDT",
@@ -107,24 +125,6 @@
       "rr": 1.67,
       "conviction": "LOW",
       "reason": "Prediction market consensus: 1 sources agree LONG SOLUSDT (score: 0.18, moderate). Sources: kalshi_s"
-    },
-    {
-      "symbol": "JNJ",
-      "score": 49.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.33,
-      "conviction": "LOW",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=196.64). Connors RSI-2 equity variant."
-    },
-    {
-      "symbol": "XOM",
-      "score": 49.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "RSI(2)=0.0 pullback in uptrend (above 200d SMA=122.44). Connors RSI-2 equity variant."
     }
   ],
   "warnings": [
