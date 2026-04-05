@@ -575,6 +575,7 @@ BLOCKED_SOURCE_SYSTEMS = {
     "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
     "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
     "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
+    "rocket_scanner",         # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
     # "claude_gainer",        # 14.3% WR → inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR → needs confluence filter + symbol-lock mutation
