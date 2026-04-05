@@ -51,7 +51,7 @@
 
 | ID | Policy | Threshold |
 |---|---|---|
-| A | BT/FWD decay hard-gate | Reject if `fwd_WR < BT_WR − 15pp` AND `n_closed ≥ 20` |
+| A | BT/FWD decay hard-gate | Reject if `fwd_WR < BT_WR − 15pp` AND `n_closed ≥ 20` — **wired:** `audit_trail/hf_policy_thresholds.py` + penalty + Smart Picks exclusion in `quality_gates.py` when `bt_win_rate` is present on the pick |
 | B | Concentration caps | Max 10% equity per symbol, 20% per direction-side, 2 portfolios holding same symbol-direction |
 | C | Tier-1 display default | `agreeing_systems ≥ 2`; single-system tagged `experimental` |
 | D | Strategy retirement | Auto-BANNED if `fwd_WR < 45%` after 30 closed trades |

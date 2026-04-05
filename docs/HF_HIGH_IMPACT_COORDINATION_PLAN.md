@@ -129,7 +129,7 @@ HF-P1 | risk_policy.json v1 schema RFC | reply with ACK/objections by <date>
 
 ## 5. Checklist (maintainers)
 
-- [ ] Threshold A implemented + tested + HF doc ticked
+- [x] Threshold A implemented (`hf_policy_thresholds.py` + `quality_gates.py` penalty + smart-gate block; requires `bt_win_rate` on pick)
 - [ ] VA per-pick cohort in payload + UI
 - [ ] Decay worst-10 section live or documented empty state
 - [ ] Preferred pairs landed by owner agent

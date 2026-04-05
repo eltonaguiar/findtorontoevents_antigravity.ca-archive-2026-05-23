@@ -40,6 +40,19 @@ except ImportError:
     DIRECTION_FILTERED_VARIANTS = {}
 
 try:
+    from audit_trail.hf_policy_thresholds import (
+        decay_hard_gate_triggers,
+        normalize_wr_percent,
+    )
+except ImportError:
+    def decay_hard_gate_triggers(bt_wr, fwd_wr, n_closed, gap_pp=15.0, min_closed=20):
+        return False
+
+    def normalize_wr_percent(value):
+        return None
+
+
+try:
     from audit_trail.forward_degradation_tracker import _is_rehab_variant_strategy
 except ImportError:
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
@@ -1386,6 +1399,21 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 5
         penalties.append(f"proven_track(wr={fwd_wr:.0%},n={fwd_trades:.0f}):+5")
 
+    # 6a. HF THRESHOLD A — BT vs forward decay (user-approved 2026-04-04)
+    # Requires bt_win_rate on pick (dashboard join from strategy leaderboard /
+    # survivor BT). Skips when missing — no penalty for unknown BT.
+    _bt_win = pick.get("bt_win_rate")
+    if decay_hard_gate_triggers(_bt_win, edge_wr, edge_trades):
+        pick["_hf_threshold_a"] = True
+        score -= 45
+        _bt_disp = normalize_wr_percent(_bt_win)
+        _fwd_disp = normalize_wr_percent(edge_wr)
+        _bt_s = ("%.1f" % _bt_disp) if _bt_disp is not None else "?"
+        _fwd_s = ("%.1f" % _fwd_disp) if _fwd_disp is not None else "?"
+        penalties.append(
+            "hf_decay_gate_A(bt=%s%%,fwd=%s%%,n=%d):-45" % (_bt_s, _fwd_s, edge_trades)
+        )
+
     # 7. DIRECTION BIAS — DATA CORRECTED 2026-04-01:
     # Closed analysis: SHORT 50.3% WR (+0.19% avg) vs LONG 43.6% (+0.06% avg)
     # SHORT+highConf+tightRR = 80.0% WR (best combo). Remove SHORT penalty.
@@ -2239,6 +2267,11 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
+    if pick.get("_hf_threshold_a"):
+        logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
         return False
 
     if not _has_source_provenance(pick):
