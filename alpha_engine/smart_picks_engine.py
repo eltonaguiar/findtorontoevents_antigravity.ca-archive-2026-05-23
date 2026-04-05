@@ -123,9 +123,11 @@ BANNED_SYSTEMS = {
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
     "flash-crash-reversal",           # 0% WR active, -3.65% avg PnL
-    "goldmine_1x_consensus",          # 24% WR, -2.73% avg PnL
-    "goldmine_2x_consensus",          # 29% WR, -1.04% avg PnL
-    "goldmine_3x_consensus",          # 12% WR, -2.11% avg PnL
+    # 2026-04-05: UNKILLED — producing +2-4% EQUITY winners (NFLX/ARM/GOOG/LIN/UNH/LLY/IBM/GOOGL/GS/PFE).
+    # Crypto WR was poor (24/29/12%) but EQUITY application works. Mirror unkill in quality_gates.py (087c44ee12).
+    # "goldmine_1x_consensus",        # was 24% crypto WR, now EQUITY winner
+    # "goldmine_2x_consensus",        # was 29% crypto WR, now EQUITY winner
+    # "goldmine_3x_consensus",        # was 12% crypto WR, now EQUITY winner
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
