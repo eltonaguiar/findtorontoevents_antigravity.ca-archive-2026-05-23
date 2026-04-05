@@ -2993,24 +2993,6 @@ function computeOutcomeStats(trades, opts) {
   };
 }
 
-// HOTFIX 2026-04-05: stub definitions for trustBookNarrowed + syncTrustBookUi
-// (from template.html:2996-3014, commit 3a5accee8c). Applied directly to generated
-// index.html because the regenerate pipeline was behind this template fix.
-if (typeof trustBookNarrowed !== 'function') {
-  window.trustBookNarrowed = function() {
-    return !!(window._hfTrustBook || window._provenOnlyFilter);
-  };
-}
-if (typeof syncTrustBookUi !== 'function') {
-  window.syncTrustBookUi = function() {
-    var btn = (typeof el === 'function') ? el('btn-trust-book-toggle') : null;
-    if (!btn) return;
-    var narrowed = (typeof trustBookNarrowed === 'function') ? trustBookNarrowed() : !!window._hfTrustBook;
-    btn.setAttribute('data-narrowed', narrowed ? '1' : '0');
-    btn.style.opacity = narrowed ? '1' : '0.6';
-  };
-}
-
 function resetPickFilters() {
   window._hfTrustBook = true;
   window._provenOnlyFilter = false;
@@ -9060,7 +9042,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderVerifiedAlpha();
 });
 
-(function(){var _btnTB = el('btn-trust-book-toggle'); if (_btnTB) _btnTB.addEventListener('click', function() {
+el('btn-trust-book-toggle').addEventListener('click', function() {
   if (trustBookNarrowed()) {
     window._hfTrustBook = false;
     window._provenOnlyFilter = false;
@@ -9071,7 +9053,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});})();
+});
 
 // Verified Alpha preset - only verified PM / audited pro-trader rows ??
 el('btn-verified-alpha').addEventListener('click', () => {
