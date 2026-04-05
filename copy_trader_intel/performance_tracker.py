@@ -432,9 +432,9 @@ def compute_trader_stats(active_picks: list, closed_trades: list) -> dict:
         hold_times = [t.get("hold_days", 0) for t in closed if t.get("hold_days") is not None]
         avg_hold = (sum(hold_times) / len(hold_times)) if hold_times else 0.0
 
-        # Best and worst trade
-        best_trade = max(closed, key=lambda t: t.get("pnl_pct", 0), default=None)
-        worst_trade = min(closed, key=lambda t: t.get("pnl_pct", 0), default=None)
+        # Best and worst trade (coerce None → 0 to avoid TypeError)
+        best_trade = max(closed, key=lambda t: t.get("pnl_pct") or 0, default=None)
+        worst_trade = min(closed, key=lambda t: t.get("pnl_pct") or 0, default=None)
 
         stats[name] = {
             "trader_name": name,

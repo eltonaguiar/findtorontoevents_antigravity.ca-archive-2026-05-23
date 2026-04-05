@@ -1550,7 +1550,7 @@ function isVerifiedAlphaPick(pick) {
   
   // Copy trader sources with audit trail
   var copySources = ['copy_trader_intel', 'copy_trader_highscore', 'copy_trader_consensus', 
-                     'copy_trader_clones', 'highscore_pick'];
+                     'copy_trader_clones', 'highscore_pick', 'multi_asset_copytrader', 'cta_replicator'];
   if (copySources.indexOf(source) !== -1) return true;
   
   // Verified copy strategy prefixes
@@ -1560,11 +1560,17 @@ function isVerifiedAlphaPick(pick) {
   if (strategy.indexOf('hs_') === 0) return true;
   if (strategy.indexOf('consensus_') === 0) return true;
   
-  // Multi-asset curated strategies
+  // Multi-asset curated strategies (reverse-engineered + COT + CTA replica)
   if (source === 'multi_asset_copytrader' && (
     strategy === 'forex_rsi2_mean_reversion'
     || strategy === 'stocks_rsi2_pullback'
     || strategy === 'cftc_cot_commercial_signal'
+    || strategy === 'cot_positioning'
+  )) return true;
+  if (source === 'cta_replicator' && (
+    strategy === 'cta_commodity_momentum_term'
+    || strategy === 'cta_cross_asset_tsmom'
+    || strategy === 'cta_golden_cross_200'
   )) return true;
   
   // Picks with strong forward track records
@@ -12901,17 +12907,17 @@ async function init() {
       }).catch(() => {});
     // Investment Hub integrations (Protocol v4.0)
     // 1) Multi-dimensional market context (Fear/Greed, regime, VIX, conviction)
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/multi_dimensional.php?action=market')
+    fetch('https://findtorontoevents.ca/live-monitor/api/multi_dimensional.php?action=market')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._multiDimMarket = d; renderMarketIntelCard(); }
       }).catch(() => {});
     // 2) Edge Finder algorithm win rates
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/edge_finder.php?action=edge_stats')
+    fetch('https://findtorontoevents.ca/live-monitor/api/edge_finder.php?action=edge_stats')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._edgeStats = d; }
       }).catch(() => {});
     // 3) Goldmine system health
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/goldmine_tracker.php?action=dashboard')
+    fetch('https://findtorontoevents.ca/live-monitor/api/goldmine_tracker.php?action=dashboard')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._goldmineHealth = d; }
       }).catch(() => {});

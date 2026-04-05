@@ -43,6 +43,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 35
 
+      - name: "Step 2b: Refresh highscore + clone picks (auto-generates from trader databases)"
+        run: python copy_trader_intel/generate_dashboard_data.py
+        continue-on-error: true
+        timeout-minutes: 10
+
       - name: "Step 3: Merge copy trader picks into alpha engine"
         run: |
           python -c "
