@@ -1276,6 +1276,13 @@ def run():
             return True
         stats = _trade_count_data.get(strat, {})
         n = int(stats.get("n", 0))
+        # 2026-04-05: If strategy has NO entry in trade_counts file, treat as neutral
+        # (not filtered out). Only filter if we HAVE data showing insufficient trades.
+        # Without this, new/unscanned strategies (goldmine_stocks, kimi_riseoftheclaw,
+        # claude_gainer_st, dna_winner_picks etc.) were all being stripped, dropping
+        # active picks from 90 to 30.
+        if not stats:
+            return True
         return n >= MIN_CLOSED_TRADES
     
     def _passes_wr_momentum(pick):
