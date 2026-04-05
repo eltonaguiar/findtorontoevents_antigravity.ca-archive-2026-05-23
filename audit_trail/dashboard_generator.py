@@ -3042,6 +3042,26 @@ JSON_PICK_SOURCES = [
         "copy_trader_intel/data/multi_asset_picks.json",
         None,
     ),
+    (
+        "multi_asset_copytrader",
+        "copy_trader_intel/data/forex_copytrader_picks.json",
+        None,
+    ),
+    (
+        "multi_asset_copytrader",
+        "copy_trader_intel/data/stocks_copytrader_picks.json",
+        None,
+    ),
+    (
+        "multi_asset_copytrader",
+        "copy_trader_intel/data/commodity_copytrader_picks.json",
+        None,
+    ),
+    ("cta_replicator", "copy_trader_intel/data/cta_picks.json", None),
+    # Non-Crypto Consensus (forex/equities/commodities with ≥2 independent source agreement)
+    ("non_crypto_consensus", "copy_trader_intel/data/non_crypto_consensus_picks.json", None),
+    # Non-Crypto Enhanced (consensus picks validated with TA + whale signals)
+    ("non_crypto_enhanced", "copy_trader_intel/data/non_crypto_enhanced_picks.json", None),
     # Battleground Incubator (9 strategies: tournament winners, DLinear, spike MACD, etc.)
     ("incubator_battleground", "battleground/data/incubator_signals.json", None),
     # Agreement Alpha (System A+C consensus filter)
@@ -3732,6 +3752,10 @@ _VERIFIED_ALPHA_CURATED_COPY_STRATEGIES = {
     "forex_rsi2_mean_reversion",
     "stocks_rsi2_pullback",
     "cftc_cot_commercial_signal",
+    "cot_positioning",
+    "cta_commodity_momentum_term",
+    "cta_cross_asset_tsmom",
+    "cta_golden_cross_200",
 }
 # Strategy prefixes that indicate verified copy trading with audit trail
 _VERIFIED_ALPHA_COPY_PREFIXES = (
@@ -3746,6 +3770,7 @@ _TRACK_RECORD_CLOSED_SOURCES = {
     "multi_asset_copytrader",
     "multi_asset",
     "multi_asset_institutional",
+    "cta_replicator",
     "pm_whale_signals",
     "pm_kalshi_signals",
     "polymarket_signals",
@@ -4037,6 +4062,68 @@ def nc_asset_category_for_pick(pick: dict) -> str | None:
     if sym.endswith("=F"):
         return "FUTURES"
     return None
+
+
+def _dedupe_closed_trades_by_canonical_id(
+    closed: list[dict],
+) -> tuple[list[dict], int]:
+    """Collapse duplicate closed rows that share the same ``id`` (institutional shadow rows,
+    MySQL re-ingest, etc.). Keeps the copy whose ``pnl_pct`` best matches entry/exit-implied PnL.
+    """
+    from collections import defaultdict
+
+    buckets: dict[str, list[dict]] = defaultdict(list)
+    out_no_id: list[dict] = []
+    for p in closed or []:
+        if not isinstance(p, dict):
+            continue
+        pid = str((p.get("id") or "")).strip()
+        if pid and pid.lower() not in ("null", "none", "-"):
+            buckets[pid].append(p)
+        else:
+            out_no_id.append(p)
+    merged: list[dict] = []
+    dropped = 0
+
+    def _implied_pnl_entry_exit(p: dict) -> float | None:
+        e = _float(p.get("entry_price", 0) or 0)
+        x = _float(p.get("exit_price", 0) or 0)
+        if e <= 0 or x <= 0:
+            return None
+        d = str(p.get("direction", "LONG")).upper()
+        if d == "SHORT":
+            return round((e - x) / e * 100, 4)
+        return round((x - e) / e * 100, 4)
+
+    for _pid, group in buckets.items():
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+
+        def _quality_score(p: dict) -> float:
+            stored = _float(p.get("pnl_pct", 0) or 0)
+            imp = _implied_pnl_entry_exit(p)
+            score = 0.0
+            if imp is not None:
+                score -= abs(stored - imp)
+                if abs(stored - imp) < 0.05:
+                    score += 100.0
+            else:
+                score -= min(500.0, abs(stored))
+            if _float(p.get("exit_price", 0) or 0) > 0:
+                score += 20.0
+            if abs(stored) > 75:
+                score -= 200.0
+            er = str(p.get("exit_reason", "") or "").upper()
+            if er in ("", "CLOSED", "UNKNOWN") and abs(stored) > 20:
+                score -= 50.0
+            return score
+
+        best = max(group, key=_quality_score)
+        merged.append(best)
+        dropped += len(group) - 1
+
+    return out_no_id + merged, dropped
 
 
 def _build_recent_closed_picks(
@@ -4634,19 +4721,52 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         )
     # Pass source_strategies through for frontend display
     source_strategies = raw.get("source_strategies", {})
-    pnl = raw.get(
-        "pnl_pct",
-        raw.get(
-            "actual_pnl_pct",
+    raw_status_u = str(raw.get("status", "") or "").upper()
+    pipeline_status_u = str(status or "").upper()
+    prefer_book_pnl = pipeline_status_u == "CLOSED" or raw_status_u in (
+        "CLOSED",
+        "WON",
+        "LOST",
+        "EXPIRED",
+        "RESOLVED",
+    )
+    if prefer_book_pnl:
+        pnl = raw.get(
+            "net_pnl_pct",
             raw.get(
-                "plPercent",
+                "realized_pnl_pct",
                 raw.get(
-                    "unrealized_pnl_pct",
-                    raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                    "pnl_pct",
+                    raw.get(
+                        "actual_pnl_pct",
+                        raw.get(
+                            "plPercent",
+                            raw.get(
+                                "unrealized_pnl_pct",
+                                raw.get(
+                                    "_resolved_pnl_pct",
+                                    raw.get("pnl_dollar", 0),
+                                ),
+                            ),
+                        ),
+                    ),
                 ),
             ),
-        ),
-    )
+        )
+    else:
+        pnl = raw.get(
+            "pnl_pct",
+            raw.get(
+                "actual_pnl_pct",
+                raw.get(
+                    "plPercent",
+                    raw.get(
+                        "unrealized_pnl_pct",
+                        raw.get("_resolved_pnl_pct", raw.get("pnl_dollar", 0)),
+                    ),
+                ),
+            ),
+        )
     exit_reason = raw.get(
         "exit_reason",
         raw.get(
@@ -6037,6 +6157,13 @@ def collect_all_picks():
             NON_CRYPTO_MAX_AGE_HOURS,
         )
     active = fresh_active
+
+    closed, _canon_id_drops = _dedupe_closed_trades_by_canonical_id(closed)
+    if _canon_id_drops:
+        log.info(
+            "  Canonical trade ID dedup: removed %d shadow duplicate closed rows",
+            _canon_id_drops,
+        )
 
     # ── Deduplication: per (system, symbol, direction, strategy) keep only most recent ──
     # Old dedup included timestamp in key, so ml_crypto_predictor's FETUSDT LONG
