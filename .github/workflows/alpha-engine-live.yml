@@ -169,14 +169,34 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python alpha_engine/prediction_market_consensus.py || echo "Prediction market consensus failed (non-fatal)"
 
-      #  Prediction Market Agents: quality-gated cross-market consensus into active picks 
+      #  Prediction Market Agents: quality-gated cross-market consensus into active picks
       - name: Run Prediction Market Agent Orchestrator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m prediction_market_agents.orchestrator || echo "Prediction market agents failed (non-fatal)"
 
-      #  Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks) 
+      #  LunarCrush/Social sentiment signals (galaxy score equivalent via free APIs)
+      - name: Run LunarCrush social sentiment
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          LUNARCRUSH_API: ${{ secrets.LUNARCRUSH_API }}
+        run: python alpha_engine/lunarcrush_signal.py || echo "LunarCrush signals failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
+      #  CryptoPanic news sentiment + Fear & Greed contrarian signals
+      - name: Run CryptoPanic + F&G signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          CRYPTOPANIC_API_KEY: ${{ secrets.CRYPTOPANIC_API_KEY }}
+        run: python alpha_engine/cryptopanic_feargreed.py || echo "CryptoPanic/F&G signals failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
+      #  Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks)
       - name: Universal Price Enricher
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         env:
