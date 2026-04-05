@@ -1730,6 +1730,33 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"killed_failing_cap(was_{score:.0f}->59):-{score - 59:.0f}")
             score = 59.0
 
+    # ── REALIZED OUTPERFORMANCE RECLAIM (2026-04-05) ──
+    # A pick that is ACTUALLY making money deserves to be ranked by its
+    # market evidence, not by pre-trade penalties that have been disproven
+    # by live P&L. Example caught by user: APEUSDT SHORT at score=0 but
+    # +6.02% PnL after 40h — triple-counted concentration + stale penalties
+    # zeroed out the score despite the pick being correct.
+    #
+    # Gates:
+    #   - age_hours >= 1.0 prevents new-pick luck inflation
+    #   - pnl_pct >= 2.0 prevents noise
+    # Scales +2% -> +10, +5% -> +20, +10% -> +30 (capped)
+    # Symmetric penalty for realized underperformance at pnl <= -3.0%
+    _age_h = _float(pick.get("age_hours") or 0)
+    _pnl_pct = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct") or 0)
+    if _age_h >= 1.0 and _pnl_pct >= 2.0:
+        _reclaim = min(30, int(10 + (_pnl_pct - 2.0) * 2))
+        score += _reclaim
+        penalties.append(
+            f"realized_outperformance(+{_pnl_pct:.1f}%/{_age_h:.0f}h):+{_reclaim}"
+        )
+    elif _age_h >= 1.0 and _pnl_pct <= -3.0:
+        _drain = min(20, int(2 + abs(_pnl_pct + 3.0) * 1.5))
+        score -= _drain
+        penalties.append(
+            f"realized_underperformance({_pnl_pct:.1f}%):-{_drain}"
+        )
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
