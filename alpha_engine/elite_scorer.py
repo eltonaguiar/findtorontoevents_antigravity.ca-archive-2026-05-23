@@ -2010,6 +2010,22 @@ def compute_elite_score(
             _source_adj = -5  # BUY has 24.7% WR — penalize
         elif _direction_for_source in ("SELL", "SHORT"):
             _source_adj = +5  # SELL has 42.9% WR — reward
+    # 2026-04-05 forensic: alpha_engine LONG = 36.4% WR / -0.00% avg PnL (n=948)
+    # vs alpha_engine SHORT = 66.7% WR / +1.31% avg PnL (n=9). Skipping 948 LONGs
+    # lifts portfolio WR 46.06% -> 49.65% and avg PnL 0.106% -> 0.146%.
+    # Live TV paper: 3 alpha_engine/ml_crypto_pred LONGs lost avg -2.35%;
+    # 3 tsmom_strategy SHORTs won avg +6.13% same day.
+    elif _source == "alpha_engine":
+        if _direction_for_source in ("BUY", "LONG"):
+            _source_adj = -6  # 36.4% WR LONG bias on 948 trades — penalize
+        elif _direction_for_source in ("SELL", "SHORT"):
+            _source_adj = +4  # 66.7% WR SHORT (n=9) — small reward
+    elif _source == "ml_crypto_pred" and _direction_for_source in ("BUY", "LONG"):
+        _source_adj = -5  # 31.3% WR LONG (n=112), -0.44% avg PnL
+    elif _source == "fast_stocks_competition" and _direction_for_source in ("BUY", "LONG"):
+        _source_adj = -6  # 14.3% WR LONG (n=21), -1.95% avg PnL
+    elif _source == "tsmom_strategy" and _direction_for_source in ("SELL", "SHORT"):
+        _source_adj = +5  # Live edge: 3/3 SHORTs won +6.13% avg 2026-04-05
     breakdown["source_direction_adj"] = _source_adj
     score += _source_adj
 
