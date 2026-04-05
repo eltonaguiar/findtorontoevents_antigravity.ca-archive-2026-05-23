@@ -510,10 +510,10 @@ DIRECTION_SPECIFIC_LOSERS = {
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
-# FUTURES blocked per kilo-audit-agent + user recommendation (2026-04-04 via Redis bus):
-#   - 0% WR, -94% PnL on 5 closed trades
-#   - Root cause: symbol format mismatch (/ES /NQ /CL /GC on picks vs ES=F NQ=F=F in scanner)
-#   - Unblock when symbol resolution is fixed (yfinance format consistency)
+# FUTURES score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
+#   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
+#   - Separate: symbol format mismatches (/ES vs ES=F) — keep penalty until paths verified
+#   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
 BLOCKED_ASSET_CLASSES = {"FUTURES"}
 
 # Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
@@ -618,7 +618,7 @@ PROVEN_INVERSE_STRATEGIES = {
 # See: analyze_short_strategies.py
 PROFITABLE_SHORT_STRATEGIES = {
     "funding_momentum",  # 60.4% WR, +0.12% avg PnL, 106 trades
-    "crypto_bayesian_regime_transition_momentum_v1",  # 100% WR, +1.16% avg PnL, 10 trades
+    # REMOVED: rolling 7d WR collapsed vs baseline on audit — no SHORT exemption
     "crypto_kalman_trend_residual_reversion_v1",  # 80% WR, +2.20% avg PnL, 5 trades
     "crypto_keltner_compression_expansion_v1",  # 75% WR, +0.66% avg PnL, 8 trades
     "vwap_deviation_reversion_xrp_v1",  # 66.7% WR, +0.73% avg PnL, 6 trades
@@ -630,6 +630,20 @@ PROFITABLE_SHORT_STRATEGIES = {
     "crypto_soc_orderflow_absorption_a10_v1",  # 57.1% WR, +0.21% avg PnL, 7 trades
     "crypto_soc_delta_divergence_a10_v1",  # 60% WR, +0.26% avg PnL, 5 trades
     "crypto_soc_orderflow_absorption_a05_v1",  # 60% WR, +0.05% avg PnL, 5 trades
+}
+
+# Rolling 7d vs prior window: audit performance_alerts REDUCE strategies — extra sort penalty.
+# Keys are canonical strategy names; lookup uses .lower(). See also performance_alerts suppression.
+ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES = {
+    "quan_engine_scalp": -28,
+    "crypto_bayesian_regime_transition_momentum_v1": -28,
+    "ml_crypto_predictor": -28,
+    "crypto_adx_pullback_trendresume_v1": -28,
+    "enhanced_ml_a_xgboost": -32,
+    "extreme fear contrarian buy": -28,
+}
+_ROLLING_7D_DEGRADE_LOWER = {
+    k.lower(): v for k, v in ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES.items()
 }
 
 # Per-symbol strategy blocks: specific (strategy, symbol) pairs with proven 0% WR
@@ -1106,11 +1120,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
     #   These are high-confidence picks from low-quality strategies — deadly combo
+    #   RECALIBRATED 2026-04-05: Reduced from -25 to -18 for 0.90-0.95 bucket
     _elite = _float(pick.get("elite_score", 0))
     _conf_raw = _float(pick.get("confidence", 0))
     if _conf_raw >= 0.65 and 0 < _elite < 40:
-        score -= 25
-        penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-25")
+        # Tiered penalty based on confidence level
+        if _conf_raw >= 0.90:
+            score -= 18  # Reduced from -25: worst bucket is 0.90-0.95 (36% WR)
+            penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-18")
+        else:
+            score -= 15
+            penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-15")
 
     # Killed strategies get heavy penalty but still show (so user sees them flagged)
     if strategy.lower() in _KILLED_STRATEGIES_LOWER:
@@ -1412,6 +1432,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif strat_bonus < 0:
         score += strat_bonus
         penalties.append(f"weak_strat:{strat_bonus}")
+
+    if strategy_l not in _KILLED_STRATEGIES_LOWER:
+        _roll_d = _ROLLING_7D_DEGRADE_LOWER.get(strategy_l)
+        if _roll_d:
+            score += _roll_d
+            penalties.append(f"rolling_7d_degrade({_roll_d:+d})")
 
     # 3. TRUST SCORE — DATA CORRECTED 2026-04-03 (1000 closed dashboard picks):
     #   Trust 1-3 = 38.0% WR, Trust 4-5 = 57.6% WR, Trust 6-7 = 76.9% WR
@@ -2295,10 +2321,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
         return False
 
-    # GC=F Bad Data Protection (audit session 2026-04-04)
+    # GC=F Bad Data Protection (audit session 2026-04-04; widened 2026-04-02)
+    # Prior band 1800-3800 rejected all legitimate yfinance quotes once spot gold
+    # traded above 3800 (e.g. ~4700), yielding 0 visible FUTURES actives for GC.
     if symbol.upper() == "GC=F":
         entry = _float(pick.get("entry_price", 0))
-        if entry > 0 and (entry < 1800 or entry > 3800):
+        if entry > 0 and (entry < 800 or entry > 12000):
             logger.debug(f"Pick rejected: insane gold entry {entry}")
             return False
 
