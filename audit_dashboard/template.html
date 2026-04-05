@@ -6435,15 +6435,18 @@ function renderPicks() {
     }
   });
   // Auto-remove stale low-impact picks: asset-class-aware staleness (72h crypto, 336h non-crypto; sync quality_gates.CRYPTO_HARD_MAX_AGE_HOURS).
-  activePicks = activePicks.filter(p => {
-    const age = p.age_hours ?? 999;
-    const pnl = p.pnl_pct ?? 0;
-    const ac = ((p.asset_class || '') + '').toUpperCase();
-    const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
-    const maxAge = isNonCrypto ? 336 : 72;
-    if (age > maxAge && Math.abs(pnl) < 1) return false;
-    return true;
-  });
+  // Bypass when _showAllPicks is ON (user wants full candidate pool)
+  if (!_showAll) {
+    activePicks = activePicks.filter(p => {
+      const age = p.age_hours ?? 999;
+      const pnl = p.pnl_pct ?? 0;
+      const ac = ((p.asset_class || '') + '').toUpperCase();
+      const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
+      const maxAge = isNonCrypto ? 336 : 72;
+      if (age > maxAge && Math.abs(pnl) < 1) return false;
+      return true;
+    });
+  }
   // Filter out picks with garbage entry prices BEFORE regime detection (prevents outlier skew)
   activePicks = activePicks.filter(p => {
     const entry = parseFloat(p.entry_price) || 0;
@@ -6499,7 +6502,8 @@ function renderPicks() {
   // Filter out BLOCKED systems - proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // HF book (default) or Proven preset: PROVEN + DEVELOPING trust tiers only
-  if (trustBookNarrowed()) {
+  // Bypass when _showAllPicks is ON (shows full trust tier spectrum)
+  if (!_showAll && trustBookNarrowed()) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -6524,10 +6528,13 @@ function renderPicks() {
     activePicks = activePicks.filter(isVerifiedAlphaPick);
   }
   // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
-  activePicks = activePicks.filter(p => {
-    if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
-    return true;
-  });
+  // Bypass when _showAllPicks is ON (show all rapid_fire picks including low-score)
+  if (!_showAll) {
+    activePicks = activePicks.filter(p => {
+      if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
+      return true;
+    });
+  }
   // Hide resolved picks (TP HIT + SL HIT) by default - not active entries anymore
   // User can toggle TP winners back on with the button; SL hits always hidden
   const _isResolved = p => {
