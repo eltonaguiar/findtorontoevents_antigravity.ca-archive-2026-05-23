@@ -1204,6 +1204,36 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 10
         penalties.append(f"equity_quality_filter(wr>=60,pf>=1.5):+10")
 
+    # 2026-04-05: Asset-class-specific rr_ratio gating (from factor deep-dive).
+    # CRYPTO: rr_ratio>=2.0 -> 68.4% WR n=177 vs 43% baseline (massive edge cliff).
+    # EQUITY: rr_ratio INVERTS - tight 1.6-1.9 is optimal, >2.0 drops WR to 24%.
+    _rr = _float(pick.get("rr_ratio") or 0)
+    if _ac_quality == "CRYPTO" and _rr >= 2.0:
+        score += 8
+        penalties.append(f"crypto_rr_sweetspot(rr={_rr:.1f}):+8")
+    elif _ac_quality == "EQUITY" and 1.6 <= _rr <= 1.9:
+        score += 6
+        penalties.append(f"equity_rr_sweetspot(rr={_rr:.1f}):+6")
+    elif _ac_quality == "EQUITY" and _rr > 2.0:
+        score -= 5
+        penalties.append(f"equity_rr_inverted(rr={_rr:.1f}):-5")
+
+    # 2026-04-05: EQUITY tp_dist_pct>8% HARD BLOCK - 18% WR, -3.4% avg PnL n=89.
+    # Greedy TPs are disaster on equities (factor deep-dive P3).
+    _tp_dist = _float(pick.get("tp_dist_pct") or 0)
+    if _tp_dist > 1.5:  # could be stored as 8.0 or 0.08
+        _tp_dist = _tp_dist / 100.0
+    if _ac_quality == "EQUITY" and _tp_dist > 0.08:
+        score -= 20
+        penalties.append(f"equity_greedy_tp(tp_dist={_tp_dist*100:.1f}pct):-20")
+
+    # 2026-04-05: CRYPTO wf_p_value<0.01 - strongest statistical filter.
+    # 63.2% WR n=552 vs 36% at p>0.224 (from factor deep-dive P4).
+    _wf_p = _float(pick.get("wf_p_value") or 0)
+    if _ac_quality == "CRYPTO" and 0 < _wf_p < 0.01:
+        score += 8
+        penalties.append(f"crypto_wf_significant(p={_wf_p:.4f}):+8")
+
     # 15m anti-predictive models
     if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
         score -= 30
