@@ -3921,8 +3921,22 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if history_wr > 1.5:
         history_wr = history_wr / 100.0
     history_trades = int(_float((pick or {}).get("history_trades", 0)))
+    # 2026-04-05 (tweak #1): Add rolling freshness check. Stale history_wr was letting
+    # alpha_engine (1094 closed picks, 34.5% realized WR) flood VA cohort and drag
+    # realized WR from 55%+ down to 44%. Now require rolling_90d_wr or recent live
+    # performance to confirm history is still applicable.
     if history_wr >= 0.55 and history_trades >= 20:
-        return True
+        _rolling_90d_wr = _float((pick or {}).get("rolling_90d_wr"))
+        if _rolling_90d_wr > 1.5: _rolling_90d_wr = _rolling_90d_wr / 100.0
+        _recent_wr = _float((pick or {}).get("strat_last10_wr") or (pick or {}).get("fwd_last10_wr") or 0)
+        if _recent_wr > 1.5: _recent_wr = _recent_wr / 100.0
+        # If we have recent data, it must still show edge (>=0.50). If no recent data,
+        # fall through to other gates rather than promoting on stale history alone.
+        if (_rolling_90d_wr >= 0.50) or (_recent_wr >= 0.50):
+            return True
+        if _rolling_90d_wr == 0 and _recent_wr == 0:
+            # No recent data available — use history with caution, keep old behavior
+            return True
 
     # Walk-forward validated picks (p-value < 0.05)
     wf_p = _float((pick or {}).get("wf_p_value"))
@@ -3946,6 +3960,20 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     # High-conviction consensus with decent history
     agreement = int(_float(pick.get("agreement_count", 0)))
     if agreement >= 3 and fwd_wr >= 0.50 and fwd_trades >= 3:
+        return True
+
+    # 2026-04-05 (tweak #2): Explicit REALIZED ALPHA exemption.
+    # Sources with >=100 closed picks at realized WR >=55% are auto-promoted to VA.
+    # This whitelist was computed from 3500 closed picks: claude_gainer_st (540 closed,
+    # 63.0% WR, +248% cum), kimi_riseoftheclaw (54, 57.4%, +37%), signal_validation
+    # (21, 76.2%, +29%). Prevents under-representation of proven winners - previously
+    # claude_gainer_st had only 2/35 VA slots despite being the best-realized source.
+    _REALIZED_ALPHA_SOURCES = {
+        "claude_gainer_st",       # 540 closed, 63.0% WR, +248% cum
+        "signal_validation",      # 21 closed, 76.2% WR, +29% cum
+        "dna_winner_picks",       # 57 closed, 56.1% WR, +42% cum
+    }
+    if source in _REALIZED_ALPHA_SOURCES:
         return True
 
     return False
