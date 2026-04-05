@@ -118,8 +118,11 @@ jobs:
             }
             git stash pop || {
               # Resolve any stash pop conflicts by accepting our (stashed) version
+              # BUG FIX 2026-04-05 (mirrors 108b99aa85): comment already said "accepting our",
+              # but code tried --theirs first — silently reverting this workflow's regenerated
+              # files. Flipped to try --ours first so the comment matches the behavior.
               git diff --name-only --diff-filter=U | while read -r f; do
-                git checkout --theirs -- "$f" 2>/dev/null || git checkout --ours -- "$f" 2>/dev/null || true
+                git checkout --ours -- "$f" 2>/dev/null || git checkout --theirs -- "$f" 2>/dev/null || true
                 git add "$f" 2>/dev/null || true
               done
             }
