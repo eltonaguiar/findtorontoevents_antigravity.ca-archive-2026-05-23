@@ -555,7 +555,7 @@ def mysql_record_filter(
 
 
 def mysql_fetch_closed_non_crypto(
-    max_age_days: int = 30, limit: int = 500
+    max_age_days: int = 365, limit: int = 5000
 ) -> tuple:
     """Returns (picks, meta) with meta.ok / meta.fetched / meta.error for dashboard UX."""
     meta: Dict[str, Any] = {"ok": False, "fetched": 0, "error": None}
