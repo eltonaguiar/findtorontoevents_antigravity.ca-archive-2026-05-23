@@ -7037,7 +7037,21 @@ function renderPicks() {
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
   const _showAllBtnEl = document.getElementById('btn-show-all-picks');
-  if (_showAllBtnEl) _showAllBtnEl.addEventListener('click', () => { window._showAllPicks = !window._showAllPicks; renderSummary(); renderPicks(); });
+  if (_showAllBtnEl) _showAllBtnEl.addEventListener('click', () => {
+    window._showAllPicks = !window._showAllPicks;
+    // When toggling to "Show All", also drop HF-book trust narrowing and proven-only.
+    // Without this, renderPicks() still filters by trustBookNarrowed() and user sees no change.
+    if (window._showAllPicks) {
+      window._hfTrustBook = false;
+      window._provenOnlyFilter = false;
+    } else {
+      window._hfTrustBook = true;
+    }
+    if (typeof syncTrustBookUi === 'function') syncTrustBookUi();
+    renderSummary();
+    renderPicks();
+    if (typeof renderVerifiedAlpha === 'function') renderVerifiedAlpha();
+  });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
