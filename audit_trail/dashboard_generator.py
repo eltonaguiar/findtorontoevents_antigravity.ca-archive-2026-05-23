@@ -2045,11 +2045,37 @@ def _tag_duplicate_picks(active_picks: list, smart_picks: list) -> None:
             smart_sym_dir.add((sym, d))
 
     for sym, picks in active_by_sym.items():
+        # Rank same-symbol picks by a simple portfolio priority so the payload can
+        # identify a single primary entry without collapsing the rest of the group.
+        def _portfolio_priority(pick: dict) -> tuple:
+            score = pick.get("score") or pick.get("elite_score") or 0
+            confidence = pick.get("confidence") or 0
+            agreement = pick.get("agreement_count") or pick.get("agreement_level") or 0
+            trust = pick.get("trust_score") or pick.get("system_trust") or 0
+            try:
+                score = float(score)
+            except (TypeError, ValueError):
+                score = 0.0
+            try:
+                confidence = float(confidence)
+            except (TypeError, ValueError):
+                confidence = 0.0
+            try:
+                agreement = float(agreement)
+            except (TypeError, ValueError):
+                agreement = 0.0
+            try:
+                trust = float(trust)
+            except (TypeError, ValueError):
+                trust = 0.0
+            return (score, confidence, agreement, trust)
+
+        ranked_picks = sorted(picks, key=_portfolio_priority, reverse=True)
         directions = set((p.get("direction") or "").upper() for p in picks)
         has_conflict = len(directions) > 1
         is_dup = len(picks) > 1
 
-        for pick in picks:
+        for rank, pick in enumerate(ranked_picks, start=1):
             pd = (pick.get("direction") or "").upper()
             ps = pick.get("source_system", "unknown")
 
@@ -2071,6 +2097,8 @@ def _tag_duplicate_picks(active_picks: list, smart_picks: list) -> None:
             pick["_dup_sources"] = other_sources
             pick["_cross_feed_dup"] = in_smart
             pick["_direction_conflict"] = has_conflict
+            pick["_dup_rank"] = rank
+            pick["_dup_is_primary"] = rank == 1
 
             if has_conflict:
                 pick["_dup_icon"] = "\u26a0\ufe0f"  # ⚠️ warning
@@ -2104,12 +2132,72 @@ def _tag_duplicate_picks(active_picks: list, smart_picks: list) -> None:
             else:
                 pick["_dup_icon"] = ""
                 pick["_dup_tooltip"] = ""
+
                 continue
 
             if in_smart:
                 tip_parts.append(f"Also in Smart Picks feed ({pd})")
 
             pick["_dup_tooltip"] = " | ".join(tip_parts)
+
+
+def _compute_portfolio_uniqueness_stats(active_picks: list) -> dict:
+    """Summarize symbol-level duplication and direction conflicts for the payload."""
+    from collections import defaultdict
+
+    by_symbol = defaultdict(list)
+    by_symbol_direction = defaultdict(list)
+
+    for pick in active_picks:
+        sym = _normalize_symbol(pick.get("symbol", ""))
+        if not sym:
+            continue
+        by_symbol[sym].append(pick)
+        direction = (pick.get("direction") or "").upper()
+        if direction in ("LONG", "SHORT"):
+            by_symbol_direction[(sym, direction)].append(pick)
+
+    duplicate_symbol_groups = 0
+    duplicate_symbol_picks = 0
+    conflict_symbol_count = 0
+    conflict_active_pick_count = 0
+
+    for sym, picks in by_symbol.items():
+        if len(picks) > 1:
+            duplicate_symbol_groups += 1
+            duplicate_symbol_picks += len(picks) - 1
+            directions = {
+                (p.get("direction") or "").upper()
+                for p in picks
+                if (p.get("direction") or "").upper() in ("LONG", "SHORT")
+            }
+            if len(directions) > 1:
+                conflict_symbol_count += 1
+                conflict_active_pick_count += len(picks)
+
+    duplicate_symbol_direction_groups = sum(
+        1 for picks in by_symbol_direction.values() if len(picks) > 1
+    )
+    duplicate_symbol_direction_picks = sum(
+        len(picks) - 1 for picks in by_symbol_direction.values() if len(picks) > 1
+    )
+
+    cross_feed_duplicate_count = sum(
+        1 for pick in active_picks if pick.get("_cross_feed_dup")
+    )
+
+    return {
+        "raw_active_picks": len(active_picks),
+        "unique_symbol_count": len(by_symbol),
+        "unique_symbol_direction_positions": len(by_symbol_direction),
+        "duplicate_symbol_groups": duplicate_symbol_groups,
+        "duplicate_symbol_picks": duplicate_symbol_picks,
+        "duplicate_symbol_direction_groups": duplicate_symbol_direction_groups,
+        "duplicate_symbol_direction_picks": duplicate_symbol_direction_picks,
+        "conflict_symbol_count": conflict_symbol_count,
+        "conflict_active_pick_count": conflict_active_pick_count,
+        "cross_feed_duplicate_count": cross_feed_duplicate_count,
+    }
 
 
 # ── Confidence extraction (handles varied source formats) ──
@@ -11002,8 +11090,43 @@ def generate():
         _conflict_count = sum(
             1 for p in payload["picks"]["active"] if p.get("_direction_conflict")
         )
+        _portfolio_uniqueness = _compute_portfolio_uniqueness_stats(
+            payload["picks"]["active"]
+        )
+        payload["summary"]["portfolio_uniqueness"] = _portfolio_uniqueness
+        quality_stats = dict(payload["summary"].get("quality_stats") or {})
+        quality_stats.update(
+            {
+                "unique_symbol_count": _portfolio_uniqueness["unique_symbol_count"],
+                "unique_symbol_direction_positions": _portfolio_uniqueness[
+                    "unique_symbol_direction_positions"
+                ],
+                "duplicate_symbol_groups": _portfolio_uniqueness[
+                    "duplicate_symbol_groups"
+                ],
+                "duplicate_symbol_picks": _portfolio_uniqueness[
+                    "duplicate_symbol_picks"
+                ],
+                "duplicate_symbol_direction_groups": _portfolio_uniqueness[
+                    "duplicate_symbol_direction_groups"
+                ],
+                "duplicate_symbol_direction_picks": _portfolio_uniqueness[
+                    "duplicate_symbol_direction_picks"
+                ],
+                "conflict_symbol_count": _portfolio_uniqueness["conflict_symbol_count"],
+                "conflict_active_pick_count": _portfolio_uniqueness[
+                    "conflict_active_pick_count"
+                ],
+                "cross_feed_duplicate_count": _portfolio_uniqueness[
+                    "cross_feed_duplicate_count"
+                ],
+            }
+        )
+        payload["summary"]["quality_stats"] = quality_stats
         print(
-            f"  [DUPLICATE TAG] {_dup_count} duplicate picks, {_conflict_count} direction conflicts tagged"
+            f"  [DUPLICATE TAG] {_dup_count} duplicate picks, {_conflict_count} direction conflicts tagged; "
+            f"{_portfolio_uniqueness['duplicate_symbol_groups']} duplicate-symbol groups, "
+            f"{_portfolio_uniqueness['conflict_symbol_count']} conflict symbols"
         )
     except Exception as e:
         print(f"  [DUPLICATE TAG] Failed (non-fatal): {e}")
