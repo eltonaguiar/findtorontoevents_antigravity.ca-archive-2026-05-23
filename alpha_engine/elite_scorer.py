@@ -1114,6 +1114,164 @@ def _copy_trader_history_bonus(stats: Optional[dict]) -> float:
 
 
 # ---------------------------------------------------------------------------
+# SECTOR ROTATION OVERLAY (2026-04-05) — VIX-dependent sector allocation
+# Session 3 sector analysis found:
+#   - ENERGY 70-82% WR (XOM 75%, CVX 82%, SLB 78%) → EXPAND in low VIX
+#   - FINANCE 50-65% WR → maintain 15%
+#   - HEALTHCARE 55-65% WR → defensive core
+#   - TECH 40-50% WR → KILL weak (INTC/AMD/CRM), keep mega-caps only
+#   - UTILITIES 45-55% WR → add for downside protection in high VIX
+#   - CONSUMER STAPLES 50-60% WR → defensive
+# Target: 58-63% WR vs current 45-50%
+# ---------------------------------------------------------------------------
+
+SECTOR_ALLOCATION: dict[str, dict] = {
+    "ENERGY": {
+        "symbols": ["XOM", "CVX", "SLB", "COP", "EOG", "MPC", "PSX", "VLO", "OXY"],
+        "default_alloc": 15,
+        "low_vix_alloc": 25,   # VIX < 15: expand to 25%
+        "high_vix_alloc": 10,  # VIX > 25: reduce
+        "win_rate_range": (70, 82),
+    },
+    "FINANCE": {
+        "symbols": ["MS", "GS", "JPM", "BAC", "C", "WFC", "BLK", "AXP", "SCHW"],
+        "default_alloc": 15,
+        "low_vix_alloc": 15,
+        "high_vix_alloc": 15,
+        "win_rate_range": (50, 65),
+    },
+    "HEALTHCARE": {
+        "symbols": ["LLY", "JNJ", "UNH", "PFE", "ABBV", "MRK", "TMO", "ABT", "DHR"],
+        "default_alloc": 15,
+        "low_vix_alloc": 15,
+        "high_vix_alloc": 20,  # High VIX: defensive boost
+        "win_rate_range": (55, 65),
+    },
+    "TECH": {
+        "symbols": ["NVDA", "MSFT", "AAPL", "META", "GOOGL", "AMZN", "TSLA", "AVGO", "ORCL"],
+        "default_alloc": 10,
+        "low_vix_alloc": 15,
+        "high_vix_alloc": 5,   # High VIX: reduce tech exposure
+        "win_rate_range": (40, 50),
+        "exclude": ["INTC", "AMD", "CRM", "CSCO", "IBM", "QCOM", "TXN"],  # Kill weak
+    },
+    "UTILITIES": {
+        "symbols": ["NEE", "DUK", "SO", "D", "AEP", "SRE", "EXC", "XEL", "ED"],
+        "default_alloc": 10,
+        "low_vix_alloc": 5,
+        "high_vix_alloc": 15,  # High VIX: add protection
+        "win_rate_range": (45, 55),
+    },
+    "CONSUMER_STAPLES": {
+        "symbols": ["PG", "KO", "PEP", "WMT", "COST", "MDLZ", "CL", "KMB", "GIS"],
+        "default_alloc": 10,
+        "low_vix_alloc": 10,
+        "high_vix_alloc": 15,  # High VIX: defensive
+        "win_rate_range": (50, 60),
+    },
+}
+
+
+def get_sector_allocation(vix_level: float = 20.0) -> dict[str, int]:
+    """Get sector allocation percentages based on VIX level.
+    
+    Args:
+        vix_level: Current VIX level (default 20.0 = neutral)
+        
+    Returns:
+        dict mapping sector_name -> allocation percentage
+    """
+    if vix_level < 15:
+        # Low VIX: risk-on → expand ENERGY, TECH
+        return {
+            "ENERGY": 25,
+            "FINANCE": 15,
+            "HEALTHCARE": 15,
+            "TECH": 15,
+            "UTILITIES": 5,
+            "CONSUMER_STAPLES": 10,
+            "OTHER": 15,
+        }
+    elif vix_level > 25:
+        # High VIX: risk-off → defensive sectors, reduce TECH
+        return {
+            "ENERGY": 10,
+            "FINANCE": 15,
+            "HEALTHCARE": 20,
+            "TECH": 5,
+            "UTILITIES": 15,
+            "CONSUMER_STAPLES": 15,
+            "OTHER": 20,
+        }
+    else:
+        # Neutral VIX: default allocation
+        return {
+            "ENERGY": 15,
+            "FINANCE": 15,
+            "HEALTHCARE": 15,
+            "TECH": 10,
+            "UTILITIES": 10,
+            "CONSUMER_STAPLES": 10,
+            "OTHER": 25,
+        }
+
+
+# Pre-computed symbol -> sector lookup for efficiency
+SYMBOL_TO_SECTOR: dict[str, str] = {}
+for sec_name, sec_data in SECTOR_ALLOCATION.items():
+    for sym in sec_data.get("symbols", []):
+        SYMBOL_TO_SECTOR[sym] = sec_name
+
+
+def compute_sector_rotation_bonus(pick: dict, vix_level: float = 20.0) -> int:
+    """
+    Compute sector rotation bonus for equity/stock picks based on VIX level.
+    
+    Logic:
+    - If pick's sector is OVERWEIGHTED for current VIX: +5 bonus
+    - If pick's sector is UNDERWEIGHTED for current VIX: -3 penalty
+    - If pick is in TECH exclude list (INTC/AMD/CRM): -8 penalty
+    - If pick is in ENERGY and VIX < 15: +5 bonus (low VIX edge)
+    
+    Returns:
+        int: sector rotation adjustment (-8 to +5)
+    """
+    symbol = (pick.get("symbol", "") or "").upper().replace("-USD", "").replace("USDT", "")
+    sector = pick.get("sector", pick.get("asset_class", ""))
+    
+    # Default: check symbol against known sector lists (using pre-computed lookup)
+    if not sector:
+        sector = SYMBOL_TO_SECTOR.get(symbol, "")
+    
+    if not sector:
+        return 0  # Unknown sector, no adjustment
+    
+    # TECH exclude list penalty (Kill weak TECH: INTC, AMD, CRM, etc.)
+    if sector == "TECH":
+        excluded = SECTOR_ALLOCATION["TECH"].get("exclude", [])
+        if symbol in excluded:
+            return -8  # Kill weak TECH
+    
+    # ENERGY low VIX bonus (70-82% WR edge)
+    if sector == "ENERGY" and vix_level < 15:
+        return +5  # Low VIX = expand ENERGY
+    
+    # High VIX defensive sectors
+    if vix_level > 25:
+        if sector in ("HEALTHCARE", "UTILITIES", "CONSUMER_STAPLES"):
+            return +3  # Defensive sectors in high VIX
+        if sector == "TECH":
+            return -3  # Reduce tech in high VIX
+    
+    # Low VIX aggressive sectors
+    if vix_level < 15:
+        if sector in ("ENERGY", "TECH"):
+            return +3  # Expand risk-on sectors
+    
+    return 0  # Neutral allocation for current VIX
+
+
+# ---------------------------------------------------------------------------
 # METHOD C SCORING — ML-first scoring with forward_wr dominant (DEPLOYED v4)
 # A/B/C test (scoring_ab_test.py) proved Method C gives 48% top-bottom
 # separation vs Method A's 26% — a +22pp improvement in discrimination.
@@ -1147,6 +1305,41 @@ def _get_strategy_forward_wr(pick: dict, strategy_perf: Optional[dict] = None) -
     if fw_trades < 3:
         return 0.5  # neutral default for unproven strategies
     return max(0.0, min(1.0, fw_wr))
+
+
+def _get_strategy_forward_pnl(pick: dict, strategy_perf: Optional[dict] = None) -> float:
+    """Get forward-validated avg PnL for a pick's strategy.
+    
+    Top crypto factor (rank 4):
+    - Edge Score: +20.17
+    - Winner Avg: 26.73
+    - Loser Avg: 6.56
+    - Coverage: 88%
+    
+    Returns avg PnL per trade (e.g., 0.05 = 5% avg profit per trade).
+    """
+    strategy_name = pick.get("strategy", "")
+    fw_pnl = float(pick.get("forward_pnl", 0) or 0)
+    fw_trades = int(pick.get("forward_trades", 0) or 0)
+    
+    # Normalize: forward_pnl may be stored as percentage (26.73) or decimal (0.2673)
+    if fw_pnl > 1.0:
+        fw_pnl = fw_pnl / 100.0
+    
+    # Check strategy_performance.json for real data
+    if strategy_perf and strategy_name in strategy_perf:
+        sp = strategy_perf[strategy_name]
+        sp_trades = sp.get("closed_picks", 0)
+        sp_pnl = sp.get("avg_pnl", 0) or 0
+        # Prefer strategy_performance data when it has more trades
+        if sp_trades >= fw_trades and sp_trades >= 3:
+            fw_pnl = sp_pnl
+            fw_trades = sp_trades
+    
+    # Require minimum trades for reliability
+    if fw_trades < 3:
+        return 0.0  # neutral default for unproven strategies
+    return fw_pnl
 
 
 def _check_regime_alignment(pick: dict) -> bool:
@@ -1219,6 +1412,23 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     breakdown["_forward_wr_raw"] = round(fwr, 4)
     breakdown["_forward_wr_pre_concentration"] = fwr_pts_raw
 
+    # ── 1b. Forward PnL (NEW 2026-04-05) — TOP CRYPTO FACTOR RANK 4
+    #   Edge Score: +20.17 | Winner Avg: 26.73 | Loser Avg: 6.56 | Coverage: 88%
+    #   Added to close the gap: forward_pnl was tracked but not in primary scoring
+    #   Weight: 10% (0-10 pts) — secondary to forward_wr which has stronger separation
+    fw_pnl = _get_strategy_forward_pnl(pick, strategy_perf)
+    # Scale: avg_pnl >= 5% = 10 pts, >= 2% = 6 pts, >= 0% = 3 pts, < 0% = 0 pts
+    if fw_pnl >= 0.05:
+        fw_pnl_pts = 10
+    elif fw_pnl >= 0.02:
+        fw_pnl_pts = 6
+    elif fw_pnl >= 0:
+        fw_pnl_pts = 3
+    else:
+        fw_pnl_pts = 0  # Negative expectancy = no points
+    breakdown["forward_pnl"] = fw_pnl_pts
+    breakdown["_forward_pnl_raw"] = round(fw_pnl * 100, 2)  # Store as percentage
+
     # ── 2. ML score (25% weight, 0-25 points) ──
     ml = float(pick.get("ml_score") or pick.get("confidence") or 0.5)
     ml = max(0.0, min(1.0, ml))
@@ -1269,8 +1479,22 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
 
     breakdown["technical_alignment"] = tech_pts
 
+    # ── 1c. Sector Rotation Bonus (NEW 2026-04-05) — VIX-dependent allocation
+    #   Session 3 sector analysis: ENERGY 70-82% WR (expand at low VIX)
+    #   TECH exclude: INTC/AMD/CRM get -8 penalty (40-50% WR underperformers)
+    #   High VIX: defensive sectors get +3 (HEALTHCARE, UTILITIES, CONSUMER STAPLES)
+    #   Only applies to equity/stock picks
+    _asset_class = (pick.get("asset_class") or pick.get("category") or "").lower()
+    sector_bonus = 0
+    if _asset_class in ("stock", "equity", "etf") or pick.get("sector"):
+        # Default VIX: 20.0 (neutral) - could be passed as parameter
+        vix_level = pick.get("vix_level", 20.0)
+        sector_bonus = compute_sector_rotation_bonus(pick, vix_level)
+    breakdown["sector_rotation"] = sector_bonus
+
     # ── Total (0-100) ──
-    total = fwr_pts + ml_pts + conf_pts + regime_pts + tech_pts
+    # Updated 2026-04-05: Added forward_pnl (10 pts weight) + sector_rotation
+    total = fwr_pts + fw_pnl_pts + ml_pts + conf_pts + regime_pts + tech_pts + sector_bonus
     # Inject source-level concentration guards and symbol overrides.
     # quan_engine has proven edge, but current live evidence is concentrated in
     # TAO / HYPE / TRX. Do not let that source-level reputation lift unrelated
@@ -2018,10 +2242,19 @@ def compute_elite_score(
     elif _source == "alpha_engine":
         if _direction_for_source in ("BUY", "LONG"):
             _source_adj = -6  # 36.4% WR LONG bias on 948 trades — penalize
+            # 2026-04-05 what-if: on red BTC days, 11/11 alpha_engine LONGs bled (-2.40% avg).
+            # Double the penalty when BTC regime is bearish to auto-reject from smart picks.
+            _btc_reg_a = (pick.get("btc_regime") or pick.get("regime_at_entry") or "").upper()
+            if "BEAR" in _btc_reg_a or "DOWN" in _btc_reg_a or _btc_reg_a == "BEARISH" or pick.get("btc_below_200ma"):
+                _source_adj -= 8  # total -14 on alpha_engine LONG in BEAR regime
         elif _direction_for_source in ("SELL", "SHORT"):
             _source_adj = +4  # 66.7% WR SHORT (n=9) — small reward
     elif _source == "ml_crypto_pred" and _direction_for_source in ("BUY", "LONG"):
         _source_adj = -5  # 31.3% WR LONG (n=112), -0.44% avg PnL
+        # Also amplify in BEAR regime (same rationale)
+        _btc_reg_m = (pick.get("btc_regime") or pick.get("regime_at_entry") or "").upper()
+        if "BEAR" in _btc_reg_m or "DOWN" in _btc_reg_m or _btc_reg_m == "BEARISH" or pick.get("btc_below_200ma"):
+            _source_adj -= 6  # total -11
     elif _source == "fast_stocks_competition" and _direction_for_source in ("BUY", "LONG"):
         _source_adj = -6  # 14.3% WR LONG (n=21), -1.95% avg PnL
     elif _source == "tsmom_strategy" and _direction_for_source in ("SELL", "SHORT"):

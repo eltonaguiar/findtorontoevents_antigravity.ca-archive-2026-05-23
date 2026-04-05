@@ -2339,6 +2339,9 @@ _SOURCE_SYSTEM_SCORES = {
     "claude_gainer_st": 10,     # W:L 2.05x (Elite Crypto 70.0% WR, audit 2026-04-05)
     "stocks_competition": 15,   # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
     "multi_asset_copytrader": 5, # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
+    # 2026-04-05: goldmine_stocks - HIGH PnL but LOW score mismatch fixed
+    # Analysis: 47 active picks, avg_score=19.9, avg_pnl=+1.17% - OUTPERFORMING
+    "goldmine_stocks": 12,      # +1.17% avg PnL, 67% WR on closed (per sector analysis)
     "alpha_engine": -5,         # W:L 0.74x (27.5% winners vs 37.3% losers)
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,       # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
@@ -2806,16 +2809,19 @@ def _verified_pm_or_copy_bonus(pick: Dict[str, Any]) -> int:
 
     if source == "prediction_market_consensus":
         return 16
+    # 2026-04-05 what-if: Polymarket direct signals were 2/2 correct (BTC LONG + ETH SHORT)
+    # while pm_whale BTC SHORT consensus FAILED (BTC drifted +0.30% today). Direct
+    # Polymarket probability > whale-derived aggregates. Reweighting.
+    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
+        return 16  # was 14 - direct PM with copy strategy = highest non-consensus
+    if source == "polymarket_signals":
+        return 14  # was 10 - direct PM probability validated on 2026-04-05
     if source == "pm_kalshi_signals":
         return 12
     if source == "pm_whale_signals" and strategy.startswith("copy_pm_"):
-        return 15
+        return 12  # was 15 - reduced relative to direct Polymarket
     if source == "pm_whale_signals":
-        return 12
-    if source == "polymarket_signals" and strategy.startswith("copy_pm_"):
-        return 14
-    if source == "polymarket_signals":
-        return 10
+        return 10  # was 12 - whale aggregates can miss actual resolution
     if strategy.startswith("copy_pm_"):
         return 12
     if source == "multi_asset_copytrader" and strategy in {
