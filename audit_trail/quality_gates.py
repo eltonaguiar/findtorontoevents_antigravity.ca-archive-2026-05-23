@@ -2344,9 +2344,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Pick rejected: trust_tier={_pick_trust_tier} blocked ({symbol})")
         return False
 
-    # GC=F Bad Data Protection (audit session 2026-04-04; widened 2026-04-02)
-    # Prior band 1800-3800 rejected all legitimate yfinance quotes once spot gold
-    # traded above 3800 (e.g. ~4700), yielding 0 visible FUTURES actives for GC.
+    # GC=F Bad Data Protection (audit session 2026-04-05; revised post-diagnostic)
+    # Total Active Futures Audit confirmed Gold (GC=F) entry ~4702.
     if symbol.upper() == "GC=F":
         entry = _float(pick.get("entry_price", 0))
         if entry > 0 and (entry < 800 or entry > 12000):
@@ -2799,6 +2798,24 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if _tf_upper == "SWING" and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE"):
         score -= 8
         # No append to penalties list here (not in that function scope)
+
+    # 2026-04-05: Cursor factor-ranking confirms RELIABLE tier is TOXIC across
+    # all timeframes: 36.1% WR on n=1377 CRYPTO closed (-7.3pp vs baseline).
+    # Apply -5 general penalty on CRYPTO RELIABLE picks not already caught by SWING combo.
+    _asset_cls = str(pick.get("asset_class", "") or "").upper()
+    if (_asset_cls == "CRYPTO" and _tf_upper != "SWING"
+        and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE")):
+        score -= 5
+
+    # 2026-04-05: grade=A on CRYPTO = 70.2% WR on n=84 (+26.8pp) per Cursor data.
+    # Strong signal, rare occurrence. Boost to capture edge.
+    _pick_grade = str(pick.get("grade", "") or "").upper()
+    if _pick_grade == "A" and _asset_cls in ("CRYPTO", "EQUITY"):
+        score += 8
+
+    # POSITION timeframe on CRYPTO = 31.5% WR (-12pp lift). Anti-signal.
+    if _asset_cls == "CRYPTO" and _tf_upper == "POSITION":
+        score -= 5
 
     # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
     conf = _float(pick.get("confidence", 0))
