@@ -51,6 +51,7 @@ try:
         calculate_smart_score,
         classify_pick_quality,
         get_pick_rationale,
+        _compute_cross_asset_confluence,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -72,6 +73,9 @@ except ImportError:
 
     def classify_pick_quality(p):
         return "ACTIVE"
+
+    def _compute_cross_asset_confluence(all_picks):  # type: ignore
+        return {}
 
     def get_pick_rationale(p):
         return {}
@@ -11026,6 +11030,24 @@ def generate():
     # snapshot.
     published_active_count = len(payload["picks"]["active"])
     if _QUALITY_GATES_AVAILABLE:
+        # ── CROSS-ASSET CONFLUENCE (HF-§extra, 2026-04-05) ──
+        # Pre-compute cross-asset confluence across active + recent_closed so that
+        # _apply_score_penalties() (invoked inside passes_active_gate) can award the
+        # +8 bonus when 2+ asset classes agree on direction for the same underlying.
+        # Must run BEFORE the re-apply gate loop below.
+        try:
+            _all_picks_for_confluence = (
+                payload["picks"]["active"] + payload["picks"].get("recent_closed", [])
+            )
+            _confluence_map = _compute_cross_asset_confluence(_all_picks_for_confluence)
+            if _confluence_map:
+                log.info(
+                    "cross_asset_confluence: %d picks flagged across active+recent_closed",
+                    len(_confluence_map),
+                )
+        except Exception as _e:  # noqa: BLE001
+            log.warning("cross_asset_confluence computation failed (non-fatal): %s", _e)
+
         filtered_active = []
         filtered_out = 0
         for p in payload["picks"]["active"]:

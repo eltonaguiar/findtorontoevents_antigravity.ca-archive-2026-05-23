@@ -19,7 +19,7 @@ import logging
 import os
 import re
 import sys
-from typing import Dict, Any, Optional, Set, Tuple
+from typing import Dict, Any, List, Optional, Set, Tuple
 from datetime import datetime, timezone
 
 # Mutation filter — enforce symbol-lock and direction-filter constraints
@@ -225,6 +225,133 @@ def _matches_preferred_pair(pick: Dict[str, Any]) -> bool:
             if len(_frag) >= 5 and _frag in _strat_key:
                 return True
     return False
+
+# ── CROSS-ASSET CONFLUENCE BONUS (HF-§extra, 2026-04-05) ──
+# Deferred follow-on from commit 30832eba08 (score floors) and 823d253a1e (preferred pairs).
+# When the same underlying asset has aligned directional signals across 2+ DIFFERENT
+# asset classes (e.g., BTCUSDT LONG in CRYPTO + BITO LONG in ETF + BTC1! LONG in FUTURES),
+# that confluence is a strong institutional signal more robust than a single pipeline.
+# Each matching pick receives CROSS_ASSET_CONFLUENCE_BONUS (+8) in _apply_score_penalties.
+# Smaller than +10 preferred_pair bonus because confluence counting is noisier.
+# Fail-safe: missing asset_class or normalization failure => no match, no bonus.
+# Idempotent: _cross_asset_confluence field is set once per pick and checked before bonus.
+CROSS_ASSET_CONFLUENCE_BONUS = 8
+
+# ETF → underlying asset root mapping (so ETF picks can align with crypto/commodity/equity)
+_ETF_UNDERLYING_MAP = {
+    "BITO": "BTC", "BITI": "BTC", "BTF": "BTC", "GBTC": "BTC", "IBIT": "BTC", "FBTC": "BTC",
+    "ETHE": "ETH", "ETHA": "ETH", "FETH": "ETH", "ETH": "ETH",
+    "GLD": "GC", "IAU": "GC", "GLDM": "GC",
+    "SLV": "SI", "SIVR": "SI",
+    "USO": "CL", "UCO": "CL", "SCO": "CL",
+    "UNG": "NG", "BOIL": "NG", "KOLD": "NG",
+    "SPY": "ES", "VOO": "ES", "IVV": "ES",
+    "QQQ": "NQ", "QQQM": "NQ",
+    "DIA": "YM",
+    "IWM": "RTY",
+}
+
+def _normalize_symbol_root(symbol: str, asset_class: str) -> Optional[str]:
+    """Normalize a symbol to its underlying asset root for cross-class matching.
+
+    Returns None if normalization fails or asset_class is unrecognized for cross-class linking.
+    Equities are returned as-is (they generally don't link to other asset classes).
+    """
+    if not symbol:
+        return None
+    sym = str(symbol).upper().strip()
+    ac = str(asset_class or "").upper().strip()
+    if ac == "ETF_LEVERAGED":
+        ac = "ETF"
+    elif ac == "INDEX":
+        ac = "FUTURES"
+    try:
+        if ac == "CRYPTO":
+            # BTCUSDT -> BTC, ETHUSDC -> ETH
+            for suffix in ("USDT", "USDC", "BUSD", "USD"):
+                if sym.endswith(suffix) and len(sym) > len(suffix):
+                    return sym[:-len(suffix)]
+            return sym
+        if ac == "FUTURES":
+            # GC=F -> GC, BTC1! -> BTC, ES1! -> ES
+            root = sym.replace("=F", "")
+            # Strip trailing "!" month codes like 1!, 2!, !, etc.
+            root = re.sub(r"\d*!$", "", root)
+            return root or None
+        if ac == "FOREX":
+            # EURUSD=X -> EURUSD
+            return sym.replace("=X", "")
+        if ac == "COMMODITY":
+            return sym.replace("=F", "")
+        if ac == "ETF":
+            return _ETF_UNDERLYING_MAP.get(sym, sym)
+        if ac == "BOND":
+            return sym.replace("=X", "").replace("=F", "")
+        if ac == "EQUITY":
+            # Equities don't generally link cross-class; keep as-is (will only match same class)
+            return sym
+        return sym or None
+    except (AttributeError, TypeError):
+        return None
+
+def _normalize_direction(direction: str) -> Optional[str]:
+    """Collapse direction variants to LONG/SHORT."""
+    if not direction:
+        return None
+    d = str(direction).upper().strip()
+    if d in ("LONG", "BUY", "BULLISH"):
+        return "LONG"
+    if d in ("SHORT", "SELL", "BEARISH"):
+        return "SHORT"
+    return None
+
+def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Compute cross-asset confluence counts across all picks.
+
+    Groups picks by (normalized_root, direction) and counts the number of DISTINCT
+    asset_class values present in each group. Returns a map of pick_id -> confluence_count
+    where confluence_count is the number of distinct asset classes aligning on that
+    root+direction (>=2 means cross-asset confluence exists).
+
+    Side-effect: stamps each matching pick with pick["_cross_asset_confluence"] = count
+    (idempotent: only set once, skipped if already present).
+
+    Fail-safe: picks with missing symbol/direction/asset_class are silently skipped.
+    """
+    confluence_map: Dict[str, int] = {}
+    if not all_picks:
+        return confluence_map
+    # Build groups: (root, direction) -> set of asset_classes and list of pick refs
+    groups: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for pick in all_picks:
+        try:
+            ac_raw = str(pick.get("asset_class", "") or "").upper().strip()
+            if not ac_raw:
+                continue
+            ac_norm = "ETF" if ac_raw == "ETF_LEVERAGED" else ("FUTURES" if ac_raw == "INDEX" else ac_raw)
+            root = _normalize_symbol_root(pick.get("symbol", ""), ac_raw)
+            direction = _normalize_direction(pick.get("direction", ""))
+            if not root or not direction:
+                continue
+            key = (root, direction)
+            entry = groups.setdefault(key, {"asset_classes": set(), "picks": []})
+            entry["asset_classes"].add(ac_norm)
+            entry["picks"].append(pick)
+        except (AttributeError, TypeError, KeyError):
+            continue  # Fail-safe: skip malformed picks
+    # Assign counts
+    for key, entry in groups.items():
+        count = len(entry["asset_classes"])
+        if count < 2:
+            continue
+        for pick in entry["picks"]:
+            pid = str(pick.get("id", "") or "").strip()
+            # Idempotency: only set if not already present
+            if "_cross_asset_confluence" not in pick:
+                pick["_cross_asset_confluence"] = count
+            if pid:
+                confluence_map[pid] = count
+    return confluence_map
 
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
@@ -1937,6 +2064,19 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _matches_preferred_pair(pick):
         score += PREFERRED_PAIR_BONUS
         penalties.append(f"preferred_pair_edge:+{PREFERRED_PAIR_BONUS}")
+
+    # ── CROSS-ASSET CONFLUENCE BONUS (HF-§extra) ──
+    # When the same underlying asset has aligned directional signals from 2+ different
+    # asset classes (e.g., BTCUSDT LONG + BITO LONG + BTC1! LONG), apply +8 bonus.
+    # _cross_asset_confluence is stamped by _compute_cross_asset_confluence() upstream.
+    # Idempotency guard: only apply bonus once per pick, tracked via _cross_asset_bonus_applied.
+    _confluence_n = pick.get("_cross_asset_confluence")
+    if _confluence_n and int(_confluence_n) >= 2 and not pick.get("_cross_asset_bonus_applied"):
+        score += CROSS_ASSET_CONFLUENCE_BONUS
+        pick["_cross_asset_bonus_applied"] = True
+        penalties.append(
+            f"cross_asset_confluence(n={int(_confluence_n)}):+{CROSS_ASSET_CONFLUENCE_BONUS}"
+        )
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
