@@ -24,7 +24,7 @@
 
 ## P3 — Ops & CI
 
-8. **Social pipeline** — [`.github/workflows/social-prediction-tracker.yml`](.github/workflows/social-prediction-tracker.yml): ensure `kol_consensus_engine` + `active_predictions` export run green; monitor empty JSON as **data incident**, not silent OK.
+8. **Social pipeline** — [`.github/workflows/social-prediction-tracker.yml`](.github/workflows/social-prediction-tracker.yml): ensure `kol_consensus_engine` + `active_predictions` export run green; monitor empty JSON as **data incident**, not silent OK. After each consensus run, CI runs [`tools/verify_kol_consensus_export.py`](../tools/verify_kol_consensus_export.py) (fails on malformed export; **warns** if the array is empty).
 9. **Playwright / TESTING_PROTOCOL** — Keep `/audit` and main pages on the JS-error gate; add assertions for **tier labels**, **forward_validated**, **non-null cohort** when VA features ship.
 
 ---
