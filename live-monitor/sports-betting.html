@@ -407,7 +407,7 @@
         <p class="text-dim" id="dash-scope-caption" style="font-size:0.72rem;margin:-0.35rem 0 0.55rem 0;line-height:1.4;"></p>
 
         <div class="stats-grid">
-            <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div><div class="stat-sub text-dim" id="stat-bankroll-note" style="font-size:0.65rem;margin-top:0.2rem;"></div></div>
+            <div class="stat-card"><div class="stat-label">Bankroll</div><div class="stat-value" id="stat-bankroll">$1,000</div><div class="stat-sub" id="stat-bankroll-change">+$0.00</div><div class="stat-sub text-dim" id="stat-bankroll-note" style="font-size:0.65rem;margin-top:0.2rem;"></div><div class="stat-sub text-dim" id="stat-bankroll-ledger" style="font-size:0.62rem;margin-top:0.15rem;line-height:1.35;">Ledger: <code>lm_sports_bets</code> &mdash; $1,000 + Σ <code>pnl</code> on all settled ticket rows (paper).</div></div>
             <div class="stat-card"><div class="stat-label">Settled Tickets</div><div class="stat-value" id="stat-total-bets">0</div><div class="stat-sub" id="stat-wlp">W:0 L:0 P:0 V:0</div><div class="stat-sub" id="stat-lifetime" style="font-size:0.68rem;color:#667;"></div></div>
             <div class="stat-card" style="position:relative;">
                 <div class="stat-label">Win Rate <span class="winrate-alert-icon" style="color:#f59e0b;cursor:help;font-size:0.9em;">&#9888;<span class="winrate-tooltip">
@@ -427,6 +427,9 @@
             <div class="stat-card"><div class="stat-label">Today's Picks</div><div class="stat-value" id="stat-picks">0</div><div class="stat-sub" id="stat-avg-ev">Avg EV: --%</div></div>
             <div class="stat-card"><div class="stat-label">Active Bets</div><div class="stat-value" id="stat-active">0</div><div class="stat-sub" id="stat-reserved">$0 reserved</div></div>
         </div>
+        <p class="text-dim" id="dash-ledgers-hint" style="font-size:0.68rem;line-height:1.45;margin:0.4rem 0 0.5rem 0;padding:0.5rem 0.75rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;">
+            <strong>Two ledgers</strong> &mdash; do not expect Pick History totals to match bankroll: <strong>Headline bankroll / settled tickets</strong> = <code>lm_sports_bets</code>. <strong>Pick History &rarr; All-Time</strong> = graded rows in <code>lm_sports_daily_picks</code> (daily log; P&amp;L there is not the same running total as bankroll).
+        </p>
 
         <div id="reconciliation-banner" style="display:none;margin-bottom:1rem;padding:0.65rem 1rem;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);border-radius:10px;font-size:0.82rem;color:#fecaca;">
             <strong>Data reconciliation flag</strong> — settled row counts do not match W+L+P/V+pending. Check lm_sports_bets <code>result</code> values.
@@ -1915,7 +1918,7 @@ function fetchPickHistory() {
     document.getElementById('history-content').innerHTML = '<div class="loading">Loading pick history...</div>';
     fetchJson(API_BASE + 'sports_picks.php?action=pick_history&days=30' + sportParam(), function(d) {
         if (!d.ok || !d.days || d.days.length === 0) { document.getElementById('history-content').innerHTML = '<div class="empty-state"><p>No pick history yet' + (currentSport !== 'all' ? ' for this sport' : '') + '</p><p class="text-dim" style="font-size:0.85rem">Daily picks are generated when the odds refresh workflow runs</p></div>'; return; }
-        var html = '';
+        var html = '<p class="text-dim" style="font-size:0.68rem;line-height:1.45;margin:0 0 0.85rem 0;padding:0.5rem 0.75rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;"><strong>Pick History ledger:</strong> <code>lm_sports_daily_picks</code>. All-Time P&amp;L / W-L here are from this table only &mdash; not <code>lm_sports_bets</code> (dashboard bankroll).</p>';
         if (d.overall) {
             var o = d.overall;
             html += '<div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:1rem">';
