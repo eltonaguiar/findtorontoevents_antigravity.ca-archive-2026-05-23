@@ -167,12 +167,17 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "keltner_compression_expansion_doge",         # 2.2% WR, -$57
     "keltner_compression_expansion_doge_v1",      # 0% WR baseline
     "macd-momentum",                              # 0% WR, -$28,340
-    "MeanReversionBB",                            # 0% rolling WR (killed by 5-loss rule)
+    # "MeanReversionBB",  # REHABBED 2026-04-05 claude-bus-setup: 77.8% WR +25.4% PnL n=18
+    #   on closed picks, PF=4.17, bootstrap 95% CI [+0.88, +2.65]% avgPnL, perm p=0.002.
+    #   Only LINK-USD loses (33% WR, -2.3%). See TESTING_PROTOCOL §Stage 1.
+    #   Block added to BLOCKED_STRATEGY_SYMBOL_PAIRS.
     "battleground_vwap_1h_mut",                   # 0% WR, -$24,000
     "vwap_deviation_reversion_doge",              # 0% WR
     "st_multi_day_momentum",                      # 0% rolling WR
     "hh-hl-scout",                                # 0% rolling WR
-    "claude_ml_moderate_mut",                     # 8% WR, -$24,000
+    # "claude_ml_moderate_mut",  # REHABBED 2026-04-05 claude-bus-setup: 52% WR +12.2% PnL n=25.
+    #   Passes TESTING_PROTOCOL Stage 1: 2 qualifying symbols (SEI 100% WR n=5, JUP 60% WR n=5,
+    #   both PF>=1.2). Loser symbols (IMX, TIA) added to BLOCKED_STRATEGY_SYMBOL_PAIRS.
     
     # crypto_soc family - extensive 0% WR bleeders
     "crypto_soc_delta_divergence_a03_v1",
@@ -412,6 +417,13 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     ("enhanced_ml_A_xgboost", "FETUSDT"),   # 0/2 WR, -4% PnL
     ("enhanced_ml_A_xgboost", "SOLUSDT"),   # 0/2 WR, -4% PnL
     ("enhanced_ml_A_xgboost", "WLDUSDT"),   # 1/3 WR (33%), -1% PnL
+    # 2026-04-05 claude-bus-setup: REHAB BLOCKS (un-killed strategies, bad symbol pairs)
+    # MeanReversionBB re-activated (77.8% WR overall, PF=4.17). Single blocker:
+    ("MeanReversionBB", "LINK-USD"),              # 1/3 WR (33%), -2.3% PnL — only loser
+    # claude_ml_moderate_mut re-activated (52% WR overall, 2 qualifying symbols).
+    # Losers:
+    ("claude_ml_moderate_mut", "IMXUSDT"),        # 1/7 WR (12%), -10.1% PnL — worst
+    ("claude_ml_moderate_mut", "TIAUSDT"),        # 0/3 WR, -4.2% PnL
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
