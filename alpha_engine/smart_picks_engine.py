@@ -1142,7 +1142,10 @@ def run():
                             "hard_block_short_in_greed": 0,
                             "low_validated_score": 0,
                             "symbol_conflict": 0,
-                            "consensus_conflict": 0}
+                            "consensus_conflict": 0,
+                            "missing_source": 0,
+                            "min_trades": 0,
+                            "wr_momentum": 0}
 
     # ── Consensus-conflict gate (2026-04-04 claude-opus-scoring per loser forensics P0) ──
     # Build per-symbol direction consensus from the full pick set.
@@ -1233,6 +1236,81 @@ def run():
             _clamp_tp_sl(p)
             _clamp_tp_sl(result)
         scored.append(result)
+
+    # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
+    # 1. MINIMUM TRADE COUNT THRESHOLD: Filter strategies with <15 closed trades
+    # 2. WIN-RATE MOMENTUM FILTER: Pause strategies with <35% WR
+    MIN_CLOSED_TRADES = 15
+    WR_MOMENTUM_THRESHOLD = 0.35
+    _filter_stats = {"min_trades": 0, "wr_momentum": 0}
+    
+    _trade_count_data = {}
+    try:
+        import json as _json_tc
+        _tc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_trade_counts.json")
+        if os.path.exists(_tc_path):
+            with open(_tc_path, "r", encoding="utf-8") as _tcf:
+                _tc_doc = _json_tc.load(_tcf)
+                _trade_count_data = _tc_doc.get("strategies", {})
+    except Exception as _e:
+        log.warning("Trade count data load failed: %s", _e)
+    
+    _wr_momentum_data = {}
+    try:
+        import json as _json_wr
+        _wr_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "strategy_performance.json")
+        if os.path.exists(_wr_path):
+            with open(_wr_path, "r", encoding="utf-8") as _wrf:
+                _wr_momentum_data = _json_wr.load(_wrf)
+    except Exception as _e:
+        log.warning("WR data load failed: %s", _e)
+    
+    def _meets_min_trades(pick):
+        strat = (pick.get("strategy", "") or "").strip()
+        if strat in PROVEN_WINNERS:
+            return True
+        for prefix in PROVEN_PREFIXES:
+            if strat.startswith(prefix):
+                return True
+        if _is_vetted_copy_pick(pick):
+            return True
+        stats = _trade_count_data.get(strat, {})
+        n = int(stats.get("n", 0))
+        return n >= MIN_CLOSED_TRADES
+    
+    def _passes_wr_momentum(pick):
+        strat = (pick.get("strategy", "") or "").strip()
+        if strat in PROVEN_WINNERS:
+            return True
+        for prefix in PROVEN_PREFIXES:
+            if strat.startswith(prefix):
+                return True
+        if _is_vetted_copy_pick(pick):
+            return True
+        sp = _wr_momentum_data.get(strat, {})
+        wr = sp.get("win_rate") or pick.get("strat_fwd_wr") or pick.get("forward_wr")
+        if wr is None:
+            return True
+        if float(wr) > 1.0:
+            wr = float(wr) / 100.0
+        return float(wr) >= WR_MOMENTUM_THRESHOLD
+    
+    filtered_scored = []
+    for pick in scored:
+        if not _meets_min_trades(pick):
+            _filter_stats["min_trades"] += 1
+            continue
+        if not _passes_wr_momentum(pick):
+            _filter_stats["wr_momentum"] += 1
+            continue
+        filtered_scored.append(pick)
+    
+    log.info("Hedge fund filters: min_trades=%d, wr_momentum=%d (from %d scored)",
+             _filter_stats["min_trades"], _filter_stats["wr_momentum"], len(scored))
+    
+    excluded["min_trades"] = _filter_stats["min_trades"]
+    excluded["wr_momentum"] = _filter_stats["wr_momentum"]
+    scored = filtered_scored
 
     # ── BAYESIAN SHRINKAGE on ml_composite for sort ordering ──
     # 2026-04-05 claude-bus-setup (bus task 4 P1): low-n strategies produce
