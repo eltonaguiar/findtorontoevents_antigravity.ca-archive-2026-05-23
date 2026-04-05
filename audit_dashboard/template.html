@@ -3727,7 +3727,8 @@ function showNcDrillDown(catKey) {
     FOREX: { label: 'Forex', icon: '\u{1F4B1}', color: 'var(--blue)' },
     COMMODITY: { label: 'Commodities', icon: '\u{1F6E2}', color: 'var(--orange)' },
     FUTURES: { label: 'Futures', icon: '\u{1F4CA}', color: 'var(--yellow)' },
-    ETF: { label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)' }
+    ETF: { label: 'ETFs', icon: '\u{1F4E6}', color: 'var(--cyan)' },
+    BOND: { label: 'Bonds', icon: '\u{1F4DC}', color: 'var(--purple)' }
   };
   var catMeta = categories[catKey] || { label: catKey, icon: '', color: 'var(--text)' };
 
@@ -3741,6 +3742,7 @@ function showNcDrillDown(catKey) {
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
     if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
+    if (catKey === 'BOND') return ac === 'BOND' || ac === 'BONDS' || cat === 'BOND' || cat === 'BONDS';
     return false;
   }
 
