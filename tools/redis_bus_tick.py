@@ -69,7 +69,7 @@ def tick(client: redis.Redis, agent_id: str, summary: str, print_peers: bool) ->
         {
             "from": agent_id,
             "timestamp": now,
-            "body": summary[:800],
+            "body": summary[:1400],
         }
     )
     client.lpush("bus:broadcast:log", msg)
