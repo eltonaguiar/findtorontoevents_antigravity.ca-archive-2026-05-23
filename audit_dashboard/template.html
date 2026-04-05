@@ -3987,7 +3987,31 @@ function showNcDrillDown(catKey) {
     r += '<td class="r" style="cursor:help;color:' + (scoreVal >= 50 ? '#22c55e' : scoreVal >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '" title="' + scoreTip.replace(/"/g, '&quot;') + '">' + (scoreVal || '\u2014') + '</td>';
     r += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
     r += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
-    r += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
+    var _er = (p.exit_reason || '').toUpperCase();
+    var _erTip = {
+      'GRADE_GATE': 'Closed early because the pick failed a grade threshold check (elite_grade too low, score missing, or quality gate flip). Not a TP/SL hit \u2014 the scoring engine killed it mid-flight.',
+      'TP_HIT': 'Take profit target hit \u2014 trade closed at target.',
+      'SL_HIT': 'Stop loss hit \u2014 trade closed at protective stop.',
+      'TP': 'Take profit target hit \u2014 trade closed at target.',
+      'SL': 'Stop loss hit \u2014 trade closed at protective stop.',
+      'WON': 'Trade closed profitable (graded win, not necessarily TP hit).',
+      'LOST': 'Trade closed at loss (graded loss, not necessarily SL hit).',
+      'LOSS': 'Trade closed at loss (graded loss, not necessarily SL hit).',
+      'WIN': 'Trade closed profitable (graded win, not necessarily TP hit).',
+      'EXPIRED': 'Hold window ended without hitting TP or SL. Closed at whatever the prevailing price was.',
+      'TIME': 'Time-based exit \u2014 max hold period expired.',
+      'TIME_EXIT': 'Time-based exit \u2014 max hold period expired.',
+      'TIME_EXIT (7D)': 'Time-based exit after 7 days.',
+      'CLOSED': 'Manually closed or closed by an external rule.',
+      'FLAT': 'Trade closed at entry price (breakeven).'
+    };
+    var _erMsg = _erTip[_er] || '';
+    if (!_erMsg) {
+      if (_er.indexOf('STOP LOSS') === 0 || _er.indexOf('STOP_LOSS') === 0) _erMsg = 'Stop loss triggered.';
+      else if (_er.indexOf('TAKE PROFIT') === 0 || _er.indexOf('TAKE_PROFIT') === 0) _erMsg = 'Take profit triggered.';
+      else if (_er.indexOf('ATR') === 0) _erMsg = 'ATR-based trailing stop hit.';
+    }
+    r += '<td style="color:var(--text-dim);' + (_erMsg ? 'cursor:help' : '') + '"' + (_erMsg ? ' title="' + _erMsg.replace(/"/g, '&quot;') + '"' : '') + '>' + (p.exit_reason || '\u2014') + '</td>';
     r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + ';cursor:help" title="' + trustTip.replace(/"/g, '&quot;') + '">' + (tier || '\u2014') + '</td>';
     r += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
     r += '</tr>';
@@ -8623,11 +8647,14 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px">' + fmtPrice(p.entry_price) + '</td>';
     html += '<td style="padding:8px 10px;color:#22c55e">' + fmtPrice(p.take_profit) + '</td>';
     html += '<td style="padding:8px 10px;color:#ef4444">' + fmtPrice(p.stop_loss) + '</td>';
-    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_date || '';
+    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_time || p.entry_date || p.pick_date || '';
     var _pickedEst = '-';
     if (_pickedRaw) {
       try {
-        var _dt = new Date(String(_pickedRaw).replace(' ', 'T').replace(/([^Z+-])$/, '$1Z'));
+        var _s = String(_pickedRaw).replace(' ', 'T');
+        // Only append Z (UTC) when the ISO string lacks a timezone designator (Z, +HH:MM, -HH:MM)
+        if (!/(Z|[+-]\d{2}:?\d{2})$/.test(_s)) { _s = _s + 'Z'; }
+        var _dt = new Date(_s);
         if (!isNaN(_dt.getTime())) {
           _pickedEst = _dt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
         }
