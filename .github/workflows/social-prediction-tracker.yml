@@ -188,6 +188,9 @@ jobs:
         run: cd predictions && python -c "from kol.kol_consensus_engine import run; run()"
         continue-on-error: true
 
+      - name: Verify KOL consensus JSON (HF-P3 data hygiene)
+        run: python tools/verify_kol_consensus_export.py
+
       - name: Run price validator
         run: cd predictions && python validation/price_validator.py
 
