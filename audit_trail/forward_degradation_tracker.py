@@ -468,3 +468,236 @@ def summarize_degradation(stats: dict, top_n: int = 10) -> str:
             f" [{s['severity']}]{marker}"
         )
     return "\n".join(lines)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P0 #3 Extensions: ALL sources coverage + dashboard alerts
+# Added 2026-04-05 per docs/HEDGE_FUND_QUALITY_NEXT_STEPS.md
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Known source systems that should be tracked for degradation
+ALL_PUBLISHED_SOURCES = frozenset({
+    # ML / Prediction systems
+    "ml_crypto_predictor",
+    "ml_strategy_reviver",
+    "ml_strategy_reviver_inverse",
+    "ml_enhanced_crypto",
+    "claude_gainer_ml",
+    "regime_transition",
+    # Copy trader systems
+    "multi_asset_copytrader",
+    "copy_trader_consensus",
+    "binance_copy",
+    "bybit_copy",
+    # Technical systems
+    "luxalgo",
+    "system_f_claws",
+    "keltner_compression",
+    "supertrend_confluence",
+    "super_signal",
+    # KOL / Social
+    "kol_consensus",
+    "social_momentum",
+    # Prediction markets
+    "prediction_market_consensus",
+    "kalshi",
+    "polymarket",
+    # Aggregators
+    "intelligent_unified_signal_aggregator",
+    "battleground",
+    "quant_signal_system",
+})
+
+
+def compute_source_coverage(stats: dict) -> dict:
+    """
+    Check which sources have degradation data vs which are expected.
+
+    Returns:
+        dict with keys:
+            tracked_sources: set of sources with degradation data
+            missing_sources: set of expected sources with no data
+            unexpected_sources: set of sources with data but not in expected list
+            coverage_pct: percentage of expected sources tracked
+    """
+    by_source = stats.get("by_source", {})
+    tracked = set(by_source.keys())
+
+    missing = ALL_PUBLISHED_SOURCES - tracked
+    unexpected = tracked - ALL_PUBLISHED_SOURCES
+    expected_count = len(ALL_PUBLISHED_SOURCES)
+    tracked_expected = len(ALL_PUBLISHED_SOURCES & tracked)
+    coverage_pct = (tracked_expected / expected_count * 100) if expected_count > 0 else 0
+
+    return {
+        "tracked_sources": sorted(tracked),
+        "missing_sources": sorted(missing),
+        "unexpected_sources": sorted(unexpected),
+        "coverage_pct": round(coverage_pct, 1),
+        "tracked_count": len(tracked),
+        "expected_count": expected_count,
+    }
+
+
+def generate_degradation_alerts(
+    stats: dict,
+    min_trades: int = MIN_TRADES_FOR_FLAG,
+    include_high: bool = True,
+) -> list[dict]:
+    """
+    Generate user-facing alerts for strategies/sources with SEVERE or HIGH degradation.
+
+    Each alert includes:
+        - level: "CRITICAL" (SEVERE) or "WARNING" (HIGH)
+        - type: "STRATEGY_DEGRADATION" or "SOURCE_DEGRADATION"
+        - entity: strategy or source name
+        - message: human-readable description
+        - metrics: dict with delta_pp, source_wr, realized_wr, trades, pnl_pct
+        - action: recommended action (KILL, INVESTIGATE, MUTATE)
+
+    Returns:
+        List of alert dicts, sorted by severity (CRITICAL first) then by delta_pp
+    """
+    alerts = []
+
+    # Strategy-level alerts
+    by_strategy = stats.get("by_strategy", {})
+    for strat, s in by_strategy.items():
+        if s.get("resolved", 0) < min_trades:
+            continue
+        severity = s.get("severity")
+        if severity == "SEVERE" or (include_high and severity == "HIGH"):
+            delta = s.get("delta_pp", 0)
+            level = "CRITICAL" if severity == "SEVERE" else "WARNING"
+            action = "KILL_CANDIDATE" if delta <= -20 else "INVESTIGATE_MUTATE"
+
+            alerts.append({
+                "level": level,
+                "type": "STRATEGY_DEGRADATION",
+                "entity": strat,
+                "message": (
+                    f"Strategy '{strat}' forward performance degraded {abs(delta):.1f}pp "
+                    f"below reported WR ({s.get('source_wr', 0):.1f}% → {s.get('realized_wr', 0):.1f}%) "
+                    f"across {s.get('resolved', 0)} trades"
+                ),
+                "metrics": {
+                    "delta_pp": delta,
+                    "source_wr": s.get("source_wr"),
+                    "realized_wr": s.get("realized_wr"),
+                    "trades": s.get("resolved"),
+                    "pnl_pct": s.get("total_pnl_pct"),
+                },
+                "action": action,
+                "severity_score": 0 if severity == "SEVERE" else 1,  # for sorting
+            })
+
+    # Source-level alerts
+    by_source = stats.get("by_source", {})
+    for src, s in by_source.items():
+        if s.get("resolved", 0) < min_trades:
+            continue
+        severity = s.get("severity")
+        if severity == "SEVERE" or (include_high and severity == "HIGH"):
+            delta = s.get("delta_pp", 0)
+            level = "CRITICAL" if severity == "SEVERE" else "WARNING"
+
+            alerts.append({
+                "level": level,
+                "type": "SOURCE_DEGRADATION",
+                "entity": src,
+                "message": (
+                    f"Source '{src}' aggregate forward performance degraded {abs(delta):.1f}pp "
+                    f"({s.get('source_wr', 0):.1f}% → {s.get('realized_wr', 0):.1f}%) "
+                    f"across {s.get('resolved', 0)} trades"
+                ),
+                "metrics": {
+                    "delta_pp": delta,
+                    "source_wr": s.get("source_wr"),
+                    "realized_wr": s.get("realized_wr"),
+                    "trades": s.get("resolved"),
+                    "pnl_pct": s.get("total_pnl_pct"),
+                },
+                "action": "INVESTIGATE_SOURCE",
+                "severity_score": 0 if severity == "SEVERE" else 1,
+            })
+
+    # Sort by severity (CRITICAL first) then by delta_pp (most negative first)
+    alerts.sort(key=lambda a: (a["severity_score"], a["metrics"].get("delta_pp", 0)))
+
+    # Remove internal sorting key
+    for a in alerts:
+        a.pop("severity_score", None)
+
+    return alerts
+
+
+def compute_dashboard_degradation_payload(
+    stats: dict,
+    top_n: int = 10,
+) -> dict:
+    """
+    Generate structured payload for dashboard rendering of degradation data.
+
+    Suitable for inclusion in dashboard_data.json as 'degradation_alerts' or
+    'forward_degradation_panel'.
+
+    Returns:
+        dict with keys:
+            alerts: list of alert dicts
+            coverage: source coverage report
+            summary: aggregate degradation stats
+            worst_strategies: top N worst strategies by delta
+            worst_sources: top N worst sources by delta
+            policy_note: explanation of thresholds
+            disclaimer: NFA disclaimer
+    """
+    alerts = generate_degradation_alerts(stats)
+    coverage = compute_source_coverage(stats)
+
+    # Worst strategies
+    by_strat = stats.get("by_strategy", {})
+    worst_strats = sorted(
+        (
+            {"name": k, **{kk: vv for kk, vv in v.items()}}
+            for k, v in by_strat.items()
+            if v.get("delta_pp") is not None and v.get("resolved", 0) >= MIN_TRADES_FOR_FLAG
+        ),
+        key=lambda x: x.get("delta_pp") or 0,
+    )[:top_n]
+
+    # Worst sources
+    by_src = stats.get("by_source", {})
+    worst_sources = sorted(
+        (
+            {"name": k, **{kk: vv for kk, vv in v.items()}}
+            for k, v in by_src.items()
+            if v.get("delta_pp") is not None and v.get("resolved", 0) >= MIN_TRADES_FOR_FLAG
+        ),
+        key=lambda x: x.get("delta_pp") or 0,
+    )[:top_n]
+
+    return {
+        "alerts": alerts,
+        "alert_count": len(alerts),
+        "critical_count": sum(1 for a in alerts if a["level"] == "CRITICAL"),
+        "warning_count": sum(1 for a in alerts if a["level"] == "WARNING"),
+        "coverage": coverage,
+        "summary": stats.get("aggregate", {}),
+        "worst_strategies": worst_strats,
+        "worst_sources": worst_sources,
+        "thresholds": {
+            "severe_delta_pp": SEVERE_DELTA,
+            "high_delta_pp": HIGH_DELTA,
+            "moderate_delta_pp": MODERATE_DELTA,
+            "lifting_delta_pp": LIFTING_DELTA,
+            "min_trades": MIN_TRADES_FOR_FLAG,
+        },
+        "policy_note": (
+            "Thresholds: SEVERE ≤ -20pp, HIGH ≤ -15pp, MODERATE ≤ -10pp. "
+            "LIFTING ≥ +5pp (outperforming). Minimum 5 trades for rating. "
+            "Actions: KILL_CANDIDATE (extreme decay), INVESTIGATE_MUTATE (try DNA mutation), "
+            "INVESTIGATE_SOURCE (source-wide issue)."
+        ),
+        "disclaimer": "NOT FINANCIAL ADVICE — historical research for ops visibility only.",
+    }
+
