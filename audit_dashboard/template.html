@@ -2987,6 +2987,7 @@ function computeOutcomeStats(trades, opts) {
 }
 
 function resetPickFilters() {
+  window._hfTrustBook = true;
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
@@ -3015,6 +3016,7 @@ function resetPickFilters() {
   if (el('f-search')) el('f-search').value = '';
   sortCol = null;
   sortAsc = true;
+  syncTrustBookUi();
 }
 
 function applyDrillFilter(filterKey, filterVal, tab) {
@@ -3052,7 +3054,8 @@ function renderSummary() {
   const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._provenOnlyFilter || window._scoreGateFilter || window._verifiedAlphaFilter || scoreTierVal;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || scoreTierVal;
+  const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
   const baseVisibleActivePicks = getBaseVisibleActivePicks({ showTpHits: window._showTpHitPicks === true });
@@ -3064,8 +3067,8 @@ function renderSummary() {
     activePicks = activePicks.filter(p => matchFilter(p, f));
     closedPicks = closedPicks.filter(p => matchFilter(p, f));
   }
-  // Apply proven-only filter to summary stats (same as renderPicks)
-  if (window._provenOnlyFilter) {
+  // Hedge-fund book / proven preset: PROVEN + DEVELOPING only (same as renderPicks)
+  if (trustBookNarrowed()) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -3093,7 +3096,7 @@ function renderSummary() {
 
   let smartRows = (D.picks?.smart_picks || []).slice();
   if (hasFilters) smartRows = smartRows.filter(p => matchFilter(p, f));
-  if (window._provenOnlyFilter) {
+  if (trustBookNarrowed()) {
     smartRows = smartRows.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -3109,6 +3112,7 @@ function renderSummary() {
   // Compute filtered stats using the same win/loss/flat treatment as the backend.
   const totalActive = activePicks.length;
   const totalClosed = closedPicks.length;
+  const statsFiltered = hasFilters || !trustBookNarrowed();
   // Apply 500% per-trade cap to match backend summary methodology (line 4173 of dashboard_generator.py)
   const _capPnl = v => Math.max(-500, Math.min(500, v || 0));
   const outcomeStats = computeOutcomeStats(closedPicks, { capPnl: _capPnl, getPnl: p => Number(p?.pnl_pct || 0) });
@@ -3116,8 +3120,8 @@ function renderSummary() {
   const losses = outcomeStats.losses;
   const flat = outcomeStats.flat;
   const resolved = outcomeStats.resolved;
-  const winRate = resolved > 0 ? outcomeStats.winRate : (hasFilters ? 0 : s.overall_win_rate);
-  const totalPnl = closedPicks.length > 0 ? outcomeStats.totalPnl : (hasFilters ? 0 : s.total_pnl_pct);
+  const winRate = resolved > 0 ? outcomeStats.winRate : (statsFiltered ? 0 : s.overall_win_rate);
+  const totalPnl = closedPicks.length > 0 ? outcomeStats.totalPnl : (statsFiltered ? 0 : s.total_pnl_pct);
   const winPnl = outcomeStats.winPnl;
   const lossPnl = outcomeStats.lossPnl;
   const profitFactor = lossPnl > 0 ? winPnl / lossPnl : (winPnl > 0 ? Infinity : 0);
@@ -3153,21 +3157,21 @@ function renderSummary() {
       return `${displaySys}${wrInfo}: ${info.count} picks - ${info.symbols.join(', ')}${info.count > 5 ? '-' : ''}`;
     }).join('\n');
 
-  // Use filtered stats when filters active, otherwise use pre-computed summary
-  const displayWinRate = hasFilters ? winRate : (s.overall_win_rate || 0);
-  // Institutional PnL: prefer purged (excl. TRXUSDT/KATUSDT/Mercury2) as headline when no filters active
+  // Use filtered stats when filters or non-default trust book, otherwise use pre-computed summary
+  const displayWinRate = statsFiltered ? winRate : (s.overall_win_rate || 0);
+  // Institutional PnL: prefer purged (excl. TRXUSDT/KATUSDT/Mercury2) as headline when full book
   const rawTotalPnl = s.total_pnl_pct || 0;
-  const usingInstitutionalPnl = !hasFilters && purgedPnl != null;
-  const displayPnl = hasFilters ? totalPnl : (usingInstitutionalPnl ? purgedPnl : rawTotalPnl);
-  const displayPF = hasFilters ? profitFactor : (s.profit_factor || 0);
-  const displayExpectancy = hasFilters ? expectancy : (s.expectancy || 0);
-  const displayAvgWin = hasFilters ? avgWin : (s.avg_win || 0);
-  const displayAvgLoss = hasFilters ? avgLoss : (s.avg_loss || 0);
-  const displayWins = hasFilters ? wins : (s.wins || 0);
-  const displayLosses = hasFilters ? losses : (s.losses || 0);
-  const displayFlat = hasFilters ? flat : (s.flat_count ?? s.zero_pnl_count ?? 0);
-  const displaySystems = hasFilters ? uniqueSystems : (s.total_systems || 0);
-  const verifiedAlpha = (!hasFilters ? getVerifiedAlphaSummary() : null) || computeVerifiedAlphaSubset(activePicks, smartRows, closedPicks);
+  const usingInstitutionalPnl = !statsFiltered && purgedPnl != null;
+  const displayPnl = statsFiltered ? totalPnl : (usingInstitutionalPnl ? purgedPnl : rawTotalPnl);
+  const displayPF = statsFiltered ? profitFactor : (s.profit_factor || 0);
+  const displayExpectancy = statsFiltered ? expectancy : (s.expectancy || 0);
+  const displayAvgWin = statsFiltered ? avgWin : (s.avg_win || 0);
+  const displayAvgLoss = statsFiltered ? avgLoss : (s.avg_loss || 0);
+  const displayWins = statsFiltered ? wins : (s.wins || 0);
+  const displayLosses = statsFiltered ? losses : (s.losses || 0);
+  const displayFlat = statsFiltered ? flat : (s.flat_count ?? s.zero_pnl_count ?? 0);
+  const displaySystems = statsFiltered ? uniqueSystems : (s.total_systems || 0);
+  const verifiedAlpha = (!statsFiltered ? getVerifiedAlphaSummary() : null) || computeVerifiedAlphaSubset(activePicks, smartRows, closedPicks);
   const verifiedMixText = Object.entries((verifiedAlpha || {}).source_mix || {}).slice(0, 4)
     .map(([source, count]) => `${source.replace(/_/g, ' ')} ${count}`)
     .join(' | ') || 'No verified-alpha rows in the current active set.';
@@ -3175,9 +3179,9 @@ function renderSummary() {
   const verifiedRealizedWr = verifiedAlpha?.realized?.win_rate;
   const verifiedStatusNote = verifiedAlpha?.status_note || 'Verified-alpha portfolio metrics unavailable.';
 
-  // Recompute clean metrics from filtered data when filters are active
+  // Recompute clean metrics from filtered data when filters or trust book narrowed
   let cappedPnl, medianPnl, outlierCount, topSymbol, topSymbolPct, concWarning, sharpePerTrade, winLossRatio;
-  if (hasFilters && closedPicks.length > 0) {
+  if (statsFiltered && closedPicks.length > 0) {
     // Capped PnL (10% per-trade cap)
     const _capPnl10 = v => Math.max(-10, Math.min(10, v || 0));
     const cappedPnls = closedPicks.map(p => _capPnl10(p.pnl_pct));
@@ -3212,7 +3216,7 @@ function renderSummary() {
   }
 
   const serverCompoundEw = typeof s.total_pnl_pct_compounded_ew === 'number' ? s.total_pnl_pct_compounded_ew : null;
-  const displayCompoundEw = hasFilters ? (closedPicks.length ? compoundEwCappedPct(closedPicks, 500) : null) : serverCompoundEw;
+  const displayCompoundEw = statsFiltered ? (closedPicks.length ? compoundEwCappedPct(closedPicks, 500) : null) : serverCompoundEw;
   const totalPnlSubParts = [];
   if (usingInstitutionalPnl) {
     totalPnlSubParts.push(`<span style="color:var(--text-dim);font-size:10px">Raw incl. toxic: <span style="color:var(--red);font-weight:600">${fmtPct(rawTotalPnl)}</span></span>`);
@@ -3228,15 +3232,15 @@ function renderSummary() {
   const totalPnlSubHtml = totalPnlSubParts.join('<br>');
 
   const cardTips = {
-    active: `Total active (open) picks across ${hasFilters ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n????? PROVEN BREAKDOWN ?????\n${provenBreakdownHtml}`,
-    closed: `Recently closed trades ${hasFilters ? 'matching current filters' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
-    winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${hasFilters ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
-    totalPnl: `Cumulative PnL% across all ${hasFilters ? totalClosed + ' filtered' : ''} closed trades. Headline: 500%-capped sum (full book) or raw purged sum (institutional). EW compound sub-line matches that population (purged raw chrono vs full book capped chrono).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
-    profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${hasFilters ? 'Computed from filtered data.' : ''}`,
+    active: `Total active (open) picks across ${statsFiltered ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n????? PROVEN BREAKDOWN ?????\n${provenBreakdownHtml}`,
+    closed: `Recently closed trades ${statsFiltered ? 'matching current filters / trust book' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
+    winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${statsFiltered ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
+    totalPnl: `Cumulative PnL% across all ${statsFiltered ? totalClosed + ' filtered' : ''} closed trades. Headline: 500%-capped sum (full book) or raw purged sum (institutional). EW compound sub-line matches that population (purged raw chrono vs full book capped chrono).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
+    profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${statsFiltered ? 'Computed from filtered data.' : ''}`,
     expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
     wl: `Resolved trade mix. ${displayWins}W at avg +${fmt(displayAvgWin,2)}% vs ${displayLosses}L at avg -${fmt(displayAvgLoss,2)}% with ${displayFlat} flat outcomes in the denominator.`,
-    systems: `Number of unique trading systems with active picks ${hasFilters ? 'matching current filters' : ''}. Each system runs different algorithms/strategies.`,
+    systems: `Number of unique trading systems with active picks ${statsFiltered ? 'matching current filters / trust book' : ''}. Each system runs different algorithms/strategies.`,
     verifiedAlpha: `Verified prediction-market and auditable pro-trader rows currently visible in the dashboard. ${verifiedStatusNote}\n\nSource mix: ${verifiedMixText}`,
     verifiedAudited: `Audit-weighted upstream source WR across the current verified-alpha active rows. This is sample-shrunk toward 50% when the audit trail is shallow.\n\n${verifiedStatusNote}`,
     verifiedRealized: `Realized forward WR for the current verified-alpha cohort only, excluding the legacy all-systems book. Trades: ${(verifiedAlpha?.realized?.trades || 0)} | W/L/F: ${(verifiedAlpha?.realized?.wins || 0)}/${(verifiedAlpha?.realized?.losses || 0)}/${(verifiedAlpha?.realized?.flat || 0)}.`,
@@ -3245,7 +3249,7 @@ function renderSummary() {
   const cards = [
     { label: 'Active Picks', value: totalActive, tip: cardTips.active,
       sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
-    { label: 'Closed Picks', value: hasFilters ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
+    { label: 'Closed Picks', value: statsFiltered ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(Math.min(displayWinRate, 100)) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' - Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
     // Smart Picks WR - embedded from dashboard_payload.json so /audit stays on one runtime artifact
     (function() {
@@ -3306,7 +3310,7 @@ function renderSummary() {
     },
     { label: usingInstitutionalPnl ? 'Institutional PnL' : 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: (usingInstitutionalPnl ? `Institutional PnL: excludes known toxic/broken assets (TRXUSDT, KATUSDT, Mercury2 — ${purgedCount} purged picks).\n\nRaw total (incl. toxic): ${fmtPct(rawTotalPnl)}\nTop toxic: TRXUSDT alone = 93% of raw total.\n\n` : '') + cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
       sub: totalPnlSubHtml },
-    ...((!hasFilters && s.closed_pnl_concentration) ? (function() {
+    ...((!statsFiltered && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
       const topList = (conc.top_sources || []).map(function(r) { return (r.source_system || '?') + ': ' + fmt(r.share_pct) + '%'; }).join('\n');
@@ -3341,7 +3345,7 @@ function renderSummary() {
 
   // ?? Mercury Validation Metrics (filter-aware) ??
   const mDays = s.daily_pnl_days || 0;
-  const _mercuryFiltered = hasFilters && closedPicks.length > 0;
+  const _mercuryFiltered = statsFiltered && closedPicks.length > 0;
 
   let mDailyVol, mNetSharpe, mNetSharpeAnnual, mRolling30dDD, mSignalToTrade;
   let mSortino, mSortinoAnnual, mCalmar;
@@ -3498,9 +3502,10 @@ function renderSummary() {
   // ?? Active filter indicator ??
   const indicator = el('filter-active-indicator');
   if (indicator) {
-    if (hasFilters) {
+    if (showFilterIndicator) {
       const tags = [];
-      if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">Proven only</span>');
+      if (!trustBookNarrowed()) tags.push('<span class="filter-tag" style="background:#0ea5e9;color:#04111f">All trust tiers</span>');
+      if (window._provenOnlyFilter) tags.push('<span class="filter-tag" style="background:#22c55e;color:#000">Proven preset</span>');
       if (window._scoreGateFilter) tags.push('<span class="filter-tag" style="background:#a78bfa;color:#000">Score &ge; 24</span>');
       if (window._verifiedAlphaFilter) tags.push('<span class="filter-tag" style="background:#22d3ee;color:#04111f">Verified Alpha</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
@@ -6408,8 +6413,8 @@ function renderPicks() {
   window._marketRegime = _detectedRegime || 'UNKNOWN';
   // Filter out BLOCKED systems - proven losers that should never appear as recommendations
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
-  // Proven-only filter: if the user clicked "? Proven Only", only show picks from proven/reliable systems
-  if (window._provenOnlyFilter) {
+  // HF book (default) or Proven preset: PROVEN + DEVELOPING trust tiers only
+  if (trustBookNarrowed()) {
     activePicks = activePicks.filter(p => {
       const t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -6752,7 +6757,7 @@ function renderPicks() {
   if (f.asset) activeFilters.push({name: 'Asset', val: f.asset});
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
-  if (window._provenOnlyFilter) activeFilters.push({name: 'Tier', val: 'PROVEN only'});
+  if (trustBookNarrowed()) activeFilters.push({name: 'Trust', val: window._provenOnlyFilter ? 'Proven preset' : 'HF book'});
   if (_smartPickState.active) activeFilters.push({name: 'Mode', val: 'Smart Picks'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
   const _scoreTierV = (el('f-score-tier') || {}).value || '';
@@ -6824,7 +6829,7 @@ function renderPicks() {
     warningSection = `<div style="margin-bottom:8px;font-size:12px;color:#ef4444;cursor:pointer" onclick="document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));document.getElementById('tab-btn-warnings').classList.add('active');document.getElementById('tab-warnings').classList.add('active');">\u26a0\ufe0f ${warnCount} warning${warnCount!==1?'s':''} (conflicts & correlated exposure) \u2014 <u>view Warnings tab</u></div>`;
   }
   // Integrity check: warn if visible count is very low with no user filters active
-  const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || window._provenOnlyFilter);
+  const _hasUserFilters = !!(getFilters().asset || getFilters().system || getFilters().status || getFilters().dir || getFilters().search || getFilters().pnl || getFilters().conf || getFilters().age || _smartPickState.active || trustBookNarrowed());
   const _backendActiveCount = ((D.picks && D.picks.active) || []).length;
   if (!_hasUserFilters && activePicks.length < 20 && _backendActiveCount > 50) {
     warningSection = `<div style="margin-bottom:12px;padding:10px 14px;background:rgba(239,68,68,0.12);border:2px solid #ef4444;border-radius:8px;font-size:13px;color:#fca5a5">\u26a0\ufe0f <strong>DATA INTEGRITY WARNING:</strong> Only ${activePicks.length} picks are visible with no filters applied, but the backend has ${_backendActiveCount} active picks. This is likely a stale-embedded-data issue (page loaded with old HTML before fresh JSON arrived). <strong>Hard-refresh the page (Ctrl+Shift+R)</strong> to reload the latest data.</div>` + warningSection;
@@ -8496,7 +8501,7 @@ function renderVerifiedAlpha() {
   var closedRows = getBaseVisibleClosedPicks().filter(function(p) { return matchFilter(p, f); });
   var smartRows = (D.picks?.smart_picks || []).filter(function(p) { return matchFilter(p, f); });
 
-  if (window._provenOnlyFilter) {
+  if (trustBookNarrowed()) {
     var provenOnly = function(p) {
       var t = getTrustTier(p);
       return t.tier === 'PROVEN' || t.tier === 'DEVELOPING';
@@ -8983,11 +8988,25 @@ el('btn-proven-picks').addEventListener('click', () => {
   el('f-age').value = '48';
   // Set a custom proven-only flag
   window._provenOnlyFilter = true;
+  syncTrustBookUi();
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   document.querySelector('[data-tab="active"]').classList.add('active');
   el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+  renderVerifiedAlpha();
+});
+
+el('btn-trust-book-toggle').addEventListener('click', function() {
+  if (trustBookNarrowed()) {
+    window._hfTrustBook = false;
+    window._provenOnlyFilter = false;
+  } else {
+    window._hfTrustBook = true;
+  }
+  syncTrustBookUi();
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
