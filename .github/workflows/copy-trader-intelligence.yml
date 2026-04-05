@@ -36,10 +36,12 @@ jobs:
       - name: "Step 1: Track performance of existing picks (resolve TP/SL/expiry)"
         run: python copy_trader_intel/performance_tracker.py
         continue-on-error: true
+        timeout-minutes: 10
 
       - name: "Step 2: Run ALL copy trader scrapers (OKX+HL+Polymarket+Bitget+Bybit+BingX+DEX)"
         run: python copy_trader_intel/main.py
         continue-on-error: true
+        timeout-minutes: 35
 
       - name: "Step 3: Merge copy trader picks into alpha engine"
         run: |
@@ -87,10 +89,12 @@ jobs:
           python alpha_engine/portfolio_tracker_1x.py || true
           python alpha_engine/portfolio_tracker_20x.py || true
         continue-on-error: true
+        timeout-minutes: 5
 
       - name: Run technical analysis on active picks
         run: python copy_trader_intel/technical_analyzer.py || echo "Technical analyzer warning (non-fatal)"
         continue-on-error: true
+        timeout-minutes: 5
 
       - name: Commit all data changes
         run: |
