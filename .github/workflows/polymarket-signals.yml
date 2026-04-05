@@ -53,14 +53,21 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "  KALSHI - Multi-Timeframe Crypto Consensus"
-          python kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
+          python alpha_engine/kalshi_signals.py || echo "Kalshi signals failed (non-fatal)"
+
+      - name: Run Prediction Market Whales
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          echo "  WHALES - Prediction Market Whale Tracker"
+          python alpha_engine/prediction_market_whales.py || echo "Whale tracker failed (non-fatal)"
 
       - name: Run Prediction Market Consensus
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "  CONSENSUS - Cross-Market Aggregation"
-          python prediction_market_consensus.py || echo "Consensus failed (non-fatal)"
+          python alpha_engine/prediction_market_consensus.py || echo "Consensus failed (non-fatal)"
 
       - name: Commit results
         run: |
@@ -70,6 +77,7 @@ jobs:
           git add alpha_engine/data/polymarket_signals.json 2>/dev/null || true
           git add alpha_engine/data/kalshi_signals.json 2>/dev/null || true
           git add alpha_engine/data/prediction_market_picks.json 2>/dev/null || true
+          git add alpha_engine/data/prediction_market_whales.json 2>/dev/null || true
           git add copy_trader_intel/data/polymarket_trader_profiles.json 2>/dev/null || true
           git add copy_trader_intel/data/polymarket_picks.json 2>/dev/null || true
 
