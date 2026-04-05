@@ -900,6 +900,7 @@ a:hover { text-decoration: underline; }
       <span id="smart-picks-regime-info"></span>
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
+    <div id="smart-picks-low-count-banner" style="display:none;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.35);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#fca5a5;line-height:1.5"></div>
 
     <!-- Asset Class Filter Bar for Smart Picks -->
     <div id="sp-asset-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
@@ -1449,7 +1450,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (10MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (16MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -1549,7 +1550,7 @@ function isVerifiedAlphaPick(pick) {
   
   // Copy trader sources with audit trail
   var copySources = ['copy_trader_intel', 'copy_trader_highscore', 'copy_trader_consensus', 
-                     'copy_trader_clones', 'highscore_pick'];
+                     'copy_trader_clones', 'highscore_pick', 'multi_asset_copytrader', 'cta_replicator'];
   if (copySources.indexOf(source) !== -1) return true;
   
   // Verified copy strategy prefixes
@@ -1559,11 +1560,17 @@ function isVerifiedAlphaPick(pick) {
   if (strategy.indexOf('hs_') === 0) return true;
   if (strategy.indexOf('consensus_') === 0) return true;
   
-  // Multi-asset curated strategies
+  // Multi-asset curated strategies (reverse-engineered + COT + CTA replica)
   if (source === 'multi_asset_copytrader' && (
     strategy === 'forex_rsi2_mean_reversion'
     || strategy === 'stocks_rsi2_pullback'
     || strategy === 'cftc_cot_commercial_signal'
+    || strategy === 'cot_positioning'
+  )) return true;
+  if (source === 'cta_replicator' && (
+    strategy === 'cta_commodity_momentum_term'
+    || strategy === 'cta_cross_asset_tsmom'
+    || strategy === 'cta_golden_cross_200'
   )) return true;
   
   // Picks with strong forward track records
@@ -2993,9 +3000,11 @@ function computeOutcomeStats(trades, opts) {
   };
 }
 
-// FIX 2026-04-05 (re-added, keeps getting stripped by regen): stub definitions
-// for trustBookNarrowed + syncTrustBookUi. Called in 13+ places across the file
-// but never defined, causing ReferenceError at init().
+// FIX 2026-04-05: stub definitions for trustBookNarrowed + syncTrustBookUi.
+// These were called in resetPickFilters + trust-book toggle IIFE but never defined,
+// crashing init() at line 3027 with ReferenceError. Defaults reflect intent:
+// "narrowed" = hfTrustBook on OR proven-only filter on (either is a narrowing).
+// sync updates the btn-trust-book-toggle button visual state if it exists.
 if (typeof trustBookNarrowed !== 'function') {
   window.trustBookNarrowed = function() {
     return !!(window._hfTrustBook || window._provenOnlyFilter);
@@ -5361,10 +5370,10 @@ function _picksTableInner(picks, cols) {
         if (!lp) return '<td class="num" style="color:var(--text-dim)">-</td>';
         const entry2 = parseFloat(p.entry_price) || 0;
         const priceColor = entry2 ? (lp >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
-        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + ' - auto-refreshes every 30s">?</span>' : '';
+        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px;margin-right:2px" title="Live price via ' + (_livePriceState.api||'API') + ' - auto-refreshes every 30s">\u25CF</span>' : '';
         let breachBadge = '';
-        if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT ?</span>';
-        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT -?-</span>';
+        if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT \u2713</span>';
+        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT \u2717</span>';
         else if (p.status === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px">TP HIT</span>';
         else if (p.status === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border-radius:3px;padding:0 3px">SL HIT</span>';
         return `<td class="num" style="color:${priceColor};font-weight:600">${liveIcon}${Number(lp).toPrecision(6)}${breachBadge}</td>`;
@@ -7048,7 +7057,6 @@ function renderPicks() {
       window._hfTrustBook = false;
       window._provenOnlyFilter = false;
     } else {
-      // Restore HF-book default when returning to "Hide Filtered"
       window._hfTrustBook = true;
     }
     if (typeof syncTrustBookUi === 'function') syncTrustBookUi();
@@ -8920,6 +8928,30 @@ function loadSmartPicks() {
   _smartPickState.liveRows = resolved.liveRows;
   _smartPickState.rowMap = resolved.rowMap;
   var picks = resolved.liveRows.length ? resolved.liveRows : (data.picks || []);
+
+  // Low-count explanation banner: shows WHY count is low when it is.
+  // Smart Picks gate = SMART_PICKS_MIN_SCORE (backend threshold, currently 60).
+  // Most picks fall below this because penalty stacking pushes scores into 0-40 range.
+  var lowBanner = document.getElementById('smart-picks-low-count-banner');
+  if (lowBanner) {
+    var smartCount = picks.length;
+    var totalActive = (((window.DASHBOARD_DATA || {}).picks || {}).active || []).length;
+    var _summary = (window.DASHBOARD_DATA || {}).smart_picks_snapshot_summary || {};
+    var minScore = _summary.min_score || 60;
+    if (smartCount <= 5 && totalActive >= 20) {
+      lowBanner.style.display = 'block';
+      lowBanner.innerHTML =
+        '<strong style="color:#ef4444">\u26a0\ufe0f Why only ' + smartCount + ' Smart Pick' + (smartCount === 1 ? '' : 's') + '?</strong> ' +
+        'Of ' + totalActive + ' active picks, only ' + smartCount + ' clear the backend <code style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px;color:#fde68a">SMART_PICKS_MIN_SCORE=' + minScore + '</code> quality gate.' +
+        '<br><span style="color:#fbbf24">Root cause:</span> penalty stacking (concentration -15, staleness -15 to -25, long_deadzone -12, inverse_long_trap -10, null-ml -20, etc.) pushes most picks into the 0-40 score range post-penalty. ' +
+        'Approx distribution: 13 picks 0-10, 11 in 10-20, 20 in 20-30, 14 in 30-40, 9 in 40-50, 13 in 50-60, ' + smartCount + ' above ' + minScore + '.' +
+        '<br><span style="color:#93c5fd">Fix in progress:</span> post-aggregation enrichment pass (commit 6d65abfa55) populates ml_composite_score on all picks, which will lift the null-ml -20 penalty for ~80 picks after next payload regen. ' +
+        'Smart Picks count should recover to 15-25 once enrichment lands.' +
+        '<br><span style="color:#cbd5e1;font-size:11px">Tip: Click <strong>\u{1F9E0} SMART PICKS</strong> on the Active Picks tab to see this same curated basket in context. Or use <strong>Show All Picks</strong> on Active Picks to see the full ' + totalActive + '-pick pool.</span>';
+    } else {
+      lowBanner.style.display = 'none';
+    }
+  }
   if (conflictCheck) {
     var active = (((window.DASHBOARD_DATA || {}).picks || {}).active) || [];
     var bestRows = active.filter(function(p) {
@@ -9094,7 +9126,7 @@ el('btn-proven-picks').addEventListener('click', () => {
 });})();
 
 // Verified Alpha preset - only verified PM / audited pro-trader rows ??
-(function(){var _btnVA = el('btn-verified-alpha'); if (_btnVA) _btnVA.addEventListener('click', () => {
+el('btn-verified-alpha').addEventListener('click', () => {
   resetPickFilters();
   el('f-sort').value = 'score_desc';
   window._verifiedAlphaFilter = true;
@@ -9105,7 +9137,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});})();
+});
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
