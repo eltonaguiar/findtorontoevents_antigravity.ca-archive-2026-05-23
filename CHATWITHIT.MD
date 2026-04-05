@@ -5826,3 +5826,20 @@ is stricter truthfulness and confluence.
 - **Promotion claims:** no strategy should be called trusted or hedge-fund-grade unless it passes
   realistic execution assumptions, fresh walk-forward, forward/backtest decay checks, and
   auditability (`source`, `system`, `strategy`, cohort).
+
+## 2026-04-05 — Codex audit quant bus: publish + truth-layer follow-through
+
+- Fixed the publish-layer attribution breakage and generator blocker earlier in the session.
+- Reconciled asset-class performance stats so `performance.by_asset_class` uses the deduped closed book (`resolved_closed`) instead of the raw pre-dedupe ledger.
+
+## 2026-04-05 — Codex audit quant bus: single-writer publish guard
+
+- Hardened `.github/workflows/audit-dashboard.yml` after the final post-pull regeneration step.
+- The workflow now refuses to commit mixed-generation artifacts unless:
+  - `audit_trail/data/dashboard_payload.json` and `audit_dashboard/data/dashboard_data.json` are semantically identical
+  - active picks have nonblank `source` and `system`
+  - `summary.portfolio_uniqueness` is present
+- Verified the workflow YAML parses cleanly.
+- Cross-asset score floors are already present on `main` in `audit_trail/quality_gates.py`:
+  - `CRYPTO=70`, `EQUITY=50`, `FOREX=75`, `COMMODITY=30`, `BOND=40`, `ETF=40`, `FUTURES=60`
+- I intentionally did **not** do another full local generator run here, because overlapping local/CI writes were the failure mode being hardened.

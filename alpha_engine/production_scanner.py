@@ -3884,6 +3884,21 @@ def main():
     except Exception as e:
         print(f"  [KELLY] Position sizing skipped (non-fatal): {e}")
 
+    # 6h1. risk_policy.json observability (HF §2.5) -- warn only, non-invasive
+    try:
+        from alpha_engine.risk_policy_check import check_risk_policy
+        portfolio_val_rp = float(os.environ.get("ALPHA_PORTFOLIO_VALUE", "10000"))
+        _rp_summary = check_risk_policy(active, portfolio_value=portfolio_val_rp)
+        _rp_breaches = _rp_summary.get("breaches", [])
+        if _rp_breaches:
+            print(f"  [RISK_POLICY] {len(_rp_breaches)} cap breach(es) flagged "
+                  f"(v{_rp_summary.get('version', 1)}) -- observability only")
+        else:
+            print(f"  [RISK_POLICY] OK -- no cap breaches "
+                  f"(v{_rp_summary.get('version', 1)})")
+    except Exception as e:
+        print(f"  [RISK_POLICY] Check skipped (non-fatal): {e}")
+
     # 6h2. VaR Enforcement + Stress Testing (Phase 3 hedge fund roadmap)
     try:
         from var_enforcer import apply_var_enforcement
