@@ -1181,3 +1181,95 @@ expiry mechanism is working correctly.
 | 12 | `forward_test` module doesn't exist | 🟡 HIGH | Indirectly — Layer 6 dead | Low (restore/reconnect module) |
 | 13 | 1 failing test in test suite | 🟡 MEDIUM | No | Low (fix test or code) |
 | 14 | Data pipeline healthy (346 fresh files) | ✅ POSITIVE | N/A | N/A |
+
+---
+
+## 16) Hedge-Fund Upgrade Addendum *(NEW — 2026-04-05)*
+
+> This addendum converts the audit findings plus Redis-bus peer feedback into concrete
+> testing and signal-quality upgrades. Goal: fewer but higher-conviction picks, with
+> honest forward performance and less dashboard noise.
+
+### A. Backtesting realism must tighten before any new "world-class" claims
+
+**Required execution assumptions (all asset classes):**
+- **Next-bar-open fills only** for signal backtests. No same-bar close entries.
+- **Asset-specific friction models** must be stored with each run:
+  - Crypto: maker/taker fee + slippage by liquidity bucket
+  - Equities/ETFs: commissions (if any), spread slippage, split-adjusted prices
+  - Forex: spread + overnight carry
+  - Futures/commodities: spread, roll cost, contract normalization, tick value
+- **No promotion without live-close parity audit**: sampled closed trades must reconcile
+  to independent market data within a tight tolerance (target: sign correct and <= 1.0pp
+  drift for standard liquid assets).
+
+**New mandatory test modes:**
+- **Purged walk-forward with embargo** so adjacent windows do not leak information.
+- **Regime-stratified validation** across trend, volatility, and Fear & Greed buckets.
+- **Cross-asset holdout** for any strategy promoted as "multi-asset."
+- **Capacity test**: reject strategies that only work at tiny notional or unrealistic fill quality.
+
+### B. Confluence must mean independent agreement, not duplicate noise
+
+The audit shows 36 duplicate symbol+direction combos and 8 symbols with simultaneous LONG
+and SHORT exposure. Treat that as **false diversification** until proven otherwise.
+
+**Confluence rules (promotion and Smart Picks):**
+- Require **independent family agreement**, not just multiple variants of the same engine.
+  Minimum default for tier-1 display: **2 independent systems** or an equivalent trust-weighted score.
+- Apply a **clone penalty** when multiple picks share the same symbol, direction, and
+  source family. The second/third clone should not count as fresh evidence.
+- Add a **direction-conflict penalty**: when LONG and SHORT are both active on a symbol,
+  only the stronger side remains tier-1 eligible unless the view is explicitly marked hedged.
+- Add a **portfolio-level uniqueness metric**:
+  - total active picks
+  - unique symbol-direction positions
+  - conflicting symbol count
+
+### C. New hard filters for better live pick quality
+
+**Do not hard-enable score-based blocking until scoring coverage is fixed.**
+The audit found 62% of active picks had score `0` or missing, so enforcement must be phased:
+1. Fix scoring coverage to **>= 95%** of active picks.
+2. Run score floor as a shadow metric for 2 weeks.
+3. Then hard-block `score < 40`.
+
+**Additional live gates recommended now:**
+- **No source, no publish**: reject picks with null `source`, `system`, or `strategy`.
+- **Entry sanity gate for active and closed picks**:
+  - reject decimal-scale corruption
+  - enforce per-symbol or per-asset-class range checks
+  - especially for futures / commodity contracts (e.g. GC=F)
+- **Age gate for Smart Picks**: newly opened picks with `pnl_pct = 0` should not appear in
+  Smart Picks until a minimum seasoning window passes.
+- **Concentration cap**: any single symbol contributing >= 70% of a system's absolute PnL
+  is flagged as toxic concentration and cannot be marketed as diversified alpha.
+
+### D. Strategy families that deserve explicit emphasis
+
+**Peer-confirmed strengths to expand:**
+- **SHORT bias during bearish regime**: several peers found crypto SHORT frameworks materially
+  outperforming LONGs when BTC is below trend / risk sentiment is weak.
+- **Technical confluence with real independence**: RSI + EMA trend + volume + VWAP / market-structure
+  agreement is a better promotion candidate than single-signal variants.
+- **Leveraged ETF decay shorts**: JDST / LABD / SOXS / DRIP style structures backtested
+  materially better than generic non-crypto longs, but must remain clearly isolated from
+  commodity/futures systems.
+- **Symbol-locked rehabilitations**: some "loser" families recover strongly once restricted
+  to the right symbols or inverted. Keep rehabilitation-first policy, but promote only the
+  repaired variant, never the original losing template.
+
+**Families that remain on probation:**
+- **Futures**: do not claim edge while price normalization and contract resolution remain suspect.
+- **Any strategy with forward/backtest decay > 15 percentage points** after >= 20 closes.
+- **Any strategy family with unresolved source tagging or score coverage gaps.**
+
+### E. New protocol-level acceptance criteria
+
+A strategy can be called **trusted / hedge-fund-grade** only if all are true:
+- Backtest uses next-bar-open execution and asset-specific cost model.
+- Walk-forward is refreshed within 7 days and covers the asset class actually traded.
+- Forward sample has at least 20 resolved trades with acceptable decay vs backtest.
+- Picks are fully attributable (`source`, `system`, `strategy`, audit cohort).
+- No unresolved entry-price corruption, no toxic single-symbol concentration, and no uncontrolled
+  duplicate/conflicting exposure in the published book.
