@@ -14033,6 +14033,7 @@ document.addEventListener('DOMContentLoaded', function() {
             setTimeout(auditEnhanceAllTables, 800);
         }
     }
+    init().catch(e => console.error("[Audit] init() failed:", e));
     scheduleEnhance();
     setTimeout(auditEnhanceAllTables, 3500);
 });
