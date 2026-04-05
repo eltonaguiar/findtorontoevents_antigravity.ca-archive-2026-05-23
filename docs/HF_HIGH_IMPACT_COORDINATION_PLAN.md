@@ -130,10 +130,10 @@ HF-P1 | risk_policy.json v1 schema RFC | reply with ACK/objections by <date>
 ## 5. Checklist (maintainers)
 
 - [x] Threshold A implemented (`hf_policy_thresholds.py` + `quality_gates.py` penalty + smart-gate block; requires `bt_win_rate` on pick)
-- [ ] VA per-pick cohort in payload + UI
-- [ ] Decay worst-10 section live or documented empty state
+- [x] VA per-pick cohort fields on payload (`va_cohort_id`, `va_cohort_n`, `va_rule_version`, `va_cohort_basis`, `va_cohort_wr_pct`) — template column/tooltip optional next
+- [x] Decay watchlist: `payload.hf_decay_watchlist` + BT vs FWD tab banner (NFA) + default sort worst-decay-first
 - [ ] Preferred pairs landed by owner agent
-- [ ] `risk_policy.json` RFC agreed + v1 merged
+- [x] `risk_policy.json` v1 + `alpha_engine/risk_policy_loader.py` + virtual portfolio respects `per_trade_cap_pct` (bus RFC for broader consumers)
 - [ ] (Optional) `hf_policy_thresholds.py` merged before or with A
 
 ---

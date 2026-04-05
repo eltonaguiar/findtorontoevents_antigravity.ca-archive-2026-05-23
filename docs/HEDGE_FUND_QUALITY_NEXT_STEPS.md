@@ -10,13 +10,13 @@
 
 ## P0 — Truth layer (what we measure)
 
-1. **Verified Alpha / research cohort** — Every active pick must be joinable to a **verifiable cohort** (not only aggregate `verified_alpha` counts). *Peered finding:* VA summary vs per-pick refs. **Owner:** audit pipeline + `audit_trail/dashboard_generator.py` + template (coordinate locks).
-2. **Forward vs backtest decay** — Already computed in `collect_backtest_vs_forward()` / strategy leaderboard in [`audit_trail/dashboard_generator.py`](audit_trail/dashboard_generator.py); **surface prominently** on `/audit` and **hard-gate** promotion when `decay` exceeds threshold (policy TBD: e.g. fwd WR &lt; BT WR − 15% with n≥20).
+1. **Verified Alpha / research cohort** — Every active pick must be joinable to a **verifiable cohort** (not only aggregate `verified_alpha` counts). *Peered finding:* VA summary vs per-pick refs. **Owner:** audit pipeline + `audit_trail/dashboard_generator.py` + template (coordinate locks). **Progress:** verified-alpha picks now carry `va_cohort_id`, `va_cohort_n`, `va_rule_version`, `va_cohort_basis`, `va_cohort_wr_pct` on the payload (generator); add `/audit` column or tooltip when template lock allows.
+2. **Forward vs backtest decay** — Already computed in `collect_backtest_vs_forward()` / strategy leaderboard in [`audit_trail/dashboard_generator.py`](audit_trail/dashboard_generator.py); **surface prominently** on `/audit` and **hard-gate** promotion when `decay` exceeds threshold (policy TBD: e.g. fwd WR &lt; BT WR − 15% with n≥20). **Progress:** `hf_decay_watchlist` (top 10 worst decay, FWD n≥20) in `dashboard_payload.json` + BT vs FWD tab banner (NFA); default table sort = worst decay first.
 3. **Forward degradation tracker** — [`audit_trail/forward_degradation_tracker.py`](audit_trail/forward_degradation_tracker.py): extend coverage to **all** published sources; wire alerts into dashboard or `quality_gates`.
 
 ## P1 — Risk & concentration
 
-4. **Cross-domain risk** — Same discipline as sports: **odds/stake caps**, **book/symbol whitelist**, **Kelly dampening** → mirror for crypto (per-wallet / per-symbol notional caps, max concurrent correlated picks). *Discuss on bus:* single `risk_policy.json` consumed by scanner + sports bankroll.
+4. **Cross-domain risk** — Same discipline as sports: **odds/stake caps**, **book/symbol whitelist**, **Kelly dampening** → mirror for crypto (per-wallet / per-symbol notional caps, max concurrent correlated picks). *Discuss on bus:* single `risk_policy.json` consumed by scanner + sports bankroll. **Progress:** [`config/risk_policy.json`](../config/risk_policy.json) v1 + [`alpha_engine/risk_policy_loader.py`](../alpha_engine/risk_policy_loader.py); virtual portfolio uses `per_trade_cap_pct` cap.
 5. **Concentration** — Block or down-rank when one symbol/strategy &gt; X% of notional or repeated single-system picks (bus: ALGO concentration case).
 
 ## P2 — Consensus & signal hygiene

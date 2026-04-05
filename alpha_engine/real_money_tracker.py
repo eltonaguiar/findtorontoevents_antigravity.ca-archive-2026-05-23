@@ -82,6 +82,21 @@ BINANCE_MIRRORS = [
 ]
 
 
+def _effective_position_size_pct() -> float:
+    """Cap per-trade % by config/risk_policy.json per_trade_cap_pct when present."""
+    cap_pct = 5.0
+    try:
+        from alpha_engine.risk_policy_loader import load_risk_policy
+
+        rp = load_risk_policy()
+        c = (rp.get("crypto") or {}).get("per_trade_cap_pct")
+        if c is not None:
+            cap_pct = min(cap_pct, float(c))
+    except Exception:
+        pass
+    return min(POSITION_SIZE_PCT, cap_pct / 100.0)
+
+
 def _fetch_price(symbol: str) -> float:
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
@@ -237,7 +252,7 @@ def _compute_position_size(symbol: str, entry_price: float, portfolio: dict) -> 
         risk_amount = equity * risk_pct
         position_value = risk_amount / (atr / entry_price)
     else:
-        position_value = equity * POSITION_SIZE_PCT
+        position_value = equity * _effective_position_size_pct()
     stats = portfolio.get("stats", {})
     wr = stats.get("win_rate", 0.5)
     total = stats.get("total_trades", 0)

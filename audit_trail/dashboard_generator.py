@@ -3996,6 +3996,33 @@ def _extract_verified_alpha_audit(pick: dict) -> dict | None:
     return None
 
 
+def _enrich_va_cohort_fields(pick: dict) -> None:
+    """Attach verifiable cohort metadata for Verified Alpha rows (HF P0 truth layer)."""
+    if not _is_verified_alpha_pick(pick):
+        return
+    if pick.get("va_cohort_id"):
+        return
+    audit = _extract_verified_alpha_audit(pick)
+    pick["va_rule_version"] = "1"
+    if audit:
+        fld = str(audit.get("field") or "wr").replace(" ", "_")
+        n = int(_float(audit.get("sample_size")))
+        pick["va_cohort_id"] = "va_%s_n%d" % (fld, n)
+        pick["va_cohort_n"] = n
+        pick["va_cohort_basis"] = str(audit.get("field") or "")
+        pick["va_cohort_wr_pct"] = audit.get("wr_pct")
+    else:
+        n = max(
+            int(_float(pick.get("forward_trades", 0))),
+            int(_float(pick.get("history_trades", 0))),
+            int(_float(pick.get("strat_fwd_trades", 0))),
+        )
+        pick["va_cohort_id"] = "va_multi_gate"
+        pick["va_cohort_n"] = n
+        pick["va_cohort_basis"] = "composite_gate"
+        pick["va_cohort_wr_pct"] = None
+
+
 def _median(values: list[float]) -> float | None:
     if not values:
         return None
@@ -5198,6 +5225,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     # UI can filter verified-alpha picks without re-running the gate at render time.
     if _pick.get("research_cohort") is None and _is_verified_alpha_pick(_pick):
         _pick["research_cohort"] = "verified_alpha"
+    _enrich_va_cohort_fields(_pick)
     return _pick
 
 
@@ -7551,6 +7579,48 @@ def collect_backtest_vs_forward():
     return results
 
 
+def _compute_hf_decay_watchlist(bt_vs_fwd_rows: list, limit: int = 10) -> dict:
+    """Worst BT-vs-FWD decay rows for HF transparency (matches gate A sample size).
+
+    NOT FINANCIAL ADVICE — research/ops visibility only.
+    """
+    try:
+        from audit_trail.hf_policy_thresholds import decay_hard_gate_triggers
+    except ImportError:
+        def decay_hard_gate_triggers(bt_wr, fwd_wr, n_closed, gap_pp=15.0, min_closed=20):
+            return False
+
+    eligible = []
+    for r in bt_vs_fwd_rows or []:
+        if r.get("decay") is None:
+            continue
+        ft = int(_float(r.get("fwd_trades", 0)))
+        if ft < 20:
+            continue
+        bt = r.get("bt_wr")
+        fw = r.get("fwd_wr")
+        if bt is None or fw is None:
+            continue
+        row = {
+            "strategy": r.get("strategy"),
+            "system": r.get("system"),
+            "bt_wr": bt,
+            "fwd_wr": fw,
+            "decay": r.get("decay"),
+            "bt_trades": r.get("bt_trades"),
+            "fwd_trades": ft,
+            "hf_threshold_a": bool(decay_hard_gate_triggers(bt, fw, ft)),
+        }
+        eligible.append(row)
+    eligible.sort(key=lambda x: _float(x.get("decay", 0)))
+    return {
+        "rows": eligible[:limit],
+        "min_fwd_trades": 20,
+        "policy_note": "Subset of backtest_vs_forward with FWD n>=20 and decay computed; hf_threshold_a=user-approved gate A.",
+        "disclaimer": "NOT FINANCIAL ADVICE — historical research only.",
+    }
+
+
 def collect_strategy_leaderboard(active, closed):
     """Build a per-strategy leaderboard combining backtest + forward metrics."""
     strats = {}
@@ -9374,6 +9444,7 @@ def generate():
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)
     bt_vs_fwd = collect_backtest_vs_forward()
+    hf_decay_watchlist = _compute_hf_decay_watchlist(bt_vs_fwd)
     bundles = collect_bundles()
     leaderboard = collect_strategy_leaderboard(active, closed)
     consensus = collect_consensus_analysis(active, closed)
@@ -10571,6 +10642,7 @@ def generate():
             "by_asset_class": ac_breakdown,
         },
         "backtest_vs_forward": bt_vs_fwd,
+        "hf_decay_watchlist": hf_decay_watchlist,
         "bundles": bundles,
         "leaderboard": leaderboard,
         "conflicts": _detect_conflicts(active),
@@ -11303,9 +11375,11 @@ def generate():
     for _rp in payload["picks"]["active"]:
         if _is_verified_alpha_pick(_rp):
             _rp["research_cohort"] = "verified_alpha"
+            _enrich_va_cohort_fields(_rp)
     for _rp in payload["picks"].get("smart_picks") or []:
         if _is_verified_alpha_pick(_rp):
             _rp["research_cohort"] = "verified_alpha"
+            _enrich_va_cohort_fields(_rp)
 
     _refresh_verified_alpha_system_stats(
         payload.get("systems", []),
