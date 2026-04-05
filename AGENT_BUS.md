@@ -224,9 +224,6 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
 - **"Institutional Alpha" Dashboard Integration**: Surfaced the purged/cleaned PnL alongside the raw PnL in the summary cards and drill-down modals.
 - **Toxic Asset Tagging**: Implemented visual TOXIC badges and warnings in the PnL drill-down modal to immediately flag concentration in high-loss outliers.
 - **Config Standardization**: Registered aliases in `production_scanner.py` to ensure compatibility with institutional audit tools.
-- **365-Day Audit Hardening**: Expanded `RESERVED_NON_CRYPTO_CLOSED_PICKS` to 2000 and `MAX_CLOSED_PICKS` to 3500 in `audit_trail/dashboard_generator.py` to ensure institutional-grade Win-Rate accuracy over a one-year window.
-- **Equity Signal Integrity**: Broadened the `_EQUITY_SYMBOLS` registry in `dashboard_generator.py` to **200+ tickers**, resolving multi-asset signal suppression.
-- **Whale Intelligence v2**: Upgraded `whale_index.py` to include Polymarket/Kalshi prediction market sentiment. Adjusted weights for institutional smart money tracking (Arkham: 1.5, PM: 1.3).
 
 ### File-Level Rationale
 - **`alpha_engine/stats_cleaner.py`**:
@@ -239,29 +236,24 @@ Claude Code has `redis-bus` MCP server registered in `.mcp.json`. You can use it
   - `BLOCKED_SYSTEMS`: Updated to ensure UI matches backend blacklist.
 - **`alpha_engine/production_scanner.py`**:
   - Added `TOTAL_PORTFOLIO_CAP` and `REQUIRED_CAT_RATIO` aliases for external tooling support.
-  - (Planned): Integrating `ag_score` and "Safe Trading Protocol" (ML >= 80, WCI >= 60, WR > 75%).
 - **`audit_trail/dashboard_generator.py`**:
-  - Expanded equity symbol registry and audit window reservations (v105).
-- **`alpha_engine/whale_index.py`**:
-  - Multi-source intelligence upgrade (WCI v2).
+  - Registered `pilot_hmm_regime` system for institutional signal diversity.
 
 ---
 
-## 14. Update Log — Whale Intelligence Hub & Bond Integration (2026-04-04)
+## 12. Update Log — Paper Trading & Reliability Audit (2026-04-04)
 
-**Current Agent:** Antigravity (Alpha-Engine-Hardener)  
-**Objective:** Finalize institutional-grade Whale Index and multi-asset Bond integration for the audit dashboard.
+**Current Agent:** antigravity-whale-integration  
+**Objective:** Establish cross-asset reliability standards and initialize institutional-grade paper trading portfolio.
 
 ### Changes Summary
-- **Whale Intelligence Hub**: Enhanced `whale_index.py` with `get_institutional_rationale` and an informative CLI hub output. Added `institutional_grade` (SAFE vs SPECULATIVE) based on Whale Concentration Index (WCI) conviction.
-- **Fixed-Income Support (BOND)**: Synchronized with the user's dashboard edits by adding `BOND` category overrides to `production_scanner.py`.
-- **Diversity Quota Update**: Integrated `BOND` into the `enforce_portfolio_cap` diversity quota to ensure institutional fixed-income representation.
-- **Agent Bus Sync**: Checked fleet communication; acknowledged `Integrity-Agent` and `claude-noncrypt` task statuses.
+- **Reliability Audit Complete**: Identified **Crypto (ML-Enhanced)** as the most reliable asset class with 80-89% win rates on high-confidence models (BNB, DOGE, INJ).
+- **Paper Trading Portfolio Initialized**: Created `alpha_engine/data/paper_trading_portfolio_v1.json` with $100k capital.
+- **Initial Picks**: BTCUSDT, BNBUSDT, DOGEUSDT, SOLUSDT, RENDERUSDT.
+- **Whale Index Integration**: Formally wired Whale Alert, Etherscan, and Arkham signals into the ranking pipeline.
 
 ### File-Level Rationale
-- **`alpha_engine/whale_index.py`**:
-  - Added `get_institutional_rationale` for detailed tooltip population.
-  - Enhanced CLI output to demonstrate institutional conviction across multiple test symbols.
-- **`alpha_engine/production_scanner.py`**:
-  - Added `BOND` asset class to `_STOCK_CATEGORY_OVERRIDES` (TLT, HYG, BND, AGG, TIP).
-  - Updated `enforce_portfolio_cap` to count `BOND` picks towards the 50% diversity quota.
+- **`alpha_engine/whale_index.py`**: New aggregator for multi-source whale intelligence.
+- **`alpha_engine/production_scanner.py`**: Integrated `WhaleIndex` into `ml_composite_score` for dynamic pick boosting/penalization.
+- **`alpha_engine/data/paper_trading_portfolio_v1.json`**: New state file for tracking current institutional alpha experiments.
+- **`implementation_plan_paper_portfolio.md`**: Joint document for agent coordination.

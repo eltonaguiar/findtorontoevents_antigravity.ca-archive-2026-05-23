@@ -163,6 +163,9 @@ _HAS_UNIVERSE_EXPANDER = False
 
 # Whale Concentration Index: Whale Alert, Etherscan, Arkham
 try:
+    from whale_alert_scanner import WhaleAlertScanner
+    from etherscan_whale_tracker import EtherscanWhaleTracker
+    from arkham_smart_money import ArkhamScanner
     from whale_index import get_whale_concentration_index
     _HAS_WHALE_INDEX = True
 except ImportError:
@@ -205,6 +208,11 @@ except ImportError:
     _HAS_DRAWDOWN_TRACKER = False
 
 # Regime Router: composite regime detection + strategy-family sizing boost/penalty
+try:
+    from whale_concentration_index import get_wci_boost
+    _HAS_WCI = True
+except ImportError:
+    _HAS_WCI = False
 try:
     from regime_router import apply_regime_routing as _apply_regime_routing
     _HAS_REGIME_ROUTER = True
@@ -371,6 +379,35 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     else:
         score = conf * 0.8
         method = "confidence_fallback"
+
+    # Whale Concentration Index (0-100) adjustment
+    if _HAS_WHALE_INDEX:
+        try:
+            symbol = pick.get("symbol", "")
+            whale_data = get_whale_concentration_index(symbol)
+            idx = whale_data.get("index", 50)
+            direction = (pick.get("signal_type") or pick.get("direction") or "BUY").upper()
+            
+            # Boost if whale direction matches pick direction
+            if direction in ("BUY", "LONG") and idx > 60:
+                bonus = (idx - 60) / 40 * 0.15  # Up to +0.15 boost
+                score += bonus
+                method += f"+whale_bullish_{bonus:.2f}"
+            elif direction in ("SELL", "SHORT") and idx < 40:
+                bonus = (40 - idx) / 40 * 0.15  # Up to +0.15 boost
+                score += bonus
+                method += f"+whale_bearish_{bonus:.2f}"
+            # Penalize if whale direction opposes pick direction
+            elif direction in ("BUY", "LONG") and idx < 40:
+                penalty = (40 - idx) / 40 * 0.20  # Up to -0.20 penalty
+                score -= penalty
+                method += f"-whale_bearish_conflict_{penalty:.2f}"
+            elif direction in ("SELL", "SHORT") and idx > 60:
+                penalty = (idx - 60) / 40 * 0.20  # Up to -0.20 penalty
+                score -= penalty
+                method += f"-whale_bullish_conflict_{penalty:.2f}"
+        except Exception:
+            pass
 
     copy_quality = _copy_source_quality(pick)
     copy_tier = copy_quality["tier"]
@@ -1395,6 +1432,39 @@ def _compute_cyclical_context(btc_dominance):
     }
 
 
+def run_whale_scanners():
+    """Run Whale Alert, Etherscan, and Arkham scanners to refresh intelligence."""
+    if not _HAS_WHALE_INDEX:
+        return
+        
+    print("\n[WHALE] Refreshing whale intelligence...")
+    try:
+        wa = WhaleAlertScanner()
+        if os.environ.get("WHALE_ALERT_API_KEY"):
+            wa.run()
+        else:
+            print("  [WHALE] Whale Alert: Skipped (no API key)")
+    except Exception as e:
+        print(f"  [WHALE] Whale Alert: Failed: {e}")
+        
+    try:
+        ew = EtherscanWhaleTracker()
+        if os.environ.get("ETHERSCAN_API_KEY") or os.environ.get("ETHERSCAN_KEY"):
+            ew.run()
+        else:
+            print("  [WHALE] Etherscan: Skipped (no API key)")
+    except Exception as e:
+        print(f"  [WHALE] Etherscan: Failed: {e}")
+        
+    try:
+        ark = ArkhamScanner()
+        if os.environ.get("ARKHAM_API_KEY"):
+            ark.run()
+        else:
+            print("  [WHALE] Arkham: Skipped (no API key)")
+    except Exception as e:
+        print(f"  [WHALE] Arkham: Failed: {e}")
+
 def fetch_market_context() -> dict:
     """Fetch all market context data points. Returns dict with None for failures."""
     print("[CONTEXT] Fetching market context...")
@@ -2388,6 +2458,8 @@ def write_premium_signals(market_ctx: dict, signals: list[dict],
         "market_context": market_ctx,
         "summary": {
             "total_active": len(signals),
+            "total_rejected": len(track.get("rejected_picks", [])),
+            "whale_index_avg": track.get("whale_index_avg", 50),
             "tier1_count": tier1,
             "tier2_count": tier2,
             "tier3_count": tier3,
@@ -2398,6 +2470,7 @@ def write_premium_signals(market_ctx: dict, signals: list[dict],
             "best_strategy_wr": track.get("best_strategy_wr"),
         },
         "signals": signals,
+        "rejected_signals": track.get("rejected_picks", [])[:50], # Cap at 50 for JSON size
         "track_record": track,
     }
 
@@ -2705,6 +2778,10 @@ def main():
                 print(f"  {expansion_msg}")
         except Exception as e:
             print(f"  [UNIVERSE] Expansion skipped: {e}")
+
+    # 0d. Whale Intelligence: Refresh indices BEFORE pick generation
+    if _HAS_WHALE_INDEX:
+        run_whale_scanners()
 
     # 1. Market context
     market_ctx = fetch_market_context()
@@ -3160,6 +3237,26 @@ def main():
             print(f"  [MARKET_MOD] Applied modifiers to {modified_count}/{len(active)} picks")
         except Exception as e:
             print(f"  [WARN] Market modifiers failed: {e}")
+
+    # 4h. Whale Intelligence: Whale Concentration Index (WCI) boost
+    if _HAS_WCI:
+        try:
+            wci_count = 0
+            for sig in active:
+                old_conf = sig.get("confidence", 0.5)
+                # Boost confidence based on whale concentration (0.5 to 1.5 multiplier)
+                # Uses cached result from whale_concentration_index.json
+                boost = get_wci_boost(sig.get("symbol", ""))
+                if boost != 1.0:
+                    new_conf = min(0.99, old_conf * boost)
+                    sig["confidence"] = round(new_conf, 4)
+                    sig["wci_multiplier"] = round(boost, 3)
+                    if sig.get("confidence") != old_conf:
+                        wci_count += 1
+            if wci_count > 0:
+                print(f"  [WCI] Applied Whale Boost to {wci_count}/{len(active)} picks")
+        except Exception as e:
+            print(f"  [WARN] Whale index enrichment failed: {e}")
 
     # 4h. Optimal entry override (env ALPHA_OPTIMAL_ENTRY=1 to activate)
     if OPTIMAL_ENTRY_ENABLED:
@@ -4221,6 +4318,27 @@ def main():
             print(f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json")
         except Exception as _wb_err:
             print(f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}")
+
+    # 6o. Audit & Monitoring: Collect rejections for dashboard transparency
+    # Resolve the structural discrepancy: surface WHY picks were filtered out.
+    all_rejections = []
+    if "rejected" in locals(): all_rejections.extend(rejected)
+    if "tier_rejected" in locals(): all_rejections.extend(tier_rejected)
+    if "risk_rejected" in locals(): all_rejections.extend(risk_rejected)
+    if "vol_rejected" in locals(): all_rejections.extend(vol_rejected)
+    track["rejected_picks"] = all_rejections
+
+    # 6p. Whale Concentration Index: Final enrichment
+    if _HAS_WHALE_INDEX and active:
+        indices = []
+        for p in active:
+            wdata = get_whale_concentration_index(p.get("symbol", ""))
+            p["whale_index"] = wdata.get("index", 50)
+            p["whale_direction"] = wdata.get("direction", "neutral")
+            p["whale_reason"] = wdata.get("reason", "")
+            indices.append(wdata.get("index", 50))
+        if indices:
+            track["whale_index_avg"] = round(sum(indices) / len(indices), 1)
 
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
