@@ -6416,7 +6416,12 @@ function renderPicks() {
     }
   }
   const f = getFilters();
-  let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  // When _showAllPicks is ON, use active_raw (full pool ~150) instead of active (filtered ~40)
+  const _showAll = window._showAllPicks === true;
+  const _sourcePicks = _showAll
+    ? ((D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : D.picks?.active)
+    : D.picks?.active;
+  let activePicks = (_sourcePicks || []).filter(p => matchFilter(p, f));
   // Compute live age_hours from timestamp (server-side age_hours goes stale between regenerations)
   const _now = Date.now();
   activePicks.forEach(p => {
@@ -10303,8 +10308,12 @@ el('btn-export-closed').addEventListener('click', () => {
 el('btn-export-all').addEventListener('click', () => {
   const f = getFilters();
   const _now = Date.now();
-  // Active picks
-  let activePicks = (D.picks?.active || []).filter(p => matchFilter(p, f));
+  // Active picks - when _showAllPicks is ON, use active_raw (full pool) instead of active (filtered)
+  const _showAll = window._showAllPicks === true;
+  const _sourcePicks = _showAll
+    ? ((D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : D.picks?.active)
+    : D.picks?.active;
+  let activePicks = (_sourcePicks || []).filter(p => matchFilter(p, f));
   activePicks.forEach(p => {
     if (p.timestamp) {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
