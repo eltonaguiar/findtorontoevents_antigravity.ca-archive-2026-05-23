@@ -5099,13 +5099,16 @@ function _picksTableInner(picks, cols) {
         }
         // Strong Signals badge - pick passed 5-filter institutional quality gate
         let strongBadge = '';
-        if (window._strongSignals) {
+        // Fallback: check p.strong or p.strong_signal field directly on the pick
+        // (the strong_signals.json external feed is frequently stale / single-row).
+        const pickHasStrong = (p.strong === true || p.strong_signal === true);
+        if (window._strongSignals || pickHasStrong) {
           const ssKey = (p.symbol||'') + '|' + (v||'');
-          const ss = window._strongSignals[ssKey];
-          if (ss) {
-            const ssScore = ss.score || 0;
-            const ssRR = ss.rr ? ss.rr.toFixed(2) : '?';
-            const ssPos = ss.pos_pct ? ss.pos_pct.toFixed(1) : '?';
+          const ss = (window._strongSignals && window._strongSignals[ssKey]) || null;
+          if (ss || pickHasStrong) {
+            const ssScore = (ss && ss.score) || p.strong_score || 0;
+            const ssRR = (ss && ss.rr) ? ss.rr.toFixed(2) : (p.risk_reward ? parseFloat(p.risk_reward).toFixed(2) : (p.rr_ratio ? parseFloat(p.rr_ratio).toFixed(2) : '?'));
+            const ssPos = (ss && ss.pos_pct) ? ss.pos_pct.toFixed(1) : (p.position_size_pct ? parseFloat(p.position_size_pct).toFixed(1) : '?');
             strongBadge = ` <span class="insight-badge-wrap"><span style="cursor:help;font-size:9px;font-weight:700;background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:4px;padding:1px 5px;margin-left:3px;white-space:nowrap">\u2B50 Strong</span><div class="insight-tooltip" style="border-top:3px solid #fbbf24"><div style="background:linear-gradient(135deg,#fbbf24,#f59e0b);padding:6px 12px;border-radius:7px 7px 0 0"><span style="font-size:11px;font-weight:800;color:#fff;letter-spacing:1px">STRONG SIGNAL</span></div><div style="padding:10px 12px"><div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:8px">Passed 5-filter institutional quality gate: regime alignment, R:R \u2265 1.5, strategy validation, confidence 0.55-0.80, optimal stop distance.</div><div style="font-size:11px;color:#cbd5e1;margin-bottom:4px">Score: <span style="color:#fbbf24;font-weight:700">${ssScore}/100</span> | R:R: <span style="color:#22c55e;font-weight:700">${ssRR}x</span> | Position: <span style="color:#60a5fa;font-weight:700">${ssPos}%</span></div><div style="font-size:10px;color:#64748b">Half-Kelly sizing with volatility scaling</div></div></div></span>`;
           }
         }
