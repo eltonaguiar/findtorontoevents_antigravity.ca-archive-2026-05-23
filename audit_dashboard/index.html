@@ -2993,6 +2993,24 @@ function computeOutcomeStats(trades, opts) {
   };
 }
 
+// FIX 2026-04-05 (re-added, keeps getting stripped by regen): stub definitions
+// for trustBookNarrowed + syncTrustBookUi. Called in 13+ places across the file
+// but never defined, causing ReferenceError at init().
+if (typeof trustBookNarrowed !== 'function') {
+  window.trustBookNarrowed = function() {
+    return !!(window._hfTrustBook || window._provenOnlyFilter);
+  };
+}
+if (typeof syncTrustBookUi !== 'function') {
+  window.syncTrustBookUi = function() {
+    var btn = (typeof el === 'function') ? el('btn-trust-book-toggle') : null;
+    if (!btn) return;
+    var narrowed = (typeof trustBookNarrowed === 'function') ? trustBookNarrowed() : !!window._hfTrustBook;
+    btn.setAttribute('data-narrowed', narrowed ? '1' : '0');
+    btn.style.opacity = narrowed ? '1' : '0.6';
+  };
+}
+
 function resetPickFilters() {
   // HF-book default: OFF. User wants to see all picks by default, not pre-filtered
   // to PROVEN+DEVELOPING trust tiers. Toggle via HF Book button or Show All Picks.
@@ -13989,6 +14007,7 @@ document.addEventListener('DOMContentLoaded', function() {
             setTimeout(auditEnhanceAllTables, 800);
         }
     }
+    init().catch(e => console.error("[Audit] init() failed:", e));
     scheduleEnhance();
     setTimeout(auditEnhanceAllTables, 3500);
 });
