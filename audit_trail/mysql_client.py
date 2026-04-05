@@ -563,7 +563,7 @@ def mysql_fetch_closed_non_crypto(
         conn = _get_conn()
         cur = conn.cursor()
         sql = """
-            SELECT symbol, direction, strategy, entry_price, take_profit, stop_loss,
+            SELECT symbol, direction, strategy, entry_price, exit_price, take_profit, stop_loss,
                    confidence, source_system, category, status, pnl_pct, created_at, closed_at
             FROM trading_picks
             WHERE category IN ('equity','stock','stocks','forex','commodity','commodities',
@@ -599,11 +599,24 @@ def mysql_fetch_closed_non_crypto(
             norm_status = _status_map.get(status_raw, "CLOSED")
             cat_raw = str(r.get("category", "")).strip().lower()
             asset_class = _cat_map.get(cat_raw, "EQUITY")
+            # Reconstruct exit_price from entry+PnL if MySQL doesn't have it
+            # (bus task 8: 459 closed non-crypto picks were missing exit_price,
+            # breaking audit §7.1 traceability).
+            _entry_f = float(r.get("entry_price") or 0)
+            _exit_raw = r.get("exit_price")
+            _exit_f = float(_exit_raw) if _exit_raw not in (None, 0, 0.0, "") else 0.0
+            if _exit_f <= 0 and _entry_f > 0 and pnl != 0:
+                _dir = str(r.get("direction", "LONG")).upper()
+                if _dir in ("LONG", "BUY"):
+                    _exit_f = round(_entry_f * (1 + pnl / 100.0), 8)
+                else:  # SHORT
+                    _exit_f = round(_entry_f * (1 - pnl / 100.0), 8)
             picks.append({
                 "symbol": r.get("symbol", ""),
                 "direction": str(r.get("direction", "LONG")).upper(),
                 "strategy": r.get("strategy", ""),
-                "entry_price": float(r.get("entry_price") or 0),
+                "entry_price": _entry_f,
+                "exit_price": _exit_f,
                 "take_profit": float(r.get("take_profit") or 0),
                 "stop_loss": float(r.get("stop_loss") or 0),
                 "confidence": float(r.get("confidence") or 0),
