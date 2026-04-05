@@ -8647,11 +8647,14 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px">' + fmtPrice(p.entry_price) + '</td>';
     html += '<td style="padding:8px 10px;color:#22c55e">' + fmtPrice(p.take_profit) + '</td>';
     html += '<td style="padding:8px 10px;color:#ef4444">' + fmtPrice(p.stop_loss) + '</td>';
-    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_date || '';
+    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_time || p.entry_date || p.pick_date || '';
     var _pickedEst = '-';
     if (_pickedRaw) {
       try {
-        var _dt = new Date(String(_pickedRaw).replace(' ', 'T').replace(/([^Z+-])$/, '$1Z'));
+        var _s = String(_pickedRaw).replace(' ', 'T');
+        // Only append Z (UTC) when the ISO string lacks a timezone designator (Z, +HH:MM, -HH:MM)
+        if (!/(Z|[+-]\d{2}:?\d{2})$/.test(_s)) { _s = _s + 'Z'; }
+        var _dt = new Date(_s);
         if (!isNaN(_dt.getTime())) {
           _pickedEst = _dt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
         }
