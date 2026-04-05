@@ -1,29 +1,59 @@
 {
-  "generated_at": "2026-04-05T09:50:00.920517+00:00",
+  "generated_at": "2026-04-05T10:17:23.441800+00:00",
   "metrics": {
-    "total_non_crypto": 45,
-    "flagged_count": 2,
+    "total_non_crypto": 48,
+    "flagged_count": 5,
     "pass_count": 43,
-    "pass_rate": 95.6,
-    "avg_confidence": 0.649,
-    "avg_risk_reward": 1.55,
+    "pass_rate": 89.6,
+    "avg_confidence": 0.651,
+    "avg_risk_reward": 1.64,
     "direction_balance": {
-      "long": 18,
+      "long": 21,
       "short": 27,
-      "ratio": "18L/27S",
-      "pct_long": 40.0
+      "ratio": "21L/27S",
+      "pct_long": 43.8
     },
     "freshness_hours": 0.0,
     "coverage": {
       "commodity": 16,
-      "forex": 22,
-      "equity": 6,
+      "forex": 24,
+      "equity": 7,
       "bond": 1
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-04-05_0949",
+      "id": "multi_asset_forex_zscore_200d_fade::NZDUSD=X::2026-04-05_0949",
+      "symbol": "NZDUSD=X",
+      "category": "forex",
+      "strategy": "forex_zscore_200d_fade",
+      "direction": "LONG",
+      "issues": [
+        "SL distance 100.0% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_forex_carry_momentum::USDJPY=X::2026-04-05_0949",
+      "symbol": "USDJPY=X",
+      "category": "forex",
+      "strategy": "forex_carry_momentum",
+      "direction": "LONG",
+      "issues": [
+        "SL distance 73.2% exceeds forex max 3.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_stocks_rsi2_pullback::JNJ::2026-04-05_0949",
+      "symbol": "JNJ",
+      "category": "equity",
+      "strategy": "stocks_rsi2_pullback",
+      "direction": "LONG",
+      "issues": [
+        "SL distance 88.4% exceeds equity max 20.0%"
+      ]
+    },
+    {
+      "id": "cta_commodity_momentum_term::SI=F::2026-04-05_1017",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
@@ -34,7 +64,7 @@
       ]
     },
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-05_0949",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-05_1017",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
