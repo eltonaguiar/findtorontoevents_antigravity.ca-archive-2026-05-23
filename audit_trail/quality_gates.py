@@ -560,12 +560,13 @@ BLOCKED_SYMBOLS = {
 # Sync with template.html's BLOCKED_SYSTEMS.
 BLOCKED_SOURCE_SYSTEMS = {
     "mercury2_fast",          # 14 trades, 25% WR, -639% PnL, PF 0.02
-    # stocks_competition: UNBLOCKED 2026-04-04 — 19.6% WR was crypto-skewed.
-    # Stocks-only WR is 48.3% (131W/140L). Forex/equity picks flow through with
-    # per-strategy scoring. Crypto picks from this source are still filtered by
-    # strategy-level bans and low scores.
-    # "stocks_competition",
-    # "fast_stocks_competition",
+    # 2026-04-05: RE-BLOCKED per user data verification (re-audit 2026-04-05):
+    # stocks_competition: 33.5% WR, -304.2% cum PnL on n=281 closed - BLEEDING
+    # fast_stocks_competition: 14.3% WR, -41.0% cum on n=21
+    # Prior 2026-04-04 unblock was based on crypto-filtered stats that missed the
+    # actual equity-side losses. Full-population data shows clear negative edge.
+    "stocks_competition",
+    "fast_stocks_competition",
     "kimi_signal_tracking",   # 22 trades, 18.2% WR, -126% PnL, PF 0.20
     "ml_bg_system_a",         # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",         # 19 trades, 5.6% WR, -55% PnL, PF 0.02
@@ -1152,6 +1153,56 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if strategy.lower() in _KILLED_STRATEGIES_LOWER:
         score -= 40
         penalties.append("killed_strategy:-40")
+
+    # 2026-04-05: TOXIC COMBO blocks from antigrav-independent-review findings.
+    # These strategy+direction combos have confirmed 0-17% WR with negative avg PnL:
+    # - tsmom_volscaled+SHORT: 0% WR, -1.43% avg
+    # - rocket_scanner+SHORT: 0% WR, -0.77% avg
+    # - enhanced_ml_A_xgboost+LONG: 17% WR, -0.48% avg
+    _strat_low = strategy.lower()
+    _dir_up = (pick.get("direction") or pick.get("signal_type") or "").upper()
+    _toxic = False
+    if "tsmom_volscaled" in _strat_low and _dir_up in ("SHORT", "SELL"):
+        _toxic = True
+    elif "rocket_scanner" in _strat_low and _dir_up in ("SHORT", "SELL"):
+        _toxic = True
+    elif "enhanced_ml_a_xgboost" in _strat_low and _dir_up in ("LONG", "BUY"):
+        _toxic = True
+    if _toxic:
+        score -= 25
+        penalties.append(f"toxic_combo({_strat_low[:20]}/{_dir_up}):-25")
+
+    # 2026-04-05: MASTERED PAIR boosts - strategy+symbol combos with 100% WR.
+    # Per antigrav-independent-review: claude_gainer_st has mastered ARB/DOT/SOL/BNB/SUI/DOGE/ADA.
+    # Also quan_engine+ETCUSDT, kimi+AVAXUSDT.
+    _sym_up = str(pick.get("symbol", "") or "").upper()
+    _mastered_pairs = {
+        ("claude_gainer_st", "ARBUSDT"), ("claude_gainer_st", "DOTUSDT"),
+        ("claude_gainer_st", "SOLUSDT"), ("claude_gainer_st", "BNBUSDT"),
+        ("claude_gainer_st", "SUIUSDT"), ("claude_gainer_st", "DOGEUSDT"),
+        ("claude_gainer_st", "ADAUSDT"),
+        ("quan_engine", "ETCUSDT"), ("kimi_riseoftheclaw", "AVAXUSDT"),
+    }
+    for _ms, _msym in _mastered_pairs:
+        if _ms in _strat_low and _sym_up.startswith(_msym):
+            score += 10
+            penalties.append(f"mastered_pair({_ms[:12]}+{_msym[:8]}):+10")
+            break
+
+    # 2026-04-05: QUALITY FILTER BOOSTS (user-verified asset-class edges).
+    # CRYPTO filter: trust>=3.5 AND strat_fwd_wr>=50% -> 60.3% WR (+16.8pp, n=2881)
+    # EQUITY filter: strat_fwd_wr>=60% AND strat_fwd_pf>=1.5 -> 65% WR (+31.3pp, n=531)
+    _ac_quality = str(pick.get("asset_class", "") or "").upper()
+    _trust_val = _float(pick.get("trust_score") or 0)
+    _sfwd_wr = _float(pick.get("strat_fwd_wr") or 0)
+    if _sfwd_wr > 1.5: _sfwd_wr = _sfwd_wr / 100.0
+    _sfwd_pf = _float(pick.get("strat_fwd_pf") or 0)
+    if _ac_quality == "CRYPTO" and _trust_val >= 3.5 and _sfwd_wr >= 0.50:
+        score += 7
+        penalties.append(f"crypto_quality_filter(tr>=3.5,wr>=50):+7")
+    elif _ac_quality == "EQUITY" and _sfwd_wr >= 0.60 and _sfwd_pf >= 1.5:
+        score += 10
+        penalties.append(f"equity_quality_filter(wr>=60,pf>=1.5):+10")
 
     # 15m anti-predictive models
     if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
