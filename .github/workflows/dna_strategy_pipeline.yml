@@ -3,17 +3,19 @@ name: DNA Strategy Pipeline
 on:
   push:
     branches: [main]
+    # NOTE: GitHub Actions does NOT allow both `paths` and `paths-ignore` on the
+    # same trigger — the workflow file becomes invalid and every run fails with
+    # "workflow file issue". We use negation patterns in `paths` to both include
+    # genome/** changes and exclude output files written by this workflow
+    # (prevents a self-triggering runaway loop).
     paths:
       - 'genome/**'
       - '.github/workflows/dna_strategy_pipeline.yml'
-    paths-ignore:
-      # These files are written BY this workflow — ignoring them prevents a
-      # self-triggering runaway loop (5+ consecutive cancellations observed).
-      - 'genome/active_picks.json'
-      - 'genome/strategy_registry.db'
-      - 'genome/phoenix_registry.db'
-      - 'genome/results/**'
-      - 'genome/data/**'
+      - '!genome/active_picks.json'
+      - '!genome/strategy_registry.db'
+      - '!genome/phoenix_registry.db'
+      - '!genome/results/**'
+      - '!genome/data/**'
   schedule:
     # Run every 4 hours
     - cron: '11 */4 * * *'  # Staggered from :00 mega-cluster
