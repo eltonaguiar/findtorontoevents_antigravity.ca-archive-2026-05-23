@@ -2873,30 +2873,34 @@ function isTpHitPick(pick) {
 
 function getBaseVisibleActivePicks(opts) {
   const options = opts || {};
+  const showAll = options.showAll === true || window._showAllPicks === true;
   const nowMs = Date.now();
   let picks = (D.picks?.active || []).map(p => recomputePickAgeHours(p, nowMs));
 
+  // Entry-price sanity check always applied (corrupt data is useless either way)
   picks = picks.filter(p => {
     const entry = parseFloat(p.entry_price) || 0;
     return entry > 0 && entry <= 1000000;
   });
 
-  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!showAll) {
+    picks = picks.filter(p => !isBlockedSystem(p.source_system));
 
-  // Hedge-fund quality gate: reject BANNED/UNTRUSTED trust tiers (copilot-quant-audit)
-  picks = picks.filter(p => p.trust_tier !== 'BANNED' && p.trust_tier !== 'UNTRUSTED');
+    // Hedge-fund quality gate: reject BANNED/UNTRUSTED trust tiers (copilot-quant-audit)
+    picks = picks.filter(p => p.trust_tier !== 'BANNED' && p.trust_tier !== 'UNTRUSTED');
 
-  picks = picks.filter(p => {
-    const age = p.age_hours ?? 999;
-    const pnl = p.pnl_pct ?? 0;
-    const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
-    return !(age > maxAge && Math.abs(pnl) < 1);
-  });
+    picks = picks.filter(p => {
+      const age = p.age_hours ?? 999;
+      const pnl = p.pnl_pct ?? 0;
+      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
+      return !(age > maxAge && Math.abs(pnl) < 1);
+    });
 
-  picks = picks.filter(p => {
-    if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
-    return true;
-  });
+    picks = picks.filter(p => {
+      if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
+      return true;
+    });
+  }
 
   if (!options.includeResolved) {
     picks = picks.filter(p => {
@@ -2995,6 +2999,7 @@ function resetPickFilters() {
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
   window._showTpHitPicks = false;
+  window._showAllPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
   _smartPickState.active = false;
@@ -6878,6 +6883,10 @@ function renderPicks() {
   const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
+  // Show-All toggle: bypass quality gates (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool. Entry-price sanity always applied.
+  const _allRawCount = _allRaw.length;
+  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_allRawCount})` : `Show All Picks (${_allRawCount})`;
+  const _showAllBtn = ` <button id="btn-show-all-picks" style="background:${window._showAllPicks ? 'linear-gradient(135deg,#f59e0b,#b45309)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px" title="Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.">${_showAllLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
   // ?? IC Winner Predictor Summary Stats ??
   const _icRegimeAligned = activePicks.filter(p => {
@@ -6979,10 +6988,12 @@ function renderPicks() {
     consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
     consensusTierHtml += `</div>`;
   }
-  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
+  const _showAllBtnEl = document.getElementById('btn-show-all-picks');
+  if (_showAllBtnEl) _showAllBtnEl.addEventListener('click', () => { window._showAllPicks = !window._showAllPicks; renderSummary(); renderPicks(); });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -9033,6 +9044,7 @@ el('btn-verified-alpha').addEventListener('click', () => {
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
+window._showAllPicks = window._showAllPicks || false;
 
 // ?? Score Tier dropdown (v99.1): replaces 3 separate score buttons with data-backed tiers ??
 window._scoreGateFilter = false;
