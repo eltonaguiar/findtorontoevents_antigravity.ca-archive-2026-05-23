@@ -66,8 +66,14 @@ for attempt in $(seq 1 $MAX_RETRIES); do
     if [ "$attempt" -eq 1 ]; then
         git stash pop 2>/dev/null || {
             echo "Stash pop conflict — keeping our generated files"
+            # BUG FIX 2026-04-05 (mirrors 108b99aa85, 597fb2f17a): the caller-supplied
+            # files_to_add[@] are the workflow's freshly-generated outputs. We MUST take
+            # --ours (the stashed = locally generated version), NOT --theirs (origin's
+            # stale pre-run version). Pre-fix this silently reverted every caller's
+            # generator output on any stash-pop conflict. Remaining conflicts (files we
+            # did NOT generate) still use --theirs as a safe default for shared data.
             for f in "${files_to_add[@]}"; do
-                git checkout --theirs -- "$f" 2>/dev/null || true
+                git checkout --ours -- "$f" 2>/dev/null || git checkout --theirs -- "$f" 2>/dev/null || true
             done
             git diff --name-only --diff-filter=U 2>/dev/null | xargs -r git checkout --theirs -- 2>/dev/null || true
             git diff --name-only --diff-filter=U 2>/dev/null | xargs -r git add 2>/dev/null || true
