@@ -148,8 +148,9 @@ SMART_PICKS_MIN_SCORE_EQUITY = 50  # RAISED 30->50 (2026-04-05): EQUITY recent-t
                                    # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
                                    # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
 SMART_PICKS_MIN_SCORE_FOREX = 75   # MC sweep (n=367, 2026-04-05): FOREX WR=16% p=0.999 — catastrophic baseline, require much higher score bar
-SMART_PICKS_MIN_SCORE_COMMODITY = 30  # NEW 2026-04-05: 155 closed picks analysis — floor=30 recent-third 47%WR PF 2.78
-                                      # Commodity structure is PF-driven not WR-driven (few big wins offset many small losses).
+SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 30->60 (2026-04-05 v2): SMART COMMODITY at floor=30 gave 12.5% WR PF 0.54
+                                      # (n=8 post-gate). Prior 47%WR PF 2.78 was on broader closed cohort pre-gate.
+                                      # Post-gate reality much worse. Aligning with CRYPTO floor=60.
 SMART_PICKS_MIN_SCORE_BOND = 40   # NEW 2026-04-05: only 8 closed bonds — conservative default pending more data
 SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 losers + 1 phantom 100x-bug from e146c4da13 fix)
                                     # Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
