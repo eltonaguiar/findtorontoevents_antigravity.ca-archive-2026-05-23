@@ -51,8 +51,11 @@ jobs:
             git pull --no-rebase -X theirs origin main 2>/dev/null || true
           }
           git stash pop || {
+            # BUG FIX 2026-04-05 (mirrors 108b99aa85): prefer --ours (locally-stashed
+            # freshly-generated files) over --theirs (origin's stale version).
+            # Pre-fix order silently reverted this workflow's regenerated files.
             git diff --name-only --diff-filter=U | while read -r f; do
-              git checkout --theirs -- "$f" 2>/dev/null || git checkout --ours -- "$f" 2>/dev/null || true
+              git checkout --ours -- "$f" 2>/dev/null || git checkout --theirs -- "$f" 2>/dev/null || true
               git add "$f" 2>/dev/null || true
             done
           }
