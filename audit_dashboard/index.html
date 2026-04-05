@@ -12875,17 +12875,17 @@ async function init() {
       }).catch(() => {});
     // Investment Hub integrations (Protocol v4.0)
     // 1) Multi-dimensional market context (Fear/Greed, regime, VIX, conviction)
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/multi_dimensional.php?action=market')
+    fetch('https://findtorontoevents.ca/live-monitor/api/multi_dimensional.php?action=market')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._multiDimMarket = d; renderMarketIntelCard(); }
       }).catch(() => {});
     // 2) Edge Finder algorithm win rates
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/edge_finder.php?action=edge_stats')
+    fetch('https://findtorontoevents.ca/live-monitor/api/edge_finder.php?action=edge_stats')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._edgeStats = d; }
       }).catch(() => {});
     // 3) Goldmine system health
-    fetch('https://findtorontoevents.ca/investments/goldmines/antigravity/api/goldmine_tracker.php?action=dashboard')
+    fetch('https://findtorontoevents.ca/live-monitor/api/goldmine_tracker.php?action=dashboard')
       .then(r => r.ok ? r.json() : null).then(d => {
         if (d) { window._goldmineHealth = d; }
       }).catch(() => {});
