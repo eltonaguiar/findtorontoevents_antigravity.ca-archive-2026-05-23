@@ -56,6 +56,8 @@ jobs:
 
       - name: Resolve active picks (TP/SL/time exits) across all systems
         run: python -m audit_trail.universal_pick_resolver
+        timeout-minutes: 8
+        continue-on-error: true
 
       - name: Fetch stock prices (server-side)
         run: |
