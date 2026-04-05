@@ -238,8 +238,11 @@ a:hover { text-decoration: underline; }
 
 /* Column header tooltips */
 .col-tip { position: relative; cursor: help; }
-.col-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 200px; max-width: 280px; background: #12122a; border: 1px solid var(--purple); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; color: var(--text); line-height: 1.4; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: normal; pointer-events: none; }
+.col-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 9999; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); min-width: 240px; max-width: 360px; width: max-content; background: #12122a; border: 1px solid var(--purple); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 400; color: var(--text); line-height: 1.4; text-transform: none; letter-spacing: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: normal; pointer-events: none; }
 .col-tip:hover::after { display: block; }
+/* Keep tooltip inside viewport on rightmost columns (smart anchor) */
+.col-tip.col-tip-right::after { left: auto; right: 0; transform: none; }
+.col-tip.col-tip-left::after { left: 0; transform: none; }
 
 /* Badges */
 .badge {
@@ -2870,30 +2873,34 @@ function isTpHitPick(pick) {
 
 function getBaseVisibleActivePicks(opts) {
   const options = opts || {};
+  const showAll = options.showAll === true || window._showAllPicks === true;
   const nowMs = Date.now();
   let picks = (D.picks?.active || []).map(p => recomputePickAgeHours(p, nowMs));
 
+  // Entry-price sanity check always applied (corrupt data is useless either way)
   picks = picks.filter(p => {
     const entry = parseFloat(p.entry_price) || 0;
     return entry > 0 && entry <= 1000000;
   });
 
-  picks = picks.filter(p => !isBlockedSystem(p.source_system));
+  if (!showAll) {
+    picks = picks.filter(p => !isBlockedSystem(p.source_system));
 
-  // Hedge-fund quality gate: reject BANNED/UNTRUSTED trust tiers (copilot-quant-audit)
-  picks = picks.filter(p => p.trust_tier !== 'BANNED' && p.trust_tier !== 'UNTRUSTED');
+    // Hedge-fund quality gate: reject BANNED/UNTRUSTED trust tiers (copilot-quant-audit)
+    picks = picks.filter(p => p.trust_tier !== 'BANNED' && p.trust_tier !== 'UNTRUSTED');
 
-  picks = picks.filter(p => {
-    const age = p.age_hours ?? 999;
-    const pnl = p.pnl_pct ?? 0;
-    const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
-    return !(age > maxAge && Math.abs(pnl) < 1);
-  });
+    picks = picks.filter(p => {
+      const age = p.age_hours ?? 999;
+      const pnl = p.pnl_pct ?? 0;
+      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
+      return !(age > maxAge && Math.abs(pnl) < 1);
+    });
 
-  picks = picks.filter(p => {
-    if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
-    return true;
-  });
+    picks = picks.filter(p => {
+      if ((p.source_system || '').toLowerCase() === 'rapid_fire' && (p.score || 0) < 10) return false;
+      return true;
+    });
+  }
 
   if (!options.includeResolved) {
     picks = picks.filter(p => {
@@ -2992,6 +2999,7 @@ function resetPickFilters() {
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
   window._showTpHitPicks = false;
+  window._showAllPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
   _smartPickState.active = false;
@@ -3979,7 +3987,31 @@ function showNcDrillDown(catKey) {
     r += '<td class="r" style="cursor:help;color:' + (scoreVal >= 50 ? '#22c55e' : scoreVal >= 30 ? 'var(--yellow)' : 'var(--text-dim)') + '" title="' + scoreTip.replace(/"/g, '&quot;') + '">' + (scoreVal || '\u2014') + '</td>';
     r += '<td style="font-size:10px">' + toEST(openTs) + '</td>';
     r += '<td style="font-size:10px">' + toEST(closeTs) + '</td>';
-    r += '<td style="color:var(--text-dim)">' + (p.exit_reason || '\u2014') + '</td>';
+    var _er = (p.exit_reason || '').toUpperCase();
+    var _erTip = {
+      'GRADE_GATE': 'Closed early because the pick failed a grade threshold check (elite_grade too low, score missing, or quality gate flip). Not a TP/SL hit \u2014 the scoring engine killed it mid-flight.',
+      'TP_HIT': 'Take profit target hit \u2014 trade closed at target.',
+      'SL_HIT': 'Stop loss hit \u2014 trade closed at protective stop.',
+      'TP': 'Take profit target hit \u2014 trade closed at target.',
+      'SL': 'Stop loss hit \u2014 trade closed at protective stop.',
+      'WON': 'Trade closed profitable (graded win, not necessarily TP hit).',
+      'LOST': 'Trade closed at loss (graded loss, not necessarily SL hit).',
+      'LOSS': 'Trade closed at loss (graded loss, not necessarily SL hit).',
+      'WIN': 'Trade closed profitable (graded win, not necessarily TP hit).',
+      'EXPIRED': 'Hold window ended without hitting TP or SL. Closed at whatever the prevailing price was.',
+      'TIME': 'Time-based exit \u2014 max hold period expired.',
+      'TIME_EXIT': 'Time-based exit \u2014 max hold period expired.',
+      'TIME_EXIT (7D)': 'Time-based exit after 7 days.',
+      'CLOSED': 'Manually closed or closed by an external rule.',
+      'FLAT': 'Trade closed at entry price (breakeven).'
+    };
+    var _erMsg = _erTip[_er] || '';
+    if (!_erMsg) {
+      if (_er.indexOf('STOP LOSS') === 0 || _er.indexOf('STOP_LOSS') === 0) _erMsg = 'Stop loss triggered.';
+      else if (_er.indexOf('TAKE PROFIT') === 0 || _er.indexOf('TAKE_PROFIT') === 0) _erMsg = 'Take profit triggered.';
+      else if (_er.indexOf('ATR') === 0) _erMsg = 'ATR-based trailing stop hit.';
+    }
+    r += '<td style="color:var(--text-dim);' + (_erMsg ? 'cursor:help' : '') + '"' + (_erMsg ? ' title="' + _erMsg.replace(/"/g, '&quot;') + '"' : '') + '>' + (p.exit_reason || '\u2014') + '</td>';
     r += '<td class="r" style="font-weight:700;color:' + ncTrustColor(tier) + ';cursor:help" title="' + trustTip.replace(/"/g, '&quot;') + '">' + (tier || '\u2014') + '</td>';
     r += '<td>' + fmtDuration(openTs, closeTs) + '</td>';
     r += '</tr>';
@@ -6875,6 +6907,10 @@ function renderPicks() {
   const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
+  // Show-All toggle: bypass quality gates (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool. Entry-price sanity always applied.
+  const _allRawCount = _allRaw.length;
+  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_allRawCount})` : `Show All Picks (${_allRawCount})`;
+  const _showAllBtn = ` <button id="btn-show-all-picks" style="background:${window._showAllPicks ? 'linear-gradient(135deg,#f59e0b,#b45309)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px" title="Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.">${_showAllLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
   // ?? IC Winner Predictor Summary Stats ??
   const _icRegimeAligned = activePicks.filter(p => {
@@ -6976,10 +7012,12 @@ function renderPicks() {
     consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
     consensusTierHtml += `</div>`;
   }
-  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });
+  const _showAllBtnEl = document.getElementById('btn-show-all-picks');
+  if (_showAllBtnEl) _showAllBtnEl.addEventListener('click', () => { window._showAllPicks = !window._showAllPicks; renderSummary(); renderPicks(); });
   el('tab-closed').innerHTML = `<h2 style="margin-bottom:12px">Recent Closed Picks (${closedPicks.length})${filterNote}</h2>` + picksTable(closedPicks, closedCols);
 
   // Wire sorting
@@ -8609,11 +8647,14 @@ function renderVerifiedAlpha() {
     html += '<td style="padding:8px 10px">' + fmtPrice(p.entry_price) + '</td>';
     html += '<td style="padding:8px 10px;color:#22c55e">' + fmtPrice(p.take_profit) + '</td>';
     html += '<td style="padding:8px 10px;color:#ef4444">' + fmtPrice(p.stop_loss) + '</td>';
-    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_date || '';
+    var _pickedRaw = p.timestamp || p.created_at || p.picked_at || p.entry_time || p.entry_date || p.pick_date || '';
     var _pickedEst = '-';
     if (_pickedRaw) {
       try {
-        var _dt = new Date(String(_pickedRaw).replace(' ', 'T').replace(/([^Z+-])$/, '$1Z'));
+        var _s = String(_pickedRaw).replace(' ', 'T');
+        // Only append Z (UTC) when the ISO string lacks a timezone designator (Z, +HH:MM, -HH:MM)
+        if (!/(Z|[+-]\d{2}:?\d{2})$/.test(_s)) { _s = _s + 'Z'; }
+        var _dt = new Date(_s);
         if (!isNaN(_dt.getTime())) {
           _pickedEst = _dt.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
         }
@@ -9030,6 +9071,7 @@ el('btn-verified-alpha').addEventListener('click', () => {
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
+window._showAllPicks = window._showAllPicks || false;
 
 // ?? Score Tier dropdown (v99.1): replaces 3 separate score buttons with data-backed tiers ??
 window._scoreGateFilter = false;
