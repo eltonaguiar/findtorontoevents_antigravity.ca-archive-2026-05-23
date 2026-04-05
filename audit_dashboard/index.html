@@ -2994,7 +2994,9 @@ function computeOutcomeStats(trades, opts) {
 }
 
 function resetPickFilters() {
-  window._hfTrustBook = true;
+  // HF-book default: OFF. User wants to see all picks by default, not pre-filtered
+  // to PROVEN+DEVELOPING trust tiers. Toggle via HF Book button or Show All Picks.
+  window._hfTrustBook = false;
   window._provenOnlyFilter = false;
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
@@ -6791,7 +6793,7 @@ function renderPicks() {
   if (f.asset) activeFilters.push({name: 'Asset', val: f.asset});
   if (f.system) activeFilters.push({name: 'System', val: f.system.replace(/_/g,' ')});
   if (f.conflicts && f.conflicts !== '') activeFilters.push({name: 'Conflicts', val: f.conflicts});
-  if (trustBookNarrowed()) activeFilters.push({name: 'Trust', val: window._provenOnlyFilter ? 'Proven preset' : 'HF book'});
+  if (trustBookNarrowed()) activeFilters.push({name: 'Trust', val: window._provenOnlyFilter ? 'Proven preset' : 'HF book', tip: window._provenOnlyFilter ? 'Proven preset: only picks from systems explicitly tagged PROVEN in the trust registry.' : 'HF book (Hedge-Fund book): only picks with trust_tier = PROVEN or DEVELOPING. Filters out WATCH/UNPROVEN/PROBATION/SANDBOX/DEMOTED tiers. This is the default high-quality view. Click Show All Picks to turn off.'});
   if (_smartPickState.active) activeFilters.push({name: 'Mode', val: 'Smart Picks'});
   if (window._scoreGateFilter) activeFilters.push({name: 'Gate', val: 'Score \u2265 24'});
   const _scoreTierV = (el('f-score-tier') || {}).value || '';
@@ -6800,7 +6802,7 @@ function renderPicks() {
   else if (_scoreTierV === 'paper') activeFilters.push({name: 'Score', val: '30-49'});
   else if (_scoreTierV === 'noise') activeFilters.push({name: 'Score', val: '< 30'});
   const filterNote = activeFilters.length > 0
-    ? ` <span style="color:var(--purple);font-size:12px">(${activeFilters.length} filter${activeFilters.length>1?'s':''}: ${activeFilters.map(f => `<span style="background:rgba(167,139,250,0.15);padding:1px 6px;border-radius:3px;margin:0 2px" title="${f.name}: ${f.val}">${f.name}=${f.val}</span>`).join(' ')})</span>`
+    ? ` <span style="color:var(--purple);font-size:12px">(${activeFilters.length} filter${activeFilters.length>1?'s':''}: ${activeFilters.map(f => `<span style="background:rgba(167,139,250,0.15);padding:1px 6px;border-radius:3px;margin:0 2px;cursor:help" title="${(f.tip || (f.name + ': ' + f.val)).replace(/"/g,'&quot;')}">${f.name}=${f.val}</span>`).join(' ')})</span>`
     : '';
 
   // Correlation warning: detect ?3 picks with same strategy+direction on different symbols
