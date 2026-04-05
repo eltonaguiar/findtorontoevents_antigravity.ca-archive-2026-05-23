@@ -1095,10 +1095,22 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append("blocked_strategy:-20")
 
     # Concentration penalty
-    conc_penalty = _concentration_penalty(pick)
+    # 2026-04-05: Exempt per-symbol ensemble stacks from the generic
+    # concentration penalty. Strategies like ml_enhanced_APEUSDT_1d_B_ensemble_stack
+    # are DESIGNED to be single-symbol by architecture — penalizing them
+    # for concentration is triple-counting (they already carry their own
+    # strategy_concentration_multiplier=0.25 in source score breakdown).
+    _strat_lower = str(strategy or "").lower()
+    _is_per_symbol_stack = (
+        "_ensemble_stack" in _strat_lower
+        and ("ml_enhanced_" in _strat_lower or "per_symbol_" in _strat_lower)
+    )
+    conc_penalty = 0 if _is_per_symbol_stack else _concentration_penalty(pick)
     if conc_penalty > 0:
         score -= conc_penalty
         penalties.append(f"concentration:-{conc_penalty:.0f}")
+    elif _is_per_symbol_stack:
+        penalties.append("per_symbol_stack_exempt(+0)")
 
     # ── DATA-DRIVEN SCORING (from closed-pick correlation analysis) ──
 
@@ -1856,6 +1868,9 @@ _SOURCE_SYSTEM_SCORES = {
     # Multi-source / consensus
     "prediction_market_consensus": 10,
     "cross_aggregation": 8,
+    # 2026-04-05: Closed-pick analysis on 3017 trades reveals source skew
+    "claude_gainer_st": 8,      # W:L 2.05x (31.4% winners vs 15.3% losers)
+    "alpha_engine": -5,         # W:L 0.74x (27.5% winners vs 37.3% losers)
     # Underperformers (penalty)
     "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks
     "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
@@ -2373,12 +2388,17 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35:
         pass  # No bonus for poor track records
 
-    # 4. Trust tier (0-12 pts) — strongest scalar correlate
+    # 4. Trust tier (0-15 pts) — strongest scalar correlate
+    # 2026-04-05: Closed-pick analysis on 3017 trades shows PROVEN tier
+    # is 2.00x over-represented in winners vs losers (31.6% vs 15.8%).
+    # RELIABLE is 0.76x under-represented in winners (34.7% vs 45.9%)
+    # so it gets no extra boost. Bumping PROVEN strong-edge bonus from
+    # +12 to +15 to reflect the 2x winner over-representation.
     trust_score_val = _float(pick.get("trust_score", 0))
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier_val = _trust_tier(pick)
     if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
-        score += 4 if weak_edge else 12
+        score += 5 if weak_edge else 15
     elif trust_score_val >= 7:
         score += 10
     elif trust_score_val >= 5:
