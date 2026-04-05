@@ -2993,6 +2993,26 @@ function computeOutcomeStats(trades, opts) {
   };
 }
 
+// FIX 2026-04-05: stub definitions for trustBookNarrowed + syncTrustBookUi.
+// These were called in resetPickFilters + trust-book toggle IIFE but never defined,
+// crashing init() at line 3027 with ReferenceError. Defaults reflect intent:
+// "narrowed" = hfTrustBook on OR proven-only filter on (either is a narrowing).
+// sync updates the btn-trust-book-toggle button visual state if it exists.
+if (typeof trustBookNarrowed !== 'function') {
+  window.trustBookNarrowed = function() {
+    return !!(window._hfTrustBook || window._provenOnlyFilter);
+  };
+}
+if (typeof syncTrustBookUi !== 'function') {
+  window.syncTrustBookUi = function() {
+    var btn = (typeof el === 'function') ? el('btn-trust-book-toggle') : null;
+    if (!btn) return;
+    var narrowed = (typeof trustBookNarrowed === 'function') ? trustBookNarrowed() : !!window._hfTrustBook;
+    btn.setAttribute('data-narrowed', narrowed ? '1' : '0');
+    btn.style.opacity = narrowed ? '1' : '0.6';
+  };
+}
+
 function resetPickFilters() {
   window._hfTrustBook = true;
   window._provenOnlyFilter = false;
