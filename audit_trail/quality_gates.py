@@ -1691,6 +1691,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
 
+    # HARD CAP: verified kill+failing picks cannot reach smart gate threshold.
+    # When _killed_strategy=True (set by dashboard_generator from core_whitelist.json)
+    # AND walk-forward confirms the strategy is FAILING/REJECTED/BROKEN, the source/
+    # strategy static bonuses (+18, +15) must not override the live failure evidence.
+    # Cap at 59 so the pick stays in active display (floor=40) but never hits smart
+    # picks (Smart min=60). This prevents the 120-cap exploit seen on enhanced_ml_A_xgboost.
+    # Data: 16 picks scored 120 from kills+failing strategies in stale payload (2026-04-05).
+    if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        if score > 59.0:
+            penalties.append(f"killed_failing_cap(was_{score:.0f}->59):-{score - 59:.0f}")
+            score = 59.0
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
