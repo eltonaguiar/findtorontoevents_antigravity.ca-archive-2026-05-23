@@ -19,7 +19,7 @@ import logging
 import os
 import re
 import sys
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Set, Tuple
 from datetime import datetime, timezone
 
 # Mutation filter — enforce symbol-lock and direction-filter constraints
@@ -147,6 +147,85 @@ SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 l
                                     # Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
 SMART_PICKS_MIN_SCORE_ETF = 40    # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
+
+# ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 §2.4, 2026-04-05 claude-noncrypto-drilldown) ──
+# Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
+# cross_asset_edge_finder.py scan (Sharpe>=1.8, WR>=60%, PF>=1.8, n>=13 trades, live yfinance data).
+# Matching picks receive PREFERRED_PAIR_BONUS (+10) in _apply_score_penalties.
+# Refresh cadence: regenerate cross_asset_edge_finder_results.json monthly OR after regime shift.
+# Fail-safe: if file missing or malformed, returns empty dict — bonus silently not applied.
+PREFERRED_PAIR_BONUS = 10
+_PREFERRED_PAIRS_CACHE: Optional[Set[Tuple[str, str, str]]] = None
+
+def _load_preferred_pairs() -> Set[Tuple[str, str, str]]:
+    """Lazy-load cross-asset edge-finder recommended combos as (asset_class, strategy_fragment, symbol_root) set.
+
+    Format in JSON: 'ASSET|STRATEGY|SYMBOL|TIMEFRAME' keys.
+    We match fuzzy on symbol_root (GC=F -> GC, EURUSD=X -> EURUSD).
+    Strategy matched as substring since strategy names vary across the pipeline.
+    """
+    global _PREFERRED_PAIRS_CACHE
+    if _PREFERRED_PAIRS_CACHE is not None:
+        return _PREFERRED_PAIRS_CACHE
+    import json as _json
+    from pathlib import Path as _Path
+    result: Set[Tuple[str, str, str]] = set()
+    try:
+        _path = _Path(__file__).parent.parent / "cross_asset_edge_finder_results.json"
+        if not _path.exists():
+            _PREFERRED_PAIRS_CACHE = result
+            return result
+        with open(_path, "r", encoding="utf-8") as _f:
+            _data = _json.load(_f)
+        _rec = _data.get("recommended", {}) or {}
+        for _key in _rec.keys():
+            _parts = _key.split("|")
+            if len(_parts) < 3:
+                continue
+            _asset = _parts[0].strip().upper()
+            _strat = _parts[1].strip().upper()
+            _sym = _parts[2].strip().upper().replace("=F", "").replace("=X", "").replace("^", "")
+            result.add((_asset, _strat, _sym))
+    except (OSError, ValueError, KeyError):
+        pass  # Fail-safe: empty whitelist
+    _PREFERRED_PAIRS_CACHE = result
+    return result
+
+def _matches_preferred_pair(pick: Dict[str, Any]) -> bool:
+    """Check if pick matches any whitelisted preferred pair (fuzzy match)."""
+    pairs = _load_preferred_pairs()
+    if not pairs:
+        return False
+    _ac = str(pick.get("asset_class", "") or "").upper()
+    # Asset aliases: ETF_LEVERAGED -> ETF, INDEX -> FUTURES (per cursor-audit-quant convention)
+    if _ac == "ETF_LEVERAGED":
+        _ac = "ETF"
+    elif _ac == "INDEX":
+        _ac = "FUTURES"
+    _strat = str(pick.get("strategy", "") or "").upper()
+    _sym = str(pick.get("symbol", "") or "").upper().replace("=F", "").replace("=X", "").replace("^", "")
+    # Also strip USDT/USD suffix for crypto-equivalent matching (BTCUSDT <-> BTC)
+    _sym_stripped = _sym
+    for suffix in ("USDT", "USDC", "BUSD", "USD"):
+        if _sym_stripped.endswith(suffix) and len(_sym_stripped) > len(suffix):
+            _sym_stripped = _sym_stripped[:-len(suffix)]
+            break
+    for (_p_ac, _p_strat_frag, _p_sym) in pairs:
+        if _p_ac != _ac:
+            continue
+        if _p_sym not in (_sym, _sym_stripped):
+            continue
+        # Strategy substring match in either direction (pipeline names vary)
+        _strat_key = _strat.replace("_", "").replace("-", "")
+        _p_key = _p_strat_frag.replace("_", "").replace("-", "")
+        if _p_key in _strat_key or _strat_key in _p_key:
+            return True
+        # Also allow fragment-level match (e.g., "SUPERTREND" in both)
+        for _frag in _p_strat_frag.split("_"):
+            if len(_frag) >= 5 and _frag in _strat_key:
+                return True
+    return False
+
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
@@ -1850,6 +1929,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append(
             f"realized_underperformance({_pnl_pct:.1f}%):-{_drain}"
         )
+
+    # ── PREFERRED PAIR BONUS (HF-P0 §2.4) ──
+    # Whitelisted combos from cross_asset_edge_finder_results.json (Sharpe>=1.8).
+    # Rewards empirically vetted (asset_class, strategy, symbol) combos without unbanning
+    # whole strategies. +10 matches existing conf_peak/sweet_spot magnitude.
+    if _matches_preferred_pair(pick):
+        score += PREFERRED_PAIR_BONUS
+        penalties.append(f"preferred_pair_edge:+{PREFERRED_PAIR_BONUS}")
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
