@@ -3037,6 +3037,11 @@ JSON_PICK_SOURCES = [
         "multi_asset/data/institutional_picks.json",
         "multi_asset/data/institutional_closed.json",
     ),
+    (
+        "multi_asset_copytrader",
+        "copy_trader_intel/data/multi_asset_picks.json",
+        None,
+    ),
     # Battleground Incubator (9 strategies: tournament winners, DLinear, spike MACD, etc.)
     ("incubator_battleground", "battleground/data/incubator_signals.json", None),
     # Agreement Alpha (System A+C consensus filter)
