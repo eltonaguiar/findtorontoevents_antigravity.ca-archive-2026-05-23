@@ -175,6 +175,71 @@ SYSTEM_TRUST = {
             "sustained over 30d AND last_signal_at stays <12h."
         ),
     },
+    # ── Prediction Market sources — PROVISIONAL TIER_WATCH ──
+    # These systems fire fresh signals (last_signal < 2h) but have closed_picks=0
+    # because the PM closer pipeline is broken: universal_pick_resolver.py:459-488
+    # treats event-market picks as crypto TP/SL trades against BTC/ETH spot,
+    # which is the wrong mental model. Kalshi/Polymarket events resolve on their
+    # settlement date, not on crypto price movement.
+    #
+    # GIVEN: these sources publish high-signal picks (whale wallets, event-driven
+    # consensus, conviction-filtered kalshi signals) but have no attribution data.
+    # Parking at TIER_WATCH with provisional notes so they're visible on /audit/
+    # without being over-filtered. Re-tier once prediction_market_agents/pm_resolver.py
+    # lands + 30d of real closed-pick data accumulates.
+    "pm_kalshi_signals": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": (
+            "PROVISIONAL 2026-04-04: Kalshi event-market consensus signals. "
+            "Closer pipeline broken (treats PM picks as crypto TP/SL) — no "
+            "closed_picks yet. Re-tier when pm_resolver.py ships + 30d data. "
+            "Fresh signals (<2h) verified."
+        ),
+    },
+    "pm_whale_signals": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": (
+            "PROVISIONAL 2026-04-04: Polymarket whale-wallet tracking signals. "
+            "Closer pipeline broken — no closed_picks. Re-tier after pm_resolver."
+        ),
+    },
+    "pm_high_conviction": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": (
+            "PROVISIONAL 2026-04-04: High-conviction filtered prediction-market "
+            "picks. Closer pipeline broken — no closed_picks. Re-tier after "
+            "pm_resolver."
+        ),
+    },
+    "prediction_market_consensus": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": (
+            "PROVISIONAL 2026-04-04: Cross-PM consensus aggregator. "
+            "Closer pipeline broken — no closed_picks. Re-tier after pm_resolver."
+        ),
+    },
+    "polymarket_signals": {
+        "tier": TIER_WATCH,
+        "forward_wr": None,
+        "total_pnl": None,
+        "closed_trades": 0,
+        "notes": (
+            "PROVISIONAL 2026-04-04: Polymarket momentum-agent signals. "
+            "Currently 0 active picks — system dormant. Closer pipeline broken."
+        ),
+    },
 
     # --- WATCH (mixed or insufficient data) ---
     "kimi": {
