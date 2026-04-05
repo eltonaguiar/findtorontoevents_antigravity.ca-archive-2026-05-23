@@ -1153,6 +1153,41 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 40
         penalties.append("killed_strategy:-40")
 
+    # 2026-04-05: TOXIC COMBO blocks from antigrav-independent-review findings.
+    # These strategy+direction combos have confirmed 0-17% WR with negative avg PnL:
+    # - tsmom_volscaled+SHORT: 0% WR, -1.43% avg
+    # - rocket_scanner+SHORT: 0% WR, -0.77% avg
+    # - enhanced_ml_A_xgboost+LONG: 17% WR, -0.48% avg
+    _strat_low = strategy.lower()
+    _dir_up = (pick.get("direction") or pick.get("signal_type") or "").upper()
+    _toxic = False
+    if "tsmom_volscaled" in _strat_low and _dir_up in ("SHORT", "SELL"):
+        _toxic = True
+    elif "rocket_scanner" in _strat_low and _dir_up in ("SHORT", "SELL"):
+        _toxic = True
+    elif "enhanced_ml_a_xgboost" in _strat_low and _dir_up in ("LONG", "BUY"):
+        _toxic = True
+    if _toxic:
+        score -= 25
+        penalties.append(f"toxic_combo({_strat_low[:20]}/{_dir_up}):-25")
+
+    # 2026-04-05: MASTERED PAIR boosts - strategy+symbol combos with 100% WR.
+    # Per antigrav-independent-review: claude_gainer_st has mastered ARB/DOT/SOL/BNB/SUI/DOGE/ADA.
+    # Also quan_engine+ETCUSDT, kimi+AVAXUSDT.
+    _sym_up = str(pick.get("symbol", "") or "").upper()
+    _mastered_pairs = {
+        ("claude_gainer_st", "ARBUSDT"), ("claude_gainer_st", "DOTUSDT"),
+        ("claude_gainer_st", "SOLUSDT"), ("claude_gainer_st", "BNBUSDT"),
+        ("claude_gainer_st", "SUIUSDT"), ("claude_gainer_st", "DOGEUSDT"),
+        ("claude_gainer_st", "ADAUSDT"),
+        ("quan_engine", "ETCUSDT"), ("kimi_riseoftheclaw", "AVAXUSDT"),
+    }
+    for _ms, _msym in _mastered_pairs:
+        if _ms in _strat_low and _sym_up.startswith(_msym):
+            score += 10
+            penalties.append(f"mastered_pair({_ms[:12]}+{_msym[:8]}):+10")
+            break
+
     # 15m anti-predictive models
     if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
         score -= 30
