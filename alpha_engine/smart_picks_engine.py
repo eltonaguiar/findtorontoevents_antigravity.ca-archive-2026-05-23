@@ -419,6 +419,12 @@ def _normalized_asset_class(pick):
         return "equity"
     return "equity"
 
+
+def _has_source_provenance(pick):
+    source = str(pick.get("source_system") or pick.get("source") or "").strip().lower()
+    return bool(source and source not in {"unknown", "none", "null", "nan"})
+
+
 def _is_non_crypto(pick):
     """Return True if pick is forex/equity/ETF/futures/bond rather than crypto."""
     return _normalized_asset_class(pick) != "crypto"
@@ -500,6 +506,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
     if not live_price or not entry: return None
+    if not _has_source_provenance(pick):
+        return {"_filter": "missing_source"}
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
@@ -1194,6 +1202,9 @@ def run():
             lp = float(p.get("entry_price", 0) or 0)
         if not lp:
             excluded["no_price"] += 1; continue
+        if not _has_source_provenance(p):
+            excluded["missing_source"] += 1
+            continue
         result = score_pick(p, lp, regime_data, now, fear_greed=fear_greed)
         if result is None:
             ts = _parse_ts(p.get("open_time") or p.get("timestamp") or p.get("entry_date", ""))

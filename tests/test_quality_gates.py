@@ -87,6 +87,22 @@ def test_active_gate_keeps_verified_prediction_market_pick_tradeable() -> None:
     assert passes_active_gate(pick) is True
 
 
+def test_smart_gate_rejects_source_less_pick() -> None:
+    pick = _base_pick(
+        source_system=None,
+        source=None,
+        asset_class="CRYPTO",
+        strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
+        symbol="FETUSDT",
+        score=67,
+        elite_score=85,
+        confidence=0.80,
+    )
+
+    assert passes_active_gate(pick) is True
+    assert passes_smart_gate(pick) is False
+
+
 def test_smart_score_prefers_verified_pm_copy_sources() -> None:
     generic = _base_pick(
         source_system="goldmine_stocks",
