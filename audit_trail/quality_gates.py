@@ -1270,6 +1270,26 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += 1
             penalties.append("dual_source_unproven:+1")
 
+    # 4b. NULL-ML + SINGLE-SOURCE PENALTY (2026-04-05 claude-bus-setup, P0-A fix)
+    # Mirrors smart_picks_engine._compute_ml_composite fallback penalty at the
+    # dashboard-aggregation path. Picks arriving from upstream aggregators
+    # (alpha_engine, super_signals, ml_crypto_pred) bypass smart_picks_engine and
+    # the ml_null penalty never fires. Result: 104/106 picks score=120 with
+    # null ml_composite_score (observed on 2026-04-05 01:17Z payload).
+    # Fix: apply score cap when BOTH ml_score is None AND single-source.
+    # Multi-source picks are exempt — confluence IS their edge signal.
+    _ml = pick.get("ml_score")
+    _ml_comp = pick.get("ml_composite_score")
+    if (_ml is None or _float(_ml) <= 0) and (_ml_comp is None or _float(_ml_comp) <= 0):
+        if n_sources < 2:
+            score -= 20
+            penalties.append(f"null_ml_solo_source({n_sources}):-20")
+        elif n_sources < 3:
+            # Dual-source with null ml gets a smaller demotion
+            score -= 8
+            penalties.append(f"null_ml_dual_source:-8")
+        # n_sources >= 3 with null ml: confluence carries, no extra penalty
+
     # 5. TECHNICAL BIAS ALIGNMENT (58.8% WR aligned vs 43.1% misaligned)
     direction = str(pick.get("direction", pick.get("signal_type", "")) or "").upper()
     tech_verdict = str(pick.get("technical_verdict", "") or "").upper()
@@ -1690,6 +1710,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += ds_penalty
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
+
+    # HARD CAP: verified kill+failing picks cannot reach smart gate threshold.
+    # When _killed_strategy=True (set by dashboard_generator from core_whitelist.json)
+    # AND walk-forward confirms the strategy is FAILING/REJECTED/BROKEN, the source/
+    # strategy static bonuses (+18, +15) must not override the live failure evidence.
+    # Cap at 59 so the pick stays in active display (floor=40) but never hits smart
+    # picks (Smart min=60). This prevents the 120-cap exploit seen on enhanced_ml_A_xgboost.
+    # Data: 16 picks scored 120 from kills+failing strategies in stale payload (2026-04-05).
+    if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
+        if score > 59.0:
+            penalties.append(f"killed_failing_cap(was_{score:.0f}->59):-{score - 59:.0f}")
+            score = 59.0
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))

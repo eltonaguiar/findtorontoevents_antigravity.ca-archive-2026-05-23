@@ -5338,10 +5338,10 @@ function _picksTableInner(picks, cols) {
         if (!lp) return '<td class="num" style="color:var(--text-dim)">-</td>';
         const entry2 = parseFloat(p.entry_price) || 0;
         const priceColor = entry2 ? (lp >= entry2 ? (p.direction === 'SHORT' ? 'var(--red)' : 'var(--green)') : (p.direction === 'SHORT' ? 'var(--green)' : 'var(--red)')) : 'var(--text)';
-        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px" title="Live price via ' + (_livePriceState.api||'API') + ' - auto-refreshes every 30s">?</span>' : '';
+        const liveIcon = p._livePrice ? '<span style="color:#22c55e;font-size:9px;margin-right:2px" title="Live price via ' + (_livePriceState.api||'API') + ' - auto-refreshes every 30s">\u25CF</span>' : '';
         let breachBadge = '';
-        if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT ?</span>';
-        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT -?-</span>';
+        if (p._resolved_live === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border:1px solid #22c55e66;border-radius:3px;padding:0 3px;font-weight:700" title="Take Profit hit!">TP HIT \u2713</span>';
+        else if (p._resolved_live === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border:1px solid #ef444466;border-radius:3px;padding:0 3px;font-weight:700" title="Stop Loss hit!">SL HIT \u2717</span>';
         else if (p.status === 'TP_HIT') breachBadge = ' <span style="font-size:9px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px">TP HIT</span>';
         else if (p.status === 'SL_HIT') breachBadge = ' <span style="font-size:9px;background:#ef444433;color:#fca5a5;border-radius:3px;padding:0 3px">SL HIT</span>';
         return `<td class="num" style="color:${priceColor};font-weight:600">${liveIcon}${Number(lp).toPrecision(6)}${breachBadge}</td>`;
@@ -9042,7 +9042,7 @@ el('btn-proven-picks').addEventListener('click', () => {
   renderVerifiedAlpha();
 });
 
-el('btn-trust-book-toggle').addEventListener('click', function() {
+(function(){var _btnTB = el('btn-trust-book-toggle'); if (_btnTB) _btnTB.addEventListener('click', function() {
   if (trustBookNarrowed()) {
     window._hfTrustBook = false;
     window._provenOnlyFilter = false;
@@ -9053,7 +9053,7 @@ el('btn-trust-book-toggle').addEventListener('click', function() {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-});
+});})();
 
 // Verified Alpha preset - only verified PM / audited pro-trader rows ??
 el('btn-verified-alpha').addEventListener('click', () => {
