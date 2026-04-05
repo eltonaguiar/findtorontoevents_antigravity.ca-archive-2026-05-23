@@ -173,6 +173,38 @@ RISK_PARAMS = {
     "FOREX":       {"sl": -0.02, "tp": 0.03, "max_hold": 14, "kelly_fraction": 0.4, "max_picks": 6},
 }
 
+# Per-symbol vol normalization — flat % pooling across futures contracts produced
+# 0.28 R:R and -94% total PnL in 5-trade cohort. See docs/FUTURES_REVIVAL_FORENSICS_20260405.md.
+# TP is set to 2x SL to guarantee R:R >= 2.0 (prevents futures_mean_reversion 0.28 R:R deathtrap).
+FUTURES_SL_TP_BY_SYMBOL = {
+    # Index futures
+    "ES=F":  {"sl_pct": 0.012, "tp_pct": 0.024},
+    "NQ=F":  {"sl_pct": 0.015, "tp_pct": 0.030},
+    "YM=F":  {"sl_pct": 0.012, "tp_pct": 0.024},
+    "RTY=F": {"sl_pct": 0.018, "tp_pct": 0.036},
+    # Energy
+    "CL=F":  {"sl_pct": 0.035, "tp_pct": 0.070},
+    "NG=F":  {"sl_pct": 0.045, "tp_pct": 0.090},
+    # Metals
+    "GC=F":  {"sl_pct": 0.018, "tp_pct": 0.036},
+    "SI=F":  {"sl_pct": 0.030, "tp_pct": 0.060},
+    "HG=F":  {"sl_pct": 0.025, "tp_pct": 0.050},
+    # Treasuries (low vol)
+    "ZN=F":  {"sl_pct": 0.006, "tp_pct": 0.012},
+    "ZB=F":  {"sl_pct": 0.006, "tp_pct": 0.012},
+    "ZF=F":  {"sl_pct": 0.004, "tp_pct": 0.008},
+    # FX futures
+    "6E=F":  {"sl_pct": 0.010, "tp_pct": 0.020},
+    "6J=F":  {"sl_pct": 0.010, "tp_pct": 0.020},
+    "6B=F":  {"sl_pct": 0.012, "tp_pct": 0.024},
+    # Grains
+    "ZC=F":  {"sl_pct": 0.025, "tp_pct": 0.050},
+    "ZS=F":  {"sl_pct": 0.022, "tp_pct": 0.044},
+    "ZW=F":  {"sl_pct": 0.028, "tp_pct": 0.056},
+}
+FUTURES_DEFAULT_SL_PCT = 0.020  # fallback for unlisted futures symbols
+FUTURES_DEFAULT_TP_PCT = 0.040
+
 # ---------------------------------------------------------------------------
 # Technical Indicators
 # ---------------------------------------------------------------------------
@@ -1211,6 +1243,31 @@ def load_picks(filepath):
         return []
 
 
+def _dedupe_picks(picks):
+    """Dedupe picks by pick id (or symbol+strategy+timestamp fallback).
+    Prevents duplicate emissions of the same closed trade under two source_system
+    tags — downstream aggregators (audit_trail/backfill.py) apply a <1 fraction
+    heuristic to realized_pnl_pct that 100x-inflates values like -0.8789%.
+    Keeping only one row per pick id structurally eliminates the duplicate path.
+    See docs/FUTURES_REVIVAL_FORENSICS_20260405.md for the ZN=F incident."""
+    if not isinstance(picks, list):
+        return picks
+    seen = set()
+    out = []
+    for p in picks:
+        if not isinstance(p, dict):
+            out.append(p)
+            continue
+        pid = p.get("id") or ""
+        if not pid:
+            pid = f"{p.get('strategy','')}::{p.get('symbol','')}::{str(p.get('timestamp',''))[:19]}::{p.get('entry_price','')}"
+        if pid in seen:
+            continue
+        seen.add(pid)
+        out.append(p)
+    return out
+
+
 def save_picks(picks, filepath):
     def _clean(obj):
         if isinstance(obj, dict):
@@ -1224,6 +1281,7 @@ def save_picks(picks, filepath):
             return None if isinstance(v, float) and (math.isnan(v) or math.isinf(v)) else v
         return obj
 
+    picks = _dedupe_picks(picks)
     with open(filepath, "w") as f:
         json.dump(_clean(picks), f, indent=2, default=str)
 
@@ -1240,9 +1298,10 @@ def main():
     print("=" * 60)
     start = time.time()
 
-    # Load existing picks
+    # Load existing picks (dedupe closed on load — scrubs historical duplicates
+    # that caused ZN=F to appear twice and 100x-inflate via backfill heuristic).
     active = load_picks(INSTITUTIONAL_PICKS_FILE)
-    closed = load_picks(INSTITUTIONAL_CLOSED_FILE)
+    closed = _dedupe_picks(load_picks(INSTITUTIONAL_CLOSED_FILE))
 
     # Fetch data
     symbols = list(UNIVERSE.keys())
@@ -1349,8 +1408,29 @@ def main():
                     continue
 
                 price = float(df["Close"].iloc[-1])
-                tp = result.get("take_profit", price * (1 + abs(params["tp"])))
-                sl = price * (1 + params["sl"]) if result["direction"] == "LONG" else price * (1 - params["sl"])
+                # Per-symbol vol-normalized SL/TP for FUTURES (overrides flat 3% pool).
+                # See docs/FUTURES_REVIVAL_FORENSICS_20260405.md — flat pool gave 0.28 R:R.
+                if ac == "FUTURES":
+                    _fut = FUTURES_SL_TP_BY_SYMBOL.get(sym, {
+                        "sl_pct": FUTURES_DEFAULT_SL_PCT,
+                        "tp_pct": FUTURES_DEFAULT_TP_PCT,
+                    })
+                    _sl_pct = _fut["sl_pct"]
+                    _tp_pct = _fut["tp_pct"]
+                    if result["direction"] == "LONG":
+                        sl = price * (1 - _sl_pct)
+                        tp = result.get("take_profit") or price * (1 + _tp_pct)
+                        # Enforce R:R >= 2.0 minimum
+                        if (tp - price) < 2.0 * (price - sl):
+                            tp = price * (1 + _tp_pct)
+                    else:
+                        sl = price * (1 + _sl_pct)
+                        tp = result.get("take_profit") or price * (1 - _tp_pct)
+                        if (price - tp) < 2.0 * (sl - price):
+                            tp = price * (1 - _tp_pct)
+                else:
+                    tp = result.get("take_profit", price * (1 + abs(params["tp"])))
+                    sl = price * (1 + params["sl"]) if result["direction"] == "LONG" else price * (1 - params["sl"])
 
                 signal = {
                     "strategy": strat_name,
