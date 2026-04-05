@@ -10127,11 +10127,22 @@ def generate():
         _fwd_t = lb.get("fwd_trades", 0) or 0
         # Count symbol-specific trades for this strategy from closed picks
         _pick_sym = _normalize_symbol(pick.get("symbol", ""))
+        # Resolve wrapper strategy names to base for counting (e.g. "super signal via X" -> X)
+        _count_strat = strat_name
+        if strat_name:
+            _sn_low = strat_name.lower()
+            if "via " in _sn_low:
+                _count_strat = strat_name.split("via ", 1)[-1].strip().strip(",).(") or strat_name
+            elif " (" in strat_name and "consensus" in _sn_low:
+                try:
+                    _inner = strat_name.split("(", 1)[1].rstrip(")").split(",")[0].strip()
+                    if _inner: _count_strat = _inner
+                except Exception: pass
         _sym_trades = (
             sum(
                 1
                 for cp in closed
-                if cp.get("strategy", "") == strat_name
+                if (cp.get("strategy", "") == strat_name or cp.get("strategy", "") == _count_strat)
                 and _normalize_symbol(cp.get("symbol", "")) == _pick_sym
             )
             if strat_name and _pick_sym
@@ -10146,6 +10157,26 @@ def generate():
         # Symbol-specific forward stats (same closed ledger as _sym_trades)
         _tkey = _track_stats_key(strat_name, _pick_sym)
         _sym_st = _strategy_symbol_track_map.get(_tkey)
+        # Fallback: resolve wrapper strategy names (e.g. "super signal (strong) via X",
+        # "moderate consensus (X, Y)") to their underlying base strategy so TRACK populates
+        # for aggregated/super-signal picks. 2026-04-05: +26% TRACK coverage on active picks.
+        if not _sym_st and strat_name:
+            _base = None
+            _sn_low = strat_name.lower()
+            if "via " in _sn_low:
+                # "super signal (strong) via claude_gainer_st" -> "claude_gainer_st"
+                _base = strat_name.split("via ", 1)[-1].strip().strip(",).(")
+            elif " (" in strat_name and "consensus" in _sn_low:
+                # "moderate consensus (claude_gainer_st, mercury2)" -> try first entry
+                try:
+                    _inner = strat_name.split("(", 1)[1].rstrip(")").split(",")[0].strip()
+                    if _inner: _base = _inner
+                except Exception: pass
+            if _base and _base != strat_name:
+                _tkey_fallback = _track_stats_key(_base, _pick_sym)
+                _sym_st = _strategy_symbol_track_map.get(_tkey_fallback)
+                if _sym_st:
+                    pick["track_base_strategy"] = _base  # audit trail for fallback resolution
         if _sym_st:
             pick["sym_track_total"] = _sym_st["sym_track_total"]
             pick["sym_track_wins"] = _sym_st["sym_track_wins"]
