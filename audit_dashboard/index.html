@@ -3028,7 +3028,9 @@ function resetPickFilters() {
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
   window._showTpHitPicks = false;
-  window._showAllPicks = false;
+  // Default _showAllPicks=true per user directive 2026-04-05: show the FULL candidate pool by
+// default instead of only the ~33 gate-passed picks. Users can click "Hide Filtered" to narrow.
+window._showAllPicks = (window._showAllPicks !== false);
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
   _smartPickState.active = false;
@@ -9151,7 +9153,9 @@ el('btn-verified-alpha').addEventListener('click', () => {
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
-window._showAllPicks = window._showAllPicks || false;
+// Default _showAllPicks=true per user directive 2026-04-05: show the FULL candidate pool by
+// default instead of only the ~33 gate-passed picks. Users can click "Hide Filtered" to narrow.
+window._showAllPicks = (window._showAllPicks !== false);
 
 // ?? Score Tier dropdown (v99.1): replaces 3 separate score buttons with data-backed tiers ??
 window._scoreGateFilter = false;
