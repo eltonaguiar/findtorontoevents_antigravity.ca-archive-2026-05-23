@@ -6634,7 +6634,7 @@ function renderPicks() {
       const metaFeatures = {
         'grade_code': gradeMap[grade] || 0,
         'Confluence Count': p.agreement_count || 0,
-        'trust_code': trustMap[(p._trustTier || '').toUpperCase()] || 0,
+        'trust_code': trustMap[(p._trustTier || p.trust_tier || p.trust_label || '').toUpperCase()] || 0,
         'is_long': (p.direction || '').toUpperCase() === 'LONG' ? 1 : 0,
         'tf_INTRADAY': tf === 'INTRADAY' ? 1 : 0,
         'tf_POSITION': tf === 'POSITION' ? 1 : 0,
