@@ -227,10 +227,12 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "maplestax_vwap_cbc_flip",                    # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
     "flash-crash-reversal",                       # 0% WR active, -3.65% avg PnL
-    # Data: goldmine_1x 24% WR, goldmine_3x 12% WR — consensus inversely correlated
-    "goldmine_1x_consensus",                      # 24% WR, -2.73% avg PnL
-    "goldmine_2x_consensus",                      # 29% WR, -1.04% avg PnL
-    "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
+    # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
+    # (NFLX, ARM, GOOG, LIN, UNH, LLY, IBM, GOOGL, GS, PFE). Historical crypto WR was poor but EQUITY
+    # application is working. Move to mutation/rehabilitation track per mutate-before-kill policy.
+    # "goldmine_1x_consensus",  # was 24% crypto WR, now +3-4% EQUITY winners
+    # "goldmine_2x_consensus",  # was 29% crypto WR, now +2.5% EQUITY winners
+    # "goldmine_3x_consensus",  # was 12% crypto WR, now +2.2% EQUITY winners
 
     # 2026-04-02: Closed pick analysis — worst strategy+direction combos
     "st_rsi_momentum_confluence",                  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
@@ -1730,6 +1732,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
+
+    # ── SUPER_PICK QUALIFICATION GATE (2026-04-05) ──
+    # Previously the 100+ threshold was advisory only. Ml_crypto_pred flood of 14 picks
+    # at score=120 with trust=5 and conf=0.78 exposed the gap. Now enforcing a real cap:
+    # only picks meeting ALL super criteria can hold scores above 100; others capped at 100.
+    # Super requirements: trust>=6, proven strategy track record, conf in sweet spot (0.65-0.84).
+    if score > 100:
+        _trust_val = _float(pick.get("trust_score") or pick.get("trust") or 0)
+        _strat_lower = (strategy or "").lower()
+        _qualifies = (
+            _trust_val >= 6.0
+            and conf >= 0.65 and conf < 0.85
+            and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 15
+        )
+        if not _qualifies:
+            _old = score
+            score = 100.0
+            _reasons = []
+            if _trust_val < 6.0: _reasons.append(f"trust={_trust_val:.0f}<6")
+            if conf < 0.65 or conf >= 0.85: _reasons.append(f"conf={conf:.2f}_outside_sweet_spot")
+            if strat_fwd_wr < 0.55 or strat_fwd_trades < 15: _reasons.append(f"unproven_wr={strat_fwd_wr:.0%}_n={strat_fwd_trades:.0f}")
+            penalties.append(f"super_cap(was_{_old:.0f}->100,{'/'.join(_reasons)}):-{_old - 100:.0f}")
 
     # ── SUPER_PICK DESIGNATION ──
     # Scores above 100 are extremely rare — every signal must align.
