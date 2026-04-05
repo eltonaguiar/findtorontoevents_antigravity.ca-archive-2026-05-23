@@ -1275,9 +1275,78 @@ def run():
         shrink_factor = n / (n + _prior_strength)  # 0 < sf < 1 for n<30
         return raw * shrink_factor
 
-    # Primary rank by (shrunk) ml_composite, then smart_score as tiebreaker,
+    # ── CROSS-PORTFOLIO CONCENTRATION PENALTY (2026-04-05 claude-bus-setup, task 6) ──
+    # Per approved threshold B: max 2 portfolios holding same symbol-direction.
+    # Builds a fleet-state symbol count from known paper-portfolio JSON files,
+    # then soft-demotes ml_composite for picks whose symbol already appears in
+    # MAX_PORTFOLIOS_PER_SYMBOL+ portfolios (observed: BTC/ADA/LINK in 5/6 TV
+    # accounts violates threshold B).
+    #
+    # NOTE: This is a PARTIAL fleet view — does NOT include live TV paper
+    # account positions (SCALPER/TESTER/TRUSTOURSCORE/BROKIE/zerounderscore/
+    # THEWINNERS) which require TV MCP polling. Known limitation, filed as
+    # follow-up task. Soft demotion (-0.15 multiplier) avoids over-penalizing
+    # from incomplete data; escalate to hard-block once TV snapshot cron lands.
+    MAX_PORTFOLIOS_PER_SYMBOL = 2
+    _fleet_symbol_count: dict = {}
+    _fleet_sources = [
+        "KIMI_RISEOFTHECLAW/data/paper_portfolio.json",
+        "riseoftheclaw/data/paper_portfolio.json",
+        "alpha_engine/data/paper_portfolio_cbc.json",
+        "alpha_engine/data/paper_portfolio_v2.json",
+        "alpha_engine/data/joint_paper_portfolio_picks_2026-04-04.json",
+        "alpha_engine/data/joint_paper_portfolio_c_gate_picks_2026-04-04.json",
+    ]
+    try:
+        import json as _json_fleet
+        _repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for _src in _fleet_sources:
+            _path = os.path.join(_repo_root, _src)
+            if not os.path.exists(_path):
+                continue
+            try:
+                with open(_path, "r", encoding="utf-8") as _f:
+                    _pdoc = _json_fleet.load(_f)
+            except Exception:
+                continue
+            _pos_list = []
+            if isinstance(_pdoc, dict):
+                for _k in ("positions", "open_positions", "active", "picks"):
+                    if _k in _pdoc and isinstance(_pdoc[_k], list):
+                        _pos_list = _pdoc[_k]
+                        break
+            elif isinstance(_pdoc, list):
+                _pos_list = _pdoc
+            _seen_this_src = set()
+            for _p in _pos_list:
+                if not isinstance(_p, dict):
+                    continue
+                _s = (_p.get("symbol") or _p.get("ticker") or "").upper()
+                _s = _s.replace("-USD", "USDT").replace("-USDT", "USDT")
+                if _s and _s not in _seen_this_src:
+                    _seen_this_src.add(_s)
+                    _fleet_symbol_count[_s] = _fleet_symbol_count.get(_s, 0) + 1
+        _flagged = {s: c for s, c in _fleet_symbol_count.items() if c >= MAX_PORTFOLIOS_PER_SYMBOL}
+        if _flagged:
+            log.info("Cross-portfolio concentration flags (>=%d portfolios): %s",
+                     MAX_PORTFOLIOS_PER_SYMBOL, _flagged)
+    except Exception as _e:
+        log.warning("Fleet-state loader failed (non-fatal): %s", _e)
+
+    def _shrunk_ml_composite_v2(pick: dict) -> float:
+        """Wraps _shrunk_ml_composite with cross-portfolio demotion."""
+        base = _shrunk_ml_composite(pick)
+        _sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT").replace("-USDT", "USDT")
+        _ct = _fleet_symbol_count.get(_sym, 0)
+        if _ct >= MAX_PORTFOLIOS_PER_SYMBOL:
+            # Soft demotion — each extra portfolio beyond threshold costs 15%
+            demote = max(0.4, 1.0 - 0.15 * (_ct - MAX_PORTFOLIOS_PER_SYMBOL + 1))
+            return base * demote
+        return base
+
+    # Primary rank by (shrunk + fleet-demoted) ml_composite, then smart_score,
     # then validated_score, then freshness.
-    scored.sort(key=lambda x: (_shrunk_ml_composite(x), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
+    scored.sort(key=lambda x: (_shrunk_ml_composite_v2(x), x["smart_score"], x.get("validated_score") or 0, -x.get("age_hours", 999)), reverse=True)
 
     # Keep only the strongest pick per symbol so Smart Picks never publishes
     # conflicting long/short views or near-duplicate symbol spam.
@@ -1291,6 +1360,12 @@ def run():
             excluded["symbol_conflict"] += 1
             continue
         kept_symbols.add(sym)
+        # Tag cross-portfolio concentration for downstream visibility
+        _sym_norm = sym.upper().replace("-USD", "USDT").replace("-USDT", "USDT")
+        _fleet_ct = _fleet_symbol_count.get(_sym_norm, 0)
+        if _fleet_ct >= MAX_PORTFOLIOS_PER_SYMBOL:
+            pick["cross_portfolio_count"] = _fleet_ct
+            pick["cross_portfolio_warning"] = True
         deduped_scored.append(pick)
     scored = deduped_scored
 
