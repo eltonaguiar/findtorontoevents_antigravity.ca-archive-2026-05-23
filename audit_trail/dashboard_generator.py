@@ -10580,7 +10580,13 @@ def generate():
             "flat_count": zero_pnl_count,
             "auto_expired_excluded": len(all_closed_including_expired) - total_closed,
             "overall_win_rate": overall_wr,
-            "total_pnl_pct": total_pnl,
+            # total_pnl_pct is now compounded equal-weight (replaces raw additive sum).
+            # Kimi audit §1.1 (2026-04-05): raw sum produced misleading -17,657% / -18,126%
+            # figures. Compounded equal-weight is the mathematically correct figure
+            # (-100% floor = full account drawdown). Raw sum retained below for
+            # transparency/debugging as total_pnl_pct_sum_raw.
+            "total_pnl_pct": total_pnl_pct_compounded_ew,
+            "total_pnl_pct_sum_raw": total_pnl,  # deprecated, retained for debugging
             "total_pnl_pct_compounded_ew": total_pnl_pct_compounded_ew,
             "profit_factor": overall_pf,
             "avg_win": overall_avg_win,
