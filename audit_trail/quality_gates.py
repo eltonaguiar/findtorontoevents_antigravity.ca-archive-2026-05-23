@@ -227,10 +227,12 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "maplestax_vwap_cbc_flip",                    # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
     "flash-crash-reversal",                       # 0% WR active, -3.65% avg PnL
-    # Data: goldmine_1x 24% WR, goldmine_3x 12% WR — consensus inversely correlated
-    "goldmine_1x_consensus",                      # 24% WR, -2.73% avg PnL
-    "goldmine_2x_consensus",                      # 29% WR, -1.04% avg PnL
-    "goldmine_3x_consensus",                      # 12% WR, -2.11% avg PnL
+    # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
+    # (NFLX, ARM, GOOG, LIN, UNH, LLY, IBM, GOOGL, GS, PFE). Historical crypto WR was poor but EQUITY
+    # application is working. Move to mutation/rehabilitation track per mutate-before-kill policy.
+    # "goldmine_1x_consensus",  # was 24% crypto WR, now +3-4% EQUITY winners
+    # "goldmine_2x_consensus",  # was 29% crypto WR, now +2.5% EQUITY winners
+    # "goldmine_3x_consensus",  # was 12% crypto WR, now +2.2% EQUITY winners
 
     # 2026-04-02: Closed pick analysis — worst strategy+direction combos
     "st_rsi_momentum_confluence",                  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
