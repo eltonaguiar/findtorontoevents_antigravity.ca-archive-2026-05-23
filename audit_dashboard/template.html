@@ -2882,7 +2882,12 @@ function getBaseVisibleActivePicks(opts) {
   const options = opts || {};
   const showAll = options.showAll === true || window._showAllPicks === true;
   const nowMs = Date.now();
-  let picks = (D.picks?.active || []).map(p => recomputePickAgeHours(p, nowMs));
+  // When showAll is ON, use picks.active_raw (pre-gate pool ~170 picks) if available,
+  // otherwise fall back to picks.active (~35 filtered picks).
+  const _source = showAll
+    ? ((D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : D.picks?.active)
+    : D.picks?.active;
+  let picks = (_source || []).map(p => recomputePickAgeHours(p, nowMs));
 
   // Entry-price sanity check always applied (corrupt data is useless either way)
   picks = picks.filter(p => {
@@ -6939,9 +6944,14 @@ function renderPicks() {
   const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
-  // Show-All toggle: bypass quality gates (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool. Entry-price sanity always applied.
-  const _allRawCount = _allRaw.length;
-  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_allRawCount})` : `Show All Picks (${_allRawCount})`;
+  // Show-All toggle: bypass BOTH backend gates (passes_active_gate) AND client quality filters
+  // (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool.
+  // Reads from picks.active_raw (~170 picks) when available, else falls back to picks.active (~35).
+  // Entry-price sanity always applied.
+  const _rawPoolRaw = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : _allRaw;
+  const _allRawCount = _rawPoolRaw.length;
+  const _activeCount = _allRaw.length;
+  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_activeCount})` : `Show All Picks (${_allRawCount})`;
   const _showAllBtn = ` <button id="btn-show-all-picks" style="background:${window._showAllPicks ? 'linear-gradient(135deg,#f59e0b,#b45309)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px" title="Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.">${_showAllLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
   // ?? IC Winner Predictor Summary Stats ??

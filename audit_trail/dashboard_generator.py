@@ -9994,16 +9994,27 @@ def generate():
             _dead_strats.add(s)
 
     if _dead_strats:
+        # Never drop non-crypto closed rows for "dead" strategies — strategy pruning
+        # is for crypto HFT noise. Removing e.g. hyperopt_connors_rsi2 (5L, 0% WR)
+        # erased entire FUTURES audit history from NC cards + drill-down (cursor 2026-04-02).
+        def _strategy_prune_keep_pick(p: dict) -> bool:
+            s = str(p.get("strategy", "unknown") or "unknown")
+            if s not in _dead_strats:
+                return True
+            if nc_asset_category_for_pick(p) is not None:
+                return True
+            return False
+
+        _pre_nc = sum(1 for p in resolved_closed if nc_asset_category_for_pick(p))
+        resolved_closed = [p for p in resolved_closed if _strategy_prune_keep_pick(p)]
+        closed = [p for p in closed if _strategy_prune_keep_pick(p)]
+        _post_nc = sum(1 for p in resolved_closed if nc_asset_category_for_pick(p))
         log.info(
-            "Pruning %d dead/noise strategies from dashboard payload", len(_dead_strats)
+            "Pruning %d dead/noise strategies from dashboard payload (non-crypto closed preserved: %d -> %d rows)",
+            len(_dead_strats),
+            _pre_nc,
+            _post_nc,
         )
-        resolved_closed = [
-            p
-            for p in resolved_closed
-            if p.get("strategy", "unknown") not in _dead_strats
-        ]
-        # Also clean `closed` just in case some other loops use it down below
-        closed = [p for p in closed if p.get("strategy", "unknown") not in _dead_strats]
 
     # Cap closed picks for payload size, but reserve a slice for PM / copy-trader
     # track-record sources so the closed tab and CSV export do not erase their
@@ -11103,12 +11114,20 @@ def generate():
         except Exception as _e:  # noqa: BLE001
             log.warning("cross_asset_confluence computation failed (non-fatal): %s", _e)
 
+        # CAPTURE pre-gate snapshot for "Show All Picks" toggle (2026-04-05 user ask)
+        # picks.active_raw preserves EVERY pick that survived dedup + normalization,
+        # even those failing passes_active_gate (BANNED trust, stale, blocked symbols,
+        # GC=F band, etc). UI toggle switches between picks.active (~35 filtered) and
+        # picks.active_raw (~170 full pool). Each pick tagged _gate_passed=True/False.
+        _pre_gate_snapshot = list(payload["picks"]["active"])
         filtered_active = []
         filtered_out = 0
         for p in payload["picks"]["active"]:
             if passes_active_gate(p):
+                p["_gate_passed"] = True
                 filtered_active.append(p)
             else:
+                p["_gate_passed"] = False
                 filtered_out += 1
         payload["picks"]["active"] = filtered_active
         # Sort by score descending so best picks appear first
@@ -11117,7 +11136,14 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+        # Store raw pool (all picks incl. gate rejects) for Show All Picks toggle
+        payload["picks"]["active_raw"] = sorted(
+            _pre_gate_snapshot,
+            key=lambda x: _float(x.get("score", 0)),
+            reverse=True,
+        )
         payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
+        payload["summary"]["total_active_raw_picks"] = len(payload["picks"]["active_raw"])
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
         quality_stats.update(
             {
