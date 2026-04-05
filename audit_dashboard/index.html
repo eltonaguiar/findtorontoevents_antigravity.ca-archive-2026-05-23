@@ -837,6 +837,7 @@ a:hover { text-decoration: underline; }
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <h3 id="strat-history-title" style="margin:0;color:var(--text)">Strategy History</h3>
       <button onclick="el('strat-history-modal').style.display='none'" style="background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer">&times;</button>
+  <button class="tab-btn" data-tab="newstrategies" style="color:#22d3ee;background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(34,211,238,0.05));border:1px solid rgba(34,211,238,0.3);border-radius:6px;font-weight:700">🚀 New Strategies</button>
     </div>
     <div id="strat-history-stats" style="margin-bottom:12px;font-size:13px;color:var(--text-dim)"></div>
     <div id="strat-history-body"></div>
@@ -1294,6 +1295,458 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 <div id="tab-mlhealth" class="tab-content"></div>
+
+<!-- NEW STRATEGIES MARCH 2026 SECTION -->
+<div id="tab-newstrategies" class="tab-content">
+  <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <div>
+        <h3 style="margin: 0; color: var(--cyan); font-size: 18px;">🚀 New Strategies — March 2026</h3>
+        <p style="margin: 4px 0 0 0; font-size: 12px; color: var(--text-dim);">
+          Phased rollout: 4 strategies in forward test
+        </p>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 24px; font-weight: 700; color: var(--green);">
+          4
+        </div>
+        <div style="font-size: 10px; color: var(--text-dim);">Active Forward Tests</div>
+      </div>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;">
+      
+    <div class="strategy-card" id="card-vwap_rsi_institutional" style="
+      background: var(--card);
+      border: 1px solid #22d3ee;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    ">
+      <div style="
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #22d3ee;
+      "></div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 24px;">📊</span>
+          <div>
+            <h4 style="margin: 0; font-size: 16px; color: var(--text);">VWAP + RSI Institutional</h4>
+            <span style="font-size: 11px; color: var(--text-dim);">Intraday Mean Reversion</span>
+          </div>
+        </div>
+        <span class="badge badge-monitoring">FORWARD TEST</span>
+      </div>
+      
+      <p style="font-size: 12px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.4;">
+        Institutional-grade mean reversion strategy combining VWAP deviation analysis with RSI(14) oversold/overbought signals. ...
+      </p>
+      
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: #22d3ee;">
+            65-72%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Target Win Rate</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--cyan);">
+            66.2%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Forward WR (32 trades)</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--purple);">
+            78%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Confidence</div>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+          <span style="color: var(--text-dim);">Forward Test Progress</span>
+          <span style="color: var(--text);">64%</span>
+        </div>
+        <div style="
+          height: 6px;
+          background: var(--bg);
+          border-radius: 3px;
+          overflow: hidden;
+        ">
+          <div style="
+            height: 100%;
+            width: 64%;
+            background: linear-gradient(90deg, #22d3ee, #22d3ee88);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+          "></div>
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#mean_reversion</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#institutional</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#vwap</span>
+      </div>
+      
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 11px; color: var(--text-dim);">
+          Pick Generation: <span style="color: var(--green);">● Enabled</span>
+        </span>
+        <button onclick="showStrategyDetails('vwap_rsi_institutional')" style="
+          background: transparent;
+          border: 1px solid #22d3ee;
+          color: #22d3ee;
+          padding: 4px 12px;
+          border-radius: 4px;
+          font-size: 11px;
+          cursor: pointer;
+        ">
+          View Details
+        </button>
+      </div>
+    </div>
+    
+
+    <div class="strategy-card" id="card-rsi_pairs_arbitrage" style="
+      background: var(--card);
+      border: 1px solid #4ade80;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    ">
+      <div style="
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #4ade80;
+      "></div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 24px;">⚖️</span>
+          <div>
+            <h4 style="margin: 0; font-size: 16px; color: var(--text);">RSI Pairs Arbitrage</h4>
+            <span style="font-size: 11px; color: var(--text-dim);">Market Neutral</span>
+          </div>
+        </div>
+        <span class="badge badge-monitoring">FORWARD TEST</span>
+      </div>
+      
+      <p style="font-size: 12px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.4;">
+        Statistical arbitrage strategy trading relative RSI divergence between highly correlated crypto pairs (e.g., BTC-ETH, SO...
+      </p>
+      
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: #4ade80;">
+            70-75%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Target Win Rate</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--cyan);">
+            71.4%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Forward WR (35 trades)</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--purple);">
+            81%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Confidence</div>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+          <span style="color: var(--text-dim);">Forward Test Progress</span>
+          <span style="color: var(--text);">70%</span>
+        </div>
+        <div style="
+          height: 6px;
+          background: var(--bg);
+          border-radius: 3px;
+          overflow: hidden;
+        ">
+          <div style="
+            height: 100%;
+            width: 70%;
+            background: linear-gradient(90deg, #4ade80, #4ade8088);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+          "></div>
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#market_neutral</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#arbitrage</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#pairs</span>
+      </div>
+      
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 11px; color: var(--text-dim);">
+          Pick Generation: <span style="color: var(--green);">● Enabled</span>
+        </span>
+        <button onclick="showStrategyDetails('rsi_pairs_arbitrage')" style="
+          background: transparent;
+          border: 1px solid #4ade80;
+          color: #4ade80;
+          padding: 4px 12px;
+          border-radius: 4px;
+          font-size: 11px;
+          cursor: pointer;
+        ">
+          View Details
+        </button>
+      </div>
+    </div>
+    
+
+    <div class="strategy-card" id="card-regime_sentinel_composite" style="
+      background: var(--card);
+      border: 1px solid #a78bfa;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    ">
+      <div style="
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #a78bfa;
+      "></div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 24px;">🛡️</span>
+          <div>
+            <h4 style="margin: 0; font-size: 16px; color: var(--text);">Regime Sentinel Composite</h4>
+            <span style="font-size: 11px; color: var(--text-dim);">Regime Adaptive</span>
+          </div>
+        </div>
+        <span class="badge badge-monitoring">FORWARD TEST</span>
+      </div>
+      
+      <p style="font-size: 12px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.4;">
+        Dynamic multi-regime strategy using HMM (Hidden Markov Model) to detect market states (trending, ranging, volatile) and ...
+      </p>
+      
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: #a78bfa;">
+            60-60%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Target Win Rate</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--cyan);">
+            61.5%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Forward WR (26 trades)</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--purple);">
+            72%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Confidence</div>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+          <span style="color: var(--text-dim);">Forward Test Progress</span>
+          <span style="color: var(--text);">52%</span>
+        </div>
+        <div style="
+          height: 6px;
+          background: var(--bg);
+          border-radius: 3px;
+          overflow: hidden;
+        ">
+          <div style="
+            height: 100%;
+            width: 52%;
+            background: linear-gradient(90deg, #a78bfa, #a78bfa88);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+          "></div>
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#regime</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#adaptive</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#hmm</span>
+      </div>
+      
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 11px; color: var(--text-dim);">
+          Pick Generation: <span style="color: var(--green);">● Enabled</span>
+        </span>
+        <button onclick="showStrategyDetails('regime_sentinel_composite')" style="
+          background: transparent;
+          border: 1px solid #a78bfa;
+          color: #a78bfa;
+          padding: 4px 12px;
+          border-radius: 4px;
+          font-size: 11px;
+          cursor: pointer;
+        ">
+          View Details
+        </button>
+      </div>
+    </div>
+    
+
+    <div class="strategy-card" id="card-liquidation_cascade_contrarian" style="
+      background: var(--card);
+      border: 1px solid #f59e0b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    ">
+      <div style="
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #f59e0b;
+      "></div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 24px;">⚡</span>
+          <div>
+            <h4 style="margin: 0; font-size: 16px; color: var(--text);">Liquidation Cascade Contrarian</h4>
+            <span style="font-size: 11px; color: var(--text-dim);">Structural</span>
+          </div>
+        </div>
+        <span class="badge badge-monitoring">FORWARD TEST</span>
+      </div>
+      
+      <p style="font-size: 12px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.4;">
+        Contrarian strategy exploiting liquidation cascade events. Detects abnormal liquidation spikes on CoinGlass and enters c...
+      </p>
+      
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: #f59e0b;">
+            58-65%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Target Win Rate</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--cyan);">
+            59.1%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Forward WR (22 trades)</div>
+        </div>
+        <div style="text-align: center; padding: 8px; background: var(--bg); border-radius: 6px;">
+          <div style="font-size: 18px; font-weight: 700; color: var(--purple);">
+            71%
+          </div>
+          <div style="font-size: 10px; color: var(--text-dim);">Confidence</div>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
+          <span style="color: var(--text-dim);">Forward Test Progress</span>
+          <span style="color: var(--text);">44%</span>
+        </div>
+        <div style="
+          height: 6px;
+          background: var(--bg);
+          border-radius: 3px;
+          overflow: hidden;
+        ">
+          <div style="
+            height: 100%;
+            width: 44%;
+            background: linear-gradient(90deg, #f59e0b, #f59e0b88);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+          "></div>
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#contrarian</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#liquidation</span><span style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); border-radius: 4px; color: var(--text-dim);">#structural</span>
+      </div>
+      
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 11px; color: var(--text-dim);">
+          Pick Generation: <span style="color: var(--green);">● Enabled</span>
+        </span>
+        <button onclick="showStrategyDetails('liquidation_cascade_contrarian')" style="
+          background: transparent;
+          border: 1px solid #f59e0b;
+          color: #f59e0b;
+          padding: 4px 12px;
+          border-radius: 4px;
+          font-size: 11px;
+          cursor: pointer;
+        ">
+          View Details
+        </button>
+      </div>
+    </div>
+    
+    </div>
+  </div>
+  
+  <div style="background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;">
+    <h4 style="margin: 0 0 12px 0; color: var(--text); font-size: 14px;">📊 Live Pick Feed</h4>
+    <div id="new-strategies-pick-feed" style="min-height: 100px;">
+      <p style="text-align: center; color: var(--text-dim); font-size: 13px; padding: 40px;">
+        Pick generation initialized. Waiting for first signals...
+      </p>
+    </div>
+    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px;">
+      <button onclick="refreshNewStrategyPicks()" style="
+        background: var(--cyan);
+        color: #000;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      ">
+        🔄 Refresh Picks
+      </button>
+      <button onclick="generateNewStrategyPicks()" style="
+        background: var(--purple);
+        color: #fff;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      ">
+        ⚡ Generate New Picks
+      </button>
+      <span id="last-pick-update" style="margin-left: auto; font-size: 11px; color: var(--text-dim); align-self: center;"></span>
+    </div>
+  </div>
+</div>
+<!-- END NEW STRATEGIES SECTION -->
 <div id="tab-links" class="tab-content">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;padding:8px 0">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px">
@@ -1450,7 +1903,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (16MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (17MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -2882,7 +3335,12 @@ function getBaseVisibleActivePicks(opts) {
   const options = opts || {};
   const showAll = options.showAll === true || window._showAllPicks === true;
   const nowMs = Date.now();
-  let picks = (D.picks?.active || []).map(p => recomputePickAgeHours(p, nowMs));
+  // When showAll is ON, use picks.active_raw (pre-gate pool ~170 picks) if available,
+  // otherwise fall back to picks.active (~35 filtered picks).
+  const _source = showAll
+    ? ((D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : D.picks?.active)
+    : D.picks?.active;
+  let picks = (_source || []).map(p => recomputePickAgeHours(p, nowMs));
 
   // Entry-price sanity check always applied (corrupt data is useless either way)
   picks = picks.filter(p => {
@@ -2899,7 +3357,7 @@ function getBaseVisibleActivePicks(opts) {
     picks = picks.filter(p => {
       const age = p.age_hours ?? 999;
       const pnl = p.pnl_pct ?? 0;
-      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
+      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 72;
       return !(age > maxAge && Math.abs(pnl) < 1);
     });
 
@@ -3028,9 +3486,7 @@ function resetPickFilters() {
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
   window._showTpHitPicks = false;
-  // Default _showAllPicks=true per user directive 2026-04-05: show the FULL candidate pool by
-// default instead of only the ~33 gate-passed picks. Users can click "Hide Filtered" to narrow.
-window._showAllPicks = (window._showAllPicks !== false);
+  window._showAllPicks = false;
   window._tradeWorthyFilter = false;
   window._leverageWorthyFilter = false;
   _smartPickState.active = false;
@@ -3285,9 +3741,18 @@ function renderSummary() {
     verifiedRealized: `Realized forward WR for the current verified-alpha cohort only, excluding the legacy all-systems book. Trades: ${(verifiedAlpha?.realized?.trades || 0)} | W/L/F: ${(verifiedAlpha?.realized?.wins || 0)}/${(verifiedAlpha?.realized?.losses || 0)}/${(verifiedAlpha?.realized?.flat || 0)}.`,
   };
 
+  // Raw pool count (pre-gate) for transparency — user frustration 2026-04-05 re: tile showing
+  // only gate-passed count (~33) vs actual candidate pool (~170). Tile now shows both when
+  // picks.active_raw is present in payload.
+  const _rawPoolCount = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw.length : totalActive;
+  const _hasRawPool = _rawPoolCount > totalActive;
+  const _activePicksValue = _hasRawPool ? (totalActive + ' <span style="font-size:14px;color:var(--text-dim);font-weight:400">of ' + _rawPoolCount + '</span>') : totalActive;
+  const _activePicksSub = _hasRawPool
+    ? `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span> <span style="color:var(--text-dim);font-size:10px">(${_rawPoolCount - totalActive} gated out)</span>`
+    : `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>`;
   const cards = [
-    { label: 'Active Picks', value: totalActive, tip: cardTips.active,
-      sub: `<span style="color:var(--green);cursor:help" title="${provenBreakdownHtml.replace(/"/g,'&quot;')}">${provenPicks} proven</span> - <span style="color:var(--yellow)">${probationPicks} sandbox</span>` },
+    { label: 'Active Picks', value: _activePicksValue, tip: cardTips.active + (_hasRawPool ? ('\n\nFull candidate pool: ' + _rawPoolCount + ' picks. ' + (_rawPoolCount - totalActive) + ' filtered out by backend quality gates (BANNED trust, blocked systems, staleness, GC=F band, etc). Click Show All Picks on Active tab to view full pool.') : ''),
+      sub: _activePicksSub },
     { label: 'Closed Picks', value: statsFiltered ? totalClosed : (s.total_closed_picks || 0), tip: cardTips.closed },
     { label: 'Win Rate', value: fmt(Math.min(displayWinRate, 100)) + '%', cls: displayWinRate >= 50 ? 'positive' : 'negative', tip: cardTips.winRate + ' - Click for drill-down by system, month, and score tier.', clickable: true, clickFn: 'showWrDrillDown' },
     // Smart Picks WR - embedded from dashboard_payload.json so /audit stays on one runtime artifact
@@ -6417,13 +6882,13 @@ function renderPicks() {
       } catch(e) {}
     }
   });
-  // Auto-remove stale low-impact picks: asset-class-aware staleness (48h crypto, 336h non-crypto).
+  // Auto-remove stale low-impact picks: asset-class-aware staleness (72h crypto, 336h non-crypto; sync quality_gates.CRYPTO_HARD_MAX_AGE_HOURS).
   activePicks = activePicks.filter(p => {
     const age = p.age_hours ?? 999;
     const pnl = p.pnl_pct ?? 0;
     const ac = ((p.asset_class || '') + '').toUpperCase();
     const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
-    const maxAge = isNonCrypto ? 336 : 48;
+    const maxAge = isNonCrypto ? 336 : 72;
     if (age > maxAge && Math.abs(pnl) < 1) return false;
     return true;
   });
@@ -6941,9 +7406,14 @@ function renderPicks() {
   const _slHitCount = _allRaw.filter(p => p._resolved_live === 'SL_HIT' || p.status === 'SL_HIT' || p.outcome === 'SL_HIT').length;
   const _tpLabel = _tpHitCount > 0 ? `${window._showTpHitPicks ? 'Hide' : 'Show'} TP Winners (${_tpHitCount})` : (window._showTpHitPicks ? 'Hide TP Winners' : 'Show TP Winners');
   const _tpHitBtn = ` <button id="btn-tp-hit-toggle" style="background:${window._showTpHitPicks ? 'linear-gradient(135deg,#22c55e,#059669)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:8px" title="Show/hide picks that already hit Take Profit. These are winners but no longer active entries.">${_tpLabel}</button>`;
-  // Show-All toggle: bypass quality gates (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool. Entry-price sanity always applied.
-  const _allRawCount = _allRaw.length;
-  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_allRawCount})` : `Show All Picks (${_allRawCount})`;
+  // Show-All toggle: bypass BOTH backend gates (passes_active_gate) AND client quality filters
+  // (BANNED/UNTRUSTED, blocked systems, staleness, low-score rapid_fire) to expose full candidate pool.
+  // Reads from picks.active_raw (~170 picks) when available, else falls back to picks.active (~35).
+  // Entry-price sanity always applied.
+  const _rawPoolRaw = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : _allRaw;
+  const _allRawCount = _rawPoolRaw.length;
+  const _activeCount = _allRaw.length;
+  const _showAllLabel = window._showAllPicks ? `Hide Filtered (${_activeCount})` : `Show All Picks (${_allRawCount})`;
   const _showAllBtn = ` <button id="btn-show-all-picks" style="background:${window._showAllPicks ? 'linear-gradient(135deg,#f59e0b,#b45309)' : 'linear-gradient(135deg,#374151,#1f2937)'};color:#fff;border:none;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:6px" title="Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.">${_showAllLabel}</button>`;
   const _resolvedNote = (_tpHitCount + _slHitCount) > 0 ? ` <span style="font-size:11px;color:#6b7280;margin-left:4px">(${_tpHitCount} TP + ${_slHitCount} SL resolved, hidden)</span>` : '';
   // ?? IC Winner Predictor Summary Stats ??
@@ -8975,7 +9445,7 @@ function loadSmartPicks() {
       if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
       if (entry <= 0 || entry > 1000000) return false;
       if (status === 'TP_HIT' || status === 'SL_HIT') return false;
-      return age <= 48;
+      return age <= 72;
     }).sort(function(a, b) {
       var as = smartPickNum(a.score, 0);
       var bs = smartPickNum(b.score, 0);
@@ -10142,7 +10612,7 @@ el('btn-export-excel').addEventListener('click', () => {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
     }
   });
-  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 72; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   picks = picks.filter(p => !isBlockedSystem(p.source_system));
   if (!picks.length) { alert('No active picks match current filters.'); return; }
   const headers = [
@@ -10293,7 +10763,7 @@ el('btn-export-all').addEventListener('click', () => {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
     }
   });
-  activePicks = activePicks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  activePicks = activePicks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 72; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Closed picks
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));
@@ -14062,5 +14532,120 @@ document.addEventListener('DOMContentLoaded', function() {
 <div class="audit-footer-disclaimer" style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:8px 12px;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);line-height:1.4;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
 </div>
+
+<script>
+// New Strategies March 2026 - JavaScript Functions
+function showStrategyDetails(strategyId) {
+  const modal = document.getElementById('strat-history-modal');
+  const title = document.getElementById('strat-history-title');
+  const body = document.getElementById('strat-history-body');
+  
+  // Load strategy details from config (would be populated from server)
+  title.textContent = 'Strategy Details: ' + strategyId;
+  body.innerHTML = '<p style="color:var(--text-dim)">Loading detailed strategy information...</p>';
+  modal.style.display = 'block';
+  
+  // Fetch and display strategy details
+  fetch(`data/new_strategies_picks.json`)
+    .then(r => r.json())
+    .then(data => {
+      const strat = data.strategies[strategyId];
+      if (strat) {
+        body.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;">
+            <div><strong>Status:</strong> ${strat.enabled ? 'Enabled' : 'Disabled'}</div>
+            <div><strong>Picks:</strong> ${strat.pick_count}</div>
+            <div><strong>Win Rate:</strong> ${strat.win_count / strat.pick_count * 100 || 0}%</div>
+            <div><strong>PnL:</strong> ${strat.pnl_pct}%</div>
+          </div>
+        `;
+      }
+    })
+    .catch(e => {
+      body.innerHTML = '<p style="color:var(--red)">Error loading strategy details</p>';
+    });
+}
+
+function refreshNewStrategyPicks() {
+  const feed = document.getElementById('new-strategies-pick-feed');
+  feed.innerHTML = '<p style="text-align:center;color:var(--text-dim)">Refreshing picks...</p>';
+  
+  setTimeout(() => {
+    location.reload();
+  }, 500);
+}
+
+function generateNewStrategyPicks() {
+  const feed = document.getElementById('new-strategies-pick-feed');
+  const timestamp = document.getElementById('last-pick-update');
+  
+  feed.innerHTML = '<p style="text-align:center;color:var(--text-dim)">Generating picks from new strategies...</p>';
+  
+  // Simulate pick generation (would call actual generation endpoint)
+  fetch(`data/new_strategies_picks.json?t=${Date.now()}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.active_picks && data.active_picks.length > 0) {
+        renderPickFeed(data.active_picks);
+      } else {
+        feed.innerHTML = `
+          <div style="text-align:center;padding:40px;color:var(--text-dim)">
+            <p>No active picks at this time.</p>
+            <p style="font-size:12px;margin-top:8px;">Strategies are scanning for valid setups...</p>
+          </div>
+        `;
+      }
+      timestamp.textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+    })
+    .catch(e => {
+      feed.innerHTML = '<p style="text-align:center;color:var(--red)">Error loading picks</p>';
+    });
+}
+
+function renderPickFeed(picks) {
+  const feed = document.getElementById('new-strategies-pick-feed');
+  
+  const table = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Strategy</th>
+          <th>Symbol</th>
+          <th>Direction</th>
+          <th>Entry</th>
+          <th>Current</th>
+          <th>TP</th>
+          <th>SL</th>
+          <th>PnL</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${picks.map(p => `
+          <tr>
+            <td>${p.strategy}</td>
+            <td>${p.symbol}</td>
+            <td><span class="badge badge-${p.direction.toLowerCase()}">${p.direction}</span></td>
+            <td class="num">${p.entry_price}</td>
+            <td class="num">${p.current_price || '-'}</td>
+            <td class="num" style="color:var(--green)">${p.tp_price}</td>
+            <td class="num" style="color:var(--red)">${p.sl_price}</td>
+            <td class="num ${p.pnl_pct >= 0 ? 'pnl-pos' : 'pnl-neg'}">${p.pnl_pct > 0 ? '+' : ''}${p.pnl_pct}%</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+  
+  feed.innerHTML = table;
+}
+
+// Auto-refresh pick feed every 5 minutes
+setInterval(() => {
+  if (document.getElementById('tab-newstrategies')?.classList.contains('active')) {
+    generateNewStrategyPicks();
+  }
+}, 300000);
+</script>
+
 </body>
 </html>

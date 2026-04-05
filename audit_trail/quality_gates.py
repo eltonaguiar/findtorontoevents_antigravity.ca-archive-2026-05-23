@@ -580,13 +580,20 @@ MAX_ENTRY_PRICE = 1_000_000.0
 
 # Age-based staleness bounds: only reject if PnL is also low (winners can run)
 # Sync with template.html's renderPicks filtering
-CRYPTO_HARD_MAX_AGE_HOURS = 48
+# Hard cap for /audit active visibility: stale + flat PnL rows hidden (not booster age limits).
+# 2026-04-05: 48h was starving the book (~110/149 actives failed passes_active_gate); 72h keeps
+# Layer-0 hygiene while restoring breadth. Promotion / Smart Picks still use tighter gates.
+CRYPTO_HARD_MAX_AGE_HOURS = 72
 NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE = 336  # 14 days
 STALENESS_PNL_LIMIT = 1.0
 
 # Non-crypto Active display: require a minimum *raw* dashboard score (before penalties).
 # Elite_score must not override this floor (see tests + _extract_final_score contract).
 ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE = 55
+# TESTING_PROTOCOL §2.5 uses score>=40 for toxic-pool stats and >=60 for promotion — this is
+# **audit default visibility only** for CRYPTO (rank-sort still applies). Floor 40 hid ~74%
+# of post-boost actives while non-crypto kept stricter NC raw>=55 + trust rules.
+ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE = 30
 
 # Low confidence strategies (0.4x multiplier)
 LOW_CONFIDENCE_STRATEGIES = {
@@ -2476,7 +2483,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
 
     # 4. Age-based staleness (if not winning)
-    # Picks > 48h (crypto) or > 336h (non-crypto) with |PnL| < 1% are hidden
+    # Picks older than crypto/non-crypto hard max age with |PnL| < 1% are hidden
     created_ts = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
     if created_ts:
         age_hours = _calculate_age_hours(created_ts)
@@ -2507,8 +2514,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
-    if raw_active_score > 0 and raw_active_score < 40:
-        logger.debug(f"Pick rejected: score={raw_active_score:.1f} below floor 40 ({symbol})")
+    _raw_floor = (
+        ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE
+        if asset_class == "CRYPTO"
+        else 40
+    )
+    if raw_active_score > 0 and raw_active_score < _raw_floor:
+        logger.debug(
+            f"Pick rejected: score={raw_active_score:.1f} below raw display floor {_raw_floor} ({symbol})"
+        )
         return False
 
     return True

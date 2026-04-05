@@ -2904,7 +2904,7 @@ function getBaseVisibleActivePicks(opts) {
     picks = picks.filter(p => {
       const age = p.age_hours ?? 999;
       const pnl = p.pnl_pct ?? 0;
-      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 48;
+      const maxAge = isNonCryptoAssetClass(p.asset_class) ? 336 : 72;
       return !(age > maxAge && Math.abs(pnl) < 1);
     });
 
@@ -6429,13 +6429,13 @@ function renderPicks() {
       } catch(e) {}
     }
   });
-  // Auto-remove stale low-impact picks: asset-class-aware staleness (48h crypto, 336h non-crypto).
+  // Auto-remove stale low-impact picks: asset-class-aware staleness (72h crypto, 336h non-crypto; sync quality_gates.CRYPTO_HARD_MAX_AGE_HOURS).
   activePicks = activePicks.filter(p => {
     const age = p.age_hours ?? 999;
     const pnl = p.pnl_pct ?? 0;
     const ac = ((p.asset_class || '') + '').toUpperCase();
     const isNonCrypto = ac === 'FOREX' || ac === 'EQUITY' || ac === 'COMMODITY' || ac === 'FUTURES' || ac === 'BOND' || ac === 'ETF';
-    const maxAge = isNonCrypto ? 336 : 48;
+    const maxAge = isNonCrypto ? 336 : 72;
     if (age > maxAge && Math.abs(pnl) < 1) return false;
     return true;
   });
@@ -8992,7 +8992,7 @@ function loadSmartPicks() {
       if (typeof isBlockedSystem === 'function' && isBlockedSystem(p.source_system)) return false;
       if (entry <= 0 || entry > 1000000) return false;
       if (status === 'TP_HIT' || status === 'SL_HIT') return false;
-      return age <= 48;
+      return age <= 72;
     }).sort(function(a, b) {
       var as = smartPickNum(a.score, 0);
       var bs = smartPickNum(b.score, 0);
@@ -10159,7 +10159,7 @@ el('btn-export-excel').addEventListener('click', () => {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
     }
   });
-  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  picks = picks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 72; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   picks = picks.filter(p => !isBlockedSystem(p.source_system));
   if (!picks.length) { alert('No active picks match current filters.'); return; }
   const headers = [
@@ -10310,7 +10310,7 @@ el('btn-export-all').addEventListener('click', () => {
       try { let ts = String(p.timestamp).trim(); if (!/[Z+-]\d{2}:?\d{2}$/.test(ts) && !ts.endsWith('Z')) ts += 'Z'; const ms = Date.parse(ts); if (!isNaN(ms)) p.age_hours = Math.max(0, (_now - ms) / 3600000); } catch(e) {}
     }
   });
-  activePicks = activePicks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 48; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
+  activePicks = activePicks.filter(p => { const age = p.age_hours ?? 999; const pnl = p.pnl_pct ?? 0; const ac = ((p.asset_class||'')+'').toUpperCase(); const maxAge = (ac==='FOREX'||ac==='EQUITY'||ac==='COMMODITY'||ac==='FUTURES'||ac==='BOND'||ac==='ETF') ? 336 : 72; if (age > maxAge && Math.abs(pnl) < 1) return false; const entry = parseFloat(p.entry_price) || 0; if (entry <= 0 || entry > 1000000) return false; return true; });
   activePicks = activePicks.filter(p => !isBlockedSystem(p.source_system));
   // Closed picks
   let closedPicks = (D.picks?.recent_closed || []).filter(p => matchFilter(p, f));

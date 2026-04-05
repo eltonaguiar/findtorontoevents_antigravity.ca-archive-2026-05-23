@@ -30,12 +30,12 @@ def _base_pick(**overrides):
 
 def test_active_gate_uses_final_score_not_stale_elite_score() -> None:
     # Copy-trader FOREX is NC score-exempt (bypasses raw-score floor) — use CRYPTO
-    # with explicit low dashboard score so the universal <40 floor applies (not elite).
+    # with explicit low dashboard score so the crypto display floor applies (not elite).
     pick = _base_pick(
         source_system="alpha_engine",
         asset_class="CRYPTO",
         strategy="test_strategy_low_score",
-        score=35,
+        score=22,
         elite_score=80,
         trust_score=6,
         symbol="BTCUSDT",
