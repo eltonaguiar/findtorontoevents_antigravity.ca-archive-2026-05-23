@@ -2087,6 +2087,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         "multi_asset", "multi_asset_institutional",
         "stocks_competition", "fast_stocks_competition",
         "stocks_forex_comp", "goldmine_stocks",
+        # 2026-04-05: copy-trader sources arrive with raw_active_score 20-44 after
+        # _apply_score_penalties and were hitting the >=55 non-crypto floor, dropping
+        # 68/69 active copytrader picks from dashboard. They're scored via their own
+        # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
+        "multi_asset_copytrader", "cta_replicator",
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))

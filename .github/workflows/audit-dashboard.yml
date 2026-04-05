@@ -247,6 +247,13 @@ jobs:
             git diff --name-only --diff-filter=U | xargs -r git add
             git stash drop 2>/dev/null || true
           }
+          # BUG FIX 2026-04-05 (claude-regen-hardener): re-run dashboard_generator AFTER the pull/stash-pop
+          # so index.html is regenerated from the freshest template.html (which may have been updated
+          # by peer commits during this workflow's ~45-min window). Without this re-run, index.html
+          # reflected a stale template snapshot from workflow start (T0), silently dropping peer hotfixes.
+          echo " Re-running dashboard_generator to pick up latest template.html from merged head"
+          python -m audit_trail.dashboard_generator 2>/dev/null || echo "Generator re-run failed (non-fatal, using stash result)"
+          git add audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_trail/data/dashboard_payload.json 2>/dev/null || true
           # Safety check: fail if any conflict markers remain
           if grep -rq '<<<<<<' audit_dashboard/index.html 2>/dev/null; then
             echo " Conflict markers found in index.html  regenerating"
