@@ -653,6 +653,32 @@ def main():
 
     if not all_picks:
         print("\n  [WARN] No picks generated from any scraper")
+        # Fallback: merge from per-exchange picks files instead of overwriting with []
+        # This preserves pick data when API failures (bans/credits/schema changes) cause
+        # scrapers to return 0 but per-exchange files still hold recent valid picks.
+        fallback_picks = []
+        per_exchange_files = [
+            "bitget_picks.json", "bybit_picks.json", "okx_picks.json",
+            "binance_picks.json", "htx_picks.json", "coinglass_picks.json",
+            "polymarket_picks.json", "dune_picks.json", "gmx_picks.json",
+            "dex_picks.json", "forex_copytrader_picks.json",
+            "commodity_copytrader_picks.json", "stocks_copytrader_picks.json",
+            "okx_futures_picks.json",
+        ]
+        for fname in per_exchange_files:
+            fpath = DATA_DIR / fname
+            if fpath.exists():
+                try:
+                    with open(fpath, encoding="utf-8") as f:
+                        fallback_picks.extend(json.load(f) or [])
+                except Exception:
+                    continue
+        if fallback_picks:
+            print(f"  [FALLBACK] Preserving {len(fallback_picks)} picks from per-exchange files")
+            save_consolidated_picks(fallback_picks)
+            return fallback_picks
+        # Only write empty if literally no per-exchange files have data
+        print("  [WARN] No per-exchange fallback available - writing empty")
         save_consolidated_picks([])
         return []
 
