@@ -130,12 +130,20 @@ _STREAK_CACHE = _load_streak_cache()
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 70   # RAISED 60->70 (2026-04-05, claude-noncrypto-drilldown cross-asset tuning):
-                             # Chrono-split analysis on 2662 closed crypto picks shows forward-decay:
-                             # floor=60 H1=81%WR PF12.33 -> H2=50%WR PF0.92 (regime-change collapse).
-                             # floor=70 holds through recent third: WR 80%, PF 4.28 (n=10 recent).
-                             # Attribution report (1,241 picks, 2026-04-04) still shows 60-70 zone=92.9%WR PF7.20
-                             # but that cohort pre-dates recent penalty stacking — recent third is honest.
+SMART_PICKS_MIN_SCORE = 60   # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
+                             # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
+                             # At threshold=70, ZERO active picks qualify (max live score=60).
+                             # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
+                             # Penalty stacking (Sunday -6, LONG_OVERCONF -25, direction_conflict -12
+                             # applied to 65pct of picks) is destroying genuine signals.
+                             # My earlier raise to 70 was based on closed-pick H1 vs H2 chrono-split,
+                             # but LIVE book has different dynamics — score IS predictive, but
+                             # current calibration floors most picks before they reach 70. Lowering to
+                             # 60 until underlying scoring recalibration lands. Codex closed-pick
+                             # analysis: score 60-69 = 62.7pct WR PF 12.90 (strong edge).
+                             # v1 rationale (superseded): Chrono-split on 2662 closed crypto showed forward-decay
+                             # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
+                             # prevented live picks from reaching 70. Lowering back until recalibration lands.
 SMART_PICKS_MIN_SCORE_EQUITY = 50  # RAISED 30->50 (2026-04-05): EQUITY recent-third floor=50 gives 67%WR PF 3.28
                                    # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
                                    # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.

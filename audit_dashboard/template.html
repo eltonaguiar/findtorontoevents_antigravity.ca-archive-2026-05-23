@@ -69,7 +69,8 @@ a:hover { text-decoration: underline; }
 .stat-card .value.positive { color: var(--green); }
 .stat-card .value.negative { color: var(--red); }
 .stat-card .sub-detail { font-size: 10px; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
-.stat-card .card-tip { display: none; position: absolute; z-index: 200; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; min-width: 280px; max-width: 420px; box-shadow: 0 4px 12px rgba(0,0,0,0.6); font-size: 12px; color: var(--text); text-align: left; text-transform: none; letter-spacing: 0; pointer-events: none; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+.stat-card .card-tip { display: none; position: absolute; z-index: 200; bottom: calc(100% + 8px); left: 0; right: auto; transform: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; min-width: 280px; max-width: min(420px, calc(100vw - 40px)); box-shadow: 0 4px 12px rgba(0,0,0,0.6); font-size: 12px; color: var(--text); text-align: left; text-transform: none; letter-spacing: 0; pointer-events: none; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+.stat-card:nth-last-child(-n+3) .card-tip { left: auto; right: 0; }
 .stat-card:hover .card-tip { display: block; }
 /* Performance alert banners */
 .perf-alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; max-height: 160px; overflow: hidden; position: relative; transition: max-height 0.3s ease; }
@@ -2914,7 +2915,9 @@ function getBaseVisibleActivePicks(opts) {
     });
   }
 
-  if (!options.includeResolved) {
+  // When showAll is ON, bypass resolved-pick filter too so user sees the LITERAL
+  // active_raw pool count (e.g. 154). Otherwise client strips TP_HIT/SL_HIT picks.
+  if (!options.includeResolved && !showAll) {
     picks = picks.filter(p => {
       if (!isResolvedPick(p)) return true;
       if (options.showTpHits && isTpHitPick(p)) return true;

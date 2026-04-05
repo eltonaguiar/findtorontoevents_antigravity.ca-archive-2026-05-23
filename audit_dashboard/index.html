@@ -6550,11 +6550,14 @@ function renderPicks() {
   const _isTpHit = p => {
     return (p._resolved_live === 'TP_HIT' || p.status === 'TP_HIT' || p.outcome === 'TP_HIT');
   };
-  activePicks = activePicks.filter(p => {
-    if (!_isResolved(p)) return true;  // Not resolved - keep
-    if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on - keep
-    return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) - hide
-  });
+  // When _showAllPicks is ON, show resolved picks too so user sees full raw pool.
+  if (!window._showAllPicks) {
+    activePicks = activePicks.filter(p => {
+      if (!_isResolved(p)) return true;  // Not resolved - keep
+      if (_isTpHit(p) && window._showTpHitPicks) return true;  // TP HIT + toggle on - keep
+      return false;  // All other resolved picks (SL HIT, or TP HIT with toggle off) - hide
+    });
+  }
   // ?? Build proven strategy stats from closed picks (for Proven Confluence Boost) ??
   // Groups closed picks by strategy name ? {trades, wins, avgPnl, wr, pf}
   // Used by computeScore to boost picks when agreeing strategies are historically proven.
