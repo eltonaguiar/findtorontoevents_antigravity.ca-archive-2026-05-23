@@ -120,7 +120,21 @@ a market order without confirmed TP/SL set.**
 **For LONG:** TP must be ABOVE current price, SL must be BELOW.
 **For SHORT:** TP must be BELOW current price, SL must be ABOVE.
 
-### Step 5: Execute Order — **ONLY if Step 4 returned "OK:"**
+### Step 4.5: Side-Sanity Gate (MANDATORY — do NOT skip)
+
+After Step 4 returned `OK: TP=X SL=Y`, read the current quote and assert:
+- LONG → `tp > entry > sl`. If not, ABORT (do not click Buy/Sell).
+- SHORT → `sl > entry > tp`. If not, ABORT (do not click Buy/Sell).
+
+A wrong-side TP/SL fills at market and instantly stops out. Cycle-7 violators
+(JTOUSDT/SUIUSDT/OPUSDT/KITEUSDT/BTCUSDT/ADAUSDT/LINKUSDT) were opened because
+agents ignored the `BLOCKER_FAIL` string and clicked Buy/Sell anyway.
+
+**`tools/tv_paper_tpsl_audit.py` now runs as a watchdog** — any position you
+open without TP/SL (or with inverted TP/SL) is broadcast on the Redis bus
+tagged with the time window. Do not be the agent that trips it.
+
+### Step 5: Execute Order — **ONLY if Steps 4 AND 4.5 passed**
 ```javascript
 mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
   var b = document.querySelectorAll('button');
