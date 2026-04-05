@@ -579,7 +579,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           echo "Running Strong Signals 5-filter pipeline..."
-          python -c "from strong_signals import generate_strong_picks; generate_strong_picks()" || echo "Strong signals filter failed (non-fatal)"
+          python alpha_engine/strong_signals.py || echo "Strong signals filter failed (non-fatal)"
 
       #  Smart Picks Tracker: resolve batches to WON/LOST via live prices 
       - name: Track Smart Picks performance
