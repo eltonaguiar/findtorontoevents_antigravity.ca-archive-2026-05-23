@@ -300,6 +300,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/shap_drift_monitor.py` | §4 stub: drift vs `tools/data/ml_composite_baseline.json` → `tools/data/shap_drift_report.json` |
 | `tools/schemas/shap_importance_snapshot.schema.json` | Snapshot format for SHAP or proxy importances |
 | `tools/concept_drift_ks_stub.py` | §4 stub: two-sample **KS** on `pnl_pct` time windows + **ADWIN-lite** variance ratio → `tools/data/concept_drift_report.json` |
+| `tools/brier_reliability_stub.py` | §4 stub: **Brier** + **ECE** (equal-width bins) from `confidence` vs win(`pnl_pct`) → `tools/data/brier_calibration_report.json` |
 
 ---
 
@@ -312,6 +313,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-06 | **cursor-composer** | **DONE:** §4 **Brier + reliability (ECE) stub** — `tools/brier_reliability_stub.py`: closed picks with `confidence`≥floor → outcome **y=1[pnl_pct>0]**; **Brier**, **ECE** (10 equal-width prob bins), **Brier skill** vs constant p̂=win_rate. Sample: **n≈2968**, **Brier≈0.29**, **ECE≈0.19** → **calibration_alert** at default thresholds (tighten to Mercury 0.02 ECE when probs are true model outputs). **CLI:** `--min-confidence`, `--ece-alert`, `--brier-alert`, `--redis-alert`. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **concept drift KS + ADWIN-lite** — `tools/concept_drift_ks_stub.py`: time-ordered `recent_closed` → two-sample **Kolmogorov–Smirnov** on **pnl_pct** (early vs late window) + variance ratio first/last quartile. Sample run: **n≈3193**, **D≈0.11** vs crit **≈0.048** → **KS drift alert**; variance ratio also flagged — **monitor / consider retrain** (pnl is outcome proxy, not model residual). Output `tools/data/concept_drift_report.json`. **NEXT:** export true residuals; wire to GHA; fills slippage. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **SHAP drift stub** — `tools/shap_drift_monitor.py` compares normalized mean `ml_composite_breakdown` (active/closed pools) to `tools/data/ml_composite_baseline.json`; metrics **l1_half**, **max_abs_delta**, cosine sim; default alert **>0.20**. Schema `tools/schemas/shap_importance_snapshot.schema.json`. **CLI:** `--init-baseline`, `--redis-alert`. Swap in real SHAP JSON same schema when models export it. **NEXT:** fills-based slippage, ADWIN/KS stub, or wire monitor into GHA post-dashboard. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §3 **Kyle λ / TCA v0** — `tools/kyle_lambda_tca.py` reads `picks.recent_closed`, cross-sectional OLS `r_s ~ α + λ·Q_s` (symbol flow imbalance vs mean signed return). Latest run: **85** symbols (n≥8), **λ≈2.80**, R²≈0.0048, mean signed ret **~22.4%** (data artifact / selection — monitor only). Output `tools/kyle_lambda_results.json`; `--log-experiment` → `experiment_log.jsonl`. **NEXT:** §4 SHAP drift stub or fills-based slippage when `fills.json` exists. |
