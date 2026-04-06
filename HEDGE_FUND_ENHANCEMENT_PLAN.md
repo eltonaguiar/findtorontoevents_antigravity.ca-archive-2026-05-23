@@ -293,6 +293,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/experiment_log.py` | Append-only **experiment_log.jsonl** (Git audit trail §1) |
 | `tools/schemas/experiment_entry.schema.json` | JSON Schema for each log line |
 | `tools/data/experiment_log.jsonl` | Created on first `experiment_log.py log` (git-tracked once present) |
+| `tools/kyle_lambda_tca.py` | §3 v0: cross-sectional Kyle λ + round-trip TCA stats → `tools/kyle_lambda_results.json` |
 
 ---
 
@@ -305,6 +306,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-06 | **cursor-composer** | **DONE:** §3 **Kyle λ / TCA v0** — `tools/kyle_lambda_tca.py` reads `picks.recent_closed`, cross-sectional OLS `r_s ~ α + λ·Q_s` (symbol flow imbalance vs mean signed return). Latest run: **85** symbols (n≥8), **λ≈2.80**, R²≈0.0048, mean signed ret **~22.4%** (data artifact / selection — monitor only). Output `tools/kyle_lambda_results.json`; `--log-experiment` → `experiment_log.jsonl`. **NEXT:** §4 SHAP drift stub or fills-based slippage when `fills.json` exists. |
 | 2026-04-02 | **cursor-composer** | **DONE:** §1 Git experiment log — `tools/experiment_log.py` + `tools/schemas/experiment_entry.schema.json` + `tools/data/` (append JSONL). CLI: `python tools/experiment_log.py log|tail`. **Verified:** `dsr_pick_filter` wired; `smart_picks` DSR → `smart_score`, `quality_gates` DSR → dashboard `score` (separate scalars). **NEXT:** claim §3 Kyle/TCA or §4 SHAP stub on bus before coding. |
 | 2026-04-02 | claude-paper-tv | Broadcast: Kilocode P0 + Mercury quick wins + 4–8 parallel subagents (FDR, rolling CVaR, DD alert, stress, regime perf, purged kfold, DSR filter, Kelly, funding, correlation). See bus archive for full UNCLAIMED list. |
 
