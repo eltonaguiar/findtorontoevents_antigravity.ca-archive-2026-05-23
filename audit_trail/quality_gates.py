@@ -630,6 +630,7 @@ def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str
     return confluence_map
 
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
+SMART_PICKS_OVERCONFIDENCE_TRAP = 0.90  # Closed-book review: 0.90+ confidence is toxic unless proven
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
 SMART_PICKS_MAX_RR = 3.5       # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
@@ -1007,6 +1008,11 @@ BLOCKED_SYMBOLS = {
     # Data quality / redenomination blocks (merged from second definition)
     "KATUSDT",     # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
     "TRXUSDT",     # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
+    # 2026-04-06 Kimi liquidity audit: <$2M 24h volume — slippage risk
+    "STRKUSDT",    # <$2M 24h volume — illiquid altcoin
+    "APEUSDT",     # <$2M 24h volume — illiquid altcoin
+    "INJUSDT",     # <$2M 24h volume — illiquid altcoin
+    "DYDXUSDT",    # <$2M 24h volume — illiquid altcoin
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -2218,6 +2224,29 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             # Data shows U-shaped curve: 0 strats (46.2% WR) and 5+ strats (44.7%) beat 3-4 strats (14.6%)
             score -= 5
             penalties.append(f"consensus_dead_zone({n_sources}):-5")
+
+    # 4a. CONFLUENCE QUALITY GATE (2026-04-06 Grok audit: "only count whitelisted systems")
+    # When confluence_count >= 5 but ALL agreeing systems are SANDBOX tier, the consensus
+    # is noisy (unvalidated strategies agreeing ≠ signal). Penalize -10.
+    # When confluence_count >= 3 with at least 2 PROVEN/VALIDATING systems, reward +5.
+    if n_sources >= 3:
+        _system_tiers = []
+        for _ss in source_systems:
+            _ss_clean = str(_ss).strip().lower()
+            if _ss_clean:
+                _system_tiers.append(classify_strategy_tier(_ss_clean))
+        # Also check primary strategy tier
+        if strategy:
+            _system_tiers.append(classify_strategy_tier(strategy))
+        _n_quality = sum(1 for t in _system_tiers if t in (SYSTEM_TIER_PROVEN, SYSTEM_TIER_VALIDATING))
+        _n_sandbox = sum(1 for t in _system_tiers if t == SYSTEM_TIER_SANDBOX)
+        if n_sources >= 5 and _n_quality == 0 and _n_sandbox >= 3:
+            score -= 10
+            penalties.append(f"noisy_consensus_all_sandbox({n_sources}s,{_n_sandbox}sb):-10")
+        elif n_sources >= 3 and _n_quality >= 2:
+            score += 5
+            penalties.append(f"quality_consensus({n_sources}s,{_n_quality}proven):{+5}")
+
     elif n_sources == 2:
         if weak_edge:
             score -= 3
@@ -2592,6 +2621,25 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         # 2026-04-06: CAPPED from +12→+5 (regime_bonus anti-predictive r=-0.115)
         score += 5
         penalties.append(f"short_bias_gate(fgi={_fgi:.0f},btc_bear):+5")
+
+    # Q5c. REGIME KILL-SWITCH — LONG picks from LONG-biased sources in confirmed BEAR
+    # 2026-04-06 Grok audit: claude-paper-tv shipped -14 for alpha_engine LONG in BEAR,
+    # "too permissive." Increase to -25/-20. Only fires when regime data is present.
+    _LONG_BIASED_BEAR_PENALTIES = {
+        "alpha_engine": -25,       # 36.4% WR LONG, -161K cum backtest — worst LONG-biased source
+        "ml_crypto_pred": -20,     # 31.3% WR LONG, stale 76.2% historical is overfit
+    }
+    _regime_at_entry = str(pick.get("regime_at_entry", pick.get("market_regime", "")) or "").upper()
+    _is_bear_regime = (
+        "BEAR" in _regime_at_entry
+        or "DISTRIBUTION" in _regime_at_entry
+        or _regime_at_entry == "BEARISH"
+    )
+    if _is_bear_regime and direction in ("LONG", "BUY"):
+        _regime_src_penalty = _LONG_BIASED_BEAR_PENALTIES.get(source, 0)
+        if _regime_src_penalty:
+            score += _regime_src_penalty
+            penalties.append(f"regime_killswitch_bear_long({source}):{_regime_src_penalty}")
 
     # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
     # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
@@ -3607,8 +3655,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     tech_bucket = _technical_alignment_bucket(pick)
     sym_track_wr = _float(pick.get("sym_track_wr", 0))
     sym_track_total = _int(pick.get("sym_track_total", 0))
+    crypto_trust_ok = trust_tier == "PROVEN" or (
+        trust_score is not None and trust_score >= SMART_PICKS_MIN_TRUST_SCORE
+    )
+    crypto_overconfidence_ok = trust_tier == "PROVEN" or (
+        edge_trades >= 20 and edge_wr >= 0.60
+    )
 
     if conf < SMART_PICKS_MIN_CONFIDENCE:
+        return False
+    if _ac == "CRYPTO" and _tier == SYSTEM_TIER_SANDBOX:
+        logger.debug("Smart gate: crypto SANDBOX strategy blocked")
+        return False
+    if _ac == "CRYPTO" and not crypto_trust_ok:
+        logger.debug("Smart gate: crypto trust below floor or unrated")
+        return False
+    if _ac == "CRYPTO" and conf >= SMART_PICKS_OVERCONFIDENCE_TRAP and not crypto_overconfidence_ok:
+        logger.debug("Smart gate: crypto confidence %.3f trapped without proven edge", conf)
         return False
     if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
         return False
@@ -3656,6 +3719,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Consensus rows need real edge, not just many agreeing sources.
     if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
         return False
+    if _ac == "CRYPTO" and _is_consensus_pick(pick):
+        if trust_tier != "PROVEN" and not (
+            trust_score is not None and trust_score >= SMART_PICKS_MIN_TRUST_SCORE
+            and edge_trades >= 10 and edge_wr >= 0.50
+        ):
+            logger.debug("Smart gate: crypto consensus lacks trusted edge")
+            return False
 
     return True
 
@@ -3764,6 +3834,10 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     trust_score_val = _float(pick.get("trust_score", 0))
     trust_label = str(pick.get("trust_label", "") or "").upper()
     trust_tier_val = _trust_tier(pick)
+    system_tier = str(
+        pick.get("_system_tier")
+        or classify_strategy_tier(str(pick.get("strategy", "") or "").strip())
+    ).upper()
     if trust_tier_val == "PROVEN" or trust_label == "PROVEN":
         score += 5 if weak_edge else 15
     elif trust_score_val >= 7:
@@ -3804,8 +3878,13 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score += 10  # Empirical sweet spot
     elif 0.55 <= conf < 0.70:
         score += 5
-    elif 0.80 < conf <= 0.90:
+    elif 0.80 < conf < SMART_PICKS_OVERCONFIDENCE_TRAP:
         score += 6
+    elif SMART_PICKS_OVERCONFIDENCE_TRAP <= conf <= SMART_PICKS_MAX_CONFIDENCE:
+        if trust_tier_val == "PROVEN" or (edge_trades >= 20 and edge_wr >= 0.60):
+            score -= 2
+        else:
+            score -= 10
     elif conf > SMART_PICKS_MAX_CONFIDENCE and not proven_edge:
         score -= 6
     # 0.6-0.7 is NOT penalized here (already done in base score)
@@ -3832,29 +3911,33 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     if isinstance(source_systems, str):
         source_systems = [s.strip() for s in source_systems.split(",") if s.strip()]
     n_sources = max(len(source_systems), int(agreement))
+    trusted_consensus = (
+        trust_tier_val == "PROVEN"
+        or trust_score_val >= SMART_PICKS_MIN_TRUST_SCORE
+    )
     if n_sources >= 5:
-        if proven_edge:
+        if system_tier == SYSTEM_TIER_SANDBOX:
+            score -= 4
+        elif trusted_consensus and proven_edge:
             score += 4
-        elif decent_edge:
+        elif trusted_consensus and decent_edge:
             score += 2
         elif weak_edge:
             score -= 4
-        else:
-            score += 1
     elif n_sources >= 3:
-        if proven_edge or decent_edge:
+        if system_tier == SYSTEM_TIER_SANDBOX:
+            score -= 3
+        elif trusted_consensus and (proven_edge or decent_edge):
             score += 4
         elif weak_edge:
             score -= 3
-        else:
-            score += 2
     elif n_sources == 2:
-        if proven_edge or decent_edge:
+        if system_tier == SYSTEM_TIER_SANDBOX:
+            score -= 1
+        elif trusted_consensus and (proven_edge or decent_edge):
             score += 3
         elif weak_edge:
             score -= 1
-        else:
-            score += 1
 
     # Bonuses for verified/proven sources
     verified_alpha_bonus = _verified_pm_or_copy_bonus(pick)
