@@ -117,6 +117,79 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 6, 2026 - Harvey-Liu Statistical Validation: Half Our Strategies Are Noise -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="harvey-liu,dsr,statistics,risk,cvar,var,hedge-fund,validation,kill-switch" data-category="trading" data-types="milestone,improvement,feature">
+      <div class="update-date">Apr 6, 2026 &mdash; <strong style="color:#ef4444;">Statistical Reality Check</strong>: Half our strategies are noise &mdash; here&rsquo;s what survived</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-milestone">Harvey-Liu DSR</span>
+        <span class="badge badge-feature">CVaR/VaR Risk</span>
+        <span class="badge badge-improvement">Kill Switches</span>
+      </div>
+
+      <h4 style="color:#ef4444;margin:14px 0 6px">The Big Finding: Only 25 of 52 strategies have real edge</h4>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em">We ran the <strong>Harvey-Liu Deflated Sharpe Ratio</strong> test on every strategy in the system. This is the gold standard in quant finance for answering one question: <em>&ldquo;Is this strategy actually good, or did we just get lucky by testing so many strategies that one was bound to look good by chance?&rdquo;</em></p>
+
+      <h4 style="color:#06b6d4;margin:14px 0 6px">ELI5: What is the Deflated Sharpe Ratio (DSR)?</h4>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em">Imagine you flip 100 coins and pick the one that got the most heads. That coin looks &ldquo;special&rdquo; &mdash; but it&rsquo;s not. You just tested so many coins that one was bound to look good by random chance. This is called <strong>multiple testing bias</strong>.</p>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em">The DSR does the same thing for trading strategies. We tested <strong>156+ strategies</strong>. Some will look profitable just by luck. The DSR applies a statistical &ldquo;haircut&rdquo; &mdash; it raises the bar for what counts as a real edge. If a strategy&rsquo;s Sharpe ratio (a measure of risk-adjusted returns) can&rsquo;t clear the haircut after accounting for all the other strategies we tried, it&rsquo;s flagged as <strong>probably noise</strong>.</p>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em"><strong>Think of it like this:</strong> if you test 156 strategies, the DSR asks &ldquo;would this strategy still look good if it was the ONLY one you tested?&rdquo; If the answer is no &mdash; it&rsquo;s noise, not signal.</p>
+
+      <h4 style="color:#f59e0b;margin:14px 0 6px">Results: The Brutal Truth</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Level</th><th style="padding:6px">Tested</th><th style="padding:6px">Survived</th><th style="padding:6px">Flagged as Noise</th><th style="padding:6px">Survival Rate</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">Individual Strategies</td><td style="padding:6px;text-align:center">52</td><td style="padding:6px;text-align:center;color:#22c55e">25</td><td style="padding:6px;text-align:center;color:#ef4444">27</td><td style="padding:6px;text-align:center">48%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">Source Systems</td><td style="padding:6px;text-align:center">21</td><td style="padding:6px;text-align:center;color:#22c55e">10</td><td style="padding:6px;text-align:center;color:#ef4444">11</td><td style="padding:6px;text-align:center">48%</td></tr>
+          <tr><td style="padding:6px">Ensemble (all combined)</td><td style="padding:6px;text-align:center">1</td><td style="padding:6px;text-align:center;color:#ef4444">0</td><td style="padding:6px;text-align:center;color:#ef4444">1</td><td style="padding:6px;text-align:center;color:#ef4444;font-weight:700">FAILS</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#fca5a5;line-height:1.6;font-size:0.92em"><strong>Translation:</strong> when you combine ALL our picks together, the portfolio has a <strong>negative Sharpe ratio (-0.21)</strong>. The 27 noise strategies are dragging down the 25 real ones. Removing the noise would materially improve returns.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">The 5 Most Statistically Robust Strategies (Real Edge, Not Luck)</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px">DSR Score</th><th style="padding:6px">Trades</th><th style="padding:6px">What It Does</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e;font-weight:700">st_fear_greed_contrarian</td><td style="padding:6px;text-align:center;color:#22c55e">19.7</td><td style="padding:6px;text-align:center">420</td><td style="padding:6px">Buys when everyone is fearful, sells when greedy. 62% win rate.</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e;font-weight:700">quan_engine</td><td style="padding:6px;text-align:center;color:#22c55e">13.9</td><td style="padding:6px;text-align:center">973</td><td style="padding:6px">Quantitative multi-factor model. Highest trade count.</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e;font-weight:700">st_obv_support_divergence</td><td style="padding:6px;text-align:center;color:#22c55e">12.6</td><td style="padding:6px;text-align:center">208</td><td style="padding:6px">On-balance volume divergence at support levels.</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">quality-minus-junk</td><td style="padding:6px;text-align:center">9.2</td><td style="padding:6px;text-align:center">&mdash;</td><td style="padding:6px">Long quality assets, short low-quality ones.</td></tr>
+          <tr><td style="padding:6px">MeanReversionBB</td><td style="padding:6px;text-align:center">9.1</td><td style="padding:6px;text-align:center">&mdash;</td><td style="padding:6px">Bollinger Band mean-reversion entries.</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#06b6d4;margin:14px 0 6px">ELI5: What is CVaR (Conditional Value at Risk)?</h4>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em"><strong>VaR</strong> answers: &ldquo;What&rsquo;s the most I could lose on a bad day?&rdquo; For example, VaR 95% = -4.61% means 19 out of 20 trades lose less than 4.61%. But on that 1-in-20 bad trade&hellip;</p>
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em"><strong>CVaR</strong> answers the scarier question: &ldquo;When things go REALLY wrong, how bad does it get?&rdquo; Our CVaR 99% = <strong>-11.88%</strong> means in the worst 1% of trades, we lose an average of 11.88%. Our single worst trade ever lost 99.66%. These are the &ldquo;tail risks&rdquo; &mdash; the rare but devastating losses that can wipe out months of gains.</p>
+
+      <h4 style="color:#f59e0b;margin:14px 0 6px">Portfolio Tail Risk (New Metrics)</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Metric</th><th style="padding:6px">Value</th><th style="padding:6px">Plain English</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">VaR 95%</td><td style="padding:6px;text-align:center">-4.61%</td><td style="padding:6px">19 out of 20 trades lose less than this</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">VaR 99%</td><td style="padding:6px;text-align:center">-6.38%</td><td style="padding:6px">99 out of 100 trades lose less than this</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">CVaR 95%</td><td style="padding:6px;text-align:center;color:#f59e0b">-6.55%</td><td style="padding:6px">Average loss when things go bad (worst 5%)</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px">CVaR 99%</td><td style="padding:6px;text-align:center;color:#ef4444">-11.88%</td><td style="padding:6px">Average loss when things go REALLY bad (worst 1%)</td></tr>
+          <tr><td style="padding:6px">Worst single trade</td><td style="padding:6px;text-align:center;color:#ef4444">-99.66%</td><td style="padding:6px">Near-total wipeout (1 trade out of 3,500)</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">What We&rsquo;re Doing About It</h4>
+      <ul style="color:#e0e0e0;font-size:0.9em;line-height:1.7">
+        <li><strong>Concentrate on the 25 survivors</strong> &mdash; stop diluting with noise strategies</li>
+        <li><strong>Multi-level kill switches</strong> deployed &mdash; auto-kill strategies with &lt;20% WR on last 10 trades, pause symbols with 5 consecutive losses, probation sources below 30% rolling WR</li>
+        <li><strong>Alpha decay monitoring</strong> &mdash; rolling 20-trade Sharpe tracked per strategy; alert when it drops 2 standard deviations below peak</li>
+        <li><strong>SL calibrated to 2.1%</strong> (was 1.5%) &mdash; reduces tail risk by giving winning trades more room to breathe</li>
+        <li><strong>Hourly automated monitoring</strong> &mdash; scheduled agent checks for edge picks + data freshness every hour</li>
+      </ul>
+
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.88em;color:#777">Tools: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/tools/deflated_sharpe.py" style="color:#06b6d4">tools/deflated_sharpe.py</a> &bull; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/tools/portfolio_risk_metrics.py" style="color:#06b6d4">tools/portfolio_risk_metrics.py</a> &bull; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/tools/walk_forward_backtest.py" style="color:#06b6d4">tools/walk_forward_backtest.py</a> &bull; Plan: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/HEDGE_FUND_ENHANCEMENT_PLAN.md" style="color:#06b6d4">HEDGE_FUND_ENHANCEMENT_PLAN.md</a> &bull; References: Harvey &amp; Liu (2015), Bailey &amp; Lopez de Prado (2014), Lo (2002)</p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:14px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> All trading signals, picks, scores, and analysis are for educational and research purposes only. The DSR analysis shows that most strategies don&rsquo;t survive proper statistical scrutiny &mdash; which is exactly why we test. Past performance is not indicative of future results. Do your own research (DYOR).
+      </p>
+    </div>
+
     <!-- Update: April 6, 2026 - Kimi Agent Swarm Audit (plan + tier bridge, Apr 7) -->
     <div class="update-entry" style="--dot-color: #f97316;" data-tags="kimi,audit,scoring,sandbox,kelly,three-tier,anti-predictive,ml,hedge-fund" data-category="trading" data-types="improvement,milestone">
       <div class="update-date">Apr 6&ndash;7, 2026 &mdash; <strong style="color:#f97316;">Kimi Agent Swarm Audit</strong>: Three-Tier System + plan page + tier bridge</div>
