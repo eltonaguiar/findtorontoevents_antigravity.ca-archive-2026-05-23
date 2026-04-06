@@ -96,29 +96,6 @@ except ImportError:
         _HAS_MTF_GATE = True
     except ImportError:
         _HAS_MTF_GATE = False
-# DSR (Deflated Sharpe Ratio) — Harvey-Liu filter for statistically validated strategies
-try:
-    from alpha_engine.dsr_pick_filter import (
-        filter_picks_by_dsr as _dsr_filter,
-        tag_picks_with_dsr as _dsr_tag,
-        write_dsr_filtered_picks as _dsr_write,
-        get_dsr_survivors as _dsr_survivors,
-        dsr_status as _dsr_status,
-    )
-    _HAS_DSR = True
-except ImportError:
-    try:
-        from dsr_pick_filter import (
-            filter_picks_by_dsr as _dsr_filter,
-            tag_picks_with_dsr as _dsr_tag,
-            write_dsr_filtered_picks as _dsr_write,
-            get_dsr_survivors as _dsr_survivors,
-            dsr_status as _dsr_status,
-        )
-        _HAS_DSR = True
-    except ImportError:
-        _HAS_DSR = False
-
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
@@ -216,9 +193,7 @@ BLOCKED_RAW_COPY_SOURCES = {
 FOREX_CODES = {
     "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
     "SEK", "NOK", "DKK", "SGD", "HKD", "CNH", "CNY", "MXN",
-    "ZAR", "TRY", "INR", "BRL", "KRW", "TWD", "PLN", "CZK",
-    "HUF", "ILS", "THB", "PHP", "IDR", "MYR", "CLP", "COP",
-    "PEN",
+    "ZAR", "TRY", "INR",
 }
 ETF_SYMBOLS = {
     "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
@@ -298,7 +273,7 @@ NON_CRYPTO_POLICY = {
         "allowlist": {
             "cta_tsmom_blend", "forex_rsi2_mean_reversion",
             "ig_contrarian_sentiment", "myfxbook_retail_contrarian", "forex_carry_momentum",
-            "carry_trade_momentum", "forex_mean_reversion_200d", "mean_reversion_200d",
+            "carry_trade_momentum",
         },
         "min_trades": 50,
         "min_wr": 50.0,
@@ -452,7 +427,7 @@ def _normalized_asset_class(pick):
     if sym.endswith("=F"):
         return "futures"
     if sym.endswith("=X"):
-        return "forex"  # =X suffix is ALWAYS forex regardless of FOREX_CODES match
+        return "forex"
     if sym_no_suffix.endswith(("USDT", "BUSD", "USDC")):
         return "crypto"
     if len(sym_no_suffix) == 6:
@@ -549,29 +524,27 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     if _ml_comp_val < 0.3 and elite < policy["min_score"]:
         return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
 
-    # BUG 7 fix: prefer scored_pick fields, fall back to source_pick consistently
-    _sp = scored_pick or {}
     trades = max(
-        int(_as_float(_sp.get("strat_fwd_trades") or source_pick.get("strat_fwd_trades"), default=0)),
-        int(_as_float(_sp.get("forward_trades") or source_pick.get("forward_trades"), default=0)),
-        int(_as_float(_sp.get("history_trades") or source_pick.get("history_trades"), default=0)),
+        int(_as_float(source_pick.get("strat_fwd_trades"), default=0)),
+        int(_as_float(source_pick.get("forward_trades"), default=0)),
+        int(_as_float(source_pick.get("history_trades"), default=0)),
     )
     wr = max(
-        _as_pct(_sp.get("strat_fwd_wr") or source_pick.get("strat_fwd_wr")),
-        _as_pct(_sp.get("forward_wr") or source_pick.get("forward_wr")),
-        _as_pct(_sp.get("history_wr") or source_pick.get("history_wr")),
+        _as_pct(source_pick.get("strat_fwd_wr")),
+        _as_pct(source_pick.get("forward_wr")),
+        _as_pct(source_pick.get("history_wr")),
     )
     pf = max(
-        _as_float(_sp.get("strat_fwd_pf") or source_pick.get("strat_fwd_pf"), default=0.0),
-        _as_float(_sp.get("profit_factor") or source_pick.get("profit_factor"), default=0.0),
-        _as_float(_sp.get("bt_profit_factor") or source_pick.get("bt_profit_factor"), default=0.0),
+        _as_float(source_pick.get("strat_fwd_pf"), default=0.0),
+        _as_float(source_pick.get("profit_factor"), default=0.0),
+        _as_float(source_pick.get("bt_profit_factor"), default=0.0),
     )
     # Fix: pf=99.99 is a sentinel value meaning all-wins (infinite PF).
     # This happens when there are closed trades with 0 losses.
     # Treat it as pf=3.0 (high but realistic) so the pf gate does not incorrectly fail.
     if pf >= 99.0:
         pf = 3.0
-    trust = str((_sp.get("trust_tier") or source_pick.get("trust_tier")) or "").strip().upper()
+    trust = str(source_pick.get("trust_tier") or "").strip().upper()
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
@@ -648,16 +621,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     non_crypto = asset_class not in ("crypto", "unknown")
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
-    # BUG 4 fix: apply VIX confidence adjustment to ALL non-crypto equity/etf
-    # (was LONG-only; shorts also suffer in high-vol regimes)
-    _vix_mult = 1.0
-    if non_crypto and asset_class in ("equity", "etf"):
+    if non_crypto and asset_class in ("equity", "etf") and direction in ("LONG", "BUY"):
         try:
             from alpha_engine.non_crypto_quality_gate import vix_smart_picks_confidence_mult
         except ImportError:
             from non_crypto_quality_gate import vix_smart_picks_confidence_mult
-        _vix_mult = vix_smart_picks_confidence_mult(str(strat_name or ""))
-        conf = conf * _vix_mult
+        conf = conf * vix_smart_picks_confidence_mult(str(strat_name or ""))
 
     # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
     # Check if ANY copy trader still holds this symbol in same direction.
@@ -829,19 +798,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         pass  # Fail-open
     score = min(100, score + winner_boost)
 
-    # 6b. DSR (Deflated Sharpe Ratio) BOOST/PENALTY — Harvey-Liu filter
-    # VALIDATED strategies (+8): survived multiple-testing correction
-    # NOISE strategies (-15): statistically indistinguishable from luck
-    # UNSCORED (0): not enough trades for DSR analysis (fail-open)
-    dsr_boost = 0
-    if _HAS_DSR:
-        _strat_dsr = _dsr_status(strat_name)
-        if _strat_dsr == "VALIDATED":
-            dsr_boost = 8
-        elif _strat_dsr == "NOISE":
-            dsr_boost = -15
-        score = max(0, min(100, score + dsr_boost))
-
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
     # sources are intentionally excluded from Smart Picks.
@@ -879,10 +835,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
-    if dsr_boost > 0:
-        explanation_parts.append(f"DSR-validated strategy (+{dsr_boost})")
-    elif dsr_boost < 0:
-        explanation_parts.append(f"DSR-noise penalty ({dsr_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -1005,14 +957,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             pass
         except Exception:
             pass  # Fail-open: don't break scoring
-
-    # ── BUG 4: VIX SCORE PENALTY for non-crypto equity/etf ─────────────
-    # _vix_mult was computed earlier (1.0 if VIX < 20, 0.85/0.60/0.30 otherwise).
-    # Apply proportional score penalty so high-VIX picks rank lower.
-    if non_crypto and asset_class in ("equity", "etf") and _vix_mult < 1.0:
-        _vix_penalty = int((1.0 - _vix_mult) * 20)  # up to -14 pts at VIX>30
-        score = max(0, score - _vix_penalty)
-        explanation_parts.append(f"VIX penalty ({-_vix_penalty}, mult={_vix_mult:.2f})")
 
     # ── KIMI TIER QUALITY GATE (2026-04-06) ──────────────────────────
     # If kimi_tier was set by enrich_picks_with_kimi_tier() in run(), apply
@@ -1191,24 +1135,6 @@ def run():
     if not picks:
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)", len(picks))
-
-    # ── DSR FILTER: Tag + prefer statistically validated strategies ──────
-    # Harvey-Liu deflated Sharpe: 25/52 strategies survive, 27 are noise.
-    # Noise strategies are demoted (not hard-blocked) via heavy penalty in
-    # quality_gates.py.  Here we tag picks and write filtered output for
-    # downstream consumers.
-    if _HAS_DSR:
-        _pre_dsr = len(picks)
-        picks = _dsr_tag(picks)
-        _validated = sum(1 for p in picks if p.get("dsr_status") == "VALIDATED")
-        _noise = sum(1 for p in picks if p.get("dsr_status") == "NOISE")
-        _unscored = sum(1 for p in picks if p.get("dsr_status") == "UNSCORED")
-        log.info("DSR tagging: %d VALIDATED, %d NOISE, %d UNSCORED (of %d total)",
-                 _validated, _noise, _unscored, _pre_dsr)
-        try:
-            _dsr_write(picks)
-        except Exception as exc:
-            log.warning("DSR filtered picks write failed: %s", exc)
 
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"
@@ -1833,10 +1759,7 @@ def run():
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
         "fear_greed": fear_greed, "btc_price": btc_price,
-        "method": "Direction + Quality + Freshness + Upside + Momentum + DSR (3-tier, crypto-first)",
-        "dsr_filter_active": _HAS_DSR,
-        "dsr_validated_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "VALIDATED") if _HAS_DSR else 0,
-        "dsr_noise_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "NOISE") if _HAS_DSR else 0,
+        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier, crypto-first)",
         "total_scored": len(scored),
         "crypto_scored": len(crypto_scored),
         "non_crypto_scored": len(non_crypto_scored),
