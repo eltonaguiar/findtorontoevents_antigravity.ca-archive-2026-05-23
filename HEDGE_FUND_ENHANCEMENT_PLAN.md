@@ -267,6 +267,56 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 ---
 
+## §8. Edge Generation — Finding Consistent TP/SL Profit
+
+**Full analysis:** `EDGE_ADDENDUM.md` — read this for the complete diagnosis.
+
+### The Core Problem
+
+| Metric | Value | Meaning |
+|--------|-------|---------|
+| Backtest-Forward correlation | **-0.91** | Higher backtest WR = worse forward performance |
+| SL hit rate | **78.9%** | Direction correct but SL too tight for noise |
+| elite_score power | **ρ = +0.012** | Noise — 21/25 components non-predictive |
+| DNA mutation live WR | **14.3%** | Combining good strategies makes them worse |
+| Walk-forward survivors | **1 of 260** (0.4%) | 96.5% insufficient or failing OOS |
+
+### 7 Actions to Consistent Edge
+
+| # | Action | Impact |
+|---|--------|--------|
+| 1 | Kill 150+ unvalidated strategies, keep walk-forward survivors | Remove noise |
+| 2 | ATR-based dynamic TP/SL (7 weeks overdue) | Fix 78.9% SL hit rate |
+| 3 | Deploy structural edges: Funding Arb (A), ETF Decay (77% WR), Connors RSI-2 (p=6e-6) | 3-4 Grade A edges |
+| 4 | Fix forward validation gate (broken 7 weeks) | Prevent overfit deployment |
+| 5 | Regime-gate strategy selection | Route to best strategy per regime |
+| 6 | Symbol tier hard filter (Tier 1/2 only) | Remove micro-cap losers |
+| 7 | Embrace mean-reversion identity | Coherent system design |
+
+### Non-Crypto Verdict
+
+| Asset | WR | PnL | Action |
+|-------|-----|-----|--------|
+| CRYPTO | 42.8% | +3,818% | KEEP |
+| EQUITY | 31.8% | -617% | KILL Alpha Factors; KEEP Connors RSI-2 (75.7%) + VIX Reversal (72%) |
+| FOREX | 30.1% | -41% | KILL momentum; KEEP Bollinger bounce (65.3% OOS) |
+| COMMODITY | 47.7% | -10% | KEEP COT, fix data |
+| ETF | 75% (filtered) | +2% | KEEP Leveraged ETF Decay Shorts |
+| FUTURES | 0% | -1.35% | KEEP futures_momentum |
+
+### Backtesting Fix
+
+```
+1. Real data only (no synthetic seed=42)
+2. Walk-forward with 1-2 week embargo
+3. Anti-overfit 8-check suite (ALL pass)
+4. DSR > 0.5 (corrects for 635 strategies)
+5. Min 100 OOS trades (ML: 1,000+)
+6. Realistic costs: 0.25% round-trip
+```
+
+---
+
 ## References
 
 - Bailey & Lopez de Prado (2014): "The Deflated Sharpe Ratio"
@@ -301,6 +351,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/schemas/shap_importance_snapshot.schema.json` | Snapshot format for SHAP or proxy importances |
 | `tools/concept_drift_ks_stub.py` | §4 stub: two-sample **KS** on `pnl_pct` time windows + **ADWIN-lite** variance ratio → `tools/data/concept_drift_report.json` |
 | `tools/brier_reliability_stub.py` | §4 stub: **Brier** + **ECE** (equal-width bins) from `confidence` vs win(`pnl_pct`) → `tools/data/brier_calibration_report.json` |
+| `tools/liquidity_score_stub.py` | §3 stub: top-5 book depth vs 24h base volume + spread → `tools/data/liquidity_snapshot.json` |
 
 ---
 
@@ -313,6 +364,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-06 | **cursor-composer** | **DONE:** §3 **Liquidity score stub** — `tools/liquidity_score_stub.py`: USDT symbols from dashboard **active** → `api_failover` **order book** (top 5) + **24h ticker**; **liquidity_ratio** = (Σ bid qty + Σ ask qty) / `volume`; **spread_pct**. Output `tools/data/liquidity_snapshot.json`. **CLI:** `--max-symbols`, `--spread-alert-pct`, `--ratio-floor`, `--redis-alert`. **NEXT:** notional-weighted depth; 2% position cap vs score; multi-exchange. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **Brier + reliability (ECE) stub** — `tools/brier_reliability_stub.py`: closed picks with `confidence`≥floor → outcome **y=1[pnl_pct>0]**; **Brier**, **ECE** (10 equal-width prob bins), **Brier skill** vs constant p̂=win_rate. Sample: **n≈2968**, **Brier≈0.29**, **ECE≈0.19** → **calibration_alert** at default thresholds (tighten to Mercury 0.02 ECE when probs are true model outputs). **CLI:** `--min-confidence`, `--ece-alert`, `--brier-alert`, `--redis-alert`. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **concept drift KS + ADWIN-lite** — `tools/concept_drift_ks_stub.py`: time-ordered `recent_closed` → two-sample **Kolmogorov–Smirnov** on **pnl_pct** (early vs late window) + variance ratio first/last quartile. Sample run: **n≈3193**, **D≈0.11** vs crit **≈0.048** → **KS drift alert**; variance ratio also flagged — **monitor / consider retrain** (pnl is outcome proxy, not model residual). Output `tools/data/concept_drift_report.json`. **NEXT:** export true residuals; wire to GHA; fills slippage. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **SHAP drift stub** — `tools/shap_drift_monitor.py` compares normalized mean `ml_composite_breakdown` (active/closed pools) to `tools/data/ml_composite_baseline.json`; metrics **l1_half**, **max_abs_delta**, cosine sim; default alert **>0.20**. Schema `tools/schemas/shap_importance_snapshot.schema.json`. **CLI:** `--init-baseline`, `--redis-alert`. Swap in real SHAP JSON same schema when models export it. **NEXT:** fills-based slippage, ADWIN/KS stub, or wire monitor into GHA post-dashboard. |
