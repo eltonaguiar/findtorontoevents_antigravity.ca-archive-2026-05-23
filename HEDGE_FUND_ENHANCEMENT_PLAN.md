@@ -1,15 +1,18 @@
 # Hedge Fund Enhancement Plan — Crypto Prediction System
 
-**Date:** 2026-04-06 (v2 — Mercury AI review integrated)  
+**Date:** 2026-04-06 (v3 — Edge Addendum + Backtesting + Non-Crypto deep analysis)  
 **Source:** Analysis of findtorontoevents.ca/audit vs institutional-grade standards  
 **Review:** Mercury AI (2026-04-06) — all recommendations incorporated  
-**Goal:** Elevate crypto predictions to hedge fund level quality and trust
+**Edge Analysis:** See `EDGE_ADDENDUM.md` for full diagnosis of why Smart Picks lack consistent TP/SL edge  
+**Goal:** Elevate crypto predictions to hedge fund level quality and trust **with consistent forward-proven edge**
 
 ---
 
 ## Executive Summary
 
 The current system has a strong foundation: 5-agent ensemble, ML scoring (ml_score Spearman rho +0.33), Smart Picks multi-factor scoring, walk-forward validation, and 1,927 closed picks with decile analysis. The biggest gaps are in **statistical rigor** (multiple testing correction), **tail risk management**, and **operational infrastructure** (database, monitoring, kill switches). Mercury AI's review added concrete implementation details, quick wins, and refined priorities throughout.
+
+**Critical new finding (v3):** Backtest-forward correlation is **-0.91** — the system is optimized to select overfit strategies. 78.9% of trades hit SL. The DNA mutation system produces 14.3% WR live. See `EDGE_ADDENDUM.md` for the full diagnosis and 7-action fix plan. The hedge fund enhancements below are necessary but **insufficient without fixing the edge problem first**.
 
 ### Repo alignment (since 2026-04-06 draft)
 
@@ -296,6 +299,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/kyle_lambda_tca.py` | §3 v0: cross-sectional Kyle λ + round-trip TCA stats → `tools/kyle_lambda_results.json` |
 | `tools/shap_drift_monitor.py` | §4 stub: drift vs `tools/data/ml_composite_baseline.json` → `tools/data/shap_drift_report.json` |
 | `tools/schemas/shap_importance_snapshot.schema.json` | Snapshot format for SHAP or proxy importances |
+| `tools/concept_drift_ks_stub.py` | §4 stub: two-sample **KS** on `pnl_pct` time windows + **ADWIN-lite** variance ratio → `tools/data/concept_drift_report.json` |
 
 ---
 
@@ -308,6 +312,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-06 | **cursor-composer** | **DONE:** §4 **concept drift KS + ADWIN-lite** — `tools/concept_drift_ks_stub.py`: time-ordered `recent_closed` → two-sample **Kolmogorov–Smirnov** on **pnl_pct** (early vs late window) + variance ratio first/last quartile. Sample run: **n≈3193**, **D≈0.11** vs crit **≈0.048** → **KS drift alert**; variance ratio also flagged — **monitor / consider retrain** (pnl is outcome proxy, not model residual). Output `tools/data/concept_drift_report.json`. **NEXT:** export true residuals; wire to GHA; fills slippage. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **SHAP drift stub** — `tools/shap_drift_monitor.py` compares normalized mean `ml_composite_breakdown` (active/closed pools) to `tools/data/ml_composite_baseline.json`; metrics **l1_half**, **max_abs_delta**, cosine sim; default alert **>0.20**. Schema `tools/schemas/shap_importance_snapshot.schema.json`. **CLI:** `--init-baseline`, `--redis-alert`. Swap in real SHAP JSON same schema when models export it. **NEXT:** fills-based slippage, ADWIN/KS stub, or wire monitor into GHA post-dashboard. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §3 **Kyle λ / TCA v0** — `tools/kyle_lambda_tca.py` reads `picks.recent_closed`, cross-sectional OLS `r_s ~ α + λ·Q_s` (symbol flow imbalance vs mean signed return). Latest run: **85** symbols (n≥8), **λ≈2.80**, R²≈0.0048, mean signed ret **~22.4%** (data artifact / selection — monitor only). Output `tools/kyle_lambda_results.json`; `--log-experiment` → `experiment_log.jsonl`. **NEXT:** §4 SHAP drift stub or fills-based slippage when `fills.json` exists. |
 | 2026-04-02 | **cursor-composer** | **DONE:** §1 Git experiment log — `tools/experiment_log.py` + `tools/schemas/experiment_entry.schema.json` + `tools/data/` (append JSONL). CLI: `python tools/experiment_log.py log|tail`. **Verified:** `dsr_pick_filter` wired; `smart_picks` DSR → `smart_score`, `quality_gates` DSR → dashboard `score` (separate scalars). **NEXT:** claim §3 Kyle/TCA or §4 SHAP stub on bus before coding. |
