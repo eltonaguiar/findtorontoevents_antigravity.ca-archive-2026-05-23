@@ -226,6 +226,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
 
+      #  Altcoin Weakness: SHORT alts that underperform BTC by >15% (beta>1 structural edge)
+      - name: Altcoin Weakness scanner
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/strategies/altcoin_weakness.py || echo "Altcoin weakness scanner failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
       #  Funding Rate + Open Interest signals from Binance Futures
       - name: Funding Rate + OI signals
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'

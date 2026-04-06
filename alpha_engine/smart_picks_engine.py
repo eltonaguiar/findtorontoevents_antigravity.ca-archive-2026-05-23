@@ -1429,7 +1429,27 @@ def run():
                 age = (now - ts).total_seconds() / 3600 if ts else 999
             except Exception:
                 age = 999
-            excluded["too_stale" if age > 48 else "near_tp"] += 1; continue
+            # Diagnose why score_pick returned None for better visibility
+            sym_diag = p.get("symbol", "?")
+            elite_diag = float(p.get("elite_score") or p.get("score") or 0)
+            conf_diag = float(p.get("confidence") or 0)
+            vol_diag = float(p.get("volume_ratio") or p.get("vol_ratio") or 0)
+            tp_diag = float(p.get("take_profit") or 0)
+            ep_diag = float(p.get("entry_price") or 0)
+            if age > 48:
+                excluded["too_stale"] = excluded.get("too_stale", 0) + 1
+            elif vol_diag > MAX_VOLUME_RATIO:
+                excluded["high_volume_fomo"] = excluded.get("high_volume_fomo", 0) + 1
+            elif 0 < elite_diag < 20:
+                excluded["low_elite_score"] = excluded.get("low_elite_score", 0) + 1
+            elif conf_diag > 0 and conf_diag < 0.55:
+                excluded["low_confidence"] = excluded.get("low_confidence", 0) + 1
+            elif tp_diag and ep_diag and lp:
+                # Likely TP remaining <10% or RR <0.8 or TP/SL already hit
+                excluded["near_tp_or_rr"] = excluded.get("near_tp_or_rr", 0) + 1
+            else:
+                excluded["score_pick_other"] = excluded.get("score_pick_other", 0) + 1
+            continue
         filt = result.pop("_filter", None)
         if filt: excluded[filt] = excluded.get(filt, 0) + 1; continue
         validated_score = result.get("validated_score")
