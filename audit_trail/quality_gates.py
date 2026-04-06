@@ -404,7 +404,7 @@ def _normalize_symbol_root(symbol: str, asset_class: str) -> Optional[str]:
             return _ETF_UNDERLYING_MAP.get(sym, sym)
         if ac == "BOND":
             return sym.replace("=X", "").replace("=F", "")
-        if ac == "EQUITY":
+        if ac in _EQUITY_LIKE_AC:
             # Equities don't generally link cross-class; keep as-is (will only match same class)
             return sym
         return sym or None
@@ -500,6 +500,16 @@ SYMBOL_CAP_EXEMPT_MULTIPLIER = 2             # exempt symbols get N*multiplier
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 168  # RELAXED: 7 days (was 72h)
 NON_CRYPTO_MAX_AGE_HOURS = 240  # 10 days for forex/equity
+
+# Full non-crypto set for active-display / staleness gates. STOCK aliases EQUITY —
+# mysql_fetch_closed_non_crypto maps category stock/stocks -> asset_class STOCK;
+# omitting STOCK caused crypto age penalties (-35 @48h) and skipped NC trust floors.
+_NON_CRYPTO_AC = frozenset(
+    {"FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES", "ETF", "BOND"}
+)
+_EQUITY_LIKE_AC = frozenset({"EQUITY", "STOCK"})
+# Softer age decay in _apply_score_penalties (legacy: ETF/BOND follow crypto branch)
+_NON_CRYPTO_AGE_SOFT = frozenset({"FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES"})
 
 # Source tiers that are allowed (exclude EXPERIMENTAL)
 ALLOWED_SOURCE_TIERS = {"TOP_TIER", "PROVEN", "WATCH"}
@@ -621,6 +631,175 @@ PERMANENTLY_KILLED_STRATEGIES = {
 # Codebuff audit found 33 active picks leaking through (24 from enhanced_ml_A_xgboost alone).
 _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 
+
+# ── MULTI-LEVEL KILL SWITCHES ──
+# Tiered circuit breakers: per-strategy, per-symbol, per-source, portfolio-wide.
+# compute_kill_switch_status() reads closed picks and returns a dict of statuses.
+# These statuses are consumed by _apply_score_penalties() to penalize picks.
+
+# Kill switch status constants
+KILL_STATUS_AUTO_KILL = "AUTO_KILL"         # Per-strategy: last 10 trades WR < 20% AND n >= 10
+KILL_STATUS_SYMBOL_PAUSE = "SYMBOL_PAUSE"   # Per-symbol: last 5 trades all losses (24h cooldown)
+KILL_STATUS_SOURCE_PROBATION = "SOURCE_PROBATION"  # Per-source: rolling 30-trade WR < 30%
+
+# Portfolio-wide drawdown tiers (cumulative PnL from closed picks)
+PORTFOLIO_DD_WARNING_5 = "DD_WARNING_5"     # 5% drawdown tier
+PORTFOLIO_DD_WARNING_10 = "DD_WARNING_10"   # 10% drawdown tier
+PORTFOLIO_DD_WARNING_15 = "DD_WARNING_15"   # 15% drawdown tier
+PORTFOLIO_DD_HALT = "DD_HALT"               # 20% drawdown - full halt (existing)
+
+# Symbol pause cooldown
+SYMBOL_PAUSE_COOLDOWN_HOURS = 24
+
+# Module-level cache for kill switch results (refreshed per scoring run)
+_kill_switch_cache: Dict[str, Any] = {}
+
+
+def compute_kill_switch_status(closed_picks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute multi-level kill switch statuses from closed picks.
+
+    Checks four levels:
+      1. Per-strategy: if last 10 trades WR < 20% AND n >= 10 -> AUTO_KILL
+      2. Per-symbol: if last 5 trades on same symbol all losses -> SYMBOL_PAUSE (24h)
+      3. Per-source: if source rolling 30-trade WR < 30% -> SOURCE_PROBATION
+      4. Portfolio-wide: 5%/10%/15%/20% drawdown warning tiers
+
+    Args:
+        closed_picks: List of closed pick dicts with at least:
+            strategy, symbol, source_system/source, pnl_pct, closed_at/timestamp
+
+    Returns:
+        {
+            "strategies": {strategy_name: status_str, ...},
+            "symbols": {symbol: {"status": status_str, "paused_until": iso_str}, ...},
+            "sources": {source: status_str, ...},
+            "portfolio": {"status": str, "drawdown_pct": float, "tiers_hit": [str]},
+            "computed_at": iso_str
+        }
+    """
+    global _kill_switch_cache
+    from datetime import timedelta
+
+    result: Dict[str, Any] = {
+        "strategies": {},
+        "symbols": {},
+        "sources": {},
+        "portfolio": {"status": "NORMAL", "drawdown_pct": 0.0, "tiers_hit": []},
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    if not closed_picks:
+        _kill_switch_cache = result
+        return result
+
+    # ── 1. Per-Strategy Kill Switch ──
+    # Group closed picks by strategy, check last 10 trades
+    strategy_picks: Dict[str, list] = {}
+    for p in closed_picks:
+        strat = str(p.get("strategy", "") or "").lower().strip()
+        if strat:
+            strategy_picks.setdefault(strat, []).append(p)
+
+    for strat, picks in strategy_picks.items():
+        if len(picks) < 10:
+            continue
+        last_10 = picks[-10:]
+        wins = sum(1 for t in last_10 if _float(t.get("pnl_pct", 0)) > 0)
+        wr = wins / len(last_10)
+        if wr < 0.20:
+            result["strategies"][strat] = KILL_STATUS_AUTO_KILL
+
+    # ── 2. Per-Symbol Pause ──
+    # Group by symbol, check if last 5 trades are all losses
+    symbol_picks: Dict[str, list] = {}
+    for p in closed_picks:
+        sym = str(p.get("symbol", "") or "").upper().strip()
+        if sym:
+            symbol_picks.setdefault(sym, []).append(p)
+
+    now = datetime.now(timezone.utc)
+    for sym, picks in symbol_picks.items():
+        if len(picks) < 5:
+            continue
+        last_5 = picks[-5:]
+        all_losses = all(_float(t.get("pnl_pct", 0)) <= 0 for t in last_5)
+        if all_losses:
+            # Check if the last trade was within cooldown window
+            last_closed = last_5[-1].get("closed_at") or last_5[-1].get("timestamp")
+            paused_until = now + timedelta(hours=SYMBOL_PAUSE_COOLDOWN_HOURS)
+            if last_closed:
+                try:
+                    closed_dt = datetime.fromisoformat(
+                        str(last_closed).replace("Z", "+00:00")
+                    )
+                    paused_until = closed_dt + timedelta(hours=SYMBOL_PAUSE_COOLDOWN_HOURS)
+                except (ValueError, TypeError):
+                    pass
+            result["symbols"][sym] = {
+                "status": KILL_STATUS_SYMBOL_PAUSE,
+                "paused_until": paused_until.isoformat(),
+            }
+
+    # ── 3. Per-Source Probation ──
+    # Group by source, check rolling 30-trade WR
+    source_picks: Dict[str, list] = {}
+    for p in closed_picks:
+        src = str(
+            p.get("source_system", p.get("source", "")) or ""
+        ).lower().strip()
+        if src:
+            source_picks.setdefault(src, []).append(p)
+
+    for src, picks in source_picks.items():
+        if len(picks) < 30:
+            continue
+        last_30 = picks[-30:]
+        wins = sum(1 for t in last_30 if _float(t.get("pnl_pct", 0)) > 0)
+        wr = wins / len(last_30)
+        if wr < 0.30:
+            result["sources"][src] = KILL_STATUS_SOURCE_PROBATION
+
+    # ── 4. Portfolio-Wide Drawdown Tiers ──
+    pnls = [_float(p.get("pnl_pct", 0)) for p in closed_picks]
+    equity = 0.0
+    peak = 0.0
+    max_dd = 0.0
+    for pnl in pnls:
+        equity += pnl
+        if equity > peak:
+            peak = equity
+        dd = peak - equity  # positive number = drawdown
+        if dd > max_dd:
+            max_dd = dd
+
+    result["portfolio"]["drawdown_pct"] = round(max_dd, 2)
+    tiers_hit = []
+    if max_dd >= 20:
+        tiers_hit.append(PORTFOLIO_DD_HALT)
+        result["portfolio"]["status"] = PORTFOLIO_DD_HALT
+    if max_dd >= 15:
+        tiers_hit.append(PORTFOLIO_DD_WARNING_15)
+        if result["portfolio"]["status"] == "NORMAL":
+            result["portfolio"]["status"] = PORTFOLIO_DD_WARNING_15
+    if max_dd >= 10:
+        tiers_hit.append(PORTFOLIO_DD_WARNING_10)
+        if result["portfolio"]["status"] == "NORMAL":
+            result["portfolio"]["status"] = PORTFOLIO_DD_WARNING_10
+    if max_dd >= 5:
+        tiers_hit.append(PORTFOLIO_DD_WARNING_5)
+        if result["portfolio"]["status"] == "NORMAL":
+            result["portfolio"]["status"] = PORTFOLIO_DD_WARNING_5
+    result["portfolio"]["tiers_hit"] = tiers_hit
+
+    _kill_switch_cache = result
+    return result
+
+
+def get_kill_switch_cache() -> Dict[str, Any]:
+    """Return the cached kill switch status (call compute_kill_switch_status first)."""
+    return _kill_switch_cache
+
+
 # Direction-specific penalties: strategies that lose in one direction but win in another
 # Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
 # The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
@@ -636,23 +815,23 @@ DIRECTION_SPECIFIC_LOSERS = {
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
-# FUTURES score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
-#   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
-#   - Separate: symbol format mismatches (/ES vs ES=F) — keep penalty until paths verified
-#   - Active visibility still uses passes_active_gate (e.g. GC=F entry sanity was blocking gold)
-BLOCKED_ASSET_CLASSES = {"FUTURES"}
+# FUTURES: was in BLOCKED_ASSET_CLASSES (-60), which zeroed scores and hid all =F actives
+# despite a live futures_copytrader JSON feed. Replaced with soft ASSET_CLASS_BONUSES["FUTURES"].
+BLOCKED_ASSET_CLASSES: Set[str] = set()
 
 # Asset-class trust bonuses (data from 1,200 closed picks, 2026-04-04 attribution_tracker)
 # EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
 # Removed in b517808f0b by mistake; restored here with attribution data backing.
 ASSET_CLASS_BONUSES = {
     "EQUITY": 8,      # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
+    "STOCK": 8,       # same lane as EQUITY (MySQL category stock/stocks -> STOCK)
     "BOND": 5,        # 50.0% WR, PF 25.90, small sample (8 trades)
     "ETF": 5,         # 75.0% WR, small sample (4 trades)
     "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
     "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
     "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
-    # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
+    # Soft caution vs old -60 hard block; lets multi_asset futures feed surface on /audit
+    "FUTURES": -12,
 }
 
 # Broken/delisted symbols generating phantom trades — HARD BLOCK (2026-04-03 data mining)
@@ -1274,6 +1453,40 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 40
         penalties.append("killed_strategy:-40")
 
+    # ── MULTI-LEVEL KILL SWITCH PENALTIES ──
+    # Applied from cached kill switch status (computed once per scoring run).
+    _ks = _kill_switch_cache
+    if _ks:
+        _strat_lower_ks = strategy.lower()
+        _sym_upper_ks = str(pick.get("symbol", "") or "").upper().strip()
+        _src_lower_ks = str(
+            pick.get("source_system", pick.get("source", "")) or ""
+        ).lower().strip()
+
+        # Per-strategy AUTO_KILL: -50 penalty
+        if _ks.get("strategies", {}).get(_strat_lower_ks) == KILL_STATUS_AUTO_KILL:
+            score -= 50
+            penalties.append(f"kill_switch_AUTO_KILL({_strat_lower_ks[:25]}):-50")
+
+        # Per-symbol SYMBOL_PAUSE: -30 penalty (only if pause still active)
+        _sym_info = _ks.get("symbols", {}).get(_sym_upper_ks)
+        if _sym_info and _sym_info.get("status") == KILL_STATUS_SYMBOL_PAUSE:
+            try:
+                _paused_until = datetime.fromisoformat(
+                    _sym_info["paused_until"].replace("Z", "+00:00")
+                )
+                if datetime.now(timezone.utc) < _paused_until:
+                    score -= 30
+                    penalties.append(f"kill_switch_SYMBOL_PAUSE({_sym_upper_ks}):-30")
+            except (ValueError, TypeError, KeyError):
+                score -= 30
+                penalties.append(f"kill_switch_SYMBOL_PAUSE({_sym_upper_ks}):-30")
+
+        # Per-source SOURCE_PROBATION: -20 penalty
+        if _ks.get("sources", {}).get(_src_lower_ks) == KILL_STATUS_SOURCE_PROBATION:
+            score -= 20
+            penalties.append(f"kill_switch_SOURCE_PROBATION({_src_lower_ks[:25]}):-20")
+
     # 2026-04-05: TOXIC COMBO blocks from antigrav-independent-review findings.
     # These strategy+direction combos have confirmed 0-17% WR with negative avg PnL:
     # - tsmom_volscaled+SHORT: 0% WR, -1.43% avg
@@ -1330,7 +1543,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _ac_quality == "CRYPTO" and _trust_val >= 3.5 and _sfwd_wr >= 0.50:
         score += 7
         penalties.append(f"crypto_quality_filter(tr>=3.5,wr>=50):+7")
-    elif _ac_quality == "EQUITY" and _sfwd_wr >= 0.60 and _sfwd_pf >= 1.5:
+    elif _ac_quality in _EQUITY_LIKE_AC and _sfwd_wr >= 0.60 and _sfwd_pf >= 1.5:
         score += 10
         penalties.append(f"equity_quality_filter(wr>=60,pf>=1.5):+10")
 
@@ -1341,10 +1554,10 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _ac_quality == "CRYPTO" and _rr >= 2.0:
         score += 8
         penalties.append(f"crypto_rr_sweetspot(rr={_rr:.1f}):+8")
-    elif _ac_quality == "EQUITY" and 1.6 <= _rr <= 1.9:
+    elif _ac_quality in _EQUITY_LIKE_AC and 1.6 <= _rr <= 1.9:
         score += 6
         penalties.append(f"equity_rr_sweetspot(rr={_rr:.1f}):+6")
-    elif _ac_quality == "EQUITY" and _rr > 2.0:
+    elif _ac_quality in _EQUITY_LIKE_AC and _rr > 2.0:
         score -= 5
         penalties.append(f"equity_rr_inverted(rr={_rr:.1f}):-5")
 
@@ -1353,7 +1566,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _tp_dist = _float(pick.get("tp_dist_pct") or 0)
     if _tp_dist > 1.5:  # could be stored as 8.0 or 0.08
         _tp_dist = _tp_dist / 100.0
-    if _ac_quality == "EQUITY" and _tp_dist > 0.08:
+    if _ac_quality in _EQUITY_LIKE_AC and _tp_dist > 0.08:
         score -= 20
         penalties.append(f"equity_greedy_tp(tp_dist={_tp_dist*100:.1f}pct):-20")
 
@@ -1546,7 +1759,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if created:
         age_hours = _calculate_age_hours(created)
         asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
-        if asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES"}:
+        if asset_class in _NON_CRYPTO_AGE_SOFT:
             max_age = NON_CRYPTO_MAX_AGE_HOURS
             if age_hours > max_age:
                 score -= 25
@@ -2387,6 +2600,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             f"cross_asset_confluence(n={int(_confluence_n)}):+{CROSS_ASSET_CONFLUENCE_BONUS}"
         )
 
+    # ── NON-CRYPTO ENHANCED STRATEGY SET (2026-04-06) ──
+    # Tiers from multi_asset copy-trader + consensus + COT/CTA lanes; single best boost.
+    try:
+        from audit_trail.non_crypto_strategy_set import (
+            compute_non_crypto_strategy_set_adjustment,
+        )
+
+        _nc_delta, _nc_tags = compute_non_crypto_strategy_set_adjustment(pick)
+        if _nc_delta:
+            score += _nc_delta
+            penalties.extend(_nc_tags)
+    except Exception as _nc_exc:
+        logger.debug("non_crypto_strategy_set skip: %s", _nc_exc)
+
     # Clamp to 0-120 (scores above 100 = SUPER_PICK — rare, high-conviction)
     score = max(0.0, min(120.0, score))
 
@@ -2805,7 +3032,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader", "cta_replicator",
     }
-    if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
+    if asset_class in _NON_CRYPTO_AC:
         trust_score = _float(pick.get("trust_score", 0))
         if trust_score > 0 and trust_score < 4:
             logger.debug("Pick rejected: non-crypto trust_score < 4")
@@ -2820,7 +3047,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # ── Non-Crypto Quality Gate ──
     # Non-crypto gets softer gates — let picks through but penalize via score.
     # The previous hard-reject at score<70 for unproven pairs was too aggressive.
-    if asset_class in ("FOREX", "EQUITY", "COMMODITY"):
+    if asset_class in ("FOREX", "EQUITY", "STOCK", "COMMODITY", "FUTURES"):
         sym_track_wr = pick.get("sym_track_wr")
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven catastrophic failure (WR < 20% on 10+ trades)
@@ -2872,7 +3099,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         age_hours = _calculate_age_hours(created_ts)
         pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct", 0))
         
-        is_nc = (asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF"})
+        is_nc = asset_class in _NON_CRYPTO_AC
         max_age_h = NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE if is_nc else CRYPTO_HARD_MAX_AGE_HOURS
         
         if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
@@ -2962,7 +3189,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _ac = str(pick.get("asset_class", "CRYPTO")).upper()
     # Per-asset-class floors derived from chrono-split closed-pick analysis 2026-04-05
     # (claude-noncrypto-drilldown cross-asset score-floor tuning lane)
-    if _ac == "EQUITY":
+    if _ac in _EQUITY_LIKE_AC:
         _min_score = SMART_PICKS_MIN_SCORE_EQUITY
     elif _ac == "FOREX":
         _min_score = SMART_PICKS_MIN_SCORE_FOREX
@@ -2978,7 +3205,18 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
     # Tier-aware floor adjustment: SANDBOX gets +15 penalty, PROVEN gets -10 discount
     if _tier == SYSTEM_TIER_SANDBOX:
-        _min_score = max(_min_score, 75)  # Sandbox strategies need high score to compensate
+        _sandbox_floor = 75
+        _src_l = str(pick.get("source_system", "") or "").lower()
+        _strat_l = str(pick.get("strategy", "") or "").lower()
+        # Consensus/enhanced non-crypto rows use generic strategy names (sandbox tier) but
+        # are pre-filtered upstream; 75 floor was excluding them from Smart on EQUITY/COMMODITY.
+        if _ac in _NON_CRYPTO_AC and (
+            _src_l in ("non_crypto_consensus", "non_crypto_enhanced")
+            or _strat_l == "non_crypto_consensus"
+            or pick.get("enhanced") is True
+        ):
+            _sandbox_floor = 62
+        _min_score = max(_min_score, _sandbox_floor)
     elif _tier == SYSTEM_TIER_PROVEN:
         _min_score = max(0, _min_score - 10)  # Proven systems get a discount
 
