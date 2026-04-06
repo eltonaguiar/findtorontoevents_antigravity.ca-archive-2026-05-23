@@ -805,10 +805,55 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         # else: 30+ real forward trades → penalty waived (real data validated)
         score = max(0, score + synthetic_penalty)
 
+    # 11. ANTI-OVERFIT GATE (2026-04-06 — wired from orphaned module)
+    # Strategies not in the 8-check validation registry get -20 penalty.
+    # Gold-standard strategies (DSR+FDR+anti-overfit) get +5.
+    # FAIL-OPEN: if registry unavailable, no adjustment applied.
+    _ao_delta, _ao_reason = 0, ""
+    try:
+        try:
+            from alpha_engine.anti_overfit_gate import get_anti_overfit_score_adjustment as _get_ao
+        except ImportError:
+            from anti_overfit_gate import get_anti_overfit_score_adjustment as _get_ao
+        _ao_delta, _ao_reason = _get_ao(strat_name)
+        if _ao_delta != 0:
+            score = max(0, min(100, score + _ao_delta))
+    except Exception:
+        pass  # Fail-open: never block scoring on registry issues
+
+    # 12. DSR PICK FILTER (2026-04-06 — wired from orphaned module)
+    # Strategies flagged as noise by Deflated Sharpe Ratio get -15 penalty.
+    # DSR-validated strategies get +8 bonus.
+    # FAIL-OPEN: if DSR results unavailable, no adjustment.
+    _dsr_delta, _dsr_reason = 0, ""
+    try:
+        try:
+            from alpha_engine.dsr_pick_filter import get_dsr_score_adjustment as _get_dsr
+        except ImportError:
+            from dsr_pick_filter import get_dsr_score_adjustment as _get_dsr
+        _dsr_delta, _dsr_reason = _get_dsr(strat_name)
+        if _dsr_delta != 0:
+            score = max(0, min(100, score + _dsr_delta))
+    except Exception:
+        pass  # Fail-open
+
+    # 13. FORWARD WR GATE (2026-04-06 — moved from quality_gates.py to where it fires)
+    # Block picks from strategies with <40% forward WR on ≥20 closed trades.
+    # Evidence: HBARUSDT 39.2% WR on 194 trades was passing through — clear loser.
+    _fwd_wr_pct = _as_pct(_trusted_forward_wr(pick))
+    _fwd_trade_n = int(_as_float(_trusted_forward_trades(pick), default=0))
+    if _fwd_wr_pct > 0 and _fwd_wr_pct < 40.0 and _fwd_trade_n >= 20:
+        if strat_name not in PROVEN_WINNERS and not _is_vetted_copy_pick(pick):
+            return None  # Hard block: statistically confirmed loser strategy
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
     if synthetic_penalty < 0:
         explanation_parts.append(f"SYNTHETIC ORIGIN penalty ({synthetic_penalty})")
+    if _ao_reason:
+        explanation_parts.append(_ao_reason)
+    if _dsr_reason:
+        explanation_parts.append(_dsr_reason)
     if confluence_boost > 0:
         explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
@@ -1160,6 +1205,43 @@ def run():
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
     agg_regime = regime_data.get("aggregate", {}).get("market_regime", "unknown")
 
+    # ── Kill switch gate (2026-04-06 — wired from orphaned module) ──
+    # Load kill switch status from disk (written by kill_switch.py cron).
+    # If severity=critical → raise min_score floor to 80 (only high-conviction).
+    # If severity=emergency → return empty output (halt all new entries).
+    _kill_severity = "ok"
+    try:
+        try:
+            from alpha_engine.kill_switch import load_kill_switch_status as _load_ks
+        except ImportError:
+            from kill_switch import load_kill_switch_status as _load_ks
+        _ks = _load_ks()
+        _kill_severity = _ks.get("severity", "ok")
+        if _kill_severity == "emergency":
+            log.warning("KILL SWITCH EMERGENCY — halting all new Smart Picks")
+            return {}
+        elif _kill_severity == "critical":
+            log.warning("KILL SWITCH CRITICAL — raising min_score floor to 80")
+    except Exception as _ks_err:
+        log.debug("Kill switch load failed (non-fatal): %s", _ks_err)
+
+    # ── HMM staleness check (2026-04-06) ──
+    # If HMM regime state is >4h stale, warn but still use it.
+    # If >24h stale, fall back to "unknown" (regime cannot be trusted).
+    _hmm_last_update = regime_data.get("aggregate", {}).get("last_update") or ""
+    if _hmm_last_update:
+        try:
+            from datetime import datetime as _dt
+            _hmm_ts = _dt.fromisoformat(_hmm_last_update.replace("Z", "+00:00"))
+            _hmm_age_h = (datetime.now(timezone.utc) - _hmm_ts).total_seconds() / 3600
+            if _hmm_age_h > 24:
+                log.warning("HMM regime state is %.0fh stale — treating as UNKNOWN", _hmm_age_h)
+                agg_regime = "unknown"
+            elif _hmm_age_h > 4:
+                log.info("HMM regime state is %.0fh stale (>4h — consider refreshing)", _hmm_age_h)
+        except Exception:
+            pass
+
     symbols = list({p.get("symbol", "") for p in picks if p.get("symbol")})
     log.info("Fetching live prices for %d symbols...", len(symbols))
     prices = fetch_live_prices(symbols)
@@ -1322,6 +1404,10 @@ def run():
         if validated_score is not None and validated_score < 30:  # Restored — trust_score r=+0.352, low scores = low quality
             excluded["low_validated_score"] += 1
             continue
+        # Kill switch critical floor: only allow smart_score >= 80 when severity=critical
+        if _kill_severity == "critical" and result.get("smart_score", 0) < 80:
+            excluded["kill_switch_critical"] = excluded.get("kill_switch_critical", 0) + 1
+            continue
         if non_crypto:
             block_reason = _non_crypto_policy_block_reason(p, result)
             if block_reason:
@@ -1413,57 +1499,6 @@ def run():
     excluded["min_trades"] = _filter_stats["min_trades"]
     excluded["wr_momentum"] = _filter_stats["wr_momentum"]
     scored = filtered_scored
-
-    # ── ANTI-OVERFIT GATE (2026-04-06 copilot-hf-gap-research) ─────────────────
-    # Wire anti_overfit_gate into the scoring pipeline. The registry exists with
-    # 25 validated strategies but was NEVER called — overfit strategies passed freely.
-    # SOFT gate: strategies not in registry get a score penalty (-20) rather than
-    # hard block (hard block would eliminate all picks since naming mismatch exists).
-    # Once registry keys are aligned with active strategy names → upgrade to hard gate.
-    try:
-        from alpha_engine.anti_overfit_gate import (
-            has_passed_anti_overfit,
-            get_anti_overfit_score_adjustment,
-        )
-        _ao_validated = 0
-        _ao_penalized = 0
-        _ao_soft_filtered = 0
-        # PROVEN_PREFIXES: copy-trader / ML-enhanced strategies bypass the gate
-        _AO_BYPASS_PREFIXES = ("copy_hl_", "clone_hl_", "ml_enhanced_", "copy_hl_whale")
-        for _pk in scored:
-            _strat = (_pk.get("strategy") or "").strip()
-            _strat_l = _strat.lower()
-            # Bypass: PROVEN_WINNERS and PROVEN_PREFIXES are trusted unconditionally
-            if (_strat in PROVEN_WINNERS
-                    or any(_strat_l.startswith(pfx) for pfx in _AO_BYPASS_PREFIXES)):
-                _ao_validated += 1
-                continue
-            _passed = has_passed_anti_overfit(_strat)
-            if _passed:
-                _ao_validated += 1
-            else:
-                _adj_val, _adj_reason = get_anti_overfit_score_adjustment(_strat)
-                if _adj_val != 0:
-                    _pk["smart_score"] = max(0, min(100, _pk.get("smart_score", 0) + _adj_val))
-                    _pk["explanation"] = (
-                        (_pk.get("explanation") or "") +
-                        f" | {_adj_reason}"
-                    )
-                    _ao_penalized += 1
-                # Soft block: score <40 after penalty AND not a PROVEN_WINNER
-                if _pk["smart_score"] < 40 and _strat_l not in {s.lower() for s in PROVEN_WINNERS}:
-                    _pk["_anti_overfit_block"] = True
-                    _ao_soft_filtered += 1
-        scored = [_pk for _pk in scored if not _pk.get("_anti_overfit_block")]
-        log.info(
-            "Anti-overfit gate: %d validated, %d penalized, %d soft-blocked (from %d)",
-            _ao_validated, _ao_penalized, _ao_soft_filtered, len(scored) + _ao_soft_filtered,
-        )
-        excluded["anti_overfit_block"] = excluded.get("anti_overfit_block", 0) + _ao_soft_filtered
-    except ImportError:
-        log.debug("anti_overfit_gate not available — skipping")
-    except Exception as _e:
-        log.warning("anti_overfit_gate error (non-fatal): %s", _e)
 
     # ── BAYESIAN SHRINKAGE on ml_composite for sort ordering ──
     # 2026-04-05 claude-bus-setup (bus task 4 P1): low-n strategies produce
