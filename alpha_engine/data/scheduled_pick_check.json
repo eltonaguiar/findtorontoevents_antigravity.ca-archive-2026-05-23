@@ -1,77 +1,82 @@
 {
-  "checked_at": "2026-04-06T13:23:34.443103+00:00",
+  "checked_at": "2026-04-06T14:27:42Z",
   "edge_picks_found": [
     {
       "tier": "B",
-      "reason": "dna_winner SHORT 69% WR PF4.66",
-      "pick": {
-        "id": "dna_winner_picks_ETHUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.275273+0000",
-        "symbol": "ETHUSDT",
-        "direction": "SHORT",
-        "strategy": "battleground_contrarian_sell_mut",
-        "source_system": "dna_winner_picks",
-        "confidence": 0.72,
-        "score": 42,
-        "entry_price": 2133.15,
-        "current_price": 2128.92,
-        "take_profit": 2101.18,
-        "stop_loss": 2157.12
-      }
+      "symbol": "ETHUSDT",
+      "direction": "SHORT",
+      "strategy": "battleground_contrarian_sell_mut",
+      "source_system": "dna_winner_picks",
+      "confidence": 0.72,
+      "entry_price": 2133.15,
+      "stop_loss": 2157.12,
+      "edge_rule": "dna_winner SHORT (69% WR n=13, PF 4.66)"
     },
     {
       "tier": "B",
-      "reason": "dna_winner SHORT 69% WR PF4.66",
-      "pick": {
-        "id": "dna_winner_picks_BTCUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.270480+0000",
-        "symbol": "BTCUSDT",
-        "direction": "SHORT",
-        "strategy": "battleground_contrarian_sell_mut",
-        "source_system": "dna_winner_picks",
-        "confidence": 0.6889,
-        "score": 0,
-        "entry_price": 69135.02,
-        "current_price": 69103.22,
-        "take_profit": 68402.67,
-        "stop_loss": 69684.28
-      }
+      "symbol": "BTCUSDT",
+      "direction": "SHORT",
+      "strategy": "battleground_contrarian_sell_mut",
+      "source_system": "dna_winner_picks",
+      "confidence": 0.6889,
+      "entry_price": 69135.02,
+      "stop_loss": 69684.28,
+      "edge_rule": "dna_winner SHORT (69% WR n=13, PF 4.66)"
     }
   ],
+  "tier_a_count": 0,
+  "tier_b_count": 2,
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-04-06T13:22:31+00:00",
+    "okx_picks.json": {
+      "last_modified": "2026-04-06T14:27:02Z",
+      "age_seconds": 40,
       "stale": false
     },
-    "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-04-06T13:22:31+00:00",
+    "bybit_picks.json": {
+      "last_modified": "2026-04-06T14:27:02Z",
+      "age_seconds": 40,
       "stale": false
     },
-    "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-04-06T03:17:35+00:00",
-      "stale": true,
-      "age_hours": 10.1
+    "bitget_picks.json": {
+      "last_modified": "2026-04-06T03:17:35Z",
+      "age_seconds": 40207,
+      "stale": true
     },
-    "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-04-06T03:17:35+00:00",
-      "stale": true,
-      "age_hours": 10.1
+    "polymarket_picks.json": {
+      "last_modified": "2026-04-06T03:17:35Z",
+      "age_seconds": 40207,
+      "stale": true
     },
-    "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-04-06T13:22:31+00:00",
+    "highscore_active_picks.json": {
+      "last_modified": "2026-04-06T14:27:02Z",
+      "age_seconds": 40,
       "stale": false
     },
-    "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-04-06T13:22:30+00:00",
+    "polymarket_signals.json": {
+      "last_modified": "2026-04-06T14:27:01Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-04-06T13:22:30+00:00",
+    "kalshi_signals.json": {
+      "last_modified": "2026-04-06T14:27:01Z",
+      "age_seconds": 41,
       "stale": false
     },
-    "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-04-06T13:22:30+00:00",
+    "prediction_market_whales.json": {
+      "last_modified": "2026-04-06T14:27:01Z",
+      "age_seconds": 41,
       "stale": false
     }
   },
-  "recommendation": "TRADE",
-  "notes": "2 Tier-B edge picks (dna_winner SHORT). bitget_picks and polymarket_picks stale ~10h but core signals fresh. No Tier-A fear_greed picks active. Filtered out: prediction_market_consensus (no backtest), alpha_engine LONG (37% WR), confidence>=0.90 picks."
+  "stale_files": [
+    "bitget_picks.json",
+    "polymarket_picks.json"
+  ],
+  "recommendation": "TRADE_PARTIAL_STALE",
+  "notes": [
+    "No Tier A (fear_greed LONG) picks active",
+    "2x Tier B dna_winner SHORT picks: ETHUSDT and BTCUSDT",
+    "Stale: bitget_picks.json and polymarket_picks.json (~11h old)",
+    "Pick sources (dna_winner_picks) are from fresh data"
+  ]
 }
