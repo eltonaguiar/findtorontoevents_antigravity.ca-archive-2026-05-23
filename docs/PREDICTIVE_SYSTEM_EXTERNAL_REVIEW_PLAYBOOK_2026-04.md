@@ -4,7 +4,8 @@
 **Purpose:** Map a structured quant-style review (data → dashboard → scores → outcomes → universe → paper/TV) to **this repository** and the **live audit dashboard**, so reviewers (human or agent) know **where to read code**, **what already exists**, and **what requires credentials or extracts**.
 
 **Related analysis (score vs realized PnL):** `audit_dashboard/SCORE_PNL_EDGE_REVIEW_2026-04.md`  
-**Reproducible IC script:** `tools/analyze_audit_scores_vs_pnl.py` → `tools/data/score_pnl_analysis.json`
+**Reproducible IC script:** `tools/analyze_audit_scores_vs_pnl.py` → `tools/data/score_pnl_analysis.json`  
+**DB vs JSON + Redis envelope pattern (anti–fake-pick):** `docs/PREDICTION_DB_SCORING_ANALYSIS_GUIDE_2026-04.md`
 
 ---
 
