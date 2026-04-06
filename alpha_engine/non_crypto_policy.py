@@ -16,7 +16,13 @@ BOND_SYMBOLS = {
     "TLT", "IEF", "HYG", "ZN=F",
 }
 
-NON_CRYPTO_CATEGORIES = {"forex", "equity", "commodity", "futures", "bond"}
+# Symbols that clamp as ETF (must match smart_picks_engine.ETF_SYMBOLS intent)
+ETF_SYMBOLS = {
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
+    "GLD", "SLV", "USO", "TLT", "IEF", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
+}
+
+NON_CRYPTO_CATEGORIES = {"forex", "equity", "etf", "commodity", "futures", "bond"}
 
 
 # Default stance: probation for all non-crypto unless a strategy explicitly earns
@@ -188,7 +194,7 @@ def normalize_asset_category(
     raw = {
         "stock": "equity",
         "stocks": "equity",
-        "etf": "equity",
+        # BUG FIX: ETF stays as "etf" - needs own TP/SL caps (5%/3% vs equity 8%/5%)
         "index": "equity",
         "fx": "forex",
     }.get(raw, raw)
@@ -200,6 +206,8 @@ def normalize_asset_category(
         return "bond"
     if sym in COMMODITY_SYMBOLS:
         return "commodity"
+    if sym in ETF_SYMBOLS:
+        return "etf"
     if raw in NON_CRYPTO_CATEGORIES:
         return raw
     if sym in FUTURES_SYMBOLS or sym.endswith("=F"):

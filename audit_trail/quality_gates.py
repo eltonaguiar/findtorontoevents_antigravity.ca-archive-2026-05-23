@@ -1014,7 +1014,16 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 
 def _non_crypto_active_raw_score_bypass(pick: Dict[str, Any]) -> bool:
     """Strong audited history can justify surfacing a low raw dashboard score."""
+    ac = str(pick.get("asset_class", "CRYPTO")).upper()
     n = _int(pick.get("history_trades", 0))
+    if ac in _NON_CRYPTO_AC:
+        if n < 15:
+            return False
+        if _ratio(pick.get("history_wr_bayes", 0)) >= 0.55:
+            return True
+        if _ratio(pick.get("history_wr", 0)) >= 0.55:
+            return True
+        return False
     if n < 30:
         return False
     if _ratio(pick.get("history_wr_bayes", 0)) >= 0.88:

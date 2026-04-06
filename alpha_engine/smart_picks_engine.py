@@ -273,6 +273,7 @@ NON_CRYPTO_POLICY = {
         "allowlist": {
             "cta_tsmom_blend", "forex_rsi2_mean_reversion",
             "ig_contrarian_sentiment", "myfxbook_retail_contrarian", "forex_carry_momentum",
+            "carry_trade_momentum",
         },
         "min_trades": 50,
         "min_wr": 50.0,
@@ -448,11 +449,14 @@ def _normalized_asset_class(pick):
         return "etf"
     if raw_cat in {"bond"}:
         return "bond"
-    if raw_cat in {"commodity", "futures"}:
+    if raw_cat in {"commodity", "commodities"}:
+        return "commodity"
+    if raw_cat in {"futures"}:
         return "futures"
     if raw_cat in {"equity", "stock", "penny"}:
         return "equity"
-    return "equity"
+    # BUG FIX: was "equity" - unrecognized picks contaminated non-crypto pool
+    return "unknown"
 
 
 def _has_source_provenance(pick):
@@ -462,7 +466,35 @@ def _has_source_provenance(pick):
 
 def _is_non_crypto(pick):
     """Return True if pick is forex/equity/ETF/futures/bond rather than crypto."""
-    return _normalized_asset_class(pick) != "crypto"
+    ac = _normalized_asset_class(pick)
+    # "unknown" treated as crypto for scoring (unrecognized picks shouldn't enter non-crypto pool)
+    return ac not in ("crypto", "unknown")
+
+def _nc_policy_merge_fields(source_pick, scored_pick):
+    """Prefer post-score_pick fields (clamped RR, updated confidence) over raw source."""
+    merged = dict(source_pick)
+    if not scored_pick:
+        return merged
+    for k in (
+        "rr",
+        "risk_reward",
+        "confidence",
+        "elite_score",
+        "score",
+        "take_profit",
+        "stop_loss",
+        "entry_price",
+        "ml_composite",
+        "ml_score",
+    ):
+        if k not in scored_pick:
+            continue
+        v = scored_pick.get(k)
+        if v is None or v == "":
+            continue
+        merged[k] = v
+    return merged
+
 
 def _non_crypto_policy_block_reason(source_pick, scored_pick):
     asset_class = _normalized_asset_class(source_pick)
@@ -474,18 +506,20 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     if strategy not in policy["allowlist"]:
         return f"allowlist:{asset_class}"
 
-    conf = _as_float(source_pick.get("confidence"), default=0.0)
+    gate = _nc_policy_merge_fields(source_pick, scored_pick)
+
+    conf = _as_float(gate.get("confidence"), default=0.0)
     if conf < policy["min_conf"] or conf > policy["max_conf"]:
         return f"confidence:{conf:.2f}"
 
-    rr = _as_float(scored_pick.get("rr"), default=0.0)
+    rr = _as_float(gate.get("rr") or gate.get("risk_reward"), default=0.0)
     if rr < policy["min_rr"]:
         return f"rr:{rr:.2f}"
 
     # Use ml_composite as primary admission score; fall back to elite_score
     # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
-    _ml_comp_val, _ = _compute_ml_composite(source_pick)
-    elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
+    _ml_comp_val, _ = _compute_ml_composite(gate)
+    elite = _as_float(gate.get("elite_score", gate.get("score", 0)), default=0.0)
     # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
     if _ml_comp_val < 0.3 and elite < policy["min_score"]:
         return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
@@ -583,9 +617,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if live_price <= tp: return None  # TP already hit
             if live_price >= sl: return None  # SL already hit
 
-    non_crypto = asset_class != "crypto"
+    # "unknown" uses crypto-style scoring; only explicit non-crypto classes differ
+    non_crypto = asset_class not in ("crypto", "unknown")
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
+    if non_crypto and asset_class in ("equity", "etf") and direction in ("LONG", "BUY"):
+        try:
+            from alpha_engine.non_crypto_quality_gate import vix_smart_picks_confidence_mult
+        except ImportError:
+            from non_crypto_quality_gate import vix_smart_picks_confidence_mult
+        conf = conf * vix_smart_picks_confidence_mult(str(strat_name or ""))
 
     # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
     # Check if ANY copy trader still holds this symbol in same direction.
@@ -834,7 +875,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     mtf_agreement_ratio = "N/A"
     mtf_score_adj = 0
     mtf_recommendation = "NO_DATA"
-    if _HAS_MTF_GATE and asset_class == "crypto":
+    if _HAS_MTF_GATE and asset_class in ("crypto", "unknown"):
         try:
             mtf_dir = "BULL" if direction in ("LONG", "BUY") else "BEAR"
             mtf_result = _check_mtf(sym, mtf_dir)
@@ -977,6 +1018,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
+        "confidence": conf,
         "elite_score": elite, "entry": entry, "live": live_price,
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
@@ -1602,7 +1644,12 @@ def run():
     # a separate capped allocation (MAX_NON_CRYPTO_PICKS) so they can
     # never displace profitable crypto positions on the leaderboard.
     crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() == "CRYPTO"]
-    non_crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"]
+    _NC_PORTFOLIO_AC = frozenset(
+        {"FOREX", "EQUITY", "ETF", "FUTURES", "BOND", "COMMODITY"},
+    )
+    non_crypto_scored = [
+        p for p in scored if str(p.get("asset_class", "")).upper() in _NC_PORTFOLIO_AC
+    ]
     for p in non_crypto_scored:
         p["quarantine"] = "non_crypto_pool"
     log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
@@ -1671,7 +1718,8 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
+        # Sort by smart_score first - ML models trained on crypto, smart_score includes regime adjustment
+        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("smart_score", 0), -x.get("ml_composite", 0)))[:min(slots_left, nc_budget)]
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:

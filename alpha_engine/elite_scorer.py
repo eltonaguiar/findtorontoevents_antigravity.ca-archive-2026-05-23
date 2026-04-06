@@ -2030,11 +2030,22 @@ def compute_elite_score(
     #      inadvertent suppression by crypto-centric filters.
     # =========================================================================
     _asset_class = (pick.get("asset_class") or pick.get("category") or "crypto").strip().lower()
-    is_non_crypto = any(t in _asset_class for t in ["forex", "futures", "stock", "equity", "commodity"])
+    is_non_crypto = any(
+        t in _asset_class
+        for t in (
+            "forex",
+            "fx",
+            "futures",
+            "stock",
+            "equity",
+            "commodity",
+            "etf",
+            "bond",
+        )
+    )
 
     if is_non_crypto:
         regime_bonus = 10
-        breakdown["regime_bonus"] = regime_bonus
         breakdown["_regime_neutral_macro"] = True
         score += regime_bonus
         # Skip direction-aware crypto regime scoring below
@@ -2097,8 +2108,9 @@ def compute_elite_score(
                 regime_bonus = 0   # Extreme fear
     
     if not is_non_crypto:
-        breakdown["regime_bonus"] = regime_bonus
         score += regime_bonus
+    # Always set breakdown key so downstream consumers never get KeyError
+    breakdown["regime_bonus"] = regime_bonus
 
     # =========================================================================
     # Session bonus -- DISABLED per cross-AI consensus (Kimi audit: no edge)
