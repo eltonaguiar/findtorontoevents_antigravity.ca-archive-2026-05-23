@@ -122,6 +122,7 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 SYMBOL_BLOCKLIST = {
     "MATICUSDT",  # 0% WR on 553 closed picks — systematic failure
     "UUSDT",      # 0% WR on 23 picks, avg -2.26% per pick — noise asset
+    "JTOUSDT",    # 0% WR on 15 picks — 2026-04-06 audit
 }
 
 BANNED_SYSTEMS = {
@@ -143,6 +144,9 @@ BANNED_SYSTEMS = {
     "macd_crossover",                 # DNA mutation target triggered (35% WR)
     "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
+    # ── 2026-04-06 closed-picks audit (3,223 picks) ──────────────────
+    "proven_triple_ema_prop",         # 14.0% WR on 980 picks — catastrophic (name misleading)
+    "proven_propfirm_cons_prop",      # 17.0% WR on 1,088 picks — catastrophic (name misleading)
     # Portfolio optimization kills (2026-03-29)
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
@@ -176,6 +180,8 @@ PROVEN_WINNERS = {
     # Revival promotions (confirmed by Monte Carlo / Copilot)
     "basket_corr_gate_mut":                    {"boost": 12, "wr": 92.9},
     "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
+    # 2026-04-06 audit promotions
+    "volume_profile_deviation":              {"boost": 10, "wr": 55.8},  # 55.8% WR on 129 closed picks
 }
 PROVEN_PREFIXES = {
     "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
@@ -686,7 +692,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 pick_mode = "SWING"
             else:
                 pick_mode = "SCALP"  # Default: treat unknown crypto as SCALP (stricter)
-    _conf_floor = 0.65 if (asset_class == "crypto" and pick_mode == "SCALP") else 0.55
+    # 2026-04-06 audit: 0.65-0.70 band = 14.2% WR on 928 picks — WORSE than <0.55 (39.8% WR)
+    # Previous floor was 0.65 — directly depositing picks into the worst band.
+    _conf_floor = 0.70 if (asset_class == "crypto" and pick_mode == "SCALP") else 0.55
     if asset_class == "crypto" and 0 < conf < _conf_floor:
         if strat_name not in PROVEN_WINNERS:
             return None
@@ -935,14 +943,41 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # 15. HIGH CONFIDENCE BONUS (2026-04-06 closed-picks audit)
     # conf >= 0.80: 79% WR, avg +0.13% — clear institutional-grade threshold
-    # conf 0.60-0.69: 23% WR (1863 picks) — dangerously misleading band
+    # conf 0.65-0.70 (now filtered): was 14.2% WR on 928 picks — floor raised to 0.70
     _conf_adjustment = 0
     if conf >= 0.80:
         _conf_adjustment = +12  # Empirical: 79% WR at this threshold
-    elif 0.60 <= conf < 0.65 and pick_mode == "SCALP":
-        _conf_adjustment = -8   # This band drove most SCALP losses
+    elif 0.70 <= conf < 0.75 and pick_mode == "SCALP":
+        _conf_adjustment = -4   # 0.70-0.75 band: 33.3% WR — mild underperformer
     if _conf_adjustment != 0:
         score = max(0, min(100, score + _conf_adjustment))
+
+    # 16. DAY-OF-WEEK SCORING (2026-04-06 deep analysis)
+    # DoW WR gap: 11.7 pp between Wed (33.6%) and Thu (21.9%).
+    # SWING Tuesday 100% WR (12/12); SWING Sunday 0% WR (11/11).
+    _dow_adjustment = 0
+    try:
+        import datetime as _dt
+        _now_dow = _dt.datetime.now(_dt.timezone.utc).weekday()  # 0=Mon … 6=Sun
+        _DOW_ADJUST = {0: -7, 3: -10, 6: -7, 1: +8, 2: +6}     # Mon=-7, Thu=-10, Sun=-7, Tue=+8, Wed=+6
+        _dow_adjustment = _DOW_ADJUST.get(_now_dow, 0)
+        # SWING Tuesday mega-bonus: 12/12 wins historically (p<0.0002)
+        if pick_mode == "SWING" and _now_dow == 1:
+            _dow_adjustment += 15
+        # SWING Sunday hard block: 0/11 wins; weekend thin liquidity destroys SWING
+        if pick_mode == "SWING" and _now_dow == 6:
+            log.info("Filtered %s: SWING Sunday hard block (0%% WR historically)", sym)
+            return None
+    except Exception:
+        _dow_adjustment = 0
+    if _dow_adjustment != 0:
+        score = max(0, min(100, score + _dow_adjustment))
+
+    # 17. POSITION MODE HARD BLOCK (2026-04-06)
+    # POSITION BUY: 0/13 wins, avg -1.178%. Disable entirely.
+    if pick_mode == "POSITION":
+        log.info("Filtered %s: POSITION mode blocked (0%% WR on 13 historical picks)", sym)
+        return None
 
     # Build concise explanation with only the strong factors
     explanation_parts = []
