@@ -1,73 +1,77 @@
 {
-  "checked_at": "2026-04-06T12:12:47+00:00",
+  "checked_at": "2026-04-06T13:23:34.443103+00:00",
   "edge_picks_found": [
     {
       "tier": "B",
-      "symbol": "ETHUSDT",
-      "direction": "SHORT",
-      "strategy": "battleground_contrarian_sell_mut",
-      "source_system": "dna_winner_picks",
-      "confidence": 0.72,
-      "entry_price": 2133.15,
-      "take_profit": 2101.18,
-      "stop_loss": 2157.12,
-      "id": "dna_winner_picks_ETHUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.275273+0000"
+      "reason": "dna_winner SHORT 69% WR PF4.66",
+      "pick": {
+        "id": "dna_winner_picks_ETHUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.275273+0000",
+        "symbol": "ETHUSDT",
+        "direction": "SHORT",
+        "strategy": "battleground_contrarian_sell_mut",
+        "source_system": "dna_winner_picks",
+        "confidence": 0.72,
+        "score": 42,
+        "entry_price": 2133.15,
+        "current_price": 2128.92,
+        "take_profit": 2101.18,
+        "stop_loss": 2157.12
+      }
     },
     {
       "tier": "B",
-      "symbol": "BTCUSDT",
-      "direction": "SHORT",
-      "strategy": "battleground_contrarian_sell_mut",
-      "source_system": "dna_winner_picks",
-      "confidence": 0.6889,
-      "entry_price": 69135.02,
-      "take_profit": 68402.67,
-      "stop_loss": 69684.28,
-      "id": "dna_winner_picks_BTCUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.270480+0000"
+      "reason": "dna_winner SHORT 69% WR PF4.66",
+      "pick": {
+        "id": "dna_winner_picks_BTCUSDT_SHORT_battleground_contrarian_sell_mut_20260406T031906.270480+0000",
+        "symbol": "BTCUSDT",
+        "direction": "SHORT",
+        "strategy": "battleground_contrarian_sell_mut",
+        "source_system": "dna_winner_picks",
+        "confidence": 0.6889,
+        "score": 0,
+        "entry_price": 69135.02,
+        "current_price": 69103.22,
+        "take_profit": 68402.67,
+        "stop_loss": 69684.28
+      }
     }
   ],
   "data_freshness": {
-    "okx_picks": {
-      "last_modified": "2026-04-06T12:12:29.489086+00:00",
-      "age_minutes": 0.3,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-04-06T13:22:31+00:00",
       "stale": false
     },
-    "bybit_picks": {
-      "last_modified": "2026-04-06T12:12:29.481086+00:00",
-      "age_minutes": 0.3,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-04-06T13:22:31+00:00",
       "stale": false
     },
-    "bitget_picks": {
-      "last_modified": "2026-04-06T03:17:35.562602+00:00",
-      "age_minutes": 535.2,
-      "stale": true
+    "copy_trader_intel/data/bitget_picks.json": {
+      "last_modified": "2026-04-06T03:17:35+00:00",
+      "stale": true,
+      "age_hours": 10.1
     },
-    "polymarket_picks": {
-      "last_modified": "2026-04-06T03:17:35.602710+00:00",
-      "age_minutes": 535.2,
-      "stale": true
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-04-06T03:17:35+00:00",
+      "stale": true,
+      "age_hours": 10.1
     },
-    "highscore_active_picks": {
-      "last_modified": "2026-04-06T12:12:29.481086+00:00",
-      "age_minutes": 0.3,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-04-06T13:22:31+00:00",
       "stale": false
     },
-    "polymarket_signals": {
-      "last_modified": "2026-04-06T12:12:29.045086+00:00",
-      "age_minutes": 0.3,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-04-06T13:22:30+00:00",
       "stale": false
     },
-    "kalshi_signals": {
-      "last_modified": "2026-04-06T12:12:29.037086+00:00",
-      "age_minutes": 0.3,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-04-06T13:22:30+00:00",
       "stale": false
     },
-    "prediction_market_whales": {
-      "last_modified": "2026-04-06T12:12:29.049086+00:00",
-      "age_minutes": 0.3,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-04-06T13:22:30+00:00",
       "stale": false
     }
   },
   "recommendation": "TRADE",
-  "notes": "2 Tier-B dna_winner SHORT picks qualify (ETHUSDT, BTCUSDT, 69% WR n=13 PF 4.66). No Tier-A fear_greed/LONG picks active. bitget_picks and polymarket_picks stale (535 min) but dna_winner picks do not depend on those feeds. Core pipeline fresh."
+  "notes": "2 Tier-B edge picks (dna_winner SHORT). bitget_picks and polymarket_picks stale ~10h but core signals fresh. No Tier-A fear_greed picks active. Filtered out: prediction_market_consensus (no backtest), alpha_engine LONG (37% WR), confidence>=0.90 picks."
 }
