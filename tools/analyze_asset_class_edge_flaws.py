@@ -70,6 +70,97 @@ def _strategy_stats(rows: List[dict], min_n: int = 5) -> Tuple[List[dict], List[
     return worst, best
 
 
+def _direction_breakdown(rows: List[dict]) -> List[Dict[str, Any]]:
+    by: Dict[str, List[float]] = defaultdict(list)
+    for p in rows:
+        d = str(p.get("direction") or "UNKNOWN").upper()
+        if d not in ("LONG", "SHORT"):
+            d = "OTHER"
+        pnl = _float(p.get("pnl_pct"))
+        if math.isfinite(pnl):
+            by[d].append(pnl)
+    out = []
+    for d in ("LONG", "SHORT", "OTHER"):
+        xs = by.get(d) or []
+        if len(xs) < 1:
+            continue
+        a = np.array(xs, dtype=np.float64)
+        out.append(
+            {
+                "direction": d,
+                "n": len(a),
+                "win_rate_pct": round(float(100 * np.mean(a > 0)), 2),
+                "mean_pnl_pct": round(float(np.mean(a)), 4),
+                "median_pnl_pct": round(float(np.median(a)), 4),
+            }
+        )
+    return out
+
+
+def _exit_reason_mix(rows: List[dict], top: int = 6) -> List[Dict[str, Any]]:
+    c: Dict[str, int] = defaultdict(int)
+    for p in rows:
+        r = str(p.get("exit_reason") or "unknown").strip() or "unknown"
+        if len(r) > 48:
+            r = r[:45] + "..."
+        c[r] += 1
+    total = sum(c.values()) or 1
+    items = sorted(c.items(), key=lambda x: -x[1])[:top]
+    return [
+        {"exit_reason": k, "n": v, "pct_of_asset": round(100.0 * v / total, 2)}
+        for k, v in items
+    ]
+
+
+def _source_system_deep(
+    rows: List[dict],
+    enrich_row,
+    aud_mod: Any,
+    min_n: int = 25,
+    top_k: int = 10,
+) -> List[Dict[str, Any]]:
+    """Per source_system: volume, outcomes, Spearman(smart/ml vs pnl)."""
+    by: Dict[str, List[dict]] = defaultdict(list)
+    for p in rows:
+        src = str(p.get("source_system") or "unknown")[:80]
+        by[src].append(p)
+    rows_out = []
+    for src, rs in sorted(by.items(), key=lambda x: -len(x[1])):
+        if len(rs) < min_n:
+            continue
+        en = [enrich_row(p) for p in rs]
+        pnl = np.array([_float(e.get("pnl_pct")) for e in en], dtype=np.float64)
+        sm = np.array([_float(e.get("smart_score")) for e in en], dtype=np.float64)
+        ml = np.array([_float(e.get("ml_composite_score")) for e in en], dtype=np.float64)
+        sc = np.array([_float(e.get("score")) for e in en], dtype=np.float64)
+        m = np.isfinite(pnl) & np.isfinite(sm)
+        rho_smart = (
+            round(float(aud_mod.spearman(sm[m], pnl[m])), 4) if m.sum() >= 20 else float("nan")
+        )
+        m2 = np.isfinite(pnl) & np.isfinite(ml)
+        rho_ml = (
+            round(float(aud_mod.spearman(ml[m2], pnl[m2])), 4) if m2.sum() >= 20 else float("nan")
+        )
+        m3 = np.isfinite(pnl) & np.isfinite(sc)
+        rho_score = (
+            round(float(aud_mod.spearman(sc[m3], pnl[m3])), 4) if m3.sum() >= 20 else float("nan")
+        )
+        rows_out.append(
+            {
+                "source_system": src,
+                "n": len(rs),
+                "win_rate_pct": round(float(100 * np.mean(pnl > 0)), 2),
+                "mean_pnl_pct": round(float(np.mean(pnl)), 4),
+                "spearman_smart_pnl": rho_smart,
+                "spearman_ml_pnl": rho_ml,
+                "spearman_score_pnl": rho_score,
+            }
+        )
+        if len(rows_out) >= top_k:
+            break
+    return rows_out
+
+
 def _base_outcomes(rows: List[dict]) -> Dict[str, Any]:
     pnls = [_float(p.get("pnl_pct")) for p in rows]
     pnls = [x for x in pnls if math.isfinite(x)]
@@ -258,6 +349,7 @@ def _write_markdown(
         "- **EQUITY** is **deeply negative on average** (~−0.78% mean) with **low win rate** (~35%) even though **elite_score ranks outcomes** (ρ ≈ **0.35**) better than smart_score — scoring can sort names, but **what gets traded** (strategies like dividend/value/earnings scouts) is **toxic**; need **allowlist / gates**, not only reweighting.",
         "- **FOREX** is **negative mean**, **weak headline score** vs PnL (ρ ≈ **0.02**), and **confidence is noise or inverse** — **recalibrate or drop confidence** for FX; treat as **experimental** until discrimination improves.",
         "- **Strategy tails:** crypto **`st_rsi_momentum_confluence`** shows large negative mean with high n; equity **dividend/value/earnings** clusters dominate the losers table — align with rolling **strategy expectancy** penalties in `quality_gates` / registry.",
+        "- **Deeper cuts (this run):** §2.1 **LONG vs SHORT** by asset; §2.2 top **`source_system`** buckets with **ρ(smart)** vs **ρ(ml)** vs **ρ(score)** (detect feeds where ML composite adds no rank info); §2.3 **exit_reason** mix (TP/SL/expiry concentration).",
         "",
         "---",
         "",
@@ -284,8 +376,8 @@ def _write_markdown(
     lines.append("")
     lines.append("## 2. Per–asset-class outcomes & score correlation")
     lines.append("")
-    lines.append("| Asset | n | WR % | Mean PnL % | ρ(smart,pnl) | ρ(elite,pnl) | ρ(conf,pnl) |")
-    lines.append("|-------|--:|-----:|-----------:|-------------:|-------------:|------------:|")
+    lines.append("| Asset | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(elite) | ρ(conf) |")
+    lines.append("|-------|--:|-----:|-----------:|---------:|------:|---------:|--------:|")
 
     for ac in sorted(by_asset.keys(), key=lambda k: -(by_asset[k].get("base_outcomes") or {}).get("n", 0)):
         block = by_asset[ac]
@@ -301,18 +393,87 @@ def _write_markdown(
             return "%.3f" % x
 
         lines.append(
-            "| %s | %s | %s | %s | %s | %s | %s |"
+            "| %s | %s | %s | %s | %s | %s | %s | %s |"
             % (
                 ac,
                 bo.get("n", ""),
                 bo.get("win_rate_pct", ""),
                 bo.get("mean_pnl_pct", ""),
                 rhow("smart_score"),
+                rhow("ml_composite_score"),
                 rhow("elite_score"),
                 rhow("confidence"),
             )
         )
     lines.append("")
+
+    lines.append("### 2.1 Direction split (LONG vs SHORT)")
+    lines.append("")
+    for ac in sorted(by_asset.keys(), key=lambda k: -(by_asset[k].get("base_outcomes") or {}).get("n", 0)):
+        dd = by_asset[ac].get("direction_breakdown") or []
+        if not dd:
+            continue
+        lines.append("**%s**" % ac)
+        lines.append("")
+        lines.append("| Direction | n | WR % | Mean PnL % |")
+        lines.append("|-----------|--:|-----:|------------:|")
+        for r in dd:
+            lines.append(
+                "| %s | %s | %s | %s |"
+                % (
+                    r.get("direction", ""),
+                    r.get("n", ""),
+                    r.get("win_rate_pct", ""),
+                    r.get("mean_pnl_pct", ""),
+                )
+            )
+        lines.append("")
+
+    lines.append("### 2.2 Top `source_system` feeds (by volume) + score–PnL ρ")
+    lines.append("")
+    lines.append("Min **n = 25** per row. Shows whether **ML composite** tracks PnL inside each feed.")
+    lines.append("")
+    for ac in sorted(by_asset.keys(), key=lambda k: -(by_asset[k].get("base_outcomes") or {}).get("n", 0)):
+        ss = by_asset[ac].get("source_system_deep") or []
+        if not ss:
+            continue
+        lines.append("**%s**" % ac)
+        lines.append("")
+        lines.append("| source_system | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(score) |")
+        lines.append("|---------------|--:|-----:|-----------:|---------:|------:|---------:|")
+        for r in ss:
+            def fmt_r(x):
+                if x is None or (isinstance(x, float) and math.isnan(x)):
+                    return "—"
+                return "%.3f" % float(x)
+
+            lines.append(
+                "| %s | %s | %s | %s | %s | %s | %s |"
+                % (
+                    str(r.get("source_system", ""))[:42].replace("|", "/"),
+                    r.get("n", ""),
+                    r.get("win_rate_pct", ""),
+                    r.get("mean_pnl_pct", ""),
+                    fmt_r(r.get("spearman_smart_pnl")),
+                    fmt_r(r.get("spearman_ml_pnl")),
+                    fmt_r(r.get("spearman_score_pnl")),
+                )
+            )
+        lines.append("")
+
+    lines.append("### 2.3 Exit reason mix (top drivers)")
+    lines.append("")
+    for ac in sorted(by_asset.keys(), key=lambda k: -(by_asset[k].get("base_outcomes") or {}).get("n", 0)):
+        er = by_asset[ac].get("exit_reason_top") or []
+        if not er:
+            continue
+        lines.append("**%s**" % ac)
+        for r in er:
+            lines.append(
+                "- `%s` — **%s%%** of closes (n=%s)"
+                % (r.get("exit_reason", ""), r.get("pct_of_asset", ""), r.get("n", ""))
+            )
+        lines.append("")
 
     lines.append("---")
     lines.append("")
@@ -389,6 +550,11 @@ def main() -> int:
         analyzed["base_outcomes"] = _base_outcomes(rows)
         analyzed["strategies_worst"] = worst
         analyzed["strategies_best"] = best
+        analyzed["direction_breakdown"] = _direction_breakdown(rows)
+        analyzed["exit_reason_top"] = _exit_reason_mix(rows)
+        analyzed["source_system_deep"] = _source_system_deep(
+            rows, enrich_row, aud, min_n=25, top_k=10
+        )
         by_asset[ac] = analyzed
 
     edges, flaws = _derive_edges_flaws(by_asset)
@@ -402,6 +568,7 @@ def main() -> int:
         "method": {
             "slice_analyzer": "tools/analyze_audit_scores_vs_pnl.analyze_slice",
             "enrichment": "enrich_row (smart_score backfilled via quality_gates)",
+            "deep_slices": "direction_breakdown, exit_reason_top, source_system_deep (Spearman smart/ml/score vs pnl, min_n=25)",
         },
     }
 
