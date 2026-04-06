@@ -189,8 +189,9 @@ jobs:
           git config --local user.name "GitHub Action"
           
           git add genome/active_picks.json
-          git add -f genome/strategy_registry.db
-          git add -f genome/phoenix_registry.db 2>/dev/null || true
+          # FIX 2026-04-06: removed -f genome/strategy_registry.db and phoenix_registry.db
+          # strategy_registry.db grew past 100MB causing GitHub push rejection.
+          # DB files stay as workflow artifacts only (upload-artifact step above).
           git add genome/results/
           
           if git diff --staged --quiet; then

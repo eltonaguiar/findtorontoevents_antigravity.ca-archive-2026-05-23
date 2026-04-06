@@ -77,7 +77,9 @@ jobs:
         run: |
           git config user.name "DARWIN ENGINE"
           git config user.email "darwin@antigravity.ca"
-          git add genome/data/*.json genome/results/revival_*.json genome/*.db 2>/dev/null || true
+          # FIX 2026-04-06: removed genome/*.db — strategy_registry.db grew past 100MB
+          # causing GitHub push rejection. DB files should stay as artifacts only.
+          git add genome/data/*.json genome/results/revival_*.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No new picks to commit"
           else
