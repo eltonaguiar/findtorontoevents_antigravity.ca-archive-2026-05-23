@@ -33,15 +33,32 @@ def main() -> int:
     buf: list[str] = []
     current_insert_table: str | None = None
 
+    def count_insert_rows(chunk: str) -> int:
+        """Rows in one INSERT batch: max of ),( delimiters and value lines starting with '('.
+
+        phpMyAdmin often emits VALUES then one tuple per line; ),( may not appear.
+        """
+        if "VALUES" not in chunk.upper():
+            return 0
+        n_delim = chunk.count("),(") + 1
+        n_paren_lines = 0
+        for line in chunk.splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            if s.upper().startswith("INSERT "):
+                continue
+            if s.startswith("("):
+                n_paren_lines += 1
+        return max(n_delim, n_paren_lines)
+
     def flush_insert() -> None:
         nonlocal current_insert_table, buf
         if not current_insert_table or not buf:
             buf = []
             return
         chunk = "".join(buf)
-        n = chunk.count("),(") + 1
-        if "VALUES" not in chunk.upper() and "),(" not in chunk:
-            n = 0
+        n = count_insert_rows(chunk)
         rows_per_table[current_insert_table] += n
         buf = []
         current_insert_table = None

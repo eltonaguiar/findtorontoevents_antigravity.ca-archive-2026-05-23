@@ -13,17 +13,25 @@ This note is derived from **streaming the dump** (header, all `CREATE TABLE` blo
 
 ## 1. Why the file is huge
 
-| Table (approx rows from `),(` batch counting) | ~Rows | Role |
-|-----------------------------------------------|------:|------|
-| **`bt_backtest_trades`** | **~80,712** | Bulk imported historical/simulated trades (`raw_data` JSON, multi-asset enums) — **dominant row count and likely most bytes** |
-| `at_filter_log` | ~1,923 | Gate/filter reasons per pick path |
-| `at_raw_picks` | ~1,551 | Aggregator raw picks (UUID `id`, `raw_payload`, TP/SL, outcome fields) |
-| `at_discord_notifications` | ~487 | Discord notification audit |
-| Remaining tables | small → medium | See §3 |
+Almost all bytes are **`bt_backtest_trades`**: multi-line `INSERT`s with **one tuple per line** and large **`raw_data` JSON**. An early parser that only counted `),(` on a single line reported **~80k** rows — that was **wrong**.
 
-**Caveat:** phpMyAdmin often uses **multi-line** `INSERT` (one `(…),` per line). Row counts from counting `),(` **only on the same line** undercount tables like `algorithms` (verified **142** algorithm rows by counting lines starting with `(` in the first `INSERT INTO \`algorithms\`` block). Treat script output as **lower bound** for those tables; `bt_backtest_trades` is still the bulk.
+**Updated (2026-04-02):** `tools/analyze_sql_dump_stats.py` now takes  
+`max("),(" delimiters, lines starting with `(` inside each INSERT batch)`  
+per table (summed across all batches). Spot-check with `SELECT COUNT(*)` after restoring the dump if you need audit-grade counts.
 
-**Tool:** `python tools/analyze_sql_dump_stats.py "<path-to-dump.sql>"` — improves over time; for exact counts use `mysql` on the live DB or `wc`/custom parsers per INSERT style.
+| Table | ~Rows (revised stream count) | Role |
+|-------|-----------------------------:|------|
+| **`bt_backtest_trades`** | **~3,501,788** | Bulk imported backtest/simulated trades — **drives file size** |
+| **`at_filter_log`** | **~598,771** | Gate/filter audit trail |
+| **`at_audit_events`** | **~36,635** | Event log + JSON payloads |
+| **`at_discord_gate_log`** | **~19,905** | Discord gate diagnostics |
+| **`at_raw_picks`** | **~65,154** | Aggregator raw picks |
+| **`at_consensus_picks`** | **~7,119** | Consensus layer (smaller than raw — expected) |
+| **`alpha_picks`** | **~3,777** | Equity-style scored picks |
+| **`algorithms`** | **142** | Strategy catalog |
+| `at_strategy_stats` | 0 (empty in this dump) | Rollups may be computed elsewhere |
+
+**Tool:** `python tools/analyze_sql_dump_stats.py "<path-to-dump.sql>"` → TSV to stdout.
 
 ---
 
@@ -81,24 +89,69 @@ Shared **`asset_class` enum:** `CRYPTO`, `FOREX`, `EQUITY`, `PENNY_STOCK`, `MEME
 | `bt_backtest_runs` | Import run metadata: `source_db`, `source_table`, strategy, asset class, headline metrics |
 | `bt_backtest_trades` | **Very large** trade-level history: direction, TP/SL, times, `pnl_pct`, **`raw_data` JSON** |
 
-**Implication:** The **4 GB** dump is not “millions of live picks”; it is largely **historical backtest rows + JSON**. For prediction **quality**, prioritize joins among **`at_raw_picks` / `at_consensus_picks` / `alpha_picks`** and closed `status` / `pnl_pct`, not raw `bt_*` volume unless you explicitly study that import source.
+**Implication:** The **~4 GB** dump is **mostly `bt_backtest_trades`** (~3.5M rows of JSON-heavy history), **not** live aggregator volume. For **operational** prediction quality, prioritize **`at_raw_picks` / `at_consensus_picks` / `alpha_picks`** and closed `pnl_pct`. Use **`bt_*`** only when the research question explicitly targets those import runs (`source_db`, `source_table` on `bt_backtest_runs`).
 
 ---
 
-## 3. Approximate row counts (streaming helper)
+## 3. Full per-table stream counts (this extract)
 
-From `tools/analyze_sql_dump_stats.py` (same-line `),(` batches — see §1 caveat):
+Regenerate anytime:
+
+`python tools/analyze_sql_dump_stats.py "C:\Users\zerou\Downloads\ejaguiar1_stocks_apr62026_extract.sql"`
+
+Snapshot from that command (2026-04-02), **sorted by row count (desc)**:
 
 ```
-at_raw_picks          ~1,551
-at_consensus_picks    ~79
-at_filter_log         ~1,923
-at_discord_notifications ~487
-bt_backtest_trades    ~80,712
-alpha_factor_scores   ~38
-alpha_fundamentals    ~134
-algorithms            undercounted (true count 142 by line parse)
+3501788  bt_backtest_trades
+598771   at_filter_log
+65154    at_raw_picks
+36635    at_audit_events
+19905    at_discord_gate_log
+14775    at_discord_notifications
+14411    at_aggregation_runs
+11752    at_local_picks
+7119     at_consensus_picks
+4422     audit_log
+3777     alpha_picks
+2538     algorithm_rolling_perf
+2132     alpha_factor_scores
+2132     alpha_fundamentals
+1614     at_permutation_picks
+1581     at_discord_sent
+1006     at_incubator_backtest_results
+857      at_large_backtest_results
+684      audit_trails
+536      alpha_refresh_log
+410      at_strategy_symbol_performance
+304      at_raw_picks_anomaly_log
+285      bt_backtest_runs
+220      alpha_earnings
+209      at_incubator_strategies
+165      alpha_macro
+142      algorithms
+121      at_signal_outcomes
+50       backtest_trades
+28       at_permutation_snapshots
+23       algorithm_performance
+2        backtest_results
+1        alpha_status
+0        at_strategy_stats, at_sqlite_imports, at_discord_gate_state
 ```
+
+### Next steps — done in repo
+
+| Step | Status |
+|------|--------|
+| Fix dump row counter for multiline `INSERT` | Done — `tools/analyze_sql_dump_stats.py` |
+| Read-only SQL templates for score / filter / consensus analytics | Done — `tools/sql/ejaguiar1_stocks_readonly_analytics.sql` |
+| Dashboard JSON score vs `pnl_pct` (Spearman / quintiles) | Run: `python tools/analyze_audit_scores_vs_pnl.py` → `tools/data/score_pnl_analysis.json`. Example (2026-04-02, repo `audit_dashboard/data/dashboard_data.json`): strongest rank correlation was **`elite_score` on recent closed non-crypto** (Spearman ≈ **0.35**); **`smart_score` on crypto** closed ≈ **0.23**. Re-run after refreshing JSON. |
+
+### Next steps — need live DB or SQL restore
+
+1. **`SHOW TABLES`** on `mysql.50webs.com` — confirm extra tables vs this dump (`trading_picks`, `strategy_registry`, etc.).  
+2. Run **`SELECT COUNT(*)`** on `bt_backtest_trades` and `at_raw_picks` after import — validate stream counts (~3.5M / ~65k).  
+3. Execute §1–§6 queries in `tools/sql/ejaguiar1_stocks_readonly_analytics.sql` (confidence quintiles vs `pnl_pct`, `filter_reason` histogram).  
+4. Optional: export a **thin** slice (`WHERE recorded_at >= ... LIMIT` / by `asset_class`) for notebook work so you do not move multi-GB JSON repeatedly.
 
 ---
 
@@ -128,6 +181,8 @@ algorithms            undercounted (true count 142 by line parse)
 - `live-monitor/api/db_config.php` — `ejaguiar1_stocks` credentials pattern (env on deploy)  
 - `EDGE_FINDINGS_2026-04-06.md` — Part 4 MySQL discussion  
 - `docs/PREDICTION_DB_SCORING_ANALYSIS_GUIDE_2026-04.md` — JSON vs SQL, Redis envelopes  
+- `tools/sql/ejaguiar1_stocks_readonly_analytics.sql` — analytics query templates  
+- `tools/analyze_audit_scores_vs_pnl.py` — IC / quintiles on `audit_dashboard/data/dashboard_data.json`  
 
 ---
 
@@ -136,3 +191,4 @@ algorithms            undercounted (true count 142 by line parse)
 | Date | Change |
 |------|--------|
 | 2026-04-02 | Initial analysis from `ejaguiar1_stocks_apr62026_extract.sql` stream parse |
+| 2026-04-02 | Multiline INSERT row counting fixed; revised row estimates (~3.5M `bt_backtest_trades`); SQL templates + next-steps checklist |
