@@ -1340,6 +1340,8 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "connors_rsi2_scanner":             "momentum",
     "triple_rsi_scanner":               "momentum",
     "vix_spike_reversal_scanner":       "sentiment",
+    "vix_reversal":                     "sentiment",   # structural edge: buy VIX spikes + crypto fear capitulation
+    "leveraged_etf_decay":              "structure",   # structural edge: short 3x bear ETFs (volatility drag)
     "turn_of_month_scanner":            "sentiment",
     "earnings_gap_reversal_scanner":    "volatility",
     "gap_reversal_tech_stocks":         "volatility",
