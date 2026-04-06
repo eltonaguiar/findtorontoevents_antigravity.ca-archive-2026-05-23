@@ -268,18 +268,27 @@ CRYPTO_STRATEGY_HINTS = (
 )
 NON_CRYPTO_POLICY = {
     "forex": {
-        "allowlist": {"cta_tsmom_blend", "forex_rsi2_mean_reversion"},
+        # 2026-04-06: Added ig_contrarian_sentiment (retail-vs-institutional fade),
+        # myfxbook_retail_contrarian (myfxbook herd fade), forex_carry_momentum
+        "allowlist": {
+            "cta_tsmom_blend", "forex_rsi2_mean_reversion",
+            "ig_contrarian_sentiment", "myfxbook_retail_contrarian", "forex_carry_momentum",
+        },
         "min_trades": 50,
         "min_wr": 50.0,
         "min_pf": 1.10,
         "min_score": 75,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.75,
+        "max_conf": 0.80,  # raised from 0.75 — 0.75 was blocking valid high-conf forex signals
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
-        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
+        # 2026-04-06: Added stocks_ema_golden_cross (common institutional entry signal)
+        "allowlist": {
+            "post-earnings-rev-scout", "quality-momentum-scout",
+            "stocks_rsi2_pullback", "cot_positioning", "stocks_ema_golden_cross",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -290,7 +299,10 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "etf": {
-        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning"},
+        # 2026-04-06: Added cta_cross_asset_tsmom (CTA time-series momentum on ETFs)
+        "allowlist": {
+            "stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning", "cta_cross_asset_tsmom",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -312,14 +324,19 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "futures": {
-        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term", "futures_momentum", "futures_ema_stack_momentum"},
+        # 2026-04-06: Added cta_cross_asset_tsmom, cftc_cot_commercial_signal, futures_connors_rsi2
+        "allowlist": {
+            "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
+            "futures_momentum", "futures_ema_stack_momentum",
+            "cta_cross_asset_tsmom", "cftc_cot_commercial_signal", "futures_connors_rsi2",
+        },
         "min_trades": 10,
         "min_wr": 45.0,
         "min_pf": 1.05,
         "min_score": 68,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.80,
+        "max_conf": 0.90,  # raised from 0.80: futures momentum/COT signals can reach 0.85+
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
 }
@@ -488,10 +505,28 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
         _as_float(source_pick.get("profit_factor"), default=0.0),
         _as_float(source_pick.get("bt_profit_factor"), default=0.0),
     )
+    # Fix: pf=99.99 is a sentinel value meaning all-wins (infinite PF).
+    # This happens when there are closed trades with 0 losses.
+    # Treat it as pf=3.0 (high but realistic) so the pf gate does not incorrectly fail.
+    if pf >= 99.0:
+        pf = 3.0
     trust = str(source_pick.get("trust_tier") or "").strip().upper()
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
+
+    # 2026-04-06 fix: allowlisted strategies with zero track record data should not be
+    # permanently blocked just because we lack historical data. The allowlist itself is
+    # the trust signal. If trades=0 AND wr=0 AND pf=0, data is simply absent — treat
+    # as "validating" and skip track-record gates. Score/confidence/RR gates still apply.
+    _no_track_record = (trades == 0 and wr == 0.0 and pf == 0.0)
+    if _no_track_record:
+        log.debug(
+            "Non-crypto %s (%s): no track record — skipping trades/wr/pf gates (allowlist trust)",
+            source_pick.get("symbol", "?"), strategy,
+        )
+        return None  # allow through; score/conf/rr were already checked above
+
     if trades < policy["min_trades"]:
         return f"trades:{trades}"
     if wr < policy["min_wr"]:
