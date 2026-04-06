@@ -63,6 +63,8 @@ class GridTrader:
         short_unreal = sum(e - close for e in self.open_shorts)
         return self.cash + long_unreal + short_unreal
 
+_SYNTHETIC_WARNING = True  # WARNING: This function generates FAKE price data (seed=42). Results are NOT valid for live trading decisions. See SYNTHETIC_DATA_AUDIT_2026-04-06.md
+
 def generate_synthetic_data(n_bars=1000, start_price=100, volatility=0.01):
     np.random.seed(42)
     returns = np.random.normal(0, volatility, n_bars)
