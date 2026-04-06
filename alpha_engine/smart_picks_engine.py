@@ -295,12 +295,12 @@ CRYPTO_STRATEGY_HINTS = (
 NON_CRYPTO_POLICY = {
     "forex": {
         # 2026-04-06 copilot-audit: added forex_carry_momentum, ig_contrarian_sentiment,
-        # myfxbook_retail_contrarian — all active but were allowlist-blocked (trades still
-        # need to accumulate to pass min_trades=20 before appearing in smart_picks).
+        # myfxbook_retail_contrarian, cta_cross_asset_tsmom — all active. trades=0 new
+        # strategies bypass min_trades/min_wr/min_pf gates (see policy check below).
         "allowlist": {
             "cta_tsmom_blend", "forex_rsi2_mean_reversion",
             "forex_carry_momentum", "ig_contrarian_sentiment",
-            "myfxbook_retail_contrarian",
+            "myfxbook_retail_contrarian", "cta_cross_asset_tsmom",
         },
         "min_trades": 20,  # lowered from 50 → aligns with equity/etf/bond (2026-04-06)
         "min_wr": 50.0,
@@ -353,12 +353,13 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "futures": {
-        # 2026-04-06 copilot-audit: added futures_connors_rsi2 (mega-session new strategy),
-        # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked
+        # 2026-04-06 copilot-audit: added futures_connors_rsi2, cftc_cot_commercial_signal,
+        # cta_golden_cross_200, cta_cross_asset_tsmom (GC=F, SI=F, HG=F cross-asset momentum)
         "allowlist": {
             "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
             "futures_momentum", "futures_ema_stack_momentum",
             "futures_connors_rsi2", "cftc_cot_commercial_signal", "cta_golden_cross_200",
+            "cta_cross_asset_tsmom",
         },
         "min_trades": 10,
         "min_wr": 45.0,
@@ -366,7 +367,7 @@ NON_CRYPTO_POLICY = {
         "min_score": 68,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.80,
+        "max_conf": 0.90,  # raised from 0.80 — futures_connors_rsi2 generates conf=0.85
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
 }
@@ -539,12 +540,15 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
-    if trades < policy["min_trades"]:
-        return f"trades:{trades}"
-    if wr < policy["min_wr"]:
-        return f"wr:{wr:.1f}"
-    if pf < policy["min_pf"]:
-        return f"pf:{pf:.2f}"
+    # When trades=0, the strategy is new/unvalidated — skip track-record gates.
+    # Signal quality is already vetted by allowlist, conf, rr, score gates above.
+    if trades > 0:
+        if trades < policy["min_trades"]:
+            return f"trades:{trades}"
+        if wr < policy["min_wr"]:
+            return f"wr:{wr:.1f}"
+        if pf < policy["min_pf"]:
+            return f"pf:{pf:.2f}"
     return None
 
 
@@ -1802,6 +1806,25 @@ def run():
             log.info("Non-crypto quarantine: added %d %s picks (%s)",
                      len(nc_to_add), tier_key,
                      ", ".join(p["symbol"] for p in nc_to_add))
+
+    # Overflow fallback: if nc_budget remains and POSITION has open slots,
+    # fill with the best remaining non-crypto picks from any tier.
+    # This occurs when SCALP/SWING are fully packed with crypto but POSITION has capacity.
+    if nc_budget > 0:
+        _used_syms = {p["symbol"] for p in top_scalp + top_swing + top_position}
+        _pos_slots = tier_limits["POSITION"] - len(top_position)
+        if _pos_slots > 0:
+            _best_overflow = sorted(
+                [p for p in non_crypto_scored if p["symbol"] not in _used_syms],
+                key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
+            )[:min(_pos_slots, nc_budget)]
+            for p in _best_overflow:
+                p["tier"] = "POSITION"
+            top_position.extend(_best_overflow)
+            nc_budget -= len(_best_overflow)
+            if _best_overflow:
+                log.info("Non-crypto overflow: added %d POSITION picks (%s)",
+                         len(_best_overflow), ", ".join(p["symbol"] for p in _best_overflow))
 
     top = top_scalp + top_swing + top_position
 

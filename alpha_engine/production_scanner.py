@@ -159,7 +159,11 @@ except ImportError:
     _HAS_MISSED_OPP = False
 
 # Universe expander: catch top gainers, new listings, trending coins we're missing
-_HAS_UNIVERSE_EXPANDER = False
+try:
+    from universe_expander import get_expansion_for_scanner
+    _HAS_UNIVERSE_EXPANDER = True
+except ImportError:
+    _HAS_UNIVERSE_EXPANDER = False
 
 # Whale Concentration Index: Whale Alert, Etherscan, Arkham
 try:

@@ -78,6 +78,47 @@ def compute_blended_score(
     return round(blended, 2)
 
 
+def compute_bayesian_alpha_score(
+    trust_score: float | None,
+    tech_score: float | None,
+    confidence: float | None,
+    regime_multiplier: float = 1.0,
+    crowded_penalty: float = 1.0,
+) -> float:
+    """
+    Hedge Fund Roadmap: Bayesian Alpha Gate
+    Prioritizes trust-weighted signals over heuristic technical scores.
+
+    Formula:
+    (trust_score * 0.60) + (tech_score * 0.25) + (confidence * 0.15) * regime * crowded
+
+    Args:
+        trust_score: Historical reliability of the strategy/symbol (0-100)
+        tech_score: Raw technical/ML score (0-100)
+        confidence: Prediction confidence (0-100 or 0-1)
+        regime_multiplier: Market context multiplier (0.5 to 1.5)
+        crowded_penalty: Penalty for high concentration trades (0.5 to 1.0)
+
+    Returns:
+        Final Bayesian Alpha score (0-100)
+    """
+    trust = _float(trust_score, 50.0)
+    tech = _float(tech_score, 50.0)
+    conf = _float(confidence, 50.0)
+
+    # Normalize conf to 0-100 if 0-1
+    if conf >= 0 and conf <= 1.0:
+        conf = conf * 100
+
+    # Apply Bayesian blending
+    base_score = (trust * 0.60) + (tech * 0.25) + (conf * 0.15)
+
+    # Apply regime and crowded trade multipliers
+    final = base_score * regime_multiplier * crowded_penalty
+
+    return round(max(0, min(final, 100)), 2)
+
+
 def apply_liquidity_penalty(
     score: float,
     liquidity_score: float | None = None,
@@ -361,8 +402,20 @@ def enrich_picks_with_mercury2_scores(picks: list[dict]) -> tuple[list[dict], di
         if is_low and confidence > 0:
             enhanced_pick["confidence"] = max(0.3, confidence - 0.15)
 
-        # Update main score with all adjustments
-        enhanced_pick["score"] = final_score
+        # 5. Bayesian Alpha Gate (HF Tier Upgrade)
+        # Prioritize trust-weighted signals
+        trust_score = pick.get("trust_score", pick.get("alpha_score", 50))
+        regime_mult = _float(pick.get("regime_multiplier"), 1.0)
+        crowded_penalty = _float(pick.get("crowded_trade_penalty"), 1.0)
+        
+        bayesian_score = compute_bayesian_alpha_score(
+            trust_score, original_score, confidence, regime_mult, crowded_penalty
+        )
+        enhanced_pick["bayesian_alpha_score"] = bayesian_score
+        enhanced_pick["trust_score"] = trust_score
+
+        # Update main score with Bayesian if available, otherwise use decayed final_score
+        enhanced_pick["score"] = bayesian_score if bayesian_score > 0 else final_score
 
         enhanced_picks.append(enhanced_pick)
 
@@ -370,5 +423,6 @@ def enrich_picks_with_mercury2_scores(picks: list[dict]) -> tuple[list[dict], di
     if picks:
         summary["avg_blended_score"] = round(total_blended / len(picks), 2)
         summary["avg_original_score"] = round(total_original / len(picks), 2)
+        summary["avg_bayesian_score"] = round(sum(p.get("bayesian_alpha_score", 0) for p in enhanced_picks) / len(picks), 2)
 
     return enhanced_picks, summary
