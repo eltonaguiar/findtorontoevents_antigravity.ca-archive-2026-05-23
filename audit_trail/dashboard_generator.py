@@ -3301,6 +3301,8 @@ JSON_PICK_SOURCES = [
     ),
     ("pm_whale_signals", "prediction_market_agents/data/whale_signals.json", None),
     ("pm_kalshi_signals", "prediction_market_agents/data/kalshi_signals.json", None),
+    # ── Connors RSI-2: academic mean-reversion (75.7% WR SPY, p=0.000006) ──
+    ("connors_rsi2", "alpha_engine/data/connors_rsi2_picks.json", None),
 ]
 
 PORTFOLIO_SOURCES = [
