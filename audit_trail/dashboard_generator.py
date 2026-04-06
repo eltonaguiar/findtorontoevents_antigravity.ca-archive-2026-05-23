@@ -99,6 +99,7 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "strat_fwd_wr", "strat_fwd_pf", "strat_fwd_trades", "track_record",
     "strong", "wf_verdict", "wf_p_value", "age_hours", "rr_ratio",
     "_direction_conflict", "has_conflict",
+    "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
 }
 
 
@@ -2439,6 +2440,89 @@ def _enrich_picks_with_ml(picks: list, ml_data: dict) -> None:
     )
 
 
+_TV_EDGE_REGISTRY_PATH = ROOT / "audit_dashboard" / "data" / "tv_crypto_edge_registry.json"
+
+
+def _infer_tv_mcp_strategy(strategy_name: str):
+    """Map pick strategy label to tradingview-mcp built-in id (substring match)."""
+    if not strategy_name:
+        return None
+    s = str(strategy_name).lower().replace("-", "_")
+    for token in ("ema_cross", "bollinger", "supertrend", "donchian", "macd", "rsi"):
+        if token in s:
+            return token
+    if "connors" in s and "rsi" in s:
+        return "rsi"
+    if "bb" in s or "bands" in s:
+        return "bollinger"
+    return None
+
+
+def _load_tv_edge_registry():
+    """Load Yahoo 2y / 1d rule backtest edge registry (tools/build_tv_crypto_edge_registry.py)."""
+    path = _TV_EDGE_REGISTRY_PATH
+    if not path.exists():
+        log.info(
+            "TV edge registry missing (%s); run tools/build_tv_crypto_edge_registry.py",
+            path,
+        )
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except Exception as e:
+        log.warning("TV edge registry load failed: %s", e)
+        return None
+
+
+def _enrich_picks_with_tv_edge(picks: list, registry: dict) -> None:
+    """Boost pick scores from real backtest edge (symbol + strategy vs buy-hold, walk-forward)."""
+    by_sym = registry.get("by_symbol")
+    if not isinstance(by_sym, dict) or not by_sym:
+        return
+
+    enriched = 0
+    for pick in picks:
+        sym = _normalize_symbol(pick.get("symbol", "") or "")
+        if not sym or sym not in by_sym:
+            continue
+
+        pack = by_sym[sym]
+        by_s = pack.get("by_strategy") or {}
+        if not isinstance(by_s, dict):
+            continue
+
+        mcp = _infer_tv_mcp_strategy(str(pick.get("strategy") or "").strip())
+        if not mcp or mcp not in by_s:
+            continue
+
+        row = by_s[mcp]
+        if not isinstance(row, dict):
+            continue
+
+        edge = float(row.get("edge_0_1") or 0)
+        edge = max(0.0, min(1.0, edge))
+
+        bonus = round(8.0 * edge, 2)
+        d = str(pick.get("direction") or "").upper()
+        if d == "SHORT":
+            bonus = round(bonus * 0.25, 2)
+
+        base = _float(pick.get("score", 0))
+        pick["score"] = round(base + bonus, 2)
+        pick["tv_edge_score"] = round(edge, 4)
+        pick["tv_edge_bonus"] = bonus
+        pick["tv_edge_meta"] = {
+            "mcp_strategy": mcp,
+            "vs_bnh_pct": row.get("vs_bnh_pct"),
+            "wf_verdict_class": row.get("wf_verdict_class"),
+            "period": registry.get("period"),
+            "interval": registry.get("interval"),
+        }
+        enriched += 1
+
+    log.info("TV edge enrichment: score boost on %d/%d picks", enriched, len(picks))
+
+
 def _compute_data_freshness(active_picks_path: Path) -> dict:
     """Compute data freshness metadata for the payload."""
     now = datetime.now(timezone.utc)
@@ -4749,6 +4833,23 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     asset_class = _derive_asset_class(
         symbol, raw=raw, source_system=source_system, strategy=strategy
     )
+    # CRYPTO TAGGING FIX (2026-04-05): Explicit source-based crypto assignment
+    # Fixes ~1,142+ untagged crypto picks from CEX integrations (okx_picks, bybit_picks, etc)
+    # These copy trader intel sources are 99%+ crypto instruments
+    if asset_class == "UNKNOWN" and source_system in (
+        "copy_trader_intel",
+        "copy_trader_highscore",
+        "copy_trader_clones",
+        "copy_trader_variations",
+        "copy_trader_consensus",
+    ):
+        # If symbol doesn't match explicit non-crypto patterns, assume CRYPTO
+        sym_upper = str(symbol or "").upper()
+        is_futures_or_forex = any(
+            sym_upper.endswith(sfx) for sfx in ["=F", "=X", ".TO", ".L", ".AX"]
+        )
+        if not is_futures_or_forex:
+            asset_class = "CRYPTO"
     dashboard_source_system = _logical_dashboard_source_system(
         source_system, raw, asset_class
     )
@@ -11100,8 +11201,19 @@ def generate():
         if ml_data:
             all_picks = payload["picks"]["active"] + payload["picks"]["recent_closed"]
             _enrich_picks_with_ml(all_picks, ml_data)
+        tv_reg = _load_tv_edge_registry()
+        if tv_reg and isinstance(tv_reg, dict):
+            all_picks = payload["picks"]["active"] + payload["picks"]["recent_closed"]
+            _enrich_picks_with_tv_edge(all_picks, tv_reg)
+            payload.setdefault("summary", {})
+            payload["summary"]["tv_crypto_edge"] = {
+                "generated_at": tv_reg.get("generated_at"),
+                "period": tv_reg.get("period"),
+                "interval": tv_reg.get("interval"),
+                "symbol_count": len(tv_reg.get("by_symbol") or {}),
+            }
     except Exception as e:
-        log.warning("ML enrichment failed (non-fatal): %s", e)
+        log.warning("ML/TV edge enrichment failed (non-fatal): %s", e)
 
     payload_json = json.dumps(payload, indent=2, default=str)
     _write_text_file(out_path, payload_json)
