@@ -739,7 +739,7 @@ a:hover { text-decoration: underline; }
 
 <div class="header">
   <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v99.0</span></h1>
-  <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance - <span id="last-updated">loading...</span></div>
+  <div class="subtitle">Birds-eye view of ALL picks, portfolios, and system performance - <span id="last-updated">loading...</span><span id="tv-edge-meta" style="display:none;color:var(--cyan);font-size:11px;margin-left:8px"></span></div>
   <a href="#" id="jump-to-active" onclick="event.preventDefault(); document.querySelector('[data-tab=active]').click(); document.getElementById('tab-active').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1));border:1px solid rgba(251,191,36,0.4);border-radius:20px;color:#fbbf24;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px" onmouseover="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.35),rgba(245,158,11,0.2))';this.style.boxShadow='0 0 16px rgba(251,191,36,0.2)'" onmouseout="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1))';this.style.boxShadow='none'">&#x2728; Jump to Active Picks</a>
 </div>
 
@@ -3551,6 +3551,17 @@ function renderSummary() {
       : ''
   });
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
+  const tvEdge = D.summary && D.summary.tv_crypto_edge;
+  const tvEl = el('tv-edge-meta');
+  if (tvEl) {
+    if (tvEdge && tvEdge.generated_at) {
+      tvEl.textContent = ' | Yahoo ' + (tvEdge.period || '?') + '/' + (tvEdge.interval || '?') + ' rule edge: ' + (tvEdge.symbol_count || 0) + ' symbols (regen: ' + new Date(tvEdge.generated_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) + ')';
+      tvEl.style.display = '';
+    } else {
+      tvEl.textContent = '';
+      tvEl.style.display = 'none';
+    }
+  }
 
   // Re-append live PnL cards if live prices have been fetched
   if (window._livePriceApi) _appendLivePnlCards(window._livePriceApi);
@@ -4268,16 +4279,21 @@ function populateFilters() {
   // Preferred order
   var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var assetSel = el('f-asset');
+  // 2026-04-06: Clear existing options first to prevent duplicates (dropdown was
+  // being populated twice, causing every option to appear 2x). Keep only the "All" default.
+  while (assetSel.options.length > 1) assetSel.remove(1);
+  // Blocklist: asset classes that shouldn't appear in trading dropdown
+  var assetBlocklist = {'SPORTS': true, 'SPORT': true, 'BETTING': true};
   assetOrder.forEach(function(k) {
-    if (assetSet[k]) {
+    if (assetSet[k] && !assetBlocklist[k]) {
       var o = document.createElement('option');
       o.value = k; o.textContent = assetLabels[k] || k;
       assetSel.appendChild(o);
     }
   });
-  // Any remaining asset classes not in the predefined order
+  // Any remaining asset classes not in the predefined order (excluding blocked)
   Object.keys(assetSet).forEach(function(k) {
-    if (assetOrder.indexOf(k) === -1) {
+    if (assetOrder.indexOf(k) === -1 && !assetBlocklist[k]) {
       var o = document.createElement('option');
       o.value = k; o.textContent = k;
       assetSel.appendChild(o);
@@ -10051,6 +10067,10 @@ function _buildScoreBreakdown(p, scoreResult) {
   parts.push(`NoConflict: ${b.noConflict}/100 (${conflictDetail}) - 5%`);
   // 7. Live PnL
   parts.push(`LivePnL: ${b.livePnl}/100 (current PnL=${pickPnl}%) - 15%`);
+  if (Number(p.tv_edge_bonus) > 0 && p.tv_edge_meta) {
+    const m = p.tv_edge_meta;
+    parts.push(`TV rule edge: +${Number(p.tv_edge_bonus).toFixed(1)} score pts (edge=${(Number(p.tv_edge_score || 0) * 100).toFixed(0)}%, ${m.mcp_strategy || '?'} vs B&H ${m.period || '?'}/${m.interval || '?'}, WF=${m.wf_verdict_class || '?'})`);
+  }
   // 8. Raw total
   const rawTotal = Math.round(b.strategy*0.20 + b.signal*0.15 + b.freshness*0.10 + b.forward*0.20 + b.consensus*0.15 + b.noConflict*0.05 + b.livePnl*0.15);
   parts.push(`--- Raw weighted total: ${rawTotal}/100`);
@@ -11391,6 +11411,11 @@ function renderAgreementMatrix() {
     // Forward-validation penalty
     const fwdTrades = parseInt(p.forward_trades) || 0;
     if (fwdTrades > 0 && fwdTrades < 5) composite *= 0.9;
+    // Yahoo 2y/1d rule backtest edge (tv_crypto_edge_registry.json) — aligned with server pick score boost
+    const te = parseFloat(p.tv_edge_score);
+    if (Number.isFinite(te) && te > 0) {
+      composite += 0.1 * Math.min(te, 1);
+    }
     return Math.min(composite, 1.0);
   }
 
@@ -11421,6 +11446,8 @@ function renderAgreementMatrix() {
       forward_pnl: p.forward_pnl,
       forward_status: p.forward_status,
       ensemble_only: p.ensemble_only,
+      tv_edge_score: p.tv_edge_score,
+      tv_edge_bonus: p.tv_edge_bonus,
       pickScore: computePickScore(p)
     });
     totalRawPicks++;
@@ -12039,11 +12066,11 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
     var pfAssetOpts = '<option value="">All</option>';
-  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
+  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var pfAssetSeen = {};
-  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK') pfAssetSeen[ac] = true; });
+  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK' && ac !== 'SPORTS') pfAssetSeen[ac] = true; });
   pfAssetOrder.forEach(function(k) { if (pfAssetSeen[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
-  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1 && k !== 'SPORTS') pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">'+pfAssetOpts+'</select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
