@@ -136,10 +136,12 @@ BANNED_SYSTEMS = {
     "volume_spike_breakout",          # DNA mutation target triggered (28% WR)
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
     # Portfolio optimization kills (2026-03-29)
-    "quan_engine_scalp",              # WR=27.9%, PF=0.39, n=2512 — massive loser, pollutes enrichment
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
     "flash-crash-reversal",           # 0% WR active, -3.65% avg PnL
+    # 2026-04-06 deep-research bans
+    "clone_hl_copy_auros_66m",        # PF=0.07 — 44% WR but 93% of PnL is losses; smart picks polluter
+    "futures_momentum",               # 0% WR / 7 trades — all FORCE_CLOSED_TOXIC exits
     # 2026-04-05: UNKILLED — producing +2-4% EQUITY winners (NFLX/ARM/GOOG/LIN/UNH/LLY/IBM/GOOGL/GS/PFE).
     # Crypto WR was poor (24/29/12%) but EQUITY application works. Mirror unkill in quality_gates.py (087c44ee12).
     # "goldmine_1x_consensus",        # was 24% crypto WR, now EQUITY winner
@@ -303,7 +305,7 @@ NON_CRYPTO_POLICY = {
             "forex_carry_momentum", "ig_contrarian_sentiment",
             "myfxbook_retail_contrarian",
         },
-        "min_trades": 50,
+        "min_trades": 10,   # lowered from 50: live NC data has n<10; allowlist+trust gates provide safety
         "min_wr": 50.0,
         "min_pf": 1.10,
         "min_score": 75,
@@ -355,10 +357,11 @@ NON_CRYPTO_POLICY = {
     },
     "futures": {
         # 2026-04-06 copilot-audit: added futures_connors_rsi2 (mega-session new strategy),
-        # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked
+        # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked.
+        # futures_momentum removed from allowlist on 2026-04-06: 0% WR / 7 trades all FORCE_CLOSED_TOXIC.
         "allowlist": {
             "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
-            "futures_momentum", "futures_ema_stack_momentum",
+            "futures_ema_stack_momentum",
             "futures_connors_rsi2", "cftc_cot_commercial_signal", "cta_golden_cross_200",
         },
         "min_trades": 10,
@@ -537,23 +540,6 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
         _as_float(source_pick.get("bt_profit_factor"), default=0.0),
     )
     trust = str(source_pick.get("trust_tier") or "").strip().upper()
-    # "NONE" is a sentinel string meaning "not set" — treat it as missing, not as a
-    # legitimate trust tier that should trigger the allowed_trust block.
-    if trust in ("NONE", "NULL", "N/A", "UNKNOWN"):
-        trust = ""
-    # Auto-elevate to PROVEN for strategies that passed the 8-check anti-overfit suite.
-    # Walk-forward validation IS our definition of "proven" — no external field required.
-    if not trust:
-        _strat_name = str(source_pick.get("strategy") or "").strip().lower()
-        try:
-            try:
-                from alpha_engine.anti_overfit_gate import has_passed_anti_overfit as _hpao
-            except ImportError:
-                from anti_overfit_gate import has_passed_anti_overfit as _hpao
-            if _hpao(_strat_name):
-                trust = "PROVEN"
-        except Exception:
-            pass  # fail-open: if registry unavailable, leave trust empty
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
