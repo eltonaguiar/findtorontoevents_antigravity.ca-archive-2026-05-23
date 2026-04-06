@@ -219,21 +219,34 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
 })()`)
 ```
 
-## ATR-Based TP/SL Calculator
+## ATR-Based TP/SL Calculator (v107 -- vol-aware calibration 2026-04-06)
 
-Approximate daily ATR percentages for common symbols:
-| Symbol | ATR% | 0.5x ATR | 1x ATR | 1.5x ATR | 2x ATR |
-|--------|------|----------|--------|----------|--------|
-| BTCUSDT | 2.5% | 1.25% | 2.5% | 3.75% | 5.0% |
-| ETHUSDT | 3.2% | 1.6% | 3.2% | 4.8% | 6.4% |
-| SOLUSDT | 4.1% | 2.05% | 4.1% | 6.15% | 8.2% |
-| BNBUSDT | 2.0% | 1.0% | 2.0% | 3.0% | 4.0% |
-| XRPUSDT | 3.5% | 1.75% | 3.5% | 5.25% | 7.0% |
-| ALGOUSDT | 5.0% | 2.5% | 5.0% | 7.5% | 10.0% |
-| AVAXUSDT | 5.0% | 2.5% | 5.0% | 7.5% | 10.0% |
-| LINKUSDT | 5.0% | 2.5% | 5.0% | 7.5% | 10.0% |
-| DOGEUSDT | 4.0% | 2.0% | 4.0% | 6.0% | 8.0% |
-| TRUMPUSDT | 8.0% | 4.0% | 8.0% | 12.0% | 16.0% |
+SL pinned at ~2.1% (PF-optimized). TP scaled per volatility tier via _vol_aware_tp_sl().
+
+### Volatility Tiers
+| Tier | Symbols | TP% (no ATR) | SL% | ATR TP mult | ATR SL mult | R:R |
+|------|---------|-------------|-----|-------------|-------------|-----|
+| LOW | BTC, ETH, BNB, LTC, XRP | 2.0% | 2.1% | 1.0x | 1.0x | ~1.0 |
+| MID | SOL, AVAX, LINK, SUI, DOT, ADA, etc | 2.8% | 2.1% | 1.4x | 1.0x | ~1.33 |
+| HIGH | DOGE, TRX, RENDER, TRUMP, PEPE, etc | 3.5% | 2.1% | 1.6x | 1.0x | ~1.67 |
+| DEFAULT | unknown | 2.5% | 2.1% | 1.5x | 1.0x | ~1.19 |
+
+Min R:R enforced: 1.2.
+
+### Per-Symbol ATR Reference
+| Symbol | ATR% | Tier | TP (w/ ATR) | SL (w/ ATR) |
+|--------|------|------|-------------|-------------|
+| BTCUSDT | 2.5% | LOW | 2.5% | 2.5% |
+| ETHUSDT | 3.2% | LOW | 3.2% | 3.2% |
+| BNBUSDT | 2.0% | LOW | 2.0% | 2.0% |
+| SOLUSDT | 4.1% | MID | 5.7% | 4.1% |
+| AVAXUSDT | 5.0% | MID | 7.0% | 5.0% |
+| LINKUSDT | 5.0% | MID | 7.0% | 5.0% |
+| DOGEUSDT | 4.0% | HIGH | 6.4% | 4.0% |
+| TRUMPUSDT | 8.0% | HIGH | 12.8% | 8.0% |
+| ALGOUSDT | 5.0% | HIGH | 8.0% | 5.0% |
+| RENDERUSDT | 6.0% | HIGH | 9.6% | 6.0% |
+| PEPEUSDT | 7.0% | HIGH | 11.2% | 7.0% |
 
 ## Scoring Data Integration
 

@@ -103,6 +103,85 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "tv_edge_score", "tv_edge_bonus", "tv_edge_meta",
 }
 
+# ---------------------------------------------------------------------------
+# Vol-aware TP calibration (v107, 2026-04-06)
+# SL pinned at ~2.1 %; TP scaled per volatility tier.  R:R >= 1.2 enforced.
+# ---------------------------------------------------------------------------
+
+_SYMBOL_ATR_PCT: dict[str, float] = {
+    "BTCUSDT": 2.5, "ETHUSDT": 3.2, "BNBUSDT": 2.0, "LTCUSDT": 2.8, "XRPUSDT": 3.5,
+    "SOLUSDT": 4.1, "AVAXUSDT": 5.0, "LINKUSDT": 5.0, "SUIUSDT": 4.5,
+    "DOTUSDT": 4.0, "ADAUSDT": 4.5, "NEARUSDT": 4.2, "OPUSDT": 5.5,
+    "ARBUSDT": 4.8, "APTUSDT": 5.0, "ATOMUSDT": 4.5, "UNIUSDT": 5.0,
+    "ETCUSDT": 3.5,
+    "DOGEUSDT": 4.0, "TRXUSDT": 3.0, "RENDERUSDT": 6.0, "FETUSDT": 6.5,
+    "SEIUSDT": 5.5, "ALGOUSDT": 5.0, "JUPUSDT": 5.5, "ONDOUSDT": 5.0,
+    "APEUSDT": 6.0, "JTOUSDT": 7.0, "STXUSDT": 5.5, "TRUMPUSDT": 8.0,
+    "PEPEUSDT": 7.0, "SHIBUSDT": 6.0, "KITEUSDT": 8.0,
+}
+
+# tier -> (tp_pct, sl_pct, atr_tp_mult, atr_sl_mult)
+_VOL_TIER_DEFAULTS: dict[str, tuple[float, float, float, float]] = {
+    "LOW":     (0.020, 0.021, 1.0, 1.0),
+    "MID":     (0.028, 0.021, 1.4, 1.0),
+    "HIGH":    (0.035, 0.021, 1.6, 1.0),
+    "DEFAULT": (0.025, 0.021, 1.5, 1.0),
+}
+
+_SYMBOL_VOL_TIER: dict[str, str] = {}
+for _s in ("BTCUSDT", "ETHUSDT", "BNBUSDT", "LTCUSDT", "XRPUSDT"):
+    _SYMBOL_VOL_TIER[_s] = "LOW"
+for _s in ("SOLUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "DOTUSDT", "ADAUSDT",
+           "NEARUSDT", "OPUSDT", "ARBUSDT", "APTUSDT", "ATOMUSDT", "UNIUSDT",
+           "ETCUSDT"):
+    _SYMBOL_VOL_TIER[_s] = "MID"
+for _s in ("DOGEUSDT", "TRXUSDT", "RENDERUSDT", "FETUSDT", "SEIUSDT",
+           "ALGOUSDT", "JUPUSDT", "ONDOUSDT", "APEUSDT", "JTOUSDT",
+           "STXUSDT", "TRUMPUSDT", "PEPEUSDT", "SHIBUSDT", "KITEUSDT"):
+    _SYMBOL_VOL_TIER[_s] = "HIGH"
+
+
+def _get_vol_tier(symbol: str) -> str:
+    """Return volatility tier for a crypto symbol."""
+    sym = str(symbol or "").upper()
+    if sym in _SYMBOL_VOL_TIER:
+        return _SYMBOL_VOL_TIER[sym]
+    if any(x in sym for x in ("USDC", "USDT/", "DAI", "TUSD", "BUSD")):
+        return "LOW"
+    return "DEFAULT"
+
+
+def _vol_aware_tp_sl(
+    symbol: str,
+    entry_price: float,
+    direction: str,
+    asset_class: str = "CRYPTO",
+    atr_val: float = 0.0,
+) -> tuple[float, float]:
+    """Compute TP/SL using vol-aware calibration.
+
+    SL pinned at ~2.1%.  TP scaled per symbol volatility tier.  R:R >= 1.2.
+    """
+    if entry_price <= 0:
+        return (0.0, 0.0)
+    tier = _get_vol_tier(symbol) if str(asset_class or "").upper() == "CRYPTO" else "DEFAULT"
+    tp_pct_fb, sl_pct_fb, atr_tp_mult, atr_sl_mult = _VOL_TIER_DEFAULTS.get(
+        tier, _VOL_TIER_DEFAULTS["DEFAULT"]
+    )
+    if atr_val > 0:
+        tp_dist = atr_tp_mult * atr_val
+        sl_dist = atr_sl_mult * atr_val
+    else:
+        tp_dist = entry_price * tp_pct_fb
+        sl_dist = entry_price * sl_pct_fb
+    # Enforce minimum R:R of 1.2
+    if sl_dist > 0 and tp_dist / sl_dist < 1.2:
+        tp_dist = sl_dist * 1.2
+    d = str(direction or "LONG").upper()
+    if d == "SHORT":
+        return (round(entry_price - tp_dist, 8), round(entry_price + sl_dist, 8))
+    return (round(entry_price + tp_dist, 8), round(entry_price - sl_dist, 8))
+
 
 def _slim_closed_pick(pick: dict) -> dict:
     """Strip heavy fields from closed picks to reduce payload size."""
@@ -4988,23 +5067,28 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     sl_val = _float(sl)
     conf_val = conf  # Already a float from _extract_confidence()
 
-    # Auto-compute missing TP/SL from ATR when available
-    # A pick without exit levels is untradeable — estimate from ATR or % fallback
+    # Auto-compute missing TP/SL — vol-aware calibration (v107, 2026-04-06)
+    # Crypto: per-symbol tier engine (_vol_aware_tp_sl).  SL ~2.1%, TP scaled by vol tier.
+    # Non-crypto: legacy ATR 2.5x/1.5x or asset-class % defaults.
     if entry_val > 0:
         atr_val = _float(raw.get("atr_at_entry", raw.get("atr", 0)))
+        _ac_upper = str(asset_class or "").upper()
         if not tp_val and not sl_val:
-            # No TP and no SL — use ATR if available, else asset-class defaults
-            if atr_val > 0:
-                # v101: widen crypto SL from 1.5x to 2.0x ATR (PF-optimized)
-                _sl_atr_mult = 2.0 if str(asset_class or "").upper() == "CRYPTO" else 1.5
+            if _ac_upper == "CRYPTO":
+                # Vol-aware TP/SL for crypto — delegates to per-symbol tier engine
+                tp_val, sl_val = _vol_aware_tp_sl(
+                    symbol, entry_val, direction, asset_class, atr_val
+                )
+            elif atr_val > 0:
+                # Non-crypto with ATR: legacy 2.5x/1.5x multipliers
                 if direction == "LONG":
                     tp_val = round(entry_val + 2.5 * atr_val, 8)
-                    sl_val = round(entry_val - _sl_atr_mult * atr_val, 8)
+                    sl_val = round(entry_val - 1.5 * atr_val, 8)
                 else:
                     tp_val = round(entry_val - 2.5 * atr_val, 8)
-                    sl_val = round(entry_val + _sl_atr_mult * atr_val, 8)
+                    sl_val = round(entry_val + 1.5 * atr_val, 8)
             else:
-                # Fallback: asset-class-appropriate TP/SL from policy caps
+                # Non-crypto fallback: asset-class-appropriate TP/SL
                 _ac_defaults = {
                     "EQUITY": (0.08, 0.05),   # 8% TP, 5% SL
                     "ETF":    (0.05, 0.03),   # 5% TP, 3% SL
@@ -5012,9 +5096,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     "COMMODITY": (0.03, 0.02),# 3% TP, 2% SL
                     "FUTURES": (0.03, 0.02),  # 3% TP, 2% SL
                 }
-                _fb_tp, _fb_sl = _ac_defaults.get(
-                    str(asset_class or "").upper(), (0.025, 0.021)
-                )
+                _fb_tp, _fb_sl = _ac_defaults.get(_ac_upper, (0.025, 0.021))
                 if direction == "LONG":
                     tp_val = round(entry_val * (1 + _fb_tp), 8)
                     sl_val = round(entry_val * (1 - _fb_sl), 8)
@@ -5022,19 +5104,25 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     tp_val = round(entry_val * (1 - _fb_tp), 8)
                     sl_val = round(entry_val * (1 + _fb_sl), 8)
         elif not tp_val and sl_val:
-            # Has SL but no TP — compute TP for 1.67:1 R:R
+            # Has SL but no TP — vol-aware R:R (tier-specific, min 1.2)
             sl_dist = abs(entry_val - sl_val)
+            _tier = _get_vol_tier(symbol) if _ac_upper == "CRYPTO" else "DEFAULT"
+            _tcfg = _VOL_TIER_DEFAULTS.get(_tier, _VOL_TIER_DEFAULTS["DEFAULT"])
+            _rr = max(1.2, _tcfg[0] / _tcfg[1]) if _tcfg[1] > 0 else 1.2
             if direction == "LONG":
-                tp_val = round(entry_val + sl_dist * 1.67, 8)
+                tp_val = round(entry_val + sl_dist * _rr, 8)
             else:
-                tp_val = round(entry_val - sl_dist * 1.67, 8)
+                tp_val = round(entry_val - sl_dist * _rr, 8)
         elif tp_val and not sl_val:
-            # Has TP but no SL — compute SL for 1.67:1 R:R
+            # Has TP but no SL — derive SL using tier R:R
             tp_dist = abs(tp_val - entry_val)
+            _tier = _get_vol_tier(symbol) if _ac_upper == "CRYPTO" else "DEFAULT"
+            _tcfg = _VOL_TIER_DEFAULTS.get(_tier, _VOL_TIER_DEFAULTS["DEFAULT"])
+            _rr = max(1.2, _tcfg[0] / _tcfg[1]) if _tcfg[1] > 0 else 1.2
             if direction == "LONG":
-                sl_val = round(entry_val - tp_dist / 1.67, 8)
+                sl_val = round(entry_val - tp_dist / _rr, 8)
             else:
-                sl_val = round(entry_val + tp_dist / 1.67, 8)
+                sl_val = round(entry_val + tp_dist / _rr, 8)
 
     # Preserve a dedicated entry timestamp when the source exposes one.
     # Closed picks often reuse `timestamp` for resolution/update recency, so export
