@@ -283,18 +283,29 @@ CRYPTO_STRATEGY_HINTS = (
 )
 NON_CRYPTO_POLICY = {
     "forex": {
-        "allowlist": {"cta_tsmom_blend", "forex_rsi2_mean_reversion"},
+        # 2026-04-06 copilot-audit: added forex_carry_momentum, ig_contrarian_sentiment,
+        # myfxbook_retail_contrarian — all active but were allowlist-blocked (trades still
+        # need to accumulate to pass min_trades=50 before appearing in smart_picks).
+        "allowlist": {
+            "cta_tsmom_blend", "forex_rsi2_mean_reversion",
+            "forex_carry_momentum", "ig_contrarian_sentiment",
+            "myfxbook_retail_contrarian",
+        },
         "min_trades": 50,
         "min_wr": 50.0,
         "min_pf": 1.10,
         "min_score": 75,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.75,
+        "max_conf": 0.80,  # raised from 0.75 — 0.75 cap was blocking valid high-conf picks
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
-        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
+        # 2026-04-06 copilot-audit: added vix_reversal (equity/fear index plays)
+        "allowlist": {
+            "post-earnings-rev-scout", "quality-momentum-scout",
+            "stocks_rsi2_pullback", "cot_positioning", "vix_reversal",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -305,7 +316,11 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "etf": {
-        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning"},
+        # 2026-04-06 copilot-audit: added leveraged_etf_decay, cta_cross_asset_tsmom
+        "allowlist": {
+            "stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning",
+            "leveraged_etf_decay", "cta_cross_asset_tsmom",
+        },
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -327,7 +342,13 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "futures": {
-        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term", "futures_momentum", "futures_ema_stack_momentum"},
+        # 2026-04-06 copilot-audit: added futures_connors_rsi2 (mega-session new strategy),
+        # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked
+        "allowlist": {
+            "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
+            "futures_momentum", "futures_ema_stack_momentum",
+            "futures_connors_rsi2", "cftc_cot_commercial_signal", "cta_golden_cross_200",
+        },
         "min_trades": 10,
         "min_wr": 45.0,
         "min_pf": 1.05,
@@ -1392,6 +1413,57 @@ def run():
     excluded["min_trades"] = _filter_stats["min_trades"]
     excluded["wr_momentum"] = _filter_stats["wr_momentum"]
     scored = filtered_scored
+
+    # ── ANTI-OVERFIT GATE (2026-04-06 copilot-hf-gap-research) ─────────────────
+    # Wire anti_overfit_gate into the scoring pipeline. The registry exists with
+    # 25 validated strategies but was NEVER called — overfit strategies passed freely.
+    # SOFT gate: strategies not in registry get a score penalty (-20) rather than
+    # hard block (hard block would eliminate all picks since naming mismatch exists).
+    # Once registry keys are aligned with active strategy names → upgrade to hard gate.
+    try:
+        from alpha_engine.anti_overfit_gate import (
+            has_passed_anti_overfit,
+            get_anti_overfit_score_adjustment,
+        )
+        _ao_validated = 0
+        _ao_penalized = 0
+        _ao_soft_filtered = 0
+        # PROVEN_PREFIXES: copy-trader / ML-enhanced strategies bypass the gate
+        _AO_BYPASS_PREFIXES = ("copy_hl_", "clone_hl_", "ml_enhanced_", "copy_hl_whale")
+        for _pk in scored:
+            _strat = (_pk.get("strategy") or "").strip()
+            _strat_l = _strat.lower()
+            # Bypass: PROVEN_WINNERS and PROVEN_PREFIXES are trusted unconditionally
+            if (_strat in PROVEN_WINNERS
+                    or any(_strat_l.startswith(pfx) for pfx in _AO_BYPASS_PREFIXES)):
+                _ao_validated += 1
+                continue
+            _passed = has_passed_anti_overfit(_strat)
+            if _passed:
+                _ao_validated += 1
+            else:
+                _adj_val, _adj_reason = get_anti_overfit_score_adjustment(_strat)
+                if _adj_val != 0:
+                    _pk["smart_score"] = max(0, min(100, _pk.get("smart_score", 0) + _adj_val))
+                    _pk["explanation"] = (
+                        (_pk.get("explanation") or "") +
+                        f" | {_adj_reason}"
+                    )
+                    _ao_penalized += 1
+                # Soft block: score <40 after penalty AND not a PROVEN_WINNER
+                if _pk["smart_score"] < 40 and _strat_l not in {s.lower() for s in PROVEN_WINNERS}:
+                    _pk["_anti_overfit_block"] = True
+                    _ao_soft_filtered += 1
+        scored = [_pk for _pk in scored if not _pk.get("_anti_overfit_block")]
+        log.info(
+            "Anti-overfit gate: %d validated, %d penalized, %d soft-blocked (from %d)",
+            _ao_validated, _ao_penalized, _ao_soft_filtered, len(scored) + _ao_soft_filtered,
+        )
+        excluded["anti_overfit_block"] = excluded.get("anti_overfit_block", 0) + _ao_soft_filtered
+    except ImportError:
+        log.debug("anti_overfit_gate not available — skipping")
+    except Exception as _e:
+        log.warning("anti_overfit_gate error (non-fatal): %s", _e)
 
     # ── BAYESIAN SHRINKAGE on ml_composite for sort ordering ──
     # 2026-04-05 claude-bus-setup (bus task 4 P1): low-n strategies produce
