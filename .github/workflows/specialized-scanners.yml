@@ -14,7 +14,9 @@ on:
 
 concurrency:
   group: specialized-scanners
-  cancel-in-progress: false
+  # FIX 2026-04-06: false->true. Was chronically cancelled (1/1, 0 successes).
+  # New trigger kills stale run so latest always completes.
+  cancel-in-progress: true
 
 permissions:
   contents: write
