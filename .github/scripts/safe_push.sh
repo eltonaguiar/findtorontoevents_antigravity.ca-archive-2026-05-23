@@ -136,6 +136,12 @@ for attempt in $(seq 1 $MAX_RETRIES); do
         continue
     fi
 
+    # GitHub hard-limit rejections — retries never fix this; fail fast with a loud error
+    if echo "$push_output" | grep -qiE "GH001|exceeds GitHub's file size limit|Large files detected"; then
+        echo "ERROR: Push rejected — blob exceeds GitHub 100MB limit (or GH001). Remove file from commit, use LFS/artifacts. Aborting (no retry)."
+        exit 1
+    fi
+
     # Detect fatal auth errors — no point retrying these
     # NOTE: restrict to true credential/permission errors. Do NOT match bare
     # "403" or "401" which can appear in commit messages or unrelated output.

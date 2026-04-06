@@ -747,6 +747,7 @@ a:hover { text-decoration: underline; }
 <div id="perf-alerts-toggle" class="perf-alerts-toggle" style="display:none" onclick="togglePerfAlerts()"></div>
 <div class="summary-row" id="summary-cards"></div>
 <div id="audit-integrity-warning"></div>
+<div id="crypto-pipeline-panel"></div>
 <div id="non-crypto-panel"></div>
 <div id="filter-active-indicator"></div>
 
@@ -898,6 +899,7 @@ a:hover { text-decoration: underline; }
       Direction matches regime (25%), Elite score quality (35%), Freshness (15%), TP upside remaining (15%), HTF alignment (10%), <strong style="color:#22c55e">Proven Winner Boost (+8-15pts)</strong>.
       <br><strong style="color:#ef4444">NEW GATES:</strong> Crypto shorts blocked (15.3% WR live), Confidence floor at 0.70 (below = 23% WR), 14 banned systems auto-excluded.
       <strong style="color:#22c55e">NEW SOURCE:</strong> Gainer Momentum Interceptor &mdash; intercepts top 24h gainers with confirmed momentum continuation.
+      <br><span style="color:var(--text-dim);font-size:11px"><strong>Verified Alpha</strong> uses a different gate (PM / audited copy / forward history). <strong>Zero overlap</strong> between Smart and VA is possible &mdash; both can be correct.</span>
       <span id="smart-picks-regime-info"></span>
     </div>
     <div id="smart-picks-conflict-check" style="display:none;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.28);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#bfdbfe"></div>
@@ -2932,6 +2934,48 @@ function getBaseVisibleClosedPicks() {
   return (D.picks?.recent_closed || []).filter(p => !isBlockedSystem(p.source_system));
 }
 
+function renderCryptoPipelinePanel(D) {
+  const panel = el('crypto-pipeline-panel');
+  if (!panel || !D || !D.summary) return;
+  const h = D.summary.crypto_pipeline_health;
+  const r = D.summary.portfolio_rubric;
+  const digest = D.summary.redis_bus_digest;
+  if (!h && !r && !digest) {
+    panel.innerHTML = '';
+    panel.style.display = 'none';
+    return;
+  }
+  const esc = function (s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  };
+  const parts = [];
+  if (h) {
+    parts.push('<div style="font-size:12px;margin:8px 0;padding:10px 12px;background:rgba(34,211,238,0.07);border-radius:10px;border:1px solid rgba(34,211,238,0.22);line-height:1.45">');
+    parts.push('<b style="color:var(--cyan)">Crypto book (post-gate)</b> ');
+    parts.push(String(h.active_crypto_count || 0) + ' rows · mean trust <b>' + String(h.mean_trust_score || 0) + '</b> · ');
+    parts.push(String(h.pct_with_forward_wr || 0) + '% with forward WR · ');
+    parts.push('<b>' + String(h.count_rr_ge_2 || 0) + '</b> with R:R≥2');
+    if (h.top_source_systems && h.top_source_systems.length) {
+      const top = h.top_source_systems.slice(0, 8).map(function (x) { return x.source + '(' + x.count + ')'; }).join(', ');
+      parts.push('<div style="margin-top:6px;font-size:11px;color:var(--text-dim)">Sources: ' + esc(top) + '</div>');
+    }
+    if (digest && digest.picks_tv_edge_boost_total != null) {
+      parts.push('<div style="margin-top:4px;font-size:11px;color:var(--text-dim)">TV rule-edge boosts (active+recent closed): <b>' + String(digest.picks_tv_edge_boost_total) + '</b> · bus topic <code style="font-size:10px">' + esc(digest.bus_topic || '') + '</code></div>');
+    }
+    parts.push('</div>');
+  }
+  if (r && r.criteria && r.criteria.length) {
+    parts.push('<details style="font-size:11px;margin:4px 0 10px;color:var(--text-dim)"><summary style="cursor:pointer;color:var(--cyan)">Why backtest ≠ portfolio science</summary>');
+    parts.push('<p style="margin:6px 0">' + esc(r.why_backtest_not_enough || '') + '</p><ul style="margin:4px 0;padding-left:18px">');
+    for (let i = 0; i < r.criteria.length; i++) {
+      parts.push('<li>' + esc((r.criteria[i] && r.criteria[i].text) || '') + '</li>');
+    }
+    parts.push('</ul></details>');
+  }
+  panel.innerHTML = parts.join('');
+  panel.style.display = parts.length ? 'block' : 'none';
+}
+
 function renderAuditIntegrityWarning(opts) {
   const box = el('audit-integrity-warning');
   if (!box) return;
@@ -3550,6 +3594,7 @@ function renderSummary() {
       ? mismatchParts.join(' ') + ' All-assets should not collapse this hard without an explicit filter; treat this as an audit integrity issue until the visibility rules and runtime data source are re-checked.'
       : ''
   });
+  renderCryptoPipelinePanel(D);
   el('last-updated').textContent = D.generated_at ? new Date(D.generated_at).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST' : 'unknown';
   const tvEdge = D.summary && D.summary.tv_crypto_edge;
   const tvEl = el('tv-edge-meta');
@@ -7103,7 +7148,152 @@ function renderPicks() {
     consensusTierHtml += `<div style="margin-top:8px;font-size:10px;color:#6b7280;font-style:italic">Based on ${_consensusPicks.length} picks across ${_cList.length} consensus groups. Bonuses applied: ULTRA +15 elite/+3 trust, STRONG +10/+2, MODERATE +5/+1.</div>`;
     consensusTierHtml += `</div>`;
   }
-  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + picksTable(activePicks, activeCols);
+  // === ENHANCEMENT 1: Score vs PnL Correlation Widget ===
+  let _scorePnlWidget = '';
+  {
+    const _spPicks = activePicks.filter(p => p.score != null && p.pnl_pct != null);
+    const _buckets = [{lo:0,hi:19,label:'0-19'},{lo:20,hi:39,label:'20-39'},{lo:40,hi:59,label:'40-59'},{lo:60,hi:79,label:'60-79'},{lo:80,hi:999,label:'80+'}];
+    let _bucketRows = '';
+    _buckets.forEach(b => {
+      const bp = _spPicks.filter(p => (p.score||0) >= b.lo && (p.score||0) <= b.hi);
+      const cnt = bp.length;
+      const avgPnl = cnt > 0 ? (bp.reduce((s,p) => s + (p.pnl_pct||0), 0) / cnt).toFixed(2) : '—';
+      const greenPct = cnt > 0 ? ((bp.filter(p => (p.pnl_pct||0) > 0).length / cnt) * 100).toFixed(0) : '—';
+      const pnlColor = cnt > 0 ? (parseFloat(avgPnl) >= 0 ? '#22c55e' : '#ef4444') : '#6b7280';
+      _bucketRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)"><td style="padding:4px 8px;color:#e2e8f0;font-size:11px">${b.label}</td><td style="padding:4px 8px;text-align:center;color:#94a3b8;font-size:11px">${cnt}</td><td style="padding:4px 8px;text-align:center;color:${pnlColor};font-size:11px;font-weight:600">${avgPnl}%</td><td style="padding:4px 8px;text-align:center;color:${cnt > 0 && parseFloat(greenPct) >= 50 ? '#22c55e' : '#ef4444'};font-size:11px">${greenPct}${cnt > 0 ? '%' : ''}</td></tr>`;
+    });
+    // Spearman rank correlation
+    let _corrVal = 0, _corrLabel = 'n/a', _corrColor = '#6b7280';
+    if (_spPicks.length >= 5) {
+      const _rankArr = (arr) => { const sorted = arr.map((v,i) => ({v,i})).sort((a,b) => a.v - b.v); const ranks = new Array(arr.length); sorted.forEach((o,r) => { ranks[o.i] = r + 1; }); return ranks; };
+      const rS = _rankArr(_spPicks.map(p => p.score||0));
+      const rP = _rankArr(_spPicks.map(p => p.pnl_pct||0));
+      const n = _spPicks.length;
+      const d2 = rS.reduce((s,v,i) => s + Math.pow(v - rP[i], 2), 0);
+      _corrVal = (1 - (6 * d2) / (n * (n * n - 1))).toFixed(3);
+      if (parseFloat(_corrVal) > 0.15) { _corrLabel = 'strong'; _corrColor = '#22c55e'; }
+      else if (parseFloat(_corrVal) >= 0) { _corrLabel = 'weak'; _corrColor = '#fbbf24'; }
+      else { _corrLabel = 'inverted'; _corrColor = '#ef4444'; }
+    }
+    _scorePnlWidget = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
+      `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.spw-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
+      `<span class="spw-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
+      `<span style="font-size:13px;font-weight:600;color:#e2e8f0">Score vs Live PnL (correlation check)</span>` +
+      `<span style="margin-left:auto;font-size:11px;color:${_corrColor};font-weight:600">r = ${_corrVal} (${_corrLabel})</span>` +
+      `</div>` +
+      `<div style="display:none;padding:12px 14px">` +
+      `<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Score</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Count</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Green%</th></tr></thead><tbody>${_bucketRows}</tbody></table>` +
+      `<div style="font-size:10px;color:#6b7280;font-style:italic">Based on ${_spPicks.length} picks with both score and live PnL data. Spearman rank correlation: green (>0.15) = scoring works, yellow (0-0.15) = weak, red (<0) = anti-predictive.</div>` +
+      `</div></div>`;
+  }
+
+  // === ENHANCEMENT 2 & 3: Shadow Track + What-If Gate Simulator ===
+  let _shadowTrackHtml = '';
+  let _whatIfGateHtml = '';
+  {
+    const _rawPool = (D.picks?.active_raw && D.picks.active_raw.length) ? D.picks.active_raw : [];
+    const _activeIds = new Set(activePicks.map(p => (p.symbol||'') + '|' + (p.strategy||'') + '|' + (p.direction||p.signal_type||'')));
+    const _shadowPicks = _rawPool.filter(p => !_activeIds.has((p.symbol||'') + '|' + (p.strategy||'') + '|' + (p.direction||p.signal_type||'')));
+
+    // --- What-If Gate Simulator (Enhancement 3) ---
+    const _gatePresets = {
+      hf_strict: { label: 'HF Strict (current)', scoreCrypto: 60, scoreEquity: 50, blockBanned: true, blockUntrusted: true, dirConflict: true, staleness: 72, trustMin: 0, confMin: 0, maxPerSymbol: 999 },
+      loose: { label: 'Loose', scoreCrypto: 30, scoreEquity: 30, blockBanned: true, blockUntrusted: false, dirConflict: false, staleness: 96, trustMin: 0, confMin: 0, maxPerSymbol: 999 },
+      ultra_strict: { label: 'Ultra-Strict', scoreCrypto: 70, scoreEquity: 70, blockBanned: true, blockUntrusted: true, dirConflict: true, staleness: 72, trustMin: 6, confMin: 0.70, maxPerSymbol: 3 }
+    };
+    const _applyGate = (picks, cfg) => {
+      const _isCrypto = (p) => { const s = (p.symbol||'').toUpperCase(); return s.endsWith('USDT') || s.endsWith('BTC') || s.endsWith('USD') || s.includes('BINANCE') || (p.asset_class||'').toLowerCase() === 'crypto'; };
+      let filtered = picks.filter(p => {
+        const score = p.score || 0;
+        const minScore = _isCrypto(p) ? cfg.scoreCrypto : cfg.scoreEquity;
+        if (score < minScore) return false;
+        const tier = (p.trust_tier||'').toUpperCase();
+        if (cfg.blockBanned && tier === 'BANNED') return false;
+        if (cfg.blockUntrusted && (tier === 'UNTRUSTED' || tier === 'WATCH')) return false;
+        if (cfg.trustMin > 0 && (parseFloat(p.trust_score)||0) < cfg.trustMin) return false;
+        if (cfg.confMin > 0 && (parseFloat(p.confidence)||0) < cfg.confMin) return false;
+        return true;
+      });
+      if (cfg.maxPerSymbol < 999) {
+        const symCount = {};
+        filtered = filtered.filter(p => {
+          const sym = p.symbol||'?';
+          symCount[sym] = (symCount[sym]||0) + 1;
+          return symCount[sym] <= cfg.maxPerSymbol;
+        });
+      }
+      return filtered;
+    };
+    const _gateStats = (picks) => {
+      const cnt = picks.length;
+      const avgScore = cnt > 0 ? (picks.reduce((s,p) => s + (p.score||0), 0) / cnt).toFixed(1) : '—';
+      const avgPnl = cnt > 0 ? (picks.reduce((s,p) => s + (p.pnl_pct||0), 0) / cnt).toFixed(2) : '—';
+      const wr = cnt > 0 ? ((picks.filter(p => (p.pnl_pct||0) > 0).length / cnt) * 100).toFixed(0) : '—';
+      return { cnt, avgScore, avgPnl, wr };
+    };
+    if (_rawPool.length > 0) {
+      let _wifRows = '';
+      Object.entries(_gatePresets).forEach(([key, cfg]) => {
+        const gp = _applyGate(_rawPool, cfg);
+        const st = _gateStats(gp);
+        const pnlColor = st.cnt > 0 ? (parseFloat(st.avgPnl) >= 0 ? '#22c55e' : '#ef4444') : '#6b7280';
+        const isCurrent = key === 'hf_strict';
+        _wifRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);${isCurrent ? 'background:rgba(34,197,94,0.06)' : ''}"><td style="padding:5px 8px;color:#e2e8f0;font-size:11px;font-weight:${isCurrent?700:400}">${cfg.label}</td><td style="padding:5px 8px;text-align:center;color:#94a3b8;font-size:11px">${st.cnt}</td><td style="padding:5px 8px;text-align:center;color:#94a3b8;font-size:11px">${st.avgScore}</td><td style="padding:5px 8px;text-align:center;color:${pnlColor};font-size:11px;font-weight:600">${st.avgPnl}%</td><td style="padding:5px 8px;text-align:center;color:${st.cnt > 0 && parseFloat(st.wr) >= 50 ? '#22c55e' : '#ef4444'};font-size:11px">${st.wr}%</td></tr>`;
+      });
+      _whatIfGateHtml = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
+        `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.wig-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
+        `<span class="wig-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
+        `<span style="font-size:13px;font-weight:600;color:#e2e8f0">What-If Gate Simulator</span>` +
+        `<span style="margin-left:auto;font-size:10px;color:#6b7280">${_rawPool.length} raw candidates</span>` +
+        `</div>` +
+        `<div style="display:none;padding:12px 14px">` +
+        `<div style="font-size:10px;color:#6b7280;margin-bottom:8px">Side-by-side comparison of gate presets applied to full raw pool (${_rawPool.length} picks):</div>` +
+        `<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Preset</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Picks</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg Score</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Avg PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">WR%</th></tr></thead><tbody>${_wifRows}</tbody></table>` +
+        `<div style="font-size:10px;color:#6b7280"><b>HF Strict:</b> score\u226560 crypto/\u226550 equity, BANNED+UNTRUSTED blocked, direction conflict killed. <b>Loose:</b> score\u226530, only BANNED blocked, staleness 96h. <b>Ultra-Strict:</b> score\u226570, trust\u22656, conf\u22650.70, max 3/symbol.</div>` +
+        `</div></div>`;
+    }
+
+    // --- Shadow Track Panel (Enhancement 2) ---
+    if (_shadowPicks.length > 0) {
+      const _shCnt = _shadowPicks.length;
+      const _shAvgPnl = (_shadowPicks.reduce((s,p) => s + (p.pnl_pct||0), 0) / _shCnt).toFixed(2);
+      const _shWr = ((_shadowPicks.filter(p => (p.pnl_pct||0) > 0).length / _shCnt) * 100).toFixed(0);
+      const _acCnt = activePicks.length;
+      const _acAvgPnl = _acCnt > 0 ? (activePicks.reduce((s,p) => s + (p.pnl_pct||0), 0) / _acCnt).toFixed(2) : '0.00';
+      const _delta = (parseFloat(_shAvgPnl) - parseFloat(_acAvgPnl)).toFixed(2);
+      const _deltaColor = parseFloat(_delta) > 0 ? '#ef4444' : '#22c55e';
+      const _shWarning = parseFloat(_shAvgPnl) > parseFloat(_acAvgPnl) ? `<div style="margin-top:8px;padding:8px 12px;border-radius:6px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);font-size:11px;color:#fca5a5;font-weight:600">\u26A0 Gates may be filtering alpha — shadow pool outperforms active pool by ${Math.abs(parseFloat(_delta))}pp. Review quality_gates.py thresholds.</div>` : '';
+      let _shRows = '';
+      const _shTop = _shadowPicks.sort((a,b) => Math.abs(b.pnl_pct||0) - Math.abs(a.pnl_pct||0)).slice(0, 25);
+      _shTop.forEach(p => {
+        const dir = (p.direction||p.signal_type||'').toUpperCase();
+        const dirC = dir.includes('LONG') ? '#22c55e' : '#ef4444';
+        const pnl = (p.pnl_pct||0).toFixed(2);
+        const pnlC = parseFloat(pnl) >= 0 ? '#22c55e' : '#ef4444';
+        const entry = parseFloat(p.entry_price||0).toPrecision(6);
+        const cur = parseFloat(p.current_price||p._livePrice||0).toPrecision(6);
+        _shRows += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04)"><td style="padding:4px 8px;color:#e2e8f0;font-size:11px;font-weight:600">${p.symbol||'?'}</td><td style="padding:4px 8px;color:${dirC};font-size:11px">${dir.includes('LONG')?'LONG':'SHORT'}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px" title="${p.source_system||''}">${(p.strategy||'').substring(0,20)}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px">${entry}</td><td style="padding:4px 8px;color:#94a3b8;font-size:10px">${cur}</td><td style="padding:4px 8px;color:${pnlC};font-size:11px;font-weight:600">${parseFloat(pnl)>=0?'+':''}${pnl}%</td><td style="padding:4px 8px;color:#6b7280;font-size:10px">${(p.score||0).toFixed(0)}</td></tr>`;
+      });
+      _shadowTrackHtml = `<div style="margin:12px 0;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden">` +
+        `<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.st-arrow').textContent=this.nextElementSibling.style.display==='none'?'\u25B6':'\u25BC'" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.03)">` +
+        `<span class="st-arrow" style="font-size:10px;color:#94a3b8">\u25B6</span>` +
+        `<span style="font-size:13px;font-weight:600;color:#e2e8f0">Shadow Track \u2014 What Gated-Out Picks Would Have Done</span>` +
+        `<span style="margin-left:auto;font-size:10px;color:#6b7280">${_shCnt} shadow picks</span>` +
+        `</div>` +
+        `<div style="display:none;padding:12px 14px">` +
+        `<div style="display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap">` +
+        `<div style="padding:8px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid #334155;font-size:11px"><span style="color:#6b7280">Gated pool:</span> <span style="color:#e2e8f0;font-weight:600">${_shCnt} picks</span>, avg PnL <span style="color:${parseFloat(_shAvgPnl)>=0?'#22c55e':'#ef4444'};font-weight:600">${_shAvgPnl}%</span>, WR <span style="font-weight:600">${_shWr}%</span></div>` +
+        `<div style="padding:8px 14px;border-radius:6px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.2);font-size:11px"><span style="color:#6b7280">Active pool:</span> <span style="color:#e2e8f0;font-weight:600">${_acCnt} picks</span>, avg PnL <span style="color:${parseFloat(_acAvgPnl)>=0?'#22c55e':'#ef4444'};font-weight:600">${_acAvgPnl}%</span></div>` +
+        `<div style="padding:8px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid ${_deltaColor}44;font-size:11px"><span style="color:#6b7280">Delta:</span> <span style="color:${_deltaColor};font-weight:700">${parseFloat(_delta)>=0?'+':''}${_delta}pp</span></div>` +
+        `</div>` +
+        _shWarning +
+        `<table style="width:100%;border-collapse:collapse;margin-top:8px"><thead><tr style="border-bottom:1px solid #334155"><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Symbol</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Dir</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Strategy</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Entry</th><th style="text-align:left;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Current</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">PnL</th><th style="text-align:center;padding:4px 8px;color:#6b7280;font-size:10px;text-transform:uppercase">Score</th></tr></thead><tbody>${_shRows}</tbody></table>` +
+        `<div style="margin-top:6px;font-size:10px;color:#6b7280;font-style:italic">Showing top ${Math.min(25, _shCnt)} of ${_shCnt} gated-out picks by absolute PnL. These picks exist in active_raw but were filtered by quality gates.</div>` +
+        `</div></div>`;
+    }
+  }
+
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + _scorePnlWidget + picksTable(activePicks, activeCols) + _whatIfGateHtml + _shadowTrackHtml;
   // Wire TP HIT toggle button
   const _tpBtn = document.getElementById('btn-tp-hit-toggle');
   if (_tpBtn) _tpBtn.addEventListener('click', () => { window._showTpHitPicks = !window._showTpHitPicks; renderSummary(); renderPicks(); });

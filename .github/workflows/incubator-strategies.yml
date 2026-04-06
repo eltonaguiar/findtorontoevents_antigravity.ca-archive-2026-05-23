@@ -16,13 +16,15 @@ permissions:
 jobs:
   incubator-scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 22
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GH_PAT || github.token }}
+          fetch-depth: 1
+          submodules: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
