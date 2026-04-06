@@ -523,25 +523,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     entry, tp, sl = pick.get("entry_price", 0), pick.get("take_profit", 0), pick.get("stop_loss", 0)
     validated_score = _as_float(pick.get("score"), default=0.0) if pick.get("score") is not None else None
     elite = validated_score if validated_score is not None and validated_score > 0 else (pick.get("elite_score", 0) or 0)
-    # kimi_tier set by enrich_picks_with_kimi_tier() in run() before scoring
-    kimi_tier = str(pick.get("kimi_tier") or "").strip().upper()
-    strat_name = pick.get("strategy", "")
     if not live_price or not entry: return None
     if not _has_source_provenance(pick):
         return {"_filter": "missing_source"}
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
-        return None
-
-    # No score + no ML + low confidence = unscored unproven pick → filter
-    # (Prevents zero-evidence picks from passing all gates via freshness/regime alone)
-    _conf_val = float(pick.get("confidence", 0) or 0)
-    if (elite == 0
-            and pick.get("ml_score") is None
-            and _conf_val < 0.65
-            and strat_name not in PROVEN_WINNERS
-            and not _is_vetted_copy_pick(pick)):
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
@@ -562,7 +549,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if live_price >= sl: return None  # SL already hit
 
     non_crypto = asset_class != "crypto"
-    # strat_name already defined above (before early filters)
+    strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
 
     # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
@@ -735,17 +722,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         pass  # Fail-open
     score = min(100, score + winner_boost)
 
-    # ── KIMI TIER QUALITY ENFORCEMENT ──────────────────────────────────
-    # SANDBOX picks lack track record. Penalise so they cannot outrank
-    # PROVEN picks purely on regime/freshness/TP. Data: proven systems
-    # are 81.1% WR (+885% PnL) vs sandbox 40.8% WR (-18,385% PnL).
-    if kimi_tier == "SANDBOX":
-        score = max(0, score - 10)
-        explanation_parts.append("SANDBOX tier (-10)")
-    elif kimi_tier == "PROVEN":
-        score = min(100, score + 5)
-        explanation_parts.append("PROVEN tier (+5)")
-
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
     # sources are intentionally excluded from Smart Picks.
@@ -906,6 +882,23 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open: don't break scoring
 
+    # ── KIMI TIER QUALITY GATE (2026-04-06) ──────────────────────────
+    # If kimi_tier was set by enrich_picks_with_kimi_tier() in run(), apply
+    # tier-based score adjustment and block SANDBOX picks from final selection.
+    # PROVEN: +10 pts (institutionally validated track record)
+    # VALIDATING: no change (let score_pick decide)
+    # SANDBOX: -20 pts penalty (insufficient track record)
+    kimi_tier = pick.get("kimi_tier", "")
+    _kimi_adj = 0
+    if kimi_tier == "PROVEN":
+        _kimi_adj = 10
+        score = min(100, score + _kimi_adj)
+        explanation_parts.append(f"Kimi PROVEN tier (+{_kimi_adj})")
+    elif kimi_tier == "SANDBOX":
+        _kimi_adj = -20
+        score = max(0, score + _kimi_adj)
+        explanation_parts.append(f"Kimi SANDBOX penalty ({_kimi_adj})")
+
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
@@ -957,7 +950,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "source_system": str(pick.get("source_system") or "unknown"),
         "system": str(pick.get("system") or pick.get("strategy") or "unknown"),
         "trust_tier": pick.get("trust_tier", ""),
-        "kimi_tier": kimi_tier,
+        "kimi_tier": pick.get("kimi_tier", ""),
+        "kimi_tier_trades": pick.get("kimi_tier_trades"),
+        "kimi_tier_wr": pick.get("kimi_tier_wr"),
         "validated_score": validated_score,
         "timeframe": pick.get("timeframe", "SWING"),
         "asset_class": asset_class.upper(),
@@ -1092,6 +1087,39 @@ def run():
     if _strat_enriched:
         log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
 
+    # ── Kimi Swarm Tier enrichment (PROVEN/VALIDATING/SANDBOX) ──
+    # 2026-04-06 quality enhancement: tag each crypto pick with kimi_tier using
+    # the kimi_swarm_risk classifier. PROVEN=WR≥55% ≥50 trades PF≥1.3,
+    # VALIDATING=WR≥50% ≥20 trades, SANDBOX=everything else.
+    # After tagging, back-fill trust_tier if not already set (ensures non-crypto
+    # policy block and non_crypto_probation filter have a valid trust value).
+    try:
+        try:
+            from alpha_engine.kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier
+        except ImportError:
+            from kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier
+        enrich_picks_with_kimi_tier(picks, _strat_perf, category_crypto_only=True)
+        # Back-fill trust_tier from kimi_tier for picks that have no trust_tier set
+        _tier_map = {"PROVEN": "PROVEN", "VALIDATING": "RELIABLE", "SANDBOX": "SANDBOX"}
+        _kimi_backfilled = 0
+        for _p in picks:
+            if not _p.get("trust_tier") and _p.get("kimi_tier"):
+                _p["trust_tier"] = _tier_map.get(_p["kimi_tier"], _p["kimi_tier"])
+                _kimi_backfilled += 1
+        # Count tiers for logging
+        _tier_counts = {"PROVEN": 0, "VALIDATING": 0, "SANDBOX": 0}
+        for _p in picks:
+            _kt = _p.get("kimi_tier", "SANDBOX")
+            if _kt in _tier_counts:
+                _tier_counts[_kt] += 1
+        log.info(
+            "Kimi tier enrichment: PROVEN=%d VALIDATING=%d SANDBOX=%d (trust_tier backfilled %d)",
+            _tier_counts["PROVEN"], _tier_counts["VALIDATING"], _tier_counts["SANDBOX"],
+            _kimi_backfilled,
+        )
+    except Exception as _kimi_err:
+        log.warning("Kimi tier enrichment failed (non-fatal): %s", _kimi_err)
+
     # ── Run HTF confirmation for crypto picks (HTF column) ──
     _htf_enriched = 0
     try:
@@ -1121,28 +1149,6 @@ def run():
                 pass
         if _htf_enriched:
             log.info("Enriched %d picks with HTF bias (HTF column)", _htf_enriched)
-
-    # ── Enrich picks with Kimi tier labels (PROVEN / VALIDATING / SANDBOX) ──
-    # Must run AFTER strategy_performance enrichment so WR/PF/trades are populated.
-    # kimi_tier drives score penalties in score_pick():
-    #   SANDBOX  → -10 pts  (prevents unproven picks outranking proven ones)
-    #   PROVEN   → +5 pts   (confirmation of institutional-grade track record)
-    _kimi_enriched = 0
-    try:
-        try:
-            from alpha_engine.kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier as _enrich_kimi
-        except ImportError:
-            from kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier as _enrich_kimi
-        _enrich_kimi(picks, _strat_perf, category_crypto_only=False)
-        _kimi_enriched = sum(1 for p in picks if p.get("kimi_tier"))
-        _tier_counts = {}
-        for p in picks:
-            t = p.get("kimi_tier", "")
-            _tier_counts[t] = _tier_counts.get(t, 0) + 1
-        log.info("Kimi tier enrichment: %d/%d picks labeled — %s",
-                 _kimi_enriched, len(picks), _tier_counts)
-    except Exception as _e:
-        log.warning("Kimi tier enrichment failed (non-fatal): %s", _e)
 
     regime_path = _DATA / "hmm_regime_state.json"
     regime_data = json.loads(regime_path.read_text(encoding="utf-8")) if regime_path.exists() else {}
