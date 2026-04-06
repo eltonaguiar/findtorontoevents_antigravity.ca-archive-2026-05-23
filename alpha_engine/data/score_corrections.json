@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-04-06T03:45:26.070219+00:00",
-  "total_trades": 1031,
+  "generated_at": "2026-04-06T16:58:09.236128+00:00",
+  "total_trades": 1055,
   "bucket_stats": {
     "0-19": {
       "bucket": [
@@ -31,36 +31,36 @@
         40,
         60
       ],
-      "trades": 370,
-      "wins": 150,
-      "losses": 220,
-      "win_rate": 40.5,
-      "avg_pnl_pct": -8.16,
-      "total_pnl_pct": -3018.57
+      "trades": 366,
+      "wins": 128,
+      "losses": 238,
+      "win_rate": 35.0,
+      "avg_pnl_pct": -13.95,
+      "total_pnl_pct": -5106.75
     },
     "60-79": {
       "bucket": [
         60,
         80
       ],
-      "trades": 470,
-      "wins": 131,
-      "losses": 339,
-      "win_rate": 27.9,
-      "avg_pnl_pct": -14.04,
-      "total_pnl_pct": -6599.99
+      "trades": 493,
+      "wins": 89,
+      "losses": 404,
+      "win_rate": 18.1,
+      "avg_pnl_pct": -16.25,
+      "total_pnl_pct": -8009.01
     },
     "80-100": {
       "bucket": [
         80,
         101
       ],
-      "trades": 191,
-      "wins": 102,
-      "losses": 89,
-      "win_rate": 53.4,
-      "avg_pnl_pct": -26.13,
-      "total_pnl_pct": -4991.46
+      "trades": 195,
+      "wins": 105,
+      "losses": 90,
+      "win_rate": 53.8,
+      "avg_pnl_pct": -22.78,
+      "total_pnl_pct": -4442.69
     }
   },
   "inversions": [
@@ -68,36 +68,36 @@
       "type": "win_rate_inversion",
       "lower_bucket": "40-59",
       "higher_bucket": "60-79",
-      "lower_wr": 40.5,
-      "higher_wr": 27.9,
-      "delta": 12.6,
-      "severity": "MEDIUM"
+      "lower_wr": 35.0,
+      "higher_wr": 18.1,
+      "delta": 16.9,
+      "severity": "HIGH"
     },
     {
       "type": "pnl_inversion",
       "lower_bucket": "40-59",
       "higher_bucket": "60-79",
-      "lower_avg_pnl": -8.16,
-      "higher_avg_pnl": -14.04,
-      "delta": 5.88,
+      "lower_avg_pnl": -13.95,
+      "higher_avg_pnl": -16.25,
+      "delta": 2.3,
       "severity": "HIGH"
     },
     {
       "type": "pnl_inversion",
       "lower_bucket": "40-59",
       "higher_bucket": "80-100",
-      "lower_avg_pnl": -8.16,
-      "higher_avg_pnl": -26.13,
-      "delta": 17.97,
+      "lower_avg_pnl": -13.95,
+      "higher_avg_pnl": -22.78,
+      "delta": 8.83,
       "severity": "HIGH"
     },
     {
       "type": "pnl_inversion",
       "lower_bucket": "60-79",
       "higher_bucket": "80-100",
-      "lower_avg_pnl": -14.04,
-      "higher_avg_pnl": -26.13,
-      "delta": 12.09,
+      "lower_avg_pnl": -16.25,
+      "higher_avg_pnl": -22.78,
+      "delta": 6.53,
       "severity": "HIGH"
     }
   ],
@@ -113,52 +113,63 @@
       "confidence": "LOW"
     },
     "40-59": {
-      "adjustment": 2.7,
-      "expected_wr": 37.1,
-      "actual_wr": 40.5,
-      "deviation": 3.4,
-      "reason": "WR 40% vs expected 37% (outperforming)",
+      "adjustment": 3.6,
+      "expected_wr": 30.6,
+      "actual_wr": 35.0,
+      "deviation": 4.4,
+      "reason": "WR 35% vs expected 31% (outperforming)",
       "confidence": "HIGH",
-      "trades_sampled": 370
+      "trades_sampled": 366
     },
     "60-79": {
-      "adjustment": -12.2,
-      "expected_wr": 43.1,
-      "actual_wr": 27.9,
-      "deviation": -15.2,
-      "reason": "WR 28% vs expected 43% (underperforming)",
+      "adjustment": -14.8,
+      "expected_wr": 36.6,
+      "actual_wr": 18.1,
+      "deviation": -18.5,
+      "reason": "WR 18% vs expected 37% (underperforming)",
       "confidence": "HIGH",
-      "trades_sampled": 470
+      "trades_sampled": 493
     },
     "80-100": {
-      "adjustment": 3.3,
-      "expected_wr": 49.3,
-      "actual_wr": 53.4,
-      "deviation": 4.1,
-      "reason": "WR 53% vs expected 49% (outperforming)",
+      "adjustment": 8.9,
+      "expected_wr": 42.7,
+      "actual_wr": 53.8,
+      "deviation": 11.1,
+      "reason": "WR 54% vs expected 43% (outperforming)",
       "confidence": "HIGH",
-      "trades_sampled": 191
+      "trades_sampled": 195
     }
   },
   "strategy_corrections": {
     "quan_engine_scalp": {
-      "trades": 411,
-      "wins": 118,
-      "win_rate": 28.7,
-      "avg_score": 63.2,
-      "avg_pnl_pct": -14.38,
-      "adjustment": -5.1,
+      "trades": 467,
+      "wins": 85,
+      "win_rate": 18.2,
+      "avg_score": 63.1,
+      "avg_pnl_pct": -19.22,
+      "adjustment": -7.4,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
     },
+    "quan_engine_position": {
+      "trades": 12,
+      "wins": 0,
+      "win_rate": 0.0,
+      "avg_score": 66.0,
+      "avg_pnl_pct": -3.86,
+      "adjustment": -15,
+      "inflated": true,
+      "deflated": false,
+      "flag": "INFLATED_SCORE"
+    },
     "quan_engine_swing": {
-      "trades": 62,
-      "wins": 30,
-      "win_rate": 48.4,
-      "avg_score": 63.2,
-      "avg_pnl_pct": 1.63,
-      "adjustment": 6.7,
+      "trades": 13,
+      "wins": 0,
+      "win_rate": 0.0,
+      "avg_score": 62.5,
+      "avg_pnl_pct": -2.09,
+      "adjustment": -15,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -191,7 +202,7 @@
       "win_rate": 8.3,
       "avg_score": 55.0,
       "avg_pnl_pct": 0.12,
-      "adjustment": -15,
+      "adjustment": -13.4,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -202,17 +213,17 @@
       "win_rate": 9.1,
       "avg_score": 54.8,
       "avg_pnl_pct": 0.06,
-      "adjustment": -15,
+      "adjustment": -12.9,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
     },
     "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack": {
-      "trades": 13,
-      "wins": 1,
-      "win_rate": 7.7,
+      "trades": 12,
+      "wins": 0,
+      "win_rate": 0.0,
       "avg_score": 55.4,
-      "avg_pnl_pct": 16.28,
+      "avg_pnl_pct": -0.08,
       "adjustment": -15,
       "inflated": false,
       "deflated": false,
@@ -223,19 +234,19 @@
       "wins": 3,
       "win_rate": 33.3,
       "avg_score": 63.1,
-      "avg_pnl_pct": -1.66,
-      "adjustment": -2.3,
+      "avg_pnl_pct": -1.59,
+      "adjustment": 1.6,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
     },
     "ml_enhanced_HBARUSDT_1d_D_ensemble_stack": {
       "trades": 9,
-      "wins": 3,
-      "win_rate": 33.3,
+      "wins": 2,
+      "win_rate": 22.2,
       "avg_score": 61.6,
-      "avg_pnl_pct": -3.35,
-      "adjustment": -2.3,
+      "avg_pnl_pct": -3.61,
+      "adjustment": -5.0,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -256,7 +267,7 @@
       "wins": 24,
       "win_rate": 82.8,
       "avg_score": 83.8,
-      "avg_pnl_pct": 40.12,
+      "avg_pnl_pct": 40.01,
       "adjustment": 15,
       "inflated": false,
       "deflated": false,
@@ -267,7 +278,7 @@
       "wins": 0,
       "win_rate": 0.0,
       "avg_score": 60.8,
-      "avg_pnl_pct": -9.92,
+      "avg_pnl_pct": -10.12,
       "adjustment": -15,
       "inflated": false,
       "deflated": false,
@@ -279,7 +290,7 @@
       "win_rate": 16.7,
       "avg_score": 67.9,
       "avg_pnl_pct": -6.92,
-      "adjustment": -12.3,
+      "adjustment": -8.4,
       "inflated": true,
       "deflated": false,
       "flag": "INFLATED_SCORE"
@@ -290,7 +301,7 @@
       "win_rate": 16.7,
       "avg_score": 65.6,
       "avg_pnl_pct": -9.31,
-      "adjustment": -12.3,
+      "adjustment": -8.4,
       "inflated": true,
       "deflated": false,
       "flag": "INFLATED_SCORE"
@@ -307,11 +318,11 @@
       "flag": "OK"
     },
     "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack": {
-      "trades": 31,
-      "wins": 21,
-      "win_rate": 67.7,
-      "avg_score": 89.5,
-      "avg_pnl_pct": -23.06,
+      "trades": 32,
+      "wins": 22,
+      "win_rate": 68.8,
+      "avg_score": 89.6,
+      "avg_pnl_pct": -22.28,
       "adjustment": 15,
       "inflated": false,
       "deflated": false,
@@ -322,7 +333,7 @@
       "wins": 14,
       "win_rate": 77.8,
       "avg_score": 67.0,
-      "avg_pnl_pct": 4.96,
+      "avg_pnl_pct": 5.04,
       "adjustment": 15,
       "inflated": false,
       "deflated": false,
@@ -330,10 +341,10 @@
     },
     "ml_enhanced_APEUSDT_1d_D_ensemble_stack": {
       "trades": 8,
-      "wins": 5,
-      "win_rate": 62.5,
+      "wins": 6,
+      "win_rate": 75.0,
       "avg_score": 57.0,
-      "avg_pnl_pct": 2.0,
+      "avg_pnl_pct": 2.81,
       "adjustment": 15,
       "inflated": false,
       "deflated": false,
@@ -341,11 +352,11 @@
     },
     "ml_enhanced_POLUSDT_1d_B_lightgbm": {
       "trades": 8,
-      "wins": 4,
-      "win_rate": 50.0,
+      "wins": 3,
+      "win_rate": 37.5,
       "avg_score": 61.8,
-      "avg_pnl_pct": -1.58,
-      "adjustment": 7.7,
+      "avg_pnl_pct": -1.96,
+      "adjustment": 4.1,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -355,7 +366,7 @@
       "wins": 0,
       "win_rate": 0.0,
       "avg_score": 56.4,
-      "avg_pnl_pct": -78.71,
+      "avg_pnl_pct": -78.7,
       "adjustment": -15,
       "inflated": false,
       "deflated": false,
@@ -367,7 +378,7 @@
       "win_rate": 58.3,
       "avg_score": 55.9,
       "avg_pnl_pct": -0.23,
-      "adjustment": 12.7,
+      "adjustment": 15,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -389,7 +400,7 @@
       "win_rate": 40.0,
       "avg_score": 56.2,
       "avg_pnl_pct": -3.29,
-      "adjustment": 1.7,
+      "adjustment": 5.6,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
@@ -400,7 +411,7 @@
       "win_rate": 21.4,
       "avg_score": 100.0,
       "avg_pnl_pct": -70.25,
-      "adjustment": -9.4,
+      "adjustment": -5.5,
       "inflated": true,
       "deflated": false,
       "flag": "INFLATED_SCORE"
@@ -411,7 +422,7 @@
       "win_rate": 20.0,
       "avg_score": 100.0,
       "avg_pnl_pct": -147.24,
-      "adjustment": -10.3,
+      "adjustment": -6.4,
       "inflated": true,
       "deflated": false,
       "flag": "INFLATED_SCORE"
@@ -422,18 +433,18 @@
       "win_rate": 16.7,
       "avg_score": 100.0,
       "avg_pnl_pct": -14.7,
-      "adjustment": -12.3,
+      "adjustment": -8.4,
       "inflated": true,
       "deflated": false,
       "flag": "INFLATED_SCORE"
     },
     "clone_hl_copy_PensionFund_24M": {
-      "trades": 41,
-      "wins": 16,
-      "win_rate": 39.0,
+      "trades": 44,
+      "wins": 18,
+      "win_rate": 40.9,
       "avg_score": 100.0,
-      "avg_pnl_pct": -61.03,
-      "adjustment": 1.1,
+      "avg_pnl_pct": -44.36,
+      "adjustment": 6.2,
       "inflated": false,
       "deflated": false,
       "flag": "OK"
