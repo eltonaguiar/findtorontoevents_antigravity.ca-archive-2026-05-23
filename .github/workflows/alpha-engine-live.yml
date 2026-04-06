@@ -199,6 +199,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
 
+      #  Funding Rate + Open Interest signals from Binance Futures
+      - name: Funding Rate + OI signals
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/funding_rate_signal.py || echo "Funding rate signals failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
       #  Universal Price Enricher: fetch live prices for ALL picks (crypto + forex + stocks)
       - name: Universal Price Enricher
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
