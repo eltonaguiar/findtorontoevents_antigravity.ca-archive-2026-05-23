@@ -117,6 +117,91 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 8, 2026 - Mega Scoring Session: 20+ commits, 10 bug fixes, 3 UI enhancements -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="scoring,quality-gates,non-crypto,futures,etf,commodity,shadow-track,what-if,edge-analysis,ejaguiar1,backtest" data-category="trading" data-types="milestone,fix,feature,improvement">
+      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#f59e0b;">Mega Scoring Recalibration</strong>: 20+ commits, 10 non-crypto bug fixes, 3 UI enhancements, 27K-trade backtest analysis</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-milestone">20+ Commits</span>
+        <span class="badge badge-fix">10 Bug Fixes</span>
+        <span class="badge badge-feature">3 New UI Panels</span>
+      </div>
+      <h4 style="color:#f59e0b;margin:10px 0 8px;font-size:0.95em">Scoring Recalibration (data-driven, 5-gate validated)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#22c55e;">Crown Jewel found:</strong> <code>st_fear_greed_contrarian</code> owns 7 of 13 highest-WR combos (LTCUSDT 96%, BNBUSDT 93%). Boosted +12&rarr;+20.</li>
+        <li><strong style="color:#22c55e;">ejaguiar1 King:</strong> <code>justin_breakout_volume_v2</code> &mdash; 3,550 trades, 74% WR, +8,278% cumulative from 27K-trade MySQL backtest. Added +18 bonus.</li>
+        <li><strong style="color:#ef4444;">Demoted:</strong> <code>ml_crypto_pred</code> 18&rarr;5 (20% green live), <code>enhanced_ml_a_xgboost</code> 15&rarr;-10 (30% WR, PF 0.65).</li>
+        <li><strong style="color:#ef4444;">Banned:</strong> <code>proven_triple_ema_prop</code> (14% WR / 980 picks), <code>proven_propfirm_cons_prop</code> (17% WR / 1,088 picks), <code>rocket_scanner</code> (0% WR).</li>
+        <li><strong style="color:#fbbf24;">New sources:</strong> <code>tsmom_strategy</code> +8, <code>battleground</code> +8, <code>contrarian_consensus</code> +8, <code>polymarket_signals</code> +14.</li>
+        <li><strong style="color:#fbbf24;">Per-asset floors:</strong> CRYPTO=60, EQUITY=50, FOREX=75, COMMODITY=60, BOND=40, ETF=40, FUTURES=60.</li>
+        <li><strong style="color:#ef4444;">DoW inversion CAUGHT:</strong> quality_gates had Thursday +8 bonus but Thursday is actually WORST day (22-28% WR). Fixed to -8.</li>
+      </ul>
+      <h4 style="color:#60a5fa;margin:10px 0 8px;font-size:0.95em">Non-Crypto Scoring Fixes (10 bugs)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li>Asset-class classifier: commodity no longer misclassified as futures; ETF keeps own TP/SL caps.</li>
+        <li>VIX confidence penalty now applied to equity/ETF picks (was missing entirely).</li>
+        <li>13 missing FOREX currency codes added (BRL, KRW, PLN, etc.).</li>
+        <li>Non-crypto picks now sorted by <code>smart_score</code> (not ML composite trained on crypto).</li>
+        <li>Non-crypto bypass threshold lowered from 88%/40 to 55%/15 (appropriate for forex/equity).</li>
+      </ul>
+      <h4 style="color:#a78bfa;margin:10px 0 8px;font-size:0.95em">New UI Enhancements</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>Score vs PnL Correlation Widget</strong> &mdash; decile table + Spearman correlation indicator (green/yellow/red).</li>
+        <li><strong>Shadow Track Panel</strong> &mdash; shows what gated-out picks would have done (tests if gates are filtering alpha).</li>
+        <li><strong>What-If Gate Simulator</strong> &mdash; 3 presets (HF Strict / Loose / Ultra-Strict) to compare gate configurations.</li>
+        <li><strong>Show All Picks (162)</strong> button now shows full pre-gate candidate pool including resolved picks.</li>
+        <li><strong>Active Picks tile</strong> shows "42 of 154" with gated-out count for transparency.</li>
+      </ul>
+      <h4 style="color:#34d399;margin:10px 0 8px;font-size:0.95em">Infrastructure &amp; CI Fixes</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li>15 workflows fixed: <code>safe_push.sh</code> stash bug, 6x stash-pop --theirs&rarr;--ours flip, genome .db gitignored (100MB), alpha-engine + dna-strategy + specialized-scanners concurrency fixes.</li>
+        <li>Funding rate signals list-vs-dict crash fixed.</li>
+        <li>Illiquid altcoin blocks: STRK, APE, INJ, DYDX added to BLOCKED_SYMBOLS.</li>
+        <li>Regime kill-switch: alpha_engine LONG -25 in BEAR, ml_crypto_pred LONG -20 in BEAR.</li>
+        <li>Confluence quality gate: noisy consensus (5+ SANDBOX systems) penalized -10; quality consensus (3+ with 2 PROVEN) boosted +5.</li>
+      </ul>
+      <h4 style="color:#fb923c;margin:10px 0 8px;font-size:0.95em">Edge Analysis Documents</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 8px;padding-left:20px;">
+        <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SHARP_TOOLS_EDGE_MAP_20260405.md" target="_blank" rel="noopener" style="color:#fb923c">Sharp Tools Edge Map</a> &mdash; 13 winning strategy+symbol+direction combos (WR&ge;70%, n&ge;8)</li>
+        <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/FACTOR_RANKING_BY_ASSET_CLASS_20260405.md" target="_blank" rel="noopener" style="color:#fb923c">Factor Ranking by Asset Class</a> &mdash; per-asset optimal thresholds (confidence crypto-specific, trust equity-specific)</li>
+        <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/EJAGUIAR1_STOCKS_BACKTEST_EDGE_20260405.md" target="_blank" rel="noopener" style="color:#fb923c">ejaguiar1 Backtest Edge</a> &mdash; 27,157-trade MySQL analysis</li>
+        <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/TV_PORTFOLIO_LOSS_AUTOPSY_20260405.md" target="_blank" rel="noopener" style="color:#fb923c">TV Portfolio Loss Autopsy</a> &mdash; regime whiplash analysis across 6 paper books</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.85em;margin-top:8px">Best filter combo: <strong style="color:#22c55e">SMART+VERIFIED CRYPTO = 89.7% WR, PF 22.18</strong> (n=29 closed). 5-gate methodology adopted by 3+ peer agents (n&ge;50, closed-only, baseline delta, data-bug scan, chrono-split).</p>
+    </div>
+
+    <!-- Update: April 8, 2026 - Audit picks edge observability & tooling -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="audit,observability,json,snapshot,asset-class,crypto,forex,equity,commodity,etf,sports,redis-bus" data-category="trading" data-types="improvement,feature">
+      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#a78bfa;">Audit picks edge</strong> &mdash; live JSON snapshot, active-book analyzers, cross-asset report</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Snapshot + analyzers</span>
+        <span class="badge badge-improvement">Fleet: AUDIT_PICKS_EDGE_ANALYSIS</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Shipped:</strong> <code>fetch_audit_dashboard_snapshot.py</code> pulls production <code>dashboard_data.json</code>; <code>analyze_audit_active_book.py</code> breaks the open book by asset class, unrealized PnL, score correlations, VA share, and strategy&rarr;closed 30d/90d joins; chained <code>analyze_audit_scores_vs_pnl.py</code> + <code>analyze_asset_class_edge_flaws.py</code>; merged doc <code>AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md</code>; Redis bus + <code>TRACE_LOG.MD</code> alignment. Reference snapshot <code>generated_at</code> 2026-04-06T20:11:17Z (re-run for fresh stats).</p>
+      <h4 style="color:#a78bfa;margin:14px 0 8px;font-size:0.95em">Benefits by asset class (observability)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#fbbf24;">Crypto</strong> &mdash; Closed-book rank IC supports <code>smart_score</code>; VA concentration visible; positive mean closed PnL at scale in the reference run.</li>
+        <li><strong style="color:#60a5fa;">Equity</strong> &mdash; Surfaces many actives vs low VA tags and weak closed means: universe/gates, not only weights.</li>
+        <li><strong style="color:#34d399;">Forex</strong> &mdash; Small active n; weak discrimination; honest &ldquo;experimental&rdquo; tier until depth improves.</li>
+        <li><strong style="color:#f472b6;">Commodity / ETF / Futures</strong> &mdash; Small-n buckets labeled in analyzers; avoids overfitting narratives.</li>
+        <li><strong style="color:#fb923c;">Sports</strong> &mdash; Same audit pipeline (sparse in reference snapshot).</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.88em;margin-top:10px"><a href="/updates/2026-04-08-audit-picks-edge-tooling.html" style="color:#a78bfa">Full article</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/AUDIT_PICKS_EDGE_ANALYSIS_2026-04-06.md" target="_blank" rel="noopener" style="color:#a78bfa">Merged report (GitHub)</a> &middot; Redis <code>AUDIT_PICKS_EDGE_ANALYSIS</code></p>
+    </div>
+
+    <!-- Update: April 7, 2026 - Audit score improvement plan review -->
+    <div class="update-entry" style="--dot-color: #38bdf8;" data-tags="audit,scoring,hedge-fund,asset-class,crypto,forex,equity" data-category="trading" data-types="improvement,milestone">
+      <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#38bdf8;">Audit /audit score plan</strong> review + Redis bus feedback</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-improvement">Cross-asset</span>
+        <span class="badge badge-milestone">Fleet: audit_picks_score_improvement_review</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Cursor plan for <strong>audit picks edge analysis</strong> (snapshot <code>dashboard_data.json</code>, active-book analyzer, merged report) is <strong>endorsed</strong>. Full feedback: asymmetric quality by asset class &mdash; crypto <code>smart_score</code> carries IC, <code>elite</code> flat; equity scores rank but the traded pool bleeds; forex weak headline discrimination. Hedge-fund consistency needs <strong>truth-layer P0s</strong> plus <strong>gates/allowlists</strong>, not only reweighting.</p>
+      <p style="color:#94a3b8;font-size:0.88em;margin-top:10px"><a href="/updates/2026-04-07-audit-score-improvement-review.html" style="color:#38bdf8">Read summary</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/AUDIT_SCORE_IMPROVEMENT_PLAN_REVIEW_2026-04-07.md" target="_blank" rel="noopener" style="color:#38bdf8">Full review (GitHub)</a> &middot; Redis topic <code>audit_picks_score_improvement_review</code></p>
+    </div>
+
     <!-- Update: April 6, 2026 - Institutional Alpha v2 + Lessons Learned -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="institutional,alpha,bayesian,kelly,lessons-learned,day-of-week,hold-time,tp-sl" data-category="trading" data-types="milestone,improvement,feature">
       <div class="update-date">Apr 6, 2026 &mdash; <strong style="color:#22c55e;">Institutional Alpha v2</strong> + Lessons from 3,486 Closed Trades</div>
