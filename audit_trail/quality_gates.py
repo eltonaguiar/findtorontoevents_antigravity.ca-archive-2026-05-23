@@ -3320,6 +3320,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if score < _min_score:
         return False
 
+    # 2026-04-06: forward_wr gate (Edge Analysis root cause #3).
+    # forward_wr is the BEST predictor of actual outcomes but was unused as a gate.
+    # forward_wr >= 50 delivers 71.2% actual WR. Below 40 delivers 39.7%.
+    # Gate: require forward_wr >= 40 for Smart Picks (generous floor — catches worst).
+    _fwd_wr = _float(pick.get("forward_wr") or pick.get("strat_fwd_wr") or 0)
+    if _fwd_wr > 1.5:  # stored as percentage (e.g. 60 = 60%)
+        _fwd_wr = _fwd_wr / 100.0
+    if _fwd_wr > 0 and _fwd_wr < 0.40:
+        logger.debug(f"Smart gate: forward_wr {_fwd_wr:.1%} < 40% floor")
+        return False
+
     # Golden criteria disqualifiers — picks that empirically lose
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     health = str(pick.get("health_at_entry", "") or "").lower()
