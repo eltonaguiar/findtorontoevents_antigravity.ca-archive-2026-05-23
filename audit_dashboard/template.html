@@ -11587,14 +11587,21 @@ function renderAgreementMatrix() {
   }
 
   // ?? Weighted Composite Pick Score (per audit assessment) ??
-  // composite = 0.6*ml_score + 0.3*confidence + 0.1*confluence_score
+  // 2026-04-06: reweighted using tools/analyze_audit_scores_vs_pnl.py on recent_closed —
+  // confidence had ~0 Pearson IC vs pnl; elite_score had strongest Spearman (~0.20 all, ~0.39 non-crypto).
+  // When elite_score present: 0.5*ml + 0.1*conf + 0.08*confl + 0.22*(elite/100). Else legacy-ish: 0.62*ml + 0.18*conf + 0.1*confl.
   // with risk-reward boost: *= (1 + min(rr/5, 0.2))
   // with forward-validation penalty: *= 0.9 if forward_trades < 5
   function computePickScore(p) {
     const conf = parseFloat(p.confidence) || 0;
     const ml = parseFloat(p.ml_score) || conf; // fallback to confidence if no ml_score
     const confl = parseFloat(p.confluence_score) || 0;
-    let composite = 0.6 * ml + 0.3 * conf + 0.1 * confl;
+    const eliteRaw = parseFloat(p.elite_score);
+    const hasElite = Number.isFinite(eliteRaw) && eliteRaw > 0;
+    const eliteN = hasElite ? Math.min(eliteRaw / 100, 1) : 0;
+    let composite = hasElite
+      ? (0.5 * ml + 0.1 * conf + 0.08 * confl + 0.22 * eliteN)
+      : (0.62 * ml + 0.18 * conf + 0.1 * confl);
     // Risk-reward boost (capped at 20%)
     const rr = parseFloat(p.risk_reward) || 0;
     if (rr > 0) composite *= (1 + Math.min(rr / 5, 0.2));

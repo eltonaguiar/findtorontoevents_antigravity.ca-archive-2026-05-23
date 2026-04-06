@@ -96,29 +96,6 @@ except ImportError:
         _HAS_MTF_GATE = True
     except ImportError:
         _HAS_MTF_GATE = False
-# DSR (Deflated Sharpe Ratio) — Harvey-Liu filter for statistically validated strategies
-try:
-    from alpha_engine.dsr_pick_filter import (
-        filter_picks_by_dsr as _dsr_filter,
-        tag_picks_with_dsr as _dsr_tag,
-        write_dsr_filtered_picks as _dsr_write,
-        get_dsr_survivors as _dsr_survivors,
-        dsr_status as _dsr_status,
-    )
-    _HAS_DSR = True
-except ImportError:
-    try:
-        from dsr_pick_filter import (
-            filter_picks_by_dsr as _dsr_filter,
-            tag_picks_with_dsr as _dsr_tag,
-            write_dsr_filtered_picks as _dsr_write,
-            get_dsr_survivors as _dsr_survivors,
-            dsr_status as _dsr_status,
-        )
-        _HAS_DSR = True
-    except ImportError:
-        _HAS_DSR = False
-
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
@@ -213,6 +190,21 @@ BLOCKED_RAW_COPY_SOURCES = {
     "copy_trader_binance",
 }
 
+# ── Synthetic Data Origin Guard (2026-04-06) ────────────────────────
+# Strategies whose parameters were ONLY validated on synthetic (seed=42)
+# price data get a -30 score penalty and are flagged. They must NOT
+# displace strategies validated on real historical data.
+# See: alpha_engine/data/synthetic_strategies_registry.json
+SYNTHETIC_ORIGIN_STRATEGIES = {
+    "bb_mean_reversion",
+    "grid_trading",
+    "rsi_momentum",
+    "keltner_compression_expansion",
+    "diagonal_trendline_breakout",
+}
+SYNTHETIC_ORIGIN_PENALTY = -30  # Applied to final score
+_SYNTHETIC_WARNING = True  # Module-level flag: synthetic data audit active
+
 FOREX_CODES = {
     "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
     "SEK", "NOK", "DKK", "SGD", "HKD", "CNH", "CNY", "MXN",
@@ -291,28 +283,18 @@ CRYPTO_STRATEGY_HINTS = (
 )
 NON_CRYPTO_POLICY = {
     "forex": {
-        # 2026-04-06: Added ig_contrarian_sentiment (retail-vs-institutional fade),
-        # myfxbook_retail_contrarian (myfxbook herd fade), forex_carry_momentum
-        "allowlist": {
-            "cta_tsmom_blend", "forex_rsi2_mean_reversion",
-            "ig_contrarian_sentiment", "myfxbook_retail_contrarian", "forex_carry_momentum",
-            "carry_trade_momentum",
-        },
+        "allowlist": {"cta_tsmom_blend", "forex_rsi2_mean_reversion"},
         "min_trades": 50,
         "min_wr": 50.0,
         "min_pf": 1.10,
         "min_score": 75,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.80,  # raised from 0.75 — 0.75 was blocking valid high-conf forex signals
+        "max_conf": 0.75,
         "allowed_trust": {"PROVEN"},
     },
     "equity": {
-        # 2026-04-06: Added stocks_ema_golden_cross (common institutional entry signal)
-        "allowlist": {
-            "post-earnings-rev-scout", "quality-momentum-scout",
-            "stocks_rsi2_pullback", "cot_positioning", "stocks_ema_golden_cross",
-        },
+        "allowlist": {"post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback", "cot_positioning"},
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -323,10 +305,7 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "etf": {
-        # 2026-04-06: Added cta_cross_asset_tsmom (CTA time-series momentum on ETFs)
-        "allowlist": {
-            "stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning", "cta_cross_asset_tsmom",
-        },
+        "allowlist": {"stocks_rsi2_pullback", "cta_tsmom_blend", "cot_positioning"},
         "min_trades": 20,
         "min_wr": 50.0,
         "min_pf": 1.10,
@@ -348,19 +327,14 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "futures": {
-        # 2026-04-06: Added cta_cross_asset_tsmom, cftc_cot_commercial_signal, futures_connors_rsi2
-        "allowlist": {
-            "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
-            "futures_momentum", "futures_ema_stack_momentum",
-            "cta_cross_asset_tsmom", "cftc_cot_commercial_signal", "futures_connors_rsi2",
-        },
+        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term", "futures_momentum", "futures_ema_stack_momentum"},
         "min_trades": 10,
         "min_wr": 45.0,
         "min_pf": 1.05,
         "min_score": 68,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.90,  # raised from 0.80: futures momentum/COT signals can reach 0.85+
+        "max_conf": 0.80,
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
 }
@@ -472,14 +446,11 @@ def _normalized_asset_class(pick):
         return "etf"
     if raw_cat in {"bond"}:
         return "bond"
-    if raw_cat in {"commodity", "commodities"}:
-        return "commodity"
-    if raw_cat in {"futures"}:
+    if raw_cat in {"commodity", "futures"}:
         return "futures"
     if raw_cat in {"equity", "stock", "penny"}:
         return "equity"
-    # BUG FIX: was "equity" - unrecognized picks contaminated non-crypto pool
-    return "unknown"
+    return "equity"
 
 
 def _has_source_provenance(pick):
@@ -489,35 +460,7 @@ def _has_source_provenance(pick):
 
 def _is_non_crypto(pick):
     """Return True if pick is forex/equity/ETF/futures/bond rather than crypto."""
-    ac = _normalized_asset_class(pick)
-    # "unknown" treated as crypto for scoring (unrecognized picks shouldn't enter non-crypto pool)
-    return ac not in ("crypto", "unknown")
-
-def _nc_policy_merge_fields(source_pick, scored_pick):
-    """Prefer post-score_pick fields (clamped RR, updated confidence) over raw source."""
-    merged = dict(source_pick)
-    if not scored_pick:
-        return merged
-    for k in (
-        "rr",
-        "risk_reward",
-        "confidence",
-        "elite_score",
-        "score",
-        "take_profit",
-        "stop_loss",
-        "entry_price",
-        "ml_composite",
-        "ml_score",
-    ):
-        if k not in scored_pick:
-            continue
-        v = scored_pick.get(k)
-        if v is None or v == "":
-            continue
-        merged[k] = v
-    return merged
-
+    return _normalized_asset_class(pick) != "crypto"
 
 def _non_crypto_policy_block_reason(source_pick, scored_pick):
     asset_class = _normalized_asset_class(source_pick)
@@ -529,20 +472,18 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
     if strategy not in policy["allowlist"]:
         return f"allowlist:{asset_class}"
 
-    gate = _nc_policy_merge_fields(source_pick, scored_pick)
-
-    conf = _as_float(gate.get("confidence"), default=0.0)
+    conf = _as_float(source_pick.get("confidence"), default=0.0)
     if conf < policy["min_conf"] or conf > policy["max_conf"]:
         return f"confidence:{conf:.2f}"
 
-    rr = _as_float(gate.get("rr") or gate.get("risk_reward"), default=0.0)
+    rr = _as_float(scored_pick.get("rr"), default=0.0)
     if rr < policy["min_rr"]:
         return f"rr:{rr:.2f}"
 
     # Use ml_composite as primary admission score; fall back to elite_score
     # elite_score has r=-0.001 with PnL, so it should not gate admissions alone
-    _ml_comp_val, _ = _compute_ml_composite(gate)
-    elite = _as_float(gate.get("elite_score", gate.get("score", 0)), default=0.0)
+    _ml_comp_val, _ = _compute_ml_composite(source_pick)
+    elite = _as_float(source_pick.get("elite_score", source_pick.get("score", 0)), default=0.0)
     # Pass if EITHER ml_composite is reasonable (>0.3) OR elite_score meets threshold
     if _ml_comp_val < 0.3 and elite < policy["min_score"]:
         return f"score:{elite:.1f}|ml:{_ml_comp_val:.2f}"
@@ -562,28 +503,10 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
         _as_float(source_pick.get("profit_factor"), default=0.0),
         _as_float(source_pick.get("bt_profit_factor"), default=0.0),
     )
-    # Fix: pf=99.99 is a sentinel value meaning all-wins (infinite PF).
-    # This happens when there are closed trades with 0 losses.
-    # Treat it as pf=3.0 (high but realistic) so the pf gate does not incorrectly fail.
-    if pf >= 99.0:
-        pf = 3.0
     trust = str(source_pick.get("trust_tier") or "").strip().upper()
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
-
-    # 2026-04-06 fix: allowlisted strategies with zero track record data should not be
-    # permanently blocked just because we lack historical data. The allowlist itself is
-    # the trust signal. If trades=0 AND wr=0 AND pf=0, data is simply absent — treat
-    # as "validating" and skip track-record gates. Score/confidence/RR gates still apply.
-    _no_track_record = (trades == 0 and wr == 0.0 and pf == 0.0)
-    if _no_track_record:
-        log.debug(
-            "Non-crypto %s (%s): no track record — skipping trades/wr/pf gates (allowlist trust)",
-            source_pick.get("symbol", "?"), strategy,
-        )
-        return None  # allow through; score/conf/rr were already checked above
-
     if trades < policy["min_trades"]:
         return f"trades:{trades}"
     if wr < policy["min_wr"]:
@@ -640,16 +563,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if live_price <= tp: return None  # TP already hit
             if live_price >= sl: return None  # SL already hit
 
-    # "unknown" uses crypto-style scoring; only explicit non-crypto classes differ
-    non_crypto = asset_class not in ("crypto", "unknown")
+    non_crypto = asset_class != "crypto"
     strat_name = pick.get("strategy", "")
     conf = _as_float(pick.get("confidence"), default=0.0)
-    if non_crypto and asset_class in ("equity", "etf") and direction in ("LONG", "BUY"):
-        try:
-            from alpha_engine.non_crypto_quality_gate import vix_smart_picks_confidence_mult
-        except ImportError:
-            from non_crypto_quality_gate import vix_smart_picks_confidence_mult
-        conf = conf * vix_smart_picks_confidence_mult(str(strat_name or ""))
 
     # ── STALE COPY TRADER CHECK (softened) ────────────────────────────
     # Check if ANY copy trader still holds this symbol in same direction.
@@ -821,19 +737,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         pass  # Fail-open
     score = min(100, score + winner_boost)
 
-    # 6b. DSR (Deflated Sharpe Ratio) BOOST/PENALTY — Harvey-Liu filter
-    # VALIDATED strategies (+8): survived multiple-testing correction
-    # NOISE strategies (-15): statistically indistinguishable from luck
-    # UNSCORED (0): not enough trades for DSR analysis (fail-open)
-    dsr_boost = 0
-    if _HAS_DSR:
-        _strat_dsr = _dsr_status(strat_name)
-        if _strat_dsr == "VALIDATED":
-            dsr_boost = 8
-        elif _strat_dsr == "NOISE":
-            dsr_boost = -15
-        score = max(0, min(100, score + dsr_boost))
-
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
     # sources are intentionally excluded from Smart Picks.
@@ -863,18 +766,34 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass  # Fail-open: don't break scoring if overrides file is bad
 
+    # 10. SYNTHETIC DATA ORIGIN PENALTY (2026-04-06)
+    # Strategies whose parameters were tuned on synthetic data get penalized.
+    # They must prove themselves on real forward data before ranking highly.
+    synthetic_penalty = 0
+    _is_synthetic = False
+    if strat_name in SYNTHETIC_ORIGIN_STRATEGIES:
+        _is_synthetic = True
+        # Check if strategy has been validated on real forward data
+        _fwd_n = int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0))
+        if _fwd_n < 10:
+            # Not enough real forward trades — full penalty
+            synthetic_penalty = SYNTHETIC_ORIGIN_PENALTY
+        elif _fwd_n < 30:
+            # Some forward data but not enough — half penalty
+            synthetic_penalty = SYNTHETIC_ORIGIN_PENALTY // 2
+        # else: 30+ real forward trades → penalty waived (real data validated)
+        score = max(0, score + synthetic_penalty)
+
     # Build concise explanation with only the strong factors
     explanation_parts = []
+    if synthetic_penalty < 0:
+        explanation_parts.append(f"SYNTHETIC ORIGIN penalty ({synthetic_penalty})")
     if confluence_boost > 0:
         explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
-    if dsr_boost > 0:
-        explanation_parts.append(f"DSR-validated strategy (+{dsr_boost})")
-    elif dsr_boost < 0:
-        explanation_parts.append(f"DSR-noise penalty ({dsr_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -915,7 +834,7 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     mtf_agreement_ratio = "N/A"
     mtf_score_adj = 0
     mtf_recommendation = "NO_DATA"
-    if _HAS_MTF_GATE and asset_class in ("crypto", "unknown"):
+    if _HAS_MTF_GATE and asset_class == "crypto":
         try:
             mtf_dir = "BULL" if direction in ("LONG", "BUY") else "BEAR"
             mtf_result = _check_mtf(sym, mtf_dir)
@@ -998,23 +917,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open: don't break scoring
 
-    # ── KIMI TIER QUALITY GATE (2026-04-06) ──────────────────────────
-    # If kimi_tier was set by enrich_picks_with_kimi_tier() in run(), apply
-    # tier-based score adjustment and block SANDBOX picks from final selection.
-    # PROVEN: +10 pts (institutionally validated track record)
-    # VALIDATING: no change (let score_pick decide)
-    # SANDBOX: -20 pts penalty (insufficient track record)
-    kimi_tier = pick.get("kimi_tier", "")
-    _kimi_adj = 0
-    if kimi_tier == "PROVEN":
-        _kimi_adj = 10
-        score = min(100, score + _kimi_adj)
-        explanation_parts.append(f"Kimi PROVEN tier (+{_kimi_adj})")
-    elif kimi_tier == "SANDBOX":
-        _kimi_adj = -20
-        score = max(0, score + _kimi_adj)
-        explanation_parts.append(f"Kimi SANDBOX penalty ({_kimi_adj})")
-
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
@@ -1058,7 +960,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
-        "confidence": conf,
         "elite_score": elite, "entry": entry, "live": live_price,
         "tp": tp, "sl": sl, "pnl_pct": round(pnl_pct, 2),
         "tp_remaining_pct": round(tp_rem, 1), "age_hours": round(age_h, 1),
@@ -1067,9 +968,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "source_system": str(pick.get("source_system") or "unknown"),
         "system": str(pick.get("system") or pick.get("strategy") or "unknown"),
         "trust_tier": pick.get("trust_tier", ""),
-        "kimi_tier": pick.get("kimi_tier", ""),
-        "kimi_tier_trades": pick.get("kimi_tier_trades"),
-        "kimi_tier_wr": pick.get("kimi_tier_wr"),
         "validated_score": validated_score,
         "timeframe": pick.get("timeframe", "SWING"),
         "asset_class": asset_class.upper(),
@@ -1085,6 +983,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "strat_fwd_wr": _strat_fwd_wr,
         "strat_fwd_trades": _strat_fwd_trades,
         "strat_fwd_pf": _strat_fwd_pf,
+        # Synthetic data origin tracking (2026-04-06 audit)
+        "_synthetic_origin": _is_synthetic,
+        "data_source": "synthetic" if (_is_synthetic and int(_as_float(pick.get("strat_fwd_n") or pick.get("forward_trades"), default=0)) < 30) else "real",
     }
 
 def run():
@@ -1176,24 +1077,6 @@ def run():
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)", len(picks))
 
-    # ── DSR FILTER: Tag + prefer statistically validated strategies ──────
-    # Harvey-Liu deflated Sharpe: 25/52 strategies survive, 27 are noise.
-    # Noise strategies are demoted (not hard-blocked) via heavy penalty in
-    # quality_gates.py.  Here we tag picks and write filtered output for
-    # downstream consumers.
-    if _HAS_DSR:
-        _pre_dsr = len(picks)
-        picks = _dsr_tag(picks)
-        _validated = sum(1 for p in picks if p.get("dsr_status") == "VALIDATED")
-        _noise = sum(1 for p in picks if p.get("dsr_status") == "NOISE")
-        _unscored = sum(1 for p in picks if p.get("dsr_status") == "UNSCORED")
-        log.info("DSR tagging: %d VALIDATED, %d NOISE, %d UNSCORED (of %d total)",
-                 _validated, _noise, _unscored, _pre_dsr)
-        try:
-            _dsr_write(picks)
-        except Exception as exc:
-            log.warning("DSR filtered picks write failed: %s", exc)
-
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"
     _strat_perf = {}
@@ -1221,39 +1104,6 @@ def run():
             _strat_enriched += 1
     if _strat_enriched:
         log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
-
-    # ── Kimi Swarm Tier enrichment (PROVEN/VALIDATING/SANDBOX) ──
-    # 2026-04-06 quality enhancement: tag each crypto pick with kimi_tier using
-    # the kimi_swarm_risk classifier. PROVEN=WR≥55% ≥50 trades PF≥1.3,
-    # VALIDATING=WR≥50% ≥20 trades, SANDBOX=everything else.
-    # After tagging, back-fill trust_tier if not already set (ensures non-crypto
-    # policy block and non_crypto_probation filter have a valid trust value).
-    try:
-        try:
-            from alpha_engine.kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier
-        except ImportError:
-            from kimi_swarm_risk.pick_enrichment import enrich_picks_with_kimi_tier
-        enrich_picks_with_kimi_tier(picks, _strat_perf, category_crypto_only=True)
-        # Back-fill trust_tier from kimi_tier for picks that have no trust_tier set
-        _tier_map = {"PROVEN": "PROVEN", "VALIDATING": "RELIABLE", "SANDBOX": "SANDBOX"}
-        _kimi_backfilled = 0
-        for _p in picks:
-            if not _p.get("trust_tier") and _p.get("kimi_tier"):
-                _p["trust_tier"] = _tier_map.get(_p["kimi_tier"], _p["kimi_tier"])
-                _kimi_backfilled += 1
-        # Count tiers for logging
-        _tier_counts = {"PROVEN": 0, "VALIDATING": 0, "SANDBOX": 0}
-        for _p in picks:
-            _kt = _p.get("kimi_tier", "SANDBOX")
-            if _kt in _tier_counts:
-                _tier_counts[_kt] += 1
-        log.info(
-            "Kimi tier enrichment: PROVEN=%d VALIDATING=%d SANDBOX=%d (trust_tier backfilled %d)",
-            _tier_counts["PROVEN"], _tier_counts["VALIDATING"], _tier_counts["SANDBOX"],
-            _kimi_backfilled,
-        )
-    except Exception as _kimi_err:
-        log.warning("Kimi tier enrichment failed (non-fatal): %s", _kimi_err)
 
     # ── Run HTF confirmation for crypto picks (HTF column) ──
     _htf_enriched = 0
@@ -1702,12 +1552,7 @@ def run():
     # a separate capped allocation (MAX_NON_CRYPTO_PICKS) so they can
     # never displace profitable crypto positions on the leaderboard.
     crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() == "CRYPTO"]
-    _NC_PORTFOLIO_AC = frozenset(
-        {"FOREX", "EQUITY", "ETF", "FUTURES", "BOND", "COMMODITY"},
-    )
-    non_crypto_scored = [
-        p for p in scored if str(p.get("asset_class", "")).upper() in _NC_PORTFOLIO_AC
-    ]
+    non_crypto_scored = [p for p in scored if str(p.get("asset_class", "")).upper() != "CRYPTO"]
     for p in non_crypto_scored:
         p["quarantine"] = "non_crypto_pool"
     log.info("Quarantine split: %d crypto, %d non-crypto (cap %d)",
@@ -1776,8 +1621,7 @@ def run():
         slots_left = limit - len(tier_top)
         if slots_left <= 0:
             continue
-        # Sort by smart_score first - ML models trained on crypto, smart_score includes regime adjustment
-        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("smart_score", 0), -x.get("ml_composite", 0)))[:min(slots_left, nc_budget)]
+        nc_to_add = sorted(tier_all_nc, key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"]))[:min(slots_left, nc_budget)]
         tier_top.extend(nc_to_add)
         nc_budget -= len(nc_to_add)
         if nc_to_add:
@@ -1817,10 +1661,7 @@ def run():
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
         "fear_greed": fear_greed, "btc_price": btc_price,
-        "method": "Direction + Quality + Freshness + Upside + Momentum + DSR (3-tier, crypto-first)",
-        "dsr_filter_active": _HAS_DSR,
-        "dsr_validated_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "VALIDATED") if _HAS_DSR else 0,
-        "dsr_noise_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "NOISE") if _HAS_DSR else 0,
+        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier, crypto-first)",
         "total_scored": len(scored),
         "crypto_scored": len(crypto_scored),
         "non_crypto_scored": len(non_crypto_scored),

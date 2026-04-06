@@ -2055,6 +2055,23 @@ def apply_quality_gates(picks: list[dict], regime: str = "neutral",
         reject_reason = None
         conf_suffix = f" (post-soft={conf:.2f})" if abs(conf - gate_conf) >= 0.005 else ""
 
+        # Gate -1: Synthetic data origin flag (2026-04-06)
+        # Strategies validated only on synthetic (seed=42) data get flagged.
+        # Not a hard block, but score penalty + flag for downstream consumers.
+        _SYNTHETIC_ORIGIN_STRATEGIES = {
+            "bb_mean_reversion", "grid_trading", "rsi_momentum",
+            "keltner_compression_expansion", "diagonal_trendline_breakout",
+        }
+        if strat_name in _SYNTHETIC_ORIGIN_STRATEGIES:
+            pick["_synthetic_origin"] = True
+            pick["data_source"] = "synthetic"
+            # Apply -30 penalty to confidence (soft gate, not block)
+            _fwd_n = int(float(pick.get("strat_fwd_n") or pick.get("forward_trades") or 0))
+            if _fwd_n < 30:
+                conf = max(0, conf - 0.30)
+                pick["confidence"] = conf
+                pick["_synthetic_penalty_applied"] = True
+
         # Gate 0: Non-crypto asset class block (HARD BLOCK — Mar 25 2026)
         # Equity = 0% WR on 92 picks, Commodity = 19% WR on 16 picks.
         # Forex is EXEMPT (75% WR on 8 trades — small but promising).
