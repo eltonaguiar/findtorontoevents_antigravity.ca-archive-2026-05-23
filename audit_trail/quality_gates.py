@@ -635,6 +635,8 @@ PROVEN_INVERSE_STRATEGIES = {
 # Based on analysis: 13 strategies with WR >= 50% and positive avg PnL
 # See: analyze_short_strategies.py
 PROFITABLE_SHORT_STRATEGIES = {
+    "tsmom_strategy",    # 2026-04-05: KITE SHORT won on ALL 5 TV books (+2.24 to +8.6%).
+    "tsmom_volscaled",   # Leveraged-inverse-alt SHORTs during weak-alt regime. Live-validated.
     "funding_momentum",  # 60.4% WR, +0.12% avg PnL, 106 trades
     # REMOVED: rolling 7d WR collapsed vs baseline on audit — no SHORT exemption
     "crypto_kalman_trend_residual_reversion_v1",  # 80% WR, +2.20% avg PnL, 5 trades
@@ -2329,34 +2331,59 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 _SOURCE_SYSTEM_SCORES = {
     # Proven winners (>50% WR, positive PnL, 10+ trades)
     "revival_all": 20,          # 97.8% WR, +2.33% avg PnL
-    "ml_crypto_pred": 18,       # 76.2% WR, +1.87% avg PnL
+    "ml_crypto_pred": 5,        # DOWNGRADED 18->5 (2026-04-05): live audit 20% green, ejaguiar1 backtest
+                                # 31.3% WR on LONG. Historical 76.2% WR is stale/overfit.
+                                # Rolling 7d degradation -28 also applies = effectively negative.
     "kimi_signal_tracking": 12, # 50.9% WR, +1.67% avg PnL
     "signal_validation": 10,    # 56.6% WR, +0.86% avg PnL
-    "ml_crypto_pred_v12": 5,    # 43.5% WR, +0.31% avg PnL
+    "ml_crypto_pred_v12": -5,   # DOWNGRADED 5->-5: BLOCKED_SOURCE_SYSTEMS already bans it.
     # Multi-source / consensus
-    "prediction_market_consensus": 10,
+    "prediction_market_consensus": 14, # UPGRADED 10->14 per claude-paper-tv (2/2 correct today, direct probability > derived)
+    "polymarket_signals": 14,   # NEW: claude-paper-tv d252a77925 (2026-04-05)
+    "pm_whale_signals": 10,     # NEW: per claude-paper-tv (PM whale intelligence)
     "cross_aggregation": 8,
     # 2026-04-05: Closed-pick analysis on 3017 trades reveals source skew
-    "claude_gainer_st": 10,     # W:L 2.05x (Elite Crypto 70.0% WR, audit 2026-04-05)
+    "claude_gainer_st": 15,     # UPGRADED 10->15: W:L 2.05x, XRP 73% WR (35/48), drives 3 TV winners today
     "stocks_competition": 15,   # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
     "multi_asset_copytrader": 5, # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
-    # 2026-04-05: goldmine_stocks - HIGH PnL but LOW score mismatch fixed
-    # Analysis: 47 active picks, avg_score=19.9, avg_pnl=+1.17% - OUTPERFORMING
     "goldmine_stocks": 12,      # +1.17% avg PnL, 67% WR on closed (per sector analysis)
-    "alpha_engine": -5,         # W:L 0.74x (27.5% winners vs 37.3% losers)
+    "alpha_engine": -8,         # INCREASED PENALTY -5->-8: 36.4% WR LONG (claude-paper-tv live validation),
+                                # ejaguiar1 backtest -161K cum. Only SHORT side has edge (66.7% WR n=9).
+    # NEW SOURCES from today's TV winners (2026-04-05 lessons learned)
+    "tsmom_strategy": 8,        # NEW: KITE SHORT won on ALL 5 books (+2.24 to +8.6%). tsmom_volscaled
+                                # produced leveraged-inverse-alt SHORTs that captured regime-driven decay.
+    "battleground": 8,          # NEW: drove BTC+BNB LONGs (XRPUSDT LONG 80% WR per dashboard, BTC +3.59%)
+    "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,       # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
-    "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks
+    "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
     "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
+    "rocket_scanner": -30,      # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
 }
 
 # Individual strategies with proven track records
 _STRATEGY_SCORES = {
-    "enhanced_ml_a_xgboost": 15,         # 70.5% WR, +1.59% avg PnL, n=44
-    "st_fear_greed_contrarian": 12,      # 69.7% WR, +2.40% avg PnL, n=142
+    "enhanced_ml_a_xgboost": -10,        # DOWNGRADED 15->-10 (2026-04-05): 30.2% WR closed, PF 0.65,
+                                         # ejaguiar1 backtest -77K cum on ema9_pullback variant, live 20% green.
+                                         # Rolling 7d degradation -32 also applies. Historical 70.5% WR is stale.
+    "st_fear_greed_contrarian": 20,      # UPGRADED 12->20: CROWN JEWEL. 7 of 13 SHARP TOOLS, ejaguiar1 backtest
+                                         # confirms across LTCUSDT(96%WR), BNBUSDT(93%), XRPUSDT(82%), DOTUSDT(77%).
+                                         # Today's TV: drove AVAX+ADA+UNI wins. 524 closed trades, 62% WR.
+                                         # BUG: currently scored at 5 due to score_booster regression (P0 open).
     "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
-    "keltner_compression_expansion": 10, # 70.4% WR, +0.86% avg PnL, n=27
-    # "st_rsi_momentum_confluence": REMOVED — killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
+    "keltner_compression_expansion": 12, # UPGRADED 10->12: ejaguiar1 backtest +1,196% cum (149 trades, 64% WR).
+                                         # ETH variant 71% WR +571%. sol variant 58% WR +599%.
+    "drawdown_recovery_rsi": 12,         # NEW: drove BTC+XRP+ETH LONG winners today. Dashboard 80% WR on XRP.
+                                         # drawdown_recovery_rsi_eth 61% WR 137 trades +378% in ejaguiar1.
+    "justin_breakout_volume_v2": 18,     # NEW: ejaguiar1 KING — 3,550 trades, 74% WR, +8,278% cumulative.
+                                         # TRXUSDT SHORT 79% WR +6,221%. Multi-symbol consistent edge.
+    "multi_period_rsi_confluence": 12,   # NEW: ejaguiar1 72% WR 173 trades +401% on BTCUSDT LONG.
+    "tsmom_volscaled": 10,               # NEW: KITE SHORT winner on all 5 TV books today (+2-8% each).
+                                         # Leveraged-inverse-alt SHORTs during weak-alt regime.
+    "vwap_deviation_reversion": 10,      # NEW: ejaguiar1 62% WR +777% (volfilter variant).
+    "st_rsi_vol_bounce": 10,             # NEW: UNIUSDT LONG 92% WR (n=13) per SHARP_TOOLS.
+    "irb_hoffman": 8,                    # NEW: ejaguiar1 45% WR but +6.04% avg PnL, +664% cum (high avg win).
+    "autocorrelation_exploiter": 8,      # NEW: ejaguiar1 100% WR n=30, +12.19% avg. Small sample caveat.
     "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
     "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
     "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
