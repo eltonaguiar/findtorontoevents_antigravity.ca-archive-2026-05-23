@@ -1822,9 +1822,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 18
         penalties.append(f"conf_overconfident({conf:.2f}):-18")
     elif 0.85 <= conf < 0.90:
-        # 50% WR neutral
-        score += 2
-        penalties.append(f"conf_high_neutral({conf:.2f}):+2")
+        # 2026-04-06: CHANGED from +2 to -5. Score Calibration Audit shows
+        # conf>0.85 overall trends to overconfidence (47-51% WR declining).
+        # 50% WR here is below the 0.75-0.84 sweet spot — slight penalty.
+        score -= 5
+        penalties.append(f"conf_overconfidence_onset({conf:.2f}):-5")
     elif 0.80 <= conf < 0.85:
         # 61.1% WR, +1.70% avgPnL = PEAK (small n=54, moderate bonus)
         score += 10
@@ -1863,28 +1865,30 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"overconfident_unproven({conf:.2f}):-12")
 
     # Technical alignment must be evaluated against trade direction.
-    # DATA UPDATE 2026-04-03: Dashboard analysis shows tech_alignment penalty
-    # averages -17.3 pts but picks receiving it still win 59.8% of the time.
-    # Penalties were too harsh — reduced to avoid over-penalizing winning picks.
+    # 2026-04-06 RECALIBRATED (Score Calibration Audit, 3500 picks):
+    # technical_alignment r=-0.014 (noise). Picks with heavy penalty (n=680)
+    # have WR=50.7%, BETTER than neutral (42.0%). Opposition penalties were
+    # destroying winning contrarian picks. Reduced all penalties significantly.
     tech_bucket = _technical_alignment_bucket(pick)
     if tech_bucket == "full_support":
-        score += 10
-        penalties.append("tech_full_support:+10")
+        score += 8
+        penalties.append("tech_full_support:+8")
     elif tech_bucket == "strong_support":
-        score += 6
-        penalties.append("tech_strong_support:+6")
+        score += 4
+        penalties.append("tech_strong_support:+4")
     elif tech_bucket == "weak_support":
-        score -= 3
-        penalties.append("tech_weak_support:-3")
+        score -= 1
+        penalties.append("tech_weak_support:-1")
     elif tech_bucket == "no_support":
-        score -= 8
-        penalties.append("tech_no_support:-8")
+        score -= 3
+        penalties.append("tech_no_support:-3")
     elif tech_bucket == "weak_opposition":
-        score -= 8
-        penalties.append("tech_weak_opposition:-8")
+        score -= 3
+        penalties.append("tech_weak_opposition:-3")
     elif tech_bucket == "strong_opposition":
-        score -= 12
-        penalties.append("tech_strong_opposition:-12")
+        # Was -12 but picks getting this penalty WIN 50.7% — barely penalize
+        score -= 4
+        penalties.append("tech_strong_opposition:-4")
 
     wf_verdict = _wf_verdict(pick)
     # 2026-04-05: Rebalanced from 3500-pick forensic. wf_verdict is STRONGEST
@@ -2075,18 +2079,24 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += _roll_d
             penalties.append(f"rolling_7d_degrade({_roll_d:+d})")
 
-    # 3. TRUST SCORE — DATA CORRECTED 2026-04-03 (1000 closed dashboard picks):
-    #   Trust 1-3 = 38.0% WR, Trust 4-5 = 57.6% WR, Trust 6-7 = 76.9% WR
-    #   Trust is the strongest single predictor (39pp spread). Low trust = penalty.
+    # 3. TRUST SCORE — RECALIBRATED 2026-04-06 (Score Calibration Audit, 3500 picks):
+    #   Trust 0-2 = 37.4% WR (n=2365), Trust 5-6 = 68.3% WR (n=870),
+    #   Trust 7-8 = 71.0% WR (n=31). trust>=5 is the single biggest WR predictor.
+    #   Previous: trust 4-5 lumped together at max +10. Split trust 5+ for bigger bonus.
     trust_score = _float(pick.get("trust_score", 0))
-    if trust_score >= 6:
-        trust_bonus = min(15, int(trust_score * 2.0))
-        score += trust_bonus
-        penalties.append(f"trust_high({trust_score:.0f}):+{trust_bonus}")
+    if trust_score >= 7:
+        score += 18
+        penalties.append(f"trust_elite({trust_score:.0f}):+18")
+    elif trust_score >= 6:
+        score += 15
+        penalties.append(f"trust_high({trust_score:.0f}):+15")
+    elif trust_score >= 5:
+        # 2026-04-06: trust>=5 = 68.3% WR (n=870) — deserves its own tier
+        score += 12
+        penalties.append(f"trust_strong({trust_score:.0f}):+12")
     elif trust_score >= 4:
-        trust_bonus = min(10, int(trust_score * 1.5))
-        score += trust_bonus
-        penalties.append(f"trust_mid({trust_score:.0f}):+{trust_bonus}")
+        score += 6
+        penalties.append(f"trust_mid({trust_score:.0f}):+6")
     elif trust_score > 0:
         score -= 15
         penalties.append(f"trust_low({trust_score:.0f}):-15")
@@ -2341,8 +2351,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 5
         penalties.append("swing_mode:+5")
 
-    # 9. STRATEGY FORWARD WR (strongest Q1->Q4 spread: 19.1% -> 56.2%)
-    # KiloCode analysis: strategy_fwd_wr has the largest WR spread of any metric
+    # 9. STRATEGY FORWARD WR — BOOSTED 2026-04-06 (Score Calibration Audit)
+    # forward_wr is THE BEST predictor of actual PnL (r=+0.242, 1st of all components).
+    # Previous max was +12 pts — audit recommends 0-55 pts range (+37%).
+    # Data: fwd_wr>=50 = 69.7% WR (n=792), fwd_wr<20 = 13.9% WR (n=353).
+    # Tiered bonuses to reward graduated forward performance.
     strat_fwd_wr = max(
         _ratio(pick.get("strat_fwd_wr")),
         _ratio(pick.get("strategy_fwd_wr")),
@@ -2353,15 +2366,28 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         _float(pick.get("strategy_fwd_trades", 0)),
         _float(pick.get("forward_trades", 0)),
     )
-    if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
+    if strat_fwd_wr >= 0.65 and strat_fwd_trades >= 20:
+        # Elite forward performance — maximum boost
+        score += 25
+        penalties.append(f"strat_wr_elite({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+25")
+    elif strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
+        score += 18
+        penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+18")
+    elif strat_fwd_wr >= 0.55 and strat_fwd_trades >= 10:
         score += 12
-        penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
+        penalties.append(f"strat_wr_strong({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
     elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
-        score += 6
-        penalties.append(f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+6")
+        score += 8
+        penalties.append(f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+8")
+    elif strat_fwd_wr >= 0.40 and strat_fwd_trades >= 5:
+        score += 3
+        penalties.append(f"strat_wr_marginal({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+3")
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
-        score -= 10
-        penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10")
+        score -= 15
+        penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-15")
+    elif strat_fwd_wr > 0 and strat_fwd_wr < 0.20 and strat_fwd_trades >= 5:
+        score -= 20
+        penalties.append(f"strat_wr_terrible({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-20")
 
     # 10. Multi-timeframe support breadth, made direction-aware.
     tech_buy_tfs = _int(pick.get("technical_buy_tfs", 0))
@@ -2533,16 +2559,22 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _fgi > 0 and _fgi < 25:
         _fear_intensity = (25 - _fgi) / 25  # 1.0 at FGI=0, 0.0 at FGI=25
         if direction in ("SHORT", "SELL") and not _is_contrarian_strat:
-            _regime_boost = int(12 * _fear_intensity)
+            # 2026-04-06: CAPPED from 12→5 max. Score Calibration Audit shows
+            # regime_bonus r=-0.115 (anti-predictive). High-regime-bonus picks
+            # have 33.2% WR vs 50.2% for no-bonus. Keep directional signal but
+            # prevent it from inflating scores beyond marginal edge.
+            _regime_boost = int(5 * _fear_intensity)
             score += _regime_boost
             penalties.append(f"fear_short_premium(fgi={_fgi:.0f}):+{_regime_boost}")
         elif direction in ("LONG", "BUY") and _is_contrarian_strat:
             # Contrarian LONGs in extreme fear = 88.2% WR (best validated edge)
-            _contrarian_boost = int(15 * _fear_intensity)
+            # 2026-04-06: CAPPED from 15→5 (regime_bonus anti-predictive r=-0.115)
+            _contrarian_boost = int(5 * _fear_intensity)
             score += _contrarian_boost
             penalties.append(f"fear_contrarian_long(fgi={_fgi:.0f}):+{_contrarian_boost}")
         elif direction in ("LONG", "BUY"):
-            _regime_penalty = int(-8 * _fear_intensity)
+            # 2026-04-06: CAPPED from -8→-4 (regime_bonus anti-predictive r=-0.115)
+            _regime_penalty = int(-4 * _fear_intensity)
             score += _regime_penalty
             penalties.append(f"fear_long_penalty(fgi={_fgi:.0f}):{_regime_penalty}")
 
@@ -2557,10 +2589,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         or pick.get("btc_below_200ma") is True
     )
     if _fgi > 0 and _fgi < 30 and _btc_below_200ma and direction in ("SHORT", "SELL"):
-        # 1.5x weight realized as +12 score bonus (roughly 50% amplification
-        # of the typical SHORT-leg signal score ~24)
-        score += 12
-        penalties.append(f"short_bias_gate(fgi={_fgi:.0f},btc_bear):+12")
+        # 2026-04-06: CAPPED from +12→+5 (regime_bonus anti-predictive r=-0.115)
+        score += 5
+        penalties.append(f"short_bias_gate(fgi={_fgi:.0f},btc_bear):+5")
 
     # Q6. MOMENTUM GAINER PATTERN BONUS (paradigm shift discovery 2026-04-01)
     # Peer analysis of 18 top crypto gainers revealed pumps are preceded by:
@@ -2634,22 +2665,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         # Friday: 39.4% WR, -96.0% cum (below average)
         # Saturday: 39.9% WR, -60.9% cum (below average)
         # Tuesday: 46.3% WR, -86.0% cum (neutral-bad)
+        # FIX 2026-04-06 (claude-noncrypto-drilldown): Prior DoW calibration had WRONG
+        # data (claimed Thursday=63.9% WR, actual=27.9% dashboard / 21.9% alpha_engine).
+        # Recalibrated from BOTH datasets (3500 dashboard + 3223 alpha_engine closed picks).
+        # Both agree: Thursday=worst, Tuesday/Wednesday=best.
         _dow = _pick_dt.weekday()  # 0=Monday ... 6=Sunday
-        if _dow == 3:  # Thursday (BEST: 63.9% WR, +242.6% cum)
-            score += 8
-            penalties.append("thursday_edge:63.9%WR:+8")
-        elif _dow == 6:  # Sunday (59.1% WR, +490.7% cum — REVERSED from old penalty!)
-            score += 6
-            penalties.append("sunday_edge:59.1%WR:+6")
-        elif _dow == 2:  # Wednesday (WORST: 27.0% WR, -344.5% cum)
-            score -= 12
-            penalties.append("wednesday_toxic:27.0%WR:-12")
-        elif _dow == 0:  # Monday (34.6% WR, -90.8% cum)
-            score -= 6
-            penalties.append("monday_penalty:34.6%WR:-6")
-        elif _dow == 4:  # Friday (39.4% WR, -96.0% cum)
-            score -= 4
-            penalties.append("friday_penalty:39.4%WR:-4")
+        if _dow == 1:  # Tuesday (31.3% alpha / 53.6% dash — consistently above avg)
+            score += 5
+            penalties.append("tuesday_edge:+5")
+        elif _dow == 3:  # Thursday (21.9% alpha / 27.9% dash — WORST in BOTH datasets)
+            score -= 8
+            penalties.append("thursday_penalty:worst_dow:-8")
+        elif _dow == 6:  # Sunday (22.8% alpha / 41.3% dash — below avg, thin liquidity)
+            score -= 5
+            penalties.append("sunday_penalty:thin_liquidity:-5")
 
 
     # Q9. MULTI-SYMBOL ROBUSTNESS BONUS — the "super strategy" concept
