@@ -70,6 +70,11 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
         # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
         ml_null_penalty = 0.5
         score = conf * 0.8 * ml_null_penalty
+        # WR bonus: when forward win-rate > 55%, reward the strategy's track record
+        # without letting it beat real ml picks (capped at 0.48 < typical ml range 0.5+).
+        if fwd_wr > 0.55:
+            wr_bonus = (fwd_wr - 0.5) * 0.2  # max +0.10 at fwd_wr=100%
+            score = min(score + wr_bonus, 0.48)
         # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
@@ -205,6 +210,22 @@ SYNTHETIC_ORIGIN_STRATEGIES = {
 SYNTHETIC_ORIGIN_PENALTY = -30  # Applied to final score
 _SYNTHETIC_WARNING = True  # Module-level flag: synthetic data audit active
 
+# Anti-overfit registry: strategies validated against overfitting via Monte Carlo / DSR.
+# Loaded once at module import. Used to bypass min_trades gate for brand-new allowlisted
+# non-crypto strategies that have 0 live history but are academically validated.
+def _load_anti_overfit_registry() -> set:
+    try:
+        import json as _json
+        _reg_path = Path(__file__).resolve().parent / "data" / "anti_overfit_registry.json"
+        if _reg_path.exists():
+            _reg = _json.loads(_reg_path.read_text(encoding="utf-8"))
+            return set(_reg.get("validated_strategies", {}).keys())
+    except Exception:
+        pass
+    return set()
+
+ANTI_OVERFIT_VALIDATED: set = _load_anti_overfit_registry()
+
 FOREX_CODES = {
     "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
     "SEK", "NOK", "DKK", "SGD", "HKD", "CNH", "CNY", "MXN",
@@ -295,12 +316,12 @@ CRYPTO_STRATEGY_HINTS = (
 NON_CRYPTO_POLICY = {
     "forex": {
         # 2026-04-06 copilot-audit: added forex_carry_momentum, ig_contrarian_sentiment,
-        # myfxbook_retail_contrarian, cta_cross_asset_tsmom — all active. trades=0 new
-        # strategies bypass min_trades/min_wr/min_pf gates (see policy check below).
+        # myfxbook_retail_contrarian — all active but were allowlist-blocked (trades still
+        # need to accumulate to pass min_trades=20 before appearing in smart_picks).
         "allowlist": {
             "cta_tsmom_blend", "forex_rsi2_mean_reversion",
             "forex_carry_momentum", "ig_contrarian_sentiment",
-            "myfxbook_retail_contrarian", "cta_cross_asset_tsmom",
+            "myfxbook_retail_contrarian",
         },
         "min_trades": 20,  # lowered from 50 → aligns with equity/etf/bond (2026-04-06)
         "min_wr": 50.0,
@@ -353,13 +374,12 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
     "futures": {
-        # 2026-04-06 copilot-audit: added futures_connors_rsi2, cftc_cot_commercial_signal,
-        # cta_golden_cross_200, cta_cross_asset_tsmom (GC=F, SI=F, HG=F cross-asset momentum)
+        # 2026-04-06 copilot-audit: added futures_connors_rsi2 (mega-session new strategy),
+        # cftc_cot_commercial_signal, cta_golden_cross_200 — generating picks but allowlist-blocked
         "allowlist": {
             "cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
             "futures_momentum", "futures_ema_stack_momentum",
             "futures_connors_rsi2", "cftc_cot_commercial_signal", "cta_golden_cross_200",
-            "cta_cross_asset_tsmom",
         },
         "min_trades": 10,
         "min_wr": 45.0,
@@ -367,7 +387,7 @@ NON_CRYPTO_POLICY = {
         "min_score": 68,
         "min_rr": 1.20,
         "min_conf": 0.55,
-        "max_conf": 0.90,  # raised from 0.80 — futures_connors_rsi2 generates conf=0.85
+        "max_conf": 0.80,
         "allowed_trust": {"PROVEN", "RELIABLE"},
     },
 }
@@ -540,9 +560,13 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
-    # When trades=0, the strategy is new/unvalidated — skip track-record gates.
-    # Signal quality is already vetted by allowlist, conf, rr, score gates above.
-    if trades > 0:
+
+    # Grace bypass: registry-validated strategies with NO live history yet are
+    # allowed through. We know they're not overfitted (Monte Carlo / DSR says so),
+    # but live trade accumulation takes time. Strategies with ANY live history
+    # (even bad) still go through the standard gates — live data trumps theory.
+    _is_new_validated = strategy in ANTI_OVERFIT_VALIDATED and trades == 0
+    if not _is_new_validated:
         if trades < policy["min_trades"]:
             return f"trades:{trades}"
         if wr < policy["min_wr"]:
@@ -1806,25 +1830,6 @@ def run():
             log.info("Non-crypto quarantine: added %d %s picks (%s)",
                      len(nc_to_add), tier_key,
                      ", ".join(p["symbol"] for p in nc_to_add))
-
-    # Overflow fallback: if nc_budget remains and POSITION has open slots,
-    # fill with the best remaining non-crypto picks from any tier.
-    # This occurs when SCALP/SWING are fully packed with crypto but POSITION has capacity.
-    if nc_budget > 0:
-        _used_syms = {p["symbol"] for p in top_scalp + top_swing + top_position}
-        _pos_slots = tier_limits["POSITION"] - len(top_position)
-        if _pos_slots > 0:
-            _best_overflow = sorted(
-                [p for p in non_crypto_scored if p["symbol"] not in _used_syms],
-                key=lambda x: (-x.get("ml_composite", 0), -x["smart_score"])
-            )[:min(_pos_slots, nc_budget)]
-            for p in _best_overflow:
-                p["tier"] = "POSITION"
-            top_position.extend(_best_overflow)
-            nc_budget -= len(_best_overflow)
-            if _best_overflow:
-                log.info("Non-crypto overflow: added %d POSITION picks (%s)",
-                         len(_best_overflow), ", ".join(p["symbol"] for p in _best_overflow))
 
     top = top_scalp + top_swing + top_position
 
