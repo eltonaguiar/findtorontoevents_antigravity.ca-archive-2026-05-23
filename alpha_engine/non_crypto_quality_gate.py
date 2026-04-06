@@ -37,6 +37,9 @@ Usage in strategy files:
 from __future__ import annotations
 
 from typing import Optional
+import json
+import time
+import urllib.request
 import numpy as np
 import pandas as pd
 
@@ -209,6 +212,68 @@ def vix_confidence_adj(
         return 1.0
     except Exception:
         return 1.0
+
+
+_vix_yahoo_cache: tuple[Optional[float], float] = (None, 0.0)
+_VIX_YAHOO_TTL_S = 300.0
+
+
+def _fetch_vix_close_yahoo() -> Optional[float]:
+    """Last available VIX close/last from Yahoo chart API (no OHLCV bundle required)."""
+    global _vix_yahoo_cache
+    now = time.time()
+    cached_val, cached_ts = _vix_yahoo_cache
+    if cached_val is not None and (now - cached_ts) < _VIX_YAHOO_TTL_S:
+        return cached_val
+    url = (
+        "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX"
+        "?interval=1d&range=5d"
+    )
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; FTE-smart-picks/1.0)"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            doc = json.loads(resp.read().decode("utf-8"))
+        results = doc.get("chart", {}).get("result")
+        if not results:
+            return None
+        block = results[0]
+        meta = block.get("meta") or {}
+        lv = meta.get("regularMarketPrice")
+        if lv is None:
+            lv = meta.get("previousClose")
+        if lv is None:
+            quotes = (block.get("indicators") or {}).get("quote") or []
+            if quotes:
+                closes = quotes[0].get("close") or []
+                closes = [c for c in closes if c is not None]
+                if closes:
+                    lv = closes[-1]
+        if lv is None:
+            return None
+        v = float(lv)
+        _vix_yahoo_cache = (v, now)
+        return v
+    except Exception:
+        return None
+
+
+def vix_smart_picks_confidence_mult(strategy_name: str = "") -> float:
+    """Same bands as vix_confidence_adj but using a live Yahoo VIX fetch for Smart Picks."""
+    if strategy_name in _VIX_EXEMPT:
+        return 1.0
+    vix = _fetch_vix_close_yahoo()
+    if vix is None:
+        return 1.0
+    if vix > 30:
+        return 0.30
+    if vix > 25:
+        return 0.60
+    if vix > 20:
+        return 0.85
+    return 1.0
 
 
 # ---------------------------------------------------------------------------
