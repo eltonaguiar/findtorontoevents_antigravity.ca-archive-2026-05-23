@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-04-06T05:35:56Z",
+  "generated_at_utc": "2026-04-06T05:41:19Z",
   "source_dashboard": "E:/findtorontoevents_antigravity.ca/audit_dashboard/data/dashboard_data.json",
   "config": {
     "crypto_only_closed": false,
@@ -124,12 +124,52 @@
       "drift_alert_any": true,
       "ks_distribution_shift_alert": true
     },
+    "bh_fdr": {
+      "strategies_tested": 56,
+      "fdr_significant_count": 10,
+      "dsr_survivors_count": 25,
+      "both_pass_count": 3,
+      "fdr_significant_strategy_sample": [
+        "st_fear_greed_contrarian",
+        "unknown",
+        "Value + Quality",
+        "quan_engine_scalp",
+        "enhanced_ml_A_xgboost",
+        "claude_gainer_1h",
+        "Consecutive Beats",
+        "st_rsi_vol_bounce",
+        "Earnings Drift",
+        "st_bb_squeeze_expansion"
+      ],
+      "both_pass_strategy_sample": [
+        "st_fear_greed_contrarian",
+        "unknown",
+        "st_rsi_vol_bounce"
+      ]
+    },
+    "regime_performance_btc": {
+      "sharpe_like_by_regime": {
+        "BULL": 2.314724,
+        "SIDEWAYS": 4.629427,
+        "BEAR": -11.493664,
+        "CRISIS": -6.307489
+      },
+      "closed_picks_assigned": 3190,
+      "regimes_reported": [
+        "BULL",
+        "SIDEWAYS",
+        "BEAR",
+        "CRISIS"
+      ]
+    },
     "_paths": {
       "tail_risk_es995_mdd": "E:/findtorontoevents_antigravity.ca/tools/data/tail_risk_es995_mdd_report.json",
       "rolling_cvar": "E:/findtorontoevents_antigravity.ca/tools/rolling_cvar_results.json",
       "rolling_correlation": "E:/findtorontoevents_antigravity.ca/tools/data/rolling_correlation_report.json",
       "stress_test": "E:/findtorontoevents_antigravity.ca/tools/stress_test_results.json",
-      "concept_drift": "E:/findtorontoevents_antigravity.ca/tools/data/concept_drift_report.json"
+      "concept_drift": "E:/findtorontoevents_antigravity.ca/tools/data/concept_drift_report.json",
+      "bh_fdr": "E:/findtorontoevents_antigravity.ca/tools/data/fdr_results.json",
+      "regime_performance_btc": "E:/findtorontoevents_antigravity.ca/tools/data/regime_performance_btc_report.json"
     }
   },
   "note": "Bulletin aggregates existing JSON; re-run upstream tools to refresh satellites."

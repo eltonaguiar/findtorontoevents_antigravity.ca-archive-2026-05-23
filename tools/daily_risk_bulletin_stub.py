@@ -9,7 +9,8 @@ Aggregates **real** risk signals into one JSON snapshot for humans / future dash
   * **Active book concentration** — counts by ``symbol`` (top ``--top-symbols``).
   * **Satellite reports** — optional passthrough summaries from existing tool outputs
     if files exist: ``tail_risk_es995_mdd``, ``rolling_cvar``, ``rolling_correlation``,
-    ``stress_test``, ``concept_drift``.
+    ``stress_test``, ``concept_drift``, ``fdr_results`` (BH-FDR),
+    ``regime_performance_btc``.
 
 No invented numbers: missing files yield ``null`` / omitted keys.
 
@@ -158,6 +159,53 @@ def satellite_concept(doc: Optional[Dict]) -> Optional[Dict[str, Any]]:
     }
 
 
+def satellite_fdr(doc: Optional[Dict]) -> Optional[Dict[str, Any]]:
+    if not doc or not isinstance(doc, dict):
+        return None
+    s = doc.get("summary")
+    if not isinstance(s, dict):
+        return None
+    strategies = doc.get("strategies")
+    sig: List[str] = []
+    both: List[str] = []
+    if isinstance(strategies, list):
+        for r in strategies:
+            if not isinstance(r, dict):
+                continue
+            name = r.get("strategy")
+            if not name:
+                continue
+            if r.get("fdr_significant") and len(sig) < 12:
+                sig.append(str(name))
+            if r.get("both_pass") and len(both) < 12:
+                both.append(str(name))
+    return {
+        "strategies_tested": s.get("strategies_tested"),
+        "fdr_significant_count": s.get("fdr_significant"),
+        "dsr_survivors_count": s.get("dsr_survivors"),
+        "both_pass_count": s.get("both_pass"),
+        "fdr_significant_strategy_sample": sig,
+        "both_pass_strategy_sample": both,
+    }
+
+
+def satellite_regime_btc(doc: Optional[Dict]) -> Optional[Dict[str, Any]]:
+    if not doc or not isinstance(doc, dict):
+        return None
+    s = doc.get("summary")
+    pr = doc.get("per_regime")
+    sharpes: Dict[str, Any] = {}
+    if isinstance(pr, dict):
+        for k, v in pr.items():
+            if isinstance(v, dict) and "sharpe_like" in v:
+                sharpes[str(k)] = v.get("sharpe_like")
+    out: Dict[str, Any] = {"sharpe_like_by_regime": sharpes}
+    if isinstance(s, dict):
+        out["closed_picks_assigned"] = s.get("closed_picks_assigned")
+        out["regimes_reported"] = s.get("regimes_reported")
+    return out
+
+
 def redis_broadcast(msg: str) -> None:
     bus = Path(r"C:\Users\zerou\redis-bus\agent_bus.py")
     if not bus.is_file():
@@ -234,6 +282,8 @@ def main() -> int:
     corr_path = REPO / "tools" / "data" / "rolling_correlation_report.json"
     stress_path = REPO / "tools" / "stress_test_results.json"
     drift_path = REPO / "tools" / "data" / "concept_drift_report.json"
+    fdr_path = REPO / "tools" / "data" / "fdr_results.json"
+    regime_path = REPO / "tools" / "data" / "regime_performance_btc_report.json"
 
     bulletin: Dict[str, Any] = {
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -273,12 +323,18 @@ def main() -> int:
             "concept_drift": satellite_concept(
                 safe_read_json(drift_path)
             ),
+            "bh_fdr": satellite_fdr(safe_read_json(fdr_path)),
+            "regime_performance_btc": satellite_regime_btc(
+                safe_read_json(regime_path)
+            ),
             "_paths": {
                 "tail_risk_es995_mdd": str(tail_path).replace("\\", "/"),
                 "rolling_cvar": str(cvar_path).replace("\\", "/"),
                 "rolling_correlation": str(corr_path).replace("\\", "/"),
                 "stress_test": str(stress_path).replace("\\", "/"),
                 "concept_drift": str(drift_path).replace("\\", "/"),
+                "bh_fdr": str(fdr_path).replace("\\", "/"),
+                "regime_performance_btc": str(regime_path).replace("\\", "/"),
             },
         },
         "note": "Bulletin aggregates existing JSON; re-run upstream tools to refresh satellites.",
