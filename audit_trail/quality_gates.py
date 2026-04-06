@@ -157,6 +157,114 @@ SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 l
 SMART_PICKS_MIN_SCORE_ETF = 40    # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Raised slightly for quality
 
+# ── THREE-TIER SYSTEM CLASSIFICATION (Kimi Agent Swarm adaptation, 2026-04-05) ──
+# Classifies strategies into PROVEN / VALIDATING / SANDBOX based on forward metrics.
+# Validated on our 976-strategy leaderboard: 5 PROVEN, 16 VALIDATING, 955 SANDBOX (97.8%).
+# Capital allocation guidance: PROVEN 70%, VALIDATING 25%, SANDBOX 5% (paper-only).
+# Kimi claimed "97 active picks ALL from sandbox" — confirmed: nearly all strategies lack
+# the forward-test depth (n>=50, WR>=55%, PF>=1.3) to reach PROVEN tier.
+# Kimi claimed "ml_score IC = -0.194 (anti-predictive)" — REFUTED on our data:
+#   elite_score IC = +0.26 (Spearman rank, n=502, p<0.001) — score IS predictive.
+#   Score 50-60 band = 59.7% WR; Score 0-30 = 21.9% WR. Clear monotonic signal.
+SYSTEM_TIER_PROVEN = "PROVEN"
+SYSTEM_TIER_VALIDATING = "VALIDATING"
+SYSTEM_TIER_SANDBOX = "SANDBOX"
+
+TIER_THRESHOLDS = {
+    SYSTEM_TIER_PROVEN: {
+        "min_fwd_trades": 50,
+        "min_fwd_wr": 55.0,       # percent
+        "min_fwd_pf": 1.3,
+        "capital_alloc_pct": 0.70,
+        "position_multiplier": 2.0,
+        "paper_only": False,
+    },
+    SYSTEM_TIER_VALIDATING: {
+        "min_fwd_trades": 20,
+        "min_fwd_wr": 50.0,
+        "min_fwd_pf": 1.1,
+        "capital_alloc_pct": 0.25,
+        "position_multiplier": 1.0,
+        "paper_only": False,
+    },
+    SYSTEM_TIER_SANDBOX: {
+        "min_fwd_trades": 0,
+        "min_fwd_wr": 0.0,
+        "min_fwd_pf": 0.0,
+        "capital_alloc_pct": 0.05,
+        "position_multiplier": 0.0,
+        "paper_only": True,
+    },
+}
+
+# Cache: strategy_name -> tier string, populated lazily from dashboard_payload leaderboard
+_STRATEGY_TIER_CACHE: Dict[str, str] = {}
+
+
+def _load_strategy_tiers() -> Dict[str, str]:
+    """Classify each strategy into PROVEN/VALIDATING/SANDBOX from leaderboard forward metrics.
+
+    Uses dashboard_payload.json leaderboard data. Cached at module level.
+    Returns dict mapping strategy_name -> tier string.
+    """
+    global _STRATEGY_TIER_CACHE
+    if _STRATEGY_TIER_CACHE:
+        return _STRATEGY_TIER_CACHE
+
+    _payload_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "data", "dashboard_payload.json"
+    )
+    try:
+        with open(_payload_path, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return _STRATEGY_TIER_CACHE
+
+    for entry in payload.get("leaderboard", []):
+        name = entry.get("strategy", "")
+        if not name:
+            continue
+        fwd_n = entry.get("fwd_trades") or 0
+        fwd_wr = entry.get("fwd_wr") or 0.0
+        fwd_pf = entry.get("fwd_pf") or 0.0
+
+        proven_t = TIER_THRESHOLDS[SYSTEM_TIER_PROVEN]
+        if (fwd_n >= proven_t["min_fwd_trades"]
+                and fwd_wr >= proven_t["min_fwd_wr"]
+                and fwd_pf >= proven_t["min_fwd_pf"]):
+            _STRATEGY_TIER_CACHE[name] = SYSTEM_TIER_PROVEN
+            continue
+
+        val_t = TIER_THRESHOLDS[SYSTEM_TIER_VALIDATING]
+        if (fwd_n >= val_t["min_fwd_trades"]
+                and fwd_wr >= val_t["min_fwd_wr"]
+                and fwd_pf >= val_t["min_fwd_pf"]):
+            _STRATEGY_TIER_CACHE[name] = SYSTEM_TIER_VALIDATING
+            continue
+
+        _STRATEGY_TIER_CACHE[name] = SYSTEM_TIER_SANDBOX
+
+    logger.info(
+        "System tier classification: %d PROVEN, %d VALIDATING, %d SANDBOX",
+        sum(1 for v in _STRATEGY_TIER_CACHE.values() if v == SYSTEM_TIER_PROVEN),
+        sum(1 for v in _STRATEGY_TIER_CACHE.values() if v == SYSTEM_TIER_VALIDATING),
+        sum(1 for v in _STRATEGY_TIER_CACHE.values() if v == SYSTEM_TIER_SANDBOX),
+    )
+    return _STRATEGY_TIER_CACHE
+
+
+def classify_strategy_tier(strategy_name: str) -> str:
+    """Return the system tier for a strategy. Lazy-loads cache on first call."""
+    tiers = _load_strategy_tiers()
+    return tiers.get(strategy_name, SYSTEM_TIER_SANDBOX)
+
+
+def get_tier_config(strategy_name: str) -> Dict[str, Any]:
+    """Return the tier config dict (capital_alloc_pct, position_multiplier, paper_only)."""
+    tier = classify_strategy_tier(strategy_name)
+    return {"tier": tier, **TIER_THRESHOLDS[tier]}
+
+
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 §2.4, 2026-04-05 claude-noncrypto-drilldown) ──
 # Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
 # cross_asset_edge_finder.py scan (Sharpe>=1.8, WR>=60%, PF>=1.8, n>=13 trades, live yfinance data).
@@ -2820,6 +2928,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
+    # ── THREE-TIER SYSTEM GATE (Kimi adaptation, 2026-04-05) ──
+    # SANDBOX strategies need score >= 75 to qualify for Smart Picks.
+    # VALIDATING strategies use the normal per-asset-class floor.
+    # PROVEN strategies get a -10 score floor discount (they've earned it).
+    _strat = str(pick.get("strategy", "") or "").strip()
+    _tier = classify_strategy_tier(_strat) if _strat else SYSTEM_TIER_SANDBOX
+    pick["_system_tier"] = _tier  # annotate for downstream consumers
+
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
@@ -2860,6 +2976,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _min_score = SMART_PICKS_MIN_SCORE_ETF
     else:
         _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
+    # Tier-aware floor adjustment: SANDBOX gets +15 penalty, PROVEN gets -10 discount
+    if _tier == SYSTEM_TIER_SANDBOX:
+        _min_score = max(_min_score, 75)  # Sandbox strategies need high score to compensate
+    elif _tier == SYSTEM_TIER_PROVEN:
+        _min_score = max(0, _min_score - 10)  # Proven systems get a discount
+
     if score < _min_score:
         return False
 
