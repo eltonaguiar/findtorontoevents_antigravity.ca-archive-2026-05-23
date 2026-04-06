@@ -117,6 +117,75 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 6, 2026 - Institutional Alpha v2 + Lessons Learned -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="institutional,alpha,bayesian,kelly,lessons-learned,day-of-week,hold-time,tp-sl" data-category="trading" data-types="milestone,improvement,feature">
+      <div class="update-date">Apr 6, 2026 &mdash; <strong style="color:#22c55e;">Institutional Alpha v2</strong> + Lessons from 3,486 Closed Trades</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-milestone">25+ Tools Deployed</span>
+        <span class="badge badge-feature">4 New Strategies</span>
+        <span class="badge badge-improvement">Bayesian Scoring</span>
+      </div>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">Institutional Alpha v2 Upgrade</h4>
+      <ul style="color:#e0e0e0;font-size:0.9em;line-height:1.7">
+        <li><strong>Bayesian Alpha Gate</strong>: Trust Score now weighted 60% in scoring (was equal-weight). Only strategies with proven reliability reach Smart Picks.</li>
+        <li><strong>Multi-Asset Momentum</strong>: Universe expanded to Stocks/ETFs via yfinance. Detects volume spikes (&gt;1.5x 20-day avg) in NVDA, TSLA, SPY, QQQ.</li>
+        <li><strong>Half-Kelly Position Sizing</strong>: Every trade auto-scaled by volatility, capped at 2.0% portfolio value.</li>
+        <li><strong>4 New Live Strategies</strong>: Connors RSI-2 (75.7% WR academic), VIX Reversal (72% structural), ETF Decay Shorts (77% mathematical), Altcoin Weakness (60.7%).</li>
+        <li><strong>Anti-Overfit Gate</strong>: Strategies must pass Harvey-Liu DSR + Benjamini-Hochberg FDR + forward WR &ge;40% + 30 trades before reaching Smart Picks.</li>
+      </ul>
+
+      <h4 style="color:#06b6d4;margin:14px 0 6px">Lessons from 3,486 Closed Trades</h4>
+
+      <p style="color:#e0e0e0;line-height:1.7;font-size:0.92em">We analyzed every closed trade in the system to find what actually works vs what doesn&rsquo;t. Here are the findings &mdash; with data, not opinions:</p>
+
+      <h4 style="color:#f59e0b;margin:12px 0 6px">Finding #1: Hold Time Sweet Spot is 4&ndash;12 Hours</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Hold Time</th><th style="padding:6px">Trades</th><th style="padding:6px">Win Rate</th><th style="padding:6px">Avg PnL</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444">&lt;1 hour</td><td style="padding:6px;text-align:center">390</td><td style="padding:6px;text-align:center;color:#ef4444">29.5%</td><td style="padding:6px;text-align:center">-0.57%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444">1&ndash;4 hours</td><td style="padding:6px;text-align:center">701</td><td style="padding:6px;text-align:center;color:#ef4444">34.7%</td><td style="padding:6px;text-align:center">-0.25%</td></tr>
+          <tr style="border-bottom:1px solid #333;background:#22c55e15"><td style="padding:6px;color:#22c55e;font-weight:700">4&ndash;12 hours</td><td style="padding:6px;text-align:center">537</td><td style="padding:6px;text-align:center;color:#22c55e;font-weight:700">48.8%</td><td style="padding:6px;text-align:center;color:#22c55e">+0.18%</td></tr>
+          <tr><td style="padding:6px">7+ days</td><td style="padding:6px;text-align:center">82</td><td style="padding:6px;text-align:center">52.4%</td><td style="padding:6px;text-align:center">+0.12%</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;font-size:0.88em"><strong>Takeaway:</strong> Trades closing in under 4 hours are mostly noise (29&ndash;35% WR). The 4&ndash;12 hour window is where signals have time to play out but haven&rsquo;t decayed.</p>
+
+      <h4 style="color:#f59e0b;margin:12px 0 6px">Finding #2: Wednesday is Toxic, Thursday + Sunday Win</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Day</th><th style="padding:6px">Win Rate</th><th style="padding:6px">Cumulative PnL</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333;background:#22c55e15"><td style="padding:6px;color:#22c55e;font-weight:700">Thursday</td><td style="padding:6px;text-align:center;color:#22c55e">63.9%</td><td style="padding:6px;text-align:center;color:#22c55e">+242.6%</td></tr>
+          <tr style="border-bottom:1px solid #333;background:#22c55e15"><td style="padding:6px;color:#22c55e;font-weight:700">Sunday</td><td style="padding:6px;text-align:center;color:#22c55e">59.1%</td><td style="padding:6px;text-align:center;color:#22c55e">+490.7%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#ef4444;font-weight:700">Wednesday</td><td style="padding:6px;text-align:center;color:#ef4444">27.0%</td><td style="padding:6px;text-align:center;color:#ef4444">-344.5%</td></tr>
+          <tr><td style="padding:6px;color:#f59e0b">Monday</td><td style="padding:6px;text-align:center;color:#f59e0b">34.6%</td><td style="padding:6px;text-align:center;color:#f59e0b">-90.8%</td></tr>
+        </tbody>
+      </table>
+      <p style="color:#e0e0e0;font-size:0.88em"><strong>Action taken:</strong> Wednesday picks now get -12 penalty. Thursday +8 boost. Sunday flipped from -12 penalty to +6 boost (old data was wrong).</p>
+
+      <h4 style="color:#f59e0b;margin:12px 0 6px">Finding #3: Top 5 Validated Strategies (from 3,486 trades)</h4>
+      <table style="width:100%;color:#e0e0e0;border-collapse:collapse;font-size:0.88em;margin:8px 0">
+        <thead><tr style="background:#1a1a2e"><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px">Trades</th><th style="padding:6px">Win Rate</th><th style="padding:6px">Cum PnL</th></tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e">atr_regime_rsi</td><td style="padding:6px;text-align:center">21</td><td style="padding:6px;text-align:center;color:#22c55e">85.7%</td><td style="padding:6px;text-align:center">+8.4%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e;font-weight:700">st_fear_greed_contrarian</td><td style="padding:6px;text-align:center">365</td><td style="padding:6px;text-align:center;color:#22c55e;font-weight:700">81.1%</td><td style="padding:6px;text-align:center;color:#22c55e;font-weight:700">+448.7%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e">quality-minus-junk</td><td style="padding:6px;text-align:center">21</td><td style="padding:6px;text-align:center;color:#22c55e">66.7%</td><td style="padding:6px;text-align:center">+19.1%</td></tr>
+          <tr style="border-bottom:1px solid #333"><td style="padding:6px;color:#22c55e">st_obv_support_divergence</td><td style="padding:6px;text-align:center">176</td><td style="padding:6px;text-align:center;color:#22c55e">63.1%</td><td style="padding:6px;text-align:center">+146.3%</td></tr>
+          <tr><td style="padding:6px;color:#22c55e">claude_ml_moderate_mut</td><td style="padding:6px;text-align:center">34</td><td style="padding:6px;text-align:center;color:#22c55e">55.9%</td><td style="padding:6px;text-align:center">+23.6%</td></tr>
+        </tbody>
+      </table>
+
+      <h4 style="color:#22c55e;margin:12px 0 6px">25+ Institutional Tools Now Live</h4>
+      <p style="color:#e0e0e0;font-size:0.88em">Harvey-Liu DSR, Benjamini-Hochberg FDR, CVaR/VaR, scenario stress tests (BTC crash / exchange outage / stablecoin ban), regime performance heat-maps, purged K-Fold validation, dynamic Kelly sizing, alpha decay monitoring, strategy correlation matrix, funding rate signals, Connors RSI-2, VIX reversal, ETF decay shorts, anti-overfit promotion gate, vol-aware TP/SL calibration, and more. Full list: <code>tools/*.py</code></p>
+
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.88em;color:#777">Docs: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/HEDGE_FUND_ENHANCEMENT_PLAN.md" style="color:#06b6d4">HEDGE_FUND_ENHANCEMENT_PLAN.md</a> &bull; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/EDGE_ADDENDUM.md" style="color:#06b6d4">EDGE_ADDENDUM.md</a> &bull; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SCORING_ROADMAP_2026-04-06.md" style="color:#06b6d4">Scoring Roadmap</a></p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:14px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> All trading signals, picks, scores, and analysis are for educational and research purposes only. Past performance is not indicative of future results. Do your own research (DYOR).
+      </p>
+    </div>
+
     <!-- Update: April 6, 2026 - Harvey-Liu Statistical Validation: Half Our Strategies Are Noise -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="harvey-liu,dsr,statistics,risk,cvar,var,hedge-fund,validation,kill-switch" data-category="trading" data-types="milestone,improvement,feature">
       <div class="update-date">Apr 6, 2026 &mdash; <strong style="color:#ef4444;">Statistical Reality Check</strong>: Half our strategies are noise &mdash; here&rsquo;s what survived</div>

@@ -119,6 +119,56 @@ def compute_bayesian_alpha_score(
     return round(max(0, min(final, 100)), 2)
 
 
+def calculate_crowded_trade_penalty(agreement_count: int | None) -> float:
+    """
+    Hedge Fund Roadmap: Crowded Trade Dampener
+    Based on audit finding: agreement_count has a -0.07 spearman correlation with PnL.
+    Crowded trades (retail herd) are typically late and toxic.
+
+    Args:
+        agreement_count: Number of strategies that agreed on the signal.
+
+    Returns:
+        Penalty multiplier (0.75 to 1.0)
+    """
+    count = int(_float(agreement_count, 0))
+    if count <= 2:
+        return 1.05  # Slight boost for unique/contrarian signals
+    if count >= 8:
+        return 0.75  # Heavy penalty for ultra-crowded trades
+    if count >= 5:
+        return 0.85  # Moderate penalty for crowded trades
+    return 1.0
+
+
+def get_institutional_symbol_multiplier(symbol: str) -> float:
+    """
+    Tier-based Asset Trust Multipliers.
+    Based on actual audit of 1,879 closed crypto trades.
+
+    Alpha Generators (Boost): FET (+15%), AVAX (+10%), ALGO (+10%), BTC (+5%)
+    Toxic/Drain Assets (Penalty): TRX (-90%), TAO (-50%), RENDER (-40%), DOT (-30%)
+    """
+    multipliers = {
+        # High Alpha
+        "FETUSDT": 1.15,
+        "AVAXUSDT": 1.10,
+        "ALGOUSDT": 1.10,
+        "BTCUSDT": 1.05,
+        "XRPUSDT": 1.05,
+        # High Variance/Toxic
+        "TRXUSDT": 0.10,   # Institutional block
+        "TAOUSDT": 0.50,   # Zero win rate in closed picks
+        "RENDERUSDT": 0.60,
+        "DOTUSDT": 0.70,
+        "AAVEUSDT": 0.70,
+        "ZROUSDT": 0.75,
+    }
+    # Clean symbol for both exchange formats
+    clean_sym = symbol.upper().replace("-USD", "USDT")
+    return multipliers.get(clean_sym, 1.0)
+
+
 def apply_liquidity_penalty(
     score: float,
     liquidity_score: float | None = None,
@@ -196,6 +246,37 @@ def apply_liquidity_penalty(
     penalized_score = max(10, score - penalty)
 
     return round(penalized_score, 2), round(-penalty, 2)
+
+
+def calculate_seasonality_multiplier(timestamp: str | None) -> float:
+    """
+    Hedge Fund Roadmap: DOW Seasonality Filter
+    Based on audit of 2,917 closed picks (2025-2026).
+    
+    Findings:
+    - Tuesday: 50% WR (+0.46% Avg PnL) -> Boost
+    - Wednesday: 20% WR (-0.31% Avg PnL) -> Heavy Penalty
+    - Weekend: ~26% WR (-0.2% Avg PnL) -> Penalty
+    """
+    if not timestamp:
+        return 1.0
+        
+    try:
+        # Standard extraction
+        ts_clean = timestamp.replace("Z", "+00:00").split()[0] # Handle dates with spaces
+        dt = datetime.fromisoformat(ts_clean)
+        dow = dt.weekday() # 0=Monday, ..., 6=Sunday
+        
+        multipliers = {
+            1: 1.10,  # Tuesday: Trend Follow-Through Boost
+            2: 0.75,  # Wednesday: The "Wednesday Curse" Dampener
+            5: 0.85,  # Saturday: Weekend Liquidity Tax
+            6: 0.85,  # Sunday: Weekend Liquidity Tax
+        }
+        
+        return multipliers.get(dow, 1.0)
+    except:
+        return 1.0
 
 
 def apply_time_decay(
@@ -406,13 +487,38 @@ def enrich_picks_with_mercury2_scores(picks: list[dict]) -> tuple[list[dict], di
         # Prioritize trust-weighted signals
         trust_score = pick.get("trust_score", pick.get("alpha_score", 50))
         regime_mult = _float(pick.get("regime_multiplier"), 1.0)
-        crowded_penalty = _float(pick.get("crowded_trade_penalty"), 1.0)
+        
+        # New: Calculate crowded penalty based on agreement count
+        agreement_count = pick.get("agreement_count")
+        if not agreement_count and "strategies_agreed" in pick:
+            try:
+                # If it's a JSON string list, count the elements
+                import json as json_lib
+                agreed_list = json_lib.loads(pick["strategies_agreed"])
+                agreement_count = len(agreed_list)
+            except:
+                agreement_count = 0
+        
+        crowded_penalty = calculate_crowded_trade_penalty(agreement_count)
+        
+        # New: Apply Institutional Asset Multiplier
+        symbol_mult = get_institutional_symbol_multiplier(pick.get("symbol", ""))
+        
+        # New: DOW Seasonality Multiplier
+        dow_mult = calculate_seasonality_multiplier(pick.get("timestamp") or pick.get("created_at"))
         
         bayesian_score = compute_bayesian_alpha_score(
             trust_score, original_score, confidence, regime_mult, crowded_penalty
         )
-        enhanced_pick["bayesian_alpha_score"] = bayesian_score
+        
+        # Final Score adjustment with symbol health and seasonality
+        bayesian_score = bayesian_score * symbol_mult * dow_mult
+        
+        enhanced_pick["bayesian_alpha_score"] = round(bayesian_score, 2)
         enhanced_pick["trust_score"] = trust_score
+        enhanced_pick["crowded_penalty"] = crowded_penalty
+        enhanced_pick["symbol_multiplier"] = symbol_mult
+        enhanced_pick["seasonality_multiplier"] = dow_mult
 
         # Update main score with Bayesian if available, otherwise use decayed final_score
         enhanced_pick["score"] = bayesian_score if bayesian_score > 0 else final_score

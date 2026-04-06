@@ -1907,9 +1907,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 20
         penalties.append(f"wf_{wf_verdict.lower()}:-20")
 
+    # 2026-04-06: direction_conflict REDUCED from -12 to -4.
+    # Closed-pick data (n=1150): has_conflict=true WR=49.3% vs baseline 41.7%.
+    # Conflicts are slightly POSITIVE, not negative. The old -12 was destroying
+    # valid picks where multiple strategies disagreed on direction (which is
+    # actually a sign of market uncertainty, not bad picks).
     if _has_direction_conflict(pick):
-        score -= 12
-        penalties.append("direction_conflict:-12")
+        score -= 4
+        penalties.append("direction_conflict:-4")
 
     # Only trust the kill flag when other live evidence also looks bad.
     if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
@@ -2618,27 +2623,30 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 5
             penalties.append(f"morning_noise_penalty(h={_utc_hour}):-5")
 
-        # Q8. DAY-OF-WEEK EDGE — UPDATED 2026-04-03 (1952 closed picks):
-        # Tuesday: 50.5% WR (best, only profitable day)
-        # Sunday: 14.2% WR over 281 trades (worst, massively significant)
+        # Q8. DAY-OF-WEEK EDGE — UPDATED 2026-04-06 (3486 closed picks):
+        # Thursday: 63.9% WR, +242.6% cum (BEST DAY — by far)
+        # Sunday: 59.1% WR, +490.7% cum (SECOND BEST — was penalized, now boosted!)
+        # Wednesday: 27.0% WR, -344.5% cum (WORST DAY — catastrophic)
+        # Monday: 34.6% WR, -90.8% cum (bad)
+        # Friday: 39.4% WR, -96.0% cum (below average)
+        # Saturday: 39.9% WR, -60.9% cum (below average)
+        # Tuesday: 46.3% WR, -86.0% cum (neutral-bad)
         _dow = _pick_dt.weekday()  # 0=Monday ... 6=Sunday
-        if _dow == 1:  # Tuesday (best day)
-            score += 5
-            penalties.append("tuesday_edge:50.5%WR:+5")
-        elif _dow == 3:  # Thursday
-            score += 4
-            penalties.append("thursday_edge:61.9%WR:+4")
-        elif _dow == 6:  # Sunday — 14.2% WR on 281 trades (2026-04-03 data)
+        if _dow == 3:  # Thursday (BEST: 63.9% WR, +242.6% cum)
+            score += 8
+            penalties.append("thursday_edge:63.9%WR:+8")
+        elif _dow == 6:  # Sunday (59.1% WR, +490.7% cum — REVERSED from old penalty!)
+            score += 6
+            penalties.append("sunday_edge:59.1%WR:+6")
+        elif _dow == 2:  # Wednesday (WORST: 27.0% WR, -344.5% cum)
             score -= 12
-            penalties.append("sunday_penalty:32.8%WR:-6")
-        elif _dow == 4:  # Friday — 41.3% WR on 387 trades (attribution_tracker 2026-04-04)
-            # 18.1pp spread vs Wed (59.5% WR). Per attribution_report recommendation.
-            # Data source: alpha_engine/data/attribution_report.json (1200 closed picks)
-            score -= 9
-            penalties.append("friday_penalty:41.3%WR:-9")
-        elif _dow == 0:  # Monday
-            score -= 3
-            penalties.append("monday_penalty:40.8%WR:-3")
+            penalties.append("wednesday_toxic:27.0%WR:-12")
+        elif _dow == 0:  # Monday (34.6% WR, -90.8% cum)
+            score -= 6
+            penalties.append("monday_penalty:34.6%WR:-6")
+        elif _dow == 4:  # Friday (39.4% WR, -96.0% cum)
+            score -= 4
+            penalties.append("friday_penalty:39.4%WR:-4")
 
 
     # Q9. MULTI-SYMBOL ROBUSTNESS BONUS — the "super strategy" concept
