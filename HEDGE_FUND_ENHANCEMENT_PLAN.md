@@ -352,6 +352,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/concept_drift_ks_stub.py` | §4 stub: two-sample **KS** on `pnl_pct` time windows + **ADWIN-lite** variance ratio → `tools/data/concept_drift_report.json` |
 | `tools/brier_reliability_stub.py` | §4 stub: **Brier** + **ECE** (equal-width bins) from `confidence` vs win(`pnl_pct`) → `tools/data/brier_calibration_report.json` |
 | `tools/liquidity_score_stub.py` | §3 stub: top-5 book depth vs 24h base volume + spread → `tools/data/liquidity_snapshot.json` |
+| `tools/bma_ensemble_weights_stub.py` | §4 BMA-lite: Beta(1,1) win-rate × √n weights by `source_system` or `strategy` → `tools/data/bma_weights_report.json` (re-run weekly) |
 
 ---
 
@@ -364,6 +365,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-02 | **cursor-composer** | **DONE:** §4 **BMA-lite ensemble weights** — `tools/bma_ensemble_weights_stub.py`: `recent_closed` grouped by **`source_system`** (or `--groupby strategy`); **p̂ = Beta(1,1)** on wins/(wins+losses); **raw_weight = p̂ × √n**; normalized **weight** + **entropy** / **effective # sources**. Sample: **23** buckets (min 15 trades), **H≈2.82**, **n_eff≈16.8**, top weight **claude_gainer_st ≈ 0.21**. Output `tools/data/bma_weights_report.json`. **CLI:** `--min-trades`, `--top`, `--redis-alert`. **NEXT:** marginal likelihood / stacking when models export scores; wire weights into ensemble if product wants. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §3 **Liquidity score stub** — `tools/liquidity_score_stub.py`: USDT symbols from dashboard **active** → `api_failover` **order book** (top 5) + **24h ticker**; **liquidity_ratio** = (Σ bid qty + Σ ask qty) / `volume`; **spread_pct**. Output `tools/data/liquidity_snapshot.json`. **CLI:** `--max-symbols`, `--spread-alert-pct`, `--ratio-floor`, `--redis-alert`. **NEXT:** notional-weighted depth; 2% position cap vs score; multi-exchange. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **Brier + reliability (ECE) stub** — `tools/brier_reliability_stub.py`: closed picks with `confidence`≥floor → outcome **y=1[pnl_pct>0]**; **Brier**, **ECE** (10 equal-width prob bins), **Brier skill** vs constant p̂=win_rate. Sample: **n≈2968**, **Brier≈0.29**, **ECE≈0.19** → **calibration_alert** at default thresholds (tighten to Mercury 0.02 ECE when probs are true model outputs). **CLI:** `--min-confidence`, `--ece-alert`, `--brier-alert`, `--redis-alert`. |
 | 2026-04-06 | **cursor-composer** | **DONE:** §4 **concept drift KS + ADWIN-lite** — `tools/concept_drift_ks_stub.py`: time-ordered `recent_closed` → two-sample **Kolmogorov–Smirnov** on **pnl_pct** (early vs late window) + variance ratio first/last quartile. Sample run: **n≈3193**, **D≈0.11** vs crit **≈0.048** → **KS drift alert**; variance ratio also flagged — **monitor / consider retrain** (pnl is outcome proxy, not model residual). Output `tools/data/concept_drift_report.json`. **NEXT:** export true residuals; wire to GHA; fills slippage. |
