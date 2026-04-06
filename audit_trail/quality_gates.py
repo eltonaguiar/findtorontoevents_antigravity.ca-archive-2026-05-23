@@ -69,6 +69,22 @@ except ImportError:
     def _get_dsr_score_adjustment(strategy_name: str):
         return (0, "")
 
+# Anti-Overfit Gate — 8-check walk-forward validation (fail-closed).
+# Strategies not in the registry get -20 penalty and are blocked from Smart Picks.
+# This addresses the -0.91 backtest-forward correlation root cause.
+try:
+    from alpha_engine.anti_overfit_gate import (
+        has_passed_anti_overfit as _has_passed_anti_overfit,
+        get_anti_overfit_score_adjustment as _get_anti_overfit_score_adjustment,
+    )
+    _ANTI_OVERFIT_AVAILABLE = True
+except ImportError:
+    _ANTI_OVERFIT_AVAILABLE = False
+    def _has_passed_anti_overfit(strategy_name: str):
+        return True  # fail-open if module missing (graceful degradation)
+    def _get_anti_overfit_score_adjustment(strategy_name: str):
+        return (0, "")
+
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
@@ -154,12 +170,121 @@ def _load_funding_rate_signals() -> Dict[str, Any]:
     try:
         with open(_fr_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        _FUNDING_RATE_CACHE = data.get("signals", {})
+        raw_signals = data.get("signals", {})
+        # FIX 2026-04-06: funding_rate_signals.json may have "signals" as a list
+        # instead of dict (AttributeError: 'list' object has no attribute 'get' at L2757).
+        # Convert list to dict keyed by symbol if needed.
+        if isinstance(raw_signals, list):
+            _FUNDING_RATE_CACHE = {}
+            for sig in raw_signals:
+                if isinstance(sig, dict) and sig.get("symbol"):
+                    _FUNDING_RATE_CACHE[sig["symbol"].upper()] = sig
+        elif isinstance(raw_signals, dict):
+            _FUNDING_RATE_CACHE = raw_signals
+        else:
+            _FUNDING_RATE_CACHE = {}
         logger.info("Loaded funding_rate_signals.json: %d symbols", len(_FUNDING_RATE_CACHE))
     except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
         logger.debug("Could not load funding_rate_signals.json: %s", exc)
         _FUNDING_RATE_CACHE = {}
     return _FUNDING_RATE_CACHE
+
+
+# ── CURSOR-COMPOSER STUB CACHES (loaded once per scoring run) ──
+# These read JSON outputs from tools/data/*.json produced by cursor-composer stubs.
+# All fail-open: if files are missing or malformed, scoring continues unaffected.
+
+_BRIER_CACHE: Optional[Dict[str, Any]] = None
+_DRIFT_CACHE: Optional[Dict[str, Any]] = None
+_ALPHA_DECAY_CACHE: Optional[Dict[str, Any]] = None
+_BMA_CACHE: Optional[Dict[str, Any]] = None
+
+def _tools_data_path(filename: str) -> str:
+    """Return absolute path to tools/data/<filename>."""
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "tools", "data", filename
+    )
+
+def _load_brier_calibration() -> Dict[str, Any]:
+    """Load Brier calibration report. Keys: brier_score, ece, calibration_alert."""
+    global _BRIER_CACHE
+    if _BRIER_CACHE is not None:
+        return _BRIER_CACHE
+    try:
+        with open(_tools_data_path("brier_calibration_report.json"), "r", encoding="utf-8") as f:
+            _BRIER_CACHE = json.load(f)
+        logger.info("Loaded brier_calibration_report.json: brier=%.3f ece=%.3f",
+                     _BRIER_CACHE.get("brier_score", 0), _BRIER_CACHE.get("ece", 0))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.debug("Could not load brier_calibration_report.json: %s", exc)
+        _BRIER_CACHE = {}
+    return _BRIER_CACHE
+
+def _load_concept_drift() -> Dict[str, Any]:
+    """Load concept drift report. Keys: drift_alert_any, ks_two_sample.distribution_shift_alert."""
+    global _DRIFT_CACHE
+    if _DRIFT_CACHE is not None:
+        return _DRIFT_CACHE
+    try:
+        with open(_tools_data_path("concept_drift_report.json"), "r", encoding="utf-8") as f:
+            _DRIFT_CACHE = json.load(f)
+        logger.info("Loaded concept_drift_report.json: drift_alert=%s",
+                     _DRIFT_CACHE.get("drift_alert_any", False))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.debug("Could not load concept_drift_report.json: %s", exc)
+        _DRIFT_CACHE = {}
+    return _DRIFT_CACHE
+
+def _load_alpha_decay() -> Dict[str, Any]:
+    """Load alpha decay report. Keys: decay_flagged_strategies (list of {strategy, ...})."""
+    global _ALPHA_DECAY_CACHE
+    if _ALPHA_DECAY_CACHE is not None:
+        return _ALPHA_DECAY_CACHE
+    try:
+        with open(_tools_data_path("alpha_decay_report.json"), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # Build lookup: strategy_name -> decay info
+        _ALPHA_DECAY_CACHE = {"_lookup": {}}
+        flagged = data.get("decay_flagged_strategies", [])
+        for entry in flagged:
+            strat = str(entry.get("strategy", "")).lower()
+            if strat:
+                # Check last_three values: if ALL below threshold, mark DEAD; else DECAYING
+                last_three = entry.get("last_three", [])
+                threshold = entry.get("threshold", 0)
+                all_below = (len(last_three) >= 3
+                             and all(v < threshold for v in last_three))
+                entry["_status"] = "DEAD" if all_below else "DECAYING"
+                _ALPHA_DECAY_CACHE["_lookup"][strat] = entry
+        logger.info("Loaded alpha_decay_report.json: %d flagged strategies",
+                     len(_ALPHA_DECAY_CACHE["_lookup"]))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.debug("Could not load alpha_decay_report.json: %s", exc)
+        _ALPHA_DECAY_CACHE = {"_lookup": {}}
+    return _ALPHA_DECAY_CACHE
+
+def _load_bma_weights() -> Dict[str, Any]:
+    """Load BMA ensemble weights. Keys: top_weights (list of {key, weight, ...})."""
+    global _BMA_CACHE
+    if _BMA_CACHE is not None:
+        return _BMA_CACHE
+    try:
+        with open(_tools_data_path("bma_weights_report.json"), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # Build lookup: source_system -> weight
+        _BMA_CACHE = {"_lookup": {}}
+        for entry in data.get("top_weights", []):
+            key = str(entry.get("key", "")).lower()
+            weight = entry.get("weight", 0)
+            if key:
+                _BMA_CACHE["_lookup"][key] = weight
+        logger.info("Loaded bma_weights_report.json: %d source weights",
+                     len(_BMA_CACHE["_lookup"]))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.debug("Could not load bma_weights_report.json: %s", exc)
+        _BMA_CACHE = {"_lookup": {}}
+    return _BMA_CACHE
 
 
 # Quality thresholds
@@ -1471,6 +1596,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _dsr_delta != 0:
         score += _dsr_delta
         penalties.append(_dsr_reason)
+
+    # Anti-Overfit Gate — 8-check walk-forward validation (fail-closed).
+    # Unvalidated strategies get -20 penalty. Gold standard (DSR+FDR) get +5 bonus.
+    # Keeps unvalidated picks in Active Picks (visible, scored low) but blocks Smart.
+    _aof_delta, _aof_reason = _get_anti_overfit_score_adjustment(strategy)
+    if _aof_delta != 0:
+        score += _aof_delta
+        penalties.append(_aof_reason)
 
     # BLOCKED SYMBOLS — phantom/delisted symbols that generate 0% WR trades
     _symbol = str(pick.get("symbol", "") or "").upper()
@@ -2792,6 +2925,68 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 score += 3
                 penalties.append("oi_bearish_continuation:+3")
 
+    # ── CURSOR-COMPOSER STUB SCORING (2026-04-06) ──
+    # Wire 4 cursor-composer tool outputs into production scoring.
+    # All fail-open: missing/malformed JSON files produce no penalties.
+
+    # CS1. BRIER CALIBRATION — poorly calibrated sources get penalized.
+    # Global Brier score > 0.30 = system-wide calibration alert → -5 per pick.
+    # ECE > 0.20 = expected calibration error too high → additional -3.
+    _brier_data = _load_brier_calibration()
+    if _brier_data:
+        _brier_score = _brier_data.get("brier_score", 0)
+        _ece_score = _brier_data.get("ece", 0)
+        if isinstance(_brier_score, (int, float)) and _brier_score > 0.30:
+            score -= 5
+            penalties.append(f"brier_miscalibrated({_brier_score:.3f}>0.30):-5")
+        if isinstance(_ece_score, (int, float)) and _ece_score > 0.20:
+            score -= 3
+            penalties.append(f"ece_high({_ece_score:.3f}>0.20):-3")
+
+    # CS2. CONCEPT DRIFT — KS test detects distribution shift between early/late picks.
+    # When drift_alert_any=true, the market regime has shifted and all models are suspect.
+    # Apply -8 penalty to ALL picks (global regime warning).
+    _drift_data = _load_concept_drift()
+    if _drift_data and _drift_data.get("drift_alert_any") is True:
+        _ks_info = _drift_data.get("ks_two_sample", {})
+        _ks_d = _ks_info.get("D", 0)
+        score -= 8
+        penalties.append(f"concept_drift_alert(KS_D={_ks_d:.3f}):-8")
+
+    # CS3. ALPHA DECAY — strategies with rolling Sharpe below 2-sigma threshold.
+    # DECAYING (some recent windows below threshold) → -10.
+    # DEAD (ALL last 3 windows below threshold) → -25 (same magnitude as killed).
+    _decay_data = _load_alpha_decay()
+    if _decay_data:
+        _decay_lookup = _decay_data.get("_lookup", {})
+        _decay_info = _decay_lookup.get(strategy.lower())
+        if _decay_info:
+            _decay_status = _decay_info.get("_status", "DECAYING")
+            if _decay_status == "DEAD":
+                score -= 25
+                penalties.append(f"alpha_decay_DEAD({strategy[:25]}):-25")
+            else:
+                score -= 10
+                penalties.append(f"alpha_decay_DECAYING({strategy[:25]}):-10")
+
+    # CS4. BMA ENSEMBLE WEIGHTS — Bayesian model averaging posterior on source_system.
+    # Sources with BMA weight > 0.10 are high-posterior (proven Bayesian edge) → +5.
+    # Sources with BMA weight < 0.02 are low-confidence → -5.
+    _bma_data = _load_bma_weights()
+    if _bma_data:
+        _bma_lookup = _bma_data.get("_lookup", {})
+        _pick_source = str(
+            pick.get("source_system", pick.get("source", "")) or ""
+        ).lower().strip()
+        _bma_w = _bma_lookup.get(_pick_source)
+        if _bma_w is not None:
+            if _bma_w > 0.10:
+                score += 5
+                penalties.append(f"bma_high_posterior({_pick_source[:20]},w={_bma_w:.3f}):+5")
+            elif _bma_w < 0.02:
+                score -= 5
+                penalties.append(f"bma_low_posterior({_pick_source[:20]},w={_bma_w:.3f}):-5")
+
     # Write back
     pick["score"] = round(score, 1)
     pick["_penalties"] = penalties
@@ -3263,6 +3458,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
+        return False
+
+    # Anti-Overfit Gate: block strategies that haven't passed the 8-check
+    # walk-forward validation suite. This is the root cause fix for the -0.91
+    # backtest-forward correlation — overfit strategies must NOT reach Smart Picks.
+    if _ANTI_OVERFIT_AVAILABLE and _strat and not _has_passed_anti_overfit(_strat):
+        logger.debug("Smart gate: anti-overfit BLOCKED (strategy %s not in registry)", _strat)
         return False
 
     if not _has_source_provenance(pick):

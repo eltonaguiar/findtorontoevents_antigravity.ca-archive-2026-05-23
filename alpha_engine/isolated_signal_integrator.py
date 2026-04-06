@@ -72,6 +72,9 @@ SOURCES: list[tuple[str, str | None, str]] = [
     ("alpha_engine/data/tsmom_picks.json", "picks", "tsmom_volscaled"),
     # --- Experimental New Strategies ---
     ("alpha_engine/new_strategies/active_picks.json", None, "experimental_new"),
+    # --- Structural Edge Strategies (market mechanics, not patterns) ---
+    ("alpha_engine/data/vix_reversal_picks.json", "picks", "vix_reversal"),
+    ("alpha_engine/data/etf_decay_picks.json", "picks", "leveraged_etf_decay"),
 ]
 
 

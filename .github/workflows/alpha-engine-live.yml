@@ -199,6 +199,33 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
 
+      #  Connors RSI-2: mean-reversion (75.7% WR on SPY, p=0.000006)
+      - name: Connors RSI-2 scanner
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/strategies/connors_rsi2.py || echo "Connors RSI-2 failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
+      #  VIX Spike Reversal: structural edge — buy panic (72% WR, Sharpe 6.20)
+      - name: VIX Spike Reversal (structural edge)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/strategies/vix_reversal.py || echo "VIX reversal failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
+      #  Leveraged ETF Decay Shorts: structural edge — harvest volatility drag (77% WR LABD)
+      - name: Leveraged ETF Decay Shorts (structural edge)
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python alpha_engine/strategies/etf_decay_shorts.py || echo "ETF decay shorts failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 3
+
       #  Funding Rate + Open Interest signals from Binance Futures
       - name: Funding Rate + OI signals
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'

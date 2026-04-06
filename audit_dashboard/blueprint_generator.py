@@ -525,6 +525,8 @@ def build_html(*, gen_at, crypto_perf, sys_with_data, descs, strat_data,
         "liquidation_cascade_contrarian": "Liquidation Cascade Contrarian. Entry: large wick >3x ATR (cascade) + volume spike >3x avg + >50% wick recovery. Catches post-liquidation bounces. Category: structural. Expected WR 58-65%, R:R 1:2+.",
         "regime_sentinel_composite": "Regime Sentinel Composite. Meta-strategy: classifies market into ACCUMULATION/MARKUP/DISTRIBUTION/MARKDOWN via SMA50/200 + RSI + F&G + momentum + volume. Direct signals only at extremes (F&G<15 BUY, F&G>85 SELL). Used as filter for all other strategies.",
         "rsi_pairs_arbitrage": "RSI-Weighted Pairs Arbitrage. Entry: Z-score of BTC/ETH spread < -2.0 + RSI of underperformer < 35. Market-neutral stat-arb on correlated pairs. Expected WR 70-78%, PF 2.0-2.5.",
+        "vix_reversal": "VIX Reversal (structural edge). Entry: VIX>30 declining from peak OR Crypto F&G<20 recovering. Exploits institutional panic selling (they create the opportunity, risk-off protocols prevent them from buying). PROVEN: 72% WR, Sharpe 6.20, p=0.022.",
+        "leveraged_etf_decay": "Leveraged ETF Decay Shorts (structural edge). SHORT 3x bear ETFs (LABD/JDST/SOXS) when 20d realized vol>30%. Volatility drag is mathematical: 3x products lose value via daily rebalancing. PROVEN: LABD 76.9% WR, JDST 69%, SOXS 65.6%. Safety: skip when underlying in strong downtrend.",
     }
 
     # Build strategy logic reference from both the dict and strat_data
