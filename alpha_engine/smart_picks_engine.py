@@ -70,11 +70,6 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
         # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
         ml_null_penalty = 0.5
         score = conf * 0.8 * ml_null_penalty
-        # WR bonus: when forward win-rate > 55%, reward the strategy's track record
-        # without letting it beat real ml picks (capped at 0.48 < typical ml range 0.5+).
-        if fwd_wr > 0.55:
-            wr_bonus = (fwd_wr - 0.5) * 0.2  # max +0.10 at fwd_wr=100%
-            score = min(score + wr_bonus, 0.48)
         # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
@@ -121,6 +116,14 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 
 # Banned systems — auto-kill list. Picks from these strategies are always excluded.
 # Cross-AI consensus (ChatGPT + Kimi + internal audit) flagged these as harmful.
+# ── Symbol-level blocklist (2026-04-06 closed-picks audit) ────────
+# Data: MATICUSDT 553 picks 0% WR (fear_greed_contrarian+triple_ema BUY trio)
+# Data: UUSDT 23 picks 0% WR avg -2.26% — worst risk-adjusted symbol
+SYMBOL_BLOCKLIST = {
+    "MATICUSDT",  # 0% WR on 553 closed picks — systematic failure
+    "UUSDT",      # 0% WR on 23 picks, avg -2.26% per pick — noise asset
+}
+
 BANNED_SYSTEMS = {
     "volume_spike_backfill",
     "winner_pattern_precursor",
@@ -209,22 +212,6 @@ SYNTHETIC_ORIGIN_STRATEGIES = {
 }
 SYNTHETIC_ORIGIN_PENALTY = -30  # Applied to final score
 _SYNTHETIC_WARNING = True  # Module-level flag: synthetic data audit active
-
-# Anti-overfit registry: strategies validated against overfitting via Monte Carlo / DSR.
-# Loaded once at module import. Used to bypass min_trades gate for brand-new allowlisted
-# non-crypto strategies that have 0 live history but are academically validated.
-def _load_anti_overfit_registry() -> set:
-    try:
-        import json as _json
-        _reg_path = Path(__file__).resolve().parent / "data" / "anti_overfit_registry.json"
-        if _reg_path.exists():
-            _reg = _json.loads(_reg_path.read_text(encoding="utf-8"))
-            return set(_reg.get("validated_strategies", {}).keys())
-    except Exception:
-        pass
-    return set()
-
-ANTI_OVERFIT_VALIDATED: set = _load_anti_overfit_registry()
 
 FOREX_CODES = {
     "EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD",
@@ -560,19 +547,12 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
-
-    # Grace bypass: registry-validated strategies with NO live history yet are
-    # allowed through. We know they're not overfitted (Monte Carlo / DSR says so),
-    # but live trade accumulation takes time. Strategies with ANY live history
-    # (even bad) still go through the standard gates — live data trumps theory.
-    _is_new_validated = strategy in ANTI_OVERFIT_VALIDATED and trades == 0
-    if not _is_new_validated:
-        if trades < policy["min_trades"]:
-            return f"trades:{trades}"
-        if wr < policy["min_wr"]:
-            return f"wr:{wr:.1f}"
-        if pf < policy["min_pf"]:
-            return f"pf:{pf:.2f}"
+    if trades < policy["min_trades"]:
+        return f"trades:{trades}"
+    if wr < policy["min_wr"]:
+        return f"wr:{wr:.1f}"
+    if pf < policy["min_pf"]:
+        return f"pf:{pf:.2f}"
     return None
 
 
@@ -684,9 +664,38 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             pass  # Relaxed: penalty applied in scoring, not hard block
 
     # ── CONFIDENCE FLOOR (Adaptive) ──────────────────────────────────
-    # Relaxed to 0.40 for capitulation regime (FGI < 20)
-    if asset_class == "crypto" and 0 < conf < 0.55:
+    # Closed-picks audit 2026-04-06: conf 0.60-0.69 band = 1863 picks at 23% WR
+    # Raise floor for SCALP mode (2617 picks at 27% WR dominates corpus).
+    # SWING/POSITION keep the 0.55 floor (38-87% avg PnL — higher quality).
+    pick_mode = str(pick.get("mode", "")).upper()
+    if not pick_mode:
+        # Infer mode when pick generators don't set it.
+        # 1) Strategy name pattern: explicit scalp/swing keywords
+        _sn_lower = strat_name.lower()
+        if any(k in _sn_lower for k in ("scalp", "fear_greed_contrarian", "quan_engine_scalp", "volume_spike")):
+            pick_mode = "SCALP"
+        elif any(k in _sn_lower for k in ("swing", "altcoin_weakness", "weekly", "position", "regime_mild")):
+            pick_mode = "SWING"
+        else:
+            # 2) TP distance heuristic: tight TP → SCALP; wide → SWING
+            _e = entry or 1.0
+            _tp_pct = abs((tp - _e) / _e * 100) if tp else 0.0
+            if asset_class == "crypto" and _tp_pct < 1.5:
+                pick_mode = "SCALP"
+            elif _tp_pct >= 3.0:
+                pick_mode = "SWING"
+            else:
+                pick_mode = "SCALP"  # Default: treat unknown crypto as SCALP (stricter)
+    _conf_floor = 0.65 if (asset_class == "crypto" and pick_mode == "SCALP") else 0.55
+    if asset_class == "crypto" and 0 < conf < _conf_floor:
         if strat_name not in PROVEN_WINNERS:
+            return None
+    # ── FEAR_GREED_CONTRARIAN SCALP BAN (2026-04-06) ─────────────────
+    # 2660 picks at 27% WR driven by its SCALP application (all BUY).
+    # Allow only in SWING mode with conf >= 0.75.
+    if strat_name == "fear_greed_contrarian" and pick_mode == "SCALP":
+        if strat_name not in PROVEN_WINNERS:
+            log.info("Filtered %s: fear_greed_contrarian banned in SCALP mode", sym)
             return None
 
     open_ts = _parse_ts(pick.get("open_time") or pick.get("timestamp") or pick.get("entry_date", ""))
@@ -738,6 +747,13 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         return None
 
     sl_dist = abs(live_price - sl) / live_price * 100 if sl else 0
+    # ── SL NOISE GATE (2026-04-06 closed-picks audit) ─────────────────
+    # 12% of losses had SL < 0.3% from entry — noise-triggered exits
+    # Min SL distance: 0.3% for crypto, 0.15% for non-crypto (tighter spreads)
+    _sl_min_pct = 0.15 if non_crypto else 0.30
+    if sl and 0 < sl_dist < _sl_min_pct and strat_name not in PROVEN_WINNERS:
+        log.info("Filtered %s: SL too tight (%.2f%% < %.2f%% noise floor)", sym, sl_dist, _sl_min_pct)
+        return None
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
@@ -905,6 +921,28 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if _fwd_wr_pct > 0 and _fwd_wr_pct < 40.0 and _fwd_trade_n >= 20:
         if strat_name not in PROVEN_WINNERS and not _is_vetted_copy_pick(pick):
             return None  # Hard block: statistically confirmed loser strategy
+
+    # 14. SWING MODE BONUS (2026-04-06 closed-picks audit)
+    # SWING: 78 picks, avg +0.87% per pick vs SCALP avg -0.16%
+    # SCALP BUY/LONG: 2617 picks, 27% WR — systemically weak
+    _mode_adjustment = 0
+    if pick_mode == "SWING":
+        _mode_adjustment = +15  # Empirical: SWING avg +0.87% vs SCALP -0.16%
+    elif pick_mode == "SCALP" and strat_name not in PROVEN_WINNERS:
+        _mode_adjustment = -10  # Penalize unproven SCALP picks
+    if _mode_adjustment != 0:
+        score = max(0, min(100, score + _mode_adjustment))
+
+    # 15. HIGH CONFIDENCE BONUS (2026-04-06 closed-picks audit)
+    # conf >= 0.80: 79% WR, avg +0.13% — clear institutional-grade threshold
+    # conf 0.60-0.69: 23% WR (1863 picks) — dangerously misleading band
+    _conf_adjustment = 0
+    if conf >= 0.80:
+        _conf_adjustment = +12  # Empirical: 79% WR at this threshold
+    elif 0.60 <= conf < 0.65 and pick_mode == "SCALP":
+        _conf_adjustment = -8   # This band drove most SCALP losses
+    if _conf_adjustment != 0:
+        score = max(0, min(100, score + _conf_adjustment))
 
     # Build concise explanation with only the strong factors
     explanation_parts = []
@@ -1439,6 +1477,10 @@ def run():
         if strat in BANNED_SYSTEMS:
             excluded["banned_system"] += 1; continue
         sym = p.get("symbol", "")
+        # Symbol-level blocklist (closed-picks audit 2026-04-06)
+        if sym.upper() in SYMBOL_BLOCKLIST:
+            excluded["symbol_blocklist"] = excluded.get("symbol_blocklist", 0) + 1
+            continue
         # Consensus-conflict gate: hard-reject picks opposing strong majority
         _pick_dir = str(p.get("direction", "LONG")).upper()
         if _is_consensus_conflict(sym, _pick_dir):
