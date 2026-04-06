@@ -248,37 +248,6 @@ def apply_liquidity_penalty(
     return round(penalized_score, 2), round(-penalty, 2)
 
 
-def calculate_seasonality_multiplier(timestamp: str | None) -> float:
-    """
-    Hedge Fund Roadmap: DOW Seasonality Filter
-    Based on audit of 2,917 closed picks (2025-2026).
-    
-    Findings:
-    - Tuesday: 50% WR (+0.46% Avg PnL) -> Boost
-    - Wednesday: 20% WR (-0.31% Avg PnL) -> Heavy Penalty
-    - Weekend: ~26% WR (-0.2% Avg PnL) -> Penalty
-    """
-    if not timestamp:
-        return 1.0
-        
-    try:
-        # Standard extraction
-        ts_clean = timestamp.replace("Z", "+00:00").split()[0] # Handle dates with spaces
-        dt = datetime.fromisoformat(ts_clean)
-        dow = dt.weekday() # 0=Monday, ..., 6=Sunday
-        
-        multipliers = {
-            1: 1.10,  # Tuesday: Trend Follow-Through Boost
-            2: 0.75,  # Wednesday: The "Wednesday Curse" Dampener
-            5: 0.85,  # Saturday: Weekend Liquidity Tax
-            6: 0.85,  # Sunday: Weekend Liquidity Tax
-        }
-        
-        return multipliers.get(dow, 1.0)
-    except:
-        return 1.0
-
-
 def apply_time_decay(
     score: float,
     timestamp: str | None = None,
@@ -504,21 +473,17 @@ def enrich_picks_with_mercury2_scores(picks: list[dict]) -> tuple[list[dict], di
         # New: Apply Institutional Asset Multiplier
         symbol_mult = get_institutional_symbol_multiplier(pick.get("symbol", ""))
         
-        # New: DOW Seasonality Multiplier
-        dow_mult = calculate_seasonality_multiplier(pick.get("timestamp") or pick.get("created_at"))
-        
         bayesian_score = compute_bayesian_alpha_score(
             trust_score, original_score, confidence, regime_mult, crowded_penalty
         )
         
-        # Final Score adjustment with symbol health and seasonality
-        bayesian_score = bayesian_score * symbol_mult * dow_mult
+        # Final Score adjustment with symbol health
+        bayesian_score = bayesian_score * symbol_mult
         
         enhanced_pick["bayesian_alpha_score"] = round(bayesian_score, 2)
         enhanced_pick["trust_score"] = trust_score
         enhanced_pick["crowded_penalty"] = crowded_penalty
         enhanced_pick["symbol_multiplier"] = symbol_mult
-        enhanced_pick["seasonality_multiplier"] = dow_mult
 
         # Update main score with Bayesian if available, otherwise use decayed final_score
         enhanced_pick["score"] = bayesian_score if bayesian_score > 0 else final_score

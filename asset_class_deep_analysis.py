@@ -440,7 +440,7 @@ def print_detailed_report(results: Dict):
     print("=" * 100)
     
     for edge in results['edges']:
-        emoji = "🟢" if edge['type'] == 'asset_class_performance' else "🔵"
+        emoji = "[+]" if edge['type'] == 'asset_class_performance' else "[*]"
         print(f"{emoji} {edge['asset']} - {edge['edge']}")
         print(f"   Action: {edge['action']}")
     
@@ -450,7 +450,7 @@ def print_detailed_report(results: Dict):
     print("=" * 100)
     
     for flaw in sorted(results['flaws'], key=lambda x: x['severity']):
-        emoji = "🔴" if flaw['severity'] == 'CRITICAL' else "🟠" if flaw['severity'] == 'HIGH' else "🟡"
+        emoji = "[CRIT]" if flaw['severity'] == 'CRITICAL' else "[HIGH]" if flaw['severity'] == 'HIGH' else "[MED]"
         print(f"{emoji} [{flaw['severity']}] {flaw['asset']} - {flaw['type']}")
         print(f"   Issue: {flaw['flaw']}")
         print(f"   Fix: {flaw['action']}")
@@ -461,7 +461,7 @@ def print_detailed_report(results: Dict):
     print("=" * 100)
     
     for rec in sorted(results['recommendations'], key=lambda x: x['priority']):
-        emoji = "🔴" if rec['priority'] == 'P0' else "🟠" if rec['priority'] == 'P1' else "🟡"
+        emoji = "[P0]" if rec['priority'] == 'P0' else "[P1]" if rec['priority'] == 'P1' else "[P2]"
         print(f"{emoji} [{rec['priority']}] {rec['category'].upper()}")
         print(f"   {rec['recommendation']}")
         print(f"   Why: {rec['rationale']}")
