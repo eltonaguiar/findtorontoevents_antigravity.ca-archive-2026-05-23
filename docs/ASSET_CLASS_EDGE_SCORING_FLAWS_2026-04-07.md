@@ -14,6 +14,7 @@ Machine-readable: `tools/data/asset_class_edge_flaws_analysis.json`
 - **EQUITY** is **deeply negative on average** (~−0.78% mean) with **low win rate** (~35%) even though **elite_score ranks outcomes** (ρ ≈ **0.35**) better than smart_score — scoring can sort names, but **what gets traded** (strategies like dividend/value/earnings scouts) is **toxic**; need **allowlist / gates**, not only reweighting.
 - **FOREX** is **negative mean**, **weak headline score** vs PnL (ρ ≈ **0.02**), and **confidence is noise or inverse** — **recalibrate or drop confidence** for FX; treat as **experimental** until discrimination improves.
 - **Strategy tails:** crypto **`st_rsi_momentum_confluence`** shows large negative mean with high n; equity **dividend/value/earnings** clusters dominate the losers table — align with rolling **strategy expectancy** penalties in `quality_gates` / registry.
+- **Deeper cuts (this run):** §2.1 **LONG vs SHORT** by asset; §2.2 top **`source_system`** buckets with **ρ(smart)** vs **ρ(ml)** vs **ρ(score)** (detect feeds where ML composite adds no rank info); §2.3 **exit_reason** mix (TP/SL/expiry concentration).
 
 ---
 
@@ -43,14 +44,134 @@ Machine-readable: `tools/data/asset_class_edge_flaws_analysis.json`
 
 ## 2. Per–asset-class outcomes & score correlation
 
-| Asset | n | WR % | Mean PnL % | ρ(smart,pnl) | ρ(elite,pnl) | ρ(conf,pnl) |
-|-------|--:|-----:|-----------:|-------------:|-------------:|------------:|
-| CRYPTO | 2855 | 48.51 | 0.2208 | 0.259 | 0.072 | 0.152 |
-| EQUITY | 471 | 35.46 | -0.7788 | 0.217 | 0.346 | 0.018 |
-| FOREX | 147 | 31.29 | -0.2787 | 0.127 | 0.097 | -0.088 |
-| COMMODITY | 12 | 8.33 | -0.6966 | — | — | — |
-| ETF | 12 | 41.67 | -0.9511 | — | — | — |
-| FUTURES | 3 | 0.0 | -0.4489 | — | — | — |
+| Asset | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(elite) | ρ(conf) |
+|-------|--:|-----:|-----------:|---------:|------:|---------:|--------:|
+| CRYPTO | 2855 | 48.51 | 0.2208 | 0.259 | 0.190 | 0.072 | 0.152 |
+| EQUITY | 471 | 35.46 | -0.7788 | 0.217 | 0.333 | 0.346 | 0.018 |
+| FOREX | 147 | 31.29 | -0.2787 | 0.127 | 0.017 | 0.097 | -0.088 |
+| COMMODITY | 12 | 8.33 | -0.6966 | — | — | — | — |
+| ETF | 12 | 41.67 | -0.9511 | — | — | — | — |
+| FUTURES | 3 | 0.0 | -0.4489 | — | — | — | — |
+
+### 2.1 Direction split (LONG vs SHORT)
+
+**CRYPTO**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 2572 | 50.19 | 0.279 |
+| SHORT | 283 | 33.22 | -0.3084 |
+
+**EQUITY**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 467 | 35.76 | -0.7719 |
+| SHORT | 4 | 0.0 | -1.5864 |
+
+**FOREX**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 131 | 32.82 | -0.277 |
+| SHORT | 16 | 18.75 | -0.2932 |
+
+**COMMODITY**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 6 | 16.67 | -0.6437 |
+| SHORT | 6 | 0.0 | -0.7495 |
+
+**ETF**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 12 | 41.67 | -0.9511 |
+
+**FUTURES**
+
+| Direction | n | WR % | Mean PnL % |
+|-----------|--:|-----:|------------:|
+| LONG | 3 | 0.0 | -0.4489 |
+
+### 2.2 Top `source_system` feeds (by volume) + score–PnL ρ
+
+Min **n = 25** per row. Shows whether **ML composite** tracks PnL inside each feed.
+
+**CRYPTO**
+
+| source_system | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(score) |
+|---------------|--:|-----:|-----------:|---------:|------:|---------:|
+| alpha_engine | 1120 | 40.89 | 0.0276 | 0.015 | 0.049 | 0.049 |
+| claude_gainer_st | 809 | 63.16 | 0.5166 | 0.476 | 0.266 | 0.266 |
+| rapid_fire | 207 | 50.24 | 0.478 | 0.232 | 0.128 | 0.120 |
+| baby_strats_forward | 173 | 45.09 | -0.034 | 0.358 | -0.044 | -0.044 |
+| luxalgo_filters | 154 | 40.91 | -0.046 | 0.108 | -0.044 | -0.044 |
+| ml_crypto_pred | 124 | 29.84 | -0.504 | -0.167 | -0.324 | -0.324 |
+| dna_winner_picks | 62 | 54.84 | 0.7032 | 0.267 | -0.052 | -0.052 |
+| mercury2 | 52 | 51.92 | 0.8108 | -0.014 | -0.014 | -0.014 |
+| battleground | 36 | 30.56 | -0.2008 | 0.165 | 0.479 | 0.479 |
+
+**EQUITY**
+
+| source_system | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(score) |
+|---------------|--:|-----:|-----------:|---------:|------:|---------:|
+| stocks_competition | 236 | 33.9 | -0.937 | 0.153 | 0.438 | 0.438 |
+| kimi_riseoftheclaw | 179 | 38.55 | -0.3837 | 0.237 | 0.226 | 0.226 |
+
+**FOREX**
+
+| source_system | n | WR % | Mean PnL % | ρ(smart) | ρ(ml) | ρ(score) |
+|---------------|--:|-----:|-----------:|---------:|------:|---------:|
+| stocks_competition | 50 | 40.0 | -0.5354 | 0.314 | -0.183 | -0.183 |
+| kimi_riseoftheclaw | 49 | 24.49 | -0.1363 | 0.081 | -0.029 | -0.029 |
+
+### 2.3 Exit reason mix (top drivers)
+
+**CRYPTO**
+- `SL` — **22.8%** of closes (n=651)
+- `EXPIRED` — **17.55%** of closes (n=501)
+- `SL_HIT` — **16.04%** of closes (n=458)
+- `TP` — **13.38%** of closes (n=382)
+- `TP_HIT` — **11.14%** of closes (n=318)
+- `TIME_EXIT` — **6.41%** of closes (n=183)
+
+**EQUITY**
+- `SL_HIT` — **26.33%** of closes (n=124)
+- `EXPIRED` — **16.99%** of closes (n=80)
+- `TIME_EXIT (7d)` — **8.92%** of closes (n=42)
+- `TP_HIT` — **8.49%** of closes (n=40)
+- `LOST` — **3.82%** of closes (n=18)
+- `GRADE_GATE` — **1.27%** of closes (n=6)
+
+**FOREX**
+- `EXPIRED` — **34.01%** of closes (n=50)
+- `SL_HIT` — **10.2%** of closes (n=15)
+- `PURGE_FOREX_PENNY` — **8.84%** of closes (n=13)
+- `GRADE_GATE` — **5.44%** of closes (n=8)
+- `Max hold exceeded (22d > 14d)` — **3.4%** of closes (n=5)
+- `TIME_EXIT` — **2.72%** of closes (n=4)
+
+**COMMODITY**
+- `PRICE_RESOLVED` — **33.33%** of closes (n=4)
+- `STOP_LOSS` — **25.0%** of closes (n=3)
+- `GRADE_GATE` — **8.33%** of closes (n=1)
+- `SL_HIT` — **8.33%** of closes (n=1)
+- `CIRCUIT_BREAKER` — **8.33%** of closes (n=1)
+- `TAKE_PROFIT` — **8.33%** of closes (n=1)
+
+**ETF**
+- `Max hold exceeded (22d > 15d)` — **50.0%** of closes (n=6)
+- `GRADE_GATE` — **16.67%** of closes (n=2)
+- `Strategy underperforming - removed from portf...` — **16.67%** of closes (n=2)
+- `STOP_LOSS` — **8.33%** of closes (n=1)
+- `Strategy disabled - no hyperopt backing` — **8.33%** of closes (n=1)
+
+**FUTURES**
+- `STOP_LOSS` — **33.33%** of closes (n=1)
+- `Max hold exceeded (22d > 10d)` — **33.33%** of closes (n=1)
+- `Strategy underperforming - removed from portf...` — **33.33%** of closes (n=1)
 
 ---
 

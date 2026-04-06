@@ -183,6 +183,7 @@ Snapshot from that command (2026-04-02), **sorted by row count (desc)**:
 - `docs/PREDICTION_DB_SCORING_ANALYSIS_GUIDE_2026-04.md` — JSON vs SQL, Redis envelopes  
 - `tools/sql/ejaguiar1_stocks_readonly_analytics.sql` — analytics query templates  
 - `tools/analyze_audit_scores_vs_pnl.py` — IC / quintiles on `audit_dashboard/data/dashboard_data.json`  
+- **`docs/EJAGUIAR1_STOCKS_EDGE_FEEDBACK_2026-04-08.md`** — P0/P1/P2 **further edge** recommendations from this schema  
 
 ---
 
@@ -192,3 +193,4 @@ Snapshot from that command (2026-04-02), **sorted by row count (desc)**:
 |------|--------|
 | 2026-04-02 | Initial analysis from `ejaguiar1_stocks_apr62026_extract.sql` stream parse |
 | 2026-04-02 | Multiline INSERT row counting fixed; revised row estimates (~3.5M `bt_backtest_trades`); SQL templates + next-steps checklist |
+| 2026-04-08 | Linked edge-feedback memo (`EJAGUIAR1_STOCKS_EDGE_FEEDBACK_2026-04-08.md`) |

@@ -19,14 +19,14 @@ def main() -> int:
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     envelope = {
         "bus_topic": "ASSET_CLASS_EDGE_SCORING_FLAWS",
+        "analysis_revision": "v2_direction_source_exit_deep",
         "from": "cursor-composer",
         "ts": ts,
         "summary": (
-            "Deep per–asset-class closed-pick study (n=3500). CRYPTO: smart_score ρ~0.26 vs PnL, elite ρ~0.07 (near noise); "
-            "smart Q5−Q1 WR ~39pp — strong tail. EQUITY: mean ~−0.78% WR~35% but elite ρ~0.35 > smart — universe/strategy selection bleeds despite ranking signal. "
-            "FOREX: negative mean, score ρ~0.02, confidence useless — recalibrate/shrink. "
-            "Worst strategies: crypto st_rsi_momentum_confluence (n>100); equity dividend/value/earnings clusters. "
-            "Artifacts: docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md + tools/data/asset_class_edge_flaws_analysis.json"
+            "ASSET_CLASS_EDGE v2 (deep): same pool n=3500 + LONG/SHORT splits, exit_reason mix, top source_system buckets with "
+            "Spearman(smart/ml/score vs pnl) per feed. Core: crypto smart ρ~0.26 elite ~0.07; equity bleeds mean but elite ρ~0.35; "
+            "forex score flat. Use §2.2 to see which pipelines duplicate ml vs headline score. "
+            "docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md + tools/data/asset_class_edge_flaws_analysis.json"
         ),
         "doc_path_repo_relative": "docs/ASSET_CLASS_EDGE_SCORING_FLAWS_2026-04-07.md",
         "related_artifacts": [

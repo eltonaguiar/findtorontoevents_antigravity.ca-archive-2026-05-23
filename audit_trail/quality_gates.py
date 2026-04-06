@@ -2325,15 +2325,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score += 8
             penalties.append("short_golden_combo:+8")
 
-    # 8. TRADE MODE — SCALP ELIMINATED (24.8% WR across 855 trades = biggest WR drag)
-    # Data: SWING +0.013% avg (only profitable mode), SCALP -0.171%, POSITION 0% WR
+    # 8. TRADE MODE — RECALIBRATED 2026-04-06 from 3486 closed picks:
+    # SCALP: n=264, WR=45.8%, cum=+71.8% (was -40 penalty based on old data!)
+    # SWING: n=1817, WR=41.7%, cum=-133.5% (was the "only profitable mode" — NO LONGER)
+    # POSITION: n=124, WR=31.5% (still worst)
+    # Old data was inverted. SCALP actually outperforms SWING on current data.
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     if mode == "SCALP":
-        score -= 40  # Effectively kills SCALP (was -25, now -40 to guarantee bottom)
-        penalties.append("scalp_killed:-40")
+        score -= 3  # Slight caution (still below 50% WR) but NOT killed
+        penalties.append("scalp_caution:-3")
     elif mode == "POSITION":
-        score -= 30  # 0% WR on 13 trades
-        penalties.append("position_killed:-30")
+        score -= 15  # Still worst mode but reduced from -30
+        penalties.append("position_penalty:-15")
     elif mode == "SWING":
         score += 5
         penalties.append("swing_mode:+5")
@@ -3545,9 +3548,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     health = str(pick.get("health_at_entry", "") or "").lower()
 
-    # SCALP mode: 24.8% WR — exclude from Smart Picks entirely
-    if mode == "SCALP":
-        return False
+    # SCALP mode: RECALIBRATED 2026-04-06 — WAS 24.8% WR (old data), NOW 45.8% WR +71.8% cum.
+    # No longer hard-blocked from Smart Picks. Still gets -3 score penalty in _apply_score_penalties.
+    # if mode == "SCALP":
+    #     return False  # REMOVED — SCALP outperforms SWING on current data
 
     # Panic health: 24% WR — not Smart Pick material
     if health == "panic":
