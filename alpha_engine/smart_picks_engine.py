@@ -147,6 +147,12 @@ BANNED_SYSTEMS = {
     # ── 2026-04-06 closed-picks audit (3,223 picks) ──────────────────
     "proven_triple_ema_prop",         # 14.0% WR on 980 picks — catastrophic (name misleading)
     "proven_propfirm_cons_prop",      # 17.0% WR on 1,088 picks — catastrophic (name misleading)
+    # ── 2026-04-07 closed-picks audit (3,451 picks CSV) ─────────────
+    "st_rsi_momentum_confluence",     # 12.0% WR on 108 picks, avg -2.63% — WORST in dataset
+    "crypto_drawdown_convexity_recovery_v1",  # 16.7% WR on 12 picks
+    "crypto_mtf_ema_slope_alignment_v1",      # 26.3% WR on 19 picks
+    "enhanced_ml_A_xgboost",          # 29.3% WR on 123 picks, avg -0.54% — ML config broken
+    "st_bb_squeeze_expansion",        # 32.1% WR on 81 picks, avg -0.33%
     # Portfolio optimization kills (2026-03-29)
     "quan_engine_position",           # 0% WR, 100% SL exits
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
@@ -182,6 +188,12 @@ PROVEN_WINNERS = {
     "Revival_Mutated_funding_rate_carry_ETHUSDT": {"boost": 10, "wr": 100.0},
     # 2026-04-06 audit promotions
     "volume_profile_deviation":              {"boost": 10, "wr": 55.8},  # 55.8% WR on 129 closed picks
+    # 2026-04-07 CSV audit promotions (3,451 closed picks)
+    "st_rsi_vol_bounce":                     {"boost": 15, "wr": 93.8},  # 93.8% WR on 16 picks (extreme)
+    "atr_regime_rsi":                        {"boost": 12, "wr": 81.0},  # 81.0% WR on 21 picks
+    "st_obv_support_divergence":             {"boost": 8,  "wr": 62.7},  # 62.7% WR on 185 picks (high n)
+    "rsi_bounce":                            {"boost": 8,  "wr": 61.9},  # 61.9% WR on 21 picks, +2.29% avg
+    "gainer_compression_relaxed_mut":        {"boost": 10, "wr": 75.0},  # 75.0% WR on 12 picks
 }
 PROVEN_PREFIXES = {
     "ml_enhanced_": 8, "copy_hl_": 8, "copy_hl_whale": 10,
@@ -977,6 +989,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # POSITION BUY: 0/13 wins, avg -1.178%. Disable entirely.
     if pick_mode == "POSITION":
         log.info("Filtered %s: POSITION mode blocked (0%% WR on 13 historical picks)", sym)
+        return None
+
+    # 18. GLOBAL MINIMUM SCORE FLOOR (2026-04-07)
+    # Score <50: 36.6% WR, avg -0.39% on 1,830 picks — systematic loser pool.
+    # Score 50-60: 54.4% WR, avg +0.51% — profitable zone starts here.
+    # Score 65+: 60.7-70.8% WR — hedge fund territory.
+    # Gate: require score >= 50 globally; SCALP/INTRADAY require >= 60.
+    # PROVEN_WINNERS are exempt (explicit operator override).
+    _global_min = 60 if pick_mode in ("SCALP", "INTRADAY") else 50
+    if score < _global_min and strat_name not in PROVEN_WINNERS:
+        log.info("Filtered %s: score %d below global floor %d (mode=%s)", sym, score, _global_min, pick_mode)
         return None
 
     # Build concise explanation with only the strong factors
