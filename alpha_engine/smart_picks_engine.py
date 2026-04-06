@@ -253,9 +253,20 @@ def _is_unvetted_copy_pick(pick: dict) -> bool:
 def _trusted_forward_wr(pick: dict):
     if _is_unvetted_copy_pick(pick):
         return 0
-    if pick.get("strat_fwd_wr") is not None:
-        return pick.get("strat_fwd_wr")
-    return pick.get("forward_wr", 0)
+    # Guard: forward_wr=0.5 is a placeholder injected when forward_trades=0.
+    # Treat it as None so it doesn't contribute fake 50% WR to ml_composite.
+    fwd_wr_raw = pick.get("strat_fwd_wr") if pick.get("strat_fwd_wr") is not None else pick.get("forward_wr")
+    fwd_trades = int(_as_float(pick.get("strat_fwd_trades") or pick.get("forward_trades"), default=0))
+    if fwd_wr_raw is not None:
+        _wr_val = _as_float(fwd_wr_raw, default=None)
+        if _wr_val is not None:
+            # Normalise 0-1 range to 0-100
+            _wr_pct = _wr_val * 100 if 0 < _wr_val <= 1.0 else _wr_val
+            # Reject 50% placeholder with 0 trades (common artifact)
+            if abs(_wr_pct - 50.0) < 0.01 and fwd_trades == 0:
+                return None
+            return fwd_wr_raw
+    return 0
 
 
 def _trusted_forward_trades(pick: dict):
@@ -565,6 +576,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     # Score floor: CSV audit shows score < 20 = 37.1% WR vs 20+ = 97% WR
     if elite > 0 and elite < 20:  # Restored — score < 20 = 37.1% WR
+        return None
+    # No-signal bypass guard (2026-04-06): picks with NO score AND low confidence
+    # were sneaking through because elite=0 doesn't trigger the floor above.
+    # A pick with zero score signal and conf<0.50 has no basis for ranking.
+    strat_name = pick.get("strategy", "")
+    if (elite == 0
+            and pick.get("ml_score") is None
+            and _as_float(pick.get("confidence"), default=0.0) < 0.50
+            and strat_name not in PROVEN_WINNERS
+            and not _is_vetted_copy_pick(pick)):
         return None
 
     # High Volume FOMO protection (Enhancement based on March 28 Analysis)
@@ -983,7 +1004,18 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open: don't break scoring
 
-    # Rebuild explanation after MTF scoring may have added parts
+# SANDBOX trust_tier cap (2026-04-06): SANDBOX strategies are paper-only by policy.
+    # Cap their smart_score at 60 so they cannot displace PROVEN/VALIDATING picks at top.
+    # Vetted copy traders and PROVEN_WINNERS are exempt (they carry real track records).
+    _trust_tier = str(pick.get("trust_tier") or "").upper()
+    if (_trust_tier == "SANDBOX"
+            and strat_name not in PROVEN_WINNERS
+            and not _is_vetted_copy_pick(pick)):
+        if score > 60:
+            score = 60
+            explanation_parts.append("SANDBOX cap (≤60)")
+
+        # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
 
     # ML-composite ranking (replaces elite_score as primary ranker)
