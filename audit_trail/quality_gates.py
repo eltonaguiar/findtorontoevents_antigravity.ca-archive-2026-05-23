@@ -69,6 +69,22 @@ except ImportError:
     def _get_dsr_score_adjustment(strategy_name: str):
         return (0, "")
 
+# Anti-Overfit Gate — 8-check walk-forward validation (fail-closed).
+# Strategies not in the registry get -20 penalty and are blocked from Smart Picks.
+# This addresses the -0.91 backtest-forward correlation root cause.
+try:
+    from alpha_engine.anti_overfit_gate import (
+        has_passed_anti_overfit as _has_passed_anti_overfit,
+        get_anti_overfit_score_adjustment as _get_anti_overfit_score_adjustment,
+    )
+    _ANTI_OVERFIT_AVAILABLE = True
+except ImportError:
+    _ANTI_OVERFIT_AVAILABLE = False
+    def _has_passed_anti_overfit(strategy_name: str):
+        return True  # fail-open if module missing (graceful degradation)
+    def _get_anti_overfit_score_adjustment(strategy_name: str):
+        return (0, "")
+
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
@@ -1483,6 +1499,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _dsr_delta != 0:
         score += _dsr_delta
         penalties.append(_dsr_reason)
+
+    # Anti-Overfit Gate — 8-check walk-forward validation (fail-closed).
+    # Unvalidated strategies get -20 penalty. Gold standard (DSR+FDR) get +5 bonus.
+    # Keeps unvalidated picks in Active Picks (visible, scored low) but blocks Smart.
+    _aof_delta, _aof_reason = _get_anti_overfit_score_adjustment(strategy)
+    if _aof_delta != 0:
+        score += _aof_delta
+        penalties.append(_aof_reason)
 
     # BLOCKED SYMBOLS — phantom/delisted symbols that generate 0% WR trades
     _symbol = str(pick.get("symbol", "") or "").upper()
@@ -3275,6 +3299,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
+        return False
+
+    # Anti-Overfit Gate: block strategies that haven't passed the 8-check
+    # walk-forward validation suite. This is the root cause fix for the -0.91
+    # backtest-forward correlation — overfit strategies must NOT reach Smart Picks.
+    if _ANTI_OVERFIT_AVAILABLE and _strat and not _has_passed_anti_overfit(_strat):
+        logger.debug("Smart gate: anti-overfit BLOCKED (strategy %s not in registry)", _strat)
         return False
 
     if not _has_source_provenance(pick):
