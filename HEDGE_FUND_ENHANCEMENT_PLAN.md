@@ -339,7 +339,8 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `alpha_engine/data/hedge_fund_risk_snapshot.json` | Output consumed by humans / future dashboard wiring |
 | `audit_trail/non_crypto_strategy_set.py` | Non-crypto strategy tier boosts (audit scoring) |
 | `audit_trail/quality_gates.py` | Active / Smart gates, penalties, kill alignment |
-| `statistical_validator.py` | Binomial p-value testing (add FDR here) |
+| `statistical_validator.py` | Binomial p-value testing (see also `tools/fdr_control.py` for BH-FDR) |
+| `tools/fdr_control.py` | §1 **Benjamini–Hochberg FDR** on strategy win rates vs H0=50% → `tools/data/fdr_results.json` (DSR cross-ref optional) |
 | `walk_forward_validator.py` | Walk-forward validation (upgrade to Purged K-Fold) |
 | `tools/purged_kfold.py` | Purged K-Fold + embargo (landed 2026-04-02) |
 | `tools/scenario_stress_test.py` | Three-vector stress engine (BTC crash / outage / stablecoin) |
@@ -359,6 +360,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/rolling_correlation_matrix_stub.py` | §2 stub: daily sum `pnl_pct` per symbol → Pearson **30d / 90d** corr; flags **|ρ| ≥ 0.85** → `tools/data/rolling_correlation_report.json` |
 | `tools/page_hinkley_drift_stub.py` | §4 stub: **Page–Hinkley** mean-shift on **daily mean `pnl_pct`** (warm-up vs monitor) → `tools/data/page_hinkley_drift_report.json` |
 | `tools/daily_risk_bulletin_stub.py` | §6 stub: one JSON **daily risk bulletin** — dashboard headline + closed VaR/CVaR + active concentration + optional satellite tool summaries → `tools/data/daily_risk_bulletin.json` |
+| `tools/data/fdr_results.json` | BH-FDR output (regenerate via `python tools/fdr_control.py`) |
 
 ---
 
@@ -371,6 +373,7 @@ Produce a "proof-of-concept" report for investment committee review before scali
 
 | UTC date | Agent | Status |
 |----------|--------|--------|
+| 2026-04-02 | **cursor-composer** | **DONE:** §1 **Benjamini–Hochberg FDR** — upgraded `tools/fdr_control.py`: argparse ``--dashboard``, ``--out`` (default ``tools/data/fdr_results.json``), ``--min-trades``, ``--alpha``, ``--h0-wr``, ``--dsr-json``, ``--redis-alert``; UTC ``generated_at_utc``; DSR survivor cross-ref unchanged. Sample: **56** strategies (≥10 trades), **10** FDR-significant, **3** pass FDR+DSR. Legacy ``tools/fdr_results.json`` removed — use **tools/data/** path. **NEXT:** wire summary into daily bulletin / dashboard. |
 | 2026-04-02 | **cursor-composer** | **DONE:** §6 **Daily risk bulletin stub** — `tools/daily_risk_bulletin_stub.py`: pulls **dashboard** `summary` + **closed** VaR/CVaR 95/99 + cumulative DD on `pnl_pct`; **active** concentration (top symbols); optional passthrough from `tail_risk_es995_mdd`, `rolling_cvar_results`, `rolling_correlation`, `stress_test_results`, `concept_drift` (null if missing). Output `tools/data/daily_risk_bulletin.json`. **CLI:** `--crypto-only`, `--top-symbols`, `--redis-alert`. **NEXT:** HTML/email digest; risk-budget vs used when portfolio weights exist. |
 | 2026-04-02 | **cursor-composer** | **DONE:** §4 **Page–Hinkley drift stub** — `tools/page_hinkley_drift_stub.py`: **daily mean `pnl_pct`** from `recent_closed` (UTC day); warm-up prefix → reference **μ** and **pstdev**; **δ** and **h** scaled from warm-up σ; standard cumulative PH for **upward** mean shift and mirrored run for **downward**. Sample: **32** trading days, **upward_drift_alert=true** (monitor-only; proxy series). Output `tools/data/page_hinkley_drift_report.json`. **CLI:** `--warmup-ratio`, `--delta-scale`, `--h-scale`, `--crypto-only`, `--redis-alert`. **NEXT:** run on true residuals; multi-series per strategy. |
 | 2026-04-02 | **cursor-composer** | **DONE:** §2 **Rolling correlation matrix stub** — `tools/rolling_correlation_matrix_stub.py`: **daily** aggregate `pnl_pct` per **symbol** from `recent_closed`; **Pearson** correlation on last **30** and **90** calendar days (no-trade days **0**); top **N** symbols by activity; flags pairs **|ρ| ≥ 0.85** (Mercury concentration hint). Sample: **35** symbols, **6** high pairs (30d and 90d in one run). Output `tools/data/rolling_correlation_report.json`. **CLI:** `--top-symbols`, `--corr-threshold`, `--min-nonzero-days`, `--crypto-only`, `--redis-alert`. **NEXT:** volume-weighted returns; 5-day persistence alert; risk-parity weights. |
