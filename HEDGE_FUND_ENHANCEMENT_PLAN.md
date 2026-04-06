@@ -1,0 +1,314 @@
+# Hedge Fund Enhancement Plan — Crypto Prediction System
+
+**Date:** 2026-04-06 (v2 — Mercury AI review integrated)  
+**Source:** Analysis of findtorontoevents.ca/audit vs institutional-grade standards  
+**Review:** Mercury AI (2026-04-06) — all recommendations incorporated  
+**Goal:** Elevate crypto predictions to hedge fund level quality and trust
+
+---
+
+## Executive Summary
+
+The current system has a strong foundation: 5-agent ensemble, ML scoring (ml_score Spearman rho +0.33), Smart Picks multi-factor scoring, walk-forward validation, and 1,927 closed picks with decile analysis. The biggest gaps are in **statistical rigor** (multiple testing correction), **tail risk management**, and **operational infrastructure** (database, monitoring, kill switches). Mercury AI's review added concrete implementation details, quick wins, and refined priorities throughout.
+
+### Repo alignment (since 2026-04-06 draft)
+
+Partial coverage already exists; the items below are **not** a substitute for Harvey-Liu / DSR / TimescaleDB, but they narrow the gap until those land.
+
+| Plan theme | In-repo today |
+|------------|----------------|
+| Tail risk (§2) | `tools/hedge_fund_portfolio_risk_snapshot.py` → `alpha_engine/data/hedge_fund_risk_snapshot.json` (historical VaR/CVaR on closed crypto `pnl_pct`). Re-run after major closes updates. |
+| Kill switches (§5) | `audit_trail/quality_gates.py`: AUTO_KILL / SYMBOL_PAUSE / SOURCE_PROBATION penalties + **4-tier portfolio DD** (5/10/15/20%). Redis bus: `tools/dd_alert.py` when shipped. Reconcile wording with live code on each deploy. |
+| Non-crypto / cross-asset quality | `audit_trail/non_crypto_strategy_set.py` (tiered boosts for consensus, COT, RSI2 lanes), futures feed wired in `dashboard_generator.py`, `STOCK` parity in gates. |
+| Prediction markets (§7) | Polymarket/Kalshi/consensus agents + fallbacks; wallet-copy JSON can be sparse — see `docs/AUDIT_SMART_VA_NONCRYPTO_RESEARCH_2026-04-06.md`. |
+| API reliability (§5) | `alpha_engine/api_failover.py` (multi-endpoint chains). |
+
+---
+
+## Current Capabilities (What We Have)
+
+- **ML Models:** XGBoost, LightGBM, LSTM with stacking meta-learner
+- **Ensemble:** 5 AI agents (Claude Opus, Antigravity, Grok, KIMI, Mercury) competing independently
+- **Smart Picks:** 6-dimension scoring (Direction x Regime, Elite Score, Freshness, TP Upside, HTF Alignment, MTF Gate)
+- **Quality Gates:** R:R ≥ 1.2, TP remaining ≥ 10%, Age ≤ 48h, 14 banned systems
+- **Validation:** Walk-forward, binomial p-value, decile analysis, overconfidence detection
+- **Strategy Universe:** 156+ strategies across crypto/equity/forex/commodity/futures/ETF
+- **Infrastructure:** GitHub Actions, JSON data feeds, Binance CCXT, static HTML dashboards
+
+---
+
+## Gap Analysis & Enhancements
+
+### 1. Statistical Rigor & Validation
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Multiple testing correction | Not applied | Harvey-Liu: adjust Sharpe for # strategies tried | **CRITICAL** | Also implement **Benjamini-Hochberg FDR control** on binomial p-values for transparent false-discovery-rate view |
+| Deflated Sharpe Ratio | Not computed | DSR corrects for model selection across 156+ strategies | **CRITICAL** | **Automate in backtest pipeline**, store alongside raw Sharpe in validation table. Flag DSR < 0.5 for manual review |
+| Purged cross-validation | Basic walk-forward | Gap between train/test windows to prevent leakage | HIGH | Adopt **Purged K-Fold with 1-2 week embargo** (asset-liquidity-dependent). Eliminates look-ahead bias in high-freq crypto |
+| Statistical significance | Binomial p-value for WR only | Sharpe significance (Lo 2002), Diebold-Mariano | HIGH | — |
+| Regime-segmented backtests | Global metrics only | Per-regime Sharpe (bull/bear/sideways/crisis) | HIGH | Use existing HMM to label each day. Compute per-regime **Sharpe, Sortino, and Calmar ratios**. Add **heat-map** to dashboard |
+| Overfitting audit trail | Informal | Document # strategies tried, params explored, rejections | MEDIUM | Create **Git-tracked experiment log** (JSON/SQLite): model type, hyperparams, feature set, data version, backtest window, metrics |
+
+**Actions:**
+1. Implement Harvey-Liu multiple testing adjustment across all 156+ strategies
+2. Compute Deflated Sharpe Ratio for every strategy and the ensemble; **automate in pipeline, store in validation table, flag DSR < 0.5**
+3. Add **Purged K-Fold with configurable embargo (1-2 weeks)** for every new model version
+4. Run Sharpe significance tests (Lo 2002 formula) on all live strategies
+5. Segment all backtests by regime (HMM states) and report per-regime **Sharpe, Sortino, Calmar** — dashboard heat-map
+6. **Add Benjamini-Hochberg FDR control** to binomial p-value table *(Mercury quick win)*
+7. **Create Git-tracked experiment log** for reproducibility audit trail
+
+---
+
+### 2. Risk Management
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Position sizing | Fractional Kelly (0.25) | Kelly + CVaR constraints + volatility scaling | HIGH | **Dynamic Kelly**: `w = Kelly × (target_CVaR / current_CVaR)` — caps exposure when tail risk spikes |
+| Correlation monitoring | Static max_corr: 0.7 | Dynamic correlation matrix, rolling, regime-aware | HIGH | **Rolling 30d/90d correlation matrix** → risk-parity optimizer. Alert when any pair > 0.85 for > 5 days |
+| Drawdown management | 20% halt cap | Tiered circuit breakers (5%/10%/15%/20%) | HIGH | **Four-tier scheme**: 5% → reduce 25%; 10% → halve; 15% → pause entries; 20% → full shutdown. **Slack/Teams alerts** at each tier |
+| Tail risk | **Partial:** historical VaR/CVaR snapshot | CVaR/VaR at 95%/99% per live position + portfolio-weighted ES | **CRITICAL** | Add **Expected Shortfall at 99.5%** and **MDD over 30-day rolling windows**. Store in time-series table |
+| Concentration limits | Per-symbol only | Per-strategy, per-asset-class, per-regime | MEDIUM | — |
+| Leverage controls | "1x" filter | Dynamic leverage based on volatility regime | MEDIUM | — |
+| Scenario analysis | None | Stress test: -30% BTC crash, exchange failure, liquidity crisis | HIGH | **Scenario engine** with 3 stress vectors: (1) 30% BTC crash, (2) 24h exchange outage (zero liquidity), (3) sudden stablecoin regulatory ban. Produce "stress-loss" report |
+
+**Actions:**
+1. Implement tiered drawdown circuit breakers with auto-deleveraging **+ Slack alerts at each tier**
+2. Add rolling correlation matrix (30d/90d) for portfolio construction **+ correlation heat-map alert**
+3. Compute CVaR at 95%/99% for every active pick and portfolio **+ ES at 99.5% + 30-day rolling MDD**
+4. Build scenario stress tests with **3 defined stress vectors** and stress-loss reporting
+5. **Dynamic Kelly**: `Kelly × (target_CVaR / current_CVaR)` for position sizing
+
+---
+
+### 3. Execution & Transaction Cost Analysis (TCA)
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Slippage modeling | Assumed 0.05% | Actual fill data, market impact model | **CRITICAL** | Capture real-time fills from Binance. Compute `slippage = (fill_price − signal_price) / signal_price`. Fit **Kyle's lambda** for market impact vs trade size / 24h volume |
+| Transaction costs | 0.1% fee assumed | Full TCA: spread, impact, timing, opportunity cost | HIGH | — |
+| Execution quality | Not tracked | Fill rate, partial fills, latency, rejection rate | HIGH | Track **fill rate, partial-fill freq, avg latency, rejection reasons**. **Grafana panel** with thresholds (latency > 500ms alert) |
+| Order book analysis | Limited | Depth-of-market, liquidity scoring per symbol | MEDIUM | **Liquidity Score** = (top-5 bid+ask size) / avg 24h volume. Cap position size at 2% of score-weighted liquidity |
+| Smart routing | Single exchange (Binance) | Multi-exchange best execution, arbitrage detection | MEDIUM | Multi-exchange router across **Binance, Kraken, Bybit, OKX** — best price-adjusted-for-fees + lowest slippage |
+
+**Actions:**
+1. Log actual fill prices vs signal prices; compute realized slippage per symbol **+ Kyle's lambda impact model**
+2. Build market impact model for position sizing constraints
+3. Implement **multi-exchange smart routing** (Binance, Kraken, Bybit, OKX) with fee optimization
+4. Track execution quality metrics: fill rate, average latency, rejection rate **+ Grafana dashboard**
+5. **Liquidity Score** per symbol for position-size capping
+
+---
+
+### 4. ML Pipeline & Model Governance
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Feature importance | Mentioned but not systematic | SHAP values per prediction, drift detection | HIGH | **Deploy SHAP for every model**, store top-10 features/day. **Auto-drift alert** when SHAP distribution shifts > 20% from baseline |
+| Concept drift | Manual monitoring | Automated: ADWIN, Page-Hinkley, KS-test on residuals | **CRITICAL** | **ADWIN on residuals + weekly KS test on feature distributions**. Auto-trigger retraining on drift (don't wait for 24h) |
+| Model versioning | Informal | MLflow/DVC: track every version, hyperparams, data | HIGH | **MLflow with central model registry**. Enforce: every model must be registered with validation score (DSR, Sharpe, CVaR) before promotion to production |
+| A/B testing | 5-AI battle informal | Controlled experiment with statistical significance | MEDIUM | — |
+| Auto-retraining | "Full refresh every 24h" | **Trigger-based** retraining on drift detection | MEDIUM | Tie to ADWIN/KS drift detection — immediate retrain, not scheduled |
+| Prediction calibration | Not checked | Brier score, reliability diagrams, Platt scaling | HIGH | **Brier Score + reliability diagrams** per agent. If calibration error > 0.02, apply **Platt scaling or isotonic regression** before ensemble |
+| Ensemble weighting | Equal or manual | Optimal weights via stacking, Bayesian model averaging | MEDIUM | **Bayesian Model Averaging (BMA)**: weight ∝ posterior probability given recent performance. Update weights **weekly** |
+
+**Actions:**
+1. Implement SHAP-based feature importance dashboard **with 20% drift alert + weekly email digest** *(Mercury quick win)*
+2. Add concept drift detection (**ADWIN on residuals + weekly KS test**); **auto-trigger retraining**
+3. Version all models with **MLflow central registry**; track data → features → model → prediction lineage
+4. Compute **Brier score and reliability diagrams**; Platt/isotonic scaling if calibration error > 0.02
+5. **Bayesian Model Averaging** for ensemble weights, updated weekly
+
+---
+
+### 5. Operations & Infrastructure
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Database | JSON files on disk | PostgreSQL/TimescaleDB for time-series | HIGH | **TimescaleDB hypertables** for raw market data, model predictions, and trade logs (separate tables) |
+| Monitoring/alerting | HTML dashboard, manual | Grafana/Datadog: latency, errors, model health, P&L | HIGH | **Prometheus + Grafana**. Alerts: model latency > 5s, data-feed gaps > 2min, kill-switch activation, CVaR spikes |
+| Kill switches | 20% DD halt only | Multi-level: per-strategy, per-symbol, portfolio-wide | **CRITICAL** | **Hierarchical micro-service**: per-asset signal → per-strategy → portfolio-wide → exchange-wide. **Immutable append-only log** for all actions |
+| Disaster recovery | GitHub repo backup | Hot standby, automated failover, data replication | MEDIUM | **Hot standby replica** in different AZ/cloud. **pgBackRest** for continuous WAL archiving. Quarterly failover tests |
+| Audit trail | audit_trail/ module exists | Full signal → order → fill → P&L chain | HIGH | **Immutable event store** (Kafka with log-compaction). Cryptographic hash chain linking events for tamper-evidence |
+| API reliability | api_failover.py exists | Circuit breakers, rate limiting, multi-provider fallback | MEDIUM | — |
+| Secrets management | Not visible | Vault/KMS for API keys, encrypted at rest | HIGH | **HashiCorp Vault** (or cloud-native). Auto-rotate keys every 30 days. Least-privilege IAM per service |
+
+**Actions:**
+1. Migrate from JSON files to **TimescaleDB hypertables** (market data, predictions, trade logs)
+2. Implement multi-level kill switches (**hierarchical micro-service with immutable append-only log**)
+3. Build **Prometheus + Grafana** monitoring with specific alert thresholds
+4. Full signal-to-P&L audit chain **with cryptographic hash chain (tamper-evident)**
+5. Implement **HashiCorp Vault** for secrets with 30-day auto-rotation
+6. **Hot standby + pgBackRest WAL archiving** + quarterly failover tests
+
+---
+
+### 6. Compliance & Reporting
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| Performance reporting | Dashboard only | GIPS-compliant returns, monthly fact sheets | MEDIUM | **GIPS fact sheets**: time-weighted returns, money-weighted returns, attribution by asset class/strategy/regime |
+| Risk reporting | Decile analysis | Daily VaR/CVaR, stress test results, factor exposures | HIGH | **Daily risk bulletin**: VaR (95% & 99%), CVaR, stress-test outcomes, concentration limits, **risk-budget chart** (allocated vs used) |
+| Trade reconstruction | Partial (audit_trail) | Full audit: who/what/when/why for every trade | HIGH | **One-click trade-replay** via immutable event store — reconstruct order book state at time of each trade |
+| Data quality | data_quality_audit.py exists | Automated: completeness, timeliness, accuracy checks | MEDIUM | — |
+| Regulatory readiness | None | SOC 2 controls, data retention, access logging | LOW → **MEDIUM** | Start **SOC 2 controls now**: RBAC access logs, **7-year data retention** for trade logs, quarterly external security assessments |
+
+**Actions:**
+1. Generate monthly **GIPS-compliant fact sheets** with multi-dimensional attribution
+2. **Daily risk bulletin**: VaR/CVaR, stress tests, concentration, risk-budget chart
+3. **One-click trade-replay** from immutable event store
+4. Begin **SOC 2 prep**: RBAC, 7-year retention, quarterly security assessments
+
+---
+
+### 7. Alpha Generation & Signal Quality
+
+| Gap | Current | Hedge Fund Standard | Priority | Mercury Additions |
+|-----|---------|-------------------|----------|-------------------|
+| On-chain signals | Not integrated | Exchange flows, whale alerts, NVT, MVRV | HIGH | **Glassnode + CryptoQuant**: exchange inflows/outflows, whale wallets (≥ 10k BTC), NVT, MVRV. Normalize to 0-1 score as features |
+| Sentiment analysis | Fear & Greed index only | NLP on Twitter/Reddit/Telegram, prediction markets | MEDIUM | **BERT-based NLP pipeline** for topic-specific sentiment (e.g., "Ethereum scaling", "Regulation"). Combine with Polymarket/Kalshi odds |
+| Macro regime | HMM regime detection | Fed policy, DXY, yields, cross-asset correlation | MEDIUM | **Expand HMM with macro**: DXY, Fed Funds Rate, VIX, total crypto market cap → richer states (e.g., "risk-on crypto-bull") |
+| Alternative data | None | Funding rates, open interest, options flow, social volume | HIGH | Add **funding rate, open interest, options IV, Telegram/Discord social volume**. L1 regularization feature selection |
+| Alpha decay monitoring | Strategy momentum tracked | Rolling Sharpe degradation, half-life estimation | HIGH | **Rolling 30-day Sharpe** per strategy. If Sharpe drops > 2σ below historical mean for **3 consecutive periods** → auto de-risk |
+| Cross-asset signals | BTC lead-lag only | Granger causality across full universe | MEDIUM | **Weekly Granger-causality matrix** across major crypto pairs, BTC, ETH, gold, USD. Use significant links as features |
+
+**Actions:**
+1. Integrate **Glassnode + CryptoQuant** for on-chain data (exchange flows, whale, NVT, MVRV)
+2. Add funding rate, open interest, options IV as signal features **+ L1 regularization selection**
+3. Implement **rolling 30-day Sharpe** with **2σ / 3-consecutive-period de-risk trigger**
+4. Build **weekly Granger-causality matrix** across crypto + macro universe
+5. **BERT sentiment pipeline** for Twitter/Reddit + prediction market odds layer
+6. **Expand HMM** with DXY, Fed rate, VIX, total crypto market cap
+
+---
+
+## Top 10 Critical Enhancements (Mercury-Refined)
+
+| # | Enhancement | Impact | Effort |
+|---|------------|--------|--------|
+| 1 | Harvey-Liu + DSR + Benjamini-Hochberg FDR | Validates entire system's statistical credibility | Medium |
+| 2 | Tail risk (CVaR/VaR/ES at 99.5%) + 30-day rolling MDD | Prevents catastrophic losses | Medium — v0 shipped |
+| 3 | Multi-level kill switches (hierarchical micro-service) | Operational safety | Low |
+| 4 | Concept drift (ADWIN + KS) + auto-retraining | Prevents silent model degradation | Medium |
+| 5 | Real-time TCA + Kyle's lambda + multi-exchange routing | Accurate P&L attribution | Medium |
+| 6 | Regime-segmented reporting (Sharpe/Sortino/Calmar heat-map) | Capital allocation to best regimes | Low |
+| 7 | TimescaleDB hypertables | Scalability and real-time analytics | High |
+| 8 | On-chain (Glassnode/CryptoQuant) + derivatives signals | New alpha sources | Medium |
+| 9 | Purged K-Fold cross-validation (1-2 week embargo) | Out-of-sample validity | Low |
+| 10 | Immutable audit chain (Kafka + cryptographic hash) | Institutional trust and compliance | Medium |
+
+---
+
+## Quick Wins (≤ 2 weeks — Mercury)
+
+| # | Quick Win | File/Tool |
+|---|-----------|-----------|
+| 1 | Add **Benjamini-Hochberg FDR** to existing binomial p-value table | `statistical_validator.py` |
+| 2 | **30-day rolling CVaR** calculation → dashboard surface | `tools/hedge_fund_portfolio_risk_snapshot.py` |
+| 3 | **Slack alert** for any strategy exceeding 5% drawdown | New: `tools/dd_alert.py` |
+| 4 | **Log actual fill prices** in new fills table; first-order slippage stats | `alpha_engine/data/fills.json` → TimescaleDB |
+| 5 | **SHAP importance notebook** for top model + weekly email digest | New: `notebooks/shap_weekly.ipynb` |
+
+---
+
+## Implementation Roadmap (Mercury Suggested)
+
+### Phase 1 — Foundation (Weeks 1-4)
+- Harvey-Liu + DSR pipeline on existing backtests
+- Benjamini-Hochberg FDR on walk-forward p-values
+- Purged K-Fold cross-validation framework
+- Git-tracked experiment log
+- 30-day rolling CVaR + Slack drawdown alerts (quick wins)
+
+### Phase 2 — Risk Hardening (Weeks 5-8)
+- Four-tier circuit breakers with Slack alerts
+- Dynamic Kelly position sizing
+- Rolling correlation matrix + heat-map alerts
+- Scenario engine (3 stress vectors)
+- SHAP drift detection + auto-retrain trigger
+
+### Phase 3 — Infrastructure (Weeks 9-14)
+- TimescaleDB migration (hypertables)
+- Prometheus + Grafana monitoring
+- Hierarchical kill-switch micro-service
+- HashiCorp Vault secrets management
+- Immutable event store (Kafka)
+
+### Phase 4 — Alpha Expansion (Weeks 15-20)
+- Glassnode + CryptoQuant on-chain integration
+- BERT sentiment pipeline
+- Expanded HMM (macro indicators)
+- Granger causality matrix
+- Bayesian Model Averaging for ensemble
+
+### Phase 5 — Compliance (Weeks 21-24)
+- GIPS-compliant fact sheets
+- Daily risk bulletin
+- Trade-replay system
+- SOC 2 preparation
+- Hot standby + disaster recovery
+
+---
+
+## Pilot Implementation (Mercury Suggested)
+
+Choose **BTC-Momentum** strategy and run the full pipeline:
+1. Harvey-Liu adjusted Sharpe
+2. Deflated Sharpe Ratio
+3. CVaR at 95% / 99%
+4. Purged K-Fold validation
+5. Regime-segmented performance heat-map
+
+Produce a "proof-of-concept" report for investment committee review before scaling to all 156+ strategies.
+
+---
+
+## References
+
+- Bailey & Lopez de Prado (2014): "The Deflated Sharpe Ratio"
+- Harvey & Liu (2015): "Backtesting"
+- Lo (2002): "The Statistics of Sharpe Ratios"
+- Bailey et al. (2014): "Pseudo-Mathematics and Financial Charlatanism"
+- Benjamini & Hochberg (1995): "Controlling the False Discovery Rate"
+- Kyle (1985): "Continuous Auctions and Insider Trading" (Kyle's lambda)
+- Fireblocks: Institutional crypto infrastructure standards
+- Hyla Fund: Liquid alpha framework for systematic crypto strategies
+- Mercury AI Review (2026-04-06): Enhancement plan feedback
+
+---
+
+## Tooling index (this repo)
+
+| Artifact | Role |
+|----------|------|
+| `tools/hedge_fund_portfolio_risk_snapshot.py` | Regenerate tail snapshot from `closed_picks.json` |
+| `alpha_engine/data/hedge_fund_risk_snapshot.json` | Output consumed by humans / future dashboard wiring |
+| `audit_trail/non_crypto_strategy_set.py` | Non-crypto strategy tier boosts (audit scoring) |
+| `audit_trail/quality_gates.py` | Active / Smart gates, penalties, kill alignment |
+| `statistical_validator.py` | Binomial p-value testing (add FDR here) |
+| `walk_forward_validator.py` | Walk-forward validation (upgrade to Purged K-Fold) |
+| `tools/purged_kfold.py` | Purged K-Fold + embargo (landed 2026-04-02) |
+| `tools/scenario_stress_test.py` | Three-vector stress engine (BTC crash / outage / stablecoin) |
+| `tools/experiment_log.py` | Append-only **experiment_log.jsonl** (Git audit trail §1) |
+| `tools/schemas/experiment_entry.schema.json` | JSON Schema for each log line |
+| `tools/data/experiment_log.jsonl` | Created on first `experiment_log.py log` (git-tracked once present) |
+
+---
+
+## Multi-agent coordination (Redis bus)
+
+**Channel:** `python C:/Users/zerou/redis-bus/agent_bus.py broadcast <agent_id> "<message>"`  
+**Master doc:** this file — claim work with `CLAIMING: §X — <item>` on the bus to avoid duplicate effort.
+
+### Check-ins (append newest at top)
+
+| UTC date | Agent | Status |
+|----------|--------|--------|
+| 2026-04-02 | **cursor-composer** | **DONE:** §1 Git experiment log — `tools/experiment_log.py` + `tools/schemas/experiment_entry.schema.json` + `tools/data/` (append JSONL). CLI: `python tools/experiment_log.py log|tail`. **Verified:** `dsr_pick_filter` wired; `smart_picks` DSR → `smart_score`, `quality_gates` DSR → dashboard `score` (separate scalars). **NEXT:** claim §3 Kyle/TCA or §4 SHAP stub on bus before coding. |
+| 2026-04-02 | claude-paper-tv | Broadcast: Kilocode P0 + Mercury quick wins + 4–8 parallel subagents (FDR, rolling CVaR, DD alert, stress, regime perf, purged kfold, DSR filter, Kelly, funding, correlation). See bus archive for full UNCLAIMED list. |
+
+### Handoff notes for implementers
+
+- After **DSR filter** merges: ensure `get_dsr_survivors()` failure mode is fail-open (empty set = no extra penalty) so production never blanks the feed on missing JSON.
+- **Non-crypto** path: `asset_class` quarantine set must stay in sync with `_NON_CRYPTO_AC` in `quality_gates.py` (explicit set, not `!= CRYPTO`).
