@@ -348,6 +348,12 @@ def _write_markdown(
     lines.append("4. **Strategy rehab / bans** for recurring names in §3 worst tables.")
     lines.append("5. Re-run this script whenever `dashboard_data.json` is regenerated.")
     lines.append("")
+    lines.append("---")
+    lines.append("")
+    lines.append("## 5. Redis bus")
+    lines.append("")
+    lines.append("Topic **`ASSET_CLASS_EDGE_SCORING_FLAWS`** — publish via `python tools/bus_post_asset_class_edge_study.py`.")
+    lines.append("")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")

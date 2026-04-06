@@ -110,3 +110,9 @@ Machine-readable: `tools/data/asset_class_edge_flaws_analysis.json`
 3. **Tighten gates** on asset classes with negative mean PnL and weak score discrimination (see `bleeding_asset_class_weak_score_discrimination`).
 4. **Strategy rehab / bans** for recurring names in §3 worst tables.
 5. Re-run this script whenever `dashboard_data.json` is regenerated.
+
+---
+
+## 5. Redis bus
+
+Topic **`ASSET_CLASS_EDGE_SCORING_FLAWS`** — publish via `python tools/bus_post_asset_class_edge_study.py`.
