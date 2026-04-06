@@ -58,6 +58,17 @@ except ImportError:
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
 
+# DSR (Deflated Sharpe Ratio) — Harvey-Liu multiple-testing correction
+# 25 strategies survive DSR, 27 are noise. Noise strategies get -15 penalty,
+# validated strategies get +8 bonus.
+try:
+    from alpha_engine.dsr_pick_filter import get_dsr_score_adjustment as _get_dsr_score_adjustment
+    _DSR_AVAILABLE = True
+except ImportError:
+    _DSR_AVAILABLE = False
+    def _get_dsr_score_adjustment(strategy_name: str):
+        return (0, "")
+
 logger = logging.getLogger(__name__)
 _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
@@ -126,6 +137,29 @@ def _load_streak_cache() -> Dict[str, int]:
     return cache
 
 _STREAK_CACHE = _load_streak_cache()
+
+
+# ── FUNDING RATE SIGNALS: module-level cache (loaded once per scoring run) ──
+_FUNDING_RATE_CACHE: Optional[Dict[str, Any]] = None
+
+def _load_funding_rate_signals() -> Dict[str, Any]:
+    """Load funding_rate_signals.json once. Returns signal dict keyed by symbol, or empty dict."""
+    global _FUNDING_RATE_CACHE
+    if _FUNDING_RATE_CACHE is not None:
+        return _FUNDING_RATE_CACHE
+    _fr_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "alpha_engine", "data", "funding_rate_signals.json"
+    )
+    try:
+        with open(_fr_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        _FUNDING_RATE_CACHE = data.get("signals", {})
+        logger.info("Loaded funding_rate_signals.json: %d symbols", len(_FUNDING_RATE_CACHE))
+    except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
+        logger.debug("Could not load funding_rate_signals.json: %s", exc)
+        _FUNDING_RATE_CACHE = {}
+    return _FUNDING_RATE_CACHE
 
 
 # Quality thresholds
@@ -1430,6 +1464,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 8
         penalties.append("rehab_variant_confluence:+8")
 
+    # DSR (Deflated Sharpe Ratio) — Harvey-Liu multiple-testing correction.
+    # 25/52 strategies survive DSR; 27 are statistical noise destroying aggregate Sharpe.
+    # VALIDATED: +8 bonus, NOISE: -15 penalty, UNSCORED: neutral (fail-open).
+    _dsr_delta, _dsr_reason = _get_dsr_score_adjustment(strategy)
+    if _dsr_delta != 0:
+        score += _dsr_delta
+        penalties.append(_dsr_reason)
+
     # BLOCKED SYMBOLS — phantom/delisted symbols that generate 0% WR trades
     _symbol = str(pick.get("symbol", "") or "").upper()
     if _symbol in BLOCKED_SYMBOLS:
@@ -2703,6 +2745,52 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         penalties.append(f"safety_SAFE:{_safety_reason[:40]}")
     elif _safety == "RISKY":
         penalties.append(f"safety_RISKY:{_safety_reason[:40]}")
+
+    # Q_FR. FUNDING RATE + OPEN INTEREST CONTRARIAN SIGNAL (2026-04-06)
+    # Professional crypto traders use funding rate extremes as a crowding indicator:
+    #   - Extreme positive funding (>0.05%) = longs crowded, contrarian SHORT signal
+    #   - Extreme negative funding (<-0.03%) = shorts crowded, contrarian LONG signal
+    # If pick direction goes WITH the crowd -> penalty. Aligns with contrarian -> bonus.
+    _fr_signals = _load_funding_rate_signals()
+    if _fr_signals and _asset_class == "CRYPTO":
+        _fr_sym = str(pick.get("symbol", "") or "").upper().replace("-", "").replace("/", "")
+        _fr_data = _fr_signals.get(_fr_sym)
+        if _fr_data:
+            _fr_signal = _fr_data.get("funding_signal", "NEUTRAL")
+            _fr_strength = _float(_fr_data.get("funding_strength", 0))
+            _oi_trend = _fr_data.get("oi_trend", "NEUTRAL")
+
+            if _fr_signal == "CONTRARIAN_SHORT":
+                if direction in ("LONG", "BUY"):
+                    _fr_pen = -5 if _fr_strength >= 0.5 else -3
+                    score += _fr_pen
+                    penalties.append(f"funding_crowded_long(fr={_fr_data.get('funding_rate_pct', 0):.3f}%):{_fr_pen}")
+                elif direction in ("SHORT", "SELL"):
+                    _fr_bon = 5 if _fr_strength >= 0.5 else 3
+                    score += _fr_bon
+                    penalties.append(f"funding_contrarian_short(fr={_fr_data.get('funding_rate_pct', 0):.3f}%):+{_fr_bon}")
+            elif _fr_signal == "CONTRARIAN_LONG":
+                if direction in ("SHORT", "SELL"):
+                    _fr_pen = -5 if _fr_strength >= 0.5 else -3
+                    score += _fr_pen
+                    penalties.append(f"funding_crowded_short(fr={_fr_data.get('funding_rate_pct', 0):.3f}%):{_fr_pen}")
+                elif direction in ("LONG", "BUY"):
+                    _fr_bon = 5 if _fr_strength >= 0.5 else 3
+                    score += _fr_bon
+                    penalties.append(f"funding_contrarian_long(fr={_fr_data.get('funding_rate_pct', 0):.3f}%):+{_fr_bon}")
+
+            if _oi_trend == "LONG_LIQUIDATION_RISK" and direction in ("LONG", "BUY"):
+                score -= 4
+                penalties.append("oi_long_liquidation_risk:-4")
+            elif _oi_trend == "SHORT_SQUEEZE_RISK" and direction in ("SHORT", "SELL"):
+                score -= 4
+                penalties.append("oi_short_squeeze_risk:-4")
+            elif _oi_trend == "BULLISH_CONTINUATION" and direction in ("LONG", "BUY"):
+                score += 3
+                penalties.append("oi_bullish_continuation:+3")
+            elif _oi_trend == "BEARISH_CONTINUATION" and direction in ("SHORT", "SELL"):
+                score += 3
+                penalties.append("oi_bearish_continuation:+3")
 
     # Write back
     pick["score"] = round(score, 1)
