@@ -146,3 +146,5 @@ Or adapt `tools/bus_post_edge_addendum.py` to load these fields from a small JSO
 ## Revision
 
 When SQL is reviewed for a specific database, add a subsection here with **date**, **dump path**, **table list**, and **mapping to dashboard fields**—that becomes the single source of truth for DB-backed claims.
+
+**Completed extract (deep dive):** `docs/EJAGUIAR1_STOCKS_SQL_EXTRACT_2026-04-06.md` — `ejaguiar1_stocks_apr62026_extract.sql` (~4 GB, 37 tables, `bt_backtest_trades` dominates size).
