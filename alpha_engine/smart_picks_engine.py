@@ -137,7 +137,6 @@ BANNED_SYSTEMS = {
     "stochrsi_macd_combo",            # DNA mutation target triggered (37% WR)
     # Portfolio optimization kills (2026-03-29)
     "quan_engine_position",           # 0% WR, 100% SL exits
-    "quan_engine_scalp",              # 27.9% WR, PF=0.39 — 2512 trades net negative (2026-04-07)
     "maplestax_vwap_cbc_flip",        # 12% WR, score=1, -4.98% avg PnL
     "flash-crash-reversal",           # 0% WR active, -3.65% avg PnL
     # 2026-04-05: UNKILLED — producing +2-4% EQUITY winners (NFLX/ARM/GOOG/LIN/UNH/LLY/IBM/GOOGL/GS/PFE).
@@ -537,17 +536,6 @@ def _non_crypto_policy_block_reason(source_pick, scored_pick):
         _as_float(source_pick.get("bt_profit_factor"), default=0.0),
     )
     trust = str(source_pick.get("trust_tier") or "").strip().upper()
-
-    # ACCUMULATING GRACE (2026-04-07): when ALL trade metrics are 0, the pick is from
-    # a newly admitted allowlisted strategy that hasn't accumulated performance data yet.
-    # trades==0 means "no data recorded" NOT "0 trades with known bad performance".
-    # IMPORTANT: after enrichment from strategy_performance.json, strategies with confirmed
-    # bad performance (e.g. 7 trades at 0% WR) will have non-zero values and hit the
-    # normal thresholds. Grace only fires for strategies NOT IN strategy_performance.json
-    # or with closed_picks < 3 (truly nascent).
-    _no_trade_data = (trades == 0 and wr == 0.0 and pf == 0.0)
-    if _no_trade_data:
-        return None  # grace pass — accumulating data
 
     if trust and trust not in policy["allowed_trust"]:
         return f"trust:{trust}"
@@ -1201,39 +1189,16 @@ def run():
         strat = p.get("strategy", "")
         if strat and strat in _strat_perf:
             sp = _strat_perf[strat]
-            # Override 0/None pick-level metrics with strategy-level data.
-            # Explicit 0 values in active_picks.json often mean "not yet set",
-            # not "confirmed 0". Always prefer strategy_performance data.
-            _pick_wr = p.get("strat_fwd_wr") or p.get("forward_wr")
-            if not _pick_wr:
+            if p.get("strat_fwd_wr") is None and p.get("forward_wr") is None:
                 wr = sp.get("win_rate")
                 if wr is not None:
                     p["strat_fwd_wr"] = round(float(wr) * 100, 1) if float(wr) <= 1 else round(float(wr), 1)
-            _pick_trades = p.get("strat_fwd_trades") or p.get("forward_trades")
-            if not _pick_trades:
+            if p.get("strat_fwd_trades") is None and p.get("forward_trades") is None:
                 p["strat_fwd_trades"] = sp.get("closed_picks", 0)
-            _pick_pf = p.get("strat_fwd_pf") or p.get("profit_factor")
-            if not _pick_pf:
+            if p.get("strat_fwd_pf") is None and p.get("profit_factor") is None:
                 pf_val = sp.get("profit_factor")
                 if pf_val is not None:
                     p["strat_fwd_pf"] = round(float(pf_val), 2)
-            # ── Trust tier derivation (2026-04-07) ──────────────────────────
-            # Set trust_tier based on strategy_performance.json so NON_CRYPTO_POLICY
-            # trust gate and SANDBOX score cap work correctly. Only set if not already
-            # populated to respect upstream trust assignments.
-            if not p.get("trust_tier"):
-                _sp_wr = float(sp.get("win_rate") or 0)
-                _sp_pf = float(sp.get("profit_factor") or 0)
-                _sp_n = int(sp.get("closed_picks") or 0)
-                if _sp_wr >= 0.55 and _sp_pf >= 1.3 and _sp_n >= 50:
-                    p["trust_tier"] = "PROVEN"
-                elif _sp_wr >= 0.50 and _sp_pf >= 1.1 and _sp_n >= 20:
-                    p["trust_tier"] = "RELIABLE"
-                elif _sp_wr >= 0.40 and _sp_n >= 10:
-                    p["trust_tier"] = "VALIDATING"
-                elif _sp_n > 0:
-                    p["trust_tier"] = "SANDBOX"
-                # else: leave empty — truly new strategy with no closed picks
             _strat_enriched += 1
     if _strat_enriched:
         log.info("Enriched %d picks with strategy performance (TRACK column)", _strat_enriched)
@@ -1483,19 +1448,6 @@ def run():
             # Enforce asset-class TP/SL caps on every non-crypto pick
             _clamp_tp_sl(p)
             _clamp_tp_sl(result)
-            # Cap score for accumulating non-crypto picks (no trade data yet)
-            _nc_trades = max(
-                int(_as_float(p.get("strat_fwd_trades"), default=0)),
-                int(_as_float(p.get("forward_trades"), default=0)),
-                int(_as_float(p.get("history_trades"), default=0)),
-            )
-            if _nc_trades == 0:
-                _cur_score = result.get("smart_score", result.get("score", 0))
-                result["smart_score"] = min(_cur_score, 60)
-                result["score"] = min(result.get("score", 0), 60)
-                _expl = result.get("explanation", "")
-                if "noncrypto_accumulating" not in _expl:
-                    result["explanation"] = (_expl + "|noncrypto_accumulating:cap60").lstrip("|")
         scored.append(result)
 
     # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
