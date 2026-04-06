@@ -28,7 +28,10 @@ on:
 
 concurrency:
   group: alpha-engine-scanner
-  cancel-in-progress: false
+  # FIX 2026-04-06: changed false->true. With cancel-in-progress=false, two runs
+  # would stack and BOTH time out at 55min (observed: 2 consecutive cancels at 55+59min).
+  # With true, new trigger cancels the old run so the latest always completes.
+  cancel-in-progress: true
 
 permissions:
   contents: write

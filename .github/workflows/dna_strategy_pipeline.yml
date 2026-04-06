@@ -51,6 +51,10 @@ jobs:
   evolve-strategies:
     name: Evolve Strategy Population
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
+    # FIX 2026-04-06: added job-level timeout. Without this, the job ran indefinitely
+    # (observed: 1h54m and 4h40m before cancel-in-progress killed them). 45min is
+    # generous — typical runs complete in 15-25min.
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
