@@ -363,6 +363,8 @@ Produce a "proof-of-concept" report for investment committee review before scali
 | `tools/data/fdr_results.json` | BH-FDR output (regenerate via `python tools/fdr_control.py`) |
 | `tools/regime_performance_btc_stub.py` | §1 stub: **BTC daily** regime labels (Binance klines) × closed `pnl_pct` → per-regime Sharpe/Sortino/Calmar-like → `tools/data/regime_performance_btc_report.json` |
 | `tools/lo_sharpe_significance_stub.py` | §1 stub: **Lo / DSR-block** variance of Sharpe on closed `pnl_pct` (``(mean/std)·√T``), z vs benchmark, two-sided normal **p**, **PSR** → `tools/data/lo_sharpe_significance_report.json` (numpy-only; no scipy import) |
+| `tools/promote_strategy.py` | **Strategy promotion workflow**: DSR + FDR + forward WR >= 40% + >= 30 trades gate. Only path to anti-overfit registry / Smart Picks. Usage: `python tools/promote_strategy.py <name>`, `--list`, `--audit` |
+| `alpha_engine/anti_overfit_gate.py` | Anti-overfit registry gate (fail-closed). `get_registry_stats()` + `audit_active_picks_against_registry()` used in CI workflow |
 
 ---
 

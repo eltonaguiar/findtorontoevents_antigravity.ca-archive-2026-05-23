@@ -656,6 +656,40 @@ jobs:
           python cycle_metrics_runner.py || echo "Cycle metrics runner failed (non-fatal)"
         continue-on-error: true
 
+      #  Anti-Overfit Registry Gate: log approved vs blocked strategy counts
+      - name: Anti-Overfit Registry Gate
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -c "
+          import json, sys
+          sys.path.insert(0, '.')
+          from alpha_engine.anti_overfit_gate import get_registry_stats, audit_active_picks_against_registry
+
+          # 1. Registry stats
+          stats = get_registry_stats()
+          print(f'[ANTI-OVERFIT] Registry: {stats[\"approved\"]} approved, {stats[\"gold_standard\"]} gold-standard')
+
+          # 2. Audit active picks
+          audit = audit_active_picks_against_registry()
+          total = audit['total_picks']
+          ok = audit['approved']
+          blocked = audit['unapproved']
+          print(f'[ANTI-OVERFIT] Active picks: {ok}/{total} from approved strategies, {blocked} from unapproved')
+
+          if audit['unapproved_strategies']:
+              strats = sorted(audit['unapproved_strategies'])
+              print(f'[ANTI-OVERFIT] WARNING: {len(strats)} unapproved strategies in research pool (blocked from Smart Picks):')
+              for s in strats[:20]:
+                  print(f'  - {s}')
+              if len(strats) > 20:
+                  print(f'  ... and {len(strats)-20} more')
+          else:
+              print('[ANTI-OVERFIT] All active strategies are registry-approved.')
+          " || echo "Anti-overfit gate check failed (non-fatal)"
+        continue-on-error: true
+
       - name: Verify audit sources staleness
         run: python alpha_engine/audit_verify.py || echo "Audit verify failed"
         continue-on-error: true

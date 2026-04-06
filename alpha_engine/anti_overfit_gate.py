@@ -128,3 +128,75 @@ def register_strategy(strategy_name: str, check_results: Dict[str, Any],
         logger.info("Registered %s in anti-overfit registry", strategy_name)
     except OSError as exc:
         logger.error("Failed to write anti-overfit registry: %s", exc)
+
+
+def get_registry_stats() -> Dict[str, Any]:
+    """Return summary stats for CI logging: approved count, gold count, etc."""
+    data = _load_registry()
+    validated = data.get("validated_strategies", {})
+    gold = data.get("gold_standard", [])
+    return {
+        "approved": len(validated),
+        "gold_standard": len(gold),
+        "gold_names": sorted(gold),
+        "strategy_names": sorted(validated.keys()),
+    }
+
+
+def audit_active_picks_against_registry(active_picks_path: str | None = None) -> Dict[str, Any]:
+    """Check active_picks.json for strategies not in the anti-overfit registry.
+
+    Returns dict with:
+      - total_picks: number of active picks checked
+      - approved: picks whose strategy IS in the registry
+      - unapproved: picks whose strategy is NOT in the registry
+      - unapproved_strategies: set of strategy names not in registry
+      - smart_picks_blocked: strategies that would be hard-blocked from Smart Picks
+    """
+    if active_picks_path is None:
+        active_picks_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "data", "active_picks.json",
+        )
+
+    validated = get_validated_strategies()
+
+    try:
+        with open(active_picks_path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"total_picks": 0, "approved": 0, "unapproved": 0,
+                "unapproved_strategies": set(), "smart_picks_blocked": set()}
+
+    picks = raw if isinstance(raw, list) else raw.get("picks", [])
+
+    approved_count = 0
+    unapproved_count = 0
+    unapproved_strats: set = set()
+
+    for p in picks:
+        strat = p.get("strategy") or p.get("source_system") or "unknown"
+        if strat in validated:
+            approved_count += 1
+        else:
+            unapproved_count += 1
+            unapproved_strats.add(strat)
+
+    result = {
+        "total_picks": len(picks),
+        "approved": approved_count,
+        "unapproved": unapproved_count,
+        "unapproved_strategies": unapproved_strats,
+        "smart_picks_blocked": unapproved_strats,  # same set -- blocked from Smart Picks
+    }
+
+    if unapproved_strats:
+        logger.warning(
+            "ANTI-OVERFIT GATE: %d picks from %d unapproved strategies: %s",
+            unapproved_count, len(unapproved_strats),
+            ", ".join(sorted(unapproved_strats)[:10]),
+        )
+    else:
+        logger.info("ANTI-OVERFIT GATE: all %d picks from approved strategies", len(picks))
+
+    return result
