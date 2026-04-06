@@ -296,20 +296,20 @@ NON_CRYPTO_POLICY = {
     "forex": {
         # 2026-04-06 copilot-audit: added forex_carry_momentum, ig_contrarian_sentiment,
         # myfxbook_retail_contrarian — all active but were allowlist-blocked (trades still
-        # need to accumulate to pass min_trades=50 before appearing in smart_picks).
+        # need to accumulate to pass min_trades=20 before appearing in smart_picks).
         "allowlist": {
             "cta_tsmom_blend", "forex_rsi2_mean_reversion",
             "forex_carry_momentum", "ig_contrarian_sentiment",
             "myfxbook_retail_contrarian",
         },
-        "min_trades": 50,
+        "min_trades": 20,  # lowered from 50 → aligns with equity/etf/bond (2026-04-06)
         "min_wr": 50.0,
         "min_pf": 1.10,
         "min_score": 75,
         "min_rr": 1.20,
         "min_conf": 0.55,
         "max_conf": 0.80,  # raised from 0.75 — 0.75 cap was blocking valid high-conf picks
-        "allowed_trust": {"PROVEN"},
+        "allowed_trust": {"PROVEN", "RELIABLE"},  # added RELIABLE — aligns with other asset classes
     },
     "equity": {
         # 2026-04-06 copilot-audit: added vix_reversal (equity/fear index plays)
@@ -599,11 +599,19 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     # Check if TP or SL already hit
     if tp and sl:
         if direction == 'LONG':
-            if live_price >= tp: return None  # TP already hit
-            if live_price <= sl: return None  # SL already hit
+            if live_price >= tp:
+                log.info("Filtered %s: TP already hit (live=%.4f >= tp=%.4f)", sym, live_price, tp)
+                return None
+            if live_price <= sl:
+                log.info("Filtered %s: SL already hit (live=%.4f <= sl=%.4f)", sym, live_price, sl)
+                return None
         elif direction == 'SHORT':
-            if live_price <= tp: return None  # TP already hit
-            if live_price >= sl: return None  # SL already hit
+            if live_price <= tp:
+                log.info("Filtered %s: TP already hit SHORT (live=%.4f <= tp=%.4f)", sym, live_price, tp)
+                return None
+            if live_price >= sl:
+                log.info("Filtered %s: SL already hit SHORT (live=%.4f >= sl=%.4f)", sym, live_price, sl)
+                return None
 
     non_crypto = asset_class != "crypto"
     strat_name = pick.get("strategy", "")
@@ -697,13 +705,16 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         tp_rem = (remain / total * 100) if total else 0
     else:
         tp_rem = 50
-    if tp_rem < 10: return None
+    if tp_rem < 10:
+        log.info("Filtered %s: TP remaining %.1f%% < 10%% (live=%.4f, tp=%.4f, ep=%.4f)", sym, tp_rem, live_price, tp, entry)
+        return None
 
     sl_dist = abs(live_price - sl) / live_price * 100 if sl else 0
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
     if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
+        log.info("Filtered %s: R:R %.2f < 0.8 (reward=%.4f, risk=%.4f)", sym, rr, reward, risk)
         return None  # Block truly terrible risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
@@ -1406,14 +1417,18 @@ def run():
             excluded["consensus_conflict"] += 1
             continue
         non_crypto = _is_non_crypto(p)
-        # Use live price if available, otherwise fall back to pick's current_price or entry_price
-        lp = prices.get(sym)
-        if not lp:
-            # Fallback 1: use the price already on the pick (from scanner which has Binance access)
-            lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
-        if not lp:
-            # Fallback 2: use entry_price as last resort (PnL will show 0% but pick can still score)
-            lp = float(p.get("entry_price", 0) or 0)
+        # NON-CRYPTO: never use crypto exchange prices (Binance/CoinGecko/KuCoin return
+        # garbage crypto-token prices for equity symbols like AAPL, WMT, GS etc.).
+        # Use only what the scanner stored in the pick itself.
+        if non_crypto:
+            lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0) or float(p.get("entry_price", 0) or 0)
+        else:
+            # CRYPTO: use live Binance price, fall back to stored
+            lp = prices.get(sym)
+            if not lp:
+                lp = float(p.get("current_price", 0) or 0) or float(p.get("last_price", 0) or 0)
+            if not lp:
+                lp = float(p.get("entry_price", 0) or 0)
         if not lp:
             excluded["no_price"] += 1; continue
         if not _has_source_provenance(p):
