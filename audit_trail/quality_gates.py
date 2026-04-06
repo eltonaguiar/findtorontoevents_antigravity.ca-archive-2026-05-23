@@ -154,7 +154,19 @@ def _load_funding_rate_signals() -> Dict[str, Any]:
     try:
         with open(_fr_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        _FUNDING_RATE_CACHE = data.get("signals", {})
+        raw_signals = data.get("signals", {})
+        # FIX 2026-04-06: funding_rate_signals.json may have "signals" as a list
+        # instead of dict (AttributeError: 'list' object has no attribute 'get' at L2757).
+        # Convert list to dict keyed by symbol if needed.
+        if isinstance(raw_signals, list):
+            _FUNDING_RATE_CACHE = {}
+            for sig in raw_signals:
+                if isinstance(sig, dict) and sig.get("symbol"):
+                    _FUNDING_RATE_CACHE[sig["symbol"].upper()] = sig
+        elif isinstance(raw_signals, dict):
+            _FUNDING_RATE_CACHE = raw_signals
+        else:
+            _FUNDING_RATE_CACHE = {}
         logger.info("Loaded funding_rate_signals.json: %d symbols", len(_FUNDING_RATE_CACHE))
     except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
         logger.debug("Could not load funding_rate_signals.json: %s", exc)
