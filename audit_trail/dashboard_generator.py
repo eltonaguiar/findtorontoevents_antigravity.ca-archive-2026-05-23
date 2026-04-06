@@ -52,6 +52,7 @@ try:
         classify_pick_quality,
         get_pick_rationale,
         _compute_cross_asset_confluence,
+        enforce_symbol_concentration_cap,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
     )
@@ -3771,7 +3772,7 @@ def _derive_prediction_market_trade_levels(
     conf = max(0.55, min(0.95, _float(confidence or 0.70)))
     source_bonus = max(0, min(int(source_count or 1) - 1, 3))
     tp_pct = min(0.04, max(0.015, 0.014 + (conf - 0.55) * 0.04 + source_bonus * 0.0025))
-    sl_pct = max(0.009, tp_pct / 1.67)
+    sl_pct = max(0.012, tp_pct / 1.67)  # v101: raised SL floor from 0.9% to 1.2%
 
     if str(direction).upper() == "SHORT":
         return (
@@ -4992,12 +4993,14 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         if not tp_val and not sl_val:
             # No TP and no SL — use ATR if available, else asset-class defaults
             if atr_val > 0:
+                # v101: widen crypto SL from 1.5x to 2.0x ATR (PF-optimized)
+                _sl_atr_mult = 2.0 if str(asset_class or "").upper() == "CRYPTO" else 1.5
                 if direction == "LONG":
                     tp_val = round(entry_val + 2.5 * atr_val, 8)
-                    sl_val = round(entry_val - 1.5 * atr_val, 8)
+                    sl_val = round(entry_val - _sl_atr_mult * atr_val, 8)
                 else:
                     tp_val = round(entry_val - 2.5 * atr_val, 8)
-                    sl_val = round(entry_val + 1.5 * atr_val, 8)
+                    sl_val = round(entry_val + _sl_atr_mult * atr_val, 8)
             else:
                 # Fallback: asset-class-appropriate TP/SL from policy caps
                 _ac_defaults = {
@@ -5008,7 +5011,7 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
                     "FUTURES": (0.03, 0.02),  # 3% TP, 2% SL
                 }
                 _fb_tp, _fb_sl = _ac_defaults.get(
-                    str(asset_class or "").upper(), (0.025, 0.015)
+                    str(asset_class or "").upper(), (0.025, 0.021)
                 )
                 if direction == "LONG":
                     tp_val = round(entry_val * (1 + _fb_tp), 8)
@@ -11276,6 +11279,23 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+
+        # ── Symbol concentration cap (2026-04-05) ────────────────────────
+        # Prevents single-symbol dominance (e.g. FETUSDT 153% of PnL).
+        # Must run AFTER score-sort so highest-scored picks survive the cap.
+        _pre_cap_count = len(payload["picks"]["active"])
+        if _QUALITY_GATES_AVAILABLE:
+            payload["picks"]["active"], _cap_report = enforce_symbol_concentration_cap(
+                payload["picks"]["active"]
+            )
+            log.info(
+                "Symbol concentration cap: %d -> %d active picks (removed %d)",
+                _pre_cap_count, len(payload["picks"]["active"]),
+                _cap_report["total_removed"],
+            )
+        else:
+            _cap_report = {"removed_by_cap": {}, "total_removed": 0, "pnl_concentration_warnings": {}}
+
         # Store raw pool (all picks incl. gate rejects) for Show All Picks toggle
         payload["picks"]["active_raw"] = sorted(
             _pre_gate_snapshot,
@@ -11290,6 +11310,9 @@ def generate():
                 "total_active_before_gates": published_active_count,
                 "active_after_gates": len(payload["picks"]["active"]),
                 "active_filtered_out": filtered_out,
+                "symbol_cap_removed": _cap_report["total_removed"],
+                "symbol_cap_details": _cap_report["removed_by_cap"],
+                "pnl_concentration_warnings": _cap_report["pnl_concentration_warnings"],
             }
         )
         payload["summary"]["quality_stats"] = quality_stats

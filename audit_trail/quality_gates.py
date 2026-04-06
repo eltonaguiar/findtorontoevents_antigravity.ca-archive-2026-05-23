@@ -380,6 +380,15 @@ AUDITED_PM_SCORE_BONUS = 10
 SMART_CONCENTRATION_MODERATE_PENALTY = 8
 SMART_CONCENTRATION_HIGH_PENALTY = 15
 
+# ── Symbol Concentration Caps (2026-04-05) ──────────────────────────────────
+# Prevents single-symbol dominance (e.g. 153% of PnL from one symbol).
+# BTCUSDT/ETHUSDT are exempt from the hard cap because they are the two
+# most liquid assets and routinely carry 10+ concurrent strategies.
+MAX_PICKS_PER_SYMBOL = 4                     # hard cap: keep top-N scored
+MAX_PNL_CONCENTRATION_PCT = 30.0             # warn/demote if >30% of PnL
+SYMBOL_CAP_EXEMPT = {"BTCUSDT", "ETHUSDT"}   # liquid majors get 2x cap
+SYMBOL_CAP_EXEMPT_MULTIPLIER = 2             # exempt symbols get N*multiplier
+
 # Age limits (hours)
 CRYPTO_MAX_AGE_HOURS = 168  # RELAXED: 7 days (was 72h)
 NON_CRYPTO_MAX_AGE_HOURS = 240  # 10 days for forex/equity
@@ -1737,6 +1746,37 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             score -= 8
             penalties.append("htf_misaligned:-8")
 
+    # 5b. MULTI-TIMEFRAME GATE (1h/4h/daily agreement from mtf_gate.py)
+    # Rewards 3/3 TF agreement with +10 pts, penalizes 0/3 with -25 pts.
+    # Reduces whipsaws by ensuring signals align across timeframes.
+    # mtf_agreement_ratio is set by score_booster → mtf_gate.check_mtf_alignment()
+    _mtf_ratio = str(pick.get("mtf_agreement_ratio", "") or "")
+    _MTF_SCORES = {"3/3": 10, "2/3": 0, "1/3": -10, "0/3": -25,
+                   "2/2": 10, "1/2": -10, "0/2": -25, "1/1": 0, "0/1": -10}
+    if _mtf_ratio in _MTF_SCORES:
+        _mtf_adj = _MTF_SCORES[_mtf_ratio]
+        score += _mtf_adj
+        _sign = "+" if _mtf_adj >= 0 else ""
+        penalties.append(f"mtf_gate({_mtf_ratio}):{_sign}{_mtf_adj}")
+    elif _mtf_ratio and _mtf_ratio not in ("N/A", "SKIPPED", "ERROR", ""):
+        # Unexpected ratio format like "X/Y" — try to parse
+        try:
+            _num, _den = _mtf_ratio.split("/")
+            _frac = int(_num) / int(_den)
+            if _frac >= 1.0:
+                _mtf_adj = 10
+            elif _frac >= 0.66:
+                _mtf_adj = 0
+            elif _frac >= 0.33:
+                _mtf_adj = -10
+            else:
+                _mtf_adj = -25
+            score += _mtf_adj
+            _sign = "+" if _mtf_adj >= 0 else ""
+            penalties.append(f"mtf_gate({_mtf_ratio}):{_sign}{_mtf_adj}")
+        except (ValueError, ZeroDivisionError):
+            pass  # Malformed — skip silently
+
     # 6. OVERFITTING PENALTY (forward_wr r=-0.49 with PnL — high backtest WR = worse live)
     fwd_wr = edge_wr
     fwd_trades = edge_trades
@@ -2449,6 +2489,90 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("quan_engine_scalp", "ONDOUSDT"): -15,
     ("quan_engine_scalp", "ICPUSDT"): -15,
 }
+
+
+# ── Portfolio-level symbol concentration cap ─────────────────────────────────
+
+def enforce_symbol_concentration_cap(
+    picks: List[Dict[str, Any]],
+    max_per_symbol: int = MAX_PICKS_PER_SYMBOL,
+    max_pnl_pct: float = MAX_PNL_CONCENTRATION_PCT,
+    exempt: Optional[Set[str]] = None,
+    exempt_multiplier: int = SYMBOL_CAP_EXEMPT_MULTIPLIER,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Enforce per-symbol pick limits and PnL concentration warnings.
+
+    Picks must be pre-sorted by score descending.  For each symbol beyond
+    ``max_per_symbol`` (or ``max_per_symbol * exempt_multiplier`` for exempt
+    symbols like BTC/ETH), only the highest-scored picks survive.
+
+    Returns (capped_picks, report) where *report* contains counts and any
+    PnL concentration warnings.
+    """
+    if exempt is None:
+        exempt = SYMBOL_CAP_EXEMPT
+
+    # --- 1. Hard cap: keep only top-N per symbol --------------------------
+    symbol_buckets: Dict[str, List[Dict[str, Any]]] = {}
+    for p in picks:
+        sym = str(p.get("symbol", "")).upper()
+        symbol_buckets.setdefault(sym, []).append(p)
+
+    capped: List[Dict[str, Any]] = []
+    removed_by_cap: Dict[str, int] = {}
+    for sym, bucket in symbol_buckets.items():
+        cap = max_per_symbol * exempt_multiplier if sym in exempt else max_per_symbol
+        kept = bucket[:cap]          # already score-sorted
+        excess = len(bucket) - len(kept)
+        if excess > 0:
+            removed_by_cap[sym] = excess
+            for dropped in bucket[cap:]:
+                dropped["_symbol_cap_removed"] = True
+        capped.extend(kept)
+
+    # Preserve the original score order across all symbols
+    capped.sort(key=lambda x: _float(x.get("score", 0)), reverse=True)
+
+    # --- 2. PnL concentration warning -------------------------------------
+    pnl_warnings: Dict[str, float] = {}
+    total_pnl = 0.0
+    sym_pnl: Dict[str, float] = {}
+    for p in capped:
+        sym = str(p.get("symbol", "")).upper()
+        pnl = _float(p.get("pnl_pct", 0))
+        sym_pnl[sym] = sym_pnl.get(sym, 0.0) + pnl
+        total_pnl += pnl
+
+    if total_pnl > 0:
+        for sym, pnl in sym_pnl.items():
+            contrib_pct = (pnl / total_pnl) * 100.0
+            if contrib_pct > max_pnl_pct:
+                pnl_warnings[sym] = round(contrib_pct, 1)
+                # Tag remaining picks for this symbol so UI can warn
+                for p in capped:
+                    if str(p.get("symbol", "")).upper() == sym:
+                        p["_pnl_concentration_warning"] = True
+                        p["_pnl_concentration_pct"] = round(contrib_pct, 1)
+
+    report = {
+        "max_per_symbol": max_per_symbol,
+        "exempt_symbols": sorted(exempt),
+        "removed_by_cap": removed_by_cap,
+        "total_removed": sum(removed_by_cap.values()),
+        "pnl_concentration_warnings": pnl_warnings,
+    }
+
+    if removed_by_cap:
+        logger.info(
+            "Symbol concentration cap removed %d picks: %s",
+            report["total_removed"], removed_by_cap,
+        )
+    if pnl_warnings:
+        logger.warning(
+            "PnL concentration >%.0f%%: %s", max_pnl_pct, pnl_warnings,
+        )
+
+    return capped, report
 
 
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
