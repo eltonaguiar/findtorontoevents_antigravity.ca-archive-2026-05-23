@@ -117,6 +117,42 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 6, 2026 - Scoring System Overhaul: 15+ data-backed commits -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="scoring,audit,hedge-fund,parameter-sweep,copy-trader,prediction-market,tradingview,paper-trading" data-category="trading" data-types="feature,improvement,milestone">
+      <div class="update-date">Apr 6, 2026 &mdash; <strong style="color:#22c55e;">Scoring System Overhaul</strong>: 15+ data-backed commits, 6 TV portfolios managed, multi-agent validation</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">15+ scoring commits</span>
+        <span class="badge badge-improvement">73% WR parameter sweep</span>
+        <span class="badge badge-milestone">Multi-agent validated</span>
+      </div>
+
+      <h4 style="color:#22c55e;margin:14px 0 6px">Hedge-Fund Grade Scoring Improvements</h4>
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.92em">Comprehensive scoring overhaul driven by forensic analysis of 3,485 closed picks. Every change was validated on full-population data (MIN_N&ge;50) before shipping. Peer claims from 8 AI agents (Mercury, ChatGPT, Cursor, Kimi, Gemini, claude-noncrypto-drilldown, codex-audit-quant, antigrav-independent-review) were independently verified &mdash; 3 refuted for cherry-picking, 5 confirmed and shipped.</p>
+
+      <h4 style="color:#06b6d4;margin:14px 0 6px">Key Findings</h4>
+      <ul style="color:#e0e0e0;font-size:0.9em;line-height:1.7">
+        <li><strong>CROWN JEWEL</strong>: st_fear_greed_contrarian strategy &mdash; 61.9% WR on 525 trades. Per-symbol: LTC 96%, BNB 93%, XRP 82%, DOT 77% WR</li>
+        <li><strong>Conf sweet spot</strong>: 0.70&ndash;0.82 = 87.4% WR. Conf &ge;0.90 = 22.2% WR (danger zone)</li>
+        <li><strong>LONG-bias trap</strong>: 7 sources are 99&ndash;100% LONG-only, bleeding on red-BTC days (15% WR vs 71% SHORT WR)</li>
+        <li><strong>Parameter sweep</strong>: ml_score&ge;60 is the dominant filter (73.4% train WR, 61.1% test WR on n=456)</li>
+        <li><strong>PF &lt; 1.0 despite 73% WR</strong>: winners smaller than losers = SL too tight (1.5% default). Fix: 2.0&ndash;2.1% calibration in progress</li>
+      </ul>
+
+      <h4 style="color:#f59e0b;margin:14px 0 6px">Roadmap (Priority Order)</h4>
+      <ul style="color:#e0e0e0;font-size:0.9em;line-height:1.7">
+        <li><strong>P0 In Progress</strong>: Adaptive SL calibration (1.5%&rarr;2.1%), MTF gate wiring (+10/&minus;25), Symbol concentration cap (max 4/symbol)</li>
+        <li><strong>P1 Next</strong>: ML model retraining (1/46 features active), Dynamic regime weighting, Portfolio-level optimization</li>
+        <li><strong>P2 Week 2</strong>: Decile separation test, Sector/volatility caps, Continuous feedback loop</li>
+      </ul>
+
+      <p style="color:#e0e0e0;line-height:1.6;font-size:0.88em;color:#777">Full roadmap: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SCORING_ROADMAP_2026-04-06.md" style="color:#06b6d4">docs/SCORING_ROADMAP_2026-04-06.md</a> &bull; TV trading log: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/TV_PAPER_TRADING_LOG_2026-04-05.md" style="color:#06b6d4">docs/TV_PAPER_TRADING_LOG_2026-04-05.md</a> &bull; Parameter sweep: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/tools/parameter_sweep.py" style="color:#06b6d4">tools/parameter_sweep.py</a> &bull; ChatGPT review: <a href="https://chatgpt.com/share/e/69d32d65-7c60-8013-864a-1dd5b3cd0a32" style="color:#06b6d4">chatgpt.com/share</a></p>
+
+      <p style="color:#fecaca;font-size:0.85em;margin:14px 0 0;font-weight:700;border:1px solid #ef4444;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.12);">
+        <strong>NOT FINANCIAL ADVICE.</strong> All trading signals, picks, scores, and analysis are for educational and research purposes only. Do your own research (DYOR) before making any financial decisions. Past performance is not indicative of future results.
+      </p>
+    </div>
+
     <!-- Update: April 4, 2026 - BOND panel fix + EQUITY inverse-strategy MC retraction -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="bond,equity,monte-carlo,inverse,retraction,dashboard,non-crypto,nfa" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#a855f7;">BOND panel fix</strong> + EQUITY inverse-ban claim <strong style="color:#ef4444;">retracted after Monte Carlo</strong></div>
