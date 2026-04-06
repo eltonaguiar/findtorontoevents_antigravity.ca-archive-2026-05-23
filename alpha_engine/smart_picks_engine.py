@@ -96,6 +96,29 @@ except ImportError:
         _HAS_MTF_GATE = True
     except ImportError:
         _HAS_MTF_GATE = False
+# DSR (Deflated Sharpe Ratio) — Harvey-Liu filter for statistically validated strategies
+try:
+    from alpha_engine.dsr_pick_filter import (
+        filter_picks_by_dsr as _dsr_filter,
+        tag_picks_with_dsr as _dsr_tag,
+        write_dsr_filtered_picks as _dsr_write,
+        get_dsr_survivors as _dsr_survivors,
+        dsr_status as _dsr_status,
+    )
+    _HAS_DSR = True
+except ImportError:
+    try:
+        from dsr_pick_filter import (
+            filter_picks_by_dsr as _dsr_filter,
+            tag_picks_with_dsr as _dsr_tag,
+            write_dsr_filtered_picks as _dsr_write,
+            get_dsr_survivors as _dsr_survivors,
+            dsr_status as _dsr_status,
+        )
+        _HAS_DSR = True
+    except ImportError:
+        _HAS_DSR = False
+
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("smart_picks")
 
@@ -798,6 +821,19 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         pass  # Fail-open
     score = min(100, score + winner_boost)
 
+    # 6b. DSR (Deflated Sharpe Ratio) BOOST/PENALTY — Harvey-Liu filter
+    # VALIDATED strategies (+8): survived multiple-testing correction
+    # NOISE strategies (-15): statistically indistinguishable from luck
+    # UNSCORED (0): not enough trades for DSR analysis (fail-open)
+    dsr_boost = 0
+    if _HAS_DSR:
+        _strat_dsr = _dsr_status(strat_name)
+        if _strat_dsr == "VALIDATED":
+            dsr_boost = 8
+        elif _strat_dsr == "NOISE":
+            dsr_boost = -15
+        score = max(0, min(100, score + dsr_boost))
+
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
     # sources are intentionally excluded from Smart Picks.
@@ -835,6 +871,10 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         explanation_parts.append(f"Copy trader premium (+{copy_boost})")
     if winner_boost > 0:
         explanation_parts.append(f"Proven winner boost (+{winner_boost})")
+    if dsr_boost > 0:
+        explanation_parts.append(f"DSR-validated strategy (+{dsr_boost})")
+    elif dsr_boost < 0:
+        explanation_parts.append(f"DSR-noise penalty ({dsr_boost})")
     if direction_score >= regime_max * 0.75:
         explanation_parts.append(f"Direction matches {regime.upper()} regime (+{direction_score})")
     if elite >= 60:
@@ -1135,6 +1175,24 @@ def run():
     if not picks:
         log.error("No picks found from any source"); return {}
     log.info("Loaded %d active picks (alpha + vetted copy + forex_copytrader + dashboard)", len(picks))
+
+    # ── DSR FILTER: Tag + prefer statistically validated strategies ──────
+    # Harvey-Liu deflated Sharpe: 25/52 strategies survive, 27 are noise.
+    # Noise strategies are demoted (not hard-blocked) via heavy penalty in
+    # quality_gates.py.  Here we tag picks and write filtered output for
+    # downstream consumers.
+    if _HAS_DSR:
+        _pre_dsr = len(picks)
+        picks = _dsr_tag(picks)
+        _validated = sum(1 for p in picks if p.get("dsr_status") == "VALIDATED")
+        _noise = sum(1 for p in picks if p.get("dsr_status") == "NOISE")
+        _unscored = sum(1 for p in picks if p.get("dsr_status") == "UNSCORED")
+        log.info("DSR tagging: %d VALIDATED, %d NOISE, %d UNSCORED (of %d total)",
+                 _validated, _noise, _unscored, _pre_dsr)
+        try:
+            _dsr_write(picks)
+        except Exception as exc:
+            log.warning("DSR filtered picks write failed: %s", exc)
 
     # ── Enrich picks with strategy forward performance (TRACK column) ──
     strat_perf_path = _DATA / "strategy_performance.json"
@@ -1759,7 +1817,10 @@ def run():
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
         "fear_greed": fear_greed, "btc_price": btc_price,
-        "method": "Direction + Quality + Freshness + Upside + Momentum (3-tier, crypto-first)",
+        "method": "Direction + Quality + Freshness + Upside + Momentum + DSR (3-tier, crypto-first)",
+        "dsr_filter_active": _HAS_DSR,
+        "dsr_validated_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "VALIDATED") if _HAS_DSR else 0,
+        "dsr_noise_in_portfolio": sum(1 for p in top if p.get("dsr_status") == "NOISE") if _HAS_DSR else 0,
         "total_scored": len(scored),
         "crypto_scored": len(crypto_scored),
         "non_crypto_scored": len(non_crypto_scored),
