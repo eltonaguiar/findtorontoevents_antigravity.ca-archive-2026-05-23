@@ -3246,6 +3246,14 @@ function renderSummary() {
       // Pass if has conviction tier S/A/B
       if (p.hf_conviction_tier === 'S' || p.hf_conviction_tier === 'A' || p.hf_conviction_tier === 'B') return true;
       if (p.conviction_tier === 'S' || p.conviction_tier === 'A' || p.conviction_tier === 'B') return true;
+      // Fallback: confidence >= 0.75 AND risk_reward >= 1.2 (data-calibrated thresholds)
+      var _hcConf = parseFloat(p.confidence || p.ml_score || 0);
+      var _hcRR = parseFloat(p.risk_reward || 0);
+      if (!_hcRR) {
+        var _hcE = parseFloat(p.entry_price||0), _hcT = parseFloat(p.take_profit||p.tp_price||0), _hcS = parseFloat(p.stop_loss||p.sl_price||0);
+        if (_hcE && _hcT && _hcS && Math.abs(_hcE - _hcS) > 0) _hcRR = Math.abs(_hcT - _hcE) / Math.abs(_hcE - _hcS);
+      }
+      if (_hcConf >= 0.75 && _hcRR >= 1.2) return true;
       // Pass if proven strat×symbol combo
       var sym = (p.symbol || '').toUpperCase();
       var strat = (p.strategy || '').toLowerCase();
@@ -5169,7 +5177,19 @@ function _picksTableInner(picks, cols) {
         const superBadge = p.super_pick ? '<span style="display:inline-block;margin-left:3px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:8px;font-weight:800;border-radius:3px;padding:1px 4px;animation:pulse 2s infinite;letter-spacing:0.5px" title="SUPER PICK: All signals aligned. Rare, highest conviction trade.">SUPER</span>' : '';
         const safetyBadge = p.safety === 'SAFE' ? `<span style="display:inline-block;margin-left:3px;background:#22c55e33;color:#22c55e;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Proven safe based on historical WR'}">SAFE</span>` : p.safety === 'LIKELY' ? `<span style="display:inline-block;margin-left:3px;background:#3b82f633;color:#3b82f6;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Likely profitable based on history'}">LIKELY</span>` : p.safety === 'RISKY' ? `<span style="display:inline-block;margin-left:3px;background:#ef444433;color:#ef4444;font-size:8px;font-weight:700;border-radius:3px;padding:1px 4px;cursor:help" title="${p.safety_reason || 'Poor historical performance'}">RISKY</span>` : '';
         const superGlow = p.super_pick ? 'box-shadow:0 0 8px #f59e0b88;' : '';
-        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px;${superGlow}">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}</span>${superBadge}${safetyBadge}${mcBadge}${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
+        // HF conviction tier badge (S/A/B) shown inline in score cell
+        const _hfTier = p.hf_conviction_tier || null;
+        const _hfTierCfg = {S:{bg:'#f59e0b',tip:'HF Tier S: Extremely High Conviction'},A:{bg:'#22c55e',tip:'HF Tier A: High Conviction (80-90% expected WR)'},B:{bg:'#3b82f6',tip:'HF Tier B: Moderate Conviction (60-70% expected WR)'}};
+        const hfTierBadge = (_hfTier && _hfTierCfg[_hfTier]) ? `<span title="${_hfTierCfg[_hfTier].tip}" style="display:inline-flex;align-items:center;background:${_hfTierCfg[_hfTier].bg};color:#fff;font-size:8px;font-weight:800;border-radius:3px;padding:1px 4px;margin-left:2px;cursor:help">${_hfTier}</span>` : '';
+        // Score vs PnL anomaly warning
+        const _anomalyScore = parseFloat(p.score || p.elite_score || 0);
+        const _anomalyPnl   = parseFloat(p.pnl_pct || 0);
+        const anomalyWarn = (_anomalyScore >= 80 && _anomalyPnl < -5)
+          ? `<span title="Score anomaly: high score (${_anomalyScore}) but losing (${_anomalyPnl.toFixed(1)}%). May be overconfident." style="cursor:help;margin-left:2px;font-size:10px;opacity:0.7">&#9888;&#65039;</span>`
+          : (_anomalyScore < 40 && _anomalyPnl > 5)
+          ? `<span title="Score anomaly: low score (${_anomalyScore}) but winning (${_anomalyPnl.toFixed(1)}%). System missed this move." style="cursor:help;margin-left:2px;font-size:10px;opacity:0.7">&#9888;&#65039;</span>`
+          : '';
+        return `<td class="num" style="position:relative"><span class="score-badge" style="display:inline-flex;align-items:center;gap:3px;background:${color}22;border:1px solid ${color};border-radius:12px;padding:2px 8px;font-weight:700;color:${color};cursor:help;font-size:12px;${superGlow}">${s}<span style="font-size:10px;opacity:0.8">${grade}</span>${_icArrow}${tierBadge}${warnIcon}${coinFlipWarn}${hfTierBadge}${anomalyWarn}</span>${superBadge}${safetyBadge}${mcBadge}${analyzeBtn}<div class="score-tip" style="display:none;position:absolute;z-index:100;top:100%;left:0;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,0.5)">${tooltip}</div></td>`;
       }
       if (c.key === 'antigravity_score') {
         const as = p.antigravity_score;

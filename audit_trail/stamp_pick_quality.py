@@ -50,6 +50,10 @@ if str(_REPO) not in sys.path:
 # Paths
 # ---------------------------------------------------------------------------
 _ACTIVE_PICKS_PATH = _REPO / "alpha_engine" / "data" / "active_picks.json"
+# Additional active-picks files stamped when they exist (non-fatal if missing)
+_EXTRA_ACTIVE_PICKS_PATHS = [
+    _REPO / "audit_dashboard" / "data" / "top_gainers_active_picks.json",
+]
 _CLOSED_PICKS_PATHS = [
     _REPO / "alpha_engine" / "data" / "closed_picks.json",
     _REPO / "STOCKS" / "competition" / "forward_picks.json",
@@ -383,10 +387,20 @@ def run(path: Path, dry_run: bool = False) -> None:
 if __name__ == "__main__":
     dry_run = "--dry-run" in sys.argv
     file_arg = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
-    target = Path(file_arg) if file_arg else _ACTIVE_PICKS_PATH
 
-    if not target.exists():
-        print(f"ERROR: {target} not found")
+    if file_arg:
+        targets = [Path(file_arg)]
+    else:
+        targets = [_ACTIVE_PICKS_PATH] + [p for p in _EXTRA_ACTIVE_PICKS_PATHS if p.exists()]
+
+    any_ok = False
+    for target in targets:
+        if not target.exists():
+            print(f"[quality-stamper] Skipping {target} (not found)")
+            continue
+        run(target, dry_run=dry_run)
+        any_ok = True
+
+    if not any_ok:
+        print(f"ERROR: No target files found")
         sys.exit(1)
-
-    run(target, dry_run=dry_run)
