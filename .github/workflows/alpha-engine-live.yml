@@ -208,6 +208,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
 
+      #  MEGA Strategies Forward Runner: 20 crypto strategies from DNA mutation lab
+      - name: MEGA Strategies scanner
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python genome/mutation_lab/mega_forward_runner.py || echo "MEGA scanner failed (non-fatal)"
+        continue-on-error: true
+        timeout-minutes: 5
+
       #  VIX Spike Reversal: structural edge — buy panic (72% WR, Sharpe 6.20)
       - name: VIX Spike Reversal (structural edge)
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'

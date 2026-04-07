@@ -1991,28 +1991,35 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 35
         penalties.append("invalid_trade_geometry:-35")
 
-    # R:R scoring — DATA CORRECTED 2026-04-01:
-    # Closed-pick analysis (1868 picks) shows R:R is INVERTED:
-    #   R:R < 1.0 = 66.7% WR, R:R 1.0-1.5 = 70.8% WR (BEST),
-    #   R:R 1.5-2.0 = 45.6%, R:R 2.0-3.0 = 42.4%
-    # Tight TP/SL wins more often. Wider R:R means TP is too far.
+    # R:R scoring — RECALIBRATED 2026-04-07 from 3500 dashboard closed picks:
+    #   R:R < 1.0  = 25.0% WR (n=16)   — too tight, always hits SL
+    #   R:R 1.0-1.2 = 45.2% WR (n=199) — marginal
+    #   R:R 1.2-1.5 = 46.8% WR (n=509) — decent
+    #   R:R 1.5-2.0 = 43.7% WR (n=1821) — break-even (largest bucket)
+    #   R:R 2.0-2.5 = 52.0% WR (n=860) — BEST BUCKET (+0.259% avg)
+    #   R:R 2.5+    = 17.9% WR (n=95)  — death zone, TP never hits
+    # Previous calibration from 1868-pick sample was wrong: 1.0-1.5 is NOT best.
+    # The 2.0-2.5 sweet spot makes sense: enough room for TP to hit, not too greedy.
     rr = _trade_rr(pick)
-    if 0 < rr <= 1.5:
-        # Tight R:R is the proven winner zone
+    if 0 < rr < 1.0:
+        score -= 8
+        penalties.append(f"rr_too_tight({rr:.1f}):-8")
+    elif 1.0 <= rr < 1.5:
+        score += 3
+        penalties.append(f"rr_marginal({rr:.1f}):+3")
+    elif 1.5 <= rr < 2.0:
+        score += 5
+        penalties.append(f"rr_decent({rr:.1f}):+5")
+    elif 2.0 <= rr <= 2.5:
+        # BEST bucket: 52.0% WR, +0.259% avg on 860 trades
         score += 10
-        penalties.append(f"tight_rr_winner({rr:.1f}):+10")
-    elif 1.5 < rr <= 2.0:
-        # Neutral zone
-        score += 0
-        penalties.append(f"mid_rr({rr:.1f}):+0")
-    elif 2.0 < rr <= 3.0:
-        # Wide R:R underperforms — slight penalty
+        penalties.append(f"rr_sweet_spot({rr:.1f}):+10")
+    elif 2.5 < rr <= 3.5:
         score -= 5
-        penalties.append(f"wide_rr({rr:.1f}):-5")
-    elif rr > 3.0:
-        # Very wide R:R — TP too ambitious
+        penalties.append(f"rr_wide({rr:.1f}):-5")
+    elif rr > 3.5:
         score -= 10
-        penalties.append(f"overwide_rr({rr:.1f}):-10")
+        penalties.append(f"rr_overwide({rr:.1f}):-10")
 
     # Confidence — RECALIBRATED 2026-04-05 on 3500 closed picks (bus task 2):
     #   <0.60 = 42.7% WR (n=911), 0.60-0.64 = 37.9% WR (DANGER, n=663),
