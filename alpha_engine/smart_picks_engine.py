@@ -44,9 +44,13 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
       ml_score       IC ~+0.18  → weight 0.55
       elite_score    IC ~+0.20  → weight 0.20 (normalized 0–120 → 0–1)
       forward_wr     IC ~+0.17  → weight 0.15
-      confidence     IC ~+0.07  → weight 0.10  (was 0.30 — near-zero IC, down-weighted)
+      confidence     IC ~+0.07 (Spearman), Pearson ~0.01 → weight 0.10
+                     Materially weaker than other factors; down-weighted from 0.30
+                     to avoid spurious ranking by high-confidence low-WR strategies.
 
-    Fallback (no ml_score): confidence*0.4 * agreement_scale * ml_null_penalty
+    Fallback (no ml_score): confidence * 0.40 with penalty for single-source picks.
+    The 0.4 multiplier (0.8 × 0.5 penalty) ensures fallback scores do not
+    inadvertently outrank real ml_composite picks.
     """
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
@@ -67,9 +71,10 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
         return (round(score, 4), "ml_composite")
     else:
         # Fallback path — apply penalty so it doesn't beat real composite picks.
-        # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
+        # Result: conf * 0.80 * 0.50 = conf * 0.40.  The 0.50 ml_null_penalty
+        # halves the base to keep fallback picks below typical ml_composite range.
         ml_null_penalty = 0.5
-        score = conf * 0.8 * ml_null_penalty
+        score = conf * 0.8 * ml_null_penalty  # = conf * 0.40
         # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
@@ -882,11 +887,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         except Exception:
             pass  # Fail-open: don't break scoring
 
-    # ── EXPECTED VALUE (EV) BOOST (quant audit 2026-04-07) ───────────────
-    # EV = WR × avg_win_pct − (1−WR) × avg_loss_pct
-    # Strategies with positive EV ≥ 0.5% get a +5 pts boost.
-    # Strategies with negative EV ≤ −0.5% get a −10 pts penalty.
-    # This rewards asymmetric payoff and penalises strategies where losses > wins.
+    # ── EXPECTED VALUE RATIO (EV) BOOST (quant audit 2026-04-07) ────────────
+    # ev_ratio = WR × PF − (1 − WR)
+    #
+    # This is a dimensionless proxy for edge quality (not a %-based EV figure).
+    # Derivation: with PF = avg_win / avg_loss,
+    #   ev_ratio > 0 iff PF > (1−WR)/WR  (i.e., PF exceeds the breakeven ratio)
+    #   ev_ratio >= 0.5 means WR × PF − (1−WR) >= 0.5 — strategy has materially
+    #   positive edge after accounting for losses.
+    # Rewards strategies whose payoff structure justifies their win rate.
     ev_adj = 0
     try:
         _fwd_wr_raw = _trusted_forward_wr(pick)
@@ -896,18 +905,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             if _wr_dec > 1.0:
                 _wr_dec = _wr_dec / 100.0
             _pf = float(_fwd_pf_raw) if _fwd_pf_raw else 0.0
-            # With PF = avg_win / avg_loss: EV_normalized = WR × PF − (1 − WR)
-            # Positive when PF × WR > 1 − WR → PF > (1−WR)/WR
+            # ev_ratio = WR × PF − (1 − WR); positive iff PF > (1−WR)/WR (breakeven PF)
             if _wr_dec > 0 and _pf > 0:
-                _ev_norm = _wr_dec * _pf - (1.0 - _wr_dec)
-                if _ev_norm >= 0.5:
-                    ev_adj = 5  # Strong positive EV (PF > 2× breakeven)
-                elif _ev_norm >= 0.1:
-                    ev_adj = 2  # Mild positive EV
-                elif _ev_norm <= -0.5:
-                    ev_adj = -10  # Clearly negative EV — strategy loses money on average
-                elif _ev_norm < 0:
-                    ev_adj = -5  # Negative EV — demote but don't hard-block
+                _ev_ratio = _wr_dec * _pf - (1.0 - _wr_dec)
+                if _ev_ratio >= 0.5:
+                    ev_adj = 5  # Strong positive EV ratio: WR × PF exceeds breakeven by 0.5
+                elif _ev_ratio >= 0.1:
+                    ev_adj = 2  # Mild positive EV ratio
+                elif _ev_ratio <= -0.5:
+                    ev_adj = -10  # Clearly negative EV ratio — strategy loses in expectation
+                elif _ev_ratio < 0:
+                    ev_adj = -5  # Negative EV ratio — demote but don't hard-block
                 if ev_adj != 0:
                     score = max(0, min(100, score + ev_adj))
                     _ev_label = f"+{ev_adj}" if ev_adj > 0 else str(ev_adj)
