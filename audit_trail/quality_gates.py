@@ -6,10 +6,10 @@ tradeable picks appear on findtorontoevents.ca/audit
 
 Usage:
     from audit_trail.quality_gates import passes_active_gate, passes_smart_gate
-    
+
     if passes_active_gate(pick):
         active_picks.append(pick)
-        
+
     if passes_smart_gate(pick):
         smart_picks.append(pick)
 """
@@ -32,6 +32,7 @@ try:
         SYMBOL_LOCKED_VARIANTS,
         DIRECTION_FILTERED_VARIANTS,
     )
+
     _MUTATIONS_AVAILABLE = True
 except ImportError:
     _MUTATIONS_AVAILABLE = False
@@ -45,6 +46,7 @@ try:
         normalize_wr_percent,
     )
 except ImportError:
+
     def decay_hard_gate_triggers(bt_wr, fwd_wr, n_closed, gap_pp=15.0, min_closed=20):
         return False
 
@@ -55,11 +57,15 @@ except ImportError:
 try:
     from audit_trail.forward_degradation_tracker import _is_rehab_variant_strategy
 except ImportError:
+
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
 
+
 logger = logging.getLogger(__name__)
-_TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I)
+_TECH_ALIGN_RE = re.compile(
+    r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>BUY|SELL)", re.I
+)
 # ── SUPER STRATEGY: Multi-symbol robustness tiers (cached at module load) ──
 # A strategy that profits across many symbols is more trustworthy than one
 # that only works on a single symbol. This is the 'super strategy' concept:
@@ -69,6 +75,7 @@ _TECH_ALIGN_RE = re.compile(r"(?P<aligned>\d+)\s*/\s*(?P<total>\d+)\s*(?P<bias>B
 #   SINGLE_SYMBOL = lowest trust (curve-fit risk)
 _SYMBOL_STRENGTH_TIERS: Dict[str, Any] = {}
 
+
 def _load_symbol_strength_tiers() -> Dict[str, Any]:
     """Load symbol_strength_tiers.json once at module level. Cached."""
     global _SYMBOL_STRENGTH_TIERS
@@ -76,13 +83,18 @@ def _load_symbol_strength_tiers() -> Dict[str, Any]:
         return _SYMBOL_STRENGTH_TIERS
     _tiers_path = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "alpha_engine", "data", "ab_test_portfolios", "symbol_strength_tiers.json"
+        "alpha_engine",
+        "data",
+        "ab_test_portfolios",
+        "symbol_strength_tiers.json",
     )
     try:
         with open(_tiers_path, "r", encoding="utf-8") as f:
             _SYMBOL_STRENGTH_TIERS = json.load(f)
-        logger.info("Loaded symbol_strength_tiers.json: %d strategies",
-                     len(_SYMBOL_STRENGTH_TIERS.get("details", {})))
+        logger.info(
+            "Loaded symbol_strength_tiers.json: %d strategies",
+            len(_SYMBOL_STRENGTH_TIERS.get("details", {})),
+        )
     except (FileNotFoundError, json.JSONDecodeError, OSError) as exc:
         logger.warning("Could not load symbol_strength_tiers.json: %s", exc)
         _SYMBOL_STRENGTH_TIERS = {}
@@ -92,17 +104,24 @@ def _load_symbol_strength_tiers() -> Dict[str, Any]:
 # ── Q12 STREAK MOMENTUM: module-level cache of per-strategy win/loss streaks ──
 _STREAK_CACHE: Dict[str, int] = {}  # strategy -> signed streak (+N wins, -N losses)
 
+
 def _load_streak_cache() -> Dict[str, int]:
     """Load closed_picks.json, compute trailing win/loss streak per strategy."""
     cache: Dict[str, int] = {}
-    _path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "..", "alpha_engine", "data", "closed_picks.json")
+    _path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "alpha_engine",
+        "data",
+        "closed_picks.json",
+    )
     try:
         with open(_path, "r", encoding="utf-8") as f:
             picks = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return cache
     from collections import defaultdict
+
     grouped: Dict[str, list] = defaultdict(list)
     for p in picks:
         strat = p.get("strategy") or ""
@@ -125,38 +144,48 @@ def _load_streak_cache() -> Dict[str, int]:
         cache[strat] = streak
     return cache
 
+
 _STREAK_CACHE = _load_streak_cache()
 
 
 # Quality thresholds
-ACTIVE_PICKS_MIN_SCORE = 0   # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 60   # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
-                             # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
-                             # At threshold=70, ZERO active picks qualify (max live score=60).
-                             # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
-                             # Penalty stacking (Sunday -6, LONG_OVERCONF -25, direction_conflict -12
-                             # applied to 65pct of picks) is destroying genuine signals.
-                             # My earlier raise to 70 was based on closed-pick H1 vs H2 chrono-split,
-                             # but LIVE book has different dynamics — score IS predictive, but
-                             # current calibration floors most picks before they reach 70. Lowering to
-                             # 60 until underlying scoring recalibration lands. Codex closed-pick
-                             # analysis: score 60-69 = 62.7pct WR PF 12.90 (strong edge).
-                             # v1 rationale (superseded): Chrono-split on 2662 closed crypto showed forward-decay
-                             # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
-                             # prevented live picks from reaching 70. Lowering back until recalibration lands.
-SMART_PICKS_MIN_SCORE_EQUITY = 50  # RAISED 30->50 (2026-04-05): EQUITY recent-third floor=50 gives 67%WR PF 3.28
-                                   # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
-                                   # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
-SMART_PICKS_MIN_SCORE_FOREX = 75   # MC sweep (n=367, 2026-04-05): FOREX WR=16% p=0.999 — catastrophic baseline, require much higher score bar
+ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
+SMART_PICKS_MIN_SCORE = 60  # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
+# 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
+# At threshold=70, ZERO active picks qualify (max live score=60).
+# At threshold=60, 1 pick qualifies; at 50, 7 qualify.
+# Penalty stacking (Sunday -6, LONG_OVERCONF -25, direction_conflict -12
+# applied to 65pct of picks) is destroying genuine signals.
+# My earlier raise to 70 was based on closed-pick H1 vs H2 chrono-split,
+# but LIVE book has different dynamics — score IS predictive, but
+# current calibration floors most picks before they reach 70. Lowering to
+# 60 until underlying scoring recalibration lands. Codex closed-pick
+# analysis: score 60-69 = 62.7pct WR PF 12.90 (strong edge).
+# v1 rationale (superseded): Chrono-split on 2662 closed crypto showed forward-decay
+# floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
+# prevented live picks from reaching 70. Lowering back until recalibration lands.
+SMART_PICKS_MIN_SCORE_EQUITY = (
+    50  # RAISED 30->50 (2026-04-05): EQUITY recent-third floor=50 gives 67%WR PF 3.28
+)
+# vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
+# Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
+SMART_PICKS_MIN_SCORE_FOREX = 75  # MC sweep (n=367, 2026-04-05): FOREX WR=16% p=0.999 — catastrophic baseline, require much higher score bar
 SMART_PICKS_MIN_SCORE_COMMODITY = 60  # RAISED 30->60 (2026-04-05 v2): SMART COMMODITY at floor=30 gave 12.5% WR PF 0.54
-                                      # (n=8 post-gate). Prior 47%WR PF 2.78 was on broader closed cohort pre-gate.
-                                      # Post-gate reality much worse. Aligning with CRYPTO floor=60.
-SMART_PICKS_MIN_SCORE_BOND = 40   # NEW 2026-04-05: only 8 closed bonds — conservative default pending more data
+# (n=8 post-gate). Prior 47%WR PF 2.78 was on broader closed cohort pre-gate.
+# Post-gate reality much worse. Aligning with CRYPTO floor=60.
+SMART_PICKS_MIN_SCORE_BOND = (
+    40  # NEW 2026-04-05: only 8 closed bonds — conservative default pending more data
+)
 SMART_PICKS_MIN_SCORE_FUTURES = 60  # NEW 2026-04-05: only 5 futures closed (4 losers + 1 phantom 100x-bug from e146c4da13 fix)
-                                    # Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
-SMART_PICKS_MIN_SCORE_ETF = 40    # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
+# Conservative floor until FUTURES-REVIVAL Phase 2 TSMOM strategy lands + 60-day validation
+SMART_PICKS_MIN_SCORE_ETF = (
+    40  # NEW 2026-04-05: only 4 closed ETFs (3 wins 1 loss) — moderate default
+)
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
-SMART_PICKS_MIN_ML_SCORE = 0.60   # ml_score >= 0.60 required (IC=+0.33)
+SMART_PICKS_MIN_ML_SCORE = (
+    0.60  # NEW: ml_score >= 0.60 required (BEST predictor IC=+0.33)
+)
+# Reject ml_score < 0.50 (22% WR - Kill Zone per dashboard decile test)
 
 # ── PREFERRED STRATEGY-SYMBOL PAIRS (HF-P0 §2.4, 2026-04-05 claude-noncrypto-drilldown) ──
 # Whitelist of empirically vetted (asset_class, strategy, symbol, timeframe) combos from
@@ -166,6 +195,7 @@ SMART_PICKS_MIN_ML_SCORE = 0.60   # ml_score >= 0.60 required (IC=+0.33)
 # Fail-safe: if file missing or malformed, returns empty dict — bonus silently not applied.
 PREFERRED_PAIR_BONUS = 10
 _PREFERRED_PAIRS_CACHE: Optional[Set[Tuple[str, str, str]]] = None
+
 
 def _load_preferred_pairs() -> Set[Tuple[str, str, str]]:
     """Lazy-load cross-asset edge-finder recommended combos as (asset_class, strategy_fragment, symbol_root) set.
@@ -179,6 +209,7 @@ def _load_preferred_pairs() -> Set[Tuple[str, str, str]]:
         return _PREFERRED_PAIRS_CACHE
     import json as _json
     from pathlib import Path as _Path
+
     result: Set[Tuple[str, str, str]] = set()
     try:
         _path = _Path(__file__).parent.parent / "cross_asset_edge_finder_results.json"
@@ -194,12 +225,20 @@ def _load_preferred_pairs() -> Set[Tuple[str, str, str]]:
                 continue
             _asset = _parts[0].strip().upper()
             _strat = _parts[1].strip().upper()
-            _sym = _parts[2].strip().upper().replace("=F", "").replace("=X", "").replace("^", "")
+            _sym = (
+                _parts[2]
+                .strip()
+                .upper()
+                .replace("=F", "")
+                .replace("=X", "")
+                .replace("^", "")
+            )
             result.add((_asset, _strat, _sym))
     except (OSError, ValueError, KeyError):
         pass  # Fail-safe: empty whitelist
     _PREFERRED_PAIRS_CACHE = result
     return result
+
 
 def _matches_preferred_pair(pick: Dict[str, Any]) -> bool:
     """Check if pick matches any whitelisted preferred pair (fuzzy match)."""
@@ -213,14 +252,20 @@ def _matches_preferred_pair(pick: Dict[str, Any]) -> bool:
     elif _ac == "INDEX":
         _ac = "FUTURES"
     _strat = str(pick.get("strategy", "") or "").upper()
-    _sym = str(pick.get("symbol", "") or "").upper().replace("=F", "").replace("=X", "").replace("^", "")
+    _sym = (
+        str(pick.get("symbol", "") or "")
+        .upper()
+        .replace("=F", "")
+        .replace("=X", "")
+        .replace("^", "")
+    )
     # Also strip USDT/USD suffix for crypto-equivalent matching (BTCUSDT <-> BTC)
     _sym_stripped = _sym
     for suffix in ("USDT", "USDC", "BUSD", "USD"):
         if _sym_stripped.endswith(suffix) and len(_sym_stripped) > len(suffix):
-            _sym_stripped = _sym_stripped[:-len(suffix)]
+            _sym_stripped = _sym_stripped[: -len(suffix)]
             break
-    for (_p_ac, _p_strat_frag, _p_sym) in pairs:
+    for _p_ac, _p_strat_frag, _p_sym in pairs:
         if _p_ac != _ac:
             continue
         if _p_sym not in (_sym, _sym_stripped):
@@ -236,6 +281,7 @@ def _matches_preferred_pair(pick: Dict[str, Any]) -> bool:
                 return True
     return False
 
+
 # ── CROSS-ASSET CONFLUENCE BONUS (HF-§extra, 2026-04-05) ──
 # Deferred follow-on from commit 30832eba08 (score floors) and 823d253a1e (preferred pairs).
 # When the same underlying asset has aligned directional signals across 2+ DIFFERENT
@@ -249,17 +295,36 @@ CROSS_ASSET_CONFLUENCE_BONUS = 8
 
 # ETF → underlying asset root mapping (so ETF picks can align with crypto/commodity/equity)
 _ETF_UNDERLYING_MAP = {
-    "BITO": "BTC", "BITI": "BTC", "BTF": "BTC", "GBTC": "BTC", "IBIT": "BTC", "FBTC": "BTC",
-    "ETHE": "ETH", "ETHA": "ETH", "FETH": "ETH", "ETH": "ETH",
-    "GLD": "GC", "IAU": "GC", "GLDM": "GC",
-    "SLV": "SI", "SIVR": "SI",
-    "USO": "CL", "UCO": "CL", "SCO": "CL",
-    "UNG": "NG", "BOIL": "NG", "KOLD": "NG",
-    "SPY": "ES", "VOO": "ES", "IVV": "ES",
-    "QQQ": "NQ", "QQQM": "NQ",
+    "BITO": "BTC",
+    "BITI": "BTC",
+    "BTF": "BTC",
+    "GBTC": "BTC",
+    "IBIT": "BTC",
+    "FBTC": "BTC",
+    "ETHE": "ETH",
+    "ETHA": "ETH",
+    "FETH": "ETH",
+    "ETH": "ETH",
+    "GLD": "GC",
+    "IAU": "GC",
+    "GLDM": "GC",
+    "SLV": "SI",
+    "SIVR": "SI",
+    "USO": "CL",
+    "UCO": "CL",
+    "SCO": "CL",
+    "UNG": "NG",
+    "BOIL": "NG",
+    "KOLD": "NG",
+    "SPY": "ES",
+    "VOO": "ES",
+    "IVV": "ES",
+    "QQQ": "NQ",
+    "QQQM": "NQ",
     "DIA": "YM",
     "IWM": "RTY",
 }
+
 
 def _normalize_symbol_root(symbol: str, asset_class: str) -> Optional[str]:
     """Normalize a symbol to its underlying asset root for cross-class matching.
@@ -280,7 +345,7 @@ def _normalize_symbol_root(symbol: str, asset_class: str) -> Optional[str]:
             # BTCUSDT -> BTC, ETHUSDC -> ETH
             for suffix in ("USDT", "USDC", "BUSD", "USD"):
                 if sym.endswith(suffix) and len(sym) > len(suffix):
-                    return sym[:-len(suffix)]
+                    return sym[: -len(suffix)]
             return sym
         if ac == "FUTURES":
             # GC=F -> GC, BTC1! -> BTC, ES1! -> ES
@@ -304,6 +369,7 @@ def _normalize_symbol_root(symbol: str, asset_class: str) -> Optional[str]:
     except (AttributeError, TypeError):
         return None
 
+
 def _normalize_direction(direction: str) -> Optional[str]:
     """Collapse direction variants to LONG/SHORT."""
     if not direction:
@@ -314,6 +380,7 @@ def _normalize_direction(direction: str) -> Optional[str]:
     if d in ("SHORT", "SELL", "BEARISH"):
         return "SHORT"
     return None
+
 
 def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str, int]:
     """Compute cross-asset confluence counts across all picks.
@@ -338,7 +405,11 @@ def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str
             ac_raw = str(pick.get("asset_class", "") or "").upper().strip()
             if not ac_raw:
                 continue
-            ac_norm = "ETF" if ac_raw == "ETF_LEVERAGED" else ("FUTURES" if ac_raw == "INDEX" else ac_raw)
+            ac_norm = (
+                "ETF"
+                if ac_raw == "ETF_LEVERAGED"
+                else ("FUTURES" if ac_raw == "INDEX" else ac_raw)
+            )
             root = _normalize_symbol_root(pick.get("symbol", ""), ac_raw)
             direction = _normalize_direction(pick.get("direction", ""))
             if not root or not direction:
@@ -363,10 +434,12 @@ def _compute_cross_asset_confluence(all_picks: List[Dict[str, Any]]) -> Dict[str
                 confluence_map[pid] = count
     return confluence_map
 
+
 SMART_PICKS_MAX_CONFIDENCE = 0.95  # Cap overconfident picks
 ACTIVE_PICKS_MIN_RR = 1.0
 SMART_PICKS_MIN_RR = 1.5
-SMART_PICKS_MAX_RR = 3.5       # R:R ceiling — widened: golden combo is R:R 2.0-3.0
+SMART_PICKS_MAX_RR = 3.5  # R:R ceiling — widened: docstring golden combo is R:R 2.0-3.0, old 1.75 was too narrow
+SMART_PICKS_MIN_ML_SCORE = 0.0  # Disabled - ML scores not currently populated
 SMART_PICKS_MIN_TRUST_SCORE = 5  # Exclude LOW/AVOID smart picks
 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE = 5  # Keep weak non-crypto rows out of active
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
@@ -391,35 +464,31 @@ ALLOWED_SOURCE_TIERS = {"TOP_TIER", "PROVEN", "WATCH"}
 PERMANENTLY_KILLED_STRATEGIES = {
     # Copy-trader sentiment (not real copy trading)
     "binance_smart_money",
-    
     # Proven losers
     "hl_funding_fade",
     "cta_tsmom_blend",
     "yahoo_analyst_consensus",
     "winner_pattern_precursor",
     "inverse_winner_pattern_precursor",
-    
     # Rapid Fire now_picks.json banned strategies (2026-04-02 leak fix: 183/500 picks were from these)
-    "macd_crossover",                             # 25-31% WR LONG/SHORT, 139 leaked picks
-    "rsi_overbought",                             # 29% WR SHORT, -17.1% PnL, 44 leaked picks
-
+    "macd_crossover",  # 25-31% WR LONG/SHORT, 139 leaked picks
+    "rsi_overbought",  # 29% WR SHORT, -17.1% PnL, 44 leaked picks
     # 0% WR strategies ( bleeding capital, identified 2026-03-26)
-    "stoch-rsi-crypto",                           # 0% WR, -$4,000
-    "keltner_compression_expansion_doge",         # 2.2% WR, -$57
-    "keltner_compression_expansion_doge_v1",      # 0% WR baseline
-    "macd-momentum",                              # 0% WR, -$28,340
+    "stoch-rsi-crypto",  # 0% WR, -$4,000
+    "keltner_compression_expansion_doge",  # 2.2% WR, -$57
+    "keltner_compression_expansion_doge_v1",  # 0% WR baseline
+    "macd-momentum",  # 0% WR, -$28,340
     # "MeanReversionBB",  # REHABBED 2026-04-05 claude-bus-setup: 77.8% WR +25.4% PnL n=18
     #   on closed picks, PF=4.17, bootstrap 95% CI [+0.88, +2.65]% avgPnL, perm p=0.002.
     #   Only LINK-USD loses (33% WR, -2.3%). See TESTING_PROTOCOL §Stage 1.
     #   Block added to BLOCKED_STRATEGY_SYMBOL_PAIRS.
-    "battleground_vwap_1h_mut",                   # 0% WR, -$24,000
-    "vwap_deviation_reversion_doge",              # 0% WR
-    "st_multi_day_momentum",                      # 0% rolling WR
-    "hh-hl-scout",                                # 0% rolling WR
+    "battleground_vwap_1h_mut",  # 0% WR, -$24,000
+    "vwap_deviation_reversion_doge",  # 0% WR
+    "st_multi_day_momentum",  # 0% rolling WR
+    "hh-hl-scout",  # 0% rolling WR
     # "claude_ml_moderate_mut",  # REHABBED 2026-04-05 claude-bus-setup: 52% WR +12.2% PnL n=25.
     #   Passes TESTING_PROTOCOL Stage 1: 2 qualifying symbols (SEI 100% WR n=5, JUP 60% WR n=5,
     #   both PF>=1.2). Loser symbols (IMX, TIA) added to BLOCKED_STRATEGY_SYMBOL_PAIRS.
-    
     # crypto_soc family - extensive 0% WR bleeders
     "crypto_soc_delta_divergence_a03_v1",
     "crypto_soc_dynamic_risk_heat_a02_v1",
@@ -447,45 +516,40 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "crypto_soc_regime_filters_a08_v1",
     "crypto_soc_regime_filters_a10_v1",
     "crypto_soc_vol_expansion_index_a08_v1",
-    
     # Additional 0% WR strategies from kill list analysis
-    "kimi_lgbm_features",                         # 0% WR, -$43,420
-    "stocktwits:QuietZonePlayers",                # 0% WR, -$36,000
+    "kimi_lgbm_features",  # 0% WR, -$43,420
+    "stocktwits:QuietZonePlayers",  # 0% WR, -$36,000
     # "ttm_squeeze",                              # REMOVED 2026-04-04: unfairly tested (3/5 grade-gated,
     #                                              # only 2 real trades). John Carter's BB-inside-KC squeeze
     #                                              # has documented 60-75% WR on equities. Needs 50+ trades
     #                                              # across equities/forex/crypto before kill decision.
-    "irb_hoffman",                                # 0% WR, -$35,500
-    "corr_kama_adaptive",                         # 0% WR, -$32,000
-    "Meta Learner",                               # 0% WR, -$32,000
-    "multi_timeframe_ema_stack",                  # 0% WR, -$29,040
-    "GPX_Gen10_2a4b0b",                           # 0% WR, -$24,000
-    "lower_wick_absorption",                      # 13% WR, -$24,000
-
+    "irb_hoffman",  # 0% WR, -$35,500
+    "corr_kama_adaptive",  # 0% WR, -$32,000
+    "Meta Learner",  # 0% WR, -$32,000
+    "multi_timeframe_ema_stack",  # 0% WR, -$29,040
+    "GPX_Gen10_2a4b0b",  # 0% WR, -$24,000
+    "lower_wick_absorption",  # 13% WR, -$24,000
     # Anti-predictive ML timeframes
     # (block all 15m models, keep 1h/4h/1d)
-
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
-    "quan_engine_scalp",                          # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
-    "quan_engine_position",                       # 0% WR, -$995, 100% SL exits
+    "quan_engine_scalp",  # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
+    "quan_engine_position",  # 0% WR, -$995, 100% SL exits
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
-    "maplestax_vwap_cbc_flip",                    # 12% WR, avg score=1, -4.98% avg PnL
+    "maplestax_vwap_cbc_flip",  # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
-    "flash-crash-reversal",                       # 0% WR active, -3.65% avg PnL
+    "flash-crash-reversal",  # 0% WR active, -3.65% avg PnL
     # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
     # (NFLX, ARM, GOOG, LIN, UNH, LLY, IBM, GOOGL, GS, PFE). Historical crypto WR was poor but EQUITY
     # application is working. Move to mutation/rehabilitation track per mutate-before-kill policy.
     # "goldmine_1x_consensus",  # was 24% crypto WR, now +3-4% EQUITY winners
     # "goldmine_2x_consensus",  # was 29% crypto WR, now +2.5% EQUITY winners
     # "goldmine_3x_consensus",  # was 12% crypto WR, now +2.2% EQUITY winners
-
     # 2026-04-02: Closed pick analysis — worst strategy+direction combos
-    "st_rsi_momentum_confluence",                  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
-    "crypto_roc_acceleration_trend_v1",            # 20% WR LONG (1W/4L)
-    "crypto_drawdown_convexity_recovery_v1",       # 25% WR SHORT (2W/6L)
-    "futures_ema_stack_momentum",                  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
-
+    "st_rsi_momentum_confluence",  # 10% WR LONG (10W/95L, -296.5% PnL!) — WORST in entire system
+    "crypto_roc_acceleration_trend_v1",  # 20% WR LONG (1W/4L)
+    "crypto_drawdown_convexity_recovery_v1",  # 25% WR SHORT (2W/6L)
+    "futures_ema_stack_momentum",  # 0/4=0% WR, 7 active zombie picks — killed 2026-04-02
     # 2026-04-04: MUTATION CANDIDATES — NOT killed, moved to inverse/symbol-lock pipeline
     # Per user policy: oppose killing strategies, prefer inverse/DNA mutation/symbol-lock/TP-SL tweak
     # "claude_gainer_1h",         # 14.3% WR LONG → inverse_claude_gainer_1h = 85.7% WR (VALIDATED)
@@ -493,11 +557,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # "widened_tp_momentum_carry",# 22.2% WR → try tighter TP/SL or inverse
     # "Extreme Fear Contrarian Buy",# 20% WR → distinct from st_fear_greed_contrarian(87.7%!), try inverse
     # "crypto_adx_pullback_trendresume_v1", # 14.3% WR → try inverse or different symbols
-
     # 2026-04-04: ml_crypto_predictor LONG killed per copilot-quant-audit (responsible for -15238% cum PnL)
     # ONLY LONG direction killed — SHORT variants work (100% WR combos on FETUSDT, SUIUSDT already in _100WR_COMBOS)
     # Per mutate-before-kill: the SHORT signal has edge, LONG does not. Use ml_crypto_predictor_short_only mutation.
-    "ml_crypto_predictor",                         # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
+    "ml_crypto_predictor",  # LONG 0% WR, 41 trades, contributes -15238% — SHORT variants retained
 }
 
 # FIX: Case-insensitive kill check. Picks arrive as lowercase but kill list has mixed case.
@@ -508,10 +571,10 @@ _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 # Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
 # The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
 DIRECTION_SPECIFIC_LOSERS = {
-    ("rsi_overbought", "SHORT"): -15,           # 29% WR, -17.1% PnL on SHORTs
-    ("macd_crossover", "LONG"): -15,            # 31% WR on LONGs
-    ("macd_crossover", "SHORT"): -10,           # 25% WR on SHORTs
-    ("luxalgo_confluence", "LONG"): -10,        # 35% WR on LONGs
+    ("rsi_overbought", "SHORT"): -15,  # 29% WR, -17.1% PnL on SHORTs
+    ("macd_crossover", "LONG"): -15,  # 31% WR on LONGs
+    ("macd_crossover", "SHORT"): -10,  # 25% WR on SHORTs
+    ("luxalgo_confluence", "LONG"): -10,  # 35% WR on LONGs
     ("crypto_mtf_ema_slope_alignment_v1", "SHORT"): -12,  # 12% WR on SHORTs
 }
 
@@ -529,11 +592,11 @@ BLOCKED_ASSET_CLASSES = {"FUTURES"}
 # EQUITY leads with 67.2% WR +105.7% PnL PF 2.17 — hedge-fund grade.
 # Removed in b517808f0b by mistake; restored here with attribution data backing.
 ASSET_CLASS_BONUSES = {
-    "EQUITY": 8,      # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
-    "BOND": 5,        # 50.0% WR, PF 25.90, small sample (8 trades)
-    "ETF": 5,         # 75.0% WR, small sample (4 trades)
-    "FOREX": 4,       # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
-    "CRYPTO": 0,      # 49.8% WR baseline, 1000 trades
+    "EQUITY": 8,  # 67.2% WR, +105.7% PnL, PF 2.17, 61 trades
+    "BOND": 5,  # 50.0% WR, PF 25.90, small sample (8 trades)
+    "ETF": 5,  # 75.0% WR, small sample (4 trades)
+    "FOREX": 4,  # 55.7% WR, +3.1% PnL, PF 2.12, 61 trades
+    "CRYPTO": 0,  # 49.8% WR baseline, 1000 trades
     "COMMODITY": -3,  # 52.5% WR, -0.6% PnL, PF 0.97, 61 trades (break-even)
     # FUTURES handled by BLOCKED_ASSET_CLASSES (-60)
 }
@@ -542,16 +605,16 @@ ASSET_CLASS_BONUSES = {
 # NOTE: This set is referenced by both the penalty scorer AND the pick filter.
 # There is NO separate BLOCKED_SYMBOLS below — all symbol blocks go HERE.
 BLOCKED_SYMBOLS = {
-    "MATICUSDT",   # 424 trades, 0% WR, -63.60% total PnL — delisted, phantom TIME_EXIT trades
-    "UUSDT",       # 14 trades, 0% WR — broken symbol
-    "XMR",         # 23 trades, 0% WR, -115% PnL — most destructive symbol (codebuff confirmed)
-    "XMRUSDT",     # alias for XMR — same 0% WR, -115% PnL data
-    "ENAUSDT",     # 8 trades, 12.5% WR, -15.6% PnL
-    "IMXUSDT",     # 7 trades, 0% WR, -12.6% PnL
-    "KASUSDT",     # 12% WR, 25 trades — P1 kill
+    "MATICUSDT",  # 424 trades, 0% WR, -63.60% total PnL — delisted, phantom TIME_EXIT trades
+    "UUSDT",  # 14 trades, 0% WR — broken symbol
+    "XMR",  # 23 trades, 0% WR, -115% PnL — most destructive symbol (codebuff confirmed)
+    "XMRUSDT",  # alias for XMR — same 0% WR, -115% PnL data
+    "ENAUSDT",  # 8 trades, 12.5% WR, -15.6% PnL
+    "IMXUSDT",  # 7 trades, 0% WR, -12.6% PnL
+    "KASUSDT",  # 12% WR, 25 trades — P1 kill
     # Data quality / redenomination blocks (merged from second definition)
-    "KATUSDT",     # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
-    "TRXUSDT",     # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
+    "KATUSDT",  # Token redenomination: entry 0.0108 -> live 0.1408 (13x jump)
+    "TRXUSDT",  # -10,064% PnL (103% of ALL negative crypto PnL). Blacklisted 2026-04-02.
 }
 
 # ── Dashboard Visibility Filters: Hard-rejects that suppress picks ──
@@ -560,7 +623,7 @@ BLOCKED_SYMBOLS = {
 # These systems are HARD-BLOCKED - their picks are completely hidden from all views.
 # Sync with template.html's BLOCKED_SYSTEMS.
 BLOCKED_SOURCE_SYSTEMS = {
-    "mercury2_fast",          # 14 trades, 25% WR, -639% PnL, PF 0.02
+    "mercury2_fast",  # 14 trades, 25% WR, -639% PnL, PF 0.02
     # 2026-04-05: RE-BLOCKED per user data verification (re-audit 2026-04-05):
     # stocks_competition: 33.5% WR, -304.2% cum PnL on n=281 closed - BLEEDING
     # fast_stocks_competition: 14.3% WR, -41.0% cum on n=21
@@ -568,16 +631,16 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    "kimi_signal_tracking",   # 22 trades, 18.2% WR, -126% PnL, PF 0.20
-    "ml_bg_system_a",         # 19 trades, 10.5% WR, -50% PnL, PF 0.14
-    "ml_bg_system_b",         # 19 trades, 5.6% WR, -55% PnL, PF 0.02
-    "ml_crypto_pred_v12",     # 117 trades, 36.8% WR, -32% PnL, PF 0.55
-    "crypto_winners",         # 48 trades, 39.6% WR, PF 0.30
-    "ml_bg_system_c",         # 5 trades, 0% WR
-    "ml_bg_ensemble",         # 8 trades, 0% WR, -33% PnL
-    "signal_validation",      # 10 trades, 0% WR, -18.4% PnL
-    "ml_bg_system_f",         # 7 trades, 0% WR, -37.8% PnL
-    "rocket_scanner",         # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
+    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
+    "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
+    "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
+    "crypto_winners",  # 48 trades, 39.6% WR, PF 0.30
+    "ml_bg_system_c",  # 5 trades, 0% WR
+    "ml_bg_ensemble",  # 8 trades, 0% WR, -33% PnL
+    "signal_validation",  # 10 trades, 0% WR, -18.4% PnL
+    "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
+    "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
     # "claude_gainer",        # 14.3% WR → inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR → needs confluence filter + symbol-lock mutation
@@ -635,8 +698,8 @@ PROVEN_INVERSE_STRATEGIES = {
 # Based on analysis: 13 strategies with WR >= 50% and positive avg PnL
 # See: analyze_short_strategies.py
 PROFITABLE_SHORT_STRATEGIES = {
-    "tsmom_strategy",    # 2026-04-05: KITE SHORT won on ALL 5 TV books (+2.24 to +8.6%).
-    "tsmom_volscaled",   # Leveraged-inverse-alt SHORTs during weak-alt regime. Live-validated.
+    "tsmom_strategy",  # 2026-04-05: KITE SHORT won on ALL 5 TV books (+2.24 to +8.6%).
+    "tsmom_volscaled",  # Leveraged-inverse-alt SHORTs during weak-alt regime. Live-validated.
     "funding_momentum",  # 60.4% WR, +0.12% avg PnL, 106 trades
     # REMOVED: rolling 7d WR collapsed vs baseline on audit — no SHORT exemption
     "crypto_kalman_trend_residual_reversion_v1",  # 80% WR, +2.20% avg PnL, 5 trades
@@ -669,27 +732,30 @@ _ROLLING_7D_DEGRADE_LOWER = {
 # Per-symbol strategy blocks: specific (strategy, symbol) pairs with proven 0% WR
 # Data: quan_engine_scalp on MATICUSDT = 0 wins / 239 losses = -35.85% PnL
 BLOCKED_STRATEGY_SYMBOL_PAIRS = {
-    ("quan_engine_scalp", "MATICUSDT"),   # 0/239 WR, -35.85% PnL
-    ("quan_engine_scalp", "ADAUSDT"),     # 0/7 WR, -4.19% PnL
-    ("quan_engine_scalp", "ICPUSDT"),     # 4/37 WR (10.8%), -16.40% PnL
-    ("quan_engine_scalp", "SOLUSDT"),     # 3/20 WR (15%), -8.02% PnL
+    ("quan_engine_scalp", "MATICUSDT"),  # 0/239 WR, -35.85% PnL
+    ("quan_engine_scalp", "ADAUSDT"),  # 0/7 WR, -4.19% PnL
+    ("quan_engine_scalp", "ICPUSDT"),  # 4/37 WR (10.8%), -16.40% PnL
+    ("quan_engine_scalp", "SOLUSDT"),  # 3/20 WR (15%), -8.02% PnL
     # 2026-04-05 claude-bus-setup (bus task 3): enhanced_ml_A_xgboost per-symbol
     # audit on 104 closed picks. Strategy overall 32.7%WR PF=0.73. Winners kept
     # (SEI 100%, CHZ 86%, JTO 57%, ETC 100% — mutate-before-kill policy).
     # These specific symbol-pairs have proven 0-33% WR + negative PnL: hard-block.
-    ("enhanced_ml_A_xgboost", "TRXUSDT"),   # 0/38 WR, -76% PnL (worst) — already -20 penalty, now hard-block
-    ("enhanced_ml_A_xgboost", "FILUSDT"),   # 2/9 WR (22%), -8% PnL
-    ("enhanced_ml_A_xgboost", "TIAUSDT"),   # 0/3 WR, -6% PnL
-    ("enhanced_ml_A_xgboost", "FETUSDT"),   # 0/2 WR, -4% PnL
-    ("enhanced_ml_A_xgboost", "SOLUSDT"),   # 0/2 WR, -4% PnL
-    ("enhanced_ml_A_xgboost", "WLDUSDT"),   # 1/3 WR (33%), -1% PnL
+    (
+        "enhanced_ml_A_xgboost",
+        "TRXUSDT",
+    ),  # 0/38 WR, -76% PnL (worst) — already -20 penalty, now hard-block
+    ("enhanced_ml_A_xgboost", "FILUSDT"),  # 2/9 WR (22%), -8% PnL
+    ("enhanced_ml_A_xgboost", "TIAUSDT"),  # 0/3 WR, -6% PnL
+    ("enhanced_ml_A_xgboost", "FETUSDT"),  # 0/2 WR, -4% PnL
+    ("enhanced_ml_A_xgboost", "SOLUSDT"),  # 0/2 WR, -4% PnL
+    ("enhanced_ml_A_xgboost", "WLDUSDT"),  # 1/3 WR (33%), -1% PnL
     # 2026-04-05 claude-bus-setup: REHAB BLOCKS (un-killed strategies, bad symbol pairs)
     # MeanReversionBB re-activated (77.8% WR overall, PF=4.17). Single blocker:
-    ("MeanReversionBB", "LINK-USD"),              # 1/3 WR (33%), -2.3% PnL — only loser
+    ("MeanReversionBB", "LINK-USD"),  # 1/3 WR (33%), -2.3% PnL — only loser
     # claude_ml_moderate_mut re-activated (52% WR overall, 2 qualifying symbols).
     # Losers:
-    ("claude_ml_moderate_mut", "IMXUSDT"),        # 1/7 WR (12%), -10.1% PnL — worst
-    ("claude_ml_moderate_mut", "TIAUSDT"),        # 0/3 WR, -4.2% PnL
+    ("claude_ml_moderate_mut", "IMXUSDT"),  # 1/7 WR (12%), -10.1% PnL — worst
+    ("claude_ml_moderate_mut", "TIAUSDT"),  # 0/3 WR, -4.2% PnL
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
@@ -698,8 +764,8 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
 
 # PnL sanity bounds — if computed PnL is outside these bounds and entry/live math
 # disagrees, the pick has a data quality issue and should be flagged.
-PNL_SANITY_MAX = 200.0   # No single pick should show >200% PnL
-PNL_SANITY_MIN = -50.0   # No active pick should be beyond -50% without SL firing
+PNL_SANITY_MAX = 200.0  # No single pick should show >200% PnL
+PNL_SANITY_MIN = -50.0  # No active pick should be beyond -50% without SL firing
 
 # Asset-aware blocks for systems/strategies that are dragging down low-WR
 # non-crypto books. Keep this narrow so verified PM/pro-trader sources still flow.
@@ -891,7 +957,9 @@ def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
         return False
     # If TP and SL are both present, check directional consistency
     if tp > 0 and sl > 0:
-        direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
+        direction = str(
+            pick.get("direction", pick.get("signal_type", "LONG")) or ""
+        ).upper()
         if direction in ("LONG", "BUY"):
             return tp > entry > sl
         if direction in ("SHORT", "SELL"):
@@ -913,7 +981,9 @@ def _trade_rr(pick: Dict[str, Any]) -> float:
     if entry <= 0 or tp <= 0 or sl <= 0 or entry == sl:
         return 0.0
 
-    direction = str(pick.get("direction", pick.get("signal_type", "LONG")) or "").upper()
+    direction = str(
+        pick.get("direction", pick.get("signal_type", "LONG")) or ""
+    ).upper()
     if direction in ("LONG", "BUY"):
         return (tp - entry) / (entry - sl) if tp > entry > sl else 0.0
     if direction in ("SHORT", "SELL"):
@@ -951,16 +1021,16 @@ def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
     """Calculate age in hours from timestamp string."""
     if not timestamp_str:
         return 0.0
-    
+
     try:
         # Try ISO format
-        if 'T' in timestamp_str:
-            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+        if "T" in timestamp_str:
+            dt = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
         else:
             # Try common formats
-            for fmt in ['%Y-%m-%d %H:%M:%S', '%Y-%m-%d']:
+            for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d"]:
                 try:
                     dt = datetime.strptime(timestamp_str, fmt)
                     dt = dt.replace(tzinfo=timezone.utc)
@@ -969,7 +1039,7 @@ def _calculate_age_hours(timestamp_str: Optional[str]) -> float:
                     continue
             else:
                 return 0.0
-        
+
         now = datetime.now(timezone.utc)
         age = now - dt
         return age.total_seconds() / 3600
@@ -1035,7 +1105,9 @@ def _trust_tier(pick: Dict[str, Any]) -> str:
 
 def _has_source_provenance(pick: Dict[str, Any]) -> bool:
     """Return True when a pick has an explicit, non-placeholder source."""
-    source = str(pick.get("source_system", pick.get("source", "")) or "").strip().lower()
+    source = (
+        str(pick.get("source_system", pick.get("source", "")) or "").strip().lower()
+    )
     return bool(source and source not in {"unknown", "none", "null", "nan"})
 
 
@@ -1046,7 +1118,10 @@ def _has_strong_audited_pm_history(pick: Dict[str, Any]) -> bool:
     """
     source = str(pick.get("source_system", "") or "").lower()
     strategy = str(pick.get("strategy", "") or "").lower()
-    if source != "prediction_market_consensus" and strategy != "prediction_market_consensus":
+    if (
+        source != "prediction_market_consensus"
+        and strategy != "prediction_market_consensus"
+    ):
         return False
 
     history_wr = max(
@@ -1094,7 +1169,7 @@ def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
     direction = pick.get("direction", "LONG").upper()
     if direction != "SHORT":
         return False
-    
+
     strategy = pick.get("strategy", "")
     return strategy in PROFITABLE_SHORT_STRATEGIES
 
@@ -1147,10 +1222,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         # Tiered penalty based on confidence level
         if _conf_raw >= 0.90:
             score -= 18  # Reduced from -25: worst bucket is 0.90-0.95 (36% WR)
-            penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-18")
+            penalties.append(
+                f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-18"
+            )
         else:
             score -= 15
-            penalties.append(f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-15")
+            penalties.append(
+                f"confidence_trap(conf={_conf_raw:.2f},elite={_elite:.0f}):-15"
+            )
 
     # Killed strategies get heavy penalty but still show (so user sees them flagged)
     if strategy.lower() in _KILLED_STRATEGIES_LOWER:
@@ -1180,11 +1259,15 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Also quan_engine+ETCUSDT, kimi+AVAXUSDT.
     _sym_up = str(pick.get("symbol", "") or "").upper()
     _mastered_pairs = {
-        ("claude_gainer_st", "ARBUSDT"), ("claude_gainer_st", "DOTUSDT"),
-        ("claude_gainer_st", "SOLUSDT"), ("claude_gainer_st", "BNBUSDT"),
-        ("claude_gainer_st", "SUIUSDT"), ("claude_gainer_st", "DOGEUSDT"),
+        ("claude_gainer_st", "ARBUSDT"),
+        ("claude_gainer_st", "DOTUSDT"),
+        ("claude_gainer_st", "SOLUSDT"),
+        ("claude_gainer_st", "BNBUSDT"),
+        ("claude_gainer_st", "SUIUSDT"),
+        ("claude_gainer_st", "DOGEUSDT"),
         ("claude_gainer_st", "ADAUSDT"),
-        ("quan_engine", "ETCUSDT"), ("kimi_riseoftheclaw", "AVAXUSDT"),
+        ("quan_engine", "ETCUSDT"),
+        ("kimi_riseoftheclaw", "AVAXUSDT"),
     }
     for _ms, _msym in _mastered_pairs:
         if _ms in _strat_low and _sym_up.startswith(_msym):
@@ -1196,9 +1279,19 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Validated on 525 closed picks, overall 61.9% WR. Per-symbol LONG verified:
     # LTC 96% (n=25), BNB 93% (n=28), TRX 85% (n=13), XRP 82% (n=34), DOT 77% (n=35), LINK 75% (n=12).
     # Boost is LARGER than mastered_pair because WR>75% on all 6 pairs.
-    _sharp_fear_greed = {"LTCUSDT","BNBUSDT","TRXUSDT","XRPUSDT","DOTUSDT","LINKUSDT"}
-    if ("fear_greed" in _strat_low and _dir_up in ("LONG","BUY")
-        and any(_sym_up.startswith(s) for s in _sharp_fear_greed)):
+    _sharp_fear_greed = {
+        "LTCUSDT",
+        "BNBUSDT",
+        "TRXUSDT",
+        "XRPUSDT",
+        "DOTUSDT",
+        "LINKUSDT",
+    }
+    if (
+        "fear_greed" in _strat_low
+        and _dir_up in ("LONG", "BUY")
+        and any(_sym_up.startswith(s) for s in _sharp_fear_greed)
+    ):
         score += 12
         penalties.append(f"sharp_fear_greed+{_sym_up[:8]}:+12")
 
@@ -1208,7 +1301,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _ac_quality = str(pick.get("asset_class", "") or "").upper()
     _trust_val = _float(pick.get("trust_score") or 0)
     _sfwd_wr = _float(pick.get("strat_fwd_wr") or 0)
-    if _sfwd_wr > 1.5: _sfwd_wr = _sfwd_wr / 100.0
+    if _sfwd_wr > 1.5:
+        _sfwd_wr = _sfwd_wr / 100.0
     _sfwd_pf = _float(pick.get("strat_fwd_pf") or 0)
     if _ac_quality == "CRYPTO" and _trust_val >= 3.5 and _sfwd_wr >= 0.50:
         score += 7
@@ -1238,7 +1332,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         _tp_dist = _tp_dist / 100.0
     if _ac_quality == "EQUITY" and _tp_dist > 0.08:
         score -= 20
-        penalties.append(f"equity_greedy_tp(tp_dist={_tp_dist*100:.1f}pct):-20")
+        penalties.append(f"equity_greedy_tp(tp_dist={_tp_dist * 100:.1f}pct):-20")
 
     # 2026-04-05: CRYPTO wf_p_value<0.01 - strongest statistical filter.
     # 63.2% WR n=552 vs 36% at p>0.224 (from factor deep-dive P4).
@@ -1384,7 +1478,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 12  # 77% WR - 31pp edge
         penalties.append("wf_strong:+12")
     elif wf_verdict == "VIABLE":
-        score += 4   # 56% WR - 10pp edge
+        score += 4  # 56% WR - 10pp edge
         penalties.append("wf_viable:+4")
     elif wf_verdict in {"DECAYING", "WEAK", "WARNING"}:
         score -= 10
@@ -1425,7 +1519,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Portfolio A lesson: stale picks LOSE. ADAUSDT SHORT from 12h+ old data hit SL.
     # Fresh picks (<6h) are dramatically better than stale ones.
     # Aggressive age penalty for crypto — prices move fast.
-    created = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    created = (
+        pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    )
     if created:
         age_hours = _calculate_age_hours(created)
         asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
@@ -1511,9 +1607,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # for concentration is triple-counting (they already carry their own
     # strategy_concentration_multiplier=0.25 in source score breakdown).
     _strat_lower = str(strategy or "").lower()
-    _is_per_symbol_stack = (
-        "_ensemble_stack" in _strat_lower
-        and ("ml_enhanced_" in _strat_lower or "per_symbol_" in _strat_lower)
+    _is_per_symbol_stack = "_ensemble_stack" in _strat_lower and (
+        "ml_enhanced_" in _strat_lower or "per_symbol_" in _strat_lower
     )
     conc_penalty = 0 if _is_per_symbol_stack else _concentration_penalty(pick)
     if conc_penalty > 0:
@@ -1650,7 +1745,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         # This combo = 1.7% WR on 481 picks — toxic
         score -= 15
         penalties.append("toxic_strat_combo(propfirm+triple_ema):-15")
-    elif "corr_hma_trend" in _strats_agreed and "fear_greed_contrarian" in _strats_agreed:
+    elif (
+        "corr_hma_trend" in _strats_agreed and "fear_greed_contrarian" in _strats_agreed
+    ):
         # This combo = 70.6% WR on 34 picks — golden
         score += 10
         penalties.append("golden_strat_combo(hma+fgc):+10")
@@ -1670,7 +1767,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if n_sources >= 5:
         if weak_edge:
             score -= 10
-            penalties.append(f"crowded_consensus_weak_edge({n_sources}|{edge_wr:.0%}):-10")
+            penalties.append(
+                f"crowded_consensus_weak_edge({n_sources}|{edge_wr:.0%}):-10"
+            )
         elif proven_edge:
             score += 6
             penalties.append(f"crowded_consensus_proven({n_sources}):+6")
@@ -1710,7 +1809,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Multi-source picks are exempt — confluence IS their edge signal.
     _ml = pick.get("ml_score")
     _ml_comp = pick.get("ml_composite_score")
-    if (_ml is None or _float(_ml) <= 0) and (_ml_comp is None or _float(_ml_comp) <= 0):
+    if (_ml is None or _float(_ml) <= 0) and (
+        _ml_comp is None or _float(_ml_comp) <= 0
+    ):
         if n_sources < 2:
             score -= 20
             penalties.append(f"null_ml_solo_source({n_sources}):-20")
@@ -1728,12 +1829,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if bias and direction:
         bullish_bias = bias in ("BULL", "BULLISH", "BUY", "STRONG BUY", "STRONG_BUY")
         bearish_bias = bias in ("BEAR", "BEARISH", "SELL", "STRONG SELL", "STRONG_SELL")
-        if (direction in ("LONG", "BUY") and bullish_bias) or \
-           (direction in ("SHORT", "SELL") and bearish_bias):
+        if (direction in ("LONG", "BUY") and bullish_bias) or (
+            direction in ("SHORT", "SELL") and bearish_bias
+        ):
             score += 8
             penalties.append("htf_aligned:+8")
-        elif (direction in ("LONG", "BUY") and bearish_bias) or \
-             (direction in ("SHORT", "SELL") and bullish_bias):
+        elif (direction in ("LONG", "BUY") and bearish_bias) or (
+            direction in ("SHORT", "SELL") and bullish_bias
+        ):
             score -= 8
             penalties.append("htf_misaligned:-8")
 
@@ -1802,13 +1905,19 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     )
     if strat_fwd_wr >= 0.60 and strat_fwd_trades >= 10:
         score += 12
-        penalties.append(f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12")
+        penalties.append(
+            f"strat_wr_proven({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+12"
+        )
     elif strat_fwd_wr >= 0.50 and strat_fwd_trades >= 5:
         score += 6
-        penalties.append(f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+6")
+        penalties.append(
+            f"strat_wr_decent({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):+6"
+        )
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
         score -= 10
-        penalties.append(f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10")
+        penalties.append(
+            f"strat_wr_poor({strat_fwd_wr:.0%}/{strat_fwd_trades:.0f}t):-10"
+        )
 
     # 10. Multi-timeframe support breadth, made direction-aware.
     tech_buy_tfs = _int(pick.get("technical_buy_tfs", 0))
@@ -1853,14 +1962,16 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     sym_track_total = _int(pick.get("sym_track_total", 0))
     if sym_track_wr is not None and sym_track_total >= 3:
         if sym_track_wr < 45:
-            score -= 35 # Heavy penalty for proven losers on this symbol
+            score -= 35  # Heavy penalty for proven losers on this symbol
             penalties.append(f"bad_sym_track({sym_track_wr}%):-35")
         elif sym_track_wr >= 45 and sym_track_wr < 55:
             score -= 10
             penalties.append(f"mediocre_sym_track({sym_track_wr}%):-10")
         elif sym_track_wr >= 65:
             score += 15
-            penalties.append(f"proven_sym_track({sym_track_wr}%/n={sym_track_total}):+15")
+            penalties.append(
+                f"proven_sym_track({sym_track_wr}%/n={sym_track_total}):+15"
+            )
 
     # Mercury 2 quality flag penalty
     m2_flags = pick.get("quality_flags", [])
@@ -1884,7 +1995,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"meta_label_reject({meta_score:.2f}):-15")
 
     # Track record bonus (98% NULL but +97% WR spread when populated)
-    track_record = _float(pick.get("track_record", pick.get("sb_strategy_track_record", 0)))
+    track_record = _float(
+        pick.get("track_record", pick.get("sb_strategy_track_record", 0))
+    )
     if track_record > 0:
         if track_record >= 80:
             score += 12
@@ -1904,12 +2017,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Data: quan_engine LONG 29% WR (387 trades), ml_crypto_predictor LONG 0% WR (41)
     # If a strategy is a known bad LONG predictor, heavily penalize LONG picks from it
     _INVERSE_LONG_PENALTIES = {
-        "ml_crypto_predictor": -20,   # 0% WR on LONGs (41 trades)
-        "quan_engine": -15,           # 29% WR on LONGs (387 trades)
-        "atr_regime_rsi": -12,        # 23% WR on LONGs (26 trades)
-        "ensemble": -10,              # 24% WR on LONGs (45 trades)
-        "enhanced_ml_a_xgboost": -10, # 29% WR on LONGs (24 trades)
-        "macd_crossover": -10,        # 25% WR on LONGs (8 trades)
+        "ml_crypto_predictor": -20,  # 0% WR on LONGs (41 trades)
+        "quan_engine": -15,  # 29% WR on LONGs (387 trades)
+        "atr_regime_rsi": -12,  # 23% WR on LONGs (26 trades)
+        "ensemble": -10,  # 24% WR on LONGs (45 trades)
+        "enhanced_ml_a_xgboost": -10,  # 29% WR on LONGs (24 trades)
+        "macd_crossover": -10,  # 25% WR on LONGs (8 trades)
     }
     if direction in ("LONG", "BUY"):
         for inv_strat, inv_penalty in _INVERSE_LONG_PENALTIES.items():
@@ -1923,7 +2036,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Data: R:R 1.2-1.5 = 67% WR (best bracket)
     # Combined: if both in optimal range, big boost
     _conf = _float(pick.get("confidence", 0))
-    if _conf > 1: _conf = _conf / 100  # normalize
+    if _conf > 1:
+        _conf = _conf / 100  # normalize
     _rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
     if 0.70 <= _conf <= 0.80 and 1.2 <= _rr <= 1.5:
         score += 15  # Golden combo: optimal confidence + optimal R:R
@@ -1969,7 +2083,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
         if combo_strat in strategy_l and combo_sym == _sym and combo_dir == direction:
             score += combo_boost
-            penalties.append(f"100pct_wr_combo({combo_strat[:20]}+{combo_sym}+{combo_dir}):+{combo_boost}")
+            penalties.append(
+                f"100pct_wr_combo({combo_strat[:20]}+{combo_sym}+{combo_dir}):+{combo_boost}"
+            )
             break
 
     # Q5. REGIME-AWARE DIRECTION PREMIUM (from 1886 pick analysis)
@@ -1987,7 +2103,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             # Contrarian LONGs in extreme fear = 88.2% WR (best validated edge)
             _contrarian_boost = int(15 * _fear_intensity)
             score += _contrarian_boost
-            penalties.append(f"fear_contrarian_long(fgi={_fgi:.0f}):+{_contrarian_boost}")
+            penalties.append(
+                f"fear_contrarian_long(fgi={_fgi:.0f}):+{_contrarian_boost}"
+            )
         elif direction in ("LONG", "BUY"):
             _regime_penalty = int(-8 * _fear_intensity)
             score += _regime_penalty
@@ -1996,7 +2114,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Q5b. SHORT BIAS GATE — bear regime + extreme fear = 1.5x SHORT weight
     # Task from copilot-quant-audit (P1): when BTC<200MA AND FGI<30, weight SHORT picks
     # Rationale: both filters confirm bear regime; SHORT has +8pp edge system-wide, compounds in bear.
-    _btc_regime = str(pick.get("btc_regime", pick.get("regime_at_entry", "")) or "").upper()
+    _btc_regime = str(
+        pick.get("btc_regime", pick.get("regime_at_entry", "")) or ""
+    ).upper()
     _btc_below_200ma = (
         "BEAR" in _btc_regime
         or "DOWN" in _btc_regime
@@ -2018,10 +2138,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _MOMENTUM_KEYWORDS = ("momentum", "gainer", "breakout", "trend")
     _rsi = _float(pick.get("rsi", pick.get("rsi_14", 0)))
     _strat_lower = strategy.lower()
-    if (40 <= _rsi <= 60
-            and conf >= 0.60
-            and direction in ("LONG", "BUY")
-            and any(kw in _strat_lower for kw in _MOMENTUM_KEYWORDS)):
+    if (
+        40 <= _rsi <= 60
+        and conf >= 0.60
+        and direction in ("LONG", "BUY")
+        and any(kw in _strat_lower for kw in _MOMENTUM_KEYWORDS)
+    ):
         score += 8
         penalties.append(f"gainer_paradigm_bonus(rsi={_rsi:.1f}):+8")
 
@@ -2029,7 +2151,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Night session 01-05 UTC: 61.1% WR vs 41.2% rest of day
     # Dead zones: 07-08 UTC (26% WR), 17-21 UTC (30% WR)
     # Autocorrelation lag-1 = +0.273 — wins cluster, time-of-day is a real edge.
-    _ts_raw = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    _ts_raw = (
+        pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    )
     _pick_dt = None
     if _ts_raw:
         try:
@@ -2067,7 +2191,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             if 8 <= _utc_hour <= 16:
                 score += 8
                 penalties.append(f"forex_liquidity_bonus(h={_utc_hour}):+8")
-        
+
         # Penalize "Morning Noise" (06-12 UTC) - Identified as -$125 PnL drain
         if 6 <= _utc_hour <= 12 and not ("EQUITY" in _ac_val or "STOCK" in _ac_val):
             score -= 5
@@ -2086,7 +2210,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         elif _dow == 6:  # Sunday — 14.2% WR on 281 trades (2026-04-03 data)
             score -= 12
             penalties.append("sunday_penalty:32.8%WR:-6")
-        elif _dow == 4:  # Friday — 41.3% WR on 387 trades (attribution_tracker 2026-04-04)
+        elif (
+            _dow == 4
+        ):  # Friday — 41.3% WR on 387 trades (attribution_tracker 2026-04-04)
             # 18.1pp spread vs Wed (59.5% WR). Per attribution_report recommendation.
             # Data source: alpha_engine/data/attribution_report.json (1200 closed picks)
             score -= 9
@@ -2094,7 +2220,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         elif _dow == 0:  # Monday
             score -= 3
             penalties.append("monday_penalty:40.8%WR:-3")
-
 
     # Q9. MULTI-SYMBOL ROBUSTNESS BONUS — the "super strategy" concept
     # A strategy that profits across 10+ symbols (ALL_SYMBOL tier) is far more
@@ -2141,7 +2266,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # regime risk until volatility normalises.
     _vol_20d = _float(pick.get("volatility_20d"))
     _vol_60d = _float(pick.get("volatility_60d"))
-    if pick.get("volatility_20d") is not None and pick.get("volatility_60d") is not None and _vol_60d > 0:
+    if (
+        pick.get("volatility_20d") is not None
+        and pick.get("volatility_60d") is not None
+        and _vol_60d > 0
+    ):
         if _vol_20d > 2.0 * _vol_60d:
             score -= 8
             penalties.append(
@@ -2186,7 +2315,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _atr_current > 0 and _atr_90p75 > 0 and _fgi_q15 >= 15:
         if _atr_current > _atr_90p75:
             score -= 10
-            penalties.append(f"vol_of_vol(atr={_atr_current:.4f}>p75={_atr_90p75:.4f}):-10")
+            penalties.append(
+                f"vol_of_vol(atr={_atr_current:.4f}>p75={_atr_90p75:.4f}):-10"
+            )
 
     # Q16. EMBEDDED CARRY FILTER (+0.55 Sharpe) — re-applied after rebase loss
     _funding = _float(pick.get("funding_rate") or 0)
@@ -2210,7 +2341,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Data: 16 picks scored 120 from kills+failing strategies in stale payload (2026-04-05).
     if pick.get("_killed_strategy") and wf_verdict in {"FAILING", "REJECTED", "BROKEN"}:
         if score > 59.0:
-            penalties.append(f"killed_failing_cap(was_{score:.0f}->59):-{score - 59:.0f}")
+            penalties.append(
+                f"killed_failing_cap(was_{score:.0f}->59):-{score - 59:.0f}"
+            )
             score = 59.0
 
     # ── REALIZED OUTPERFORMANCE RECLAIM (2026-04-05) ──
@@ -2236,9 +2369,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _age_h >= 1.0 and _pnl_pct <= -3.0:
         _drain = min(20, int(2 + abs(_pnl_pct + 3.0) * 1.5))
         score -= _drain
-        penalties.append(
-            f"realized_underperformance({_pnl_pct:.1f}%):-{_drain}"
-        )
+        penalties.append(f"realized_underperformance({_pnl_pct:.1f}%):-{_drain}")
 
     # ── PREFERRED PAIR BONUS (HF-P0 §2.4) ──
     # Whitelisted combos from cross_asset_edge_finder_results.json (Sharpe>=1.8).
@@ -2254,7 +2385,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # _cross_asset_confluence is stamped by _compute_cross_asset_confluence() upstream.
     # Idempotency guard: only apply bonus once per pick, tracked via _cross_asset_bonus_applied.
     _confluence_n = pick.get("_cross_asset_confluence")
-    if _confluence_n and int(_confluence_n) >= 2 and not pick.get("_cross_asset_bonus_applied"):
+    if (
+        _confluence_n
+        and int(_confluence_n) >= 2
+        and not pick.get("_cross_asset_bonus_applied")
+    ):
         score += CROSS_ASSET_CONFLUENCE_BONUS
         pick["_cross_asset_bonus_applied"] = True
         penalties.append(
@@ -2274,17 +2409,26 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         _strat_lower = (strategy or "").lower()
         _qualifies = (
             _trust_val >= 6.0
-            and conf >= 0.65 and conf < 0.85
-            and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 15
+            and conf >= 0.65
+            and conf < 0.85
+            and strat_fwd_wr >= 0.55
+            and strat_fwd_trades >= 15
         )
         if not _qualifies:
             _old = score
             score = 100.0
             _reasons = []
-            if _trust_val < 6.0: _reasons.append(f"trust={_trust_val:.0f}<6")
-            if conf < 0.65 or conf >= 0.85: _reasons.append(f"conf={conf:.2f}_outside_sweet_spot")
-            if strat_fwd_wr < 0.55 or strat_fwd_trades < 15: _reasons.append(f"unproven_wr={strat_fwd_wr:.0%}_n={strat_fwd_trades:.0f}")
-            penalties.append(f"super_cap(was_{_old:.0f}->100,{'/'.join(_reasons)}):-{_old - 100:.0f}")
+            if _trust_val < 6.0:
+                _reasons.append(f"trust={_trust_val:.0f}<6")
+            if conf < 0.65 or conf >= 0.85:
+                _reasons.append(f"conf={conf:.2f}_outside_sweet_spot")
+            if strat_fwd_wr < 0.55 or strat_fwd_trades < 15:
+                _reasons.append(
+                    f"unproven_wr={strat_fwd_wr:.0%}_n={strat_fwd_trades:.0f}"
+                )
+            penalties.append(
+                f"super_cap(was_{_old:.0f}->100,{'/'.join(_reasons)}):-{_old - 100:.0f}"
+            )
 
     # ── SUPER_PICK DESIGNATION ──
     # Scores above 100 are extremely rare — every signal must align.
@@ -2299,8 +2443,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif score >= 85:
         # Near-super: all signals aligned but just below threshold
         # Check if it hits the golden combo: SHORT + highConf + tightRR = 80% WR
-        if (direction in ("SHORT", "SELL") and conf >= 0.70 and 0 < rr <= 1.5
-                and strat_fwd_wr >= 0.55 and strat_fwd_trades >= 10):
+        if (
+            direction in ("SHORT", "SELL")
+            and conf >= 0.70
+            and 0 < rr <= 1.5
+            and strat_fwd_wr >= 0.55
+            and strat_fwd_trades >= 10
+        ):
             is_super = True
             score = min(score + 10, 120.0)
             pick["super_pick"] = True
@@ -2318,19 +2467,29 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 
     if _sym_track_n >= 10 and _sym_track_wr_val >= 70:
         _safety = "SAFE"
-        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+        _safety_reason = (
+            f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+        )
     elif _sym_track_n >= 5 and _sym_track_wr_val >= 65:
         _safety = "SAFE"
-        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+        _safety_reason = (
+            f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} over {_sym_track_n} trades"
+        )
     elif strat_fwd_wr >= 0.65 and strat_fwd_trades >= 15:
         _safety = "SAFE"
-        _safety_reason = f"Strategy overall WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+        _safety_reason = (
+            f"Strategy overall WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+        )
     elif strat_fwd_wr >= 0.55 and strat_fwd_trades >= 20:
         _safety = "LIKELY"
-        _safety_reason = f"Strategy WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+        _safety_reason = (
+            f"Strategy WR {strat_fwd_wr:.0%} over {strat_fwd_trades:.0f} trades"
+        )
     elif _sym_track_n >= 5 and _sym_track_wr_val < 40:
         _safety = "RISKY"
-        _safety_reason = f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} — poor history"
+        _safety_reason = (
+            f"Strategy WR {_sym_track_wr_val:.0f}% on {_sym} — poor history"
+        )
     elif strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
         _safety = "RISKY"
         _safety_reason = f"Strategy WR {strat_fwd_wr:.0%} overall — low confidence"
@@ -2352,106 +2511,109 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
 # Source systems ranked by historical WR and avg PnL
 _SOURCE_SYSTEM_SCORES = {
     # Proven winners (>50% WR, positive PnL, 10+ trades)
-    "revival_all": 20,          # 97.8% WR, +2.33% avg PnL
-    "ml_crypto_pred": 5,        # DOWNGRADED 18->5 (2026-04-05): live audit 20% green, ejaguiar1 backtest
-                                # 31.3% WR on LONG. Historical 76.2% WR is stale/overfit.
-                                # Rolling 7d degradation -28 also applies = effectively negative.
-    "kimi_signal_tracking": 12, # 50.9% WR, +1.67% avg PnL
-    "signal_validation": 10,    # 56.6% WR, +0.86% avg PnL
-    "ml_crypto_pred_v12": -5,   # DOWNGRADED 5->-5: BLOCKED_SOURCE_SYSTEMS already bans it.
+    "revival_all": 20,  # 97.8% WR, +2.33% avg PnL
+    "ml_crypto_pred": 5,  # DOWNGRADED 18->5 (2026-04-05): live audit 20% green, ejaguiar1 backtest
+    # 31.3% WR on LONG. Historical 76.2% WR is stale/overfit.
+    # Rolling 7d degradation -28 also applies = effectively negative.
+    "kimi_signal_tracking": 12,  # 50.9% WR, +1.67% avg PnL
+    "signal_validation": 10,  # 56.6% WR, +0.86% avg PnL
+    "ml_crypto_pred_v12": -5,  # DOWNGRADED 5->-5: BLOCKED_SOURCE_SYSTEMS already bans it.
     # Multi-source / consensus
-    "prediction_market_consensus": 14, # UPGRADED 10->14 per claude-paper-tv (2/2 correct today, direct probability > derived)
-    "polymarket_signals": 14,   # NEW: claude-paper-tv d252a77925 (2026-04-05)
-    "pm_whale_signals": 10,     # NEW: per claude-paper-tv (PM whale intelligence)
+    "prediction_market_consensus": 14,  # UPGRADED 10->14 per claude-paper-tv (2/2 correct today, direct probability > derived)
+    "polymarket_signals": 14,  # NEW: claude-paper-tv d252a77925 (2026-04-05)
+    "pm_whale_signals": 10,  # NEW: per claude-paper-tv (PM whale intelligence)
     "cross_aggregation": 8,
     # 2026-04-05: Closed-pick analysis on 3017 trades reveals source skew
-    "claude_gainer_st": 15,     # UPGRADED 10->15: W:L 2.05x, XRP 73% WR (35/48), drives 3 TV winners today
-    "stocks_competition": 15,   # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
-    "multi_asset_copytrader": 5, # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
-    "goldmine_stocks": 12,      # +1.17% avg PnL, 67% WR on closed (per sector analysis)
-    "alpha_engine": -8,         # INCREASED PENALTY -5->-8: 36.4% WR LONG (claude-paper-tv live validation),
-                                # ejaguiar1 backtest -161K cum. Only SHORT side has edge (66.7% WR n=9).
+    "claude_gainer_st": 15,  # UPGRADED 10->15: W:L 2.05x, XRP 73% WR (35/48), drives 3 TV winners today
+    "stocks_competition": 15,  # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
+    "multi_asset_copytrader": 5,  # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
+    "goldmine_stocks": 12,  # +1.17% avg PnL, 67% WR on closed (per sector analysis)
+    "alpha_engine": -8,  # INCREASED PENALTY -5->-8: 36.4% WR LONG (claude-paper-tv live validation),
+    # ejaguiar1 backtest -161K cum. Only SHORT side has edge (66.7% WR n=9).
     # NEW SOURCES from today's TV winners (2026-04-05 lessons learned)
-    "tsmom_strategy": 8,        # NEW: KITE SHORT won on ALL 5 books (+2.24 to +8.6%). tsmom_volscaled
-                                # produced leveraged-inverse-alt SHORTs that captured regime-driven decay.
-    "battleground": 8,          # NEW: drove BTC+BNB LONGs (XRPUSDT LONG 80% WR per dashboard, BTC +3.59%)
+    "tsmom_strategy": 8,  # NEW: KITE SHORT won on ALL 5 books (+2.24 to +8.6%). tsmom_volscaled
+    # produced leveraged-inverse-alt SHORTs that captured regime-driven decay.
+    "battleground": 8,  # NEW: drove BTC+BNB LONGs (XRPUSDT LONG 80% WR per dashboard, BTC +3.59%)
     "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
     # Underperformers / Drains (penalty)
-    "claude_gainer": -50,       # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
-    "quan_engine": -15,         # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
-    "quan_engine_scalp": -15,   # Same system, dominant volume, drags everything down
-    "rocket_scanner": -30,      # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
+    "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
+    "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
+    "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
+    "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
 }
 
 # Individual strategies with proven track records
 _STRATEGY_SCORES = {
-    "enhanced_ml_a_xgboost": -10,        # DOWNGRADED 15->-10 (2026-04-05): 30.2% WR closed, PF 0.65,
-                                         # ejaguiar1 backtest -77K cum on ema9_pullback variant, live 20% green.
-                                         # Rolling 7d degradation -32 also applies. Historical 70.5% WR is stale.
-    "st_fear_greed_contrarian": 20,      # UPGRADED 12->20: CROWN JEWEL. 7 of 13 SHARP TOOLS, ejaguiar1 backtest
-                                         # confirms across LTCUSDT(96%WR), BNBUSDT(93%), XRPUSDT(82%), DOTUSDT(77%).
-                                         # Today's TV: drove AVAX+ADA+UNI wins. 524 closed trades, 62% WR.
-                                         # BUG: currently scored at 5 due to score_booster regression (P0 open).
-    "copy_hl_whale_24.5m": 12,           # 68.8% WR, +1.44% avg PnL, n=32
-    "keltner_compression_expansion": 12, # UPGRADED 10->12: ejaguiar1 backtest +1,196% cum (149 trades, 64% WR).
-                                         # ETH variant 71% WR +571%. sol variant 58% WR +599%.
-    "drawdown_recovery_rsi": 12,         # NEW: drove BTC+XRP+ETH LONG winners today. Dashboard 80% WR on XRP.
-                                         # drawdown_recovery_rsi_eth 61% WR 137 trades +378% in ejaguiar1.
-    "justin_breakout_volume_v2": 18,     # NEW: ejaguiar1 KING — 3,550 trades, 74% WR, +8,278% cumulative.
-                                         # TRXUSDT SHORT 79% WR +6,221%. Multi-symbol consistent edge.
-    "multi_period_rsi_confluence": 12,   # NEW: ejaguiar1 72% WR 173 trades +401% on BTCUSDT LONG.
-    "tsmom_volscaled": 10,               # NEW: KITE SHORT winner on all 5 TV books today (+2-8% each).
-                                         # Leveraged-inverse-alt SHORTs during weak-alt regime.
-    "vwap_deviation_reversion": 10,      # NEW: ejaguiar1 62% WR +777% (volfilter variant).
-    "st_rsi_vol_bounce": 10,             # NEW: UNIUSDT LONG 92% WR (n=13) per SHARP_TOOLS.
-    "irb_hoffman": 8,                    # NEW: ejaguiar1 45% WR but +6.04% avg PnL, +664% cum (high avg win).
-    "autocorrelation_exploiter": 8,      # NEW: ejaguiar1 100% WR n=30, +12.19% avg. Small sample caveat.
-    "momentumema": 8,                    # 63.2% WR, +1.06% avg PnL
-    "rsi2_bb_squeeze": 8,               # 52.4% WR, +0.010% (only profitable scalp)
-    "meanreversionbb": 6,               # 54.4% WR, +0.80% avg PnL
+    "enhanced_ml_a_xgboost": -10,  # DOWNGRADED 15->-10 (2026-04-05): 30.2% WR closed, PF 0.65,
+    # ejaguiar1 backtest -77K cum on ema9_pullback variant, live 20% green.
+    # Rolling 7d degradation -32 also applies. Historical 70.5% WR is stale.
+    "st_fear_greed_contrarian": 20,  # UPGRADED 12->20: CROWN JEWEL. 7 of 13 SHARP TOOLS, ejaguiar1 backtest
+    # confirms across LTCUSDT(96%WR), BNBUSDT(93%), XRPUSDT(82%), DOTUSDT(77%).
+    # Today's TV: drove AVAX+ADA+UNI wins. 524 closed trades, 62% WR.
+    # BUG: currently scored at 5 due to score_booster regression (P0 open).
+    "copy_hl_whale_24.5m": 12,  # 68.8% WR, +1.44% avg PnL, n=32
+    "keltner_compression_expansion": 12,  # UPGRADED 10->12: ejaguiar1 backtest +1,196% cum (149 trades, 64% WR).
+    # ETH variant 71% WR +571%. sol variant 58% WR +599%.
+    "drawdown_recovery_rsi": 12,  # NEW: drove BTC+XRP+ETH LONG winners today. Dashboard 80% WR on XRP.
+    # drawdown_recovery_rsi_eth 61% WR 137 trades +378% in ejaguiar1.
+    "justin_breakout_volume_v2": 18,  # NEW: ejaguiar1 KING — 3,550 trades, 74% WR, +8,278% cumulative.
+    # TRXUSDT SHORT 79% WR +6,221%. Multi-symbol consistent edge.
+    "multi_period_rsi_confluence": 12,  # NEW: ejaguiar1 72% WR 173 trades +401% on BTCUSDT LONG.
+    "tsmom_volscaled": 10,  # NEW: KITE SHORT winner on all 5 TV books today (+2-8% each).
+    # Leveraged-inverse-alt SHORTs during weak-alt regime.
+    "vwap_deviation_reversion": 10,  # NEW: ejaguiar1 62% WR +777% (volfilter variant).
+    "st_rsi_vol_bounce": 10,  # NEW: UNIUSDT LONG 92% WR (n=13) per SHARP_TOOLS.
+    "irb_hoffman": 8,  # NEW: ejaguiar1 45% WR but +6.04% avg PnL, +664% cum (high avg win).
+    "autocorrelation_exploiter": 8,  # NEW: ejaguiar1 100% WR n=30, +12.19% avg. Small sample caveat.
+    "momentumema": 8,  # 63.2% WR, +1.06% avg PnL
+    "rsi2_bb_squeeze": 8,  # 52.4% WR, +0.010% (only profitable scalp)
+    "meanreversionbb": 6,  # 54.4% WR, +0.80% avg PnL
 }
 
 # Backtest-validated strategy bonuses (from 970-run backtest case study 2026-04-04)
 # These strategies survived rigorous backtesting across multiple symbols/timeframes.
 # Bonus is additive on top of any _STRATEGY_SCORES or _STRATEGY_FAMILY_SCORES match.
 BACKTEST_VALIDATED_STRATEGIES = {
-    "supertrend_vwma_confluence": 15,      # Sharpe 3.55, PF 2.00, 133 trades
-    "short_only_contrarian": 12,           # Sharpe 3.36, PF 5.74
-    "triple_confirmation": 12,             # Sharpe 2.87, PF 2.01, 82 trades
-    "keltner_rsi2_squeeze": 10,            # Sharpe 2.62, PF 5.27
-    "simplified_kimi_rsi2": 10,            # PF 2.17, simplified > complex
-    "supertrend_optimized": 10,            # PF 4.99 (optimized params)
-    "vwma_momentum_trend": 8,              # Sharpe 2.22, PF 2.18 (matches function name in proven_edge_strategies.py)
-    "vwma_momentum": 8,                    # Alias for legacy naming
+    "supertrend_vwma_confluence": 15,  # Sharpe 3.55, PF 2.00, 133 trades
+    "short_only_contrarian": 12,  # Sharpe 3.36, PF 5.74
+    "triple_confirmation": 12,  # Sharpe 2.87, PF 2.01, 82 trades
+    "keltner_rsi2_squeeze": 10,  # Sharpe 2.62, PF 5.27
+    "simplified_kimi_rsi2": 10,  # PF 2.17, simplified > complex
+    "supertrend_optimized": 10,  # PF 4.99 (optimized params)
+    "vwma_momentum_trend": 8,  # Sharpe 2.22, PF 2.18 (matches function name in proven_edge_strategies.py)
+    "vwma_momentum": 8,  # Alias for legacy naming
 }
 
 # Strategy family patterns (partial match)
 _STRATEGY_FAMILY_SCORES = {
-    "enhanced_ml_": 10,         # ML enhanced family generally strong
-    "copy_hl_whale": 8,         # Copy trader whale family
-    "revival_": 8,              # Revival systems strong
-    "quan_engine_scalp": -12,   # Scalp strategies underperform
+    "enhanced_ml_": 10,  # ML enhanced family generally strong
+    "copy_hl_whale": 8,  # Copy trader whale family
+    "revival_": 8,  # Revival systems strong
+    "quan_engine_scalp": -12,  # Scalp strategies underperform
 }
 
 # Symbol+Direction bonuses/penalties (data: 1000 closed dashboard picks, 2026-04-03)
 # Updated 2026-04-04: KAS flip (+10), BTC/SOL/DOGE LONG degraded from recent 200 picks
 SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
-    ("LTCUSDT", "LONG"): 14,    # 92% WR, 13 trades
-    ("AVAXUSDT", "LONG"): 12,   # 89% WR, 18 trades
-    ("SEIUSDT", "LONG"): 11,    # 83% WR, 12 trades
-    ("KASUSDT", "LONG"): 10,    # FLIPPED: was -19 (12% WR overall) -> recent 13 trades 85% WR
-    ("APTUSDT", "LONG"): 8,     # 76% WR, 29 trades
-    ("BNBUSDT", "LONG"): 7,     # 73% WR, 22 trades
-    ("XRPUSDT", "LONG"): 7,     # 72% WR, 18 trades
-    ("UNIUSDT", "LONG"): 7,     # 71% WR, 28 trades
-    ("HYPEUSDT", "LONG"): 6,    # 71% WR, 17 trades
-    ("BTCUSDT", "SHORT"): 5,    # 55% WR, 62 trades
-    ("XMR", "LONG"): -20,       # 0% WR, 23 trades
-    ("TRXUSDT", "LONG"): -20,   # 8% WR, 25 trades
-    ("ICPUSDT", "LONG"): -16,   # 17% WR, 23 trades
-    ("SOLUSDT", "LONG"): -15,   # NEW: recent 1/10=10% WR -- severe degradation
+    ("LTCUSDT", "LONG"): 14,  # 92% WR, 13 trades
+    ("AVAXUSDT", "LONG"): 12,  # 89% WR, 18 trades
+    ("SEIUSDT", "LONG"): 11,  # 83% WR, 12 trades
+    (
+        "KASUSDT",
+        "LONG",
+    ): 10,  # FLIPPED: was -19 (12% WR overall) -> recent 13 trades 85% WR
+    ("APTUSDT", "LONG"): 8,  # 76% WR, 29 trades
+    ("BNBUSDT", "LONG"): 7,  # 73% WR, 22 trades
+    ("XRPUSDT", "LONG"): 7,  # 72% WR, 18 trades
+    ("UNIUSDT", "LONG"): 7,  # 71% WR, 28 trades
+    ("HYPEUSDT", "LONG"): 6,  # 71% WR, 17 trades
+    ("BTCUSDT", "SHORT"): 5,  # 55% WR, 62 trades
+    ("XMR", "LONG"): -20,  # 0% WR, 23 trades
+    ("TRXUSDT", "LONG"): -20,  # 8% WR, 25 trades
+    ("ICPUSDT", "LONG"): -16,  # 17% WR, 23 trades
+    ("SOLUSDT", "LONG"): -15,  # NEW: recent 1/10=10% WR -- severe degradation
     ("ONDOUSDT", "LONG"): -13,  # 24% WR, 21 trades
-    ("BTCUSDT", "LONG"): -12,   # DEGRADED: recent 2/11=18% WR (was -5 at 38% overall)
+    ("BTCUSDT", "LONG"): -12,  # DEGRADED: recent 2/11=18% WR (was -5 at 38% overall)
     ("DOGEUSDT", "LONG"): -10,  # FLIPPED: was +13 (91% overall) -> recent 1/7=14% WR
 }
 
@@ -2462,7 +2624,10 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "NEARUSDT"): 8,
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
-    ("st_fear_greed_contrarian", "UNIUSDT"): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
+    (
+        "st_fear_greed_contrarian",
+        "UNIUSDT",
+    ): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
@@ -2527,7 +2692,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Raw dashboard score before penalties (elite_score must not satisfy min-score tests)
     raw_active_score = _float(pick.get("score", 0))
     if (strategy, symbol.upper()) in BLOCKED_STRATEGY_SYMBOL_PAIRS:
-        logger.debug(f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})")
+        logger.debug(
+            f"Pick rejected: blocked strategy+symbol pair ({strategy}, {symbol})"
+        )
         return False
 
     # ── Mutation filter: enforce symbol-lock / direction-filter for CANDIDATE mutations ──
@@ -2556,7 +2723,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # PnL sanity check — flag picks with impossible PnL values
     _pnl = _float(pick.get("pnl_pct", 0))
     if _pnl < PNL_SANITY_MIN or _pnl > PNL_SANITY_MAX:
-        logger.warning(f"Pick {symbol} has insane PnL={_pnl}% — likely data quality issue")
+        logger.warning(
+            f"Pick {symbol} has insane PnL={_pnl}% — likely data quality issue"
+        )
         # Don't hard-reject but flag and penalize heavily
         pick["_pnl_anomaly"] = True
         current_score = _float(pick.get("score", 50))
@@ -2586,14 +2755,18 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # has an EXPLICIT score field (raw_active_score > 0). Unscored picks are scored by
     # _apply_score_penalties and their quality is evaluated post-scoring.
     _NC_SCORE_EXEMPT_SOURCES = {
-        "multi_asset", "multi_asset_institutional",
-        "stocks_competition", "fast_stocks_competition",
-        "stocks_forex_comp", "goldmine_stocks",
+        "multi_asset",
+        "multi_asset_institutional",
+        "stocks_competition",
+        "fast_stocks_competition",
+        "stocks_forex_comp",
+        "goldmine_stocks",
         # 2026-04-05: copy-trader sources arrive with raw_active_score 20-44 after
         # _apply_score_penalties and were hitting the >=55 non-crypto floor, dropping
         # 68/69 active copytrader picks from dashboard. They're scored via their own
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
-        "multi_asset_copytrader", "cta_replicator",
+        "multi_asset_copytrader",
+        "cta_replicator",
     }
     if asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND"):
         trust_score = _float(pick.get("trust_score", 0))
@@ -2603,8 +2776,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
-            if raw_active_score > 0 and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE and not _non_crypto_active_raw_score_bypass(pick):
-                logger.debug("Pick rejected: non-crypto raw score below active-display floor")
+            if (
+                raw_active_score > 0
+                and raw_active_score < ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE
+                and not _non_crypto_active_raw_score_bypass(pick)
+            ):
+                logger.debug(
+                    "Pick rejected: non-crypto raw score below active-display floor"
+                )
                 return False
 
     # ── Non-Crypto Quality Gate ──
@@ -2615,7 +2794,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         sym_track_total = _int(pick.get("sym_track_total", 0))
         # Only hard-reject: proven catastrophic failure (WR < 20% on 10+ trades)
         if sym_track_total >= 10 and (sym_track_wr or 0) < 20:
-            logger.debug(f"Non-crypto reject: catastrophic symbol track ({sym_track_wr}%)")
+            logger.debug(
+                f"Non-crypto reject: catastrophic symbol track ({sym_track_wr}%)"
+            )
             return False
 
     # ── Crypto Active Display Gate ──
@@ -2657,16 +2838,31 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # 4. Age-based staleness (if not winning)
     # Picks older than crypto/non-crypto hard max age with |PnL| < 1% are hidden
-    created_ts = pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    created_ts = (
+        pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+    )
     if created_ts:
         age_hours = _calculate_age_hours(created_ts)
         pnl = _float(pick.get("pnl_pct") or pick.get("unrealized_pnl_pct", 0))
-        
-        is_nc = (asset_class in {"FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF"})
-        max_age_h = NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE if is_nc else CRYPTO_HARD_MAX_AGE_HOURS
-        
+
+        is_nc = asset_class in {
+            "FOREX",
+            "EQUITY",
+            "COMMODITY",
+            "FUTURES",
+            "BOND",
+            "ETF",
+        }
+        max_age_h = (
+            NON_CRYPTO_HARD_MAX_AGE_HOURS_VISIBLE
+            if is_nc
+            else CRYPTO_HARD_MAX_AGE_HOURS
+        )
+
         if age_hours > max_age_h and abs(pnl) < STALENESS_PNL_LIMIT:
-            logger.debug(f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)")
+            logger.debug(
+                f"Pick rejected: stale pick (age={age_hours:.1f}h, pnl={pnl:.2f}%)"
+            )
             return False
 
     # Score floor gate: score < 40 = 33.9% WR on 372 picks (TESTING_PROTOCOL §13)
@@ -2687,11 +2883,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
         return True  # exempt from universal 40 floor (synthetic strategy names collide with kill list)
-    _raw_floor = (
-        ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE
-        if asset_class == "CRYPTO"
-        else 40
-    )
+    _raw_floor = ACTIVE_DISPLAY_CRYPTO_MIN_RAW_SCORE if asset_class == "CRYPTO" else 40
     if raw_active_score > 0 and raw_active_score < _raw_floor:
         logger.debug(
             f"Pick rejected: score={raw_active_score:.1f} below raw display floor {_raw_floor} ({symbol})"
@@ -2732,7 +2924,9 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Concentrated track records: keep in Active, exclude from Smart unless verified PM/copy
     if not _is_verified_pm_or_copy_pick(pick):
         if _concentration_penalty(pick) >= 10:
-            logger.debug("Smart gate: concentration penalty too high for non-verified pick")
+            logger.debug(
+                "Smart gate: concentration penalty too high for non-verified pick"
+            )
             return False
         if _concentration_risk(pick) == "HIGH":
             logger.debug("Smart gate: HIGH concentration risk for non-verified pick")
@@ -2797,14 +2991,26 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
 
     if conf < SMART_PICKS_MIN_CONFIDENCE:
         return False
-    if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
+    # NEW: ML score filter (decile test shows ml_score < 0.50 = 22% WR Kill Zone)
+    ml_score = pick.get("ml_score")
+    if ml_score is not None and ml_score < SMART_PICKS_MIN_ML_SCORE:
+        logger.debug(
+            f"Pick rejected: ml_score {ml_score:.2f} < {SMART_PICKS_MIN_ML_SCORE} (Kill Zone)"
+        )
+        return False
+    if conf > SMART_PICKS_MAX_CONFIDENCE and not (
+        edge_trades >= 10 and edge_wr >= 0.60
+    ):
         return False
     # Only block on numeric trust_score if the field is explicitly set.
     # trust_score=None means "unrated by registry" — not the same as bad.
     # tier/label checks below still protect against explicitly bad picks.
     if trust_score is not None and trust_score < SMART_PICKS_MIN_TRUST_SCORE:
         return False
-    if trust_label in BLOCKED_ACTIVE_TRUST_LABELS or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
+    if (
+        trust_label in BLOCKED_ACTIVE_TRUST_LABELS
+        or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS
+    ):
         return False
     if _has_direction_conflict(pick):
         return False
@@ -2816,12 +3022,9 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if tech_bucket in {"strong_opposition", "weak_opposition"}:
         return False
     if tech_bucket in {"no_support", "weak_support"}:
-        proven_contrarian = (
-            trust_score >= 7
-            and (
-                wf_verdict in {"VIABLE", "STRONG", "ELITE"}
-                or (edge_trades >= 20 and edge_wr >= 0.55)
-            )
+        proven_contrarian = trust_score >= 7 and (
+            wf_verdict in {"VIABLE", "STRONG", "ELITE"}
+            or (edge_trades >= 20 and edge_wr >= 0.55)
         )
         if not proven_contrarian:
             return False
@@ -2840,13 +3043,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
         return False
 
-    # Forward Validation Gate (Institutional Grade)
-    # REQUIREMENT: Strategy must have min 15 forward trades AND min 45% win rate
-    if strat_fwd_trades < 15:
-        logger.debug(f"Smart gate: insufficient forward sample ({strat_fwd_trades}<15)")
-        return False
-    if strat_fwd_wr < 0.45:
-        logger.debug(f"Smart gate: poor forward WR ({strat_fwd_wr:.1%}<45%)")
+    # Consensus rows need real edge, not just many agreeing sources.
+    if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
         return False
 
     return True
@@ -2968,7 +3166,9 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     # 2026-04-05: SWING x RELIABLE biggest fixable bleed - 36.4% WR on n=1043.
     # Apply -8 penalty specifically to SWING timeframe picks from RELIABLE tier.
     _tf_upper = str(pick.get("trade_timeframe", "") or "").upper()
-    if _tf_upper == "SWING" and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE"):
+    if _tf_upper == "SWING" and (
+        trust_tier_val == "RELIABLE" or trust_label == "RELIABLE"
+    ):
         score -= 8
         # No append to penalties list here (not in that function scope)
 
@@ -2976,8 +3176,11 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     # all timeframes: 36.1% WR on n=1377 CRYPTO closed (-7.3pp vs baseline).
     # Apply -5 general penalty on CRYPTO RELIABLE picks not already caught by SWING combo.
     _asset_cls = str(pick.get("asset_class", "") or "").upper()
-    if (_asset_cls == "CRYPTO" and _tf_upper != "SWING"
-        and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE")):
+    if (
+        _asset_cls == "CRYPTO"
+        and _tf_upper != "SWING"
+        and (trust_tier_val == "RELIABLE" or trust_label == "RELIABLE")
+    ):
         score -= 5
 
     # 2026-04-05: grade=A on CRYPTO = 70.2% WR on n=84 (+26.8pp) per Cursor data.
@@ -3101,42 +3304,48 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
         "quality_tier": classify_pick_quality(pick),
         "smart_score": calculate_smart_score(pick),
         "checks": {},
-        "passed_all": True
+        "passed_all": True,
     }
-    
+
     # Active gate checks
     checks = {
-        "has_valid_status": str(pick.get("status", "")).upper() in {"", "OPEN", "ACTIVE", "PENDING", "LIVE"},
+        "has_valid_status": str(pick.get("status", "")).upper()
+        in {"", "OPEN", "ACTIVE", "PENDING", "LIVE"},
         "has_entry_price": _float(pick.get("entry_price", 0)) > 0,
-        "has_tp_sl": _float(pick.get("take_profit", 0)) > 0 and _float(pick.get("stop_loss", 0)) > 0,
+        "has_tp_sl": _float(pick.get("take_profit", 0)) > 0
+        and _float(pick.get("stop_loss", 0)) > 0,
         "valid_trade_geometry": _has_valid_trade_geometry(pick),
         "not_killed": pick.get("strategy", "").lower() not in _KILLED_STRATEGIES_LOWER,
         "not_15m": not _is_15m_model(pick.get("strategy", "")),
         "fresh_enough": True,  # Would need timestamp check
-        "allowed_tier": _get_strategy_tier(pick.get("strategy", "")) in ALLOWED_SOURCE_TIERS,
+        "allowed_tier": _get_strategy_tier(pick.get("strategy", ""))
+        in ALLOWED_SOURCE_TIERS,
     }
-    
+
     # Smart gate checks (if applicable)
     if all(checks.values()):
         score = _smart_floor_score(pick)
         conf = _float(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
-        
+
         smart_checks = {
             "high_score": score >= SMART_PICKS_MIN_SCORE,
-            "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE <= conf <= SMART_PICKS_MAX_CONFIDENCE,
+            "confidence_sweet_spot": SMART_PICKS_MIN_CONFIDENCE
+            <= conf
+            <= SMART_PICKS_MAX_CONFIDENCE,
             "ml_validated": ml >= SMART_PICKS_MIN_ML_SCORE,
             "trustworthy": (
                 pick.get("trust_score") in (None, "")
                 or _float(pick.get("trust_score")) >= SMART_PICKS_MIN_TRUST_SCORE
-            ) and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"}
+            )
+            and str(pick.get("trust_label", "") or "").upper() not in {"LOW", "AVOID"}
             and _trust_tier(pick) not in BLOCKED_ACTIVE_TRUST_TIERS,
             "good_rr": True,  # Would need calculation
         }
         checks.update(smart_checks)
         rationale["passed_all_smart"] = all(smart_checks.values())
-    
+
     rationale["checks"] = checks
     rationale["passed_all"] = all(checks.values())
-    
+
     return rationale

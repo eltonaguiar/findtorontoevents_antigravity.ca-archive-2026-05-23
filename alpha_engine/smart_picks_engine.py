@@ -40,17 +40,19 @@ except ImportError:
 def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     """Return (ranking_score, ranking_method) for a pick.
 
-    Weights derived from Spearman IC vs realized PnL (SCORE_PNL_EDGE_REVIEW_2026-04):
-      ml_score       IC ~+0.18  → weight 0.55
-      elite_score    IC ~+0.20  → weight 0.20 (normalized 0–120 → 0–1)
-      forward_wr     IC ~+0.17  → weight 0.15
-      confidence     IC ~+0.07 (Spearman), Pearson ~0.01 → weight 0.10
-                     Materially weaker than other factors; down-weighted from 0.30
-                     to avoid spurious ranking by high-confidence low-WR strategies.
+    Primary: ml_score*0.6 + confidence*0.3 + forward_wr*0.1
+    Fallback (no ml_score): confidence*0.8 * agreement_scale * ml_null_penalty
+    elite_score is NOT used — it has near-zero correlation with PnL.
 
-    Fallback (no ml_score): confidence * 0.40 with penalty for single-source picks.
-    The 0.4 multiplier (0.8 × 0.5 penalty) ensures fallback scores do not
-    inadvertently outrank real ml_composite picks.
+    FALLBACK PENALTIES (2026-04-04 claude-opus-scoring per loser forensics P0):
+      Observed: fallback path (conf*0.8) was beating real ml_composite picks
+      because 0.8 multiplier > typical ml_composite values (0.3-0.5 range).
+      Example: ALGO ranked #1 with null ml_score + conf 0.85 * 0.8 = 0.68.
+
+      Fixes:
+      (a) ml_null_penalty = 0.5 multiplier (halves fallback score)
+      (b) require min_agreeing_systems for fallback to stay competitive.
+          Single-source fallback picks get further -20% hit.
     """
     ml = pick.get("ml_score")
     conf = float(pick.get("confidence", 0) or 0)
@@ -59,22 +61,15 @@ def _compute_ml_composite(pick: dict) -> tuple[float, str]:
     if fwd_wr > 1.0:
         fwd_wr = fwd_wr / 100.0
 
-    # elite_score: IC ≈ 0.20 — highest on full closed sample; normalize 0–120 → 0–1
-    raw_elite = float(pick.get("elite_score", pick.get("score", 0)) or 0)
-    elite_norm = min(1.0, max(0.0, raw_elite / 120.0))
-
     if ml is not None and float(ml) > 0:
         ml_val = float(ml)
-        # Evidence-based weights (quant audit 2026-04-07):
-        # ml_score×0.55 + elite_norm×0.20 + fwd_wr×0.15 + conf×0.10 = 1.00
-        score = ml_val * 0.55 + elite_norm * 0.20 + fwd_wr * 0.15 + conf * 0.10
+        score = ml_val * 0.6 + conf * 0.3 + fwd_wr * 0.1
         return (round(score, 4), "ml_composite")
     else:
         # Fallback path — apply penalty so it doesn't beat real composite picks.
-        # Result: conf * 0.80 * 0.50 = conf * 0.40.  The 0.50 ml_null_penalty
-        # halves the base to keep fallback picks below typical ml_composite range.
+        # Base: conf * 0.8 * 0.5 = conf * 0.4 (halved from old).
         ml_null_penalty = 0.5
-        score = conf * 0.8 * ml_null_penalty  # = conf * 0.40
+        score = conf * 0.8 * ml_null_penalty
         # Single-source picks take additional -20% hit (no consensus backing)
         agreeing = int(pick.get("agreement_count", 0) or 0)
         if agreeing < 2:
@@ -651,8 +646,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     risk = abs(live_price - sl) if sl else 0
     reward = abs(tp - live_price) if tp else 0
     rr = round(reward / risk, 2) if risk > 0 else 0
-    if rr < 1.2 and rr > 0:  # HF standard: R:R >= 1.2 (raised from 0.8 per quant audit 2026-04-07)
-        return None  # Block poor risk/reward — minimum asymmetry required
+    if rr < 0.8 and rr > 0: # Restored — R:R >= 0.8 minimum for Smart Picks
+        return None  # Block truly terrible risk/reward
     regime = _regime_for_symbol(sym, regime_data)
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
@@ -734,9 +729,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
-    # Build concise explanation with only the strong factors.
-    explanation_parts = []
-
     # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
     # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
     ml_val = _as_float(pick.get("ml_score"), default=0.0)
@@ -766,6 +758,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass  # Fail-open: don't break scoring if overrides file is bad
 
+    # Build concise explanation with only the strong factors
+    explanation_parts = []
     if confluence_boost > 0:
         explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
@@ -894,42 +888,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             pass
         except Exception:
             pass  # Fail-open: don't break scoring
-
-    # ── EXPECTED VALUE RATIO (EV) BOOST (quant audit 2026-04-07) ────────────
-    # ev_ratio = WR × PF − (1 − WR)
-    #
-    # This is a dimensionless proxy for edge quality (not a %-based EV figure).
-    # Derivation: with PF = avg_win / avg_loss,
-    #   ev_ratio > 0 iff PF > (1−WR)/WR  (i.e., PF exceeds the breakeven ratio)
-    #   ev_ratio >= 0.5 means WR × PF − (1−WR) >= 0.5 — strategy has materially
-    #   positive edge after accounting for losses.
-    # Rewards strategies whose payoff structure justifies their win rate.
-    ev_adj = 0
-    try:
-        _fwd_wr_raw = _trusted_forward_wr(pick)
-        _fwd_pf_raw = _trusted_forward_pf(pick)
-        if _fwd_wr_raw is not None and _fwd_pf_raw is not None:
-            _wr_dec = float(_fwd_wr_raw)
-            if _wr_dec > 1.0:
-                _wr_dec = _wr_dec / 100.0
-            _pf = float(_fwd_pf_raw) if _fwd_pf_raw else 0.0
-            # ev_ratio = WR × PF − (1 − WR); positive iff PF > (1−WR)/WR (breakeven PF)
-            if _wr_dec > 0 and _pf > 0:
-                _ev_ratio = _wr_dec * _pf - (1.0 - _wr_dec)
-                if _ev_ratio >= 0.5:
-                    ev_adj = 5  # Strong positive EV ratio: WR × PF exceeds breakeven by 0.5
-                elif _ev_ratio >= 0.1:
-                    ev_adj = 2  # Mild positive EV ratio
-                elif _ev_ratio <= -0.5:
-                    ev_adj = -10  # Clearly negative EV ratio — strategy loses in expectation
-                elif _ev_ratio < 0:
-                    ev_adj = -5  # Negative EV ratio — demote but don't hard-block
-                if ev_adj != 0:
-                    score = max(0, min(100, score + ev_adj))
-                    _ev_label = f"+{ev_adj}" if ev_adj > 0 else str(ev_adj)
-                    explanation_parts.append(f"EV score ({_ev_label}, PF={_pf:.2f}, WR={_wr_dec*100:.0f}%)")
-    except Exception:
-        pass  # Fail-open: EV adjustment must never break scoring pipeline
 
     # Rebuild explanation after MTF scoring may have added parts
     explanation = " | ".join(explanation_parts) if explanation_parts else f"Score {score}/100"
@@ -1322,16 +1280,12 @@ def run():
             _clamp_tp_sl(result)
         scored.append(result)
 
-    # ── HEDGE FUND ENHANCEMENTS (2026-04-05/07) ─────────────────────────────
+    # ── HEDGE FUND ENHANCEMENTS (2026-04-05) ────────────────────────────────
     # 1. MINIMUM TRADE COUNT THRESHOLD: Filter strategies with <15 closed trades
     # 2. WIN-RATE MOMENTUM FILTER: Pause strategies with <35% WR
-    # 3. CONSECUTIVE LOSS DRAWDOWN GUARD (2026-04-07): Suspend strategies in
-    #    active drawdown (>= 4 consecutive losses). Hedge funds mandate a "circuit
-    #    breaker" to pause signal generation when a strategy enters a loss streak.
     MIN_CLOSED_TRADES = 15
     WR_MOMENTUM_THRESHOLD = 0.35
-    MAX_CONSECUTIVE_LOSSES = 4  # HF drawdown circuit-breaker threshold
-    _filter_stats = {"min_trades": 0, "wr_momentum": 0, "consec_loss_guard": 0}
+    _filter_stats = {"min_trades": 0, "wr_momentum": 0}
     
     _trade_count_data = {}
     try:
@@ -1390,36 +1344,6 @@ def run():
         if float(wr) > 1.0:
             wr = float(wr) / 100.0
         return float(wr) >= WR_MOMENTUM_THRESHOLD
-
-    def _passes_consec_loss_guard(pick):
-        """Return False if strategy is in active consecutive-loss drawdown.
-
-        Reads the trailing streak from strategy_performance.json field
-        'recent_streak' (negative = consecutive losses).  Strategies with
-        >= MAX_CONSECUTIVE_LOSSES consecutive losses are circuit-broken.
-        PROVEN_WINNERS and vetted copy picks are exempt — they are monitored
-        at a higher cadence elsewhere.
-        """
-        strat = (pick.get("strategy", "") or "").strip()
-        if strat in PROVEN_WINNERS:
-            return True
-        for prefix in PROVEN_PREFIXES:
-            if strat.startswith(prefix):
-                return True
-        if _is_vetted_copy_pick(pick):
-            return True
-        sp = _wr_momentum_data.get(strat, {})
-        recent_streak = sp.get("recent_streak")
-        if recent_streak is None:
-            return True  # No data → don't block
-        try:
-            streak_val = int(recent_streak)
-            # Negative streak = consecutive losses
-            if streak_val <= -MAX_CONSECUTIVE_LOSSES:
-                return False
-        except (TypeError, ValueError):
-            pass
-        return True
     
     filtered_scored = []
     for pick in scored:
@@ -1429,18 +1353,13 @@ def run():
         if not _passes_wr_momentum(pick):
             _filter_stats["wr_momentum"] += 1
             continue
-        if not _passes_consec_loss_guard(pick):
-            _filter_stats["consec_loss_guard"] += 1
-            continue
         filtered_scored.append(pick)
     
-    log.info("Hedge fund filters: min_trades=%d, wr_momentum=%d, consec_loss_guard=%d (from %d scored)",
-             _filter_stats["min_trades"], _filter_stats["wr_momentum"],
-             _filter_stats["consec_loss_guard"], len(scored))
+    log.info("Hedge fund filters: min_trades=%d, wr_momentum=%d (from %d scored)",
+             _filter_stats["min_trades"], _filter_stats["wr_momentum"], len(scored))
     
     excluded["min_trades"] = _filter_stats["min_trades"]
     excluded["wr_momentum"] = _filter_stats["wr_momentum"]
-    excluded["consec_loss_guard"] = _filter_stats["consec_loss_guard"]
     scored = filtered_scored
 
     # ── BAYESIAN SHRINKAGE on ml_composite for sort ordering ──
@@ -1647,7 +1566,7 @@ def run():
         tier = _assign_tier(pick)
         nc_tiers[tier].append(pick)
 
-    tier_limits = {"SCALP": 3, "SWING": 3, "POSITION": 2}  # Quality over quantity (quant audit 2026-04-07)
+    tier_limits = {"SCALP": 4, "SWING": 4, "POSITION": 3}
     scalp_picks = crypto_tiers["SCALP"]
     swing_picks = crypto_tiers["SWING"]
     position_picks = crypto_tiers["POSITION"]
@@ -1687,7 +1606,7 @@ def run():
     # This prevents the dashboard from showing 0-1 picks when filters are
     # too aggressive or when most picks land in the same tier.
     MIN_SMART_PICKS = 5
-    MAX_SMART_PICKS = 8  # Quality over quantity: was 11 (4/4/3 tiers), reduced 2026-04-07 quant audit
+    MAX_SMART_PICKS = 11
     if len(top) < MIN_SMART_PICKS and len(scored) > len(top):
         top_symbols = {p["symbol"] for p in top}
         backfill_candidates = [p for p in scored if p["symbol"] not in top_symbols]
