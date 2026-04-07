@@ -10,6 +10,11 @@ Usage:
     if passes_active_gate(pick):
         active_picks.append(pick)
 
+Optional strict data-quality mode (off by default): set environment variable
+``AUDIT_PICK_SANITY_GATE=1`` to reject picks that fail ``audit_trail.pick_sanity``
+after normal trade-geometry checks. Prediction-market rows are exempt (same as
+geometry skip list).
+
     if passes_smart_gate(pick):
         smart_picks.append(pick)
 """
@@ -60,6 +65,28 @@ except ImportError:
 
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
+
+try:
+    from audit_trail.pick_sanity import passes_pick_sanity as _PICK_SANITY_PASS
+except ImportError:
+    _PICK_SANITY_PASS = None
+
+try:
+    from alpha_engine.matrix_symbol_gates import matrix_symbol_gate_blocks
+except ImportError:
+
+    def matrix_symbol_gate_blocks(pick):  # type: ignore
+        return False, ""
+
+
+try:
+    from alpha_engine.sandbox_mutation_experiments import (
+        apply_sandbox_experiment_relabels,
+    )
+except ImportError:
+
+    def apply_sandbox_experiment_relabels(pick):  # type: ignore
+        pass
 
 
 logger = logging.getLogger(__name__)
@@ -622,6 +649,10 @@ BLOCKED_SYMBOLS = {
 # BLOCKED_SOURCE_SYSTEMS: Statistically proven losers (10+ trades, negative PnL, PF < 1.0)
 # These systems are HARD-BLOCKED - their picks are completely hidden from all views.
 # Sync with template.html's BLOCKED_SYSTEMS.
+#
+# Before ADDING new entries: read docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md — prefer
+# DNA mutation, inverse, regime grid, and cross-asset checks (TESTING_PROTOCOL §7). Losers
+# often rehab or invert to winners; hard block only after documented investigation.
 BLOCKED_SOURCE_SYSTEMS = {
     "mercury2_fast",  # 14 trades, 25% WR, -639% PnL, PF 0.02
     # 2026-04-05: RE-BLOCKED per user data verification (re-audit 2026-04-05):
@@ -933,12 +964,20 @@ def _has_direction_conflict(pick: Dict[str, Any]) -> bool:
     return bool(pick.get("_direction_conflict") or pick.get("has_conflict"))
 
 
-def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
-    """Return True when entry/TP/SL form a valid directional trade."""
-    asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
-    if asset_class != "CRYPTO":
-        return True
+def _audit_pick_sanity_gate_enabled() -> bool:
+    """Strict data-quality gate for active picks (off by default).
 
+    Set ``AUDIT_PICK_SANITY_GATE=1`` (or ``true``/``yes``/``on``) to reject rows
+    that fail ``audit_trail.pick_sanity`` (R:R bounds, score ranges, geometry
+    when TP/SL present). Prediction-market rows use the same exemptions as
+    trade-geometry checks.
+    """
+    v = str(os.environ.get("AUDIT_PICK_SANITY_GATE", "") or "").strip().lower()
+    return v in ("1", "true", "yes", "on")
+
+
+def _pick_sanity_gate_exempt(pick: Dict[str, Any]) -> bool:
+    """Sources where pick_sanity is skipped (non-standard economics)."""
     source = str(pick.get("source_system", "") or "").lower()
     strategy = str(pick.get("strategy", "") or "").lower()
     if source in {
@@ -947,6 +986,17 @@ def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
         "pm_whale_signals",
         "polymarket_signals",
     } or strategy.startswith("copy_pm_"):
+        return True
+    return False
+
+
+def _has_valid_trade_geometry(pick: Dict[str, Any]) -> bool:
+    """Return True when entry/TP/SL form a valid directional trade."""
+    asset_class = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+    if asset_class != "CRYPTO":
+        return True
+
+    if _pick_sanity_gate_exempt(pick):
         return True
 
     entry = _float(pick.get("entry_price", 0))
@@ -2697,6 +2747,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── Matrix CSV gates (system × symbol block / optional allow-only) ──
+    _mx_block, _mx_reason = matrix_symbol_gate_blocks(pick)
+    if _mx_block:
+        logger.debug("Pick rejected: matrix symbol gate (%s)", _mx_reason)
+        return False
+
+    # ── SANDBOX experiments: relabel passing picks (strategy + trust_tier) ──
+    apply_sandbox_experiment_relabels(pick)
+    strategy = str(pick.get("strategy", "") or "")
+
     # ── Mutation filter: enforce symbol-lock / direction-filter for CANDIDATE mutations ──
     if _MUTATIONS_AVAILABLE and strategy in ALL_MUTATIONS:
         direction = str(pick.get("direction", "") or "").upper()
@@ -2733,6 +2793,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     if not _has_valid_trade_geometry(pick):
         logger.debug("Pick rejected: invalid crypto trade geometry")
+        return False
+
+    if (
+        _audit_pick_sanity_gate_enabled()
+        and _PICK_SANITY_PASS is not None
+        and not _pick_sanity_gate_exempt(pick)
+        and not _PICK_SANITY_PASS(pick)
+    ):
+        logger.debug("Pick rejected: pick_sanity (AUDIT_PICK_SANITY_GATE)")
         return False
 
     # Apply score penalties (quality signals adjust score, not visibility)

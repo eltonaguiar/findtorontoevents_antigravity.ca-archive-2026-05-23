@@ -16,6 +16,15 @@ Primary DB: `mysql.50webs.com` -> `ejaguiar1_stocks`
 > (cross-symbol → cross-asset → inverse → mutation grid → regime filter → crossover blend)
 > before any strategy reaches the graveyard. Evidence: `winner_pattern_precursor` inverse =
 > 81.2% WR, `claude_gainer_ml` inverse = 80% WR. Killing destroys signal value.
+>
+> **2026-04-08 — Tread lightly on new hard blocks:** Before adding systems to
+> `BLOCKED_SOURCE_SYSTEMS`, follow **`docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`**
+> (investigation ladder, DNA / inverse / cross-asset). Same strategy may lose in one asset
+> class and work after mutation or transfer — do not "score your way out" of that process.
+>
+> **Three-axis autopsy:** Export closed picks CSV, run **`python tools/mutation_analysis.py`**, then
+> **`docs/MUTATION_THREE_AXIS_PROTOCOL.md`** (symbol / direction / timeframe splits, mutation
+> quality score, allowlist mutations before kill).
 
 ## 1) Objective
 
