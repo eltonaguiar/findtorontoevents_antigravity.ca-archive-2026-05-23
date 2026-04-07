@@ -273,8 +273,10 @@ def _score_symbol(symbol: str, df: pd.DataFrame) -> Optional[dict]:
         score *= 0.5
 
     # ----- Minimum score threshold -----
+    # Backtest: score>=50 = break-even/positive. score<35 = all losers.
+    # Raised from 25 to 50 based on SIDU backtest (30% WR at 25 → 50%+ at 50).
     score = min(100.0, round(score, 1))
-    if score < 25:
+    if score < 50:
         return None
 
     # ----- Compute entry / TP / SL -----
