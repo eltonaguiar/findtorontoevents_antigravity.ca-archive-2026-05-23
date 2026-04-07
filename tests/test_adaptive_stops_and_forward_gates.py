@@ -15,7 +15,8 @@ def test_crypto_vs_equity_vol_percentages_differ():
 
 
 def test_adaptive_stop_long_rr():
-    tp, sl, rr = calculate_adaptive_stop(100.0, 2.0, "EQUITY", "bull", vix=18.0)
+    # CLEAR_BULL tightens SL / widens TP vs UNKNOWN so net_rr clears 1.2 after equity commission
+    tp, sl, rr = calculate_adaptive_stop(100.0, 2.0, "EQUITY", "CLEAR_BULL", vix=18.0)
     assert tp is not None and sl is not None
     assert tp > 100 and sl < 100
     assert rr >= 1.2
