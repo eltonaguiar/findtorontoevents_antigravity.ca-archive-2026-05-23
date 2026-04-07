@@ -3659,6 +3659,25 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
     ("ONDOUSDT", "LONG"): -13,  # 24% WR, 21 trades
     ("BTCUSDT", "LONG"): -12,  # DEGRADED: recent 2/11=18% WR (was -5 at 38% overall)
     ("DOGEUSDT", "LONG"): -10,  # FLIPPED: was +13 (91% overall) -> recent 1/7=14% WR
+    # 2026-04-07: Non-crypto proven symbols from 643-pick backtest
+    ("CVX", "LONG"): 15,       # 81.8% WR, 22 picks, +2.98% avg — energy WINNER
+    ("XOM", "LONG"): 14,       # 73.1% WR, 26 picks, +2.63% avg — energy WINNER
+    ("XLE", "LONG"): 12,       # 70.0% WR, 10 picks, +1.28% avg — energy ETF
+    ("MRK", "LONG"): 10,       # 71.4% WR, 7 picks, +1.63% avg — pharma
+    ("UUP", "LONG"): 10,       # 90.0% WR, 10 picks, +0.43% avg — USD bull ETF
+    ("ETCUSDT", "LONG"): 12,   # 85.7% WR, 14 picks, +1.89% avg — crypto missing bonus
+    ("CHZUSDT", "LONG"): 10,   # 75.0% WR, 12 picks, +1.75% avg — crypto missing bonus
+    ("SEIUSDT", "LONG"): 10,   # 69.2% WR, 26 picks, +1.28% avg — crypto missing bonus
+    # Non-crypto losers
+    ("RIVN", "LONG"): -15,     # 0.0% WR, 5 picks, -5.24% avg
+    ("PG", "LONG"): -15,       # 0.0% WR, 7 picks, -5.53% avg
+    ("ACN", "LONG"): -12,      # 0.0% WR, 7 picks, -3.47% avg
+    ("PLTR", "LONG"): -12,     # 9.1% WR, 11 picks, -3.61% avg
+    ("ADBE", "LONG"): -12,     # 9.1% WR, 11 picks, -3.99% avg
+    ("MARA", "LONG"): -12,     # 10.0% WR, 10 picks, -4.13% avg
+    ("HD", "LONG"): -10,       # 11.1% WR, 9 picks, -3.56% avg
+    ("NZDUSD=X", "LONG"): -10, # 0.0% WR, 9 picks, -1.09% avg
+    ("GBPUSD=X", "LONG"): -10, # 10.0% WR, 10 picks, -0.41% avg
 }
 
 # Strategy+Symbol combos with extreme edge (5+ trades)
