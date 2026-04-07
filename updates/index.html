@@ -117,6 +117,36 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 7, 2026 - HyroTrader + QuanEngine Integration -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="hyro,quan-engine,regime,hurst,prop-firm,consensus,backtest,scoring" data-category="trading" data-types="feature,milestone">
+      <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#a855f7;">HyroTrader + QuanEngine Integration</strong>: Regime-Aware Prop Firm Signal System</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">QuanEngine Bridge</span>
+        <span class="badge badge-improvement">64 combos backtested</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Mega session:</strong> Integrated QuanEngine's Hurst regime router + 18-strategy consensus voting into HyroTrader's prop-firm backtester. The system now only trades when market regime (trending or mean-reverting) is confirmed by Hurst exponent AND 60%+ of strategies agree on direction.</p>
+      <h4 style="color:#a855f7;margin:14px 0 8px;font-size:0.95em">Backtest Winners (6 months, $5K account)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#22c55e;">ETHUSDT volume</strong> &mdash; +$1,200 (42.4% WR, best overall)</li>
+        <li><strong style="color:#22c55e;">ETHUSDT heikin_ashi</strong> &mdash; +$1,125 (40.6% WR)</li>
+        <li><strong style="color:#22c55e;">ETHUSDT adx_trend</strong> &mdash; +$1,088 (37.1% WR, NEW)</li>
+        <li><strong style="color:#60a5fa;">BNBUSDT connors_rsi2</strong> &mdash; +$335 (68.5% WR, highest WR!)</li>
+        <li><strong style="color:#60a5fa;">SOLUSDT macd_trend</strong> &mdash; +$188 (35.1% WR, NEW)</li>
+      </ul>
+      <h4 style="color:#a855f7;margin:14px 0 8px;font-size:0.95em">What Was Built</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>Hyro-QuanEngine Bridge</strong> (<code>tools/hyro_quan_bridge.py</code>) &mdash; Hurst regime classification + 18-strategy consensus + mode auto-select + prop firm risk gate</li>
+        <li><strong>3 new JS evaluators</strong> in <code>hyro_live_signals.js</code> &mdash; ADX trend, Connors RSI(2), MACD trend (11 total strategies in browser)</li>
+        <li><strong>QuanEngine dashboard card</strong> on <a href="/audit/hyrotrader/" style="color:#a855f7">HyroTrader page</a> &mdash; shows regime, Hurst, consensus, mode, entry/TP/SL for each symbol</li>
+        <li><strong>SIDU skyrocket detector</strong> (<code>alpha_engine/strategies/skyrocket_detector.py</code>) &mdash; penny stock spike detection backtested on SIDU (+311% run)</li>
+        <li><strong>25+ scoring fixes</strong> in quality_gates.py &mdash; regime_bonus capped, forward_wr boosted, trust tiers, elite cap, vol-of-vol filter, carry filter</li>
+        <li><strong>5 ML bug fixes</strong> &mdash; XGBoost hyperparameters, regime router, cost model, SOPR proxy, self-attention</li>
+        <li><strong>Copy trader pipeline fixed</strong> &mdash; clone_hl_ unblocked, consensus builder reads 8 platform files</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.88em;margin-top:10px"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYRO_QUAN_ENGINE_INTEGRATION.md" target="_blank" rel="noopener" style="color:#a855f7">Full documentation</a> &middot; <a href="/audit/hyrotrader/" style="color:#a855f7">HyroTrader Dashboard</a> &middot; <a href="/audit" style="color:#22c55e">Audit Dashboard</a></p>
+    </div>
+
     <!-- Update: April 4, 2026 - BOND panel fix + EQUITY inverse-strategy MC retraction -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="bond,equity,monte-carlo,inverse,retraction,dashboard,non-crypto,nfa" data-category="trading" data-types="fix,improvement">
       <div class="update-date">Apr 4, 2026 &mdash; <strong style="color:#a855f7;">BOND panel fix</strong> + EQUITY inverse-ban claim <strong style="color:#ef4444;">retracted after Monte Carlo</strong></div>
