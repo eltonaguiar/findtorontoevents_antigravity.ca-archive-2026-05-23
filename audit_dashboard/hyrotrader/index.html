@@ -371,6 +371,121 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     });
   }
 
+  function fetchQuanBridgeJson(base) {
+    var url = base + "hyro_quan_bridge.json";
+    return fetch(url, { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) return null;
+        return r.json();
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function renderQuanBridgePanel(qb) {
+    var panel = document.getElementById("quan-bridge-panel");
+    var lead = document.getElementById("quan-bridge-lead");
+    var host = document.getElementById("quan-bridge-table-host");
+    if (!panel || !lead || !host) return;
+    panel.style.display = "block";
+    if (!qb || typeof qb !== "object" || !qb.symbols) {
+      lead.textContent =
+        "No Quan bridge JSON (404 or invalid). Run: python tools/hyro_quan_bridge.py --save → audit_dashboard/data/hyro_quan_bridge.json";
+      host.innerHTML = "";
+      return;
+    }
+    var meta = [];
+    if (qb.generated_at) meta.push("generated " + qb.generated_at);
+    if (qb.fear_greed != null) meta.push("Fear & Greed " + qb.fear_greed);
+    if (qb.lookback_days != null) meta.push(String(qb.lookback_days) + "d lookback");
+    lead.textContent = meta.join(" · ");
+    var syms = Object.keys(qb.symbols).sort();
+    var rows = syms.map(function (sym) {
+      var s = qb.symbols[sym];
+      if (s.error) {
+        return (
+          "<tr><td class=\"mono\">" +
+          escHtml(sym) +
+          "</td><td colspan=\"5\" class=\"live-warn\">" +
+          escHtml(String(s.error)) +
+          "</td></tr>"
+        );
+      }
+      var ens = s.ensemble;
+      var dir = ens && ens.direction ? ens.direction : "—";
+      var pct =
+        ens && ens.consensus_pct != null ? Math.round(Number(ens.consensus_pct) * 100) + "%" : "—";
+      var ts = s.trade_setup || {};
+      var mode = ts.mode || "—";
+      var rg = s.risk_gate || {};
+      var appr = rg.approved === true ? "yes" : rg.approved === false ? "no" : "—";
+      var blocked = s.blocked ? String(s.blocked) : "";
+      return (
+        "<tr><td class=\"mono\">" +
+        escHtml(sym) +
+        "</td><td>" +
+        escHtml(s.regime || "—") +
+        "</td><td class=\"mono\">" +
+        (s.hurst != null ? Number(s.hurst).toFixed(4) : "—") +
+        "</td><td>" +
+        escHtml(dir) +
+        " " +
+        pct +
+        "</td><td class=\"mono\">" +
+        escHtml(mode) +
+        "</td><td>" +
+        (blocked ? '<span class="live-warn">' + escHtml(blocked) + "</span> · " : "") +
+        "approved " +
+        appr +
+        (rg.position_size != null ? " · size " + escHtml(String(rg.position_size)) : "") +
+        (rg.health ? " · " + escHtml(String(rg.health)) : "") +
+        "</td></tr>"
+      );
+    });
+    host.innerHTML =
+      '<table class="live-checks"><thead><tr><th>Symbol</th><th>Regime</th><th>H</th><th>Ensemble</th><th>Mode</th><th>Risk</th></tr></thead><tbody>' +
+      rows.join("") +
+      "</tbody></table>";
+  }
+
+  function quanCellHtml(sym, qb) {
+    if (!qb || !qb.symbols) return '<span class="live-no">—</span>';
+    var s = qb.symbols[sym];
+    if (!s) return '<span class="live-no">—</span>';
+    if (s.error) return '<span class="live-warn" style="font-size:0.74rem">' + escHtml(String(s.error)) + "</span>";
+    if (s.blocked)
+      return '<span class="live-warn" style="font-size:0.74rem">' + escHtml(String(s.blocked)) + "</span>";
+    var line1 =
+      '<span class="mono">' +
+      escHtml(s.regime || "?") +
+      " H=" +
+      (s.hurst != null ? Number(s.hurst).toFixed(3) : "?") +
+      "</span>";
+    var line2 = "—";
+    if (s.ensemble && s.ensemble.direction) {
+      var pct =
+        s.ensemble.consensus_pct != null ? Math.round(Number(s.ensemble.consensus_pct) * 100) : "?";
+      line2 = escHtml(s.ensemble.direction) + " " + pct + "%";
+    }
+    var line3 = "";
+    if (s.trade_setup && s.trade_setup.mode) line3 = '<span class="mono">' + escHtml(String(s.trade_setup.mode)) + "</span>";
+    var rg = s.risk_gate;
+    var rgTag = "";
+    if (rg) {
+      var cls = rg.approved === true ? "live-yes" : rg.approved === false ? "live-warn" : "live-no";
+      rgTag = ' <span class="' + cls + '">' + (rg.approved ? "RG✓" : "RG✗") + "</span>";
+    }
+    return (
+      '<div style="line-height:1.35;font-size:0.76rem">' +
+      line1 +
+      "<br>" +
+      line2 +
+      (line3 ? "<br>" + line3 + rgTag : rgTag ? "<br>" + rgTag.slice(1) : rgTag) +
+      "</div>"
+    );
+  }
+
   function fetchKlinesOne(base, symbol, interval, limit) {
     var q =
       "/api/v3/klines?symbol=" +
@@ -427,14 +542,20 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       statusEl.textContent = "hyro_live_signals.js not loaded.";
       return;
     }
-    statusEl.textContent = "Loading config + klines...";
+    statusEl.textContent = "Loading config + Quan bridge + klines...";
     tbody.innerHTML = "";
     var base = dataBaseUrl();
-    fetchLiveConfigJson(base)
-      .catch(function () {
+    Promise.all([
+      fetchLiveConfigJson(base).catch(function () {
         return DEFAULT_LIVE_CONFIG;
-      })
-      .then(function (cfg) {
+      }),
+      fetchQuanBridgeJson(base),
+    ])
+      .then(function (pair) {
+        var cfg = pair[0];
+        var qb = pair[1];
+        window._hyroQuanBridge = qb;
+        renderQuanBridgePanel(qb);
         var symbols = cfg.symbols && cfg.symbols.length ? cfg.symbols : DEFAULT_LIVE_CONFIG.symbols;
         var strategies = cfg.strategies && cfg.strategies.length ? cfg.strategies : DEFAULT_LIVE_CONFIG.strategies;
         var fetchSyms = symbols.slice();
@@ -494,7 +615,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                   escHtml(x.sym) +
                   "</td><td>" +
                   escHtml(x.st.label || x.st.id) +
-                  "</td><td>—</td><td><span class=\"live-warn\">Klines error</span></td><td class=\"mono\" style=\"font-size:0.76rem\">" +
+                  "</td><td>—</td><td><span class=\"live-warn\">Klines error</span></td><td class=\"live-no\">—</td><td class=\"mono\" style=\"font-size:0.76rem\">" +
                   escHtml(x.err) +
                   "</td></tr>"
                 );
@@ -528,6 +649,8 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
                 escHtml(x.tUtc) +
                 "</td><td>" +
                 setup +
+                "</td><td style=\"vertical-align:top\">" +
+                quanCellHtml(x.sym, qb) +
                 "</td><td class=\"mono\" style=\"font-size:0.76rem\">" +
                 escHtml(lvls) +
                 "</td></tr>"
@@ -1002,7 +1125,9 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   var tbody = document.getElementById('quan-engine-rows');
   if (!statusEl || !tbody) return;
 
-  var url = dataBaseUrl() + 'hyro_quan_bridge.json';
+  var _qePath = (location.pathname || '').indexOf('/hyrotrader');
+  var _qeBase = _qePath >= 0 ? (location.pathname || '').slice(0, _qePath) + '/data/' : '/audit/data/';
+  var url = _qeBase + 'hyro_quan_bridge.json';
   fetch(url).then(function(r) { return r.json(); }).then(function(data) {
     var symbols = data.symbols || {};
     var keys = Object.keys(symbols);
