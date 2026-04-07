@@ -23,7 +23,7 @@ class StatisticalTest:
     sharpe_ratio: float
     n_observations: int
     skewness: float = 0.0
-    kurtosis: float: 3.0
+    kurtosis: float = 3.0
     p_value_raw: float = 1.0
     p_value_corrected: Optional[float] = None
     is_significant: bool = False
