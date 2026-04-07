@@ -7595,11 +7595,7 @@ function toxicConcBadgeHtml(s) {
   return '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(239,68,68,0.22);color:#fecaca;border:1px solid rgba(239,68,68,0.5);cursor:help;vertical-align:middle" title="' + tip + '">TOXIC ' + sym + '</span>';
 }
 
-<<<<<<< Updated upstream
-// Hedge-fund conviction tiers (S / A / B) — payload: extreme_conviction + hf_conviction_tier on picks
-=======
-// Hedge-fund conviction tiers (S / A / B) — data from payload extreme_conviction + per-pick hf_conviction_tier
->>>>>>> Stashed changes
+// Hedge-fund conviction tiers (S / A / B) — payload: extreme_conviction + per-pick hf_conviction_tier
 function buildHedgeFundConvictionSection() {
   var act = (D.picks && D.picks.active) ? D.picks.active : [];
   var ec = D.extreme_conviction || {};
@@ -7650,28 +7646,17 @@ function buildHedgeFundConvictionSection() {
   var title = '<h2 style="margin:0 0 8px;font-size:17px;background:linear-gradient(90deg,#fbbf24,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800">Extremely high conviction (HF tiers)</h2>';
   var sub = '<p style="font-size:12px;color:#94a3b8;margin:0 0 10px">Distinct from <strong>Smart Picks</strong> and <strong>Verified Alpha</strong>. Config: <code style="font-size:10px">config/hf_conviction_tiers.json</code></p>';
 
-<<<<<<< Updated upstream
-  var openActiveBtn = '<button type="button" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600" onclick="document.querySelectorAll(\'.tab-btn\').forEach(function(b){b.classList.remove(\'active\');});document.querySelectorAll(\'.tab-content\').forEach(function(c){c.classList.remove(\'active\');});var _tb=document.querySelector(\'[data-tab=&quot;active&quot;]\');if(_tb)_tb.classList.add(\'active\');var _ta=document.getElementById(\'tab-active\');if(_ta)_ta.classList.add(\'active\');if(typeof renderSummary===\'function\')renderSummary();if(typeof renderPicks===\'function\')renderPicks();if(typeof renderVerifiedAlpha===\'function\')renderVerifiedAlpha();">Open Active Picks tab</button>';
+  var openActiveBtn = '<button type="button" class="hf-tier-open-active" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600" onclick="document.querySelectorAll(\'.tab-btn\').forEach(function(b){b.classList.remove(\'active\');});document.querySelectorAll(\'.tab-content\').forEach(function(c){c.classList.remove(\'active\');});var _tb=document.querySelector(\'[data-tab=&quot;active&quot;]\');if(_tb)_tb.classList.add(\'active\');var _ta=document.getElementById(\'tab-active\');if(_ta)_ta.classList.add(\'active\');if(typeof renderSummary===\'function\')renderSummary();if(typeof renderPicks===\'function\')renderPicks();if(typeof renderVerifiedAlpha===\'function\')renderVerifiedAlpha();">Open Active Picks tab</button>';
 
   if (!sRows && !aRows && !bRows) {
     return head + title + sub + disclaimer + criteria + countLine +
       '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Compare &ldquo;full pool&rdquo; counts after enabling &ldquo;Show all picks&rdquo; on Active.</p>' + openActiveBtn + '</div>';
-=======
-  if (!sRows && !aRows && !bRows) {
-    return head + title + sub + disclaimer + criteria + countLine +
-      '<p style="font-size:12px;color:var(--orange);margin:0">No <em>visible</em> active picks match Tier S/A/B right now. Typical causes: missing regime fields, forward WR/trades below thresholds, or non-matching strategies. Use counts above (full pool) after enabling &ldquo;Show all picks&rdquo; on Active if needed.</p></div>';
->>>>>>> Stashed changes
   }
 
   var tableHead = '<thead><tr><th>Tier</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th class="num">Elite</th><th class="num">Fwd WR</th><th>Regime</th><th>Rule tag</th></tr></thead>';
   return head + title + sub + disclaimer + criteria + countLine +
     '<div style="overflow-x:auto"><table class="data-table" style="margin:0">' + tableHead + '<tbody>' + sRows + aRows + bRows + '</tbody></table></div>' +
-<<<<<<< Updated upstream
     openActiveBtn + '</div>';
-=======
-    '<button type="button" class="hf-tier-open-active" style="margin-top:12px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600">Open Active Picks tab</button>' +
-    '</div>';
->>>>>>> Stashed changes
 }
 
 // ?? Overview tab ??
