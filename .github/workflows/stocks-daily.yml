@@ -8,7 +8,7 @@ name: Daily Stock Picks Generator (STOCKSUNIFY)
 
 on:
   schedule:
-    - cron: '35 21 * * 1-5'  # 4:35 PM ET weekdays (just after US market close)
+    - cron: '35 21 * * 1-5'  # 4:35 PM EST / 5:35 PM EDT on weekdays (21:35 UTC always runs after US market close at 4:00 PM ET in both timezones)
   workflow_dispatch: {}
 
 permissions:

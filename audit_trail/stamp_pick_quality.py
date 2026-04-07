@@ -199,8 +199,7 @@ def _pick_age_hours(p: dict) -> Optional[float]:
                 ts = ts.replace(" ", "T")
             dt = datetime.fromisoformat(ts)
             if dt.tzinfo is None:
-                from datetime import timezone as _tz
-                dt = dt.replace(tzinfo=_tz.utc)
+                dt = dt.replace(tzinfo=timezone.utc)
             return (datetime.now(timezone.utc) - dt).total_seconds() / 3600
         except Exception:
             continue
