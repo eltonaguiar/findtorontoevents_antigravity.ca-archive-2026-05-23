@@ -51,6 +51,7 @@ try:
         calculate_smart_score,
         classify_pick_quality,
         get_pick_rationale,
+        summarize_smart_gate_funnel,
         _compute_cross_asset_confluence,
         enforce_symbol_concentration_cap,
         CRYPTO_MAX_AGE_HOURS,
@@ -79,6 +80,9 @@ except ImportError:
         return {}
 
     def get_pick_rationale(p):
+        return {}
+
+    def summarize_smart_gate_funnel(picks):
         return {}
 
 
@@ -11722,6 +11726,12 @@ def generate():
                 ),
             }
         )
+        try:
+            quality_stats["smart_gate_funnel"] = summarize_smart_gate_funnel(
+                payload["picks"]["active"]
+            )
+        except Exception as _sgf_err:
+            log.debug("smart_gate_funnel skipped: %s", _sgf_err)
         payload["summary"]["quality_stats"] = quality_stats
         log.info(
             "  Smart picks: %d (%.1f%% of active)",

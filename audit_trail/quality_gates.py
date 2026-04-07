@@ -5,13 +5,22 @@ This module implements the filtering logic to ensure only high-quality,
 tradeable picks appear on findtorontoevents.ca/audit
 
 Usage:
-    from audit_trail.quality_gates import passes_active_gate, passes_smart_gate
-    
+    from audit_trail.quality_gates import (
+        passes_active_gate,
+        passes_smart_gate,
+        evaluate_smart_gate_funnel,
+        summarize_smart_gate_funnel,
+    )
+
     if passes_active_gate(pick):
         active_picks.append(pick)
-        
+
     if passes_smart_gate(pick):
         smart_picks.append(pick)
+
+    # Diagnostics: first-failure code per row or histogram over actives
+    ok, reason = evaluate_smart_gate_funnel(pick)
+    hist = summarize_smart_gate_funnel(active_picks)
 """
 
 import json
@@ -3657,48 +3666,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     return True
 
 
-def passes_smart_gate(pick: Dict[str, Any]) -> bool:
-    """
-    Smart Picks gate — selects high-conviction picks using the golden
-    criteria derived from 2,256+ closed pick analysis.
-
-    Golden combo (68.2% WR, +4.67% avg PnL):
-      PROVEN trust + agreement 1-2 + score 40-69
-
-    Additional qualifiers from cross-AI analysis:
-      - No SCALP mode (24.8% WR drag)
-      - No panic health (24% WR)
-      - Strategy fwd WR >= 35% if known
-      - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
-    """
+def _smart_gate_failure_reason(pick: Dict[str, Any]) -> Optional[str]:
+    """First Smart-gate failure as a stable code, or None if the pick passes."""
     if not passes_active_gate(pick):
-        return False
+        return "active_gate"
 
-    # 2026-04-06: Fear-greed hard block for proven losing symbols
     if is_fear_greed_blocked(pick):
-        return False
+        return "fear_greed_blocked"
 
-    # -- THREE-TIER SYSTEM GATE (Kimi adaptation, 2026-04-05) --
-    # SANDBOX strategies need score >= 75 to qualify for Smart Picks.
-    # VALIDATING strategies use the normal per-asset-class floor.
-    # PROVEN strategies get a -10 score floor discount (they've earned it).
     _strat = str(pick.get("strategy", "") or "").strip()
     _tier = classify_strategy_tier(_strat) if _strat else SYSTEM_TIER_SANDBOX
-    pick["_system_tier"] = _tier  # annotate for downstream consumers
+    pick["_system_tier"] = _tier
 
-    # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
-        return False
+        return "hf_threshold_a"
 
-    # Anti-Overfit Gate: block strategies that haven't passed the 8-check
-    # walk-forward validation suite. This is the root cause fix for the -0.91
-    # backtest-forward correlation — overfit strategies must NOT reach Smart Picks.
-    # 2026-04-07: SOFTENED — strategies with sufficient forward trade history
-    # (>= 10 trades, forward WR >= 40%) bypass the registry check.  Forward WR
-    # IS real-world validation; the registry only has 40 strategies while the
-    # active book uses 28+ unique strats (only 4 matched), leaving smart_picks
-    # permanently empty.  MIMOCLAW2 audit flagged this as critical.
     if _ANTI_OVERFIT_AVAILABLE and _strat and not _has_passed_anti_overfit(_strat):
         _fwd_trades = max(
             _float(pick.get("strat_fwd_trades", 0)),
@@ -3712,31 +3695,33 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         )
         _has_forward_evidence = _fwd_trades >= 10 and _fwd_wr_ao >= 0.40
         if not _has_forward_evidence:
-            logger.debug("Smart gate: anti-overfit BLOCKED (strategy %s not in registry, no fwd evidence)", _strat)
-            return False
-        logger.debug("Smart gate: anti-overfit BYPASSED via forward evidence (strategy %s, fwd_trades=%.0f, fwd_wr=%.2f)", _strat, _fwd_trades, _fwd_wr_ao)
+            logger.debug(
+                "Smart gate: anti-overfit BLOCKED (strategy %s not in registry, no fwd evidence)",
+                _strat,
+            )
+            return "anti_overfit"
+        logger.debug(
+            "Smart gate: anti-overfit BYPASSED via forward evidence (strategy %s, fwd_trades=%.0f, fwd_wr=%.2f)",
+            _strat,
+            _fwd_trades,
+            _fwd_wr_ao,
+        )
 
     if not _has_source_provenance(pick):
         logger.debug("Smart gate: missing source provenance")
-        return False
+        return "missing_provenance"
 
     score = _float(pick.get("score", 0))
 
-    # Concentrated track records: keep in Active, exclude from Smart unless verified PM/copy
     if not _is_verified_pm_or_copy_pick(pick):
         if _concentration_penalty(pick) >= 10:
             logger.debug("Smart gate: concentration penalty too high for non-verified pick")
-            return False
+            return "concentration_penalty"
         if _concentration_risk(pick) == "HIGH":
             logger.debug("Smart gate: HIGH concentration risk for non-verified pick")
-            return False
+            return "concentration_risk_high"
 
-    # Primary: score threshold (all quality signals already baked in)
-    # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)
-    # FOREX uses a HIGHER threshold — MC sweep (n=367) shows 16% WR baseline, p=0.999 (catastrophic)
     _ac = str(pick.get("asset_class", "CRYPTO")).upper()
-    # Per-asset-class floors derived from chrono-split closed-pick analysis 2026-04-05
-    # (claude-noncrypto-drilldown cross-asset score-floor tuning lane)
     if _ac in _EQUITY_LIKE_AC:
         _min_score = SMART_PICKS_MIN_SCORE_EQUITY
     elif _ac == "FOREX":
@@ -3750,14 +3735,11 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     elif _ac == "ETF" or _ac == "ETFS":
         _min_score = SMART_PICKS_MIN_SCORE_ETF
     else:
-        _min_score = SMART_PICKS_MIN_SCORE  # CRYPTO and unknown default
-    # Tier-aware floor adjustment: SANDBOX gets +15 penalty, PROVEN gets -10 discount
+        _min_score = SMART_PICKS_MIN_SCORE
     if _tier == SYSTEM_TIER_SANDBOX:
         _sandbox_floor = 75
         _src_l = str(pick.get("source_system", "") or "").lower()
         _strat_l = str(pick.get("strategy", "") or "").lower()
-        # Consensus/enhanced non-crypto rows use generic strategy names (sandbox tier) but
-        # are pre-filtered upstream; 75 floor was excluding them from Smart on EQUITY/COMMODITY.
         if _ac in _NON_CRYPTO_AC and (
             _src_l in ("non_crypto_consensus", "non_crypto_enhanced")
             or _strat_l == "non_crypto_consensus"
@@ -3766,44 +3748,30 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             _sandbox_floor = 62
         _min_score = max(_min_score, _sandbox_floor)
     elif _tier == SYSTEM_TIER_PROVEN:
-        _min_score = max(0, _min_score - 10)  # Proven systems get a discount
+        _min_score = max(0, _min_score - 10)
 
     if score < _min_score:
-        return False
+        return "score_floor"
 
-    # 2026-04-06: forward_wr gate (Edge Analysis root cause #3).
-    # forward_wr is the BEST predictor of actual outcomes but was unused as a gate.
-    # forward_wr >= 50 delivers 71.2% actual WR. Below 40 delivers 39.7%.
-    # Gate: require forward_wr >= 40 for Smart Picks (generous floor — catches worst).
     _fwd_wr = _float(pick.get("forward_wr") or pick.get("strat_fwd_wr") or 0)
-    if _fwd_wr > 1.5:  # stored as percentage (e.g. 60 = 60%)
+    if _fwd_wr > 1.5:
         _fwd_wr = _fwd_wr / 100.0
     if _fwd_wr > 0 and _fwd_wr < 0.40:
-        logger.debug(f"Smart gate: forward_wr {_fwd_wr:.1%} < 40% floor")
-        return False
+        logger.debug("Smart gate: forward_wr %.1f%% < 40%% floor", _fwd_wr * 100)
+        return "forward_wr_low"
 
-    # Golden criteria disqualifiers — picks that empirically lose
-    mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     health = str(pick.get("health_at_entry", "") or "").lower()
-
-    # SCALP mode: RECALIBRATED 2026-04-06 — WAS 24.8% WR (old data), NOW 45.8% WR +71.8% cum.
-    # No longer hard-blocked from Smart Picks. Still gets -3 score penalty in _apply_score_penalties.
-    # if mode == "SCALP":
-    #     return False  # REMOVED — SCALP outperforms SWING on current data
-
-    # Panic health: 24% WR — not Smart Pick material
     if health == "panic":
-        return False
+        return "panic_health"
 
     rr = _trade_rr(pick)
     if rr < SMART_PICKS_MIN_RR:
-        return False
+        return "rr_below_min"
 
-    # R:R ceiling — data shows R:R >= 2.0 has lower hit rate (TP too far)
     rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
     if rr > SMART_PICKS_MAX_RR and rr > 0:
-        logger.debug(f"Smart gate: R:R {rr} exceeds ceiling {SMART_PICKS_MAX_RR}")
-        return False
+        logger.debug("Smart gate: R:R %s exceeds ceiling %s", rr, SMART_PICKS_MAX_RR)
+        return "rr_above_max"
 
     conf = _float(pick.get("confidence", 0))
     edge_wr = _effective_forward_wr_ratio(pick)
@@ -3824,46 +3792,42 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     )
 
     if conf < SMART_PICKS_MIN_CONFIDENCE:
-        return False
+        return "confidence_low"
     if _ac == "CRYPTO" and _tier == SYSTEM_TIER_SANDBOX:
         logger.debug("Smart gate: crypto SANDBOX strategy blocked")
-        return False
+        return "crypto_sandbox"
     if _ac == "CRYPTO" and not crypto_trust_ok:
         logger.debug("Smart gate: crypto trust below floor or unrated")
-        return False
+        return "crypto_trust"
     if _ac == "CRYPTO" and conf >= SMART_PICKS_OVERCONFIDENCE_TRAP and not crypto_overconfidence_ok:
         logger.debug("Smart gate: crypto confidence %.3f trapped without proven edge", conf)
-        return False
+        return "crypto_overconfidence_trap"
     if conf > SMART_PICKS_MAX_CONFIDENCE and not (edge_trades >= 10 and edge_wr >= 0.60):
-        return False
-    # Only block on numeric trust_score if the field is explicitly set.
-    # trust_score=None means "unrated by registry" — not the same as bad.
-    # tier/label checks below still protect against explicitly bad picks.
+        return "confidence_high_narrow"
     if trust_score is not None and trust_score < SMART_PICKS_MIN_TRUST_SCORE:
-        return False
+        return "trust_score_low"
     if trust_label in BLOCKED_ACTIVE_TRUST_LABELS or trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
-        return False
+        return "trust_blocked"
     if _has_direction_conflict(pick):
-        return False
+        return "direction_conflict"
     if sym_track_total >= 3 and sym_track_wr < 45:
-        return False
-    # Hard-block only REJECTED/BROKEN; FAILING is a soft penalty (score already penalizes it)
+        return "sym_track_wr_low"
     if wf_verdict in {"REJECTED", "BROKEN"}:
-        return False
+        return "wf_rejected"
     if tech_bucket in {"strong_opposition", "weak_opposition"}:
-        return False
+        return "tech_opposition"
     if tech_bucket in {"no_support", "weak_support"}:
         proven_contrarian = (
-            trust_score >= 7
+            trust_score is not None
+            and trust_score >= 7
             and (
                 wf_verdict in {"VIABLE", "STRONG", "ELITE"}
                 or (edge_trades >= 20 and edge_wr >= 0.55)
             )
         )
         if not proven_contrarian:
-            return False
+            return "tech_weak_support"
 
-    # Strategy with known poor forward WR: not Smart Pick material
     strat_fwd_wr = max(
         _ratio(pick.get("strat_fwd_wr")),
         _ratio(pick.get("strategy_fwd_wr")),
@@ -3875,31 +3839,73 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         _float(pick.get("forward_trades", 0)),
     )
     if strat_fwd_wr > 0 and strat_fwd_wr < 0.35 and strat_fwd_trades >= 10:
-        return False
+        return "strat_fwd_wr_low"
 
-    # Consensus rows need real edge, not just many agreeing sources.
     if _is_consensus_pick(pick) and edge_trades >= 10 and edge_wr < 0.45:
-        return False
+        return "consensus_no_edge"
     if _ac == "CRYPTO" and _is_consensus_pick(pick):
         if trust_tier != "PROVEN" and not (
             trust_score is not None and trust_score >= SMART_PICKS_MIN_TRUST_SCORE
             and edge_trades >= 10 and edge_wr >= 0.50
         ):
             logger.debug("Smart gate: crypto consensus lacks trusted edge")
-            return False
+            return "crypto_consensus_untrusted"
 
-    # Fear/greed × loser symbols + optional Tier-1 institutional rules (config/hf_conviction_stack.json)
     try:
         from alpha_engine.conviction_stack import audit_smart_gate_institutional_fail
 
         _cstack_fail = audit_smart_gate_institutional_fail(pick)
         if _cstack_fail:
             logger.debug("Smart gate: conviction_stack (%s)", _cstack_fail)
-            return False
+            return "conviction_stack"
     except Exception:
         pass
 
-    return True
+    return None
+
+
+def passes_smart_gate(pick: Dict[str, Any]) -> bool:
+    """
+    Smart Picks gate — selects high-conviction picks using the golden
+    criteria derived from 2,256+ closed pick analysis.
+
+    Golden combo (68.2% WR, +4.67% avg PnL):
+      PROVEN trust + agreement 1-2 + score 40-69
+
+    Additional qualifiers from cross-AI analysis:
+      - No panic health (24% WR)
+      - Strategy fwd WR >= 35% if known
+      - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
+    """
+    return _smart_gate_failure_reason(pick) is None
+
+
+def evaluate_smart_gate_funnel(pick: Dict[str, Any]) -> Tuple[bool, str]:
+    """Return (passed, reason_code). reason_code is ``passed`` when ok (for histograms)."""
+    code = _smart_gate_failure_reason(pick)
+    if code is None:
+        return True, "passed"
+    return False, code
+
+
+def summarize_smart_gate_funnel(picks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Histogram of first-failure codes over a list of picks (e.g. dashboard actives)."""
+    from collections import Counter
+
+    ctr: Counter[str] = Counter()
+    passed = 0
+    for raw in picks:
+        code = _smart_gate_failure_reason(raw)
+        if code is None:
+            passed += 1
+            ctr["passed"] += 1
+        else:
+            ctr[code] += 1
+    return {
+        "active_count": len(picks),
+        "passed": passed,
+        "first_failure_counts": dict(ctr.most_common()),
+    }
 
 
 def _is_verified_pm_or_copy_pick(pick: Dict[str, Any]) -> bool:

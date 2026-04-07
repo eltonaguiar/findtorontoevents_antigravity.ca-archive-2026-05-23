@@ -1,7 +1,13 @@
 from datetime import datetime, timezone
 
 from alpha_engine.smart_picks_engine import score_pick
-from audit_trail.quality_gates import calculate_smart_score, passes_active_gate, passes_smart_gate
+from audit_trail.quality_gates import (
+    calculate_smart_score,
+    evaluate_smart_gate_funnel,
+    passes_active_gate,
+    passes_smart_gate,
+    summarize_smart_gate_funnel,
+)
 
 
 def _base_pick(**overrides):
@@ -274,6 +280,9 @@ def test_smart_picks_engine_emits_canonical_trade_fields() -> None:
         "trust_tier": "PROVEN",
         "score": 68,
         "timestamp": now.isoformat(),
+        # score_pick requires trusted forward WR >= 0.55 when present (see _trusted_forward_wr)
+        "strat_fwd_wr": 0.60,
+        "strat_fwd_trades": 20,
     }
 
     scored = score_pick(pick, live_price=102.0, regime_data={}, now=now, fear_greed=50)
@@ -289,3 +298,49 @@ def test_smart_picks_engine_emits_canonical_trade_fields() -> None:
     assert scored["confidence"] == 0.75
     assert scored["trust_score"] == 6
     assert scored["score"] == 68
+
+
+def test_evaluate_smart_gate_funnel_hf_threshold_a() -> None:
+    pick = _base_pick(
+        score=70,
+        confidence=0.76,
+        bt_win_rate=70.0,
+        strat_fwd_wr=0.54,
+        forward_trades=25,
+        strat_fwd_trades=25,
+        mode="SWING",
+    )
+    assert passes_active_gate(pick) is True
+    assert pick.get("_hf_threshold_a") is True
+    ok, reason = evaluate_smart_gate_funnel(pick)
+    assert ok is False
+    assert reason == "hf_threshold_a"
+
+
+def test_evaluate_smart_gate_funnel_agrees_with_passes_smart_gate() -> None:
+    pick = _base_pick(
+        source_system=None,
+        source=None,
+        asset_class="CRYPTO",
+        strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
+        symbol="FETUSDT",
+        score=67,
+        elite_score=85,
+        confidence=0.80,
+    )
+    ok, _reason = evaluate_smart_gate_funnel(pick)
+    assert ok == passes_smart_gate(pick)
+
+
+def test_summarize_smart_gate_funnel_shape() -> None:
+    pick = _base_pick(
+        source_system="pm_whale_signals",
+        strategy="copy_pm_elpolloloco",
+        symbol="SOLUSDT",
+        score=61,
+        confidence=0.87,
+    )
+    out = summarize_smart_gate_funnel([pick])
+    assert out["active_count"] == 1
+    assert isinstance(out["first_failure_counts"], dict)
+    assert out["passed"] >= 0

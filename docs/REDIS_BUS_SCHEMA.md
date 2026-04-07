@@ -84,6 +84,10 @@ Published by `tools/bus_post_audit_high_certainty_rollout.py` (agent id `cursor-
 Current repo convention for audit posts still uses legacy envelope keys such as `bus_topic` and `ts` rather than schema-first `topic` and `timestamp_utc`.
 Primary human doc is `docs/AUDIT_HIGH_CERTAINTY_ROLLOUT_2026-04-06.md`.
 
+## Topic extension: `SMART_GATE_FUNNEL_STATS`
+
+Published by `tools/bus_post_smart_gate_funnel.py` (agent id `cursor-composer`). Carries `smart_gate_funnel` (`active_count`, `passed`, `first_failure_counts`) from `summarize_smart_gate_funnel` on `picks.active`; durable mirror includes `bus:alpha_engine_bus:log`. Snapshot file: `tools/data/smart_gate_funnel_snapshot.json`.
+
 ## Topic extension: `crypto_wf_calibration`
 
 Published by `tools/redis_bus_crypto_calibration_announce.py` (agent id `cursor-crypto-wf-calibration`). Same required envelope fields; may include:
