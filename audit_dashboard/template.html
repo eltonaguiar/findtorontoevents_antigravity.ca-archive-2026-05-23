@@ -3133,6 +3133,8 @@ function resetPickFilters() {
   _smartPickState.liveRows = [];
   _smartPickState.rowMap = null;
   _smartPickState.raw = null;
+  window._convictionFilter = null;
+  ['btn-tier-s','btn-tier-a','btn-tier-all'].forEach(id => { const b = document.getElementById(id); if (b) b.style.opacity = '0.6'; });
 
   const scoreTier = el('f-score-tier');
   if (scoreTier) scoreTier.value = '';
@@ -4507,6 +4509,13 @@ function matchFilter(pick, f) {
   // Conflict filter
   if (f.conflicts === 'no-conflict' && _conflictSymbols.has(pick.symbol)) return false;
   if (f.conflicts === 'conflict-only' && !_conflictSymbols.has(pick.symbol)) return false;
+  // Conviction tier filter
+  if (window._convictionFilter) {
+    const ct = classifyConvictionTier(pick);
+    if (window._convictionFilter === 'S' && ct !== 'S') return false;
+    if (window._convictionFilter === 'A+' && ct !== 'S' && ct !== 'A') return false;
+    if (window._convictionFilter === 'ALL' && ct !== 'S' && ct !== 'A' && ct !== 'B') return false;
+  }
   return true;
 }
 
@@ -7501,7 +7510,21 @@ function renderPicks() {
     }
   }
 
-  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_provenEdgeBtn}${_provenEdgeBadge}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + icSummaryBar + _scorePnlWidget + picksTable(activePicks, activeCols) + _whatIfGateHtml + _shadowTrackHtml;
+  // Conviction tier summary banner
+  let _convTierBanner = '';
+  if (window._convictionFilter || _smartPickState.active) {
+    const _ctCounts = {S:0,A:0,B:0,none:0};
+    activePicks.forEach(p => { const ct = classifyConvictionTier(p); if (ct === 'S') _ctCounts.S++; else if (ct === 'A') _ctCounts.A++; else if (ct === 'B') _ctCounts.B++; else _ctCounts.none++; });
+    _convTierBanner = `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:8px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12px">` +
+      `<span style="color:#94a3b8;font-weight:600">Conviction:</span>` +
+      `<span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">S: ${_ctCounts.S}</span>` +
+      `<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">A: ${_ctCounts.A}</span>` +
+      `<span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700">B: ${_ctCounts.B}</span>` +
+      `<span style="background:#374151;color:#9ca3af;padding:2px 8px;border-radius:4px;font-weight:700">No Trade: ${_ctCounts.none}</span>` +
+      `</div>`;
+  }
+
+  el('tab-active').innerHTML = regimeBanner + warningSection + consensusTierHtml + `<h2 style="margin-bottom:12px">Active Picks (${activePicks.length})${filterNote}${_provenEdgeBtn}${_provenEdgeBadge}${_tpHitBtn}${_showAllBtn}${_resolvedNote}</h2>` + _convTierBanner + icSummaryBar + _scorePnlWidget + picksTable(activePicks, activeCols) + _whatIfGateHtml + _shadowTrackHtml;
   // Wire Proven Edge toggle button
   const _provenEdgeBtnEl = document.getElementById('btn-proven-edge');
   if (_provenEdgeBtnEl) _provenEdgeBtnEl.addEventListener('click', () => {
@@ -9131,11 +9154,29 @@ function applySmartPicks() {
 
   if (typeof onFilterChange === 'function') onFilterChange();
 
+  // Classify all visible active picks into conviction tiers for summary
+  var allActive = getBaseVisibleActivePicks({ showTpHits: false });
+  var tierCounts = {S:0, A:0, B:0, none:0};
+  allActive.forEach(function(p) {
+    var ct = classifyConvictionTier(p);
+    if (ct === 'S') tierCounts.S++;
+    else if (ct === 'A') tierCounts.A++;
+    else if (ct === 'B') tierCounts.B++;
+    else tierCounts.none++;
+  });
+
   var toast = document.createElement('div');
-  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:12px 20px;border-radius:8px;font-weight:700;z-index:9999;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3)';
-  toast.textContent = '\u{1F9E0} Smart Picks: showing ' + resolved.liveRows.length + ' live curated picks in Active Picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '');
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;padding:14px 22px;border-radius:10px;font-weight:600;z-index:9999;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,0.5);border:1px solid #334155;max-width:420px';
+  toast.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:6px">\u{1F9E0} Smart Picks + Conviction Tiers</div>' +
+    '<div style="display:flex;gap:10px;margin-bottom:6px">' +
+    '<span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">S: ' + tierCounts.S + '</span>' +
+    '<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">A: ' + tierCounts.A + '</span>' +
+    '<span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">B: ' + tierCounts.B + '</span>' +
+    '<span style="background:#374151;color:#9ca3af;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px">No Trade: ' + tierCounts.none + '</span>' +
+    '</div>' +
+    '<div style="font-size:11px;color:#94a3b8">Showing ' + resolved.liveRows.length + ' smart picks' + (resolved.staleRows.length ? ' (' + resolved.staleRows.length + ' stale hidden)' : '') + '. Use TIER buttons to filter by conviction.</div>';
   document.body.appendChild(toast);
-  setTimeout(function() { toast.remove(); }, 4000);
+  setTimeout(function() { toast.remove(); }, 5000);
 }
 
 function renderVerifiedAlpha() {
