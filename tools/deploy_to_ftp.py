@@ -385,6 +385,7 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
             "dashboard_data.json",
             "hyrotrader_picks.json",
             "hyrotrader_journal.json",
+            "hyro_live_strategies.json",
         ):
             local_path = data_dir / data_file
             if local_path.is_file():
@@ -401,6 +402,11 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
             for prefix in ("audit", "audit_dashboard"):
                 remote = f"{base}/{prefix}/hyrotrader/index.html"
                 if _upload_file(ftp, hyro_index, remote):
+                    n += 1
+        for js in sorted(hyro_dir.glob("*.js")):
+            for prefix in ("audit", "audit_dashboard"):
+                remote = f"{base}/{prefix}/hyrotrader/{js.name}"
+                if _upload_file(ftp, js, remote):
                     n += 1
     print(f"  -> {n} audit file upload(s) under {base}/audit/ and .../audit_dashboard/")
     return n
