@@ -102,6 +102,63 @@
     return out;
   }
 
+  function calcAdx(candles, period) {
+    var n = candles.length;
+    var adx = new Array(n);
+    var plusDi = new Array(n);
+    var minusDi = new Array(n);
+    for (var i = 0; i < n; i++) {
+      adx[i] = null;
+      plusDi[i] = null;
+      minusDi[i] = null;
+    }
+    if (n < period * 3) return { adx: adx, plusDi: plusDi, minusDi: minusDi };
+    var tr = [];
+    var pDm = [];
+    var mDm = [];
+    for (var j = 1; j < n; j++) {
+      var h = candles[j].high;
+      var l = candles[j].low;
+      var pc = candles[j - 1].close;
+      var h1 = candles[j - 1].high;
+      var l1 = candles[j - 1].low;
+      tr.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+      var up = h - h1;
+      var dn = l1 - l;
+      pDm.push(up > dn && up > 0 ? up : 0);
+      mDm.push(dn > up && dn > 0 ? dn : 0);
+    }
+    var dxVals = [];
+    var dxIdx = [];
+    for (var k = period - 1; k < tr.length; k++) {
+      var iC = k + 1;
+      var trSum = 0;
+      var pSum = 0;
+      var mSum = 0;
+      for (var w = k - period + 1; w <= k; w++) {
+        trSum += tr[w];
+        pSum += pDm[w];
+        mSum += mDm[w];
+      }
+      var trMean = trSum / period;
+      if (trMean <= 0) continue;
+      var pp = 100 * (pSum / period) / trMean;
+      var mm = 100 * (mSum / period) / trMean;
+      plusDi[iC] = pp;
+      minusDi[iC] = mm;
+      var total = pp + mm;
+      dxVals.push(total > 0 ? (100 * Math.abs(pp - mm)) / total : 0);
+      dxIdx.push(iC);
+    }
+    for (var q = period - 1; q < dxVals.length; q++) {
+      var outIdx = dxIdx[q];
+      var dxSum = 0;
+      for (var z = q - period + 1; z <= q; z++) dxSum += dxVals[z];
+      adx[outIdx] = dxSum / period;
+    }
+    return { adx: adx, plusDi: plusDi, minusDi: minusDi };
+  }
+
   function lastSignalBollinger(candles, p) {
     p = p || {};
     var bb = p.bb_period || 20,
@@ -498,6 +555,204 @@
     return null;
   }
 
+  function lastSignalEmaPullbackAdx(candles, p) {
+    p = p || {};
+    var fast = p.fast || 21;
+    var slow = p.slow || 55;
+    var atrP = p.atr_period || 14;
+    var adxP = p.adx_period || 14;
+    var adxMin = p.adx_min != null ? p.adx_min : 20;
+    var touchAtr = p.touch_atr != null ? p.touch_atr : 0.35;
+    var tpR = p.tp_r != null ? p.tp_r : 2.2;
+    var slAtr = p.sl_atr != null ? p.sl_atr : 1.4;
+    var need = Math.max(slow, atrP, adxP * 3) + 2;
+    if (candles.length < need) return null;
+    var closes = candles.map(function (c) {
+      return c.close;
+    });
+    var emaFast = calcEma(closes, fast);
+    var emaSlow = calcEma(closes, slow);
+    var atr = calcAtr(candles, atrP);
+    var adxPack = calcAdx(candles, adxP);
+    var adx = adxPack.adx;
+    var plusDi = adxPack.plusDi;
+    var minusDi = adxPack.minusDi;
+    var i = candles.length - 1;
+    var c = candles[i];
+    if (
+      emaFast[i] == null ||
+      emaSlow[i] == null ||
+      emaFast[i - 1] == null ||
+      emaSlow[i - 1] == null ||
+      atr[i] == null ||
+      adx[i] == null ||
+      plusDi[i] == null ||
+      minusDi[i] == null
+    ) {
+      return null;
+    }
+    var bullTrend =
+      emaFast[i] > emaSlow[i] &&
+      emaFast[i] >= emaFast[i - 1] &&
+      emaSlow[i] >= emaSlow[i - 1] &&
+      c.close > emaSlow[i] &&
+      plusDi[i] > minusDi[i] &&
+      adx[i] >= adxMin;
+    if (bullTrend && c.low <= emaFast[i] + touchAtr * atr[i] && c.close > emaFast[i]) {
+      var entry = c.close;
+      var sl = entry - slAtr * atr[i];
+      var risk = entry - sl;
+      var tp = entry + tpR * risk;
+      return {
+        direction: "LONG",
+        entry: Math.round(entry * 100) / 100,
+        sl: Math.round(sl * 100) / 100,
+        tp: Math.round(tp * 100) / 100,
+        rr: Math.round(tpR * 100) / 100,
+      };
+    }
+    var bearTrend =
+      emaFast[i] < emaSlow[i] &&
+      emaFast[i] <= emaFast[i - 1] &&
+      emaSlow[i] <= emaSlow[i - 1] &&
+      c.close < emaSlow[i] &&
+      minusDi[i] > plusDi[i] &&
+      adx[i] >= adxMin;
+    if (bearTrend && c.high >= emaFast[i] - touchAtr * atr[i] && c.close < emaFast[i]) {
+      entry = c.close;
+      sl = entry + slAtr * atr[i];
+      risk = sl - entry;
+      tp = entry - tpR * risk;
+      return {
+        direction: "SHORT",
+        entry: Math.round(entry * 100) / 100,
+        sl: Math.round(sl * 100) / 100,
+        tp: Math.round(tp * 100) / 100,
+        rr: Math.round(tpR * 100) / 100,
+      };
+    }
+    return null;
+  }
+
+  function lastSignalSqueezeBreakout(candles, p) {
+    p = p || {};
+    var bb = p.bb_period || 20;
+    var mult = p.bb_std_mult != null ? p.bb_std_mult : 2;
+    var emaLen = p.ema_period || 50;
+    var atrP = p.atr_period || 14;
+    var volLookback = p.vol_lookback || 20;
+    var volMult = p.vol_mult != null ? p.vol_mult : 1.4;
+    var squeezeLookback = p.squeeze_lookback || 40;
+    var squeezeMult = p.squeeze_mult != null ? p.squeeze_mult : 1.05;
+    var tpR = p.tp_r != null ? p.tp_r : 2.2;
+    var slAtr = p.sl_atr != null ? p.sl_atr : 1.4;
+    var need = Math.max(bb, emaLen, atrP, volLookback, squeezeLookback) + 3;
+    if (candles.length < need) return null;
+    var closes = candles.map(function (c) {
+      return c.close;
+    });
+    var sma = calcSma(closes, bb);
+    var std = calcStd(closes, bb);
+    var ema = calcEma(closes, emaLen);
+    var atr = calcAtr(candles, atrP);
+    var widths = new Array(candles.length);
+    for (var i = 0; i < candles.length; i++) {
+      widths[i] = null;
+      if (sma[i] == null || std[i] == null || sma[i] === 0) continue;
+      var upperI = sma[i] + mult * std[i];
+      var lowerI = sma[i] - mult * std[i];
+      widths[i] = (upperI - lowerI) / sma[i];
+    }
+    var idx = candles.length - 1;
+    if (sma[idx] == null || std[idx] == null || ema[idx] == null || ema[idx - 1] == null || atr[idx] == null) return null;
+    var prevWidth = widths[idx - 1];
+    if (prevWidth == null) return null;
+    var minWidth = Infinity;
+    for (var j = idx - squeezeLookback; j < idx; j++) {
+      if (widths[j] == null) return null;
+      minWidth = Math.min(minWidth, widths[j]);
+    }
+    if (prevWidth > minWidth * squeezeMult) return null;
+    var volSum = 0;
+    for (var k = idx - volLookback; k < idx; k++) volSum += candles[k].volume;
+    var avgVol = volSum / volLookback;
+    if (avgVol <= 0) return null;
+    var c = candles[idx];
+    var upper = sma[idx] + mult * std[idx];
+    var lower = sma[idx] - mult * std[idx];
+    if (c.close > upper && c.volume >= avgVol * volMult && c.close > ema[idx] && ema[idx] > ema[idx - 1]) {
+      var entry = c.close;
+      var sl = entry - slAtr * atr[idx];
+      var risk = entry - sl;
+      var tp = entry + tpR * risk;
+      return {
+        direction: "LONG",
+        entry: Math.round(entry * 100) / 100,
+        sl: Math.round(sl * 100) / 100,
+        tp: Math.round(tp * 100) / 100,
+        rr: Math.round(tpR * 100) / 100,
+      };
+    }
+    if (c.close < lower && c.volume >= avgVol * volMult && c.close < ema[idx] && ema[idx] < ema[idx - 1]) {
+      entry = c.close;
+      sl = entry + slAtr * atr[idx];
+      risk = sl - entry;
+      tp = entry - tpR * risk;
+      return {
+        direction: "SHORT",
+        entry: Math.round(entry * 100) / 100,
+        sl: Math.round(sl * 100) / 100,
+        tp: Math.round(tp * 100) / 100,
+        rr: Math.round(tpR * 100) / 100,
+      };
+    }
+    return null;
+  }
+
+  // ADX Trend (backtest: ETHUSDT +$1088, 37.1% WR)
+  function lastSignalAdxTrend(candles, params) {
+    var adxP = params.adx_period || 14, threshold = params.adx_threshold || 25;
+    var n = candles.length; if (n < adxP * 3) return null;
+    var tr = [], pDM = [], mDM = [];
+    for (var i = 1; i < n; i++) {
+      var h = candles[i].high, l = candles[i].low, pc = candles[i-1].close;
+      tr.push(Math.max(h-l, Math.abs(h-pc), Math.abs(l-pc)));
+      var up = h - candles[i-1].high, dn = candles[i-1].low - l;
+      pDM.push(up > dn && up > 0 ? up : 0);
+      mDM.push(dn > up && dn > 0 ? dn : 0);
+    }
+    function ws(arr, p) { var s=0; for (var j=arr.length-p; j<arr.length; j++) s+=arr[j]; return s/p; }
+    var atr = ws(tr, adxP), pDI = atr>0?(ws(pDM,adxP)/atr)*100:0, mDI = atr>0?(ws(mDM,adxP)/atr)*100:0;
+    var dx = (pDI+mDI)>0?Math.abs(pDI-mDI)/(pDI+mDI)*100:0;
+    if (dx >= threshold && pDI > mDI) return {direction:'LONG', label:'ADX +DI='+Math.round(pDI)+' -DI='+Math.round(mDI)+' DX='+Math.round(dx)};
+    if (dx >= threshold && mDI > pDI) return {direction:'SHORT', label:'ADX -DI='+Math.round(mDI)+' +DI='+Math.round(pDI)+' DX='+Math.round(dx)};
+    return null;
+  }
+  // Connors RSI(2) (backtest: BNBUSDT 68.5% WR, +$335)
+  function lastSignalConnorsRsi2(candles, params) {
+    var rsiP = params.rsi_period||2, rsiL = params.rsi_long||10, rsiS = params.rsi_short||90;
+    var n = candles.length; if (n < 210) return null;
+    var c = candles.map(function(x){return x.close;}), g=0, l=0;
+    for (var i=n-rsiP; i<n; i++) { var d=c[i]-c[i-1]; if(d>0)g+=d; else l-=d; }
+    var rsi = l>0?100-(100/(1+g/l)):100;
+    var s=0; for(var j=n-200;j<n;j++) s+=c[j]; var sma=s/200;
+    if (rsi<=rsiL && c[n-1]>sma) return {direction:'LONG',label:'CRSI('+rsiP+')='+rsi.toFixed(1)+' <'+rsiL};
+    if (rsi>=rsiS && c[n-1]<sma) return {direction:'SHORT',label:'CRSI('+rsiP+')='+rsi.toFixed(1)+' >'+rsiS};
+    return null;
+  }
+  // MACD Trend (backtest: SOLUSDT +$188, 35.1% WR)
+  function lastSignalMacdTrend(candles, params) {
+    var fast=params.fast||12, slow=params.slow||26, n=candles.length;
+    if (n < slow*3+5) return null;
+    var c = candles.map(function(x){return x.close;});
+    function ema(arr,p){var k=2/(p+1),e=arr[0];for(var i=1;i<arr.length;i++)e=arr[i]*k+e*(1-k);return e;}
+    var ml = ema(c.slice(-fast*3),fast)-ema(c.slice(-slow*3),slow);
+    var mp = ema(c.slice(-fast*3-1,-1),fast)-ema(c.slice(-slow*3-1,-1),slow);
+    if (ml>0 && mp<=0) return {direction:'LONG',label:'MACD bull cross '+ml.toFixed(4)};
+    if (ml<0 && mp>=0) return {direction:'SHORT',label:'MACD bear cross '+ml.toFixed(4)};
+    return null;
+  }
+
   var DISPATCH = {
     bollinger: lastSignalBollinger,
     rsi2: lastSignalRsi2,
@@ -505,6 +760,11 @@
     sr: lastSignalSr,
     donchian: lastSignalDonchian,
     heikin_ashi: lastSignalHeikinAshi,
+    ema_pullback_adx: lastSignalEmaPullbackAdx,
+    squeeze_breakout: lastSignalSqueezeBreakout,
+    adx_trend: lastSignalAdxTrend,
+    connors_rsi2: lastSignalConnorsRsi2,
+    macd_trend: lastSignalMacdTrend,
   };
 
   function evaluateLastBar(candles, strategyKey, params) {

@@ -104,6 +104,52 @@
         "atr_sl": 1.5,
         "atr_period": 14
       }
+    },
+    {
+      "id": "eth_adx_trend",
+      "label": "ADX trend rider — ETH (+$1,088, 37.1% WR, 6mo backtest)",
+      "strategy": "adx_trend",
+      "symbols": ["ETHUSDT"],
+      "long_only": true,
+      "params": {
+        "adx_period": 14,
+        "adx_threshold": 25,
+        "di_period": 14,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr_mult": 1.5
+      }
+    },
+    {
+      "id": "bnb_connors_rsi2",
+      "label": "Connors RSI(2) — BNB (68.5% WR, +$335, 6mo backtest)",
+      "strategy": "connors_rsi2",
+      "symbols": ["BNBUSDT"],
+      "long_only": true,
+      "params": {
+        "rsi_period": 2,
+        "rsi_long": 10,
+        "rsi_short": 90,
+        "streak_period": 3,
+        "pctrank_period": 100,
+        "atr_period": 14,
+        "tp_r": 2.0
+      }
+    },
+    {
+      "id": "sol_macd_trend",
+      "label": "MACD trend — SOL (+$188, 35.1% WR, 6mo backtest)",
+      "strategy": "macd_trend",
+      "symbols": ["SOLUSDT"],
+      "long_only": true,
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal_n": 9,
+        "atr_period": 14,
+        "tp_r": 2.0,
+        "sl_atr_mult": 1.5
+      }
     }
   ]
 }
