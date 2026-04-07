@@ -3,6 +3,7 @@ Train the ML filter for System A.
 Uses walk-forward validation on historical strategy signals.
 Run: python -m ml_battleground.system_a_filter.train_filter
 """
+
 import os
 import sys
 import numpy as np
@@ -16,6 +17,7 @@ from sklearn.model_selection import TimeSeriesSplit
 
 try:
     from imblearn.over_sampling import SMOTE
+
     SMOTE_AVAILABLE = True
 except ImportError:
     SMOTE_AVAILABLE = False
@@ -26,7 +28,12 @@ from shared.data_fetcher import fetch_ohlcv, PAIRS
 from shared.indicators import atr, rsi
 from shared.sr_engine import detect_sr_levels
 from system_a_filter.strategies import run_all_strategies
-from system_a_filter.ml_filter import compute_filter_features, FEATURE_NAMES, MODEL_PATH, SCALER_PATH
+from system_a_filter.ml_filter import (
+    compute_filter_features,
+    FEATURE_NAMES,
+    MODEL_PATH,
+    SCALER_PATH,
+)
 from shared.model_calibration import CalibratedModelWrapper
 
 
@@ -55,7 +62,7 @@ def build_training_data(
         # Run strategies on historical slices
         for end_idx in range(250, len(df) - max_horizon, 10):
             slice_df = df.iloc[:end_idx].copy()
-            future_df = df.iloc[end_idx:end_idx + max_horizon]
+            future_df = df.iloc[end_idx : end_idx + max_horizon]
 
             signals = run_all_strategies(slice_df, pair)
             if not signals:
@@ -72,7 +79,9 @@ def build_training_data(
                 sl = entry - sl_atr_mult * atr_now
 
                 # Label via triple barrier on future data
-                label = _triple_barrier_label(future_df, entry, tp, sl, sig.get("signal_type", "BUY"))
+                label = _triple_barrier_label(
+                    future_df, entry, tp, sl, sig.get("signal_type", "BUY")
+                )
 
                 features = compute_filter_features(sig, sr_levels, slice_df)
                 all_X.append(features)
@@ -118,7 +127,7 @@ def train():
     print(f"Training on {len(X)} samples. Positive rate: {y.mean():.1%}")
 
     # Purged walk-forward CV (Lopez de Prado: purge + embargo prevents leakage)
-    PURGE_BARS = 50   # ~2 days on 1h data
+    PURGE_BARS = 50  # ~2 days on 1h data
     EMBARGO_BARS = 25  # ~1 day on 1h data
     n_folds = 5
     fold_size = len(X) // n_folds
@@ -135,7 +144,9 @@ def train():
         _val_idx = np.arange(_test_start, _test_end)
         if len(_train_idx) > 0 and len(_val_idx) > 0:
             _cv_splits.append((_train_idx, _val_idx))
-    print(f"  Purged CV: {len(_cv_splits)} folds (purge={PURGE_BARS}, embargo={EMBARGO_BARS})")
+    print(
+        f"  Purged CV: {len(_cv_splits)} folds (purge={PURGE_BARS}, embargo={EMBARGO_BARS})"
+    )
 
     for fold, (train_idx, val_idx) in enumerate(_cv_splits):
         # Fit scaler on train only to prevent data leakage
@@ -147,7 +158,9 @@ def train():
         # SMOTE oversampling on train fold only (never on validation)
         if SMOTE_AVAILABLE and (y_train == 1).sum() >= 6:
             try:
-                sm = SMOTE(random_state=42, k_neighbors=min(5, (y_train == 1).sum() - 1))
+                sm = SMOTE(
+                    random_state=42, k_neighbors=min(5, (y_train == 1).sum() - 1)
+                )
                 X_train, y_train = sm.fit_resample(X_train, y_train)
                 if fold == 0:
                     print(f"  SMOTE applied: {len(X_train)} samples after resampling")
@@ -155,15 +168,20 @@ def train():
                 print(f"  SMOTE failed on fold {fold}: {e}, using original data")
 
         model = XGBClassifier(
-            n_estimators=200,
-            max_depth=4,
-            learning_rate=0.03,
-            subsample=0.8,
-            colsample_bytree=0.8,
+            n_estimators=300,
+            max_depth=3,
+            learning_rate=0.01,
+            subsample=0.7,
+            colsample_bytree=0.7,
             reg_alpha=0.5,
             reg_lambda=2.0,
-            scale_pos_weight=max(1, (y_train == 0).sum() / max(1, (y_train == 1).sum())),
+            min_child_weight=3,
+            gamma=0.1,
+            scale_pos_weight=max(
+                1, (y_train == 0).sum() / max(1, (y_train == 1).sum())
+            ),
             eval_metric="logloss",
+            early_stopping_rounds=30,
             random_state=42,
         )
         model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
@@ -180,7 +198,9 @@ def train():
         acc = model.score(X_val, y_val)
 
         scores.append(auc)
-        print(f"  Fold {fold + 1}: ROC-AUC={auc:.3f}  Precision={prec:.3f}  Recall={rec:.3f}  Accuracy={acc:.3f}")
+        print(
+            f"  Fold {fold + 1}: ROC-AUC={auc:.3f}  Precision={prec:.3f}  Recall={rec:.3f}  Accuracy={acc:.3f}"
+        )
 
     print(f"Mean CV ROC-AUC: {np.mean(scores):.3f}")
 
@@ -200,18 +220,27 @@ def train():
     X_train_final, y_train_final = X_scaled, y_train_part
     if SMOTE_AVAILABLE and (y_train_part == 1).sum() >= 6:
         try:
-            sm = SMOTE(random_state=42, k_neighbors=min(5, (y_train_part == 1).sum() - 1))
+            sm = SMOTE(
+                random_state=42, k_neighbors=min(5, (y_train_part == 1).sum() - 1)
+            )
             X_train_final, y_train_final = sm.fit_resample(X_scaled, y_train_part)
             print(f"  SMOTE applied to final model: {len(X_train_final)} samples")
         except Exception as e:
             print(f"  SMOTE failed for final model: {e}, using original data")
 
     final_model = XGBClassifier(
-        n_estimators=200, max_depth=4, learning_rate=0.03,
-        subsample=0.8, colsample_bytree=0.8,
-        reg_alpha=0.5, reg_lambda=2.0,
-        scale_pos_weight=max(1, (y_train_final == 0).sum() / max(1, (y_train_final == 1).sum())),
-        eval_metric="logloss", random_state=42,
+        n_estimators=200,
+        max_depth=4,
+        learning_rate=0.03,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        reg_alpha=0.5,
+        reg_lambda=2.0,
+        scale_pos_weight=max(
+            1, (y_train_final == 0).sum() / max(1, (y_train_final == 1).sum())
+        ),
+        eval_metric="logloss",
+        random_state=42,
     )
     final_model.fit(X_train_final, y_train_final, verbose=False)
 
@@ -222,11 +251,14 @@ def train():
     # DSR/PSR hard validation gate
     import json
     from shared.model_calibration import _default_cal_path
+
     model_dir = os.path.dirname(MODEL_PATH)
     os.makedirs(model_dir, exist_ok=True)
     candidate_path = os.path.join(model_dir, "filter_xgb_candidate.joblib")
     candidate_scaler_path = os.path.join(model_dir, "filter_scaler_candidate.joblib")
-    candidate_cal_path = os.path.join(model_dir, "filter_xgb_candidate_calibration.joblib")
+    candidate_cal_path = os.path.join(
+        model_dir, "filter_xgb_candidate_calibration.joblib"
+    )
     CALIBRATION_PATH = _default_cal_path(MODEL_PATH)
 
     # Save as candidate first
@@ -239,12 +271,15 @@ def train():
     dsr_passed = False
     try:
         from cross_aggregation.dsr_gate import validate_model_for_deployment
+
         y_proba_final = final_model.predict_proba(X_scaled)[:, 1]
         pseudo_returns = y_proba_final - 0.5
         dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
         dsr_passed = dsr_result["passed"]
         if dsr_passed:
-            print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+            print(
+                f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})"
+            )
         else:
             print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
         report_path = os.path.join(model_dir, "validation_report.json")
@@ -281,7 +316,9 @@ def train():
     else:
         # No previous model exists (bootstrap) — deploy candidate anyway
         _promote_candidate()
-        print(f"Validation FAILED but no previous model -- deploying candidate (bootstrap)")
+        print(
+            f"Validation FAILED but no previous model -- deploying candidate (bootstrap)"
+        )
 
 
 if __name__ == "__main__":
