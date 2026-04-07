@@ -3,6 +3,15 @@ from audit_trail.forward_test_gates import GateFilter
 from audit_trail.non_crypto_smart_score import calculate_non_crypto_smart_score as ncss
 
 
+def test_empirical_bayes_matches_algorithm_field():
+    """Forward-test rows use `algorithm`; scorer must bucket like `strategy`."""
+    trades = [{"algorithm": "Classic Momentum", "symbol": "AAPL", "direction": "LONG", "pnl_pct": 2.0}] * 8
+    trades += [{"algorithm": "Classic Momentum", "symbol": "AAPL", "direction": "LONG", "pnl_pct": -1.0}] * 2
+    eb = EmpiricalBayesScorer(trades)
+    r = eb.win_prob("AAPL", "Classic Momentum", "LONG", "CRYPTO")
+    assert r["win_prob"] > 0.5
+
+
 def test_empirical_bayes_hierarchy():
     trades = []
     for _ in range(12):

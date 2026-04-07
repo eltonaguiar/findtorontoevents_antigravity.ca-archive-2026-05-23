@@ -22,7 +22,7 @@ _FALLBACK: dict[str, Any] = {
     "enabled": False,
     "min_elite_score": 80,
     "min_risk_reward": 0.8,
-    "max_risk_reward": 2.5,
+    "max_risk_reward": 2.0,
     "max_signal_age_hours": 4,
     "max_signal_age_hours_copy_trader": 24,
     "min_mtf_agree_numerator": 2,

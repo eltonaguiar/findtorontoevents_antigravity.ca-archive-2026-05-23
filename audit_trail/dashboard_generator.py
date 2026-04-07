@@ -10848,6 +10848,18 @@ def generate():
     )
     research_reports = collect_research_reports()
 
+    # ── Missing-field backfill (geometry + inference from real row fields) ──
+    # Unlocks R:R, strategy buckets, and ml/elite proxies for gates/scorers.
+    _bf_sum: dict = {}
+    try:
+        from audit_trail.missing_field_backfiller import backfill_pick_rows
+
+        _bf_sum["active"] = backfill_pick_rows(final_active_picks)
+        _bf_sum["recent_closed"] = backfill_pick_rows(recent_closed)
+        log.info("missing_field_backfill: %s", _bf_sum)
+    except Exception as _bf_exc:
+        log.warning("missing_field_backfill failed (non-fatal): %s", _bf_exc)
+
     payload = {
         "generated_at": now,
         "summary": {
@@ -10918,6 +10930,7 @@ def generate():
             ),
             "research_report_count": len(research_reports),
             "closed_pnl_concentration": closed_pnl_concentration,
+            "missing_field_backfill": _bf_sum,
         },
         "systems": systems,
         "system_clean_metrics": system_clean_metrics if system_clean_metrics else {},

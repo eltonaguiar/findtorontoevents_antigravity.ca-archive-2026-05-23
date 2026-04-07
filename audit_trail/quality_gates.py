@@ -3792,6 +3792,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: no symbol")
         return False
 
+    # Hard-block quan_engine SCALP — closed-book capital destroyer (~21% WR tail)
+    _src_q = str(pick.get("source_system", pick.get("source", "")) or "").lower()
+    _mode_q = str(pick.get("mode", "") or "").upper()
+    if _src_q == "quan_engine" and _mode_q == "SCALP":
+        logger.debug("Pick rejected: quan_engine SCALP blocked (%s)", symbol)
+        return False
+    if str(pick.get("strategy", "") or "").lower() == "quan_engine_scalp":
+        logger.debug("Pick rejected: quan_engine_scalp strategy blocked (%s)", symbol)
+        return False
+
     # Must not be closed/resolved
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:

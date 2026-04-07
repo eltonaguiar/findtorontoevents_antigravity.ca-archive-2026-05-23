@@ -26,6 +26,17 @@ def _pnl_win(t: dict) -> bool | None:
     return None
 
 
+def _strategy_name(t: dict) -> str:
+    """Match dashboard `strategy` and forward-test `algorithm` fields."""
+    s = t.get("strategy")
+    if s is not None and str(s).strip():
+        return str(s).strip()
+    a = t.get("algorithm")
+    if a is not None and str(a).strip():
+        return str(a).strip()
+    return "unknown"
+
+
 def _calc_wr(trades: list[dict]) -> float:
     if not trades:
         return 0.44
@@ -55,7 +66,7 @@ class EmpiricalBayesScorer:
         self._by_asset_dir: dict[str, list[dict]] = defaultdict(list)
 
         for t in self.trades:
-            strat = str(t.get("strategy") or "unknown")
+            strat = _strategy_name(t)
             sym = str(t.get("symbol") or "unknown").upper()
             direction = str(t.get("direction") or "LONG").upper()
             asset = str(t.get("asset_class") or "CRYPTO").upper()
