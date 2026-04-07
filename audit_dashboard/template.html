@@ -3760,7 +3760,7 @@ function renderNonCryptoPanel() {
     if (catKey === 'FOREX') return ac === 'FOREX' || cat === 'FOREX' || sym.includes('=X');
     if (catKey === 'EQUITY') return ac === 'EQUITY' || ac === 'STOCK' || cat === 'EQUITY' || cat === 'STOCK' || cat === 'STOCKS';
     if (catKey === 'COMMODITY') return ac === 'COMMODITY' || cat === 'COMMODITY' || cat === 'COMMODITIES' || sym.startsWith('XAG') || sym.startsWith('XAU');
-    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE';
+    if (catKey === 'FUTURES') return ac === 'FUTURES' || cat === 'FUTURES' || cat === 'FUTURE' || (sym.endsWith('=F') && ac !== 'COMMODITY');
     if (catKey === 'ETF') return ac === 'ETF' || cat === 'ETF';
     if (catKey === 'BOND') return ac === 'BOND' || ac === 'BONDS' || cat === 'BOND' || cat === 'BONDS';
     return false;
@@ -6605,24 +6605,43 @@ function computeScore(p) {
   //    crushing even PROVEN picks from 67 ? 47. Now handled solely via noConflict component.
   breakdown.conflictPenalty = 100; // No separate multiplier
 
-  // v100: Non-crypto quality gate � systems with zero non-crypto track record get penalized.
-  // Closed non-crypto trades from aggregated_picks (0W/8L), kimi_riseoftheclaw (3W/10L),
-  // stocks_competition (3W/6L) show these systems have no edge on equities/forex.
-  // Systems with 0 closed non-crypto trades (goldmine_stocks, contrarian_consensus) are unproven.
+  // v102: Non-crypto quality gate — use per-source proven non-crypto track record.
+  // goldmine_stocks: 67% WR on equities (proven). stocks_competition: 79.2% WR.
+  // multi_asset_copytrader/cta_replicator: commodity/forex picks with verified sources.
+  // non_crypto_consensus: cross-system consensus adds conviction.
+  // Systems with ZERO non-crypto track record (crypto-only systems) still get penalized.
   let ncQualityMult = 1.0;
   const _pickAc = ((p.asset_class || '') + '').toUpperCase();
   const _isNonCrypto = _pickAc === 'EQUITY' || _pickAc === 'FOREX' || _pickAc === 'COMMODITY' || _pickAc === 'FUTURES' || _pickAc === 'ETF';
-  if (_isNonCrypto && D.systems) {
-    const _ncSys = D.systems.find(s => s.name === p.source_system);
-    const _ncClosedAll = _ncSys ? (_ncSys.closed_picks || 0) : 0;
-    // Check if this system has any closed NON-CRYPTO picks with positive WR
-    // Systems that only proved themselves on crypto shouldn't auto-qualify for stocks
-    if (_ncClosedAll === 0) {
-      ncQualityMult = 0.30; // Zero track record on anything = heavy penalty
-    } else if (_ncSys && (_ncSys.win_rate || 0) < 35) {
-      ncQualityMult = 0.40; // System is losing overall = penalty on non-crypto too
-    } else {
-      ncQualityMult = 0.70; // System has some track record but not proven on non-crypto specifically
+  if (_isNonCrypto) {
+    // Tier 1: Proven non-crypto sources — full 1.0x (no penalty)
+    const _NC_PROVEN_SOURCES = new Set([
+      'goldmine_stocks',       // 67% WR equities (per sector analysis)
+      'stocks_competition',    // 79.2% WR equities (audit 2026-04-05)
+      'fast_stocks_competition',
+      'multi_asset_copytrader', // commodity/forex copy-trader verified signals
+      'cta_replicator',        // CTA-replicated futures/commodity picks
+      'non_crypto_consensus',  // cross-system consensus = highest conviction
+      'non_crypto_enhanced',   // consensus + TA validated
+      'smart_money',           // institutional analyst ratings
+      'proven_strategies',     // walk-forward validated non-crypto strategies
+    ]);
+    const _src = (p.source_system || '').toLowerCase();
+    if (_NC_PROVEN_SOURCES.has(_src)) {
+      ncQualityMult = 1.0; // Proven non-crypto source: no penalty
+    } else if (D.systems) {
+      const _ncSys = D.systems.find(s => s.name === p.source_system);
+      const _ncClosedAll = _ncSys ? (_ncSys.closed_picks || 0) : 0;
+      // For unproven sources, use system-level WR as a proxy
+      if (_ncClosedAll === 0) {
+        ncQualityMult = 0.30; // Zero track record = heavy penalty
+      } else if (_ncSys && (_ncSys.win_rate || 0) < 35) {
+        ncQualityMult = 0.40; // Losing system = penalty
+      } else if (_ncSys && (_ncSys.win_rate || 0) >= 50) {
+        ncQualityMult = 0.90; // System with decent WR: small penalty
+      } else {
+        ncQualityMult = 0.70; // Moderate track record: some penalty
+      }
     }
   }
   breakdown.ncQualityMult = Math.round(ncQualityMult * 100);

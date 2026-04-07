@@ -5326,6 +5326,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
+        # 2026-04-07: Preserve category from raw source (forex/equity/commodity).
+        # When missing, back-fill from asset_class so matchCategory() in the template
+        # can render non-crypto panels even for picks that only carry asset_class.
+        "category": raw.get("category") or raw.get("asset_category") or (
+            asset_class.lower() if asset_class and asset_class.upper() not in ("CRYPTO", "UNKNOWN", "") else None
+        ),
         "source_subsystem": raw.get("source_system")
         if dashboard_source_system != source_system
         else raw.get("source_subsystem"),

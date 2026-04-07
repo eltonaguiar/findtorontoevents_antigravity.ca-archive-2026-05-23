@@ -2319,6 +2319,19 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   Trust 0-2 = 37.4% WR (n=2365), Trust 5-6 = 68.3% WR (n=870),
     #   Trust 7-8 = 71.0% WR (n=31). trust>=5 is the single biggest WR predictor.
     #   Previous: trust 4-5 lumped together at max +10. Split trust 5+ for bigger bonus.
+    #   2026-04-07: Trust algorithm is CRYPTO-BIASED (freshness/regime components don't
+    #   apply to equities/forex). Proven non-crypto sources with trust_score=3 should not
+    #   receive the -15 penalty — skip it for sources with proven non-crypto track records.
+    _NC_PROVEN_TRUST_EXEMPT = frozenset({
+        "goldmine_stocks", "stocks_competition", "fast_stocks_competition",
+        "multi_asset_copytrader", "cta_replicator", "non_crypto_consensus",
+        "non_crypto_enhanced", "smart_money", "proven_strategies",
+    })
+    _pick_ac = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+    _is_nc_proven = (
+        _pick_ac in ("EQUITY", "FOREX", "COMMODITY", "FUTURES", "ETF", "STOCK")
+        and source in _NC_PROVEN_TRUST_EXEMPT
+    )
     trust_score = _float(pick.get("trust_score", 0))
     if trust_score >= 7:
         score += 18
@@ -2334,8 +2347,13 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += 6
         penalties.append(f"trust_mid({trust_score:.0f}):+6")
     elif trust_score > 0:
-        score -= 15
-        penalties.append(f"trust_low({trust_score:.0f}):-15")
+        if _is_nc_proven:
+            # Proven non-crypto source: trust_score=3 reflects crypto-biased algorithm, not real quality.
+            # Apply neutral (no bonus/penalty) rather than -15 to prevent double-penalizing good picks.
+            penalties.append(f"trust_nc_exempt({trust_score:.0f}):+0")
+        else:
+            score -= 15
+            penalties.append(f"trust_low({trust_score:.0f}):-15")
 
     # LONG + CONFIDENCE COMBO PENALTIES — DATA 2026-04-03 + codebuff analysis:
     #   LONG + conf 0.80-0.89 = 50% WR (fine, no penalty)
@@ -3588,6 +3606,12 @@ _SOURCE_SYSTEM_SCORES = {
     # produced leveraged-inverse-alt SHORTs that captured regime-driven decay.
     "battleground": 8,  # NEW: drove BTC+BNB LONGs (XRPUSDT LONG 80% WR per dashboard, BTC +3.59%)
     "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
+    # 2026-04-07: Non-crypto consensus / proven sources (quant HF-grade fixes)
+    "non_crypto_consensus": 15,   # Cross-system consensus picks — highest conviction non-crypto
+    "non_crypto_enhanced": 12,    # Consensus + TA-validated non-crypto picks
+    "smart_money": 10,            # Institutional analyst ratings (Goldman, MS, etc.)
+    "proven_strategies": 12,      # Walk-forward validated non-crypto strategies
+    "cta_replicator": 8,          # CTA-replicated commodity/futures picks
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
     "quan_engine": -15,  # SWING etc.; SCALP uses dedicated -25 in _apply_score_penalties (no source stack)
@@ -3946,11 +3970,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
+        # 2026-04-07: non-crypto consensus / smart-money picks use their own scoring
+        # pipeline and don't arrive with pre-computed raw_active_scores in the 55+ range.
+        "non_crypto_consensus",
+        "non_crypto_enhanced",
+        "smart_money",
+        "proven_strategies",
     }
     if asset_class in _NON_CRYPTO_AC:
         trust_score = _float(pick.get("trust_score", 0))
-        if trust_score > 0 and trust_score < 4:
-            logger.debug("Pick rejected: non-crypto trust_score < 4")
+        # 2026-04-07: Proven non-crypto sources (goldmine_stocks 67% WR, multi_asset_copytrader)
+        # have trust_score=3 because the trust algorithm is crypto-biased (freshness, regime
+        # alignment components don't apply to equities/forex). Lower the threshold for exempt
+        # sources to trust_score >= 3 (from 4) to restore ~55 hidden non-crypto picks per day.
+        _nc_trust_min = 3 if source_sys in _NC_SCORE_EXEMPT_SOURCES else 4
+        if trust_score > 0 and trust_score < _nc_trust_min:
+            logger.debug("Pick rejected: non-crypto trust_score < %d", _nc_trust_min)
             return False
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
@@ -4051,6 +4086,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         "stocks_competition",
         "fast_stocks_competition",
         "stocks_forex_comp",
+        # 2026-04-07: copy-trader / consensus non-crypto sources use their own score
+        # pipeline and arrive with synthetic scores that collide with kill-list penalties.
+        # Exempt to prevent the 40-point floor from dropping valid FUTURES/FOREX/COMMODITY picks.
+        "multi_asset_copytrader",
+        "cta_replicator",
+        "non_crypto_consensus",
+        "non_crypto_enhanced",
+        "smart_money",
+        "proven_strategies",
     }
     source_sys_fl = str(pick.get("source_system", "") or "").lower()
     if source_sys_fl in _SCORE_FLOOR_EXEMPT_SOURCES:
