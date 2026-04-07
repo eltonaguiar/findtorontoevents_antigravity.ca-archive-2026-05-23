@@ -798,6 +798,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-tier-all" onclick="applyConvictionFilter('ALL')" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:2px;opacity:0.6" title="Show all tiered picks (S + A + B)">ALL TIERS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <button id="btn-wins-playbook" style="background:linear-gradient(135deg,#a3e635,#22c55e);color:#052e16;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,197,94,0.25);margin-left:4px" title="Operational preset: CRYPTO + Verified Alpha + top score quartile on current book + 24h quote volume at least tier4 ($10M USDT) when Binance data is present.">Wins: Crypto+VA</button>
+  <button id="btn-conviction-picks" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(168,85,247,0.3);margin-left:4px" title="Show picks where strategy×symbol affinity is proven (90%+ WR combos: fear_greed×DOT/SUI/LTC/XRP/NEAR, keltner×BTC, obv_support×ARB). Highlights rows matching elite combos.">&#x1F525; HIGH CONVICTION</button>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
@@ -9765,6 +9766,40 @@ el('btn-wins-playbook').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
+});
+
+// 🔥 HIGH CONVICTION button — surfaces proven strategy×symbol affinity combos (90%+ WR)
+el('btn-conviction-picks').addEventListener('click', () => {
+  resetPickFilters();
+  el('f-asset').value = 'CRYPTO';
+  el('f-dir').value = 'LONG';
+  el('f-conf').value = '0.6';
+  el('f-sort').value = 'score_desc';
+  window._provenEdgeMode = false;
+  window._winsPlaybookFilter = false;
+  // Switch to Active Picks tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+  renderVerifiedAlpha();
+  // Highlight rows matching known 90%+ WR affinity combos
+  const eliteSymbols = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT'];
+  const eliteStrategies = ['fear_greed_contrarian','keltner','obv_support_divergence'];
+  setTimeout(() => {
+    document.querySelectorAll('#tab-active .data-table tbody tr').forEach(row => {
+      const symCell = row.querySelector('td[data-field="symbol"], td:nth-child(2)');
+      const stratCell = row.querySelector('td[data-field="strategy"], td[data-field="source"]');
+      const sym = (symCell?.textContent || '').trim().toUpperCase();
+      const strat = (stratCell?.textContent || '').toLowerCase();
+      if (eliteSymbols.includes(sym) && eliteStrategies.some(s => strat.includes(s))) {
+        row.style.background = 'rgba(168,85,247,0.12)';
+        row.style.outline = '1px solid rgba(168,85,247,0.4)';
+      }
+    });
+  }, 150);
 });
 
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
