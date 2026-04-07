@@ -1,27 +1,10 @@
 {
-  "generated_at": "2026-04-07T16:49:01.952961+00:00",
+  "generated_at": "2026-04-07T17:49:30.022234+00:00",
   "market_regime": "NEUTRAL",
   "btc_price": 0.0,
   "fear_greed": 11,
   "portfolio": {
     "positions": [
-      {
-        "symbol": "FETUSDT",
-        "direction": "LONG",
-        "score": 62.0,
-        "grade": "B",
-        "entry": 0.2315,
-        "live": 0,
-        "pnl_pct": 0.0,
-        "tp": 0.34485714,
-        "sl": 0.16348571,
-        "rr": 1.67,
-        "size_pct": 2.7,
-        "conviction": "MEDIUM",
-        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
-        "group": "ai_infra",
-        "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
-      },
       {
         "symbol": "BTCUSDT",
         "direction": "SHORT",
@@ -33,7 +16,7 @@
         "tp": 66378.624,
         "sl": 69101.8496,
         "rr": 1.67,
-        "size_pct": 45.7,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
@@ -50,81 +33,98 @@
         "tp": 2024.24625,
         "sl": 2107.29225,
         "rr": 1.67,
-        "size_pct": 45.7,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
         "strategy": "prediction_market_consensus",
         "group": "large_cap",
         "reason": "Prediction market consensus: 3 sources agree SHORT ETHUSDT (score: 0.43, HIGH CONVICTION). Sources: kalshi_signal_agent,"
       },
       {
-        "symbol": "INJUSDT",
-        "direction": "LONG",
-        "score": 52.0,
+        "symbol": "DOGEUSDT",
+        "direction": "SHORT",
+        "score": 51.0,
         "grade": "C",
-        "entry": 2.83,
+        "entry": 0.09077,
         "live": 0,
         "pnl_pct": 0.0,
-        "tp": 3.47071429,
-        "sl": 2.44557143,
+        "tp": 0.08850075,
+        "sl": 0.09213155,
         "rr": 1.67,
-        "size_pct": 5.8,
+        "size_pct": 25.0,
         "conviction": "MEDIUM",
-        "strategy": "ml_enhanced_INJUSDT_1d_B_lightgbm",
-        "group": "other_INJ",
-        "reason": "ML INJUSDT_1d_B_lightgbm | TF=1d | prob=0.688"
+        "strategy": "prediction_market_consensus",
+        "group": "meme",
+        "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent"
+      },
+      {
+        "symbol": "XRPUSDT",
+        "direction": "LONG",
+        "score": 51.0,
+        "grade": "C",
+        "entry": 1.2978,
+        "live": 0,
+        "pnl_pct": 0.0,
+        "tp": 1.330245,
+        "sl": 1.278333,
+        "rr": 1.67,
+        "size_pct": 25.0,
+        "conviction": "MEDIUM",
+        "strategy": "prediction_market_consensus",
+        "group": "other_XRP",
+        "reason": "Prediction market consensus: 1 sources agree LONG XRPUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent"
       }
     ],
     "hedge": null,
     "diversification": "B",
     "correlation": 0.25,
-    "long_pct": 8.5,
-    "short_pct": 91.4
+    "long_pct": 25.0,
+    "short_pct": 75.0
   },
   "watchlist": [
     {
-      "symbol": "RENDERUSDT",
-      "score": 51.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.8,
-      "conviction": "MEDIUM",
-      "reason": "ML RENDERUSDT_4h_D_ensemble_stack | TF=4h | prob=0.670"
-    },
-    {
-      "symbol": "XRPUSDT",
-      "score": 51.0,
-      "grade": "C",
+      "symbol": "FETUSDT",
+      "score": 35.0,
+      "grade": "D",
       "direction": "LONG",
       "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "Prediction market consensus: 1 sources agree LONG XRPUSDT (score: 0.16, moderate). Sources: kalshi_s"
+      "conviction": "LOW",
+      "reason": "ML FETUSDT_1d_B_lightgbm | TF=1d | prob=0.850"
     },
     {
-      "symbol": "DOGEUSDT",
-      "score": 51.0,
-      "grade": "C",
+      "symbol": "USDJPY=X",
+      "score": 25,
+      "grade": "D",
+      "direction": "SHORT",
+      "rr": 1.6,
+      "conviction": "LOW",
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=55.4. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "EURGBP=X",
+      "score": 25,
+      "grade": "D",
+      "direction": "SHORT",
+      "rr": 1.2,
+      "conviction": "LOW",
+      "reason": "RSI(2)=100.0 overbought, RSI(14)=68.7. Backtest: 57.6% WR, +32% PnL on 118 trades."
+    },
+    {
+      "symbol": "USDJPY=X",
+      "score": 25,
+      "grade": "D",
+      "direction": "LONG",
+      "rr": 1.6,
+      "conviction": "LOW",
+      "reason": "Carry yield diff=4.5%, 20d momentum=1.14%, vol_ratio=0.80. Burnside et al. (2011): Sharpe 0.9-1.2."
+    },
+    {
+      "symbol": "GC=F",
+      "score": 25,
+      "grade": "D",
       "direction": "SHORT",
       "rr": 1.67,
-      "conviction": "MEDIUM",
-      "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.16, moderate). Sources: kalshi"
-    },
-    {
-      "symbol": "POLUSDT",
-      "score": 45.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
       "conviction": "LOW",
-      "reason": "ML POLUSDT_1d_B_lightgbm | TF=1d | prob=0.618"
-    },
-    {
-      "symbol": "HBARUSDT",
-      "score": 45.0,
-      "grade": "C",
-      "direction": "LONG",
-      "rr": 1.67,
-      "conviction": "LOW",
-      "reason": "ML HBARUSDT_1d_D_ensemble_stack | TF=1d | prob=0.616"
+      "reason": "20d momentum=-10.5%, below 50d SMA, volume 10.7x avg. Gold."
     }
   ],
   "warnings": [
