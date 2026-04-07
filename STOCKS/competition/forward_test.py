@@ -133,7 +133,11 @@ ALGO_CONFIGS = {
     "Quality Compounders":  {"type": "Quality",        "hold_days": 63, "tp": 0.12, "sl": 0.06},
     "Value + Quality":      {"type": "Value",          "hold_days": 42, "tp": 0.10, "sl": 0.05},
     "Dividend Aristocrats": {"type": "Dividend",       "hold_days": 63, "tp": 0.10, "sl": 0.06},
-    "Earnings Drift":       {"type": "Anomaly",        "hold_days": 42, "tp": 0.10, "sl": 0.05},
+    "Earnings Drift":       {"type": "Anomaly",        "hold_days": 42, "tp": 0.10, "sl": 0.05,
+                             # PEAD signal thresholds (Post-Earnings Announcement Drift)
+                             "pead_min_ret_21d": 0.07,   # Minimum 7% 21d surge to qualify
+                             "pead_rsi_max": 80,          # RSI ceiling — avoid chasing exhausted
+                             },
     "Consecutive Beats":    {"type": "Earnings",       "hold_days": 42, "tp": 0.08, "sl": 0.04},
     "ML Ranker":            {"type": "ML",             "hold_days": 14, "tp": 0.06, "sl": 0.03},
     "Meta Learner":         {"type": "Ensemble",       "hold_days": 21, "tp": 0.08, "sl": 0.04},
@@ -295,11 +299,11 @@ def generate_signals(algo_name, date, close_df, indicators, universe):
                 rsi_v = _safe_get(indicators, 'rsi_14', today, ticker)
                 pvm50 = _safe_get(indicators, 'price_vs_ma50', today, ticker)
 
-                if (r21 is not None and r21 > 0.07           # Minimum 7% 21d surge
+                if (r21 is not None and r21 > cfg.get("pead_min_ret_21d", 0.07)   # Minimum 21d surge
                         and (r5 or 0) > 0                    # Recent momentum still positive
                         and (r10 or 0) > 0                   # 10d positive (drift continuing)
                         and (mh or 0) > 0                    # MACD confirms uptrend
-                        and (rsi_v is None or rsi_v < 80)):  # Not severely overbought
+                        and (rsi_v is None or rsi_v < cfg.get("pead_rsi_max", 80))):  # Not overbought
                     # PEAD score: magnitude of surprise proxy + confirmation factors
                     base_score = min(r21 * 2.5, 0.50)                         # 21d return (0→0.5)
                     accel_bonus = min((r5 or 0) * 3 + (r10 or 0) * 1.5, 0.20) # Short-term accel

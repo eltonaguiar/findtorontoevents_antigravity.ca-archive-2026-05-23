@@ -116,6 +116,19 @@ _REGIME_OVERLAY: dict[str, dict] = {
     "NEUTRAL": {"sl_mult": 1.0,  "tp_mult": 1.0},
 }
 
+# VIX adjustment thresholds and multipliers for EQUITY stops.
+# Calibrated from S&P500 volatility regimes (CBOE VIX history):
+#   VIX > 30: crisis/panic regime — spreads blow out, need much wider stops
+#   VIX > 20: elevated fear — slight buffer needed
+#   VIX < 12: complacency — mean-reversion is stable, tighter stops acceptable
+_VIX_HIGH_CRISIS     = 30    # VIX above this → crisis regime
+_VIX_HIGH_ELEVATED   = 20    # VIX above this → elevated fear
+_VIX_LOW_COMPLACENCY = 12    # VIX below this → complacency
+
+_VIX_CRISIS_SL_MULT     = 1.5   # Wide stops in panic (intraday noise is extreme)
+_VIX_ELEVATED_SL_MULT   = 1.2   # Moderate widening
+_VIX_COMPLACENCY_SL_MULT = 0.85  # Tighter stops in calm market
+
 
 def calculate_adaptive_stop(
     entry: float,
@@ -165,12 +178,12 @@ def calculate_adaptive_stop(
 
     # VIX adjustment for equities (wider stops in high-fear, tighter in complacency)
     if ac_key == "EQUITY" and vix is not None:
-        if vix > 30:
-            sl_mult *= 1.5   # High VIX → much wider stops (lots of intraday noise)
-        elif vix > 20:
-            sl_mult *= 1.2
-        elif vix < 12:
-            sl_mult *= 0.85  # Ultra-low VIX → tighter stops are safe
+        if vix > _VIX_HIGH_CRISIS:
+            sl_mult *= _VIX_CRISIS_SL_MULT
+        elif vix > _VIX_HIGH_ELEVATED:
+            sl_mult *= _VIX_ELEVATED_SL_MULT
+        elif vix < _VIX_LOW_COMPLACENCY:
+            sl_mult *= _VIX_COMPLACENCY_SL_MULT
 
     atr_sl = atr * sl_mult
     atr_tp = atr * tp_mult
