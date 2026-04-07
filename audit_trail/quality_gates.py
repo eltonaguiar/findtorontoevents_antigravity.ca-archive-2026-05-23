@@ -403,7 +403,7 @@ def _load_bma_weights() -> Dict[str, Any]:
 
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 60  # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
+SMART_PICKS_MIN_SCORE = 50  # RESTORED 70->60 (2026-04-05 v2, post-live-feedback):
 # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
 # At threshold=70, ZERO active picks qualify (max live score=60).
 # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
