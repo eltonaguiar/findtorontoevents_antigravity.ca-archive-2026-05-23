@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyroTrader challenge tracker | Audit</title>
+<meta name="description" content="HyroTrader-style prop challenge: rules, playbook links, pick list from repo JSON.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0c10;
+  --card: #14141c;
+  --border: #2a2a38;
+  --text: #ececf4;
+  --dim: #8b8b9e;
+  --cyan: #22d3ee;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --red: #f87171;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "DM Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+a { color: var(--cyan); }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+header { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
+header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+header p { color: var(--dim); font-size: 0.9rem; margin-top: 8px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 24px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.card h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin-bottom: 10px; }
+.rule-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.rule-row:last-child { border-bottom: none; }
+.rule-row span:last-child { font-variant-numeric: tabular-nums; color: var(--cyan); }
+.badge { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(34,211,238,0.12); color: var(--cyan); }
+ul.compact { margin: 10px 0 0 18px; font-size: 0.88rem; color: var(--dim); }
+ul.compact li { margin: 6px 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--card); color: var(--dim); font-weight: 600; text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.06em; }
+tr:last-child td { border-bottom: none; }
+.long { color: var(--green); font-weight: 600; }
+.short { color: var(--red); font-weight: 600; }
+.planned { color: var(--amber); }
+.err { color: var(--red); padding: 16px; }
+.mono { font-family: ui-monospace, monospace; font-size: 0.8rem; }
+.tool-row label { display: block; font-size: 0.75rem; color: var(--dim); margin-top: 8px; }
+.tool-row input, .tool-row select { width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0a0a0e; color: var(--text); font-family: inherit; }
+.calc-btn { margin-top: 12px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer; font-family: inherit; }
+.calc-btn:hover { background: rgba(34, 211, 238, 0.1); }
+footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>HyroTrader challenge tracker</h1>
+    <p>
+      <a href="/audit/">← Unified audit dashboard</a>
+      &nbsp;·&nbsp;
+      Data: <span class="mono">audit_dashboard/data/hyrotrader_picks.json</span>
+    </p>
+  </header>
+
+  <div id="load-err" class="err" style="display:none"></div>
+
+  <div class="grid" id="rules-grid" style="display:none">
+    <div class="card">
+      <h2>Challenge parameters</h2>
+      <div id="challenge-rules"></div>
+    </div>
+    <div class="card">
+      <h2>Account snapshot</h2>
+      <div id="account-snap"></div>
+    </div>
+    <div class="card">
+      <h2>Playbook &amp; docs</h2>
+      <p style="font-size:0.88rem;color:var(--dim);margin-bottom:10px">Crypto execution (setups, sizing, commandments):</p>
+      <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_CHALLENGE_STRATEGY.md">HYROTRADER_CHALLENGE_STRATEGY.md</a></p>
+      <p style="margin-top:8px"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_POSITION_SIZES.md">HYROTRADER_POSITION_SIZES.md</a> (5K 2-step + formula)</p>
+      <p style="margin-top:8px"><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/HYROTRADER_5K_TWO_STEP_RULES.md">HYROTRADER_5K_TWO_STEP_RULES.md</a> (evaluation table + Hyro-specific notes)</p>
+      <p style="margin-top:10px;font-size:0.88rem;color:var(--dim)">Multi-asset thesis list:</p>
+      <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/PROP_BET_CHALLENGE_PICKS_APRIL2026.md">PROP_BET_CHALLENGE_PICKS_APRIL2026.md</a></p>
+      <div id="playbook-extra" style="margin-top:12px;font-size:0.85rem;color:var(--dim)"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;display:none" id="dd-card">
+    <h2>Drawdown check (manual equity)</h2>
+    <p id="dd-msg" style="font-size:0.88rem;color:var(--dim)"></p>
+  </div>
+
+  <div class="grid" id="tools-grid" style="display:none">
+    <div class="card">
+      <h2>Position size (Hyro cap)</h2>
+      <p class="mono" style="font-size:0.78rem;color:var(--dim);margin-bottom:10px">Linear approx: size (coin) = risk_usdt ÷ (entry × stop_distance_as_fraction). Verify contract multiplier on Hyro.</p>
+      <div class="tool-row">
+        <label for="calc-entry">Entry price</label>
+        <input id="calc-entry" type="number" step="any" placeholder="e.g. 68000">
+      </div>
+      <div class="tool-row">
+        <label for="calc-stop">Stop distance (% of entry)</label>
+        <input id="calc-stop" type="number" step="0.01" placeholder="e.g. 2 for 2%">
+      </div>
+      <div class="tool-row">
+        <label for="calc-risk">Risk budget (USDT)</label>
+        <select id="calc-risk">
+          <option value="150">Hyro max 3% ($150)</option>
+          <option value="37.5">Conservative 0.75% ($37.50)</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </div>
+      <div class="tool-row" id="calc-risk-custom-wrap" style="display:none">
+        <label for="calc-risk-custom">Custom risk (USDT)</label>
+        <input id="calc-risk-custom" type="number" step="0.01" placeholder="Max 150 for Hyro 3% rule">
+      </div>
+      <button type="button" class="calc-btn" id="calc-btn">Calculate</button>
+      <p id="calc-out" class="mono" style="margin-top:12px;font-size:0.88rem;line-height:1.5"></p>
+    </div>
+    <div class="card">
+      <h2>Budget snapshot</h2>
+      <p id="budget-msg" style="font-size:0.85rem;color:var(--text);line-height:1.55"></p>
+    </div>
+    <div class="card">
+      <h2>Trade journal</h2>
+      <p id="journal-teaser" style="font-size:0.82rem;color:var(--dim);margin-bottom:10px">Source: <span class="mono">audit_dashboard/data/hyrotrader_journal.json</span></p>
+      <div class="table-wrap" id="journal-wrap" style="display:none">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Symbol</th>
+              <th>Dir</th>
+              <th>PnL USDT</th>
+            </tr>
+          </thead>
+          <tbody id="journal-rows"></tbody>
+        </table>
+      </div>
+      <p id="journal-empty" style="font-size:0.85rem;color:var(--dim)">No closed trades logged yet.</p>
+    </div>
+  </div>
+
+  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Pick list (update JSON when you trade)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Asset</th>
+          <th>Dir</th>
+          <th>Conf</th>
+          <th>Symbol hint</th>
+          <th>Entry / SL / TP</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="pick-rows"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Not financial advice. Confirm all HyroTrader rules on their site. Entry/SL/TP are null until you record real fills — no placeholder prices.
+  </footer>
+</div>
+
+<script>
+(function () {
+  var errEl = document.getElementById("load-err");
+  function showErr(msg) {
+    errEl.style.display = "block";
+    errEl.textContent = msg;
+  }
+
+  if (location.protocol === "file:") {
+    showErr(
+      "This page was opened as file:// — the browser cannot load ../data/*.json. From the repo root run:\n\n  python tools/serve_local.py\n\nThen open (use 127.0.0.1 if localhost spins forever on Windows):\n\n  http://127.0.0.1:5173/audit/hyrotrader/"
+    );
+    return;
+  }
+
+  function fmtNum(v) {
+    if (v === null || v === undefined || v === "") return "—";
+    return String(v);
+  }
+
+  function fetchPicks() {
+    return fetch("../data/hyrotrader_picks.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("picks HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function fetchJournal() {
+    return fetch("../data/hyrotrader_journal.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    });
+  }
+
+  function dailyLimitUsdt(ch) {
+    if (ch.max_daily_loss_usdt != null) return Number(ch.max_daily_loss_usdt);
+    if (ch.daily_drawdown_usdt != null) return Number(ch.daily_drawdown_usdt);
+    return NaN;
+  }
+
+  function overallLimitUsdt(ch) {
+    if (ch.max_overall_loss_usdt != null) return Number(ch.max_overall_loss_usdt);
+    if (ch.max_loss_usdt != null) return Number(ch.max_loss_usdt);
+    return NaN;
+  }
+
+  Promise.all([fetchPicks(), fetchJournal()])
+    .then(function (pair) {
+      var data = pair[0];
+      var journal = pair[1];
+      document.getElementById("rules-grid").style.display = "grid";
+      document.getElementById("tools-grid").style.display = "grid";
+      var ch = data.challenge || {};
+      var dailyCap = dailyLimitUsdt(ch);
+      var overallCap = overallLimitUsdt(ch);
+      var dailyPct = ch.max_daily_loss_pct != null ? ch.max_daily_loss_pct : ch.daily_drawdown_pct;
+      var overallPct = ch.max_overall_loss_pct != null ? ch.max_overall_loss_pct : ch.max_loss_pct;
+
+      var rulesHtml = "";
+      if (ch.name) {
+        rulesHtml += '<p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px">' + String(ch.name) + "</p>";
+      }
+      rulesHtml += '<div class="rule-row"><span>Program</span><span>' + (ch.program ? String(ch.program).replace(/_/g, " ") : "—") + "</span></div>";
+      rulesHtml += '<div class="rule-row"><span>Drawdown</span><span>' + (ch.drawdown_type ? String(ch.drawdown_type) : "—") + "</span></div>";
+      rulesHtml += '<div class="rule-row"><span>Account</span><span>' + fmtNum(ch.account_size_usdt) + " USDT</span></div>";
+      if (ch.profit_target_pct != null && ch.phase1_profit_target_pct == null) {
+        rulesHtml += '<div class="rule-row"><span>Profit target (single)</span><span>+' + fmtNum(ch.profit_target_pct) + "% (" + fmtNum(ch.profit_target_usdt) + " USDT)</span></div>";
+      }
+      if (ch.phase1_profit_target_pct != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Phase 1</span><span>+' +
+          fmtNum(ch.phase1_profit_target_pct) +
+          "% (" +
+          fmtNum(ch.phase1_profit_target_usdt) +
+          " USDT) · min " +
+          fmtNum(ch.phase1_min_trading_days != null ? ch.phase1_min_trading_days : ch.min_trading_days) +
+          " days</span></div>";
+      }
+      if (ch.phase2_profit_target_pct != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Phase 2</span><span>+' +
+          fmtNum(ch.phase2_profit_target_pct) +
+          "% (" +
+          fmtNum(ch.phase2_profit_target_usdt) +
+          " USDT) · min " +
+          fmtNum(ch.phase2_min_trading_days != null ? ch.phase2_min_trading_days : ch.min_trading_days) +
+          " days</span></div>";
+      }
+      if (ch.instrument) {
+        rulesHtml += '<div class="rule-row"><span>Instrument</span><span>' + String(ch.instrument) + "</span></div>";
+      }
+      rulesHtml +=
+        '<div class="rule-row"><span>Max daily loss</span><span>-' +
+        fmtNum(dailyPct) +
+        "% (" +
+        fmtNum(ch.max_daily_loss_usdt != null ? ch.max_daily_loss_usdt : ch.daily_drawdown_usdt) +
+        " USDT)</span></div>";
+      rulesHtml +=
+        '<div class="rule-row"><span>Max overall loss</span><span>-' +
+        fmtNum(overallPct) +
+        "% (" +
+        fmtNum(ch.max_overall_loss_usdt != null ? ch.max_overall_loss_usdt : ch.max_loss_usdt) +
+        " USDT)</span></div>";
+      if (ch.hyro_max_risk_per_trade_pct != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Hyro max risk / trade</span><span>' +
+          fmtNum(ch.hyro_max_risk_per_trade_pct) +
+          "% (" +
+          fmtNum(ch.hyro_max_risk_per_trade_usdt) +
+          " USDT)</span></div>";
+      }
+      if (ch.recommended_conservative_risk_usdt != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Conservative risk</span><span>' +
+          fmtNum(ch.recommended_conservative_risk_pct) +
+          "% (" +
+          fmtNum(ch.recommended_conservative_risk_usdt) +
+          " USDT)</span></div>";
+      }
+      if (ch.risk_per_trade_pct != null && ch.hyro_max_risk_per_trade_pct == null) {
+        rulesHtml += '<div class="rule-row"><span>Risk / trade</span><span>' + fmtNum(ch.risk_per_trade_pct) + "% (" + fmtNum(ch.risk_per_trade_usdt) + " USDT)</span></div>";
+      }
+      if (ch.daily_soft_stop_pct != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Daily soft stop (discretionary)</span><span>-' +
+          fmtNum(ch.daily_soft_stop_pct) +
+          "% (" +
+          fmtNum(ch.daily_soft_stop_usdt) +
+          " USDT)</span></div>";
+      }
+      if (ch.stop_loss_within_minutes != null) {
+        rulesHtml += '<div class="rule-row"><span>SL timing (Hyro)</span><span>Within ~' + fmtNum(ch.stop_loss_within_minutes) + " min of entry</span></div>";
+      }
+      if (ch.consistency_rule_pct_of_eval_profit != null) {
+        rulesHtml +=
+          '<div class="rule-row"><span>Consistency (guide)</span><span>No day &gt; ' +
+          fmtNum(ch.consistency_rule_pct_of_eval_profit) +
+          "% of eval profit — ~" +
+          fmtNum(ch.consistency_max_profit_day_phase1_usdt) +
+          " / " +
+          fmtNum(ch.consistency_max_profit_day_phase2_usdt) +
+          " USDT/day (P1/P2)</span></div>";
+      }
+      if (ch.time_limit) {
+        rulesHtml += '<div class="rule-row"><span>Time limit</span><span>' + String(ch.time_limit) + "</span></div>";
+      }
+      if (ch.funded_profit_split_note) {
+        rulesHtml += '<div class="rule-row"><span>Funded split</span><span>' + String(ch.funded_profit_split_note) + "</span></div>";
+      }
+      rulesHtml += '<div class="rule-row"><span>Stop loss required</span><span>' + (ch.stop_loss_obligatory ? "Yes" : "—") + "</span></div>";
+      if (ch.free_trial_ui_note) {
+        rulesHtml += '<p style="margin-top:10px;font-size:0.78rem;color:var(--amber)">' + String(ch.free_trial_ui_note) + "</p>";
+      }
+      if (ch.reference_url) {
+        rulesHtml += '<p style="margin-top:12px;font-size:0.85rem"><a href="' + ch.reference_url + '" rel="noopener">Hyro dashboard / rules</a></p>';
+      }
+      document.getElementById("challenge-rules").innerHTML = rulesHtml;
+
+      var snap = data.account_snapshot || {};
+      var snapLines = "";
+      snapLines += "<div class=\"rule-row\"><span>Equity</span><span>" + fmtNum(snap.equity_usdt) + "</span></div>";
+      snapLines += "<div class=\"rule-row\"><span>Day start equity</span><span>" + fmtNum(snap.day_start_equity_usdt) + "</span></div>";
+      snapLines += "<div class=\"rule-row\"><span>Trading days logged</span><span>" + fmtNum(snap.trading_days_logged) + "</span></div>";
+      snapLines += "<div class=\"rule-row\"><span>Cum. PnL USDT</span><span>" + fmtNum(snap.cumulative_pnl_usdt) + "</span></div>";
+      document.getElementById("account-snap").innerHTML = snapLines;
+
+      var pb = data.playbook || {};
+      var extra = "";
+      if (pb.risk_per_trade_pct_account != null) {
+        extra += "<p><span class=\"badge\">~" + pb.risk_per_trade_pct_account + "% risk / trade</span> (see strategy doc)</p>";
+      }
+      if (pb.tick_by_tick_trailing_dd_note) {
+        extra += "<p style=\"margin-top:8px\">" + pb.tick_by_tick_trailing_dd_note + "</p>";
+      }
+      if (pb.primary_crypto_setups && pb.primary_crypto_setups.length) {
+        extra += "<ul class=\"compact\">";
+        pb.primary_crypto_setups.forEach(function (s) {
+          extra += "<li>" + s + "</li>";
+        });
+        extra += "</ul>";
+      }
+      if (pb.commandments_summary) {
+        extra += "<p style=\"margin-top:10px;font-size:0.82rem\">" + pb.commandments_summary + "</p>";
+      }
+      document.getElementById("playbook-extra").innerHTML = extra;
+
+      var eq = snap.equity_usdt;
+      var day0 = snap.day_start_equity_usdt;
+      var ddCard = document.getElementById("dd-card");
+      var ddMsg = document.getElementById("dd-msg");
+      var dailyLossPctRef =
+        ch.max_daily_loss_pct != null ? Number(ch.max_daily_loss_pct) : ch.daily_drawdown_pct != null ? Number(ch.daily_drawdown_pct) : 5;
+      if (eq != null && day0 != null && Number(day0) > 0) {
+        ddCard.style.display = "block";
+        var sessionPct = ((Number(eq) - Number(day0)) / Number(day0)) * 100;
+        ddMsg.textContent =
+          "Session P&L vs day start: " +
+          sessionPct.toFixed(2) +
+          "%. Max daily loss from JSON: -" +
+          dailyLossPctRef +
+          "% — halt new risk if you approach it. Tick-by-tick trailing can tighten faster than this day-start snapshot.";
+      } else {
+        ddMsg.textContent = snap.instruction || "Set equity_usdt and day_start_equity_usdt in JSON to enable a simple daily P&L readout.";
+        ddCard.style.display = "block";
+      }
+
+      var budgetEl = document.getElementById("budget-msg");
+      budgetEl.style.whiteSpace = "pre-line";
+      var budgetLines = [];
+      if (eq != null && day0 != null && Number(day0) > 0) {
+        var sessPnl = Number(eq) - Number(day0);
+        budgetLines.push("Session P&L vs day start: " + sessPnl.toFixed(2) + " USDT.");
+        if (!isNaN(dailyCap)) {
+          var dailyRoom = dailyCap + sessPnl;
+          budgetLines.push(
+            "Rough day-start daily loss room left: ~" +
+              dailyRoom.toFixed(2) +
+              " USDT (of " +
+              dailyCap +
+              " from day open). Hyro trailing / intraday high-water may reduce this — confirm in terminal."
+          );
+        }
+      } else {
+        budgetLines.push("Set equity_usdt and day_start_equity_usdt in hyrotrader_picks.json for session math.");
+      }
+      var peak = snap.high_water_equity_usdt;
+      if (!isNaN(overallCap)) {
+        if (eq != null && peak != null && Number(peak) > 0) {
+          var ddFromPeak = Number(peak) - Number(eq);
+          var overallRoom = overallCap - ddFromPeak;
+          budgetLines.push(
+            "High-water (manual): " +
+              peak +
+              " · Drawdown from peak: " +
+              ddFromPeak.toFixed(2) +
+              " USDT · Rough overall loss room: ~" +
+              overallRoom.toFixed(2) +
+              " USDT (of " +
+              overallCap +
+              " per JSON)."
+          );
+        } else {
+          budgetLines.push(
+            "Optional: set high_water_equity_usdt in account_snapshot to estimate overall trailing room (" +
+              overallCap +
+              " USDT max overall loss in JSON)."
+          );
+        }
+      }
+      budgetEl.textContent = budgetLines.join("\n\n");
+
+      var jEmpty = document.getElementById("journal-empty");
+      var jWrap = document.getElementById("journal-wrap");
+      var jRows = document.getElementById("journal-rows");
+      if (journal && journal.trades && journal.trades.length) {
+        jEmpty.style.display = "none";
+        jWrap.style.display = "block";
+        var trades = journal.trades.slice().reverse().slice(0, 25);
+        jRows.innerHTML = trades
+          .map(function (t) {
+            var d = t.date || t.closed_at || "—";
+            var sym = t.symbol || t.symbol_hint || "—";
+            var dir = (t.direction || "").toUpperCase();
+            var dc = dir === "SHORT" ? "short" : "long";
+            var pnl = t.pnl_usdt != null ? t.pnl_usdt : t.pnl;
+            return (
+              "<tr><td class=\"mono\">" +
+              d +
+              "</td><td class=\"mono\">" +
+              sym +
+              '</td><td class="' +
+              dc +
+              '">' +
+              dir +
+              "</td><td class=\"mono\">" +
+              fmtNum(pnl) +
+              "</td></tr>"
+            );
+          })
+          .join("");
+      }
+
+      var riskSel = document.getElementById("calc-risk");
+      var riskCustomWrap = document.getElementById("calc-risk-custom-wrap");
+      riskSel.addEventListener("change", function () {
+        riskCustomWrap.style.display = riskSel.value === "custom" ? "block" : "none";
+      });
+      document.getElementById("calc-btn").addEventListener("click", function () {
+        var entry = parseFloat(document.getElementById("calc-entry").value);
+        var stopPct = parseFloat(document.getElementById("calc-stop").value);
+        var risk =
+          riskSel.value === "custom" ? parseFloat(document.getElementById("calc-risk-custom").value) : parseFloat(riskSel.value);
+        var out = document.getElementById("calc-out");
+        if (!(entry > 0) || !(stopPct > 0) || !(risk > 0)) {
+          out.textContent = "Enter positive entry, stop %, and risk.";
+          return;
+        }
+        var hyroMax = ch.hyro_max_risk_per_trade_usdt != null ? Number(ch.hyro_max_risk_per_trade_usdt) : null;
+        if (hyroMax != null && risk > hyroMax) {
+          risk = hyroMax;
+          out.textContent = "Capped at Hyro max " + hyroMax + " USDT risk for sizing.\n\n";
+        } else {
+          out.textContent = "";
+        }
+        var stopFrac = stopPct / 100;
+        var perUnit = entry * stopFrac;
+        var size = risk / perUnit;
+        out.textContent +=
+          "Size ≈ " +
+          size.toFixed(6) +
+          " coin · Notional ≈ " +
+          (size * entry).toFixed(2) +
+          " USDT at entry · Risk to stop ~" +
+          risk.toFixed(2) +
+          " USDT. Verify contract multiplier / min size on Hyro.";
+      });
+
+      var picks = data.picks || [];
+      var tbody = document.getElementById("pick-rows");
+      tbody.innerHTML = picks
+        .map(function (p) {
+          var dir = (p.direction || "").toUpperCase();
+          var dirClass = dir === "SHORT" ? "short" : "long";
+          var prices = [fmtNum(p.entry_price), fmtNum(p.stop_loss), fmtNum(p.take_profit)].join(" / ");
+          var st = (p.status || "planned").toLowerCase();
+          return (
+            "<tr>" +
+            "<td>" + fmtNum(p.rank) + "</td>" +
+            "<td><strong>" +
+            (p.label || "") +
+            "</strong><br><span class=\"mono\" style=\"color:var(--dim);font-size:0.75rem\">" +
+            (p.asset_class || "") +
+            "</span></td>" +
+            '<td class="' +
+            dirClass +
+            '">' +
+            dir +
+            "</td>" +
+            "<td>" +
+            fmtNum(p.confidence_pct) +
+            "%</td>" +
+            "<td class=\"mono\">" +
+            (p.symbol_hint || "") +
+            "</td>" +
+            "<td class=\"mono\">" +
+            prices +
+            "</td>" +
+            '<td class="' +
+            (st === "planned" ? "planned" : "") +
+            '">' +
+            st +
+            (p.sl_confirmed ? " · SL✓" : "") +
+            "</td>" +
+            "</tr>"
+          );
+        })
+        .join("");
+    })
+    .catch(function (e) {
+      showErr(
+        "Could not load Hyro data. Open via /audit/hyrotrader/ on the site or local serve. " + (e && e.message ? e.message : "")
+      );
+    });
+})();
+</script>
+</body>
+</html>

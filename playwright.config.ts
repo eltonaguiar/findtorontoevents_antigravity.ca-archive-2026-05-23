@@ -85,6 +85,7 @@ export default defineConfig({
     /(?:^|\/)tests\/audit_smart_picks_inspection\.spec\.ts$/,
     /(?:^|\/)tests\/audit_metric_matrix_validation\.spec\.ts$/,
     /(?:^|\/)tests\/audit_live_quant_data\.spec\.ts$/,
+    /(?:^|\/)tests\/hyrotrader_tracker\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
