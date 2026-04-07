@@ -117,6 +117,47 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 7, 2026 - 17 Scoring Fixes + Edge Proof -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="scoring,edge,hedge-fund,forensic,conviction,smart-picks,kelly,regime" data-category="trading" data-types="milestone,improvement,feature">
+      <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#22c55e;">Where Our Edge Is: 17 Scoring Fixes from 3,500-Pick Forensic</strong></div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-feature">Score Calibration Audit</span>
+        <span class="badge badge-improvement">17 fixes shipped</span>
+      </div>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>The Edge Is Real &mdash; But Concentrated.</strong> After forensic analysis of 3,500 closed picks across 4 AI agents (Claude, ChatGPT, Kimi, Copilot), we identified WHERE the system actually wins and WHERE the scoring was blind. The scoring formula could not distinguish a 97.5% WR pick from a 33.3% WR pick on the SAME strategy &mdash; both scored ~57. That is now fixed.</p>
+
+      <h4 style="color:#22c55e;margin:14px 0 8px;font-size:0.95em">Where the Edge Lives (Data-Proven)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong style="color:#fbbf24;">st_fear_greed_contrarian</strong> &mdash; Crown jewel strategy. 14 of 18 symbols profitable. DOTUSDT 97.5% WR (n=40), SUIUSDT 88.9% (n=36, best avg PnL +3.17%), LTCUSDT 100% (n=23), XRPUSDT 90.9% (n=33). Losers: UNIUSDT 33.3% (now HARD BLOCKED).</li>
+        <li><strong style="color:#60a5fa;">forward_wr is THE #1 predictor</strong> &mdash; r=+0.242 correlation with actual PnL. fwd_wr&ge;50% = 69.7% WR (n=792). fwd_wr&lt;20% = 13.9% WR. Weight BOOSTED from max +12 to +25 pts.</li>
+        <li><strong style="color:#34d399;">trust&ge;5 = 68.3% WR</strong> (n=870) vs trust 0-2 = 37.4% (n=2,365). Single biggest WR predictor. Now gets its own +12 bonus tier.</li>
+        <li><strong style="color:#f472b6;">Confidence sweet spot = 0.75-0.84</strong> &mdash; 57-61% WR. Above 0.85 = overconfidence onset (47-51% WR, now penalized -5).</li>
+        <li><strong style="color:#fb923c;">elite_score sweet spot = 41-80</strong> &mdash; 60.8% WR (best bucket). Elite &gt;90 = 46.2% WR (now penalized -8).</li>
+      </ul>
+
+      <h4 style="color:#ef4444;margin:14px 0 8px;font-size:0.95em">What Was Broken (Now Fixed)</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>regime_bonus was ANTI-PREDICTIVE</strong> (r=-0.115). High-regime-bonus picks had 33.2% WR vs 50.2% for no-bonus. Capped from 0-20 to 0-5 pts.</li>
+        <li><strong>ml_score was noise</strong> (r=-0.012). Winners avg=4.48, Losers avg=4.74. Cap reduced from 25 to 12 pts in elite_scorer.</li>
+        <li><strong>technical_alignment was penalizing winners</strong>. Picks with heavy tech penalty had 50.7% WR (better than neutral 42%). All penalties halved.</li>
+        <li><strong>Strategy&times;Symbol scoring was blind</strong>. Only 13 hardcoded pairs. Now: 27 hardcoded + dynamic registry auto-loading from all closed picks (8+ trade minimum).</li>
+        <li><strong>Mid-cap LONGs in BEAR regime = 10% WR</strong>. New Q5d gate: -18 for mid-cap LONGs in bear, +12 for proven alt SHORTs.</li>
+      </ul>
+
+      <h4 style="color:#a78bfa;margin:14px 0 8px;font-size:0.95em">New Features</h4>
+      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
+        <li><strong>Kelly Position Sizing</strong> &mdash; <code>calculate_kelly_position_pct()</code> wired into scoring pipeline. Quarter-Kelly with conviction multiplier + drawdown scaling.</li>
+        <li><strong>Dynamic Strategy&times;Symbol Registry</strong> &mdash; Auto-computes per-(strategy, symbol) WR from closed picks at module load. No more blind spots.</li>
+        <li><strong>Fear-Greed Hard Block</strong> &mdash; UNIUSDT, APTUSDT, OPUSDT completely rejected from Smart Picks when strategy is fear_greed.</li>
+        <li><strong>Regime-Direction Gate</strong> &mdash; Mid-cap LONGs blocked in BEAR regime. Major-cap exempt (BTC/ETH/SOL/BNB/XRP).</li>
+      </ul>
+
+      <h4 style="color:#fbbf24;margin:14px 0 8px;font-size:0.95em">Smart Picks: What to Look For</h4>
+      <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The highest-conviction picks will appear under <strong>Smart Picks</strong> tab on <a href="/audit" style="color:#22c55e">/audit</a>. Look for: <strong>trust&ge;5</strong>, <strong>fwd_wr&ge;55%</strong>, <strong>elite 41-80</strong>, <strong>fear_greed_contrarian on DOT/SUI/LTC/XRP/NEAR/LINK/ATOM</strong>. These combinations delivered 85-97% WR in backtesting. Score now properly reflects this edge via the 17 fixes above.</p>
+      <p style="color:#94a3b8;font-size:0.88em;margin-top:10px">Full audit: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SCORE_CALIBRATION_AUDIT_2026-04-06.md" target="_blank" rel="noopener" style="color:#22c55e">Score Calibration Audit</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/TV_PICKS_PATTERN_ANALYSIS_2026-04-06.md" target="_blank" rel="noopener" style="color:#22c55e">TV Picks Pattern Analysis</a></p>
+    </div>
+
     <!-- Update: April 8, 2026 - Audit picks edge observability & tooling -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="audit,observability,json,snapshot,asset-class,crypto,forex,equity,commodity,etf,sports,redis-bus" data-category="trading" data-types="improvement,feature">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#a78bfa;">Audit picks edge</strong> &mdash; live JSON snapshot, active-book analyzers, cross-asset report</div>
