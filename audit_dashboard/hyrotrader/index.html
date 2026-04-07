@@ -144,7 +144,15 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     </div>
   </div>
 
-  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Pick list (update JSON when you trade)</h2>
+  <div class="card" style="margin-bottom:16px;border-color:var(--amber);background:rgba(251,191,36,0.06)">
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--amber);margin-bottom:10px">TP / SL — read this</h2>
+    <p style="font-size:0.88rem;color:var(--text);line-height:1.55">
+      <strong>Numeric prices</strong> (<code style="font-size:0.8rem">entry_price</code>, <code style="font-size:0.8rem">stop_loss</code>, <code style="font-size:0.8rem">take_profit</code> in JSON) stay <strong>empty until you paste real levels</strong> from your chart — we do not invent prices.
+      Hyro still requires a <strong>stop on the platform within ~5 min</strong> of entry. The table column <em>SL / TP plan</em> is <strong>how to think about placement</strong>, not dollar quotes. Use the calculator once you know entry and stop %%.
+    </p>
+  </div>
+
+  <h2 class="card" style="background:transparent;border:none;padding:0 0 8px 0;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim)">Pick list — edit JSON when you execute</h2>
   <div class="table-wrap">
     <table>
       <thead>
@@ -154,7 +162,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
           <th>Dir</th>
           <th>Conf</th>
           <th>Symbol hint</th>
-          <th>Entry / SL / TP</th>
+          <th>SL / TP plan + prices</th>
           <th>Status</th>
         </tr>
       </thead>
@@ -163,7 +171,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   </div>
 
   <footer>
-    Not financial advice. Confirm all HyroTrader rules on their site. Entry/SL/TP are null until you record real fills — no placeholder prices.
+    Not financial advice. Confirm all HyroTrader rules on their site. Add real <code>entry_price</code> / <code>stop_loss</code> / <code>take_profit</code> in JSON only when you have actual levels — plans in the table are methodology, not quotes.
   </footer>
 </div>
 
@@ -185,6 +193,53 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
   function fmtNum(v) {
     if (v === null || v === undefined || v === "") return "—";
     return String(v);
+  }
+
+  function escHtml(s) {
+    if (s === null || s === undefined) return "";
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatLevelsCell(p) {
+    var bits = [];
+    var ep = p.entry_price;
+    var sl = p.stop_loss;
+    var tp = p.take_profit;
+    var hasAnyNum = ep != null || sl != null || tp != null;
+    if (hasAnyNum) {
+      bits.push(
+        '<div class="mono" style="font-size:0.78rem;color:var(--cyan);margin-bottom:8px">Entry ' +
+          fmtNum(ep) +
+          " · SL " +
+          fmtNum(sl) +
+          " · TP " +
+          fmtNum(tp) +
+          "</div>"
+      );
+    } else {
+      bits.push(
+        '<div class="mono" style="font-size:0.72rem;color:var(--dim);margin-bottom:8px">No numeric prices in JSON yet — add when you have real levels.</div>'
+      );
+    }
+    if (p.stop_plan) {
+      bits.push(
+        '<div style="font-size:0.76rem;line-height:1.45;margin-top:2px"><span style="color:var(--red);font-weight:600">SL</span> ' +
+          escHtml(p.stop_plan) +
+          "</div>"
+      );
+    }
+    if (p.take_profit_plan) {
+      bits.push(
+        '<div style="font-size:0.76rem;line-height:1.45;margin-top:4px"><span style="color:var(--green);font-weight:600">TP</span> ' +
+          escHtml(p.take_profit_plan) +
+          "</div>"
+      );
+    }
+    return bits.join("");
   }
 
   function fetchPicks() {
@@ -493,7 +548,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         .map(function (p) {
           var dir = (p.direction || "").toUpperCase();
           var dirClass = dir === "SHORT" ? "short" : "long";
-          var prices = [fmtNum(p.entry_price), fmtNum(p.stop_loss), fmtNum(p.take_profit)].join(" / ");
+          var levelsHtml = formatLevelsCell(p);
           var st = (p.status || "planned").toLowerCase();
           return (
             "<tr>" +
@@ -514,8 +569,8 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             "<td class=\"mono\">" +
             (p.symbol_hint || "") +
             "</td>" +
-            "<td class=\"mono\">" +
-            prices +
+            "<td style=\"max-width:340px\">" +
+            levelsHtml +
             "</td>" +
             '<td class="' +
             (st === "planned" ? "planned" : "") +

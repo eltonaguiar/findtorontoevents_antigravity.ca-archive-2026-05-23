@@ -30,6 +30,11 @@ test.describe('HyroTrader tracker — data quality & UI', () => {
       expect(p.label, `pick[${i}].label`).toBeTruthy();
       expect(p.direction, `pick[${i}].direction`).toBeTruthy();
       expect(p.rank, `pick[${i}].rank`).toBeTruthy();
+      expect(typeof p.stop_plan === 'string' && (p.stop_plan as string).length > 10, `pick[${i}].stop_plan`).toBe(true);
+      expect(
+        typeof p.take_profit_plan === 'string' && (p.take_profit_plan as string).length > 10,
+        `pick[${i}].take_profit_plan`
+      ).toBe(true);
       expect(['planned', 'open', 'closed'].includes(String(p.status || 'planned')), `pick[${i}].status`).toBe(true);
       const ep = p.entry_price;
       if ((p.status || 'planned') === 'planned') {
@@ -73,9 +78,10 @@ test.describe('HyroTrader tracker — data quality & UI', () => {
 
     const firstRow = pickRows.first();
     await expect(firstRow).toContainText(/Bitcoin|BTC|LONG|SHORT/i);
+    await expect(page.locator('#pick-rows')).toContainText('Hyro SL');
 
-    await expect(page.getByText('Position size', { exact: false })).toBeVisible();
-    await expect(page.getByText('Budget snapshot', { exact: false })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Position size \(Hyro cap\)/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Budget snapshot/i })).toBeVisible();
 
     const journalEmpty = page.locator('#journal-empty');
     const journalWrap = page.locator('#journal-wrap');
