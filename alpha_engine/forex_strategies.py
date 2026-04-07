@@ -932,3 +932,10 @@ FOREX_STRATEGIES = {
     # Macro carry-unwind: not session-gated — VIX/vol spikes are not London-hour bound
     "forex_carry_unwind_jpy_short": forex_carry_unwind_jpy_short,
 }
+
+# Merge 20 New Forex Research Strategies
+try:
+    from new_forex_strategies_20 import NEW_FOREX_STRATEGIES_20
+    FOREX_STRATEGIES.update(NEW_FOREX_STRATEGIES_20)
+except ImportError:
+    pass

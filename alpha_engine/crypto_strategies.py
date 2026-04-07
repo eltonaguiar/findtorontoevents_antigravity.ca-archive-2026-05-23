@@ -4417,3 +4417,9 @@ try:
     CRYPTO_STRATEGIES.update(CONFLUENCE_STRATEGIES)
 except ImportError:
     pass
+# Merge Wave 24 -- 20 New Research Strategies (crypto)
+try:
+    from new_crypto_strategies_20 import NEW_CRYPTO_STRATEGIES_20
+    CRYPTO_STRATEGIES.update(NEW_CRYPTO_STRATEGIES_20)
+except ImportError:
+    pass
