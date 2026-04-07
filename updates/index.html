@@ -117,6 +117,37 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: April 8, 2026 - Conviction Tier System (S/A/B) -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="conviction,smart-picks,tier-s,tier-a,edge,scoring,hedge-fund" data-category="trading" data-types="milestone,feature">
+      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#f59e0b;">Conviction Tier System</strong>: Smart Picks upgraded from flat score threshold to S/A/B conviction tiers</div>
+      <div class="update-badges">
+        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
+        <span class="badge badge-milestone">Hedge Fund Grade</span>
+        <span class="badge badge-feature">3 Conviction Tiers</span>
+      </div>
+      <h4 style="color:#f59e0b;margin:10px 0 8px;font-size:0.95em">What Changed</h4>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Legacy system:</strong> Smart Picks used a flat score threshold (CRYPTO&ge;60, EQUITY&ge;50, FOREX&ge;75) with 6 weighted dimensions (regime 25%, elite quality 35%, freshness 15%, TP upside 15%, HTF 10%, proven boost +8-15). This produced too many low-conviction picks &mdash; 110 active with only ~5 having real verified edge.</p>
+      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>New system:</strong> Data-driven conviction tiers from 3,484 closed picks + 27K ejaguiar1 backtests + 5-account TV paper trading analysis.</p>
+      <h4 style="color:#fbbf24;margin:10px 0 6px;font-size:0.9em">Tier S &mdash; Extremely High Conviction (95%+ expected WR, ~5-10 picks)</h4>
+      <ul style="color:#d1d5db;font-size:0.85em;line-height:1.55;margin:0 0 6px;padding-left:18px;">
+        <li><code>st_fear_greed_contrarian</code> or <code>st_rsi_vol_bounce</code> on proven symbols (LTCUSDT 96% WR, BNBUSDT 93%, XRPUSDT 82%)</li>
+        <li>PROVEN trust tier, FWD WR&ge;55%, LONG direction, non-BEAR regime</li>
+      </ul>
+      <h4 style="color:#22c55e;margin:8px 0 6px;font-size:0.9em">Tier A &mdash; High Conviction (80-90% expected WR, ~20 picks)</h4>
+      <ul style="color:#d1d5db;font-size:0.85em;line-height:1.55;margin:0 0 6px;padding-left:18px;">
+        <li>Expanded symbol set + alt SHORTs (PEPE/DOGE/SHIB/SOL/KITE/BERA) in BEAR/CHOPPY</li>
+        <li><code>justin_breakout_volume_v2</code> (ejaguiar1 KING: 3,550 trades, 74% WR, +8,278% cumulative)</li>
+        <li>WATCH tier with FWD WR&ge;55% and score&ge;50</li>
+      </ul>
+      <h4 style="color:#60a5fa;margin:8px 0 6px;font-size:0.9em">Tier B &mdash; Moderate Conviction (60-70% expected WR, ~40 picks)</h4>
+      <ul style="color:#d1d5db;font-size:0.85em;line-height:1.55;margin:0 0 6px;padding-left:18px;">
+        <li>Major-cap LONGs (BTC/ETH) with proven strategy + score&ge;40</li>
+        <li>Score&ge;60 + trust&ge;5, or backtest-validated strategies (keltner, multi_period_rsi, vwap, drawdown_recovery)</li>
+      </ul>
+      <p style="color:#94a3b8;font-size:0.85em;margin-top:8px">New filter buttons on Active Picks: <strong style="color:#f59e0b">TIER S ONLY</strong> | <strong style="color:#22c55e">TIER A+</strong> | <strong style="color:#60a5fa">ALL TIERS</strong>. CONV column added to picks table showing conviction badge per pick. Summary banner shows tier distribution.</p>
+      <p style="color:#94a3b8;font-size:0.82em;margin-top:6px">Data backing: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SHARP_TOOLS_EDGE_MAP_20260405.md" target="_blank" rel="noopener" style="color:#f59e0b">Sharp Tools Edge Map</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/EJAGUIAR1_STOCKS_BACKTEST_EDGE_20260405.md" target="_blank" rel="noopener" style="color:#f59e0b">27K-trade Backtest</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/FACTOR_RANKING_BY_ASSET_CLASS_20260405.md" target="_blank" rel="noopener" style="color:#f59e0b">Factor Ranking</a></p>
+    </div>
+
     <!-- Update: April 7, 2026 - 17 Scoring Fixes + Edge Proof -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="scoring,edge,hedge-fund,forensic,conviction,smart-picks,kelly,regime" data-category="trading" data-types="milestone,improvement,feature">
       <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#22c55e;">Where Our Edge Is: 17 Scoring Fixes from 3,500-Pick Forensic</strong></div>
