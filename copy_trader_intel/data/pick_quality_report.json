@@ -1,45 +1,56 @@
 {
-  "generated_at": "2026-04-07T00:49:06.177876+00:00",
+  "generated_at": "2026-04-07T01:43:32.728634+00:00",
   "metrics": {
-    "total_non_crypto": 35,
-    "flagged_count": 2,
-    "pass_count": 33,
-    "pass_rate": 94.3,
-    "avg_confidence": 0.666,
+    "total_non_crypto": 40,
+    "flagged_count": 3,
+    "pass_count": 37,
+    "pass_rate": 92.5,
+    "avg_confidence": 0.659,
     "avg_risk_reward": 1.5,
     "direction_balance": {
       "long": 13,
-      "short": 22,
-      "ratio": "13L/22S",
-      "pct_long": 37.1
+      "short": 27,
+      "ratio": "13L/27S",
+      "pct_long": 32.5
     },
     "freshness_hours": 0.0,
     "coverage": {
-      "forex": 14,
+      "forex": 15,
       "futures": 2,
       "equity": 6,
-      "commodity": 13
+      "commodity": 17
     }
   },
   "flagged_picks": [
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-04-07_0049",
+      "id": "cta_commodity_momentum_term::SI=F::2026-04-07_0143",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
       "direction": "LONG",
       "issues": [
-        "SL distance 11.7% exceeds commodity max 10.0%"
+        "SL distance 11.9% exceeds commodity max 10.0%"
       ]
     },
     {
-      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-07_0049",
+      "id": "multi_asset_cftc_cot_commercial_signal::CL=F::2026-04-07_0143",
       "symbol": "CL=F",
       "category": "commodity",
       "strategy": "cftc_cot_commercial_signal",
       "direction": "SHORT",
       "issues": [
         "SL distance 10.6% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::CL=F::2026-04-07_0142",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.08 < 0.50 minimum",
+        "SL distance 14.1% exceeds commodity max 10.0%"
       ]
     }
   ],
@@ -71,7 +82,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 33,
-    "commodity_class_count": 13
+    "total_picks": 38,
+    "commodity_class_count": 17
   }
 }
