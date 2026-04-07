@@ -916,7 +916,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # (block all 15m models, keep 1h/4h/1d)
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
-    "quan_engine_scalp",  # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
+    # quan_engine_scalp: not permanently killed — dedicated -25 in _apply_score_penalties (2026-04-08)
     "quan_engine_position",  # 0% WR, -$995, 100% SL exits
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
     "maplestax_vwap_cbc_flip",  # 12% WR, avg score=1, -4.98% avg PnL
@@ -1283,7 +1283,6 @@ PROFITABLE_SHORT_STRATEGIES = {
 # Rolling 7d vs prior window: audit performance_alerts REDUCE strategies — extra sort penalty.
 # Keys are canonical strategy names; lookup uses .lower(). See also performance_alerts suppression.
 ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES = {
-    "quan_engine_scalp": -28,
     "crypto_bayesian_regime_transition_momentum_v1": -28,
     "ml_crypto_predictor": -28,
     "crypto_adx_pullback_trendresume_v1": -28,
@@ -1768,6 +1767,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score = 50.0  # Default baseline for unscored picks
 
     strategy = pick.get("strategy", "")
+
+    # quan_engine SCALP — ~21% WR on large n; single -25 (not killed -40, not hard-blocked)
+    _strat_l0 = str(strategy or "").lower()
+    _src_l0 = str(pick.get("source_system", pick.get("source", "")) or "").lower()
+    _mode_l0 = str(pick.get("mode", "") or "").upper()
+    if _strat_l0 == "quan_engine_scalp" or (_src_l0 == "quan_engine" and _mode_l0 == "SCALP"):
+        score -= 25
+        penalties.append("quan_engine_scalp:-25")
 
     # Rehab child strategies (parent_* + rsi2/confluence/mtf/regime/...) — mutate-before-kill path
     if _is_rehab_variant_strategy(strategy):
@@ -2266,6 +2273,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # 1. SOURCE SYSTEM PERFORMANCE (strongest predictor: source determines WR)
     source = str(pick.get("source_system", pick.get("source", "")) or "").lower()
     source_bonus = _SOURCE_SYSTEM_SCORES.get(source, 0)
+    # Avoid stacking quan_engine -15 with dedicated quan_engine_scalp -25
+    if source == "quan_engine" and (
+        str(pick.get("mode", "") or "").upper() == "SCALP"
+        or str(pick.get("strategy", "") or "").lower() == "quan_engine_scalp"
+    ):
+        source_bonus = 0
     if source_bonus > 0:
         score += source_bonus
         penalties.append(f"proven_source({source}):+{source_bonus}")
@@ -2447,7 +2460,10 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     AFFINITY_BOOSTS = {
         # ── DECAY PENALTIES (specific key first, before generic overlaps) ──
         # 2026-04-07: rolling 7d WR dropped >20% below baseline — penalize hard
-        ("keltner_compression_expansion_sol", "SOLUSDT"): -18,  # 0% 7d WR vs 60% baseline
+        (
+            "keltner_compression_expansion_sol",
+            "SOLUSDT",
+        ): -18,  # 0% 7d WR vs 60% baseline
         ("bayesian_regime_transition", ""): -15,  # 35% 7d WR vs 55% baseline
         ("vwap_deviation_reversion_xrp", "XRPUSDT"): -15,  # 27% 7d WR vs 41% baseline
         ("rsi_overbought", ""): -14,  # 38% 7d WR vs 78% baseline
@@ -2467,12 +2483,21 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("fear_greed_contrarian", "ETHUSDT"): 12,  # 75.0% WR / 8 picks
         ("fear_greed_contrarian", "BTCUSDT"): 12,  # 75.0% WR / 8 picks
         # ── BLUEPRINT Tier 1 forward-validated strategies (50-106 trades, 60-68% WR) ──
-        ("rsi_whaleconfirmed", "BTCUSDT"): 18,  # crypto_rsi_whaleconfirmed_v1: 67.9% WR / 106t
-        ("multi_period_rsi", "ETHUSDT"): 15,  # multi_period_rsi_confluence: 60-64% WR / 76t
+        (
+            "rsi_whaleconfirmed",
+            "BTCUSDT",
+        ): 18,  # crypto_rsi_whaleconfirmed_v1: 67.9% WR / 106t
+        (
+            "multi_period_rsi",
+            "ETHUSDT",
+        ): 15,  # multi_period_rsi_confluence: 60-64% WR / 76t
         ("multi_period_rsi", "XRPUSDT"): 15,  # same — ETH+XRP asset lock
         ("drawdown_recovery_rsi", "ETHUSDT"): 14,  # 61.5% WR / 52 trades
         ("drawdown_recovery_rsi", "BTCUSDT"): 14,  # same
-        ("soc_orderflow", "BTCUSDT"): 13,  # crypto_soc_orderflow_absorption: 60.3% WR / 58t
+        (
+            "soc_orderflow",
+            "BTCUSDT",
+        ): 13,  # crypto_soc_orderflow_absorption: 60.3% WR / 58t
         ("vwap_deviation_reversion_vol", "BTCUSDT"): 13,  # 62.1% WR / 58t BTC only
         # ── Other proven strategy×symbol edges ──
         ("obv_support_divergence", "ARBUSDT"): 18,  # 86.7% WR / 15 picks
@@ -3558,8 +3583,7 @@ _SOURCE_SYSTEM_SCORES = {
     "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
-    "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
-    "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
+    "quan_engine": -15,  # SWING etc.; SCALP uses dedicated -25 in _apply_score_penalties (no source stack)
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
 }
 
@@ -3610,7 +3634,6 @@ _STRATEGY_FAMILY_SCORES = {
     "enhanced_ml_": 10,  # ML enhanced family generally strong
     "copy_hl_whale": 8,  # Copy trader whale family
     "revival_": 8,  # Revival systems strong
-    "quan_engine_scalp": -12,  # Scalp strategies underperform
 }
 
 # Symbol+Direction bonuses/penalties (data: 1000 closed dashboard picks, 2026-04-03)
@@ -3790,16 +3813,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     symbol = str(pick.get("symbol", "") or "").strip()
     if not symbol:
         logger.debug("Pick rejected: no symbol")
-        return False
-
-    # Hard-block quan_engine SCALP — closed-book capital destroyer (~21% WR tail)
-    _src_q = str(pick.get("source_system", pick.get("source", "")) or "").lower()
-    _mode_q = str(pick.get("mode", "") or "").upper()
-    if _src_q == "quan_engine" and _mode_q == "SCALP":
-        logger.debug("Pick rejected: quan_engine SCALP blocked (%s)", symbol)
-        return False
-    if str(pick.get("strategy", "") or "").lower() == "quan_engine_scalp":
-        logger.debug("Pick rejected: quan_engine_scalp strategy blocked (%s)", symbol)
         return False
 
     # Must not be closed/resolved

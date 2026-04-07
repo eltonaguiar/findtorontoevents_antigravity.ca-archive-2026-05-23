@@ -24,7 +24,7 @@ _FALLBACK: dict[str, Any] = {
     "enabled": False,
     "apply_asset_classes": ["CRYPTO"],
     "min_elite_score": 80,
-    "min_risk_reward": 2.5,
+    "min_risk_reward": 1.2,  # Data: RR 1.0-1.5 = 56% WR (was 2.5 = 25% WR)
     "max_signal_age_hours": 4,
     "max_signal_age_hours_copy_trader": 24,
     "min_trust_tier": "WATCH",
