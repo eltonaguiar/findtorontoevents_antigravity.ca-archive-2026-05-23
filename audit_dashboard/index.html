@@ -1451,7 +1451,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (18MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (17MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
@@ -4279,8 +4279,10 @@ function populateFilters() {
   // Preferred order
   var assetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var assetSel = el('f-asset');
-  // Clear existing options to prevent duplicates (keep "All" default)
+  // 2026-04-06: Clear existing options first to prevent duplicates (dropdown was
+  // being populated twice, causing every option to appear 2x). Keep only the "All" default.
   while (assetSel.options.length > 1) assetSel.remove(1);
+  // Blocklist: asset classes that shouldn't appear in trading dropdown
   var assetBlocklist = {'SPORTS': true, 'SPORT': true, 'BETTING': true};
   assetOrder.forEach(function(k) {
     if (assetSet[k] && !assetBlocklist[k]) {
@@ -12064,11 +12066,11 @@ function renderPerformance() {
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Confidence:</label><select id="pf-conf" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="0.4">&gt; 0.4</option><option value="0.6">&gt; 0.6</option><option value="0.8">&gt; 0.8</option></select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Direction:</label><select id="pf-dir" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select>';
     var pfAssetOpts = '<option value="">All</option>';
-  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF','SPORTS'];
+  var pfAssetOrder = ['CRYPTO','EQUITY','FOREX','COMMODITY','FUTURES','ETF'];
   var pfAssetSeen = {};
-  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK') pfAssetSeen[ac] = true; });
+  closed.concat(D.picks && D.picks.active || []).forEach(function(p) { var ac = (p.asset_class||'').toUpperCase(); if (ac && ac !== 'STOCK' && ac !== 'SPORTS') pfAssetSeen[ac] = true; });
   pfAssetOrder.forEach(function(k) { if (pfAssetSeen[k]) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
-  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1) pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
+  Object.keys(pfAssetSeen).forEach(function(k) { if (pfAssetOrder.indexOf(k) === -1 && k !== 'SPORTS') pfAssetOpts += '<option value="'+k+'">'+k+'</option>'; });
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">Asset:</label><select id="pf-asset" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px">'+pfAssetOpts+'</select>';
   s6Html += '<label style="font-size:12px;color:var(--text-dim)">System:</label><select id="pf-sys" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:12px"><option value="">All</option>';
   const allSystems6 = [...new Set(closed.map(p => p.source_system || 'unknown'))].sort();
