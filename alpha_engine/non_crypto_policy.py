@@ -91,6 +91,84 @@ NON_CRYPTO_STRATEGY_POLICY: dict[str, dict[str, Any]] = {
         "min_forward_wr": 0.40,
         "allow_without_forward": True,  # New strategy, build forward record
     },
+    # ── ETF strategies (new 2026-04-07) ──────────────────────────────────────
+    # All start on probation (allow_without_forward=True) to build forward record.
+    # Benchmarks: Antonacci dual-momentum 75%+ WR, Faber TAA ~65% WR in academic tests.
+    "etf_dual_momentum": {
+        "categories": {"etf"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    "etf_sector_momentum": {
+        "categories": {"etf"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    "etf_risk_parity_rotation": {
+        "categories": {"etf"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.40,
+        "allow_without_forward": True,
+    },
+    "etf_trend_following": {
+        "categories": {"etf"},
+        "min_confidence": 0.50,
+        "min_rr": 1.50,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    # ── Futures strategies (new 2026-04-07) ──────────────────────────────────
+    # CL=F removed (3.8% WR on 26 trades). Only index/metal/bond futures here.
+    # Benchmarks: TSMOM 55-60% WR (Moskowitz 2012), ConnorsRSI2 73-76% WR on proxies.
+    "futures_tsmom": {
+        "categories": {"futures"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    "futures_connors_rsi2": {
+        "categories": {"futures"},
+        "min_confidence": 0.55,
+        "min_rr": 1.50,
+        "min_elite_score": 55,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.55,
+        "allow_without_forward": True,
+    },
+    "futures_cross_asset_momentum": {
+        "categories": {"futures"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
+    "futures_vol_regime_breakout": {
+        "categories": {"futures"},
+        "min_confidence": 0.50,
+        "min_rr": 1.20,
+        "min_elite_score": 50,
+        "min_forward_trades": 5,
+        "min_forward_wr": 0.45,
+        "allow_without_forward": True,
+    },
 }
 
 
