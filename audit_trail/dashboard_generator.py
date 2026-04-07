@@ -11608,6 +11608,43 @@ def generate():
             _tier_counts["STANDARD"], _tier_counts["WATCH"],
         )
 
+        # ── HF CONVICTION TIERS (S / A / B) — 2026-04-07 ──────────────────
+        # Stamps hf_conviction_tier + hf_conviction_reasons on each active pick.
+        # UI in template.html reads these for the "Extremely high conviction" section.
+        # classify_hf_conviction_tier uses config/hf_conviction_tiers.json.
+        _hf_tier_counts = {"S": 0, "A": 0, "B": 0}
+        try:
+            from alpha_engine.conviction_stack import classify_hf_conviction_tier
+            for _p in payload["picks"]["active"]:
+                _hf_tier, _hf_reasons = classify_hf_conviction_tier(_p)
+                _p["hf_conviction_tier"] = _hf_tier
+                _p["hf_conviction_reasons"] = _hf_reasons
+                if _hf_tier:
+                    _hf_tier_counts[_hf_tier] = _hf_tier_counts.get(_hf_tier, 0) + 1
+            # Also stamp conviction_tier for the CONV column in the data table
+            for _p in payload["picks"]["active"]:
+                _p["conviction_tier"] = _p.get("hf_conviction_tier") or ""
+            quality_stats["hf_conviction_tiers"] = _hf_tier_counts
+            payload["summary"]["quality_stats"] = quality_stats
+            # Build extreme_conviction summary for the template section
+            _extreme_picks = [
+                _p for _p in payload["picks"]["active"]
+                if _p.get("hf_conviction_tier") in ("S", "A", "B")
+            ]
+            payload["extreme_conviction"] = {
+                "total": len(_extreme_picks),
+                "by_tier": _hf_tier_counts,
+                "picks": _extreme_picks[:50],  # cap payload size
+            }
+            log.info(
+                "  HF conviction tiers: S=%d A=%d B=%d (total %d extreme conviction picks)",
+                _hf_tier_counts.get("S", 0), _hf_tier_counts.get("A", 0),
+                _hf_tier_counts.get("B", 0), len(_extreme_picks),
+            )
+        except Exception as _e:
+            log.warning("HF conviction tier classification skipped: %s", _e)
+            payload["extreme_conviction"] = {"total": 0, "by_tier": {}, "picks": []}
+
         # Recompute non_crypto_performance with FINAL (post-gate, post-conflict)
         # active picks so the card numbers match what the drill-down modal shows.
         payload["summary"]["non_crypto_performance"] = compute_non_crypto_performance(
