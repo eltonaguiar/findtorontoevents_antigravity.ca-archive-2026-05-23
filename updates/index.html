@@ -117,28 +117,6 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
-    <!-- Update: April 8, 2026 - Where to find audit/scoring notes on this page + asset-class scope -->
-    <div class="update-entry" style="--dot-color: #c084fc;" data-tags="audit,updates-index,scoring,crypto,forex,equity,trading,documentation,redis-bus,fix" data-category="trading" data-types="fix,improvement">
-      <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#c084fc;">Audit scoring changes: where to read about them</strong> (Updates index + crypto vs all assets)</div>
-      <div class="update-badges">
-        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
-        <span class="badge badge-fix">Fix</span>
-        <span class="badge badge-improvement">Docs</span>
-      </div>
-      <h4 style="color:#e9d5ff;margin:10px 0 8px;font-size:0.95em">Where to go on the site</h4>
-      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">Open <strong><a href="https://findtorontoevents.ca/updates/" style="color:#c084fc">https://findtorontoevents.ca/updates/</a></strong> (this page). New and recent audit/scoring posts are in the <strong>first cards</strong> below the filter bar. For the live book, use <strong><a href="https://findtorontoevents.ca/audit/" style="color:#22c55e">/audit/</a></strong> (Active Picks, Smart Picks, Verified Alpha).</p>
-      <h4 style="color:#e9d5ff;margin:10px 0 8px;font-size:0.95em">How to filter this page</h4>
-      <ol style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
-        <li><strong>Type</strong> &rarr; choose <strong>Fix</strong> or <strong>Improvement</strong> to hide unrelated &ldquo;New&rdquo; product posts.</li>
-        <li><strong>App</strong> &rarr; choose <strong>Trading</strong> for audit, scoring, Redis/fleet notes. Choose <strong>Crypto</strong> if you only want crypto-tagged entries.</li>
-        <li><strong>Date</strong> &rarr; leave <strong>All</strong> unless a month chip appears for the current month (then use it to narrow).</li>
-      </ol>
-      <p style="color:#94a3b8;font-size:0.85em;margin:0">Related entries on this same page: <em>Conviction Tier System</em>, <em>17 Scoring Fixes</em>, <em>Audit picks edge / tooling</em>. Markdown mirror: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/updates/2026-04-08-audit-updates-index-scoring-scope.md" target="_blank" rel="noopener" style="color:#a78bfa">updates/2026-04-08-audit-updates-index-scoring-scope.md</a></p>
-      <h4 style="color:#fbbf24;margin:12px 0 8px;font-size:0.95em">Are recent score fixes only for crypto?</h4>
-      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65"><strong>Post-penalty strategy&times;symbol affinity</strong> (<code>fear_greed_contrarian</code>, <code>keltner</code>, etc. on <code>*USDT</code> pairs) in <code>audit_trail/quality_gates.py</code> applies to <strong>those crypto-style symbols</strong> only. <strong>Most other dashboard score penalties and bonuses</strong> in the same pipeline (confidence bands, elite caps, day-of-week / time-of-day when a timestamp exists, equity US-open window, forex London&ndash;NY overlap, morning-noise for non-equity, super-strategy tiers, etc.) apply to <strong>all asset classes</strong> that flow through that scorer. Smart Picks <strong>floors</strong> still differ by asset (e.g. crypto vs forex vs equity) in the Smart engine &mdash; see conviction-tier and Smart Picks update cards above.</p>
-      <p style="color:#94a3b8;font-size:0.85em;margin-top:8px"><strong>UI fix:</strong> Removed stray git merge markers in <code>audit_dashboard/template.html</code> inside <code>buildHedgeFundConvictionSection</code> so the HF conviction block parses in the browser. Regenerate/deploy audit HTML from template per project workflow.</p>
-    </div>
-
     <!-- Update: April 8, 2026 - Conviction Tier System (S/A/B) -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="conviction,smart-picks,tier-s,tier-a,edge,scoring,hedge-fund" data-category="trading" data-types="milestone,feature">
       <div class="update-date">Apr 8, 2026 &mdash; <strong style="color:#f59e0b;">Conviction Tier System</strong>: Smart Picks upgraded from flat score threshold to S/A/B conviction tiers</div>
@@ -209,35 +187,6 @@
       <h4 style="color:#fbbf24;margin:14px 0 8px;font-size:0.95em">Smart Picks: What to Look For</h4>
       <p style="color:#d1d5db;font-size:0.88em;line-height:1.65">The highest-conviction picks will appear under <strong>Smart Picks</strong> tab on <a href="/audit" style="color:#22c55e">/audit</a>. Look for: <strong>trust&ge;5</strong>, <strong>fwd_wr&ge;55%</strong>, <strong>elite 41-80</strong>, <strong>fear_greed_contrarian on DOT/SUI/LTC/XRP/NEAR/LINK/ATOM</strong>. These combinations delivered 85-97% WR in backtesting. Score now properly reflects this edge via the 17 fixes above.</p>
       <p style="color:#94a3b8;font-size:0.88em;margin-top:10px">Full audit: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/SCORE_CALIBRATION_AUDIT_2026-04-06.md" target="_blank" rel="noopener" style="color:#22c55e">Score Calibration Audit</a> &middot; <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/TV_PICKS_PATTERN_ANALYSIS_2026-04-06.md" target="_blank" rel="noopener" style="color:#22c55e">TV Picks Pattern Analysis</a></p>
-    </div>
-
-    <!-- Update: April 7, 2026 - Penalty Stack Fix + HIGH CONVICTION Button -->
-    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="scoring,penalty,affinity,conviction,smart-picks,high-conviction,quality-gates,crypto,fear-greed" data-category="trading" data-types="fix,improvement,ui">
-      <div class="update-date">Apr 7, 2026 &mdash; <strong style="color:#a855f7;">Penalty Stack Fix: Elite picks now surface to Smart Picks</strong></div>
-      <div class="update-badges">
-        <span class="badge badge-fix" style="background:#450a0a;border-color:#ef4444;color:#fecaca;">NOT FINANCIAL ADVICE</span>
-        <span class="badge badge-fix">Root Cause Fixed</span>
-        <span class="badge badge-ui">🔥 HIGH CONVICTION Button</span>
-      </div>
-      <h4 style="color:#a855f7;margin:10px 0 8px;font-size:0.95em">What Was Broken</h4>
-      <p style="color:#e0e0e0;font-size:0.92em;line-height:1.65">A proven 97.5% WR pick (<code>st_fear_greed_contrarian × DOTUSDT</code>) was scoring 75 raw — then accumulating <strong>-43 pts in stacked penalties</strong> (overconfidence -25, Sunday -6, affinity applied before penalties were cancelled) to land at 32. Score 32 = "Paper Trade" zone. Score &lt;60 = blocked from Smart Picks. The best pick in the system was invisible.</p>
-      <h4 style="color:#a855f7;margin:10px 0 8px;font-size:0.95em">Fixes Shipped (all assets, not crypto-only)</h4>
-      <ul style="color:#d1d5db;font-size:0.88em;line-height:1.65;margin:0 0 10px;padding-left:20px;">
-        <li><strong>LONG overconfidence penalty: -25 → -10</strong> — Data: LONG + conf&ge;0.90 = 19.5% WR (toxic). Penalty still applied but sized to not cancel the affinity boosts.</li>
-        <li><strong>Sunday penalty: -6 → -2</strong> — Thin liquidity still penalised but proportionate.</li>
-        <li><strong>Affinity boosts now applied AFTER all penalties</strong> — Previously applied mid-stack and fully cancelled. Now a final recovery pass: <code>fear_greed×DOTUSDT +25</code>, <code>×SUI/LTC +22</code>, <code>×XRP/NEAR +20</code>, <code>×LINK/ATOM +18</code>, <code>×SOL/BNB/ADA/DOGE +16</code>, <code>×AVAX +14</code>, <code>×ETH/BTC +12</code>, <code>obv_support_divergence×ARB +18</code>, <code>keltner×BTC +15</code>.</li>
-        <li><strong>Net effect:</strong> fear_greed×DOTUSDT goes from score 32 → ~57, clears the 60-pt Smart Picks gate, now appears in Smart Picks tab.</li>
-      </ul>
-      <p style="color:#94a3b8;font-size:0.85em"><em>Scope: penalty reductions (overconfidence, Sunday, DoW) apply to <strong>all asset classes</strong> — crypto, forex, stocks, ETFs. The affinity boosts table currently only covers crypto strategy×symbol pairs; stocks/forex/ETF-specific pairs will be added as trade data accumulates.</em></p>
-      <h4 style="color:#a855f7;margin:10px 0 8px;font-size:0.95em">How to See These Picks on /audit</h4>
-      <ol style="color:#d1d5db;font-size:0.88em;line-height:1.7;margin:0 0 10px;padding-left:20px;">
-        <li>Go to <a href="/audit" style="color:#a855f7"><strong>findtorontoevents.ca/audit</strong></a></li>
-        <li>Click the <strong style="color:#a855f7">🔥 HIGH CONVICTION</strong> purple pulsing button in the toolbar — this auto-sets filters to CRYPTO / LONG / conf≥0.6 and highlights rows where strategy × symbol is a proven 90%+ WR combo (fear_greed × DOT/SUI/LTC/XRP/NEAR/LINK/ATOM/SOL/BNB/ADA)</li>
-        <li><em>OR:</em> Click the <strong>🧠 Smart Picks</strong> tab — highest-scored picks that cleared all 7 quality gates</li>
-        <li><em>OR:</em> On the <strong>Active Picks</strong> tab, use the filter bar: set <strong>Asset = CRYPTO</strong>, <strong>Dir = LONG</strong>, <strong>Conf ≥ 0.65</strong>, sort by <strong>Score (high first)</strong>, then search <code>fear_greed</code> — those are your Tier S edge picks</li>
-        <li>In the picks table, look for the <strong>CONV</strong> column — <strong style="color:#fbbf24">S</strong> = highest conviction (95%+ WR expected), <strong style="color:#22d3ee">A</strong> = high (80-90%), <strong style="color:#a78bfa">B</strong> = moderate (60-70%)</li>
-        <li>For the conviction tier panel specifically, scroll down on the Overview tab to the <strong>"Extremely High Conviction (HF tiers)"</strong> section showing the Tier S/A/B breakdown table</li>
-      </ol>
     </div>
 
     <!-- Update: April 8, 2026 - Audit picks edge observability & tooling -->
