@@ -137,7 +137,11 @@ def _build_rf_model(params: dict):
     return RandomForestClassifier(n_jobs=-1, random_state=42, **params)
 
 def _build_stacking_model(base_models: list, meta_params: dict):
-    """Create Stacking ensemble."""
+    """Create Stacking ensemble.
+
+    Uses TimeSeriesSplit (not integer cv) so meta-learner OOF predictions respect
+    chronological order and avoid look-ahead on bar-ordered crypto features.
+    """
     estimators = []
     for name, model in base_models:
         estimators.append((name, model))
@@ -146,7 +150,7 @@ def _build_stacking_model(base_models: list, meta_params: dict):
     return StackingClassifier(
         estimators=estimators,
         final_estimator=meta,
-        cv=3,
+        cv=TimeSeriesSplit(n_splits=3),
         stack_method='predict_proba',
         n_jobs=-1,
     )
@@ -211,7 +215,9 @@ def train_single_model(
     # Calibrate probabilities (isotonic regression)
     if model_type in ("xgboost", "lightgbm", "random_forest") and len(X_train) >= 100:
         try:
-            cal_model = CalibratedClassifierCV(model, method="isotonic", cv=3, ensemble=True)
+            cal_model = CalibratedClassifierCV(
+                model, method="isotonic", cv=TimeSeriesSplit(n_splits=3), ensemble=True
+            )
             cal_model.fit(X_train, y_train)
             model = cal_model
         except Exception:

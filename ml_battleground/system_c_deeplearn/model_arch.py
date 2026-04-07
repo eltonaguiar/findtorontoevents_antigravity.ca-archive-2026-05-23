@@ -8,6 +8,12 @@ Architecture:
   - Multi-Head Self-Attention (4 heads) across full GRU output sequences
   - Attentive pooling to aggregate sequence into fixed-size representation
   - 3 output heads: entry probability, TP distance, SL distance
+
+Regression guard (2026): Self-attention MUST run on the full concatenated GRU
+sequence (time dimension = seq_15m + seq_1h). Applying attention only after
+squeezing/pooling to a single token (seq_len=1) makes MHA a no-op and was
+associated with ~0% reported win rate in older revisions. See CRYPTO_ML_WORLDCLASS_RESEARCH/
+researchers_001_030/researcher_002_lstm_attention.md (historical diagnosis).
 """
 
 try:
@@ -141,6 +147,14 @@ class GRUAttentionModel(nn.Module):
         # attention can learn relationships across ALL timesteps from BOTH
         # timeframes (total tokens = seq_15m + seq_1h).
         combined_seq = torch.cat([out_15m, out_1h], dim=1)  # (batch, seq_15m+seq_1h, hidden)
+
+        seq_tokens = combined_seq.size(1)
+        if seq_tokens < 2:
+            raise ValueError(
+                "System C: self-attention requires at least 2 sequence positions "
+                f"(got {seq_tokens}). Do not pool/squeeze to one token before the "
+                "first MultiheadAttention call — that makes attention a no-op."
+            )
 
         # Self-attention across the full combined sequence
         attn_out, attn_weights = self.attention(combined_seq, combined_seq, combined_seq)
