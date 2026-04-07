@@ -3249,6 +3249,34 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             penalties.append(f"dir_specific_loser({ds_strat}+{ds_dir}):{ds_penalty}")
             break
 
+    # Q15. VOL-OF-VOL FILTER (enhancement plan: +0.27 Sharpe)
+    # Block entries when 24h ATR volatility > 75th percentile of 90-day lookback.
+    # Exception: extreme fear (FGI < 15) — contrarian entries during panic are valid.
+    _atr_current = _float(pick.get("atr_14") or pick.get("atr") or 0)
+    _atr_90p75 = _float(pick.get("atr_90d_p75") or 0)
+    _fgi_q15 = _float(pick.get("fear_greed") or pick.get("fgi") or 50)
+    if _atr_current > 0 and _atr_90p75 > 0 and _fgi_q15 >= 15:
+        if _atr_current > _atr_90p75:
+            score -= 10
+            penalties.append(f"vol_of_vol(atr={_atr_current:.4f}>p75={_atr_90p75:.4f}):-10")
+
+    # Q16. EMBEDDED CARRY FILTER (enhancement plan: +0.55 Sharpe)
+    # Block LONGs when funding rate > +25bps (paying too much to hold).
+    # Block SHORTs when funding rate < -25bps (paying too much to short).
+    # Exception: extreme fear/greed (FGI < 15 or > 85) — contrarian overrides carry.
+    _funding = _float(pick.get("funding_rate") or 0)
+    if _funding != 0 and 15 <= _fgi_q15 <= 85:
+        if direction in ("LONG", "BUY") and _funding > 0.0025:
+            score -= 12
+            penalties.append(f"carry_filter_long(funding={_funding:.4f}>+25bps):-12")
+        elif direction in ("SHORT", "SELL") and _funding < -0.0025:
+            score -= 12
+            penalties.append(f"carry_filter_short(funding={_funding:.4f}<-25bps):-12")
+        elif direction in ("LONG", "BUY") and _funding < -0.0008:
+            # Negative funding = shorts paying longs = favorable for LONGs
+            score += 5
+            penalties.append(f"carry_tailwind_long(funding={_funding:.4f}):<-8bps):+5")
+
     # HARD CAP: verified kill+failing picks cannot reach smart gate threshold.
     # When _killed_strategy=True (set by dashboard_generator from core_whitelist.json)
     # AND walk-forward confirms the strategy is FAILING/REJECTED/BROKEN, the source/
