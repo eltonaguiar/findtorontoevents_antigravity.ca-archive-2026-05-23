@@ -734,6 +734,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     copy_boost = 10 if is_copy_trader else 0
     score = min(100, score + copy_boost)
 
+    # Build concise explanation with only the strong factors.
+    explanation_parts = []
+
     # 7b. INSTITUTIONAL SWEET SPOT (+10 pts)
     # Rationale: Confidence (0.60-0.70) + ML Score (>= 0.65) = strongest predictive edge.
     ml_val = _as_float(pick.get("ml_score"), default=0.0)
@@ -763,8 +766,6 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass  # Fail-open: don't break scoring if overrides file is bad
 
-    # Build concise explanation with only the strong factors
-    explanation_parts = []
     if confluence_boost > 0:
         explanation_parts.append(f"Confluence boost (+{confluence_boost})")
     if copy_boost > 0:
