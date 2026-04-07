@@ -304,6 +304,24 @@ def run():
     for (symbol, direction), data in sorted(groups.items(), key=lambda x: -len(x[1]["traders"])):
         num_traders = len(data["traders"])
         if num_traders < 2:
+            # 2026-04-07: SOLO-SOURCE PASSTHROUGH for high-quality traders.
+            # When only 1 platform has data (e.g. only Bybit), solo picks still
+            # get emitted with reduced confidence (0.55) and a solo_source flag.
+            # This prevents the pipeline from producing 0 picks when only 1
+            # platform is active (which is the current state — only Bybit works).
+            best_pick = max(data["picks"], key=lambda p: safe_float(p.get("win_rate") or p.get("forward_wr") or 0))
+            solo_wr = safe_float(best_pick.get("win_rate") or best_pick.get("forward_wr") or 0)
+            if solo_wr >= 0.60 or safe_float(best_pick.get("roi_pct") or 0) >= 20:
+                # High-quality solo trader — pass through with caution flag
+                solo_pick = dict(best_pick)
+                solo_pick["_consensus_count"] = 1
+                solo_pick["_solo_source"] = True
+                solo_pick["confidence"] = min(0.65, safe_float(best_pick.get("confidence") or 0.55))
+                solo_pick["symbol"] = symbol
+                solo_pick["direction"] = direction
+                solo_pick["source_system"] = "copy_trader_intel"
+                consensus_picks.append(solo_pick)
+                stats["solo_passthrough"] = stats.get("solo_passthrough", 0) + 1
             continue
 
         if num_traders >= 5:
