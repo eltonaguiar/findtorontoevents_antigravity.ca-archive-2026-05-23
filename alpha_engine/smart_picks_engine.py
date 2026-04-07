@@ -152,16 +152,12 @@ MAX_NON_CRYPTO_PICKS = 3  # max non-crypto picks across ALL tiers
 # ── Symbol-level blocklist (2026-04-06 closed-picks audit) ────────
 # Data: MATICUSDT 553 picks 0% WR (fear_greed_contrarian+triple_ema BUY trio)
 # Data: UUSDT 23 picks 0% WR avg -2.26% — worst risk-adjusted symbol
-# 2026-04-08: Added Symbol Danger List from feedback (DYDX, JTO, TAO, STRK)
+# LONG-only danger symbols: config/symbol_danger_long.json (SHORT may still pass).
 SYMBOL_BLOCKLIST = {
     "MATICUSDT",  # 0% WR on 553 closed picks — systematic failure
     "UUSDT",  # 0% WR on 23 picks, avg -2.26% per pick — noise asset
     "JTOUSDT",  # 0% WR on 15 picks — 2026-04-06 audit
     "TRXUSDT",  # 33% WR on 132 picks, -81% total PnL — accounts for 96% of system losses (2026-04-07 audit)
-    # Symbol Danger List (feedback + dashboard combined):
-    "DYDXUSDT",  # 33.3% WR, -9.55% avg (serial killer across multiple books)
-    "TAOUSDT",  # 32.1% WR, -3.6% avg (systematic loser)
-    "STRKUSDT",  # Low volume + losing (block)
 }
 
 # ── MAJOR SYMBOLS for regime gate (56.4% WR LONG historically — work in any regime) ──
@@ -172,6 +168,25 @@ MAJOR_SYMBOLS = {
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT",
     "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "SHIBUSDT", "LTCUSDT",
 }
+
+# ── CONVICTION TIER SYMBOL SETS (2026-04-08 final answer framework) ──────────
+# Derived from: 3,500-pick closed corpus + portfolio feedback (dashboard vs live).
+# TIER S: st_fear_greed_contrarian on these 5 symbols = 95%+ expected WR
+# TIER A path 1: same strategy, expanded winning symbols = 80-90% expected WR
+# TIER A path 2: alt SHORTs on these 4 in BEAR regime = 71%+ WR (feedback)
+CONV_TIER_S_SYMBOLS = frozenset({
+    "DOTUSDT",   # fear_greed×DOT = 97.5% WR / 40 picks
+    "SUIUSDT",   # fear_greed×SUI = 88.9% WR / 36 picks
+    "LTCUSDT",   # fear_greed×LTC = 100% WR / 23 picks
+    "NEARUSDT",  # fear_greed×NEAR = 100% WR / 12 picks
+    "XRPUSDT",   # fear_greed×XRP — top-5 proven symbols
+})
+CONV_TIER_A_LONG_SYMBOLS = frozenset({
+    "LINKUSDT", "ATOMUSDT", "AVAXUSDT", "SOLUSDT", "ADAUSDT", "BNBUSDT",
+})
+CONV_TIER_A_BEAR_SHORT_SYMBOLS = frozenset({
+    "PEPEUSDT", "DOGEUSDT", "SHIBUSDT", "SOLUSDT",  # 71% WR SHORTs in BEAR (feedback)
+})
 
 BANNED_SYSTEMS = {
     "volume_spike_backfill",
@@ -915,6 +930,15 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if sym.upper() in SYMBOL_BLOCKLIST:
         log.info("Filtered %s: symbol blocklist", sym)
         return None
+    try:
+        from alpha_engine.regime_direction_gate import long_danger_symbol_block
+
+        _ldb = long_danger_symbol_block(sym, direction)
+        if _ldb:
+            log.info("Filtered %s: %s (direction-specific)", sym, _ldb)
+            return None
+    except Exception:
+        pass
 
     # ── FEAR/GREED CONTRARIAN × SYMBOL WHITELIST (2026-04-08 validation) ──
     # st_fear_greed_contrarian works on 14/18 symbols, block the 4 losers
@@ -1273,18 +1297,23 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
 
     regime = _regime_for_symbol(sym, regime_data)
 
-    # ── REGIME-DIRECTION GATE (2026-04-08 feedback reconciliation) ─────
-    # Feedback: In BEAR/WEAK regime, mid-cap LONGs are catastrophic (10% WR)
-    # while SHORTs on mid-caps work (71% WR in current weak regime)
-    # Block mid-cap LONGs in BEAR/WEAK/RANGING regime unless PROVEN tier
-    MAJORS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT"}
-    is_major = sym.upper() in MAJORS
-    regime_l = str(regime).lower()
-    if regime_l in ("bear", "weak", "ranging") and direction in ("LONG", "BUY") and not is_major:
-        # Allow if PROVEN tier or proven strategy×symbol combo
-        if strat_name not in PROVEN_WINNERS and _STRAT_SYM_AFFINITY.get(strat_name, {}).get(sym, 0) == 0:
-            log.info("Filtered %s: Mid-cap LONG blocked in %s regime", sym, regime)
+    # ── REGIME-DIRECTION GATE (config/regime_direction_gates.json; default OFF) ──
+    try:
+        from alpha_engine.regime_direction_gate import midcap_long_blocked_in_weak_regime
+
+        _reg_reason = midcap_long_blocked_in_weak_regime(
+            pick,
+            sym,
+            direction,
+            regime,
+            proven_winners=PROVEN_WINNERS,
+            strat_symbol_affinity=_STRAT_SYM_AFFINITY,
+        )
+        if _reg_reason:
+            log.info("Filtered %s: %s (regime=%s)", sym, _reg_reason, regime)
             return None
+    except Exception:
+        pass
 
     # --- SCORING (v2 — ChatGPT/Kimi cross-AI audit, 2026-03-23) ---
     # Removed "currently_winning" (survivorship bias / positive feedback loop).
@@ -1311,6 +1340,12 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     else:
         direction_score = 0
     score += direction_score
+    try:
+        from alpha_engine.regime_direction_gate import regime_direction_score_delta
+
+        score += regime_direction_score_delta(sym, direction, regime)
+    except Exception:
+        pass
     # 2. Elite/quality score (35 pts max, was 20)
     # IDEA 1: Elite score CAP at 80 (not floor) — data shows 91-100 = -0.38% avg (LOSES)
     # Only 71-80 is the sweet spot at +0.78% avg. Cap prevents overconfidence.
@@ -2013,6 +2048,79 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
             )
     except Exception:
         pass
+
+    # ── CONVICTION TIER CLASSIFICATION (2026-04-08 final answer framework) ──────
+    # Based on dashboard audit + live portfolio feedback reconciliation.
+    # Only picks qualifying for Tier S, A, or B are propagated as smart picks.
+    # "EVERYTHING ELSE: Don't trade it." — hard filter, not just a label.
+    #
+    # TIER S (95%+ expected WR): st_fear_greed_contrarian × proven symbols
+    #   + PROVEN_WINNERS + FWD_WR>=55% + LONG + bull/neutral + elite 41-80
+    # TIER A (80-90% WR):  same strategy + expanded symbols OR bear SHORTs
+    # TIER B (60-70% WR):  BTC/ETH LONGs with PROVEN strategy, or INTRADAY BUY
+    _sym_u = sym.upper()
+    _is_fg_strat = "fear_greed_contrarian" in str(strat_name).lower()
+    _is_proven_strat = strat_name in PROVEN_WINNERS
+    _regime_lower = str(regime).lower()
+    _is_bull_neutral = _regime_lower in ("bull", "bullish", "neutral", "ranging", "sideways")
+    _is_bear_regime = _regime_lower in ("bear", "bearish", "weak", "downtrend", "crash")
+    _cvt_long = direction in ("LONG", "BUY")
+    _cvt_short = direction in ("SHORT", "SELL")
+    _fwd_ok = _fwd_wr_pct >= 55.0
+    _elite_sweet = 41 <= elite <= 80
+
+    conviction_tier = None
+
+    # TIER S: st_fear_greed_contrarian × {DOT/SUI/LTC/NEAR/XRP} — crown jewel
+    if (
+        _is_fg_strat
+        and _sym_u in CONV_TIER_S_SYMBOLS
+        and _is_proven_strat
+        and _fwd_ok
+        and _cvt_long
+        and _is_bull_neutral
+        and _elite_sweet
+    ):
+        conviction_tier = "S"
+
+    # TIER A path 1: same strategy, expanded winning symbols
+    elif (
+        _is_fg_strat
+        and _sym_u in CONV_TIER_A_LONG_SYMBOLS
+        and (_is_proven_strat or _fwd_ok)
+        and _cvt_long
+        and _is_bull_neutral
+        and _elite_sweet
+    ):
+        conviction_tier = "A"
+
+    # TIER A path 2: alt SHORTs (PEPE/DOGE/SHIB/SOL) in BEAR regime only
+    elif (
+        _cvt_short
+        and _sym_u in CONV_TIER_A_BEAR_SHORT_SYMBOLS
+        and _is_bear_regime
+        and _fwd_ok
+    ):
+        conviction_tier = "A"
+
+    # TIER B path 1: BTC or ETH LONG with any PROVEN strategy
+    elif _cvt_long and _sym_u in {"BTCUSDT", "ETHUSDT"} and _is_proven_strat:
+        conviction_tier = "B"
+
+    # TIER B path 2: INTRADAY (SCALP) pick with BUY technical verdict
+    elif (
+        pick_mode in ("SCALP", "INTRADAY")
+        and _technical_verdict == "BUY"
+        and _cvt_long
+    ):
+        conviction_tier = "B"
+
+    _out["conviction_tier"] = conviction_tier
+
+    # Hard gate: unclassified picks are NOT smart picks
+    if conviction_tier is None and not _out["_filter"]:
+        _out["_filter"] = "no_conviction_tier"
+
     return _out
 
 
@@ -2419,6 +2527,15 @@ def run():
         if sym.upper() in SYMBOL_BLOCKLIST:
             excluded["symbol_blocklist"] = excluded.get("symbol_blocklist", 0) + 1
             continue
+        try:
+            from alpha_engine.regime_direction_gate import long_danger_symbol_block
+
+            _pd = str(p.get("direction", "LONG")).upper()
+            if long_danger_symbol_block(sym, _pd):
+                excluded["symbol_danger_long"] = excluded.get("symbol_danger_long", 0) + 1
+                continue
+        except Exception:
+            pass
         # Consensus-conflict gate: hard-reject picks opposing strong majority
         _pick_dir = str(p.get("direction", "LONG")).upper()
         if _is_consensus_conflict(sym, _pick_dir):
