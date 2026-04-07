@@ -3123,6 +3123,7 @@ function resetPickFilters() {
   window._scoreGateFilter = false;
   window._verifiedAlphaFilter = false;
   window._winsPlaybookFilter = false;
+  window._convictionOnlyFilter = false;
   window._winsPlaybookScoreMin = null;
   window._showTpHitPicks = false;
   window._showAllPicks = false;
@@ -3192,7 +3193,7 @@ function renderSummary() {
   const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._winsPlaybookFilter || window._provenEdgeMode || scoreTierVal;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._winsPlaybookFilter || window._convictionOnlyFilter || window._provenEdgeMode || scoreTierVal;
   const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
@@ -3235,6 +3236,26 @@ function renderSummary() {
   }
   if (window._winsPlaybookFilter) {
     activePicks = activePicks.filter(isWinsPlaybookPick);
+  }
+  // HIGH CONVICTION filter: only picks with conviction tier S/A/B or proven strat×symbol combos
+  if (window._convictionOnlyFilter) {
+    var _hcEliteSyms = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT','ETHUSDT','BTCUSDT'];
+    var _hcEliteStrats = ['fear_greed_contrarian','keltner','obv_support_divergence','drawdown_recovery_rsi'];
+    activePicks = activePicks.filter(function(p) {
+      // Pass if has conviction tier S/A/B
+      if (p.hf_conviction_tier === 'S' || p.hf_conviction_tier === 'A' || p.hf_conviction_tier === 'B') return true;
+      if (p.conviction_tier === 'S' || p.conviction_tier === 'A' || p.conviction_tier === 'B') return true;
+      // Pass if proven strat×symbol combo
+      var sym = (p.symbol || '').toUpperCase();
+      var strat = (p.strategy || '').toLowerCase();
+      if (_hcEliteSyms.indexOf(sym) !== -1 && _hcEliteStrats.some(function(s) { return strat.indexOf(s) !== -1; })) return true;
+      // Pass if trust >= 6 AND forward WR >= 55%
+      var trust = Number(p.trust_score) || 0;
+      var fwdWr = Number(p.strat_fwd_wr || p.forward_wr) || 0;
+      if (fwdWr > 1.5) fwdWr = fwdWr / 100;
+      if (trust >= 6 && fwdWr >= 0.55) return true;
+      return false;
+    });
   }
   // Proven Edge Mode: filter summary stats to match the proven-edge view
   if (window._provenEdgeMode && !window._showAllPicks) {
@@ -3680,6 +3701,7 @@ function renderSummary() {
       if (window._provenEdgeMode) tags.push('<span class="filter-tag" style="background:#22c55e;color:#04111f">Proven Edge</span>');
       if (window._verifiedAlphaFilter) tags.push('<span class="filter-tag" style="background:#22d3ee;color:#04111f">Verified Alpha</span>');
   if (window._winsPlaybookFilter) tags.push('<span class="filter-tag" style="background:#84cc16;color:#052e16">Wins: Crypto+VA</span>');
+  if (window._convictionOnlyFilter) tags.push('<span class="filter-tag" style="background:#a855f7;color:#fff">HIGH CONVICTION</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -5717,27 +5739,32 @@ function classifyConvictionTier(pick) {
   const hasFwdWr = (pick.forward_wr != null || pick.strat_fwd_wr != null);
 
   // === TIER S: "Extremely High Conviction" (95%+ expected WR) ===
-  const tierSStrategies = ['st_fear_greed_contrarian', 'st_rsi_vol_bounce'];
-  const tierSSymbols = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT','TRXUSDT','UNIUSDT']);
-  const hasTierSStrat = tierSStrategies.some(s => strat.includes(s));
-  const hasTierSSym = tierSSymbols.has(sym);
+  // Fix 2026-04-07: strategy-specific symbol sets (UNIUSDT is 33% WR for fear_greed — NOT Tier S)
+  // TRXUSDT moved to Tier A (84.6% WR < 95% threshold)
+  const fearGreedCoreSyms = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT']);
+  const rsiVolBounceCoreSyms = new Set(['UNIUSDT','NEARUSDT']);
+  const isFearGreed = strat.includes('st_fear_greed_contrarian');
+  const isRsiVolBounce = strat.includes('st_rsi_vol_bounce');
+  // hasTierSStrat now combines strategy check AND symbol check
+  const hasTierSStrat = (isFearGreed && fearGreedCoreSyms.has(sym)) || (isRsiVolBounce && rsiVolBounceCoreSyms.has(sym));
   const hasTierSTrust = trustTier === 'PROVEN' || trustScore >= 7;
   const hasTierSFwdWr = !hasFwdWr || fwdWr >= 0.55;
   const isLong = dir === 'LONG';
   const notBear = !regime.includes('BEAR');
 
-  if (hasTierSStrat && hasTierSSym && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+  if (hasTierSStrat && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
     return 'S';
   }
 
   // === TIER A: "High Conviction" (80-90% expected WR) ===
+  const hasFearGreedOrRsiStrat = isFearGreed || isRsiVolBounce; // for Tier A path 1
   const tierAExpandedSyms = new Set(['LINKUSDT','ATOMUSDT','AVAXUSDT','SOLUSDT','ADAUSDT','BNBUSDT','ETHUSDT',
     'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','TRXUSDT','UNIUSDT']);
   const altShortSyms = new Set(['PEPEUSDT','DOGEUSDT','SHIBUSDT','SOLUSDT','KITEUSDT','BERAUSDT']);
   const isBearOrChoppy = regime.includes('BEAR') || regime.includes('CHOPPY');
 
-  // A-path 1: Tier S criteria on expanded symbols
-  if (hasTierSStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+  // A-path 1: fear_greed/rsi_vol_bounce on expanded symbols (includes TRXUSDT @84.6% WR)
+  if (hasFearGreedOrRsiStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
     return 'A';
   }
   // A-path 2: SHORT on alt-short set in BEAR/CHOPPY
@@ -5752,10 +5779,16 @@ function classifyConvictionTier(pick) {
   if (strat.includes('justin_breakout_volume')) {
     return 'A';
   }
+  // A-path 5: obv_support_divergence on ARBUSDT (86.7% WR / 15 picks, forward-validated)
+  if (strat.includes('obv_support_divergence') && sym === 'ARBUSDT' && isLong) {
+    return 'A';
+  }
 
   // === TIER B: "Moderate Conviction" (60-70% expected WR) ===
   const majorCaps = new Set(['BTCUSDT','ETHUSDT']);
-  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi'];
+  // btValidated: forward-tested strategies with 60-70% WR and 50+ trades (BLUEPRINT Tier 1/2)
+  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi',
+    'rsi_whaleconfirmed','soc_orderflow','orderflow_absorption','obv_support_divergence'];
 
   // B-path 1: Major-cap LONG with proven strategy + score >= 40
   if (majorCaps.has(sym) && isLong && (trustTier === 'PROVEN' || trustScore >= 5) && score >= 40) {
@@ -9754,15 +9787,18 @@ el('btn-wins-playbook').addEventListener('click', () => {
   renderVerifiedAlpha();
 });
 
-// 🔥 HIGH CONVICTION button — surfaces proven strategy×symbol affinity combos (90%+ WR)
+// 🔥 HIGH CONVICTION button — filters to ONLY conviction-tiered picks (S/A/B) or
+// proven strategy×symbol combos. KEEPS Proven Edge ON (don't expand, narrow down).
 el('btn-conviction-picks').addEventListener('click', () => {
   resetPickFilters();
   el('f-asset').value = 'CRYPTO';
-  el('f-dir').value = 'LONG';
-  el('f-conf').value = '0.6';
   el('f-sort').value = 'score_desc';
-  window._provenEdgeMode = false;
+  // KEEP proven edge ON — we want FEWER picks, not more
+  window._provenEdgeMode = true;
   window._winsPlaybookFilter = false;
+  // Set conviction-only filter: only show picks with hf_conviction_tier S/A/B
+  // OR picks matching proven strategy×symbol affinity combos
+  window._convictionOnlyFilter = true;
   // Switch to Active Picks tab
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -9771,9 +9807,9 @@ el('btn-conviction-picks').addEventListener('click', () => {
   renderSummary();
   renderPicks();
   renderVerifiedAlpha();
-  // Highlight rows matching known 90%+ WR affinity combos
+  // Highlight conviction picks with purple glow
   const eliteSymbols = ['DOTUSDT','SUIUSDT','LTCUSDT','XRPUSDT','NEARUSDT','LINKUSDT','ATOMUSDT','SOLUSDT','BNBUSDT','ADAUSDT','DOGEUSDT'];
-  const eliteStrategies = ['fear_greed_contrarian','keltner','obv_support_divergence'];
+  const eliteStrategies = ['fear_greed_contrarian','keltner','obv_support_divergence','drawdown_recovery_rsi'];
   setTimeout(() => {
     document.querySelectorAll('#tab-active .data-table tbody tr').forEach(row => {
       const symCell = row.querySelector('td[data-field="symbol"], td:nth-child(2)');
@@ -9781,8 +9817,9 @@ el('btn-conviction-picks').addEventListener('click', () => {
       const sym = (symCell?.textContent || '').trim().toUpperCase();
       const strat = (stratCell?.textContent || '').toLowerCase();
       if (eliteSymbols.includes(sym) && eliteStrategies.some(s => strat.includes(s))) {
-        row.style.background = 'rgba(168,85,247,0.12)';
-        row.style.outline = '1px solid rgba(168,85,247,0.4)';
+        row.style.background = 'rgba(168,85,247,0.15)';
+        row.style.outline = '2px solid rgba(168,85,247,0.6)';
+        row.style.boxShadow = '0 0 8px rgba(168,85,247,0.3)';
       }
     });
   }, 150);
