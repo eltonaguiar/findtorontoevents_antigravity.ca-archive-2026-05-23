@@ -1080,6 +1080,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "vwap_sd_mean_reversion":           "volume",
     "cmf_zero_line_cross":              "volume",
     "mfi_smart_money_detection":        "volume",
+    "crypto_rvol_1h_momentum_scanner":  "volume",
     # Wave 2 -- Millionaire trader / quant / SMC
     "swing_failure_pattern":            "structure",
     "break_of_structure":               "structure",
@@ -1326,6 +1327,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # FOREX_STRATEGIES -- core (forex_strategies.py)
     # -----------------------------------------------------------------------
     "carry_trade_momentum":             "sentiment",
+    "forex_carry_unwind_jpy_short":     "sentiment",
     "forex_mean_reversion_200d":        "trend",
     "jpy_risk_off":                     "sentiment",
     "dxy_correlation_regime":           "trend",

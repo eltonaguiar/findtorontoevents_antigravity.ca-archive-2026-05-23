@@ -555,6 +555,8 @@ NON_CRYPTO_POLICY = {
             "cta_tsmom_blend",
             "forex_rsi2_mean_reversion",
             "forex_carry_momentum",
+            "forex_carry_unwind_jpy_short",
+            "london_session_breakout",
             "ig_contrarian_sentiment",
             "myfxbook_retail_contrarian",
         },

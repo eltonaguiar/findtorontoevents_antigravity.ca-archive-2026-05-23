@@ -4002,6 +4002,13 @@ try:
 except ImportError:
     pass
 
+# Research desk scanners (RVOL 1H + taker buy ratio, Binance live)
+try:
+    from research_edge_scanners import RESEARCH_EDGE_SCANNERS
+    CRYPTO_STRATEGIES.update(RESEARCH_EDGE_SCANNERS)
+except ImportError:
+    pass
+
 # Merge advanced strategies (VRP, D&M Momentum, GoPlus Sniper, Alt Dip Amplifier,
 # Enhanced Unlock Scoring, Cascade Volume, DVOL Extreme, Sector Momentum 7d)
 try:
