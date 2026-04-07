@@ -86,6 +86,7 @@ PROBATION_STRATEGIES: frozenset[str] = frozenset({
     "forex_tsmom_12m",
     "cot_positioning",
     "london_session_breakout",
+    "forex_carry_unwind_jpy_short",
     "forex_mean_reversion_200d",
     # Equity — sub-40% WR strategies
     "momentum_factor_12m",
@@ -104,6 +105,7 @@ _VIX_EXEMPT: frozenset[str] = frozenset({
     "triple_rsi_scanner",
     "earnings_gap_reversal_scanner",
     "gap_reversal_tech_stocks",
+    "forex_carry_unwind_jpy_short",  # activates when VIX > 20 by design
 })
 
 

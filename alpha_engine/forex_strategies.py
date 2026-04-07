@@ -598,6 +598,88 @@ def cot_positioning_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 6b: Carry-unwind SHORT on JPY crosses (macro + vol expansion)
+# =========================================================================
+# Research (Apr 2026): missing short-side carry edge — VIX > 20 + FX vol ratio
+# elevated + price below SMA50 on JPY crosses captures JPY bid / unwind legs.
+# Complements long carry winners (UUP, GBPJPY trend longs) without duplicating them.
+# =========================================================================
+
+
+def forex_carry_unwind_jpy_short(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """SELL JPY crosses when risk-off vol spikes: VIX>20, 20d/60d vol ratio>1.5, price<SMA50."""
+    signals: list[dict] = []
+    vix_df = data.get("^VIX")
+    if vix_df is None or len(vix_df) < 1:
+        return []
+    try:
+        vix = float(vix_df["Close"].iloc[-1])
+    except Exception:
+        return []
+    if vix <= 20.0:
+        return []
+
+    jpy_pairs = [s for s in FOREX_SYMBOLS if FOREX_SYMBOLS[s].get("quote") == "JPY"]
+    for symbol in jpy_pairs:
+        df = data.get(symbol)
+        if df is None or len(df) < 65:
+            continue
+
+        regime_ok, vol_ratio = _fx_regime_ok(df)
+        if vol_ratio <= 1.5:
+            continue
+        if not regime_ok:
+            continue  # vol_ratio > 2.0 — flash-crash / event noise
+
+        close = df["Close"]
+        high, low = df["High"], df["Low"]
+        current = float(close.iloc[-1])
+        sma50_s = sma(close, 50)
+        s50 = float(sma50_s.iloc[-1])
+        if pd.isna(s50) or current >= s50:
+            continue
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if rsi_val < 30.0:
+            continue  # avoid exhausted free-fall without bounce room
+
+        price, tp_long, sl_long = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
+        tp = price - (tp_long - price)
+        sl = price + (price - sl_long)
+        rr = (price - tp) / max(sl - price, 0.0001)
+        if rr < 1.0:
+            continue
+
+        conf = _forex_conf_cap(
+            min(0.74, 0.56 + min((vix - 20.0) / 40.0, 0.12) + min((vol_ratio - 1.5) * 0.08, 0.06)),
+            "forex_carry_unwind_jpy_short",
+        )
+        signals.append(
+            {
+                "strategy": "forex_carry_unwind_jpy_short",
+                "symbol": symbol,
+                "category": "forex",
+                "signal_type": "SELL",
+                "entry_price": round(price, 5),
+                "take_profit": round(tp, 5),
+                "stop_loss": round(sl, 5),
+                "confidence": conf,
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"Carry-unwind SHORT: VIX={vix:.1f}>20, vol_ratio={vol_ratio:.2f}>1.5, "
+                    f"price {current:.5f} < SMA50 {s50:.5f}, RSI={rsi_val:.0f}"
+                ),
+                "timeframe": "1d",
+                "max_hold_bars": 10,
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {"vix": round(vix, 2), "vol_ratio": round(vol_ratio, 3)},
+                "timestamp": _now_iso(),
+            }
+        )
+    return signals
+
+
+# =========================================================================
 # STRATEGY 7: London Session Breakout
 # =========================================================================
 # London session (08:00-10:00 GMT) accounts for ~35% of daily FX volume.
@@ -605,14 +687,16 @@ def cot_positioning_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
 # tends to hold direction for 4-8 hours with 55-65% WR.
 # Reference: Practitioner consensus — highest FX liquidity window.
 # Used by professional prop desks (Dunn Capital, Winton Group approach).
+#
+# Research fix (Apr 2026): edge concentrates on GBP crosses (~70% WR in study);
+# running on all majors diluted WR to ~0%. Restrict universe to GBPUSD + GBPJPY.
+# Long side already requires price > SMA50; short requires price < SMA50.
 # =========================================================================
 
 def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """London open breakout from Asian range. 55-65% WR practitioner strategy."""
+    """London open breakout from Asian range — GBP crosses only + SMA50 filter."""
     signals = []
-    # Target the 6 most liquid pairs where London dominates volume
-    _LONDON_PAIRS = {"EURUSD=X", "GBPUSD=X", "USDJPY=X", "GBPJPY=X",
-                     "AUDUSD=X", "USDCHF=X"}
+    _LONDON_PAIRS = {"GBPUSD=X", "GBPJPY=X"}
 
     for symbol in FOREX_SYMBOLS:
         if symbol not in _LONDON_PAIRS:
@@ -643,9 +727,10 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         asia_high = float(high.iloc[-5:].max())
         asia_low = float(low.iloc[-5:].min())
 
-        # Trend alignment: breakout in direction of 50d SMA trend
+        # Trend alignment: research — require clear side of SMA50 per direction
         sma50_val = float(sma(close, 50).iloc[-1]) if len(close) >= 50 else current
         trend_up = current > sma50_val
+        trend_down = current < sma50_val
 
         # RSI filter: not overextended on direction of breakout
         rsi_val = float(rsi(close, 14).iloc[-1])
@@ -671,8 +756,8 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "stop_loss": round(sl, 5),
                 "confidence": conf,
                 "risk_reward": round(rr, 2),
-                "reason": (f"London breakout above Asia high {asia_high:.5f}, "
-                           f"compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
+                "reason": (f"GBP London breakout above Asia high {asia_high:.5f}, "
+                           f"SMA50 filter, compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
                 "timeframe": "1h",
                 "max_hold_bars": 4,
                 "rsi_at_entry": round(rsi_val, 1),
@@ -682,8 +767,8 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "timestamp": _now_iso(),
             })
 
-        elif current < asia_low * 0.9998 and not trend_up and rsi_val > 28:
-            # Bearish London breakout
+        elif current < asia_low * 0.9998 and trend_down and rsi_val > 28:
+            # Bearish London breakout (explicit below-SMA50 — GBP cross filter)
             tp_dist = min(1.5 * atr_val, current * 0.003)  # cap 0.3%
             sl_dist = min(0.8 * atr_val, current * 0.002)  # cap 0.2%
             tp = current - tp_dist
@@ -703,8 +788,8 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "stop_loss": round(sl, 5),
                 "confidence": conf,
                 "risk_reward": round(rr, 2),
-                "reason": (f"London breakdown below Asia low {asia_low:.5f}, "
-                           f"compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
+                "reason": (f"GBP London breakdown below Asia low {asia_low:.5f}, "
+                           f"SMA50 filter, compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
                 "timeframe": "1h",
                 "max_hold_bars": 4,
                 "rsi_at_entry": round(rsi_val, 1),
@@ -844,4 +929,6 @@ FOREX_STRATEGIES = {
     "cot_positioning": _session_guard(cot_positioning_forex),
     "london_session_breakout": _session_guard(london_session_breakout),
     "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
+    # Macro carry-unwind: not session-gated — VIX/vol spikes are not London-hour bound
+    "forex_carry_unwind_jpy_short": forex_carry_unwind_jpy_short,
 }

@@ -860,6 +860,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     # --- Momentum / Trend-following (best in trending) ---
     "btc_ichimoku_cloud":           ["trending"],
     "crypto_breakout_volume":       ["trending"],
+    "crypto_rvol_1h_momentum_scanner": ["trending", "transitional"],
     "altcoin_season_rotation":      ["trending"],
     "break_of_structure":           ["trending"],
     "multi_timeframe_ema_stack":    ["trending"],
@@ -1004,6 +1005,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "forex_logistic_direction":      ["trending", "ranging", "transitional"],
     "forex_rsi2_mean_reversion":     ["ranging", "transitional"],
     "cot_positioning":               ["trending", "ranging", "transitional"],
+    "forex_carry_unwind_jpy_short": ["transitional", "trending"],
     "community_ema_8_21_scalp_forex":       ["trending"],
     "community_london_breakout_v2_forex":   ["trending"],
     "community_forex_zscore_mean_reversion": ["ranging"],
