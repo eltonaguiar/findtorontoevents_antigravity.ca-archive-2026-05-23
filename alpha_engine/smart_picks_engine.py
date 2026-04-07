@@ -164,6 +164,15 @@ SYMBOL_BLOCKLIST = {
     "STRKUSDT",  # Low volume + losing (block)
 }
 
+# ── MAJOR SYMBOLS for regime gate (56.4% WR LONG historically — work in any regime) ──
+# Mid-caps not in this set get hard-blocked for LONG when regime = BEAR/WEAK.
+# Source: dashboard data — MAJORS LONG 56.4% WR vs MID-CAP LONG 47.8%;
+# feedback: mid-cap LONG in WEAK regime = 10% WR, -3.19% avg (catastrophic).
+MAJOR_SYMBOLS = {
+    "BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT",
+    "ADAUSDT", "AVAXUSDT", "DOGEUSDT", "SHIBUSDT", "LTCUSDT",
+}
+
 BANNED_SYSTEMS = {
     "volume_spike_backfill",
     "winner_pattern_precursor",
@@ -295,8 +304,25 @@ BANNED_SOURCE_SYSTEMS = {
 # ── BLOCKED STRATEGY×SYMBOL COMBOS (2026-04-07 — persistent losers from 3,500 closed trades) ──
 # Hard-reject combos with ≥20 closed trades AND WR < 40% — statistically confirmed losers.
 # These escape the forward_wr gate because the bad WR is symbol-specific, not strategy-level.
+# NOTE: UNI/APT/OP now handled by FEAR_GREED_BLACKLIST (more comprehensive)
 BLOCKED_COMBOS: dict[tuple[str, str], dict] = {
-    ("st_fear_greed_contrarian", "UNIUSDT"): {"wr": 33.3, "n": 45, "reason": "persistent_loser"},
+    # Reserved for future strategy×symbol combos that need hard-blocking
+}
+
+# ── FEAR_GREED_CONTRARIAN WHITELIST (2026-04-08 validation) ───────────────
+# Per feedback validation: st_fear_greed_contrarian works on 14/18 symbols
+# WINNERS: DOT, SUI, LTC, XRP, NEAR, LINK, ATOM, AVAX, SOL, ADA, BNB, ETH, DOGE, BTC
+# LOSERS: UNI, APT, OP (block these)
+# Per LEARNINGS.md: 70% WR on 262 trades, protected in PROVEN_WINNERS
+FEAR_GREED_WHITELIST = {
+    "DOTUSDT", "SUIUSDT", "LTCUSDT", "XRPUSDT", "NEARUSDT", "LINKUSDT",
+    "ATOMUSDT", "AVAXUSDT", "SOLUSDT", "ADAUSDT", "BNBUSDT", "ETHUSDT",
+    "DOGEUSDT", "BTCUSDT",
+}
+FEAR_GREED_BLACKLIST = {
+    "UNIUSDT",  # 33.3% WR over 45 trades
+    "APTUSDT",  # 60.3% WR over 58 trades (marginal)
+    "OPUSDT",   # 61.9% WR over 21 trades (marginal)
 }
 
 # ── STRATEGY×SYMBOL AFFINITY TABLE (2026-04-07 — top combos from 3,500 closed trades) ──
@@ -890,6 +916,17 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         log.info("Filtered %s: symbol blocklist", sym)
         return None
 
+    # ── FEAR/GREED CONTRARIAN × SYMBOL WHITELIST (2026-04-08 validation) ──
+    # st_fear_greed_contrarian works on 14/18 symbols, block the 4 losers
+    strat_name = pick.get("strategy", "")
+    if "fear_greed_contrarian" in str(strat_name).lower():
+        sym_upper = sym.upper()
+        if sym_upper in FEAR_GREED_BLACKLIST:
+            log.info("Filtered %s: fear_greed_contrarian blocked symbol (blacklist)", sym)
+            return None
+        # If whitelist exists and symbol not in it, block (optional strict mode)
+        # Disabled by default - only block explicit blacklisted symbols
+
     # ── FEAR/GREED CONTRARIAN × SYMBOL DENYLIST (2026-04-07 conviction stack) ──
     # Closed-book: UNI/OP/APT × fear_greed_contrarian are structural losers; other
     # strategies (e.g. st_rsi_vol_bounce × UNI) are unaffected.
@@ -1244,9 +1281,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     is_major = sym.upper() in MAJORS
     regime_l = str(regime).lower()
     if regime_l in ("bear", "weak", "ranging") and direction in ("LONG", "BUY") and not is_major:
-        # Allow if PROVEN tier or has proven strategy×symbol combo (affinity > 0)
-        has_affinity = _STRAT_SYM_AFFINITY.get(strat_name, {}).get(sym, None)
-        if strat_name not in PROVEN_WINNERS and (has_affinity is None or has_affinity <= 0):
+        # Allow if PROVEN tier or proven strategy×symbol combo
+        if strat_name not in PROVEN_WINNERS and _STRAT_SYM_AFFINITY.get(strat_name, {}).get(sym, 0) == 0:
             log.info("Filtered %s: Mid-cap LONG blocked in %s regime", sym, regime)
             return None
 
@@ -1632,17 +1668,24 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 "SHORT structural penalty (-15, 34.6% historical WR)"
             )
 
-    # Step 20b. REGIME-DIRECTION GATE (2026-04-07 portfolio feedback)
-    # In BEAR/WEAK regime, mid-cap LONGs are catastrophic: 10% WR, -3.19% avg.
-    # Only major LONGs (BTC/ETH/SOL/BNB/XRP) are allowed in bear regime.
-    # SHORTs on mid-caps work in bear (71% WR per feedback) — bonus applied.
-    if asset_class == "crypto" and regime in ("bear", "bearish", "downtrend", "crash", "weak"):
+    # Step 20b. BEAR REGIME MID-CAP LONG GATE (2026-04-08 feedback validation)
+    # Feedback: mid-cap LONGs in WEAK regime = 10% WR, -3.19% avg (catastrophic)
+    # Dashboard: MAJORS LONG still 56.4% WR in all regimes — exempt those.
+    # Gate: in BEAR/WEAK/RANGING regime, non-major LONGs get -25 penalty.
+    # SHORTs on alts in BEAR get +10 bonus (71% WR per feedback).
+    if asset_class == "crypto" and regime in ("bear", "bearish", "weak", "ranging", "sideways"):
         if direction in ("LONG", "BUY") and sym not in MAJOR_SYMBOLS:
-            score = max(0, score - 25)  # Mid-cap LONG in bear: -25 penalty
-            explanation_parts.append(f"BEAR regime mid-cap LONG penalty (-25, 10% WR)")
+            if strat_name not in PROVEN_WINNERS:
+                score = max(0, score - 25)
+                explanation_parts.append(
+                    f"BEAR regime mid-cap LONG gate (-25, regime={regime})"
+                )
         elif direction in ("SHORT", "SELL") and sym not in MAJOR_SYMBOLS:
-            score = min(100, score + 10)  # Mid-cap SHORT in bear: +10 bonus
-            explanation_parts.append(f"BEAR regime mid-cap SHORT bonus (+10, 71% WR)")
+            # Mid-cap SHORTs work in BEAR (71% WR feedback)
+            score = min(100, score + 10)
+            explanation_parts.append(
+                f"BEAR regime mid-cap SHORT bonus (+10, regime={regime})"
+            )
 
     # Step 21. STRATEGY×SYMBOL AFFINITY (2026-04-07 deep quant audit)
     # Specific combos have extraordinary verified edge beyond strategy-level tracking.
