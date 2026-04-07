@@ -72,6 +72,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
       <a href="/audit/">← Unified audit dashboard</a>
       &nbsp;·&nbsp;
       Data: <span class="mono">audit_dashboard/data/hyrotrader_picks.json</span>
+      &nbsp;·&nbsp; QuanEngine: <span class="mono">audit_dashboard/data/hyro_quan_bridge.json</span>
     </p>
   </header>
 
@@ -162,11 +163,35 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
     </div>
   </div>
 
+  <div class="card" style="margin-bottom:16px;border:1px solid rgba(168,85,247,0.3);background:linear-gradient(135deg,rgba(168,85,247,0.05),rgba(236,72,153,0.03))" id="quan-engine-card">
+    <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#a855f7;margin:0 0 10px 0">QuanEngine Regime Analysis</h2>
+    <p style="font-size:0.82rem;color:var(--dim);margin-bottom:10px;line-height:1.5">
+      Hurst exponent regime classification + 18-strategy consensus voting from <span class="mono">tools/hyro_quan_bridge.py</span>.
+      Only fires when regime is TRENDING (H&gt;0.55) or MEAN_REVERSION (H&lt;0.45). Requires 60%+ consensus.
+    </p>
+    <div id="quan-engine-status" class="mono" style="font-size:0.8rem;color:var(--dim);margin-bottom:8px">Loading...</div>
+    <div class="table-wrap">
+      <table class="data-tbl" style="width:100%">
+        <thead><tr>
+          <th>Symbol</th><th>Regime</th><th>Hurst</th><th>Signal</th>
+          <th>Consensus</th><th>Confidence</th><th>Mode</th>
+          <th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>Strategies</th>
+        </tr></thead>
+        <tbody id="quan-engine-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
   <div class="card" style="margin-bottom:16px" id="live-signals-card">
     <h2 style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);margin:0 0 10px 0">Live playbook signals (1h)</h2>
     <p class="live-warn" style="margin-bottom:10px;line-height:1.5">
       Pulls recent <strong>closed</strong> 1h candles from Binance public API (mirror failover in your browser). A &quot;valid&quot; row means the <strong>last completed hourly bar</strong> matched the same rules as <span class="mono">tools/hyro_backtest.py</span> (research stack). This is <strong>not</strong> a guarantee Hyro will fill you — confirm on chart and Hyro terminal. Config: <span class="mono">audit_dashboard/data/hyro_live_strategies.json</span>.
+      <strong>QuanEngine</strong> column and panel below read <span class="mono">hyro_quan_bridge.json</span> (from <span class="mono">python tools/hyro_quan_bridge.py --save</span>) — Hurst regime + ensemble consensus; independent of the 1h playbook row rules.
     </p>
+    <div id="quan-bridge-panel" style="display:none;margin-bottom:14px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:rgba(34,211,238,0.05)">
+      <div class="mono" style="font-size:0.7rem;color:var(--dim);margin-bottom:8px" id="quan-bridge-lead"></div>
+      <div class="table-wrap" id="quan-bridge-table-host"></div>
+    </div>
     <div class="live-actions">
       <button type="button" class="calc-btn" id="live-refresh-btn">Refresh live checks</button>
       <span id="live-signals-status" class="mono" style="font-size:0.8rem;color:var(--dim)">Not loaded yet.</span>
@@ -179,6 +204,7 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
             <th>Strategy</th>
             <th>As of (UTC bar)</th>
             <th>Setup</th>
+            <th>QuanEngine</th>
             <th>Levels (hint)</th>
           </tr>
         </thead>
@@ -968,6 +994,74 @@ footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border
         "Could not load Hyro data. Open via /audit/hyrotrader/ on the site or local serve. " + (e && e.message ? e.message : "")
       );
     });
+})();
+
+// ── QuanEngine Regime Analysis loader ──
+(function() {
+  var statusEl = document.getElementById('quan-engine-status');
+  var tbody = document.getElementById('quan-engine-rows');
+  if (!statusEl || !tbody) return;
+
+  var url = dataBaseUrl() + 'hyro_quan_bridge.json';
+  fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+    var symbols = data.symbols || {};
+    var keys = Object.keys(symbols);
+    if (keys.length === 0) {
+      statusEl.textContent = 'No QuanEngine data. Run: python tools/hyro_quan_bridge.py --save';
+      return;
+    }
+    var ts = data.generated_at || '';
+    var fng = data.fear_greed || '?';
+    statusEl.innerHTML = 'Generated: <strong>' + ts.replace('T',' ').substring(0,19) + ' UTC</strong> | Fear&amp;Greed: <strong>' + fng + '</strong> | ' + keys.length + ' symbols scanned';
+
+    var regimeColors = {TRENDING:'#22c55e', MEAN_REVERSION:'#3b82f6', RANDOM:'#6b7280'};
+    var html = '';
+    keys.forEach(function(sym) {
+      var s = symbols[sym];
+      var regime = s.regime || 'RANDOM';
+      var hurst = (s.hurst || 0).toFixed(3);
+      var ens = s.ensemble;
+      var setup = s.trade_setup;
+      var regColor = regimeColors[regime] || '#6b7280';
+
+      if (!ens) {
+        html += '<tr style="opacity:0.5"><td>' + sym + '</td>'
+          + '<td><span style="color:' + regColor + ';font-weight:700">' + regime + '</span></td>'
+          + '<td>' + hurst + '</td>'
+          + '<td colspan="9" style="color:var(--dim);font-style:italic">No consensus (' + (s.active_votes||0) + '/' + (s.total_votes||0) + ' votes)</td></tr>';
+        return;
+      }
+
+      var dir = ens.direction || '?';
+      var dirColor = dir === 'BUY' ? '#22c55e' : '#ef4444';
+      var cons = ((ens.consensus_pct||0)*100).toFixed(0) + '%';
+      var conf = ((ens.avg_confidence||0)*100).toFixed(1) + '%';
+      var mode = setup ? setup.mode : '?';
+      var entry = setup ? setup.entry_price.toFixed(2) : '-';
+      var tp = setup ? setup.take_profit.toFixed(2) : '-';
+      var sl = setup ? setup.stop_loss.toFixed(2) : '-';
+      var rr = setup ? setup.rr_ratio.toFixed(1) : '-';
+      var strats = (ens.strategies_agreed || []).join(', ');
+
+      html += '<tr style="background:rgba(168,85,247,0.06)">'
+        + '<td><strong>' + sym + '</strong></td>'
+        + '<td><span style="color:' + regColor + ';font-weight:700">' + regime + '</span></td>'
+        + '<td>' + hurst + '</td>'
+        + '<td><span style="color:' + dirColor + ';font-weight:800;font-size:0.95rem">' + dir + '</span></td>'
+        + '<td>' + cons + '</td>'
+        + '<td>' + conf + '</td>'
+        + '<td><span style="background:#1e1b4b;color:#a78bfa;padding:1px 6px;border-radius:3px;font-size:0.75rem">' + mode + '</span></td>'
+        + '<td class="mono">' + entry + '</td>'
+        + '<td class="mono" style="color:#22c55e">' + tp + '</td>'
+        + '<td class="mono" style="color:#ef4444">' + sl + '</td>'
+        + '<td>' + rr + '</td>'
+        + '<td style="font-size:0.72rem;color:var(--dim);max-width:200px;overflow:hidden;text-overflow:ellipsis">' + strats + '</td>'
+        + '</tr>';
+    });
+    tbody.innerHTML = html;
+  }).catch(function(e) {
+    statusEl.textContent = 'QuanEngine data not available. Run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT --save';
+  });
 })();
 </script>
 </body>
