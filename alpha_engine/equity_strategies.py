@@ -1262,3 +1262,14 @@ EQUITY_STRATEGIES = {
     name: _wrap_with_factor_model(fn) for name, fn in _RAW_EQUITY_STRATEGIES.items()
 }
 
+
+# Merge 20 New Equity & Commodity Research Strategies
+try:
+    from new_equity_commodity_strategies_20 import NEW_EQUITY_COMMODITY_STRATEGIES_20
+    _RAW_EQUITY_STRATEGIES.update(NEW_EQUITY_COMMODITY_STRATEGIES_20)
+    EQUITY_STRATEGIES.update({
+        name: _wrap_with_factor_model(fn)
+        for name, fn in NEW_EQUITY_COMMODITY_STRATEGIES_20.items()
+    })
+except ImportError:
+    pass

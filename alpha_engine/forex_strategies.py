@@ -845,3 +845,10 @@ FOREX_STRATEGIES = {
     "london_session_breakout": _session_guard(london_session_breakout),
     "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
 }
+
+# Merge 20 New Forex Research Strategies
+try:
+    from new_forex_strategies_20 import NEW_FOREX_STRATEGIES_20
+    FOREX_STRATEGIES.update(NEW_FOREX_STRATEGIES_20)
+except ImportError:
+    pass
