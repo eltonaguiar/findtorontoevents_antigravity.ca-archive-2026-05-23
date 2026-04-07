@@ -479,12 +479,15 @@ def main():
         print(f"  API PROXY: /fc/api/ -> {API_PROXY} (REAL MySQL from live site)")
     else:
         print(f"  API mocks (notes, list, login): /fc/api/ get_me, get_notes, get_my_creators, save_note, save_creators, creators/bulk")
-    print(f"  Main page (index.html):  http://localhost:{PORT}/")
-    print(f"  FavCreators:             http://localhost:{PORT}/fc/  or  http://localhost:{PORT}/fc/#/guest")
+    print(f"  Main page (index.html):  http://127.0.0.1:{PORT}/")
+    print(f"  Audit dashboard:         http://127.0.0.1:{PORT}/audit/")
+    print(f"  Hyro challenge tracker:  http://127.0.0.1:{PORT}/audit/hyrotrader/")
+    print(f"  FavCreators:             http://127.0.0.1:{PORT}/fc/  or  .../fc/#/guest")
     print(f"  Serving from:            {workspace_root}")
+    print(f"  Tip: Use 127.0.0.1 (not localhost) if the browser hangs — Windows often resolves localhost to IPv6 first while this server listens on IPv4.")
     if not API_PROXY:
         print(f"  To use REAL MySQL: set FAVCREATORS_API_PROXY=https://findtorontoevents.ca then restart.")
-    print(f"  Verify API: open http://localhost:{PORT}/fc/api/get_notes.php?user_id=0 — you should see JSON.")
+    print(f"  Verify API: open http://127.0.0.1:{PORT}/fc/api/get_notes.php?user_id=0 — you should see JSON.")
     print("Press Ctrl+C to stop.")
     print()
 
@@ -500,7 +503,9 @@ def main():
         if e.errno == 98 or "Address already in use" in str(e) or "WinError 10048" in str(e):
             print(f"ERROR: Port {PORT} is already in use. Another server is running on {PORT}.")
             print("  Stop that server (e.g. npx serve, Vite, or another Python process), then run this script again.")
-            print(f"  Or use a different port: PORT=5174 python tools/serve_local.py")
+            print("  Or use a different port:")
+            print("    PowerShell:  $env:PORT=5174; python tools/serve_local.py")
+            print("    bash:        PORT=5174 python tools/serve_local.py")
             raise SystemExit(1) from e
         raise
 
