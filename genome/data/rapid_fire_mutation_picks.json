@@ -1,102 +1,20 @@
 {
   "metadata": {
-    "timestamp": "2026-04-06T00:34:19.649843+00:00",
+    "timestamp": "2026-04-07T15:53:10.840507+00:00",
     "total_mutations": 5,
-    "total_picks": 3,
-    "mutations_triggered": 3,
-    "mutations_silent": 2,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.258,
-      "take_profit": 1.2803,
-      "stop_loss": 1.2413,
-      "confidence": 0.7364,
-      "risk_reward": 1.33,
-      "reason": "RapidFire MACD-confirmed: BUY, histogram=0.000620 (accelerating) \u2014 momentum confirmed",
-      "timestamp": "2026-04-06T00:34:19.631313+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "momentum_filter",
-      "macd_histogram": 0.00062005,
-      "histogram_accelerating": true,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.258,
-      "take_profit": 1.2803,
-      "stop_loss": 1.2413,
-      "confidence": 0.4882,
-      "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$1.2165 (3.41% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-04-06T00:34:19.624110+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "trend_filter",
-      "ema_200": 1.2165,
-      "trend_distance": 0.0341,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_volume_gate_mut",
-      "symbol": "NEARUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 1.258,
-      "take_profit": 1.2803,
-      "stop_loss": 1.2413,
-      "confidence": 0.445,
-      "risk_reward": 1.33,
-      "reason": "RapidFire volume-confirmed: BUY, vol=1.4x avg (>1.3x threshold) \u2014 move has real participation",
-      "timestamp": "2026-04-06T00:34:19.637652+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "volume_gate",
-      "volume_ratio": 1.35,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "rapid_trend_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "momentum_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_volume_gate_mut",
-      "parent": "rapid_fire",
-      "mutation": "volume_gate",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
+    "rapid_trend_only_mut",
+    "rapid_momentum_filter_mut",
+    "rapid_volume_gate_mut",
     "rapid_top10_only_mut",
     "rapid_rsi_filter_mut"
   ]
