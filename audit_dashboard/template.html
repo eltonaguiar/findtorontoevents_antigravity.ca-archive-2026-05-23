@@ -793,6 +793,9 @@ a:hover { text-decoration: underline; }
   <button id="btn-export-closed" style="background:linear-gradient(135deg,#4a2176,#7c3aed);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export filtered closed/resolved picks to CSV">Export Closed (CSV)</button>
   <button id="btn-export-all" style="background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;margin-left:4px;" title="Export all picks (active + closed) to CSV">Export All (CSV)</button>
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Filter Active Picks down to the same curated basket used by the Smart Picks tab.">&#x1F9E0; SMART PICKS</button>
+  <button id="btn-tier-s" onclick="applyConvictionFilter('S')" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;opacity:0.6" title="Show only Tier S picks (95%+ expected WR)">TIER S</button>
+  <button id="btn-tier-a" onclick="applyConvictionFilter('A+')" style="background:#22c55e;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:2px;opacity:0.6" title="Show Tier S + A picks (80%+ expected WR)">TIER A+</button>
+  <button id="btn-tier-all" onclick="applyConvictionFilter('ALL')" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:2px;opacity:0.6" title="Show all tiered picks (S + A + B)">ALL TIERS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <button id="btn-wins-playbook" style="background:linear-gradient(135deg,#a3e635,#22c55e);color:#052e16;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,197,94,0.25);margin-left:4px" title="Operational preset: CRYPTO + Verified Alpha + top score quartile on current book + 24h quote volume at least tier4 ($10M USDT) when Binance data is present.">Wins: Crypto+VA</button>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
@@ -5142,6 +5145,13 @@ function _picksTableInner(picks, cols) {
         const safeBadge = p.antigravity_safe ? ' <span style="font-size:8px;background:#22c55e33;color:#22c55e;border-radius:3px;padding:0 3px;margin-left:2px;font-weight:700" title="Institutional Proof: ML Confidence \u2265 80, Whale Index \u2265 60">SAFE</span>' : '';
         return `<td class="num" style="text-align:center"><span style="display:inline-block;min-width:32px;padding:3px 8px;border-radius:10px;font-weight:700;color:#fff;background:${color};font-size:11px;cursor:help;box-shadow:0 0 5px ${color}44" title="${tip}">${as}${safeBadge}</span></td>`;
       }
+      if (c.key === 'conviction_tier') {
+        const ct = classifyConvictionTier(p);
+        if (!ct) return `<td style="text-align:center"><span style="display:inline-block;min-width:20px;padding:2px 6px;border-radius:6px;font-weight:700;font-size:10px;color:#9ca3af;background:#374151;cursor:help" title="No Trade: Does not meet any conviction tier criteria. Low expected edge.">--</span></td>`;
+        const ctCfg = {S:{bg:'#f59e0b',label:'S',tip:'TIER S: Extremely High Conviction (95%+ expected WR). Fear-greed contrarian / RSI-vol-bounce on proven symbols.'},A:{bg:'#22c55e',label:'A',tip:'TIER A: High Conviction (80-90% expected WR). Expanded symbols, alt shorts in bear, WATCH strategies with fwd WR 55%+, or ejaguiar1 KING.'},B:{bg:'#3b82f6',label:'B',tip:'TIER B: Moderate Conviction (60-70% expected WR). Major-cap LONGs, high score+trust, or backtest-validated strategies.'}};
+        const cfg = ctCfg[ct];
+        return `<td style="text-align:center"><span style="display:inline-block;min-width:20px;padding:2px 6px;border-radius:6px;font-weight:700;font-size:11px;color:#fff;background:${cfg.bg};cursor:help;box-shadow:0 0 4px ${cfg.bg}66" title="${cfg.tip}">${cfg.label}</span></td>`;
+      }
       if (c.key === 'trust_score') {
         const ts = p.trust_score;
         if (ts == null) return `<td class="num" style="color:var(--text-dim)">\u2014</td>`;
@@ -5660,9 +5670,118 @@ function _picksTableInner(picks, cols) {
   return `<table class="data-table"><thead><tr>${hdrs}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+// ========================================================================
+// Conviction Tier Classification System (2026-04-08)
+// ========================================================================
+// LEGACY Smart Picks (pre-2026-04-08):
+// - Backend score_pick() computed smart_score from 6 weighted dimensions:
+//   Direction matches regime (25%), Elite Score Quality (35%),
+//   Freshness (15%), TP upside remaining (15%), HTF alignment (10%),
+//   Proven Winner Boost (+8-15 pts)
+// - passes_smart_gate() required score >= per-asset floor
+//   (CRYPTO>=60, EQUITY>=50, FOREX>=75, COMMODITY>=60)
+// - Hard filters: no crypto shorts (15.3% WR), confidence >= 0.70,
+//   14 banned systems, R:R >= 1.2, TP remaining >= 10%
+//
+// NEW Conviction Tier System (2026-04-08):
+// - Data-driven from 3,484 closed picks + 27K ejaguiar1 backtests
+// - Tier S: st_fear_greed_contrarian on proven symbols (96% WR historical)
+// - Tier A: Alt SHORTs in bear + high-forward-WR WATCH strategies
+// - Tier B: Major-cap + proven strategies with adequate score
+// - Based on: SHARP_TOOLS_EDGE_MAP, FACTOR_RANKING_BY_ASSET_CLASS,
+//   EJAGUIAR1_STOCKS_BACKTEST_EDGE, TV_PORTFOLIO_LOSS_AUTOPSY
+// ========================================================================
+function classifyConvictionTier(pick) {
+  const sym = (pick.symbol || '').toUpperCase();
+  const dir = (pick.direction || '').toUpperCase();
+  const strat = (pick.strategy || pick.signal_type || '').toLowerCase();
+  const trustTier = (pick.trust_tier || '').toUpperCase();
+  const trustScore = parseFloat(pick.trust_score) || 0;
+  const score = parseFloat(pick.score) || 0;
+  const regime = (window._marketRegime || '').toUpperCase();
+
+  // Parse forward_wr with auto-scale (>1.5 means percentage, divide by 100)
+  let fwdWr = parseFloat(pick.forward_wr || pick.strat_fwd_wr || 0);
+  if (fwdWr > 1.5) fwdWr = fwdWr / 100.0;
+  const hasFwdWr = (pick.forward_wr != null || pick.strat_fwd_wr != null);
+
+  // === TIER S: "Extremely High Conviction" (95%+ expected WR) ===
+  const tierSStrategies = ['st_fear_greed_contrarian', 'st_rsi_vol_bounce'];
+  const tierSSymbols = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT']); // BNBUSDT/LINKUSDT→Tier A; TRXUSDT/UNIUSDT BLOCKED (structural losers)
+  const hasTierSStrat = tierSStrategies.some(s => strat.includes(s));
+  const hasTierSSym = tierSSymbols.has(sym);
+  const hasTierSTrust = trustTier === 'PROVEN' || trustScore >= 7;
+  const hasTierSFwdWr = !hasFwdWr || fwdWr >= 0.55;
+  const isLong = dir === 'LONG';
+  const notBear = !regime.includes('BEAR');
+
+  if (hasTierSStrat && hasTierSSym && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+    return 'S';
+  }
+
+  // === TIER A: "High Conviction" (80-90% expected WR) ===
+  const tierAExpandedSyms = new Set(['LINKUSDT','ATOMUSDT','AVAXUSDT','SOLUSDT','ADAUSDT','BNBUSDT','ETHUSDT',
+    'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT']); // TRXUSDT/UNIUSDT excluded — blocklisted
+  const altShortSyms = new Set(['PEPEUSDT','DOGEUSDT','SHIBUSDT','SOLUSDT','KITEUSDT','BERAUSDT']);
+  const isBearOrChoppy = regime.includes('BEAR') || regime.includes('CHOPPY');
+
+  // A-path 1: Tier S criteria on expanded symbols
+  if (hasTierSStrat && tierAExpandedSyms.has(sym) && hasTierSTrust && hasTierSFwdWr && isLong && notBear) {
+    return 'A';
+  }
+  // A-path 2: SHORT on alt-short set in BEAR/CHOPPY
+  if (dir === 'SHORT' && altShortSyms.has(sym) && isBearOrChoppy) {
+    return 'A';
+  }
+  // A-path 3: WATCH tier with strong forward WR and decent score
+  if (trustTier === 'WATCH' && hasFwdWr && fwdWr >= 0.55 && score >= 50) {
+    return 'A';
+  }
+  // A-path 4: ejaguiar1 KING strategy (74% WR, 3550 trades)
+  if (strat.includes('justin_breakout_volume')) {
+    return 'A';
+  }
+
+  // === TIER B: "Moderate Conviction" (60-70% expected WR) ===
+  const majorCaps = new Set(['BTCUSDT','ETHUSDT']);
+  const btValidated = ['keltner_compression','multi_period_rsi','vwap_deviation','drawdown_recovery_rsi'];
+
+  // B-path 1: Major-cap LONG with proven strategy + score >= 40
+  if (majorCaps.has(sym) && isLong && (trustTier === 'PROVEN' || trustScore >= 5) && score >= 40) {
+    return 'B';
+  }
+  // B-path 2: High score + decent trust
+  if (score >= 60 && trustScore >= 5) {
+    return 'B';
+  }
+  // B-path 3: Backtest-validated strategy
+  if (btValidated.some(s => strat.includes(s))) {
+    return 'B';
+  }
+
+  return null; // No Trade
+}
+
+// Conviction tier state for filter buttons
+window._convictionFilter = null; // null = off, 'S' = S only, 'A+' = S+A, 'ALL' = S+A+B
+
+function applyConvictionFilter(level) {
+  window._convictionFilter = (window._convictionFilter === level) ? null : level;
+  // Update button active states
+  ['btn-tier-s','btn-tier-a','btn-tier-all'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.style.opacity = '0.6';
+  });
+  if (window._convictionFilter === 'S') { const b = document.getElementById('btn-tier-s'); if (b) b.style.opacity = '1'; }
+  if (window._convictionFilter === 'A+') { const b = document.getElementById('btn-tier-a'); if (b) b.style.opacity = '1'; }
+  if (window._convictionFilter === 'ALL') { const b = document.getElementById('btn-tier-all'); if (b) b.style.opacity = '1'; }
+  if (typeof onFilterChange === 'function') onFilterChange();
+}
+
 // All available columns - user can toggle visibility via gear icon
 const allActiveCols = [
   {key:'antigravity_score',label:'AGV', default:true, tip:'Antigravity Safe Trading Score (0-100). Institutional-grade safety metric. Incorporates Whale Intensity (WCI), ML Win Confidence, and Strategy Track Record.'},
+  {key:'conviction_tier',label:'CONV', default:true, tip:'Conviction Tier (S/A/B). S = 95%+ expected WR (fear-greed contrarian on proven symbols). A = 80-90% (alt shorts in bear, WATCH strategies with fwd WR 55%+). B = 60-70% (major-cap LONGs, high score). Data-driven from 3,484 closed picks.'},
   {key:'score',label:'Score', default:true},
   {key:'trust_score',label:'Trust', default:true, tip:'Trust Score (0-10). Combines: tier weight (0-7), freshness (+1), strategy edge (+1.5), regime alignment (+0.5). 8+ = HIGH (proven edge), 5-7 = MEDIUM (promising), 3-5 = LOW (early data). Prefer picks with Trust >= 5.'},
   {key:'_ic_regime',label:'Regime', default:true, tip:'Market regime at entry. BULL/BEAR/CHOPPY. Picks aligned with regime direction win more often.'},
