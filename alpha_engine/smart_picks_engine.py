@@ -278,9 +278,12 @@ VETTED_COPY_PREFIXES = (
     "copy_bybit_",
     "copy_bingx_",
     "copy_pm_",
+    # 2026-04-07: UNBLOCKED clone_hl_ — these are Hyperliquid whale trackers
+    # with on-chain verified positions (PensionFund_24M = $24M AUM, whale_433roi).
+    # Copy trader SHORTs had 91.7% WR historically. Was silently blocking 50+ picks.
+    "clone_hl_",
 )
 BLOCKED_RAW_COPY_PREFIXES = (
-    "clone_hl_",
     "bitget_copy",
     "binance_smart",
 )
