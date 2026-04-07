@@ -54,6 +54,9 @@ DATA_DIR = REPO_ROOT / "battleground" / "data"
 SIGNALS_OUT = DATA_DIR / "incubator_signals.json"
 LEDGER_PATH = DATA_DIR / "incubator_ledger.json"
 DASHBOARD_JSON = DATA_DIR / "baby_strats_dashboard.json"
+INCUBATOR_DASHBOARD_JSON = (
+    REPO_ROOT / "incubator" / "config" / "baby_strats_dashboard.json"
+)
 
 # ── Logging ──────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -216,94 +219,97 @@ def _deduplicate_pick(open_picks: List[Dict], new_pick: Dict) -> bool:
 def inject_into_dashboard(ledger: Dict[str, Any]) -> None:
     """Inject incubator strategy entries into the baby_strats_dashboard.json
     so that export_top_picks.py can see them and apply quality gates."""
-    if not DASHBOARD_JSON.exists():
-        logger.warning("Dashboard JSON not found at %s — skipping injection", DASHBOARD_JSON)
-        return
+    dashboard_paths = [DASHBOARD_JSON, INCUBATOR_DASHBOARD_JSON]
 
-    try:
-        dashboard = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
-    except Exception as e:
-        logger.error("Failed to read dashboard: %s", e)
-        return
+    for dashboard_path in dashboard_paths:
+        if not dashboard_path.exists():
+            logger.warning("Dashboard JSON not found at %s — skipping injection", dashboard_path)
+            continue
 
-    strategies = dashboard.get("strategies", [])
-    existing_names = {s["name"] for s in strategies}
+        try:
+            dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            logger.error("Failed to read dashboard %s: %s", dashboard_path, e)
+            continue
 
-    injected = 0
-    for strat_name, strat_data in ledger["strategies"].items():
-        closed = strat_data.get("closed_trades", [])
-        open_picks = strat_data.get("open_picks", [])
+        strategies = dashboard.get("strategies", [])
+        existing_names = {s["name"] for s in strategies if isinstance(s, dict) and s.get("name")}
 
-        # Compute forward metrics from closed trades
-        total_trades = len(closed)
-        wins = sum(1 for t in closed if t.get("pnl_pct", 0) > 0)
-        win_rate = (wins / total_trades * 100) if total_trades > 0 else 0.0
+        injected = 0
+        for strat_name, strat_data in ledger["strategies"].items():
+            closed = strat_data.get("closed_trades", [])
+            open_picks = strat_data.get("open_picks", [])
 
-        # Build a dashboard-compatible strategy entry
-        entry = {
-            "name": strat_name,
-            "agent_id": "incubator",
-            "category": "incubator_live",
-            "status": "paper_trading",
-            "stage": 2,
-            "backtest_metrics": {
-                "win_rate": None,
-                "sharpe": None,
-                "max_drawdown": None,
-                "total_trades": 0,
-                "profit_factor": None,
-                "total_return": None,
-                "period_days": 0,
-                "data_source": "incubator_live",
-                "updated_from": "incubator_runner",
-            },
-            "unique_value": f"Incubator strategy: {strat_name}",
-            "verification": {
-                "real_data_verified": True,
-                "verification_level": "live_forward",
-                "market_data_basis": "live_binance_okx",
-                "auxiliary_data_basis": "not_used",
-                "note": "Live forward signals from incubator runner.",
-            },
-            "forward_metrics": {
-                "win_rate": round(win_rate, 2),
-                "sharpe": None,
-                "max_drawdown": None,
-                "total_trades": total_trades,
-            },
-            "forward_live_pick_count": len(open_picks),
-            "forward_live_picks": [
-                {
-                    "symbol": p.get("symbol", "BTCUSDT"),
-                    "side": p.get("direction", "BUY"),
-                    "entry_price": p.get("entry_price"),
-                    "take_profit": p.get("take_profit"),
-                    "stop_loss": p.get("stop_loss"),
-                    "generated_at": p.get("generated_at", ""),
-                    "source": "incubator_live",
-                }
-                for p in open_picks
-            ],
-            "forward_trades": closed,
-        }
+            # Compute forward metrics from closed trades.
+            total_trades = len(closed)
+            wins = sum(1 for t in closed if t.get("pnl_pct", 0) > 0)
+            win_rate = (wins / total_trades * 100) if total_trades > 0 else 0.0
 
-        if strat_name in existing_names:
-            # Update existing entry
-            for i, s in enumerate(strategies):
-                if s["name"] == strat_name:
-                    strategies[i] = entry
-                    break
-        else:
-            strategies.append(entry)
-            injected += 1
+            entry = {
+                "name": strat_name,
+                "agent_id": "incubator",
+                "category": "incubator_live",
+                "status": "paper_trading",
+                "stage": 2,
+                "backtest_metrics": {
+                    "win_rate": None,
+                    "sharpe": None,
+                    "max_drawdown": None,
+                    "total_trades": 0,
+                    "profit_factor": None,
+                    "total_return": None,
+                    "period_days": 0,
+                    "data_source": "incubator_live",
+                    "updated_from": "incubator_runner",
+                },
+                "unique_value": f"Incubator strategy: {strat_name}",
+                "verification": {
+                    "real_data_verified": True,
+                    "verification_level": "live_forward",
+                    "market_data_basis": "live_binance_okx",
+                    "auxiliary_data_basis": "not_used",
+                    "note": "Live forward signals from incubator runner.",
+                },
+                "forward_metrics": {
+                    "win_rate": round(win_rate, 2),
+                    "sharpe": None,
+                    "max_drawdown": None,
+                    "total_trades": total_trades,
+                },
+                "forward_live_pick_count": len(open_picks),
+                "forward_live_picks": [
+                    {
+                        "symbol": p.get("symbol", "BTCUSDT"),
+                        "side": p.get("direction", "BUY"),
+                        "entry_price": p.get("entry_price"),
+                        "take_profit": p.get("take_profit"),
+                        "stop_loss": p.get("stop_loss"),
+                        "generated_at": p.get("generated_at", ""),
+                        "source": "incubator_live",
+                    }
+                    for p in open_picks
+                ],
+                "forward_trades": closed,
+            }
 
-    dashboard["strategies"] = strategies
-    dashboard["total_strategies"] = len(strategies)
-    DASHBOARD_JSON.write_text(json.dumps(dashboard, indent=2, default=str), encoding="utf-8")
-    logger.info(
-        "Injected %d new incubator strategies into dashboard (%d total strategies)",
-        injected, len(strategies),
-    )
+            if strat_name in existing_names:
+                for i, s in enumerate(strategies):
+                    if s.get("name") == strat_name:
+                        strategies[i] = entry
+                        break
+            else:
+                strategies.append(entry)
+                injected += 1
+
+        dashboard["strategies"] = strategies
+        dashboard["total_strategies"] = len(strategies)
+        dashboard_path.write_text(json.dumps(dashboard, indent=2, default=str), encoding="utf-8")
+        logger.info(
+            "Injected %d new incubator strategies into %s (%d total strategies)",
+            injected,
+            dashboard_path,
+            len(strategies),
+        )
 
 
 # ── Signal Serialization ─────────────────────────────────────────────

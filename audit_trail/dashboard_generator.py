@@ -5873,9 +5873,28 @@ def collect_all_picks():
     # Battleground incubator ledger (9 new strategies with TP/SL tracking)
     inc_ledger = _safe_json(ROOT / "battleground/data/incubator_ledger.json")
     if inc_ledger:
-        for t in inc_ledger.get("open_picks", []):
+        ledger_open = []
+        ledger_closed = []
+        strategies = inc_ledger.get("strategies", {})
+        if isinstance(strategies, dict):
+            for strat_name, strat_data in strategies.items():
+                if not isinstance(strat_data, dict):
+                    continue
+                for t in strat_data.get("open_picks", []):
+                    if isinstance(t, dict) and not t.get("strategy"):
+                        t = {**t, "strategy": strat_name}
+                    ledger_open.append(t)
+                for t in strat_data.get("closed_trades", []):
+                    if isinstance(t, dict) and not t.get("strategy"):
+                        t = {**t, "strategy": strat_name}
+                    ledger_closed.append(t)
+        else:
+            ledger_open = inc_ledger.get("open_picks", [])
+            ledger_closed = inc_ledger.get("closed_trades", [])
+
+        for t in ledger_open:
             active.append(_normalize_pick(t, "incubator_battleground", "OPEN"))
-        for t in inc_ledger.get("closed_trades", []):
+        for t in ledger_closed:
             closed.append(
                 _normalize_pick(t, "incubator_battleground", t.get("outcome", "CLOSED"))
             )
