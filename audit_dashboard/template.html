@@ -5716,7 +5716,7 @@ function classifyConvictionTier(pick) {
 
   // === TIER S: "Extremely High Conviction" (95%+ expected WR) ===
   const tierSStrategies = ['st_fear_greed_contrarian', 'st_rsi_vol_bounce'];
-  const tierSSymbols = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT']); // BNBUSDT/LINKUSDT→Tier A; TRXUSDT/UNIUSDT BLOCKED (structural losers)
+  const tierSSymbols = new Set(['DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','BNBUSDT','LINKUSDT','TRXUSDT','UNIUSDT']);
   const hasTierSStrat = tierSStrategies.some(s => strat.includes(s));
   const hasTierSSym = tierSSymbols.has(sym);
   const hasTierSTrust = trustTier === 'PROVEN' || trustScore >= 7;
@@ -5730,7 +5730,7 @@ function classifyConvictionTier(pick) {
 
   // === TIER A: "High Conviction" (80-90% expected WR) ===
   const tierAExpandedSyms = new Set(['LINKUSDT','ATOMUSDT','AVAXUSDT','SOLUSDT','ADAUSDT','BNBUSDT','ETHUSDT',
-    'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT']); // TRXUSDT/UNIUSDT excluded — blocklisted
+    'DOTUSDT','SUIUSDT','LTCUSDT','NEARUSDT','XRPUSDT','TRXUSDT','UNIUSDT']);
   const altShortSyms = new Set(['PEPEUSDT','DOGEUSDT','SHIBUSDT','SOLUSDT','KITEUSDT','BERAUSDT']);
   const isBearOrChoppy = regime.includes('BEAR') || regime.includes('CHOPPY');
 
